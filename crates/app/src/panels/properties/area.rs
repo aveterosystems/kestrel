@@ -2,14 +2,14 @@
 
 use ecad_edit::{AreaSetting, Command, Item, Setting};
 use ecad_model::{Corners, Hatch, Islands, MM, NetId, PadJoin, Point, PourStyle, Zone};
-use gpui::{AnyElement, Context, Div, IntoElement, ParentElement, Styled, Window, div, px};
+use gpui::{AnyElement, Context, IntoElement, ParentElement, Window, div};
 
 use crate::{
     editing::boxes::Figure,
     overlays::{FoundKind, MenuLine, OverlayContent},
     settings::Unit,
-    widgets::rows::{pairs, row},
-    widgets::{boxed_chooser, opens},
+    widgets::rows::{named, pairs, row},
+    widgets::{opens, row_chooser},
     workspace::Workspace,
 };
 
@@ -43,13 +43,12 @@ impl Workspace {
         let title = zone.name.as_deref().unwrap_or("Copper area").to_owned();
         let heading = self.heading(title, self.design.net_name(zone.net), buttons);
         let copper = self.area_copper(&zone);
-        let net = self.area_net_chooser(&zone, cx).mb(px(8.)).into_any_element();
+        let net = self.area_net_row(&zone, cx);
         let filling = self.area_filling(&zone, window, cx);
-        let unit = self.unit().name();
         vec![
             heading,
             self.section("Copper", "", vec![net, copper], window, cx),
-            self.section("Filling", unit, filling, window, cx),
+            self.section("Filling", "", filling, window, cx),
         ]
     }
 
@@ -83,9 +82,6 @@ impl Workspace {
     }
 
     fn area_filling(&mut self, zone: &Zone, window: &mut Window, cx: &mut Context<Self>) -> Vec<AnyElement> {
-        let clearances = self.figure_boxes(&[Figure::Clearance, Figure::SmallestWidth], window, cx);
-        let spokes = self.figure_boxes(&[Figure::SpokeGap, Figure::SpokeWidth], window, cx);
-        let priority = self.figure_boxes(&[Figure::Priority], window, cx);
         let pour = &zone.pour;
         let join = self.area_chooser("Pads", JOINS, zone.join, AreaSetting::Join, cx);
         let hatch = match &pour.style {
@@ -119,18 +115,21 @@ impl Workspace {
         ];
         let islands = self.area_chooser("Islands", &islands, pour.islands, AreaSetting::Islands, cx);
         let has_spokes = matches!(zone.join, PadJoin::Spokes | PadJoin::SpokesOnHoles);
-        let two = |a: Div, b: Div| div().flex().gap(px(6.)).mb(px(6.)).child(a).child(b).into_any_element();
-        let mut out = vec![clearances.mb(px(6.)).into_any_element()];
-        out.push(two(join, priority.flex_1().min_w_0()));
+        let mut out = vec![
+            self.figure_row(Figure::Clearance, window, cx),
+            self.figure_row(Figure::SmallestWidth, window, cx),
+            join,
+        ];
         if has_spokes {
-            out.push(spokes.mb(px(6.)).into_any_element());
+            out.push(self.figure_row(Figure::SpokeGap, window, cx));
+            out.push(self.figure_row(Figure::SpokeWidth, window, cx));
         }
-        out.push(two(style, corners));
-        out.push(two(islands, div().flex_1()));
+        out.extend([style, corners, islands]);
+        out.push(self.figure_row(Figure::Priority, window, cx));
         out
     }
 
-    /// A named button that shows one property of the area, and lists the others there are.
+    /// A row that shows one property of the area, and lists the others there are.
     pub(super) fn area_chooser<T: Clone + PartialEq + 'static>(
         &self,
         name: &'static str,
@@ -138,9 +137,9 @@ impl Workspace {
         now: T,
         setting: fn(T) -> AreaSetting,
         cx: &mut Context<Self>,
-    ) -> Div {
+    ) -> AnyElement {
         let shown = choices.iter().find(|(_, choice)| *choice == now);
-        let button = boxed_chooser(name, name, shown.map_or("Other", |(name, _)| *name), &self.theme);
+        let button = row_chooser(name, name, shown.map_or("Other", |(name, _)| *name), &self.theme);
         let choices = choices.to_vec();
         let opened = opens(button, cx, move |this, at, window, cx| {
             let line = |(name, choice): &(&'static str, T)| {
@@ -154,30 +153,20 @@ impl Workspace {
             let list = choices.iter().map(line).collect();
             this.open_overlay(OverlayContent::Menu(list, None), at, window, cx);
         });
-        self.titled(name, opened)
+        named(&self.theme, name, div().child(opened)).into_any_element()
     }
 
     /// The net of a copper area, which opens the list of nets to choose another from.
-    fn area_net_chooser(&self, zone: &Zone, cx: &mut Context<Self>) -> Div {
+    fn area_net_row(&self, zone: &Zone, cx: &mut Context<Self>) -> AnyElement {
         let shown = match zone.net {
             NetId::NONE => "No net".to_owned(),
             net => self.design.net_name(net).to_owned(),
         };
-        let button = boxed_chooser("areanet", "Net", shown, &self.theme);
+        let button = row_chooser("areanet", "Net", shown, &self.theme);
         let opened = opens(button, cx, |this, _, window, cx| {
             this.open_palette(Some(FoundKind::AreaNet), window, cx)
         });
-        self.titled("Net", opened)
-    }
-
-    /// A small name above what it names.
-    pub(crate) fn titled(&self, name: &'static str, body: impl IntoElement) -> Div {
-        let title = div()
-            .text_size(px(12.))
-            .text_color(self.theme.ink3)
-            .mb(px(1.))
-            .child(name);
-        div().flex_1().min_w_0().child(title).child(body)
+        named(&self.theme, "Net", div().child(opened)).into_any_element()
     }
 }
 

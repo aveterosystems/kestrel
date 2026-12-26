@@ -9,6 +9,7 @@ use crate::{
     drawings::board::CLOSE,
     editing::boxes::Figure,
     overlays::{MenuLine, OverlayContent},
+    theme::Theme,
     widgets::{boxed_chooser, heading, main_button, opens},
     workspace::{Selection, Workspace},
 };
@@ -68,7 +69,7 @@ impl Workspace {
             let list = names.iter().enumerate().map(line).collect();
             this.open_overlay(OverlayContent::Menu(list, None), at, window, cx);
         });
-        self.titled("Layer", opened)
+        titled("Layer", opened, &self.theme)
     }
 
     fn dxf_unit_chooser(&self, cx: &mut Context<Self>) -> gpui::Div {
@@ -94,7 +95,7 @@ impl Workspace {
                 .collect();
             this.open_overlay(OverlayContent::Menu(list, None), at, window, cx);
         });
-        self.titled("Units", opened)
+        titled("Units", opened, &self.theme)
     }
 
     /// Puts the drawing on the board as one step, selects it and brings it into view.
@@ -147,4 +148,10 @@ impl Workspace {
         }
         self.flash(words, cx);
     }
+}
+
+/// A small name above what it names.
+fn titled(name: &'static str, body: impl IntoElement, theme: &Theme) -> gpui::Div {
+    let title = div().text_size(px(12.)).text_color(theme.ink3).mb(px(1.)).child(name);
+    div().child(title).child(body)
 }

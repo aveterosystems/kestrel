@@ -3,15 +3,15 @@
 
 use ecad_edit::{Command, Item, Setting};
 use ecad_model::{LayerId, NetId};
-use gpui::{AnyElement, Context, IntoElement, Styled, Window, prelude::*, px};
+use gpui::{AnyElement, Context, IntoElement, ParentElement, Window, div, prelude::*};
 
 use super::choices::NEXT;
 use crate::{
     editing::boxes::Figure,
     overlays::FoundKind,
     widgets::{
-        boxed_chooser, opens,
-        rows::{pairs, row},
+        opens, row_chooser,
+        rows::{named, pairs, row},
         tick,
     },
     workspace::{Selection, Workspace},
@@ -58,8 +58,8 @@ impl Workspace {
             "zone" => out.push(self.next_area_net(window, cx)),
             "shape" | "text" => out.push(self.next_layer(window, cx)),
             "hole" => {
-                let size = self.figure_boxes(&[Figure::HoleSize], window, cx).mb(px(6.));
-                out.push(self.section("Hole", self.unit().name(), vec![size.into_any_element()], window, cx));
+                let size = self.figure_row(Figure::HoleSize, window, cx);
+                out.push(self.section("Hole", "", vec![size], window, cx));
             }
             _ => {}
         }
@@ -79,11 +79,12 @@ impl Workspace {
             NetId::NONE => "No net".to_owned(),
             net => self.design.net_name(net).to_owned(),
         };
-        let button = boxed_chooser("newareanet", "Net", net, &self.theme);
+        let button = row_chooser("newareanet", "Net", net, &self.theme);
         let button = opens(button, cx, |this, _, window, cx| {
             this.open_palette(Some(FoundKind::AreaNet), window, cx)
         });
-        self.section("Net", "", vec![button.mb(px(6.)).into_any_element()], window, cx)
+        let row = named(&self.theme, "Net", div().child(button));
+        self.section("Copper", "", vec![row.into_any_element()], window, cx)
     }
 
     /// The layer of the next drawing or text, and whether a drawing is filled.
@@ -92,10 +93,7 @@ impl Workspace {
             this.outlines.layer = Some(layer);
             cx.notify();
         };
-        let layer = self
-            .layer_chooser("newlayer", self.drawing_layer(), false, cx, pick)
-            .mb(px(6.));
-        let mut body = vec![layer.into_any_element()];
+        let mut body = vec![self.layer_chooser("newlayer", self.drawing_layer(), false, cx, pick)];
         let fillable = self.settings.outlines.shape.clicks() != Some(3) && !self.draws_lines();
         if self.tool == "shape" && fillable {
             let filled = self.settings.outlines.filled;

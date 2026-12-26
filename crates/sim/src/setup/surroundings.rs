@@ -11,6 +11,9 @@ pub struct Air {
     pub ambient_c: f64,
     /// Metres per second along the board. Zero is still air.
     pub speed: f64,
+    /// Where moving air comes from. Without it every part gets fresh air, which is too kind to parts behind others.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub wind_from: Option<WindFrom>,
     pub board: Standing,
     /// 0 to 1. Solder mask is about 0.9 and bare shiny copper about 0.05.
     pub emissivity: f64,
@@ -25,6 +28,7 @@ impl Default for Air {
         Self {
             ambient_c: 25.0,
             speed: 0.0,
+            wind_from: None,
             board: Standing::Flat,
             emissivity: 0.9,
             film: None,
@@ -41,6 +45,16 @@ pub enum Standing {
     Flat,
 }
 
+/// The side of the board that the wind meets first, as it is drawn.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum WindFrom {
+    Left,
+    Right,
+    Top,
+    Bottom,
+}
+
 /// What the copper is like. The defaults are for ordinary boards.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 #[serde(default, deny_unknown_fields)]
@@ -51,6 +65,10 @@ pub struct Copper {
     pub per_kelvin: f64,
     /// Thickness of the plating inside holes, in micrometres. IPC-6012 class 2 averages 20.
     pub plating_um: f64,
+    /// What the stackup's thickness of the outer copper means. Without it, it counts as finished, which is what a
+    /// maker reads in it, and every temperature is less sure.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub outer: Option<OuterCopper>,
     /// Ohm square metres of the solder between a pad and its pin.
     pub joint: f64,
     /// Finished thickness by layer name, in micrometres, in place of the board's own stackup.
@@ -60,6 +78,16 @@ pub struct Copper {
     pub unset_hole_mm: Option<f64>,
 }
 
+/// What the thickness of outer copper stands for. Plating the holes puts as much on the faces of the board.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum OuterCopper {
+    /// All the copper on the finished board.
+    Finished,
+    /// The foil alone, before the holes are plated.
+    Foil,
+}
+
 impl Default for Copper {
     fn default() -> Self {
         Self {
@@ -67,6 +95,7 @@ impl Default for Copper {
             resistivity: 1.7241e-8,
             per_kelvin: 0.00393,
             plating_um: 20.0,
+            outer: None,
             // SAC305 solder (1.3e-7 Ωm), 0.1 mm thick.
             joint: 1.3e-11,
             thickness_um: BTreeMap::new(),
@@ -94,10 +123,10 @@ pub struct Laminate {
 
 impl Default for Laminate {
     fn default() -> Self {
-        // FR-4 as measured by Azar and Graebner, SEMI-THERM XII, 1996.
+        // The middle of four laminates that were measured, listed in docs/SIMULATION.md.
         Self {
-            through: 0.29,
-            along: 0.81,
+            through: 0.35,
+            along: 0.75,
         }
     }
 }

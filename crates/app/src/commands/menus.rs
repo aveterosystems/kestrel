@@ -60,6 +60,7 @@ pub(crate) const MENUS: [(&str, &[&str]); 10] = [
             "all",
             "similar",
             "copper",
+            "wholenet",
             "filter",
             "",
             "move",

@@ -8,15 +8,107 @@ The impedance and loss of tracks have [their own section](#impedance-of-tracks) 
 
 **Power.** Every net and layer gets its own mesh: a quadtree of squares fitted to the copper outline. A square that is partly covered counts only the copper inside it, to the exact outline, so a track narrower than a square, a slanted track or a thermal-relief spoke keeps its true width. Two pieces of copper in one square stay apart. Arcs become lines at most 2 µm away. Bilinear finite elements give the voltage. Holes join the layers through the plating alone, as a tube outside the drill size, and the squeeze of current around a hole is added from its known formula. Pads are joined through the solder, and all pins of a load carry the same current unless you give a pin resistance.
 
-**Heat.** Each copper layer gets a mesh of the same kind. The laminate is cut into slices of at most 0.25 mm, each with its own plane of squares. Copper and hole walls give heat to the laminate where they touch it. Heat that fans out at the edge of narrow copper is added as extra width: 0.55 of the distance to the nearest plane, fitted to the exact answer for a strip over a plane. Faces lose heat by air (Incropera and DeWitt, equations 9.27, 9.30, 9.32 and 7.30, blended by 9.64) and by radiation, and edges in the same way.
+**Heat.** Each copper layer gets a mesh of the same kind. The laminate is cut into slices of at most 0.25 mm, each with its own plane of squares. Copper and hole walls give heat to the laminate where they touch it. Heat that fans out at the edge of narrow copper is added as extra width: 0.55 of the distance to the nearest plane, fitted to the exact answer for a strip over a plane. Faces lose heat by air and by radiation, and edges in the same way. Moving air has [its own section](#moving-air), and is blended with still air by Incropera and DeWitt, 9.64.
 
-**Together.** Copper resistance follows temperature, and its loss is heat. The two are repeated until the loss moves by less than 0.01 %, or by a hundredth of the estimated error on rough meshes.
+**Still air sees the warm part of a face, not the board.** Each face stands in for a plate as large as its warm part: cut the face at every temperature, and add up the areas of what is warmer and the lengths around them. The first sum over the second is the plate's size, and it is exact for an even plate. How much of that length is the board's own rim is kept as well. A board that stands upright has the height of its warm part, measured as the board is drawn.
 
-**Error.** Each answer compares the slope in every square with a smoothed one (Zienkiewicz and Zhu, 1987), times 2.5 for caution. The worst squares are split and the answer is improved until the estimate is below 1 %, two rounds of splitting take less than three tenths off it, or a mesh would pass 3 million squares.
+**The air that a board has warmed lies over the rest of it.** So every face has a film to the air right above it, and that air has a temperature of its own at every place. Over a level board it takes heat from the board, spreads it sideways and passes it on to the room. Along an upright board it carries the heat up, nears the board's temperature on the way and mixes with the air of the room.
+
+**Both were solved, not taken from a textbook.** The textbook formulas are for a plate that is warm all over, and for a level one that is warm on one face only. `tests/air_and_board.py` (level) and `tests/air_upright.py` (upright) solve the flow of air together with the heat in the board, and the figures are fitted to what they give, at the warm part and over the whole board:
+
+| Board | Film to the air above it | The air above it | Fitted to | Off by at the warm part | Elsewhere |
+|---|---|---|---|---|---|
+| Lying flat, both faces | Nu = (0.554 + 0.093 rim) Ra^⅕ on the patch's size | loses 0.711 of what the film would carry for each kelvin; spreads over 2.39 sizes | 72 boards, tracks and round spots, 10 to 80 K | 2.4 % at worst | 12 % at worst, 20 % on one board |
+| Upright | 1.505 times Incropera and DeWitt 9.27 on the patch's height | over one height of the patch, nears the board by a share of 0.955 and the room by 0.30 | 27 boards with level tracks, 10 to 80 K | 2.8 % at worst | 15 % at worst |
+
+`rim` is the share of the warm part's outline that is the board's rim. No measured board was used for the fit. An upright board that is warm all over was not fitted either, and comes out within 4 % of the textbook's plate. With one film for a whole face, as before, the board above a hot part of an upright one came out up to 80 % too cool, and a level board beside a hot part up to 44 %.
+
+**How sure a temperature is.** One more solve tells what weaker cooling does to every place, and by the same step what worse conduction does. The doubts are 20 % on the air, 10 % on the copper, more on [outer copper that may be thicker](#outer-copper), 30 % on the laminate along the board, 20 % on the plating and 5 % on radiation, from the sources named in `heat/doubt.rs`. The air is up to 3 % off at the warm part of the boards it was fitted to, but rooms are seldom still. Where parts give the heat, 20 % more stands for how it gets from the part into the board: that one was the usual error on the measured parts before a part had a body here, not derived, and it was left as it was. A cable falls under the 20 % on the air. When its size was a guess, 35 % more on what it carries stands for the next size up or down. They add up as squares, and the range shown is twice the root (JCGM 100). Both the 20 % for parts and the factor of two were settled with the measured cases in view, so how many of them the range holds is not a test of it by new cases.
+
+**Together.** Copper resistance follows temperature, and its loss is heat. The two are repeated until the loss moves by less than 0.01 %, or by a hundredth of the estimated error on rough meshes. The heat is solved roughly until then.
+
+**Error.** Each answer compares the slope in every square with a smoothed one (Zienkiewicz and Zhu, 1987), times 2.5 for caution. The worst squares are split and the answer is improved until the estimate is below 1 % (for heat 3 % of the likely range, if that is more), two rounds of splitting take less than three tenths off it, or a mesh would pass 3 million squares.
 
 **Solver.** Conjugate gradients with algebraic multigrid, on all processor cores. No code is tied to one make of processor or graphics card. A changed load, power or air keeps the mesh and the multigrid.
 
 **Checked on every run.** Current in must match current out, and heat in must match heat out, to 0.01 %. If not, there is no number, only a message.
+
+### Moving air
+
+Say how fast the air moves and which side of the board it comes from. Without a side every part gets fresh air, which is too kind to parts that stand behind others, and the panel says so.
+
+**Every step in temperature starts a layer of its own.** The board is cut into lines along the wind. Where one cell is warmer than the one before it, a new layer of warm air starts there, and what all the layers in front have given the air is taken off what a cell can still give. That is exact for the equations of a boundary layer, as they are linear in temperature (Kays and Crawford, Convective Heat and Mass Transfer). So a front edge cools best, and what one part warms reaches those behind it.
+
+| Air | What a step at ξ has given by the time it is at x | From |
+|---|---|---|
+| Smooth | 0.664 k Re^½ Pr^⅓ (1 − (ξ/x)^¾)^⅔ | Incropera and DeWitt, 7.41 with 7.23 |
+| Stirred | 0.037 k Re^⅘ Pr^⅓ (1 − (ξ/x)^⁹⁄₁₀)^⁸⁄₉ | the same, 7.42 with 7.37 |
+
+**Parts that stand up stir the air behind them.** A bump does that when Reynolds' number of its height, with the speed of the air at its top, passes 600 ([von Doenhoff and Horton, NACA Report 1349](https://ntrs.nasa.gov/citations/19930092337)). The speed at its top is that of Pohlhausen's profile. The stirred air widens behind it by 10.6° on both sides ([Schubauer and Klebanoff, NACA Report 1289](https://ntrs.nasa.gov/citations/19930092285)). How high a part is comes from its package, from what you give, or is taken as 1 mm.
+
+Nothing here is fitted to a measured board.
+
+**What this gets wrong.** Stirred air counts as if it had been so from the front edge on. A high part does not hold the wind off what lies right behind it. The wind blows straight along the board, and a board in a narrow slot is not the same.
+
+### Outer copper
+
+Plating the holes puts copper on the faces of the board as well. IPC-6012 asks for at least 47.9 µm on the outside when the foil was 1 oz ([NCAB](https://www.ncabgroup.com/faq/how-much-finished-copper-can-be-expected/)), so a stackup that says 35 µm may mean the finished board or the foil. The panel asks which. For the foil, the plating is added to both outer layers.
+
+Until you say, it counts as finished, which is [what a maker reads in it](https://blog.epectec.com/misinterpreting-ipc-6012-standards-for-rigid-printed-circuit-boards) and the warmer answer. The likely range is then wider: the plating may be there in any part, and that is off by its whole thickness over √3 (JCGM 100, 4.3.7).
+
+### A part's body
+
+**Settled before the measured parts were run with it.** Every figure is from a standard, a paper or a solve of its own. None was fitted to the measured cases.
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="images/heat-ways-dark.svg">
+  <img src="images/heat-ways-light.svg" alt="A part on a board, cut open. Its heat leaves from the top, from the sides, across the gap under it and through its leads into the copper, and from there through the board to the air.">
+</picture>
+
+**The network.** One value for the body, between the chip and the pads. The heat goes from the chip to the body, and from there three ways: through the pads, across the thin gap under the body, and from its top and sides to the air.
+
+- **Why not the usual ones.** The two-resistor model (JESD15-3) has no way from the underside to the board and none from the sides. DELPHI networks (JESD15-4) have both, but need six or more resistances that no data sheet gives. This is the star between them, with no figure a designer has to find.
+- **The body lies halfway between chip and pads, unless its metal is known.** Heat that flows from the middle of a slab to its sides leaves the slab half as warm on average as its middle. In an SO-8 solved apart in three dimensions (`tests/so8_package.py`), the underside is at 0.49 and the top at 0.41 of the chip's rise over its pads. That solve sends 10.5 % of the heat across the gap, the network 10.2 %. It repeats its paper's own figures for the package right way up on a cold plate (50 and 58 K/W, they have 48 and 57), but not upside down (100 and 106, they have 75 and 82). That difference is not explained.
+- **Metal under the chip makes the whole body warmer.** A slug has the chip's temperature almost up to its edge. With its area as a share s of the body's, and the heat flowing outwards from there as between two cylinders (Incropera and DeWitt, 3.26), the body has (1 − s) / ln(1/s) of the chip's rise over its leads on average.
+- **The top** is as warm as the chip less what the resistance from chip to top takes from the heat that leaves that way. Without that figure it is as warm as the body.
+- **The junction-to-board figure** counts everything that reaches a board of one temperature, across the gap as well, as JESD51-8 measures it. So the resistance on either side of the body is worked out from both.
+
+| What | Figure | From |
+|---|---|---|
+| Outline of the body | the largest closed outline on the fabrication layer, or else the courtyard | the footprint |
+| Height and stand-off | the middle of the range for the package's name | MS-012, MS-026, MO-153, MO-220, TO-236, TO-252, TO-261, TO-263 |
+| Solder under a lead | 0.06 mm | stencils of 0.10 to 0.15 mm ([Analog Devices](https://www.analog.com/en/resources/design-notes/smt-assembly-and-pcb-design-guidelines-for-leaded-packages.html)), of which about half is left after reflow ([EPC, AN029](https://epc-co.com/epc/documents/application-notes/AN029%20Solder%20Stencil%20Design%20Guidelines%20for%20Reliable%20Assembly%20of%20PQFN%20GaN.pdf)) |
+| Gap | stand-off, solder, and the copper's thickness where there is none under the body | geometry |
+| Air in the gap | 0.0285 W/mK, and radiation between two faces, both at 60 °C | the formula `air` uses; Stefan and Boltzmann |
+| Leads without a data sheet figure | 0.9 K·m/W over the length of the body's sides they leave by | the SO-8 solved apart: 89 K/W over 10 mm |
+| A tab without one | its solder | geometry |
+| Air on the body | Nu = 3.42 + 0.524 Ra^¼ on the root of its area, with the board as a mirror | cuboids, Culham, Yovanovich and Lee, 1995 |
+| Air the board has warmed | the board's own film for as warm as the board is, the body's for what it is warmer | superposition, Moffat and Anderson, 1990 |
+| Radiation | the top and half of the sides, as the other half of what they see is the board | view factor of a wall on a floor |
+
+A pad at least twice as large as any with another number is a tab, on which the chip sits. Pads with its number are the same piece of metal. Board under a body has no air of its own.
+
+**What this gets wrong.** The body has one temperature. A large thin package is much cooler at its edges than in its middle, so it sends more across the gap here than it does. The chip's place on a tab is not known.
+
+### Cables
+
+A cable you give to a connector takes heat off its pins, or brings some when its own current makes it warmer than the board. It is one wire at each pin, and pads with the same number are one pin.
+
+**A long fin, summed exactly.** Along a wire the heat flowing in its copper changes by what each metre sheds, less what its current makes there. For a long wire that can be summed once, whatever the film does with temperature: the heat into its end is √(2kA ∫(shed − made) dT), from the wire's temperature far away to that of its end. With an even film and no current it is √(hPkA) for each kelvin, the infinite fin of Incropera and DeWitt, table 3.4. Each end enters the equations of the board as a face with an air temperature of its own, so they stay symmetric and positive, and what goes in must still match what comes out, the cables counted.
+
+**The current** is what the pins deliver in the voltage drop. Where that is not known you can give it, and otherwise it is nothing.
+
+**There is no length to give.** A fin three times as long as √(kA / hP) can no longer be told from an endless one ([Lienhard](https://ahtt.mit.edu/wp-content/uploads/2024/04/AHTTv600.pdf), after equation 4.51). That is about 0.15 m for a wire of 0.5 mm² and 0.5 m for one of 25 mm². For a shorter one what it is plugged into counts more than its length, and nobody has that figure.
+
+| What | Figure | From |
+|---|---|---|
+| Air on the wire | Nu = (0.60 + 0.387 Ra^⅙ / 1.205)² on its outer diameter, still air even when it moves over the board | Churchill and Chu, 1975 (Lienhard 8.29, Incropera and DeWitt 9.34). [Jaffer](https://people.csail.mit.edu/jaffer/convect/plume.pdf), table 4, has it 20 % off as a root of mean squares against 63 measurements |
+| Radiation | 0.9 from insulation, 0.13 from bare copper | Lienhard, table 10.1: rubber 0.86 to 0.94, dull copper 0.12 to 0.15 |
+| Insulation | PVC, 0.16 W/mK, 0.6 mm thick at 0.5 mm² and 1.2 mm at 25 mm² | Lienhard, table A.2; EN 50525-2-31, as in the [data sheet of Kabelwerk Eupen](https://www.zajadacz.de/documents/AZ_DB_Eu_Eupen_H05V-K-H07V-K_Eca.pdf) |
+| Strands | 1.15 times as wide as a solid wire | the diameters in the same data sheet |
+| American gauges | 0.127 mm × 92^((36 − n) / 39) | ASTM B258 |
+
+**What this gets wrong.** The wire starts at the pads: the metal and the contacts of the connector are not between them, so a cable can take off less than it says here. It is taken to be straight, level and alone, and wires in a bundle shed less. Insulation of other kinds is thinner on small wires. The strands of a real cable can have 15 % more resistance than their size says.
 
 ## Exact cases
 
@@ -37,6 +129,21 @@ The impedance and loss of tracks have [their own section](#impedance-of-tracks) 
 | Through a layered stack | 3.2212 K | 3.2211 K | +0.00 % | Σ d / k |
 | 400 thermal vias | 4.682 K | 4.625 K | +1.2 % | plating and laminate side by side; the gathering around each via is itself an approximation |
 | One via in a disc of laminate | 15.19 K | 15.42 K | −1.5 % | fin, with K₀ and K₁ around it; leaves out its thin pads |
+| Part's body over a gap on a strip | 35.812 K | 35.832 K | −0.06 % | conduction along the strip, h over the gap |
+| Part's body pressed to the board, against a pad of its size | 89.277 K | 89.258 K | +0.02 % | the gap goes to nothing |
+| Strip with a 4 mm² cable at its end, at 20, 60 and 112 mm | | | +0.17, +0.05, −0.04 % | fin with a given loss at its end (Incropera, table 3.4), and the cable's equation solved step by step |
+| The same with 25 mm² | | | +0.17, +0.05, +0.07 % | the same |
+| The same with 4 mm² that carries 12 A | | | +0.16, +0.04, +0.01 % | the same |
+| Heat into these three cables | | | −0.17, −0.20, +0.11 % | the same |
+| Wire warmed by its own current: 0.5 mm², 9 A | 24.05 K | 23.98 K | +0.32 % | I²R(T) = hP(T − T₀) |
+| 2.5 mm², 24 A | 23.99 K | 23.93 K | +0.27 % | the same |
+| 25 mm², 80 A | 14.41 K | 14.37 K | +0.23 % | the same |
+| Level board, warm spots, air solved apart | | 44.6, 39.5, 26.8, 37.5 K | −0.8, −2.2, −1.8, −1.0 % | `tests/air_and_board.py`; the air was fitted to boards like these |
+| Level board, 2.54 mm track, air solved apart | 31.56 K | 31.3 K | +0.8 % | the same |
+| The same kind of board 10, 20 and 30 mm from the track | 13.3, 5.0, 2.4 K | 13.4, 5.2, 2.4 K | −1.0, −3.1, +1.1 % | the same |
+| Upright board, level tracks, air solved apart | | 27.2, 32.1, 31.2 K | +1.6, +0.2, −1.5 % | `tests/air_upright.py`, likewise |
+| The same kind of board 10, 20, 40 and 60 mm above the track | 15.4, 8.8, 4.8, 2.8 K | 17.0, 9.4, 4.6, 3.1 K | −9.4, −6.5, +3.9, −8.7 % | the same |
+| Upright board, warm all over, 0.3 m high | | 4.23 W/m²K | within 4 % | Incropera and DeWitt, example 9.3 |
 | Strip above a cooled plane, 0.2, 0.5 and 2 mm wide | | | −0.4, −1.4, −0.4 % | 2K(k)/K(k′), k = tanh(πw/4H), as for a strip line; 0.55 was fitted to this formula, so it checks the code and not the constant alone |
 
 For every resistance the true error was below the estimate. For heat it was not always: the estimate is an average over the board, and the middle of the small heater was off by 0.15 % with 0.08 % estimated.
@@ -47,14 +154,14 @@ Real boards, power and heat together. All squares and laminate slices are halved
 
 | Board | Squares | Loss | Hottest listed part | Estimate, loss and heat |
 |---|---|---|---|---|
-| StickHub, +5V | 189 000 | 22.441 mW | 110.51 °C | 0.6 %, 1.0 % |
-| | 344 000 | 22.436 mW | 109.63 °C | 0.7 %, 1.1 % |
-| | 593 000 | 22.441 mW | 109.16 °C | 0.6 %, 1.3 % |
-| RoyalBlue54L, VDD | 502 000 | 2.0055 mW | 47.63 °C | 0.7 %, 2.6 % |
-| | 627 000 | 2.0060 mW | 47.60 °C | 0.6 %, 2.6 % |
-| | 991 000 | 2.0051 mW | 47.50 °C | 0.9 %, 2.8 % |
+| StickHub, +5V | 179 000 | 22.351 mW | 113.93 °C | 0.6 %, 1.2 % |
+| | 328 000 | 22.335 mW | 113.10 °C | 0.7 %, 1.4 % |
+| | 568 000 | 22.334 mW | 112.57 °C | 0.6 %, 1.6 % |
+| RoyalBlue54L, VDD | 436 000 | 2.0053 mW | 48.05 °C | 0.7 %, 3.2 % |
+| | 594 000 | 2.0057 mW | 48.06 °C | 0.6 %, 3.2 % |
+| | 944 000 | 2.0046 mW | 47.93 °C | 0.9 %, 3.3 % |
 
-Loss moves by less than 0.05 %. A temperature rise moves by up to 1.0 % at the first halving and 0.6 % at the second, always down. The part that moves most sits on small pads, and most of it comes from the slices of laminate.
+Loss moves by less than 0.1 %. A temperature rise moves by up to 0.9 % at the first halving and 0.6 % at the second, mostly down. The part that moves most sits on small pads, and most of it comes from the slices of laminate.
 
 ## What goes in comes out
 
@@ -74,46 +181,307 @@ The grid comes down towards our value as it gets finer: 37.46, 35.74, 35.15, 34.
 
 ## Published and measured cases
 
-`cargo test --release -p ecad-sim --test published -- --ignored --nocapture`
+`cargo test --release -p ecad-sim --test measured -- --ignored --nocapture --test-threads=1`
 
-**A test board made to be measured** ([Chalmers thesis, 2025](https://odr.chalmers.se/bitstreams/feaba1a8-7ebe-425c-ac44-2707e5485e9a/download)): 35 µm copper, tracks, areas and vias, shapes read from the thesis's drawings. The copper's thickness was not measured, so for the tests at 2 and 3 A it is set from the cold resistance. The air is taken as 23 °C, because it is not stated.
+It prints the table below, and **fails when any case is further off than the table says**. After a change for the better, paste what it prints.
 
-| Net | Cold resistance | Drop when hot | Hottest rise, measured | Error |
+**The target is a rise within 10 % of what was measured, and never more than 10 % cooler. It is not met.** Of 178 measured cases, 104 are within 10 % and 136 within 20 %. 51 are more than 10 % too hot and 23 more than 10 % too cool. The measured value lies inside our likely range in 173. The seven of Semikron are with [cables of an assumed size](#where-they-come-from).
+
+**Where the source says what the board was like, it does better.** For the large board and the 208 leads of Eveloy, Chalmers, IPC-2152, Nokia, and Brooks and Adam 79 of 95 are within 10 %, for the others 25 of 83. [What stands in the way](#what-stands-in-the-way) goes through it.
+
+**Beside other programs.** Flotherm and TRM as the authors of the measurements ran them; we ran neither. `scripts/heat-diagrams.py` has their figures and where each is from, and draws ours from the table below.
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="images/heat-compared-dark.svg">
+  <img src="images/heat-compared-light.svg" alt="The error of every measured case that was also run in Flotherm or TRM, beside ours. On the large board ours is 4 to 5 % on average and Flotherm's 5 to 21 %. On the small board it is 9 against 5 %, on the SO-8 5 against 5 %, on the part with 208 leads 19 against 4 %, and on the tracks of Brooks and Adam 13 against 7 %.">
+</picture>
+
+The columns are the rise measured, ours with its likely range, and the error.
+
+| Source | Case | Measured | Here | Error |
 |---|---|---|---|---|
-| DC1 | −2.1 % | −0.3 % | 32.4 K | −8 % |
-| DC2 | +5.6 % | −3.6 % | 21.4 K | −9 % |
-| DC3 | +9.8 % | +1.0 % | 54.5 K | +2 % |
-| DC4 | +8.8 % | +1.0 % | 29.5 K | +4 % |
-| DC6 | +10.4 % | −7.2 % | 57.6 K | −7 % |
-| DC7, 2 and 3 A | +4.4 % | +0.9, +0.4 % | 8.6, 15.4 K | −2.6, −2.2 K |
-| DC9, 2 and 3 A | +3.6 % | −0.1, 0.0 % | 6.7, 9.9 K | −2.7, −1.0 K |
+| Eveloy, large board | A, 15 on, still air | 81.7 K | 76.8 ± 33.2 K | −6 % |
+| Eveloy, large board | B, 15 on, still air | 74.2 K | 73.7 ± 31.8 K | −1 % |
+| Eveloy, large board | C, 15 on, still air | 74.7 K | 73.9 ± 31.9 K | −1 % |
+| Eveloy, large board | D, 15 on, still air | 74.1 K | 73.8 ± 31.8 K | 0 % |
+| Eveloy, large board | E, 15 on, still air | 72.1 K | 72.0 ± 31.1 K | 0 % |
+| Eveloy, large board | F, 15 on, still air | 79.8 K | 73.6 ± 31.7 K | −8 % |
+| Eveloy, large board | G, 15 on, still air | 82.9 K | 75.3 ± 32.5 K | −9 % |
+| Eveloy, large board | H, 15 on, still air | 81.9 K | 75.4 ± 32.5 K | −8 % |
+| Eveloy, large board | I, 15 on, still air | 79.7 K | 75.3 ± 32.5 K | −5 % |
+| Eveloy, large board | J, 15 on, still air | 79.2 K | 75.0 ± 32.4 K | −5 % |
+| Eveloy, large board | K, 15 on, still air | 72.7 K | 64.7 ± 27.9 K | −11 % |
+| Eveloy, large board | L, 15 on, still air | 65.1 K | 61.1 ± 26.3 K | −6 % |
+| Eveloy, large board | M, 15 on, still air | 63.5 K | 61.1 ± 26.4 K | −4 % |
+| Eveloy, large board | N, 15 on, still air | 63.9 K | 61.1 ± 26.4 K | −4 % |
+| Eveloy, large board | O, 15 on, still air | 63.5 K | 59.8 ± 25.8 K | −6 % |
+| Eveloy, large board | A, 15 on, 4 m/s | 34.4 K | 33.5 ± 16.5 K | −3 % |
+| Eveloy, large board | B, 15 on, 4 m/s | 31.6 K | 34.6 ± 17.1 K | +9 % |
+| Eveloy, large board | C, 15 on, 4 m/s | 35.4 K | 37.2 ± 18.4 K | +5 % |
+| Eveloy, large board | D, 15 on, 4 m/s | 37.1 K | 39.0 ± 19.3 K | +5 % |
+| Eveloy, large board | E, 15 on, 4 m/s | 37.8 K | 40.1 ± 19.8 K | +6 % |
+| Eveloy, large board | F, 15 on, 4 m/s | 35.2 K | 33.7 ± 16.6 K | −4 % |
+| Eveloy, large board | G, 15 on, 4 m/s | 40.0 K | 39.4 ± 19.5 K | −1 % |
+| Eveloy, large board | H, 15 on, 4 m/s | 44.2 K | 42.1 ± 20.8 K | −5 % |
+| Eveloy, large board | I, 15 on, 4 m/s | 44.6 K | 44.0 ± 21.7 K | −1 % |
+| Eveloy, large board | J, 15 on, 4 m/s | 45.8 K | 46.6 ± 23.0 K | +2 % |
+| Eveloy, large board | K, 15 on, 4 m/s | 34.3 K | 33.2 ± 16.4 K | −3 % |
+| Eveloy, large board | L, 15 on, 4 m/s | 31.9 K | 34.0 ± 16.8 K | +7 % |
+| Eveloy, large board | N, 15 on, 4 m/s | 35.2 K | 38.1 ± 18.8 K | +8 % |
+| Eveloy, large board | O, 15 on, 4 m/s | 37.1 K | 39.1 ± 19.3 K | +5 % |
+| Eveloy, large board | only C of 15 on, still air | 56.9 K | 55.6 ± 24.9 K | −2 % |
+| Eveloy, large board | only F of 15 on, still air | 66.0 K | 61.0 ± 26.7 K | −8 % |
+| Eveloy, large board | only G of 15 on, still air | 62.1 K | 59.9 ± 26.7 K | −3 % |
+| Eveloy, large board | only H of 15 on, still air | 63.6 K | 60.0 ± 26.8 K | −6 % |
+| Eveloy, large board | only I of 15 on, still air | 65.0 K | 60.0 ± 26.8 K | −8 % |
+| Eveloy, large board | only J of 15 on, still air | 65.7 K | 62.1 ± 27.4 K | −6 % |
+| Eveloy, large board | only K of 15 on, still air | 66.2 K | 61.3 ± 26.8 K | −7 % |
+| Eveloy, large board | only M of 15 on, still air | 54.5 K | 55.4 ± 24.5 K | +2 % |
+| Eveloy, large board | only A of 15 on, 2 m/s | 41.4 K | 38.7 ± 18.0 K | −7 % |
+| Eveloy, large board | only F of 15 on, 2 m/s | 41.2 K | 38.3 ± 17.8 K | −7 % |
+| Eveloy, large board | only G of 15 on, 2 m/s | 42.6 K | 41.1 ± 19.0 K | −3 % |
+| Eveloy, large board | only H of 15 on, 2 m/s | 44.4 K | 42.3 ± 19.6 K | −5 % |
+| Eveloy, large board | only I of 15 on, 2 m/s | 44.3 K | 43.1 ± 20.0 K | −3 % |
+| Eveloy, large board | only J of 15 on, 2 m/s | 44.9 K | 45.2 ± 21.3 K | +1 % |
+| Eveloy, large board | only K of 15 on, 2 m/s | 41.6 K | 38.3 ± 17.8 K | −8 % |
+| Eveloy, large board | only A of 15 on, 4 m/s | 33.0 K | 32.6 ± 15.8 K | −1 % |
+| Eveloy, large board | only F of 15 on, 4 m/s | 32.9 K | 32.5 ± 15.6 K | −1 % |
+| Eveloy, large board | only G of 15 on, 4 m/s | 34.6 K | 34.4 ± 16.5 K | 0 % |
+| Eveloy, large board | only H of 15 on, 4 m/s | 36.6 K | 35.1 ± 16.9 K | −4 % |
+| Eveloy, large board | only I of 15 on, 4 m/s | 35.6 K | 35.6 ± 17.1 K | 0 % |
+| Eveloy, large board | only J of 15 on, 4 m/s | 36.1 K | 37.5 ± 18.2 K | +4 % |
+| Eveloy, large board | only K of 15 on, 4 m/s | 32.9 K | 32.4 ± 15.6 K | −1 % |
+| Eveloy, large board | only H of 7 on, 2 m/s | 43.0 K | 42.3 ± 19.5 K | −2 % |
+| Eveloy, large board | only H of 7 on, 4 m/s | 34.6 K | 35.2 ± 16.9 K | +2 % |
+| Eveloy, large board | H alone, still air | 66.0 K | 61.1 ± 26.7 K | −7 % |
+| Eveloy, large board | H alone, 2 m/s | 46.0 K | 42.5 ± 19.6 K | −8 % |
+| Eveloy, large board | H alone, 4 m/s | 38.6 K | 35.1 ± 16.8 K | −9 % |
+| Eveloy, small board | design II, still air | 63.6 K | 58.3 ± 26.1 K | −8 % |
+| Eveloy, small board | design II, 1 m/s | 50.3 K | 42.6 ± 19.9 K | −15 % |
+| Eveloy, small board | design II, 2 m/s | 41.8 K | 37.1 ± 17.6 K | −11 % |
+| Eveloy, small board | design II, 4 m/s | 31.2 K | 31.6 ± 15.3 K | +1 % |
+| Eveloy, small board | design III, still air | 57.4 K | 52.3 ± 23.4 K | −9 % |
+| Eveloy, small board | design III, 2 m/s | 37.8 K | 31.4 ± 14.9 K | −17 % |
+| Eveloy, small board | design III, 4 m/s | 27.0 K | 26.0 ± 12.6 K | −4 % |
+| Eveloy, 208 leads | 208 leads, 2 m/s | 26.4 K | 21.5 ± 9.8 K | −19 % |
+| Chalmers | DC1, 2 A | 28.6 K | 27.7 ± 8.7 K | −3 % |
+| Chalmers | DC2, 2 A | 21.4 K | 18.8 ± 5.2 K | −12 % |
+| Chalmers | DC3, 2 A | 54.5 K | 56.5 ± 17.2 K | +4 % |
+| Chalmers | DC4, 2 A | 29.5 K | 29.6 ± 8.7 K | 0 % |
+| Chalmers | DC6, 2 A | 57.6 K | 56.3 ± 18.5 K | −2 % |
+| Chalmers | DC7, 2 A | 8.60 K | 5.96 ± 1.93 K | −31 % |
+| Chalmers | DC7, 3 A | 15.4 K | 13.2 ± 4.3 K | −14 % |
+| Chalmers | DC9, 2 A | 6.70 K | 3.96 ± 1.22 K | −41 % |
+| Chalmers | DC9, 3 A | 9.90 K | 8.68 ± 2.68 K | −12 % |
+| IPC-2152 | 48 mil outside, 4 A | 14.6 K | 13.8 ± 4.7 K | −5 % |
+| IPC-2152 | 48 mil outside, 5 A | 22.7 K | 21.6 ± 7.3 K | −5 % |
+| IPC-2152 | 48 mil outside, 6 A | 33.0 K | 31.5 ± 11.1 K | −4 % |
+| IPC-2152 | 48 mil outside, 7 A | 45.0 K | 43.6 ± 15.3 K | −3 % |
+| IPC-2152 | 48 mil outside, 8.5 A | 66.8 K | 66.8 ± 24.8 K | 0 % |
+| IPC-2152 | 48 mil outside, vacuum, 3 A | 13.1 K | 10.5 ± 3.7 K | −20 % |
+| IPC-2152 | 48 mil outside, vacuum, 4 A | 21.5 K | 19.1 ± 6.7 K | −11 % |
+| IPC-2152 | 48 mil outside, vacuum, 5 A | 34.0 K | 30.6 ± 10.6 K | −10 % |
+| IPC-2152 | 48 mil outside, vacuum, 6 A | 49.2 K | 45.4 ± 15.5 K | −8 % |
+| IPC-2152 | 48 mil outside, vacuum, 7 A | 68.4 K | 64.0 ± 21.3 K | −6 % |
+| IPC-2152 | 3.7 mil inside, 0.68 A | 5.10 K | 5.97 ± 2.46 K | +17 % |
+| IPC-2152 | 3.7 mil inside, 0.93 A | 12.0 K | 11.1 ± 4.6 K | −8 % |
+| IPC-2152 | 3.7 mil inside, 1.1 A | 16.2 K | 15.5 ± 6.4 K | −4 % |
+| IPC-2152 | 3.7 mil inside, 1.26 A | 21.1 K | 20.4 ± 8.5 K | −3 % |
+| Brooks and Adam | 27 mil, track, 4.75 A | 41.0 K | 50.9 ± 17.6 K | +24 % |
+| Brooks and Adam | 27 mil, via, 4.75 A | 39.5 K | 46.7 ± 16.2 K | +18 % |
+| Brooks and Adam | 27 mil, track, 6.65 A | 89.0 K | 110.5 ± 37.6 K | +24 % |
+| Brooks and Adam | 27 mil, via, 6.65 A | 84.0 K | 100.3 ± 34.1 K | +19 % |
+| Brooks and Adam | 200 mil, track, 4.75 A | 5.50 K | 4.86 ± 1.71 K | −12 % |
+| Brooks and Adam | 200 mil, via, 4.75 A | 6.50 K | 6.16 ± 2.16 K | −5 % |
+| Brooks and Adam | 200 mil, track, 8.55 A | 15.5 K | 15.4 ± 5.4 K | −1 % |
+| Brooks and Adam | 200 mil, via, 8.55 A | 19.5 K | 19.8 ± 6.9 K | +1 % |
+| Nokia | SO-8, 1 layer, 0.5 W | 104.3 K | 91.8 ± 42.2 K | −12 % |
+| Nokia | SO-8, 1 layer, 0.5 W, 2 m/s | 80.2 K | 72.9 ± 34.0 K | −9 % |
+| Nokia | SO-8, 1 layer, 0.5 W, 5 m/s | 68.6 K | 65.5 ± 30.8 K | −5 % |
+| Nokia | SO-8, 4 layers, 0.5 W | 64.9 K | 65.6 ± 31.1 K | +1 % |
+| Nokia | SO-8, 4 layers, 0.5 W, 2 m/s | 57.2 K | 58.4 ± 27.9 K | +2 % |
+| Nokia | SO-8, 4 layers, 0.5 W, 5 m/s | 54.3 K | 55.1 ± 26.2 K | +1 % |
+| Nokia | SO-8, 8 layers, 0.5 W | 63.3 K | 61.7 ± 29.5 K | −2 % |
+| onsemi AND8222 | centre line, 3.9 mm, 1 W | 43.1 K | 41.1 ± 19.8 K | −5 % |
+| onsemi AND8222 | centre line, 10.2 mm, 1 W | 31.8 K | 33.2 ± 16.0 K | +4 % |
+| onsemi AND8222 | centre line, 23.7 mm, 1 W | 9.30 K | 6.88 ± 3.31 K | −26 % |
+| onsemi AND8222 | centre line, 34.4 mm, 1 W | 3.60 K | 2.66 ± 1.28 K | −26 % |
+| onsemi AND8222 | diagonal, 4 mm, 1 W | 40.4 K | 42.7 ± 20.6 K | +6 % |
+| onsemi AND8222 | diagonal, 17.9 mm, 1 W | 31.4 K | 29.5 ± 14.2 K | −6 % |
+| onsemi AND8222 | diagonal, 30.8 mm, 1 W | 3.70 K | 3.63 ± 1.75 K | −2 % |
+| onsemi AND8222 | diagonal, 40.8 mm, 1 W | 1.10 K | 1.59 ± 0.76 K | +44 % |
+| TI SLVAE85A | WSON, tracks only, 0.51 W | 87.0 K | 110.3 ± 56.3 K | +27 % |
+| TI SLVAE85A | WSON, planes not joined, 1.14 W | 95.0 K | 118.8 ± 57.2 K | +25 % |
+| TI SLVAE85A | WSON, one plane joined, 1.49 W | 91.0 K | 112.3 ± 50.0 K | +23 % |
+| TI SLVAE85A | WSON, copper around the part, 1.73 W | 81.0 K | 83.4 ± 36.8 K | +3 % |
+| TI SLVAE85A | WSON, copper everywhere, 1.64 W | 71.0 K | 73.2 ± 32.7 K | +3 % |
+| TI SLVAE85A | TO-252, tracks only, 1 W | 92.0 K | 85.4 ± 40.4 K | −7 % |
+| TI SLVAE85A | TO-252, planes not joined, 1.95 W | 90.0 K | 68.2 ± 33.5 K | −24 % |
+| TI SLVAE85A | TO-252, one plane joined, 3.01 W | 96.0 K | 53.6 ± 22.5 K | −44 % |
+| TI SLVAE85A | TO-252, copper around the part, 3.51 W | 94.0 K | 57.7 ± 24.2 K | −39 % |
+| TI SLVAE85A | TO-252, copper everywhere, 3.62 W | 95.0 K | 50.0 ± 21.0 K | −47 % |
+| TI SLVAE85A | SOT-23, tracks only, 0.39 W | 85.0 K | 82.1 ± 40.6 K | −3 % |
+| TI SLVAE85A | SOT-23, planes not joined, 0.49 W | 76.0 K | 68.5 ± 35.9 K | −10 % |
+| TI SLVAE85A | SOT-23, one plane joined, 0.53 W | 82.0 K | 71.0 ± 36.6 K | −13 % |
+| TI SLVAE85A | SOT-23, copper around the part, 0.69 W | 75.0 K | 79.2 ± 39.4 K | +6 % |
+| TI SLVAE85A | SOT-23, copper everywhere, 0.76 W | 79.0 K | 74.2 ± 35.2 K | −6 % |
+| TI LM1117 | SOT-223, 0.0123 sq in, 0.74 W | 100.0 K | 139.7 ± 73.3 K | +40 % |
+| TI LM1117 | TO-252, 0.0123 sq in, 0.97 W | 100.0 K | 132.0 ± 66.2 K | +32 % |
+| TI LM1117 | SOT-223, 0.066 sq in, 0.81 W | 100.0 K | 124.0 ± 64.7 K | +24 % |
+| TI LM1117 | TO-252, 0.066 sq in, 1.15 W | 100.0 K | 144.8 ± 74.1 K | +45 % |
+| TI LM1117 | SOT-223, 0.3 sq in, 1.19 W | 100.0 K | 113.5 ± 54.5 K | +14 % |
+| TI LM1117 | TO-252, 0.3 sq in, 1.67 W | 100.0 K | 109.9 ± 51.2 K | +10 % |
+| TI LM1117 | SOT-223, 0.53 sq in, 1.33 W | 100.0 K | 110.3 ± 53.9 K | +10 % |
+| TI LM1117 | TO-252, 0.53 sq in, 1.85 W | 100.0 K | 95.8 ± 43.2 K | −4 % |
+| TI LM1117 | SOT-223, 0.76 sq in, 1.45 W | 100.0 K | 112.3 ± 55.9 K | +12 % |
+| TI LM1117 | TO-252, 0.76 sq in, 1.92 W | 100.0 K | 88.4 ± 38.9 K | −12 % |
+| TI LM1117 | SOT-223, 1 sq in, 1.52 W | 100.0 K | 105.7 ± 53.0 K | +6 % |
+| TI LM1117 | TO-252, 1 sq in, 2.13 W | 100.0 K | 88.1 ± 38.4 K | −12 % |
+| Utah State | resistor on one pad, 1 A | 63.2 K | 70.0 ± 33.7 K | +11 % |
+| Utah State | resistor on one pad, 1.5 A | 122.5 K | 142.7 ± 67.4 K | +16 % |
+| Utah State | resistor on two pads, 1 A | 47.0 K | 52.1 ± 23.7 K | +11 % |
+| Utah State | resistor on two pads, 1.5 A | 93.2 K | 107.4 ± 48.3 K | +15 % |
+| Utah State | 50 mil, 4 A | 10.9 K | 12.8 ± 6.4 K | +17 % |
+| Utah State | 50 mil, 6 A | 24.7 K | 29.1 ± 14.4 K | +18 % |
+| Utah State | 50 mil, 8 A | 43.5 K | 53.8 ± 26.2 K | +24 % |
+| Utah State | 50 mil, 10 A | 69.8 K | 89.1 ± 42.5 K | +28 % |
+| Utah State | 100 mil, 6 A | 12.0 K | 12.3 ± 6.0 K | +3 % |
+| Utah State | 100 mil, 8 A | 20.1 K | 21.9 ± 10.7 K | +9 % |
+| Utah State | 100 mil, 10 A | 30.9 K | 34.7 ± 16.7 K | +12 % |
+| Utah State | 50 mil and back, 4 A | 15.2 K | 16.2 ± 8.0 K | +7 % |
+| Utah State | 50 mil and back, 6 A | 28.1 K | 37.1 ± 17.9 K | +32 % |
+| Utah State | 50 mil and back, 8 A | 49.6 K | 68.9 ± 32.2 K | +39 % |
+| Utah State | 50 mil and back, 10 A | 80.0 K | 114.6 ± 51.2 K | +43 % |
+| Utah State | 50 mil over copper, 6 A | 17.5 K | 23.5 ± 12.0 K | +34 % |
+| Utah State | 50 mil over copper, 8 A | 30.6 K | 43.1 ± 21.8 K | +41 % |
+| Utah State | 50 mil over copper, 10 A | 49.0 K | 71.1 ± 35.4 K | +45 % |
+| Utah State | 50 mil by six vias, 4 A | 12.5 K | 14.5 ± 6.9 K | +16 % |
+| Utah State | 50 mil by six vias, 6 A | 24.2 K | 33.2 ± 15.6 K | +37 % |
+| Utah State | 50 mil by six vias, 8 A | 45.8 K | 61.9 ± 28.1 K | +35 % |
+| Utah State | 50 mil by six vias, 10 A | 73.6 K | 103.5 ± 45.2 K | +41 % |
+| Semikron | 5 mm, 10 A | 8.50 K | 10.86 ± 3.48 K | +28 % |
+| Semikron | 5 mm, 20 A | 37.5 K | 44.4 ± 14.0 K | +18 % |
+| Semikron | 5 mm, 30 A | 92.5 K | 109.5 ± 33.3 K | +18 % |
+| Semikron | 10 mm, 20 A | 14.0 K | 16.1 ± 4.9 K | +15 % |
+| Semikron | 10 mm, 30 A | 34.5 K | 36.6 ± 11.0 K | +6 % |
+| Semikron | 10 mm, 40 A | 64.0 K | 67.4 ± 19.8 K | +5 % |
+| Semikron | 10 mm, 50 A | 106.5 K | 111.1 ± 31.8 K | +4 % |
+| TI SNVA036 | SOT-223, 0.0123 sq in, 1 W | 112.0 K | 186.9 ± 96.7 K | +67 % |
+| TI SNVA036 | SOT-223, 0.0123 sq in, to 150 °C | 125.0 K | 205.4 ± 105.7 K | +64 % |
+| TI SNVA036 | SOT-223, 0.066 sq in, 1 W | 87.0 K | 150.0 ± 77.9 K | +72 % |
+| TI SNVA036 | SOT-223, 0.066 sq in, to 150 °C | 125.0 K | 205.4 ± 105.1 K | +64 % |
+| TI SNVA036 | SOT-223, 0.3 sq in, 1 W | 60.0 K | 89.2 ± 41.9 K | +49 % |
+| TI SNVA036 | SOT-223, 0.3 sq in, to 150 °C | 125.0 K | 172.5 ± 79.9 K | +38 % |
+| TI SNVA036 | SOT-223, 0.53 sq in, 1 W | 50.5 K | 74.6 ± 34.1 K | +48 % |
+| TI SNVA036 | SOT-223, 0.53 sq in, to 150 °C | 125.0 K | 170.6 ± 77.1 K | +36 % |
+| TI SNVA036 | SOT-223, 0.76 sq in, 1 W | 44.0 K | 68.6 ± 30.7 K | +56 % |
+| TI SNVA036 | SOT-223, 0.76 sq in, to 150 °C | 125.0 K | 178.7 ± 79.5 K | +43 % |
+| TI SNVA036 | SOT-223, 1 sq in, 1 W | 39.0 K | 60.9 ± 26.8 K | +56 % |
+| TI SNVA036 | SOT-223, 1 sq in, to 150 °C | 125.0 K | 177.3 ± 77.7 K | +42 % |
 
-The cold errors are within the usual spread of finished copper thickness. The thesis itself calls DC6 an outlier.
+What others have computed is listed apart, since it proves less. Of these 33 cases, 24 are within 10 % and 32 within 20 %.
 
-**IPC-2152** outer tracks, through the equation [Brooks and Adam](https://mathscinotes.com/wp-content/uploads/2016/06/pcbtempr.pdf) fitted to its charts, for rises of 10, 30 and 60 K:
+| Source | Case | Theirs | Here | Error |
+|---|---|---|---|---|
+| ROHM 64AN140E | TO-252, 1 layer of 49 mm², 1 W | 132.2 K | 109.7 ± 55.1 K | −17 % |
+| ROHM 64AN140E | TO-252, 2 layers of 49 mm², 1 W | 97.2 K | 99.7 ± 48.9 K | +3 % |
+| ROHM 64AN140E | TO-252, 1 layer of 300 mm², 1 W | 62.0 K | 56.0 ± 25.7 K | −10 % |
+| ROHM 64AN140E | TO-252, 2 layers of 300 mm², 1 W | 51.0 K | 51.8 ± 23.6 K | +2 % |
+| ROHM 64AN140E | TO-252, 1 layer of 600 mm², 1 W | 46.7 K | 42.9 ± 19.0 K | −8 % |
+| ROHM 64AN140E | TO-252, 2 layers of 600 mm², 1 W | 39.9 K | 38.7 ± 17.1 K | −3 % |
+| ROHM 64AN140E | TO-252, 1 layer of 1200 mm², 1 W | 35.1 K | 34.1 ± 14.9 K | −3 % |
+| ROHM 64AN140E | TO-252, 2 layers of 1200 mm², 1 W | 31.2 K | 29.6 ± 12.8 K | −5 % |
+| ROHM 64AN140E | TO-252, 4 layers, whole planes, 1 W | 23.2 K | 18.4 ± 7.8 K | −21 % |
+| IPC-2152 charts | 20 mil, 2 oz, 2.0 A | 10.0 K | 9.9 ± 3.3 K | −1 % |
+| IPC-2152 charts | 20 mil, 2 oz, 3.5 A | 30.0 K | 30.3 ± 10.0 K | +1 % |
+| IPC-2152 charts | 20 mil, 2 oz, 4.9 A | 60.0 K | 64.4 ± 20.9 K | +7 % |
+| IPC-2152 charts | 100 mil, 2 oz, 5.1 A | 10.0 K | 9.1 ± 3.2 K | −9 % |
+| IPC-2152 charts | 100 mil, 2 oz, 8.8 A | 30.0 K | 27.1 ± 9.3 K | −10 % |
+| IPC-2152 charts | 100 mil, 2 oz, 12.4 A | 60.0 K | 55.6 ± 18.8 K | −7 % |
+| IPC-2152 charts | 200 mil, 3 oz, 9.2 A | 10.0 K | 8.3 ± 2.6 K | −17 % |
+| IPC-2152 charts | 200 mil, 3 oz, 16.0 A | 30.0 K | 24.2 ± 7.6 K | −19 % |
+| IPC-2152 charts | 200 mil, 3 oz, 22.6 A | 60.0 K | 48.8 ± 14.9 K | −19 % |
+| Adam, flow simulation | 2 mm, no plane | 20.0 K | 18.7 ± 6.4 K | −7 % |
+| Adam, flow simulation | 10 mm, no plane | 20.0 K | 19.5 ± 5.3 K | −2 % |
+| Adam, flow simulation | 2 mm, 35 µm on the back | 20.0 K | 20.4 ± 8.5 K | +2 % |
+| Adam, flow simulation | 10 mm, 35 µm on the back | 20.0 K | 22.2 ± 6.9 K | +11 % |
+| Adam, flow simulation | 2 mm, 17 µm on the back | 20.0 K | 21.1 ± 8.2 K | +5 % |
+| Adam, flow simulation | 10 mm, 17 µm on the back | 20.0 K | 21.4 ± 6.3 K | +7 % |
+| Adam, flow simulation | 2 mm, 17 µm at 0.25 mm | 20.0 K | 20.7 ± 6.7 K | +4 % |
+| Adam, flow simulation | 10 mm, 17 µm at 0.25 mm | 20.0 K | 22.7 ± 6.4 K | +13 % |
+| Adam, flow simulation | 2 mm, 35 µm at 0.25 mm | 20.0 K | 21.8 ± 7.3 K | +9 % |
+| Adam, flow simulation | 10 mm, 35 µm at 0.25 mm | 20.0 K | 22.7 ± 6.5 K | +14 % |
+| Adam, flow simulation | 2 mm, 17 µm at 0.5 mm | 20.0 K | 21.9 ± 7.8 K | +9 % |
+| Adam, flow simulation | 10 mm, 17 µm at 0.5 mm | 20.0 K | 21.8 ± 6.2 K | +9 % |
+| Adam, flow simulation | 2 mm, 35 µm at 0.5 mm | 20.0 K | 19.8 ± 7.5 K | −1 % |
+| Adam, flow simulation | 10 mm, 35 µm at 0.5 mm | 20.0 K | 22.1 ± 6.4 K | +11 % |
+| Shen, flow simulation | 144 vias, top to bottom, 1 W | 1.86 K | 1.89 ± 0.76 K | +2 % |
 
-| Track | With our usual FR-4 (0.81 and 0.29 W/mK) | With 0.5 and 0.3 W/mK |
+### Where they come from
+
+- **Eveloy**: [thesis, 2003](https://doras.dcu.ie/17432/), a diode on each chip. A PQFP of 28 mm with a copper slug, alone on a small board and up to fifteen together on a large one, in still air and in wind. Also a PQFP with 208 leads on a board of JESD51-3, in wind. Copper is the 35 and 70 µm of its drawings. The way from chip to board is solved in three dimensions (`tests/pqfp_package.py`) from the cross sections and materials it gives. On the large board every chip had come loose from its slug, by its author's own finding, and 1.48 K/W stands for that. How much copper the small board has is inferred: its text says that the printed figures were halved, the figure has them whole, and only half or less fits what the camera saw along the board. That board counts among those of which not all is known.
+- **Chalmers**: [master's thesis, 2025](https://odr.chalmers.se/bitstreams/feaba1a8-7ebe-425c-ac44-2707e5485e9a/download). 35 µm copper, seen by a thermal camera, shapes read from its drawings. The only source that measured cold resistance, so the copper is set from the mean of seven, 6 % thicker than drawn. DC1 is the mean of five equal boards, which differ by 6 K. The air is not stated and taken as 23 °C. The board lay on a table, and we have its underside free.
+- **IPC-2152**: points measured for the standard, in air and in vacuum, from [Adam, 2004](https://web.ics.purdue.edu/~gblack/Trace%20Temp%20Study.pdf), on the polyimide board of [IPC-TM-650 2.5.4.1a](https://www.ipc.org/sites/default/files/test_methods_docs/2.5.4.1a.pdf). **IPC-2152 charts**: the equation [Brooks and Adam](https://mathscinotes.com/wp-content/uploads/2016/06/pcbtempr.pdf) fitted to its charts.
+- **Utah State**: [thesis, 2022](https://engineering.usu.edu/ece/files/pdfs/student-papers/thesis/2022/ziegenfelder-paul-thesis.pdf). 2 oz copper on both sides, thermal camera. The hottest place of each picture is used, from the readings that are still inside the pictures, not the number printed beside it. Two pictures at 4 A have a screw as their hottest place and are left out. The air is 22.5 °C, which the author takes off every reading in the charts. The copper was not measured. The camera sees the top of the resistor, and so do we. The thesis does not name its package. It is taken as TO-263, whose pads and tracks fit the drawing.
+- **Brooks and Adam**: [case study](https://www.adam-research.de/pdfs/TRM_CaseStudy2.pdf), thermocouples. Air, copper (53 and 74 µm) and laminate (0.512 and 0.679 W/mK) were measured. The board's outline is not stated.
+- **onsemi**: [AND8222](https://www.onsemi.com/pub/Collateral/AND8222-D.PDF), eight thermocouples across a board with a diode on one square inch of copper. The thickness of the board is not stated and taken as 1.6 mm.
+- **TI SLVAE85A**: [three regulators on five layouts each](https://www.ti.com/lit/pdf/slvae85), heated until they shut down. The copper is drawn in full. The laminate and its thicknesses are not stated.
+- **Semikron**: [Lese and Scheuermann](https://pselectro.ru/file-storage/1604047374-2010-01-90.pdf), 2004, thermocouples on tracks of 5 and 10 mm. The top copper was measured. The cables at both ends are heavy and are not described. **We assume 25 mm²**, the smallest that IEC 60204-1, table 6 ([a free copy of the text](https://dnaop.com/html/61446_10.html)), allows for the 80 A that was the largest current they used: 84 to 88 A in air of 40 °C, where 16 mm² may carry 66 to 70 A. They are entered as a guess.
+- **Nokia**: Lohan and others, THERMINIC 1999. An SO-8 on boards of one, four and eight layers, measured by a diode on the chip. The cases in wind are from Eveloy's thesis, table 5.5, and were run once, with nothing changed for them. Its laminate, 0.81 and 0.29 W/mK, is what the authors took from others, not measured.
+- **ROHM**: [application note 64AN140E](https://fscdn.rohm.com/en/products/databook/applinote/ic/power/linear_regulator/to252_thermal_resistance_information_an-e.pdf). It says neither the power nor whether the curves were measured or simulated. Its 2 K/W from the chip to the top on four layers (page 2) stands for the way to the tab.
+- **TI LM1117**: [data sheet](https://www.ti.com/lit/ds/symlink/lm1117.pdf), table 9-2, the same board and copper as SNVA036 with SOT-223 on 1 oz and TO-252 on 2 oz, at the power that brings the chip to 125 °C.
+- **TI SNVA036**: [note](https://www.ti.com/lit/pdf/snva036), measured by a diode, on laminate of 0.29 W/mK, 0.062 inch thick. That figure is taken for the way through, as every laminate that was measured carries 0.49 or more along the board. The board was in a box of one cubic foot. The power is not stated, so each case is worked out twice: at 1 W, and at the power that brings the chip to 150 °C, as in its figure 4. The second is not another measurement and is not counted. Fine tracks lead to a connector and carry no heat to speak of, says page 9, so they are left out.
+- **Simulations by others**, for what nobody has measured in the open: Adam, 2004, table 2, with the air solved as well; and a block of 144 vias by [Shen and others, 2019](https://vbn.aau.dk/ws/files/335464153/Thermal_Modeling_and_Design_Optimization_of_PCB_Vias_and_Pads.pdf), who checked theirs by test.
+
+The film of still air, the laminate and the way of heat through a part's body were each settled before they were run on measured boards. onsemi, TI SLVAE85A and Semikron were drawn after that, and none of these was changed for them. Cables came later, because Semikron was 31 to 51 % too hot without them. Their figures are all from the sources above, and the first run is the one in the table. The inputs of Utah State, Chalmers, Brooks and Adam and TI SNVA036 were corrected from their sources, after earlier versions of this table had been seen.
+
+### What was wrong
+
+- **The air cooled too well.** The formulas for level plates were used for a warm part of a board. With the film solved together with the board, Nokia's one-layer board went from −15 to −11 %. Nokia's own camera had pointed the same way: its profile fits a weaker film than the textbook's.
+- **Brooks and Adam were run with the wrong board.** Copper, laminate and air had been guessed, and the narrow track came out 46 to 70 % too hot. With what they measured it is 18 to 24 %.
+- **Laminate.** The default was the figure of one laminate. It is now the middle of four that were measured:
+
+| Laminate | Through, W/mK | Along, W/mK |
 |---|---|---|
-| 20 mil, 2 oz | −7, −8, −3 % | +13, +16, +26 % |
-| 100 mil, 2 oz | −12, −12, −9 % | +6, +6, +11 % |
-| 200 mil, 3 oz | −17, −19, −18 % | −3, −5, −3 % |
+| Azar and Graebner, SEMI-THERM 1996 | 0.29 | 0.81 |
+| Sarvar and others, 1990 | 0.343 | 1.059 |
+| Brooks and Adam, case study | 0.512 | 0.679 |
+| IPC-2152, table A-3 | 0.30 | 0.49 |
+| Default | 0.35 | 0.75 |
 
-The answer depends on the laminate as much as on anything else. The standard's own laminate figures were not to be had for free, so we cannot say which column is the right one. **With the usual figures, wide tracks read up to 19 % cooler than the standard.**
+**What it made worse.** TI's SOT-223 comes out hotter, as weaker air makes every part hotter. So do the resistors of Utah State. The DC9 net of Chalmers at 2 A went from −37 to −41 %.
 
-**Tracks and vias with thermocouples** ([Brooks and Adam, 2019](https://www.signalintegrityjournal.com/articles/1459-vias-are-cooler-than-we-think)). The air's temperature and the board's size are not stated. We took 22 °C, and the size from a photograph.
+### What stands in the way
 
-| Track | Current | Track rise, here and measured | Via rise, here and measured |
-|---|---|---|---|
-| 27 mil | 4.75 A | 53.8, 44.0 K | 55.5, 42.5 K |
-| 27 mil | 6.65 A | 118.9, 92.0 K | 122.9, 87.0 K |
-| 200 mil | 4.75 A | 4.7, 8.5 K | 6.8, 9.5 K |
-| 200 mil | 8.55 A | 14.6, 18.5 K | 22.0, 22.5 K |
+- **A part alone on a small upright board comes out up to 17 % too cool in wind, and 8 to 9 % in still air.** It is not the air. For the temperatures we give this board, air solved in three dimensions around the part takes 6 % more heat at 1 m/s and 19 % more at 2 m/s than ours, so ours is not too strong. The heat divides between part and board as in the author's own model. What is left grows with the watts that go into the board, which points at its copper. That is the figure the source contradicts itself on.
+- **The part with 208 leads comes out 19 % too cool, and so does a full solution.** `tests/air_over_part.py` solves the air in three dimensions together with the board and the chip, and shares no code with the crate, though it has the same resistances for the part. On the same drawing it gives 20.0 K, ours is 21.5 K and 26.4 K was measured. In the test the temperature fell away from the part more slowly than either of them says. Neither half the wind nor thinner tracks account for that, and we do not know what does. The author's own Flotherm model comes within 4 % of the test, so something in it is not in the drawing we work from, or is not in ours.
+- **A tall part and the board around it: two errors that cancel.** With the part of 208 leads at 2 m/s and the same temperatures given to both, air solved in three dimensions takes 0.47 W from the part's top and sides and 0.25 W from the face of the board around it. Ours takes 0.39 W and 0.32 W. The sums are 1 % apart, but we have the part itself a sixth too weak, and leave out that it shelters the board just ahead of it and beside it. On a board where one counts more than the other, it will show.
+- **Copper is most likely thicker than its name.** The tracks of Utah State are 13 to 50 % too hot with the 70 µm that "2 oz" means. With 95 µm, which is 2 oz with the plating of the holes on top, all 18 lie between −16 and +14 %, and 13 of them within 10 %. The thesis does not say which it was, so the table keeps 70.
+- **Cables carry heat off, and nobody writes down which.** The two tracks of Semikron are 87 mm long between bolts with heavy cables. Without cables they came out 31 to 51 % too hot. With the 25 mm² we assume it is 5 to 28 %. The size matters less than that there is a cable:
 
-**This one does not agree well**: up to 41 % hot and 45 % cool. No single air temperature explains both. We also have the via 3 % hotter than the narrow track where it was measured 3 to 5 % cooler. We have not found out why.
+| Case | Measured | No cable | 16 mm² | 25 mm² | 35 mm² |
+|---|---|---|---|---|---|
+| 5 mm, 10 A | 8.50 K | 12.85 K | 11.0 K | 10.85 K | 10.8 K |
+| 5 mm, 20 A | 37.5 K | 52.1 K | 45.0 K | 44.4 K | 44.0 K |
+| 5 mm, 30 A | 92.5 K | 128.1 K | 110.9 K | 109.4 K | 108.6 K |
+| 10 mm, 20 A | 14.0 K | 20.7 K | 16.8 K | 16.2 K | 15.9 K |
+| 10 mm, 30 A | 34.5 K | 46.5 K | 38.0 K | 36.8 K | 36.1 K |
+| 10 mm, 40 A | 64.0 K | 85.0 K | 69.8 K | 67.6 K | 66.5 K |
+| 10 mm, 50 A | 106.5 K | 139.3 K | 115.0 K | 111.6 K | 109.8 K |
 
-**A block of 144 thermal vias** ([Shen and others, IEEE TPEL, 2019](https://vbn.aau.dk/ws/files/335464153/Thermal_Modeling_and_Design_Optimization_of_PCB_Vias_and_Pads.pdf)): 1.90 K/W here, 1.86 K/W there, +2 %. Theirs is a simulation that they checked by test. The number of vias is inferred from the pattern in the paper.
+All seven stay too hot, the narrow track more so. What is left is not explained. **A cable of a known size was never held against a measurement**, and the panel says so.
 
-We found no free set of measurements that varies the number of vias on one board, and no public voltage-drop example with a full board file.
+- **TI's two notes, and TI and onsemi, do not agree with each other.** The SOT-223 of SNVA036 has 27 K/W from one square inch of 2 oz copper to the air. onsemi measured 32 to 43 K/W on the same area of 1 oz, and there we are within 8 % on the pad. We cannot explain the difference.
+- **TO-252 with planes comes out 24 to 47 % too cool, all by much the same 10 to 14 K/W.** The small WSON on the same boards does not, so it is not the board or the air. That leaves the 2.8 K/W from the chip to the pad, which TI's data sheet has from a simulation.
+- **The WSON is 23 to 28 % too hot where only two vias and thin tracks take its heat**, and within 3 % with copper around it.
+- **Far from a part the board comes out too cool**: by 2 to 3 K/W at 24 and 34 mm from the diode of onsemi, where 4 to 9 K/W are left. One film for each face cools the far parts too well.
+- **Wide tracks come out cool against the charts of IPC-2152**, by 9 to 20 % at 100 and 200 mil. Our solution of the air and Adam's flow simulations side with us. The points measured for the standard itself, at 48 mil in air, are within 6 %.
+- **Small rises on the Chalmers board** are 2 to 3 K too cool. The air was not measured, and 2 to 3 K is what it may be off.
+- **Nokia's data sheet figure was not for a part on a board.** The 51.4 K/W were measured on a cold plate with paste under the body, where 69 to 70 % of the heat leaves by the underside, by the solve of its own. Soldered over air, that solve gives the package 89 K/W. **A data sheet's junction-to-board figure can be far too kind for a part with leads and no pad.**
+- **ROHM's four layers stay 20 % too cool.** The note does not say whether it was measured, nor at what power.
+
+We found no public voltage-drop example with a full board file.
+
 
 ## Speed
 
@@ -151,23 +519,28 @@ A stop took at most 36 ms on the three smaller boards, 0.25 s on Video and 2.1 s
 - What feeds and draws from each net is guessed from pin types, net names and reference letters, and every guess can be changed. Nothing is solved until you give at least one part a current or a power.
 - A coil, jumper or bead has no ground pin, so its return goes to the regulator behind it.
 - The setup is saved beside the project as `<project>.simulation.json`. KiCad's own files are never written.
-- The limits are fixed for now: 3 % of a net's voltage, there and back, and 85 °C.
+- The limits are fixed for now: 3 % of a net's voltage, there and back, and 85 °C. When 85 °C lies inside the likely range, the verdict is "Unsure".
+- Beside each temperature stands its likely range. The panel says so when the board is smaller, larger, hotter or has more layers than any that was measured, and when the air is faster or comes from a side that is not known.
+- Under Chips, each part that gives off heat takes what its data sheet says: the resistance to the board and to the top, the metal under the chip, and its height. It then shows the chip and the top as well.
+- A connector gets its cable under Heat: its size in mm² or AWG, the pins that have a wire, insulated or bare, and whether the size is a guess. Pads that only hold a part to the board, which KiCad calls MP, have none unless you name them.
 - Vias whose hole in the file cannot be real (under 0.05 mm, or wider than the via) stop the solve until you say what size to take for them.
 
 ## What you must know
 
-- The stackup, finished copper thickness and plating are taken as given. Real copper is often 10 % off, and resistance with it.
+- The stackup and the plating are taken as given. Real copper is often 10 % off, and resistance with it.
+- **Take temperatures as a guide.** The range beside each says how far it may be off, and it does not hold for every case above.
 - Copper is 1.7241 × 10⁻⁸ Ωm at 20 °C and gains 0.393 % per kelvin. Plating is 20 µm, the average for IPC-6012 class 2.
-- FR-4 conducts 0.29 W/mK through the board and 0.81 along it (Azar and Graebner, 1996). Other grades differ a lot, and temperature with them.
-- The board hangs in open air with both faces free. Each face has one air film for its mean temperature, so a single hot spot on a cool board can read hot.
-- Surface pads are soldered over their whole area. A part's heat enters evenly over its pads.
-- The estimated error covers the mesh alone. Laminate slices can add about 2 % to the rise of a part on small pads.
+- FR-4 conducts 0.35 W/mK through the board and 0.75 along it, the middle of [four that were measured](#what-was-wrong). They reach from 0.29 to 0.51 through and 0.49 to 1.06 along, and temperature follows.
+- **The thickness of outer copper matters most.** "2 oz" can mean 70 µm finished, or 70 µm with the plating of the holes on top, so [say which](#outer-copper). A third more copper makes a third less heat.
+- The board is in open air with both faces free. On a table it gets warmer. Each face has one film, for all its warm parts together, so two hot places far apart share it. The air over them does not.
+- Surface pads are soldered over their whole area. A part's heat enters evenly over its pads. It also leaves through its body, whose height and stand-off come from the name of its package, or else are taken as 1 mm and 0.1 mm. A part with holes for its leads and a name we do not know has no body until you give its height.
+- The estimated error covers the mesh alone. The likely range covers the board and the air as well. Laminate slices can add about 2 % to the rise of a part on small pads.
 
 ## What is missing
 
 - Steady current only: no switching, ripple, start-up or short overloads.
 - Etching, which makes tracks narrower at the top, copper roughness and solder mask are left out.
-- Enclosures, heatsinks, cables and parts that block the air are left out. A part sheds heat from its top only with a junction-to-case figure.
+- Enclosures, heatsinks and parts that block the air are left out. So are cables, unless you give a connector its own, and then short cables, bundles and the metal of the connector are. Tall parts stir the air behind them but do not shade their neighbours.
 - Filled and capped vias are treated as plain ones.
 - Heat meshes stop at about 3 million squares and laminate squares at 0.1 mm, so the estimate for a large board can stay at 2 to 6 %.
 

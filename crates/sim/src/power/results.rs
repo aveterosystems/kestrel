@@ -5,6 +5,7 @@ use rayon::prelude::*;
 
 use super::building::Splits;
 use super::network::{Network, Sheeted, Warmth};
+use super::pin_currents::PinCurrent;
 use super::worst::worst;
 use super::{FINEST, HoleResult, LayerLoss, LoadResult, NOTHING, Power, SourceResult};
 use crate::map::Map;
@@ -20,6 +21,7 @@ pub(crate) struct Solved {
     /// Squares to split for a better answer.
     pub split: Splits,
     pub heat: Vec<Lost>,
+    pub pins: Vec<PinCurrent>,
 }
 
 struct SheetResult {
@@ -76,7 +78,12 @@ impl Network {
             power.maps.push(r.map);
         }
         power.worst = worst(board, &power);
-        Solved { power, split, heat }
+        Solved {
+            power,
+            split,
+            heat,
+            pins: self.pin_currents(x, amps),
+        }
     }
 
     fn sheet_result(&self, s: &Sheeted, rest: &[f64], x: &[f64], warm: &Warmth) -> SheetResult {

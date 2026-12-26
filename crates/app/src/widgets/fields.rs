@@ -36,10 +36,11 @@ pub(crate) fn field(state: &Entity<InputState>, theme: &Theme, window: &Window, 
         .child(Input::new(state))
 }
 
-/// The same in a row of the panel: plain words, and a box only when it is pointed at or typed in.
+/// The same in a row of the panel: plain words, and a box only when it is pointed at or typed in. It has words for when
+/// it is empty, and a unit that stands after a figure.
 pub(crate) fn row_field(
     state: &Entity<InputState>,
-    placeholder: &'static str,
+    (placeholder, unit): (&'static str, &'static str),
     theme: &Theme,
     window: &Window,
     cx: &App,
@@ -47,6 +48,9 @@ pub(crate) fn row_field(
     let input = state.read(cx);
     let focused = gpui::Focusable::focus_handle(input, cx).is_focused(window);
     let words = input.value();
+    let grey = |words: &'static str| div().flex_none().text_color(theme.ink3).child(words);
+    let at_end = (!unit.is_empty()).then(|| grey(unit));
+    let unit = (!unit.is_empty() && !words.is_empty()).then(|| grey(unit));
     let shown = if words.is_empty() {
         div().text_color(theme.ink3).child(placeholder)
     } else {
@@ -60,7 +64,9 @@ pub(crate) fn row_field(
         .px(px(INSET - 1.))
         .flex()
         .items_center()
-        .child(shown);
+        .gap(px(4.))
+        .child(shown)
+        .children(unit);
     row_look(div(), focused, theme)
         .child(
             div()
@@ -69,7 +75,14 @@ pub(crate) fn row_field(
                 .when(!focused, |s| s.opacity(0.))
                 .child(Input::new(state)),
         )
+        .children(at_end.filter(|_| focused))
         .when(!focused, |s| s.child(shown))
+}
+
+/// Why what was typed in a row cannot be done, for beneath its box.
+pub(crate) fn refusal(why: Option<&str>, theme: &Theme) -> Option<Div> {
+    let words = div().px(px(INSET - 1.)).my(px(4.)).text_color(theme.err);
+    why.map(|why| words.child(why.to_owned()))
 }
 
 /// A button in a row of the panel, plain until it is pointed at.

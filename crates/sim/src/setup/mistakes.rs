@@ -1,6 +1,6 @@
 //! What makes no sense in a setup, in words that say what to change.
 
-use super::{Air, Copper, Demand, Laminate, Load, Neck, PartHeat, Setup, Supply};
+use super::{Air, Cable, Copper, Demand, Laminate, Load, Neck, PartHeat, Setup, Supply};
 
 /// Everything found wrong so far.
 #[derive(Default)]
@@ -13,6 +13,7 @@ impl Setup {
         self.sources.iter().for_each(|s| found.in_source(s));
         self.loads.iter().for_each(|l| found.in_load(l));
         self.parts.iter().for_each(|p| found.in_part(p));
+        self.cables.iter().for_each(|c| found.in_cable(c));
         self.necks.iter().for_each(|n| found.in_neck(n));
         found.in_air(&self.air);
         found.in_copper(&self.copper);
@@ -67,15 +68,34 @@ impl Mistakes {
             p.junction_to_case.is_none() || p.junction_to_board.is_some(),
             format!("Part {n} has a junction-to-case figure but no junction-to-board one. Give both, or neither."),
         );
-        for v in [p.junction_to_board, p.junction_to_case, p.case_mm2]
-            .into_iter()
-            .flatten()
+        for v in [
+            p.junction_to_board,
+            p.junction_to_case,
+            p.case_mm2,
+            p.metal_mm2,
+            p.height_mm,
+        ]
+        .into_iter()
+        .flatten()
         {
             self.need(
                 above_zero(v),
                 format!("Part {n} has a thermal figure that is not above zero."),
             );
         }
+        self.need(
+            p.stand_off_mm.is_none_or(zero_up),
+            format!("Part {n} needs a stand-off of zero or more."),
+        );
+    }
+
+    fn in_cable(&mut self, c: &Cable) {
+        let n = &c.part;
+        self.need(above_zero(c.mm2), format!("The cable at {n} needs a size above zero."));
+        self.need(
+            c.amps.is_none_or(zero_up),
+            format!("The cable at {n} needs a current of zero or more."),
+        );
     }
 
     fn in_neck(&mut self, n: &Neck) {

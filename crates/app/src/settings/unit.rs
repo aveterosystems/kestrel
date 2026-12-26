@@ -3,7 +3,7 @@
 use serde::{Deserialize, Serialize};
 
 /// The unit lengths are shown in.
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash, Serialize, Deserialize)]
 #[serde(rename_all = "lowercase")]
 pub(crate) enum Unit {
     #[default]
@@ -26,6 +26,17 @@ impl Unit {
         match text.strip_prefix('-') {
             Some(zero) if zero.chars().all(|c| matches!(c, '0' | '.')) => zero.to_owned(),
             _ => text,
+        }
+    }
+
+    /// The same to a thousandth of a millimetre or a tenth of a mil, without the noughts that say nothing.
+    pub(crate) fn short(self, nm: f64) -> String {
+        let text = self.show(nm, 3);
+        let short = text.trim_end_matches('0');
+        if short.ends_with('.') {
+            format!("{short}0")
+        } else {
+            short.to_owned()
         }
     }
 

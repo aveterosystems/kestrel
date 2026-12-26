@@ -21,6 +21,8 @@ pub(super) struct Contact {
     /// Places in [`Stack::copper`].
     pub layers: Vec<usize>,
     pub net: NetId,
+    /// The part and the number of the pad.
+    pub pin: Option<(String, String)>,
     /// Whether it is soldered into a plated hole, and which, once the holes are known.
     pub through: bool,
     pub hole: Option<usize>,
@@ -54,6 +56,7 @@ fn probe(board: &Board, stack: &Stack, net: &str, layer: &str, at: Point, diamet
         outlines: vec![copper::circle(at, diameter.max(1) as f64 / 2.0)],
         layers: vec![layer],
         net,
+        pin: None,
         through: false,
         hole: None,
     })
@@ -121,6 +124,7 @@ fn pad_contact(fp: &Footprint, p: &Pad, stack: &Stack) -> Option<Contact> {
         outlines: copper::join(&outlines, FillRule::default()),
         layers,
         net: p.net,
+        pin: Some((fp.reference().to_owned(), p.number.to_string())),
         through: p.kind == PadKind::Through,
         hole: None,
     })

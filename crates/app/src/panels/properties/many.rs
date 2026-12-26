@@ -11,7 +11,6 @@ use crate::{
     design::names::length,
     editing::boxes::Figure,
     panels::{properties::SOME, section::list_line},
-    widgets::rows::{pairs_two, row},
     widgets::{icon, icons, press, tip, wash},
     workspace::{Selection, Workspace, drawn},
 };
@@ -92,13 +91,15 @@ impl Workspace {
         if !parts.is_empty() {
             out.push(self.selected_part_groups(&parts, window, cx));
         }
-        if kinds.tracks + kinds.drawings + kinds.areas + kinds.texts > 0 {
+        // The texts of a part stay on their layers, so there is nothing to say or change for them alone.
+        let has_layers = things.iter().any(|i| !matches!(i, Item::Property(..)));
+        if has_layers && kinds.tracks + kinds.drawings + kinds.areas + kinds.texts > 0 {
             out.push(self.lines_together(&things, &kinds, window, cx));
         }
         out.extend(self.lettering_section(window, cx));
         if kinds.vias > 0 {
-            let boxes = self.figure_boxes(&[Figure::ViaSize, Figure::ViaHole], window, cx);
-            out.push(self.section("Vias", self.unit().name(), vec![boxes.into_any_element()], window, cx));
+            let rows = [Figure::ViaSize, Figure::ViaHole].map(|figure| self.figure_row(figure, window, cx));
+            out.push(self.section("Vias", kinds.vias.to_string(), rows.into(), window, cx));
             out.extend(self.via_cover(window, cx));
             out.extend(self.via_back_drills(window, cx));
         }
@@ -177,6 +178,9 @@ impl Workspace {
                 press(id, name, &theme)
                     .when(!ready, |s| s.aria_description("Not available"))
                     .size(px(30.))
+                    // All of them stay in sight in a narrow panel.
+                    .flex_shrink(1.)
+                    .min_w_0()
                     .justify_center()
                     .rounded(px(9.))
                     .text_color(theme.ink2)
@@ -229,7 +233,6 @@ impl Workspace {
         window: &mut Window,
         cx: &mut Context<Self>,
     ) -> AnyElement {
-        let theme = self.theme.clone();
         let unit = self.unit();
         let design = self.design.clone();
         let tracks = things.iter().filter_map(|i| match i {
@@ -237,17 +240,19 @@ impl Workspace {
             _ => None,
         });
         let long: f64 = tracks.map(length).sum();
-        let mut body = vec![if kinds.tracks + kinds.drawings > 0 {
-            self.width_and_layer(kinds.tracks > 0, window, cx)
-        } else {
-            self.layer_box(false, cx).into_any_element()
-        }];
-        if kinds.tracks > 0 {
-            body.push(pairs_two(&theme, vec![row("Length", unit.show(long, 2))]));
+        let mut body = vec![];
+        if kinds.tracks + kinds.drawings > 0 {
+            body.push(self.figure_row(Figure::Width, window, cx));
         }
+        body.push(self.layer_row(kinds.tracks > 0, cx));
         body.extend(self.fill_tick(cx));
         let title = if kinds.all_copper() { "Tracks" } else { "Drawn as" };
-        self.section(title, unit.name(), body, window, cx)
+        let note = if kinds.tracks > 0 {
+            format!("{} long", unit.full(long, 2))
+        } else {
+            String::new()
+        };
+        self.section(title, note, body, window, cx)
     }
 
     /// The nets of what is selected, with how much is on each.

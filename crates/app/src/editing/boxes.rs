@@ -4,7 +4,7 @@
 //! one step. What cannot be read or done is said under the box, and changes nothing.
 
 use ecad_edit::{AreaSetting, Command, Item, Setting, TextSetting, is_plated_hole};
-use ecad_model::{Board, Point, Zone};
+use ecad_model::{Board, Nm, Point, Zone};
 use gpui::{Context, Div, ParentElement, Styled, Window, div, px};
 
 use super::{
@@ -69,7 +69,7 @@ pub(crate) enum Figure {
 pub(crate) type Boxes = TypedBoxes<Figure>;
 
 impl Figure {
-    pub(super) fn name(self) -> &'static str {
+    pub(crate) fn name(self) -> &'static str {
         match self {
             Self::X => "X",
             Self::Y => "Y",
@@ -77,10 +77,10 @@ impl Figure {
             Self::Width => "Width",
             Self::ViaSize => "Diameter",
             Self::ViaHole => "Hole",
-            Self::BackDrillTop | Self::BackDrillBottom => "Width",
+            Self::BackDrillTop | Self::BackDrillBottom => "Drill width",
             Self::Clearance => "Clearance",
-            Self::SmallestWidth => "Smallest width",
-            Self::SpokeGap => "Gap round pads",
+            Self::SmallestWidth => "Least width",
+            Self::SpokeGap => "Spoke gap",
             Self::SpokeWidth => "Spoke width",
             Self::Priority => "Priority",
             Self::TextHeight => "Height",
@@ -163,32 +163,57 @@ impl Figure {
             Self::Priority | Self::Rows | Self::Columns | Self::Count | Self::DxfScale => format!("{value}"),
             Self::TeardropLength | Self::TeardropWidth => format!("{}", (value * 1000.).round() / 10.),
             Self::Angle | Self::Step => format!("{}", (value * 100.).round() / 100.),
-            _ => unit.show(value, 3),
+            Self::X | Self::Y => unit.show(value, 3),
+            _ => unit.short(value),
         }
     }
 
+    /// Whether it is a length, which has a unit.
+    pub(super) fn is_length(self) -> bool {
+        !matches!(
+            self,
+            Self::Angle
+                | Self::Step
+                | Self::Priority
+                | Self::Rows
+                | Self::Columns
+                | Self::Count
+                | Self::DxfScale
+                | Self::TeardropLength
+                | Self::TeardropWidth
+        )
+    }
+
     fn read(self, typed: &str, unit: Unit) -> Result<Setting, &'static str> {
-        let length = || amount::length(typed, unit);
-        Ok(match self {
-            Self::X => Setting::X(length()?),
-            Self::Y => Setting::Y(length()?),
-            Self::Angle => Setting::Angle(amount::angle(typed)?),
-            Self::Width => Setting::Width(length()?),
-            Self::ViaSize => Setting::ViaSize(length()?),
-            Self::ViaHole => Setting::ViaDrill(length()?),
-            Self::BackDrillTop => Setting::BackDrillWidth(0, length()?),
-            Self::BackDrillBottom => Setting::BackDrillWidth(1, length()?),
-            Self::Clearance => Setting::Area(AreaSetting::Clearance(length()?)),
-            Self::SmallestWidth => Setting::Area(AreaSetting::SmallestWidth(length()?)),
-            Self::SpokeGap => Setting::Area(AreaSetting::SpokeGap(length()?)),
-            Self::SpokeWidth => Setting::Area(AreaSetting::SpokeWidth(length()?)),
+        match self {
+            Self::Angle => Ok(Setting::Angle(amount::angle(typed)?)),
             Self::Priority => {
                 let number = typed.parse().map_err(|_| "A priority is a whole number from 0.")?;
-                Setting::Area(AreaSetting::Priority(number))
+                Ok(Setting::Area(AreaSetting::Priority(number)))
             }
-            Self::TextHeight => Setting::Text(TextSetting::Height(length()?)),
-            Self::TextThickness => Setting::Text(TextSetting::Thickness(length()?)),
-            _ => return Err("That is chosen for the tool, not for what is selected."),
+            _ => self
+                .of_length(amount::length(typed, unit)?)
+                .ok_or("That is chosen for the tool, not for what is selected."),
+        }
+    }
+
+    /// The change that gives the selection this length. `None` for what is no length of it.
+    pub(super) fn of_length(self, length: Nm) -> Option<Setting> {
+        Some(match self {
+            Self::X => Setting::X(length),
+            Self::Y => Setting::Y(length),
+            Self::Width => Setting::Width(length),
+            Self::ViaSize => Setting::ViaSize(length),
+            Self::ViaHole => Setting::ViaDrill(length),
+            Self::BackDrillTop => Setting::BackDrillWidth(0, length),
+            Self::BackDrillBottom => Setting::BackDrillWidth(1, length),
+            Self::Clearance => Setting::Area(AreaSetting::Clearance(length)),
+            Self::SmallestWidth => Setting::Area(AreaSetting::SmallestWidth(length)),
+            Self::SpokeGap => Setting::Area(AreaSetting::SpokeGap(length)),
+            Self::SpokeWidth => Setting::Area(AreaSetting::SpokeWidth(length)),
+            Self::TextHeight => Setting::Text(TextSetting::Height(length)),
+            Self::TextThickness => Setting::Text(TextSetting::Thickness(length)),
+            _ => return None,
         })
     }
 }
@@ -196,7 +221,9 @@ impl Figure {
 impl Workspace {
     /// Boxes side by side, each under its name.
     pub(crate) fn figure_boxes(&mut self, figures: &[Figure], window: &mut Window, cx: &mut Context<Self>) -> Div {
-        let boxes: Vec<Div> = figures.iter().map(|&f| self.figure_box(f, window, cx)).collect();
+        // Three of them stand beside each other, with room for a place such as -110.490.
+        let mut narrow = |&f| self.figure_box(f, false, window, cx).px(px(6.));
+        let boxes: Vec<Div> = figures.iter().map(&mut narrow).collect();
         let theme = &self.theme;
         let wrong = figures.iter().find_map(|f| self.editing.boxes.wrong(f));
         div()
@@ -217,9 +244,22 @@ impl Workspace {
         self.editing.boxes.focus(&figure, window, cx);
     }
 
-    /// The box for one figure of the selection.
-    fn figure_box(&mut self, figure: Figure, window: &mut Window, cx: &mut Context<Self>) -> Div {
+    /// The box for one figure of the selection, framed or for a row of the panel.
+    pub(super) fn figure_box(
+        &mut self,
+        figure: Figure,
+        in_row: bool,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) -> Div {
         let value = self.figure_of_selection(figure);
+        let placeholder = match (figure, value) {
+            (Figure::BendHeight | Figure::BendSpacing, _) => "Auto",
+            (figure, _) if figure.is_for_laying() => "By rules",
+            (_, Some(Some(_))) => "",
+            (_, None) => "Not set",
+            _ => "Mixed",
+        };
         let shown = value.flatten().map_or(String::new(), |v| figure.show(v, self.unit()));
         let about = (self.editing.revision, self.selection.clone());
         let entered = move |this: &mut Self, leaving, window: &mut Window, cx: &mut Context<Self>| {
@@ -227,21 +267,18 @@ impl Workspace {
         };
         let make = |window: &mut Window, cx: &mut Context<Self>| new_box(figure.name().into(), entered, window, cx);
         let theme = self.theme.clone();
-        let empty = match figure {
-            Figure::BendHeight | Figure::BendSpacing => "Auto",
-            _ if figure.is_for_laying() => "By rules",
-            _ => "Mixed",
-        };
-        self.editing
-            .boxes
-            .show(&figure, (shown, empty, about), make, &theme, window, cx)
-            // Three of them stand beside each other, with room for a place such as -110.490.
-            .px(px(6.))
+        let unit = if figure.is_length() { self.unit().name() } else { "" };
+        let boxes = &mut self.editing.boxes;
+        if in_row {
+            let what = (shown, (placeholder, unit), about);
+            return boxes.show_in_row(&figure, what, make, &theme, window, cx);
+        }
+        boxes.show(&figure, (shown, placeholder, about), make, &theme, window, cx)
     }
 
     /// What a figure is of all that is selected and has it. `Some(None)` when they differ. What is carried is where it
     /// is now.
-    fn figure_of_selection(&self, figure: Figure) -> Option<Option<f64>> {
+    pub(super) fn figure_of_selection(&self, figure: Figure) -> Option<Option<f64>> {
         if figure.is_choice() {
             return Some(self.choice_figure(figure));
         }

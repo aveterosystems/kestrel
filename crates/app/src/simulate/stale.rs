@@ -31,7 +31,7 @@ impl Workspace {
         if !now.rails.iter().any(|r| Some(r.net) == simulation.net) {
             simulation.net = now.net;
         }
-        (simulation.rails, simulation.warm) = (now.rails, now.warm);
+        (simulation.rails, simulation.warm, simulation.cabled) = (now.rails, now.warm, now.cabled);
         simulation.lines.all = None;
         simulation.fields.clear();
     }

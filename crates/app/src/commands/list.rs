@@ -79,6 +79,7 @@ pub(crate) const COMMANDS: &[Command] = &[
     cmd("rotateback", "Rotate the other way", "Shift+Space"),
     cmd("lock", "Lock or unlock", "").board(),
     cmd("copper", "Select connected copper", "Ctrl+H").board(),
+    cmd("wholenet", "Select the whole net", ""),
     cmd("similar", "Select similar objects", "Shift+F"),
     cmd("all", "Select everything the filter allows", "Ctrl+A"),
     cmd("onlayer", "Select everything on this layer", "S Y").board(),

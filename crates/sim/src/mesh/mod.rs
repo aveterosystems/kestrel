@@ -95,6 +95,20 @@ impl Sheet {
         (0..self.nodes()).map(one).collect()
     }
 
+    /// Where each free value lies.
+    pub(crate) fn places(&self) -> Vec<Xy> {
+        let mut places = vec![[0.0; 2]; self.free];
+        for c in &self.cells {
+            let square = self.square(c);
+            for (k, &n) in c.nodes.iter().enumerate() {
+                if let [(i, _)] = self.ties(n) {
+                    places[*i as usize] = square.corner(k);
+                }
+            }
+        }
+        places
+    }
+
     pub(crate) fn square(&self, cell: &Cell) -> Square {
         self.square_of(cell.key)
     }

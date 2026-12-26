@@ -54,6 +54,17 @@ impl Workspace {
         None
     }
 
+    /// The same for what only shows figures of it. Right after an edit it is still the board from before, which is soon
+    /// put right, so that nothing goes and comes back with every figure that is typed.
+    pub(crate) fn latest_world(&mut self, cx: &mut Context<Self>) -> Option<Arc<World>> {
+        // It is asked for with every picture, so what has failed once is not tried again until the next edit.
+        if self.routing.fault == Some(self.editing.revision) {
+            return None;
+        }
+        let now = self.ready_world(cx);
+        now.or_else(|| self.routing.world.as_ref().map(|(_, world)| world.clone()))
+    }
+
     fn make_world(&mut self, cx: &mut Context<Self>) {
         let Ok(settings) = self.design.demands.board.clone() else {
             return;
@@ -73,6 +84,7 @@ impl Workspace {
                 this.routing.making = None;
                 let Ok(world) = made else {
                     this.routing.wish = None;
+                    this.routing.fault = Some(revision);
                     return this.flash(
                         "There is a fault in this program. Nothing can be routed on this board.",
                         cx,
@@ -80,6 +92,7 @@ impl Workspace {
                 };
                 let old = this.routing.world.replace((revision, world));
                 cx.background_spawn(async move { drop(old) }).detach();
+                cx.notify();
                 this.world_is_ready(cx);
             });
         }));

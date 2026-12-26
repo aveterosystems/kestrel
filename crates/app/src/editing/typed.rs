@@ -3,7 +3,7 @@
 
 use std::{collections::BTreeMap, time::Instant};
 
-use gpui::{AppContext, Context, Div, Entity, Focusable, Role, SharedString, Styled, Window, prelude::*, px};
+use gpui::{App, AppContext, Context, Div, Entity, Focusable, Role, SharedString, Styled, Window, prelude::*, px};
 use gpui_base::input::{InputAccessibility, InputEvent, InputState};
 
 use crate::{
@@ -55,19 +55,19 @@ impl<K: Ord + Clone + 'static> TypedBoxes<K> {
         shaking(field(&state, theme, window, cx), shaken, theme)
     }
 
-    /// The same for a row of the panel, where it reads as plain words until it is used.
+    /// The same for a row of the panel, where it reads as plain words until it is used. Between what it should show and
+    /// what that is about stand what it says when it is empty, and the unit after a figure.
     pub(crate) fn show_in_row(
         &mut self,
         key: &K,
-        what: (String, &'static str, About),
+        (shown, hints, about): (String, (&'static str, &'static str), About),
         make: impl FnOnce(&mut Window, &mut Context<Workspace>) -> Entity<InputState>,
         theme: &Theme,
         window: &mut Window,
         cx: &mut Context<Workspace>,
     ) -> Div {
-        let placeholder = what.1;
-        let (state, shaken) = self.keep_up(key, what, make, window, cx);
-        shaking(row_field(&state, placeholder, theme, window, cx), shaken, theme)
+        let (state, shaken) = self.keep_up(key, (shown, hints.0, about), make, window, cx);
+        shaking(row_field(&state, hints, theme, window, cx), shaken, theme)
     }
 
     /// Brings a box up to date, and says how far it is through shaking when what is in it was refused.
@@ -126,6 +126,11 @@ impl<K: Ord + Clone + 'static> TypedBoxes<K> {
                 })
             });
         }
+    }
+
+    /// What is in a box now, entered or not.
+    pub(super) fn words(&self, key: &K, cx: &App) -> Option<String> {
+        Some(self.0.get(key)?.state.read(cx).value().trim().to_owned())
     }
 
     /// What has been typed, what was shown before that, and what about.

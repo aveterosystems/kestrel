@@ -50,7 +50,11 @@ impl Workspace {
             Fault::Low => with("Lowest,"),
             Fault::Apart => with("Pair apart,"),
         };
-        let name = format!("{}  {what}{}", i + 1, self.near_part(place.at()));
+        let name = format!(
+            "{}  {what}{}",
+            i + 1,
+            self.near_part(place.at(), Some(place.piece.layer))
+        );
         let length = self.unit().full(place.length, 1);
         list_line(("place", i), name, length, false, self.row_height(), &self.theme)
             .child(div().relative().flex_none().text_color(self.theme.link).child("Go to"))

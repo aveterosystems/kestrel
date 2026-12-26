@@ -13,7 +13,8 @@
 //!   old copper; `leaving`: asking before changes are lost; `recovery`: a copy for when the program stops before that;
 //!   `copying`: the whole project under another name
 //! - `amount`: reading lengths and angles with units and sums; `boxes`: the boxes they are typed in; `typed`: how any
-//!   box shows what the design says, and keeps what is typed; `choice_figures`: boxes for what a tool makes next
+//!   box shows what the design says, and keeps what is typed; `choice_figures`: boxes for what a tool makes next;
+//!   `figure_rows`: the same boxes as rows of the panel
 //! - `arrays`: pasting what was copied as a grid or round a circle
 
 pub(crate) mod amount;
@@ -27,6 +28,7 @@ mod choice_figures;
 mod commands;
 mod copying;
 mod documents;
+mod figure_rows;
 mod groups;
 mod leaving;
 pub(crate) mod places;

@@ -34,8 +34,7 @@ impl Workspace {
             body.push(self.beside(&[Figure::NextWidth], list, window, cx));
         }
         let pick = |this: &mut Self, layer: LayerId, cx: &mut Context<Self>| this.go_to_layer(layer, cx);
-        let layer = self.layer_chooser("laylayer", Some(self.layer_to_lay_on()), true, cx, pick);
-        body.push(layer.mt(px(6.)).into_any_element());
+        body.push(self.layer_chooser("laylayer", Some(self.layer_to_lay_on()), true, cx, pick));
         body.extend(figures);
         let title = match (is_pair, under_way) {
             (true, false) => "Pair",
