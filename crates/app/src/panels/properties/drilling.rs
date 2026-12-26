@@ -14,7 +14,7 @@ use crate::{
     workspace::Workspace,
 };
 
-const SIDES: [&str; 2] = ["From top", "From bottom"];
+const SIDES: [&str; 2] = ["Drill back from top", "Drill back from bottom"];
 const WIDTHS: [Figure; 2] = [Figure::BackDrillTop, Figure::BackDrillBottom];
 
 /// How much wider than its hole a new back drill is, as makers usually ask for.

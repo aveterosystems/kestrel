@@ -17,7 +17,7 @@ use crate::{
 };
 
 /// How large the picture is, which is as high as the two lines beside it.
-const PICTURE: f32 = 30.;
+const PICTURE: f32 = 28.;
 
 impl Workspace {
     /// The row for symbols, to choose another one.
@@ -34,7 +34,7 @@ impl Workspace {
             .and_then(|id| self.picture_called(id, cx));
         let theme = self.theme.clone();
         let (name, about) = match id.as_deref() {
-            None => ("Different ones".to_owned(), String::new()),
+            None => ("Mixed".to_owned(), String::new()),
             Some("") => ("None yet".to_owned(), String::new()),
             Some(id) => in_words(id),
         };
@@ -45,6 +45,7 @@ impl Workspace {
         let button = row_button("footprint", "Footprint", &theme)
             .debug_selector(|| "box Footprint".into())
             .py(px(if is_known { 4. } else { 0. }))
+            .pr(px(1.))
             .children(shown.map(|picture| picture.size(px(PICTURE))))
             .child(texts(name, about, &theme).when(!is_known, |s| s.text_color(theme.ink3)))
             .child(row_caret(&theme).bottom(px(if is_known { 5. } else { 6. })))
@@ -72,7 +73,8 @@ impl Workspace {
             .flex()
             .items_center()
             .gap(px(6.))
-            .px(px(7.))
+            .pl(px(7.))
+            .pr(px(1.))
             .py(px(4.))
             .child(self.part_picture(footprint.clone()).size(px(PICTURE)))
             .child(texts(name, about, theme))
@@ -98,18 +100,17 @@ impl Workspace {
 fn in_words(id: &str) -> (String, String) {
     let (name, long) = package(id);
     let library = id.split_once(':').map_or("In no library", |(library, _)| library);
-    (
-        long.map_or(name.clone(), |long| format!("{name}, {long}")),
-        library.to_owned(),
-    )
+    // A figure stays on one line with its unit.
+    let name = long.map_or(name.clone(), |long| format!("{name}, {long}"));
+    (name.replace(" mm", "\u{a0}mm"), library.to_owned())
 }
 
 fn texts(name: String, about: String, theme: &crate::theme::Theme) -> Div {
     let has_more = !about.is_empty();
-    // A pitch at the end is worth a second line.
+    // A pitch at the end is worth another line, and more where the panel is narrow.
     let name = div()
         .whitespace_normal()
-        .line_clamp(2)
+        .line_clamp(4)
         .line_height(px(16.))
         .when(has_more, |s| s.font_weight(FontWeight::MEDIUM))
         .child(name);

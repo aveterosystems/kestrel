@@ -28,7 +28,7 @@ pub(crate) fn chip(
         .role(Role::CheckBox)
         .aria_toggled(on.map_or(Toggled::Mixed, Toggled::from))
         .flex_auto()
-        .min_w_0()
+        .max_w(px(110.))
         .h(px(29.))
         .px(px(4.))
         .gap(px(3.))
@@ -45,5 +45,5 @@ pub(crate) fn chip(
         .when(on == Some(true), |s| {
             s.child(div().text_color(theme.ok).child(icon(icons::TICK).size(px(14.))))
         })
-        .child(div().relative().min_w_0().truncate().child(name))
+        .child(div().relative().whitespace_nowrap().child(name))
 }

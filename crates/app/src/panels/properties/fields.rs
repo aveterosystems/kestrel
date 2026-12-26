@@ -6,7 +6,10 @@ use std::sync::Arc;
 use ecad_edit::schematic::{Command, FieldSetting, Setting, SheetItem};
 use ecad_model::{SchProperty, Symbol};
 use ecad_nets::Item;
-use gpui::{AnyElement, Context, Div, IntoElement, ParentElement, SharedString, Styled, Window, div, prelude::*, px};
+use gpui::{
+    AnyElement, Context, Div, IntoElement, MouseButton, ParentElement, SharedString, Styled, Window, div, prelude::*,
+    px,
+};
 
 use crate::{
     drafting::Word,
@@ -219,7 +222,8 @@ impl Workspace {
             .items_center()
             .rounded(px(6.))
             .bg(theme.field)
-            .occlude()
+            // It must not hide the row from the pointer, which would take it away again, but a press is not for the box.
+            .on_mouse_down(MouseButton::Left, |_, _, cx| cx.stop_propagation())
             .when(!self.by_tab, |s| s.opacity(0.).group_hover(ROW, |s| s.opacity(1.)))
             .children(show)
             .children(remove)

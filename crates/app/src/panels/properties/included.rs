@@ -26,15 +26,17 @@ impl Workspace {
     pub(super) fn include_section(&mut self, window: &mut Window, cx: &mut Context<Self>) -> Option<AnyElement> {
         let chips: Vec<_> = CHIPS
             .into_iter()
-            .filter_map(|(mark, name, about)| {
+            .filter_map(|(mark, name, means)| {
                 let (on, included, all) = self.included(mark)?;
-                let shown = match on {
-                    None => format!("{name} {included}/{all}"),
-                    Some(_) => name.to_owned(),
+                let (shown, about) = match on {
+                    None if all < 10 => (format!("{name} {included}/{all}"), String::new()),
+                    // There is no room for more figures, so they are said when it is pointed at.
+                    None => (name.to_owned(), format!("{included} of {all}. ")),
+                    Some(_) => (name.to_owned(), String::new()),
                 };
                 let chip = chip(mark.command(), shown, on, &self.theme)
                     .debug_selector(move || format!("include {name}"))
-                    .tooltip(tip(&self.theme, about, String::new()))
+                    .tooltip(tip(&self.theme, format!("{about}{means}"), String::new()))
                     .on_click(cx.listener(move |this, _, _, cx| this.set_mark(mark, on == Some(true), cx)));
                 Some(chip)
             })
@@ -42,7 +44,7 @@ impl Workspace {
         if chips.is_empty() {
             return None;
         }
-        let chips = div().flex().gap(px(5.)).pt(px(1.)).children(chips);
+        let chips = div().flex().flex_wrap().gap(px(5.)).pt(px(1.)).children(chips);
         Some(self.section("Include in", "", vec![chips.into_any_element()], window, cx))
     }
 
