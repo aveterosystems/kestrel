@@ -98,6 +98,15 @@ impl Change {
             && !self.revaried
     }
 
+    /// Whether nothing is different but the colours of nets, which no rule or result depends on.
+    pub fn is_only_colours(&self) -> bool {
+        let others = Self {
+            recoloured: false,
+            ..self.clone()
+        };
+        self.recoloured && others.is_empty()
+    }
+
     /// Whether areas that were filled still are. Groups, the layer stack and colours have no say in where copper runs.
     pub(crate) fn keeps_copper(&self) -> bool {
         self.touches_nothing() && !self.reclassed

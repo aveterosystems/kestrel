@@ -36,8 +36,13 @@ impl Workspace {
         }
     }
 
-    /// The same for one press of an arrow key. Several, one soon after the other, are one step.
-    pub(super) fn edit_by_key(&mut self, command: &Command, cx: &mut Context<Self>) {
+    /// Has the next change begin a step of its own, however soon it comes.
+    pub(crate) fn end_nudging(&mut self) {
+        self.editing.nudged = None;
+    }
+
+    /// The same for one press of an arrow key, or a slider on its way. Several, one soon after the other, are one step.
+    pub(crate) fn edit_by_key(&mut self, command: &Command, cx: &mut Context<Self>) {
         let now = cx.background_executor().now();
         let history = &mut self.editing.history;
         let is_more = |&(version, at): &(u64, Instant)| version == history.version() && now - at < PAUSE;
@@ -133,9 +138,23 @@ impl Workspace {
         if !matches!(self.selection, Selection::Nothing) {
             self.leave_finding(cx);
         }
+        if changes.iter().all(Change::is_only_colours) {
+            return self.recoloured(cx);
+        }
         self.pointer.over = None;
         self.board_changed(&was, changes, cx);
         self.refill_changes(changes, cx);
+    }
+
+    /// Shows the colours that nets have now. What is worked out from the board still holds.
+    fn recoloured(&mut self, cx: &mut Context<Self>) {
+        self.routing_keeps_up(self.editing.revision);
+        self.editing.revision += 1;
+        let depth = self.editing.history.depth();
+        self.editing.steps_scroll.scroll_to_item(depth, ScrollStrategy::Nearest);
+        self.follow_sheet_style(cx);
+        self.keep_recovery(cx);
+        cx.notify();
     }
 
     /// Goes over to the same board with other copper in its areas. That goes with the last change, or is a step of
