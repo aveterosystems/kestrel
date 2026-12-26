@@ -11,7 +11,7 @@ use crate::item::{Item, ItemId, Slot};
 use crate::items::Items;
 use crate::loose::{dangling_end, loose_end};
 use crate::places::Places;
-use crate::ratsnest::{Link, links};
+use crate::ratsnest::{Link, Order, links};
 
 /// Which copper of a board is joined, and what is still missing.
 ///
@@ -87,6 +87,7 @@ impl Connectivity {
             stirred.push(slot);
         }
         came.iter().for_each(|&slot| mark(self.items[slot].carried));
+        reordered(&before, board).for_each(mark);
 
         let ends: Vec<_> = stirred.par_iter().map(|&slot| loose_end(&self.items, slot)).collect();
         for (slot, loose) in stirred.into_iter().zip(ends) {
@@ -140,7 +141,7 @@ impl Connectivity {
         let nets: Vec<_> = found
             .into_par_iter()
             .map(|(net, clusters)| {
-                let links = links(items, &clusters);
+                let links = links(items, &clusters, self.order_of(net));
                 (net, NetCopper { clusters, links })
             })
             .collect();
@@ -149,6 +150,26 @@ impl Connectivity {
             self.nets[net.0 as usize] = copper;
         }
         refreshed
+    }
+
+    /// The order that a net asks for, while the pad it starts from is there and on the net.
+    fn order_of(&self, net: NetId) -> Option<Order> {
+        let topology = &self.board.routing_of(net)?.topology;
+        let (footprint, pad) = self.board.pad_named(topology.start()?, net)?;
+        let start = self.places.get(ItemId::Pad { footprint, pad })?;
+        Some(match topology {
+            Topology::Star(_) => Order::Star(start),
+            _ => Order::DaisyChain(start),
+        })
+    }
+
+    /// The nets with connections left to make: those of a higher priority first, and else in the order of the board.
+    pub fn nets_to_route(&self) -> Vec<NetId> {
+        let nets = (0..self.nets.len() as u32).map(NetId);
+        let mut open: Vec<NetId> = nets.filter(|&net| self.missing_on(net) > 0).collect();
+        let priority = |net: &NetId| self.board.routing_of(*net).map_or(0, |own| own.priority);
+        open.sort_by_key(|net| std::cmp::Reverse(priority(net)));
+        open
     }
 
     /// The net an item counts as. It differs from the board's when the item takes the net of a pad
@@ -216,7 +237,8 @@ impl Connectivity {
         self.nets.get(net.0 as usize).map_or(0, |copper| copper.links.len())
     }
 
-    /// The ratsnest: the shortest lines that would make every connection that is left.
+    /// The ratsnest: the lines that would make every connection that is left, in the order a net asks for or else the
+    /// shortest.
     pub fn lines(&self) -> impl Iterator<Item = Line> + '_ {
         (0..self.nets.len()).flat_map(|net| self.lines_of(NetId(net as u32)))
     }
@@ -270,6 +292,20 @@ impl Connectivity {
         ends.sort_unstable_by_key(|end| end.item);
         ends
     }
+}
+
+/// The nets whose pads are to be joined in another order than before.
+fn reordered<'a>(before: &'a Board, after: &'a Board) -> impl Iterator<Item = NetId> + 'a {
+    let is_asked = !(before.net_routing.is_empty() && after.net_routing.is_empty());
+    let nets = 0..if is_asked { after.nets.len() as u32 } else { 0 };
+    let order = |board: &'a Board, net| {
+        board
+            .routing_of(net)
+            .map(|own| &own.topology)
+            .filter(|t| t.start().is_some())
+    };
+    nets.map(NetId)
+        .filter(move |&net| order(before, net) != order(after, net))
 }
 
 /// The pads that a part joins inside, by their places in its list.

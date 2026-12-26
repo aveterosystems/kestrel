@@ -61,6 +61,14 @@ impl Board {
             .filter_map(|(net, routing)| Some((net, routing.neck.as_ref()?)))
     }
 
+    /// The places in their lists of a footprint and its first pad of that name on a net.
+    pub fn pad_named(&self, name: &PadName, net: crate::NetId) -> Option<(usize, usize)> {
+        let footprint = self.footprints.iter().position(|f| f.uuid == name.footprint)?;
+        let mut pads = self.footprints[footprint].pads.iter();
+        let pad = pads.position(|pad| pad.number == name.number && pad.net == net)?;
+        Some((footprint, pad))
+    }
+
     /// What a net asks of its tracks, if it asks for anything.
     pub fn routing_of(&self, net: crate::NetId) -> Option<&NetRouting> {
         self.net_routing.get(&self.nets.get(net.0 as usize)?.name)
