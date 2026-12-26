@@ -40,7 +40,7 @@ fn what_is_typed_takes_the_place_of_what_is_there(cx: &mut TestAppContext) {
     assert_eq!(value(cx), "22k5");
     press(cx, "enter");
     // A hand that moves a little while it clicks still takes all of it.
-    click_on(cx, "box Footprint");
+    click_on(cx, "box Reference");
     let from = point(place.left() + px(12.), place.center().y);
     cx.simulate_mouse_down(from, LEFT, NONE);
     cx.run_until_parked();
@@ -111,6 +111,23 @@ fn a_part_under_another_reference_stays_selected(cx: &mut TestAppContext) {
     assert_eq!(selected(&view, cx), [Item::Symbol(0)]);
     fill(cx, "box Value", "1k");
     assert_eq!(field(&view, cx, 0, "Value").unwrap().0, "1k");
+}
+
+/// The box is there all along, though what belongs together is worked out again in the background.
+#[gpui::test]
+fn the_box_of_a_part_from_a_list_keeps_the_keyboard(cx: &mut TestAppContext) {
+    let project = Project::new();
+    let (view, cx) = window(&project, cx);
+    view.update(cx, |this, cx| {
+        let part = this.design.facts.part_of["R1"];
+        this.select(Selection::Parts(vec![part]), false, cx);
+    });
+    click_on(cx, "box Value");
+    for words in ["1k", "2k"] {
+        cx.simulate_input(words);
+        press(cx, "enter");
+        assert_eq!(field(&view, cx, 0, "Value").unwrap().0, words);
+    }
 }
 
 #[gpui::test]
