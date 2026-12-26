@@ -1,5 +1,6 @@
 //! Tabs, with a raised plate under the one that is open that slides to the next. Every row of tabs is drawn from
 //! these, whether it chooses a list inside a panel or one of several panels in one place, so they all look alike.
+//! Only the views in the title bar are not: the open one is one shape with the drawing under it.
 
 use gpui::{
     Context, ElementId, FontWeight, InteractiveElement, ParentElement, Role, SharedString, Stateful,

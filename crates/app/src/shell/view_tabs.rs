@@ -132,7 +132,7 @@ fn open_tab(theme: &Theme, panel: Rect, radius: f32) -> impl Fn(Bounds<Pixels>, 
 /// Whether a tab with its curves stands on the straight part of the top of `panel`.
 fn runs_into(panel: Rect, left: f32, right: f32, radius: f32) -> bool {
     // The highlight swings a little past a tab as it settles.
-    let slack = 4.;
+    let slack = 6.;
     left - 2. * radius + slack >= panel.x && right + 2. * radius - slack <= panel.right()
 }
 
@@ -158,7 +158,11 @@ mod tests {
     use gpui::{TestAppContext, px};
 
     use super::runs_into;
-    use crate::{example, layout::Rect, workspace::tests::open};
+    use crate::{
+        example,
+        layout::{Rect, built_in},
+        workspace::tests::open,
+    };
 
     #[test]
     fn a_tab_only_runs_into_a_panel_it_stands_on() {
@@ -177,9 +181,13 @@ mod tests {
         let (view, cx) = open(example::design(), cx);
         cx.update(|_, cx| cx.set_reduce_motion(true));
         // Menus in the window start the tabs further along.
-        view.update(cx, |this, _| this.own_menus = false);
+        view.update(cx, |this, _| {
+            this.own_menus = false;
+            this.settings.layout = built_in("Two sides");
+        });
         for wide in [900., 1480.] {
             cx.simulate_resize(gpui::size(px(wide), px(873.)));
+            let mut starts = vec![];
             for _ in 0..2 {
                 view.update_in(cx, |this, window, cx| this.run("sideleft", window, cx));
                 cx.run_until_parked();
@@ -189,7 +197,36 @@ mod tests {
                     runs_into(bar, tab.left().into(), tab.right().into(), radius),
                     "{wide}: {tab:?}, {bar:?}"
                 );
+                starts.push(tab.left());
             }
+            assert_ne!(starts[0], starts[1], "the left side did not move the tabs");
+        }
+    }
+
+    /// The tabs give way over the side panel before the search leaves the window.
+    #[gpui::test]
+    fn a_wide_left_side_leaves_the_search_in_reach(cx: &mut TestAppContext) {
+        let (view, cx) = open(example::design(), cx);
+        cx.update(|_, cx| cx.set_reduce_motion(true));
+        for editor in ["newfp", "newsym"] {
+            view.update_in(cx, |this, window, cx| this.run(editor, window, cx));
+            cx.run_until_parked();
+        }
+        view.update(cx, |this, _| {
+            this.own_menus = false;
+            this.settings.layout = built_in("Two sides");
+            this.settings.layout.size[0] = 460.;
+            this.settings.layout.off[1] = true;
+        });
+        for wide in [900., 1161., 1480.] {
+            cx.simulate_resize(gpui::size(px(wide), px(560.)));
+            cx.run_until_parked();
+            let views = cx.debug_bounds("views").expect("the views");
+            let find = cx.debug_bounds("find").expect("the search");
+            assert!(
+                views.right() <= find.left() && find.right() <= px(wide),
+                "{wide}: {views:?}, {find:?}"
+            );
         }
     }
 }

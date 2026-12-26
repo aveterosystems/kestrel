@@ -46,8 +46,8 @@ impl Workspace {
             })
             .child(
                 div()
-                    .flex_none()
-                    .min_w(px(self.first_tab_from()))
+                    // Gives way in a small window with a wide left side, so that the search stays in reach.
+                    .flex_basis(px(self.first_tab_from()))
                     .pl(px(start))
                     .when(self.own_menus, |s| s.pr(px(12.)).child(self.menu_bar(wide, cx))),
             )
