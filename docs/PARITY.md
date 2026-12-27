@@ -230,6 +230,7 @@ Found missing while checking the list above. The Altium and KiCad columns here a
 |---|---|---|---|---|
 | Find and replace texts and fields | Yes | Yes | Yes. Ctrl+F and Ctrl+H, over all sheets or one: values and other fields, references, labels, sheet pins and names, drawn texts. Case, whole words, wildcards | Within a selection; a list of what was found; regular expressions; pin names; cells of tables are found but not replaced |
 | Repeat the last item | Yes | Yes | Partly. F1 on a Mac, Insert elsewhere: 2.54 mm further down, numbers counted up; a part follows the pointer | Another distance or step; pins of sheets |
+| Arrange a drawn sheet | No | No | Yes. The whole sheet or the selected parts, in one step. Nets, names, references, notes, titles and frames are kept. A sheet that is too full is refused with what to do | Moving bus entries and child sheets; keeping clear of pictures on the sheet |
 | Break a wire or a track | Yes | Yes | Partly. A click takes 2.54, 5.08 or 10.16 mm, or the whole segment, out of a wire or bus. M B puts a corner in a track, which follows the pointer | Cutting several tracks along a line |
 | Wires at 45° or any angle | Yes | Yes | Yes. Shift+Space steps through 90°, 45° and any angle, Space turns the corner | – |
 | Lines, shapes, tables and pictures on a sheet | Yes | Yes | No. Those in a file are shown | Tools for them |
