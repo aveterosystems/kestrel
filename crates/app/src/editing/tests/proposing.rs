@@ -36,6 +36,7 @@ fn propose(view: &Entity<Workspace>, cx: &mut VisualTestContext) {
         let offer = Offer {
             said: draft.steps().iter().map(|step| step.said.clone()).collect(),
             commands: draft.commands(),
+            whole: None,
             sheets: None,
             now: state(checks),
             after: state(after),

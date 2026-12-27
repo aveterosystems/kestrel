@@ -9,7 +9,7 @@ use std::{
     sync::Arc,
 };
 
-use ecad_edit::Relayered;
+use ecad_edit::{History, Relayered};
 use ecad_model::LayerId;
 use ecad_sim::Neck;
 use gpui::{AppContext, Context};
@@ -28,6 +28,7 @@ use crate::{
 /// The steps that give a board other copper layers.
 pub(crate) const ADD_LAYERS: &str = "Add copper layers";
 pub(crate) const REMOVE_LAYERS: &str = "Remove copper layers";
+pub(crate) const SET_STACKUP: &str = "Set stackup";
 
 /// A file of the board with some copper layers.
 pub(super) struct Layered {
@@ -37,6 +38,18 @@ pub(super) struct Layered {
 }
 
 type OfLayers = (BTreeMap<String, f64>, Vec<Neck>);
+
+/// The same for layers that have other names now. What is said of a layer that went is dropped.
+pub(crate) fn under_new_names((thickness, necks): &OfLayers, names: &BTreeMap<String, String>) -> OfLayers {
+    let thickness = thickness
+        .iter()
+        .filter_map(|(name, um)| Some((names.get(name)?.clone(), *um)));
+    let necks = necks.iter().cloned().filter_map(|neck| {
+        let layer = names.get(&neck.layer)?.clone();
+        Some(Neck { layer, ..neck })
+    });
+    (thickness.collect(), necks.collect())
+}
 
 impl Layered {
     /// The file that the design was opened from.
@@ -50,6 +63,16 @@ impl Layered {
 }
 
 impl Editing {
+    /// How many files the states of the board belong to.
+    pub(crate) fn files(&self) -> usize {
+        self.files.len()
+    }
+
+    /// Leaves out the files of states that are gone from the history.
+    pub(crate) fn forget_files(&mut self, left: usize) {
+        self.files.truncate(left);
+    }
+
     /// Whether the board with other copper layers is still being worked out.
     pub(crate) fn is_relayering(&self) -> bool {
         self.relayering.is_some()
@@ -88,6 +111,32 @@ impl Workspace {
             self.go_to_other_layers(work, None, cx);
         }
         true
+    }
+
+    /// Goes over to the board of a proposal that has other copper layers, as one step. `names` has what each layer of
+    /// the board as it is now is called there.
+    pub(crate) fn go_to_whole(
+        &mut self,
+        whole: &Design,
+        names: &BTreeMap<String, String>,
+        name: &'static str,
+        cx: &mut Context<Self>,
+    ) {
+        self.forget_refilling(cx);
+        let made = self.design.with_board_of(whole, self.editing.history.clone(), name);
+        self.take_other_layers(made, Some(names.clone()), cx);
+        self.catch_up_draft(cx);
+    }
+
+    /// Goes back to the design from before that, as if it had never been gone to. `files` is how many files its history
+    /// had then.
+    pub(crate) fn leave_whole(&mut self, design: &Design, history: History, files: usize, cx: &mut Context<Self>) {
+        self.forget_refilling(cx);
+        self.editing.forget_files(files);
+        let design = design.clone();
+        self.take_other_layers(OtherLayers { history, design }, None, cx);
+        self.refill_changes(&[], cx);
+        self.catch_up_draft(cx);
     }
 
     /// Works out the board with other layers and goes over to it, unless something else has changed meanwhile. For new
@@ -131,6 +180,8 @@ impl Workspace {
                     Err(why) => this.flash(why, cx),
                 }
                 this.refill_changes(&[], cx);
+                // The nets of the schematic waited for it.
+                this.catch_up_draft(cx);
                 cx.notify();
             });
         }));
@@ -183,18 +234,9 @@ impl Workspace {
             last.setup = now.clone();
         }
         if let (Some(names), Some(file)) = (names, &made.design.file) {
-            let thickness = now
-                .0
-                .clone()
-                .into_iter()
-                .filter_map(|(name, um)| Some((names.get(&name)?.clone(), um)));
-            let necks = now.1.clone().into_iter().filter_map(|neck| {
-                let layer = names.get(&neck.layer)?.clone();
-                Some(Neck { layer, ..neck })
-            });
             files.push(Layered {
                 file: file.clone(),
-                setup: (thickness.collect(), necks.collect()),
+                setup: under_new_names(&now, &names),
             });
         }
         let layered = files.get(made.history.file()).map(|layered| layered.setup.clone());

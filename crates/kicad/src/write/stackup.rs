@@ -21,7 +21,7 @@ impl Writer<'_> {
         }
         if old.stackup != new.stackup {
             if old.stackup.is_empty() {
-                self.new_stack(tree)?;
+                insert_stack(self.tree.root(), tree, new.stackup.iter(), &new.layers)?;
             } else {
                 self.sheets(tree)?;
             }
@@ -53,13 +53,7 @@ impl Writer<'_> {
             if known != *new {
                 return Err(UNSAVED);
             }
-            let to = match to {
-                CopperUse::Signal => "signal",
-                CopperUse::Power => "power",
-                CopperUse::Mixed => "mixed",
-                CopperUse::Jumper => "jumper",
-            };
-            tree.replace(word.id(), to)?;
+            tree.replace(word.id(), word_of(to))?;
         }
         Ok(())
     }
@@ -76,22 +70,32 @@ impl Writer<'_> {
         }
         Ok(())
     }
+}
 
-    fn new_stack(&self, tree: &mut Tree) -> Result<(), Error> {
-        let sheets: Vec<String> = self
-            .new
-            .stackup
-            .iter()
-            .map(|s| sheet_text(s, &self.new.layers))
-            .collect();
-        let stack = format!("(stackup {})", sheets.join(" "));
-        let root = self.tree.root();
-        match root.get("setup") {
-            Some(setup) => tree.insert(setup.id(), setup.children().next().map(Node::id), &stack),
-            None => {
-                let after = root.get("layers").ok_or(UNSAVED)?;
-                tree.insert(root.id(), Some(after.id()), &format!("(setup {stack})"))
-            }
+/// What a copper layer is for, as the table of layers has it.
+pub(super) fn word_of(to: CopperUse) -> &'static str {
+    match to {
+        CopperUse::Signal => "signal",
+        CopperUse::Power => "power",
+        CopperUse::Mixed => "mixed",
+        CopperUse::Jumper => "jumper",
+    }
+}
+
+/// Puts a stack where the file has none.
+pub(super) fn insert_stack<'a>(
+    root: Node,
+    tree: &mut Tree,
+    sheets: impl Iterator<Item = &'a StackLayer>,
+    layers: &[Layer],
+) -> Result<(), Error> {
+    let sheets: Vec<String> = sheets.map(|sheet| sheet_text(sheet, layers)).collect();
+    let stack = format!("(stackup {})", sheets.join(" "));
+    match root.get("setup") {
+        Some(setup) => tree.insert(setup.id(), setup.children().next().map(Node::id), &stack),
+        None => {
+            let after = root.get("layers").ok_or(UNSAVED)?;
+            tree.insert(root.id(), Some(after.id()), &format!("(setup {stack})"))
         }
     }
 }

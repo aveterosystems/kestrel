@@ -2,6 +2,7 @@
 
 use std::time::Duration;
 
+use ecad_check::parity::{Change, Match, compare};
 use ecad_edit::schematic::{Command, FieldSetting, Setting, SheetItem};
 use ecad_model::Pad;
 use gpui::{TestAppContext, VisualTestContext};
@@ -145,6 +146,26 @@ fn a_change_made_here_is_offered_and_saving_it_is_no_news(cx: &mut TestAppContex
     let sheets = std::fs::read_to_string(project.0.join("t.kicad_sch")).unwrap();
     assert!(sheets.contains("\"22k\""), "both files are saved at once");
     wait(cx);
+    assert!(!is_shown("update offer", cx));
+}
+
+#[gpui::test]
+fn what_no_update_puts_right_is_not_offered(cx: &mut TestAppContext) {
+    let project = Project::new(Some(BOARD));
+    let end = BOARD.rfind("(footprint").unwrap();
+    project.write("t.kicad_pcb", &(BOARD[..end].to_owned() + ")"));
+    let resistor = sheet(&[("R1", "1k")]);
+    project.write("t.kicad_sch", &resistor);
+    let (view, cx) = project.window(cx);
+    // Now its symbol asks for other footprints.
+    let filter = r#"(symbol "R" (property "ki_fp_filters" "C_*" (at 0 0 0))"#;
+    project.write("t.kicad_sch", &resistor.replace("(symbol \"R\"", filter));
+    wait(cx);
+    view.read_with(cx, |this, _| {
+        let design = &this.design;
+        let differ = compare(&design.schematic, &design.nets, &design.board, Match::Links);
+        assert!(matches!(&differ[..], [one] if matches!(one.change, Change::OddFootprint(_))));
+    });
     assert!(!is_shown("update offer", cx));
 }
 

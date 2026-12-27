@@ -1,13 +1,14 @@
 //! `overview`: what the design is, in one page.
 
 use ecad_assist::{StepWords, Tool};
+use ecad_model::{StackKind, StackLayer};
 use ecad_needs::Rail;
 use ecad_sim::Demand;
 use serde_json::{Value, json};
 
 use super::{
     Answer, Known,
-    writing::{counted, listed, mm},
+    writing::{counted, listed, mm, trimmed},
 };
 use crate::{checks::Set, design::names::net_short};
 
@@ -33,7 +34,7 @@ pub(super) fn answer(known: &Known, _: &Value) -> Result<Answer, String> {
     let design = &known.design;
     let mut out = vec![format!("Project: {}", design.name)];
     out.push(match design.has_board {
-        true => board(known),
+        true => format!("{}\n{}", board(known), stackup(&design.board.stackup)),
         false => "Board: none yet, only a schematic".to_owned(),
     });
     let parts = design.facts.part_list.len();
@@ -70,6 +71,24 @@ fn board(known: &Known) -> String {
         counted(design.board.vias.len(), "via"),
         counted(design.board.zones.len(), "area"),
     )
+}
+
+/// How thick the copper and the insulation between are, from the top.
+fn stackup(stack: &[StackLayer]) -> String {
+    let sheets = stack.iter().filter_map(|sheet| match sheet.kind {
+        StackKind::Copper(_) => {
+            let um = trimmed(sheet.thickness as f64 / 1000., 1);
+            Some(format!("{} {um} µm", sheet.name))
+        }
+        StackKind::Core | StackKind::Prepreg => Some(mm(sheet.thickness)),
+        StackKind::Finish => None,
+    });
+    match stack.is_empty() {
+        true => {
+            "Stackup: none, so copper thickness is unknown and simulations can't run. set_layers gives it one".into()
+        }
+        false => format!("Stackup: {}", listed(sheets, 64)),
+    }
 }
 
 fn checks(known: &Known, set: Set) -> String {

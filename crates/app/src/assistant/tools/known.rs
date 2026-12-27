@@ -10,13 +10,14 @@ use std::{
     },
 };
 
-use ecad_actions::{Draft, Start};
+use ecad_actions::{BoardFile, Draft, Layered, Start};
 use ecad_connect::Connectivity;
 use ecad_edit::schematic::Change;
 use ecad_model::{Board, NetId, Schematic};
 use ecad_needs::Rail;
 use ecad_nets::Nets;
 use ecad_parts::Libraries;
+use ecad_render::Scene;
 use ecad_sim::Setup;
 
 use crate::{
@@ -29,6 +30,7 @@ use crate::{
         facts::Facts,
         join::{joined, with_nets},
     },
+    editing::relayer::under_new_names,
     proposals::{self, Count},
     workspace::Workspace,
 };
@@ -94,6 +96,14 @@ fn bare(board: &Board) -> Board {
     }
 }
 
+/// The setup with the names that layers have in a draft.
+fn setup_of(setup: &Setup, layered: &Layered) -> Setup {
+    let mut setup = setup.clone();
+    let now = (setup.copper.thickness_um, setup.necks);
+    (setup.copper.thickness_um, setup.necks) = under_new_names(&now, &layered.names);
+    setup
+}
+
 fn net_names(design: &Design) -> HashSet<String> {
     let whole = |net: &NetId| design.board.nets[net.0 as usize].name.to_string();
     let nets = design.facts.net_list.iter();
@@ -142,6 +152,10 @@ impl Known {
             schematic: Schematic::clone(&design.schematic),
             settings: design.demands.board.clone()?,
             libraries: self.libraries.clone(),
+            file: design.file.as_ref().map(|file| BoardFile {
+                path: file.path.clone(),
+                loaded: file.loaded().clone(),
+            }),
         })
     }
 
@@ -177,8 +191,13 @@ impl Known {
 
     /// The same design as a draft has it, of which nothing is known yet.
     pub(super) fn with_draft(&self, draft: &Draft) -> Self {
-        let mut design = Design::clone(&self.design);
-        design.has_board |= draft.board().is_drawn();
+        let layered = draft.layered();
+        let mut design = match layered {
+            Some(layered) => self.design.with_layered(layered),
+            None => Design::clone(&self.design),
+        };
+        // Its layers alone make a board of an empty file.
+        design.has_board |= draft.board().is_drawn() || layered.is_some();
         if design.has_board {
             design.board = draft.board().clone();
         }
@@ -191,11 +210,15 @@ impl Known {
             };
         }
         design.facts = Arc::new(Facts::new(&design.board, &design.schematic, &design.nets));
+        if layered.is_some() {
+            // The user is shown this board as it is. Any other goes on from the drawing there is.
+            design.scene = Arc::new(Scene::build(&design.fitted(&design.board)));
+        }
         let design = Arc::new(design);
         let connections = Connections::new(Connectivity::new(&design.board), &design.board);
         Self {
             rails: self.rails.clone(),
-            setup: self.setup.clone(),
+            setup: layered.map_or_else(|| self.setup.clone(), |layered| setup_of(&self.setup, layered)),
             connections: Some(Arc::new(connections)),
             shown: [
                 None,

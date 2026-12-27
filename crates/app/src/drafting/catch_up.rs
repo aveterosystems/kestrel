@@ -11,8 +11,10 @@ use crate::{design::sheet_files::SheetsAgain, workspace::Workspace};
 
 impl Workspace {
     pub(crate) fn catch_up_draft(&mut self, cx: &mut Context<Self>) {
-        // The board's own changes come first, as what it needs from the schematic is worked out for it as it is.
-        if self.drafting.catching_up.is_some() || !self.drafting.is_behind() || self.editing.is_behind() {
+        // The board's own changes come first, as what it needs from the schematic is worked out for it as it is. A
+        // board with other layers on its way is made from the design as it was, and would take this back.
+        let is_changing = self.editing.is_behind() || self.editing.is_relayering();
+        if self.drafting.catching_up.is_some() || !self.drafting.is_behind() || is_changing {
             return;
         }
         let state = (self.drafting.revision, self.editing.revision);
@@ -26,7 +28,10 @@ impl Workspace {
             let _ = this.update(cx, |this, cx| {
                 this.drafting.catching_up = None;
                 match made {
-                    Ok(again) if (this.drafting.revision, this.editing.revision) == state => {
+                    Ok(again)
+                        if (this.drafting.revision, this.editing.revision) == state
+                            && !this.editing.is_relayering() =>
+                    {
                         this.take_draft(again, cx);
                     }
                     // The next one is of the schematic as it is by then.

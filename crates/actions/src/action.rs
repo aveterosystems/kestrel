@@ -2,15 +2,15 @@
 
 use std::sync::Arc;
 
-use ecad_edit::{Command, Item, schematic};
+use ecad_edit::{Command, Item, Relayered, schematic};
 use ecad_model::{Board, NetId, Nm, Schematic, TeardropSetup};
 use ecad_route::{FanoutOptions, ManyOptions, Tidying, ViaRows, World};
 
 use crate::{
     Kind, Watch,
     kinds::{
-        areas, circuit, fan_out, fields, moving, net_class, outline, place_names, placing, removal, round_corners,
-        route_nets, rows, spokes, teardrops, tidy, unroute, update,
+        areas, circuit, fan_out, fields, layers, moving, net_class, outline, place_names, placing, removal,
+        round_corners, route_nets, rows, spokes, teardrops, tidy, unroute, update,
     },
 };
 
@@ -51,6 +51,8 @@ pub enum Action {
         tracks: Vec<u32>,
         radius: Option<Nm>,
     },
+    /// Builds the board as a standard stackup, with as many copper layers as that has.
+    SetLayers(layers::Layers),
     /// Draws the outline of the board, in place of the one it has.
     SetOutline(outline::Outline),
     /// Works out places for parts.
@@ -91,11 +93,13 @@ pub struct Run<'a> {
 pub struct Done {
     /// The changes in their order, each for the board after the one before.
     pub commands: Vec<Command>,
-    /// The same for the schematic.
+    /// Other copper layers for the board, after those changes. It can't be a command, as the board is read again.
+    pub relayered: Option<Relayered>,
+    /// The changes to the schematic.
     pub on_sheets: Vec<schematic::Command>,
     /// What came of it, in a sentence or two.
     pub said: String,
-    /// What it couldn't do, one line for each.
+    /// What it couldn't do, or what else could be had, one line for each.
     pub left: Vec<String>,
 }
 
@@ -129,6 +133,7 @@ impl Action {
             Self::AddSpokes => &spokes::KIND,
             Self::Tidy(_) => &tidy::KIND,
             Self::RoundCorners { .. } => &round_corners::KIND,
+            Self::SetLayers(_) => &layers::KIND,
             Self::SetOutline(_) => &outline::KIND,
             Self::PlaceParts(_) => &placing::KIND,
             Self::MoveParts(_) => &moving::KIND,
@@ -165,6 +170,7 @@ impl Action {
             Self::AddSpokes => spokes::run(run),
             Self::Tidy(what) => tidy::run(*what, run),
             Self::RoundCorners { tracks, radius } => round_corners::run(tracks, *radius, run),
+            Self::SetLayers(layers) => layers::run(layers, run),
             Self::SetOutline(outline) => outline::run(outline, run),
             Self::PlaceParts(placing) => placing::run(placing, run),
             Self::MoveParts(spots) => moving::run(spots, run),

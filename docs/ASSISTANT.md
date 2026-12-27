@@ -47,7 +47,7 @@ panel ── crates/assist ── starts ──→ the user's Claude Code
 
 ## One list of actions
 
-The window and the assistant must be able to do the same things in the same way. So each piece of work that Kestrel can do is written once, in `crates/actions`. Routing nets, fanning out, stitching, shielding, teardrops, tidying, adding missing thermal spokes, unrouting, moving and placing parts, drawing the outline and areas, net classes, updating the board, and drawing circuits are there. The window runs the first seven from it.
+The window and the assistant must be able to do the same things in the same way. So each piece of work that Kestrel can do is written once, in `crates/actions`. Setting the copper layers, routing nets, fanning out, stitching, shielding, teardrops, tidying, adding missing thermal spokes, unrouting, moving and placing parts, drawing the outline and areas, net classes, updating the board, and drawing circuits are there. The window runs the first seven from it.
 
 | It has | For the window | For the assistant |
 |---|---|---|
@@ -65,6 +65,7 @@ A draft is a copy of the schematic and the board, each with a history of its own
 
 - **It begins by itself** with the first tool that changes something. From then on every tool reads the draft, so the assistant sees what it did.
 
+- **It can have other copper layers than the design.** KiCad names inner layers by their place, so the draft's board is then read again from a file of its own, and is proposed and taken over as a whole. That works on boards with parts and tracks too. A board that was never in a file, such as the example, is refused.
 - **Edits are kept by name**: references, net names and KiCad's ids, never places in a list, which move with every edit.
 - **Checks and fills run in the draft**, as they do for the user.
 - **It's proposed when the answer ends.** Kestrel measures it against the design, with its own checks and not the assistant's word, and shows the difference on the board.
@@ -100,13 +101,14 @@ About forty-five in the end, not hundreds. Each does a whole piece of work, take
 | **Simulate** | `simulate`; `review_signals` | Built; step 2 |
 | **Draft** | `undo_action`, `discard_draft` | Built |
 | **Route** | `route_nets`, `unroute`, `fan_out`, `stitch`, `shield`, `add_teardrops`, `remove_teardrops`, `tidy_tracks`, `round_corners`, `add_thermal_spokes`; `route_pair`, `tune_length` | Built; step 4 |
-| **Board** | `update_board`, `set_outline`, `move_parts`, `place_parts`, `place_names`, `set_net_class`, `add_area`; keepouts, slots, limits, `remove_from_board` | Built; step 4 |
+| **Board** | `set_layers`, `update_board`, `set_outline`, `move_parts`, `place_parts`, `place_names`, `set_net_class`, `add_area`; keepouts, slots, limits, `remove_from_board` | Built; step 4 |
 | **Schematic** | `draw_circuit`, `set_fields`, `remove_from_sheet` | Built |
 | **Parts** | `find_parts`, `read_symbols`; `make_symbol`, `make_footprint`, `make_model` | Built; step 3 |
 | **Documents** | `read_document`; `read_guide` | Built; step 3 |
 | **Window** | `ask_user`, `set_plan`, `finish_stage`; `show` | Built; step 2 |
 
 - **`read_layout_needs`** says what the circuit needs of its layout, how well the board meets it, and where that comes from: which capacitor belongs at which pin, what is in the loop of a converter, what has to be at an edge. To come: the user corrects the list once, and layout and checks go by it.
+- **`set_layers`** takes how many copper layers there are to be, and if need be the thickness, the copper and what each inner layer is for. It gives the board the closest of the [standard stackups](#standard-stackups) and names it, so that the user can order the same. What is on a layer that would go is named, and nothing is deleted.
 - **`draw_circuit`** takes a block at a time: parts, and which pins are joined under which net name. It never takes a place on a sheet, as `crates/arrange` works those out, and proves that every net is as asked. It leaves out names that tell the reader nothing, such as that of a wire between a resistor and its light, and says which. A later request goes by a pin of such a net. Pins can be cut and joined again later.
 - **`route_nets`** takes nets and layers, never coordinates. What stays open comes back with its two ends. The engine is described in [AUTOROUTER.md](AUTOROUTER.md).
 - **`read_document`** takes a part, a symbol or the address of a PDF. In one call it finds the page that fits each of several questions, gives the text of pages, and shows a page or a part of it as a picture. Layout examples and land patterns are read off the picture. It's one tool rather than several, so that a question takes one round trip.
@@ -116,6 +118,26 @@ About forty-five in the end, not hundreds. Each does a whole piece of work, take
 - **Some makers refuse programs**: Analog Devices, Microchip, NXP, Nordic and Würth did so in December 2026. We say what we are and don't get round it. The user downloads the PDF and drops it in.
 - **`place_names`** takes parts, or none for all. It says which names have no clear place.
 - **`place_parts`** works the places out from what the circuit needs. `move_parts` is for what has to be at a certain place. A connector goes there by its edge, and is turned to look out.
+
+### Standard stackups
+
+They are in `crates/edit/src/command/stack/standards.rs`, and Board setup offers the same list. Each figure is from the page of its maker, read on 2026-12-27.
+
+| Maker | Stackups | Page |
+|---|---|---|
+| OSH Park | Two layers | [Two layer](https://docs.oshpark.com/services/two-layer) |
+| JLCPCB | JLC04161H-7628, JLC04161H-3313, JLC06161H-3313 | [Impedance](https://jlcpcb.com/impedance) |
+| Multi-CB | 4L-01, 4L-02, 6L-01, 8L-01 | [Defined layer build-up](https://multi-circuit-boards.eu/fileadmin/pdf/leiterplatten_lagenaufbau/Multi-CB_Definierter_Lagenaufbau_Impedanzen_en.pdf), 2023-02-28 |
+| AISLER | Four layers, 0.8 mm | [Stackup](https://community.aisler.net/t/4-layers-0-8mm-35-m-stackup/5460), 2026-12-17 |
+
+JLCPCB and OSH Park give no loss tangent, nor does AISLER for this one. It's taken as 0.02, which Multi-CB gives for its FR-4 and AISLER for its [six](https://community.aisler.net/t/5458) layers. Two layers can have any thickness: the core is made to fit.
+
+When the assistant takes four layers or more, and what goes on the inner ones, is from:
+
+- Texas Instruments, [SCAA082A](https://www.ti.com/lit/an/scaa082a/scaa082a.pdf), 2017, 2.2: four layers with a ground and a supply plane are better than two, and six are for complex boards.
+- STMicroelectronics, [AN4488](https://www.st.com/resource/en/application_note/an4488-getting-started-with-stm32f4xxxx-mcu-hardware-development-stmicroelectronics.pdf) rev. 7, 2018, 8.1: at least four layers, with ground on the second and the supply on the third.
+- Raspberry Pi, [Hardware design with RP2040](https://datasheets.raspberrypi.com/rp2040/hardware-design-with-rp2040.pdf), 3: four layers for whole planes of ground and power, though two can do.
+- Texas Instruments, [SPRAAR7J](https://www.ti.com/lit/an/spraar7j/spraar7j.pdf), 2023, 3.12: six layers or more for several high-speed interfaces.
 
 ## In the window
 
@@ -145,7 +167,7 @@ Nobody should need a terminal or a manual to get the first useful answer.
 | 2. Propose | The list of actions, drafts, proof, accept and reject, routing and tidying by request | Built. `picture` and accepting single changes are next |
 | 3. Make parts | Symbol, footprint and 3D model from a datasheet, read twice by agents that don't see each other's work | |
 | 4. Lay out | Placement by what the circuit needs, then routing, several ways side by side | Built, one way at a time |
-| 5. From words to a board | A plan to agree on, then parts, schematic, board and files, with a stop after each | Built for an empty project: questions, a plan, then circuit, placement with outline, and routing with areas and checks. Files are next |
+| 5. From words to a board | A plan to agree on, then parts, schematic, board and files, with a stop after each | Built for an empty project: questions, a plan, then layers, circuit, placement with outline, and routing with areas and checks. Files are next |
 | 6. Work on its own | Reviews when asked to keep watch, within a limit the user sets | |
 
 ## How it's measured

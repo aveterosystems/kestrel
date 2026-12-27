@@ -29,7 +29,7 @@ use crate::{
         consulting::{begun, finished},
         conversation::{Plan, Questions, Reply},
         documents::Documents,
-        tools::{Reader, Request, Workbench},
+        tools::{Known, Reader, Request, Workbench},
     },
     design::open::open_design,
     editing::Then,
@@ -87,14 +87,7 @@ fn a_board_from_a_brief(cx: &mut TestAppContext) {
         let brief = std::fs::read_to_string(brief).unwrap();
         brief.split_once("\n---\n").map(|(_, answer)| answer.to_owned())
     });
-    let began = Instant::now();
-    let followed = Followed {
-        reader: Reader {
-            hand_over: user_with(answer),
-            ..Reader::alone(Arc::new(Mutex::new(Some(Arc::new(known)))), Arc::clone(&bench))
-        },
-        began,
-    };
+    let followed = followed(known, &bench, answer);
     let offer = match std::env::var("TRY_REPLAY") {
         Ok(earlier) => replay(&std::fs::read_to_string(earlier).unwrap(), &followed, &bench),
         Err(_) => build(&given("TRY_BRIEF"), followed, &bench),
@@ -155,6 +148,38 @@ fn build(brief: &str, followed: Followed, bench: &Mutex<Workbench>) -> Option<Of
         println!("\n=== after {:.0} s\n{said}", began.elapsed().as_secs_f64());
         bench.lock().unwrap().offer()
     })
+}
+
+/// The tools, with a user who answers any question with these words, or takes what is recommended.
+fn followed(known: Known, bench: &Arc<Mutex<Workbench>>, answer: Option<String>) -> Followed {
+    Followed {
+        reader: Reader {
+            hand_over: user_with(answer),
+            ..Reader::alone(Arc::new(Mutex::new(Some(Arc::new(known)))), Arc::clone(bench))
+        },
+        began: Instant::now(),
+    }
+}
+
+/// Puts before the user what the tools make of the design when they are asked what they were in an earlier run, by what
+/// that printed. Only trying by hand uses it, which there is for a Mac only.
+#[cfg(target_os = "macos")]
+pub(crate) fn propose_again(
+    workspace: &mut crate::workspace::Workspace,
+    earlier: &Path,
+    cx: &mut gpui::Context<crate::workspace::Workspace>,
+) {
+    use crate::assistant::conversation::State;
+
+    let bench = Arc::default();
+    let followed = followed(workspace.known(), &bench, None);
+    let offer = replay(&std::fs::read_to_string(earlier).unwrap(), &followed, &bench);
+    // The card of a proposal stands under a message.
+    let (talk, now) = (&mut workspace.assistant.talk, Instant::now());
+    talk.say("Do it again".to_owned(), None, "again".to_owned(), now);
+    talk.taken("again", now);
+    talk.end(State::Done, now);
+    workspace.propose(offer.expect("it changes something"), cx);
 }
 
 /// Asks the tools what they were asked in an earlier run.

@@ -7,19 +7,21 @@ use ecad_model::*;
 use super::Renamed;
 use crate::write::{
     names::alike,
-    stackup::{set_thickness, sheet_text, sheets_of},
+    stackup::{insert_stack, set_thickness, sheet_text, sheets_of, word_of},
 };
 use crate::{Error, Node, Tree, quote};
 
 const NO_TABLE: Error = Error::Edit("the file's layer table is incomplete");
 
-/// `source` is the file as it is, and `tree` is the same one, which takes the changes.
+/// `source` is the file as it is, and `tree` is the same one, which takes the changes. `layers` are those of the board
+/// as it is.
 pub(super) fn change(
     source: &Tree,
     tree: &mut Tree,
     names: &Renamed,
     copper: &[(Layer, Option<LayerId>)],
     sheets: &[(StackLayer, Option<usize>)],
+    layers: &[Layer],
 ) -> Result<(), Error> {
     let root = source.root();
     let table = root.get("layers").ok_or(NO_TABLE)?;
@@ -28,8 +30,11 @@ pub(super) fn change(
     let numbers = |name: &str| number_of(name, bottom == 2);
     change_table(table, tree, names, copper, &numbers)?;
     let setup = root.get("setup");
-    if let Some(stack) = setup.and_then(|s| s.get("stackup")) {
-        change_stack(stack, tree, sheets)?;
+    match setup.and_then(|s| s.get("stackup")) {
+        Some(stack) => change_stack(stack, tree, sheets)?,
+        None => insert_stack(root, tree, sheets.iter().map(|(sheet, _)| sheet), layers)?,
+    }
+    if !sheets.is_empty() {
         set_thickness(root, tree, sheets.iter().map(|(sheet, _)| sheet.thickness).sum())?;
     }
     for (list, is_new_on) in [("layerselection", true), ("plot_on_all_layers_selection", false)] {
@@ -86,8 +91,12 @@ fn change_table(
     let mut after = table.children().next();
     for (layer, _) in copper {
         let number = numbers(&layer.name).ok_or(NO_TABLE)?;
+        let LayerKind::Copper(use_now) = layer.kind else {
+            return Err(NO_TABLE);
+        };
+        let use_word = word_of(use_now);
         let Some(&line) = lines.get(&*layer.name) else {
-            let line = format!("({number} {} signal)", quote(&layer.name));
+            let line = format!("({number} {} {use_word})", quote(&layer.name));
             tree.insert(table.id(), after.map(Node::id), &line)?;
             continue;
         };
@@ -98,6 +107,9 @@ fn change_table(
         if name.text() != *layer.name {
             tree.replace(old_number.id(), &number.to_string())?;
             tree.replace(name.id(), &alike(name, &layer.name))?;
+        }
+        if let Some(word) = line.arg(1).filter(|word| word.text() != use_word) {
+            tree.replace(word.id(), use_word)?;
         }
         after = Some(line);
     }

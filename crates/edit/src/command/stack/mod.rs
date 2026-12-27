@@ -1,12 +1,15 @@
 //! Changing what the board is made of: the sheets of its layer stack.
 //!
 //! `mod` holds the changes and what each may be, `mirror` which sheets lie opposite each other, `start` makes a stack
-//! for a board whose file has none, `layers` works out one with more or fewer copper layers, and `spans` says which
-//! layers vias may run between, and `via_rules` what vias of each kind get and may be.
+//! for a board whose file has none, `layers` works out one with more or fewer copper layers, `standards` has the
+//! stackups that board makers sell and `restack` builds a board as one of them. `spans` says which layers vias may run
+//! between, and `via_rules` what vias of each kind get and may be.
 
 mod layers;
 mod mirror;
+mod restack;
 mod spans;
+mod standards;
 mod start;
 #[cfg(test)]
 mod tests;
@@ -20,7 +23,9 @@ use super::Error;
 
 pub use layers::{Relayered, add_layers, remove_layers};
 pub use mirror::{is_symmetric, opposite};
+pub use restack::{Uses, layers_that_go, restack, what_is_on};
 pub use spans::spans_in_use;
+pub use standards::{Insulation, STANDARDS, StackWish, Standard};
 
 /// A change to the layer stack. Sheets go by their place in [`Board::stackup`].
 #[derive(Clone, Debug, PartialEq)]

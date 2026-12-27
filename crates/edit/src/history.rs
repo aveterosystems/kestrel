@@ -153,10 +153,10 @@ impl History {
         }
     }
 
-    /// Takes over the board as it was read again from a file with other copper layers, as one step. What was filled
-    /// still is, as no layer has got other copper.
-    pub fn replace(&mut self, board: Board, name: &'static str) -> Change {
-        let copper = self.is_filled().then(|| Copper::of(&board));
+    /// Takes over the board as it was read again from a file with other copper layers, as one step. `is_filled` says
+    /// whether its areas have the copper they should.
+    pub fn replace(&mut self, board: Board, is_filled: bool, name: &'static str) -> Change {
+        let copper = is_filled.then(|| Copper::of(&board));
         let change = Change {
             restacked: true,
             relayered: true,

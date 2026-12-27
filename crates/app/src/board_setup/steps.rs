@@ -5,7 +5,7 @@ use gpui::{Context, Window};
 
 use super::SetupPage;
 use crate::{
-    editing::relayer::{ADD_LAYERS, REMOVE_LAYERS},
+    editing::relayer::{ADD_LAYERS, REMOVE_LAYERS, SET_STACKUP},
     overlays::OverlayContent,
     workspace::Workspace,
 };
@@ -44,16 +44,21 @@ impl Workspace {
 }
 
 /// What a page changes, and the names of the steps it makes.
-fn own_steps(page: SetupPage) -> Option<(&'static str, [&'static str; 3])> {
+fn own_steps(page: SetupPage) -> Option<(&'static str, Vec<&'static str>)> {
     let net = |edit| Command::Nets(edit).name();
     match page {
         SetupPage::Stack => Some((
             "layer stack",
-            [Command::Stack(StackEdit::Start).name(), ADD_LAYERS, REMOVE_LAYERS],
+            vec![
+                Command::Stack(StackEdit::Start).name(),
+                ADD_LAYERS,
+                REMOVE_LAYERS,
+                SET_STACKUP,
+            ],
         )),
         SetupPage::Classes => Some((
             "net class",
-            [
+            vec![
                 net(NetEdit::AddClass(Box::default())),
                 net(NetEdit::RemoveClass("".into())),
                 net(NetEdit::Class(Box::default())),

@@ -4,13 +4,13 @@
 use std::sync::Arc;
 
 use ecad_connect::Connectivity;
-use ecad_edit::{Command, History, schematic};
+use ecad_edit::{Command, History, Relayered, schematic};
 use ecad_model::{Board, DesignSettings, NetId, Nm, Schematic};
 use ecad_parts::Libraries;
 use ecad_route::World;
 use serde_json::Value;
 
-use crate::{Done, Kind, Run, Watch, given::Given, ground::filled, words, world_of};
+use crate::{BoardFile, Done, Kind, Layered, Run, Watch, given::Given, ground::filled, words, world_of};
 
 /// What a draft begins from.
 #[derive(Clone, Default)]
@@ -20,6 +20,8 @@ pub struct Start {
     pub schematic: Schematic,
     pub settings: DesignSettings,
     pub libraries: Arc<Libraries>,
+    /// Where the board is from. Without it the number of its layers stays.
+    pub file: Option<BoardFile>,
 }
 
 /// The copy, with every action taken on it.
@@ -30,6 +32,8 @@ pub struct Draft {
     history: History,
     /// The same with its areas filled, which is what the next action works on.
     world: Arc<World>,
+    /// Once the board has other copper layers than it began with.
+    layered: Option<Arc<Layered>>,
     steps: Vec<Taken>,
 }
 
@@ -43,7 +47,9 @@ pub struct Taken {
     commands: Vec<Command>,
     /// How many steps there were on the board and on the schematic before it.
     depth: (usize, usize),
+    /// What there was before it.
     world: Arc<World>,
+    layered: Option<Arc<Layered>>,
 }
 
 /// How much is laid on a board, and what is left to do.
@@ -79,6 +85,7 @@ impl Draft {
             history: History::new(from.board.clone()),
             from,
             world,
+            layered: None,
             steps: Vec::new(),
         })
     }
@@ -103,7 +110,20 @@ impl Draft {
         self.world.board()
     }
 
-    /// All that was done on the board, for the one it was made from. Each is for the board after the one before.
+    /// What goes with the board once it has other copper layers. It is no copy of the one it was made from any more, so
+    /// it can only be taken over as a whole.
+    pub fn layered(&self) -> Option<&Arc<Layered>> {
+        self.layered.as_ref()
+    }
+
+    fn settings(&self) -> &DesignSettings {
+        self.layered
+            .as_ref()
+            .map_or(&self.from.settings, |layered| &layered.settings)
+    }
+
+    /// All that was done on the board, for the one it was made from. Each is for the board after the one before, and
+    /// they are of use only while it has [the same layers](Self::layered).
     pub fn commands(&self) -> Vec<Command> {
         self.steps
             .iter()
@@ -121,7 +141,7 @@ impl Draft {
             board: self.board(),
             schematic: self.schematic(),
             libraries: &self.from.libraries,
-            settings: &self.from.settings,
+            settings: self.settings(),
             given,
         })?;
         let run = Run {
@@ -131,9 +151,9 @@ impl Draft {
             length: &words::mm,
         };
         let done = action.run(&run)?;
-        let depth = self.depth();
+        let (depth, layered) = (self.depth(), self.layered.clone());
         if let Err(why) = self.carry_out(&done) {
-            self.go_back_to(depth);
+            self.go_back_to(depth, layered);
             return Err(why);
         }
         if self.depth() == depth {
@@ -141,10 +161,10 @@ impl Draft {
         }
         let world = match self.history.depth() == depth.0 {
             true => Some(self.world.clone()),
-            false => self.filled(watch),
+            false => self.filled(done.relayered.is_some(), watch),
         };
         let Some(world) = world else {
-            self.go_back_to(depth);
+            self.go_back_to(depth, layered);
             return Err("Stopped. Nothing was changed.".into());
         };
         self.steps.push(Taken {
@@ -154,6 +174,7 @@ impl Draft {
             commands: done.commands.clone(),
             depth,
             world: std::mem::replace(&mut self.world, world),
+            layered,
         });
         Ok(done)
     }
@@ -162,9 +183,26 @@ impl Draft {
         for command in &done.commands {
             self.history.apply(command).map_err(|why| why.to_string())?;
         }
+        if let Some(plan) = &done.relayered {
+            self.relayer(plan)?;
+        }
         for command in &done.on_sheets {
             self.sheets.apply(command).map_err(|why| why.to_string())?;
         }
+        Ok(())
+    }
+
+    fn relayer(&mut self, plan: &Relayered) -> Result<(), String> {
+        let file = self
+            .layered
+            .as_ref()
+            .map(|layered| &layered.file)
+            .or(self.from.file.as_ref());
+        let file = file.ok_or("The layers of a board without a file can't be changed.")?;
+        let names = self.layered.as_ref().map(|layered| &layered.names);
+        let (board, layered) = file.relayered(self.history.board(), plan, self.settings(), names)?;
+        self.history.replace(board, false, "Set layers");
+        self.layered = Some(Arc::new(layered));
         Ok(())
     }
 
@@ -172,20 +210,26 @@ impl Draft {
         (self.history.depth(), self.sheets.depth())
     }
 
-    fn go_back_to(&mut self, (board, sheets): (usize, usize)) {
+    fn go_back_to(&mut self, (board, sheets): (usize, usize), layered: Option<Arc<Layered>>) {
+        self.layered = layered;
         self.history.go_to(board);
         self.sheets.go_to(sheets);
     }
 
-    /// The copy as the router sees it, with its areas filled. `None` when it was stopped.
-    fn filled(&self, watch: Watch) -> Option<Arc<World>> {
-        filled(self.world.rules(), self.history.board(), watch)
+    /// The copy as the router sees it, with its areas filled. The rules are read again for other layers. `None` when it
+    /// was stopped.
+    fn filled(&self, has_other_layers: bool, watch: Watch) -> Option<Arc<World>> {
+        let board = self.history.board();
+        match has_other_layers {
+            true => filled(world_of(board, self.settings()).rules(), board, watch),
+            false => filled(self.world.rules(), board, watch),
+        }
     }
 
     /// Takes the last action back, and says which that was.
     pub fn undo(&mut self) -> Option<Taken> {
         let step = self.steps.pop()?;
-        self.go_back_to(step.depth);
+        self.go_back_to(step.depth, step.layered.clone());
         self.world = step.world.clone();
         Some(step)
     }

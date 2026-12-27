@@ -1,6 +1,6 @@
 //! Adding and removing copper layers. They come and go two at a time, as far from either side of the board.
 
-use ecad_edit::{Error, Relayered, add_layers, remove_layers};
+use ecad_edit::{Error, Relayered, add_layers, remove_layers, what_is_on};
 use ecad_model::{Board, LayerId, StackKind};
 use gpui::{Context, Div, InteractiveElement, ParentElement, Styled, div, px};
 
@@ -140,18 +140,10 @@ fn places(board: &Board, sheet: usize) -> Vec<(LayerId, bool)> {
 
 /// What is on these layers, in words.
 fn what_goes(board: &Board, layers: [LayerId; 2]) -> String {
-    let tracks = board.tracks.iter().filter(|t| layers.contains(&t.layer)).count();
-    let areas = board.zones.iter().filter(|z| z.keepout.is_none());
-    let areas = areas.filter(|z| layers.iter().any(|l| z.layers.contains(*l))).count();
-    let count = |n: usize, what: &str| format!("{n} {what}{}", if n == 1 { "" } else { "s" });
-    let (tracks, areas) = (
-        (tracks > 0).then(|| count(tracks, "track")),
-        (areas > 0).then(|| format!("the copper of {}", count(areas, "area"))),
-    );
-    match (tracks, areas) {
-        (Some(tracks), Some(areas)) => format!("with {tracks} and {areas}"),
-        (Some(one), None) | (None, Some(one)) => format!("with {one}"),
-        (None, None) => "with no tracks or areas".to_owned(),
+    let on = what_is_on(board, &layers);
+    match on.is_empty() {
+        true => "with no tracks or areas".to_owned(),
+        false => format!("with {}", on.join(" and ")),
     }
 }
 

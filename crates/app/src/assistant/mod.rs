@@ -36,7 +36,7 @@ mod telling;
 mod tests;
 mod tools;
 #[cfg(test)]
-mod trial;
+pub(crate) mod trial;
 
 use std::{
     collections::{HashMap, HashSet},

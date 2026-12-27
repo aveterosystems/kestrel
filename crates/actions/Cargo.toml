@@ -11,6 +11,7 @@ ecad-check = { path = "../check" }
 ecad-connect = { path = "../connect" }
 ecad-edit = { path = "../edit" }
 ecad-fill = { path = "../fill" }
+ecad-kicad = { path = "../kicad" }
 ecad-model = { path = "../model" }
 ecad-needs = { path = "../needs" }
 ecad-nets = { path = "../nets" }
@@ -21,9 +22,6 @@ ecad-rules = { path = "../rules" }
 ecad-text = { path = "../text" }
 ecad-update = { path = "../update" }
 serde_json = "1"
-
-[dev-dependencies]
-ecad-kicad = { path = "../kicad" }
 
 [lints]
 workspace = true

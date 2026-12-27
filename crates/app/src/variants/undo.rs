@@ -33,11 +33,12 @@ impl Workspace {
             return self.show_proposal(false, cx);
         }
         let both = self.variants_in_both(back);
-        if !on_sheets || both {
-            if back { self.undo(cx) } else { self.redo(cx) }
-        }
+        // The schematic goes first, as a board with other layers is made in the background from the design by then.
         if on_sheets || both {
             if back { self.undo_draft(cx) } else { self.redo_draft(cx) }
+        }
+        if !on_sheets || both {
+            if back { self.undo(cx) } else { self.redo(cx) }
         }
     }
 }

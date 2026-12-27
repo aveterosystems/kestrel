@@ -19,19 +19,14 @@ pub(super) fn even(board: &Board) -> Result<Vec<StackLayer>, Error> {
     if copper.len() < 2 {
         return Err(Error::Unfit("A layer stack needs at least two copper layers."));
     }
-    let outside = |names: [&str; 3]| names.map(|name| board.layer(name).map(|l| finish(&board.layers[l.0 as usize])));
-    let (top, bottom) = (
-        outside(["F.SilkS", "F.Paste", "F.Mask"]),
-        outside(["B.Mask", "B.Paste", "B.SilkS"]),
-    );
-    let finishes = || top.iter().chain(&bottom).flatten();
+    let (mut stack, bottom) = finishes(board);
     let gaps = copper.len() as Nm - 1;
-    let covered = COPPER * copper.len() as Nm + finishes().map(|s| s.thickness).sum::<Nm>();
+    let finishes = stack.iter().chain(&bottom).map(|sheet| sheet.thickness);
+    let covered = COPPER * copper.len() as Nm + finishes.sum::<Nm>();
     let gap = (board.thickness - covered) / gaps;
     if gap <= 0 {
         return Err(Error::Unfit("The board is too thin for this many copper layers."));
     }
-    let mut stack: Vec<StackLayer> = top.iter().flatten().cloned().collect();
     for (n, layer) in copper.iter().enumerate() {
         let name = board.layers[layer.0 as usize].name.clone();
         stack.push(sheet(name, StackKind::Copper(*layer), COPPER));
@@ -50,8 +45,20 @@ pub(super) fn even(board: &Board) -> Result<Vec<StackLayer>, Error> {
             ..sheet(format!("dielectric {}", n + 1).into(), kind, gap)
         });
     }
-    stack.extend(bottom.into_iter().flatten());
+    stack.extend(bottom);
     Ok(stack)
+}
+
+/// Print, paste and mask above the copper, and the same below it.
+pub(super) fn finishes(board: &Board) -> (Vec<StackLayer>, Vec<StackLayer>) {
+    let outside = |names: [&str; 3]| {
+        let layers = names.into_iter().filter_map(|name| board.layer(name));
+        layers.map(|layer| finish(&board.layers[layer.0 as usize])).collect()
+    };
+    (
+        outside(["F.SilkS", "F.Paste", "F.Mask"]),
+        outside(["B.Mask", "B.Paste", "B.SilkS"]),
+    )
 }
 
 fn finish(layer: &Layer) -> StackLayer {

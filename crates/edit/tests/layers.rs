@@ -281,7 +281,7 @@ fn more_layers_are_one_step_among_others() {
     let before = history.board().clone();
     let plan = add_layers(&before, LayerId(0), true).unwrap();
     let more = carried_out(&loaded, &before, &plan).unwrap();
-    let change = history.replace(more.board.clone(), "Add layers");
+    let change = history.replace(more.board.clone(), history.is_filled(), "Add layers");
     assert!(change.relayered && !change.is_empty() && change.follow(Item::Track(0)).is_none());
     assert_eq!(
         (history.file(), history.board().copper().count(), history.is_filled()),

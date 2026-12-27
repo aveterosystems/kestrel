@@ -11,7 +11,7 @@ use ecad_assist::{StepWords, Tool};
 use serde_json::{Value, json};
 
 use super::{Answer, Known, steps::named};
-use crate::proposals::Offer;
+use crate::proposals::{Offer, Whole};
 
 /// The draft, once there is one.
 #[derive(Default)]
@@ -173,7 +173,14 @@ impl Workbench {
         let open = self.0.as_ref()?;
         Some(Offer {
             said: open.draft.steps().iter().map(|step| step.said.clone()).collect(),
-            commands: open.draft.commands(),
+            commands: match open.draft.layered() {
+                Some(_) => vec![],
+                None => open.draft.commands(),
+            },
+            whole: open.draft.layered().map(|layered| Whole {
+                design: open.known.design.clone(),
+                names: layered.names.clone(),
+            }),
             sheets: open.draft.is_on_sheets().then(|| open.draft.schematic().clone()),
             now: open.asked.state(),
             after: open.known.state(),

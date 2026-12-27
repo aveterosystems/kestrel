@@ -1,11 +1,12 @@
 //! More or fewer copper layers. Everything on a board says which layer it is on, so this only works out what the board
 //! is to be made of, and [`crate::History::replace`] takes the board over once all that is on it has followed.
 
-use std::sync::Arc;
+use std::{collections::HashSet, sync::Arc};
 
 use ecad_model::*;
 
 use super::Error;
+use crate::command::add_net;
 
 /// The most copper layers that KiCad's files can hold.
 const MOST: usize = 32;
@@ -20,6 +21,16 @@ pub struct Relayered {
 }
 
 impl Relayered {
+    /// Whether a board has these layers and this stack already.
+    pub fn is_of(&self, board: &Board) -> bool {
+        let is_same = |(at, (layer, was)): (usize, &(Layer, Option<LayerId>))| {
+            was.is_some_and(|was| usize::from(was.0) == at) && board.layers.get(at) == Some(layer)
+        };
+        self.copper.len() == board.copper().count()
+            && self.copper.iter().enumerate().all(is_same)
+            && self.sheets.iter().map(|sheet| &sheet.0).eq(board.stackup.iter())
+    }
+
     /// The spans of a board, by the numbers that its layers have then.
     pub fn spans(&self, board: &Board) -> Vec<ViaSpan> {
         let now = |layer: LayerId| {
@@ -34,9 +45,32 @@ impl Relayered {
         };
         board.spans.iter().filter_map(moved).collect()
     }
+
+    /// The board as it was read again with these layers, with what isn't in its file: `before` has it.
+    pub fn completed(&self, before: &Board, read: Board) -> Board {
+        let mut board = Board {
+            net_settings: before.net_settings.clone(),
+            spans: self.spans(before).into(),
+            signal_checks: before.signal_checks.clone(),
+            test_points: before.test_points.clone(),
+            via_rules: before.via_rules.clone(),
+            net_routing: before.net_routing.clone(),
+            custom_rules: before.custom_rules.clone(),
+            ..read
+        };
+        board.settle_classes();
+        // A net that nothing is on yet isn't in the file either.
+        let known: HashSet<Arc<str>> = board.nets.iter().map(|net| net.name.clone()).collect();
+        for net in before.nets.iter().filter(|net| !known.contains(&net.name)) {
+            if let Some(class) = before.classes.get(net.class as usize) {
+                add_net(&mut board, &net.name, class);
+            }
+        }
+        board
+    }
 }
 
-type Sheets = Vec<(StackLayer, Option<usize>)>;
+pub(super) type Sheets = Vec<(StackLayer, Option<usize>)>;
 
 /// Two more copper layers: one right above or below `beside`, and one as far from the other side of the board. They
 /// come in pairs, or the board would bow, and KiCad has no other boards either. Each brings a sheet of prepreg.
@@ -130,14 +164,14 @@ fn numbered(board: &Board) -> Sheets {
     board.stackup.iter().cloned().zip((0..).map(Some)).collect()
 }
 
-fn copper_of(sheet: &StackLayer) -> Option<LayerId> {
+pub(super) fn copper_of(sheet: &StackLayer) -> Option<LayerId> {
     match sheet.kind {
         StackKind::Copper(layer) => Some(layer),
         _ => None,
     }
 }
 
-fn is_insulation(sheet: &StackLayer) -> bool {
+pub(super) fn is_insulation(sheet: &StackLayer) -> bool {
     matches!(sheet.kind, StackKind::Core | StackKind::Prepreg)
 }
 
@@ -177,7 +211,7 @@ fn new_prepreg(board: &Board) -> StackLayer {
     }
 }
 
-fn blank(kind: StackKind, thickness: Nm) -> StackLayer {
+pub(super) fn blank(kind: StackKind, thickness: Nm) -> StackLayer {
     StackLayer {
         name: "".into(),
         kind,
@@ -190,14 +224,21 @@ fn blank(kind: StackKind, thickness: Nm) -> StackLayer {
     }
 }
 
-/// Gives copper and insulation the names and numbers that go with their new places.
-fn relayered(board: &Board, mut sheets: Sheets) -> Relayered {
-    let count = sheets.iter().filter(|(sheet, _)| copper_of(sheet).is_some()).count();
+/// The same layers and sheets by the names and numbers that go with their new places.
+fn relayered(board: &Board, sheets: Sheets) -> Relayered {
+    let kept = |(sheet, was): &(StackLayer, Option<usize>)| Some(was.and(Some(copper_of(sheet)?)));
+    let kept: Vec<Option<LayerId>> = sheets.iter().filter_map(kept).collect();
+    named(board, sheets, &kept)
+}
+
+/// Gives copper and insulation their names and numbers. `kept` has the layer that each of the copper is now.
+pub(super) fn named(board: &Board, mut sheets: Sheets, kept: &[Option<LayerId>]) -> Relayered {
+    let count = kept.len();
     let mut copper: Vec<(Layer, Option<LayerId>)> = Vec::with_capacity(count);
     let (mut gaps, mut last) = (0, None);
-    for (sheet, was) in &mut sheets {
-        if let Some(layer) = copper_of(sheet) {
-            let was = was.map(|_| layer);
+    for (sheet, _) in &mut sheets {
+        if copper_of(sheet).is_some() {
+            let was = kept[copper.len()];
             let new = copper_layer(board, was, copper.len(), count);
             (sheet.kind, sheet.name) = (StackKind::Copper(LayerId(copper.len() as u8)), new.name.clone());
             copper.push((new, was));
