@@ -33,10 +33,11 @@ impl Workspace {
                 (None, Some((_, place))) => vec![self.ring(place, cx)],
                 (None, None) => vec![Mark::Dot(snapped(at, GRID), Tone::Gold)],
             },
-            "breakwire" => {
-                let gap = self.wire_gap_at(at, cx);
-                gap.map_or(vec![], |gap| vec![Mark::Line(gap.from, gap.to, Tone::Error)])
-            }
+            "breakwire" => self.wire_gap_at(at, cx).map_or(vec![], |gap| {
+                // The dots show how far it goes on a wire that is red itself.
+                let ends = [gap.from, gap.to].map(|end| Mark::Dot(end, Tone::Error));
+                [&[Mark::Line(gap.from, gap.to, Tone::Error)], &ends[..]].concat()
+            }),
             "note" => vec![Mark::Dot(snapped(at, GRID), Tone::Gold)],
             _ => {
                 let landing = self.click_lands(at, cx);

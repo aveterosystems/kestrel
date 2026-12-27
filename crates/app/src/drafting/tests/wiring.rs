@@ -1,5 +1,7 @@
 //! Drawing wires and buses, and marking pins as open.
 
+use ecad_render::{Mark, Tone};
+
 use super::*;
 
 /// The corners of the wires that are new, in order.
@@ -229,8 +231,9 @@ fn a_click_breaks_a_wire_and_the_tool_stays(cx: &mut TestAppContext) {
     hover(&view, cx, (76.4, 68.9));
     view.read_with(cx, |this, cx| {
         let end = |x: f64| Point::new(mm(x), mm(68.58));
-        let red = ecad_render::Mark::Line(end(74.93), end(77.47), ecad_render::Tone::Error);
-        assert_eq!(this.tool_marks(cx), [red]);
+        let (from, to, red) = (end(74.93), end(77.47), Tone::Error);
+        let marks = [Mark::Line(from, to, red), Mark::Dot(from, red), Mark::Dot(to, red)];
+        assert_eq!(this.tool_marks(cx), marks);
     });
     // The second click of a double-click is no second break.
     double_click(&view, cx, (76.4, 68.9));
