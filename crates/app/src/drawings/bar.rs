@@ -163,7 +163,7 @@ mod tests {
     use gpui::{Modifiers, TestAppContext, size};
 
     use super::*;
-    use crate::{example, workspace::tests::open};
+    use crate::{example, widgets::Pressed, workspace::tests::open};
 
     #[gpui::test]
     fn what_the_board_shows_is_chosen_from_its_own_bar(cx: &mut TestAppContext) {
@@ -183,6 +183,8 @@ mod tests {
                 );
                 cx.simulate_click(eye.center(), Modifiers::default());
                 cx.run_until_parked();
+                // A tooltip still on its way would lie on the list.
+                assert_eq!(cx.update(|_, cx| cx.global::<Pressed>().0), eye.center());
                 let list = cx.debug_bounds("pop").expect("its list opens");
                 assert!(
                     list.top() >= eye.bottom(),

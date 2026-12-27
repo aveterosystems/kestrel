@@ -1,8 +1,8 @@
 //! The name and shortcut of a button, shown when the pointer rests on it.
 
 use gpui::{
-    AnyView, App, AppContext, Context, Global, IntoElement, ParentElement, Pixels, Point, Render, SharedString, Styled,
-    Window, div, prelude::*, px,
+    AnyView, App, AppContext, Context, Global, IntoElement, MouseDownEvent, ParentElement, Pixels, Point, Render,
+    SharedString, Styled, Window, canvas, div, prelude::*, px,
 };
 
 use super::{NOTE, floating};
@@ -20,6 +20,18 @@ struct Tip {
 pub(crate) struct Pressed(pub Point<Pixels>);
 
 impl Global for Pressed {}
+
+/// Notes every press for the tooltips, also one on a surface that keeps it from what is below.
+pub(crate) fn press_watcher() -> impl IntoElement {
+    let watch = |_, (), window: &mut Window, _: &mut App| {
+        window.on_mouse_event(|event: &MouseDownEvent, phase, _, cx| {
+            if phase.capture() {
+                cx.set_global(Pressed(event.position));
+            }
+        });
+    };
+    canvas(|_, _, _| (), watch).absolute()
+}
 
 impl Render for Tip {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
