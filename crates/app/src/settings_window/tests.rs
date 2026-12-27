@@ -67,3 +67,24 @@ fn the_assistant_is_switched_and_set_up_on_its_page(cx: &mut TestAppContext) {
     click("Use the assistant", cx);
     view.update(cx, |this, _| assert_eq!(this.settings.assistant, !was));
 }
+
+#[gpui::test]
+fn a_shortcut_is_kept_when_the_page_is_left_right_after_its_key(cx: &mut TestAppContext) {
+    let (view, cx) = open(example::design(), cx);
+    cx.simulate_resize(size(px(1480.), px(872.)));
+    view.update_in(cx, |this, window, cx| {
+        this.open_settings(Some(SettingsPage::Shortcuts), window, cx);
+    });
+    cx.run_until_parked();
+    let own = |cx: &mut VisualTestContext| view.update(cx, |this, _| this.keys.own().get("about").cloned());
+    // Left without a key, it stays as it was.
+    click("keys about", cx);
+    click("settings General", cx);
+    assert_eq!(own(cx), None);
+    click("settings Shortcuts", cx);
+    click("keys about", cx);
+    cx.simulate_keystrokes("ctrl-shift-f9");
+    assert_eq!(own(cx), None, "a second key may follow");
+    click("settings General", cx);
+    assert!(own(cx).is_some());
+}

@@ -40,21 +40,22 @@ impl Workspace {
             return;
         }
         c.got.push(chord);
-        let all = c.got.join(" ");
         if c.got.len() == 2 {
-            self.capture = None;
-            self.change_shortcut(id, &all, cx);
+            self.finish_capture(cx);
         } else {
             c.timer = Some(cx.spawn(async move |this, cx| {
                 cx.background_executor().timer(ms(900)).await;
-                let _ = this.update(cx, |this, cx| {
-                    if this.capture.take().is_some() {
-                        this.change_shortcut(id, &all, cx);
-                    }
-                });
+                let _ = this.update(cx, |this, cx| this.finish_capture(cx));
             }));
         }
         cx.notify();
+    }
+
+    /// Takes the keys that were pressed so far, also when the page is left before a second one could have come.
+    pub(crate) fn finish_capture(&mut self, cx: &mut Context<Self>) {
+        if let Some(capture) = self.capture.take().filter(|capture| !capture.got.is_empty()) {
+            self.change_shortcut(capture.id, &capture.got.join(" "), cx);
+        }
     }
 
     pub(super) fn shortcuts_page(&mut self, window: &mut Window, cx: &mut Context<Self>) -> Div {
@@ -221,7 +222,9 @@ impl Workspace {
                     .hover(move |s| s.text_color(over))
                     .child(wash(theme.raised, 6.))
                     .child(div().relative().child(if unset { "Set".to_owned() } else { text }))
+                    .debug_selector(move || format!("keys {id}"))
                     .on_click(cx.listener(move |this, _, _, cx| {
+                        this.finish_capture(cx);
                         this.capture = Some(ShortcutCapture {
                             id,
                             got: vec![],

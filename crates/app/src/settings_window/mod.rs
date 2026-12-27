@@ -73,7 +73,7 @@ impl Workspace {
 
     fn show_settings_page(&mut self, page: SettingsPage, cx: &mut Context<Self>) {
         self.settings_page = page;
-        self.capture = None;
+        self.finish_capture(cx);
         self.scroll("settings").set_offset(gpui::Point::default());
         if page == SettingsPage::Assistant {
             self.look_for_account_once(cx);

@@ -184,7 +184,7 @@ impl Workspace {
     }
 
     pub(crate) fn close_overlay(&mut self, window: &mut Window, cx: &mut Context<Self>) {
-        self.capture = None;
+        self.finish_capture(cx);
         if let Some(o) = &mut self.overlay
             && o.closing.is_none()
         {
