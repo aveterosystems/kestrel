@@ -48,12 +48,16 @@ pub(crate) const USUAL: Weights = Weights {
     over: 20.0,
     crossing: 1.5,
     halo: 0.5,
+    room: 4.0,
     text: 5.0,
     tidy: 0.5,
     row: 0.5,
     wish: 1.0,
 };
 
+/// What a missed limit counts for when layouts are compared, in millimetres for each unit of its weight. On boards of
+/// 80 to 200 parts this met more of the needs than none did, for wires 2 % longer; see `docs/PLACEMENT.md`.
+const MISSED: f64 = 30.0;
 /// Boards that need less of their room than this are routed without trouble.
 const ROOMY: f64 = 0.4;
 
@@ -101,7 +105,9 @@ pub(crate) fn score(scene: &Scene, spots: &[Spot]) -> f64 {
     let lines = lines(scene, spots);
     let weights = Weights { over: 0.0, ..USUAL };
     let cost = Anneal::new(scene, spots.to_vec(), weights, 1.0, Dice::new(0, 0)).cost();
-    cost + (crowding::crowding(scene, spots, &lines) - ROOMY).max(0.0) * length(scene, spots) * 1e-6
+    let missed = scene.wants.iter().filter(|want| want.is_missed(scene, spots));
+    let missed: f64 = missed.map(|want| MISSED * want.weight).sum();
+    cost + missed + (crowding::crowding(scene, spots, &lines) - ROOMY).max(0.0) * length(scene, spots) * 1e-6
 }
 
 fn lines(scene: &Scene, spots: &[Spot]) -> Vec<Line> {

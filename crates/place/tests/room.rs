@@ -1,4 +1,4 @@
-//! What keeps parts away from another besides its courtyard.
+//! The room between parts: how the free board is shared out, and what keeps others away besides a courtyard.
 
 mod made;
 
@@ -40,6 +40,49 @@ fn drawn(board: &Board, a: (f64, f64), b: (f64, f64)) -> Rect {
 
 fn overlap(a: &Rect, b: &Rect) -> bool {
     a.min.x < b.max.x && b.min.x < a.max.x && a.min.y < b.max.y && b.min.y < a.max.y
+}
+
+fn gap(a: &Rect, b: &Rect) -> f64 {
+    let x = (b.min.x - a.max.x).max(a.min.x - b.max.x);
+    let y = (b.min.y - a.max.y).max(a.min.y - b.max.y);
+    to_mm(x.max(y))
+}
+
+#[test]
+fn parts_take_the_room_there_is() {
+    let chain = |size| board(size, (0..12).map(|n| small(&format!("R{n}"), n + 1, n + 2)).collect());
+    let least = |board: &Board| {
+        let (_, after) = placed(board, vec![]);
+        let boxes: Vec<Rect> = (0..12).map(|n| around(&after, n)).collect();
+        let nearest = |n: usize| {
+            let others = boxes.iter().enumerate().filter(|(m, _)| *m != n);
+            others.map(|(_, r)| gap(&boxes[n], r)).fold(f64::MAX, f64::min)
+        };
+        let mut gaps: Vec<f64> = (0..12).map(nearest).collect();
+        gaps.sort_by(f64::total_cmp);
+        gaps[6]
+    };
+    let (roomy, full) = (least(&chain((40.0, 40.0))), least(&chain((10.0, 9.0))));
+    assert!(roomy >= 0.8, "{roomy}");
+    assert!(full < 0.5, "{full}");
+}
+
+#[test]
+fn a_part_that_is_wished_near_takes_no_room() {
+    let board = pulled((40.0, 40.0));
+    let near = Need::Near {
+        thing: Thing::Part(1),
+        to: PadRef { part: 0, pad: 0 },
+        distance: 0,
+    };
+    // Light enough for the room to win if there were any.
+    let near = Wish {
+        need: near,
+        weight: 1.0,
+    };
+    let (_, after) = placed(&board, vec![near]);
+    let gap = gap(&around(&after, 0), &around(&after, 1));
+    assert!(gap < 0.2, "{gap}");
 }
 
 #[test]
@@ -132,6 +175,24 @@ fn nets_of_a_high_voltage_keep_their_distance() {
         let gap = to_mm((mains.x - other.x).abs().max((mains.y - other.y).abs())) - 0.4;
         assert!(gap >= 5.0 - 1e-6, "part {part}: {gap}");
     }
+}
+
+#[test]
+fn a_missed_limit_counts_when_layouts_are_compared() {
+    let mut board = pulled((40.0, 40.0));
+    for (n, x) in [(0, 10.0), (1, 20.0), (2, 28.0), (3, 34.0)] {
+        put(&mut board, n, x, 20.0);
+    }
+    let score = |distance: f64| {
+        let near = Need::Near {
+            thing: Thing::Pad(PadRef { part: 1, pad: 0 }),
+            to: PadRef { part: 0, pad: 0 },
+            distance: mm(distance),
+        };
+        measure(&rules(&board), &[wish(near)]).unwrap().score
+    };
+    // The pads are 9.2 mm apart, and the weight is 5.
+    assert!(score(9.1) > score(9.3) + 100.0);
 }
 
 #[test]

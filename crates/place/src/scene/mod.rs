@@ -7,6 +7,7 @@
 //! - `ground`: where bodies may be
 //! - `wires`: which pins have to be joined, and the lines that join them
 //! - `wants`: how far off each wish is
+//! - `spare`: the room that is left over, shared out between the bodies
 //! - `strict`: nets that keep further apart than courtyards see to
 //! - `printed`: marks and texts on the silkscreen that a part must not hide
 //!
@@ -16,6 +17,7 @@ mod body;
 mod cover;
 mod ground;
 mod printed;
+mod spare;
 mod staying;
 mod strict;
 mod taken;
@@ -32,6 +34,7 @@ use crate::request::Request;
 use crate::wish::{Need, Wish};
 pub(crate) use body::{Body, Pose, Spot, area, moved};
 pub(crate) use ground::{Ground, SIDES, overlap};
+pub(crate) use spare::{ROOM_FOR_NAMES, Spare};
 pub(crate) use staying::{Unit, units};
 use strict::Strict;
 use wants::Places;
@@ -54,6 +57,7 @@ pub(crate) struct Scene {
     /// Pairs of bodies that keep another distance.
     gaps: HashMap<(u32, u32), Nm>,
     pub strict: Strict,
+    pub spare: Spare,
 }
 
 impl Scene {
@@ -103,12 +107,14 @@ impl Scene {
             tracks: Tracks::on(board),
             gap: request.spacing.max(1),
             gaps: HashMap::new(),
+            spare: Spare::default(),
             strict: Strict::of(rules),
             bodies,
             wires,
             wants,
         };
         scene.ask_for_gaps(rules, request.spacing.max(0));
+        scene.spare = Spare::of(&scene);
         scene
     }
 

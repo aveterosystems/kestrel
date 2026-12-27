@@ -192,6 +192,15 @@ impl Want {
             Kind::Apart { a, b, distance } => (*distance as f64 - apart(&body(*a), &body(*b))).max(0.0) * nm,
         }
     }
+
+    /// Whether it has a limit that is not kept.
+    pub fn is_missed(&self, scene: &Scene, spots: &[Spot]) -> bool {
+        let limit = match self.kind {
+            Kind::Near { distance, .. } | Kind::Apart { distance, .. } => distance,
+            _ => 0,
+        };
+        limit > 0 && self.off(scene, spots) > 0.0
+    }
 }
 
 /// From one box to another, or 0 when they touch.

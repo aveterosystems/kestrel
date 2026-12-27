@@ -32,6 +32,8 @@ pub(crate) struct Weights {
     pub crossing: f64,
     /// A millimetre less than the room for the tracks of a body.
     pub halo: f64,
+    /// Nothing left between two bodies of the most room they could have. It falls with the square of what is there.
+    pub room: f64,
     /// A millimetre on a text of the silkscreen.
     pub text: f64,
     /// Two small or alike parts next to each other that are not in line.
@@ -84,6 +86,9 @@ pub(crate) struct Anneal<'a> {
 const FEW: usize = 100;
 /// Parts up to this size on both sides are small.
 const SMALL: Nm = 6_000_000;
+
+/// What a limit that is just missed costs, in millimetres: it is missed all the same.
+const MISSED: f64 = 1.0;
 
 impl<'a> Anneal<'a> {
     pub fn new(scene: &'a Scene, spots: Vec<Spot>, weights: Weights, halo: f64, dice: Dice) -> Self {
@@ -167,7 +172,13 @@ impl<'a> Anneal<'a> {
 
     fn want(&self, want: usize) -> f64 {
         let want = &self.scene.wants[want];
-        self.weights.wish * want.weight * want.off(self.scene, &self.spots)
+        let off = want.off(self.scene, &self.spots);
+        let missed = if want.is_missed(self.scene, &self.spots) {
+            MISSED
+        } else {
+            0.0
+        };
+        self.weights.wish * want.weight * (off + missed)
     }
 
     /// Draws the lines of every net anew, as which pins are closest has changed.

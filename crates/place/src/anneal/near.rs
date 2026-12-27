@@ -3,7 +3,7 @@
 use ecad_model::{Nm, Rect, to_mm};
 
 use super::Anneal;
-use crate::scene::{Body, Scene, moved, overlap, separation};
+use crate::scene::{Body, ROOM_FOR_NAMES, Scene, moved, overlap, separation};
 
 /// Bodies closer than this look as if they belong in one row.
 const ROW: Nm = 1_500_000;
@@ -51,7 +51,9 @@ impl Anneal<'_> {
         }
         let halo = self.halo[a] + self.halo[b] - (apart - gap);
         let crowded = self.weights.halo * to_mm(halo.max(0));
-        crowded + self.out_of_row(a, b, side, (across, down))
+        let short = self.scene.spare.between(a, b, side) - (apart - gap);
+        let short = to_mm(short.max(0)) / to_mm(ROOM_FOR_NAMES);
+        crowded + self.weights.room * short * short + self.out_of_row(a, b, side, (across, down))
     }
 
     /// People look for order: small parts next to each other are to be in line, and those that are alike side by side.
@@ -148,7 +150,9 @@ pub(super) fn sizes(scene: &Scene) -> Vec<usize> {
 /// Bodies further apart than this cost each other nothing.
 pub(super) fn reach(scene: &Scene, halos: &[Nm]) -> Nm {
     let halo = halos.iter().copied().max().unwrap_or(0);
-    ROW_OF_ALIKE.max(scene.strict.most).max(scene.largest_gap() + 2 * halo)
+    ROW_OF_ALIKE
+        .max(scene.strict.most)
+        .max(scene.largest_gap() + (2 * halo).max(scene.spare.most()))
 }
 
 /// The room that the tracks of each body need to get away, by how many of its pins lead somewhere: one pitch of 0.4 mm
