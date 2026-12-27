@@ -5,6 +5,7 @@
 //!
 //! - `action`: an [`Action`] with all it needs to know, and what [comes of it](Done)
 //! - `kinds`: one file for each kind of action: what it takes, how it runs and what it says
+//! - `watch`: following an action while it runs, and stopping it
 //! - `list`: [all of them](ALL), by the names the assistant uses
 //! - [`names`]: parts, nets and layers by what people call them
 //! - [`needs`]: what the circuit needs of its layout, in words
@@ -21,9 +22,11 @@ mod kinds;
 mod list;
 pub mod names;
 pub mod needs;
+mod watch;
 pub mod words;
 
 pub use action::{Action, Done, Run};
 pub use draft::{Draft, Size, Start, Taken};
 pub use ground::{strokes_of, world_of};
 pub use list::{ALL, Kind, find};
+pub use watch::Watch;

@@ -59,6 +59,7 @@ impl Talk {
         self.push(state, What::Message(message));
         if is_first {
             self.run = Some(Run::new(Phase::Asked));
+            self.bring_plan(self.items.len(), now);
         }
     }
 
@@ -78,6 +79,7 @@ impl Talk {
         }
         let place = self.end_of_work();
         self.items.insert(place, item);
+        self.bring_plan(place + 1, now);
         self.run.get_or_insert_with(|| Run::new(Phase::Asked));
     }
 
@@ -207,7 +209,7 @@ impl Talk {
     }
 
     /// What was being said or thought is complete.
-    fn settle(&mut self) {
+    pub(super) fn settle(&mut self) {
         let Some(at) = self.end_of_work().checked_sub(1) else {
             return;
         };
@@ -220,11 +222,19 @@ impl Talk {
 
     /// Ends the work on the message that was read last.
     fn close(&mut self, state: State, now: Instant) {
+        let now = self.waits_since().unwrap_or(now);
+        if let Some(plan) = self.plan_mut() {
+            plan.rest(now);
+        }
         for item in self.items.iter_mut().filter(|item| item.state == State::Running) {
             item.state = match &mut item.what {
                 What::Message(message) => {
                     message.took = message.began.map(|began| now.duration_since(began));
                     state
+                }
+                What::Questions(questions) => {
+                    questions.reply = None;
+                    State::Stopped
                 }
                 _ => State::Stopped,
             };
@@ -237,7 +247,7 @@ impl Talk {
         self.items.len() - self.items.iter().rev().take_while(waiting).count()
     }
 
-    fn add(&mut self, state: State, what: What) {
+    pub(super) fn add(&mut self, state: State, what: What) {
         // It got through, if it had trouble to.
         if let Some(run) = self
             .run

@@ -70,16 +70,18 @@ impl<'a> Request<'a> {
 pub struct Progress<'a> {
     stopped: AtomicBool,
     also_stopped: Option<&'a AtomicBool>,
+    told: Option<&'a (dyn Fn(f32) + Sync)>,
     done: AtomicUsize,
     all: AtomicUsize,
     best: Mutex<Option<Layout>>,
 }
 
 impl<'a> Progress<'a> {
-    /// Stops when someone else says so as well.
-    pub fn stopped_by(stop: Option<&'a AtomicBool>) -> Self {
+    /// Stops when someone else says so as well, and tells `told` after each step how far it is, from 0 to 1.
+    pub fn followed(stop: Option<&'a AtomicBool>, told: &'a (dyn Fn(f32) + Sync)) -> Self {
         Self {
             also_stopped: stop,
+            told: Some(told),
             ..Self::default()
         }
     }
@@ -111,6 +113,9 @@ impl<'a> Progress<'a> {
 
     pub(crate) fn step(&self) {
         self.done.fetch_add(1, Ordering::Relaxed);
+        if let Some(tell) = self.told {
+            tell(self.fraction());
+        }
     }
 
     pub(crate) fn offer(&self, layout: &Layout) {

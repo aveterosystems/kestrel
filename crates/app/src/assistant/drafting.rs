@@ -7,13 +7,19 @@ use gpui::Context;
 use super::{conversation::What, tools::Workbench};
 use crate::{background::in_background, workspace::Workspace};
 
+/// What the agent is told of its draft with the next message.
+const ACCEPTED: &str = "The user accepted your draft. It is part of the design now.";
+pub(super) const REJECTED: &str = "The user rejected your draft. The design is as it was before it.";
+
 impl Workspace {
     /// Puts what was done in the draft before the user, once the assistant is done.
     pub(super) fn offer_draft(&mut self, cx: &mut Context<Self>) {
         // A tool that nobody waits for any more may still have it.
         let offer = self.assistant.bench.try_lock().ok().and_then(|bench| bench.offer());
-        if let Some(offer) = offer {
-            self.propose(offer, cx);
+        match offer {
+            Some(offer) => self.propose(offer, cx),
+            // A stage that changes nothing, such as the checks, has nothing to be accepted.
+            None => self.assistant.decide_stages(true),
         }
     }
 
@@ -31,9 +37,10 @@ impl Workspace {
             self.assistant.agent = None;
         }
         self.assistant.decided = Some(match is_accepted {
-            true => "The user accepted your draft. It is part of the design now.",
-            false => "The user rejected your draft. The design is as it was before it.",
+            true => ACCEPTED,
+            false => REJECTED,
         });
+        self.assistant.decide_stages(is_accepted);
         self.assistant.talk.note(What::Notice(words));
         self.show_what_is_new(cx.background_executor().now(), cx);
     }
@@ -57,7 +64,10 @@ impl Workspace {
                         let scroll = this.scroll("assistant");
                         this.assistant.following.begin(&scroll);
                     }
-                    Err(why) => this.assistant.talk.note(What::Notice(why)),
+                    Err(why) => {
+                        this.assistant.talk.note(What::Notice(why));
+                        this.assistant.decide_stages(false);
+                    }
                 }
                 cx.notify();
             });

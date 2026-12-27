@@ -35,6 +35,8 @@ pub(super) enum Live<'a> {
     Stopping,
     Step(&'a Step, State),
     Thought(String),
+    /// It has asked the user something.
+    Asking,
     Writing,
     Phase(Phase),
 }
@@ -57,6 +59,7 @@ pub(super) fn rows<'a>(talk: &'a Talk, open: &HashSet<u64>, now: Instant) -> Vec
     all
 }
 
+/// The plan stands above the work.
 fn turn_rows<'a>(turn: &[&'a Item], talk: &'a Talk, open: &HashSet<u64>, now: Instant) -> Vec<Row<'a>> {
     let said = turn.first().and_then(|item| message(item));
     let work = &turn[usize::from(said.is_some())..];
@@ -65,21 +68,26 @@ fn turn_rows<'a>(turn: &[&'a Item], talk: &'a Talk, open: &HashSet<u64>, now: In
         _ => (0, State::Done, None),
     };
     let mut rows: Vec<Row> = said.into_iter().collect();
+    let is_plan = |item: &&&Item| matches!(item.what, What::Plan(_));
+    rows.extend(work.iter().filter(is_plan).map(|item| Row::Item(item)));
+    let work: Vec<&Item> = work.iter().filter(|item| !is_plan(item)).copied().collect();
     let last_answer = work.iter().rposition(|item| is_shown_answer(item));
     let stays = |at: usize, item: &Item| {
         Some(at) == last_answer
             || matches!(
                 item.what,
-                What::Notice(_) | What::Failure(_) | What::PastFailure(_) | What::Message(_)
+                What::Questions(_) | What::Notice(_) | What::Failure(_) | What::PastFailure(_) | What::Message(_)
             )
     };
     let staying = work.iter().enumerate().filter(|(at, item)| stays(*at, item));
     let staying = staying.map(|(_, item)| message(item).unwrap_or(Row::Item(item)));
     if state == State::Running && talk.run.is_some() {
         let began = clock.and_then(|message| message.began).unwrap_or(now);
+        // While it waits for the user it doesn't work.
+        let now = talk.waits_since().unwrap_or(now);
         rows.push(Row::Working(now.duration_since(began)));
         rows.extend(staying);
-        rows.extend(live(work, talk).map(Row::Live));
+        rows.extend(live(&work, talk).map(Row::Live));
         return rows;
     }
     let folded: Vec<_> = work.iter().enumerate().filter(|(at, item)| !stays(*at, item)).collect();
@@ -124,6 +132,9 @@ fn live<'a>(work: &[&'a Item], talk: &Talk) -> Option<Live<'a>> {
     let run = talk.run.as_ref()?;
     if run.stopping.is_some() {
         return Some(Live::Stopping);
+    }
+    if talk.open_questions().is_some() {
+        return Some(Live::Asking);
     }
     if matches!(run.phase, Phase::Offline | Phase::Busy) {
         return Some(Live::Phase(run.phase));

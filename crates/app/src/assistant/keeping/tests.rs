@@ -8,7 +8,7 @@ use crate::{
     assistant::{
         Account,
         asking::Heard,
-        conversation::{Item, State, What},
+        conversation::{Item, Plan, Question, Questions, Stage, Stands, State, Talk, What},
         documents::Source,
         tools::{Step, tool},
     },
@@ -158,7 +158,7 @@ fn a_private_project_keeps_none(cx: &mut TestAppContext) {
 #[test]
 fn an_answer_that_was_cut_off_reads_as_stopped() {
     let now = Instant::now();
-    let mut talk = crate::assistant::conversation::Talk::default();
+    let mut talk = Talk::default();
     assert_eq!(Kept::of(&talk, "a".into(), None, now), None, "nothing has been said");
     talk.say("Why?".to_owned(), None, "1".to_owned(), now);
     talk.say("And?".to_owned(), None, "2".to_owned(), now);
@@ -172,6 +172,47 @@ fn an_answer_that_was_cut_off_reads_as_stopped() {
     assert!(!again.is_busy());
     let took = |item: &Item| matches!(&item.what, What::Message(m) if m.took == Some(Duration::from_secs(9)));
     assert!(took(&again.items[0]));
+}
+
+#[test]
+fn a_plan_and_answers_are_kept_and_what_was_only_drafted_is_open_again() {
+    let now = Instant::now();
+    let mut talk = Talk::default();
+    talk.say("Build it".to_owned(), None, "1".to_owned(), now);
+    let stages = ["Circuit", "Placement", "Routing"];
+    let stages = stages.map(|title| Stage::new(title.to_owned(), vec!["12 V".to_owned()]));
+    talk.begin_plan(Plan::of(stages.to_vec()), now);
+    let plan = talk.plan_mut().unwrap();
+    plan.finish(None, vec![], now + Duration::from_secs(3)).unwrap();
+    plan.decide(true);
+    plan.finish(None, vec![], now + Duration::from_secs(5)).unwrap();
+    let question = |asks: &str| Question {
+        asks: asks.to_owned(),
+        choices: vec![],
+    };
+    let (reply, _answer) = std::sync::mpsc::channel();
+    talk.ask(Questions::new(
+        vec![question("Which size?"), question("Why?")],
+        reply,
+        now,
+    ));
+    talk.answer_question("50 mm".to_owned(), now);
+
+    let kept = Kept::of(&talk, "a".into(), None, now + Duration::from_secs(5)).unwrap();
+    let read: Kept = serde_json::from_str(&serde_json::to_string(&kept).unwrap()).unwrap();
+    let again = read.into_talk(now);
+    let stages = &again.plan().unwrap().stages;
+    let stands: Vec<_> = stages
+        .iter()
+        .map(|stage| (stage.stands, stage.took.as_secs()))
+        .collect();
+    assert_eq!(stands, [(Stands::Accepted, 3), (Stands::Open, 2), (Stands::Open, 0)]);
+    assert_eq!(stages[0].settled, ["12 V"]);
+    assert!(again.open_questions().is_none());
+    let What::Questions(questions) = &again.items[2].what else {
+        panic!("no questions");
+    };
+    assert_eq!(questions.in_words(), "Which size? 50 mm\nWhy? no answer");
 }
 
 #[gpui::test]

@@ -30,18 +30,26 @@ pub(super) fn instructions() -> String {
          - Only when the user asks for work on the design, and only what they ask for. A question gets an answer and no draft.\n\
          - Your changes go to a draft. The design stays as it is. After the first change all tools read the draft.\n\
          - Do the whole job, then look at it as a careful engineer would: run_checks on what you changed, and simulate if \
-         the change touches power. Mend or undo what got worse. Don't stop at a plan, and don't ask for leave to begin.\n\
+         the change touches power. Mend or undo what got worse. Don't ask for leave to begin.\n\
+         - What changes the result and is for the user to decide you ask with ask_user, before the work that depends on \
+         it: two requirements that can't both be met, a rating that a wish exceeds, a choice between ways that cost \
+         differently. Everything else you assume as is usual, and say so.\n\
          - When you are done just end your turn. The program then shows the user every change with the checks before and \
          after, to accept or reject. So don't list the changes: say in one to three sentences what you did, why this way, \
          and what is still open or needs a decision.\n\
          - If something can't be done with your tools, say precisely what to change and where.\n\
          \n\
+         How to work in stages:\n\
+         - Building a circuit and its board takes a plan: set_plan with the stages, usually Circuit, Placement, Routing. \
+         Checks belong to each stage. In settled stands what an engineer would want to correct early: main parts, \
+         voltages, currents, board size, assumptions. Work of one kind, such as routing some nets, gets no plan.\n\
+         - At the end of each stage call finish_stage, and do what it answers. If the user changes their mind, mend the \
+         stage or call set_plan again.\n\
+         \n\
          How to build a circuit:\n\
-         - Settle first what it has to do: voltages, currents, interfaces, size, what is at hand. If something is missing \
-         that changes the choice of parts, ask, all in one message, and end your turn. Otherwise choose what is usual and \
-         say so.\n\
-         - Before you draw, hold the limits of every part against the highest supply and the largest load, also those of \
-         parts the user named. If a named part doesn't fit, ask before you draw anything, and say what would fit.\n\
+         - Settle first what it has to do: voltages, currents, interfaces, size, what is at hand. Look up the parts it \
+         turns on, and hold their limits against the highest supply and the largest load, also those of parts the user \
+         named. If a named part doesn't fit, ask, and say what would fit. Then set the plan.\n\
          - Choose real parts with find_parts, and read their pins with read_symbols before you join any. Don't join pins \
          from memory.\n\
          - Before you join the pins of a chip or choose values for it, read in its datasheet the pin functions, the \

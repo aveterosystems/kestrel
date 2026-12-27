@@ -36,6 +36,8 @@ fn said(this: &Workspace) -> Vec<String> {
         What::Thought(text) => format!("Thought: {}", text.text),
         What::Step(step) => format!("Step: {}", step.told(State::Done)),
         What::Notice(words) => format!("Notice: {words}"),
+        What::Questions(questions) => format!("Asked: {}", questions.in_words()),
+        What::Plan(plan) => plan.in_words(),
         What::PastStep { words, .. } => format!("Step: {words}"),
         What::Failure(why) => format!("Failure: {why:?}"),
         What::PastFailure(words) => format!("Failure: {words}"),
@@ -237,11 +239,7 @@ fn a_draft_is_put_before_the_user_when_the_answer_is_over(cx: &mut TestAppContex
         let known = Arc::new(this.known());
         *this.assistant.known.lock().unwrap() = Some(known);
         ask(this, "Unroute VDD", cx);
-        let reader = Reader {
-            known: this.assistant.known.clone(),
-            bench: this.assistant.bench.clone(),
-            tell: Box::new(|_, _| ()),
-        };
+        let reader = Reader::alone(this.assistant.known.clone(), this.assistant.bench.clone());
         reader.call("unroute", &json!({ "nets": "VDD" })).unwrap();
         assert!(!this.has_proposal());
         this.hear_from_agent(Heard::Agent(Event::Done { is_stopped: false }), cx);

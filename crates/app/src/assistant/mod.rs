@@ -5,6 +5,7 @@
 //! - `asking`: sending a question with what is selected, stopping, and starting again; `telling`: what the agent
 //!   is told with it; `instructions`: who the agent is and how it answers
 //! - `hearing`: what comes back
+//! - `consulting`: its questions for the user, and its plan with a stop after each stage
 //! - `drafting`: handing its draft over for the user to decide on, and what comes of that
 //! - `conversation`: what is said, looked up and answered, as a list of items, and how it is drawn
 //! - `privacy`: switching the assistant off, and keeping one project from it
@@ -19,6 +20,7 @@ mod account;
 mod ask_box;
 mod asking;
 mod choosing;
+mod consulting;
 mod conversation;
 mod dates;
 mod documents;
@@ -37,8 +39,8 @@ mod tools;
 mod trial;
 
 use std::{
-    collections::HashSet,
-    sync::{Arc, Mutex},
+    collections::{HashMap, HashSet},
+    sync::{Arc, Mutex, atomic::AtomicBool},
 };
 
 use ecad_assist::{Agent, Choice, Model};
@@ -47,6 +49,7 @@ use gpui::Task;
 use crate::{design::Design, layout::Layout, workspace::Selection};
 use account::Account;
 pub(crate) use choosing::AssistantChoice;
+pub(crate) use consulting::HINT;
 use conversation::{Following, Talk};
 use documents::{Documents, PageShown};
 use keeping::Keeping;
@@ -88,6 +91,12 @@ pub(crate) struct Assistant {
     documents_drawn: u64,
     /// The page of a datasheet that its window shows.
     page_shown: Option<PageShown>,
+    /// A stage waits for the user, and the tools change nothing until they have said something.
+    held: Arc<AtomicBool>,
+    /// What the empty box to ask in says.
+    hinted: &'static str,
+    /// The stages of the plan that the user has folded or unfolded, by their place in it.
+    open_stages: HashMap<usize, bool>,
     /// What became of the last draft, in words for the agent, until it has been told.
     decided: Option<&'static str>,
     /// The draft is being made again on a board that has changed.

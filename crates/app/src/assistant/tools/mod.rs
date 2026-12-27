@@ -10,6 +10,7 @@
 //! - `simulate`: asking the solver; `loads`: what with, `results`: its answers in words
 //! - `find_parts`, `symbols`: the parts there are in the libraries, to build with; `datasheets`: what documents say of
 //!   them
+//! - `window`: questions for the user and the plan, which the window answers
 //! - `workbench`: the draft, with every action of `ecad_actions` as a tool
 //! - `steps`: one use of a tool, as the panel shows it
 
@@ -32,21 +33,31 @@ mod steps;
 mod symbols;
 #[cfg(test)]
 mod tests;
+mod window;
 mod workbench;
 mod writing;
 
-use std::sync::{Arc, Mutex, PoisonError};
+use std::{
+    sync::{
+        Arc, Mutex, PoisonError,
+        atomic::{AtomicBool, Ordering},
+    },
+    time::{Duration, Instant},
+};
 
 use ecad_assist::{Tool, Tools};
 use serde_json::Value;
 
-use super::conversation::State;
+use super::conversation::{Reply, State};
 pub(super) use known::Known;
 pub(super) use steps::Step;
+pub(super) use window::Request;
 pub(super) use workbench::Workbench;
 
 /// The most letters an answer has. More would fill what the agent can keep in mind.
 const MOST: usize = 24_000;
+/// The panel is told no oftener how far a tool is.
+const PACE: Duration = Duration::from_millis(200);
 
 /// What a tool says, and the one figure of it that is worth showing in the panel. That is empty if there is none.
 #[derive(Default)]
@@ -97,6 +108,24 @@ pub(super) struct Reader {
     pub bench: Arc<Mutex<Workbench>>,
     /// Told when a tool is used, and again when it is done or has failed.
     pub tell: Box<dyn Fn(Step, State) + Send + Sync>,
+    /// Hands over what only the window can answer.
+    pub hand_over: Box<dyn Fn(Request, Reply) + Send + Sync>,
+    /// The user is to look at a stage first, so nothing more is done in the draft.
+    pub held: Arc<AtomicBool>,
+}
+
+#[cfg(test)]
+impl Reader {
+    /// One with no window to tell or to ask.
+    pub fn alone(known: Arc<Mutex<Option<Arc<Known>>>>, bench: Arc<Mutex<Workbench>>) -> Self {
+        Self {
+            known,
+            bench,
+            tell: Box::new(|_, _| ()),
+            hand_over: Box::new(|_, _| ()),
+            held: Arc::default(),
+        }
+    }
 }
 
 impl Tools for Reader {
@@ -106,6 +135,7 @@ impl Tools for Reader {
         reading
             .chain(changing)
             .chain(workbench::TOOLS.map(|tool| tool()))
+            .chain(window::TOOLS.map(|tool| tool()))
             .collect()
     }
 
@@ -118,9 +148,15 @@ impl Tools for Reader {
         let known = known.ok_or("No project is open.")?;
         let tool = self.list().into_iter().find(|tool| tool.name == name);
         let tool = tool.ok_or_else(|| no_tool(name))?;
+        if let Some(request) = window::request(name, given) {
+            return window::answered(request?, &*self.hand_over, &known);
+        }
         let mut step = Step::begun(&tool, given);
         (self.tell)(step.clone(), State::Running);
-        let answer = self.ask(name, given, &known);
+        let answer = match tool.changes && self.held.load(Ordering::Relaxed) {
+            true => Err("The user looks at this stage before anything else is done. End your turn now.".to_owned()),
+            false => self.ask(name, given, &known, &self.followed(&step)),
+        };
         if let Ok(answer) = &answer {
             step.figure.clone_from(&answer.figure);
         }
@@ -137,11 +173,31 @@ impl Tools for Reader {
 }
 
 impl Reader {
-    fn ask(&self, name: &str, given: &Value, asked: &Arc<Known>) -> Result<Answer, String> {
+    /// Tells the panel how far a step is.
+    fn followed<'a>(&'a self, step: &'a Step) -> impl Fn(String) + Sync + 'a {
+        let last = Mutex::new(None::<Instant>);
+        move |so_far| {
+            let Ok(mut last) = last.lock() else { return };
+            if last.is_none_or(|last| last.elapsed() >= PACE) {
+                *last = Some(Instant::now());
+                let mut step = step.clone();
+                step.figure = so_far;
+                (self.tell)(step, State::Running);
+            }
+        }
+    }
+
+    fn ask(
+        &self,
+        name: &str,
+        given: &Value,
+        asked: &Arc<Known>,
+        so_far: &(dyn Fn(String) + Sync),
+    ) -> Result<Answer, String> {
         // One that failed has left no half of a draft.
         let mut bench = self.bench.lock().unwrap_or_else(PoisonError::into_inner);
         if let Some(kind) = ecad_actions::find(name) {
-            return bench.take(kind, given, asked);
+            return bench.take(kind, given, asked, so_far);
         }
         if let Some(answer) = bench.use_tool(name) {
             return answer;

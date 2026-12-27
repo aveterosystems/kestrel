@@ -7,10 +7,10 @@ use gpui::{Context, Window};
 
 use super::{
     Assistant, Running,
-    conversation::{Item, State, What},
+    conversation::{Item, Reply, State, What},
     instructions::instructions,
     telling::is_same_design,
-    tools::{Reader, Step},
+    tools::{Reader, Request, Step},
 };
 use crate::{design::Design, layout::Panel, workspace::Workspace};
 
@@ -18,6 +18,8 @@ use crate::{design::Design, layout::Panel, workspace::Workspace};
 pub(super) enum Heard {
     Agent(Event),
     Step(Step, State),
+    /// A tool waits for the window or the user.
+    Request(Request, Reply),
 }
 
 impl Workspace {
@@ -48,7 +50,10 @@ impl Workspace {
             return;
         }
         self.inputs.ask.update(cx, |input, cx| input.set_value("", window, cx));
-        self.ask_words(words, cx);
+        match self.assistant.talk.open_questions() {
+            Some(_) => self.answer_question(words, cx),
+            None => self.ask_words(words, cx),
+        }
     }
 
     /// Whether there is a box to ask in. It is there before it is known whether Claude Code can answer.
@@ -63,6 +68,7 @@ impl Workspace {
 
     /// Asks something. While there is work under way it waits until Claude Code reads it.
     pub(super) fn ask_words(&mut self, words: String, cx: &mut Context<Self>) {
+        self.assistant.let_go_on(self.has_proposal());
         // It goes on with its draft, and hands it over again when it is done.
         self.withdraw_proposal(cx);
         let about = self.asked_with();
@@ -144,12 +150,14 @@ impl Workspace {
     fn start_agent(&mut self, cx: &mut Context<Self>) -> Result<Running, Failure> {
         let program = self.assistant.account.program().cloned().ok_or(Failure::SignedOut)?;
         let (send, heard) = async_channel::unbounded();
-        let from_tools = send.clone();
+        let (from_tools, requests) = (send.clone(), send.clone());
         let reader = Reader {
             known: self.assistant.known.clone(),
             bench: self.assistant.bench.clone(),
             // Nobody listens any more once the conversation is over.
             tell: Box::new(move |step, state| drop(from_tools.try_send(Heard::Step(step, state)))),
+            hand_over: Box::new(move |request, reply| drop(requests.try_send(Heard::Request(request, reply)))),
+            held: self.assistant.held.clone(),
         };
         let choice = self.settings.assistant_choice.told();
         let start = Start {

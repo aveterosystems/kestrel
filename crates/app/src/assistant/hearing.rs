@@ -30,7 +30,10 @@ impl Workspace {
         // A tool may still be ending after the user stopped the answer.
         let may_end =
             self.assistant.talk.is_busy() || matches!(&heard, Heard::Step(_, state) if *state != State::Running);
-        self.assistant.hear(heard, now);
+        match heard {
+            Heard::Request(request, reply) => self.hear_request(request, reply, cx),
+            heard => self.assistant.hear(heard, now),
+        }
         if may_end && !self.assistant.talk.is_busy() && !self.has_proposal() {
             self.offer_draft(cx);
         }
@@ -101,6 +104,8 @@ impl Assistant {
         match heard {
             Heard::Step(step, state) => self.talk.step(step, state),
             Heard::Agent(event) => self.hear_event(event, now),
+            // Only the window answers these.
+            Heard::Request(..) => {}
         }
     }
 

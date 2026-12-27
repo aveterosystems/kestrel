@@ -7,10 +7,10 @@ use ecad_connect::Connectivity;
 use ecad_edit::{Command, History, schematic};
 use ecad_model::{Board, DesignSettings, NetId, Nm, Schematic};
 use ecad_parts::Libraries;
-use ecad_route::{Watch, World};
+use ecad_route::World;
 use serde_json::Value;
 
-use crate::{Done, Kind, Run, given::Given, ground::filled, words, world_of};
+use crate::{Done, Kind, Run, Watch, given::Given, ground::filled, words, world_of};
 
 /// What a draft begins from.
 #[derive(Clone, Default)]

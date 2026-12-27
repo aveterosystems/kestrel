@@ -41,9 +41,8 @@ fn reader_of(view: &Entity<Workspace>, cx: &mut VisualTestContext) -> (Reader, A
     let steps = Arc::new(Mutex::new(vec![]));
     let told = steps.clone();
     let reader = Reader {
-        known: Arc::new(Mutex::new(Some(known.clone()))),
-        bench: Arc::default(),
         tell: Box::new(move |step, state| told.lock().unwrap().push((step, state))),
+        ..Reader::alone(Arc::new(Mutex::new(Some(known.clone()))), Arc::default())
     };
     (reader, known, steps)
 }
@@ -290,10 +289,7 @@ fn after_an_action_the_tools_read_the_draft(cx: &mut TestAppContext) {
     assert!(tracks(&reader) < before);
     let net = reader.call("read_nets", &json!({ "nets": ["VDD"] })).unwrap();
     assert_ne!(net, {
-        let bench = Arc::default();
-        let known = reader.known.clone();
-        let tell = Box::new(|_, _| ());
-        Reader { known, bench, tell }
+        Reader::alone(reader.known.clone(), Arc::default())
             .call("read_nets", &json!({ "nets": ["VDD"] }))
             .unwrap()
     });

@@ -290,7 +290,7 @@ impl Inputs {
             let mut s = TextareaState::new(window, cx)
                 .auto_grow(1, 8)
                 .submit_on_enter(true)
-                .placeholder("Ask, or say what you want done");
+                .placeholder(crate::assistant::HINT);
             s.set_accessibility(
                 InputAccessibility::new(Some(Role::MultilineTextInput)).with_label(Some("Question".into())),
             );

@@ -4,7 +4,7 @@ use std::collections::BTreeMap;
 
 use ecad_connect::ItemId;
 use ecad_model::Board;
-use ecad_route::{Many, ManyOptions, route_nets};
+use ecad_route::{Many, ManyOptions, Watch, route_nets};
 use serde_json::json;
 
 use crate::{
@@ -12,6 +12,7 @@ use crate::{
     given::Given,
     kinds::spokes,
     names::{net_name, of_nets},
+    watch::routed_so_far,
     words::{counted, listed},
 };
 
@@ -45,7 +46,12 @@ fn read(given: &Given) -> Result<Action, String> {
 
 pub(crate) fn run(options: &ManyOptions, run: &Run) -> Result<Done, String> {
     const STOPPED: &str = "Stopped. Nothing was routed.";
-    let mut many = route_nets(run.world, options, run.watch).ok_or(STOPPED)?;
+    let followed = run.watch;
+    let watch = Watch {
+        stop: followed.stop,
+        progress: Some(&|progress| followed.tell(routed_so_far(progress))),
+    };
+    let mut many = route_nets(run.world, options, watch).ok_or(STOPPED)?;
     let mut said = said(&many, &of_nets(run.world.board(), &options.nets), run.length);
     // The new tracks may have taken the place of spokes.
     if let Some(command) = many.command() {

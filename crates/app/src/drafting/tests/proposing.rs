@@ -2,9 +2,8 @@
 
 use std::sync::Arc;
 
-use ecad_actions::{Draft, Start, find};
+use ecad_actions::{Draft, Start, Watch, find};
 use ecad_nets::Nets;
-use ecad_route::Watch;
 use gpui::{Entity, TestAppContext, VisualTestContext};
 use serde_json::{Value, json};
 
