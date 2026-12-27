@@ -155,6 +155,14 @@ fn a_failure_has_its_class() {
     let other = Failure::Other("400 something odd".to_owned());
     assert_eq!(heard(&[error("invalid_request"), end(json!(400), odd)]), other);
     assert_eq!(heard(&[end(json!(400), odd)]), other);
+    let gone = json!({ "type": "result", "is_error": true, "startup_failure_reason": "resume_target_not_found" });
+    assert_eq!(heard(&[gone]), Failure::Forgotten);
+    let gone = json!({ "type": "result", "is_error": true, "errors": ["No conversation found with session ID: 1"] });
+    assert_eq!(heard(&[gone]), Failure::Forgotten);
+    assert_eq!(
+        heard(&[error("model_not_found"), end(json!(404), "x")]),
+        Failure::NoModel
+    );
     let unknown = "error: unknown option '--thinking-display'".to_owned();
     assert_eq!(Failure::ended(unknown), Failure::TooOld);
     assert_eq!(Failure::ended("Killed".to_owned()), Failure::Ended("Killed".to_owned()));
@@ -193,11 +201,37 @@ fn a_message_sent_while_it_works_is_read_between_two_steps() {
 }
 
 #[test]
+fn it_is_started_with_the_session_and_the_choice() {
+    let given = |session: Option<bool>, model: Option<&str>| {
+        let start = Start {
+            program: "claude".into(),
+            instructions: "Be brief.".to_owned(),
+            tools: Arc::new(Counter),
+            session: session.map(|is_old| Session {
+                folder: "/nowhere".into(),
+                id: "7".to_owned(),
+                is_old,
+            }),
+            choice: Choice {
+                model: model.map(str::to_owned),
+                effort: None,
+            },
+        };
+        lines::arguments(&start).join(" ")
+    };
+    assert!(given(None, None).ends_with("--system-prompt Be brief. --no-session-persistence"));
+    assert!(given(Some(false), Some("opus")).ends_with("--session-id 7 --model opus"));
+    assert!(given(Some(true), None).ends_with("--resume 7"));
+}
+
+#[test]
 fn a_program_that_is_not_there_is_an_error() {
     let start = Start {
         program: "/nowhere/claude".into(),
         instructions: String::new(),
         tools: Arc::new(Counter),
+        session: None,
+        choice: Choice::default(),
     };
     assert_eq!(Agent::start(start, |_| {}).err(), Some(Failure::Missing));
 }
@@ -211,6 +245,8 @@ fn the_real_program_uses_our_tool_and_nothing_else() {
         program: crate::account::find().expect("Claude Code is not installed"),
         instructions: "Answer in one line, from the tools.".to_owned(),
         tools: Arc::new(Counter),
+        session: None,
+        choice: Choice::default(),
     };
     let agent = Agent::start(start, move |event| drop(send.send(event))).unwrap();
     let answer = |words: &str| {

@@ -72,6 +72,13 @@ impl Workspace {
             }
             return self.find_text_key(keystroke, window, cx);
         }
+        if self.assistant_focus.is_focused(window) && plain {
+            // Letters that were meant for its box mustn't work the drawing.
+            if keystroke.key == "escape" {
+                self.focus.focus(window, cx);
+            }
+            return !matches!(keystroke.key.as_str(), "tab" | "enter" | "space");
+        }
         let Some(chord) = chord(keystroke) else { return false };
         let is_for_wires = self.held.is_none() && self.wire_corners_key(&chord, cx);
         if is_for_wires || self.sheet_tools.is_busy() && self.tool_key(&chord, cx) {

@@ -4,11 +4,32 @@
 
 use serde_json::{Value, json};
 
+use super::Start;
+
 /// What our tools are known by together.
 const SERVER: &str = "ecad";
 
+pub(super) fn arguments(start: &Start) -> Vec<String> {
+    let mut all = usual_arguments();
+    let mut add = |name: &str, value: &str| all.extend([name.to_owned(), value.to_owned()]);
+    add("--system-prompt", &start.instructions);
+    match &start.session {
+        Some(session) if session.is_old => add("--resume", &session.id),
+        Some(session) => add("--session-id", &session.id),
+        None => all.push("--no-session-persistence".to_owned()),
+    }
+    let mut add = |name: &str, value: &Option<String>| {
+        if let Some(value) = value {
+            all.extend([name.to_owned(), value.clone()]);
+        }
+    };
+    add("--model", &start.choice.model);
+    add("--effort", &start.choice.effort);
+    all
+}
+
 /// Starts it with our tools and no others: not its own, not those the user has set up, and no settings of a project.
-pub(super) fn arguments(instructions: &str) -> Vec<String> {
+pub(super) fn usual_arguments() -> Vec<String> {
     let servers = json!({ "mcpServers": { SERVER: { "type": "sdk", "name": SERVER } } });
     let allowed = format!("mcp__{SERVER}");
     let all = [
@@ -18,7 +39,6 @@ pub(super) fn arguments(instructions: &str) -> Vec<String> {
         "--output-format=stream-json",
         "--include-partial-messages",
         "--thinking-display=summarized",
-        "--no-session-persistence",
         "--no-chrome",
         "--strict-mcp-config",
         "--tools",
@@ -29,8 +49,6 @@ pub(super) fn arguments(instructions: &str) -> Vec<String> {
         &servers.to_string(),
         "--allowedTools",
         &allowed,
-        "--system-prompt",
-        instructions,
     ];
     all.map(str::to_owned).to_vec()
 }

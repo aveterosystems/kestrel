@@ -23,7 +23,7 @@ pub(in crate::assistant) struct Paced {
 }
 
 impl Paced {
-    pub(super) fn add(&mut self, more: &str, now: Instant) {
+    pub(in crate::assistant) fn add(&mut self, more: &str, now: Instant) {
         self.text.push_str(more);
         self.heard = Some(now);
     }
@@ -50,7 +50,7 @@ impl Paced {
     }
 
     /// No more is coming, so all of it is shown.
-    pub(super) fn finish(&mut self) {
+    pub(in crate::assistant) fn finish(&mut self) {
         self.shown = self.text.len();
     }
 

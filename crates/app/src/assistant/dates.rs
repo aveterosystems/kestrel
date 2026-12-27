@@ -14,6 +14,15 @@ pub(super) fn when(time: SystemTime) -> String {
     }
 }
 
+/// For a list: "Today, 14:32", or "2026-12-29, 14:32".
+pub(super) fn listed(time: SystemTime) -> String {
+    let words = when(time);
+    match words.strip_prefix("at ") {
+        Some(hour) => format!("Today, {hour}"),
+        None => words.trim_start_matches("on ").replace(" at ", ", "),
+    }
+}
+
 fn seen_from(time: &ZonedDateTime, now: &ZonedDateTime) -> String {
     let format = match time.date() == now.date() {
         true => "at %H:%M",

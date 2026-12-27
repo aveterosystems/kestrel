@@ -96,6 +96,8 @@ fn told(item: &Item) -> String {
         What::Step(step) => step.told(item.state),
         What::Notice(words) => format!("! {words}"),
         What::Failure(why) => format!("! {why:?}"),
+        What::PastStep { words, .. } => words.clone(),
+        What::PastFailure(words) => format!("! {words}"),
     }
 }
 
@@ -205,7 +207,7 @@ fn stopping_keeps_what_there_is_and_says_what_was_not_read() {
     all.open.insert(all.talk.items[0].id);
     let seen = [
         "> Check it",
-        "You stopped after 12s ›",
+        "Stopped after 12s ›",
         "Read U1",
         "Reading U2",
         "> And U3 (not read)",
@@ -223,7 +225,7 @@ fn stopped_before_it_was_read_is_over_as_well() {
     all.talk.run.as_mut().unwrap().stopping = Some(all.now());
     all.talk.dropped("Check it", all.now());
     assert!(!all.talk.is_busy());
-    assert_eq!(all.seen(), ["> Check it", "You stopped after 0s"]);
+    assert_eq!(all.seen(), ["> Check it", "Stopped after 0s"]);
 }
 
 #[test]

@@ -77,6 +77,8 @@ fn answer(question: &str, tools: Arc<dyn Tools>) -> String {
         program,
         instructions: instructions(),
         tools,
+        session: None,
+        choice: Default::default(),
     };
     let agent = Agent::start(start, move |event| drop(tell.send(event))).unwrap();
     agent.say(&new_id(), question).unwrap();

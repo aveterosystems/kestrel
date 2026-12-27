@@ -1,23 +1,22 @@
 //! Whether Claude Code is installed, new enough and signed in, and what mends it when it isn't.
 //!
 //! The program itself is asked, and everything it is asked has a time limit.
+//!
+//! - `running`: running it for one thing; `sign_in`: having it sign its user in
+
+mod running;
+mod sign_in;
 
 use std::{
     env,
-    io::Read,
     path::{Path, PathBuf},
-    process::{Child, Command, Stdio},
-    sync::{
-        atomic::{AtomicBool, Ordering},
-        mpsc,
-    },
-    thread,
-    time::{Duration, Instant},
+    time::Duration,
 };
 
 use serde_json::Value;
 
-use crate::agent::quiet;
+use running::ask;
+pub use sign_in::sign_in;
 
 /// The first version that tells which messages it has read, and drops the others when it is stopped.
 const OLDEST: Version = Version(2, 1, 280);
@@ -25,8 +24,6 @@ const OLDEST: Version = Version(2, 1, 280);
 const PATIENCE: Duration = Duration::from_secs(20);
 /// How long an update may take.
 const UPDATE: Duration = Duration::from_secs(300);
-/// How often is looked whether it is done.
-const BEAT: Duration = Duration::from_millis(100);
 
 /// How Claude Code stands on this computer.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -62,16 +59,12 @@ pub fn update(program: &Path) -> Result<(), String> {
     Err(format!("{why} Run “claude update” in a terminal."))
 }
 
-/// Has the program sign its user in, which it does in the browser. This waits until that is done, or until `given_up`.
-pub fn sign_in(program: &Path, given_up: &AtomicBool) -> Result<(), String> {
-    let mut command = Command::new(program);
-    quiet(command.args(["auth", "login"]).stdin(Stdio::null()));
-    let silent = command.stdout(Stdio::null()).stderr(Stdio::null());
-    let mut signing_in = silent.spawn().map_err(|e| no_start(&e))?;
-    let is_in = ends_well(&mut signing_in, || given_up.load(Ordering::Relaxed));
-    match is_in {
-        Some(true) => Ok(()),
-        _ => Err("Signing in didn't finish. Try again, or run “claude auth login” in a terminal.".to_owned()),
+/// Has the program delete all it keeps of the conversations that ran in a folder.
+pub fn forget(program: &Path, folder: &Path) -> Result<(), String> {
+    let folder = folder.to_string_lossy();
+    match ask(program, &["project", "purge", "--yes", &folder], PATIENCE) {
+        Ok((true, _)) => Ok(()),
+        _ => Err("Claude Code couldn't delete its own copy of the conversation.".to_owned()),
     }
 }
 
@@ -119,47 +112,6 @@ fn stands(program: PathBuf, patience: Duration) -> Standing {
     }
 }
 
-/// What the program prints, and whether it ended well.
-fn ask(program: &Path, arguments: &[&str], patience: Duration) -> Result<(bool, String), String> {
-    let until = Instant::now() + patience;
-    let mut command = Command::new(program);
-    quiet(command.args(arguments).stdin(Stdio::null()));
-    let piped = command.stdout(Stdio::piped()).stderr(Stdio::null());
-    let mut child = piped.spawn().map_err(|e| no_start(&e))?;
-    let output = child.stdout.take();
-    let (tell, said) = mpsc::channel();
-    // On a thread of its own, as something it has started may hold on to the pipe for longer than it lives.
-    thread::spawn(move || {
-        let mut all = Vec::new();
-        // What was read before an error is judged like the rest.
-        let _ = output.map(|mut output| output.read_to_end(&mut all));
-        tell.send(String::from_utf8_lossy(&all).into_owned())
-    });
-    let late = "Claude Code didn't answer in time.";
-    let is_well = ends_well(&mut child, || Instant::now() >= until).ok_or(late)?;
-    let said = said.recv_timeout(until.saturating_duration_since(Instant::now()).max(BEAT));
-    Ok((is_well, said.map_err(|_| late)?))
-}
-
-/// Waits until the program ends, and tells whether it ended well. `None` if it was given up, and then it is closed.
-fn ends_well(child: &mut Child, is_given_up: impl Fn() -> bool) -> Option<bool> {
-    loop {
-        match child.try_wait() {
-            Ok(Some(status)) => return Some(status.success()),
-            Ok(None) if !is_given_up() => thread::sleep(BEAT),
-            _ => break,
-        }
-    }
-    // If it has ended meanwhile, that is as well.
-    let _ = child.kill();
-    let _ = child.wait();
-    None
-}
-
-fn no_start(why: &std::io::Error) -> String {
-    format!("Couldn't start Claude Code: {why}.")
-}
-
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
 struct Version(u32, u32, u32);
 
@@ -182,7 +134,9 @@ impl std::fmt::Display for Version {
 }
 
 #[cfg(test)]
-mod tests {
+pub(super) mod tests {
+    use std::time::Instant;
+
     use super::*;
 
     #[test]
@@ -197,7 +151,7 @@ mod tests {
 
     /// A program that says what `script` says.
     #[cfg(unix)]
-    fn stand_in(name: &str, script: &str) -> PathBuf {
+    pub(super) fn stand_in(name: &str, script: &str) -> PathBuf {
         use std::os::unix::fs::PermissionsExt;
         let file = env::temp_dir().join(format!("ecad-claude-{name}-{}", std::process::id()));
         std::fs::write(&file, format!("#!/bin/sh\n{script}\n")).unwrap();

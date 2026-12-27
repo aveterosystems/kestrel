@@ -17,6 +17,10 @@ pub enum Failure {
         /// When that is over, if it was said.
         ends: Option<SystemTime>,
     },
+    /// It doesn't have the conversation any more that it should go on with.
+    Forgotten,
+    /// The model that was chosen isn't there for this account.
+    NoModel,
     /// The model couldn't be reached.
     Offline,
     /// The model has too much to do.
@@ -57,7 +61,13 @@ impl Trouble {
             // Without a status there was no answer at all, so it never got there.
             "server_error" if status.is_null() => Failure::Offline,
             "server_error" | "overloaded" => Failure::Busy,
-            _ => Failure::Other(words(line)),
+            "model_not_found" => Failure::NoModel,
+            _ if line["startup_failure_reason"] == "resume_target_not_found" => Failure::Forgotten,
+            _ => match words(line) {
+                // Older versions give it no name.
+                words if words.starts_with("No conversation found") => Failure::Forgotten,
+                words => Failure::Other(words),
+            },
         }
     }
 }

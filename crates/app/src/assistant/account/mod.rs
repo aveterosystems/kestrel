@@ -31,13 +31,13 @@ pub(super) enum Account {
     Updating {
         _task: Task<()>,
     },
-    SigningIn {
-        _until: SigningIn,
-    },
+    SigningIn(SigningIn),
 }
 
 /// On its way in the browser. It is given up when this goes.
 pub(super) struct SigningIn {
+    /// The page to do it on, once it is known.
+    link: Option<String>,
     given_up: Arc<AtomicBool>,
     _task: Task<()>,
 }
@@ -55,6 +55,11 @@ impl Account {
             Self::Stands(Standing::SignedIn(program) | Standing::Unsure(program, _)) => Some(program),
             _ => None,
         }
+    }
+
+    /// Whether it is about to be known.
+    pub(super) fn is_being_looked_for(&self) -> bool {
+        matches!(self, Self::Unknown | Self::Looking { .. })
     }
 
     /// The program said that nobody is signed in.
@@ -79,6 +84,7 @@ impl Workspace {
 
     fn account_stands(&mut self, found: Standing, asks: bool, cx: &mut Context<Self>) {
         self.assistant.account = Account::Stands(found);
+        self.assistant.asks_when_ready &= self.assistant.account.program().is_some();
         if asks && self.assistant.account.program().is_some() {
             self.ask_the_last_again(cx);
         }
@@ -91,8 +97,17 @@ impl Workspace {
         let watched = given_up.clone();
         // On a thread of its own, as it waits for as long as the user takes in the browser.
         let (tell, done) = async_channel::bounded(1);
-        thread::spawn(move || tell.send_blocking((sign_in(&program, &watched), program)));
+        let (pass_on, link) = async_channel::bounded(1);
+        thread::spawn(move || {
+            let done = sign_in(&program, &watched, |link| drop(pass_on.try_send(link)));
+            // The link is not waited for any more either.
+            drop(pass_on);
+            tell.send_blocking((done, program))
+        });
         let _task = cx.spawn(async move |this, cx| {
+            if let Ok(link) = link.recv().await {
+                let _ = this.update(cx, |this, cx| this.sign_in_at(link, cx));
+            }
             let Ok((done, program)) = done.recv().await else {
                 return;
             };
@@ -104,11 +119,22 @@ impl Workspace {
                 }
             });
         });
-        self.assistant.account = Account::SigningIn {
-            _until: SigningIn { given_up, _task },
-        };
+        self.assistant.account = Account::SigningIn(SigningIn {
+            link: None,
+            given_up,
+            _task,
+        });
         self.assistant.not_mended = None;
         cx.notify();
+    }
+
+    /// The page to sign in on is known. It is opened at once, and can be opened again or in another browser.
+    fn sign_in_at(&mut self, link: String, cx: &mut Context<Self>) {
+        if let Account::SigningIn(signing_in) = &mut self.assistant.account {
+            cx.open_url(&link);
+            signing_in.link = Some(link);
+            cx.notify();
+        }
     }
 
     /// Has Claude Code bring itself up to date, and looks again.

@@ -5,17 +5,23 @@ use std::path::Path;
 use gpui::Context;
 
 use super::Assistant;
-use crate::{design::project_file, layout::Panel, workspace::Workspace};
+use crate::{
+    design::project_file,
+    layout::{Layout, Panel},
+    workspace::Workspace,
+};
 
 /// Where the project's own file says so.
 const PART: &str = "assistant";
 const PRIVATE: &str = "private";
 
 impl Workspace {
-    /// Off means gone: no panel, no commands, and nothing running.
+    /// Off means gone: no panel, and nothing running. All that is left is the command that leads to the page on which it
+    /// can be switched on.
     pub(crate) fn switch_assistant(&mut self, cx: &mut Context<Self>) {
         self.settings.assistant = !self.settings.assistant;
         let is_on = self.settings.assistant;
+        self.assistant.looked_in = None;
         self.settings.layout.assistant = is_on;
         self.menu_stamp = Default::default();
         self.save_settings_soon(cx);
@@ -28,25 +34,52 @@ impl Workspace {
         });
     }
 
-    /// Whether a command is there at all.
-    pub(crate) fn has_command(&self, id: &str) -> bool {
-        self.settings.assistant || !matches!(id, "ask" | "panel-assistant")
+    /// Shows what the assistant is and needs, while it is off. It stays off, and nothing is asked.
+    pub(super) fn look_in_on_assistant(&mut self, cx: &mut Context<Self>) {
+        let before = self.assistant.looked_in.take().map(|kept| kept.0);
+        let before = before.unwrap_or_else(|| self.settings.layout.clone());
+        self.settings.layout.assistant = true;
+        self.change_layout(cx, |layout| layout.show(Panel::Assistant, true));
+        let with = self.settings.layout.clone();
+        self.assistant.looked_in = Some(Box::new((before, with)));
     }
 
-    /// Another design is open, or the assistant is switched off. A project that is only read again keeps its
+    /// The panel was closed without switching the assistant on. Then all is as before, unless the user has arranged
+    /// something meanwhile. `was` is the layout just before the panel was closed.
+    pub(crate) fn leave_start_page(&mut self, was: &Layout) {
+        let layout = &mut self.settings.layout;
+        if self.settings.assistant || layout.is_on(Panel::Assistant) {
+            return;
+        }
+        if let Some((before, with)) = self.assistant.looked_in.take().map(|kept| *kept) {
+            layout.assistant = false;
+            if *was == with {
+                *layout = before;
+            }
+        }
+    }
+
+    /// Whether a command is there at all.
+    pub(crate) fn has_command(&self, id: &str) -> bool {
+        self.settings.assistant || id != "panel-assistant"
+    }
+
+    /// Another design is open, or the assistant is switched on or off. A project that is only read again keeps its
     /// conversation.
     pub(crate) fn forget_assistant(&mut self, is_same_project: bool) {
         if is_same_project && self.settings.assistant {
             return;
         }
         self.assistant.stop_working();
-        let account = std::mem::take(&mut self.assistant.account);
+        let old = std::mem::take(&mut self.assistant);
         self.assistant = Assistant {
-            account: if self.settings.assistant {
-                account
-            } else {
-                Default::default()
+            account: match self.settings.layout.assistant {
+                true => old.account,
+                false => Default::default(),
             },
+            looked_in: old.looked_in,
+            kept: old.kept.next(),
+            models: old.models,
             is_private: self.file.as_deref().is_some_and(is_private),
             ..Default::default()
         };
@@ -66,6 +99,9 @@ impl Workspace {
             return self.flash(why, cx);
         }
         self.withdraw_proposal(cx);
+        if private {
+            self.delete_conversations(cx);
+        }
         self.forget_assistant(false);
         cx.notify();
     }

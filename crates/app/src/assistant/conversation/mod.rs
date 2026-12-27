@@ -21,13 +21,16 @@ mod words;
 use std::time::{Duration, Instant};
 
 use ecad_assist::{Failure, Phase};
+use serde::{Deserialize, Serialize};
 
 use super::tools::Step;
+pub(super) use failure::in_words;
 pub(super) use following::Following;
-use paced::Paced;
+pub(super) use paced::Paced;
 
 /// How something in the conversation stands.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
 pub(crate) enum State {
     /// Not read yet by the one it was said to.
     Waiting,
@@ -52,10 +55,17 @@ pub(super) enum What {
     Thought(Paced),
     /// Something it looked up or worked out.
     Step(Step),
+    /// A step in a conversation that was kept.
+    PastStep {
+        words: String,
+        figure: String,
+    },
     /// Something the user should know, in words of ours.
     Notice(String),
     /// Why there is no answer.
     Failure(Failure),
+    /// The same in a conversation that was kept, when nothing can be done about it any more.
+    PastFailure(String),
 }
 
 /// What the user said. Its state is that of the work on it, which are the items after it.

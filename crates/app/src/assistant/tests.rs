@@ -36,7 +36,9 @@ fn said(this: &Workspace) -> Vec<String> {
         What::Thought(text) => format!("Thought: {}", text.text),
         What::Step(step) => format!("Step: {}", step.told(State::Done)),
         What::Notice(words) => format!("Notice: {words}"),
+        What::PastStep { words, .. } => format!("Step: {words}"),
         What::Failure(why) => format!("Failure: {why:?}"),
+        What::PastFailure(words) => format!("Failure: {words}"),
     };
     this.assistant.talk.items.iter().map(|item| one(&item.what)).collect()
 }
@@ -208,7 +210,7 @@ fn a_private_project_stays_private(cx: &mut TestAppContext) {
 fn switched_off_it_is_nowhere_and_it_starts_so(cx: &mut TestAppContext) {
     let (view, cx) = open(example::design(), cx);
     view.update_in(cx, |this, window, cx| {
-        assert!(!this.settings.assistant && !this.has_command("ask"));
+        assert!(!this.settings.assistant && !this.can_ask());
         this.switch_assistant(cx);
         assert!(this.settings.layout.is_seen(Panel::Assistant));
         let ours = |this: &Workspace| COMMANDS.iter().filter(|c| this.has_command(c.id)).count();
@@ -216,11 +218,11 @@ fn switched_off_it_is_nowhere_and_it_starts_so(cx: &mut TestAppContext) {
         this.open_assistant(window, cx);
         assert!(this.settings.layout.is_seen(Panel::Assistant));
         this.switch_assistant(cx);
-        assert_eq!(ours(this), all - 2);
+        // Only the way to switch it on is left.
+        assert!(ours(this) == all - 1 && this.has_command("ask"));
         assert!(!this.settings.layout.is_on(Panel::Assistant));
         assert!(matches!(this.assistant.account, Account::Unknown) && this.assistant.agent.is_none());
-        // Neither a shortcut nor another layout brings it back.
-        this.run("ask", window, cx);
+        // Another layout doesn't bring it back.
         this.run("panel-assistant", window, cx);
         assert!(!this.settings.layout.is_on(Panel::Assistant));
         this.switch_assistant(cx);
@@ -257,4 +259,76 @@ fn a_draft_is_put_before_the_user_when_the_answer_is_over(cx: &mut TestAppContex
         this.hear_from_agent(Heard::Agent(Event::Done { is_stopped: false }), cx);
         assert!(!this.has_proposal());
     });
+}
+
+#[gpui::test]
+fn looking_at_the_start_page_changes_nothing(cx: &mut TestAppContext) {
+    let (view, cx) = open(example::design(), cx);
+    view.update_in(cx, |this, window, cx| {
+        this.file = Some(PathBuf::from("/nowhere/board.kicad_pro"));
+        // The side it stands on is closed, and is to be closed again afterwards.
+        this.settings.layout.off = [true; 3];
+        let before = this.settings.clone();
+        this.run("ask", window, cx);
+        this.run("ask", window, cx);
+        assert!(this.settings.layout.is_seen(Panel::Assistant) && !this.settings.assistant);
+        // Even with everything in place nothing can be asked yet.
+        this.assistant.account = Account::Stands(Standing::SignedIn(PathBuf::from("/nowhere/claude")));
+        assert!(!this.can_ask() && !this.has_command("panel-assistant"));
+        this.change_layout(cx, |layout| layout.show(Panel::Assistant, false));
+        assert_eq!(this.settings, before);
+
+        // What was arranged meanwhile stays.
+        this.run("ask", window, cx);
+        this.change_layout(cx, |layout| layout.show(Panel::Props, false));
+        this.change_layout(cx, |layout| layout.show(Panel::Assistant, false));
+        assert!(!this.settings.layout.assistant && !this.settings.layout.is_on(Panel::Props));
+
+        // From the page it is switched on, and keeps what was found out.
+        this.run("ask", window, cx);
+        this.assistant.account = Account::Stands(Standing::SignedIn(PathBuf::from("/nowhere/claude")));
+        this.switch_assistant(cx);
+        assert!(this.can_ask() && this.settings.layout.is_seen(Panel::Assistant));
+    });
+}
+
+#[gpui::test]
+fn what_is_typed_right_after_opening_it_goes_into_the_box(cx: &mut TestAppContext) {
+    let (view, cx) = talk(cx);
+    view.update_in(cx, |this, window, cx| {
+        // It isn't known yet whether Claude Code is there, and the board has a shortcut on each of these letters.
+        let _task = gpui::Task::ready(());
+        this.assistant.account = Account::Looking { _task };
+        this.run("ask", window, cx);
+    });
+    cx.run_until_parked();
+    cx.simulate_keystrokes("x v enter");
+    view.update_in(cx, |this, window, cx| {
+        // A made-up Enter also types a line break, which a real one doesn't.
+        assert_eq!((this.tool, this.inputs.ask.read(cx).value().trim()), ("select", "xv"));
+        assert!(said(this).is_empty() && this.assistant.asks_when_ready);
+        // Enter was pressed, so it is asked as soon as it can be.
+        this.assistant.account = Account::Stands(Standing::SignedIn(PathBuf::from("/nowhere/claude")));
+        cx.notify();
+        window.refresh();
+    });
+    cx.run_until_parked();
+    view.update(cx, |this, cx| {
+        assert_eq!(said(this)[0], "You: xv");
+        assert_eq!(this.inputs.ask.read(cx).value().as_ref(), "");
+    });
+}
+
+#[gpui::test]
+fn letters_on_the_start_page_do_not_work_the_drawing(cx: &mut TestAppContext) {
+    let (view, cx) = open(example::design(), cx);
+    view.update_in(cx, |this, window, cx| this.run("ask", window, cx));
+    cx.run_until_parked();
+    cx.simulate_keystrokes("x v");
+    view.update_in(cx, |this, window, _| {
+        assert_eq!(this.tool, "select");
+        assert!(!this.settings.assistant && this.assistant_focus.is_focused(window));
+    });
+    cx.simulate_keystrokes("escape");
+    view.update_in(cx, |this, window, _| assert!(this.focus.is_focused(window)));
 }

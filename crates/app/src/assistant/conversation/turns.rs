@@ -8,6 +8,33 @@ use super::{Item, Message, Paced, Run, State, Talk, What};
 use crate::assistant::tools::Step;
 
 impl Talk {
+    /// One that is over.
+    pub(in crate::assistant) fn of(items: impl Iterator<Item = (State, What)>) -> Self {
+        let mut talk = Self::default();
+        for (state, what) in items {
+            talk.push(state, what);
+        }
+        talk
+    }
+
+    /// Its first question, in one line.
+    pub(in crate::assistant) fn title(&self) -> Option<String> {
+        self.items.iter().find_map(|item| match &item.what {
+            What::Message(message) => Some(message.words.replace('\n', " ")),
+            _ => None,
+        })
+    }
+
+    /// Tells one state of it from another: how many items there have been, how far the answer is shown, and whether more
+    /// is on its way.
+    pub(in crate::assistant) fn stamp(&self) -> (u64, usize, bool) {
+        let shown = self.items.iter().rev().find_map(|item| match &item.what {
+            What::Answer(text) => Some(text.words.text.len()),
+            _ => None,
+        });
+        (self.count, shown.unwrap_or(0), self.run.is_some())
+    }
+
     /// Whether something is still to come, be it only for a message that waits.
     pub(in crate::assistant) fn is_busy(&self) -> bool {
         self.run.is_some() || self.items.iter().any(|item| item.state == State::Waiting)
