@@ -43,7 +43,7 @@ impl Workspace {
         self.selection = Selection::Nothing;
         self.light_sheet(None, cx);
         self.sheet_tools = SheetTools {
-            line: Some(Line::new(kind, at)),
+            line: Some(Line::new(kind, at, self.wire_bend())),
             began_on: on.and_then(|item| self.net_named(item)),
             ..SheetTools::default()
         };

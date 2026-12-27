@@ -171,7 +171,7 @@ Kestrel was checked against its code on 2026-12-26. "Yes" and "Partly" count onl
 
 | Capability | Altium | KiCad | Kestrel | Still missing |
 |---|---|---|---|---|
-| Wires, buses, labels, sheets | Yes | Yes | Yes. Also bus entries, sheet pins and power symbols | Drawing wires at other angles than 90° |
+| Wires, buses, labels, sheets | Yes | Yes | Yes. Also bus entries, sheet pins and power symbols | – |
 | Move a wire's corner by its square | Yes, the wire's ends stay | Yes, the other end of each line stays | Yes. The other ends stay, at any angle | – |
 | Signal harnesses | Yes | Bus aliases and groups | No. Bus aliases in KiCad files are read | Harnesses; making bus aliases |
 | Electrical checks | Yes | Yes | Yes. KiCad's list of checks; once run, again after each edit | Editing the pin conflict table and severities |
@@ -229,7 +229,7 @@ Found missing while checking the list above. The Altium and KiCad columns here a
 | Find and replace texts and fields | Yes | Yes | No. The search finds parts, nets and sheets | All of it |
 | Repeat the last item | Yes | Yes | No | All of it |
 | Break a wire or a track | Yes | Yes | No | All of it |
-| Wires at 45° or any angle | Yes | Yes | No. New wires are level and upright | Both while drawing |
+| Wires at 45° or any angle | Yes | Yes | Yes. Shift+Space steps through 90°, 45° and any angle, Space turns the corner | – |
 | Lines, shapes, tables and pictures on a sheet | Yes | Yes | No. Those in a file are shown | Tools for them |
 | Page size, title block, text variables | Yes | Yes | No. Those in a file are shown | Editing them |
 | Net class directives on a sheet | Yes | Yes | No | Placing them |

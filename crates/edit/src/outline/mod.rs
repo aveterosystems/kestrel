@@ -13,7 +13,7 @@ mod crossing;
 mod drawing;
 mod shapes;
 
-pub use bend::Bend;
+pub use bend::{Bend, corners as way};
 pub use corners::{Grip, drag_grip, edges, grips, remove_corner};
 pub use drawing::{Drawing, Leg};
 pub use shapes::{ShapeTool, leg_shape};
