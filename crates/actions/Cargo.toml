@@ -11,6 +11,7 @@ ecad-edit = { path = "../edit" }
 ecad-fill = { path = "../fill" }
 ecad-model = { path = "../model" }
 ecad-nets = { path = "../nets" }
+ecad-place = { path = "../place" }
 ecad-route = { path = "../route" }
 ecad-rules = { path = "../rules" }
 ecad-text = { path = "../text" }

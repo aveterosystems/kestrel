@@ -8,7 +8,7 @@ use ecad_route::{FanoutOptions, ManyOptions, Tidying, ViaRows, Watch, World};
 
 use crate::{
     Kind,
-    kinds::{areas, fan_out, moving, round_corners, route_nets, rows, teardrops, tidy, unroute},
+    kinds::{areas, fan_out, moving, place_names, round_corners, route_nets, rows, teardrops, tidy, unroute},
 };
 
 /// A job with all it needs to know. The numbers in it are those of the board it was made for.
@@ -48,6 +48,8 @@ pub enum Action {
     },
     /// Puts parts at places, turned and on a side as asked.
     MoveParts(Vec<moving::Spot>),
+    /// Puts the names of some parts, or of all that aren't locked, where they can be read.
+    PlaceNames(Option<Vec<u32>>),
     /// Takes away the tracks and vias of nets.
     Unroute {
         nets: Vec<NetId>,
@@ -97,6 +99,7 @@ impl Action {
             Self::Tidy(_) => &tidy::KIND,
             Self::RoundCorners { .. } => &round_corners::KIND,
             Self::MoveParts(_) => &moving::KIND,
+            Self::PlaceNames(_) => &place_names::KIND,
             Self::Unroute { .. } => &unroute::KIND,
             Self::AddArea(_) => &areas::KIND,
         }
@@ -124,6 +127,7 @@ impl Action {
             Self::Tidy(what) => tidy::run(*what, run),
             Self::RoundCorners { tracks, radius } => round_corners::run(tracks, *radius, run),
             Self::MoveParts(spots) => moving::run(spots, run),
+            Self::PlaceNames(parts) => place_names::run(parts.as_deref(), run),
             Self::Unroute { nets } => unroute::run(nets, run),
             Self::AddArea(options) => areas::run(options, run),
         }

@@ -9,7 +9,7 @@ use ecad_actions::{Draft, Size, find};
 use ecad_edit::{History, Outcome};
 use ecad_model::*;
 use ecad_route::{Watch, radius_of};
-use serde_json::json;
+use serde_json::{Value, json};
 
 #[test]
 fn nets_are_routed_and_taken_away_again() {
@@ -161,4 +161,32 @@ fn teardrops_that_are_there_are_not_added_again() {
     // A track laid another way needs them anew.
     take(&mut draft, "unroute", json!({ "nets": "2" })).unwrap();
     assert!(take(&mut draft, "add_teardrops", json!({})).is_ok());
+}
+
+#[test]
+fn names_are_placed_on_the_silkscreen_and_what_could_not_be_is_said() {
+    let given = |parts: Value| json!({ "parts": parts });
+    let mut draft = common::draft_with_names();
+    let done = take(&mut draft, "place_names", given(json!(["U1"]))).unwrap();
+    assert_eq!(done.said, "Placed 1 name.");
+    let name = |draft: &Draft, part: usize| draft.board().footprints[part].properties[0].text.clone().unwrap();
+    assert_ne!(name(&draft, 0), name(&draft, 1));
+    assert_eq!(
+        take(&mut draft, "place_names", json!({})).unwrap().said,
+        "Placed 1 name."
+    );
+    let refused = [
+        (json!({}), "The names are clear already."),
+        (given(json!([])), "parts is empty. Leave it out to place all names."),
+        (given(json!(["U9"])), "There is no part U9. There are U1, U2."),
+    ];
+    for (given, why) in refused {
+        assert_eq!(take(&mut draft, "place_names", given).unwrap_err(), why);
+    }
+    // None of the parts of the other board has a text for its name.
+    let none = take(&mut common::draft(), "place_names", json!({})).unwrap_err();
+    assert_eq!(
+        none,
+        "No names to place. They're hidden, locked or not on the silkscreen."
+    );
 }

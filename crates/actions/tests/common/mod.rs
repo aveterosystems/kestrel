@@ -59,6 +59,51 @@ pub fn draft() -> Draft {
     Draft::new(board(), DesignSettings::default()).unwrap()
 }
 
+/// The same with the names of both parts on the silkscreen, over their middle pads.
+pub fn draft_with_names() -> Draft {
+    let mut board = board();
+    let silk = LayerId(board.layers.len() as u8);
+    let layer = |name: &str, kind| Layer {
+        name: name.into(),
+        title: None,
+        kind,
+        side: Side::Top,
+    };
+    Arc::make_mut(&mut board.layers).extend([layer("F.SilkS", LayerKind::Silk), layer("F.Mask", LayerKind::Mask)]);
+    for part in Arc::make_mut(&mut board.footprints) {
+        let part = Arc::make_mut(part);
+        part.pads
+            .iter_mut()
+            .for_each(|pad| pad.layers.insert(LayerId(silk.0 + 1)));
+        part.properties[0].text = Some(name_on(silk, part.reference()));
+    }
+    Draft::new(board, DesignSettings::default()).unwrap()
+}
+
+fn name_on(layer: LayerId, says: &str) -> Text {
+    Text {
+        text: says.into(),
+        at: Point::ZERO,
+        angle: 0.0,
+        style: TextStyle {
+            size: (mm(1.0), mm(1.0)),
+            thickness: Some(mm(0.15)),
+            bold: false,
+            italic: false,
+            mirrored: false,
+            h: HAlign::Centre,
+            v: VAlign::Middle,
+            face: None,
+        },
+        room: None,
+        layer,
+        knockout: false,
+        outlines: None,
+        visible: true,
+        src: None,
+    }
+}
+
 /// Takes an action by its name.
 pub fn take(draft: &mut Draft, name: &str, given: Value) -> Result<Done, String> {
     draft.take(find(name).unwrap(), &given, Watch::default())

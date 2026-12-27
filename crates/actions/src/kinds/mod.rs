@@ -4,6 +4,7 @@
 pub(crate) mod areas;
 pub(crate) mod fan_out;
 pub(crate) mod moving;
+pub(crate) mod place_names;
 pub(crate) mod round_corners;
 pub(crate) mod route_nets;
 pub(crate) mod rows;
