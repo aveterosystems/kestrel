@@ -6,10 +6,11 @@
 //! - `questions`: what the assistant asks the user; `plan`: what it means to do, stage by stage; `consulting`: what
 //!   happens to the two; `plan_card`: drawing the plan
 //! - `paced`: text that is shown a paragraph at a time; `words`: its paragraphs, points and names
-//! - `view`: drawing the rows; `answer`: the text of an answer; `failure`: why there is none, and what helps
+//! - `view`: drawing the rows; `answer`: the text of an answer; `answerer`: who gave it; `failure`: why there is none, and what helps
 //! - `following`: where the conversation is scrolled to
 
 mod answer;
+mod answerer;
 mod consulting;
 mod failure;
 mod following;
@@ -30,6 +31,7 @@ use ecad_assist::{Failure, Kind, Phase};
 use serde::{Deserialize, Serialize};
 
 use super::tools::Step;
+pub(super) use answerer::{Answerer, effort_name, logo};
 pub(super) use failure::in_words;
 pub(super) use following::Following;
 pub(super) use paced::Paced;
@@ -93,6 +95,8 @@ pub(super) struct Message {
     pub took: Option<Duration>,
     /// It was read in the middle of the work on the message before.
     pub is_steer: bool,
+    /// Who works on it. `None` in one that was kept before that was.
+    pub by: Option<Answerer>,
 }
 
 /// The work that is under way.
@@ -105,6 +109,8 @@ pub(super) struct Run {
 #[derive(Default)]
 pub(super) struct Talk {
     pub items: Vec<Item>,
+    /// Who answers what is said next.
+    pub asked: Answerer,
     pub run: Option<Run>,
     /// Since when it waits for the user, which is no work.
     waits: Option<Instant>,

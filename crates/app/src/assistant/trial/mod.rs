@@ -146,7 +146,7 @@ impl Talk {
                     self.documents.found(addresses);
                 }
                 Event::Spent(spent) => *self.spent.borrow_mut() = spent,
-                Event::Phase(_) | Event::Thought(_) | Event::Taken(_) => {}
+                Event::Phase(_) | Event::Model(_) | Event::Thought(_) | Event::Taken(_) => {}
                 other => panic!("{other:?}"),
             }
         }

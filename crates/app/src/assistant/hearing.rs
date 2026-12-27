@@ -98,7 +98,7 @@ impl Workspace {
         assistant.agent = None;
         assistant.talk.end(State::Stopped, now);
         assistant.talk.abandon();
-        let name = assistant.asked.name();
+        let name = assistant.talk.asked.kind.name();
         let words = format!("{name} didn't stop by itself, so it was closed. Your next question starts it again.");
         assistant.talk.note(What::Notice(words));
         self.offer_draft(cx);
@@ -120,6 +120,7 @@ impl Assistant {
         let talk = &mut self.talk;
         match event {
             Event::Phase(phase) => talk.enter(phase),
+            Event::Model(name) => talk.answered_by(name),
             Event::Taken(sent) => talk.taken(&sent, now),
             Event::Dropped(sent) => talk.dropped(&sent, now),
             Event::Thought(more) => talk.think(&more, now),
@@ -175,7 +176,7 @@ impl Assistant {
             self.agent = None;
             self.talk.abandon();
         }
-        self.talk.note(What::Failure(self.asked, why));
+        self.talk.note(What::Failure(self.talk.asked.kind, why));
     }
 
     /// Whether it was told to stop and doesn't react.
