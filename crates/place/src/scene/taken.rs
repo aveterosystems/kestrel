@@ -1,8 +1,7 @@
 //! What a part takes for itself on each side of the board.
 
-use ecad_edit::Item;
 use ecad_model::*;
-use ecad_rules::{Constraint, Rules, shape};
+use ecad_rules::{Constraint, Item, Rules, shape};
 
 use super::Pose;
 use super::cover::cover;
@@ -31,11 +30,12 @@ pub(super) fn add_part(pose: &mut Pose, rules: &Rules, part: u32) {
         let mut boxes = courtyard(rules, f, side);
         if SIDES[side] == f.side {
             if boxes.is_empty() {
-                let own = ecad_edit::body(board, Item::Footprint(part));
+                let own = ecad_edit::body(board, ecad_edit::Item::Footprint(part));
                 boxes.push(pads().fold(own, |all, pad| all.union(pad.around.grown(MARGIN))));
             }
             pose.on_board.extend(&boxes);
         }
+        boxes.extend(beyond_courtyard(rules, f, side, &boxes));
         for pad in pads() {
             // Half of the way between two pads is for each.
             let grown = pad.around.grown(pad.gap);
@@ -78,6 +78,27 @@ fn courtyard(rules: &Rules, f: &Footprint, side: usize) -> Vec<Rect> {
         _ => None,
     });
     areas.flatten().collect()
+}
+
+/// What the courtyard leaves out of the part: a body that is drawn larger, and that on the other side of a part that
+/// holds the board between its contacts.
+fn beyond_courtyard(rules: &Rules, f: &Footprint, side: usize, courtyard: &[Rect]) -> Option<Rect> {
+    let round = |boxes: &[Rect]| boxes.iter().fold(Rect::EMPTY, |all, r| all.union(*r));
+    let has_contacts = |side: usize| {
+        let mut pads = f.pads.iter().filter(|pad| pad.drill.is_none());
+        pads.any(|pad| on_sides(rules.board(), pad.layers).any(|s| s == side))
+    };
+    let own = usize::from(SIDES[1] == f.side);
+    if side != own {
+        let is_gripping = courtyard.is_empty() && has_contacts(0) && has_contacts(1);
+        return is_gripping.then(|| round(&self::courtyard(rules, f, own)));
+    }
+    let is_body = |shape: &&Shape| rules.board().layers[shape.layer.0 as usize].kind == LayerKind::Fab;
+    let shapes = f.shapes.iter().filter(is_body);
+    let parts = shapes.flat_map(|shape| rules.outline(Item::Shape(shape, Some(f)), shape.layer).parts);
+    let body = parts.fold(Rect::EMPTY, |all, part| all.union(part.bounds()));
+    let whole = round(courtyard);
+    (!body.is_empty() && !(whole.contains(body.min) && whole.contains(body.max))).then_some(body)
 }
 
 /// Where the part itself lets nothing else be.
