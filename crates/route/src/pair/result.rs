@@ -44,13 +44,19 @@ impl PairRoute {
         matches!(self.head.to, Some(End::Pads(_))) || self.is_done
     }
 
-    /// Lays what clicks have fixed as one step, with what it pushes aside. `None` when nothing is fixed.
-    pub fn command(&self) -> Option<Command> {
+    /// What clicks have fixed, without what it pushes aside.
+    pub(super) fn laid(&self) -> Laid {
         let mut laid = Laid::default();
         for run in self.runs.iter().chain([&self.run]) {
             laid.tracks.extend(self.tracks(&run.halves, run));
             laid.vias.extend(vias(&run.to));
         }
+        laid
+    }
+
+    /// Lays what clicks have fixed as one step, with what it pushes aside. `None` when nothing is fixed.
+    pub fn command(&self) -> Option<Command> {
+        let laid = self.laid();
         if laid.tracks.is_empty() {
             return None;
         }

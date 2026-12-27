@@ -180,3 +180,78 @@ fn a_right_click_on_a_corner_over_a_track_keeps_the_area_and_offers_to_take_the_
         assert!(this.corner_menu_line(corner, cx).is_some());
     });
 }
+
+/// Clicks what has this name in the panel.
+fn press_on(cx: &mut VisualTestContext, name: &'static str) {
+    let at = cx.debug_bounds(name).unwrap_or_else(|| panic!("{name} is on show"));
+    cx.simulate_mouse_move(at.center(), None, Default::default());
+    cx.simulate_click(at.center(), Default::default());
+    cx.run_until_parked();
+}
+
+#[gpui::test]
+fn a_rule_area_goes_on_the_layers_chosen_and_keeps_out_what_was_chosen(cx: &mut TestAppContext) {
+    let file = Copy::new();
+    let (view, cx) = window(&file, cx);
+    let before = zones(&view, cx);
+    run(&view, cx, "rulearea");
+    press_on(cx, "area-on-B.Cu");
+    press_on(cx, "keeps-out-Pads");
+    square(&view, cx);
+    click(&view, cx, 104., 96.);
+    let of = |view: &Entity<Workspace>, cx: &VisualTestContext| {
+        view.read_with(cx, |this, _| {
+            let zone = this.design.board.zones.last().unwrap();
+            let layers: Vec<&str> = zone.layers.iter().map(|l| this.design.layer_name(l)).collect();
+            (layers.join(" "), zone.keepout.unwrap())
+        })
+    };
+    let (layers, keepout) = of(&view, cx);
+    assert_eq!(layers, "F.Cu B.Cu");
+    assert!(keepout.tracks && keepout.vias && keepout.copper && !keepout.pads && !keepout.footprints);
+
+    // It is selected now, and the same switches change it. The last layer stays.
+    press_on(cx, "area-on-F.Cu");
+    assert_eq!(of(&view, cx).0, "B.Cu");
+    press_on(cx, "area-on-B.Cu");
+    assert_eq!(said(&view, cx), "An area has to be on a layer.");
+    assert_eq!(of(&view, cx).0, "B.Cu");
+    run(&view, cx, "undo");
+    assert_eq!(of(&view, cx).0, "F.Cu B.Cu");
+    run(&view, cx, "undo");
+    assert_eq!(zones(&view, cx), before);
+}
+
+#[gpui::test]
+fn an_area_drawn_within_another_is_filled_first_and_both_undo_in_one_step(cx: &mut TestAppContext) {
+    let file = Copy::new();
+    let (view, cx) = window(&file, cx);
+    let before = zones(&view, cx);
+    let of = |view: &Entity<Workspace>, cx: &VisualTestContext| -> Vec<u32> {
+        view.read_with(cx, |this, _| {
+            this.design.board.zones[before..].iter().map(|z| z.priority).collect()
+        })
+    };
+    let draw = |net: &str, corners: [(f64, f64); 4], cx: &mut VisualTestContext| {
+        run(&view, cx, "zone");
+        view.update(cx, |this, cx| {
+            this.select(Selection::Nothing, false, cx);
+            let net = this.design.board.net(net).unwrap();
+            this.give_area_net(net, cx);
+        });
+        for (x, y) in corners {
+            click(&view, cx, x, y);
+        }
+        press(cx, "enter");
+    };
+    draw("GND", [(106., 98.), (110., 98.), (110., 102.), (106., 102.)], cx);
+    let other = view.read_with(cx, |this, _| {
+        let mut nets = this.design.board.nets.iter().map(|net| net.name.to_string());
+        nets.find(|name| !name.is_empty() && name != "GND").unwrap()
+    });
+    draw(&other, [(104., 96.), (112., 96.), (112., 104.), (104., 104.)], cx);
+    let priorities = of(&view, cx);
+    assert!(priorities[0] > priorities[1], "{priorities:?}");
+    run(&view, cx, "undo");
+    assert_eq!(of(&view, cx), [0]);
+}

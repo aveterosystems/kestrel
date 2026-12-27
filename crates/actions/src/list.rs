@@ -6,8 +6,8 @@ use crate::{
     Action,
     given::Given,
     kinds::{
-        areas, circuit, fan_out, fields, layers, layout_needs, making, moving, net_class, outline, place_names,
-        placing, removal, round_corners, route_nets, rows, spokes, teardrops, tidy, unroute, update,
+        areas, circuit, fan_out, fields, layers, layout_needs, making, match_lengths, moving, net_class, outline,
+        place_names, placing, removal, round_corners, route_nets, rows, spokes, teardrops, tidy, unroute, update,
     },
 };
 
@@ -30,7 +30,7 @@ pub struct Kind {
 }
 
 /// Every kind, in the order a design is made.
-pub static ALL: [Kind; 24] = [
+pub static ALL: [Kind; 25] = [
     making::FOOTPRINT,
     making::SYMBOL,
     circuit::KIND,
@@ -52,6 +52,7 @@ pub static ALL: [Kind; 24] = [
     rows::SHIELD,
     spokes::KIND,
     tidy::KIND,
+    match_lengths::KIND,
     round_corners::KIND,
     teardrops::ADD,
     teardrops::REMOVE,

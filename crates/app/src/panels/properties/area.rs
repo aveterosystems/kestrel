@@ -45,17 +45,27 @@ impl Workspace {
         let heading = self.heading(title, self.design.net_name(zone.net), buttons);
         let copper = self.area_copper(&zone);
         let net = self.area_net_row(&zone, cx);
+        let layers = self.area_layers(&zone, cx);
         let filling = self.area_filling(&zone, window, cx);
         vec![
             heading,
             self.section("Copper", "", vec![net, copper], window, cx),
+            self.section("Layers", "", vec![layers], window, cx),
             self.section("Filling", "", filling, window, cx),
         ]
     }
 
-    /// Where its copper is and how much there is of it.
+    /// A switch for each layer it can be on.
+    pub(super) fn area_layers(&self, zone: &Zone, cx: &mut Context<Self>) -> AnyElement {
+        self.layer_switches(
+            zone.layers,
+            |this, to, cx| this.set_areas(AreaSetting::Layers(to), cx),
+            cx,
+        )
+    }
+
+    /// How much copper it has.
     fn area_copper(&self, zone: &Zone) -> AnyElement {
-        let names = zone.layers.iter().map(|layer| self.design.layer_name(layer));
         let size: f64 = zone.fills.iter().map(|fill| size_of(&fill.outline)).sum();
         let state = if self.will_refill() {
             "Being filled"
@@ -67,14 +77,6 @@ impl Workspace {
             "Up to date"
         };
         let rows = vec![
-            row(
-                if zone.layers.iter().nth(1).is_some() {
-                    "Layers"
-                } else {
-                    "Layer"
-                },
-                names.collect::<Vec<_>>().join(", "),
-            ),
             row("Size", in_square(size, self.unit())),
             row("Pieces", zone.fills.len().to_string()),
             row("State", state),

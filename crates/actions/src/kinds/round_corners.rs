@@ -8,8 +8,7 @@ use crate::{Action, Done, Kind, Run, given::Given, words::counted};
 
 pub(crate) const KIND: Kind = Kind {
     name: "round_corners",
-    about: "Turns the sharp corners of the tracks of nets into arcs, where there is room. Use it once the nets are \
-            routed.",
+    about: "Turns the sharp corners of routed nets into arcs, where there is room.",
     takes: || {
         json!({
             "nets": { "type": "array", "items": { "type": "string" } },

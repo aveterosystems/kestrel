@@ -82,7 +82,7 @@ pub use cleanup::{Tidied, Tidy, TidyKind, Tidying, tidy_tracks};
 pub use drag::{Drag, DragOptions, Dragged, NoDrag};
 pub use fanout::{Direction, Fanout, FanoutOptions, NoFanout, Pattern, fan_out};
 pub use many::{Many, ManyOptions, Neck, OpenConnection, Progress, ShutIn, Watch, route_nets};
-pub use pair::{NoPair, PairRoute};
+pub use pair::{NoPair, PairRoute, Stretch, WholePair, route_pair};
 pub use place::{NoVia, PlacedVia, ViaOptions, place_via};
 pub use rounding::{Reshaped, radius_of, round_corners};
 pub use route::{
@@ -93,5 +93,5 @@ pub use spokes::{Spokes, Starved, add_spokes};
 pub use stitching::{NoStitch, Stitched, ViaRows, shield_tracks, stitch_vias};
 pub use teardrops::{Teardrops, add_teardrops, remove_teardrops, renew_teardrops};
 pub use test_point::{NoTestPoint, PlacedTestPoint, TestPointOptions, place_test_point};
-pub use tune::{Gauge, Measure, NoTune, Style, Target, Tune, TuneOptions, Tuned, Tuning};
+pub use tune::{Gauge, Judge, Lengthened, Measure, NoTune, Style, Target, Tune, TuneOptions, Tuned, Tuning, lengthen};
 pub use world::World;

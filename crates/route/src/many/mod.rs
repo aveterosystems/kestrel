@@ -57,6 +57,7 @@ use ecad_model::{LayerId, NetId, Nm};
 
 use crate::route::Laid;
 use crate::world::World;
+pub(crate) use lay::world_with;
 pub use narrow::Neck;
 pub use shut::ShutIn;
 
@@ -98,7 +99,7 @@ pub struct Watch<'a> {
 }
 
 impl Watch<'_> {
-    fn is_stopped(&self) -> bool {
+    pub(crate) fn is_stopped(&self) -> bool {
         self.stop.is_some_and(|stop| stop.load(Ordering::Relaxed))
     }
 

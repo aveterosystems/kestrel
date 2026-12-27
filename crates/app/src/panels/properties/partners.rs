@@ -29,7 +29,8 @@ impl Workspace {
 
     fn other_half(&mut self, net: NetId, window: &mut Window, cx: &mut Context<Self>) -> Option<AnyElement> {
         let other = self.browser.pairs.get(net.0 as usize)?.as_ref()?.other;
-        let apart = self.net_length(net).zip(self.net_length(other));
+        let long = |half| self.length_to_match(half, &[net, other]);
+        let apart = long(net).zip(long(other));
         let mut rows = vec![("Other half".into(), self.partner_link("half", other, cx))];
         rows.extend(apart.map(|(a, b)| row("Length difference", self.unit().full((a - b).abs(), 2))));
         let body = vec![pairs(&self.theme, rows)];

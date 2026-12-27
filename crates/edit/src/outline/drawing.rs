@@ -130,7 +130,7 @@ impl Drawing {
             return Err("The outline crosses itself.");
         }
         if pieces.len() < 3 || area(&pieces).abs() < 1.0 {
-            return Err("The outline has no area. Click at least three corners.");
+            return Err("The outline has no area. It needs at least three corners.");
         }
         Ok(legs)
     }

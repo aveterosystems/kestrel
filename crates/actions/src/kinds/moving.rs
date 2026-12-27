@@ -38,14 +38,13 @@ pub(crate) const KIND: Kind = Kind {
     name: "move_parts",
     about: "Puts parts at places, turned and on a side as you say. Give all at once. x goes right and y goes down, as \
             read_parts gives them. For a connector give edge instead of an angle: it looks out there, right at the \
-            edge, with y_mm (left, right) or x_mm (top, bottom) for its middle along it, or neither for the middle of \
-            the edge. Tracks don't move along: unroute the nets first, or tidy_tracks with dangling after. Locked \
-            parts stay.",
+            edge, with y_mm or x_mm for its middle along it, or neither for the middle. Tracks don't move along: \
+            unroute the nets first, or tidy_tracks with dangling after. Locked parts stay.",
     takes: || {
         json!({ "parts": { "type": "array", "items": {
             "type": "object",
             "properties": {
-                "part": { "type": "string", "description": "Such as U3." },
+                "part": { "type": "string" },
                 "x_mm": { "type": "number" },
                 "y_mm": { "type": "number" },
                 "angle": { "type": "number", "description": "In degrees, anticlockwise." },

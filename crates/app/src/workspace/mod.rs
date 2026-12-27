@@ -183,6 +183,8 @@ pub(crate) struct Workspace {
     pub all_pins: bool,
     /// What a colour is being chosen for.
     pub colouring: Option<Coloured>,
+    /// What was last found in the rule areas of what is selected.
+    pub kept_clear: Option<crate::panels::properties::Kept>,
     pub setup_page: SetupPage,
     pub stack_page: StackPage,
     pub classes_page: ClassesPage,

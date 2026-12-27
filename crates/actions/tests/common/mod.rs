@@ -87,7 +87,7 @@ pub fn draft_with_names() -> Draft {
     Draft::new(of(board)).unwrap()
 }
 
-fn name_on(layer: LayerId, says: &str) -> Text {
+pub fn name_on(layer: LayerId, says: &str) -> Text {
     Text {
         text: says.into(),
         at: Point::ZERO,

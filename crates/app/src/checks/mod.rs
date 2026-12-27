@@ -31,7 +31,7 @@ mod table;
 mod tests;
 
 pub(crate) use before::{Before, Came, Found};
-pub(crate) use board::{count_on_board, is_same_layout};
+pub(crate) use board::{count_on_board, is_same, is_same_layout};
 pub(crate) use ecad_actions::strokes_of;
 pub(crate) use finding::{Finding, Findings, Kind, Place};
 

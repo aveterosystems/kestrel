@@ -62,7 +62,6 @@ pub(crate) use figures::give_or_take;
 pub(crate) use flow::Needs;
 pub(crate) use lost::lost;
 pub(crate) use part_heat::PartWarmth;
-pub(crate) use signals::{fitting, limits, planes};
 
 /// The results that can be on show.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]

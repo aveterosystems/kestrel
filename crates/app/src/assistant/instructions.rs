@@ -104,6 +104,12 @@ pub(super) fn instructions() -> String {
          rest. An area for the side of the parts comes after that, so \
          that each ground pin has a via of its own. Many crossings or open ends mean that the placement has to change, not \
          that routing has to be tried again.\n\
+         - What a datasheet wants free of copper, such as the space round an antenna, needs a rule area on all layers \
+         before you route. Many modules bring one in their footprint, which read_parts gives with its place: hold it \
+         against the datasheet, and add what is missing with forbids in add_area. run_checks says what is in it.\n\
+         - A pair, such as USB data, gets a class of its own with pair_ohm from its standard, before route_nets, which then \
+         lays it side by side. After that match_lengths evens out its halves, or a bus whose datasheet gives a tolerance.\n\
+         - A supply or switch node with much current gets an area of its own, with corners_mm round its pads.\n\
          - Once tracks and areas are all there, add_thermal_spokes mends pads that too few spokes join to their area.\n\
          - place_names once the board is routed, then run_checks on it. An error within one footprint came with it from \
          the library. If the board can't be made that way, as with holes that are too small, make a footprint from the \

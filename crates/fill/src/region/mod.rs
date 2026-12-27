@@ -99,7 +99,6 @@ impl Region {
         self.rings.is_empty()
     }
 
-    #[cfg(test)]
     pub fn area(&self) -> f64 {
         self.rings.iter().map(|r| ring_area(r)).sum()
     }

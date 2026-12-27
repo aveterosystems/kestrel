@@ -1,0 +1,106 @@
+//! Differential pairs that are routed as pairs, and what is said of them.
+
+mod common;
+
+use std::sync::Arc;
+
+use common::{board, of, take};
+use ecad_actions::{Draft, Matching};
+use ecad_model::*;
+use serde_json::json;
+
+/// The small board with its nets 1 and 2 named as a pair, in the same order on both parts.
+fn draft() -> Draft {
+    let mut board = board();
+    let nets = Arc::make_mut(&mut board.nets);
+    (nets[1].name, nets[2].name) = ("D_P".into(), "D_N".into());
+    let parts = Arc::make_mut(&mut board.footprints);
+    let pads = &mut Arc::make_mut(&mut parts[1]).pads;
+    for (pad, net) in pads.iter_mut().zip([1, 2, 3]) {
+        pad.net = NetId(net);
+    }
+    for part in parts {
+        for (pad, y) in Arc::make_mut(part).pads.iter_mut().zip([-0.6, 0.6, 3.0]) {
+            pad.at.y = mm(y);
+            pad.size = (mm(0.8), mm(0.8));
+        }
+    }
+    Draft::new(of(board)).unwrap()
+}
+
+#[test]
+fn nets_with_a_pair_gap_are_laid_side_by_side() {
+    let mut draft = draft();
+    let class = json!({ "class": "USB", "nets": ["D_P", "D_N"], "pair_track_mm": 0.3, "pair_gap_mm": 0.25 });
+    take(&mut draft, "set_net_class", class).unwrap();
+    let done = take(&mut draft, "route_nets", json!({})).unwrap();
+    let says = "D_P and D_N are laid as a pair of 0.3 mm with a 0.25 mm gap: ";
+    assert!(done.said.contains(says), "{}", done.said);
+    assert!(
+        done.said.contains(" from U1 to U2, the halves 0 mm apart in length"),
+        "{}",
+        done.said
+    );
+    // The board says nothing of its layers, so there is no figure to give.
+    assert!(!done.said.contains('Ω'), "{}", done.said);
+    let tracks = draft.board().tracks.iter().filter(|track| track.net != NetId(3));
+    assert!(tracks.clone().count() > 1 && tracks.clone().all(|track| track.width == mm(0.3)));
+    draft.undo().unwrap();
+    assert!(draft.board().tracks.is_empty(), "one step");
+
+    let done = take(&mut draft, "route_nets", json!({ "pairs": false })).unwrap();
+    assert!(!done.said.contains("pair"), "{}", done.said);
+}
+
+#[test]
+fn names_alone_make_no_pair() {
+    let mut draft = draft();
+    let done = take(&mut draft, "route_nets", json!({})).unwrap();
+    assert!(!done.said.contains("pair"), "{}", done.said);
+}
+
+#[test]
+fn a_width_by_impedance_needs_a_stackup() {
+    let mut draft = draft();
+    let given = |ohms: f64| json!({ "class": "USB", "nets": ["D_P", "D_N"], "pair_ohm": ohms });
+    let why = take(&mut draft, "set_net_class", given(90.0)).unwrap_err();
+    assert!(why.contains("stackup"), "{why}");
+    let why = take(&mut draft, "set_net_class", given(5.0)).unwrap_err();
+    assert_eq!(why, "pair_ohm has to be a number from 10 to 300, and is 5.0.");
+    let both = json!({ "class": "USB", "pair_ohm": 90, "pair_track_mm": 0.3 });
+    let why = take(&mut draft, "set_net_class", both).unwrap_err();
+    assert_eq!(why, "Give pair_ohm or pair_track_mm, not both.");
+}
+
+#[test]
+fn a_pair_class_names_the_nets_that_are_no_pair() {
+    let mut draft = draft();
+    let other = draft.board().nets[3].name.clone();
+    let class = json!({ "class": "USB", "nets": ["D_P", &*other], "pair_gap_mm": 0.25 });
+    let done = take(&mut draft, "set_net_class", class).unwrap();
+    let says = format!("Not half of a pair by name: {other}. ");
+    assert!(done.said.contains(&says), "{}", done.said);
+}
+
+#[test]
+fn both_halves_get_longer_together_among_other_nets() {
+    let mut draft = draft();
+    let class = json!({ "class": "USB", "nets": ["D_P", "D_N"], "pair_track_mm": 0.3, "pair_gap_mm": 0.25 });
+    take(&mut draft, "set_net_class", class).unwrap();
+    take(&mut draft, "route_nets", json!({})).unwrap();
+    let lengths = |draft: &Draft| {
+        let joined = ecad_connect::Connectivity::new(draft.board());
+        let long = |net, mate: Option<u32>| Matching::length_of(draft.board(), &joined, NetId(net), mate.map(NetId));
+        [long(1, Some(2)), long(2, Some(1)), long(3, None)]
+    };
+    let aim = lengths(&draft).into_iter().max().unwrap() + mm(3.0);
+    let nets = json!({ "nets": ["D_P", "D_N", "3"], "length_mm": aim as f64 / 1e6 });
+    let done = take(&mut draft, "match_lengths", nets).unwrap();
+    let after = lengths(&draft);
+    assert!(
+        done.left.is_empty() && after.iter().all(|long| (long - aim).abs() <= mm(0.1)),
+        "{} {:?} {after:?} {aim}",
+        done.said,
+        done.left
+    );
+}

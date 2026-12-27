@@ -50,7 +50,7 @@ pub(crate) const KIND: Kind = Kind {
             "parts": { "type": "array", "description": "New parts.", "items": {
                 "type": "object",
                 "properties": {
-                    "reference": { "type": "string", "description": "Such as U1." },
+                    "reference": { "type": "string" },
                     "symbol": { "type": "string", "description": "Its id, such as Device:C." },
                     "value": { "type": "string" },
                     "footprint": { "type": "string", "description": "Leave it out for the usual one." },

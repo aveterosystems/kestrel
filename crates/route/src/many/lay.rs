@@ -69,7 +69,7 @@ pub(super) fn lay(world: &World, ground: &Ground, nets: &[Net]) -> (Laid, BTreeS
 }
 
 /// The board once this is laid, with its areas as they were.
-pub(super) fn world_with(world: &World, laid: &Laid) -> Arc<World> {
+pub(crate) fn world_with(world: &World, laid: &Laid) -> Arc<World> {
     let board = world.board();
     let tracks = board.tracks.iter().chain(&laid.tracks).cloned().collect();
     let vias = board.vias.iter().chain(&laid.vias).cloned().collect();

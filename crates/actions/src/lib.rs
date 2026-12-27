@@ -12,6 +12,10 @@
 //! - `given`: reading what an action was given by name
 //! - [`words`]: lengths, counts and lists in what is said
 //! - `following`: copper areas that go along when the edge of the board moves
+//! - [`kept_clear`]: rule areas, also those that footprints bring, and what is in them all the same
+//! - [`pairs`]: how alike the halves of a differential pair are, and their impedance
+//! - [`standing`]: how far a part reaches, and which way a connector opens
+//! - [`widths`]: the width and gap that give an impedance
 //! - `own_faults`: what a new footprint breaks by itself
 //! - `ground`: the board and its rules as the router needs them
 //! - `draft`: a copy of the design that actions are tried on
@@ -22,20 +26,27 @@ mod draft;
 mod following;
 mod given;
 mod ground;
+pub mod kept_clear;
 mod kinds;
 mod layered;
 mod list;
 pub mod names;
 pub mod needs;
 mod own_faults;
+pub mod pairs;
+pub mod standing;
 mod watch;
+pub mod widths;
 pub mod words;
 
 pub use action::{Action, Done, Run};
 pub use draft::{Draft, Size, Start, Taken};
 pub use following::areas_follow;
 pub use ground::{strokes_of, world_of};
-pub use kinds::{arranging::Arranging, layout_needs::Saying};
+pub use kinds::{
+    arranging::Arranging, layout_needs::Saying, match_lengths::Matching, net_class::ClassChange,
+    route_nets::RouteOptions,
+};
 pub use layered::{BoardFile, Layered};
 pub use list::{ALL, Kind, find};
 pub use watch::Watch;

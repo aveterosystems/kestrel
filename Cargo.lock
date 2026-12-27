@@ -1455,6 +1455,7 @@ dependencies = [
  "ecad-place",
  "ecad-route",
  "ecad-rules",
+ "ecad-sim",
  "ecad-text",
  "ecad-update",
  "serde_json",
