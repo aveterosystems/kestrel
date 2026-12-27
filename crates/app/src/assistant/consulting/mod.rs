@@ -8,7 +8,7 @@ mod tests;
 
 use std::{sync::atomic::Ordering, time::Instant};
 
-use gpui::Context;
+use gpui::{Context, Point};
 
 use super::{
     Assistant,
@@ -43,6 +43,7 @@ impl Workspace {
     pub(super) fn answer_question(&mut self, words: String, cx: &mut Context<Self>) {
         let now = cx.background_executor().now();
         self.assistant.talk.answer_question(words, now);
+        self.scroll(questions_card::SCROLL).set_offset(Point::default());
         self.show_what_is_new(now, cx);
     }
 

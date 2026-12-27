@@ -1,23 +1,27 @@
 //! The question that is open, over the box to ask in: what could be the answer, one row each. Another answer is typed
 //! into the box.
 
-use gpui::{Context, Div, IntoElement, ParentElement, Stateful, Styled, div, prelude::*, px};
+use gpui::{Context, Div, IntoElement, ParentElement, Point, Styled, div, prelude::*, px};
+use gpui_base::Scrollbar;
 
 use crate::{
     assistant::{
         conversation::{Choice, Item, Questions, State},
         start::grey,
     },
-    widgets::{link, press, wash},
+    widgets::{follows, link, press, wash},
     workspace::Workspace,
 };
 
 /// How high it gets before it scrolls, so that some of the conversation stays in sight.
-const HIGH: f32 = 260.;
+const HIGH: f32 = 320.;
+/// Where it is scrolled to is kept under this name.
+pub(super) const SCROLL: &str = "questions";
 
 impl Workspace {
     /// The question to be answered next, if there is one.
-    pub(in crate::assistant) fn questions_card(&self, cx: &mut Context<Self>) -> Option<Stateful<Div>> {
+    pub(in crate::assistant) fn questions_card(&mut self, cx: &mut Context<Self>) -> Option<Div> {
+        let scroll = self.scroll(SCROLL);
         let theme = &self.theme;
         let questions = self.assistant.talk.open_questions()?;
         let (at, question) = questions.next()?;
@@ -26,6 +30,7 @@ impl Workspace {
         let back = (at > 0).then(|| {
             link("questionback", "Back", theme).on_click(cx.listener(|this, _, window, cx| {
                 this.assistant.talk.take_answer_back();
+                this.scroll(SCROLL).set_offset(Point::default());
                 this.focus_assistant(window, cx);
                 cx.notify();
             }))
@@ -40,22 +45,29 @@ impl Workspace {
             .children(place);
         let rows = question.choices.iter().enumerate();
         let rows: Vec<_> = rows.map(|(row, choice)| self.choice_row(at, row, choice, cx)).collect();
-        let card = div()
-            .id("questions")
-            .flex()
-            .flex_col()
-            .flex_none()
-            .max_h(px(HIGH))
-            .overflow_y_scroll()
-            .mx(px(8.))
-            .mb(px(6.))
+        let body = div()
+            .w_full()
             .px(px(4.))
             .pt(px(8.))
             .pb(px(4.))
+            .child(head)
+            .children(rows);
+        let page = div().id(SCROLL).w_full().min_h_0().max_h(px(HIGH)).overflow_y_scroll();
+        let card = div()
+            .relative()
+            // In a low window it shrinks, so that the box below stays in sight.
+            .flex()
+            .flex_col()
+            .min_h_0()
+            .mx(px(8.))
+            .mb(px(6.))
             .rounded(px(10.))
             .border_1()
             .border_color(theme.line);
-        Some(card.child(head).children(rows))
+        Some(
+            card.child(follows(page, &scroll, body))
+                .child(div().absolute().inset_0().child(Scrollbar::vertical(&scroll))),
+        )
     }
 
     fn choice_row(
