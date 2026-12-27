@@ -218,6 +218,14 @@ impl Documents {
         self.answered.notify_all();
     }
 
+    /// The user has answered a question, so they are here. What they had none of may be asked for again, as the answer can
+    /// be that they have it after all.
+    pub(in crate::assistant) fn is_here(&self) {
+        let mut inside = self.inside();
+        inside.declined.clear();
+        inside.is_away = false;
+    }
+
     /// What is waited for, each document once.
     pub(super) fn waiting(&self) -> Vec<Wanted> {
         let inside = self.inside();
@@ -273,9 +281,10 @@ impl Documents {
 
 fn without(asked: &Asked, why: &str) -> String {
     format!(
-        "No {}. {why} Don't fill its values in from memory. If another part does the same job and its datasheet can be \
-         read, take that one and say why. If not, tell the user now with ask_user which datasheet is missing and what \
-         hangs on it, before you choose any value.",
+        "No {}. {why} Don't fill its values in from memory. If the user didn't name the part and another does the same \
+         job with a datasheet that can be read, take that one and say why. Else ask now with ask_user, before you choose \
+         any value: say which datasheet is missing and what hangs on it, and offer to add the PDF, to give the figures, \
+         or another part. If they have the PDF, call this again.",
         asked.name
     )
 }

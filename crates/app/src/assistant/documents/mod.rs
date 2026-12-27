@@ -38,7 +38,7 @@ pub(crate) struct Source {
 }
 
 /// So long the user is waited for, as an answer mustn't stand still for good when nobody is there.
-const PATIENCE: Duration = Duration::from_secs(120);
+const PATIENCE: Duration = Duration::from_secs(600);
 
 /// The documents of one conversation.
 pub(crate) struct Documents {

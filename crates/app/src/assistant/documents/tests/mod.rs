@@ -312,6 +312,23 @@ fn nobody_there_is_waited_for_once() {
 }
 
 #[gpui::test]
+fn whoever_answers_a_question_can_give_a_document_after_all(cx: &mut TestAppContext) {
+    let (folder, project) = (Folder::new("after-all"), Project::new());
+    let (view, cx) = project.window(cx);
+    let documents = Arc::new(Documents {
+        patience: Duration::ZERO,
+        ..Documents::new(Some(folder.shelf()), false)
+    });
+    view.update(cx, |this, _| this.assistant.documents = documents.clone());
+    let asked = local("https://127.0.0.1/a.pdf");
+    let why = || documents.get(&asked, &false.into()).err().unwrap();
+    documents.answer(&asked.of, Given::Nothing);
+    assert!(why().contains("has none to give"));
+    view.update(cx, |this, cx| this.answer_question("I have the PDF".to_owned(), cx));
+    assert!(why().contains("hasn't answered"), "The card was up again.");
+}
+
+#[gpui::test]
 fn only_an_address_that_gives_nothing_away_is_asked_unasked(cx: &mut TestAppContext) {
     let (folder, project) = (Folder::new("usual"), Project::new());
     let (view, cx) = project.window(cx);

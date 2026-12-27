@@ -55,7 +55,7 @@ impl Workspace {
             .py(px(8.))
             .child(div().font_weight(FontWeight::SEMIBOLD).child(wanted.asked.name.clone()))
             .child(grey(reason(wanted), theme))
-            .child(grey("After 2 minutes it looks for another part, or asks you.", theme))
+            .child(grey("After 10 minutes it looks for another part, or asks you.", theme))
             .child(
                 div()
                     .flex()
