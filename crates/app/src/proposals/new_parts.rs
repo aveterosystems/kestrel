@@ -112,6 +112,16 @@ impl Workspace {
         (!names.is_empty()).then(|| div().text_color(self.theme.warn).child(words))
     }
 
+    /// Names the parts whose values may be from memory.
+    pub(super) fn unread_parts(&self) -> Option<Div> {
+        let unread = &self.proposals.open.as_ref()?.unread;
+        let words = format!(
+            "Datasheet not read: {}. Check the values round them.",
+            unread.join(", ")
+        );
+        (!unread.is_empty()).then(|| div().text_color(self.theme.warn).child(words))
+    }
+
     pub(crate) fn open_new_parts(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         if self.proposals.looked_at.stage.is_none() {
             self.proposals.looked_at.stage = Some(Stage::new(cx));

@@ -21,7 +21,12 @@ mod tests;
 mod timing;
 mod titles;
 
-use std::{cell::RefCell, collections::BTreeMap, rc::Rc, sync::Arc};
+use std::{
+    cell::RefCell,
+    collections::{BTreeMap, BTreeSet},
+    rc::Rc,
+    sync::Arc,
+};
 
 use ecad_fab::{Column, ListChoice, PartsList, Review, columns_of};
 use ecad_model::Side;
@@ -61,6 +66,8 @@ pub(crate) struct BomRows<'a> {
     pub set: &'a ColumnSet,
     /// Only the lines in doubt, each with what is in doubt about it.
     pub only_doubts: bool,
+    /// Only these lines, as their parts have no datasheet here.
+    pub only: Option<&'a BTreeSet<usize>>,
     /// Each line has a box to tick it off, while the board is built by hand.
     pub has_boxes: bool,
 }
@@ -73,6 +80,7 @@ impl Bom {
             set,
             // Nobody is left with an empty table once the last doubt is gone.
             only_doubts: self.only_doubts && !self.review.doubts.is_empty(),
+            only: None,
             has_boxes: self.stamp.as_ref().is_some_and(|stamp| stamp.side.is_some()),
         }
     }

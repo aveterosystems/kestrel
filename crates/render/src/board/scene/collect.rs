@@ -93,7 +93,7 @@ impl Collected {
         }
         for (i, z) in (0..).zip(board.zones.iter()) {
             self.owner = Owner::of(Item::Zone(i));
-            self.zone(z, Some(i), &here, board);
+            self.zone(z, Some(i), board);
         }
         for (i, s) in (0..).zip(board.shapes.iter()) {
             self.owner = Owner::of(Item::Shape(i));
@@ -118,7 +118,7 @@ impl Collected {
         for t in fields.chain(&f.texts).filter(|t| t.visible) {
             self.text(&t.on_board(&f.place), Some(f), board);
         }
-        f.zones.iter().for_each(|z| self.zone(z, None, &f.place, board));
+        f.zones.iter().for_each(|z| self.zone(z, None, board));
         self.edge(&f.shapes, &f.place, board);
         if self.unplaced {
             self.cross(f, board);

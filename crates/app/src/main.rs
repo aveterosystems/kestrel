@@ -58,6 +58,7 @@ mod colouring;
 mod commands;
 mod compare;
 mod copper_jobs;
+mod datasheets;
 mod design;
 mod dimensions;
 mod drafting;

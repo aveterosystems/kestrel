@@ -86,6 +86,37 @@ fn lines_become_what_happened() {
     assert!(matches!(Listener::default().read("Warning: old"), Line::Other));
 }
 
+/// As version 2.1.353 said it, shortened.
+#[test]
+fn a_search_gives_its_addresses() {
+    let search = |name: &str, id: &str| {
+        let used = json!({ "type": "tool_use", "id": id, "name": name, "input": { "query": "1N4148W datasheet" } });
+        json!({ "type": "assistant", "message": { "content": [used] } }).to_string()
+    };
+    let result = |id: &str| {
+        let links = r#"Links: [{"title":"1N4148W","url":"https://www.vishay.com/en/product/86356/"},{"title":"x"}]"#;
+        let said = format!("Web search results for query: \"1N4148W\"\n\n{links}\n\nA summary.");
+        let result = json!({ "type": "tool_result", "tool_use_id": id, "content": said });
+        json!({ "type": "user", "message": { "role": "user", "content": [result] } }).to_string()
+    };
+    let mut listener = Listener::default();
+    let mut heard = |line: String| match listener.read(&line) {
+        Line::Heard(event) => Some(event),
+        _ => None,
+    };
+    let (id, words) = ("a".to_owned(), "1N4148W datasheet".to_owned());
+    assert_eq!(
+        heard(search("WebSearch", "a")),
+        Some(Event::Searches { id: id.clone(), words })
+    );
+    assert_eq!(heard(search("mcp__ecad__count", "b")), None);
+    // What our own tools gave isn't the web's.
+    assert_eq!(heard(result("b")), None);
+    let addresses = vec!["https://www.vishay.com/en/product/86356/".to_owned()];
+    assert_eq!(heard(result("a")), Some(Event::Found { id, addresses }));
+    assert_eq!(heard(result("a")), None);
+}
+
 /// The lines are as version 2.1.353 says them, without what isn't read here.
 #[test]
 fn a_failure_has_its_class() {
@@ -169,7 +200,7 @@ fn a_message_sent_while_it_works_is_read_between_two_steps() {
 
 #[test]
 fn it_is_started_with_the_session_and_the_choice() {
-    let given = |session: Option<bool>, model: Option<&str>| {
+    let start = |session: Option<bool>, model: Option<&str>, may_search| {
         let start = Start {
             kind: Kind::Claude,
             program: "claude".into(),
@@ -184,10 +215,16 @@ fn it_is_started_with_the_session_and_the_choice() {
                 model: model.map(str::to_owned),
                 effort: None,
             },
+            may_search,
         };
         lines::arguments(&start).join(" ")
     };
+    let given = |session, model| start(session, model, false);
     assert!(given(None, None).ends_with("--system-prompt Be brief. --no-session-persistence"));
     assert!(given(Some(false), Some("opus")).ends_with("--session-id 7 --model opus"));
     assert!(given(Some(true), None).ends_with("--resume 7"));
+    // None of its own tools, or the search alone.
+    let (without, with) = (given(None, None), start(None, None, true));
+    assert!(without.contains("--tools  --setting") && without.contains("--allowedTools mcp__ecad --"));
+    assert!(with.contains("--tools WebSearch --setting") && with.contains("--allowedTools mcp__ecad,WebSearch --"));
 }

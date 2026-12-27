@@ -9,7 +9,7 @@
 //! - `checks`: asking for the checks
 //! - `simulate`: asking the solver; `loads`: what with, `results`: its answers in words
 //! - `find_parts`, `symbols`: the parts there are in the libraries, to build with; `datasheets`: what documents say of
-//!   them
+//!   them, `passages`: what a maker's server says in place of one
 //! - `window`: questions for the user and the plan, which the window answers
 //! - `workbench`: the draft, with every action of `ecad_actions` as a tool
 //! - `steps`: one use of a tool, as the panel shows it
@@ -27,6 +27,7 @@ mod loads;
 mod nets;
 mod overview;
 mod parts;
+mod passages;
 mod results;
 mod simulate;
 mod steps;
@@ -197,7 +198,11 @@ impl Reader {
         // One that failed has left no half of a draft.
         let mut bench = self.bench.lock().unwrap_or_else(PoisonError::into_inner);
         if let Some(kind) = ecad_actions::find(name) {
-            return bench.take(kind, given, asked, so_far);
+            let mut answer = bench.take(kind, given, asked, so_far)?;
+            if name == "draw_circuit" {
+                answer.text += &datasheets::unread(&*bench.reading(asked)?);
+            }
+            return Ok(answer);
         }
         if let Some(answer) = bench.use_tool(name) {
             return answer;

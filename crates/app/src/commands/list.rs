@@ -273,6 +273,9 @@ pub(crate) const COMMANDS: &[Command] = &[
         .sch()
         .also("tidy clean up redraw schematic layout selected parts symbols"),
     cmd("library", "Parts library", ""),
+    cmd("datasheet", "Open datasheet", "").also("pdf manual maker data sheet"),
+    cmd("adddatasheet", "Add datasheet", "").also("pdf choose keep data sheet"),
+    cmd("nodatasheet", "Parts without a datasheet", "").also("missing pdf data sheet"),
     cmd("circuit", "Circuit simulation", "").later(),
     cmd("crosstalk", "Signal checks", "")
         .board()

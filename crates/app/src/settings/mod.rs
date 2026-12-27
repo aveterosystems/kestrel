@@ -89,7 +89,9 @@ pub(crate) struct Settings {
     /// The assistant is there. Off, nothing of it shows or runs.
     pub assistant: bool,
     pub assistant_choice: AssistantChoice,
-    /// The projects for which the assistant may fetch datasheets, by their own file.
+    /// The projects for which the assistant may search for datasheets and fetch them, by their own file. It has a name of
+    /// its own in the file, as whoever allowed the web under `web_for` had agreed to less.
+    #[serde(rename = "web_search_for")]
     pub web_for: BTreeSet<PathBuf>,
     /// The assistant stops after each stage of its plan, for the user to look at it.
     pub assistant_stops: bool,
@@ -217,7 +219,7 @@ impl Settings {
         take(value, "assistant", &mut s.assistant);
         s.layout.assistant = s.assistant;
         take(value, "assistant_choice", &mut s.assistant_choice);
-        take(value, "web_for", &mut s.web_for);
+        take(value, "web_search_for", &mut s.web_for);
         take(value, "assistant_stops", &mut s.assistant_stops);
         take(value, "routing", &mut s.routing);
         take(value, "outlines", &mut s.outlines);

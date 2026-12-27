@@ -84,6 +84,9 @@ impl Workspace {
         if matches!(id, "placeparts" | "gather" | "replicate") {
             return self.why_not_place_parts(id);
         }
+        if let Some(why) = self.why_no_datasheet(id) {
+            return Some(why);
+        }
         let on_selection = ON_SELECTION.contains(&id);
         if id == "save" {
             return self.why_not_save();

@@ -105,6 +105,7 @@ impl Workspace {
                 leading("Arrange", arrange),
                 leading("Assembly", self.usable_lines(ASSEMBLY)),
                 self.library_line(),
+                self.datasheet_line(),
             ]),
             self.usable_lines(&["refillchosen"]),
             self.lines(&["copy", "delete"]),

@@ -192,7 +192,8 @@ Kestrel was checked against its code on 2026-12-26. "Yes" and "Partly" count onl
 | Make a symbol from a list of pins | Symbol wizard | Pin table import | Yes. From a pasted table, with its pins put in order | – |
 | Database and web libraries | Database, Workspace | Database, HTTP | No | Both |
 | Supply, price, lifecycle | ActiveBOM | Unconfirmed | No | All of it |
-| BOM | Many formats, templates | Fields table, CSV | Partly. Grouped table, own columns, checks, CSV | Other formats, templates |
+| BOM | Many formats, templates | Fields table, CSV | Partly. Grouped table, own columns, checks, CSV, parts without a datasheet | Other formats, templates |
+| Datasheets | Unconfirmed | Opens the link of the symbol | Yes. Fetched from the maker, kept, searched and shown by page in the window, or added as a PDF: [DATASHEETS.md](DATASHEETS.md) | Scanned pages can't be searched |
 
 ## 9. Outputs and documents
 

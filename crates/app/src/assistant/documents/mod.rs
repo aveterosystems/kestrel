@@ -1,24 +1,24 @@
-//! Datasheets for the assistant: which one it means, getting it, and asking the user where that takes them.
+//! Datasheets for the assistant: which one it means, getting it, and asking the user where that takes them. What the
+//! user can do about them without it is in `crate::datasheets`, on the same shelf.
 //!
 //! The tool that reads a document waits on another thread until it is there. This is what both sides share.
 //!
 //! - `asked`: which document is meant by a part, a symbol or an address
 //! - `getting`: the side of the tool: what is kept, then the web if it is allowed, then the user
-//! - `giving`: the side of the user: allowing the web, and giving a PDF
+//! - `giving`: the side of the user: giving a PDF, or having none
 //! - `card`: what the panel shows while a document is waited for
-//! - `page`: a page of a document in a window, for the sources that an answer names
 
 mod asked;
 mod card;
 mod getting;
 mod giving;
-mod page;
 #[cfg(test)]
-pub(super) mod tests;
+pub(crate) mod tests;
 
 use std::{
+    collections::HashSet,
     path::PathBuf,
-    sync::{Condvar, Mutex, MutexGuard, PoisonError},
+    sync::{Condvar, Mutex, MutexGuard, PoisonError, atomic::AtomicBool},
     time::Duration,
 };
 
@@ -26,13 +26,12 @@ use ecad_documents::{Document, Shelf};
 use serde::{Deserialize, Serialize};
 
 use crate::settings;
-pub(super) use asked::Asked;
+pub(crate) use asked::{Asked, DATASHEET, of_part, wants_datasheet};
 use getting::Wanted;
-pub(crate) use page::PageShown;
 
 /// A document that has been read, as an answer names it: "TPS54202 datasheet".
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
-pub(super) struct Source {
+pub(crate) struct Source {
     pub name: String,
     /// The address or name it is kept under.
     pub of: String,
@@ -42,7 +41,7 @@ pub(super) struct Source {
 const PATIENCE: Duration = Duration::from_secs(120);
 
 /// The documents of one conversation.
-pub(super) struct Documents {
+pub(crate) struct Documents {
     /// `None` if there is no place for them.
     shelf: Option<Shelf>,
     inside: Mutex<Inside>,
@@ -59,6 +58,14 @@ struct Inside {
     wanted: Vec<Wanted>,
     /// What the user has none of, until the next question.
     declined: Vec<String>,
+    /// The agent can search the web by itself.
+    can_search: bool,
+    /// What the agent was told to search for, each once, before the user is asked.
+    searched: Vec<String>,
+    /// The addresses that a search gave, or a page that was fetched. None of them was made up to carry something away.
+    found: HashSet<String>,
+    /// What each document that was read is kept under.
+    read: HashSet<String>,
     /// The user left a question unanswered, so nothing more is waited for until the next one of theirs.
     is_away: bool,
     sources: Vec<Source>,
@@ -68,8 +75,15 @@ struct Inside {
     changes: u64,
 }
 
+impl Source {
+    /// The name of the part, if it is the datasheet of one.
+    pub(crate) fn part(&self) -> Option<&str> {
+        self.name.strip_suffix(DATASHEET)
+    }
+}
+
 impl Documents {
-    pub(super) fn new(shelf: Option<Shelf>, is_web_allowed: bool) -> Self {
+    pub(crate) fn new(shelf: Option<Shelf>, is_web_allowed: bool) -> Self {
         Self {
             shelf,
             inside: Mutex::new(Inside {
@@ -81,6 +95,15 @@ impl Documents {
         }
     }
 
+    /// Those of a trial, for which the web is allowed, with nobody there to give any.
+    #[cfg(test)]
+    pub(super) fn alone(folder: PathBuf) -> Self {
+        Self {
+            patience: Duration::ZERO,
+            ..Self::new(Some(Shelf::new(folder)), true)
+        }
+    }
+
     fn inside(&self) -> MutexGuard<'_, Inside> {
         self.inside.lock().unwrap_or_else(PoisonError::into_inner)
     }
@@ -89,9 +112,32 @@ impl Documents {
         self.inside().is_web_allowed
     }
 
+    pub(crate) fn shelf(&self) -> Option<&Shelf> {
+        self.shelf.as_ref()
+    }
+
+    /// A document that is kept, open.
+    pub(crate) fn document(&self, of: &str) -> Result<Document, String> {
+        let kept = self.shelf.as_ref().and_then(|shelf| shelf.kept(of));
+        let kept = kept.ok_or("This document isn't on this computer any more.")?;
+        self.opened(&kept.path, &AtomicBool::new(false))
+    }
+
+    /// Whether the document that is kept for a part names it, as far as that can be told.
+    pub(crate) fn names_its_part(&self, asked: &Asked) -> bool {
+        let named = |part| self.document(&asked.of).ok()?.names(part, &AtomicBool::new(false));
+        asked.part().and_then(named) != Some(false)
+    }
+
+    /// Whether a document is here for what it is kept under.
+    pub(crate) fn has(&self, of: &str) -> bool {
+        self.shelf.as_ref().is_some_and(|shelf| shelf.has(of))
+    }
+
     /// Notes that a document is read. Gives what an answer calls it, and whether it is the first time.
     pub(super) fn note(&self, asked: &Asked) -> (String, bool) {
         let mut inside = self.inside();
+        inside.read.insert(asked.of.clone());
         if let Some(source) = inside.sources.iter().find(|source| source.of == asked.of) {
             return (source.name.clone(), false);
         }
@@ -108,13 +154,52 @@ impl Documents {
         (name, true)
     }
 
+    /// The source that a text such as "TPS54202 datasheet, page 14" names, with its page.
+    pub(super) fn named(&self, text: &str) -> Option<(Source, usize)> {
+        let (name, page) = text.rsplit_once(", page ")?;
+        let source = self.sources().into_iter().find(|source| source.name == name)?;
+        Some((source, page.parse().ok()?))
+    }
+
+    /// Whether a text names a page of one of them somewhere.
+    pub(super) fn has_page(&self, text: &str) -> bool {
+        let mut names = self.sources().into_iter().map(|source| source.name);
+        names.any(|name| text.contains(&format!("{name}, page ")))
+    }
+
     pub(super) fn sources(&self) -> Vec<Source> {
         self.inside().sources.clone()
     }
 
+    /// Notes that passages about a part were read, in place of its own document.
+    pub(super) fn note_passages(&self, asked: &Asked) {
+        self.inside().read.insert(asked.of.clone());
+    }
+
+    /// Whether the document of a part was read in this conversation.
+    pub(super) fn is_read(&self, of: &str) -> bool {
+        self.inside().read.contains(of)
+    }
+
     /// The documents of a conversation that was kept.
     pub(super) fn bring_back(&self, sources: Vec<Source>) {
-        self.inside().sources = sources;
+        let mut inside = self.inside();
+        inside.read = sources.iter().map(|source| source.of.clone()).collect();
+        inside.sources = sources;
+    }
+
+    /// The agent is started with a search of its own, or without one.
+    pub(super) fn let_search(&self, can_search: bool) {
+        self.inside().can_search = can_search;
+    }
+
+    /// Notes the addresses that a search of the web gave.
+    pub(super) fn found(&self, addresses: impl IntoIterator<Item = String>) {
+        self.inside().found.extend(addresses);
+    }
+
+    fn was_found(&self, address: &str) -> bool {
+        self.inside().found.contains(address)
     }
 }
 

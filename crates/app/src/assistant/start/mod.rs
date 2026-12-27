@@ -25,7 +25,6 @@ const STAGES: [(&str, &str); 4] = [
 ];
 const ACCEPT: &str =
     "Say what you want built, changed or explained. Changes are shown to you first, to accept or reject.";
-pub(super) const WEB: &str = "Datasheets come from their makers. Only the address of a PDF goes out.";
 pub(super) const DELETES: &str = "That also deletes its conversations.";
 pub(super) const PRIVATE: &str =
     "Nothing of this project is sent. This is saved in the project, so it holds for everyone who opens it.";
@@ -106,7 +105,7 @@ impl Workspace {
             switch("web", name, is_on, theme).on_click(cx.listener(move |this, _, _, cx| this.set_web(!is_on, cx)));
         div()
             .child(line().child(div().flex_1().child(name)).child(switch))
-            .child(grey(WEB, theme))
+            .child(grey(web(self.agent_kind()), theme))
     }
 
     fn questions_part(&self, cx: &mut Context<Self>) -> Div {
@@ -175,4 +174,15 @@ pub(super) fn title(words: &'static str) -> Div {
 
 pub(super) fn line() -> Div {
     div().flex().items_center().gap(px(8.)).min_h(px(30.))
+}
+
+/// Where datasheets come from, and what goes out for that.
+pub(super) fn web(kind: Kind) -> &'static str {
+    match kind.can_search() {
+        true => {
+            "Datasheets come from their makers. A web search finds those that have moved. Part names, search words and the \
+             addresses of PDFs go out."
+        }
+        false => "Datasheets come from their makers. Only the addresses of PDFs go out.",
+    }
 }

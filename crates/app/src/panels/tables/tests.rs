@@ -74,6 +74,7 @@ fn every_cell_of_every_table_can_be_asked_for() {
         review: &review,
         set: &set,
         only_doubts: true,
+        only: None,
     };
     let changes = [ecad_compare::Difference {
         kind: ecad_compare::Kind::Part,

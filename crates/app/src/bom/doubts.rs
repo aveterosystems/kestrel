@@ -23,6 +23,7 @@ impl Workspace {
             .tooltip(tip(&self.theme, about, String::new()))
             .on_click(cx.listener(|this, _, _, cx| {
                 this.bom.only_doubts = !this.bom.only_doubts;
+                this.datasheets.missing.is_only = false;
                 cx.notify();
             }));
         (count > 0).then(|| button.flex_none().into_any_element())
@@ -34,6 +35,7 @@ impl Workspace {
         self.stop_building(cx);
         self.list_parts();
         self.bom.only_doubts = true;
+        self.datasheets.missing.is_only = false;
         if self.bom.review.doubts.is_empty() {
             self.flash("No warnings in the bill of materials.", cx);
         }

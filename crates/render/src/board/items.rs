@@ -62,14 +62,7 @@ impl Item {
 pub(crate) fn solids(board: &Board, item: Item) -> Vec<Solid> {
     let find = || -> Option<Vec<Solid>> {
         let part = |i: u32| board.footprints.get(i as usize);
-        let outline = |z: &Zone, place: &Placement| {
-            let rings: Polygon = z
-                .outline
-                .iter()
-                .map(|r| r.iter().map(|&p| place.apply(p)).collect())
-                .collect();
-            vec![Solid::Poly(rings)]
-        };
+        let outline = |z: &Zone| vec![Solid::Poly(z.outline.clone())];
         Some(match item {
             Item::Track(i) => geometry::track(board.tracks.get(i as usize)?),
             Item::Via(i) => board
@@ -102,8 +95,8 @@ pub(crate) fn solids(board: &Board, item: Item) -> Vec<Solid> {
                 board,
             ),
             Item::PartText(i, k) => text_box(part(i)?.texts.get(k as usize)?, Some(part(i)?), board),
-            Item::Zone(i) => outline(board.zones.get(i as usize)?, &Placement::default()),
-            Item::PartZone(i, k) => outline(part(i)?.zones.get(k as usize)?, &part(i)?.place),
+            Item::Zone(i) => outline(board.zones.get(i as usize)?),
+            Item::PartZone(i, k) => outline(part(i)?.zones.get(k as usize)?),
         })
     };
     find().unwrap_or_default()

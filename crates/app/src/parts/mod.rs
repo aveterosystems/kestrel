@@ -120,6 +120,11 @@ pub(crate) struct KeptParts {
 }
 
 impl PartBrowser {
+    /// What the libraries hold, once they are read.
+    pub(crate) fn index(&self) -> Option<&ecad_parts::Index> {
+        self.search.as_ref().map(|search| &*search.index)
+    }
+
     pub(crate) fn new(cx: &mut Context<Workspace>) -> Self {
         Self {
             places: Places::usual(),

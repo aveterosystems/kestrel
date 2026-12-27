@@ -51,6 +51,7 @@ fn a_program_that_is_not_there_is_an_error() {
         tools: Arc::new(Counter),
         session: None,
         choice: Choice::default(),
+        may_search: false,
     };
     assert_eq!(Agent::start(start, |_| {}).err(), Some(Failure::Missing));
 }
@@ -67,6 +68,7 @@ fn a_program_that_has_ended_still_says_so() {
         tools: Arc::new(Counter),
         session: None,
         choice: Choice::default(),
+        may_search: false,
     };
     let agent = Agent::start(start, move |event| drop(send.send(event))).unwrap();
     let ended = heard.recv_timeout(Duration::from_secs(10)).unwrap();
@@ -96,6 +98,7 @@ fn uses_our_tool_and_nothing_else(kind: Kind) {
         tools: Arc::new(Counter),
         session: None,
         choice: Choice::default(),
+        may_search: false,
     };
     let agent = Agent::start(start, move |event| drop(send.send(event))).unwrap();
     let answer = |words: &str| {

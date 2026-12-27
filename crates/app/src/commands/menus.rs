@@ -192,6 +192,10 @@ pub(crate) const MENUS: [(&str, &[&str]); 10] = [
             "",
             "library",
             "parts",
+            "",
+            "datasheet",
+            "adddatasheet",
+            "nodatasheet",
         ],
     ),
     (

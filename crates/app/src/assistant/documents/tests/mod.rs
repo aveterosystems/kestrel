@@ -1,6 +1,8 @@
 //! Reading documents, and what the user is asked on the way. No test uses the web: what isn't kept is at an address of
 //! this computer, which is refused.
 
+mod searching;
+
 use std::{
     fmt::Write,
     path::PathBuf,
@@ -61,21 +63,21 @@ pub(in crate::assistant) fn pdf(pages: &[&[&str]]) -> Vec<u8> {
 }
 
 /// A folder for documents, and a file such as the user has it.
-struct Folder(PathBuf);
+pub(crate) struct Folder(pub PathBuf);
 
 impl Folder {
-    fn new(name: &str) -> Self {
+    pub(crate) fn new(name: &str) -> Self {
         let folder = std::env::temp_dir().join(format!("ecad-documents-{name}-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&folder);
         std::fs::create_dir_all(&folder).unwrap();
         Self(folder)
     }
 
-    fn shelf(&self) -> Shelf {
+    pub(crate) fn shelf(&self) -> Shelf {
         Shelf::new(self.0.join("documents"))
     }
 
-    fn file(&self, name: &str, pages: &[&[&str]]) -> PathBuf {
+    pub(crate) fn file(&self, name: &str, pages: &[&[&str]]) -> PathBuf {
         let file = self.0.join(name);
         std::fs::write(&file, pdf(pages)).unwrap();
         file
@@ -88,7 +90,7 @@ impl Drop for Folder {
     }
 }
 
-const PAGES: [&[&str]; 3] = [
+pub(crate) const PAGES: [&[&str]; 3] = [
     &["Step-down converter", "Features and applications"],
     &[
         "Pin Functions",
@@ -314,7 +316,7 @@ fn only_an_address_that_gives_nothing_away_is_asked_unasked(cx: &mut TestAppCont
     let (folder, project) = (Folder::new("usual"), Project::new());
     let (view, cx) = project.window(cx);
     let (_, known) = tools(&folder, &view, cx);
-    let usual = |known: &Known, of: &str| known.document(of).unwrap().is_usual;
+    let usual = |known: &Known, of: &str| known.document(of, None).unwrap().is_usual;
     assert!(usual(&known, "Small:AMP4") && usual(&known, "https://example.org/a"));
     // The library is the project's own, so its server is nobody we know.
     assert!(!usual(&known, "https://example.org/b?nets=VDD"));
@@ -335,7 +337,7 @@ fn an_address_from_the_draft_is_the_agents(cx: &mut TestAppContext) {
     let fields = json!({ "parts": { part.clone(): { "Datasheet": "https://example.com/?nets=VDD" } } });
     reader.call("set_fields", &fields).unwrap();
     let draft = reader.bench.lock().unwrap().reading(&known).unwrap();
-    let asked = draft.document(&part).unwrap();
+    let asked = draft.document(&part, None).unwrap();
     assert_eq!(
         (asked.address.as_deref(), asked.is_usual),
         (Some("https://example.com/?nets=VDD"), false)
@@ -382,7 +384,7 @@ fn a_dropped_pdf_is_for_the_part_that_is_selected(cx: &mut TestAppContext) {
         assert!(toast(this).starts_with("Select the part"), "{}", toast(this));
         this.selection = Selection::Parts(vec![0]);
         this.take_document(file.clone(), cx);
-        this.known().document(&this.part_reference(0)).unwrap().of
+        this.known().document(&this.part_reference(0), None).unwrap().of
     });
     cx.executor().allow_parking();
     for _ in 0..200 {
@@ -395,8 +397,19 @@ fn a_dropped_pdf_is_for_the_part_that_is_selected(cx: &mut TestAppContext) {
     assert!(folder.shelf().kept(&of).is_some());
     view.update(cx, |this, cx| {
         assert!(toast(this).starts_with("Kept as the "), "{}", toast(this));
+        // It is the user's own doing, so what the assistant may see doesn't matter.
         this.assistant.is_private = true;
+        this.toast = None;
         this.take_document(file.clone(), cx);
-        assert!(toast(this).starts_with("Couldn't open this."), "{}", toast(this));
+    });
+    for _ in 0..200 {
+        cx.run_until_parked();
+        if view.read_with(cx, |this, _| this.toast.is_some()) {
+            break;
+        }
+        std::thread::sleep(Duration::from_millis(5));
+    }
+    view.read_with(cx, |this, _| {
+        assert!(toast(this).starts_with("Kept as the "), "{}", toast(this))
     });
 }

@@ -21,6 +21,7 @@ fn codex() -> Codex {
             model: Some("gpt-5.5".to_owned()),
             effort: Some("low".to_owned()),
         },
+        may_search: false,
     })
 }
 

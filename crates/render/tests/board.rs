@@ -157,3 +157,22 @@ fn an_empty_or_broken_board_is_no_trouble() {
     scene.light(&[NetId(1), NetId(9999)], None);
     scene.pick(&view(&scene), Point::ZERO, 5.0);
 }
+
+#[test]
+fn an_area_in_a_part_is_where_the_file_says() {
+    // Files give it by its place on the board, wherever the part is.
+    let b = board(
+        r#"(footprint "a:b" (layer "F.Cu") (at 50 50 90)
+            (pad "1" smd rect (at 0 0) (size 1 1) (layers "F.Cu"))
+            (zone (net 0) (layer "F.Cu") (hatch edge 0.5) (keepout (tracks not_allowed) (vias not_allowed)
+                (pads allowed) (copperpour not_allowed) (footprints allowed))
+                (polygon (pts (xy 48 49) (xy 52 49) (xy 52 53) (xy 48 53)))))"#,
+    );
+    let there = Rect {
+        min: Point::mm(48.0, 49.0),
+        max: Point::mm(52.0, 53.0),
+    };
+    assert_eq!(Item::PartZone(0, 0).bounds(&b), there);
+    let drawn = Scene::build(&b).bounds;
+    assert!(drawn.max.x < 60 * MM && drawn.max.y < 60 * MM, "{drawn:?}");
+}

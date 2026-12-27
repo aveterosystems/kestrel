@@ -4,7 +4,7 @@ use gpui::{Context, prelude::*};
 
 use ecad_assist::Kind;
 
-use super::start::{DELETES, PRIVATE, WEB, sent_to};
+use super::start::{DELETES, PRIVATE, sent_to, web};
 use crate::{
     settings::home::from_home,
     settings_window::{Group, Of, Row},
@@ -101,11 +101,11 @@ impl Workspace {
         let mut rows = vec![Row::new("Keep this project private", private).about(words)];
         if !is_private {
             let is_on = self.assistant.documents.is_web_allowed();
-            let web = switch("web", "Fetch datasheets from the web", is_on, theme)
+            let fetches = switch("web", "Fetch datasheets from the web", is_on, theme)
                 .debug_selector(|| "Fetch datasheets from the web".into())
                 .on_click(cx.listener(move |this, _, _, cx| this.set_web(!is_on, cx)));
-            let about = format!("{WEB} Kept on this computer, not in the project.");
-            rows.push(Row::new("Fetch datasheets from the web", web).about(about));
+            let about = format!("{} Kept on this computer, not in the project.", web(self.agent_kind()));
+            rows.push(Row::new("Fetch datasheets from the web", fetches).about(about));
         }
         vec![Group::new("Assistant", rows)]
     }

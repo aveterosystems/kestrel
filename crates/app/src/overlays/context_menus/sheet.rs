@@ -43,6 +43,7 @@ impl Workspace {
                 leading("Arrange", self.arrange_lines()),
                 leading("Assembly", self.usable_lines(ASSEMBLY)),
                 self.library_line(),
+                self.datasheet_line(),
             ]),
             self.lines(&["copy", "duplicate", "delete"]),
             self.last_lines(),

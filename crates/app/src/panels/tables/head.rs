@@ -57,6 +57,7 @@ impl Workspace {
         let tab = self.settings.layout.dock;
         if tab == Some(TableTab::Parts) && self.tables.grouped {
             self.list_parts();
+            self.find_missing_datasheets();
         }
         let set = tab.and_then(Set::of);
         let mut out = vec![];
@@ -86,6 +87,7 @@ impl Workspace {
                 if on {
                     out.extend(self.progress_note());
                     out.extend(self.doubts_button(cx));
+                    out.extend(self.missing_datasheets_button(cx));
                     out.push(self.columns_button(cx));
                 }
                 if self.design.has_board {

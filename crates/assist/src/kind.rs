@@ -57,6 +57,11 @@ impl Kind {
         self == Self::Claude
     }
 
+    /// Whether it can search the web with a tool of its own and nothing else of them.
+    pub fn can_search(self) -> bool {
+        self == Self::Claude
+    }
+
     /// What it is called on the command line.
     pub(crate) fn command(self) -> &'static str {
         match self {

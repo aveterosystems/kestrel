@@ -5,6 +5,7 @@ use std::{
     time::{Duration, Instant, SystemTime},
 };
 
+use ecad_actions::words::counted;
 use ecad_assist::{Event, Failure, Standing};
 use gpui::Context;
 
@@ -12,7 +13,7 @@ use super::{
     Account, Assistant,
     asking::Heard,
     conversation::{State, What},
-    tools::Known,
+    tools::{Known, Step},
 };
 use crate::{layout::Panel, workspace::Workspace};
 
@@ -121,6 +122,18 @@ impl Assistant {
             Event::Thought(more) => talk.think(&more, now),
             Event::Words(more) => talk.answer(&more, now),
             Event::Paragraph => talk.paragraph(now),
+            Event::Searches { id, words } => {
+                let step = Step::search(&words);
+                talk.step(step.clone(), State::Running);
+                self.searches.insert(id, step);
+            }
+            Event::Found { id, addresses } => {
+                if let Some(mut step) = self.searches.remove(&id) {
+                    step.figure = counted(addresses.len(), "page");
+                    talk.step(step, State::Done);
+                }
+                self.documents.found(addresses);
+            }
             Event::Done { is_stopped } => talk.end(if is_stopped { State::Stopped } else { State::Done }, now),
             Event::Failed(why) => {
                 talk.end(State::Failed, now);

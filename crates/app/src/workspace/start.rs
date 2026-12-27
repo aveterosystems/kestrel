@@ -80,6 +80,7 @@ impl Workspace {
             compare: Default::default(),
             versions: Default::default(),
             assistant: Default::default(),
+            datasheets: Default::default(),
             proposals: Default::default(),
             dxf: Default::default(),
             export: Export::new(&design),
@@ -247,6 +248,11 @@ impl Workspace {
                     this.replace_text(window, cx);
                 }
             }),
+            cx.subscribe_in(&inputs.document, window, |this, _, e: &InputEvent, _, cx| {
+                if matches!(e, InputEvent::PressEnter { .. }) {
+                    this.search_document(cx);
+                }
+            }),
             cx.subscribe_in(&inputs.ask, window, |this, _, e: &InputEvent, window, cx| match e {
                 InputEvent::PressEnter { shift: false, .. } => this.ask_assistant(window, cx),
                 InputEvent::Change => cx.notify(),
@@ -338,6 +344,7 @@ impl Inputs {
             version: input("What changed"),
             find: input("Find"),
             replace: input("Replace with"),
+            document: input("Find in the datasheet"),
             ask,
         }
     }
