@@ -98,7 +98,7 @@ fn told(item: &Item) -> String {
         What::Questions(questions) => format!("? {}", questions.in_words()),
         What::Plan(plan) => plan.in_words(),
         What::Notice(words) => format!("! {words}"),
-        What::Failure(why) => format!("! {why:?}"),
+        What::Failure(_, why) => format!("! {why:?}"),
         What::PastStep { words, .. } => words.clone(),
         What::PastFailure(words) => format!("! {words}"),
     }
@@ -239,7 +239,7 @@ fn a_failure_and_a_notice_never_fold() {
     all.talk.step(step, State::Done);
     all.talk.note(What::Notice("Mind this.".to_owned()));
     all.talk.end(State::Failed, all.now());
-    all.talk.note(What::Failure(Failure::Offline));
+    all.talk.note(What::Failure(Default::default(), Failure::Offline));
     assert_eq!(all.seen()[1..], ["Worked for 0s ›", "! Mind this.", "! Offline"]);
 }
 

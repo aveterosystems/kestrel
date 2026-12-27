@@ -18,7 +18,7 @@ use crate::{
     widgets::{floating, icon, icons, link, press, turned, wash},
     workspace::Workspace,
 };
-use ecad_assist::Phase;
+use ecad_assist::{Kind, Phase};
 
 /// Above and below the conversation, in points.
 const EDGE: (f32, f32) = (4., 14.);
@@ -124,7 +124,7 @@ impl Workspace {
             // It is no part of the work that folds.
             What::Plan(_) => div().into_any_element(),
             What::Notice(words) => grey(words.clone(), theme).into_any_element(),
-            What::Failure(why) => self.failure(item, why, cx).into_any_element(),
+            What::Failure(kind, why) => self.failure(item, *kind, why, cx).into_any_element(),
             What::Message(message) => self.message(item, message, cx).into_any_element(),
         }
     }
@@ -156,8 +156,8 @@ impl Workspace {
             .children(message.about.as_ref().map(chip))
             .child(div().child(message.words.clone()));
         let note = match item.state {
-            State::Waiting => Some("Waiting. Claude reads it after this step or answer."),
-            State::Stopped if message.began.is_none() => Some("Claude didn't read this."),
+            State::Waiting => Some("Waiting. It's read after this step or answer."),
+            State::Stopped if message.began.is_none() => Some("This wasn't read."),
             _ if message.is_steer => Some("Read while it worked"),
             _ => None,
         };
@@ -189,14 +189,7 @@ impl Workspace {
             Live::Asking => "Waiting for you".to_owned(),
             Live::Thought(words) => words.clone(),
             Live::Writing => "Writing".to_owned(),
-            Live::Phase(phase) => match phase {
-                Phase::Starting => "Starting Claude Code",
-                Phase::Asked => "Waiting for Claude",
-                Phase::Thinking => "Thinking",
-                Phase::Offline => "No connection. Trying again",
-                Phase::Busy => "Claude is busy. Trying again",
-            }
-            .to_owned(),
+            Live::Phase(phase) => phase_in_words(self.assistant.asked, *phase),
         };
         div()
             .flex()
@@ -285,4 +278,14 @@ impl Workspace {
 /// Marks what is being done.
 pub(super) fn dot(colour: Hsla) -> Div {
     div().size(px(6.)).rounded(px(3.)).bg(colour)
+}
+
+fn phase_in_words(kind: Kind, phase: Phase) -> String {
+    match phase {
+        Phase::Starting => format!("Starting {}", kind.name()),
+        Phase::Asked => format!("Waiting for {}", kind.model()),
+        Phase::Thinking => "Thinking".to_owned(),
+        Phase::Offline => "No connection. Trying again".to_owned(),
+        Phase::Busy => format!("{} is busy. Trying again", kind.model()),
+    }
 }

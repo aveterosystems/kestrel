@@ -1,4 +1,4 @@
-//! What comes back from Claude Code and the tools, put into the conversation, and the clock that runs while it works.
+//! What comes back from the agent and the tools, put into the conversation, and the clock that runs while it works.
 
 use std::{
     sync::Arc,
@@ -94,8 +94,9 @@ impl Workspace {
         assistant.agent = None;
         assistant.talk.end(State::Stopped, now);
         assistant.talk.abandon();
-        let words = "Claude Code didn't stop by itself, so it was closed. Your next question starts it again.";
-        assistant.talk.note(What::Notice(words.to_owned()));
+        let name = assistant.asked.name();
+        let words = format!("{name} didn't stop by itself, so it was closed. Your next question starts it again.");
+        assistant.talk.note(What::Notice(words));
         self.offer_draft(cx);
         self.show_what_is_new(now, cx);
     }
@@ -156,7 +157,7 @@ impl Assistant {
             self.agent = None;
             self.talk.abandon();
         }
-        self.talk.note(What::Failure(why));
+        self.talk.note(What::Failure(self.asked, why));
     }
 
     /// Whether it was told to stop and doesn't react.
@@ -168,7 +169,7 @@ impl Assistant {
     /// How long a limit still lasts that the last question ran into.
     fn limit_left(&self) -> Option<Duration> {
         match self.talk.items.last().map(|item| &item.what) {
-            Some(What::Failure(Failure::Limit { ends })) => (*ends)?.duration_since(SystemTime::now()).ok(),
+            Some(What::Failure(_, Failure::Limit { ends })) => (*ends)?.duration_since(SystemTime::now()).ok(),
             _ => None,
         }
     }

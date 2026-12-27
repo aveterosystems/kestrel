@@ -1,9 +1,11 @@
-//! Which model answers, and how much effort it takes. Unless the user chooses, that is up to Claude Code.
+//! Which agent and which of its models answers, and how much effort it takes. Unless the user chooses, the model is up
+//! to the agent.
 
-use ecad_assist::{Choice, Model, models};
+use ecad_assist::{Choice, DEFAULT, Kind, Model, models};
 use gpui::{AppContext, Context, IntoElement, Styled, Window, px};
 use serde::{Deserialize, Serialize};
 
+use super::account::Account;
 use crate::{
     layout::Rect,
     overlays::{MenuLine, OverlayContent},
@@ -11,13 +13,21 @@ use crate::{
     workspace::Workspace,
 };
 
-/// What the program calls the model it takes by itself.
-const DEFAULT: &str = "default";
-
 /// What the user has chosen, for every project.
 #[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
 #[serde(default)]
 pub(crate) struct AssistantChoice {
+    agent: Kind,
+    /// Beside the agent and not under a name, as it was before there was another.
+    #[serde(flatten)]
+    claude: ModelChoice,
+    codex: ModelChoice,
+}
+
+/// What is chosen for one agent. It stays while another is used.
+#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
+#[serde(default)]
+struct ModelChoice {
     /// What the program knows the model by, and its name.
     model: Option<(String, String)>,
     effort: Option<String>,
@@ -25,20 +35,38 @@ pub(crate) struct AssistantChoice {
 
 impl AssistantChoice {
     pub(super) fn told(&self) -> Choice {
+        let of = self.of_agent();
         Choice {
-            model: self.model.as_ref().map(|model| model.0.clone()),
-            effort: self.effort.clone(),
+            model: of.model.as_ref().map(|model| model.0.clone()),
+            effort: of.effort.clone(),
+        }
+    }
+
+    fn of_agent(&self) -> &ModelChoice {
+        match self.agent {
+            Kind::Claude => &self.claude,
+            Kind::Codex => &self.codex,
+        }
+    }
+
+    fn of_agent_mut(&mut self) -> &mut ModelChoice {
+        match self.agent {
+            Kind::Claude => &mut self.claude,
+            Kind::Codex => &mut self.codex,
         }
     }
 
     fn in_words(&self) -> String {
-        let name = self.model.as_ref().map_or("Claude", |model| &model.1);
-        match &self.effort {
+        let of = self.of_agent();
+        let name = of.model.as_ref().map_or(self.agent.model(), |model| &model.1);
+        match &of.effort {
             None => name.to_owned(),
             Some(effort) => format!("{name}, {} effort", effort_name(effort).to_lowercase()),
         }
     }
+}
 
+impl ModelChoice {
     /// The effort stays if the model can take as much.
     fn choose(&mut self, model: &Model) {
         self.model = (model.value != DEFAULT).then(|| (model.value.clone(), model.name.clone()));
@@ -52,6 +80,36 @@ impl AssistantChoice {
 }
 
 impl Workspace {
+    /// The agent that the next question goes to.
+    pub(super) fn agent_kind(&self) -> Kind {
+        self.settings.assistant_choice.agent
+    }
+
+    /// Has another agent answer from the next question on, and finds out how it stands.
+    pub(super) fn choose_agent(&mut self, kind: Kind, cx: &mut Context<Self>) {
+        if self.turn_to_agent(kind, cx) {
+            self.look_for_account(false, cx);
+        }
+    }
+
+    /// The other one is told what was said so far. This does nothing in the middle of an answer.
+    pub(super) fn turn_to_agent(&mut self, kind: Kind, cx: &mut Context<Self>) -> bool {
+        if kind == self.agent_kind() {
+            return false;
+        }
+        if self.assistant.talk.is_busy() {
+            self.flash("Wait for the answer or stop it, then choose another agent.", cx);
+            return false;
+        }
+        let assistant = &mut self.assistant;
+        assistant.agent = None;
+        assistant.account = Account::Unknown;
+        (assistant.models, assistant.finding_models, assistant.not_mended) = (None, None, None);
+        assistant.kept.lose_session();
+        self.choose_for_assistant(|choice| choice.agent = kind, cx);
+        true
+    }
+
     pub(super) fn model_chooser(&self, cx: &mut Context<Self>) -> impl IntoElement + use<> {
         let theme = &self.theme;
         let words = match &self.assistant.finding_models {
@@ -72,7 +130,8 @@ impl Workspace {
         let Some(program) = self.assistant.account.program().cloned() else {
             return;
         };
-        let found = cx.background_spawn(async move { models(&program) });
+        let kind = self.agent_kind();
+        let found = cx.background_spawn(async move { models(kind, &program) });
         self.assistant.finding_models = Some(cx.spawn_in(window, async move |this, cx| {
             let found = found.await;
             let _ = this.update_in(cx, |this, window, cx| {
@@ -91,13 +150,19 @@ impl Workspace {
     }
 
     fn model_lines(&self) -> Vec<Option<MenuLine>> {
-        let choice = &self.settings.assistant_choice;
+        let choice = self.settings.assistant_choice.of_agent();
         let models = self.assistant.models.iter().flatten();
-        let mut lines = vec![Some(MenuLine::head("Model"))];
+        let agent = |kind: Kind| {
+            let line = MenuLine::new(kind.name(), move |this, _, cx| this.choose_agent(kind, cx));
+            Some(line.on(kind == self.agent_kind()))
+        };
+        let mut lines = vec![Some(MenuLine::head("Agent"))];
+        lines.extend(Kind::ALL.map(agent));
+        lines.extend([None, Some(MenuLine::head("Model"))]);
         lines.extend(models.clone().map(|model| {
             let chosen = model.clone();
             let line = MenuLine::new(model.name.clone(), move |this, _, cx| {
-                this.choose_for_assistant(|choice| choice.choose(&chosen), cx);
+                this.choose_for_assistant(|choice| choice.of_agent_mut().choose(&chosen), cx);
             });
             Some(line.on(choice.is_chosen(model)))
         }));
@@ -110,7 +175,7 @@ impl Workspace {
             let name = effort.as_deref().map_or("Default".to_owned(), effort_name);
             let is_on = choice.effort == effort;
             let line = MenuLine::new(name, move |this, _, cx| {
-                this.choose_for_assistant(|choice| choice.effort.clone_from(&effort), cx);
+                this.choose_for_assistant(|choice| choice.of_agent_mut().effort.clone_from(&effort), cx);
             });
             Some(line.on(is_on))
         };
@@ -139,7 +204,16 @@ fn effort_name(effort: &str) -> String {
 
 #[cfg(test)]
 mod tests {
-    use super::*;
+    use ecad_assist::{Event, Failure};
+
+    use super::{
+        super::{
+            asking::Heard,
+            conversation::What,
+            tests::{ask, talk},
+        },
+        *,
+    };
 
     #[test]
     fn an_effort_goes_when_the_model_cannot_take_it() {
@@ -150,15 +224,52 @@ mod tests {
         };
         let standard = model(DEFAULT, "Default (recommended)", &["low", "xhigh"]);
         let mut choice = AssistantChoice::default();
-        assert!(choice.is_chosen(&standard) && choice.told() == Choice::default());
+        assert!(choice.claude.is_chosen(&standard) && choice.told() == Choice::default());
         assert_eq!(choice.in_words(), "Claude");
-        choice.effort = Some("xhigh".to_owned());
-        choice.choose(&model("opus", "Opus 5.5", &["low", "xhigh"]));
+        choice.claude.effort = Some("xhigh".to_owned());
+        choice.claude.choose(&model("opus", "Opus 5.5", &["low", "xhigh"]));
         assert_eq!(choice.in_words(), "Opus 5.5, extra high effort");
         assert_eq!(choice.told().model.as_deref(), Some("opus"));
-        choice.choose(&model("haiku", "Haiku 5.5", &[]));
+        choice.claude.choose(&model("haiku", "Haiku 5.5", &[]));
         assert_eq!(choice.in_words(), "Haiku 5.5");
-        choice.choose(&standard);
+        choice.claude.choose(&standard);
         assert_eq!(choice, AssistantChoice::default());
+    }
+
+    #[test]
+    fn each_agent_has_a_choice_of_its_own() {
+        // As it was written before there was a second one.
+        let old = r#"{"model":["opus","Opus 5.5"],"effort":"low"}"#;
+        let mut choice: AssistantChoice = serde_json::from_str(old).unwrap();
+        assert_eq!(choice.in_words(), "Opus 5.5, low effort");
+        choice.agent = Kind::Codex;
+        assert_eq!(
+            (choice.in_words(), choice.told()),
+            ("Codex".to_owned(), Choice::default())
+        );
+        choice.of_agent_mut().effort = Some("high".to_owned());
+        let again: AssistantChoice = serde_json::from_str(&serde_json::to_string(&choice).unwrap()).unwrap();
+        assert_eq!(again, choice);
+        choice.agent = Kind::Claude;
+        assert_eq!(choice.in_words(), "Opus 5.5, low effort");
+    }
+
+    #[gpui::test]
+    fn another_agent_takes_over_between_two_answers(cx: &mut gpui::TestAppContext) {
+        let (view, cx) = talk(cx);
+        view.update(cx, |this, cx| {
+            ask(this, "Why?", cx);
+            assert!(!this.turn_to_agent(Kind::Codex, cx), "it is answering");
+            let limit = Failure::Limit { ends: None };
+            this.hear_from_agent(Heard::Agent(Event::Failed(limit)), cx);
+            assert!(this.turn_to_agent(Kind::Codex, cx));
+            assert_eq!(this.agent_kind(), Kind::Codex);
+            // It is looked for anew, and has nothing of the other one's copy.
+            assert!(!this.can_ask() && !this.assistant.kept.has_session());
+            // What went wrong before still has the name of whom it went wrong for.
+            let last = this.assistant.talk.items.last().map(|item| &item.what);
+            assert!(matches!(last, Some(What::Failure(Kind::Claude, _))));
+            assert!(!this.turn_to_agent(Kind::Codex, cx), "it is chosen already");
+        });
     }
 }

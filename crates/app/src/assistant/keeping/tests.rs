@@ -1,6 +1,6 @@
 use std::{path::PathBuf, time::Duration, time::Instant};
 
-use ecad_assist::{Event, Failure, Standing};
+use ecad_assist::{Event, Failure, Kind, Standing};
 use gpui::{Context, Entity, Focusable, TestAppContext, VisualTestContext};
 
 use super::*;
@@ -106,22 +106,22 @@ fn a_conversation_is_kept_listed_opened_and_deleted(cx: &mut TestAppContext) {
 fn it_goes_on_with_the_session_it_was_kept_with(cx: &mut TestAppContext) {
     let (trial, view, cx) = Trial::open("session", cx);
     view.update(cx, |this, cx| {
-        let first = this.assistant.kept.session().unwrap();
+        let first = this.assistant.kept.session(Kind::Claude).unwrap();
         assert!(!first.is_old && first.folder.starts_with(&trial.root));
         talk_about(this, "Why?", cx);
-        let next = this.assistant.kept.session().unwrap();
+        let next = this.assistant.kept.session(Kind::Claude).unwrap();
         assert_eq!((&next.id, next.is_old, &next.folder), (&first.id, true, &first.folder));
     });
     cx.run_until_parked();
     view.update_in(cx, |this, window, cx| {
-        let first = this.assistant.kept.session().unwrap();
+        let first = this.assistant.kept.session(Kind::Claude).unwrap();
         this.forget_assistant(false);
         assert!(
             !this.assistant.kept.has_session(),
             "a new conversation has a session of its own"
         );
         this.open_conversation(first.folder, window, cx);
-        assert_eq!(this.assistant.kept.session().unwrap().id, first.id);
+        assert_eq!(this.assistant.kept.session(Kind::Claude).unwrap().id, first.id);
         // Claude Code has thrown it away meanwhile, so the question is asked again from the start.
         let now = cx.background_executor().now();
         this.assistant
@@ -133,7 +133,7 @@ fn it_goes_on_with_the_session_it_was_kept_with(cx: &mut TestAppContext) {
             .iter()
             .filter(|item| matches!(&item.what, What::Message(m) if m.words == "And now?"));
         assert_eq!(asked.count(), 1);
-        assert_ne!(this.assistant.kept.session().unwrap().id, first.id);
+        assert_ne!(this.assistant.kept.session(Kind::Claude).unwrap().id, first.id);
     });
 }
 
@@ -310,7 +310,7 @@ cat > asked.txt
     std::thread::sleep(Duration::from_millis(200));
     cx.run_until_parked();
     view.update(cx, |this, _| {
-        let is_failure = |item: &Item| matches!(item.what, What::Failure(_));
+        let is_failure = |item: &Item| matches!(item.what, What::Failure(..));
         assert!(!this.assistant.talk.items.iter().any(is_failure));
         assert!(this.assistant.agent.is_some() && this.assistant.talk.is_busy());
         this.assistant.agent = None;

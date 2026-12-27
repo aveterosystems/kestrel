@@ -1,6 +1,6 @@
 //! How the account is shown: its state, what is wrong with it, and the button that mends it.
 
-use ecad_assist::Standing;
+use ecad_assist::{Kind, Standing};
 use gpui::{ClipboardItem, Context, Div, ParentElement, SharedString, Stateful, Styled, div, prelude::*, px};
 
 use super::{Account, SigningIn};
@@ -9,9 +9,6 @@ use crate::{
     widgets::{button, icon, icons, main_button},
     workspace::Workspace,
 };
-
-/// Where Claude Code is to be had.
-const INSTALL: &str = "https://code.claude.com/docs/en/setup";
 
 /// Something the assistant can't do without.
 struct Need {
@@ -25,7 +22,7 @@ impl Workspace {
     /// One line with the state or the button, and under it what there is to say about it.
     pub(in crate::assistant) fn account_line(&self, cx: &mut Context<Self>) -> Div {
         let row = line()
-            .child("Claude Code")
+            .child(self.agent_kind().name())
             .child(div().flex_1())
             .child(grey(state(&self.assistant.account), &self.theme))
             .children(self.account_act(cx));
@@ -38,7 +35,7 @@ impl Workspace {
         let theme = &self.theme;
         let is_on = self.settings.assistant;
         let mut rows = div();
-        for need in needs(&self.assistant.account) {
+        for need in needs(self.agent_kind(), &self.assistant.account) {
             let (picture, colour) = match need.is_met {
                 Some(true) => (icon(icons::TICK), theme.ok),
                 Some(false) => (icon(icons::CLOSE), theme.warn),
@@ -64,7 +61,7 @@ impl Workspace {
         let account = &self.assistant.account;
         let words = match &self.assistant.not_mended {
             Some(why) if account.program().is_none() => div().text_color(theme.err).child(why.clone()),
-            _ => grey(in_words(account)?, theme),
+            _ => grey(in_words(self.agent_kind(), account)?, theme),
         };
         let more = match account {
             Account::Stands(Standing::Missing | Standing::Unsure(..)) => {
@@ -101,13 +98,14 @@ impl Workspace {
         let theme = &self.theme;
         match &self.assistant.account {
             Account::Stands(Standing::Missing) => {
-                let get = main_button("getclaude", "Get Claude Code", theme);
-                Some(get.on_click(cx.listener(|_, _, _, cx| cx.open_url(INSTALL))))
+                let kind = self.agent_kind();
+                let get = main_button("getagent", format!("Get {}", kind.name()), theme);
+                Some(get.on_click(cx.listener(move |_, _, _, cx| cx.open_url(kind.install_page()))))
             }
             Account::Stands(Standing::TooOld { program, .. }) => {
                 let program = program.clone();
-                let update = main_button("updateclaude", "Update", theme);
-                Some(update.on_click(cx.listener(move |this, _, _, cx| this.update_claude(program.clone(), cx))))
+                let update = main_button("updateagent", "Update", theme);
+                Some(update.on_click(cx.listener(move |this, _, _, cx| this.update_agent(program.clone(), cx))))
             }
             Account::Stands(Standing::SignedOut(program)) => {
                 let program = program.clone();
@@ -127,13 +125,14 @@ impl Workspace {
 
 impl Account {
     /// What has to be done before something can be asked. `None` if nothing has.
-    pub(in crate::assistant) fn before_asking(&self) -> Option<&'static str> {
+    pub(in crate::assistant) fn before_asking(&self, kind: Kind) -> Option<String> {
+        let name = kind.name();
         Some(match self {
-            Self::Unknown | Self::Looking { .. } => "Looking for Claude Code…",
-            Self::Updating { .. } => "Updating Claude Code…",
-            Self::SigningIn(_) | Self::Stands(Standing::SignedOut(_)) => "Sign in first",
-            Self::Stands(Standing::Missing) => "Needs Claude Code",
-            Self::Stands(Standing::TooOld { .. }) => "Update Claude Code first",
+            Self::Unknown | Self::Looking { .. } => format!("Looking for {name}…"),
+            Self::Updating { .. } => format!("Updating {name}…"),
+            Self::SigningIn(_) | Self::Stands(Standing::SignedOut(_)) => "Sign in first".to_owned(),
+            Self::Stands(Standing::Missing) => format!("Needs {name}"),
+            Self::Stands(Standing::TooOld { .. }) => format!("Update {name} first"),
             Self::Stands(Standing::SignedIn(_) | Standing::Unsure(..)) => return None,
         })
     }
@@ -150,15 +149,15 @@ fn state(account: &Account) -> &'static str {
     }
 }
 
-fn needs(account: &Account) -> [Need; 3] {
+fn needs(kind: Kind, account: &Account) -> [Need; 3] {
     let need = |name, is_met, state: &str| Need {
         name,
         is_met,
         state: state.to_owned().into(),
     };
-    let program = |is_met, state: &str| need("Claude Code", is_met, state);
+    let program = |is_met, state: &str| need(kind.name(), is_met, state);
     let version = |is_met, state: &str| need("Version", is_met, state);
-    let user = |is_met, state: &str| need("Claude account", is_met, state);
+    let user = |is_met, state: &str| need(kind.account(), is_met, state);
     let (yes, no) = (Some(true), Some(false));
     let (there, new) = (program(yes, "Installed"), version(yes, "New enough"));
     match account {
@@ -175,15 +174,15 @@ fn needs(account: &Account) -> [Need; 3] {
     }
 }
 
-fn in_words(account: &Account) -> Option<SharedString> {
+fn in_words(kind: Kind, account: &Account) -> Option<SharedString> {
     let words = match account {
         Account::SigningIn(SigningIn { link: Some(_), .. }) => {
-            "Sign in on the page in your browser. The panel goes on by itself.".into()
+            "Sign in on the page in your browser. It goes on here by itself.".into()
         }
         Account::SigningIn(_) => "Your browser is opening.".into(),
         Account::Stands(Standing::Missing) => {
-            "The assistant runs on Claude Code, with your own Claude account. It isn't installed on this computer."
-                .into()
+            let (name, own) = (kind.name(), kind.account());
+            format!("The assistant runs on {name}, with your own {own}. It isn't installed on this computer.").into()
         }
         Account::Stands(Standing::TooOld { has, needs, .. }) => {
             format!("Version {has} is too old. The assistant needs {needs} or newer.").into()

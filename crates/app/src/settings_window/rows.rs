@@ -116,7 +116,7 @@ impl Row {
 }
 
 /// What a setting is, what it is at first, and what changes it.
-pub(super) struct Of<T> {
+pub(crate) struct Of<T> {
     pub now: T,
     pub usual: T,
     pub set: fn(&mut Workspace, T, &mut Context<Workspace>),
@@ -132,7 +132,7 @@ impl Workspace {
     }
 
     /// All choices side by side, for a few with short names. `id` tells it from others of the same name.
-    pub(super) fn seg_row<T: Copy + PartialEq + 'static>(
+    pub(crate) fn seg_row<T: Copy + PartialEq + 'static>(
         &self,
         (id, name): (&'static str, &'static str),
         all: &'static [(T, &'static str)],

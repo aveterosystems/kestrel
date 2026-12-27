@@ -29,7 +29,7 @@ use crate::{
     widgets::{field, glide, plate},
     workspace::Workspace,
 };
-pub(crate) use rows::{Group, Row};
+pub(crate) use rows::{Group, Of, Row};
 pub(crate) use shortcuts::ShortcutCapture;
 
 /// The pages, in the order they are listed.

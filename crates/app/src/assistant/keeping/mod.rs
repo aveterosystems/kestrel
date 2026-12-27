@@ -11,7 +11,7 @@ mod view;
 
 use std::path::PathBuf;
 
-use ecad_assist::{Session, forget, new_id};
+use ecad_assist::{Kind, Session, find, forget, new_id};
 use gpui::{AppContext, Context, Task, Window};
 
 use crate::{design::project_file, settings, workspace::Workspace};
@@ -23,7 +23,7 @@ pub(super) struct Keeping {
     pub root: Option<PathBuf>,
     /// The folder of the one on show.
     folder: Option<PathBuf>,
-    /// What Claude Code knows it by, once it has been started for it.
+    /// What the agent knows it by, once it has been started for it. One that keeps no copy has none.
     session: Option<String>,
     /// The stamp it had when it was written last.
     written: (u64, usize, bool),
@@ -59,8 +59,11 @@ impl Keeping {
         }
     }
 
-    /// Claude Code is started with this. It goes on with what it has of the conversation, if it was there for it.
-    pub(super) fn session(&mut self) -> Option<Session> {
+    /// The agent is started with this. It goes on with what it has of the conversation, if it was there for it.
+    pub(super) fn session(&mut self, kind: Kind) -> Option<Session> {
+        if !kind.keeps_conversations() {
+            return None;
+        }
         let root = self.root.as_ref()?;
         let folder = self.folder.get_or_insert_with(|| root.join(new_id())).clone();
         // Without the folder it can still answer, and only forgets.
@@ -70,12 +73,12 @@ impl Keeping {
         Some(Session { folder, id, is_old })
     }
 
-    /// Whether Claude Code was there for what has been said, so that it needn't be told again.
+    /// Whether the agent was there for what has been said, so that it needn't be told again.
     pub(super) fn has_session(&self) -> bool {
         self.session.is_some()
     }
 
-    /// Claude Code has nothing of it any more. The next start is a new one.
+    /// The agent has nothing of it any more. The next start is a new one.
     pub(super) fn lose_session(&mut self) {
         self.session = None;
     }
@@ -166,7 +169,7 @@ impl Workspace {
         cx.notify();
     }
 
-    /// Deletes one, here and at Claude Code.
+    /// Deletes one, here and at the agent.
     fn delete_conversation(&mut self, folder: PathBuf, cx: &mut Context<Self>) {
         if let Some(list) = &mut self.assistant.kept.list {
             list.retain(|entry| entry.folder != folder);
@@ -192,13 +195,17 @@ impl Workspace {
     }
 
     fn delete_folders(&mut self, which: impl FnOnce() -> Vec<PathBuf> + Send + 'static, cx: &mut Context<Self>) {
-        let program = self.assistant.account.program().cloned();
+        // Whichever agent is chosen now, only this one keeps copies.
+        let keeper = Kind::Claude;
+        let chosen = self.assistant.account.program().cloned();
+        let is_chosen = self.agent_kind() == keeper;
         let written = self.assistant.kept.writing.take();
         let delete = async move {
+            let program = if is_chosen { chosen } else { find(keeper) };
             let mut trouble = None;
             for folder in which() {
                 // Its copy goes by the name of the folder, so it goes first.
-                if let Some(Err(why)) = program.as_ref().map(|program| forget(program, &folder)) {
+                if let Some(Err(why)) = program.as_ref().map(|program| forget(keeper, program, &folder)) {
                     trouble = Some(why);
                 }
                 if let Err(why) = file::delete(&folder) {

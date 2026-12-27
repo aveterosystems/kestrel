@@ -46,14 +46,14 @@ fn said(this: &Workspace) -> Vec<String> {
         What::Questions(questions) => format!("Asked: {}", questions.in_words()),
         What::Plan(plan) => plan.in_words(),
         What::PastStep { words, .. } => format!("Step: {words}"),
-        What::Failure(why) => format!("Failure: {why:?}"),
+        What::Failure(_, why) => format!("Failure: {why:?}"),
         What::PastFailure(words) => format!("Failure: {words}"),
     };
     this.assistant.talk.items.iter().map(|item| one(&item.what)).collect()
 }
 
 /// Something is asked, as far as the panel goes. Nobody is there to answer.
-fn ask(this: &mut Workspace, words: &str, cx: &mut Context<Workspace>) {
+pub(super) fn ask(this: &mut Workspace, words: &str, cx: &mut Context<Workspace>) {
     let now = cx.background_executor().now();
     this.assistant.talk.say(words.to_owned(), None, words.to_owned(), now);
     this.keep_time(cx);

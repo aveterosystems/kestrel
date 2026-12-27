@@ -1,7 +1,7 @@
-//! The assistant: answers questions about the open design and works on a draft of it, on the user's own Claude Code. Its
+//! The assistant: answers questions about the open design and works on a draft of it, on the user's own agent, Claude Code or Codex. Its
 //! tools ask the same engines as the rest of the window. What it changed in the draft is handed to `crate::proposals`.
 //!
-//! - `account`: whether Claude Code is installed, new enough and signed in, and mending it
+//! - `account`: whether the agent is installed, new enough and signed in, and mending it
 //! - `asking`: sending a question with what is selected, stopping, and starting again; `telling`: what the agent
 //!   is told with it; `instructions`: who the agent is and how it answers
 //! - `hearing`: what comes back
@@ -13,7 +13,7 @@
 //! - `panel`: the Assistant panel; `start`: before the first question; `ask_box`: where questions are typed
 //! - `tools`: what it can ask of the design, and do to its draft
 //! - `documents`: datasheets: which one is meant, getting it, asking the user for it, and showing a page
-//! - `keeping`: conversations on this computer, to go on with another day; `choosing`: which model answers
+//! - `keeping`: conversations on this computer, to go on with another day; `choosing`: which agent and model answers
 //! - `dates`: points in time in words
 //! - `trial`: asking real questions and holding the figures of the answers against what the tools said, by hand
 
@@ -45,7 +45,7 @@ use std::{
     sync::{Arc, Mutex, atomic::AtomicBool},
 };
 
-use ecad_assist::{Agent, Choice, Model};
+use ecad_assist::{Agent, Choice, Kind, Model};
 use gpui::Task;
 
 use crate::{design::Design, layout::Layout, workspace::Selection};
@@ -57,7 +57,7 @@ use documents::{Documents, PageShown};
 use keeping::Keeping;
 use tools::{Known, Workbench};
 
-/// Claude Code, what listens to it, and what it was started with.
+/// The agent, what listens to it, and what it was started with.
 struct Running {
     /// Tells it from the one before.
     name: String,
@@ -73,7 +73,9 @@ pub(crate) struct Assistant {
     /// Why signing in or updating didn't work the last time.
     not_mended: Option<String>,
     talk: Talk,
-    /// Claude Code while it runs, from the first question on.
+    /// Which agent the last question went to.
+    asked: Kind,
+    /// The agent while it runs, from the first question on.
     agent: Option<Running>,
     kept: Keeping,
     /// The models there are, once they were asked for.

@@ -2,16 +2,20 @@
 
 use gpui::{Context, prelude::*};
 
-use super::start::{DELETES, PRIVATE, SENT, WEB};
+use ecad_assist::Kind;
+
+use super::start::{DELETES, PRIVATE, WEB, sent_to};
 use crate::{
     settings::home::from_home,
-    settings_window::{Group, Row},
+    settings_window::{Group, Of, Row},
     widgets::{button, switch},
     workspace::Workspace,
 };
 
 const OFF: &str = "When off, it has no panel, and nothing runs or is sent.";
 const STOPS: &str = "You look at the circuit, the placement and the routing before it goes on.";
+
+const AGENTS: [(Kind, &str); Kind::ALL.len()] = [(Kind::Claude, "Claude Code"), (Kind::Codex, "Codex")];
 
 impl Workspace {
     /// What holds for every project.
@@ -23,12 +27,12 @@ impl Workspace {
                 this.switch_assistant(cx);
                 this.look_for_account_once(cx);
             }));
-        let on = Row::new("Use the assistant", on).about(OFF).found_by("AI Claude agent");
-        let steps = Row::whole(
-            "Claude Code sign in install update version account",
-            self.account_steps(cx),
-        );
-        let mut groups = vec![Group::new("Assistant", vec![on]), Group::new("Agent", vec![steps])];
+        let on = Row::new("Use the assistant", on).about(OFF).found_by("AI agent");
+        let steps = Row::whole("Sign in Install Update Version Account", self.account_steps(cx));
+        let mut groups = vec![
+            Group::new("Assistant", vec![on]),
+            Group::new("Agent", vec![self.agent_row(cx), steps]),
+        ];
         if !is_on {
             return groups;
         }
@@ -45,6 +49,17 @@ impl Workspace {
         groups.push(Group::new("Answers", answers));
         groups.extend(self.kept_settings(cx));
         groups
+    }
+
+    /// Which program answers. Each is the user's own, with an account of its own.
+    fn agent_row(&self, cx: &mut Context<Self>) -> Row {
+        let of = Of {
+            now: self.agent_kind(),
+            usual: Kind::default(),
+            set: Self::choose_agent,
+        };
+        let row = self.seg_row(("agent", "Runs on"), &AGENTS, of, cx);
+        row.about("A program on this computer, on your own account with its maker.")
     }
 
     /// Where conversations and datasheets are.
@@ -76,7 +91,10 @@ impl Workspace {
         let private = switch("private", "Keep this project private", is_private, theme)
             .debug_selector(|| "Keep this project private".into())
             .on_click(cx.listener(move |this, _, _, cx| this.keep_private(!is_private, cx)));
-        let mut words = if is_private { PRIVATE } else { SENT }.to_owned();
+        let mut words = match is_private {
+            true => PRIVATE.to_owned(),
+            false => sent_to(self.agent_kind()),
+        };
         if self.has_conversations() {
             words = format!("{words} {DELETES}");
         }
