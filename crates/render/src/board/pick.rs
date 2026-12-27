@@ -7,6 +7,7 @@ use ecad_model::*;
 use super::{
     Scene, View,
     items::{Item, solids},
+    layers::is_edge,
 };
 use crate::geometry;
 
@@ -56,8 +57,10 @@ impl Scene {
                 }
                 // Copper on the active layer beats what shows through from another, and so do pads facing the user.
                 let facing = |l: LayerId| self.board.layers.get(l.0 as usize).is_some_and(|l| l.side == near);
-                let front =
-                    e.layers.contains(view.active) || matches!(e.item, Item::Pad(..)) && e.layers.iter().any(facing);
+                // The outline goes through all layers. Behind the active one, a plane that ends on it would hide it.
+                let front = e.layers.contains(view.active)
+                    || matches!(e.item, Item::Pad(..)) && e.layers.iter().any(facing)
+                    || e.layers.iter().any(|l| is_edge(&self.board, l));
                 let (group, kind) = match e.item {
                     _ if edge.is_some() => (0, 5),
                     Item::Pad(..) => (0, 0),

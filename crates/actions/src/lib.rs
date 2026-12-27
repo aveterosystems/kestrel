@@ -11,6 +11,7 @@
 //! - [`needs`]: what the circuit needs of its layout, in words
 //! - `given`: reading what an action was given by name
 //! - [`words`]: lengths, counts and lists in what is said
+//! - `following`: copper areas that go along when the edge of the board moves
 //! - `own_faults`: what a new footprint breaks by itself
 //! - `ground`: the board and its rules as the router needs them
 //! - `draft`: a copy of the design that actions are tried on
@@ -18,6 +19,7 @@
 
 mod action;
 mod draft;
+mod following;
 mod given;
 mod ground;
 mod kinds;
@@ -31,6 +33,7 @@ pub mod words;
 
 pub use action::{Action, Done, Run};
 pub use draft::{Draft, Size, Start, Taken};
+pub use following::areas_follow;
 pub use ground::{strokes_of, world_of};
 pub use kinds::{arranging::Arranging, layout_needs::Saying};
 pub use layered::{BoardFile, Layered};

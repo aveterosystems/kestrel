@@ -4,7 +4,7 @@ use ecad_edit::{Command, Item, New, around, body};
 use ecad_model::{Board, LayerId, LayerKind, MM, Nm, Point, Rect, ShapeKind};
 use serde_json::json;
 
-use crate::{Action, Done, Kind, Run, given::Given, words::mm};
+use crate::{Action, Done, Kind, Run, following::follow, given::Given, words::mm};
 
 /// A rectangle, rounded if `radius` is above zero.
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -25,7 +25,7 @@ const GAP: Nm = 10 * MM;
 pub(crate) const KIND: Kind = Kind {
     name: "set_outline",
     about: "Draws the outline of the board as a rectangle, in place of the one it has. The top left corner stays where \
-            it is, and the answer says where that is.",
+            it is, and the answer says where that is. Copper areas that reach the edge go along with it.",
     takes: || {
         json!({
             "width_mm": { "type": "number" },
@@ -53,8 +53,9 @@ fn read(given: &Given) -> Result<Action, String> {
 pub(crate) fn run(outline: &Outline, run: &Run) -> Result<Done, String> {
     let board = run.world.board();
     let old = pieces(board);
-    let a = match edge(board) {
-        Some(old) => Point::new(old.min.x, old.min.y),
+    let before = edge(board);
+    let a = match before {
+        Some(old) => old.min,
         None => beside(board, outline.width),
     };
     let b = Point::new(a.x + outline.width, a.y + outline.height);
@@ -66,14 +67,21 @@ pub(crate) fn run(outline: &Outline, run: &Run) -> Result<Done, String> {
     let new = New::outline(board, shape).map_err(|why| why.to_string())?;
     let gone = (!old.is_empty()).then_some(Command::Delete { items: old });
     let at = |p: Point| format!("({}, {})", mm(p.x), mm(p.y));
+    let follow = before.and_then(|from| follow(board, from, Rect { min: a, max: b }));
+    let areas = follow.as_ref().map_or(String::new(), |(_, count)| match count {
+        1 => " The copper area at its edge goes along.".into(),
+        count => format!(" The {count} copper areas at its edge go along."),
+    });
     let said = format!(
-        "Drew an outline of {} by {}, from {} to {}.",
+        "Drew an outline of {} by {}, from {} to {}.{areas}",
         mm(outline.width),
         mm(outline.height),
         at(a),
         at(b)
     );
-    Ok(Done::new(gone.into_iter().chain([Command::Add(vec![new])]), said))
+    let follow = follow.map(|(command, _)| command);
+    let commands = follow.into_iter().chain(gone).chain([Command::Add(vec![new])]);
+    Ok(Done::new(commands, said))
 }
 
 /// The box round the board's outline, along the middle of its lines.
