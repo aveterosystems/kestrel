@@ -8,11 +8,11 @@ Where the datasheet of a part comes from, for the designer and for the [assistan
 |---|---|
 | Get the one the part names, open it, see where it came from | Properties, Datasheet |
 | Add or replace a PDF | Properties, Datasheet, **Add PDF…** or **Replace…**. Or drop it on the window with the part selected |
-| Open or add one from the drawing | Right-click the part. Also in the Design menu and the command search |
+| Open or add one from the drawing | Right-click the part, **Datasheet**. Also in the Design menu and the command search |
 | Find words in it | The box in its window. It names the pages, best first, and opens the best |
 | Ask Microchip's documents, which programs can't download | Properties, Datasheet, **Search Microchip’s documents** |
 | Search the web | Properties, Datasheet, **Search the web**, in the browser |
-| See which parts have none | Bill of materials, **… without datasheet**. Also Design, **Parts without a datasheet** |
+| See which parts have none | Bill of materials, grouped, **… without datasheet**. Also Design, **Parts without a datasheet** |
 
 It all works with the assistant switched off. Pressing **Get** is the leave to fetch that one document. The assistant needs the web to be allowed for the project.
 
