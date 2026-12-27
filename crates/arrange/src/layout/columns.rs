@@ -20,7 +20,7 @@ const SPLIT: f64 = 0.5;
 /// What rows cost that aren't in line.
 const OUT_OF_LINE: f64 = 1.0;
 /// What it costs to use the whole height.
-const HEIGHT: f64 = 3.0;
+const HEIGHT: f64 = 5.0;
 
 /// Things to put on the paper.
 pub(super) struct Wanted<'a> {
@@ -213,8 +213,8 @@ impl Grid {
     }
 }
 
-/// Moves a drawing that takes more than half of an empty sheet to its middle. A smaller one leaves room beside it for
-/// what is still to come.
+/// Moves a drawing that takes more than half of the width of an empty sheet to its middle. A smaller one leaves room
+/// beside it for what is still to come, and all leave what they can below.
 fn in_the_middle(wanted: &Wanted, paper: &Paper, region: Area, mut places: Vec<Cell>) -> Vec<Cell> {
     if paper.standing.is_some() {
         return places;
@@ -223,8 +223,8 @@ fn in_the_middle(wanted: &Wanted, paper: &Paper, region: Area, mut places: Vec<C
         std::iter::zip(wanted.areas, places).fold(Area::EMPTY, |all, (a, by)| all.union(a.moved(*by)))
     };
     let (used, whole) = (all(&places).size(), region.size());
-    let by = |used: i32, whole: i32| if used * 2 > whole { (whole - used) / 2 } else { 0 };
-    for by in [Cell::new(by(used.x, whole.x), 0), Cell::new(0, by(used.y, whole.y))] {
+    if used.x * 2 > whole.x {
+        let by = Cell::new((whole.x - used.x) / 2, 0);
         let moved: Vec<Cell> = places.iter().map(|&place| place + by).collect();
         if std::iter::zip(wanted.areas, &moved).all(|(area, by)| paper.is_free(&area.moved(*by))) {
             places = moved;

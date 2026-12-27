@@ -1,16 +1,18 @@
 //! From the schematic and the request to the circuit.
 
-use std::collections::BTreeSet;
+use std::collections::{BTreeSet, HashMap};
 use std::sync::Arc;
 
 use ecad_model::*;
-use ecad_nets::{Nets, Page};
+use ecad_nets::{Net, Nets, Page};
 
 use super::asking::Asking;
 use super::before::Before;
 use super::kinds::Supplies;
 use super::loosen::{Loose, loosen};
+use super::on_sheet::beginnings;
 use super::pieces::{number_parts, pieces_of};
+use super::titles::Groups;
 use super::{Circuit, Joins};
 use crate::{Error, Request};
 
@@ -22,6 +24,8 @@ pub(crate) struct Reading {
     pub loose: Loose,
     /// The nets of the schematic once everything is loose.
     pub nets: Nets,
+    /// Where the nets begin that are there already: a symbol, and which of its pins.
+    pub beginnings: HashMap<Net, (usize, usize)>,
     /// What each new part is called.
     pub names: Vec<Arc<str>>,
     /// Parts that are drawn again although nobody asked for it.
@@ -46,10 +50,11 @@ pub(crate) fn read(schematic: &Schematic, request: &Request) -> Result<Reading, 
     };
     let (chosen, cut) = (old.chosen(&request.again)?, old.cut(&request.cut)?);
     let mut all = chosen.clone();
-    let loose = loop {
-        let loose = loosen(&page, &nets, &all, &cut)?;
+    let (loose, groups) = loop {
+        let groups = Groups::of(&page, &nets, &all);
+        let loose = loosen(&page, &nets, &all, &cut, &groups.titles)?;
         if loose.stuck.is_empty() {
-            break loose;
+            break (loose, groups);
         }
         all.extend(&loose.stuck);
     };
@@ -62,7 +67,7 @@ pub(crate) fn read(schematic: &Schematic, request: &Request) -> Result<Reading, 
         schematic: &loose.schematic,
         ..page
     };
-    let pieces = pieces_of(&request.parts, &names, &after, &loose.chosen);
+    let pieces = pieces_of(&request.parts, &names, &after, &loose.chosen, &groups.names);
     let mut asking = Asking {
         old,
         request,
@@ -76,6 +81,7 @@ pub(crate) fn read(schematic: &Schematic, request: &Request) -> Result<Reading, 
         instance: page.instance,
         circuit,
         joins: asking.joins,
+        beginnings: beginnings(&after, &now, &loose.chosen, &asking.supplies),
         nets: now,
         names,
         moved: moved.into_iter().collect(),

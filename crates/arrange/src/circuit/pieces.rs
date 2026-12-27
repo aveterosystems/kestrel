@@ -1,6 +1,6 @@
 //! The parts to draw, one piece for each unit.
 
-use std::collections::{BTreeSet, HashSet};
+use std::collections::{BTreeSet, HashMap, HashSet};
 use std::sync::Arc;
 
 use ecad_model::*;
@@ -45,8 +45,14 @@ fn units_of(def: &SymbolDef, body: u32) -> BTreeSet<u32> {
     if units.is_empty() { BTreeSet::from([1]) } else { units }
 }
 
-/// The pieces of the new parts, and of the symbols of `page` that are drawn again.
-pub(crate) fn pieces_of(parts: &[NewPart], names: &[Arc<str>], page: &Page, again: &[usize]) -> Vec<Piece> {
+/// The pieces of the new parts, and of the symbols of `page` that are drawn again, whose `groups` are by their uuids.
+pub(crate) fn pieces_of(
+    parts: &[NewPart],
+    names: &[Arc<str>],
+    page: &Page,
+    again: &[usize],
+    groups: &HashMap<Arc<str>, Arc<str>>,
+) -> Vec<Piece> {
     let new = parts.iter().enumerate().flat_map(|(n, part)| {
         let units = units_of(&part.def, 1);
         let several = units.len() > 1;
@@ -84,7 +90,7 @@ pub(crate) fn pieces_of(parts: &[NewPart], names: &[Arc<str>], page: &Page, agai
             texts: shown_texts(&symbol.properties, [page.full_reference(symbol), value]),
             unit,
             body: symbol.body,
-            group: None,
+            group: groups.get(&symbol.uuid).cloned(),
             fields: Vec::new(),
             pins: pins_of(def, unit, symbol.body),
         })

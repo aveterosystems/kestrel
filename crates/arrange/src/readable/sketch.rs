@@ -56,12 +56,14 @@ pub(super) struct Part {
     pub is_named: bool,
     /// How much more its name costs, as nothing is on it but what should hang on something else.
     pub hangs: i32,
+    /// Whether it was on the sheet before.
+    pub is_standing: bool,
 }
 
 impl Sketch {
-    pub fn new(scene: &Scene) -> Self {
+    pub fn new(scene: &Scene, size: Cell) -> Self {
         Self {
-            canvas: Canvas::new(scene.paper()),
+            canvas: Canvas::new(size),
             spots: vec![None; scene.blocks.len()],
             routes: Vec::new(),
             flags: Vec::new(),
@@ -93,6 +95,9 @@ impl Sketch {
                 self.canvas
                     .put_pin(cell, place.way, pin.net.filter(|_| place.cell.is_some()));
             }
+        }
+        for &(cell, way, net) in &variant.pins {
+            self.canvas.put_pin(cell, way, Some(net));
         }
         for (net, path) in &variant.wires {
             let path: Vec<Cell> = path.iter().map(|&cell| cell + spot.at).collect();
@@ -147,11 +152,15 @@ impl Sketch {
                     continue;
                 }
                 let cells = self.canvas.joined(start, net);
-                let is_named = self
-                    .flags
-                    .iter()
-                    .any(|flag| flag.net == net && cells.contains(&flag.at));
-                parts.push(Part { cells, is_named, hangs });
+                let mut flags = self.flags.iter();
+                let is_named = flags.any(|flag| flag.net == net && cells.contains(&flag.at))
+                    || variant.names.iter().any(|cell| cells.contains(cell));
+                parts.push(Part {
+                    cells,
+                    is_named,
+                    hangs,
+                    is_standing: scene.blocks[block].is_standing(),
+                });
             }
         }
         parts

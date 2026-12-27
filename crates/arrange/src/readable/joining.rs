@@ -36,7 +36,9 @@ pub(super) fn join(sketch: &mut Sketch, scene: &Scene, flood: &mut Flood, net: u
     let mut apart: Vec<Cell> = Vec::new();
     let is_broken = loop {
         let parts = sketch.parts(scene, net);
-        let is_apart = |part: &&Part| apart.iter().any(|cell| part.cells.contains(cell));
+        // What has its name on the sheet already doesn't need any more wires.
+        let is_done = |part: &Part| part.is_standing && part.is_named;
+        let is_apart = |part: &&Part| is_done(part) || apart.iter().any(|cell| part.cells.contains(cell));
         if parts.len() < 2 || parts.iter().all(|part| part.is_named) {
             break parts.len() > 1;
         }

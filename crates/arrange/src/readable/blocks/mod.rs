@@ -52,6 +52,9 @@ pub(super) struct Variant {
     pub joints: Vec<Joint>,
     /// What it covers.
     pub solid: Vec<Area>,
+    /// Pins without a part of the drawing, and places that have the name of their net, for what is on the sheet.
+    pub pins: Vec<(Cell, Way, usize)>,
+    pub names: Vec<Cell>,
     pub area: Option<Area>,
     /// The largest of what it covers, which tells soonest that it doesn't fit.
     pub largest: Option<Area>,
@@ -111,6 +114,20 @@ impl Variant {
 }
 
 impl Block {
+    /// What is on the sheet already, and stays there.
+    pub fn standing(variant: Variant) -> Self {
+        Self {
+            nets: variant.joints.iter().map(|joint| joint.net).collect(),
+            variants: vec![variant],
+            pieces: Vec::new(),
+            hangs: None,
+        }
+    }
+
+    pub fn is_standing(&self) -> bool {
+        self.pieces.is_empty()
+    }
+
     fn new(circuit: &Circuit, pieces: Vec<usize>, variants: Vec<Variant>) -> Self {
         let pins = pieces.iter().flat_map(|&n| &circuit.pieces[n].pins);
         Self {

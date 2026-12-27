@@ -2,11 +2,12 @@
 //!
 //! In reading order:
 //! - `pieces`: the parts to draw, one piece for each unit.
+//! - `titles`: which groups they are in.
 //! - `loosen`: takes what is drawn again off the sheet, with the wires that only served it.
 //! - `joins`: which pins belong together in the end, whatever is drawn. The proof goes by it too.
 //! - `kinds`: which nets are supplies and which grounds, and the symbols they have.
 //! - `names`: what each net is called on the sheet.
-//! - `origins`: where each net begins, and `telling` whether its name is worth a label.
+//! - `origins`: where each net begins, `on_sheet` where those do that are there already, and `telling` whether its name is worth a label.
 //! - `before` finds pins and parts by the names a request uses, `asking` joins what it asks for, `sets` makes nets of
 //!   that, and `read` puts it together.
 
@@ -16,11 +17,13 @@ mod joins;
 mod kinds;
 mod loosen;
 mod names;
+mod on_sheet;
 mod origins;
 mod pieces;
 mod read;
 mod sets;
 mod telling;
+mod titles;
 
 use std::sync::Arc;
 

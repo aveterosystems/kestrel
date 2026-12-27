@@ -28,7 +28,9 @@ impl Origins {
             on.max_by_key(|&(sign, n)| (sign, std::cmp::Reverse(n)))
         };
         let begins: Vec<Option<(Sign, usize)>> = (0..circuit.nets.len()).map(begin).collect();
-        let supplies = (0..circuit.nets.len()).filter(|&net| is_supply(circuit, net));
+        // What is on the sheet already begins there, unless something drives it here.
+        let is_new = |net: usize| circuit.nets[net].islands.is_empty();
+        let supplies = (0..circuit.nets.len()).filter(|&net| is_supply(circuit, net) && is_new(net));
         let inputs: BTreeSet<usize> = supplies
             .filter_map(|net| match begins[net]? {
                 (Sign::ThroughFromConnector, n) => before(circuit, &circuit.pieces[n], net)
@@ -47,10 +49,12 @@ impl Origins {
             _ => begin.map(|begin| begin.1),
         };
         let is_known = |begin: &Option<(Sign, usize)>| begin.is_some_and(|begin| begin.0 > Sign::Use);
-        let known = (0..begins.len()).filter(|&net| is_known(&begins[net]));
+        let is_driven = |begin: &Option<(Sign, usize)>| begin.is_some_and(|begin| begin.0 >= Sign::ThroughFromOutput);
+        let known = begins.iter().enumerate();
+        let known = known.filter(|(net, begin)| is_known(begin) && (is_new(*net) || is_driven(begin)));
         Self {
             of: begins.iter().enumerate().map(of).collect(),
-            known: known.collect(),
+            known: known.map(|(net, _)| net).collect(),
             inputs,
         }
     }

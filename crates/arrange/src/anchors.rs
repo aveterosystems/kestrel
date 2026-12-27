@@ -1,5 +1,7 @@
 //! Where a net on the sheet can be joined.
 
+use std::collections::BTreeSet;
+
 use ecad_model::*;
 use ecad_nets::{Item, Nets, Page};
 
@@ -60,10 +62,10 @@ impl Anchors {
     }
 }
 
-/// A flag on everything on the sheet that needs the name of its net and has none.
-pub(crate) fn flags(circuit: &Circuit, page: &Page, nets: &Nets, again: &[usize]) -> Vec<Mark> {
+/// A flag on everything on the sheet that needs the name of its net and has none, but for the nets in `done`.
+pub(crate) fn flags(circuit: &Circuit, page: &Page, nets: &Nets, again: &[usize], done: &BTreeSet<usize>) -> Vec<Mark> {
     let mut marks = Vec::new();
-    for (net, one) in circuit.nets.iter().enumerate() {
+    for (net, one) in circuit.nets.iter().enumerate().filter(|(net, _)| !done.contains(net)) {
         for island in one.islands.iter().filter(|island| !island.has_name) {
             let anchors = Anchors::of(page, nets, island, again);
             let pin = anchors.pins.first().copied();

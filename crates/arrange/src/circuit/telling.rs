@@ -20,8 +20,13 @@ pub(super) fn tells(circuit: &Circuit, net: usize) -> bool {
     if is_in_bus(circuit, name) {
         return true;
     }
-    let is_on = |piece: &&Piece| !piece.is_sign() && piece.pins.iter().any(|pin| pin.net == Some(net));
-    let pieces: Vec<&Piece> = circuit.pieces.iter().filter(is_on).collect();
+    let is_on = |piece: &&Piece| piece.pins.iter().any(|pin| pin.net == Some(net));
+    let (signs, pieces): (Vec<&Piece>, Vec<&Piece>) =
+        circuit.pieces.iter().filter(is_on).partition(|piece| piece.is_sign());
+    // The name only says which net on the sheet a flag is for.
+    if !signs.is_empty() && pieces.is_empty() {
+        return false;
+    }
     // It's there for something still to come.
     if pieces.len() < 2 {
         return true;

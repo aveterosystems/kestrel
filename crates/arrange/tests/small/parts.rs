@@ -91,11 +91,19 @@ fn def(id: &str, letters: &str, units: Vec<UnitDef>) -> Arc<SymbolDef> {
 }
 
 pub fn resistor() -> Arc<SymbolDef> {
+    two_ended("Device:R", "R")
+}
+
+pub fn capacitor() -> Arc<SymbolDef> {
+    two_ended("Device:C", "C")
+}
+
+fn two_ended(id: &str, letters: &str) -> Arc<SymbolDef> {
     let pins = [
         Pinned("1", "~", 0, -3, 270.0, PinKind::Passive),
         Pinned("2", "~", 0, 3, 90.0, PinKind::Passive),
     ];
-    def("Device:R", "R", vec![unit(1, (1, 2), &pins)])
+    def(id, letters, vec![unit(1, (1, 2), &pins)])
 }
 
 /// Two amplifiers and a unit with their supply.
@@ -123,7 +131,19 @@ pub fn amplifiers() -> Arc<SymbolDef> {
 /// Drawn like those of a careless library: the pin says nothing of where the symbol reaches, the number shows, and both
 /// texts lie on the pin.
 pub fn supply(name: &str, is_ground: bool) -> Arc<SymbolDef> {
-    let mut pins = unit(1, (1, 1), &[Pinned("1", "~", 0, 0, 0.0, PinKind::PowerIn)]);
+    sign(name, is_ground, PinKind::PowerIn)
+}
+
+/// Says that a net has a supply, and doesn't name it. Its text stands clear of its pin.
+pub fn power_flag() -> Arc<SymbolDef> {
+    let mut flag = SymbolDef::clone(&sign("PWR_FLAG", false, PinKind::PowerOut));
+    flag.units[0].pins[0].angle = 90.0;
+    flag.properties.iter_mut().for_each(|field| field.text.at.y -= 3 * STEP);
+    Arc::new(flag)
+}
+
+fn sign(name: &str, is_ground: bool, kind: PinKind) -> Arc<SymbolDef> {
+    let mut pins = unit(1, (1, 1), &[Pinned("1", "~", 0, 0, 0.0, kind)]);
     pins.pins[0].length = 0;
     let beyond = Point::new(0, if is_ground { STEP } else { -STEP });
     pins.shapes[0].kind.each_point(|p| *p = *p + beyond);

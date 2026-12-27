@@ -75,7 +75,7 @@ fn from_beginning<'a>(scene: &'a Scene, steps: &Steps, beginning: usize) -> Resu
         scene,
         floods: Floods::default(),
         order: order(scene, beginning),
-        sketch: Sketch::new(scene),
+        sketch: Sketch::new(scene, scene.paper()),
         cost: 0,
         changes: 1,
         changed: vec![1; scene.blocks.len()],

@@ -27,16 +27,10 @@ pub(super) struct Paper {
 
 impl Paper {
     /// The paper of a sheet, or a larger one, with everything on it that takes room.
-    pub fn new((w, h): (Nm, Nm), standing: &[Area]) -> Self {
-        let title = Area::under(Rect {
-            min: Point::new(w - TITLE.0, h - TITLE.1),
-            max: Point::new(w, h),
-        });
+    pub fn new(size: (Nm, Nm), standing: &[Area]) -> Self {
+        let (inside, title) = frame(size);
         Self {
-            inside: Area {
-                min: Cell::near(Point::new(FRAME, FRAME)),
-                max: Cell::near(Point::new(w - FRAME, h - FRAME)),
-            },
+            inside,
             taken: standing.iter().map(|a| a.grown(APART)).chain([title]).collect(),
             standing: standing.iter().copied().reduce(Area::union),
         }
@@ -57,6 +51,19 @@ impl Paper {
         }
         Some(places)
     }
+}
+
+/// What lies inside the frame of a sheet, and its title block.
+pub(crate) fn frame((w, h): (Nm, Nm)) -> (Area, Area) {
+    let inside = Area {
+        min: Cell::near(Point::new(FRAME, FRAME)),
+        max: Cell::near(Point::new(w - FRAME, h - FRAME)),
+    };
+    let title = Area::under(Rect {
+        min: Point::new(w - TITLE.0, h - TITLE.1),
+        max: Point::new(w, h),
+    });
+    (inside, title)
 }
 
 /// The first place, row by row, where something of a size lies free. Only places beside or below something else
@@ -83,15 +90,14 @@ fn first_free(inside: &Area, taken: &[Area], size: Cell) -> Option<Cell> {
         .find(is_free)
 }
 
-/// The room that everything on a sheet takes.
-pub(super) fn standing(page: &Page, without: &[usize]) -> Vec<Rect> {
+/// The room that everything on a sheet takes but its wires.
+pub(crate) fn solid(page: &Page, without: &[usize]) -> Vec<Rect> {
     let sheet = page.sheet();
     let mut all = Vec::new();
     for (_, symbol) in sheet.symbols.iter().enumerate().filter(|(n, _)| !without.contains(n)) {
         all.extend(body_rooms(page, symbol));
         all.extend(field_rooms(symbol));
     }
-    all.extend(sheet.wires.iter().map(|w| Rect::around([w.start, w.end])));
     all.extend(sheet.bus_entries.iter().map(|e| Rect::around([e.0, e.1])));
     all.extend(sheet.no_connects.iter().map(|&p| Rect::around([p])));
     all.extend(sheet.labels.iter().map(label_room));
