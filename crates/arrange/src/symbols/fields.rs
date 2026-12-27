@@ -103,7 +103,9 @@ impl Sides {
         };
         let last = [Way::Up, Way::Down].map(|way| {
             let pins = body.pins.iter().filter(|pin| pin.way == way);
-            pins.map(|pin| pin.room.max.x).max().unwrap_or(shapes.min.x)
+            pins.map(|pin| if pin.room.is_empty() { pin.at.x } else { pin.room.max.x })
+                .max()
+                .unwrap_or(shapes.min.x)
         });
         Self {
             shapes,

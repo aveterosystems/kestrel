@@ -150,6 +150,9 @@ impl Area {
     }
 
     pub fn moved(self, by: Cell) -> Self {
+        if self.is_empty() {
+            return self;
+        }
         Self {
             min: self.min + by,
             max: self.max + by,
@@ -167,8 +170,10 @@ impl Area {
         self.min.x <= o.max.x && o.min.x <= self.max.x && self.min.y <= o.max.y && o.min.y <= self.max.y
     }
 
-    pub fn contains(&self, c: Cell) -> bool {
-        self.min.x <= c.x && c.x <= self.max.x && self.min.y <= c.y && c.y <= self.max.y
+    /// How many steps it is from one to the other.
+    pub fn gap(&self, o: &Self) -> i32 {
+        let level = (o.min.x - self.max.x).max(self.min.x - o.max.x).max(0);
+        level + (o.min.y - self.max.y).max(self.min.y - o.max.y).max(0)
     }
 
     /// How many crossings it is wide and high.

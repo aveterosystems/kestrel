@@ -20,6 +20,8 @@ const BEGINNINGS: usize = 8;
 const AIR: [i32; 4] = [0, 12, 6, 18];
 /// How often every block is placed again at most.
 const ROUNDS: usize = 4;
+/// A drawing with more joints than this is made from half as many beginnings.
+const LARGE: usize = 150;
 /// How many of the drawings are improved by pairs.
 const IMPROVED: usize = 4;
 /// Nets with more blocks than this make no pairs, as they would make too many.
@@ -37,23 +39,29 @@ impl Steps<'_> {
         blocks * (BEGINNINGS * (ROUNDS + 1) + IMPROVED * (ROUNDS + 1))
     }
 
+    pub fn finish(&self) {
+        self.watch.tell(self.of, self.of);
+    }
+
     fn step(&self, by: usize) -> Result<(), Error> {
         self.watch.check()?;
         let done = self.done.fetch_add(by, Ordering::Relaxed) + by;
-        self.watch.tell(done.min(self.of), self.of);
+        self.watch.tell(done.min(self.of.saturating_sub(1)), self.of);
         Ok(())
     }
 }
 
 /// `None` if there was no room for a block, which only happens when paper is far too small.
 pub(super) fn draw(scene: &Scene, steps: &Steps) -> Result<Option<Sketch>, Error> {
-    let tries: Result<Vec<_>, Error> = (0..BEGINNINGS)
+    let joints: usize = scene.blocks.iter().map(|block| block.variants[0].joints.len()).sum();
+    let share = if joints > LARGE { 2 } else { 1 };
+    let tries: Result<Vec<_>, Error> = (0..BEGINNINGS / share)
         .into_par_iter()
         .map(|n| from_beginning(scene, steps, n))
         .collect();
     let mut best: Vec<Work> = tries?.into_iter().flatten().collect();
     best.sort_by_key(|work| work.cost);
-    best.truncate(IMPROVED);
+    best.truncate(IMPROVED / share);
     best.dedup_by_key(|work| work.cost);
     let better: Result<Vec<Work>, Error> = best.into_par_iter().map(|work| by_pairs(work, steps)).collect();
     Ok(better?.into_iter().min_by_key(|work| work.cost).map(|work| work.sketch))

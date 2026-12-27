@@ -21,7 +21,7 @@ impl Drawn {
     fn of(name: &str, step: &str) -> Self {
         let text = CIRCUITS.iter().find(|c| c.0 == name).unwrap().1;
         let folder = Folder::new(name);
-        let (loaded, drawing) = draw(&folder, &request(text));
+        let (loaded, drawing) = draw(&folder, &request(text)).unwrap();
         let path = save(&loaded, &drawing);
         Self {
             _folder: folder,

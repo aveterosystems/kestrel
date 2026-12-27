@@ -23,7 +23,7 @@ pub(super) fn furthest(scene: &Scene, net: usize) -> i32 {
 pub(super) fn join(sketch: &mut Sketch, scene: &Scene, flood: &mut Flood, net: usize) {
     if scene.is_supply(net) {
         while let Some(part) = sketch.parts(scene, net).into_iter().rev().find(|part| !part.is_named) {
-            match next(sketch, scene, flood, net, &part, true) {
+            match next(sketch, scene, flood, net, &part, None) {
                 Some(next) => take(sketch, scene, next),
                 None => raise_anyway(sketch, scene, net, &part),
             }
@@ -40,7 +40,9 @@ pub(super) fn join(sketch: &mut Sketch, scene: &Scene, flood: &mut Flood, net: u
         let Some(part) = parts.iter().rev().find(|part| !is_apart(part)) else {
             break true;
         };
-        match next(sketch, scene, flood, net, part, false) {
+        let others = parts.iter().filter(|other| other.cells[0] != part.cells[0]);
+        let goal = Area::around(others.flat_map(|part| part.cells.iter().copied()));
+        match next(sketch, scene, flood, net, part, Some(goal)) {
             Some(next) => take(sketch, scene, next),
             None => apart.push(part.cells[0]),
         }
@@ -68,7 +70,7 @@ fn take(sketch: &mut Sketch, scene: &Scene, next: Next) {
 fn name_all(sketch: &mut Sketch, scene: &Scene, flood: &mut Flood, net: usize, cost: i32) {
     while let Some(part) = sketch.parts(scene, net).into_iter().find(|part| !part.is_named) {
         let next = on_a_wire(sketch, scene, net, &part, cost)
-            .or_else(|| next(sketch, scene, flood, net, &part, true).filter(|next| matches!(next, Next::Flag(..))));
+            .or_else(|| next(sketch, scene, flood, net, &part, None).filter(|next| matches!(next, Next::Flag(..))));
         match next {
             Some(next) => take(sketch, scene, next),
             None => raise_anyway(sketch, scene, net, &part),
@@ -90,8 +92,17 @@ fn raise_anyway(sketch: &mut Sketch, scene: &Scene, net: usize, part: &Part) {
     sketch.raise(scene, flag);
 }
 
-/// The best way for a part to go on: to another part of its net, or to a flag if it may have one.
-fn next(sketch: &Sketch, scene: &Scene, flood: &mut Flood, net: usize, part: &Part, may_flag: bool) -> Option<Next> {
+/// The best way for a part to go on: to the other parts of its net, if they are given, or else to a flag or to
+/// whatever is there of its net.
+fn next(
+    sketch: &Sketch,
+    scene: &Scene,
+    flood: &mut Flood,
+    net: usize,
+    part: &Part,
+    goal: Option<Area>,
+) -> Option<Next> {
+    let may_flag = goal.is_none();
     let canvas = &sketch.canvas;
     let most = furthest(scene, net);
     let flags = Flags {
@@ -115,7 +126,7 @@ fn next(sketch: &Sketch, scene: &Scene, flood: &mut Flood, net: usize, part: &Pa
         }
     }
     let limit = if may_flag { REACH } else { most };
-    flood.run(canvas, net, &part.cells, limit, |arrival| {
+    flood.run(canvas, net, &part.cells, limit, goal, |arrival| {
         if best.as_ref().is_some_and(|best| arrival.cost >= best.0) {
             return false;
         }

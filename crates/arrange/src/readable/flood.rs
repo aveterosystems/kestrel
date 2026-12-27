@@ -1,12 +1,12 @@
-//! The best way for a wire, found by letting it spread over the paper: Dijkstra's shortest paths over crossings and
-//! directions, as in M. Wybrow, K. Marriott and P. J. Stuckey, "Orthogonal connector routing" (Graph Drawing 2009).
+//! The best way for a wire, found by letting it spread over the paper: shortest paths over crossings and directions,
+//! nearest to the goal first if there is one (the A* of P. E. Hart, N. J. Nilsson and B. Raphael, 1968), as in M. Wybrow, K. Marriott and P. J. Stuckey, "Orthogonal connector routing" (Graph Drawing 2009).
 //!
 //! Wires never run through bodies, texts or pins of other nets, never on top of each other, and cross only straight.
 //! No more than three ends of one net meet in a place, so that every join can be told from a crossing.
 
 use super::canvas::Canvas;
 use super::costs::{BEND, BESIDE, BRANCH, CROSSING, HELD};
-use crate::squares::{Cell, Way};
+use crate::squares::{Area, Cell, Way};
 
 /// Where a wire comes to.
 #[derive(Clone, Copy, Debug)]
@@ -26,7 +26,9 @@ pub(super) struct Flood {
     costs: Vec<i32>,
     before: Vec<u32>,
     touched: Vec<u32>,
-    /// Places to go on from, by what they cost.
+    /// Where it should come to, if that is known.
+    goal: Option<Area>,
+    /// Places to go on from, by what they cost at least by the time they get to the goal.
     open: Vec<Vec<u32>>,
     /// Where it begins, which is no end.
     own: Vec<bool>,
@@ -65,7 +67,7 @@ impl Flood {
         )
     }
 
-    /// Spreads from `from`, cheapest first, no further than `most`. `visit` sees each arrival once and says
+    /// Spreads from `from`, cheapest first, no further than `most`, and only where a goal is still in reach. `visit` sees each arrival once and says
     /// whether to go on. Ends are only told of where `from` doesn't reach itself.
     pub fn run(
         &mut self,
@@ -73,9 +75,11 @@ impl Flood {
         net: usize,
         from: &[Cell],
         most: i32,
+        goal: Option<Area>,
         mut visit: impl FnMut(Arrival) -> bool,
     ) {
         self.clear(canvas);
+        self.goal = goal;
         self.open.resize(most as usize + 1, Vec::new());
         for &cell in from {
             let index = canvas.index(cell);
@@ -92,14 +96,16 @@ impl Flood {
                 self.step(canvas, net, start, way, branch);
             }
         }
-        for cost in 0..=most {
+        for least in 0..=most {
             let mut n = 0;
-            while let Some(&state) = self.open[cost as usize].get(n) {
+            while let Some(&state) = self.open[least as usize].get(n) {
                 n += 1;
-                if self.costs[state as usize] != cost {
+                let (cell, way) = self.cell(state);
+                let cost = self.costs[state as usize];
+                // Another way was cheaper, and it has gone on from there already.
+                if cost + self.left(cell) != least {
                     continue;
                 }
-                let (cell, way) = self.cell(state);
                 let is_end = canvas.pin(cell).is_some() || canvas.has(cell, net);
                 let arrival = Arrival {
                     cell,
@@ -115,6 +121,11 @@ impl Flood {
                 }
             }
         }
+    }
+
+    /// How far it is to the goal at least.
+    fn left(&self, cell: Cell) -> i32 {
+        self.goal.map_or(0, |goal| goal.gap(&Area { min: cell, max: cell }))
     }
 
     fn spread(&mut self, canvas: &Canvas, net: usize, state: u32, cost: i32) {
@@ -142,11 +153,12 @@ impl Flood {
         };
         let cost = cost + 1 + extra;
         let state = self.state(next, way);
-        if cost < self.costs[state as usize] && (cost as usize) < self.open.len() {
+        let least = (cost + self.left(next)) as usize;
+        if cost < self.costs[state as usize] && least < self.open.len() {
             self.costs[state as usize] = cost;
             self.before[state as usize] = from;
             self.touched.push(state);
-            self.open[cost as usize].push(state);
+            self.open[least].push(state);
         }
     }
 
@@ -212,12 +224,11 @@ fn entry(canvas: &Canvas, net: usize, to: Cell, way: Way) -> Option<i32> {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::squares::Area;
 
     fn way_between(canvas: &Canvas, from: Cell) -> Option<(Vec<Cell>, i32)> {
         let mut flood = Flood::default();
         let mut end = None;
-        flood.run(canvas, 0, &[from], 60, |arrival| {
+        flood.run(canvas, 0, &[from], 60, None, |arrival| {
             end = arrival.is_end.then_some(arrival);
             end.is_none()
         });

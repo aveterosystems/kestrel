@@ -15,7 +15,7 @@ fn circuits_are_joined_as_asked() {
         let folder = Folder::new(name);
         let request = request(text);
         let start = Instant::now();
-        let (loaded, drawing) = draw(&folder, &request);
+        let (loaded, drawing) = draw(&folder, &request).unwrap();
         println!("{name}: {:?} in {:?}", drawing.figures, start.elapsed());
         let wanted = asked(&request);
         assert_eq!(ours(&drawing.schematic), wanted, "{name}");

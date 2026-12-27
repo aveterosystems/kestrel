@@ -7,7 +7,7 @@ use std::time::Instant;
 
 use ecad_arrange::{Figures, Join, NewPart, Pin, Request, figures};
 use ecad_kicad::load_schematic;
-use ecad_model::{Schematic, to_mm};
+use ecad_model::{PinKind, Schematic, to_mm};
 use ecad_nets::{Item, Nets, Page, pins, property, stacked};
 
 use crate::common::{Folder, corpus};
@@ -53,7 +53,7 @@ fn taken_apart(schematic: &Schematic, nets: &Nets, instance: usize) -> Option<Re
         let symbol = &sheet.symbols[n as usize];
         let pin = pins(sheet, symbol, page.unit(symbol)).nth(k as usize)?;
         let part = page.reference(symbol).into();
-        is_part(n as usize).then(|| Pin {
+        (is_part(n as usize) && pin.kind != PinKind::NoConnect).then(|| Pin {
             part,
             number: pin.number.clone(),
         })
@@ -107,6 +107,7 @@ fn sheets() -> Vec<PathBuf> {
 #[ignore = "needs KiCad and its demo projects"]
 fn demos_are_drawn_anew() {
     let only = std::env::var("ONLY").unwrap_or_default();
+    let mut wrong = Vec::new();
     println!("| Sheet | Crossings | Wire, mm | Bends | Overlaps | By label |");
     for path in sheets() {
         let Ok(loaded) = load_schematic(&path) else { continue };
@@ -127,19 +128,27 @@ fn demos_are_drawn_anew() {
             if request.parts.len() < 5 || !name.contains(&only) {
                 continue;
             }
-            draw_anew(&name, &request, &figures(&loaded.schematic, &nets, n));
+            if std::env::var_os("LIST").is_some() {
+                println!("{name}: {} parts", request.parts.len());
+                continue;
+            }
+            if let Err(why) = draw_anew(&name, &request, &figures(&loaded.schematic, &nets, n)) {
+                println!("{name}: {why}");
+                wrong.push(name);
+            }
         }
     }
+    assert!(wrong.is_empty(), "{wrong:?}");
 }
 
 fn stem(path: &Path) -> String {
     path.file_stem().unwrap().to_string_lossy().into_owned()
 }
 
-fn draw_anew(name: &str, request: &Request, theirs_were: &Figures) {
+fn draw_anew(name: &str, request: &Request, theirs_were: &Figures) -> Result<(), String> {
     let folder = Folder::new(name);
     let start = Instant::now();
-    let (loaded, drawing) = draw(&folder, request);
+    let (loaded, drawing) = draw(&folder, request)?;
     let time = start.elapsed();
     println!(
         "{}",
@@ -158,7 +167,12 @@ fn draw_anew(name: &str, request: &Request, theirs_were: &Figures) {
         pads.collect()
     };
     let wanted: BTreeSet<_> = wanted.iter().map(stacked_out).filter(|set| set.len() > 1).collect();
-    assert_eq!(ours(&drawing.schematic), wanted, "{name}");
+    if ours(&drawing.schematic) != wanted {
+        return Err("The nets are not those asked for.".into());
+    }
     let kicads: BTreeSet<_> = theirs(&path).into_values().filter(|set| set.len() > 1).collect();
-    assert_eq!(kicads, wanted, "{name} in KiCad");
+    if kicads != wanted {
+        return Err("KiCad finds other nets.".into());
+    }
+    Ok(())
 }

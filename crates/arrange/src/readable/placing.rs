@@ -6,13 +6,16 @@ use super::canvas::Sums;
 use super::costs::{BEND, HELD};
 use super::flood::Flood;
 use super::joining::{furthest, join};
-use super::scene::Scene;
+use super::scene::{Scene, SceneNet};
 use super::sketch::{Sketch, Spot};
 use crate::circuit::NetKind;
 use crate::squares::{Area, Cell, Way};
 
 /// How many places are tried with their wires.
 const TRIED: usize = 8;
+/// A block with more joints than this is looked at in every second row and column first, and then around the best of
+/// these places.
+const LARGE: usize = 12;
 /// How far from the rest a block may stand, besides its own size.
 const AROUND: i32 = 12;
 
@@ -102,7 +105,7 @@ fn candidates(sketch: &Sketch, scene: &Scene, floods: &mut Floods, block: usize,
         if !cells.is_empty() {
             floods
                 .at(known.len())
-                .run(&sketch.canvas, net, &cells, furthest(scene, net), |_| true);
+                .run(&sketch.canvas, net, &cells, furthest(scene, net), None, |_| true);
             known.push(net);
         }
     }
@@ -120,35 +123,58 @@ fn candidates(sketch: &Sketch, scene: &Scene, floods: &mut Floods, block: usize,
             0
         },
     };
-    let mut best: Vec<(i32, Spot)> = Vec::new();
+    let mut best = Best::default();
     for (n, variant) in scene.blocks[block].variants.iter().enumerate() {
+        let joints = estimate.joints(variant);
         let size = variant.area().size();
         let first = around.min - size - Cell::new(AROUND, AROUND) - variant.area().min;
         let last = around.max + Cell::new(AROUND, AROUND) - variant.area().min;
-        for at in (Area { min: first, max: last }).cells() {
-            let most = if best.len() < TRIED {
-                i32::MAX
-            } else {
-                best[TRIED - 1].0
-            };
-            if let Some((cost, own)) = estimate.of(variant, at, most) {
-                let place = best.partition_point(|other| other.0 <= cost);
-                best.insert(
-                    place,
-                    (
-                        cost,
-                        Spot {
-                            variant: n,
-                            at,
-                            cost: own,
-                        },
-                    ),
-                );
-                best.truncate(TRIED);
+        let is_large = variant.joints.len() > LARGE;
+        let is_looked_at = |at: &Cell| !is_large || (at.x - first.x) % 2 == 0 && (at.y - first.y) % 2 == 0;
+        for at in (Area { min: first, max: last }).cells().filter(is_looked_at) {
+            best.look(&estimate, &joints, (n, variant), at);
+        }
+        if is_large {
+            for (_, spot) in best.0.clone().into_iter().filter(|spot| spot.1.variant == n) {
+                let around = Area {
+                    min: spot.at,
+                    max: spot.at,
+                }
+                .grown(1);
+                around
+                    .cells()
+                    .filter(|at| *at != spot.at)
+                    .for_each(|at| best.look(&estimate, &joints, (n, variant), at));
             }
         }
     }
-    best.into_iter().map(|(_, spot)| spot).collect()
+    best.0.into_iter().map(|(_, spot)| spot).collect()
+}
+
+/// The best places so far, by what they cost.
+#[derive(Default)]
+struct Best(Vec<(i32, Spot)>);
+
+impl Best {
+    fn look(&mut self, estimate: &Estimate, joints: &Joints, (n, variant): (usize, &Variant), at: Cell) {
+        let count = if variant.joints.len() > LARGE { TRIED / 2 } else { TRIED };
+        let most = self.0.get(count - 1).map_or(i32::MAX, |last| last.0);
+        if let Some((cost, own)) = estimate.of(variant, joints, at, most) {
+            let place = self.0.partition_point(|other| other.0 <= cost);
+            self.0.insert(
+                place,
+                (
+                    cost,
+                    Spot {
+                        variant: n,
+                        at,
+                        cost: own,
+                    },
+                ),
+            );
+            self.0.truncate(count);
+        }
+    }
 }
 
 /// The largest block on the same supply, for one that has no signals.
@@ -168,20 +194,28 @@ fn owner(sketch: &Sketch, scene: &Scene, block: usize) -> Option<Area> {
 impl Estimate<'_> {
     /// What the drawing would cost more with a variant in a place, and how much of that is for the place itself.
     /// `None` if it does not fit there or costs `most` or more.
-    fn of(&self, variant: &Variant, at: Cell, most: i32) -> Option<(i32, i32)> {
-        let mut cost = variant.cost;
-        for joint in &variant.joints {
-            cost += self.joint(joint, at);
+    fn of(&self, variant: &Variant, joints: &Joints, at: Cell, most: i32) -> Option<(i32, i32)> {
+        let area = variant.area().moved(at);
+        let is_taken = |solid: &Area| self.taken.over(solid.moved(at)) > 0;
+        if !self.taken.holds(area)
+            || variant.largest.as_ref().is_some_and(is_taken)
+            || self.air > 0 && self.taken.over(area.grown(self.air)) > 0
+        {
+            return None;
+        }
+        let whole = self.around.union(area).size() - self.around.size();
+        let mut cost = variant.cost + joints.by_name + (whole.x + whole.y) / 3;
+        for (flood, joint, by_name, least) in &joints.by_wire {
             if cost >= most {
                 return None;
             }
+            let places = joint.places.iter().map(|&(cell, way)| (cell + at, way.back()));
+            let wire = places.filter_map(|(cell, way)| flood.cost(cell, way)).min();
+            cost += wire.map_or(*by_name, |wire| wire.max(*least).min(*by_name));
         }
-        let area = variant.area().moved(at);
-        let whole = self.around.union(area).size() - self.around.size();
-        cost += (whole.x + whole.y) / 3;
-        let own = variant.cost + self.owner.map_or(0, |owner| gap(&owner, &area) / 2);
+        let own = variant.cost + self.owner.map_or(0, |owner| owner.gap(&area) / 2);
         cost += own - variant.cost;
-        if cost >= most || !self.fits(variant, at) || self.air > 0 && self.taken.over(area.grown(self.air)) > 0 {
+        if cost >= most || !self.fits(variant, at) {
             return None;
         }
         let held: i32 = variant.solid.iter().map(|solid| self.held.over(solid.moved(at))).sum();
@@ -193,45 +227,53 @@ impl Estimate<'_> {
     fn fits(&self, variant: &Variant, at: Cell) -> bool {
         let is_free = |area: Area| self.taken.over(area.moved(at)) == 0;
         let mut wires = variant.wires.iter().flat_map(|wire| wire.1.windows(2));
-        self.taken.holds(variant.area().moved(at))
-            && variant.solid.iter().all(|&solid| is_free(solid))
-            && wires.all(|pair| is_free(Area::around([pair[0], pair[1]])))
+        variant.solid.iter().all(|&solid| is_free(solid)) && wires.all(|pair| is_free(Area::around([pair[0], pair[1]])))
     }
 
-    fn joint(&self, joint: &Joint, at: Cell) -> i32 {
-        let known = self.nets.iter().find(|net| net.0 == joint.net);
-        let wire = known.and_then(|(_, flood)| {
-            let places = joint.places.iter().map(|&(cell, way)| (cell + at, way.back()));
-            places.filter_map(|(cell, way)| flood.cost(cell, way)).min()
-        });
-        let net = &self.scene.nets[joint.net];
-        // A wire that is too short for the name of the net gets it in a worse place.
-        let least = if net.is_named && !self.scene.is_supply(joint.net) {
-            net.name_length()
-        } else {
-            0
-        };
-        let wire = wire.map(|wire| wire.max(least));
-        let by_name = if self.scene.is_supply(joint.net) {
-            let ways = net.flags.iter().map(|flag| flag.way);
-            let turns = |way: Way, out: Way| match () {
-                () if way == out => 0,
-                () if way == out.back() => 2 * BEND + 4,
-                () => BEND + 1,
+    /// What the joints of a variant cost, as far as it doesn't matter where it stands.
+    fn joints<'b>(&'b self, variant: &'b Variant) -> Joints<'b> {
+        let mut joints = Joints::default();
+        for joint in &variant.joints {
+            let net = &self.scene.nets[joint.net];
+            let known = self.nets.iter().find(|net| net.0 == joint.net);
+            let is_supply = self.scene.is_supply(joint.net);
+            let by_name = match known {
+                _ if is_supply => net.flag_cost + turned(net, joint),
+                Some(_) => 2 * net.flag_cost,
+                None => 0,
             };
-            let turned = ways.flat_map(|way| joint.places.iter().map(move |place| turns(way, place.1)));
-            net.flag_cost + turned.min().unwrap_or(0)
-        } else if known.is_some() {
-            2 * net.flag_cost
-        } else {
-            0
-        };
-        wire.map_or(by_name, |wire| wire.min(by_name))
+            // A wire that is too short for the name of the net gets it in a worse place.
+            let least = if net.is_named && !is_supply {
+                net.name_length()
+            } else {
+                0
+            };
+            match known {
+                Some((_, flood)) => joints.by_wire.push((flood, joint, by_name, least)),
+                None => joints.by_name += by_name,
+            }
+        }
+        joints
     }
 }
 
-/// How far two areas are apart.
-fn gap(a: &Area, b: &Area) -> i32 {
-    let apart = |a: (i32, i32), b: (i32, i32)| (b.0 - a.1).max(a.0 - b.1).max(0);
-    apart((a.min.x, a.max.x), (b.min.x, b.max.x)) + apart((a.min.y, a.max.y), (b.min.y, b.max.y))
+/// The joints of a variant, for one position after another.
+#[derive(Default)]
+struct Joints<'a> {
+    /// What all the joints cost that no wire can come to.
+    by_name: i32,
+    /// The others with what they cost by name, and what a wire costs at least.
+    by_wire: Vec<(&'a Flood, &'a Joint, i32, i32)>,
+}
+
+/// What it costs to turn from a joint to the way that the symbol of its supply points.
+fn turned(net: &SceneNet, joint: &Joint) -> i32 {
+    let turns = |way: Way, out: Way| match () {
+        () if way == out => 0,
+        () if way == out.back() => 2 * BEND + 4,
+        () => BEND + 1,
+    };
+    let ways = net.flags.iter().map(|flag| flag.way);
+    let all = ways.flat_map(|way| joint.places.iter().map(move |place| turns(way, place.1)));
+    all.min().unwrap_or(0)
 }

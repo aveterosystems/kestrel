@@ -25,16 +25,16 @@ pub fn empty(folder: &Folder, paper: &str) -> LoadedSchematic {
 }
 
 /// Draws a circuit on the smallest paper that has room for it.
-pub fn draw(folder: &Folder, request: &Request) -> (LoadedSchematic, Drawing) {
+pub fn draw(folder: &Folder, request: &Request) -> Result<(LoadedSchematic, Drawing), String> {
     for paper in ["A4", "A3", "A2", "A1", "A0"] {
         let loaded = empty(folder, paper);
         match arrange(&loaded.schematic, request, Watch::default()) {
-            Ok(drawing) => return (loaded, drawing),
+            Ok(drawing) => return Ok((loaded, drawing)),
             Err(Error::NoRoom { .. }) => {}
-            Err(error) => panic!("{error}"),
+            Err(error) => return Err(error.to_string()),
         }
     }
-    panic!("No paper is large enough.")
+    Err("No paper is large enough.".into())
 }
 
 /// What the nets of a schematic join.

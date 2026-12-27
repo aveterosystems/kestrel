@@ -47,6 +47,7 @@ pub(crate) fn patches(circuit: &Circuit, watch: Watch) -> Result<Option<Vec<Patc
         };
         patches.push(patch(&scene, &sketch));
     }
+    steps.finish();
     Ok(Some(patches))
 }
 

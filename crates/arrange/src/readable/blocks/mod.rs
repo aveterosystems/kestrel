@@ -37,6 +37,8 @@ pub(super) struct Variant {
     /// What it covers.
     pub solid: Vec<Area>,
     pub area: Option<Area>,
+    /// The largest of what it covers, which tells soonest that it doesn't fit.
+    pub largest: Option<Area>,
     /// How much worse it is than the best one.
     pub cost: i32,
 }
@@ -73,7 +75,16 @@ impl Variant {
 
     fn finished(mut self) -> Self {
         let wires = self.wires.iter().flat_map(|wire| wire.1.iter().copied());
-        let around = Area::around(wires.chain(self.joints.iter().map(|j| j.places[0].0)));
+        let around = Area::around(wires.chain(self.parts.iter().map(|part| part.1)));
+        let around = self
+            .parts
+            .iter()
+            .fold(around, |all, (_, at, outline)| all.union(outline.area().moved(*at)));
+        self.largest = self
+            .solid
+            .iter()
+            .copied()
+            .max_by_key(|area| area.size().x * area.size().y);
         self.area = Some(self.solid.iter().fold(around, |all, area| all.union(*area)));
         self
     }
