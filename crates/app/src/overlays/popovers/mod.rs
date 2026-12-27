@@ -7,7 +7,8 @@
 //!
 //! The one for the columns of the bill of materials is in `bom`, the one for pasting as an array in `editing`, the one
 //! for importing a DXF drawing in `dxf_import`, the one for comparing with an earlier version in `compare`, the one for saving a version in `versions`, those for
-//! teardrops, stitching, shielding and tidying in `copper_jobs`, and the one for fanning out a part in `fanout`.
+//! teardrops, stitching, shielding and tidying in `copper_jobs`, the one for fanning out a part in `fanout`,
+//! and the one for routing nets in `autorouting`.
 
 mod appearance;
 mod board_view;
@@ -58,6 +59,8 @@ pub(crate) enum Popover {
     Tidy,
     /// How to fan out the selected part, which `fanout` holds.
     Fanout,
+    /// Which nets to route and on which layers, which `autorouting` holds.
+    Autoroute,
 }
 
 impl Workspace {
@@ -89,6 +92,7 @@ impl Workspace {
             Popover::Shield => self.via_rows_popover(true, window, cx),
             Popover::Tidy => self.tidy_popover(cx),
             Popover::Fanout => self.fanout_popover(window, cx),
+            Popover::Autoroute => self.autoroute_popover(cx),
         };
         let name = match pop {
             Popover::View => "Board display options",
@@ -106,6 +110,7 @@ impl Workspace {
             Popover::Shield => "Shield with vias",
             Popover::Tidy => "Tidy tracks",
             Popover::Fanout => "Fan out a part",
+            Popover::Autoroute => "Route nets",
         };
         let high = f32::from(window.viewport_size().height) - 60.;
         div().child(follows(

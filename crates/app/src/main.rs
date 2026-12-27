@@ -44,6 +44,7 @@
 mod arguments;
 mod assembly;
 mod assistant;
+mod autorouting;
 mod background;
 mod board_setup;
 mod board_update;

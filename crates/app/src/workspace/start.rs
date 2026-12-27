@@ -73,6 +73,7 @@ impl Workspace {
             routing: Routing::default(),
             copper_jobs: Default::default(),
             fanning: Default::default(),
+            autorouting: Default::default(),
             board_update: BoardUpdate::default(),
             compare: Default::default(),
             versions: Default::default(),

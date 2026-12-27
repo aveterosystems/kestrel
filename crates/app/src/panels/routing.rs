@@ -6,7 +6,7 @@ use crate::{widgets::press, workspace::Workspace};
 
 impl Workspace {
     /// How many connections are left on the whole board. `None` until that is known.
-    fn to_route(&self) -> Option<usize> {
+    pub(crate) fn to_route(&self) -> Option<usize> {
         self.connections.as_ref().map(|c| c.missing)
     }
 

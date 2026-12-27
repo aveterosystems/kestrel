@@ -272,6 +272,7 @@ impl Workspace {
             "compare" => self.ask_what_to_compare(window, cx),
             "version" => self.ask_for_version(None, window, cx),
             "ask" => self.open_assistant(window, cx),
+            "auto" => self.ask_to_autoroute(window, cx),
             "fanout" => self.ask_to_fan_out(window, cx),
             "power" => self.open_power_menu(None, window, cx),
             "dnp" | "nobom" | "nopos" | "noboard" => {

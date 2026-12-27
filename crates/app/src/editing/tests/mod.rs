@@ -16,8 +16,10 @@
 //! - `pairs_and_tuning`: both tracks of a pair, and bends that add length
 //! - `net_settings`: what single nets ask for
 //! - `versions`: saving versions in git, what each did, and bringing one back
+//! - `autorouting`: whole nets routed at once
 //! - `copper_jobs`: teardrops, stitching, shielding and tidying
 
+mod autorouting;
 mod changing;
 mod changing_layer;
 mod copper_jobs;
