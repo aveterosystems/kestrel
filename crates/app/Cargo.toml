@@ -15,6 +15,7 @@ workspace = true
 async-channel = "2.5"
 ecad-actions = { path = "../actions" }
 ecad-assist = { path = "../assist" }
+ecad-blocks = { path = "../blocks" }
 ecad-canvas = { path = "../canvas" }
 ecad-check = { path = "../check" }
 ecad-compare = { path = "../compare" }

@@ -20,12 +20,13 @@ use crate::{
 const FOLLOW: Wires = Wires::Follow(Corners::Right);
 
 /// The commands that change something about what is selected.
-const ON_SELECTION: [&str; 17] = [
+const ON_SELECTION: [&str; 18] = [
     "cut",
     "copy",
     "delete",
     "move",
     "duplicate",
+    "saveblock",
     "rotate",
     "rotateback",
     "mirror",
@@ -186,9 +187,13 @@ impl Workspace {
     }
 
     fn paste_on_sheet(&mut self, cx: &mut Context<Self>) {
-        let Some(clipboard) = self.drafting.clipboard.clone() else {
-            return;
-        };
+        if let Some(clipboard) = self.drafting.clipboard.clone() {
+            self.paste_from(clipboard, cx);
+        }
+    }
+
+    /// Has a copy of things follow the pointer. Its parts get the next free numbers.
+    pub(crate) fn paste_from(&mut self, clipboard: Arc<Clipboard>, cx: &mut Context<Self>) {
         let area = clipboard.area();
         let command = Command::Paste {
             clipboard,

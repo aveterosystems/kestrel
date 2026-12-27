@@ -131,6 +131,24 @@ fn kicads_lists_get_one_line_more_and_a_copy_stays() {
 }
 
 #[test]
+fn blocks_have_a_list_of_their_own() {
+    let folder = Folder::new("blocks");
+    let own = folder.own();
+    let folders = KicadFolders {
+        settings: folder.0.clone(),
+        shared: folder.0.join("shared"),
+    };
+    assert_eq!(own.listing_of_blocks(&folders), Listing::NoKicad);
+    let table = folder.0.join("design-block-lib-table");
+    // As KiCad 10 makes it.
+    fs::write(&table, "(design_block_lib_table\n  (version 7)\n)\n").unwrap();
+    assert_eq!(own.listing_of_blocks(&folders), Listing::Missing);
+    assert_eq!(own.list_blocks_in_kicad(&folders).unwrap().len(), 1);
+    assert_eq!(own.listing_of_blocks(&folders), Listing::Listed);
+    assert!(fs::read_to_string(&table).unwrap().contains("(name \"My_blocks\")"));
+}
+
+#[test]
 fn a_list_that_is_damaged_or_has_the_name_is_left_alone() {
     let folder = Folder::new("refused");
     let folders = KicadFolders {

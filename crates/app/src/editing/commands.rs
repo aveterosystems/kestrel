@@ -61,6 +61,9 @@ impl Workspace {
             "placeparts",
             "gather",
             "replicate",
+            "layoutblock",
+            "placeblock",
+            "saveblock",
             "roundcorners",
             "names",
             "spokes",
@@ -79,6 +82,9 @@ impl Workspace {
         }
         if let Some(why) = self.why_not_route(id).or_else(|| self.why_not_outline(id)) {
             return Some(why);
+        }
+        if id == "layoutblock" {
+            return self.why_not_from_block();
         }
         if matches!(id, "placeparts" | "gather" | "replicate") {
             return self.why_not_place_parts(id);
@@ -108,7 +114,7 @@ impl Workspace {
         if self.sheet_active() {
             return self.why_not_drafted(id);
         }
-        if id == "repeat" {
+        if matches!(id, "repeat" | "placeblock" | "saveblock") {
             return Some("Switch to the schematic first.".into());
         }
         if let Some(why) = self.why_locked() {

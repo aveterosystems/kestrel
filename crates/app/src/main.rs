@@ -26,6 +26,7 @@
 //! - `bom`: the bill of materials: its columns and presets
 //! - `export`: the files for the board maker and the assembler
 //! - `commands`, `keys`: everything the user can ask for, and the shortcuts for it
+//! - `blocks`: pieces of circuits with their layouts, saved to use again
 //! - `sheet_shapes`: lines and shapes drawn on a sheet, how they look, and their corners
 //! - `title_block`: the size of the page and what its title block says, of the board and of each sheet
 //! - `board_setup`: the layers of the board, and the rules its copper keeps to
@@ -50,6 +51,7 @@ mod assembly;
 mod assistant;
 mod autorouting;
 mod background;
+mod blocks;
 mod board_setup;
 mod board_update;
 mod bom;

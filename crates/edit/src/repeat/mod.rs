@@ -93,14 +93,20 @@ impl Block {
         matching::twins(&self.from, &self.parts, None)
     }
 
-    /// The same on another board than the block is on.
+    /// The same on a board that may be another one than the block is on.
     pub fn twins_on(&self, board: &Board) -> Result<Vec<Twin>, Option<u32>> {
-        matching::twins(&self.from, &self.parts, Some(board))
+        let other = (!self.is_on(board)).then_some(board);
+        matching::twins(&self.from, &self.parts, other)
+    }
+
+    /// The board it is on.
+    pub fn board(&self) -> &Board {
+        &self.from
     }
 
     /// Whether the block is on this board, as it is now or was before. The layers of a loaded board are never written
     /// to, so sharing them means the same file.
-    pub(crate) fn is_on(&self, board: &Board) -> bool {
+    pub fn is_on(&self, board: &Board) -> bool {
         Arc::ptr_eq(&self.from.layers, &board.layers)
     }
 

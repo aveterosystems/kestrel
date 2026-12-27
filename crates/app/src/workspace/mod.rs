@@ -129,6 +129,7 @@ pub(crate) struct Workspace {
     pub export: Export,
     pub title_block: TitleBlock,
     pub sheet_shapes: SheetShapes,
+    pub blocks: crate::blocks::Blocks,
     pub parts: PartBrowser,
     /// The windows that make a footprint or a symbol.
     pub making: crate::making::Maker,
@@ -239,6 +240,9 @@ pub(crate) struct Inputs {
     pub preset: Entity<InputState>,
     pub output_set: Entity<InputState>,
     pub version: Entity<InputState>,
+    pub block_name: Entity<InputState>,
+    pub block_about: Entity<InputState>,
+    pub block_find: Entity<InputState>,
     /// What to look for in the schematic, and what to put in its place.
     pub find: Entity<InputState>,
     pub replace: Entity<InputState>,
