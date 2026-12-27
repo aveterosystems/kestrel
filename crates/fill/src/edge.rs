@@ -1,9 +1,9 @@
 //! The board's own shape, from what is drawn on its edge.
 
-use ecad_model::{Board, LayerId, LayerKind, Placement, Point, Shape, ShapeKind};
+use ecad_model::{Board, LayerId, LayerKind, Placement, Point, Rect, Shape, ShapeKind};
 
-use crate::items::{flat_curve, place_of, plain_box};
-use crate::outline::{Ring, TOLERANCE, circle_inside};
+use crate::items::{CURVE, box_line, flat_curve, place_of};
+use crate::outline::Ring;
 use crate::region::Region;
 
 /// Ends closer than this belong together.
@@ -38,9 +38,9 @@ pub(crate) fn board_edge(board: &Board) -> Option<Region> {
 fn middle_line(shape: &Shape) -> (Ring, bool) {
     match &shape.kind {
         ShapeKind::Line { start, end } => (vec![*start, *end], false),
-        ShapeKind::Arc(arc) => (arc.flatten(TOLERANCE), arc.start == arc.end),
-        ShapeKind::Circle { centre, radius } => (circle_inside(*centre, *radius as f64), true),
-        ShapeKind::Rect { a, b, radius } => (plain_box(*a, *b, *radius), true),
+        ShapeKind::Arc(arc) => (arc.flatten(CURVE), arc.start == arc.end),
+        ShapeKind::Circle { centre, radius } => (box_line(Rect::around([*centre]).grown(*radius), *radius), true),
+        ShapeKind::Rect { a, b, radius } => (box_line(Rect::around([*a, *b]), *radius), true),
         ShapeKind::Polygon(rings) => (rings.first().cloned().unwrap_or_default(), true),
         ShapeKind::Bezier(points) => (flat_curve(*points), false),
     }
@@ -114,6 +114,34 @@ mod tests {
             start: Point::new(a.0 * MM, a.1 * MM),
             end: Point::new(b.0 * MM, b.1 * MM),
         }
+    }
+
+    #[test]
+    fn round_corners_and_cut_outs_are_true_to_half_a_micrometre() {
+        let round = ShapeKind::Rect {
+            a: Point::ZERO,
+            b: Point::new(30 * MM, 20 * MM),
+            radius: MM,
+        };
+        let hole = ShapeKind::Circle {
+            centre: Point::new(15 * MM, 10 * MM),
+            radius: 3 * MM,
+        };
+        let line = |kind| middle_line(&board(vec![kind]).shapes[0]).0;
+        let off = |line: Ring, middle: Point, radius: f64| {
+            let next = line.iter().skip(1).chain(line.first());
+            let middles = line
+                .iter()
+                .zip(next)
+                .map(|(a, b)| Point::new((a.x + b.x) / 2, (a.y + b.y) / 2));
+            let all: Vec<Point> = line.iter().copied().chain(middles).collect();
+            all.into_iter()
+                .filter(|p| p.x <= middle.x && p.y <= middle.y)
+                .map(|p| (p.distance(middle) - radius).abs())
+                .fold(0.0, f64::max)
+        };
+        assert!(off(line(round), Point::new(MM, MM), 1e6) < 500.0);
+        assert!(off(line(hole), Point::new(15 * MM, 10 * MM), 3e6) < 500.0);
     }
 
     #[test]

@@ -3,10 +3,14 @@
 //! Ported from `EDA_SHAPE::TransformShapeToPolygon` in KiCad's `common/eda_shape.cpp`.
 //! Copyright The KiCad Developers, see AUTHORS.txt for contributors. GPL-3.0-or-later.
 
-use ecad_model::{Arc3, Fill, Nm, Placement, Point, Shape, ShapeKind};
+use ecad_model::{Arc3, Fill, Nm, Placement, Point, Rect, Shape, ShapeKind};
 
 use crate::outline::{BoxShape, Ring, TOLERANCE, arc_stroke, circle, circle_inside, grown_box, line_stroke};
 use crate::region::{Corner, Region, turned_out};
+
+/// How far a line that stands in for a curve may be from it. Checks let half a micrometre pass, and copper keeps its
+/// distance from these lines to the last nanometre.
+pub(crate) const CURVE: Nm = 400;
 
 /// The drawing grown by `grow`. `thin` leaves out the width of its line, as for the board's edge.
 ///
@@ -23,7 +27,10 @@ pub(crate) fn drawing_outline(shape: &Shape, place: &Placement, grow: Nm, thin: 
         }
         ShapeKind::Circle { centre, radius: middle } => ring(on_board(*centre), *middle, radius, solid),
         ShapeKind::Rect { a, b, radius: corner } => {
-            let rounded = rounded_box(*a, *b, *corner, if solid { radius } else { 0 });
+            let rounded = match solid {
+                true => rounded_box(*a, *b, *corner, radius),
+                false => box_line(Rect::around([*a, *b]), *corner),
+            };
             let placed: Ring = rounded.into_iter().map(on_board).collect();
             let sharp = placed_box(*a, *b, place);
             match solid {
@@ -72,9 +79,31 @@ fn ring(centre: Point, middle: Nm, radius: Nm, solid: bool) -> Vec<Ring> {
     rings
 }
 
-/// A box as a closed line.
-pub(crate) fn plain_box(a: Point, b: Point, radius: Nm) -> Ring {
-    rounded_box(a, b, radius, 0)
+/// The line round a box with round corners.
+pub(crate) fn box_line(area: Rect, radius: Nm) -> Ring {
+    let Rect { min, max } = area;
+    let radius = radius.min((max.x - min.x) / 2).min((max.y - min.y) / 2);
+    let corner = |x: Nm, y: Nm, from: f64| {
+        let centre = Point::new(
+            if x == min.x { x + radius } else { x - radius },
+            if y == min.y { y + radius } else { y - radius },
+        );
+        let at = |angle| centre + Point::new(radius, 0).rotated(angle);
+        let arc = Arc3 {
+            start: at(from),
+            mid: at(from - 45.0),
+            end: at(from - 90.0),
+        };
+        if radius > 0 { arc.flatten(CURVE) } else { vec![centre] }
+    };
+    // Clockwise from the top left, and angles go the other way round.
+    let corners = [
+        corner(min.x, min.y, 180.0),
+        corner(max.x, min.y, 90.0),
+        corner(max.x, max.y, 0.0),
+        corner(min.x, max.y, -90.0),
+    ];
+    corners.concat()
 }
 
 fn placed_box(a: Point, b: Point, place: &Placement) -> Ring {
