@@ -16,15 +16,43 @@ pub enum Severity {
     Error,
 }
 
+/// How bad the project says each kind of finding is, and the findings it accepts.
+#[derive(Clone, Debug, Default, PartialEq)]
+pub struct CheckSettings {
+    /// By the kind of finding, in KiCad's words. Kinds that are not here have their usual one.
+    pub severities: HashMap<Arc<str>, Severity>,
+    pub exclusions: Vec<Exclusion>,
+}
+
 /// Something the checks find that the user has accepted.
 #[derive(Clone, Debug, PartialEq)]
 pub struct Exclusion {
     /// What kind of finding, in KiCad's words, such as `clearance`.
     pub kind: Arc<str>,
     pub at: Point,
+    pub layer: Option<LayerId>,
     /// The one or two items it is about.
-    pub items: Vec<Source>,
+    pub items: Vec<Whose>,
+    /// Why it is accepted.
     pub comment: Arc<str>,
+    /// How the project file says it, if it is from there.
+    pub written: Option<Arc<str>>,
+}
+
+impl Exclusion {
+    /// Whether it accepts the same as another, whatever the reasons.
+    pub fn accepts_same(&self, other: &Self) -> bool {
+        (&self.kind, self.at, &self.items) == (&other.kind, other.at, &other.items)
+    }
+}
+
+/// Something on a board by where it is from. Copies of a part share the numbers of their pads, so the part counts too.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash, PartialOrd, Ord)]
+pub struct Whose {
+    /// The part it is in.
+    pub part: Source,
+    /// `None` for something that the board does not have.
+    pub src: Source,
 }
 
 /// Limits for the whole board that [`Limits`](crate::Limits) has no place for. `None` means the
@@ -133,9 +161,8 @@ pub struct ProfileLayer {
 pub struct DesignSettings {
     /// The project's own rules, as written in its `.kicad_dru` file.
     pub custom_rules: Option<Arc<str>>,
-    /// By the kind of finding, in KiCad's words.
-    pub severities: HashMap<Arc<str>, Severity>,
-    pub exclusions: Vec<Exclusion>,
+    /// Counts where the board has none of its own.
+    pub checks: CheckSettings,
     pub limits: MoreLimits,
     /// By the name of the net class.
     pub micro_vias: HashMap<Arc<str>, MicroViaClass>,

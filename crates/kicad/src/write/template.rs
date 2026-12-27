@@ -224,17 +224,6 @@ fn place_of<'a>(part: Node<'a>, name: &str) -> Option<Node<'a>> {
 
 /// Where the insides of the part are in the footprint it was made from, by their numbers.
 fn places(part: &Footprint, from: &Footprint) -> Result<HashMap<u32, u32>, Error> {
-    fn numbers(f: &Footprint) -> Vec<Source> {
-        let texts = f.properties.iter().filter_map(|p| p.text.as_ref()).chain(&f.texts);
-        let texts = texts.chain(&f.private.texts).map(|t| t.src);
-        let shapes = f.shapes.iter().chain(&f.private.shapes).map(|s| s.src);
-        let zones = f.zones.iter().map(|z| z.src);
-        texts
-            .chain(shapes)
-            .chain(f.pads.iter().map(|p| p.src))
-            .chain(zones)
-            .collect()
-    }
     let (own, places) = (numbers(part), numbers(from));
     if own.len() != places.len() {
         return Err(UNSAVED);
@@ -242,5 +231,18 @@ fn places(part: &Footprint, from: &Footprint) -> Result<HashMap<u32, u32>, Error
     own.into_iter()
         .zip(places)
         .map(|(own, place)| own.zip(place).ok_or(UNSAVED))
+        .collect()
+}
+
+/// The numbers of everything in a part.
+pub(super) fn numbers(f: &Footprint) -> Vec<Source> {
+    let texts = f.properties.iter().filter_map(|p| p.text.as_ref()).chain(&f.texts);
+    let texts = texts.chain(&f.private.texts).map(|t| t.src);
+    let shapes = f.shapes.iter().chain(&f.private.shapes).map(|s| s.src);
+    let zones = f.zones.iter().map(|z| z.src);
+    texts
+        .chain(shapes)
+        .chain(f.pads.iter().map(|p| p.src))
+        .chain(zones)
         .collect()
 }

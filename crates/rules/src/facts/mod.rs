@@ -26,7 +26,9 @@ use std::borrow::Cow;
 use std::collections::HashMap;
 use std::sync::{Arc, OnceLock, RwLock};
 
-use ecad_model::{Board, DesignSettings, Footprint, FootprintDetails, LayerId, LayerKind, LayerSet, NetId, Side, Text};
+use ecad_model::{
+    Board, CheckSettings, DesignSettings, Footprint, FootprintDetails, LayerId, LayerKind, LayerSet, NetId, Side, Text,
+};
 
 use crate::Item;
 use crate::expression::matches_wildcard;
@@ -98,6 +100,11 @@ impl Facts {
     pub fn rule_text(&self) -> &str {
         let changed = self.board.custom_rules.as_ref();
         changed.or(self.settings.custom_rules.as_ref()).map_or("", |text| text)
+    }
+
+    /// How bad each kind of finding is, and which are accepted.
+    pub fn check_settings(&self) -> &CheckSettings {
+        self.board.check_settings.as_deref().unwrap_or(&self.settings.checks)
     }
 
     pub fn outline(&self, item: Item, layer: LayerId) -> Outline {

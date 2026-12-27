@@ -26,7 +26,7 @@ pub struct Change {
     pub reclassed: bool,
     /// Nets are shown in other colours, or their connections to route are shown or hidden.
     pub recoloured: bool,
-    /// What the checks of return paths and crosstalk look at or ask for is other.
+    /// What the checks look at or ask for is other, or what they make of what they find.
     pub rechecked: bool,
     /// Nets ask for other things than they did, or the project's rules are others.
     pub reruled: bool,
@@ -75,7 +75,9 @@ impl Change {
             restacked: stack_of(old) != stack_of(new) || old.spans != new.spans || old.via_rules != new.via_rules,
             reclassed: !is_same(old, new, has_same_classes),
             recoloured: !is_same(old, new, has_same_colours) || hidden_ratsnests(old) != hidden_ratsnests(new),
-            rechecked: old.signal_checks != new.signal_checks || old.test_points != new.test_points,
+            rechecked: old.signal_checks != new.signal_checks
+                || old.test_points != new.test_points
+                || old.check_settings != new.check_settings,
             reruled: old.custom_rules != new.custom_rules || routing_rules(old) != routing_rules(new),
             revaried: is_revaried(old, new),
             relayered: false,

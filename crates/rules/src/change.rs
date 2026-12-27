@@ -1,7 +1,10 @@
 //! What is different between two boards.
 
+use std::collections::HashMap;
+use std::sync::Arc;
+
 use crate::{Item, ItemId, Rules};
-use ecad_model::{Board, LayerKind, Zone};
+use ecad_model::{Board, LayerKind, Severity, Zone};
 
 /// The lists of a board, each with where its items are in the other board.
 type Lists = [Vec<Option<u32>>; 6];
@@ -31,6 +34,7 @@ impl Change {
             || old.via_rules != new.via_rules
             || !old.necks().eq(new.necks())
             || old.custom_rules != new.custom_rules
+            || severities(old) != severities(new)
             || old.limits != new.limits
             || old.classes != new.classes
             || old.nets != new.nets;
@@ -40,10 +44,10 @@ impl Change {
         let mut now = [
             kept(&old.tracks, &new.tracks, PartialEq::eq),
             kept(&old.vias, &new.vias, PartialEq::eq),
-            kept(&old.zones, &new.zones, std::sync::Arc::ptr_eq),
+            kept(&old.zones, &new.zones, Arc::ptr_eq),
             kept(&old.shapes, &new.shapes, PartialEq::eq),
             kept(&old.texts, &new.texts, PartialEq::eq),
-            kept(&old.footprints, &new.footprints, std::sync::Arc::ptr_eq),
+            kept(&old.footprints, &new.footprints, Arc::ptr_eq),
         ];
         let counts = [
             new.tracks.len(),
@@ -108,6 +112,10 @@ impl Change {
             ids.dedup();
         }
     }
+}
+
+fn severities(board: &Board) -> Option<&HashMap<Arc<str>, Severity>> {
+    board.check_settings.as_ref().map(|checks| &checks.severities)
 }
 
 fn is_same_but_fills(a: &Zone, b: &Zone) -> bool {

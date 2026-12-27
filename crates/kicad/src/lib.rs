@@ -42,20 +42,20 @@ pub use format::{length, number, quote};
 pub use jobset::{Destination, JOBSET_ENDING, Job, Jobset};
 pub use libraries::{KicadFolders, LibraryKind, ListedLibrary, listed_libraries, load_libraries, load_symbol};
 pub use notes::{Note, NoteKind};
-pub use project::{net_settings_text, read_net_settings, write_net_settings};
+pub use project::{net_settings_text, read_net_settings, write_net_settings, write_project_text};
 pub use project_copy::ProjectFiles;
 pub use save::{Lock, Saved, lock_on, save};
 pub use schematic::{
     LoadedSchematic, LoadedSymbols, SheetFile, load_schematic, load_schematic_copy, load_sheet, load_symbols,
     parse_symbols,
 };
-pub use settings::{load_erc_settings, load_settings};
+pub use settings::{check_settings_text, load_erc_settings, load_settings};
 pub use tree::{Children, Node, Repair, RepairKind, Tree};
 pub use variants::write_project_variants;
 pub use versions::{
     BOARD_VERSION, RULES_VERSION, SCHEMATIC_VERSION, SYMBOLS_VERSION, TABLE_VERSION, WORKSHEET_VERSION,
 };
 pub use write::{
-    library_symbol_text, new_footprint, new_project, new_sheet_path, new_symbol_library, relayer, write_board,
-    write_footprint, write_library_symbol, write_schematic,
+    library_symbol_text, name_exclusions, new_footprint, new_project, new_sheet_path, new_symbol_library, relayer,
+    write_board, write_footprint, write_library_symbol, write_schematic,
 };

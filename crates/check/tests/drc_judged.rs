@@ -84,8 +84,8 @@ fn boards_of_kicad_are_judged_alike() {
         };
         let mut settings = ecad_kicad::load_settings(&path, &loaded).expect("settings");
         // Nothing is kept quiet here.
-        settings.severities.clear();
-        settings.exclusions.clear();
+        settings.checks.severities.clear();
+        settings.checks.exclusions.clear();
         let start = std::time::Instant::now();
         let rules = Rules::new(&loaded.board, &settings, draw);
         let checked = Checked::new(rules, &Progress::default()).expect("not stopped");
