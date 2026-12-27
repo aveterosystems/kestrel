@@ -19,6 +19,9 @@ mod tests;
 pub(crate) use reader::{Gone, Page as RawPage, read};
 pub(crate) use signs::plain;
 
+/// Stands above what is turned on a page.
+pub(crate) const TURNED: &str = "[Turned on the page:]";
+
 /// A letter, or several that a font draws as one.
 #[derive(Clone, Debug)]
 pub(crate) struct Letter {
@@ -53,7 +56,7 @@ pub(crate) fn lines(page: &RawPage) -> Vec<Line> {
         if direction > 0 {
             // These can be the headings of columns, which would otherwise seem to have none.
             lines.push(Line {
-                text: "[Turned on the page:]".to_owned(),
+                text: TURNED.to_owned(),
                 size: 0.0,
             });
         }

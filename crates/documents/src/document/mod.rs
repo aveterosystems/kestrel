@@ -2,9 +2,13 @@
 //!
 //! - `bounds`: what it may take when it is unpacked
 //! - `chapters`: the chapters it lists
+//! - `leaders`: its rows of dots
+//! - `margins`: what stands at the top and the bottom of all pages
 
 mod bounds;
 mod chapters;
+mod leaders;
+mod margins;
 #[cfg(test)]
 mod tests;
 
@@ -34,6 +38,8 @@ use crate::{
 };
 
 pub use chapters::Chapter;
+use leaders::without_leaders;
+use margins::Margins;
 
 /// The largest file that is opened. The longest manuals of microcontrollers have about half of this.
 pub(crate) const MOST_BYTES: u64 = 100 << 20;
@@ -64,6 +70,7 @@ struct Inside {
     undrawable: Option<String>,
     /// The lines of all pages, or why there are none, once they have been asked for.
     lines: OnceLock<Vec<Result<Vec<Line>, String>>>,
+    margins: OnceLock<Margins>,
 }
 
 impl Document {
@@ -118,8 +125,10 @@ impl Document {
         if part.len() < 4 || !part.contains(|c: char| c.is_ascii_digit()) || !part.contains(char::is_alphabetic) {
             return None;
         }
-        let pages = (1..=self.page_count().min(FIRST_PAGES)).filter_map(|page| self.text(page, stop).ok());
-        let mut texts: Vec<String> = pages.map(|text| bare(text.plain())).collect();
+        let pages = (1..=self.page_count().min(FIRST_PAGES)).filter_map(|page| self.lines(page, stop).ok());
+        // With the lines at the top, as the name of the part is often one of them.
+        let joined = |lines: Vec<Line>| lines.iter().map(|line| bare(&line.text)).collect();
+        let mut texts: Vec<String> = pages.map(joined).collect();
         if texts.iter().all(String::is_empty) {
             return None;
         }
@@ -127,19 +136,28 @@ impl Document {
         Some(texts.iter().any(|text| text.contains(&part)))
     }
 
-    /// The text of a page. The error says why there is none, such as that the page is a scanned picture.
+    /// The text of a page, without what stands at the top and the bottom of all pages once those have been read. The
+    /// error says why there is none, such as that the page is a scanned picture.
     pub fn text(&self, page: usize, stop: &AtomicBool) -> Result<Quoted, String> {
-        self.check(page)?;
-        let lines = match self.inside.lines.get() {
-            Some(all) => all[page - 1].clone()?,
-            None => {
-                let inside = self.inside.clone();
-                let read = move |stop: &AtomicBool| inside.lines_of(page - 1, &InterpreterCache::new(), stop);
-                watched(TO_READ, stop, read).map_err(|why| in_words(why, "Reading this page"))??
-            }
+        let lines = self.lines(page, stop)?;
+        let margins = match self.inside.lines.get() {
+            Some(all) if page > 1 => self.inside.margins.get_or_init(|| Margins::of(all)),
+            _ => &Margins::default(),
         };
-        let words: Vec<&str> = lines.iter().map(|line| line.text.as_str()).collect();
+        let lines = margins.without(page - 1, &lines);
+        let words: Vec<String> = lines.iter().map(|line| without_leaders(&line.text)).collect();
         Ok(Quoted::new(words.join("\n")))
+    }
+
+    /// All lines of a page.
+    fn lines(&self, page: usize, stop: &AtomicBool) -> Result<Vec<Line>, String> {
+        self.check(page)?;
+        if let Some(all) = self.inside.lines.get() {
+            return all[page - 1].clone();
+        }
+        let inside = self.inside.clone();
+        let read = move |stop: &AtomicBool| inside.lines_of(page - 1, &InterpreterCache::new(), stop);
+        watched(TO_READ, stop, read).map_err(|why| in_words(why, "Reading this page"))?
     }
 
     /// The pages that say something about what is asked for, best first and at most `most`.
@@ -206,6 +224,7 @@ impl Inside {
             chapters: chapters::chapters(&pdf),
             undrawable,
             lines: OnceLock::new(),
+            margins: OnceLock::new(),
             pdf,
         })
     }
