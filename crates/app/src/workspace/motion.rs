@@ -174,18 +174,42 @@ impl Step {
 
 #[cfg(test)]
 mod tests {
+    use std::time::Duration;
+
     use ecad_model::Point;
-    use gpui::{TestAppContext, VisualTestContext, px, size};
+    use gpui::{Entity, TestAppContext, VisualTestContext, px, size};
 
     use super::*;
-    use crate::{layout::Side, workspace::tests::open};
+    use crate::{
+        layout::{Side, built_in},
+        workspace::tests::open,
+    };
+
+    /// Draws each frame until everything is in its place, as a test asks for none by itself.
+    fn end_slide(
+        view: &Entity<Workspace>,
+        cx: &mut VisualTestContext,
+        mut on_the_way: impl FnMut(&mut VisualTestContext),
+    ) {
+        view.update(cx, |_, cx| cx.notify());
+        cx.run_until_parked();
+        while view.read_with(cx, |this, _| this.sliding.moving.is_some()) {
+            on_the_way(cx);
+            std::thread::sleep(Duration::from_millis(5));
+            view.update(cx, |_, cx| cx.notify());
+            cx.run_until_parked();
+        }
+    }
 
     #[gpui::test]
     fn a_panel_that_opens_leaves_the_board_where_it_is(cx: &mut TestAppContext) {
         let (view, cx) = open(crate::example::design(), cx);
         cx.simulate_resize(size(px(1480.), px(872.)));
-        view.update_in(cx, |this, window, cx| this.run("vboard", window, cx));
-        cx.run_until_parked();
+        view.update_in(cx, |this, window, cx| {
+            this.run("vboard", window, cx);
+            this.settings.layout = built_in("Two sides");
+        });
+        end_slide(&view, cx, |_| {});
         // The test draws no pictures, so the canvas is told its size here.
         let in_window = |cx: &mut VisualTestContext| {
             view.update(cx, |this, cx| {
@@ -199,16 +223,16 @@ mod tests {
             })
         };
         let before = in_window(cx);
+        let assert_still = |now: [f64; 2], side: Side| {
+            let went = (now[0] - before[0]).hypot(now[1] - before[1]);
+            assert!(went < 1., "{side:?}: {before:?} {now:?}");
+        };
         for side in [Side::Bottom, Side::Left, Side::Right, Side::Bottom] {
             let pane = view.read_with(cx, |this, _| this.sliding.drawn.panes[1]);
             view.update_in(cx, |this, window, cx| this.toggle_side(side, window, cx));
-            cx.run_until_parked();
+            end_slide(&view, cx, |cx| assert_still(in_window(cx), side));
             assert_ne!(view.read_with(cx, |this, _| this.sliding.drawn.panes[1]), pane);
-            let now = in_window(cx);
-            assert!(
-                (now[0] - before[0]).hypot(now[1] - before[1]) < 1.,
-                "{side:?}: {before:?} {now:?}"
-            );
+            assert_still(in_window(cx), side);
         }
     }
 }
