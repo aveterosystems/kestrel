@@ -87,7 +87,8 @@ impl Workspace {
     fn clearance_of(&self, signal: Signal) -> Option<Nm> {
         let board = &self.design.board;
         let class = board.nets.get(signal.net.0 as usize).map_or(0, |net| net.class);
-        board.classes.get(class as usize)?.clearance
+        let own = board.classes.get(class as usize)?.clearance;
+        own.or(board.classes.first()?.clearance)
     }
 
     /// What such lines mostly have.

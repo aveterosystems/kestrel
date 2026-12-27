@@ -71,3 +71,13 @@ fn a_width_by_impedance_needs_a_stackup() {
     let why = take(&mut draft, "set_net_class", both).unwrap_err();
     assert_eq!(why, "Give pair_ohm or pair_track_mm, not both.");
 }
+
+#[test]
+fn a_pair_class_names_the_nets_that_are_no_pair() {
+    let mut draft = draft();
+    let other = draft.board().nets[3].name.clone();
+    let class = json!({ "class": "USB", "nets": ["D_P", &*other], "pair_gap_mm": 0.25 });
+    let done = take(&mut draft, "set_net_class", class).unwrap();
+    let says = format!("Not half of a pair by name: {other}. ");
+    assert!(done.said.contains(&says), "{}", done.said);
+}

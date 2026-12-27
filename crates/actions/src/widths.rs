@@ -4,6 +4,7 @@
 use std::ops::RangeInclusive;
 
 use ecad_model::{Board, CopperUse, LayerId, LayerKind, MM, NetId, Nm};
+use ecad_rules::usual_class;
 use ecad_sim::{
     Problem,
     impedance::{Arrangement, Found, Limits, Line, Stackup, find_width, find_width_and_gap},
@@ -50,11 +51,11 @@ pub fn fitting(stack: &Stackup, line: &Line, ohms: f64, gap: Option<Nm>, limits:
     }
 }
 
-/// What the rules of the board allow, and the clearance of a net's class.
+/// What the rules of the board allow, and the clearance of a net's class. Without one, KiCad's usual clearance counts.
 pub fn limits(board: &Board, clearance: Option<Nm>) -> Limits {
     let least = |all: [Option<Nm>; 2]| all.into_iter().flatten().filter(|v| *v > 0).max().unwrap_or(THINNEST);
     let width = least([board.limits.track_width, None]).min(WIDEST);
-    let gap = least([board.limits.clearance, clearance]).min(FURTHEST);
+    let gap = least([board.limits.clearance, clearance.or(usual_class().clearance)]).min(FURTHEST);
     Limits {
         width: width..=WIDEST,
         gap: gap..=FURTHEST,

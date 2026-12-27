@@ -3,7 +3,7 @@
 use std::sync::Arc;
 
 use ecad_edit::{Command, NetEdit};
-use ecad_model::{ClassSettings, NetClass, Nm};
+use ecad_model::{ClassSettings, NetClass, NetId, Nm};
 use ecad_sim::impedance::Arrangement;
 use serde_json::json;
 
@@ -162,6 +162,27 @@ pub(crate) fn run(change: &ClassChange, run: &Run) -> Result<Done, String> {
         edits.push(NetEdit::Move { nets, class });
         set.push(counted(change.nets.len(), "net"));
     }
-    let said = format!("Class {}: {}.", change.class, listed(set, 10));
+    let mut said = format!("Class {}: {}.", change.class, listed(set, 10));
+    if change.pair_ohms.is_some() || change.values.pair_gap.is_some() {
+        said += &without_mate(change, run);
+    }
     Ok(Done::new(edits.into_iter().map(Command::Nets), said))
+}
+
+/// Names the nets that no pair can be laid with, as KiCad and we know the halves of a pair by their names.
+fn without_mate(change: &ClassChange, run: &Run) -> String {
+    let nets = &run.world.board().nets;
+    let place = |name: &&Arc<str>| nets.iter().position(|net| net.name == **name);
+    let alone = change.nets.iter().filter(|name| {
+        let net = place(name).map(|at| NetId(at as u32));
+        net.is_none_or(|net| run.world.rules().pair(net).is_none())
+    });
+    let alone: Vec<String> = alone.map(|name| name.trim_start_matches('/').to_owned()).collect();
+    if alone.is_empty() {
+        return String::new();
+    }
+    let names = listed(alone, 4);
+    format!(
+        " Not half of a pair by name: {names}. The names of a pair are the same but for P and N, or + and −, at the end."
+    )
 }

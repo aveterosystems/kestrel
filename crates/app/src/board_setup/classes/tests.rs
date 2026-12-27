@@ -128,7 +128,7 @@ fn an_impedance_gives_the_widths_in_one_step(cx: &mut TestAppContext) {
     type_in(cx, "90 ohm");
     let after = pair(cx);
     assert!(
-        after != before && after.0.is_some() && after.1.is_some(),
+        after != before && after.0.is_some() && after.1 >= Some(200_000),
         "{after:?} {}",
         said(&view, cx)
     );
