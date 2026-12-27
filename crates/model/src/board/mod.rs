@@ -87,6 +87,8 @@ pub struct Board {
     pub cover: Cover,
     /// The place that files for making the board are measured from, if one was chosen.
     pub drill_origin: Option<Point>,
+    /// Where the grid starts, if that isn't the corner of the page.
+    pub grid_origin: Option<Point>,
     /// What the project says about nets. The two lists below follow from it.
     pub net_settings: Arc<NetSettings>,
     /// The classes of the project, then those made of several for nets that are in more than one.

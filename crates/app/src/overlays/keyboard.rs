@@ -5,7 +5,7 @@ use gpui::{Context, FontWeight, Keystroke, ScrollStrategy, TextRun, Window, px};
 use crate::{
     commands::menus::MENUS,
     layout::Rect,
-    overlays::{MenuLine, Overlay, OverlayContent},
+    overlays::{MenuLine, Overlay, OverlayContent, menu::Branch},
     workspace::Workspace,
 };
 
@@ -53,13 +53,31 @@ impl Workspace {
             "tab" => self.close_overlay(window, cx),
             "home" | "end" => {
                 if let Some(overlay) = &mut self.overlay {
-                    overlay.at_row = None;
+                    let beside = overlay.is_beside();
+                    let list = overlay.menu_lines(beside).unwrap_or_default();
+                    let row = match &*keystroke.key {
+                        "home" => usable(list).next(),
+                        _ => usable(list).last(),
+                    };
+                    if let Some(row) = row {
+                        overlay.go_to_row(beside, row);
+                    }
                 }
-                self.menu_step(if keystroke.key == "home" { 1 } else { -1 });
             }
             "enter" | "space" => {
-                if let Some(r) = self.overlay.as_ref().and_then(|o| o.at_row) {
-                    self.run_menu_line(r, window, cx);
+                if self.step_into_branch() {
+                    return true;
+                }
+                let Some(overlay) = &mut self.overlay else { return true };
+                let beside = overlay.is_beside();
+                if let Some(row) = *overlay.row_mut(beside) {
+                    self.run_menu_line(row, beside, window, cx);
+                }
+            }
+            "right" if self.step_into_branch() => {}
+            "left" if self.overlay.as_ref().is_some_and(Overlay::is_beside) => {
+                if let Some(overlay) = &mut self.overlay {
+                    overlay.branch = None;
                 }
             }
             "left" | "right" => {
@@ -77,7 +95,7 @@ impl Workspace {
             // A line numbered with this key runs at once, as the layers a via may go to do.
             key if key.chars().all(|c| c.is_ascii_digit()) && self.menu_line_with_key(key).is_some() => {
                 if let Some(r) = self.menu_line_with_key(key) {
-                    self.run_menu_line(r, window, cx);
+                    self.run_menu_line(r, false, window, cx);
                 }
             }
             letter if letter.chars().count() == 1 => self.menu_letter(letter),
@@ -121,43 +139,48 @@ impl Workspace {
         list.iter().position(|line| line.as_ref().is_some_and(is_it))
     }
 
-    fn menu_letter(&mut self, letter: &str) {
-        let Some(Overlay {
-            what: OverlayContent::Menu(list, _),
-            at_row,
-            ..
-        }) = &mut self.overlay
-        else {
-            return;
+    /// Goes to the first of the lines that the chosen one leads to. False when it leads to none.
+    fn step_into_branch(&mut self) -> bool {
+        let Some(overlay) = self.overlay.as_mut().filter(|o| !o.is_beside()) else {
+            return false;
         };
+        let Some(row) = overlay.at_row else { return false };
+        let before = overlay.branch.replace(Branch { row, at_row: None });
+        let first = overlay.menu_lines(true).and_then(|list| usable(list).next());
+        if first.is_none() {
+            overlay.branch = before;
+            return false;
+        }
+        overlay.branch = Some(Branch { row, at_row: first });
+        true
+    }
+
+    fn menu_letter(&mut self, letter: &str) {
+        let Some(overlay) = &mut self.overlay else { return };
+        let beside = overlay.is_beside();
+        let from = overlay.row_mut(beside).map_or(0, |row| row + 1);
         let letter = letter.to_lowercase();
-        let from = at_row.map_or(0, |r| r + 1);
+        let Some(list) = overlay.menu_lines(beside) else { return };
         let starts = |line: &MenuLine| line.act.is_some() && line.name.to_lowercase().starts_with(&letter);
-        let mut rows = (from..list.len()).chain(0..from);
+        let mut rows = (from..list.len()).chain(0..from.min(list.len()));
         if let Some(hit) = rows.find(|i| list[*i].as_ref().is_some_and(starts)) {
-            *at_row = Some(hit);
+            overlay.go_to_row(beside, hit);
         }
     }
 
     pub(super) fn menu_step(&mut self, by: isize) {
-        let Some(Overlay {
-            what: OverlayContent::Menu(list, _),
-            at_row,
-            ..
-        }) = &mut self.overlay
-        else {
-            return;
-        };
-        let usable: Vec<usize> = (0..list.len())
-            .filter(|i| list[*i].as_ref().is_some_and(|x| x.act.is_some()))
-            .collect();
+        let Some(overlay) = &mut self.overlay else { return };
+        let beside = overlay.is_beside();
+        let now = *overlay.row_mut(beside);
+        let Some(list) = overlay.menu_lines(beside) else { return };
+        let usable: Vec<usize> = usable(list).collect();
         let n = usable.len() as isize;
         if n == 0 {
             return;
         }
-        let k = at_row.and_then(|r| usable.iter().position(|u| *u == r));
+        let k = now.and_then(|r| usable.iter().position(|u| *u == r));
         let k = k.map_or(if by > 0 { 0 } else { n - 1 }, |k| (k as isize + by).rem_euclid(n));
-        *at_row = Some(usable[k as usize]);
+        overlay.go_to_row(beside, usable[k as usize]);
     }
 
     fn bar_menu_place(&self, menu: usize, window: &mut Window) -> Rect {
@@ -181,6 +204,25 @@ impl Workspace {
         let start = if cfg!(target_os = "macos") { 86. } else { 8. };
         let x = start + (0..menu).map(|i| wide(i, MENUS[i].0)).sum::<f32>();
         Rect::new(x, 9., wide(menu, MENUS[menu].0), 24.)
+    }
+}
+
+/// The lines that can be chosen now.
+fn usable(list: &[Option<MenuLine>]) -> impl Iterator<Item = usize> {
+    let can = |line: &Option<MenuLine>| line.as_ref().is_some_and(|line| line.act.is_some());
+    list.iter()
+        .enumerate()
+        .filter(move |(_, line)| can(line))
+        .map(|(row, _)| row)
+}
+
+impl Overlay {
+    /// The keyboard goes to a line. What another one had open beside it shuts.
+    fn go_to_row(&mut self, beside: bool, row: usize) {
+        if !beside {
+            self.branch = None;
+        }
+        *self.row_mut(beside) = Some(row);
     }
 }
 

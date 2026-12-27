@@ -98,7 +98,7 @@ impl BusRoute {
     /// The ways to a place where there is nothing. In front of the pads that it starts on it goes at least as far as
     /// the way out of them.
     fn tries(&mut self, pointer: Point) -> Vec<Try> {
-        let goal = self.on_grid(pointer);
+        let goal = self.options.grid.nearest(pointer);
         let is_starting = self.is_starting();
         let row = self.run.from.clone();
         let mut tries = Vec::new();
@@ -303,12 +303,6 @@ impl BusRoute {
         let way = super::lanes::way(start, end);
         let length = lead_length(start, way, self.run.from.side(self.run.hold), &self.run.lanes);
         length.map_or(f64::INFINITY, |length| length + 4.0)
-    }
-
-    fn on_grid(&self, at: Point) -> Point {
-        let grid = self.options.grid.max(1);
-        let near = |v: Nm| (v + grid / 2).div_euclid(grid) * grid;
-        Point::new(near(at.x), near(at.y))
     }
 
     fn clearance(&self) -> Nm {

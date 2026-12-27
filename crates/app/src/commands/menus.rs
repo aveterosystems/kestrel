@@ -120,6 +120,9 @@ pub(crate) const MENUS: [(&str, &[&str]); 10] = [
             "fit",
             "flip",
             "upsheet",
+            "",
+            "grid",
+            "gridsize",
             "units",
         ],
     ),
@@ -247,6 +250,11 @@ const PLACE_BOARD: &[&str] = &[
     "",
     "outline",
     "enclosure",
+    "",
+    "gridorigin",
+    "drillorigin",
+    "resetgrid",
+    "resetdrill",
 ];
 
 const PLACE_SCHEMATIC: &[&str] = &[

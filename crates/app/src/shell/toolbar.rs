@@ -1,45 +1,17 @@
 //! The head of the middle panel: the tools of the drawing in front, each always in its place, then a row with what to
 //! do next with the tool in hand and what can be chosen for it.
 
-use gpui::{
-    Context, Div, FontWeight, IntoElement, MouseButton, ParentElement, Role, Stateful, Styled, div, prelude::*, px,
-};
+use gpui::{Context, Div, IntoElement, MouseButton, ParentElement, Role, Stateful, Styled, div, prelude::*, px};
 
 use crate::{
-    commands::{COMMANDS, index},
-    drawings::shows::SELECTABLE,
-    footprint_editor::FOOTPRINT_TOOLS,
     layout::{Rect, Side},
-    overlays::{Page, Popover, customises},
-    symbol_editor::SYMBOL_TOOLS,
-    widgets::{follows, glide, icon, icon_button, icons, opens, place, plate, press, tip, wash},
+    overlays::{Page, customises},
+    widgets::{follows, icon_button, icons, place, tip},
     workspace::Workspace,
 };
 
-pub(crate) const BOARD_TOOLS: [&str; 8] = ["select", "route", "pair", "tune", "via", "zone", "part", "measure"];
-pub(crate) const SHEET_TOOLS: [&str; 8] = ["select", "wire", "bus", "label", "symbol", "power", "nc", "sheet"];
-
 /// How wide the toolbar has to be for the names of the tools with the choices of any tool beside them.
-const ROOM_FOR_NAMES: f32 = 1180.;
-/// How much more that is for several nets, which have a button of their own and as many choices as a track.
-const MORE_FOR_SEVERAL_NETS: f32 = 140.;
-
-/// The short name a tool goes by on the toolbar.
-pub(crate) fn tool_name(id: &str) -> &'static str {
-    match id {
-        "route" => "Route",
-        "pair" => "Route pair",
-        "multi" => "Route together",
-        "tune" => "Tune length",
-        "via" => "Via",
-        "part" | "symbol" => "Place part",
-        "port" => "Hierarchical label",
-        "note" => "Text",
-        "power" => "Power",
-        "nc" => "No-connect",
-        _ => index(id).map_or("", |i| COMMANDS[i].title),
-    }
-}
+const ROOM_FOR_NAMES: f32 = 1160.;
 
 /// What to do next with a tool.
 fn tool_note(id: &str) -> &'static str {
@@ -76,12 +48,7 @@ impl Workspace {
     pub(crate) fn toolbar(&mut self, rect: Rect, cx: &mut Context<Self>) -> impl IntoElement + use<> {
         let theme = self.theme.clone();
         let narrow = rect.w < 620.;
-        let more = if self.tool == "multi" {
-            MORE_FOR_SEVERAL_NETS
-        } else {
-            0.
-        };
-        let named = self.settings.layout.tool_names && rect.w >= ROOM_FOR_NAMES + more;
+        let named = self.settings.layout.tool_names && rect.w >= ROOM_FOR_NAMES;
         let tools = self.drawing_tools(narrow, named, cx);
         let note = match (&self.drafting.carried, &self.editing.carried) {
             (Some(carried), _) if !carried.held => carried.note(),
@@ -226,74 +193,6 @@ impl Workspace {
         Some(button)
     }
 
-    fn drawing_tools(&self, narrow: bool, named: bool, cx: &mut Context<Self>) -> Stateful<Div> {
-        let theme = &self.theme;
-        let set: &[&'static str] = match () {
-            _ if self.in_footprint() => &FOOTPRINT_TOOLS,
-            _ if self.in_symbol() => &SYMBOL_TOOLS,
-            _ if self.sheet_active() => &SHEET_TOOLS,
-            _ => &BOARD_TOOLS,
-        };
-        let hidden = &self.settings.layout.hidden_tools;
-        let mut list: Vec<_> = set
-            .iter()
-            .copied()
-            .filter(|id| *id == self.tool || !hidden.contains(*id))
-            .collect();
-        // One that is only in the menu stands with the others for as long as it is in hand.
-        if !BOARD_TOOLS
-            .iter()
-            .chain(&SHEET_TOOLS)
-            .chain(&FOOTPRINT_TOOLS)
-            .chain(&SYMBOL_TOOLS)
-            .any(|id| *id == self.tool)
-        {
-            list.push(self.tool);
-        }
-        let on = list.iter().position(|id| *id == self.tool);
-        glide("tools", on, plate(theme, theme.thumb, 6., true))
-            .children(list.into_iter().map(|id| self.tool_button(id, narrow, named, cx)))
-            .when(!self.sheet_active() && !self.in_library_editor(), |s| {
-                s.child(self.filter_button(narrow, cx))
-            })
-    }
-
-    fn filter_button(&self, narrow: bool, cx: &mut Context<Self>) -> impl IntoElement + use<> {
-        let theme = &self.theme;
-        let few = self.board_shows.filter.iter().any(|f| !f);
-        let picked: Vec<_> = SELECTABLE
-            .iter()
-            .zip(self.board_shows.filter)
-            .filter(|(_, on)| *on)
-            .map(|(n, _)| *n)
-            .collect();
-        let over = theme.ink;
-        let button = press("filter", "Selection filter", theme);
-        opens(button, cx, |this, at, window, cx| {
-            this.open_popover(Popover::Filter, Some(at), window, cx);
-        })
-        .h(px(26.))
-        .px(px(if narrow { 6. } else { 8. }))
-        .gap(px(7.))
-        .rounded(px(6.))
-        .text_color(if few { theme.gold_text } else { theme.ink2 })
-        .when(!few, |s| s.hover(move |s| s.text_color(over)))
-        .child(wash(theme.raised, 6.))
-        .child(icon(icons::FILTER))
-        .when(few && !narrow, |s| {
-            s.child(div().relative().child(if picked.is_empty() {
-                "Nothing".to_owned()
-            } else {
-                picked.join(", ")
-            }))
-        })
-        .tooltip(tip(
-            theme,
-            "Choose which items can be selected",
-            self.keys.text("filter"),
-        ))
-    }
-
     /// Checks the drawing that is worked on.
     fn checks_button(&self, cx: &mut Context<Self>) -> impl IntoElement + use<> {
         let (id, name) = match self.sheet_active() {
@@ -307,42 +206,5 @@ impl Workspace {
             .when(!self.is_available(id), |s| s.opacity(0.45))
             .tooltip(tip(&self.theme, name, self.keys.text(id)))
             .on_click(cx.listener(move |this, _, window, cx| this.run(id, window, cx)))
-    }
-
-    fn tool_button(&self, id: &'static str, narrow: bool, named: bool, cx: &mut Context<Self>) -> Stateful<Div> {
-        let theme = &self.theme;
-        let on = self.tool == id;
-        let name = tool_name(id);
-        let ready = self.is_available(id);
-        let over = theme.ink;
-        press(id, name, theme)
-            .debug_selector(move || format!("tool {id}"))
-            .aria_toggled(if on { gpui::Toggled::True } else { gpui::Toggled::False })
-            .when(!ready, |s| s.aria_description("Not available"))
-            .h(px(26.))
-            .px(px(if narrow { 6. } else { 8. }))
-            .gap(px(7.))
-            .rounded(px(6.))
-            .text_color(if on { theme.ink } else { theme.ink2 })
-            .when(!ready, |s| s.opacity(0.45))
-            .hover(move |s| s.text_color(over))
-            .when(!on, |s| s.child(wash(theme.raised, 6.)))
-            .child(icon(icons::tool(id)))
-            // Names only for all tools at once, so no tool moves when another is taken up.
-            .when(named, |s| {
-                s.child(
-                    div()
-                        .relative()
-                        .when(on, |s| s.font_weight(FontWeight::MEDIUM))
-                        .child(name),
-                )
-            })
-            .tooltip(tip(theme, self.about_command(id, name), self.keys.text(id)))
-            .map(|button| match id {
-                "power" => opens(button, cx, |this, at, window, cx| {
-                    this.open_power_menu(Some(at), window, cx)
-                }),
-                _ => button.on_click(cx.listener(move |this, _, window, cx| this.run(id, window, cx))),
-            })
     }
 }

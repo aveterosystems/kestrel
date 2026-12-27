@@ -249,7 +249,7 @@ fn the_foot_shows_and_changes_the_symbols_grid(cx: &mut TestAppContext) {
         assert_eq!(this.symbol_grid(), None);
         this.run("newsym", window, cx);
         assert_eq!(this.symbol_grid(), Some(1_270_000));
-        let lines = this.grid_lines();
+        let lines = this.grid_lines(crate::layout::Rect::default());
         assert_eq!(lines.len(), 4);
         this.set_symbol_grid(2_540_000, cx);
         assert_eq!(<SymbolEditor as PartEditor>::grid(this), 2_540_000);

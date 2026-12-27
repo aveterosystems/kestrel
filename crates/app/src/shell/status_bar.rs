@@ -1,20 +1,19 @@
 //! The line at the foot of the window: how the design stands, where the pointer is, the grid and the zoom.
 
-use ecad_model::Nm;
+use ecad_model::Point;
 use gpui::{
     App, Context, Div, Hsla, IntoElement, MouseButton, ParentElement, Stateful, Styled, Window, div, prelude::*, px,
 };
 
 use crate::{
     checks::Set,
-    drawings::{DrawingId, schematic, shows::GRIDS},
+    drawings::{DrawingId, schematic},
     layout::{Panel, Part},
-    overlays::{MenuLine, OverlayContent, Page, customises},
+    overlays::{Page, customises},
     refilling::Wanted,
     settings::Unit,
-    symbol_editor::SYMBOL_GRIDS,
     theme::Theme,
-    widgets::{chooser, opens, press, tip, wash},
+    widgets::{press, tip, wash},
     workspace::Workspace,
 };
 
@@ -174,9 +173,11 @@ impl Workspace {
     /// Where the pointer is, and how far that is from the last click.
     fn pointer_place(&self, drawing: DrawingId) -> Option<Div> {
         let (theme, unit) = (&self.theme, self.unit());
-        let pair = |p: ecad_model::Point| format!("{}, {}", unit.show(p.x as f64, 2), unit.show(p.y as f64, 2));
+        let is_board = drawing != DrawingId::Sheet && !self.in_library_editor();
+        let from = if is_board { self.measured_from() } else { Point::ZERO };
+        let pair = |p: Point| format!("{}, {}", unit.show(p.x as f64, 2), unit.show(p.y as f64, 2));
         self.pointer.spot.filter(|_| self.has_figures(drawing)).map(|(_, p)| {
-            div().flex().gap(px(10.)).mr(px(14.)).child(pair(p)).children(
+            div().flex().gap(px(10.)).mr(px(14.)).child(pair(p - from)).children(
                 self.pointer
                     .last_click
                     .filter(|_| !self.in_library_editor())
@@ -184,41 +185,6 @@ impl Workspace {
                     .map(|(_, m)| div().text_color(theme.ink3).child(format!("Δ {}", pair(p - m)))),
             )
         })
-    }
-
-    fn grid_chooser(&self, cx: &mut Context<Self>) -> impl IntoElement + use<> {
-        let unit = self.unit();
-        let shown = match self.symbol_grid() {
-            Some(grid) => unit.show(grid as f64, 3),
-            None => unit.show(f64::from(self.board_shows.grid) * 1e6, 3),
-        };
-        opens(
-            chooser("grid", "Grid", shown, &self.theme).h(px(24.)),
-            cx,
-            move |this, at, window, cx| {
-                this.open_overlay(OverlayContent::Menu(this.grid_lines(), None), at, window, cx);
-            },
-        )
-    }
-
-    /// A line of a menu for each grid.
-    pub(crate) fn grid_lines(&self) -> Vec<Option<MenuLine>> {
-        let unit = self.unit();
-        if let Some(now) = self.symbol_grid() {
-            let line = |&grid: &Nm| {
-                let line = MenuLine::new(unit.show(grid as f64, 3), move |this, _, cx| {
-                    this.set_symbol_grid(grid, cx)
-                });
-                Some(line.on(grid == now))
-            };
-            return SYMBOL_GRIDS.iter().map(line).collect();
-        }
-        let line = |&grid: &f32| {
-            let shown = unit.show(f64::from(grid) * 1e6, 3);
-            let line = MenuLine::new(shown, move |this, _, cx| this.set_board_grid(grid, cx));
-            Some(line.on(grid == self.board_shows.grid))
-        };
-        GRIDS.iter().map(line).collect()
     }
 
     /// Shows the table of findings, or puts it away.

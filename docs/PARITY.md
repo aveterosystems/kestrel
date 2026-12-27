@@ -13,7 +13,7 @@ Kestrel was checked against its code on 2026-12-26. "Yes" and "Partly" count onl
 | Collapse or hide panels | F4 hides floating panels | Toggled from View, Panels | Yes. Fold, hide, hide a side; F4 hides both sides | – |
 | See-through floating panels | While editing, or as the cursor nears | Unconfirmed | No | All of it |
 | Saved layouts | Save, load, reset; stored as a file | Unconfirmed | Yes. Five built in, your own by name, one per view if you like | Layouts as a file |
-| Edit toolbars | Add, remove, copy, create, restore | Edited in Preferences (v10) | Partly. Choose the tools, show their names | New toolbars, order of the tools |
+| Edit toolbars | Add, remove, copy, create, restore | Edited in Preferences (v10) | Partly. Choose the buttons, show their names. Like tools share a button | New toolbars, order of the tools |
 | Edit menus | Yes, with custom commands | Unconfirmed | No | Own menus and commands |
 | Remap shortcuts | Primary and alternative key per command | Hotkey editor, import from file | Yes. Any command, over Altium, OrCAD or KiCad keys | Import from a file |
 | Command search | Unconfirmed | Unconfirmed | Yes. Commands, parts, nets and sheets | – |
@@ -128,7 +128,7 @@ Kestrel was checked against its code on 2026-12-26. "Yes" and "Partly" count onl
 | Place part names clear of pads and each other | Partly. A chosen position at each part, not checked for what is there | With plugins | Yes. For chosen parts or all, clear of pads, holes, the board edge, other silkscreen and each other | – |
 | List of what the circuit needs of the placement, met or not | Unconfirmed | Unconfirmed | Yes. Found in the schematic, or from a datasheet or the user, each with its source. Any can be marked as not needed | Adding by hand anything but a part close to a pin |
 | Arrays and paste array | Yes | Grid and circular | Yes. Grid or circle, with new numbers | – |
-| Grids and polar grids | Several, by area | Per object type; local grids v11 | Partly. One grid with six fixed sizes | Own sizes, polar grids, grids by area, grid origin |
+| Grids and polar grids | Several, by area | Per object type; local grids v11 | Partly. One grid of any size, from an origin, remembered between runs | Polar grids, grids by area or object type |
 | Snap to objects, guides | Yes | Pads, tracks, shapes | Partly. Tracks snap to pads and tracks; moved parts go by the grid | Snapping of moved parts and drawings; guides |
 | Edit many at once | Properties, list panel | Properties, bulk tools | Yes. Position, width, layer, vias, areas, text, values, net rules | Editing in a list |
 | Groups | Unions | Yes | Yes. On the board | – |
@@ -243,7 +243,7 @@ Found missing while checking the list above. The Altium and KiCad columns here a
 | Drag a track arc, round the corners of tracks | Yes | Yes | Yes. Dragging an arc changes its radius, which can be typed as well; the corners between selected tracks or of a net are rounded at once | – |
 | Dimensions on the board | Yes | Yes | Yes. Across or down, straight between two points, radius, leader and centre mark. Text, unit, decimals, arrows and layer can be changed, and the ends and the crossbar dragged. Saved as KiCad's own | Following the objects they were placed on, as Altium's can; the defaults in KiCad's board setup |
 | Swap the places of two parts | Yes | Yes | No | All of it |
-| Set the grid and drill origins | Yes | Yes | No. A drill origin in the file is used for export | Both |
+| Set the grid and drill origins | Yes | Yes | Yes. By a click or typed, with coordinates from the page, the grid or the drill origin | – |
 | Remove unused pads, merge or subtract areas | Yes | Yes | No | Both |
 | Zoom to a box or to the selection | Yes | Yes | No. Fit and centre only | Both |
 | Set how serious each check is | Yes | Yes | Yes. In Board setup, for the board and the schematic | – |

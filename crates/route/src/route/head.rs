@@ -52,14 +52,8 @@ impl Route {
             },
         );
         let on = on.filter(|spot| spot.at != start && !self.is_own_start(spot));
-        let wanted = on.map_or_else(|| self.on_grid(pointer), |spot| spot.at);
+        let wanted = on.map_or_else(|| self.options.grid.nearest(pointer), |spot| spot.at);
         self.head_onto(wanted, on, most_work)
-    }
-
-    fn on_grid(&self, at: Point) -> Point {
-        let grid = self.options.grid.max(1);
-        let near = |v: i64| (v + grid / 2).div_euclid(grid) * grid;
-        Point::new(near(at.x), near(at.y))
     }
 
     /// The head to a place, which is on `on` if that is something.

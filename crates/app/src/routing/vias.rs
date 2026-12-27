@@ -8,7 +8,7 @@ use ecad_rules::ItemId;
 use gpui::{App, Context};
 
 use super::{picture::picture, ready::Wish};
-use crate::{editing::places::snapped, workspace::Workspace};
+use crate::workspace::Workspace;
 
 impl Workspace {
     /// Shows where the next click would put a via.
@@ -61,6 +61,6 @@ impl Workspace {
             Err(NoVia::NoNet) => options.net = self.selected_net(),
             _ => {}
         }
-        place_via(world, snapped(at, grid), &options).or(found)
+        place_via(world, grid.nearest(at), &options).or(found)
     }
 }

@@ -1,7 +1,7 @@
 //! A track on its way: it follows the pointer, and clicks fix it.
 
 use ecad_edit::Outcome;
-use ecad_model::{LayerId, Nm, Point, mm};
+use ecad_model::{Grid, LayerId, Nm, Point};
 use ecad_route::{Clash, ClashKind, Fixed, Laid, Preview, Route};
 use gpui::{App, Context};
 
@@ -39,9 +39,9 @@ impl Track {
 
 impl Workspace {
     /// How near to a thing the pointer has to be to mean it, and the grid for where there is nothing.
-    pub(super) fn aim(&self, cx: &App) -> (Nm, Nm) {
+    pub(super) fn aim(&self, cx: &App) -> (Nm, Grid) {
         let near = self.board_canvas.read(cx).drawer().near();
-        (near as Nm, mm(f64::from(self.board_shows.grid)))
+        (near as Nm, self.grid())
     }
 
     /// Takes whatever is being laid or dragged to the pointer.

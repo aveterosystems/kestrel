@@ -51,7 +51,7 @@ impl PairRoute {
     /// both tracks cannot be laid along it.
     fn head_held(&mut self, pointer: Point, pads: Option<[Point; 2]>, holds: [f64; 2]) -> Result<Head, Path> {
         let start = self.run.middle.end().unwrap_or(pointer);
-        let goal = pads.map_or_else(|| self.on_grid(pointer), middle_of);
+        let goal = pads.map_or_else(|| self.options.grid.nearest(pointer), middle_of);
         let is_starting = self.run.middle.points().len() == 1;
         if is_starting && start.distance(goal) < (self.width + self.gap) as f64 {
             return Err(Path::at(start));
@@ -271,12 +271,6 @@ impl PairRoute {
             true => [spot.at, other.at],
             false => [other.at, spot.at],
         })
-    }
-
-    pub(super) fn on_grid(&self, at: Point) -> Point {
-        let grid = self.options.grid.max(1);
-        let near = |v: i64| (v + grid / 2).div_euclid(grid) * grid;
-        Point::new(near(at.x), near(at.y))
     }
 
     /// What a track of the pair asks others to keep.

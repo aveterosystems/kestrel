@@ -6,7 +6,7 @@
 //! `places` puts many parts where they were found a place and `names` their names, `repeat` lays parts out as others are, `update` brings parts and nets up to date, `copy` duplicates and pastes, and `foreign` makes what comes from
 //! another board fit. `reshape` gives areas and drawings other corners, and `stack` changes what the board itself is
 //! made of, `nets` the net classes and the colours of nets, `limits` the limits of the board and those of board makers, `check_settings` which findings are accepted and how bad each kind is, `signal_checks` what the checks of return paths and crosstalk ask for, `test_point_checks` what those of test
-//! points ask for, and `drilling` the back drills of holes and which pads are test points. `teardrops` changes
+//! points ask for, and `drilling` the back drills of holes and which pads are test points. `origin` says where the grid and the files for making the board start. `teardrops` changes
 //! teardrops and what pads and vias ask of them.
 
 mod add;
@@ -27,6 +27,7 @@ mod lettering;
 mod limits;
 mod names;
 mod nets;
+mod origin;
 mod places;
 mod references;
 mod repeat;
@@ -69,6 +70,7 @@ pub use limits::{MAKER_LIMITS, MAKER_LIMITS_READ, MakerLimits};
 pub use names::{NamePlace, name_of_part};
 pub(crate) use nets::has_same_classes;
 pub use nets::{NetEdit, class_fits};
+pub use origin::Origin;
 pub use places::PartPlace;
 pub use setting::Setting;
 pub use signal_checks::fits as signal_checks_fit;
@@ -211,6 +213,8 @@ pub enum Command {
         remove: Vec<Item>,
         add: Vec<New>,
     },
+    /// Where something is measured from. `None` for the corner of the page.
+    Origin(Origin, Option<Point>),
     /// Other design variants, or other ways for parts to differ in them.
     Variants(Variants),
     /// What pads and vias ask of their teardrops, and the teardrops that go and come with that. Only teardrops can
@@ -386,6 +390,7 @@ impl Command {
                 draft.board.net_routing = to.net_routing.clone();
             }
             Self::Reshape { change, remove, add } => locked = reshape::reshape(&mut draft, change, remove, add)?,
+            Self::Origin(of, at) => of.set(&mut draft.board, *at)?,
             Self::Variants(to) => draft.board.variants = to.clone(),
             Self::Teardrops { set, remove, add, .. } => teardrops::change(&mut draft, set, remove, add)?,
         }
@@ -434,6 +439,7 @@ impl Command {
             Self::LayoutNeeds(_) => "Change layout needs",
             Self::NetRules(_) => "Change net settings",
             Self::Reshape { .. } => "Change shape",
+            Self::Origin(of, at) => of.step_name(at.is_some()),
             Self::Variants(_) => "Change variants",
             Self::Teardrops { adding, .. } => teardrops::name(*adding),
         }

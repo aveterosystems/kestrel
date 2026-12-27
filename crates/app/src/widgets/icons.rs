@@ -66,10 +66,30 @@ pub(crate) fn tool(id: &str) -> &'static str {
         "global" => r#"<path d="M2 8l3-3h9v6H5z"/>"#,
         "port" => r#"<path d="M2.5 5h8L14 8l-3.5 3h-8zM5 8h4"/>"#,
         "entry" => r#"<path d="M3 13.5 12 4.5M2 2.5v11M12 4.5h2.5"/>"#,
-        "note" => r#"<path d="M4 4h8M8 4v8.5M6.5 12.5h3"/>"#,
+        "note" | "text" => r#"<path d="M4 4h8M8 4v8.5M6.5 12.5h3"/>"#,
         "symbol" => r#"<path d="M4.5 3.5h7v9h-7zM2 6h2.5M2 10h2.5M11.5 8H14"/>"#,
         "power" => r#"<path d="M8 13V5M4.5 6.5 8 3l3.5 3.5"/>"#,
         "nc" => r#"<path d="m4 4 8 8M12 4l-8 8"/>"#,
+        "drag" => {
+            r#"<path d="M8 2v12M2 8h12M6.3 3.7 8 2l1.7 1.7M6.3 12.3 8 14l1.7-1.7M3.7 6.3 2 8l1.7 1.7M12.3 6.3 14 8l-1.7 1.7"/>"#
+        }
+        "fanout" => r#"<path d="M6 6h4v4H6zM6 6 2.5 2.5M10 6l3.5-3.5M6 10l-3.5 3.5M10 10l3.5 3.5"/>"#,
+        "auto" => r#"<path d="M9 2 4 9h3.5L7 14l5-7H8.5z"/>"#,
+        "rulearea" => r#"<path d="M3 3h10v10H3zM5.5 8.2l1.8 1.8 3.4-3.8"/>"#,
+        "keepout" => r#"<path d="M8 2.5a5.5 5.5 0 1 0 0 11 5.5 5.5 0 0 0 0-11M4.2 4.2l7.6 7.6"/>"#,
+        "stitch" => r#"<path d="M4 4h.1M8 4h.1M12 4h.1M4 8h.1M8 8h.1M12 8h.1M4 12h.1M8 12h.1M12 12h.1"/>"#,
+        "shield" => r#"<path d="M2 8h12M4 4.5h.1M8 4.5h.1M12 4.5h.1M4 11.5h.1M8 11.5h.1M12 11.5h.1"/>"#,
+        "shape" => r#"<path d="M2.5 9.5h6v4h-6zM11 2.5a3 3 0 1 0 0 6 3 3 0 0 0 0-6"/>"#,
+        "outline" => r#"<path d="M3 5.5 5.5 3h5L13 5.5v5L10.5 13h-5L3 10.5z"/>"#,
+        "hole" => r#"<path d="M8 2.5a5.5 5.5 0 1 0 0 11 5.5 5.5 0 0 0 0-11M8 6v4M6 8h4"/>"#,
+        "gridorigin" | "drillorigin" => r#"<path d="M8 4.5a3.5 3.5 0 1 0 0 7 3.5 3.5 0 0 0 0-7M8 1.5v13M1.5 8h13"/>"#,
+        "similar" => r#"<path d="M2.5 2.5h5v5h-5zM8.5 8.5h5v5h-5z"/>"#,
+        "copper" => r#"<path d="M2.5 8a2 2 0 1 0 4 0 2 2 0 0 0-4 0M6.5 8h7"/>"#,
+        "wholenet" => {
+            r#"<path d="M3.5 5a1.5 1.5 0 1 0 0-3 1.5 1.5 0 0 0 0 3M12.5 6a1.5 1.5 0 1 0 0-3 1.5 1.5 0 0 0 0 3M8 14a1.5 1.5 0 1 0 0-3 1.5 1.5 0 0 0 0 3M3.5 5v3h9V6M8 8v3"/>"#
+        }
+        "onlayer" => r#"<path d="M8 3 14 6 8 9 2 6zM2 9.5 8 12.5 14 9.5"/>"#,
+        "all" => r#"<path d="M2.5 5V2.5H5M11 2.5h2.5V5M13.5 11v2.5H11M5 13.5H2.5V11M5.5 5.5h5v5h-5z"/>"#,
         "sym-pin" => r#"<path d="M2 8h7M9 3.5v9M11.5 3.5h2v9h-2"/>"#,
         "fp-pad" => r#"<path d="M3.5 5h4v6h-4zM9.5 5h3v6h-3z"/>"#,
         "fp-line" | "sym-line" => r#"<path d="M3 13 13 3"/>"#,

@@ -3,13 +3,14 @@
 //! Nothing here knows about files, windows or solvers. A [`Board`] or [`Schematic`] clones in
 //! constant time, so background work takes a clone and the editor carries on.
 //!
-//! `geometry` holds points, boxes and arcs. `board` and `schematic` hold the two halves of a design,
+//! `geometry` holds points, boxes and arcs, `grid` what things are placed on. `board` and `schematic` hold the two halves of a design,
 //! `symbol_place` how a symbol lies on its sheet, `pin_functions` what its pins do, `settings` and `erc_settings` what a project asks of
 //! each, `libraries` what a schematic can take its parts from, and `variant` the ways one design is built.
 
 mod board;
 mod erc_settings;
 mod geometry;
+mod grid;
 mod libraries;
 mod pin_functions;
 mod schematic;
@@ -20,6 +21,7 @@ mod variant;
 pub use board::*;
 pub use erc_settings::*;
 pub use geometry::*;
+pub use grid::*;
 pub use libraries::*;
 pub use schematic::*;
 pub use settings::*;

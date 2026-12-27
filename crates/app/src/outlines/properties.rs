@@ -52,6 +52,11 @@ impl Workspace {
             "text" => ("New text", format!("On {drawn_on}")),
             "dim" => ("New dimension", format!("On {drawn_on}")),
             "hole" => ("New mounting hole", self.settings.outlines.hole_size()),
+            "gridorigin" => ("Grid origin", "Where the grid starts".into()),
+            "drillorigin" => (
+                "Drill origin",
+                "Where drill and position files are measured from".into(),
+            ),
             _ => ("Board outline", "On Edge.Cuts".into()),
         };
         let mut out = vec![self.heading(title, about, vec![])];
@@ -123,7 +128,7 @@ impl Workspace {
         };
         let lines = self.tool == "shape" && self.draws_lines();
         let shown: &[usize] = match self.tool {
-            "text" => &[],
+            "text" | "gridorigin" | "drillorigin" => &[],
             "hole" => &[1],
             _ if self.draws_box() => &[1, 4],
             _ => &[0, 1, 2, 3, 4],

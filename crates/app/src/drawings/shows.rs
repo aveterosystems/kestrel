@@ -46,7 +46,6 @@ pub(crate) const PRINTED_LAYERS: [(&str, &str); 5] = [
 
 pub(crate) const SELECTABLE: [&str; 5] = ["Parts", "Pads", "Tracks", "Vias", "Copper areas"];
 pub(crate) const STRENGTHS: [&str; 5] = ["Tracks", "Pads", "Vias", "Areas", "Dimmed"];
-pub(crate) const GRIDS: [f32; 6] = [0.025, 0.05, 0.1, 0.25, 0.5, 1.27];
 
 /// What the drawings are asked to show. The canvas reads this and nothing else of ours.
 #[derive(Clone, Debug)]
@@ -60,7 +59,6 @@ pub(crate) struct BoardShows {
     pub strength: [f32; 5],
     pub filter: [bool; 5],
     pub flipped: bool,
-    pub grid: f32,
 }
 
 impl BoardShows {
@@ -78,14 +76,12 @@ impl BoardShows {
             strength: [1., 1., 1., 1., 0.26],
             filter: [true; 5],
             flipped: false,
-            grid: 0.1,
         }
     }
 
     /// The same, as the user has it from the start.
     pub(crate) fn opened(design: &Design, settings: &Settings) -> Self {
         let mut shows = Self::new(design);
-        shows.grid = settings.board_grid;
         shows.others = settings.other_layers;
         shows.strength[4] = settings.dimmed;
         shows
@@ -164,14 +160,6 @@ impl Workspace {
             design.facts.role[l].to_lowercase()
         );
         self.flash(note, cx);
-    }
-
-    /// Snaps to another grid, on this board and on those after it.
-    pub(crate) fn set_board_grid(&mut self, grid: f32, cx: &mut Context<Self>) {
-        self.board_shows.grid = grid;
-        self.settings.board_grid = grid;
-        self.save_settings_soon(cx);
-        cx.notify();
     }
 
     /// Works on another layer. A track that is on its way goes there with the next click.

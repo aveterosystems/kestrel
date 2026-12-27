@@ -24,6 +24,7 @@
 //! - `proposing`: changes of the assistant, looked at, accepted and rejected
 //! - `test_points`: placing test points
 //! - `track_shapes`: breaking tracks, rounding corners and the radius of arcs
+//! - `menus`: what a right click offers
 //! - `naming`: names of parts placed on the silkscreen
 //! - `copper_jobs`: teardrops, stitching, shielding and tidying
 
@@ -39,9 +40,11 @@ mod keeping;
 mod laying;
 mod laying_sizes;
 mod marking;
+mod menus;
 mod moving;
 mod naming;
 mod net_settings;
+mod origins;
 mod outlining;
 mod pairs_and_tuning;
 mod placing;
@@ -195,7 +198,7 @@ fn window<'a>(file: &Copy, cx: &'a mut TestAppContext) -> Window<'a> {
         this.file = Some(file.path());
         this.editing.recovery = Recovery::new(Some(file.recovery()));
         this.board_shows.filter = [true; 5];
-        this.board_shows.grid = 1.;
+        this.set_grid_for_test(ecad_model::MM);
         // Not by its command, as the drawings would still be sliding when they are clicked.
         this.view = View::Board;
         cx.notify();

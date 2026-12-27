@@ -170,7 +170,7 @@ fn the_altium_set_is_what_altium_lists() {
         Shift+F12 panel-tables, Ctrl+Shift+F3 nextfound, Ctrl+Shift+F4 prevfound";
     let on_boards = "2 d2, 3 d3, Shift+S others, Ctrl+F flip, L viewopts, Ctrl+D viewopts, O_D viewopts, ] dimless, \
         [ dimmore, Shift+C none, X_A none, S_Y onlayer, Ctrl+A all, Ctrl+H copper, F12 filter, + down, - up, \
-        * down, G grid, Ctrl+G grid, Ctrl+Shift+G grid, Ctrl+W route, P_T route, Ctrl+M measure, M_M move, D_R rules, \
+        * down, G grid, Ctrl+G grid, Ctrl+Shift+G gridsize, E_O_S gridorigin, E_O_R resetgrid, Ctrl+W route, P_T route, Ctrl+M measure, M_M move, D_R rules, \
         T_D_R drc, T_G_A refill";
     let on_sheets = "Ctrl+W wire, P_W wire, P_P symbol, Ctrl+F findsch, Ctrl+H replace, F3 findnext, Shift+F3 findprev";
     let in_3d = "0 see-top, 9 see-turned, 8 see-iso, Ctrl+1 see-bottom, Shift+Z bodies";

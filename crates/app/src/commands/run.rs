@@ -235,9 +235,12 @@ impl Workspace {
             "grid" => {
                 let at = self.pointer.position;
                 let at = Rect::new(at.x.into(), at.y.into(), 0., 0.);
-                let list = OverlayContent::Menu(self.grid_lines(), None);
+                let list = OverlayContent::Menu(self.grid_lines(at), None);
                 self.open_overlay(list, at, window, cx);
             }
+            "gridsize" => self.open_popover(Popover::Grid, None, window, cx),
+            "gridfiner" | "gridcoarser" => self.step_grid(id == "gridcoarser", cx),
+            "resetgrid" | "resetdrill" => self.reset_origin(id, cx),
             "variants" => {
                 let at = self.pointer.position;
                 let at = Rect::new(at.x.into(), at.y.into(), 0., 0.);

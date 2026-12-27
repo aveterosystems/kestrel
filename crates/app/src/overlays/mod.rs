@@ -3,7 +3,8 @@
 //!
 //! - `view`: drawing the one that is open, where it belongs; `window`: the frame of the small windows
 //! - `keyboard`: the keys that work in it
-//! - `menu`: a menu, from the menu bar or anywhere else; `context_menus`: what a right click offers
+//! - `menu`: a menu, from the menu bar or anywhere else; `menu_view`: drawing it
+//! - `context_menus`: what a right click offers
 //! - `palette`: searching commands, parts, nets and sheets; `fuzzy`: how well a name matches
 //! - `popovers`: the small windows that open under a button
 //! - `about`: what this program is
@@ -19,6 +20,7 @@ mod context_menus;
 mod fuzzy;
 mod keyboard;
 mod menu;
+mod menu_view;
 mod palette;
 mod popovers;
 mod view;
@@ -73,10 +75,14 @@ pub(crate) struct Overlay {
     back: Option<FocusHandle>,
     focus: FocusHandle,
     at_row: Option<usize>,
+    /// The line of a menu whose own lines are open beside it, on which side they are, and where the pointer was last.
+    branch: Option<menu::Branch>,
+    opens_left: bool,
+    pointer: gpui::Point<gpui::Pixels>,
     found: Vec<Found>,
     scroll: UniformListScrollHandle,
     /// The window a menu or the picker of a colour was opened from, which is there again once that shuts. The same goes for a page of a datasheet.
-    under: Option<Box<Overlay>>,
+    pub(crate) under: Option<Box<Overlay>>,
 }
 
 impl Workspace {
@@ -94,7 +100,7 @@ impl Workspace {
                 OverlayContent::Setup
                     | OverlayContent::Settings
                     | OverlayContent::Making
-                    | OverlayContent::Popover(Popover::Dxf | Popover::LayerColours)
+                    | OverlayContent::Popover(Popover::Dxf | Popover::Grid | Popover::LayerColours)
             );
             (menu || is_colour) && o.closing.is_none() && keeps
         };
@@ -124,6 +130,9 @@ impl Workspace {
             back,
             focus,
             at_row: None,
+            branch: None,
+            opens_left: false,
+            pointer: gpui::Point::default(),
             found: vec![],
             scroll: UniformListScrollHandle::new(),
             under,

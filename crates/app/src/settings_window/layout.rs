@@ -4,10 +4,10 @@ use gpui::{Context, Window};
 
 use super::{Group, Row, rows::Of};
 use crate::{
+    commands::groups::{BOARD_TOOLS, SHEET_TOOLS},
     layout::Part,
     overlays::FOOT,
     panels::tables::TABS,
-    shell::toolbar::{BOARD_TOOLS, SHEET_TOOLS},
     workspace::Workspace,
 };
 
@@ -31,8 +31,8 @@ impl Workspace {
             Group::new("Layout", layouts.collect()),
             Group::new("Arrangement", self.arrangement_settings(cx)),
             Group::new("Panels", named(self.panel_ticks(cx))),
-            Group::new("Board tools", named(self.tool_ticks(&BOARD_TOOLS, cx))),
-            Group::new("Schematic tools", named(self.tool_ticks(&SHEET_TOOLS, cx))),
+            Group::new("Board tools", named(self.tool_ticks(BOARD_TOOLS, cx))),
+            Group::new("Schematic tools", named(self.tool_ticks(SHEET_TOOLS, cx))),
             Group::new("Tables", of_part(Part::Tables, &tabs, cx)),
             Group::new("Foot of the window", of_part(Part::Foot, &FOOT, cx)),
         ]

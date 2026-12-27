@@ -1,10 +1,11 @@
 //! Units, grids, updates, and where the settings are.
 
+use ecad_model::Nm;
 use gpui::{Context, ParentElement, Styled, div, prelude::*, px};
 
 use super::{Group, Row, rows::Of};
 use crate::{
-    drawings::shows::GRIDS,
+    grids::{MeasuredFrom, step_in_words},
     settings::{Settings, Unit, home::from_home},
     symbol_editor::SYMBOL_GRIDS,
     widgets::button,
@@ -17,9 +18,9 @@ impl Workspace {
     pub(super) fn general_settings(&self, cx: &mut Context<Self>) -> Vec<Group> {
         let (settings, usual) = (&self.settings, Settings::default());
         let unit = settings.unit;
-        let grid = |nm: f64| format!("{} {}", unit.show(nm, 3), unit.name());
-        let of_board = GRIDS.map(|mm| (mm, grid(f64::from(mm) * 1e6)));
-        let of_symbols = SYMBOL_GRIDS.map(|nm| (nm, grid(nm as f64)));
+        let grid = |nm: Nm| (nm, format!("{} {}", step_in_words(nm as f64, unit), unit.name()));
+        let of_board = settings.grids.all(unit).into_iter().map(grid).collect();
+        let of_symbols = SYMBOL_GRIDS.map(grid);
         let units = vec![
             self.seg_row(
                 ("unit", "Units"),
@@ -37,14 +38,28 @@ impl Workspace {
             .found_by("millimetres inches"),
             self.list_row(
                 ("boardGrid", "Board grid"),
-                of_board.into(),
+                of_board,
                 Of {
-                    now: settings.board_grid,
-                    usual: usual.board_grid,
-                    set: Self::set_board_grid,
+                    now: settings.grids.step(),
+                    usual: usual.grids.step(),
+                    set: Self::choose_grid,
                 },
                 cx,
             ),
+            self.list_row(
+                ("measuredFrom", "Coordinates from"),
+                MeasuredFrom::ALL.map(|from| (from, from.title().to_owned())).into(),
+                Of {
+                    now: settings.grids.measured_from,
+                    usual: usual.grids.measured_from,
+                    set: |this, from, cx| {
+                        this.settings.grids.measured_from = from;
+                        this.keep_setting(cx);
+                    },
+                },
+                cx,
+            )
+            .found_by("origin page corner drill"),
             self.list_row(
                 ("symbolGrid", "Symbol grid"),
                 of_symbols.into(),

@@ -106,8 +106,13 @@ impl Workspace {
         self.use_made(made);
         if let Some(whole) = whole {
             before = Some(self.design.clone());
+            let begins = self.design.scene.outline.is_empty();
             self.begin_board(cx);
             self.go_to_whole(&whole.design, &whole.names, STEP, cx);
+            if begins {
+                let outline = self.design.scene.outline;
+                self.update_board(cx, |b| b.eye.show(outline));
+            }
             let change = differs(history.board(), &self.design.board);
             marks = on_board(history.board(), &self.design.board, &change);
         } else if !commands.is_empty() {

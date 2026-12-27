@@ -222,10 +222,11 @@ All paths are below `crates/app/src`.
 | **Commands** | |
 | Every command, its title and keys | `commands/list.rs` |
 | What a command does, and when it is grey | `commands/run.rs` |
-| What the menus hold | `commands/menus.rs`, `overlays/context_menus.rs` for a right click |
+| What the menus hold | `commands/menus.rs`, `overlays/context_menus/` for a right click |
+| Which tools share a button of the toolbar, and the groups in a right-click menu | `commands/groups.rs` |
 | Shortcuts of Altium, OrCAD and KiCad; pairs of keys | `keys/sets.rs`, `keys/press.rs` |
 | **The window** | |
-| Title bar, toolbar, status bar, messages | `shell/`, a file for each |
+| Title bar, toolbar, status bar, messages | `shell/`, a file for each; the tools on the toolbar in `shell/tools.rs` |
 | Moving, joining, folding and resizing panels | `layout/`, with the gaps in `shell/gaps.rs` |
 | The panel or drawing under the pointer while it is dragged | `workspace/drag.rs`, `shell/carried.rs` |
 | The slide to a new layout | `workspace/motion.rs` |
@@ -239,7 +240,8 @@ All paths are below `crates/app/src`.
 | Making a change, undoing it, and what follows it | `editing/steps.rs`, `editing/catch_up.rs` |
 | The list of steps to go back and forward to | `panels/history.rs` |
 | Selecting a group as one, going inside, grouping | `editing/groups.rs`, and `groups.rs` in `crates/edit` |
-| Dragging, pasting, the grid | `editing/carry.rs`, `editing/places.rs` |
+| Dragging, pasting | `editing/carry.rs`, `editing/places.rs` |
+| The grid, its origin and the drill origin, what coordinates are measured from | `grids/` |
 | Tracks of a part that is moved | `routing/follow.rs`; which ones and their new ways: `crates/route/src/attached` |
 | Placing selected parts one by one, and gathering them | `editing/placing.rs`; where gathered parts go: `packing.rs` in `crates/edit` |
 | Repeating a layout | `editing/repeating.rs`; finding the matching parts: `repeat/` in `crates/edit`, and laying them out: `command/repeat.rs` there |

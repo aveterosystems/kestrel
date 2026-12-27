@@ -10,7 +10,7 @@
 //! `layout_needs`, the one for comparing with an earlier version in `compare`, the one for saving a version in
 //! `versions`, those for
 //! teardrops, stitching, shielding and tidying in `copper_jobs`, the one for fanning out a part in `fanout`,
-//! and the one for routing nets in `autorouting`.
+//! the one for routing nets in `autorouting`, and the one for the grid in `grids`.
 
 mod appearance;
 mod board_view;
@@ -67,6 +67,8 @@ pub(crate) enum Popover {
     Fanout,
     /// Which nets to route and on which layers, which `autorouting` holds.
     Autoroute,
+    /// The grid and the origins of the board, which `grids` holds.
+    Grid,
 }
 
 impl Workspace {
@@ -102,6 +104,7 @@ impl Workspace {
             Popover::LayoutNeed => self.layout_need_popover(window, cx),
             Popover::Fanout => self.fanout_popover(window, cx),
             Popover::Autoroute => self.autoroute_popover(cx),
+            Popover::Grid => self.grid_popover(window, cx),
         };
         let name = match pop {
             Popover::View => "Board display options",
@@ -123,6 +126,7 @@ impl Workspace {
             Popover::LayoutNeed => "Add a layout need",
             Popover::Fanout => "Fan out a part",
             Popover::Autoroute => "Route nets",
+            Popover::Grid => "Grid and origins",
         };
         // It can be open over another, which keeps its place.
         let scroll = if pop == Popover::Colour { "colour" } else { "pop" };

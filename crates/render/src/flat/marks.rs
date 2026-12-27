@@ -23,6 +23,8 @@ pub enum Mark {
     Ring(Point, Nm, Tone),
     /// A place to go to: a ring with ground on both sides, and a dashed line to it from where that starts.
     Target(Point, Option<Point>),
+    /// Where something is measured from: a cross in a ring.
+    Origin(Point),
     /// The place of what is wrong and looked at.
     Spot(Point),
     /// A distance that is wrong, from edge to edge.
@@ -83,6 +85,7 @@ pub(crate) fn draw(all: &[Mark], camera: &Camera, ratio: f32, origin: Point, out
             }
             Mark::Gap(a, b) => gap([a, b], ratio, origin, out),
             Mark::Target(at, from) => target(at, from, ratio, origin, out),
+            Mark::Origin(at) => cross(at, camera, ratio, origin, out),
             Mark::Spot(at) => spot(at, ratio, origin, out),
             Mark::Words(at, ref words) => write(words, at, camera, ratio, origin, out),
             Mark::Box { area, touching } => selection(area, touching, ratio, origin, out),
@@ -112,6 +115,20 @@ fn target(at: Point, from: Option<Point>, ratio: f32, origin: Point, out: &mut V
         line(at, at, origin, colour, 15.0 * ratio, 0.0, out);
         if let Some(last) = out.last_mut() {
             last.line = ring * ratio;
+        }
+    }
+}
+
+/// A cross in a ring, with ground round both.
+fn cross(at: Point, camera: &Camera, ratio: f32, origin: Point, out: &mut Vec<Ink>) {
+    let arm = (9.0 * f64::from(ratio) / camera.scale).round() as Nm;
+    for (colour, wide) in [(Palette::Ground, 4.5), (Palette::Ink, 1.5)] {
+        for by in [Point::new(arm, 0), Point::new(0, arm)] {
+            line(at - by, at + by, origin, colour, wide * ratio, 0.0, out);
+        }
+        line(at, at, origin, colour, (11.0 + wide) * ratio, 0.0, out);
+        if let Some(last) = out.last_mut() {
+            last.line = wide * ratio;
         }
     }
 }

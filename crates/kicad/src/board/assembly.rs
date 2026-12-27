@@ -54,6 +54,7 @@ pub(super) fn read_board(tree: &Tree, project: Option<Project>) -> (Board, Vec<N
         special: header.special,
         cover: header.cover,
         drill_origin: header.drill_origin,
+        grid_origin: header.grid_origin,
         limits: Arc::new(header.limits),
         net_settings,
         classes: Arc::new(classes),

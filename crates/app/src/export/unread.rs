@@ -7,7 +7,7 @@ use crate::design::Design;
 /// Words of KiCad's files that make no difference to the files of a maker: what copper areas are filled again by, as
 /// their copper itself is in the file, what only checks and simulations go by, and what is only for
 /// editing, as pictures to draw over are.
-const HARMLESS: [&str; 39] = [
+const HARMLESS: [&str; 38] = [
     "allow_missing_courtyard",
     "allow_soldermask_bridges",
     "allow_soldermask_bridges_in_footprints",
@@ -19,7 +19,6 @@ const HARMLESS: [&str; 39] = [
     "generated",
     "gr_bbox",
     "gr_vector",
-    "grid_origin",
     "group",
     "hatch_border_algorithm",
     "hatch_gap",

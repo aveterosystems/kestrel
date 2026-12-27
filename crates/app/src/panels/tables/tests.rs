@@ -27,6 +27,7 @@ fn table(design: &Design, tab: TableTab) -> Table<'_> {
         only: None,
         found: None,
         unit: Unit::Mm,
+        from: ecad_model::Point::ZERO,
         changes: None,
         needs: None,
     }

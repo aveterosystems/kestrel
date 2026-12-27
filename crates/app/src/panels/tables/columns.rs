@@ -3,7 +3,7 @@
 use std::borrow::Cow;
 
 use ecad_fab::Column as BomColumn;
-use ecad_model::NetId;
+use ecad_model::{NetId, Point};
 
 use crate::{
     bom::BomRows,
@@ -55,6 +55,8 @@ pub(crate) struct Table<'a> {
     /// `None` until they have run.
     pub found: Option<Found<'a>>,
     pub unit: Unit,
+    /// Where places are measured from.
+    pub from: Point,
     /// What differs from an earlier version, when the design is compared with one.
     pub changes: Option<&'a [ecad_compare::Difference]>,
     /// What the circuit needs of its layout, once that is worked out.

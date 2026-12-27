@@ -31,8 +31,9 @@ use crate::{
     bom::BomSettings,
     drawings::net_colours::NetColourMode,
     drawings::schematic::GRID,
-    drawings::shows::{GRIDS, OtherLayers},
+    drawings::shows::OtherLayers,
     export::Choices,
+    grids::Grids,
     keys::KeySet,
     layout::Layout,
     outlines::{AreaCorners, OutlineChoices},
@@ -67,8 +68,9 @@ pub(crate) struct Settings {
     /// Shortcuts the user changed, by command. Several are split by `|`.
     pub keys: BTreeMap<String, String>,
     pub unit: Unit,
-    /// The grid of the board, in millimetres, and that of symbols that are drawn.
-    pub board_grid: f32,
+    /// The grid of the board, and what coordinates are measured from.
+    pub grids: Grids,
+    /// The grid of symbols that are drawn.
     pub symbol_grid: Nm,
     /// How the copper layers that aren't worked on show when a board is opened, and how strongly if they are dimmed.
     pub other_layers: OtherLayers,
@@ -139,7 +141,7 @@ impl Default for Settings {
             key_set: KeySet::default(),
             keys: BTreeMap::new(),
             unit: Unit::default(),
-            board_grid: GRIDS[2],
+            grids: Grids::default(),
             symbol_grid: GRID,
             other_layers: OtherLayers::Dim,
             dimmed: 0.26,
@@ -192,12 +194,10 @@ impl Settings {
         take(value, "key_set", &mut s.key_set);
         take(value, "keys", &mut s.keys);
         take(value, "unit", &mut s.unit);
-        take(value, "board_grid", &mut s.board_grid);
+        take(value, "grids", &mut s.grids);
+        s.grids = s.grids.checked();
         take(value, "symbol_grid", &mut s.symbol_grid);
-        // Another could be too fine to draw, or none of those on offer.
-        if !GRIDS.contains(&s.board_grid) {
-            s.board_grid = GRIDS[2];
-        }
+        // Another is none of those on offer.
         if !SYMBOL_GRIDS.contains(&s.symbol_grid) {
             s.symbol_grid = GRID;
         }

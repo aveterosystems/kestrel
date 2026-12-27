@@ -81,6 +81,8 @@ impl KeySet {
                 ("props", "E"),
                 ("measure", "Ctrl+Shift+M"),
                 ("units", "Ctrl+U"),
+                ("gridfiner", "N"),
+                ("gridcoarser", "Shift+N"),
                 ("d3", "Alt+3|3"),
                 ("sidebottom", ""),
                 ("fit", "Home|Ctrl+Home"),

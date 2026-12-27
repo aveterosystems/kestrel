@@ -58,6 +58,7 @@ pub(crate) struct Step {
     custom_rules: Option<Arc<str>>,
     check_settings: Option<Arc<CheckSettings>>,
     variants: Variants,
+    origins: [Option<Point>; 2],
 }
 
 /// The items of one list that a step touched, with the numbers they go back to.
@@ -138,6 +139,7 @@ impl Step {
             custom_rules: before.custom_rules.clone(),
             check_settings: before.check_settings.clone(),
             variants: before.variants.clone(),
+            origins: [before.grid_origin, before.drill_origin],
         }
     }
 
@@ -186,6 +188,8 @@ impl Step {
         std::mem::swap(&mut self.custom_rules, &mut board.custom_rules);
         std::mem::swap(&mut self.check_settings, &mut board.check_settings);
         std::mem::swap(&mut self.variants, &mut board.variants);
+        std::mem::swap(&mut self.origins[0], &mut board.grid_origin);
+        std::mem::swap(&mut self.origins[1], &mut board.drill_origin);
         self.change = self.change.reversed();
         self.change.clone()
     }

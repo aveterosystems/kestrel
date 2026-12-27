@@ -8,7 +8,7 @@ use crate::workspace::{Selection, Workspace};
 impl Workspace {
     /// A key while a tool that draws outlines is in hand. True when it meant something.
     pub(crate) fn outline_key(&mut self, chord: &str, cx: &mut Context<Self>) -> bool {
-        if chord == NEXT {
+        if chord == NEXT && self.outline_keys().any(|(keys, _)| keys == NEXT) {
             let name = self.settings.outlines.step(self.tool);
             let choices = self.settings.outlines;
             self.choose_outline(cx, |now| *now = choices);

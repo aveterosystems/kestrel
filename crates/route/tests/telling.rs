@@ -97,8 +97,14 @@ fn a_step_is_called_what_was_done() {
 fn the_grid_holds_where_there_is_nothing_to_end_on() {
     let board = with_pads(vec![pad(1, (0.0, 0.0)), pad(1, (6.03, 0.02))]);
     let mut route = start(&board, (0.0, 0.0));
-    route.set_aim(mm(0.1), mm(0.5));
+    route.set_aim(mm(0.1), mm(0.5).into());
     assert_eq!(route.move_to(at((2.9, -2.2))).end, at((3.0, -2.0)));
+    let grid = Grid {
+        step: mm(0.5),
+        origin: at((0.1, 0.2)),
+    };
+    route.set_aim(mm(0.1), grid);
+    assert_eq!(route.move_to(at((2.9, -2.2))).end, at((3.1, -2.3)));
     // A pad is taken in its middle, wherever that is.
     let preview = route.move_to(at((6.1, 0.1)));
     assert_eq!((preview.end, preview.on.is_some()), (at((6.03, 0.02)), true));

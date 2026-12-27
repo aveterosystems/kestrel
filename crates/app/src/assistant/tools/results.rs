@@ -5,7 +5,7 @@ use ecad_sim::{Heat, Power, Results, Setup};
 
 use super::{
     Answer, Known,
-    writing::{at, listed, trimmed},
+    writing::{listed, trimmed},
 };
 use crate::{design::names::net_short, simulate::give_or_take};
 
@@ -36,7 +36,7 @@ pub(super) fn drop(known: &Known, found: &Results, setup: &Setup) -> Answer {
         format!(
             "- {net}: {} A/mm² {layer}, {}. {cause}",
             trimmed(place.density, 1),
-            at(place.at)
+            known.at(place.at)
         )
     }));
     out.push(format!(
@@ -98,7 +98,7 @@ pub(super) fn heat(known: &Known, found: &Results, setup: &Setup) -> Answer {
         format!(
             "- {} °C on {layer} near {near}, {}",
             give_or_take(place.celsius, place.within),
-            at(place.at)
+            known.at(place.at)
         )
     }));
     out.extend(parts(heat));
