@@ -251,4 +251,4 @@ fn on_canvas(at: Point<Pixels>, area: Rect) -> [f64; 2] {
 }
 
 /// How round the corners of the drawings are.
-pub(super) const RADIUS: f32 = 10.;
+pub(crate) const RADIUS: f32 = 10.;

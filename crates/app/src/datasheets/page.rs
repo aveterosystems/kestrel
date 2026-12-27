@@ -4,7 +4,7 @@ use std::sync::{Arc, atomic::AtomicBool};
 
 use gpui::{Context, Div, Image, ImageFormat, ImageSource, ObjectFit, Styled, Window, div, img, prelude::*, px};
 
-use ecad_documents::{gives_passages, host};
+use ecad_documents::{Part, gives_passages, host};
 
 use super::{grey, search::Finds};
 use crate::{
@@ -32,18 +32,18 @@ pub(super) struct PageShown {
     pub finds: Option<Finds>,
 }
 
-struct Drawn {
+pub(crate) struct Drawn {
     /// How many pages the document has.
     count: usize,
-    image: Arc<Image>,
+    pub image: Arc<Image>,
     /// Its height for its width.
     shape: f32,
 }
 
-/// Draws a page of a document that is kept.
-fn drawn(documents: &Documents, of: &str, page: usize) -> Result<Drawn, String> {
+/// Draws a page of a document that is kept, or a part of it.
+pub(crate) fn drawn(documents: &Documents, of: &str, page: usize, part: Option<Part>) -> Result<Drawn, String> {
     let document = documents.document(of)?;
-    let picture = document.picture(page, None, &AtomicBool::new(false))?;
+    let picture = document.picture(page, part, &AtomicBool::new(false))?;
     Ok(Drawn {
         count: document.page_count(),
         shape: picture.height as f32 / picture.width.max(1) as f32,
@@ -67,7 +67,7 @@ impl Workspace {
     pub(super) fn turn_to(&mut self, source: Source, page: usize, cx: &mut Context<Self>) {
         self.scrolls.remove("page");
         let (documents, of) = (self.assistant.documents.clone(), source.of.clone());
-        let picture = in_background(move || drawn(&documents, &of, page), cx);
+        let picture = in_background(move || drawn(&documents, &of, page, None), cx);
         let finds = self.datasheets.page.as_mut().and_then(|shown| shown.finds.take());
         let before = self.datasheets.page.replace(PageShown {
             source: source.clone(),

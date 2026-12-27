@@ -5,26 +5,22 @@
 use std::{
     collections::VecDeque,
     path::PathBuf,
-    sync::{
-        Arc, Mutex, MutexGuard, PoisonError,
-        atomic::{AtomicBool, Ordering},
-        mpsc,
-    },
+    sync::{Arc, Mutex, MutexGuard, PoisonError, atomic::Ordering, mpsc},
     thread,
     time::{Duration, Instant},
 };
 
-use ecad_assist::{Agent, Choice, Event, Failure, Kind, Spent, Start, StepWords, Tool, Tools, new_id};
+use ecad_assist::{Agent, Choice, Event, Failure, Kind, Spent, Start, StepWords, Tool, new_id};
 use serde_json::{Value, json};
 
-use super::{Answer, Known, Reader, datasheets, steps::Step};
+use super::{Answer, Known, Reader, few::Few, steps::Step};
 use crate::assistant::{conversation::State, instructions::maker_instructions};
 
 pub(super) const NAME: &str = "make_models";
 /// The tool of the second agent, which the first one has itself when there is no second.
 pub(super) const MODEL: &str = "make_model";
 /// How often is looked whether the work was stopped.
-const LOOK: Duration = Duration::from_millis(100);
+pub(super) const LOOK: Duration = Duration::from_millis(100);
 /// Longer than any model should take.
 const PATIENCE: Duration = Duration::from_secs(900);
 /// The most models in one call.
@@ -260,10 +256,7 @@ impl Maker {
 
     /// Has an agent of its own make a model.
     fn made(&self, order: &Order) -> End {
-        let tools = Arc::new(Few {
-            reader: self.reader.clone(),
-            has_made: AtomicBool::new(false),
-        });
+        let tools = Arc::new(Few::new(self.reader.clone()));
         let (tell, heard) = mpsc::channel();
         let start = Start {
             kind: self.kind,
@@ -318,59 +311,5 @@ fn in_words(kind: Kind, why: Failure) -> String {
         Failure::Limit { .. } => format!("The limit of your {} is reached.", kind.account()),
         Failure::Ended(why) | Failure::Other(why) if !why.is_empty() => why,
         _ => format!("{} couldn't be asked.", kind.name()),
-    }
-}
-
-/// The two tools of the second agent.
-struct Few {
-    reader: Arc<Reader>,
-    has_made: AtomicBool,
-}
-
-impl Few {
-    /// The design to work on. While the user looks at a stage the draft stays as they see it, so that is waited for.
-    fn known(&self) -> Result<Arc<Known>, String> {
-        loop {
-            let known = self.reader.known().ok_or("No project is open.")?;
-            if known.is_stopped() {
-                return Err("Stopped.".to_owned());
-            }
-            if !self.reader.held.load(Ordering::Relaxed) {
-                return Ok(known);
-            }
-            thread::sleep(LOOK);
-        }
-    }
-}
-
-impl Tools for Few {
-    fn list(&self) -> Vec<Tool> {
-        let mut all = self.reader.list();
-        all.retain(|tool| [datasheets::NAME, MODEL].contains(&tool.name));
-        all
-    }
-
-    fn call(&self, name: &str, given: &Value) -> Result<String, String> {
-        self.answer(name, given).map(|answer| answer.text)
-    }
-
-    fn answer(&self, name: &str, given: &Value) -> Result<ecad_assist::Answer, String> {
-        if ![datasheets::NAME, MODEL].contains(&name) {
-            return Err(super::no_tool(name));
-        }
-        if name == datasheets::NAME {
-            return self.reader.answer(name, given);
-        }
-        // It tries until the model is right, so the panel shows the work as one step and not each of the calls.
-        let known = self.known()?;
-        let answer = self.reader.ask(name, given, &known, &|_| ())?;
-        // Without lines it only asked what the footprint is like.
-        if !answer.pictures.is_empty() {
-            self.has_made.store(true, Ordering::Relaxed);
-        }
-        Ok(ecad_assist::Answer {
-            text: answer.text,
-            pictures: answer.pictures,
-        })
     }
 }

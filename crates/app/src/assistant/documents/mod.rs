@@ -6,23 +6,25 @@
 //! - `asked`: which document is meant by a part, a symbol or an address
 //! - `getting`: the side of the tool: what is kept, then the web if it is allowed, then the user
 //! - `giving`: the side of the user: giving a PDF, or having none
+//! - `looks`: which drawing the sizes of a 3D model are from
 //! - `card`: what the panel shows while a document is waited for
 
 mod asked;
 mod card;
 mod getting;
 mod giving;
+mod looks;
 #[cfg(test)]
 pub(crate) mod tests;
 
 use std::{
-    collections::HashSet,
+    collections::{HashMap, HashSet},
     path::PathBuf,
     sync::{Condvar, Mutex, MutexGuard, PoisonError, atomic::AtomicBool},
     time::Duration,
 };
 
-use ecad_documents::{Document, Shelf};
+use ecad_documents::{Document, Part, Shelf};
 use serde::{Deserialize, Serialize};
 
 use crate::settings;
@@ -71,6 +73,8 @@ struct Inside {
     sources: Vec<Source>,
     /// Those that were read last, as opening one takes a while.
     open: Vec<(PathBuf, Document)>,
+    /// The part of each page that was looked at, by what its document is kept under.
+    looks: HashMap<(String, usize), Part>,
     /// Goes up with each change to what is waited for.
     changes: u64,
 }

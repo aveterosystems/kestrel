@@ -153,6 +153,7 @@ fn sources(figures: &[Figure]) -> Vec<usize> {
             all.push(figure.from);
         }
     }
+    all.sort_unstable();
     all
 }
 

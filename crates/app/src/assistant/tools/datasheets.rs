@@ -105,7 +105,14 @@ pub(super) fn answer(known: &Known, given: &Value) -> Result<Answer, String> {
     }
     reading.pages(pages);
     let pictures = match picture {
-        Some(page) => vec![document.picture(page, part(&given["part"])?, &known.stop)?.png],
+        Some(page) => {
+            let part = part(&given["part"])?;
+            let picture = document.picture(page, part, &known.stop)?;
+            if let Some(part) = part {
+                known.documents.note_look(&asked.of, page, part);
+            }
+            vec![picture.png]
+        }
         None => vec![],
     };
     let figure = match (reading.read, picture) {

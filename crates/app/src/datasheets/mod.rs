@@ -9,7 +9,7 @@
 
 mod getting;
 mod missing;
-mod page;
+pub(crate) mod page;
 mod search;
 mod section;
 #[cfg(test)]

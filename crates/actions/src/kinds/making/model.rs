@@ -14,11 +14,7 @@ use ecad_parts::{MadeModel, MadePart, MadeParts, plain_layers};
 use serde_json::json;
 
 use super::symbol::footprint;
-use crate::{
-    Action, Done, Kind, Run,
-    given::Given,
-    words::{listed, trimmed},
-};
+use crate::{Action, Done, Kind, Run, given::Given, words::trimmed};
 
 pub(crate) const KIND: Kind = Kind {
     name: "make_model",
@@ -101,11 +97,13 @@ fn read(given: &Given) -> Result<Action, String> {
         lines: body.to_string(),
     };
     let picture = picture(&built, &held.footprint)?;
-    let totals = checked
-        .totals
-        .iter()
-        .map(|(size, is)| format!("{} of {size}", trimmed(*is, 2)));
-    let said = format!("Made a 3D model for {}, {} mm.", MadeParts::id(name), listed(totals, 3));
+    let totals = checked.totals.iter().map(|(_, is)| trimmed(*is, 2));
+    let totals: Vec<String> = totals.collect();
+    let said = format!(
+        "Made a 3D model for {}, {} mm.",
+        MadeParts::id(name),
+        totals.join(" × ")
+    );
     let look = format!(
         "The picture shows the front and the right side above, the top and a view at an angle below, each {} mm wide. \
          Hold it against the drawing.",

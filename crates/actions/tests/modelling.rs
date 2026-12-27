@@ -69,10 +69,7 @@ fn draft() -> Draft {
 fn a_library_footprint_gets_a_copy_with_the_model_and_its_parts_go_along() {
     let mut draft = draft();
     let done = take(&mut draft, "make_model", model("Lib:Two", LINES)).unwrap();
-    assert_eq!(
-        done.said,
-        "Made a 3D model for Project_parts:Two, 10 of 9.9-10.1, 6 of 6, 8 of 8 mm."
-    );
+    assert_eq!(done.said, "Made a 3D model for Project_parts:Two, 10 × 6 × 8 mm.");
     let left = done.left.join("\n");
     assert!(
         left.contains("New parts have to take Project_parts:Two in place of Lib:Two."),

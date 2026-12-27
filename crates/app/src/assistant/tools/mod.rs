@@ -13,7 +13,7 @@
 //! - `picture`: how the board or a sheet looks
 //! - `window`: questions for the user and the plan, which the window answers
 //! - `workbench`: the draft, with every action of `ecad_actions` as a tool
-//! - `makers`: 3D models made by a second agent beside the work of the first
+//! - `makers`: 3D models made by a second agent beside the work of the first, with the tools in `few`
 //! - `steps`: one use of a tool, as the panel shows it
 
 mod alike;
@@ -21,6 +21,7 @@ mod board_setup;
 mod checks;
 mod datasheets;
 mod distances;
+mod few;
 mod find;
 mod find_parts;
 mod given;

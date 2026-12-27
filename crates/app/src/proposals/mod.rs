@@ -8,6 +8,7 @@
 //! - `deciding`: accepting and rejecting them
 //! - `library`: the symbols and footprints among them, which go into the project's library with the rest and out of it
 //!   when that is undone; `new_parts`: the window to look at them
+//! - `new_models`: what the window for new parts says of a 3D model: its solids, their sizes and the drawing
 //! - `card`: the card in the Assistant panel, and the switch over the drawings
 
 mod card;
@@ -17,6 +18,7 @@ mod library;
 mod live;
 mod loaded;
 mod marks;
+mod new_models;
 mod new_parts;
 mod showing;
 mod work;
