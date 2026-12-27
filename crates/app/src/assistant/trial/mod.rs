@@ -4,6 +4,8 @@
 //! `TRY_FILE=<board> TRY_QUESTIONS=<file with a question on each line> cargo test --release -p ecad-app
 //! assistant::trial -- --ignored --nocapture`
 //!
+//! With `TRY_DOCUMENTS=<folder>` it may search for datasheets and fetch them, which are kept there.
+//!
 //! `building` gives it a brief instead, to make a board from nothing.
 
 pub(crate) mod building;
@@ -18,7 +20,7 @@ use ecad_assist::{Agent, Answer, Event, Session, Standing, Start, Tool, Tools, l
 use gpui::TestAppContext;
 use serde_json::Value;
 
-use super::{instructions::instructions, tools::Reader};
+use super::{documents::Documents, instructions::instructions, tools::Reader};
 use crate::{design::open::open_design, workspace::tests::open};
 
 /// Longer than any answer should take.
@@ -54,12 +56,18 @@ fn real_questions(cx: &mut TestAppContext) {
     let questions = std::fs::read_to_string(given("TRY_QUESTIONS")).unwrap();
     let (view, cx) = open(open_design(Path::new(&given("TRY_FILE"))).unwrap(), cx);
     for question in questions.lines().filter(|line| !line.is_empty()) {
-        let known = view.update(cx, |this, _| this.known());
+        let known = view.update(cx, |this, _| {
+            if let Some(shelf) = std::env::var_os("TRY_DOCUMENTS") {
+                this.assistant.documents = Arc::new(Documents::alone(shelf.into()));
+            }
+            this.known()
+        });
         let overheard = Arc::new(Overheard {
             reader: Reader::alone(Arc::new(Mutex::new(Some(Arc::new(known)))), Arc::default()),
             said: Mutex::default(),
         });
-        let answer = Talk::new(overheard.clone()).say(question);
+        let documents = view.read_with(cx, |this, _| this.assistant.documents.clone());
+        let answer = Talk::new(overheard.clone(), documents).say(question);
         let said = overheard.said.lock().unwrap();
         println!("\n=== {question}\n{answer}");
         println!(
@@ -83,10 +91,11 @@ fn session() -> Option<Session> {
 struct Talk {
     agent: Agent,
     heard: mpsc::Receiver<Event>,
+    documents: Arc<Documents>,
 }
 
 impl Talk {
-    fn new(tools: Arc<dyn Tools>) -> Self {
+    fn new(tools: Arc<dyn Tools>, documents: Arc<Documents>) -> Self {
         let (tell, heard) = mpsc::channel();
         let Standing::SignedIn(program) = look() else {
             panic!("needs Claude Code, signed in");
@@ -97,9 +106,15 @@ impl Talk {
             tools,
             session: session(),
             choice: Default::default(),
+            may_search: documents.is_web_allowed(),
         };
+        documents.let_search(start.may_search);
         let agent = Agent::start(start, move |event| drop(tell.send(event))).unwrap();
-        Self { agent, heard }
+        Self {
+            agent,
+            heard,
+            documents,
+        }
     }
 
     /// Says something and waits for the whole answer.
@@ -111,6 +126,11 @@ impl Talk {
                 Event::Words(words) => answer += &words,
                 Event::Paragraph => answer += "\n\n",
                 Event::Done { .. } => return answer,
+                Event::Searches { words, .. } => println!("\n[the web] {words}"),
+                Event::Found { addresses, .. } => {
+                    println!("\n[the web gave] {}", addresses.join(" "));
+                    self.documents.found(addresses);
+                }
                 Event::Phase(_) | Event::Thought(_) | Event::Taken(_) => {}
                 other => panic!("{other:?}"),
             }

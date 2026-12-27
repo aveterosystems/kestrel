@@ -34,10 +34,21 @@ struct Note {
     content: String,
 }
 
-/// What is kept for an address.
-pub(super) fn kept(folder: &Path, asked: &str) -> Option<Kept> {
+/// What the note for an address says, and the file it is about.
+fn noted(folder: &Path, asked: &str) -> Option<(Note, PathBuf)> {
     let note: Note = serde_json::from_slice(&fs::read(note_path(folder, asked)).ok()?).ok()?;
     let path = folder.join(format!("{}.pdf", note.content));
+    Some((note, path))
+}
+
+/// Whether there is something for an address. The file isn't read, as many are asked for at once.
+pub(super) fn has(folder: &Path, asked: &str) -> bool {
+    noted(folder, asked).is_some_and(|(_, path)| path.is_file())
+}
+
+/// What is kept for an address.
+pub(super) fn kept(folder: &Path, asked: &str) -> Option<Kept> {
+    let (note, path) = noted(folder, asked)?;
     // A document that was changed or cut since is fetched again.
     let is_whole = note.asked == asked && fs::read(&path).is_ok_and(|bytes| hash(&bytes) == note.content);
     is_whole.then_some(Kept {

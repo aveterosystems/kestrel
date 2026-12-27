@@ -95,6 +95,18 @@ impl Shelf {
         shelf::kept(&self.folder, &asked(of))
     }
 
+    /// Whether something is kept for it, without reading it.
+    pub fn has(&self, of: &str) -> bool {
+        shelf::has(&self.folder, &asked(of))
+    }
+
+    /// Keeps what is kept for an address for a part as well, whose own address gives nothing.
+    pub fn share(&self, address: &str, of: &str) -> Result<Kept, String> {
+        let kept = self.kept(address).ok_or("Nothing is kept for this address.")?;
+        let bytes = fs::read(&kept.path).map_err(|e| format!("Couldn't read the document: {e}"))?;
+        shelf::keep(&self.folder, &asked(of), &kept.address, &bytes)
+    }
+
     /// Keeps a copy of a PDF from the user for a web address, or for the name of a part that has none. It takes the
     /// place of what was kept for it. The error says what the file is instead.
     pub fn keep(&self, of: &str, file: &Path, stop: &AtomicBool) -> Result<Kept, String> {

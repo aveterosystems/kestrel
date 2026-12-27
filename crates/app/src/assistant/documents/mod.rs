@@ -17,6 +17,7 @@ mod page;
 pub(super) mod tests;
 
 use std::{
+    collections::HashSet,
     path::PathBuf,
     sync::{Condvar, Mutex, MutexGuard, PoisonError},
     time::Duration,
@@ -26,7 +27,7 @@ use ecad_documents::{Document, Shelf};
 use serde::{Deserialize, Serialize};
 
 use crate::settings;
-pub(super) use asked::Asked;
+pub(crate) use asked::{Asked, of_part, wants_datasheet};
 use getting::Wanted;
 pub(crate) use page::PageShown;
 
@@ -59,6 +60,14 @@ struct Inside {
     wanted: Vec<Wanted>,
     /// What the user has none of, until the next question.
     declined: Vec<String>,
+    /// The agent can search the web by itself.
+    can_search: bool,
+    /// What the agent was told to search for, each once, before the user is asked.
+    searched: Vec<String>,
+    /// The addresses that a search gave, or a page that was fetched. None of them was made up to carry something away.
+    found: HashSet<String>,
+    /// What each document that was read is kept under.
+    read: HashSet<String>,
     /// The user left a question unanswered, so nothing more is waited for until the next one of theirs.
     is_away: bool,
     sources: Vec<Source>,
@@ -81,6 +90,15 @@ impl Documents {
         }
     }
 
+    /// Those of a trial, for which the web is allowed, with nobody there to give any.
+    #[cfg(test)]
+    pub(super) fn alone(folder: PathBuf) -> Self {
+        Self {
+            patience: Duration::ZERO,
+            ..Self::new(Some(Shelf::new(folder)), true)
+        }
+    }
+
     fn inside(&self) -> MutexGuard<'_, Inside> {
         self.inside.lock().unwrap_or_else(PoisonError::into_inner)
     }
@@ -89,9 +107,15 @@ impl Documents {
         self.inside().is_web_allowed
     }
 
+    /// Whether a document is here for what it is kept under.
+    pub(crate) fn has(&self, of: &str) -> bool {
+        self.shelf.as_ref().is_some_and(|shelf| shelf.has(of))
+    }
+
     /// Notes that a document is read. Gives what an answer calls it, and whether it is the first time.
     pub(super) fn note(&self, asked: &Asked) -> (String, bool) {
         let mut inside = self.inside();
+        inside.read.insert(asked.of.clone());
         if let Some(source) = inside.sources.iter().find(|source| source.of == asked.of) {
             return (source.name.clone(), false);
         }
@@ -112,9 +136,35 @@ impl Documents {
         self.inside().sources.clone()
     }
 
+    /// Notes that passages about a part were read, in place of its own document.
+    pub(super) fn note_passages(&self, asked: &Asked) {
+        self.inside().read.insert(asked.of.clone());
+    }
+
+    /// Whether the document of a part was read in this conversation.
+    pub(super) fn is_read(&self, of: &str) -> bool {
+        self.inside().read.contains(of)
+    }
+
     /// The documents of a conversation that was kept.
     pub(super) fn bring_back(&self, sources: Vec<Source>) {
-        self.inside().sources = sources;
+        let mut inside = self.inside();
+        inside.read = sources.iter().map(|source| source.of.clone()).collect();
+        inside.sources = sources;
+    }
+
+    /// The agent is started with a search of its own, or without one.
+    pub(super) fn let_search(&self, can_search: bool) {
+        self.inside().can_search = can_search;
+    }
+
+    /// Notes the addresses that a search of the web gave.
+    pub(super) fn found(&self, addresses: impl IntoIterator<Item = String>) {
+        self.inside().found.extend(addresses);
+    }
+
+    fn was_found(&self, address: &str) -> bool {
+        self.inside().found.contains(address)
     }
 }
 

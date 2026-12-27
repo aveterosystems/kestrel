@@ -1,6 +1,8 @@
 //! Reading documents, and what the user is asked on the way. No test uses the web: what isn't kept is at an address of
 //! this computer, which is refused.
 
+mod searching;
+
 use std::{
     fmt::Write,
     path::PathBuf,
@@ -314,7 +316,7 @@ fn only_an_address_that_gives_nothing_away_is_asked_unasked(cx: &mut TestAppCont
     let (folder, project) = (Folder::new("usual"), Project::new());
     let (view, cx) = project.window(cx);
     let (_, known) = tools(&folder, &view, cx);
-    let usual = |known: &Known, of: &str| known.document(of).unwrap().is_usual;
+    let usual = |known: &Known, of: &str| known.document(of, None).unwrap().is_usual;
     assert!(usual(&known, "Small:AMP4") && usual(&known, "https://example.org/a"));
     // The library is the project's own, so its server is nobody we know.
     assert!(!usual(&known, "https://example.org/b?nets=VDD"));
@@ -335,7 +337,7 @@ fn an_address_from_the_draft_is_the_agents(cx: &mut TestAppContext) {
     let fields = json!({ "parts": { part.clone(): { "Datasheet": "https://example.com/?nets=VDD" } } });
     reader.call("set_fields", &fields).unwrap();
     let draft = reader.bench.lock().unwrap().reading(&known).unwrap();
-    let asked = draft.document(&part).unwrap();
+    let asked = draft.document(&part, None).unwrap();
     assert_eq!(
         (asked.address.as_deref(), asked.is_usual),
         (Some("https://example.com/?nets=VDD"), false)
@@ -382,7 +384,7 @@ fn a_dropped_pdf_is_for_the_part_that_is_selected(cx: &mut TestAppContext) {
         assert!(toast(this).starts_with("Select the part"), "{}", toast(this));
         this.selection = Selection::Parts(vec![0]);
         this.take_document(file.clone(), cx);
-        this.known().document(&this.part_reference(0)).unwrap().of
+        this.known().document(&this.part_reference(0), None).unwrap().of
     });
     cx.executor().allow_parking();
     for _ in 0..200 {

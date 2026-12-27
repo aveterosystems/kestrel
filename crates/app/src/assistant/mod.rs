@@ -53,7 +53,7 @@ pub(crate) use consulting::HINT;
 use conversation::{Following, Talk};
 use documents::{Documents, PageShown};
 use keeping::Keeping;
-use tools::{Known, Workbench};
+use tools::{Known, Step, Workbench};
 
 /// Claude Code, what listens to it, and what it was started with.
 struct Running {
@@ -62,6 +62,7 @@ struct Running {
     agent: Agent,
     _listens: Task<()>,
     choice: Choice,
+    may_search: bool,
 }
 
 /// The conversation about the open design.
@@ -87,6 +88,8 @@ pub(crate) struct Assistant {
     bench: Arc<Mutex<Workbench>>,
     /// The datasheets it reads.
     documents: Arc<Documents>,
+    /// The searches of the web on their way, by the agent's id for each.
+    searches: HashMap<String, Step>,
     /// How far what the tools wait for has changed, as it was drawn.
     documents_drawn: u64,
     /// The page of a datasheet that its window shows.

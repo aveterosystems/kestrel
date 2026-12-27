@@ -98,7 +98,9 @@ fn a_document_from_the_user_is_kept_for_what_it_is_given_for() {
 
     fs::write(&file, crate::made::Made::new(&[""]).bytes()).unwrap();
     for of in ["TPS54202", "http://ti.com/a.pdf"] {
+        assert!(!shelf.has(of));
         let kept = shelf.keep(of, &file, &GO_ON).unwrap();
+        assert!(shelf.has(of));
         assert_eq!(shelf.kept(of), Some(kept));
     }
     // The same address, as it is fetched.

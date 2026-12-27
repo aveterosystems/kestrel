@@ -1,6 +1,7 @@
 //! `find_parts`: what there is in the libraries to build with.
 
 use ecad_assist::{StepWords, Tool};
+use ecad_documents::refuses;
 use ecad_parts::{Index, SymbolPlace};
 use serde_json::{Value, json};
 
@@ -41,7 +42,7 @@ pub(super) fn answer(known: &Known, given: &Value) -> Result<Answer, String> {
     }
     let all = search.find(&words, None, None).places;
     let list = |places: &[SymbolPlace]| {
-        let lines = places.iter().filter_map(|place| about(&search.index, *place));
+        let lines = places.iter().filter_map(|place| about(known, &search.index, *place));
         lines.take(MOST).collect::<Vec<_>>().join("\n")
     };
     if !all.is_empty() {
@@ -71,7 +72,7 @@ pub(super) fn answer(known: &Known, given: &Value) -> Result<Answer, String> {
     })
 }
 
-fn about(index: &Index, place: SymbolPlace) -> Option<String> {
+fn about(known: &Known, index: &Index, place: SymbolPlace) -> Option<String> {
     let (library, symbol) = index.symbol(place)?;
     let pins = symbol.pins.split_whitespace().count();
     let mut line = format!(
@@ -82,6 +83,12 @@ fn about(index: &Index, place: SymbolPlace) -> Option<String> {
     );
     if !symbol.footprint.is_empty() {
         line += &format!(", footprint {}", symbol.footprint);
+    }
+    // For choosing between two that do the same job.
+    if known.documents.has(&symbol.datasheet) {
+        line += ", datasheet is here";
+    } else if refuses(&symbol.datasheet) {
+        line += ", its maker refuses the datasheet to programs";
     }
     Some(line)
 }

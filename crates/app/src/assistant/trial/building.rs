@@ -13,13 +13,12 @@
 //! a_board_from_a_brief -- --ignored --nocapture`
 
 use std::{
-    path::{Path, PathBuf},
+    path::Path,
     sync::{Arc, Mutex},
-    time::{Duration, Instant},
+    time::Instant,
 };
 
 use ecad_assist::{Answer, Tool, Tools};
-use ecad_documents::Shelf;
 use gpui::TestAppContext;
 use serde_json::Value;
 
@@ -75,11 +74,10 @@ fn a_board_from_a_brief(cx: &mut TestAppContext) {
     let known = view.update(cx, |this, _| {
         this.file = Some(project.clone());
         this.parts.places = Places::usual();
-        let shelf = std::env::var_os("TRY_DOCUMENTS").map(|folder| Shelf::new(PathBuf::from(folder)));
-        let mut documents = Documents::new(shelf, true);
-        // Nobody is there to give any.
-        documents.patience = Duration::ZERO;
-        this.assistant.documents = Arc::new(documents);
+        this.assistant.documents = Arc::new(match std::env::var_os("TRY_DOCUMENTS") {
+            Some(folder) => Documents::alone(folder.into()),
+            None => Documents::new(None, true),
+        });
         this.known()
     });
     let bench = Arc::default();
@@ -90,7 +88,10 @@ fn a_board_from_a_brief(cx: &mut TestAppContext) {
     let followed = followed(known, &bench, answer);
     let offer = match std::env::var("TRY_REPLAY") {
         Ok(earlier) => replay(&std::fs::read_to_string(earlier).unwrap(), &followed, &bench),
-        Err(_) => build(&given("TRY_BRIEF"), followed, &bench),
+        Err(_) => {
+            let documents = view.read_with(cx, |this, _| this.assistant.documents.clone());
+            build(&given("TRY_BRIEF"), followed, documents, &bench)
+        }
     };
     let Some(offer) = offer else {
         return println!("--- no proposal");
@@ -138,10 +139,10 @@ fn user_with(answer: Option<String>) -> Box<dyn Fn(Request, Reply) + Send + Sync
 }
 
 /// Has the assistant work through a brief until it proposes something.
-fn build(brief: &str, followed: Followed, bench: &Mutex<Workbench>) -> Option<Offer> {
+fn build(brief: &str, followed: Followed, documents: Arc<Documents>, bench: &Mutex<Workbench>) -> Option<Offer> {
     let brief = std::fs::read_to_string(brief).unwrap();
     let began = followed.began;
-    let talk = Talk::new(Arc::new(followed));
+    let talk = Talk::new(Arc::new(followed), documents);
     brief.split("\n---\n").find_map(|words| {
         println!("\n>>> {words}");
         let said = talk.say(words);

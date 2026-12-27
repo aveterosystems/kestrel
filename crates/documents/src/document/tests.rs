@@ -40,6 +40,16 @@ fn title_pages_and_chapters_are_read() {
 }
 
 #[test]
+fn a_datasheet_names_its_part_or_the_family() {
+    let page = texts(&[(50.0, 700.0, 12.0, "TLV755P 500-mA regulator. ICM-42688-P")]);
+    let document = Made::new(&[&page]).open().unwrap();
+    let names = |part: &str| document.names(part, &GO_ON);
+    assert_eq!((names("TLV75533PDBV"), names("ICM-42688-P")), (Some(true), Some(true)));
+    assert_eq!((names("TLV70033"), names("AP2112K-3.3")), (Some(false), Some(false)));
+    assert_eq!((names("10k"), names("Crystal"), names("100")), (None, None, None));
+}
+
+#[test]
 fn what_is_no_pdf_is_named() {
     let what = |bytes: &[u8]| Document::from_bytes(bytes.to_vec(), &GO_ON).err().unwrap();
     assert_eq!(what(b"\n<!DOCTYPE HTML><html>"), "This is a web page and not a PDF.");

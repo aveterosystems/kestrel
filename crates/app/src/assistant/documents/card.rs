@@ -55,7 +55,7 @@ impl Workspace {
             .py(px(8.))
             .child(div().font_weight(FontWeight::SEMIBOLD).child(wanted.asked.name.clone()))
             .child(grey(reason(wanted), theme))
-            .child(grey("Goes on without it after 2 minutes.", theme))
+            .child(grey("After 2 minutes it looks for another part, or asks you.", theme))
             .child(
                 div()
                     .flex()
@@ -81,8 +81,8 @@ fn reason(wanted: &Wanted) -> String {
     let address = wanted.asked.address.as_deref().unwrap_or_default();
     match &wanted.why {
         Why::WebOff => {
-            "The web is off for this project. Allow it to fetch datasheets from their makers, or drop the PDF \
-                        in. Only the address of a PDF goes out."
+            "The web is off for this project. Allow it to search for datasheets and fetch them, or drop the PDF in. \
+                        Part names, search words and the addresses of PDFs go out."
                 .to_owned()
         }
         Why::NoAddress => "The symbol has no web address for it. Drop the PDF in.".to_owned(),

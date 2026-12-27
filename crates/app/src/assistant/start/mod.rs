@@ -24,7 +24,8 @@ const ACCEPT: &str =
     "Say what you want built, changed or explained. Changes are shown to you first, to accept or reject.";
 const SENT: &str = "What the assistant reads of this design and of datasheets goes to Anthropic, under your own account. Nothing is sent \
                     before your first message. Conversations are kept on this computer, outside the project.";
-const WEB: &str = "Datasheets come from their makers. Only the address of a PDF goes out.";
+const WEB: &str = "Datasheets come from their makers. A web search finds those that have moved. Part names, search words and the \
+                   addresses of PDFs go out.";
 const DELETES: &str = "That also deletes its conversations.";
 const PRIVATE: &str =
     "Nothing of this project is sent. This is saved in the project, so it holds for everyone who opens it.";

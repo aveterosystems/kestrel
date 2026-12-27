@@ -81,6 +81,7 @@ impl Workspace {
         if !self.assistant.talk.is_busy() {
             self.assistant
                 .let_go_of_old_choice(&self.settings.assistant_choice.told());
+            self.assistant.let_go_of_old_leave();
         }
         self.assistant.talk.say(words, about, id.clone(), now);
         if let Err(why) = self.send_to_agent(&id, &sent, cx) {
@@ -167,12 +168,15 @@ impl Workspace {
             held: self.assistant.held.clone(),
         };
         let choice = self.settings.assistant_choice.told();
+        let may_search = self.assistant.documents.is_web_allowed();
+        self.assistant.documents.let_search(may_search);
         let start = Start {
             program,
             instructions: instructions(),
             tools: Arc::new(reader),
             session: self.assistant.kept.session(),
             choice: choice.clone(),
+            may_search,
         };
         let agent = Agent::start(start, move |event| drop(send.try_send(Heard::Agent(event))))?;
         let name = new_id();
@@ -201,6 +205,7 @@ impl Workspace {
             agent,
             _listens,
             choice,
+            may_search,
         })
     }
 
@@ -239,5 +244,11 @@ impl Assistant {
     /// The program answers as it was started. If the user has chosen another model or effort since, it starts anew.
     fn let_go_of_old_choice(&mut self, choice: &Choice) {
         self.agent.take_if(|running| running.choice != *choice);
+    }
+
+    /// The same goes for whether it may search the web.
+    fn let_go_of_old_leave(&mut self) {
+        let is_allowed = self.documents.is_web_allowed();
+        self.agent.take_if(|running| running.may_search != is_allowed);
     }
 }

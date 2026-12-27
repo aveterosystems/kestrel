@@ -44,6 +44,10 @@ pub enum Event {
     Words(String),
     /// The words after this begin a new paragraph.
     Paragraph,
+    /// It searches the web for these words. The id tells the search from others on their way.
+    Searches { id: String, words: String },
+    /// The addresses that a search gave, as they stand in its answer.
+    Found { id: String, addresses: Vec<String> },
     /// The answer is complete, or was stopped.
     Done { is_stopped: bool },
     /// There is no answer, and why.
@@ -75,6 +79,8 @@ pub struct Start {
     /// Without one the program keeps nothing of the conversation.
     pub session: Option<Session>,
     pub choice: Choice,
+    /// It may use its own web search. It gets titles and addresses from that, and opens none.
+    pub may_search: bool,
 }
 
 /// Where the program keeps the conversation, to go on with it another time.

@@ -55,7 +55,7 @@ impl Workspace {
         }
         let parts = self.selected_parts();
         let asked = match parts[..] {
-            [part] => self.known().document(&self.part_reference(part)).ok(),
+            [part] => self.known().document(&self.part_reference(part), None).ok(),
             _ => None,
         };
         match asked {
