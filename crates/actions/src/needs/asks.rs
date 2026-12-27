@@ -164,25 +164,29 @@ fn joined(board: &Board, what: &str, to: &str) -> Result<(), String> {
     if part_id(one) == part_id(other) {
         return Err(format!("{what} and {to} are on one part."));
     }
-    let own: BTreeSet<NetId> = match own_pin {
+    let mut own: BTreeSet<NetId> = match own_pin {
         Some(_) => [pad(board, what)?.1.net].into(),
         None => nets_of(one).collect(),
     };
+    let is_loose = |net: NetId| net == NetId::NONE || board.is_unconnected(net);
+    own.retain(|net| !is_loose(*net));
+    for (name, joins_nothing) in [(what, own.is_empty()), (to, is_loose(at.net))] {
+        if joins_nothing {
+            return Err(format!("{name} isn't connected to anything."));
+        }
+    }
     let is_between = |part: &Arc<Footprint>| {
         let nets: Vec<NetId> = nets_of(part).collect();
         nets.len() == 2 && nets.contains(&at.net) && nets.iter().any(|net| *net != at.net && own.contains(net))
     };
-    if at.net != NetId::NONE && (own.contains(&at.net) || board.footprints.iter().any(is_between)) {
+    if own.contains(&at.net) || board.footprints.iter().any(is_between) {
         return Ok(());
-    }
-    if at.net == NetId::NONE {
-        return Err(format!("{to} isn't connected to anything."));
     }
     let net = |net: NetId| names::net_name(board, net);
     let theirs: BTreeSet<&str> = other
         .pads
         .iter()
-        .filter(|pad| own.contains(&pad.net) && pad.net != NetId::NONE)
+        .filter(|pad| own.contains(&pad.net))
         .map(|pad| &*pad.number)
         .collect();
     let instead = match theirs.is_empty() {

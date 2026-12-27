@@ -274,6 +274,21 @@ fn a_need_that_can_not_be_is_refused_with_what_can() {
     assert!(twice.contains("it is in the list twice"), "{twice}");
 }
 
+/// KiCad gives a pin that is joined to nothing a net of its own.
+#[test]
+fn a_pin_that_is_joined_to_nothing_has_nothing_close_to_it() {
+    let mut board = board();
+    let name = "unconnected-(U1-IO-Pad3)".into();
+    Arc::make_mut(&mut board.nets).push(Net { name, class: 0 });
+    let chip = Arc::make_mut(&mut Arc::make_mut(&mut board.footprints)[0]);
+    chip.pads[2].net = NetId(6);
+    for of_pins in [["C1", "U1.3"], ["U1.3", "C1.1"]] {
+        let need = json!([from_the_sheet("near", &of_pins)]);
+        let why = set(&mut Draft::new(of(board.clone())).unwrap(), need).unwrap_err();
+        assert!(why.ends_with(": U1.3 isn't connected to anything."), "{why}");
+    }
+}
+
 #[test]
 fn a_figure_that_no_layout_can_give_is_refused() {
     let with = |ask: &str, of: [&str; 2], figure: f64| {
