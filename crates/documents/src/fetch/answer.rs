@@ -1,0 +1,104 @@
+//! What a server gives for an address, and what that means for whoever wanted a PDF.
+
+use std::io::Read;
+
+use url::Url;
+
+use super::address;
+use crate::document::{MOST_BYTES, not_a_pdf};
+
+/// The most times a server may send us on.
+const MOST_HOPS: usize = 8;
+/// The most links that are named from a page that came instead of a document.
+const MOST_LINKS: usize = 5;
+
+/// What a server answered.
+pub(super) struct Answer {
+    pub status: u16,
+    /// Where it sends us on to.
+    pub location: Option<String>,
+    pub body: Box<dyn Read>,
+}
+
+/// A document as it came.
+#[derive(Debug)]
+pub(super) struct Came {
+    pub bytes: Vec<u8>,
+    /// The last of the addresses we were sent on to.
+    pub from: Url,
+}
+
+/// Gets the PDF at an address, going where we are sent. `ask` asks one address.
+pub(super) fn get(start: Url, ask: &dyn Fn(&Url) -> Result<Answer, String>) -> Result<Came, String> {
+    let mut from = start;
+    for _ in 0..=MOST_HOPS {
+        let answer = ask(&from)?;
+        match (answer.status, &answer.location) {
+            (300..=399, Some(to)) => from = address::next(&from, to)?,
+            (200..=299, _) => {
+                let bytes = whole(answer.body)?;
+                return match not_a_pdf(&bytes) {
+                    None => Ok(Came { bytes, from }),
+                    Some(what) => Err(instead(what, &bytes, &from)),
+                };
+            }
+            (status, _) => return Err(refused(status, from.host_str().unwrap_or("The server"))),
+        }
+    }
+    Err(format!(
+        "The link sends on more than {MOST_HOPS} times. Download the PDF and drop it in."
+    ))
+}
+
+fn whole(body: Box<dyn Read>) -> Result<Vec<u8>, String> {
+    let mut bytes = Vec::new();
+    let read = body.take(MOST_BYTES + 1).read_to_end(&mut bytes);
+    read.map_err(|e| format!("The connection broke off: {e}. Try again."))?;
+    if bytes.len() as u64 > MOST_BYTES {
+        return Err(format!(
+            "The document is larger than {} MB and wasn't fetched.",
+            MOST_BYTES >> 20
+        ));
+    }
+    Ok(bytes)
+}
+
+fn instead(what: &str, bytes: &[u8], from: &Url) -> String {
+    if !what.contains("web page") {
+        return format!("The link doesn't give a PDF. {what}");
+    }
+    let links = pdf_links(&String::from_utf8_lossy(bytes), from);
+    let links = if links.is_empty() {
+        String::new()
+    } else {
+        format!(" PDFs it links to: {}", links.join(" "))
+    };
+    format!("The link gives a web page and not a PDF. Drop the PDF in.{links}")
+}
+
+/// The PDFs that a web page links to.
+fn pdf_links(page: &str, from: &Url) -> Vec<String> {
+    let values = page.split("href=").skip(1).filter_map(|rest| {
+        let quote = rest.chars().next().filter(|c| matches!(c, '"' | '\''))?;
+        rest[1..].split(quote).next()
+    });
+    let mut links: Vec<String> = Vec::new();
+    for url in values.filter_map(|link| address::next(from, &link.replace("&amp;", "&")).ok()) {
+        let link = String::from(url.clone());
+        if url.path().to_lowercase().ends_with(".pdf") && link.len() < 300 && !links.contains(&link) {
+            links.push(link);
+        }
+    }
+    links.truncate(MOST_LINKS);
+    links
+}
+
+fn refused(status: u16, host: &str) -> String {
+    let what = match status {
+        401 | 402 | 403 | 406 | 429 => format!("{host} refuses to give this to a program ({status})."),
+        404 | 410 => format!("{host} says there's nothing at this address ({status}). Some makers say so to programs."),
+        500.. => format!("{host} has a fault ({status}). Try again later."),
+        _ => format!("{host} gave no document ({status})."),
+    };
+    format!("{what} Open the link in a browser, then drop the PDF in.")
+}

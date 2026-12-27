@@ -1,0 +1,26 @@
+[package]
+name = "ecad-documents"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+publish.workspace = true
+
+[lints]
+workspace = true
+
+[dependencies]
+flate2 = "1.1"
+hayro = "0.10"
+memchr = "2"
+png = "0.18"
+rustls = { version = "0.23", default-features = false, features = ["ring", "std", "tls12"] }
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+sha2 = "0.11"
+ureq = { version = "3.6", default-features = false, features = ["rustls-no-provider", "rustls-webpki-roots"] }
+url = "2"
+weezl = "0.1"
+
+[dev-dependencies]
+tempfile = "3"
