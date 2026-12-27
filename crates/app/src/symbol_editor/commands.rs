@@ -8,6 +8,7 @@ use gpui::{Context, Window};
 use crate::{
     commands::{COMMANDS, Place, index},
     editing::places::snapped,
+    making::Making,
     symbol_editor::{SYMBOL_TOOLS, picture::extent},
     workspace::{Selection, View, Workspace},
 };
@@ -34,7 +35,7 @@ impl Workspace {
 
     /// Runs a command that opens the symbol editor, or one of those that work there. False for any other.
     pub(crate) fn run_on_symbol(&mut self, id: &'static str, window: &mut Window, cx: &mut Context<Self>) -> bool {
-        let opens = matches!(id, "newsym" | "opensym" | "editsym" | "sym-close");
+        let opens = matches!(id, "newsym" | "pinssym" | "opensym" | "editsym" | "sym-close");
         let own = OWN.contains(&id) || SYMBOL_TOOLS.contains(&id);
         let refused = self.why_not_on_symbol(id).flatten().filter(|_| !own);
         if !opens && !(self.in_symbol() && (own || refused.is_some())) {
@@ -43,6 +44,7 @@ impl Workspace {
         self.close_overlays(window, cx);
         match id {
             "newsym" => self.new_symbol(window, cx),
+            "pinssym" => self.open_making(Making::Symbol, window, cx),
             "opensym" => self.ask_for_symbol_file(window, cx),
             "editsym" => self.edit_chosen_symbol(window, cx),
             "sym-close" => self.close_symbol(window, cx),

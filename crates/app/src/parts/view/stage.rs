@@ -1,4 +1,4 @@
-//! The symbol, the footprint and the 3D model of a part side by side.
+//! The symbol, the footprint and the 3D model of a part side by side, and the frame of each such drawing.
 
 use std::{cell::Cell, rc::Rc};
 
@@ -9,7 +9,7 @@ use gpui::{
 
 use crate::{
     layout::Rect,
-    parts::stage::{Drawing, RADIUS},
+    parts::stage::{Drawing, RADIUS, Stage, StageOf},
     widgets::{NOTE, floating, marked, rect},
     workspace::Workspace,
 };
@@ -18,9 +18,11 @@ const GAP: f32 = 6.;
 
 impl Workspace {
     pub(super) fn part_stage(&self, cx: &mut Context<Self>) -> Div {
-        let symbol = self.figure(Drawing::Symbol, "Symbol", cx);
-        let footprint = self.figure(Drawing::Footprint, "Footprint", cx);
-        let model = self.figure(Drawing::Model, "3D model", cx);
+        let stage = &self.parts.stage;
+        let mut figure = |drawing| self.figure(StageOf::Browser, stage, drawing, self.missing_note(drawing), cx);
+        let symbol = figure(Drawing::Symbol);
+        let footprint = figure(Drawing::Footprint);
+        let model = figure(Drawing::Model);
         let side = div()
             .flex()
             .flex_col()
@@ -41,19 +43,25 @@ impl Workspace {
     }
 
     /// One of the drawings, with everything the pointer does on it.
-    fn figure(&self, drawing: Drawing, caption: &'static str, cx: &mut Context<Self>) -> AnyElement {
+    /// `missing` is said at its foot, where there is nothing to draw.
+    pub(crate) fn figure(
+        &self,
+        of: StageOf,
+        stage: &Stage,
+        drawing: Drawing,
+        missing: Option<&'static str>,
+        cx: &mut Context<Self>,
+    ) -> AnyElement {
         let theme = &self.theme;
-        let stage = &self.parts.stage;
-        let picture = match drawing {
-            Drawing::Symbol => stage.symbol.clone().into_any_element(),
-            Drawing::Footprint => stage.footprint.clone().into_any_element(),
-            Drawing::Model => stage.model.clone().into_any_element(),
+        let (picture, caption) = match drawing {
+            Drawing::Symbol => (stage.symbol.clone().into_any_element(), "Symbol"),
+            Drawing::Footprint => (stage.footprint.clone().into_any_element(), "Footprint"),
+            Drawing::Model => (stage.model.clone().into_any_element(), "3D model"),
         };
         let area = Rc::new(Cell::new(Rect::default()));
         let seen = area.clone();
         let measure = canvas(move |b, _, _| seen.set(rect(b)), |_, _, _, _| {});
         let [moved, pressed, turned] = [area.clone(), area.clone(), area];
-        let missing = self.missing_note(drawing);
         let caption = div().absolute().left(px(11.)).top(px(8.)).child(caption);
         div()
             .id(("figure", drawing as usize))
@@ -76,23 +84,29 @@ impl Workspace {
                 line.text_size(px(12.)).text_color(theme.ink3).child(text)
             }))
             .on_mouse_move(cx.listener(move |this, e: &MouseMoveEvent, _, cx| {
-                this.point_at_part(drawing, e.position, moved.get(), cx);
+                this.point_at_part((of, drawing), e.position, moved.get(), cx);
             }))
-            .on_hover(cx.listener(|this, over: &bool, _, cx| {
-                if !over && !this.is_dragging_part() {
+            .on_hover(cx.listener(move |this, over: &bool, _, cx| {
+                if !over && of == StageOf::Browser && !this.is_dragging_part(of) {
                     this.light_pins(None, cx);
                 }
             }))
             .on_mouse_down(
                 MouseButton::Left,
                 cx.listener(move |this, e: &MouseDownEvent, _, cx| {
-                    this.grab_part(drawing, e.position, pressed.get(), cx);
+                    this.grab_part((of, drawing), e.position, pressed.get(), cx);
                 }),
             )
-            .on_mouse_up(MouseButton::Left, cx.listener(|this, _, _, _| this.let_go_of_part()))
-            .on_mouse_up_out(MouseButton::Left, cx.listener(|this, _, _, _| this.let_go_of_part()))
+            .on_mouse_up(
+                MouseButton::Left,
+                cx.listener(move |this, _, _, _| this.let_go_of_part(of)),
+            )
+            .on_mouse_up_out(
+                MouseButton::Left,
+                cx.listener(move |this, _, _, _| this.let_go_of_part(of)),
+            )
             .on_scroll(cx.listener(move |this, e: &ScrollEvent, _, cx| {
-                this.zoom_part(drawing, e, turned.get(), cx);
+                this.zoom_part((of, drawing), e, turned.get(), cx);
             }))
             .into_any_element()
     }

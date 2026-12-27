@@ -74,6 +74,7 @@ mod keys;
 mod layout;
 mod layout_needs;
 mod library_editor;
+mod making;
 mod measure;
 mod net_classes;
 mod net_rules;

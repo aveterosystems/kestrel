@@ -124,6 +124,8 @@ pub(crate) struct Workspace {
     pub dxf: crate::dxf_import::DxfImport,
     pub export: Export,
     pub parts: PartBrowser,
+    /// The windows that make a footprint or a symbol.
+    pub making: crate::making::Maker,
     /// The footprint editor, and the footprint open in it.
     pub footprint: FootprintEditing,
     /// The symbol editor, and the symbol open in it.

@@ -313,7 +313,7 @@ This lists areas. [PARITY.md](PARITY.md) goes through them one by one against Al
 | Reuse | Multichannel, design blocks | 3 and 4 |
 | DRC | Electrical, manufacturing, courtyard, silkscreen, mask, schematic match, creepage, custom rules, exclusions, suggested fixes | 2, creepage 5 |
 | Rule editor | Graphical and text | 2 text, 4 graphical |
-| Footprints | Editor, wizards, custom pads, net ties, library manager, compare with library | 2, wizards 6 |
+| Footprints | Editor, from package sizes, custom pads, net ties, library manager, compare with library | 2 |
 | Schematic | Hierarchy, buses, net classes, directives, multi-unit, alternate pins, power symbols | 4 |
 | ERC | Pin matrix, severities, exclusions, reports | 4 |
 | Symbols | Editor, derived symbols, alternate bodies, database and HTTP libraries | 4, remote 5 |
@@ -390,7 +390,7 @@ Where each stands on 2026-12-26. [PARITY.md](PARITY.md) says what is still missi
 | Wave | Built | Still to do |
 |---|---|---|
 | 1. A board from nothing, dense routing | Copper areas, rule areas, keep-outs and the outline. Push and shove. Footprint editor. PDF and printing. Via protection, vias in pads, microvia rules | |
-| 2 | Lines, shapes, text, mounting holes, paste as an array, lasso. Differential pairs. Length tuning. Symbol editor. Output sets, IPC-2581, ODB++ and IPC-D-356. The assistant answers questions, reads datasheets, and proposes work to accept or reject, up to a whole board from a written brief, stage by stage, on two to eight layers. Dimensions | Tuning a signal through series parts, and by delay in the window. The assistant takes layout needs from datasheets, and makes parts from them |
+| 2 | Lines, shapes, text, mounting holes, paste as an array, lasso. Differential pairs. Length tuning. Symbol editor. Footprints from package sizes and symbols from a list of pins. Output sets, IPC-2581, ODB++ and IPC-D-356. The assistant answers questions, reads datasheets, and proposes work to accept or reject, up to a whole board from a written brief, stage by stage, on two to eight layers. Dimensions | Tuning a signal through series parts, and by delay in the window. The assistant takes layout needs from datasheets, and makes parts from them |
 | 3 | Fan out and BGA escape. Routing the selected nets, or all open ones, by themselves ([AUTOROUTER.md](AUTOROUTER.md)), and several nets together by hand. Teardrops, stitching, shielding, tidying, missing thermal spokes. Variants, and updating the schematic from the board. Return path and crosstalk checks | |
 | 4 | Placing test points and marking pads as such, with checks and a list. Back drilling. STEP export and panels. Repeating a layout. DXF import. Comparing with an earlier version | Circuit simulation with ngspice, emissions, power network analysis, eye diagrams |
 

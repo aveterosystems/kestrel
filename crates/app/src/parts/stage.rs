@@ -1,10 +1,11 @@
-//! The three drawings of a part, with the pins that are pointed at lit in all of them.
+//! The three drawings of a part, with the pins that are pointed at lit in all of them. The window that makes a part has
+//! drawings of its own of the same kind.
 
 use std::sync::Arc;
 
 use ecad_canvas::Canvas;
 use ecad_model::Board;
-use ecad_render::{Scene, three::Library};
+use ecad_render::{Scene, SheetScene, three::Library};
 use gpui::{AppContext, Context, Corners, Entity, Pixels, Point, ScrollDelta, ScrollEvent, px};
 
 use crate::{
@@ -15,20 +16,27 @@ use crate::{
         schematic::{self, SheetDraw},
     },
     layout::Rect,
-    parts::chosen::Part,
     workspace::Workspace,
 };
 
+/// Whose drawings they are.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) enum StageOf {
+    Browser,
+    /// The window of `making`.
+    Making,
+}
+
 /// One of the three drawings.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub(super) enum Drawing {
+pub(crate) enum Drawing {
     Symbol,
     Footprint,
     Model,
 }
 
-/// The drawings, which are in the window or in the panel, and never in both.
-pub(super) struct Stage {
+/// The drawings, which are in one place at a time.
+pub(crate) struct Stage {
     pub symbol: Entity<Canvas<SheetDraw>>,
     pub footprint: Entity<Canvas<BoardDraw>>,
     pub model: Entity<Canvas<Board3dDraw>>,
@@ -50,23 +58,49 @@ impl Stage {
     }
 
     /// Goes over to another part.
-    pub fn show(&mut self, part: &Part, library: &Library, cx: &mut Context<Workspace>) {
+    pub fn show(
+        &mut self,
+        sheet: Option<Arc<SheetScene>>,
+        board: Arc<Scene>,
+        library: &Library,
+        cx: &mut Context<Workspace>,
+    ) {
         self.dragged = None;
-        self.symbol
-            .update(cx, |canvas, cx| canvas.change(cx).show_alone(part.sheet.clone()));
+        self.symbol.update(cx, |canvas, cx| canvas.change(cx).show_alone(sheet));
         self.footprint
-            .update(cx, |canvas, cx| canvas.change(cx).show_alone(part.board.clone()));
+            .update(cx, |canvas, cx| canvas.change(cx).show_alone(board.clone()));
         self.model.update(cx, |canvas, cx| {
-            canvas.change(cx).show_alone(part.board.clone(), library.clone());
+            canvas.change(cx).show_alone(board, library.clone());
         });
+    }
+
+    fn drag(&self, drawing: Drawing, by: [f64; 2], cx: &mut Context<Workspace>) {
+        match drawing {
+            Drawing::Symbol => self.symbol.update(cx, |canvas, cx| canvas.change(cx).eye.pan(by)),
+            Drawing::Footprint => self.footprint.update(cx, |canvas, cx| canvas.change(cx).eye.pan(by)),
+            Drawing::Model => self.model.update(cx, |canvas, cx| canvas.change(cx).eye.turn(by)),
+        }
     }
 }
 
 impl Workspace {
+    fn stage(&self, of: StageOf) -> Option<&Stage> {
+        match of {
+            StageOf::Browser => Some(&self.parts.stage),
+            StageOf::Making => self.making.stage.as_ref(),
+        }
+    }
+
+    fn stage_mut(&mut self, of: StageOf) -> Option<&mut Stage> {
+        match of {
+            StageOf::Browser => Some(&mut self.parts.stage),
+            StageOf::Making => self.making.stage.as_mut(),
+        }
+    }
+
     /// Gives the drawings the colours of the window and the radius of their corners.
-    pub(super) fn dress_stage(&self, cx: &mut Context<Self>) {
-        let Some(part) = &self.parts.part else { return };
-        let stage = &self.parts.stage;
+    pub(crate) fn dress_stage(&self, of: StageOf, board: &Board, cx: &mut Context<Self>) {
+        let Some(stage) = self.stage(of) else { return };
         let mut sheet = self.sheet_theme();
         // There is nothing to put on a grid here.
         sheet.grid = sheet.ground;
@@ -76,7 +110,6 @@ impl Workspace {
                 canvas.change(cx).dress(sheet);
             }
         });
-        let board = &part.board.board;
         let copper: Vec<_> = board.copper().collect();
         let mut theme = self.theme_of_board(board, &copper);
         theme.board = theme.ground;
@@ -96,13 +129,22 @@ impl Workspace {
     }
 
     /// Follows the pointer over a drawing, which fills `area` of the window.
-    pub(super) fn point_at_part(&mut self, drawing: Drawing, at: Point<Pixels>, area: Rect, cx: &mut Context<Self>) {
-        if let Some((dragged, last)) = self.parts.stage.dragged {
-            self.parts.stage.dragged = Some((dragged, at));
-            return self.drag_part(dragged, pixels(at - last), cx);
+    pub(super) fn point_at_part(
+        &mut self,
+        (of, drawing): (StageOf, Drawing),
+        at: Point<Pixels>,
+        area: Rect,
+        cx: &mut Context<Self>,
+    ) {
+        let Some(stage) = self.stage_mut(of) else { return };
+        if let Some((dragged, last)) = stage.dragged {
+            stage.dragged = Some((dragged, at));
+            return stage.drag(dragged, pixels(at - last), cx);
         }
-        let lit = self.pins_under(drawing, on_canvas(at, area), cx);
-        self.light_pins(lit, cx);
+        if of == StageOf::Browser {
+            let lit = self.pins_under(drawing, on_canvas(at, area), cx);
+            self.light_pins(lit, cx);
+        }
     }
 
     /// The pins or the pad at a place on a drawing.
@@ -140,43 +182,50 @@ impl Workspace {
         cx.notify();
     }
 
-    fn drag_part(&self, drawing: Drawing, by: [f64; 2], cx: &mut Context<Self>) {
-        let stage = &self.parts.stage;
-        match drawing {
-            Drawing::Symbol => stage.symbol.update(cx, |canvas, cx| canvas.change(cx).eye.pan(by)),
-            Drawing::Footprint => stage.footprint.update(cx, |canvas, cx| canvas.change(cx).eye.pan(by)),
-            Drawing::Model => stage.model.update(cx, |canvas, cx| canvas.change(cx).eye.turn(by)),
-        }
-    }
-
     /// Takes hold of a drawing.
-    pub(super) fn grab_part(&mut self, drawing: Drawing, at: Point<Pixels>, area: Rect, cx: &mut Context<Self>) {
-        self.light_pins(None, cx);
-        self.parts.stage.dragged = Some((drawing, at));
+    pub(super) fn grab_part(
+        &mut self,
+        (of, drawing): (StageOf, Drawing),
+        at: Point<Pixels>,
+        area: Rect,
+        cx: &mut Context<Self>,
+    ) {
+        if of == StageOf::Browser {
+            self.light_pins(None, cx);
+        }
+        let Some(stage) = self.stage_mut(of) else { return };
+        stage.dragged = Some((drawing, at));
         if drawing == Drawing::Model {
             let place = on_canvas(at, area);
-            let model = &self.parts.stage.model;
-            model.update(cx, |canvas, cx| canvas.change(cx).grab(place));
+            stage.model.update(cx, |canvas, cx| canvas.change(cx).grab(place));
         }
     }
 
-    pub(super) fn let_go_of_part(&mut self) {
-        self.parts.stage.dragged = None;
+    pub(super) fn let_go_of_part(&mut self, of: StageOf) {
+        if let Some(stage) = self.stage_mut(of) {
+            stage.dragged = None;
+        }
     }
 
-    pub(super) fn is_dragging_part(&self) -> bool {
-        self.parts.stage.dragged.is_some()
+    pub(super) fn is_dragging_part(&self, of: StageOf) -> bool {
+        self.stage(of).is_some_and(|stage| stage.dragged.is_some())
     }
 
     /// Zooms a drawing about the pointer.
-    pub(super) fn zoom_part(&mut self, drawing: Drawing, e: &ScrollEvent, area: Rect, cx: &mut Context<Self>) {
+    pub(super) fn zoom_part(
+        &mut self,
+        (of, drawing): (StageOf, Drawing),
+        e: &ScrollEvent,
+        area: Rect,
+        cx: &mut Context<Self>,
+    ) {
+        let Some(stage) = self.stage(of) else { return };
         let at = on_canvas(e.position, area);
         // As on the other drawings, a wheel goes in steps that glide.
         let (by, step) = match e.delta {
             ScrollDelta::Pixels(by) => (pixels(by)[1].clamp(-120., 120.) * 0.006, false),
             ScrollDelta::Lines(by) => (f64::from(by.y).clamp(-4., 4.) * 0.3, true),
         };
-        let stage = &self.parts.stage;
         match drawing {
             Drawing::Symbol => stage
                 .symbol

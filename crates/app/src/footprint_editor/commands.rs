@@ -8,6 +8,7 @@ use crate::{
     commands::{COMMANDS, Place, index},
     editing::places::snapped,
     footprint_editor::{FOOTPRINT_TOOLS, picture::extent},
+    making::Making,
     workspace::{View, Workspace},
 };
 
@@ -43,7 +44,7 @@ impl Workspace {
 
     /// Runs a command that opens the footprint editor, or one of those that work there. False for any other.
     pub(crate) fn run_on_footprint(&mut self, id: &'static str, window: &mut Window, cx: &mut Context<Self>) -> bool {
-        let opens = matches!(id, "newfp" | "openfp" | "editfp" | "fp-close");
+        let opens = matches!(id, "newfp" | "packagefp" | "openfp" | "editfp" | "fp-close");
         let own = OWN.contains(&id) || FOOTPRINT_TOOLS.contains(&id);
         let refused = self.why_not_on_footprint(id).flatten().filter(|_| !own);
         if !opens && !(self.in_footprint() && (own || refused.is_some())) {
@@ -52,6 +53,7 @@ impl Workspace {
         self.close_overlays(window, cx);
         match id {
             "newfp" => self.new_footprint(window, cx),
+            "packagefp" => self.open_making(Making::Footprint, window, cx),
             "openfp" => self.ask_for_footprint_file(window, cx),
             "editfp" => self.edit_chosen_footprint(window, cx),
             "fp-close" => self.close_footprint(window, cx),

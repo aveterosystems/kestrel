@@ -1478,6 +1478,7 @@ dependencies = [
  "ecad-fab",
  "ecad-fill",
  "ecad-kicad",
+ "ecad-make",
  "ecad-model",
  "ecad-needs",
  "ecad-nets",

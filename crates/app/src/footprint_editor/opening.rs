@@ -60,7 +60,7 @@ impl Workspace {
     }
 
     /// Opens the footprint in the editor, once the one that is open there is safe.
-    fn start_footprint(
+    pub(crate) fn start_footprint(
         &mut self,
         file: Option<PathBuf>,
         text: Arc<str>,
@@ -83,7 +83,11 @@ impl Workspace {
         canvas.update(cx, |canvas, cx| canvas.change(cx).show_area(area));
         let next_number = super::tools::next_free_number(history.footprint());
         self.footprint.open = Some(Box::new(FootprintEditor {
-            saved: history.version(),
+            // One that was made is lost if it isn't saved, while an empty one is not worth asking about.
+            saved: match file.is_none() && !history.footprint().pads.is_empty() {
+                true => u64::MAX,
+                false => history.version(),
+            },
             file,
             text,
             history,

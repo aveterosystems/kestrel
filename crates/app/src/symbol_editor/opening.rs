@@ -19,7 +19,7 @@ use crate::{
 const NEW_NAME: &str = "New_symbol";
 
 /// A library that was read, and the symbol of it to open.
-pub(super) struct Opened {
+pub(crate) struct Opened {
     pub file: Option<PathBuf>,
     pub text: Arc<str>,
     pub symbol: SymbolDef,
@@ -89,7 +89,7 @@ impl Workspace {
     }
 
     /// Opens the symbol in the editor, once the one that is open there is safe.
-    pub(super) fn start_symbol(&mut self, opened: Opened, window: &mut Window, cx: &mut Context<Self>) {
+    pub(crate) fn start_symbol(&mut self, opened: Opened, window: &mut Window, cx: &mut Context<Self>) {
         if self.symbol.open.as_ref().is_some_and(|e| e.has_changes()) {
             let then = move |this: &mut Self, window: &mut Window, cx: &mut Context<Self>| {
                 this.symbol.open = None;
@@ -102,7 +102,11 @@ impl Workspace {
         canvas.update(cx, |canvas, cx| canvas.change(cx).show_area(area));
         let history = History::new(opened.symbol);
         self.symbol.open = Some(Box::new(SymbolEditor {
-            saved: history.version(),
+            // One that was made is lost if it isn't saved, while an empty one is not worth asking about.
+            saved: match opened.file.is_none() && history.symbol().units.iter().any(|unit| !unit.pins.is_empty()) {
+                true => u64::MAX,
+                false => history.version(),
+            },
             file: opened.file,
             text: opened.text,
             old_name: opened.old_name,

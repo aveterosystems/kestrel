@@ -318,6 +318,10 @@ All paths are below `crates/app/src`.
 | As a window or a panel | `parts/opening.rs`, `parts/view/` |
 | Placing a part | `parts/placing.rs` |
 | A part from a zip: reading it, adding it, telling KiCad | `parts/importing.rs`, with `import/` and `own/` in `crates/parts/src` |
+| **Making parts** | |
+| New footprint from package: what is asked for each kind | `making/package_form.rs`, `making/package_view.rs`, with `footprint/` in `crates/make/src` |
+| New symbol from pins | `making/pins_form.rs`, `making/pins_view.rs`, with `symbol/` in `crates/make/src` |
+| Making it again with each letter, and going on in the editor | `making/opening.rs` |
 | **Bill of materials** | |
 | Grouping parts into lines, columns, names such as MPN, reading values | `parts/` in `crates/fab/src`: `list.rs`, `column.rs`, `names.rs`, `value.rs` |
 | Which lines are in doubt, and the sentence for each | `parts/review/` in `crates/fab/src`, shown by `bom/doubts.rs` |

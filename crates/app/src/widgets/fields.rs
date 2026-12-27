@@ -6,7 +6,7 @@ use gpui::{
     App, Context, Div, ElementId, Entity, InteractiveElement, MouseButton, MouseDownEvent, ParentElement, Role,
     SharedString, Stateful, StatefulInteractiveElement, Styled, Window, canvas, div, prelude::*, px,
 };
-use gpui_base::input::{Input, InputState};
+use gpui_base::input::{Input, InputState, Textarea, TextareaState};
 
 use crate::{
     layout::Rect,
@@ -36,6 +36,19 @@ pub(crate) fn field(state: &Entity<InputState>, theme: &Theme, window: &Window, 
             s.hover(move |s| s.bg(over)).capture_any_mouse_down(gone_to(state))
         })
         .child(Input::new(state))
+}
+
+/// A box for text of many lines, as high as its state says.
+pub(crate) fn text_area(state: &Entity<TextareaState>, theme: &Theme, window: &Window, cx: &App) -> Div {
+    let focused = gpui::Focusable::focus_handle(state.read(cx), cx).is_focused(window);
+    div()
+        .px(px(9.))
+        .py(px(6.))
+        .rounded(px(7.))
+        .border_1()
+        .border_color(if focused { theme.act } else { theme.line })
+        .bg(theme.field)
+        .child(Textarea::new(state))
 }
 
 /// The first press in a box selects all that is in it, so that what is typed takes its place. The next one puts the

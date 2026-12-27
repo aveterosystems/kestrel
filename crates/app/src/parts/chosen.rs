@@ -164,7 +164,9 @@ impl Workspace {
     pub(super) fn put_on_show(&mut self, part: Part, cx: &mut Context<Self>) {
         self.parts.lit = None;
         let library = self.parts_library();
-        self.parts.stage.show(&part, &library, cx);
+        self.parts
+            .stage
+            .show(part.sheet.clone(), part.board.clone(), &library, cx);
         let body = part.body.clone();
         self.parts.part = Some(part);
         self.parts.loading = None;

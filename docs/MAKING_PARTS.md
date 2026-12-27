@@ -2,6 +2,8 @@
 
 When no library has a part, Kestrel makes its symbol from the list of pins in the datasheet, and its footprint from the drawing. `crates/make` does it, and knows nothing of the window.
 
+In the app it's **New footprint from package** and **New symbol from pins**, in the File menu, in the search and in the two editors. The drawing follows each letter that is typed. What is made opens in the editor, not saved yet, to be corrected by hand.
+
 ## Footprints
 
 There are two ways in:
