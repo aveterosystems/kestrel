@@ -9,11 +9,11 @@
 use std::cmp::Reverse;
 use std::collections::BinaryHeap;
 
-use super::brushes::Own;
+use super::chain::{Longest, Near, Necks, Since};
 use super::grid::{Grid, Place, WAYS, Window};
 use super::look::{Field, Look};
 use super::pours::{Pour, Pours};
-use super::task::Piece;
+use super::task::{Line, Piece};
 use super::way::{Step, Way};
 
 /// Where a way may start or end.
@@ -39,7 +39,9 @@ impl Spots {
 
 /// What is looked for.
 pub(super) struct Errand<'a> {
-    pub own: &'a Own,
+    pub line: &'a Line,
+    /// The necks that it has already.
+    pub necks: &'a Necks,
     pub from: &'a [Place],
     pub to: &'a Spots,
     pub window: Window,
@@ -47,8 +49,6 @@ pub(super) struct Errand<'a> {
     pub pressure: Option<f32>,
     /// Nothing dearer than this is looked for.
     pub most: f32,
-    /// Where the track may be narrow.
-    pub narrow: &'a [Place],
     /// Where the net's own vias keep another of its vias away, on the first sheet.
     pub no_vias: &'a [Place],
 }
@@ -68,6 +68,7 @@ pub(super) const SMALL_VIA: u8 = 128;
 struct State {
     cost: f32,
     round: u32,
+    since: Since,
     came: u8,
 }
 
@@ -79,6 +80,7 @@ pub(super) struct Seeker {
     /// The most that a way may cost.
     most: f32,
     goals: Vec<u32>,
+    /// Where the track may be narrow: the round, and what is there in the lowest two bits.
     narrow: Vec<u32>,
     no_vias: Vec<u32>,
     /// Whether the last search would have gone on past its window. If not, a larger one finds nothing more.
@@ -132,14 +134,16 @@ impl Seeker {
             .no_vias
             .iter()
             .for_each(|&place| self.no_vias[place as usize] = round);
-        let has_narrow = errand.own.narrow.is_some() && !errand.narrow.is_empty();
+        let line = errand.line;
+        let has_narrow = line.own.narrow.is_some() && !line.narrow.is_empty();
         if has_narrow {
-            errand
-                .narrow
+            line.narrow
                 .iter()
-                .for_each(|&place| self.narrow[place as usize] = round);
+                .for_each(|nearby| self.narrow[nearby.place as usize] = round << 2 | nearby.near as u32);
         }
         let look = Look::new(on, errand);
+        let longest = Longest::of(line, on.grid);
+        let already = |place: Place| longest.map_or(0, |_| errand.necks.at(line, place));
         let all = on.grid.len() as u32;
         for &place in errand.from {
             let spot = on.grid.split(place);
@@ -147,9 +151,13 @@ impl Seeker {
                 self.cut(look.left(spot));
                 continue;
             }
+            let since = Since {
+                narrow: already(place),
+                wide: 0,
+            };
             for state in 0..=u32::from(has_narrow) {
                 if let Some(price) = look.start(place, state, self) {
-                    self.reach(state * all + place, price, START, look.left(spot));
+                    self.reach(state * all + place, price, (START, since), look.left(spot));
                 }
             }
         }
@@ -163,7 +171,12 @@ impl Seeker {
                 continue;
             }
             let pour = on.pours.at(place);
-            if self.goals[place as usize] == round || pour != 0 && errand.to.pours.contains(&pour) {
+            let is_short = |longest: Longest| {
+                let since = self.states[at as usize].since.narrow;
+                since == 0 || since.saturating_add(already(place)) <= longest.most
+            };
+            let is_goal = self.goals[place as usize] == round && longest.is_none_or(is_short);
+            if is_goal || pour != 0 && errand.to.pours.contains(&pour) {
                 return Some(self.way_to(on.grid, at));
             }
             self.work += 1;
@@ -178,19 +191,40 @@ impl Seeker {
     }
 
     /// Notes that a state can be reached for so much, unless it was for less.
-    pub fn reach(&mut self, at: u32, cost: f32, came: u8, left: f32) {
+    pub fn reach(&mut self, at: u32, cost: f32, (came, since): (u8, Since), left: f32) {
         let state = &mut self.states[at as usize];
         if cost + left > self.most || state.round == self.round && state.cost <= cost {
             return;
         }
         let round = self.round;
-        *state = State { cost, round, came };
+        *state = State {
+            cost,
+            round,
+            since,
+            came,
+        };
         self.open.push(Reverse(rank(cost, left, at)));
     }
 
     /// Whether the track may have that width there: narrow only near its own pads.
     pub fn may_be(&self, state: u32, place: Place) -> bool {
-        state == 0 || self.narrow[place as usize] == self.round
+        state == 0 || self.narrow[place as usize] >> 2 == self.round
+    }
+
+    /// What of the net is at a place.
+    pub fn near(&self, place: Place) -> Near {
+        let mark = self.narrow.get(place as usize).copied().unwrap_or(0);
+        match mark & 3 {
+            _ if mark >> 2 != self.round => Near::Board,
+            mark if mark == Near::End as u32 => Near::End,
+            mark if mark == Near::Pad as u32 => Near::Pad,
+            _ => Near::Board,
+        }
+    }
+
+    /// How far a state has come along a neck.
+    pub fn since(&self, at: u32) -> Since {
+        self.states[at as usize].since
     }
 
     /// Whether the net's own vias leave room for another there.

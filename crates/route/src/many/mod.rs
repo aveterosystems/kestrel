@@ -7,6 +7,7 @@
 //!
 //! - `grid`, `way`: places on the board, and ways over them
 //! - `brushes`, `neck`: how wide the tracks of each net are, how long they may be narrow at a pad, and its vias
+//! - `chain`: how long the necks of a net are along the copper, over pads and branches
 //! - `walls`, `paint`: what stays where it is
 //! - `spacing`, `traffic`: how far nets keep apart, and which are where now
 //! - `pours`: the filled areas, which nets are joined to like to a track
@@ -18,10 +19,15 @@
 //! - `tries`, `known`: goes with different prices, and what they start from
 //! - `lay`: tracks and vias, measured exactly
 //! - `narrow`: where these are narrower than usual, made as wide as there is room for
+//! - `necks`, `web`: what is still narrower once all is laid, measured along the copper
 //! - `shut`: pads that nothing can lead to, and why
+//! - `barrels`: more vias where one is too few for the current
+//! - `now`: the board once something is laid
 //! - `passes`: all of it, and again for what the new tracks cut off from its area
 
+mod barrels;
 mod brushes;
+mod chain;
 mod grid;
 mod ground;
 mod join;
@@ -30,6 +36,8 @@ mod lay;
 mod look;
 mod narrow;
 mod neck;
+mod necks;
+mod now;
 mod paint;
 mod passes;
 mod pieces;
@@ -47,18 +55,21 @@ mod traffic;
 mod tries;
 mod walls;
 mod way;
+mod web;
 
 use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, Ordering};
+use std::time::Duration;
 
-use ecad_connect::ItemId;
+use ecad_connect::{Connectivity, ItemId};
 use ecad_edit::{Command, Laying, New};
 use ecad_model::{LayerId, NetId, Nm};
 
 use crate::route::Laid;
 use crate::world::World;
+pub use barrels::FewVias;
 pub(crate) use lay::world_with;
-pub use narrow::Neck;
+pub use necks::Neck;
 pub use shut::ShutIn;
 
 /// Which nets are routed, and how.
@@ -70,6 +81,9 @@ pub struct ManyOptions {
     pub layers: Vec<LayerId>,
     /// How many goes with different prices there may be. All but the first are for when that leaves something open.
     pub tries: usize,
+    /// How long it may take, or none for as long as it needs. Then the best so far counts, once the round that it is in
+    /// is done. Without it the same board gives the same tracks on every computer.
+    pub time: Option<Duration>,
 }
 
 impl Default for ManyOptions {
@@ -78,6 +92,7 @@ impl Default for ManyOptions {
             nets: Vec::new(),
             layers: Vec::new(),
             tries: 12,
+            time: None,
         }
     }
 }
@@ -128,8 +143,12 @@ pub struct Many {
     /// How many connections were to be made.
     pub wanted: usize,
     pub open: Vec<OpenConnection>,
-    /// Where it is narrower than the nets ask for: of each net the narrowest track and the smallest via.
+    /// Where it is narrower than the nets ask for, those that are too long for their heat first.
     pub necks: Vec<Neck>,
+    /// Where there was no room for as many vias as the current of the tracks needs.
+    pub few_vias: Vec<FewVias>,
+    /// Whether the time was up before everything was joined.
+    pub is_out_of_time: bool,
     /// How many places were looked at, which says how much work it was whatever the machine.
     pub work: u64,
 }
@@ -147,6 +166,11 @@ impl Many {
             remove: Vec::new(),
             add: tracks.chain(vias).collect(),
         })
+    }
+
+    /// Measures the necks anew, on a board where all of it is laid last and the areas are filled round it.
+    pub fn measure(&mut self, world: &World) {
+        self.necks = necks::necks(world, &Connectivity::new(world.board()), &self.laid);
     }
 
     /// How long the new tracks are, and how many vias there are.

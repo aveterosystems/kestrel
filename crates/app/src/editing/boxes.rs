@@ -82,6 +82,8 @@ pub(crate) enum Figure {
     MatchWithin,
     /// Between parts that are placed automatically.
     PartRoom,
+    /// How long routing nets may take.
+    RouteMinutes,
 }
 
 /// The boxes that have been on show, each with what is in it.
@@ -137,6 +139,7 @@ impl Figure {
             Self::MatchLength => "Length",
             Self::MatchWithin => "Tolerance",
             Self::PartRoom => "Extra room between parts",
+            Self::RouteMinutes => "Time limit, minutes",
         }
     }
 
@@ -189,7 +192,9 @@ impl Figure {
 
     pub(super) fn show(self, value: f64, unit: Unit) -> String {
         match self {
-            Self::Priority | Self::Rows | Self::Columns | Self::Count | Self::DxfScale => format!("{value}"),
+            Self::Priority | Self::Rows | Self::Columns | Self::Count | Self::DxfScale | Self::RouteMinutes => {
+                format!("{value}")
+            }
             Self::TeardropLength | Self::TeardropWidth => format!("{}", (value * 1000.).round() / 10.),
             Self::Angle | Self::Step => format!("{}", (value * 100.).round() / 100.),
             Self::X | Self::Y | Self::GridX | Self::GridY | Self::DrillX | Self::DrillY => unit.show(value, 3),
@@ -211,6 +216,7 @@ impl Figure {
                 | Self::DxfScale
                 | Self::TeardropLength
                 | Self::TeardropWidth
+                | Self::RouteMinutes
         )
     }
 

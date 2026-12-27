@@ -50,7 +50,9 @@ pub(crate) const SHEET_TOOLS: &[Tools] = &[
     Tools::new("Draw", &["note", "sheetshape"]),
 ];
 
-pub(crate) const ROUTE: Ids = &["route", "pair", "multi", "tune", "drag", "", "fanout", "auto"];
+pub(crate) const ROUTE: Ids = &[
+    "route", "pair", "multi", "tune", "drag", "", "fanout", "auto", "unroute",
+];
 pub(crate) const WIRE: Ids = &["wire", "bus", "entry", "", "breakwire"];
 pub(crate) const LABEL: Ids = &["label", "global", "port"];
 

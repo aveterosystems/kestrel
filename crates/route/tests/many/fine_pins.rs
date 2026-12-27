@@ -86,6 +86,32 @@ fn a_narrow_part_is_as_wide_as_there_is_room_for() {
     assert_eq!((neck.pad, neck.width), (PIN, mm(0.4)));
 }
 
+/// Every other pin is on the wide net, with a far pad to feed them.
+fn row_of_power_pins() -> Board {
+    let mut board = board(0.2);
+    let nets = [1, 2, 1, 3, 1, 4, 1, 5, 1].into_iter().zip(-4..);
+    let pin = |(net, n)| Pad {
+        shape: PadShape::Rect,
+        size: (mm(1.575), mm(0.4)),
+        ..sketch::pad(net, (1.0, 0.65 * f64::from(n)))
+    };
+    let parts = Arc::make_mut(&mut board.footprints);
+    parts.remove(1);
+    parts[0] = part(nets.map(pin).collect());
+    board
+}
+
+#[test]
+fn necks_from_pin_to_pin_are_no_longer_in_all_than_their_heat_allows() {
+    let board = row_of_power_pins();
+    let many = routed(&board, &few());
+    assert_eq!(many.open, []);
+    assert_eq!(faults(&after(&board, &many)), []);
+    let necks: Vec<_> = many.necks.iter().filter(|neck| neck.length.is_some()).collect();
+    assert!(!necks.is_empty());
+    assert!(necks.iter().all(|neck| !neck.is_too_long()), "{necks:?}");
+}
+
 #[test]
 fn a_pad_that_nothing_can_leave_is_told_with_what_shuts_it_in() {
     let board = board(0.4);

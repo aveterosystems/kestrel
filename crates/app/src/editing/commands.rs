@@ -2,7 +2,6 @@
 
 use std::sync::Arc;
 
-use ecad_actions::Action;
 use ecad_edit::{Axis, Clipboard, Command, Edge, Groups, Item, Pivot, grip};
 use ecad_model::{Point, Rect};
 use gpui::{Context, SharedString};
@@ -59,6 +58,7 @@ impl Workspace {
             "fanout",
             "auto",
             "autoplace",
+            "unroute",
             "placeparts",
             "gather",
             "replicate",
@@ -157,6 +157,7 @@ impl Workspace {
             "roundcorners" => self.why_not_round_corners(),
             "auto" => self.why_not_autoroute().map(Into::into),
             "resetgrid" | "resetdrill" => self.why_not_reset(id),
+            "unroute" => self.why_not_unroute().map(Into::into),
             _ => None,
         }
     }
@@ -221,7 +222,6 @@ impl Workspace {
             "group" => drop(self.edit(&Command::Group { items }, cx)),
             "ungroup" => drop(self.edit(&Command::Ungroup { items }, cx)),
             "refill" => self.refill(Wanted::All, cx),
-            "spokes" => self.act(Action::AddSpokes, cx),
             "refillchosen" => {
                 if let Some(chosen) = self.chosen_areas() {
                     self.refill(chosen, cx);

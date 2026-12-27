@@ -45,6 +45,7 @@
 //! - `tidy`: makes it one that a designer would lay
 //! - `room`: whether there is room for a track or via, by the rules
 //! - `world`: the board, found by place
+//! - [`current`]: what tracks and vias may carry
 //! - `shape`: directions, corners and paths
 //! - `own`: what of a net joins at a place
 //! - `tool`: the track or via that is being laid
@@ -54,6 +55,7 @@ mod attached;
 pub mod bus;
 mod clash;
 mod cleanup;
+pub mod current;
 mod drag;
 pub mod fanout;
 pub mod many;
@@ -81,7 +83,7 @@ pub use clash::{Clash, ClashKind};
 pub use cleanup::{Tidied, Tidy, TidyKind, Tidying, tidy_tracks};
 pub use drag::{Drag, DragOptions, Dragged, NoDrag};
 pub use fanout::{Direction, Fanout, FanoutOptions, NoFanout, Pattern, fan_out};
-pub use many::{Many, ManyOptions, Neck, OpenConnection, Progress, ShutIn, Watch, route_nets};
+pub use many::{FewVias, Many, ManyOptions, Neck, OpenConnection, Progress, ShutIn, Watch, route_nets};
 pub use pair::{NoPair, PairRoute, Stretch, WholePair, route_pair};
 pub use place::{NoVia, PlacedVia, ViaOptions, place_via};
 pub use rounding::{Reshaped, radius_of, round_corners};
@@ -89,7 +91,7 @@ pub use route::{
     Fixed, Laid, Mode, Options, Preview, Refusal, Route, Through, USUAL_VIA, USUAL_WIDTH, Unfinished, Widths,
 };
 pub use shape::Corners;
-pub use spokes::{Spokes, Starved, add_spokes};
+pub use spokes::{Cleared, Spokes, Starved, add_spokes, clear_for};
 pub use stitching::{NoStitch, Stitched, ViaRows, shield_tracks, stitch_vias};
 pub use teardrops::{Teardrops, add_teardrops, remove_teardrops, renew_teardrops};
 pub use test_point::{NoTestPoint, PlacedTestPoint, TestPointOptions, place_test_point};

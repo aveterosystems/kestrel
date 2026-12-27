@@ -2,8 +2,10 @@
 //! the status bar and a way to stop it. What comes of one lands as one step.
 //!
 //! - this file: running one, following it and stopping it, and those that change the board
+//! - `report`: the places that one asks to be looked at, listed until they are closed
 //! - `sheets`: arranging a sheet
 
+mod report;
 mod sheets;
 
 use std::sync::{
@@ -16,6 +18,8 @@ use ecad_actions::{Action, Done, Run, Watch, world_of};
 use ecad_edit::Item;
 use ecad_model::NetId;
 use gpui::{Context, Task};
+
+pub(crate) use report::Report;
 
 use crate::{
     background::in_background,
@@ -100,9 +104,10 @@ impl Workspace {
             if this.editing.revision != revision {
                 return this.flash("The board changed in the meantime. Try again.", cx);
             }
-            this.land_action(&done, selects, cx);
+            let shows_needs = is_placing && !done.left.is_empty() && !this.is_trying();
+            this.land_action(done, selects, cx);
             // The list says which needs the new places miss.
-            if is_placing && !done.left.is_empty() && !this.is_trying() {
+            if shows_needs {
                 this.keep_table(Some(TableTab::Needs), cx);
             }
         };
@@ -117,6 +122,8 @@ impl Workspace {
         land: impl FnOnce(&mut Self, T, &mut Context<Self>) + 'static,
         cx: &mut Context<Self>,
     ) {
+        // What the one before had to say may be out of date by the time this one lands.
+        self.report = None;
         let along = Arc::<Along>::default();
         let theirs = along.clone();
         let work = move || {
@@ -174,7 +181,7 @@ impl Workspace {
         })
     }
 
-    fn land_action(&mut self, done: &Done, selects: Selects, cx: &mut Context<Self>) {
+    fn land_action(&mut self, done: Done, selects: Selects, cx: &mut Context<Self>) {
         let (selection, nets) = (self.selection.clone(), self.nets_selected());
         let before = self.snapshot();
         if let Some(change) = self.edit_all(&done.commands, cx)
@@ -196,7 +203,10 @@ impl Workspace {
                 }
             }
         }
-        self.flash(done.said.clone(), cx);
+        match done.places.is_empty() {
+            true => self.flash(done.said, cx),
+            false => self.report(done.said, done.places, cx),
+        }
     }
 
     /// Stops the action. What was found by then is thrown away.

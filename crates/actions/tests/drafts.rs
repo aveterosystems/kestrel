@@ -32,6 +32,46 @@ fn nets_are_routed_and_taken_away_again() {
 }
 
 #[test]
+fn routing_takes_a_time_within_bounds() {
+    let mut draft = draft();
+    let why = take(&mut draft, "route_nets", json!({ "minutes": 0 })).unwrap_err();
+    assert_eq!(why, "minutes has to be a number from 0.5 to 120, and is 0.");
+    take(&mut draft, "route_nets", json!({ "minutes": 0.5 })).unwrap();
+    assert_eq!(Size::of(draft.board()).open, 0);
+}
+
+#[test]
+fn vias_in_pads_are_said_with_what_they_ask_of_the_maker() {
+    let said = |cover: Cover, in_pad: bool| {
+        let mut board = common::board();
+        Arc::make_mut(&mut board.via_rules).of_mut(ViaKind::Through).cover = cover;
+        // Pads of the usual size have no room for a via that keeps to them.
+        for part in Arc::make_mut(&mut board.footprints) {
+            let part = Arc::make_mut(part);
+            part.pads.iter_mut().for_each(|pad| pad.size = (mm(1.), mm(1.)));
+        }
+        let mut draft = Draft::new(of(board)).unwrap();
+        take(&mut draft, "fan_out", json!({ "part": "U1", "in_pad": in_pad }))
+            .unwrap()
+            .said
+    };
+    let filled = Cover {
+        filled: Some(true),
+        capped: Some(true),
+        ..Cover::default()
+    };
+    let open = said(Cover::default(), true);
+    assert!(
+        open.contains(" 3 vias are in pads and not set to be filled and capped"),
+        "{open}"
+    );
+    let closed = said(filled, true);
+    assert!(closed.contains(" 3 vias are in pads, filled and capped"), "{closed}");
+    let beside = said(Cover::default(), false);
+    assert!(!beside.contains("filled"), "{beside}");
+}
+
+#[test]
 fn the_corners_of_nets_are_rounded() {
     let mut draft = draft();
     let none = take(&mut draft, "round_corners", json!({ "nets": ["1"] })).unwrap_err();
@@ -354,7 +394,7 @@ fn a_pad_gets_the_thermal_spokes_it_lacks_in_one_step() {
     take(&mut draft, "add_area", json!({ "net": "2", "layers": ["L0"] })).unwrap();
     let before = draft.board().tracks.len();
     let done = take(&mut draft, "add_thermal_spokes", json!({})).unwrap();
-    assert_eq!((done.said.as_str(), done.left.len()), ("Added 1 thermal spoke.", 0));
+    assert_eq!((done.said.as_str(), done.left.len()), ("Mended 1 pad.", 0));
     assert_eq!(draft.board().tracks.len(), before + 1);
     let again = take(&mut draft, "add_thermal_spokes", json!({})).unwrap_err();
     assert_eq!(again, "No pads lack thermal spokes.");
@@ -363,7 +403,7 @@ fn a_pad_gets_the_thermal_spokes_it_lacks_in_one_step() {
 }
 
 #[test]
-fn a_pad_with_no_room_for_more_spokes_is_named() {
+fn a_pad_with_no_room_for_more_spokes_is_named_unless_tracks_may_move() {
     let mut board = with_a_starved_pad();
     // The spoke at the corner stays, and nothing fits either side of it.
     let rest = [((-6., -0.9), (-5.1, -0.9)), ((-6.9, 0.9), (-6.9, 0.))];
@@ -371,6 +411,9 @@ fn a_pad_with_no_room_for_more_spokes_is_named() {
     Arc::make_mut(&mut board.tracks).extend(rest);
     let mut draft = Draft::new(of(board)).unwrap();
     take(&mut draft, "add_area", json!({ "net": "2", "layers": ["L0"] })).unwrap();
-    let why = take(&mut draft, "add_thermal_spokes", json!({})).unwrap_err();
-    assert_eq!(why, "No room for more at U1.1 on L0. Make room beside it.");
+    let done = take(&mut draft, "add_thermal_spokes", json!({ "move_tracks": false })).unwrap();
+    assert_eq!(done.said, "No room for more at U1.1 on L0. Make room beside it.");
+    assert!(done.commands.is_empty() && done.places[0].text.starts_with("U1.1 on L0:"));
+    let done = take(&mut draft, "add_thermal_spokes", json!({})).unwrap();
+    assert_eq!(done.said, "Mended 1 pad. Moved tracks of 1 to make room.");
 }

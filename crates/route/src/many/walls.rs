@@ -216,7 +216,7 @@ fn own_vias(world: &Arc<World>, grid: &Grid, brushes: &Brushes, own: &Own) -> Ve
 
 /// How far the middle of a via stays from a pad of its own net, so that no solder runs down its hole. The large pads
 /// that carry heat away are there to have vias in them.
-fn from_solder(world: &World, thing: u32, drill: &Drill) -> f64 {
+pub(super) fn from_solder(world: &World, thing: u32, drill: &Drill) -> f64 {
     let Some(Item::Pad(_, pad)) = world.item(thing) else {
         return 0.0;
     };

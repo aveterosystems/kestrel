@@ -152,6 +152,7 @@ pub(crate) const MENUS: [(&str, &[&str]); 10] = [
             "fanout",
             "autoplace",
             "auto",
+            "unroute",
             "tidy",
             "roundcorners",
             "stitch",

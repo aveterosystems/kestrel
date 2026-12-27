@@ -11,7 +11,6 @@ use serde_json::{Value, json};
 use crate::{
     Action, Done, Kind, Run,
     given::Given,
-    ground,
     names::net_name,
     pairs::Halves,
     words::{counted, listed},
@@ -131,7 +130,7 @@ pub(crate) fn run(matching: &Matching, run: &Run) -> Result<Done, String> {
 /// How many connections are open once the areas are filled, as bends may cut one in two or leave behind what met the
 /// track part way.
 fn open(board: &Board, run: &Run) -> usize {
-    let filled = ground::filled(run.world.rules(), board, run.watch);
+    let filled = run.world.filled(board, run.watch.stop);
     filled.map_or(usize::MAX, |world| Connectivity::new(world.board()).lines().count())
 }
 

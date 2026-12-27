@@ -3,11 +3,12 @@
 use ecad_model::{LayerId, NetId, Point, Rect, mm};
 
 use super::brushes::Own;
+use super::chain::{Longest, Near, Necks, Since};
 use super::grid::{Grid, Place};
 use super::pieces::{groups, trim};
 use super::pours::{Pours, rows};
 use super::prices::Prices;
-use super::task::{Line, Piece};
+use super::task::{Line, Nearby, Piece};
 use super::way::{Step, Way};
 
 /// Two layers of 10 by 10 mm.
@@ -33,11 +34,13 @@ fn line(places: &[Place]) -> Line {
             net: NetId(1),
             wide: 0,
             narrow: None,
+            longest: None,
             via: 0,
             small_via: None,
         },
         pieces: places.iter().map(piece).collect(),
         narrow: Vec::new(),
+        usual: 0,
         priority: 0,
         spread: 0,
     }
@@ -100,6 +103,61 @@ fn a_way_costs_its_length_its_turns_and_its_vias() {
     ];
     let price = (10.0 + 6.0) + 2.0 * 2.0 + 6.0;
     assert!((prices.of(&Way(steps.to_vec()), &grid) - price).abs() < 1e-4);
+}
+
+/// A net that is narrow along a row, with pads at three places of it. The last is as wide as its usual track.
+fn narrow_line(grid: &Grid) -> Line {
+    let at = |x| grid.place(0, x, 1);
+    let mut line = line(&[at(1), at(4), at(6)]);
+    line.usual = 2 * grid.step;
+    line.pieces[2].pad_width = line.usual;
+    line.own.longest = Some(4 * grid.step);
+    let nearby = |x| Nearby {
+        place: at(x),
+        near: Near::Board,
+        piece: None,
+    };
+    line.narrow = (1..=6).map(nearby).collect();
+    line.note_pieces();
+    line
+}
+
+#[test]
+fn a_neck_goes_on_over_a_narrow_pad_and_ends_in_a_wide_one() {
+    let grid = grid();
+    let line = narrow_line(&grid);
+    let at = |x| grid.place(0, x, 1);
+    let narrow = |from: i32, to: i32| Way((from..=to).map(|x| Step::new(at(x), true)).collect());
+    let mut necks = Necks::new(&line, &grid, &[narrow(1, 4), narrow(4, 6)]);
+    let long = |necks: &Necks| [1, 3, 4, 6].map(|x| necks.at(&line, at(x)));
+    assert_eq!(long(&necks), [5 * 12, 3 * 12, 3 * 12, 0]);
+    // A wide track that leaves the first pad for long enough takes the heat there.
+    necks.add(&line, &grid, &way(&grid, &[(0, 1, 1), (0, 1, 2), (0, 1, 3)]));
+    assert_eq!(long(&necks), [0, 3 * 12, 3 * 12, 0]);
+}
+
+#[test]
+fn a_neck_ends_only_once_the_track_has_been_wide_for_its_width() {
+    let grid = grid();
+    let longest = Longest::of(&narrow_line(&grid), &grid).unwrap();
+    let on_board = (Near::Board, Near::Board);
+    let step = |since: Since, is_narrow| longest.after(since, is_narrow, false, on_board);
+    let after = |steps: &[bool]| {
+        let mut steps = steps.iter();
+        steps.try_fold(Since::default(), |since, &is_narrow| step(since, is_narrow))
+    };
+    assert_eq!(after(&[true; 4]).unwrap().narrow, 4 * 12);
+    assert_eq!(after(&[true; 5]), None);
+    assert_eq!(after(&[true, true, false, true, true, true]), None);
+    assert_eq!(
+        after(&[true, true, false, false, true, true, true]).unwrap().narrow,
+        3 * 12
+    );
+    // Slanted steps are longer, and what lies in a pad counts for nothing.
+    let slanted = longest.after(Since::default(), true, true, on_board).unwrap();
+    assert_eq!(slanted.narrow, 17);
+    let in_pad = longest.after(slanted, true, false, (Near::Pad, Near::Pad));
+    assert_eq!(in_pad.unwrap().narrow, 17);
 }
 
 #[test]

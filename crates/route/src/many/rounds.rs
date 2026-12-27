@@ -6,6 +6,7 @@
 
 use std::cmp::Reverse;
 use std::collections::BTreeSet;
+use std::time::Instant;
 
 use super::grid::Place;
 use super::ground::Ground;
@@ -27,8 +28,27 @@ pub(super) struct Try<'a> {
     pub nets: Vec<Net>,
     /// Round the places of its own vias, for each via brush.
     pub beside: Vec<Vec<(i32, i32)>>,
+    most: Most,
+}
+
+/// How much a go may do. Then what it has is brought in order, and that counts.
+#[derive(Clone, Copy)]
+pub(super) struct Most {
     /// How many places it may look at.
-    most_work: u64,
+    pub work: u64,
+    pub until: Option<Instant>,
+}
+
+impl Most {
+    pub const ANY: Self = Self {
+        work: u64::MAX,
+        until: None,
+    };
+}
+
+/// Whether the time is up.
+pub(super) fn is_over(until: Option<Instant>) -> bool {
+    until.is_some_and(|until| Instant::now() >= until)
 }
 
 /// How far a net has come.
@@ -52,7 +72,7 @@ const CALMER: f64 = 0.8;
 const NEIGHBOUR: i64 = 1_500_000;
 
 impl<'a> Try<'a> {
-    pub fn new(ground: &'a Ground, prices: Prices, most_work: u64) -> Self {
+    pub fn new(ground: &'a Ground, prices: Prices, most: Most) -> Self {
         let grid = &ground.grid;
         let has_narrow = ground.lines.iter().any(|line| line.own.narrow.is_some());
         let mut spacing = Spacing::default();
@@ -69,7 +89,7 @@ impl<'a> Try<'a> {
             beside: beside.collect(),
             prices,
             ground,
-            most_work,
+            most,
         }
     }
 
@@ -77,13 +97,13 @@ impl<'a> Try<'a> {
         self.seeker.work
     }
 
-    /// Whether it has looked at as many places as it may. What it has then is what counts.
+    /// Whether it has done as much as it may. What it has then is what counts.
     pub fn is_spent(&self) -> bool {
-        self.work() >= self.most_work
+        self.work() >= self.most.work || is_over(self.most.until)
     }
 
     /// The first round: each net as if it had the board nearly to itself, but for those with ways that are known.
-    /// `false` when it was stopped.
+    /// `false` when it was stopped or the time was up.
     pub fn start(&mut self, known: &Known, watch: &Watch) -> bool {
         for n in 0..self.nets.len() {
             if let Some(ways) = known.of(self.ground, n).cloned() {
@@ -94,7 +114,7 @@ impl<'a> Try<'a> {
             if known.of(self.ground, n).is_some() {
                 continue;
             }
-            if watch.is_stopped() {
+            if watch.is_stopped() || is_over(self.most.until) {
                 return false;
             }
             // Beside what is known as long as there is a way, as that has been made short already.

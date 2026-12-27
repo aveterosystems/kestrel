@@ -88,6 +88,12 @@ impl Workspace {
                 ))
                 .into_any_element(),
         ];
+        if chosen.pattern == Pattern::InPad {
+            const ASKS: &str = "Vias in pads have to be filled and capped (IPC-4761 type VII), an extra step in making \
+                                the board.";
+            let small = div().mt(px(6.)).text_size(px(12.)).text_color(theme.ink3);
+            rows.push(small.child(ASKS).into_any_element());
+        }
         if spans.len() > 1 {
             let names = spans.iter().map(|span| choice(span_name(&board, span))).collect();
             let on = Some(chosen.span.min(spans.len() - 1));

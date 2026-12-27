@@ -1,6 +1,6 @@
 //! What all goes at a task share: the grid, what is in the way on it, and what is to be joined.
 
-use std::collections::BTreeSet;
+use std::collections::BTreeMap;
 use std::sync::Arc;
 
 use ecad_connect::Connectivity;
@@ -8,7 +8,7 @@ use ecad_model::{LayerId, NetId, Nm, Point, Rect};
 use ecad_rules::BoardEdge;
 use ecad_rules::shape::pad_centre;
 
-use super::brushes::Brushes;
+use super::brushes::{Brushes, Freedom};
 use super::grid::{self, Grid};
 use super::pours::Pours;
 use super::task::{Line, lines};
@@ -36,7 +36,7 @@ impl Ground {
         joined: &Connectivity,
         nets: &[NetId],
         layers: Vec<LayerId>,
-        cramped: &BTreeSet<NetId>,
+        freedom: &BTreeMap<NetId, Freedom>,
     ) -> Self {
         let board = world.board();
         let edge = BoardEdge::new(board);
@@ -47,7 +47,7 @@ impl Ground {
         let own = pads.filter(|(pad, _)| nets.contains(&pad.net));
         let least_pad = own.clone().map(|(pad, _)| pad.size.0.min(pad.size.1)).min();
         let pads: Vec<Point> = own.map(|(pad, place)| pad_centre(pad, place)).collect();
-        let brushes = Brushes::new(world, nets, &layers, cramped);
+        let brushes = Brushes::new(world, nets, &layers, freedom);
         let finest = (brushes.closest(world, &layers) / STEPS_APART).min(least_pad.unwrap_or(0) / STEPS_ACROSS);
         let grid = Arc::new(Grid::new(grid::bounds(board, edge), finest, &pads, layers));
         let walls = Walls::new(world, &grid, &brushes);

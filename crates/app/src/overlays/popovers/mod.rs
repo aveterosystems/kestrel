@@ -9,9 +9,9 @@
 //! layout in `editing`, the one for importing a DXF drawing in `dxf_import`, the one for adding a layout need in
 //! `layout_needs`, the one for comparing with an earlier version in `compare`, the one for saving a version in
 //! `versions`, those for
-//! teardrops, stitching, shielding and tidying in `copper_jobs`, the one for fanning out a part in `fanout`,
-//! those for placing parts and routing nets in `autoplacing` and `autorouting`, the one for the grid in `grids`, and
-//! those for blocks in `blocks`.
+//! teardrops, stitching, shielding, tidying and thermal spokes in `copper_jobs`, the one for fanning out a part in
+//! `fanout`, the one for placing parts in `autoplacing`, those for routing and unrouting nets in `autorouting`, the
+//! one for the grid in `grids`, and those for blocks in `blocks`.
 
 mod appearance;
 mod board_view;
@@ -63,6 +63,7 @@ pub(crate) enum Popover {
     Shield,
     Tidy,
     MatchLengths,
+    Spokes,
     /// Something the layout needs, which `layout_needs` holds.
     LayoutNeed,
     /// How to fan out the selected part, which `fanout` holds.
@@ -71,6 +72,8 @@ pub(crate) enum Popover {
     Autoplace,
     /// Which nets to route and on which layers, which `autorouting` holds.
     Autoroute,
+    /// Which nets to take the tracks of, which `autorouting` holds as well.
+    Unroute,
     /// The grid and the origins of the board, which `grids` holds.
     Grid,
     /// What to call the block that is saved, and which one to place or lay out from. `blocks` holds both.
@@ -116,13 +119,15 @@ impl Workspace {
             Popover::Shield => self.via_rows_popover(true, window, cx),
             Popover::Tidy => self.tidy_popover(cx),
             Popover::MatchLengths => self.match_lengths_popover(window, cx),
+            Popover::Spokes => self.spokes_popover(cx),
             Popover::LayoutNeed => self.layout_need_popover(window, cx),
             Popover::Fanout => self.fanout_popover(window, cx),
             Popover::Autoplace => self.autoplace_popover(window, cx),
-            Popover::Autoroute => self.autoroute_popover(cx),
+            Popover::Autoroute => self.autoroute_popover(window, cx),
             Popover::Grid => self.grid_popover(window, cx),
             Popover::SaveBlock => self.save_block_popover(window, cx),
             Popover::Blocks => self.blocks_popover(window, cx),
+            Popover::Unroute => self.unroute_popover(cx),
         };
         let name = match pop {
             Popover::View => "Board display options",
@@ -141,6 +146,7 @@ impl Workspace {
             Popover::Shield => "Shield with vias",
             Popover::Tidy => "Tidy tracks",
             Popover::MatchLengths => "Match lengths",
+            Popover::Spokes => "Add missing thermal spokes",
             Popover::LayoutNeed => "Add a layout need",
             Popover::Fanout => "Fan out a part",
             Popover::Autoplace => "Place parts automatically",
@@ -148,6 +154,7 @@ impl Workspace {
             Popover::Grid => "Grid and origins",
             Popover::SaveBlock => "Save as a block",
             Popover::Blocks => "Blocks",
+            Popover::Unroute => "Unroute nets",
         };
         let high = f32::from(window.viewport_size().height) - 60.;
         div().child(follows(

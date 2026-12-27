@@ -6,11 +6,10 @@ use ecad_connect::Connectivity;
 use ecad_edit::Command;
 use ecad_model::{Board, NetId};
 use ecad_route::{Laid, Stretch, Watch, World, route_pair};
-use ecad_rules::{Constraint, Origin};
 
 use super::{Length, RouteOptions};
 use crate::{
-    Run, ground,
+    Place, Run,
     names::net_name,
     pairs::{Halves, impedance},
     words::counted,
@@ -76,23 +75,13 @@ pub(super) fn lay(world: &Arc<World>, options: &RouteOptions, watch: Watch) -> L
 fn chosen(world: &World, among: &[NetId]) -> Vec<[NetId; 2]> {
     let rules = world.rules();
     let is_wanted = |net: &NetId| among.is_empty() || among.contains(net);
-    let asks = |net: NetId| {
-        let gap = rules.in_force(net, Constraint::PairGap, None).usual;
-        let by_class = gap.is_some_and(|(_, origin)| match origin {
-            Origin::Class(name) => &*name != "Default",
-            Origin::Rule(_) | Origin::Net => true,
-            Origin::Board | Origin::Area => false,
-        });
-        let mut copper = world.board().copper();
-        by_class || copper.any(|layer| rules.profile_sizes(net, layer).is_some_and(|(_, gap)| gap.is_some()))
-    };
     let nets = (0..world.board().nets.len() as u32).map(NetId);
     let positive = nets.filter_map(|net| {
         let pair = rules.pair(net).filter(|pair| pair.is_positive)?;
         Some([net, pair.other])
     });
     positive
-        .filter(|nets| nets.iter().all(|net| is_wanted(net) && asks(*net)))
+        .filter(|nets| nets.iter().all(|net| is_wanted(net) && rules.is_side_by_side(*net)))
         .collect()
 }
 
@@ -112,9 +101,9 @@ impl LaidPairs {
         self.given_up = Some(more);
     }
 
-    /// A sentence for each pair, with what it is like once everything is laid and the areas are filled. The other lines
-    /// say where the two couldn't be kept together.
-    pub fn said(&self, command: Option<&Command>, run: &Run) -> (Vec<String>, Vec<String>) {
+    /// A sentence for each pair, with what it is like once everything is laid and the areas are filled. The places are
+    /// where the two couldn't be kept together.
+    pub fn said(&self, command: Option<&Command>, run: &Run) -> (Vec<String>, Vec<Place>) {
         if self.all.is_empty() {
             return Default::default();
         }
@@ -123,14 +112,14 @@ impl LaidPairs {
             let one = |pair: &LaidPair| {
                 let more = counted(more, "connection");
                 format!(
-                    "{} are laid as single nets: as a pair they leave {more} more open",
+                    "{} are laid as single nets: as a pair they leave {more} more open.",
                     pair.name(board)
                 )
             };
-            return (Vec::new(), self.all.iter().map(one).collect());
+            return (self.all.iter().map(one).collect(), Vec::new());
         }
         let laid = command.and_then(|command| Some(command.on(board).ok()?.board));
-        let filled = laid.and_then(|laid| ground::filled(run.world.rules(), &laid, run.watch));
+        let filled = laid.and_then(|laid| run.world.filled(&laid, run.watch.stop));
         let board = filled.as_ref().map_or(board, |world| world.board());
         let joined = Connectivity::new(board);
         let laid = self.all.iter().filter(|pair| !pair.stretches.is_empty());
@@ -172,14 +161,16 @@ impl LaidPair {
         said + "."
     }
 
-    fn left(&self, board: &Board) -> Vec<String> {
+    fn left(&self, board: &Board) -> Vec<Place> {
         let name = |part: u32| board.footprints.get(part as usize).map_or("", |part| part.reference());
         let one = |[a, b]: &[u32; 2]| {
-            let (a, b) = (name(*a), name(*b));
-            format!(
-                "{} aren't laid as a pair from {a} to {b}: no way for both together",
-                self.name(board)
-            )
+            let at = board
+                .footprints
+                .get(*a as usize)
+                .map_or(Default::default(), |part| part.place.at);
+            let (a, b, pair) = (name(*a), name(*b), self.name(board));
+            let text = format!("{pair} aren't laid as a pair from {a} to {b}: no way for both together");
+            Place::new(text, at, None)
         };
         self.apart.iter().map(one).collect()
     }

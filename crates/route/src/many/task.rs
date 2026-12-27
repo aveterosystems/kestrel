@@ -6,6 +6,7 @@ use ecad_rules::shape::Outline;
 use ecad_rules::{Item, ItemId, Rules};
 
 use super::brushes::{Brushes, Own};
+use super::chain::Near;
 use super::grid::{Grid, Place};
 use super::pours::{Pour, Pours};
 use super::seek::Spots;
@@ -22,6 +23,8 @@ pub(super) struct Piece {
     pub pours: Vec<Pour>,
     /// Where it is, for finding what is nearest.
     pub at: Vec<Point>,
+    /// How wide its widest pad is, across its shorter side.
+    pub pad_width: Nm,
 }
 
 impl Piece {
@@ -43,12 +46,64 @@ impl Piece {
 pub(super) struct Line {
     pub own: Own,
     pub pieces: Vec<Piece>,
-    /// Where its tracks may be narrow.
-    pub narrow: Vec<Place>,
+    /// Where its tracks may be narrow, in the order of the places.
+    pub narrow: Vec<Nearby>,
+    /// How wide its tracks usually are, on the layer where they are widest.
+    pub usual: Nm,
     /// From 0 to 100, what the net itself asks for. Those with more are laid first.
     pub priority: u8,
     /// How far its pieces are spread, as the shortest nets are laid first.
     pub spread: Nm,
+}
+
+/// A place where a net may be narrow, and the piece of it that is there.
+#[derive(Clone, Copy, Debug)]
+pub(super) struct Nearby {
+    pub place: Place,
+    pub near: Near,
+    pub piece: Option<usize>,
+}
+
+impl Line {
+    /// The piece that a place where the net may be narrow is in.
+    pub fn piece_at(&self, place: Place) -> Option<usize> {
+        self.nearby(place)?.piece
+    }
+
+    pub fn near(&self, place: Place) -> Near {
+        self.nearby(place).map_or(Near::Board, |nearby| nearby.near)
+    }
+
+    fn nearby(&self, place: Place) -> Option<&Nearby> {
+        let n = self.narrow.binary_search_by_key(&place, |nearby| nearby.place).ok()?;
+        self.narrow.get(n)
+    }
+
+    /// Whether a neck that comes to a piece ends there, as its area or its wide pad takes the heat.
+    pub fn ends_necks(&self, piece: usize) -> bool {
+        let piece = &self.pieces[piece];
+        !piece.pours.is_empty() || piece.pad_width >= self.usual
+    }
+
+    /// Notes which pieces are where. Again once some of them are gone.
+    pub fn note_pieces(&mut self) {
+        let mut pieces: Vec<(Place, usize)> = Vec::new();
+        if !self.narrow.is_empty() {
+            let of_pieces = self.pieces.iter().enumerate();
+            pieces.extend(of_pieces.flat_map(|(n, piece)| piece.places.iter().map(move |&place| (place, n))));
+            pieces.sort_unstable();
+        }
+        let ends: Vec<bool> = (0..self.pieces.len()).map(|n| self.ends_necks(n)).collect();
+        for nearby in &mut self.narrow {
+            let found = pieces.binary_search_by_key(&nearby.place, |(place, _)| *place).ok();
+            nearby.piece = found.map(|at| pieces[at].1);
+            nearby.near = match nearby.piece {
+                Some(piece) if ends[piece] => Near::End,
+                Some(_) => Near::Pad,
+                None => Near::Board,
+            };
+        }
+    }
 }
 
 /// The whole task: for each net that is still in several pieces, what they are.
@@ -69,13 +124,17 @@ pub(super) fn lines(
             .into_iter()
             .map(|piece| open_part(piece, grid, own, walls))
             .collect();
-        Line {
+        let widths = brushes.tracks[own.wide].widths.iter();
+        let mut line = Line {
             own: *own,
+            usual: widths.copied().max().unwrap_or(0),
             priority: rules.board().routing_of(own.net).map_or(0, |own| own.priority),
             narrow: narrow(rules, grid, own, &pieces),
             spread: spread(&pieces),
             pieces,
-        }
+        };
+        line.note_pieces();
+        line
     };
     brushes.of.iter().map(&mut of_net).collect()
 }
@@ -122,7 +181,10 @@ fn piece(rules: &Rules, grid: &Grid, items: Vec<Joined>, pours: &mut Pours) -> O
             continue;
         };
         let Some(found) = id.find(board) else { continue };
-        piece.has_pad |= matches!(found, Item::Pad(..));
+        if let Item::Pad(_, pad) = found {
+            piece.has_pad = true;
+            piece.pad_width = piece.pad_width.max(pad.size.0.min(pad.size.1));
+        }
         piece.at.push(middle(found));
         for (n, &layer) in grid.layers.iter().enumerate() {
             if found.layers(board).contains(layer) {
@@ -168,9 +230,7 @@ fn inside(grid: &Grid, layer: usize, outline: &Outline, places: &mut Vec<Place>)
 }
 
 /// The places near the pads of a net, on their layers.
-// shortcut: measured straight from the pad, so a neck with bends or from pad to pad gets longer than it may, count the
-// length in the search once necks have to keep to it exactly
-fn narrow(rules: &Rules, grid: &Grid, own: &Own, pieces: &[Piece]) -> Vec<Place> {
+fn narrow(rules: &Rules, grid: &Grid, own: &Own, pieces: &[Piece]) -> Vec<Nearby> {
     let Some((_, far)) = own.narrow else { return Vec::new() };
     let board = rules.board();
     let mut places = Vec::new();
@@ -188,7 +248,12 @@ fn narrow(rules: &Rules, grid: &Grid, own: &Own, pieces: &[Piece]) -> Vec<Place>
     }
     places.sort_unstable();
     places.dedup();
-    places
+    let nearby = |place| Nearby {
+        place,
+        near: Near::Board,
+        piece: None,
+    };
+    places.into_iter().map(nearby).collect()
 }
 
 fn spread(pieces: &[Piece]) -> Nm {

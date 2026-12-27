@@ -2,11 +2,12 @@
 
 use std::{collections::BTreeMap, sync::Arc};
 
-use ecad_model::{LayerId, ViaSpan};
+use ecad_model::{LayerId, Via, ViaSpan};
 use ecad_route::{
     Direction, FanoutOptions, Pattern, fan_out,
     fanout::{Fanned, Fanout},
 };
+use ecad_rules::Rules;
 use serde_json::json;
 
 use crate::{Action, Done, Kind, Run, given::Given, names};
@@ -19,10 +20,10 @@ pub(crate) const KIND: Kind = Kind {
         json!({
             "part": { "type": "string" },
             "pads": { "type": "array", "items": { "type": "string" },
-                "description": "Usual: all that have a net." },
+                "description": "Default all with a net." },
             "escape": { "type": "array", "items": { "type": "string" },
                 "description": "Copper layers to carry the nets out on." },
-            "in_pad": { "type": "boolean", "description": "Vias in the pads." },
+            "in_pad": { "type": "boolean", "description": "Vias in the pads, filled and capped at a cost." },
             "inward": { "type": "boolean", "description": "Vias towards the middle of the part." },
         })
     },
@@ -66,7 +67,8 @@ pub(crate) fn run(part: usize, options: &FanoutOptions, run: &Run) -> Result<Don
         .footprints
         .get(part)
         .map_or("", |part| part.reference());
-    Ok(Done::new(fanout.command(), said(&fanout, reference)))
+    let said = said(&fanout, reference) + &in_pads(run.world.rules(), &fanout.laid.vias);
+    Ok(Done::new(fanout.command(), said))
 }
 
 /// Such as "Fanned out 617 of 784 pads of IC14, 280 escaped. Not fanned out: 162 on single-pin nets."
@@ -105,6 +107,26 @@ fn said(fanout: &Fanout, reference: &str) -> String {
         }
     }
     words
+}
+
+/// What vias in soldered pads ask of the board's maker, as solder runs down their holes otherwise.
+fn in_pads(rules: &Rules, vias: &[Via]) -> String {
+    let in_pad: Vec<bool> = vias
+        .iter()
+        .filter_map(|via| Some(rules.pads_of_via(via).first()?.is_filled_and_capped))
+        .collect();
+    let count = match in_pad.len() {
+        0 => return String::new(),
+        1 => "1 via is in a pad".to_owned(),
+        count => format!("{count} vias are in pads"),
+    };
+    match in_pad.iter().all(|is_filled_and_capped| *is_filled_and_capped) {
+        true => format!(" {count}, filled and capped (IPC-4761 type VII), an extra step in making the board."),
+        false => format!(
+            " {count} and not set to be filled and capped (IPC-4761 type VII). Have that done, an extra step in making \
+             the board, or solder runs down the holes."
+        ),
+    }
 }
 
 /// "162 on single-pin nets, 5 without room for a via", the most first.

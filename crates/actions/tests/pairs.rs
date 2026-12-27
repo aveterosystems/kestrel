@@ -52,6 +52,23 @@ fn nets_with_a_pair_gap_are_laid_side_by_side() {
     assert!(!done.said.contains("pair"), "{}", done.said);
 }
 
+/// 0.25 mm is what the class asks of the pair, however much wider its other nets are.
+#[test]
+fn a_thin_pair_is_no_neck() {
+    let mut draft = draft();
+    let class = json!({ "class": "USB", "nets": ["D_P", "D_N"], "track_mm": 0.5, "pair_track_mm": 0.25,
+        "pair_gap_mm": 0.15 });
+    take(&mut draft, "set_net_class", class).unwrap();
+    let done = take(&mut draft, "route_nets", json!({})).unwrap();
+    assert!(done.said.contains("as a pair of 0.25 mm"), "{}", done.said);
+    assert!(
+        !done.said.contains("arrower") && !done.said.contains("neck"),
+        "{}",
+        done.said
+    );
+    assert!(done.places.is_empty(), "{:?}", done.places);
+}
+
 #[test]
 fn names_alone_make_no_pair() {
     let mut draft = draft();

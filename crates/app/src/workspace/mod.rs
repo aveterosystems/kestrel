@@ -28,7 +28,7 @@ use gpui::{Entity, FocusHandle, KeyBinding, ScrollHandle, Subscription, Task};
 use gpui_base::input::{InputState, TextareaState};
 
 use crate::{
-    acting::Acting,
+    acting::{Acting, Report},
     assembly::Assembly,
     autoplacing::Autoplacing,
     autorouting::Autorouting,
@@ -112,6 +112,8 @@ pub(crate) struct Workspace {
     /// The action that is running.
     pub acting: Option<Acting>,
     pub autoplacing: Autoplacing,
+    /// The places the last one asks to be looked at.
+    pub report: Option<Report>,
     pub autorouting: Autorouting,
     pub board_update: BoardUpdate,
     /// What the circuit needs of its layout.
