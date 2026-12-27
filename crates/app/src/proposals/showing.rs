@@ -1,32 +1,36 @@
-//! Having a look at a proposal on the board. It is put on the board as a step, so that everything shows it: both
+//! Having a look at a proposal. It is put on the board and the sheets as a step, so that everything shows it: the
 //! drawings, the tables and the checks. That step is taken back before anything else happens to the design.
 
-use ecad_edit::{Change, History, Item};
-use ecad_model::Board;
-use ecad_render::{Mark, Tone};
+use std::sync::Arc;
+
+use ecad_edit::{
+    History,
+    schematic::{self, Change, Outcome},
+};
+use ecad_render::Mark;
 use gpui::Context;
 
-use super::Shown;
+use super::{
+    Shown,
+    marks::{on_board, on_sheets},
+};
 use crate::{
-    compare::outline,
-    workspace::{Selection, Workspace},
+    design::Design,
+    workspace::{Selection, View, Workspace},
 };
 
 /// Why nothing can be changed while a proposal is on show.
-pub(crate) const TRYING: &str = "This is a proposal. Accept it, or go back to Now, to edit the board.";
-
-/// So many new things are outlined on any board.
-const FEW: usize = 50;
+pub(crate) const TRYING: &str = "This is a proposal. Accept it, or go back to Now, to edit.";
 
 /// What the step is called in the history once it is accepted.
-const STEP: &str = "Assistant's changes";
+pub(crate) const STEP: &str = "Assistant's changes";
 
 impl Workspace {
     pub(crate) fn has_proposal(&self) -> bool {
         self.proposals.open.is_some()
     }
 
-    /// Whether the board on show is the proposed one.
+    /// Whether the design on show is the proposed one.
     pub(crate) fn is_trying(&self) -> bool {
         self.proposals.open.as_ref().is_some_and(|open| open.shown.is_some())
     }
@@ -37,14 +41,39 @@ impl Workspace {
         shown.map_or(self.editing.history(), |shown| &shown.history)
     }
 
-    /// Whether the board is still the one the proposal was made for.
+    /// The same of the schematic.
+    pub(crate) fn own_sheets(&self) -> &schematic::History {
+        let shown = self.proposals.open.as_ref().and_then(|open| open.shown.as_ref());
+        shown.map_or(self.drafting.history(), |shown| &shown.sheets)
+    }
+
+    /// Whether the design is still the one the proposal was made for.
     pub(crate) fn proposal_fits(&self) -> bool {
-        let now = Some(self.editing.history().version());
+        let now = Some(self.state_of_design());
         let open = self.proposals.open.as_ref();
         open.is_some_and(|open| open.shown.is_some() || open.state == now)
     }
 
-    /// Shows the board with the proposal, or as it is.
+    /// The states of the board and the schematic, as their histories count them.
+    pub(super) fn state_of_design(&self) -> (u64, u64) {
+        (self.editing.history().version(), self.drafting.history().version())
+    }
+
+    /// Whether the proposal changes the board, and whether it changes the schematic.
+    fn proposal_is_on(&self) -> (bool, bool) {
+        let open = self.proposals.open.as_ref();
+        open.map_or((false, false), |open| {
+            (!open.commands.is_empty(), open.sheets.is_some())
+        })
+    }
+
+    /// Whether a drawing, the board or the schematic, looks other with the proposal than without.
+    pub(crate) fn proposal_shows_on(&self, board: bool) -> bool {
+        let (on_board, on_sheets) = self.proposal_is_on();
+        if board { on_board } else { on_sheets }
+    }
+
+    /// Shows the design with the proposal, or as it is.
     pub(crate) fn show_proposal(&mut self, on: bool, cx: &mut Context<Self>) {
         if on == self.is_trying() {
             return;
@@ -60,25 +89,73 @@ impl Workspace {
     fn try_proposal(&mut self, cx: &mut Context<Self>) {
         self.put_back(cx);
         if !self.proposal_fits() {
-            return self.flash("The board has changed since this was proposed.", cx);
+            return self.flash("The design has changed since this was proposed.", cx);
         }
-        let Some(commands) = self.proposals.open.as_ref().map(|open| open.commands.clone()) else {
+        let Some(open) = &self.proposals.open else {
             return;
         };
+        let (commands, proposed) = (open.commands.clone(), open.sheets.clone());
         self.tool = "select";
-        let (history, selection) = (self.editing.history().clone(), self.selection.clone());
-        let Some(change) = self.edit_as(&commands, STEP, cx) else {
-            return;
-        };
-        let marks = marks(history.board(), &self.design.board, &change);
+        let (history, sheets) = (self.editing.history().clone(), self.drafting.history().clone());
+        let selection = self.selection.clone();
+        let mut marks = vec![];
+        let mut without_board = None;
+        if !commands.is_empty() {
+            without_board = self.begin_board(cx);
+            let Some(change) = self.edit_as(&commands, STEP, cx) else {
+                if let Some(design) = without_board {
+                    self.go_to_board(design, history, cx);
+                }
+                return;
+            };
+            marks = on_board(history.board(), &self.design.board, &change);
+        }
+        let mut sheet_marks = vec![];
+        if let Some(schematic) = proposed {
+            let change = Change::between(sheets.schematic(), &schematic);
+            let outcome = Outcome {
+                schematic,
+                change: change.clone(),
+                locked: vec![],
+            };
+            self.draft_as_one(&[outcome], STEP, cx);
+            sheet_marks = on_sheets(sheets.schematic(), &self.design, &change);
+        }
         // What is new was selected, which would dim all that is around it.
         self.selection = Selection::Nothing;
         if let Some(open) = &mut self.proposals.open {
             open.shown = Some(Shown {
+                without_board,
                 history,
+                sheets,
                 selection,
                 marks,
+                sheet_marks,
             });
+        }
+        self.see_proposal(cx);
+    }
+
+    /// Begins with the empty board of the project's file if there is no other, and gives the design from before.
+    fn begin_board(&mut self, cx: &mut Context<Self>) -> Option<Arc<Design>> {
+        let begun = Arc::new(self.design.begun()?);
+        let history = History::new(begun.board.clone());
+        let was = self.design.clone();
+        self.go_to_board(begun, history, cx);
+        Some(was)
+    }
+
+    /// Goes to a view and a sheet that has something of it.
+    fn see_proposal(&mut self, cx: &mut Context<Self>) {
+        match (self.view, self.proposal_is_on()) {
+            (View::Board, (false, true)) => self.set_view(View::Schematic, cx),
+            (View::Schematic, (true, false)) => self.set_view(View::Board, cx),
+            _ => {}
+        }
+        let shown = self.proposals.open.as_ref().and_then(|open| open.shown.as_ref());
+        let sheets = shown.map_or(vec![], |shown| shown.sheet_marks.iter().map(|mark| mark.0).collect());
+        if let Some(first) = sheets.first().filter(|_| !sheets.contains(&self.sheet)) {
+            self.set_sheet(*first, cx);
         }
     }
 
@@ -86,7 +163,16 @@ impl Workspace {
         let shown = self.proposals.open.as_mut().and_then(|open| open.shown.take());
         if let Some(shown) = shown {
             self.put_back(cx);
-            self.go_back_to(shown.history, cx);
+            match shown.without_board {
+                None => {
+                    self.go_back_to(shown.history, cx);
+                    self.go_back_to_draft(shown.sheets, cx);
+                }
+                Some(design) => {
+                    self.go_back_to_draft(shown.sheets, cx);
+                    self.go_to_board(design, shown.history, cx);
+                }
+            }
             self.selection = shown.selection;
         }
     }
@@ -96,27 +182,14 @@ impl Workspace {
         let shown = self.proposals.open.as_ref().and_then(|open| open.shown.as_ref());
         shown.map_or(vec![], |shown| shown.marks.clone())
     }
-}
 
-/// Green round what is new, amber round what is other, and red where something was. On a board that is mostly new, green
-/// would only hide which layer everything is on.
-fn marks(before: &Board, after: &Board, change: &Change) -> Vec<Mark> {
-    let new = change.added.len();
-    let is_mostly_new = new > FEW && 2 * new > after.tracks.len() + after.vias.len();
-    let new = if is_mostly_new { &vec![] } else { &change.added };
-    // A box round a part says that it has moved, and not that its pads have teardrops now. No part comes or goes in a
-    // draft, so their numbers hold.
-    let place = |board: &Board, n: u32| board.footprints.get(n as usize).map(|part| (part.place, part.side));
-    let stays = |item: &Item| matches!(*item, Item::Footprint(n) if place(before, n) == place(after, n));
-    let changed: Vec<Item> = change.changed.iter().filter(|item| !stays(item)).copied().collect();
-    let all = [
-        (before, &change.removed, Tone::Error),
-        (after, &changed, Tone::Changed),
-        (after, new, Tone::Added),
-    ];
-    let round = |(board, items, tone): (_, &Vec<_>, _)| {
-        let marks = items.iter().flat_map(move |item| outline(board, *item, tone));
-        marks.collect::<Vec<Mark>>()
-    };
-    all.into_iter().flat_map(round).collect()
+    /// The same on the sheet on show.
+    pub(crate) fn proposal_sheet_marks(&self) -> Vec<Mark> {
+        let shown = self.proposals.open.as_ref().and_then(|open| open.shown.as_ref());
+        let marks = shown.into_iter().flat_map(|shown| &shown.sheet_marks);
+        marks
+            .filter(|(sheet, _)| *sheet == self.sheet)
+            .map(|(_, mark)| mark.clone())
+            .collect()
+    }
 }

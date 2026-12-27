@@ -9,15 +9,24 @@ use std::{
     },
 };
 
+use ecad_actions::{Draft, Start};
 use ecad_connect::Connectivity;
-use ecad_model::{Board, NetId};
+use ecad_edit::schematic::Change;
+use ecad_model::{Board, NetId, Schematic};
 use ecad_needs::Rail;
+use ecad_nets::Nets;
+use ecad_parts::Libraries;
 use ecad_sim::Setup;
 
 use crate::{
     background::on_few_cores,
-    checks::{Before, Findings, Found, Set, State},
-    design::{Design, connections::Connections, facts::Facts},
+    checks::{Before, Findings, Found, Set, State, is_same},
+    design::{
+        Design,
+        connections::Connections,
+        facts::Facts,
+        join::{joined, with_nets},
+    },
     proposals::{self, Count},
     workspace::Workspace,
 };
@@ -33,6 +42,8 @@ pub(crate) struct Known {
     /// Running the checks where it isn't, and what that found.
     before: Before,
     found: OnceLock<Option<Found>>,
+    /// The parts there are to build with.
+    pub(super) libraries: Arc<Libraries>,
     /// The user doesn't want the answer any more.
     pub(super) stop: Arc<AtomicBool>,
     /// Every net by its short name and its whole one.
@@ -57,9 +68,18 @@ impl Workspace {
             shown,
             before: self.before(),
             found: OnceLock::new(),
+            libraries: Arc::new(self.libraries()),
             stop: Arc::default(),
             net_names: net_names(&self.design),
         }
+    }
+}
+
+/// Nothing but what goes for the nets of a board.
+fn bare(board: &Board) -> Board {
+    Board {
+        net_settings: board.net_settings.clone(),
+        ..Board::default()
     }
 }
 
@@ -98,36 +118,78 @@ impl Known {
         }
     }
 
-    /// The same design with another board, of which nothing is known yet.
-    pub(super) fn with_board(&self, board: Board) -> Self {
+    /// What a draft of this design begins from. An error says why its rules can't be read.
+    pub(super) fn start(&self) -> Result<Start, String> {
+        let design = &self.design;
+        Ok(Start {
+            board: match (design.has_board, design.begun()) {
+                (true, _) => design.board.clone(),
+                (false, Some(begun)) => begun.board,
+                // The parts on it are only made up from the schematic.
+                (false, None) => bare(&design.board),
+            },
+            schematic: Schematic::clone(&design.schematic),
+            settings: design.demands.board.clone()?,
+            libraries: self.libraries.clone(),
+        })
+    }
+
+    /// Whether a draft was made from this very design.
+    pub(super) fn is_start_of(&self, draft: &Draft) -> bool {
+        let (from, design) = (draft.from(), &self.design);
+        let is_same_board = !design.has_board || is_same(&from.board, &design.board);
+        is_same_board && Change::between(&from.schematic, &design.schematic).is_empty()
+    }
+
+    /// The same design as a draft has it, of which nothing is known yet.
+    pub(super) fn with_draft(&self, draft: &Draft) -> Self {
         let mut design = Design::clone(&self.design);
-        design.facts = Arc::new(Facts::new(&board, &design.schematic, &design.nets));
-        design.board = board;
+        design.has_board |= draft.board().is_drawn();
+        if design.has_board {
+            design.board = draft.board().clone();
+        }
+        if draft.is_on_sheets() {
+            design.schematic = Arc::new(draft.schematic().clone());
+            design.nets = Arc::new(Nets::build(&design.schematic));
+            design.board = match design.has_board {
+                true => with_nets(design.board, &design.schematic, &design.nets),
+                false => joined(bare(&design.board), &design.schematic, &design.nets),
+            };
+        }
+        design.facts = Arc::new(Facts::new(&design.board, &design.schematic, &design.nets));
         let design = Arc::new(design);
         let connections = Connections::new(Connectivity::new(&design.board), &design.board);
         Self {
             rails: self.rails.clone(),
             setup: self.setup.clone(),
             connections: Some(Arc::new(connections)),
-            shown: [None, self.shown[Set::Schematic as usize].clone()],
+            shown: [
+                None,
+                self.shown[Set::Schematic as usize]
+                    .clone()
+                    .filter(|_| !draft.is_on_sheets()),
+            ],
             before: self.before.of_design(design.clone()),
             found: OnceLock::new(),
+            libraries: self.libraries.clone(),
             stop: self.stop.clone(),
-            net_names: self.net_names.clone(),
+            net_names: net_names(&design),
             design,
         }
     }
 
-    /// The board and what is known of its checks, for the user to compare with another.
+    /// The design and what is known of its checks, for the user to compare with another.
     pub(super) fn state(&self) -> proposals::State {
-        let ran = || self.found.get()?.as_ref()?.of(Set::Board)?.as_ref().ok();
-        let shown = self.shown[Set::Board as usize]
-            .as_ref()
-            .map(|(found, missed)| (&**found, missed));
-        let found = shown.or_else(|| ran().map(|(found, missed)| (found, missed)));
+        let count = |set: Set| {
+            let ran = || self.found.get()?.as_ref()?.of(set)?.as_ref().ok();
+            let shown = self.shown[set as usize].as_ref();
+            let shown = shown.map(|(found, missed)| (&**found, missed));
+            let found = shown.or_else(|| ran().map(|(found, missed)| (found, missed)));
+            found.map(|(found, missed)| Count::new(found, missed))
+        };
         proposals::State {
             checks: self.before.afresh(),
-            found: found.map(|(found, missed)| Count::new(found, missed)),
+            found: Set::ALL.map(count),
         }
     }
 

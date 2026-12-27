@@ -1,7 +1,7 @@
 //! Reading what a tool was given. What can't be used gets an answer that says what can.
 
 use ecad_actions::names;
-use ecad_model::NetId;
+use ecad_model::{NetId, Symbol};
 use serde_json::Value;
 
 use super::Known;
@@ -32,6 +32,14 @@ impl Known {
     /// A part by its reference.
     pub(super) fn part(&self, name: &str) -> Result<usize, String> {
         names::part(&self.design.board, name)
+    }
+
+    /// The first symbol of a part, by its reference.
+    pub(super) fn symbol(&self, name: &str) -> Option<&Symbol> {
+        let design = &self.design;
+        let (at, symbol) = *design.facts.symbols.get(name)?.first()?;
+        let sheet = design.schematic.instances.get(at)?.sheet;
+        design.schematic.sheets.get(sheet)?.symbols.get(symbol as usize)
     }
 
     /// A net by its short name or its whole one. Sheets can each have one of the same short name.

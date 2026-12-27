@@ -75,7 +75,7 @@ pub(crate) struct Drafting {
     /// How the parts were last asked to be numbered.
     pub numbering: NumberingChoices,
     /// The state that was saved last.
-    saved: u64,
+    pub saved: u64,
     /// The files that are not as they were read any more, as they have been saved since.
     pub written: BTreeSet<PathBuf>,
 }

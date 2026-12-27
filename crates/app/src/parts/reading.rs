@@ -5,10 +5,10 @@ use std::{
     sync::Arc,
 };
 
-use ecad_parts::{Search, read_index};
+use ecad_parts::{Libraries, Search};
 use gpui::{App, AppContext, Context, Task};
 
-use crate::{parts::thumbs::Thumbs, workspace::Workspace};
+use crate::{board_update::library_footprints, parts::thumbs::Thumbs, workspace::Workspace};
 
 /// Works something out in the background. `None` when it hit a fault, which must not take down the board that is open.
 pub(super) fn in_background<T: Send + 'static>(cx: &App, work: impl FnOnce() -> T + Send + 'static) -> Task<Option<T>> {
@@ -16,6 +16,21 @@ pub(super) fn in_background<T: Send + 'static>(cx: &App, work: impl FnOnce() -> 
 }
 
 impl Workspace {
+    /// What the part browser has read already, or else what reads it once it is asked for.
+    pub(crate) fn libraries(&self) -> Libraries {
+        let project = self.design.library.project.clone();
+        let is_known = self.parts.read_for.as_ref() == Some(&project) && self.parts.reading.is_none();
+        let (known, places) = (self.parts.search.clone(), self.parts.places.clone());
+        let read = move || match known.filter(|_| is_known) {
+            Some(known) => known,
+            None => Arc::new(places.read(&project)),
+        };
+        let (design, files) = (self.design.clone(), self.checks.footprint_files());
+        Libraries::new(read, move |layers, names| {
+            library_footprints(&design, layers, names, &files)
+        })
+    }
+
     /// Reads the libraries unless that was done for this project.
     pub(super) fn need_libraries(&mut self, cx: &mut Context<Self>) {
         if self.parts.read_for.as_ref() != Some(&self.design.library.project) {
@@ -28,12 +43,7 @@ impl Workspace {
         let project = self.design.library.project.clone();
         self.parts.read_for = Some(project.clone());
         let places = self.parts.places.clone();
-        let work = move || {
-            let own = places.own.map(|own| own.listed()).into_iter().flatten();
-            let index = read_index(&project, &places.folders, &own.collect::<Vec<_>>(), &places.index);
-            Search::new(Arc::new(index))
-        };
-        let made = in_background(cx, work);
+        let made = in_background(cx, move || places.read(&project));
         self.parts.reading = Some(cx.spawn(async move |this, cx| {
             let found = made.await;
             // The window may be gone by now.

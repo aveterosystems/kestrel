@@ -30,7 +30,7 @@ mod reading;
 mod stage;
 mod symbol_files;
 #[cfg(test)]
-mod tests;
+pub(crate) mod tests;
 mod thumbs;
 mod used;
 mod view;

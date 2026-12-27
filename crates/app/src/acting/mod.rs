@@ -63,7 +63,7 @@ impl Workspace {
         let Ok(settings) = self.design.demands.board.clone() else {
             return self.flash("Couldn't read this board's rules.", cx);
         };
-        let board = self.editing.history().board().clone();
+        let (board, schematic) = (self.editing.history().board().clone(), self.design.schematic.clone());
         let doing = action.doing(&board);
         let selects = match action {
             Action::RouteNets(_) => Selects::AsBefore,
@@ -77,6 +77,7 @@ impl Workspace {
             let world = ready.unwrap_or_else(|| world_of(&board, &settings));
             action.run(&Run {
                 world: &world,
+                schematic: &schematic,
                 watch: theirs.watch(&|progress| theirs.tell(progress)),
                 length: &|length| format!("{} {}", unit.show(length as f64, 0), unit.name()),
             })

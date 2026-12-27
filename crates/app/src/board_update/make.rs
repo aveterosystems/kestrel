@@ -6,7 +6,7 @@ use std::{
 };
 
 use ecad_check::parity::Difference;
-use ecad_edit::{Command, Item, Update};
+use ecad_edit::{Command, History, Item, Update};
 use ecad_model::{LibraryFootprints, NetClasses, Rect};
 use ecad_update::Kind;
 use gpui::{AppContext, Context, Window};
@@ -88,8 +88,8 @@ impl Workspace {
     /// `begun` is the design with an empty board, if there was none to look at before.
     fn take_update(&mut self, begun: Option<Design>, update: Update, words: String, cx: &mut Context<Self>) {
         if let Some(begun) = begun {
-            let file = self.file.clone();
-            self.set_design(begun, file, cx);
+            let history = History::new(begun.board.clone());
+            self.go_to_board(Arc::new(begun), history, cx);
         }
         let (added, removes) = (update.add.len(), !update.remove.is_empty());
         if self.edit(&Command::Update(Arc::new(update)), cx).is_none() {

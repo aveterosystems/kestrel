@@ -3,6 +3,10 @@
 //!
 //! `TRY_FILE=<board> TRY_QUESTIONS=<file with a question on each line> cargo test --release -p ecad-app
 //! assistant::trial -- --ignored --nocapture`
+//!
+//! `building` gives it a brief instead, to make a board from nothing.
+
+mod building;
 
 use std::{
     path::Path,
@@ -18,7 +22,7 @@ use super::{instructions::instructions, tools::Reader};
 use crate::{design::open::open_design, workspace::tests::open};
 
 /// Longer than any answer should take.
-const PATIENCE: Duration = Duration::from_secs(300);
+const PATIENCE: Duration = Duration::from_secs(900);
 
 /// Keeps all that the tools say.
 struct Overheard {
@@ -55,7 +59,7 @@ fn real_questions(cx: &mut TestAppContext) {
             },
             said: Mutex::default(),
         });
-        let answer = answer(question, overheard.clone());
+        let answer = Talk::new(overheard.clone()).say(question);
         let said = overheard.said.lock().unwrap();
         println!("\n=== {question}\n{answer}");
         println!(
@@ -68,28 +72,41 @@ fn real_questions(cx: &mut TestAppContext) {
     }
 }
 
-fn answer(question: &str, tools: Arc<dyn Tools>) -> String {
-    let (tell, heard) = mpsc::channel();
-    let Standing::SignedIn(program) = look() else {
-        panic!("needs Claude Code, signed in");
-    };
-    let start = Start {
-        program,
-        instructions: instructions(),
-        tools,
-        session: None,
-        choice: Default::default(),
-    };
-    let agent = Agent::start(start, move |event| drop(tell.send(event))).unwrap();
-    agent.say(&new_id(), question);
-    let mut answer = String::new();
-    loop {
-        match heard.recv_timeout(PATIENCE).expect("an answer in time") {
-            Event::Words(words) => answer += &words,
-            Event::Paragraph => answer += "\n\n",
-            Event::Done { .. } => return answer,
-            Event::Phase(_) | Event::Thought(_) | Event::Taken(_) => {}
-            other => panic!("{other:?}"),
+/// An agent, and what is heard from it.
+struct Talk {
+    agent: Agent,
+    heard: mpsc::Receiver<Event>,
+}
+
+impl Talk {
+    fn new(tools: Arc<dyn Tools>) -> Self {
+        let (tell, heard) = mpsc::channel();
+        let Standing::SignedIn(program) = look() else {
+            panic!("needs Claude Code, signed in");
+        };
+        let start = Start {
+            program,
+            instructions: instructions(),
+            tools,
+            session: None,
+            choice: Default::default(),
+        };
+        let agent = Agent::start(start, move |event| drop(tell.send(event))).unwrap();
+        Self { agent, heard }
+    }
+
+    /// Says something and waits for the whole answer.
+    fn say(&self, words: &str) -> String {
+        self.agent.say(&new_id(), words);
+        let mut answer = String::new();
+        loop {
+            match self.heard.recv_timeout(PATIENCE).expect("an answer in time") {
+                Event::Words(words) => answer += &words,
+                Event::Paragraph => answer += "\n\n",
+                Event::Done { .. } => return answer,
+                Event::Phase(_) | Event::Thought(_) | Event::Taken(_) => {}
+                other => panic!("{other:?}"),
+            }
         }
     }
 }

@@ -69,16 +69,17 @@ impl Before {
             found.board = Some(self.run_on_board()?);
         }
         if !design.schematic.instances.is_empty() {
-            found.schematic = Some(match &design.demands.schematic {
-                Ok(settings) => {
-                    let (libraries, mut missed) = schematic::libraries(design);
-                    missed.extend(schematic::not_built(settings));
-                    Ok((schematic::check(design, settings, libraries.as_ref()), missed))
-                }
-                Err(why) => Err(why.clone()),
-            });
+            found.schematic = Some(self.run_on_sheets());
         }
         Some(found)
+    }
+
+    /// Runs the checks of the schematic alone.
+    pub(crate) fn run_on_sheets(&self) -> Came {
+        let settings = self.design.demands.schematic.as_ref().map_err(Clone::clone)?;
+        let (libraries, mut missed) = schematic::libraries(&self.design);
+        missed.extend(schematic::not_built(settings));
+        Ok((schematic::check(&self.design, settings, libraries.as_ref()), missed))
     }
 }
 

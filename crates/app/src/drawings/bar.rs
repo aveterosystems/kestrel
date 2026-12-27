@@ -26,7 +26,10 @@ impl Workspace {
             .items_center()
             .gap(px(6.))
             .child(self.drawing_name(i, what, cx))
-            .children(self.proposal_switch(cx).filter(|_| board))
+            .children(
+                self.proposal_switch(cx)
+                    .filter(|_| self.proposal_shows_on(what != PaneContent::Schematic) && !self.in_library_editor()),
+            )
             .child(div().flex_1())
             .when(board, |s| s.child(self.board_dimensions(cx)))
             .child(self.drawing_buttons(i, board, cx))

@@ -1,17 +1,18 @@
-//! What a proposal comes to: the board as it is beside the board as it would be. The checks are ours, and not what the
+//! What a proposal comes to: the design as it is beside the design as it would be. The checks are ours, and not what the
 //! assistant says of them.
 
 use std::sync::Arc;
 
 use ecad_actions::Size;
 use ecad_check::drc::Progress;
-use ecad_edit::Command;
+use ecad_edit::{Command, schematic::Change};
+use ecad_model::Schematic;
 use gpui::Context;
 
 use super::{Proposal, Proposals};
 use crate::{
     background::{in_background, on_few_cores},
-    checks::{Before, Findings, is_same},
+    checks::{Before, Came, Findings, is_same},
     workspace::Workspace,
 };
 
@@ -23,10 +24,10 @@ pub(crate) struct Count {
     pub missed: Vec<String>,
 }
 
-/// A board, and what its checks found if they have run already.
+/// A design, and what each set of its checks found if it has run already.
 pub(crate) struct State {
     pub checks: Before,
-    pub found: Option<Count>,
+    pub found: [Option<Count>; 2],
 }
 
 /// Changes to decide on, as whoever made them hands them over.
@@ -34,15 +35,30 @@ pub(crate) struct Offer {
     /// What each change came to, in a sentence.
     pub said: Vec<String>,
     pub commands: Vec<Command>,
+    /// The schematic with the changes, if any are to it.
+    pub sheets: Option<Schematic>,
     pub now: State,
     pub after: State,
 }
 
-/// What one board is measured by.
+/// What a design is measured by. A half that isn't changed isn't measured.
 #[derive(Clone, Debug, Default, PartialEq)]
 pub(super) struct Figures {
-    pub size: Size,
-    pub count: Count,
+    pub board: Option<(Size, Count)>,
+    /// How many parts there are in the schematic.
+    pub sheets: Option<(usize, Count)>,
+}
+
+impl Figures {
+    /// What couldn't be checked.
+    pub(super) fn missed(&self) -> Vec<&str> {
+        let counts = [
+            self.sheets.as_ref().map(|of| &of.1),
+            self.board.as_ref().map(|of| &of.1),
+        ];
+        let missed = counts.into_iter().flatten().flat_map(|count| &count.missed);
+        missed.map(String::as_str).collect()
+    }
 }
 
 /// The checks of both boards on their way. They stop when this goes.
@@ -68,16 +84,20 @@ impl Count {
 }
 
 impl State {
-    fn figures(self) -> Result<Figures, String> {
-        let size = Size::of(&self.checks.design().board);
-        let count = match self.found {
-            Some(count) => count,
-            None => {
-                let found = self.checks.run_on_board().ok_or("Stopped.")??;
-                Count::new(&found.0, &found.1)
-            }
-        };
-        Ok(Figures { size, count })
+    fn figures(self, on_board: bool, on_sheets: bool) -> Result<Figures, String> {
+        let design = self.checks.design();
+        let [board, sheets] = self.found;
+        let count = |came: Came| came.map(|found| Count::new(&found.0, &found.1));
+        let mut figures = Figures::default();
+        if on_sheets {
+            let found = sheets.map_or_else(|| count(self.checks.run_on_sheets()), Ok)?;
+            figures.sheets = Some((design.facts.symbols.len(), found));
+        }
+        if on_board {
+            let run = || count(self.checks.run_on_board().ok_or("Stopped.")?);
+            figures.board = Some((Size::of(&design.board), board.map_or_else(run, Ok)?));
+        }
+        Ok(figures)
     }
 }
 
@@ -88,13 +108,15 @@ impl Workspace {
         let Offer {
             said,
             commands,
+            sheets,
             now,
             after,
         } = offer;
-        let is_current = is_same(&now.checks.design().board, &self.design.board);
-        let state = is_current.then(|| self.editing.history().version());
+        let state = self.is_design_of(&now).then(|| self.state_of_design());
+        let (on_board, on_sheets) = (!commands.is_empty(), sheets.is_some());
         let progress = [now.checks.progress.clone(), after.checks.progress.clone()];
-        let work = move || on_few_cores(|| Ok([now.figures()?, after.figures()?]));
+        let work =
+            move || on_few_cores(|| Ok([now.figures(on_board, on_sheets)?, after.figures(on_board, on_sheets)?]));
         let figures = in_background(work, cx);
         let task = cx.spawn(async move |this, cx| {
             let figures = figures.await;
@@ -110,19 +132,26 @@ impl Workspace {
             open: Some(Proposal {
                 said,
                 commands,
+                sheets,
                 state,
                 figures: None,
                 shown: None,
             }),
             _working: Some(Working { progress, _task: task }),
         };
-        if self.can_edit() && !self.in_hand() && !self.holds_board() {
+        if !self.in_hand() && !self.holds_board() {
             self.show_proposal(true, cx);
         }
         cx.notify();
     }
 
-    /// Takes the proposal away. The board is as it was before it.
+    fn is_design_of(&self, state: &State) -> bool {
+        let was = state.checks.design();
+        let is_same_board = !was.has_board || is_same(&was.board, &self.design.board);
+        is_same_board && Change::between(&was.schematic, &self.design.schematic).is_empty()
+    }
+
+    /// Takes the proposal away. The design is as it was before it.
     pub(crate) fn withdraw_proposal(&mut self, cx: &mut Context<Self>) {
         self.show_proposal(false, cx);
         self.proposals = Proposals::default();

@@ -1,9 +1,15 @@
 //! What each tool answers, held against the engine it asks and the design itself.
+//!
+//! - `checks`: what the checks found; `libraries`: finding parts to build with; `circuits`: building with them
+
+mod checks;
+mod circuits;
+mod libraries;
 
 use std::sync::{Arc, Mutex};
 
 use ecad_assist::Tools;
-use gpui::TestAppContext;
+use gpui::{Entity, TestAppContext, VisualTestContext};
 use serde_json::{Value, json};
 
 use super::{ALL, Known, Reader, Step, shortened};
@@ -13,7 +19,7 @@ use crate::{
     design::Design,
     example,
     simulate::{Simulation, lost},
-    workspace::tests::open,
+    workspace::{Workspace, tests::open},
 };
 
 /// What the tools told of their steps.
@@ -26,6 +32,11 @@ fn tools(cx: &mut TestAppContext) -> (Reader, Arc<Known>, Told) {
 
 fn tools_for(design: Design, cx: &mut TestAppContext) -> (Reader, Arc<Known>, Told) {
     let (view, cx) = open(design, cx);
+    reader_of(&view, cx)
+}
+
+/// The tools for the design that is open in a window.
+fn reader_of(view: &Entity<Workspace>, cx: &mut VisualTestContext) -> (Reader, Arc<Known>, Told) {
     let known = Arc::new(view.update(cx, |this, _| this.known()));
     let steps = Arc::new(Mutex::new(vec![]));
     let told = steps.clone();
@@ -299,6 +310,50 @@ fn after_an_action_the_tools_read_the_draft(cx: &mut TestAppContext) {
     assert_eq!(tracks(&reader), before);
 }
 
+#[gpui::test]
+fn a_draft_can_be_of_the_schematic(cx: &mut TestAppContext) {
+    let (reader, known, _) = tools(cx);
+    let set = |given: Value| reader.call("set_fields", &json!({ "parts": given }));
+    let read = |part: &str| reader.call("read_parts", &json!({ "parts": [part] })).unwrap();
+    assert!(
+        set(json!({ "R99": { "Value": "1k" } }))
+            .unwrap_err()
+            .starts_with("There is no part R99. There are R1")
+    );
+    assert!(
+        set(json!({ "R1": { "Reference": "R2" } }))
+            .unwrap_err()
+            .contains("keeps its reference")
+    );
+    assert!(set(json!({ "R1": "1k" })).unwrap_err().contains("fields by reference"));
+
+    let said = set(json!({ "R1": { "Value": "4k99", "MPN": "ERJ-3" } })).unwrap();
+    assert!(
+        said.starts_with("Set R1 to 4k99, MPN of R1 to ERJ-3.\nDraft with 1 step"),
+        "{said}"
+    );
+    assert_eq!(
+        set(json!({ "R1": { "Value": "4k99" } })).unwrap_err(),
+        "They say that already."
+    );
+    let offer = reader.bench.lock().unwrap().offer().unwrap();
+    assert!(offer.commands.is_empty());
+    let sheets = offer.sheets.unwrap();
+    let change = ecad_edit::schematic::Change::between(&known.design.schematic, &sheets);
+    assert_eq!(
+        (change.added.len(), change.changed.len(), change.removed.len()),
+        (0, 1, 0)
+    );
+
+    let now = read("R1");
+    assert!(now.starts_with("R1: 4k99") && now.contains("MPN: ERJ-3"), "{now}");
+    assert!(now.contains("The board isn't updated yet. It has value "), "{now}");
+    reader.call("undo_action", &json!({})).unwrap();
+    assert!(reader.bench.lock().unwrap().offer().is_none());
+    let was = read("R1");
+    assert!(!was.contains("4k99") && !was.contains("isn't updated"), "{was}");
+}
+
 /// Every question carries the list of tools, so it has to stay small.
 #[gpui::test]
 fn the_list_of_tools_is_short(cx: &mut TestAppContext) {
@@ -306,7 +361,7 @@ fn the_list_of_tools_is_short(cx: &mut TestAppContext) {
     let list = reader.list();
     let letters = |tool: &ecad_assist::Tool| tool.name.len() + tool.about.len() + tool.takes.to_string().len();
     let all: usize = list.iter().map(letters).sum();
-    assert!(all < 12_000, "{all} letters in {} tools", list.len());
+    assert!(all < 16_000, "{all} letters in {} tools", list.len());
     let names: std::collections::BTreeSet<_> = list.iter().map(|tool| tool.name).collect();
     assert_eq!(names.len(), list.len());
 }

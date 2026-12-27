@@ -90,7 +90,7 @@ pub(crate) fn outline(board: &Board, item: Item, tone: Tone) -> Vec<Mark> {
     }
 }
 
-fn rectangle(area: Rect, tone: Tone) -> Vec<Mark> {
+pub(crate) fn rectangle(area: Rect, tone: Tone) -> Vec<Mark> {
     if area.is_empty() {
         return vec![];
     }

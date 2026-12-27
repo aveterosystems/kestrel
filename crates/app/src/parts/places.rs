@@ -1,9 +1,12 @@
 //! Where the libraries are.
 
-use std::path::{Path, PathBuf};
+use std::{
+    path::{Path, PathBuf},
+    sync::Arc,
+};
 
 use ecad_kicad::KicadFolders;
-use ecad_parts::OwnLibrary;
+use ecad_parts::{OwnLibrary, Search, read_index};
 
 use crate::settings;
 
@@ -19,13 +22,20 @@ pub(crate) struct Places {
 
 impl Places {
     /// Those of the KiCad on this computer. Without one, a project still has its own libraries.
-    pub(super) fn usual() -> Self {
+    pub(crate) fn usual() -> Self {
         let folders = KicadFolders::installed().unwrap_or_else(|| Self::nowhere().folders);
         Self {
             own: OwnLibrary::of(&folders),
             folders,
             index: settings::cache("parts.json").unwrap_or_default(),
         }
+    }
+
+    /// Reads all that a project can use. What hasn't changed since the last time takes no time.
+    pub(super) fn read(&self, project: &Path) -> Search {
+        let own = self.own.as_ref().map(|own| own.listed()).into_iter().flatten();
+        let index = read_index(project, &self.folders, &own.collect::<Vec<_>>(), &self.index);
+        Search::new(Arc::new(index))
     }
 
     /// No libraries at all, and nothing kept.

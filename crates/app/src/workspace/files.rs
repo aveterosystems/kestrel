@@ -162,16 +162,8 @@ impl Workspace {
         self.drafting.open(&design);
         self.sheet_tools = SheetTools::default();
         self.find_text.forget_design();
-        self.outlines = Outlines::default();
-        self.export.open(&design);
-        self.stack_page = StackPage::default();
-        self.classes_page = ClassesPage::default();
-        self.net_rules = NetRulesPanel::default();
-        self.signals_page = SignalsPage::default();
-        self.testing_page = TestingPage::default();
+        self.open_pages(&design);
         self.colouring = None;
-        self.simulation = Simulation::new(&design);
-        self.board_shows = BoardShows::new(&design);
         self.design = Arc::new(design);
         self.edition += 1;
         let is_same_project = self.file == file;
@@ -195,6 +187,39 @@ impl Workspace {
             _ => {}
         }
         self.fill_browser(cx);
+        cx.notify();
+    }
+
+    /// Everything that shows or sets something of a board begins again for another one.
+    fn open_pages(&mut self, design: &Design) {
+        self.outlines = Outlines::default();
+        self.export.open(design);
+        self.stack_page = StackPage::default();
+        self.classes_page = ClassesPage::default();
+        self.net_rules = NetRulesPanel::default();
+        self.signals_page = SignalsPage::default();
+        self.testing_page = TestingPage::default();
+        self.simulation = Simulation::new(design);
+        self.board_shows = BoardShows::new(design);
+    }
+
+    /// Goes over to a design with another board but the same schematic, whose steps can still be undone.
+    pub(crate) fn go_to_board(&mut self, design: Arc<Design>, history: ecad_edit::History, cx: &mut Context<Self>) {
+        self.forget_checks(cx);
+        self.forget_refilling(cx);
+        self.forget_routing(cx);
+        self.editing.replace_history(history);
+        self.open_pages(&design);
+        self.design = design;
+        self.selection = Selection::Nothing;
+        self.pointer.forget_design();
+        self.connect(cx);
+        self.board_opened(cx);
+        self.fill_browser(cx);
+        if !self.design.has_board && self.view == View::Board {
+            self.set_view(View::Schematic, cx);
+        }
+        self.catch_up_draft(cx);
         cx.notify();
     }
 

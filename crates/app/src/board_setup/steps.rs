@@ -54,7 +54,7 @@ fn own_steps(page: SetupPage) -> Option<(&'static str, [&'static str; 3])> {
         SetupPage::Classes => Some((
             "net class",
             [
-                net(NetEdit::AddClass("".into())),
+                net(NetEdit::AddClass(Box::default())),
                 net(NetEdit::RemoveClass("".into())),
                 net(NetEdit::Class(Box::default())),
             ],

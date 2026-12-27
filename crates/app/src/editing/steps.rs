@@ -76,8 +76,8 @@ impl Workspace {
         self.edit_as(std::slice::from_ref(command), name, cx);
     }
 
-    /// Whether the board on show is not the user's own yet, and says so.
-    pub(super) fn refuses_to_edit(&mut self, cx: &mut Context<Self>) -> bool {
+    /// Whether the design on show is not the user's own yet, and says so.
+    pub(crate) fn refuses_to_edit(&mut self, cx: &mut Context<Self>) -> bool {
         let is_trying = self.is_trying();
         if is_trying {
             self.flash(TRYING, cx);

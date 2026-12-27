@@ -6,10 +6,10 @@ use std::{
     sync::{Arc, Mutex, PoisonError},
 };
 
-use ecad_check::parity::{Change, Difference, Match, compare};
+use ecad_check::parity::{Match, compare};
 use ecad_kicad::{FootprintFiles, KicadFolders};
-use ecad_model::{Board, LibraryFootprints};
-use ecad_update::{Proposal, back};
+use ecad_model::{Layer, LibraryFootprints};
+use ecad_update::{Proposal, back, new_footprints};
 use gpui::{AppContext, Context, Window};
 
 use super::review::Review;
@@ -102,7 +102,7 @@ fn look(design: &Design, by: Match, files: &Mutex<FootprintFiles>) -> (Vec<Propo
         .map(|file| file.board());
     let board = empty.unwrap_or(&design.board);
     let differences = compare(&design.schematic, &design.nets, board, by);
-    let footprints = footprints(design, board, &differences, files);
+    let footprints = library_footprints(design, &board.layers, &new_footprints(&differences), files);
     (Proposal::list(differences, board, &footprints), footprints)
 }
 
@@ -114,18 +114,13 @@ fn look_back(design: &Design) -> (Vec<Proposal>, LibraryFootprints) {
     (proposals, LibraryFootprints::default())
 }
 
-fn footprints(
+/// Footprints by library and name, for the board of a design.
+pub(crate) fn library_footprints(
     design: &Design,
-    board: &Board,
-    differences: &[Difference],
+    layers: &Arc<Vec<Layer>>,
+    names: &[Arc<str>],
     files: &Mutex<FootprintFiles>,
 ) -> LibraryFootprints {
-    let names = differences.iter().filter_map(|difference| match &difference.change {
-        Change::Add => Some(difference.part.as_ref()?.footprint.as_str()),
-        Change::Replace(name) => Some(name),
-        _ => None,
-    });
-    let names: Vec<Arc<str>> = names.map(Arc::from).collect();
     let path = design.demands.board_file.as_deref().unwrap_or(Path::new(""));
     // Without KiCad there are still the libraries of the project itself.
     let folders = KicadFolders::installed().unwrap_or_else(|| KicadFolders {
@@ -134,6 +129,6 @@ fn footprints(
     });
     // Whatever went wrong while someone else had it, the files in it are sound.
     let mut files = files.lock().unwrap_or_else(PoisonError::into_inner);
-    let found = files.find(path, &board.layers, &names, &folders, &|| false);
+    let found = files.find(path, layers, names, &folders, &|| false);
     found.unwrap_or_default()
 }

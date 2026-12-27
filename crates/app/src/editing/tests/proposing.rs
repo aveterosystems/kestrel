@@ -2,7 +2,7 @@
 
 use std::sync::Arc;
 
-use ecad_actions::{Draft, find};
+use ecad_actions::{Draft, Start, find};
 use ecad_route::Watch;
 use serde_json::json;
 
@@ -15,8 +15,12 @@ use crate::{
 /// The nets that are open, routed in a draft and put before the user.
 fn propose(view: &Entity<Workspace>, cx: &mut VisualTestContext) {
     view.update(cx, |this, cx| {
-        let settings = this.design.demands.board.clone().unwrap();
-        let mut draft = Draft::new(this.design.board.clone(), settings).unwrap();
+        let start = Start {
+            board: this.design.board.clone(),
+            settings: this.design.demands.board.clone().unwrap(),
+            ..Start::default()
+        };
+        let mut draft = Draft::new(start).unwrap();
         let watch = Watch {
             stop: None,
             progress: None,
@@ -28,10 +32,14 @@ fn propose(view: &Entity<Workspace>, cx: &mut VisualTestContext) {
             ..Design::clone(&this.design)
         });
         let after = checks.of_design(after).afresh();
-        let state = |checks| State { checks, found: None };
+        let state = |checks| State {
+            checks,
+            found: [None, None],
+        };
         let offer = Offer {
             said: draft.steps().iter().map(|step| step.said.clone()).collect(),
             commands: draft.commands(),
+            sheets: None,
             now: state(checks),
             after: state(after),
         };
