@@ -26,7 +26,7 @@ fn a_buck_converter_has_its_parts_around_it() {
     assert_eq!(needs(BUCK, Kind::Feedback), ["R1 U1.FB", "R2 U1.FB"]);
     // The current is switched on the side of the input alone, and the ground for power is where it comes back.
     assert_eq!(needs(BUCK, Kind::HotLoop), ["C1.1 U1.VIN U1.PGND C1.2", "U1 L1"]);
-    assert_eq!(needs(BUCK, Kind::Group), ["U1 C1 C2 C3 C4 L1 R1 R2 R3"]);
+    assert_eq!(needs(BUCK, Kind::Group), ["U1 L1 C3 R3 C4 R1 R2 C1 C2"]);
 }
 
 /// As in the data sheet of the LM5166, page 19.

@@ -49,3 +49,30 @@ fn needs(lines: &str, kind: super::Kind) -> Vec<String> {
     out.sort();
     out
 }
+
+/// The ids of parts are drawn by chance each time a board is made from its schematic.
+#[test]
+fn the_ids_of_parts_do_not_change_the_order_of_groups() {
+    let lines = "
+    U1 Lib:Chip | VDD=+5V! GND=GND
+    C1 Device:C 100n | 1=+5V 2=GND
+    U2 Lib:Chip | VDD=+3V3! GND=GND
+    C2 Device:C 100n | 1=+3V3 2=GND
+    C3 Device:C 100n | 1=+3V3 2=GND";
+    let groups = |ids: [&str; 5]| -> Vec<Vec<usize>> {
+        let mut board = board(lines);
+        let footprints = std::sync::Arc::make_mut(&mut board.footprints);
+        for (footprint, id) in footprints.iter_mut().zip(ids) {
+            std::sync::Arc::make_mut(footprint).uuid = id.into();
+        }
+        let needs = find(&board, &Schematic::default()).needs;
+        let place = |id: &std::sync::Arc<str>| ids.iter().position(|one| **one == **id).unwrap();
+        let group = |need: &crate::Need| match &need.ask {
+            Ask::Together { parts } => Some(parts.iter().map(place).collect()),
+            _ => None,
+        };
+        needs.iter().filter_map(group).collect()
+    };
+    assert_eq!(groups(["a", "b", "c", "d", "e"]), [vec![0, 1], vec![2, 3, 4]]);
+    assert_eq!(groups(["e", "d", "c", "b", "a"]), [vec![0, 1], vec![2, 3, 4]]);
+}
