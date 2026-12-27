@@ -100,6 +100,18 @@ impl Workspace {
         Some(div().flex().child(open))
     }
 
+    /// Names the new parts whose figures are from no page that was read, as from memory they are often wrong.
+    pub(super) fn unchecked_parts(&self) -> Option<Div> {
+        let is_unread = |part: &&MadePart| !self.names_a_page(&part.source);
+        let pairs = pairs(self.proposals.made()?).into_iter();
+        let unread = pairs.filter(|pair| pair.iter().flatten().any(is_unread));
+        let names: Vec<&str> = unread
+            .filter_map(|pair| pair.into_iter().flatten().next().map(|part| &*part.name))
+            .collect();
+        let words = format!("Not from a datasheet: {}. Check before you accept.", names.join(", "));
+        (!names.is_empty()).then(|| div().text_color(self.theme.warn).child(words))
+    }
+
     pub(crate) fn open_new_parts(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         if self.proposals.looked_at.stage.is_none() {
             self.proposals.looked_at.stage = Some(Stage::new(cx));
@@ -184,6 +196,10 @@ impl Workspace {
                     .child(heading(kind))
                     .child(div().child(part.name.to_string()))
                     .child(div().mt(px(4.)).child(self.with_pages(n, &part.source, cx)))
+                    .when(!self.names_a_page(&part.source), |s| {
+                        let words = "Not from a datasheet. Check it before you accept.";
+                        s.child(div().mt(px(4.)).text_color(theme.warn).child(words))
+                    })
                     .children(part.notes.iter().cloned().map(line)),
             )
         });

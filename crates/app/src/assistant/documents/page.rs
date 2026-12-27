@@ -41,6 +41,12 @@ impl Documents {
         Some((source, page.parse().ok()?))
     }
 
+    /// Whether a text names a page of one of them somewhere.
+    pub(in crate::assistant) fn has_page(&self, text: &str) -> bool {
+        let mut names = self.sources().into_iter().map(|source| source.name);
+        names.any(|name| text.contains(&format!("{name}, page ")))
+    }
+
     fn drawn(&self, of: &str, page: usize) -> Result<Drawn, String> {
         let stop = AtomicBool::new(false);
         let kept = self.shelf.as_ref().and_then(|shelf| shelf.kept(of));
