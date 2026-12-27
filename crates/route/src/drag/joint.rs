@@ -145,7 +145,7 @@ fn way_round(world: &World, room: &mut Room, arm: &Arm, goal: Point, cost: Cost,
 }
 
 /// The ways of one arm to a place: over its corner, or straight from the place that stays.
-fn plain_ways(arm: &Arm, to: Point) -> Vec<Path> {
+pub(crate) fn plain_ways(arm: &Arm, to: Point) -> Vec<Path> {
     let stays = arm.stays();
     let points = stays.points();
     let from = (1..=points.len()).map(|n| &points[..n]);
@@ -160,7 +160,7 @@ fn plain_ways(arm: &Arm, to: Point) -> Vec<Path> {
     .collect()
 }
 
-fn cost(world: &World, pen: Pen, at: Point, leads_on: Option<Heading>) -> Cost {
+pub(crate) fn cost(world: &World, pen: Pen, at: Point, leads_on: Option<Heading>) -> Cost {
     Cost {
         leads_on,
         ..Cost::new(Corners::FortyFive, pen.width, clearance(world, pen, at))

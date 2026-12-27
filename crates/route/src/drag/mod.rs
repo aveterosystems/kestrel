@@ -27,8 +27,10 @@ use crate::route::{Laid, Mode};
 use crate::shape::{Corners, Path};
 use crate::tool::{Pen, Tool};
 use crate::world::World;
+pub(crate) use arm::Arm;
 use held::Held;
 pub use held::NoDrag;
+pub(crate) use joint::{cost, plain_ways};
 use mate::Mate;
 
 /// How to drag.

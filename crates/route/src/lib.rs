@@ -31,6 +31,7 @@
 //! - [`pair`]: lays both tracks of a differential pair at once
 //! - [`many`]: routes several nets together
 //! - `drag`: drags a corner, a leg or a via of what is laid
+//! - `attached`: tracks that stay joined to parts that are moved
 //! - [`tune`]: makes tracks longer with bends, to a length or a delay
 //! - `teardrops`: teardrops where tracks run out of pads and vias
 //! - `stitching`: vias on a grid over an area, or in rows beside tracks
@@ -45,6 +46,7 @@
 //! - `tool`: the track or via that is being laid
 //! - `clash`: what is too close, for the user
 
+mod attached;
 mod clash;
 mod cleanup;
 mod drag;
@@ -65,6 +67,7 @@ mod tool;
 pub mod tune;
 mod world;
 
+pub use attached::{Attached, Brought};
 pub use clash::{Clash, ClashKind};
 pub use cleanup::{Tidied, Tidy, TidyKind, Tidying, tidy_tracks};
 pub use drag::{Drag, DragOptions, Dragged, NoDrag};

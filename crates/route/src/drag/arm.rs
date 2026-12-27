@@ -10,7 +10,7 @@ use crate::shape::{Heading, Path, on_leg};
 use crate::tool::Pen;
 
 /// It gives way when its end is dragged.
-pub(super) struct Arm {
+pub(crate) struct Arm {
     pub pen: Pen,
     /// From what is dragged over at most one corner to the place that stays.
     pub path: Path,
@@ -26,25 +26,33 @@ impl Arm {
     /// Follows a track from a joint, which is so far across, towards one of its ends. What is locked and what is an
     /// arc stays.
     pub fn along(own: OwnCopper, from: Point, across: Nm, track: u32, to: Point) -> Self {
-        let Track { net, width, layer, .. } = *own.track(track);
-        let mut arm = Self {
-            pen: Pen { net, width, layer },
-            path: Path::at(from),
-            before: None,
-            gone: Vec::new(),
-            kept: None,
-        };
         if !is_movable(own.track(track)) {
-            let (start, end) = ends(own.track(track));
-            let is_near = |p: &Point| p.distance(from) <= across as f64 / 2.0;
-            arm.path = Path::at([start, end].into_iter().find(is_near).unwrap_or(from));
-            return arm;
+            return Self::staying(own, from, across, track);
         }
+        let mut arm = Self::at(own, from, track);
         let mut next = Some((track, to));
         while let Some((n, to)) = next {
             next = arm.follow(own, n, (from, across), to);
         }
         arm
+    }
+
+    /// Leaves a track where it is, so that a new one leads to its end at the joint.
+    pub fn staying(own: OwnCopper, from: Point, across: Nm, track: u32) -> Self {
+        let (start, end) = ends(own.track(track));
+        let is_near = |p: &Point| p.distance(from) <= across as f64 / 2.0;
+        Self::at(own, [start, end].into_iter().find(is_near).unwrap_or(from), track)
+    }
+
+    fn at(own: OwnCopper, from: Point, track: u32) -> Self {
+        let Track { net, width, layer, .. } = *own.track(track);
+        Self {
+            pen: Pen { net, width, layer },
+            path: Path::at(from),
+            before: None,
+            gone: Vec::new(),
+            kept: None,
+        }
     }
 
     /// Goes along one track, and gives the next if that has to give way too.

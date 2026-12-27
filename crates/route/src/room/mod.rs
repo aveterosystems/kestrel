@@ -13,7 +13,7 @@ mod nearest;
 mod rings;
 mod tied;
 
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 use std::sync::Arc;
 
 use ecad_model::{LayerSet, NetId, Nm, Point};
@@ -46,7 +46,9 @@ pub(crate) struct Room {
     layers: LayerSet,
     reach: Nm,
     /// What is on the board but goes.
-    without: Vec<ItemId>,
+    without: HashSet<ItemId>,
+    /// When it is given, nothing else is in the way.
+    only: Option<HashSet<ItemId>>,
     /// Another net whose copper is not in the way either: the other half of a pair, laid together.
     mate: Option<NetId>,
     has_bans: bool,
@@ -76,7 +78,8 @@ impl Room {
         Self {
             layers: tool.layers(&world),
             reach: tool.half() + farthest,
-            without: Vec::new(),
+            without: HashSet::new(),
+            only: None,
             mate: None,
             has_bans: world.rules().has_custom(Constraint::Disallow),
             needs: vec![None; world.len()],
@@ -93,6 +96,14 @@ impl Room {
     pub fn without(self, items: impl IntoIterator<Item = ItemId>) -> Self {
         Self {
             without: items.into_iter().collect(),
+            ..self
+        }
+    }
+
+    /// The room there is among some things alone.
+    pub fn only(self, items: impl IntoIterator<Item = ItemId>) -> Self {
+        Self {
+            only: Some(items.into_iter().collect()),
             ..self
         }
     }
