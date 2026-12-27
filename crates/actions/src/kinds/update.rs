@@ -4,7 +4,7 @@ use std::sync::Arc;
 
 use ecad_check::parity::{Difference, Match, compare};
 use ecad_edit::Command;
-use ecad_model::{LibraryFootprints, NetClasses};
+use ecad_model::{Footprint, LibraryFootprints, NetClasses};
 use ecad_nets::Nets;
 use ecad_parts::Libraries;
 use ecad_update::{Kind as Of, Proposal};
@@ -14,6 +14,7 @@ use crate::{
     Action, Done, Kind, Run,
     given::Given,
     names::by_name,
+    own_faults::own_faults,
     words::{counted, listed},
 };
 
@@ -77,7 +78,24 @@ pub(crate) fn run(updating: &Updating, run: &Run) -> Result<Done, String> {
     };
     done.said = said(&taken);
     done.left = left.iter().map(why_left).collect();
+    done.left.extend(faults_of_new(&done, run)?);
     Ok(done)
+}
+
+/// What the footprints that come to the board, or take the place of others, break by themselves.
+fn faults_of_new(done: &Done, run: &Run) -> Result<Vec<String>, String> {
+    let Some(command) = done.commands.first() else {
+        return Ok(Vec::new());
+    };
+    let before = run.world.board();
+    let board = command.on(before).map_err(|why| why.to_string())?.board;
+    let had = |part: &Footprint| {
+        let mut same = before.footprints.iter().filter(|one| one.library == part.library);
+        same.any(|one| one.reference() == part.reference())
+    };
+    let new: Vec<_> = board.footprints.iter().filter(|part| !had(part)).collect();
+    let new = new.into_iter().map(|part| (part.reference(), part.clone()));
+    Ok(own_faults(run.world.rules(), &board, new))
 }
 
 fn plan(taken: &[Proposal], footprints: &LibraryFootprints, run: &Run) -> Command {
