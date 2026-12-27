@@ -188,6 +188,8 @@ Kestrel was checked against its code on 2026-12-26. "Yes" and "Partly" count onl
 | Look at a part before placing it | Symbol and models in the Components panel | Symbol and footprint in the symbol chooser | Yes. Symbol, footprint and 3D side by side, checked against each other | – |
 | Import a part from a supplier's zip | Unconfirmed | Unconfirmed | Yes. Checked, then added to a library of your own | – |
 | Symbol and footprint editors | Yes | Yes | Yes. Both, saved as KiCad libraries | Placing the 3D model in the footprint |
+| Make a footprint from package sizes | IPC wizard | Wizards for some packages, a script for the rest | Yes. By IPC-7351B or from the land pattern of the datasheet: [MAKING_PARTS.md](MAKING_PARTS.md) | J-leads and tabs by their sizes |
+| Make a symbol from a list of pins | Symbol wizard | Pin table import | Yes. From a pasted table, with its pins put in order | – |
 | Database and web libraries | Database, Workspace | Database, HTTP | No | Both |
 | Supply, price, lifecycle | ActiveBOM | Unconfirmed | No | All of it |
 | BOM | Many formats, templates | Fields table, CSV | Partly. Grouped table, own columns, checks, CSV | Other formats, templates |

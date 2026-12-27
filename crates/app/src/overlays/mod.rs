@@ -11,7 +11,8 @@
 //!
 //! The window that updates the board from the schematic is in `board_update`.
 //! A page of a datasheet is in `assistant::documents`.
-//! The Export window is in `export`, that of the layers and rules in `board_setup`, and the part browser in `parts`.
+//! The Export window is in `export`, that of the layers and rules in `board_setup`, the part browser in `parts`, and the
+//! windows that make a part in `making`.
 
 mod about;
 mod context_menus;
@@ -57,6 +58,8 @@ pub(crate) enum OverlayContent {
     Setup,
     /// The window of `parts`.
     Parts,
+    /// The windows of `making`.
+    Making,
     /// A page of a datasheet, of `assistant::documents`.
     Page,
     /// The list of footprints for symbols, also of `parts`.
@@ -84,7 +87,10 @@ impl Workspace {
     pub(crate) fn open_overlay(&mut self, what: OverlayContent, at: Rect, window: &mut Window, cx: &mut Context<Self>) {
         let menu = matches!(what, OverlayContent::Menu(..));
         let stays = |o: &mut Overlay| {
-            let keeps = matches!(o.what, OverlayContent::Setup | OverlayContent::Popover(Popover::Dxf));
+            let keeps = matches!(
+                o.what,
+                OverlayContent::Setup | OverlayContent::Making | OverlayContent::Popover(Popover::Dxf)
+            );
             menu && o.closing.is_none() && keeps
         };
         let under = self.overlay.take_if(stays).map(Box::new);
@@ -129,7 +135,8 @@ impl Workspace {
     /// Whether the window of `board_setup` is open and not on its way out. It may be under one of its menus.
     pub(crate) fn shows_setup(&self) -> bool {
         let open = self.overlay.as_ref().filter(|o| o.closing.is_none());
-        open.is_some_and(|o| matches!(o.what, OverlayContent::Setup) || o.under.is_some())
+        let is_setup = |o: &Overlay| matches!(o.what, OverlayContent::Setup);
+        open.is_some_and(|o| is_setup(o) || o.under.as_deref().is_some_and(is_setup))
     }
 
     /// Whether the keyboard is on what is open itself, and not on one of its buttons.

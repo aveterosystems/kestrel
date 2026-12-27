@@ -35,6 +35,8 @@ mod thumbs;
 mod used;
 mod view;
 
+pub(crate) use stage::{Drawing, Stage, StageOf};
+
 use std::{collections::HashMap, path::PathBuf, sync::Arc};
 
 use ecad_parts::{Search, SymbolPlace};
@@ -48,7 +50,6 @@ use crate::{
         importing::Import,
         picking::Picking,
         places::Places,
-        stage::Stage,
         thumbs::Thumbs,
         used::Used,
     },

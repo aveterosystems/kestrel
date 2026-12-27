@@ -65,6 +65,7 @@ impl Workspace {
                 | OverlayContent::Update
                 | OverlayContent::Setup
                 | OverlayContent::Parts
+                | OverlayContent::Making
                 | OverlayContent::Page
         );
         let screen = window.viewport_size();
@@ -79,6 +80,7 @@ impl Workspace {
             | OverlayContent::Update
             | OverlayContent::Setup
             | OverlayContent::Parts
+            | OverlayContent::Making
             | OverlayContent::Page => Some(0.),
             OverlayContent::Popover(_) | OverlayContent::Menu(..) | OverlayContent::Footprints => None,
         };
@@ -158,6 +160,7 @@ impl Workspace {
             Some(OverlayContent::Setup) => self.setup_view(window, cx),
             Some(OverlayContent::Export) => self.export_view(window, cx),
             Some(OverlayContent::Parts) => self.parts_window(window, cx),
+            Some(OverlayContent::Making) => self.making_view(window, cx),
             Some(OverlayContent::Page) => self.page_view(window, cx),
             Some(OverlayContent::Footprints) => self.footprints_view(window, cx),
             Some(&OverlayContent::Popover(popover)) => self.popover_view(popover, window, cx),

@@ -19,6 +19,7 @@ How the code is laid out, and where to find each part of the app. What is planne
 | `pdf` | PDF drawings of the schematic and of chosen layers of the board, drawn by `render` and `fab` as the screen and the Gerber files have them. |
 | `fill`, `edit`, `fab` | Filling copper areas, changes of boards and schematics with undo, and the files a maker needs with the list of parts to buy. |
 | `parts` | Every symbol and footprint of the libraries: an index kept between starts, the search, whether a part fits together, and parts out of the zips of part sites. |
+| `make` | Makes a footprint from the sizes of a package or from its land pattern, and a symbol from a list of pins: [MAKING_PARTS.md](MAKING_PARTS.md). |
 | `update` | Turns accepted differences between a board and its schematic into one step of `edit`. |
 | `route` | Laying tracks and vias by hand. It gives previews while the pointer moves, and one `edit` command at the end. |
 | `actions` | The one list of what can be done to a design in one go, for the window and the assistant alike. Each entry has a name, its choices, and what it gives back: commands for `edit`, and a sentence about them. |
@@ -317,6 +318,10 @@ All paths are below `crates/app/src`.
 | As a window or a panel | `parts/opening.rs`, `parts/view/` |
 | Placing a part | `parts/placing.rs` |
 | A part from a zip: reading it, adding it, telling KiCad | `parts/importing.rs`, with `import/` and `own/` in `crates/parts/src` |
+| **Making parts** | |
+| New footprint from package: what is asked for each kind | `making/package_form.rs`, `making/package_view.rs`, with `footprint/` in `crates/make/src` |
+| New symbol from pins | `making/pins_form.rs`, `making/pins_view.rs`, with `symbol/` in `crates/make/src` |
+| Making it again with each letter, and going on in the editor | `making/opening.rs` |
 | **Bill of materials** | |
 | Grouping parts into lines, columns, names such as MPN, reading values | `parts/` in `crates/fab/src`: `list.rs`, `column.rs`, `names.rs`, `value.rs` |
 | Which lines are in doubt, and the sentence for each | `parts/review/` in `crates/fab/src`, shown by `bom/doubts.rs` |

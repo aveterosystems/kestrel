@@ -84,6 +84,7 @@ impl Workspace {
             dxf: Default::default(),
             export: Export::new(&design),
             parts: PartBrowser::new(cx),
+            making: Default::default(),
             footprint: Default::default(),
             symbol: Default::default(),
             bom: Bom::default(),

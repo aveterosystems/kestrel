@@ -41,6 +41,7 @@ use gpui::{Entity, Task};
 use crate::{drawings::schematic::SheetDraw, editing::typed::TypedBoxes, library_editor::Pointing};
 
 pub(crate) use figures::Field;
+pub(crate) use opening::Opened;
 pub(crate) use pointer::SYMBOL_GRIDS;
 pub(crate) use tools::SYMBOL_TOOLS;
 

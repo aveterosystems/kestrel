@@ -1478,6 +1478,7 @@ dependencies = [
  "ecad-fab",
  "ecad-fill",
  "ecad-kicad",
+ "ecad-make",
  "ecad-model",
  "ecad-needs",
  "ecad-nets",
@@ -1677,6 +1678,21 @@ dependencies = [
  "ecad-text",
  "regex",
  "ruzstd",
+ "serde_json",
+]
+
+[[package]]
+name = "ecad-make"
+version = "0.1.0-alpha.1"
+dependencies = [
+ "ecad-check",
+ "ecad-edit",
+ "ecad-kicad",
+ "ecad-model",
+ "ecad-nets",
+ "ecad-parts",
+ "ecad-text",
+ "serde",
  "serde_json",
 ]
 

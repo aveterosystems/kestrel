@@ -66,6 +66,9 @@ fn family(up: &str) -> Option<Named> {
     let (family, kind, leads) = match head {
         "SOD" => (Family::SodDiode, format!("SOD-{}", parts.get(1)?), Some(2)),
         "SMA" | "SMB" | "SMC" => (Family::MouldedDiode, head.to_owned(), Some(2)),
+        // What `ecad_make` calls parts whose sizes are all that is known.
+        "MOULDED" => (Family::MouldedDiode, "SMA".into(), Some(2)),
+        "CHIP" => (Family::ChipResistor, "CHIP".into(), Some(2)),
         "DO" if word.starts_with("DO-214") => (Family::MouldedDiode, word.to_owned(), Some(2)),
         "SOT" | "TSOT" | "SC" => {
             parts.get(1)?;

@@ -20,7 +20,7 @@ mod top;
 
 use gpui::{Context, Div, ParentElement, Stateful, Styled, Window, div, prelude::*, px};
 
-use crate::{overlays::room_for_window, workspace::Workspace};
+use crate::{overlays::room_for_window, parts::stage::StageOf, workspace::Workspace};
 
 /// The size of the window, if there is room for it.
 const WIDE: f32 = 1180.;
@@ -40,7 +40,9 @@ impl Workspace {
         if !self.parts.used.is_of(&self.design) {
             self.find_parts(cx);
         }
-        self.dress_stage(cx);
+        if let Some(part) = &self.parts.part {
+            self.dress_stage(StageOf::Browser, &part.board.board, cx);
+        }
     }
 
     pub(crate) fn parts_window(&mut self, window: &mut Window, cx: &mut Context<Self>) -> Div {
