@@ -14,7 +14,7 @@ const FORBIDDEN: [&str; 1] = ["www.farnell.com"];
 
 /// Servers that gave nothing to a program. They are asked all the same, as they may change their minds. This is only for
 /// whoever chooses between parts and wants to read about the one they take.
-const REFUSING: [&str; 22] = [
+const REFUSING: [&str; 23] = [
     "abracon.com",
     "advanced-monolithic.com",
     "analog.com",
@@ -33,6 +33,7 @@ const REFUSING: [&str; 22] = [
     "semtech.my.salesforce.com",
     "silabs.com",
     "soselectronic.cz",
+    "st.com",
     "torexsemi.com",
     "we-online.com",
     "winbond.com",

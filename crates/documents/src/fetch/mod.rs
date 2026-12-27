@@ -56,7 +56,7 @@ const FIRST: Duration = Duration::from_secs(20);
 const ONE: Duration = Duration::from_secs(60);
 const ALL: Duration = Duration::from_secs(120);
 /// For the rules of a server, which are a few lines.
-const FOR_RULES: Duration = Duration::from_secs(5);
+const FOR_RULES: Duration = Duration::from_secs(10);
 const ROBOTS: &str = "/robots.txt";
 /// By RFC 9309, 2.4.
 const RULES_LAST: Duration = Duration::from_secs(24 * 60 * 60);
@@ -199,7 +199,7 @@ fn politely(url: &Url, known: &Known, ask: &dyn Fn(&Url) -> Result<Answer, Strin
     let rules = match kept {
         Some((when, rules)) if when.elapsed() < RULES_LAST => rules,
         _ => {
-            let rules = rules_of(url, ask);
+            let rules = rules_of(url, ask)?;
             locked().insert(host.to_owned(), (Instant::now(), rules.clone()));
             rules
         }
@@ -212,27 +212,29 @@ fn politely(url: &Url, known: &Known, ask: &dyn Fn(&Url) -> Result<Answer, Strin
     }
 }
 
-/// What the server of an address asks of programs.
-///
-/// One that gives no such file has no rules. One that doesn't answer when it is asked for them, as that of ST, is asked
-/// for the document all the same. RFC 9309, 2.3.1.4, has crawlers stay away then. We aren't one: somebody has named this
-/// one document, and the server says itself whether it gives it.
-fn rules_of(url: &Url, ask: &dyn Fn(&Url) -> Result<Answer, String>) -> Rules {
+/// What the server of an address asks of programs. One that gives no such file has no rules. One that doesn't answer when
+/// it is asked for them, as that of ST, is taken as closed, by RFC 9309, 2.3.1.4. That is asked again the next time.
+fn rules_of(url: &Url, ask: &dyn Fn(&Url) -> Result<Answer, String>) -> Result<Rules, String> {
     let mut at = address::next(url, ROBOTS).ok();
     for _ in 0..MOST_HOPS {
-        let Some(Ok(answer)) = at.as_ref().map(ask) else { break };
+        let Some(asked) = &at else { break };
+        let answer = ask(asked)?;
         match (answer.status, &answer.location) {
-            (300..=399, Some(to)) => at = at.and_then(|at| address::next(&at, to).ok()),
+            (300..=399, Some(to)) => at = address::next(asked, to).ok(),
             (200..=299, _) => {
                 let mut text = Vec::new();
                 // What came before the connection broke off holds all the same.
                 let _ = answer.body.take(robots::MOST_BYTES).read_to_end(&mut text);
-                return Rules::read(&String::from_utf8_lossy(&text));
+                return Ok(Rules::read(&String::from_utf8_lossy(&text)));
+            }
+            (500..=599, _) => {
+                let host = asked.host_str().unwrap_or("the server");
+                return Err(format!("{host} doesn't say whether programs may ask. {BY_HAND}"));
             }
             _ => break,
         }
     }
-    Rules::default()
+    Ok(Rules::default())
 }
 
 fn ask(agent: &Agent, url: &Url) -> Result<Answer, String> {

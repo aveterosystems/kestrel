@@ -156,6 +156,7 @@ fn a_server_that_wants_no_programs_is_not_asked() {
             (Some("moved.com"), ROBOTS) => answer(301, Some("https://moved.com/rules"), ""),
             (_, "/rules") => answer(200, None, "User-agent: *\nDisallow: /"),
             (Some("silent.com"), ROBOTS) => Err("silent.com doesn't answer.".to_owned()),
+            (Some("broken.com"), ROBOTS) => answer(503, None, ""),
             (_, ROBOTS) => answer(404, None, ""),
             (Some("open.com"), "/away.pdf") => answer(302, Some("https://closed.com/docs/a.pdf"), ""),
             _ => answer(200, None, PDF),
@@ -169,9 +170,17 @@ fn a_server_that_wants_no_programs_is_not_asked() {
     // Nor by way of another one, and its rules are asked for once.
     assert_eq!(get("https://open.com/away.pdf").unwrap_err(), refused);
     assert!(get("https://closed.com/b.pdf").is_ok() && get("https://open.com/a.pdf").is_ok());
-    assert!(get("https://moved.com/a.pdf").is_err() && get("https://silent.com/a.pdf").is_ok());
+    assert!(get("https://moved.com/a.pdf").is_err() && get("https://broken.com/a.pdf").is_err());
+    // Silence isn't leave, and is no rule to keep either.
+    assert!(get("https://silent.com/a.pdf").is_err() && known.lock().unwrap().get("silent.com").is_none());
     let asked = asked.lock().unwrap();
-    assert!(!asked.contains(&"https://closed.com/docs/a.pdf".to_owned()));
+    for closed in [
+        "https://closed.com/docs/a.pdf",
+        "https://silent.com/a.pdf",
+        "https://broken.com/a.pdf",
+    ] {
+        assert!(!asked.contains(&closed.to_owned()));
+    }
     assert_eq!(
         asked
             .iter()

@@ -24,7 +24,7 @@ In this order:
 
 1. **The shelf**, a folder on this computer beside the settings. Each document is fetched once.
 2. **The address that the part names**, from its symbol, its footprint or the library.
-3. **Where the maker moved it to.** KiCad's libraries name many old addresses. The new ones are in `fetch/makers.rs`, for Diodes, onsemi, Sensirion, SiTime, ST and Maxim.
+3. **Where the maker moved it to.** KiCad's libraries name many old addresses. The new ones are in `fetch/makers.rs`, for Diodes, onsemi, Sensirion and SiTime. Those of ST and Maxim are there too, but their servers give programs nothing today.
 4. **Microchip's own server for AI tools**, for its parts. It gives passages of its documents with their page, not the PDF.
 5. **A web search by the assistant**, with the part number and "datasheet pdf". It takes the maker's own copy first, then a distributor's. The document is read, but only kept for the part if its first pages name the part.
 6. **The user**, who is asked before any value is chosen.
@@ -35,7 +35,7 @@ If none gives it, the assistant takes another part whose datasheet can be read, 
 
 - **We say what we are.** Every request goes out as `document-reader`. We don't pose as a browser, and don't get past a check for programs. No name, project or address of the user goes along.
 - **`robots.txt` is asked first**, on every server and after every redirect, by [RFC 9309](https://www.rfc-editor.org/rfc/rfc9309). What it closes isn't fetched.
-- **One exception: a server that gives no answer for its `robots.txt`** is asked for the document all the same, once. RFC 9309 (2.3.1.4) would treat it as closed. ST's server is such a one, and gives its PDFs to programs.
+- **A server that doesn't answer for its `robots.txt` counts as closed**, by 2.3.1.4 of the same RFC. ST's is such a one, so its PDFs come from a search or from the user.
 - **Terms that forbid programs count too.** Farnell's do ([terms](https://www.farnell.com/terms/), 6 (4)), so it's never asked.
 
 | Source | What we read | So |
@@ -55,16 +55,16 @@ Measured on 27 December 2026 with 75 parts of about 35 makers: 29 that the eight
 | | 75 parts | 29 of the briefs |
 |---|---|---|
 | Before, by the address the part names | 30 | 19 |
-| Now, by the address or where it went | 37 | 19 |
-| Now, with the assistant's search | 62 | 25 |
+| Now, by the address or where it went | 32 | 17 |
+| Now, with the assistant's search | 59 | 24 |
 | And from Microchip's server | 3 | 2 |
-| And of the same part from another maker | 3 | 2 |
-| Not read | 7 | 0 |
+| And of the same part from another maker | 5 | 3 |
+| Not read | 8 | 0 |
 
-- **Before** includes MCP73831 and three of Diodes that were fetched against `robots.txt`. Five of the parts weren't asked with the old code. One of them, L7805, is read now by its address.
-- **Not read**: nRF52840, TMC2209, CP2102N, FT232R, RV-3028-C7, a card socket from Würth and the SG-210SCD. The last gave the sheet of another version.
+- **Before** includes eight that aren't fetched any more, as `robots.txt` closes them or doesn't answer: MCP73831, three of Diodes and four of ST. Five of the parts weren't asked with the old code.
+- **Not read**: STM32F103C8, nRF52840, TMC2209, CP2102N, FT232R, RV-3028-C7, a card socket from Würth and the SG-210SCD. The last gave the sheet of another version.
 - **A search differs from day to day.** The figures with it are from one run.
-- The rest of the way to 95 % are makers that refuse every program: Silicon Labs, FTDI, Nordic, Micro Crystal, Würth and Analog Devices. There the user adds the PDF.
+- The rest of the way to 95 % are makers that refuse every program: ST, Silicon Labs, FTDI, Nordic, Micro Crystal, Würth and Analog Devices. There the user adds the PDF.
 
 To measure the addresses again: `cargo run --release -p ecad-documents --example getting -- <list> <folder>`.
 
