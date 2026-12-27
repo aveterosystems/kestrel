@@ -62,10 +62,11 @@ impl Workspace {
     /// The origins that are set. What each is stands beside it while they are being set.
     pub(crate) fn origin_marks(&self) -> Vec<Mark> {
         let board = &self.design.board;
-        let is_open = self
-            .overlay
-            .as_ref()
-            .is_some_and(|open| matches!(open.what, OverlayContent::Popover(Popover::Grid)));
+        // A menu opened from the window lies over it.
+        let opened = self.overlay.iter().flat_map(|open| [Some(open), open.under.as_deref()]);
+        let is_open = opened
+            .flatten()
+            .any(|open| matches!(open.what, OverlayContent::Popover(Popover::Grid)));
         let mut marks: Vec<Mark> = ORIGINS.iter().filter_map(|of| of.of(board)).map(Mark::Origin).collect();
         if is_open || self.sets_origin() {
             let words = match ORIGINS.map(|of| of.of(board)) {

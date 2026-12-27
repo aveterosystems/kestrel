@@ -30,7 +30,7 @@ impl Workspace {
             out.push(self.figure_boxes(&figures, window, cx).into_any_element());
             out.push(self.origin_buttons(of, cx).into_any_element());
         }
-        let about = "Both are measured from the page corner.";
+        let about = "Measured from the page corner.";
         let muted = div().mt(px(8.)).text_size(px(12.)).text_color(self.theme.ink3);
         out.push(muted.child(about).into_any_element());
         out.push(heading("Coordinates from").into_any_element());

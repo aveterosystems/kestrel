@@ -238,7 +238,8 @@ All paths are below `crates/app/src`.
 | Making a change, undoing it, and what follows it | `editing/steps.rs`, `editing/catch_up.rs` |
 | The list of steps to go back and forward to | `panels/history.rs` |
 | Selecting a group as one, going inside, grouping | `editing/groups.rs`, and `groups.rs` in `crates/edit` |
-| Dragging, pasting, the grid | `editing/carry.rs`, `editing/places.rs` |
+| Dragging, pasting | `editing/carry.rs`, `editing/places.rs` |
+| The grid, its origin and the drill origin, what coordinates are measured from | `grids/` |
 | Tracks of a part that is moved | `routing/follow.rs`; which ones and their new ways: `crates/route/src/attached` |
 | Placing selected parts one by one, and gathering them | `editing/placing.rs`; where gathered parts go: `packing.rs` in `crates/edit` |
 | Repeating a layout | `editing/repeating.rs`; finding the matching parts: `repeat/` in `crates/edit`, and laying them out: `command/repeat.rs` there |

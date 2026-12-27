@@ -20,13 +20,13 @@ impl Workspace {
             chooser("grid", "Grid", shown, &self.theme).h(px(24.)),
             cx,
             move |this, at, window, cx| {
-                this.open_overlay(OverlayContent::Menu(this.grid_lines(), None), at, window, cx);
+                this.open_overlay(OverlayContent::Menu(this.grid_lines(at), None), at, window, cx);
             },
         )
     }
 
-    /// A line of a menu for each grid, and one for what is not in the list.
-    pub(crate) fn grid_lines(&self) -> Vec<Option<MenuLine>> {
+    /// A line of a menu for each grid, and one for what is not in the list, whose window opens beside `at` too.
+    pub(crate) fn grid_lines(&self, at: Rect) -> Vec<Option<MenuLine>> {
         let unit = self.unit();
         if let Some(now) = self.symbol_grid() {
             let line = |&grid: &Nm| {
@@ -42,9 +42,13 @@ impl Workspace {
             let line = MenuLine::new(shown, move |this, _, cx| this.choose_grid(step, cx));
             Some(line.on(step == self.settings.grids.step))
         };
-        let more = MenuLine::new("Grid and origins", |this, window, cx| {
-            let at = this.pointer.position;
-            let at = Rect::new(at.x.into(), at.y.into(), 0., 0.);
+        // A footprint has its origin in its own middle.
+        let name = if self.in_library_editor() {
+            "Other size"
+        } else {
+            "Grid and origins"
+        };
+        let more = MenuLine::new(name, move |this, window, cx| {
             this.open_popover(Popover::Grid, Some(at), window, cx)
         });
         let all = self.settings.grids.all(unit);

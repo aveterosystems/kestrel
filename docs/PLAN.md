@@ -400,8 +400,8 @@ Where each stands on 2026-12-26. [PARITY.md](PARITY.md) says what is still missi
 2. Board: built. Parts keep their tracks when moved, and are placed from the selection in the schematic.
 3. Tracks: built. Breaking a track, dragging arcs, rounding corners and typing their radius, dimensions, and placing test points.
 4. Checks: built. Accepting a violation with a reason, and setting how serious each check is.
-5. Repeating a layout and routing several nets together: built, and so are the grouped toolbar and right-click menus. Free grids and origins are next.
-6. Sheets: title block and page size, shapes, blocks to reuse.
+5. Repeating a layout and routing several nets together: built, and so are the grouped toolbar and right-click menus, free grids and origins.
+6. Next: sheets. Title block and page size, shapes, blocks to reuse.
 
 After those, the list in "Where Kestrel goes beyond KiCad" from the top.
 
