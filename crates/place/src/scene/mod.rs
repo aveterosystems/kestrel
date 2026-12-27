@@ -195,7 +195,8 @@ impl Scene {
                     .any(|r| walls.iter().any(|wall| overlap(wall, &moved(r, spot.at))))
                     && !pose.pads[side]
                         .iter()
-                        .any(|r| self.ground.has_copper_under(side, &moved(r, spot.at)))
+                        .zip(&self.bodies[body].pad_nets[side])
+                        .any(|(r, net)| self.ground.has_copper_under(side, &moved(r, spot.at), *net))
             })
     }
 

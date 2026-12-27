@@ -13,6 +13,9 @@ pub(crate) const SIDES: [Side; 2] = [Side::Top, Side::Bottom];
 /// Tracks are looked at in pieces of this length, and found by squares of this size.
 const PIECE: Nm = 1_000_000;
 
+/// Pieces of copper with their nets, by the square they are in.
+type Pieces = HashMap<(Nm, Nm), Vec<(Rect, NetId)>>;
+
 pub(crate) struct Ground {
     /// `None` when there is no end to it.
     edge: Option<BoardEdge>,
@@ -22,7 +25,7 @@ pub(crate) struct Ground {
     pub walls: [Vec<Rect>; 2],
     /// Printed texts, which a part should not hide.
     pub texts: [Vec<Rect>; 2],
-    copper: [HashMap<(Nm, Nm), Vec<Rect>>; 2],
+    copper: [Pieces; 2],
 }
 
 impl Ground {
@@ -86,7 +89,7 @@ impl Ground {
                                 continue;
                             };
                             for side in on_sides(board, std::iter::once(track.layer).collect()) {
-                                self.add_pieces(side, &points(track), track.width / 2 + gap);
+                                self.add_pieces(side, &points(track), track.width / 2 + gap, net);
                             }
                         }
                         Copper::Via(n) => {
@@ -95,7 +98,7 @@ impl Ground {
                             };
                             let disc = Rect::around([via.at]).grown(via.size / 2 + gap);
                             for side in on_sides(board, (via.span.0.0..=via.span.1.0).map(LayerId).collect()) {
-                                self.add_copper(side, disc);
+                                self.add_copper(side, disc, net);
                             }
                         }
                         _ => {}
@@ -116,14 +119,14 @@ impl Ground {
                 for part in rules.outline(item, layer).parts {
                     let grown = part.radius as Nm + gap;
                     match &part.core {
-                        Core::Line(start, end) => self.add_pieces(side, &[*start, *end], grown),
+                        Core::Line(start, end) => self.add_pieces(side, &[*start, *end], grown, NetId::NONE),
                         Core::Area(area) => {
                             cover(area.rings())
                                 .iter()
-                                .for_each(|r| self.add_copper(side, r.grown(grown)));
+                                .for_each(|r| self.add_copper(side, r.grown(grown), NetId::NONE));
                         }
-                        Core::Arc(arc, _) => self.add_pieces(side, &arc.flatten(PIECE / 20), grown),
-                        Core::Point(_) => self.add_copper(side, part.bounds().grown(gap)),
+                        Core::Arc(arc, _) => self.add_pieces(side, &arc.flatten(PIECE / 20), grown, NetId::NONE),
+                        Core::Point(_) => self.add_copper(side, part.bounds().grown(gap), NetId::NONE),
                     }
                 }
             }
@@ -131,17 +134,17 @@ impl Ground {
     }
 
     /// Adds boxes round short pieces of a line with `grown` on both sides.
-    fn add_pieces(&mut self, side: usize, line: &[Point], grown: Nm) {
+    fn add_pieces(&mut self, side: usize, line: &[Point], grown: Nm, net: NetId) {
         for (start, end) in line.windows(2).map(|two| (two[0], two[1])) {
             let count = (start.distance(end) / PIECE as f64).ceil().max(1.0) as Nm;
             let at = |n: Nm| start + Point::new((end - start).x * n / count, (end - start).y * n / count);
-            (0..count).for_each(|n| self.add_copper(side, Rect::around([at(n), at(n + 1)]).grown(grown)));
+            (0..count).for_each(|n| self.add_copper(side, Rect::around([at(n), at(n + 1)]).grown(grown), net));
         }
     }
 
-    fn add_copper(&mut self, side: usize, piece: Rect) {
+    fn add_copper(&mut self, side: usize, piece: Rect, net: NetId) {
         for square in squares(piece) {
-            self.copper[side].entry(square).or_default().push(piece);
+            self.copper[side].entry(square).or_default().push((piece, net));
         }
     }
 
@@ -155,14 +158,16 @@ impl Ground {
             && edge.contains(middle) != Some(false)
     }
 
-    /// Whether a pad is on copper that stays.
-    pub fn has_copper_under(&self, side: usize, pad: &Rect) -> bool {
+    /// Whether a pad is on copper that stays. Its own net does not count: where the tracks of a part that was taken off
+    /// the board end, is just where it fits again.
+    pub fn has_copper_under(&self, side: usize, pad: &Rect, net: NetId) -> bool {
+        let is_other = |of: NetId| of != net || of == NetId::NONE;
         let copper = &self.copper[side];
         !copper.is_empty()
             && squares(*pad).any(|square| {
                 copper
                     .get(&square)
-                    .is_some_and(|all| all.iter().any(|c| overlap(c, pad)))
+                    .is_some_and(|all| all.iter().any(|(c, of)| is_other(*of) && overlap(c, pad)))
             })
     }
 
