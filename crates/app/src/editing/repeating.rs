@@ -53,7 +53,7 @@ impl Workspace {
                 })
             })?;
             let offer = |twin: Twin| {
-                let has_tracks = block.is_routed(&twin);
+                let has_tracks = block.is_routed(&board, &twin);
                 Offer {
                     name: names(&board, &twin.parts).into(),
                     twin,

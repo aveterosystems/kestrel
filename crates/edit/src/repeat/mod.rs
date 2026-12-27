@@ -1,5 +1,5 @@
 //! Repeating a layout: parts that are laid out, with their tracks and what else belongs to them, and the other parts
-//! of the board that are joined in the same way and can be laid out like them.
+//! of the board, or of another one, that are joined in the same way and can be laid out like them.
 //!
 //! - this file: a laid-out block, and the sets of parts it can be repeated for
 //! - `matching`: finding those sets
@@ -9,6 +9,7 @@
 mod matching;
 
 use std::collections::{HashMap, HashSet};
+use std::sync::Arc;
 
 use ecad_model::*;
 
@@ -89,7 +90,18 @@ impl Block {
     /// The other sets of the same parts, joined in the same way. When there are none, the part that nothing on the
     /// board stands for, as far as that can be told.
     pub fn twins(&self) -> Result<Vec<Twin>, Option<u32>> {
-        matching::twins(&self.from, &self.parts)
+        matching::twins(&self.from, &self.parts, None)
+    }
+
+    /// The same on another board than the block is on.
+    pub fn twins_on(&self, board: &Board) -> Result<Vec<Twin>, Option<u32>> {
+        matching::twins(&self.from, &self.parts, Some(board))
+    }
+
+    /// Whether the block is on this board, as it is now or was before. The layers of a loaded board are never written
+    /// to, so sharing them means the same file.
+    pub(crate) fn is_on(&self, board: &Board) -> bool {
+        Arc::ptr_eq(&self.from.layers, &board.layers)
     }
 
     fn has_copper(&self) -> bool {
@@ -111,7 +123,8 @@ impl Block {
             [here, there].iter().any(|area| r.union(*area) == *area)
         };
         // Copper of the block itself stays, wherever the copies go.
-        let own: HashSet<u32> = self.others.iter().filter_map(|item| item.src(&self.from)).collect();
+        let own = self.others.iter().filter(|_| self.is_on(board));
+        let own: HashSet<u32> = own.filter_map(|item| item.src(&self.from)).collect();
         let goes = |item: Item, net: NetId, src: Source| {
             let is_own = src.is_some_and(|n| own.contains(&n));
             !is_own && (nets.inner.contains(&net) || nets.shared.contains(&net) && within(item))
@@ -129,9 +142,9 @@ impl Block {
             .collect()
     }
 
-    /// Whether a twin has tracks already, which would go.
-    pub fn is_routed(&self, twin: &Twin) -> bool {
-        !self.copper_of(&self.from, twin, Rect::EMPTY).is_empty()
+    /// Whether a twin on a board has tracks already, which would go.
+    pub fn is_routed(&self, board: &Board, twin: &Twin) -> bool {
+        !self.copper_of(board, twin, Rect::EMPTY).is_empty()
     }
 
     /// The nets of a twin by those of the block, from the pads that stand for each other.
