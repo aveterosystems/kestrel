@@ -155,6 +155,7 @@ fn stopped_work_gives_nothing() {
         together: false,
         fit: true,
         frame: true,
+        piece: None,
         colours: None,
         options: Options::new("test", program),
         file: String::new(),

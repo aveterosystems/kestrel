@@ -99,7 +99,7 @@ About forty-five in the end, not hundreds. Each does a whole piece of work, take
 | Group | Tools | State |
 |---|---|---|
 | **Design** | `overview`, `find`, `read_parts`, `read_nets`, `read_setup`, `measure` | Built |
-| | `read_layout_needs`, `set_layout_needs`; `picture`, `compare` | Built; step 2 |
+| | `look_at`, `read_layout_needs`, `set_layout_needs`; `compare` | Built; step 2 |
 | **Checks** | `run_checks`; `explain_rule` | Built; step 2 |
 | **Simulate** | `set_loads`, `simulate`; `review_signals` | Built; step 2 |
 | **Draft** | `undo_action`, `discard_draft` | Built |
@@ -111,6 +111,7 @@ About forty-five in the end, not hundreds. Each does a whole piece of work, take
 | **Window** | `ask_user`, `set_plan`, `finish_stage`; `show` | Built; step 2 |
 
 - **`read_layout_needs`** says what the circuit needs of its layout, how well the board meets it, and where that comes from: which capacitor belongs at which pin, what is in the loop of a converter, what has to be at an edge. The user sees the same list under Checks, Layout needs.
+- **`look_at`** gives a picture of the board or a sheet, whole or round some parts. After placing and after routing the assistant looks at it as an engineer who has to sign it would: whether the power goes straight through, circuits that are the same look the same, and buttons and connectors can be reached. It mends that with `move_parts`. The picture is drawn like the PDFs, so no graphics card is needed, and the answer says which millimetres it shows. The bottom is seen through the board, so that places stay the same.
 - **`set_layers`** takes how many copper layers there are to be, and if need be the thickness, the copper and what each inner layer is for. It gives the board the closest of the [standard stackups](#standard-stackups) and names it, so that the user can order the same. What is on a layer that would go is named, and nothing is deleted. The [limits of the board maker](#limits-of-board-makers) come with it: those of `maker`, or of whoever makes the stackup where the user has set none.
 - **The assistant can't loosen a limit by itself.** It takes a maker's published figures as they are, or stricter ones, and the proposal says whose they are and which limits are less than before. Anything looser is left to the user, so that no error goes away because its limit did.
 - **A new footprint is held to the limits alone**, in the answer of `draw_circuit` and `update_board`: its own pads, holes and lines on the edge. So another one can be chosen before anything is laid out. For a connector it names others with the same pins that keep the limits. What a maker needs between pads counts there too, though KiCad has no limit for it.
@@ -200,7 +201,7 @@ What it needs is only shown while something is missing.
 | Step | What | State |
 |---|---|---|
 | 1. Ask | Signing in, the panel, tools that read | Built |
-| 2. Propose | The list of actions, drafts, proof, accept and reject, routing and tidying by request | Built. `picture` and accepting single changes are next |
+| 2. Propose | The list of actions, drafts, proof, accept and reject, routing and tidying by request | Built. Accepting single changes is next |
 | 3. Make parts | Symbol, footprint and 3D model from a datasheet, read twice by agents that don't see each other's work | Symbol and footprint built, read once. The 3D body is one of our general ones, where the package has one |
 | 4. Lay out | Placement by what the circuit needs, then routing, several ways side by side | Built, one way at a time |
 | 5. From words to a board | A plan to agree on, then parts, schematic, board and files, with a stop after each | Built for an empty project: questions, a plan, then layers, circuit, placement with outline, and routing with areas and checks. Files are next |

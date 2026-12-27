@@ -114,6 +114,12 @@ pub(super) fn instructions() -> String {
          that only passes through counts as well: a connector feeds the net at its voltage, the relay takes 5 A from it and \
          feeds the next net, whose connector takes the 5 A. Add what the answer says is missing.\n\
          - Give nets with much current a net class with wide enough tracks before you route, by those loads.\n\
+         - Then look_at the board, and again once it is routed, as a senior engineer who has to sign it. Does the power go \
+         from its connector through fuse, protection and regulator without turning back? Do circuits that are the same \
+         look the same, side by side? Is what a hand works or plugs at an edge, in a row, and free of tall parts? Is an \
+         antenna right at the edge or over it? Are the noisy and the quiet half apart, small parts in line, and the room \
+         used evenly? Mend what isn't with move_parts, a group at a time with the same steps between, and look once more. \
+         What the circuit needs goes before looks: read_layout_needs says whether a move broke one.\n\
          - Ground areas come before routing: add_area for ground on the layer with the fewest parts, so that its pins need \
          only a via, or on In1.Cu if there is one, and there also for the supply on its plane. Then route_nets once for the \
          whole board: it works out the order itself, and nets that are laid by themselves first only stand in the way of the \

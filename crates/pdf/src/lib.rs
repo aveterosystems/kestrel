@@ -21,7 +21,7 @@ mod shapes;
 use krilla::metadata::Metadata;
 
 pub use board::{BoardLook, board};
-pub use schematic::{SheetLook, schematic};
+pub use schematic::{SheetLook, page_order, schematic};
 
 /// What a PDF says about itself.
 #[derive(Clone, Debug, Default)]
