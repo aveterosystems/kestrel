@@ -22,7 +22,7 @@ pub fn facts(footprint: &Footprint, layers: &[Layer]) -> String {
     }
     let room =
         |min: [f64; 2], max: [f64; 2]| format!("x {:.2} to {:.2}, y {:.2} to {:.2}", min[0], max[0], -max[1], -min[1]);
-    text += &match pads::outline(footprint, layers) {
+    text += &match pads::outline(footprint, layers, false) {
         Some(body) => format!("\nBody drawn: {}.", room(body.min, body.max)),
         None => "\nIt draws no body.".to_owned(),
     };

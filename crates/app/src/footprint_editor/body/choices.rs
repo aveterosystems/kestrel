@@ -72,7 +72,7 @@ impl Workspace {
 
     pub(super) fn body_add_lines(&self) -> Vec<MenuLine> {
         let editor = self.footprint.open.as_deref();
-        let drawn = editor.and_then(|e| outline(e.history.footprint(), e.history.layers()));
+        let drawn = editor.and_then(|e| outline(e.history.footprint(), e.history.layers(), false));
         let drawn = Arc::new(drawn);
         let mut lines: Vec<MenuLine> = FORMS
             .into_iter()

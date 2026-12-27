@@ -56,7 +56,7 @@ pub(super) fn feet(footprint: &Footprint) -> Vec<Foot> {
     let area = |foot: &Foot| foot.half[0] * foot.half[1];
     let is_in = |foot: &Foot, other: &Foot| {
         let near = |i: usize| (foot.at[i] - other.at[i]).abs() <= other.half[i];
-        other.hole.is_none() && other.number == foot.number && area(other) > area(foot) && near(0) && near(1)
+        other.number == foot.number && area(other) > area(foot) && near(0) && near(1)
     };
     all.iter()
         .filter(|foot| !all.iter().any(|other| is_in(foot, other)))

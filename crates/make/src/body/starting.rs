@@ -37,7 +37,7 @@ pub fn from_generic(generic: &Generic, footprint: &Footprint, layers: &[Layer]) 
             ..Default::default()
         });
     }
-    if let Some(drawn) = pads::outline(footprint, layers).filter(|drawn| !covers(&body.solids, drawn)) {
+    if let Some(drawn) = pads::outline(footprint, layers, false).filter(|drawn| !covers(&body.solids, drawn)) {
         body.solids = vec![on_drawn(&drawn, generic.sizes.height)];
     }
     body.pins = pins(generic, &body.solids, &feet(footprint));
@@ -83,8 +83,12 @@ fn pins(generic: &Generic, solids: &[Solid], feet: &[Foot]) -> Vec<Pins> {
     let mut all = vec![];
     // One line for each size of hole.
     let mut widths: Vec<(Nm, Vec<String>)> = vec![];
+    // A pin's line names its pads by number, so a number that is also on a pad without a hole can't have straight pins.
+    let is_flat_too = |number: &str| feet.iter().any(|foot| foot.hole.is_none() && foot.number == number);
     for foot in feet {
-        let Some(hole) = foot.hole else { continue };
+        let Some(hole) = foot.hole.filter(|_| !is_flat_too(&foot.number)) else {
+            continue;
+        };
         let width = mm((hole.size[0].min(hole.size[1]) * 0.7 * 20.0).floor() / 20.0);
         match widths.iter_mut().find(|(known, _)| *known == width) {
             Some((_, pads)) if !pads.contains(&foot.number) => pads.push(foot.number.clone()),

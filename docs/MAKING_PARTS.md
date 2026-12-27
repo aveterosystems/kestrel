@@ -176,7 +176,7 @@ That says the total sizes are right, as the check asks for them. Whether a detai
 
 #### Starting from the general shape
 
-`crates/make/tests/bodies_from_generic.rs` turns the general shape of every footprint of KiCad's library that has one into a body to go on from. Of 6,282, 22 can't be built. Another 2,416 are built but have problems to correct first, mostly pin headers, sockets and power inductors, whose general shape isn't the size of the body on the fabrication layer.
+`crates/make/tests/bodies_from_generic.rs` turns the general shape of every footprint of KiCad's library that has one into a body to go on from. Of 13,355, 10 can't be built. Another 5,065 are built but have problems to correct first. Over a third of those are pin headers, sockets and socket strips, whose general shape isn't always the size of the body on the fabrication layer.
 
 #### Not covered
 

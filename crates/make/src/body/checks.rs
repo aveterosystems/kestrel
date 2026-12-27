@@ -193,7 +193,7 @@ fn outline(
     wrong: &mut Vec<String>,
     checked: &mut Checked,
 ) {
-    let Some(drawn) = pads::outline(footprint, layers) else {
+    let Some(drawn) = pads::outline(footprint, layers, false) else {
         checked
             .notes
             .push("The footprint draws no body to hold it against.".into());
