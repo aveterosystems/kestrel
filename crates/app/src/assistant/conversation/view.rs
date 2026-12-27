@@ -43,7 +43,8 @@ impl Workspace {
             let is_in = matches!(self.assistant.account, Account::SignedIn(_));
             let is_last = at == last;
             body = body.child(
-                rows.when(is_last && !is_in, |s| s.child(self.account_part(cx)))
+                rows.children(is_last.then(|| self.proposal_card(cx)).flatten())
+                    .when(is_last && !is_in, |s| s.child(self.account_part(cx)))
                     .when(is_last, |s| s.min_h(px(room.max(0.)))),
             );
         }

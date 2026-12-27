@@ -25,10 +25,14 @@ pub(crate) struct Step {
 impl Step {
     pub(in crate::assistant) fn begun(tool: &Tool, given: &Value) -> Self {
         static COUNT: AtomicU64 = AtomicU64::new(0);
+        let mut what = (tool.words.what)(given);
+        if what.is_empty() {
+            what = ecad_actions::find(tool.name).map_or("", |kind| kind.object).to_owned();
+        }
         Self {
             id: COUNT.fetch_add(1, Ordering::Relaxed),
             words: tool.words,
-            what: (tool.words.what)(given),
+            what,
             figure: String::new(),
             checked: (tool.name == "run_checks").then(|| super::checks::set(given)),
         }

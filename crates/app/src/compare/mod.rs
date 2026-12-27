@@ -19,6 +19,7 @@ use std::sync::Arc;
 use ecad_compare::Difference;
 use gpui::Task;
 
+pub(crate) use marks::outline;
 use work::Earlier;
 pub(crate) use work::{From, Scratch, differences, read};
 

@@ -69,6 +69,18 @@ pub fn net_name(board: &Board, net: NetId) -> String {
     found.map_or_else(|| "No net".to_owned(), |net| net_short(&net.name))
 }
 
+/// " of GND and SDA", to go after what was done to them. Nothing for many nets, or for all of them.
+pub(crate) fn of_nets(board: &Board, nets: &[NetId]) -> String {
+    match nets {
+        [] | [_, _, _, _, ..] => String::new(),
+        [first @ .., last] => {
+            let first: Vec<String> = first.iter().map(|net| net_name(board, *net)).collect();
+            let and = if first.is_empty() { "" } else { " and " };
+            format!(" of {}{and}{}", first.join(", "), net_name(board, *last))
+        }
+    }
+}
+
 /// Orders names the way people do, with C2 before C10.
 pub fn by_name(a: &str, b: &str) -> Ordering {
     let (mut x, mut y) = (a, b);

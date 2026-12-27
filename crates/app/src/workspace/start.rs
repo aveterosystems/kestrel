@@ -79,6 +79,7 @@ impl Workspace {
             compare: Default::default(),
             versions: Default::default(),
             assistant: Default::default(),
+            proposals: Default::default(),
             dxf: Default::default(),
             export: Export::new(&design),
             parts: PartBrowser::new(cx),

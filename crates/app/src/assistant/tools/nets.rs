@@ -21,6 +21,7 @@ pub(super) fn tool() -> Tool {
             "nets": { "type": "array", "items": { "type": "string" }, "description": "Names, such as +3V3 or SDA." },
         }),
         needs: &["nets"],
+        changes: false,
         words: StepWords {
             running: "Reading",
             done: "Read",

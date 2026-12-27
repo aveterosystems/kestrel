@@ -12,6 +12,8 @@ use super::{
     tools::{Reader, Step},
 };
 use crate::{
+    checks::is_same,
+    design::Design,
     layout::Panel,
     workspace::{Selection, View, Workspace},
 };
@@ -50,8 +52,11 @@ impl Workspace {
 
     /// Asks something. While there is work under way it waits until Claude Code reads it.
     pub(super) fn ask_words(&mut self, words: String, cx: &mut Context<Self>) {
+        // It goes on with its draft, and hands it over again when it is done.
+        self.withdraw_proposal(cx);
         let about = self.asked_with();
         let sent = format!("{}{words}", self.now_in_words());
+        self.assistant.decided = None;
         let id = new_id();
         let now = cx.background_executor().now();
         self.renew_known();
@@ -100,7 +105,7 @@ impl Workspace {
     /// Has the tools read the design as it is now. What is being worked out for a question on its way holds for one that
     /// adds to it.
     fn renew_known(&self) {
-        let is_same = |before: &Arc<_>| Arc::ptr_eq(before, &self.design);
+        let is_same = |before: &Arc<Design>| is_same_design(before, &self.design);
         let Ok(mut known) = self.assistant.known.lock() else {
             return;
         };
@@ -118,6 +123,7 @@ impl Workspace {
         let from_tools = send.clone();
         let reader = Reader {
             known: self.assistant.known.clone(),
+            bench: self.assistant.bench.clone(),
             // Nobody listens any more once the conversation is over.
             tell: Box::new(move |step, state| drop(from_tools.try_send(Heard::Step(step, state)))),
         };
@@ -154,6 +160,7 @@ impl Workspace {
     }
 
     pub(super) fn start_over(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        self.withdraw_proposal(cx);
         self.forget_assistant(false);
         self.inputs.ask.update(cx, |input, cx| input.focus(window, cx));
         cx.notify();
@@ -167,13 +174,14 @@ impl Workspace {
     }
 
     /// What the agent is told of the window with a question.
-    fn now_in_words(&self) -> String {
+    pub(super) fn now_in_words(&self) -> String {
         let mut all = vec![];
         if self.asked_with().is_some() {
             all.push(format!("Selected: {}.", self.selected_in_words()));
         }
         all.push(format!("On show: {}.", self.view_in_words()));
-        let is_new = |before: &Arc<_>| !Arc::ptr_eq(before, &self.design);
+        all.extend(self.assistant.decided.map(str::to_owned));
+        let is_new = |before: &Arc<Design>| !is_same_design(before, &self.design);
         if self.assistant.asked_about.as_ref().is_some_and(is_new) {
             all.push("The design has changed since the last question, so read again what matters.".to_owned());
         }
@@ -236,4 +244,9 @@ impl Assistant {
             false => format!("[This is how the conversation went so far.]\n{out}\n"),
         }
     }
+}
+
+/// Whether what the tools read of both is the same.
+fn is_same_design(a: &Design, b: &Design) -> bool {
+    is_same(&a.board, &b.board) && Arc::ptr_eq(&a.schematic, &b.schematic) && Arc::ptr_eq(&a.demands, &b.demands)
 }

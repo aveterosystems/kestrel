@@ -24,6 +24,7 @@ pub(super) fn tool() -> Tool {
             },
         }),
         needs: &["parts"],
+        changes: false,
         words: StepWords {
             running: "Reading",
             done: "Read",

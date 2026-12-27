@@ -25,7 +25,7 @@ pub(crate) const STITCH: Kind = Kind {
         })
     },
     needs: &["net"],
-    verbs: ("Stitching", "Stitched"),
+    verbs: ("Stitching", "Stitched", "Couldn't stitch"),
     object: "copper areas",
     read: read_stitch,
 };
@@ -42,7 +42,7 @@ pub(crate) const SHIELD: Kind = Kind {
         })
     },
     needs: &["nets", "with"],
-    verbs: ("Shielding", "Shielded"),
+    verbs: ("Shielding", "Shielded", "Couldn't shield"),
     object: "tracks",
     read: read_shield,
 };

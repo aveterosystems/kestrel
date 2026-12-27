@@ -17,6 +17,7 @@
 //! - `net_settings`: what single nets ask for
 //! - `versions`: saving versions in git, what each did, and bringing one back
 //! - `autorouting`: whole nets routed at once
+//! - `proposing`: changes of the assistant, looked at, accepted and rejected
 //! - `copper_jobs`: teardrops, stitching, shielding and tidying
 
 mod autorouting;
@@ -34,6 +35,7 @@ mod moving;
 mod net_settings;
 mod outlining;
 mod pairs_and_tuning;
+mod proposing;
 mod recovery;
 mod refilling;
 mod relayering;

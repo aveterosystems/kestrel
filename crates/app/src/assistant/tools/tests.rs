@@ -31,6 +31,7 @@ fn tools_for(design: Design, cx: &mut TestAppContext) -> (Reader, Arc<Known>, To
     let told = steps.clone();
     let reader = Reader {
         known: Arc::new(Mutex::new(Some(known.clone()))),
+        bench: Arc::default(),
         tell: Box::new(move |step, state| told.lock().unwrap().push((step, state))),
     };
     (reader, known, steps)
@@ -257,4 +258,55 @@ fn a_long_answer_ends_at_a_line_and_says_so() {
     assert!(cut.len() < super::MOST + 100);
     assert!(cut.ends_with("Ask for less at a time to see the rest."));
     assert!(cut.lines().rev().skip(1).all(|line| line == "°C and more"));
+}
+
+#[gpui::test]
+fn after_an_action_the_tools_read_the_draft(cx: &mut TestAppContext) {
+    let (reader, known, _) = tools(cx);
+    let tracks = |reader: &Reader| {
+        let known = reader.bench.lock().unwrap().reading(&known).unwrap();
+        known.design.board.tracks.len()
+    };
+    let before = known.design.board.tracks.len();
+    let undo = || reader.call("undo_action", &json!({}));
+    assert!(undo().unwrap_err().starts_with("There is no draft."));
+    // What can't be done begins no draft.
+    assert!(reader.call("unroute", &json!({ "nets": "nowhere" })).is_err());
+    assert!(reader.bench.lock().unwrap().offer().is_none());
+
+    let text = reader.call("unroute", &json!({ "nets": "VDD" })).unwrap();
+    assert!(text.contains("Draft with 1 step: "), "{text}");
+    assert!(tracks(&reader) < before);
+    let net = reader.call("read_nets", &json!({ "nets": ["VDD"] })).unwrap();
+    assert_ne!(net, {
+        let bench = Arc::default();
+        let known = reader.known.clone();
+        let tell = Box::new(|_, _| ());
+        Reader { known, bench, tell }
+            .call("read_nets", &json!({ "nets": ["VDD"] }))
+            .unwrap()
+    });
+    let offer = reader.bench.lock().unwrap().offer().unwrap();
+    assert_eq!((offer.said.len(), offer.commands.len()), (1, 1));
+    assert_eq!(offer.now.checks.design().board.tracks.len(), before);
+    assert_eq!(offer.after.checks.design().board.tracks.len(), tracks(&reader));
+
+    assert!(undo().unwrap().starts_with("Took back unroute"));
+    assert_eq!(tracks(&reader), before);
+    assert!(reader.bench.lock().unwrap().offer().is_none());
+    reader.call("unroute", &json!({ "nets": "VDD" })).unwrap();
+    reader.call("discard_draft", &json!({})).unwrap();
+    assert_eq!(tracks(&reader), before);
+}
+
+/// Every question carries the list of tools, so it has to stay small.
+#[gpui::test]
+fn the_list_of_tools_is_short(cx: &mut TestAppContext) {
+    let (reader, ..) = tools(cx);
+    let list = reader.list();
+    let letters = |tool: &ecad_assist::Tool| tool.name.len() + tool.about.len() + tool.takes.to_string().len();
+    let all: usize = list.iter().map(letters).sum();
+    assert!(all < 12_000, "{all} letters in {} tools", list.len());
+    let names: std::collections::BTreeSet<_> = list.iter().map(|tool| tool.name).collect();
+    assert_eq!(names.len(), list.len());
 }

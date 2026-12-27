@@ -2,7 +2,7 @@
 
 use serde_json::{Value, json};
 
-/// One thing the agent can ask for. All of them only read.
+/// One thing the agent can ask for.
 #[derive(Clone, Debug)]
 pub struct Tool {
     pub name: &'static str,
@@ -12,6 +12,8 @@ pub struct Tool {
     pub takes: Value,
     /// Which of those it can't do without.
     pub needs: &'static [&'static str],
+    /// It changes something, so the agent waits for it before it uses another.
+    pub changes: bool,
     /// What the user reads while it is used, and afterwards.
     pub words: StepWords,
 }
@@ -42,7 +44,7 @@ impl Tool {
             "name": self.name,
             "description": self.about,
             "inputSchema": { "type": "object", "properties": self.takes, "required": self.needs },
-            "annotations": { "readOnlyHint": true },
+            "annotations": { "readOnlyHint": !self.changes, "destructiveHint": false },
         })
     }
 }

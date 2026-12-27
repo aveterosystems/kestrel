@@ -29,7 +29,7 @@ mod table;
 mod tests;
 
 pub(crate) use before::{Before, Found};
-pub(crate) use board::count_on_board;
+pub(crate) use board::{count_on_board, is_same};
 pub(crate) use ecad_actions::strokes_of;
 pub(crate) use finding::{Finding, Findings, Place};
 

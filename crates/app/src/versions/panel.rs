@@ -16,12 +16,10 @@ use crate::{
     design::names::net_short,
     panels::section::scroller,
     theme::Theme,
-    widgets::{button, rows::cells},
+    widgets::{Compared, button, compared},
     workspace::Workspace,
 };
 
-/// How wide a column of figures is.
-const FIGURE: f32 = 54.;
 /// How many supply nets are listed. Those that lose the most come first.
 const NETS: usize = 3;
 
@@ -165,45 +163,22 @@ pub(super) fn figures(
     nets.sort_by(|a, b| b.1.total_cmp(&a.1));
     let nets = nets.into_iter().take(NETS).map(|(net, _)| Measured::Lost(net));
     let all = [Measured::Errors, Measured::Warnings].into_iter().chain(nets);
-    let rows: Vec<AnyElement> = all
-        .filter_map(|what| {
-            let (before, after) = (before.and_then(|look| measure(look, what)), after(what));
-            before.or(after)?;
-            let (name, digits, times) = match what {
-                Measured::Errors => ("Board errors".to_owned(), 0, 1.),
-                Measured::Warnings => ("Board warnings".to_owned(), 0, 1.),
-                Measured::Lost(net) => (format!("Drop {}, mV", net_short(net)), 1, 1e3),
-            };
-            let show = |figure: f64| format!("{:.digits$}", figure * times);
-            let (was, is) = (before.map(show), after.map(show));
-            // By what is shown, so that no figure is coloured for a change nobody can read.
-            let ink = match (before, after) {
-                (Some(before), Some(after)) if was != is && after < before => theme.ok,
-                (Some(before), Some(after)) if was != is && after > before => theme.err,
-                _ => theme.ink,
-            };
-            Some((name, was.unwrap_or_default(), is.unwrap_or_else(|| "–".to_owned()), ink))
-        })
-        .map(|(name, was, is, ink)| {
-            let grey = div().truncate().text_color(theme.ink3);
-            cells(vec![
-                (0., grey.child(name).into_any_element()),
-                (-FIGURE, div().child(was).into_any_element()),
-                (-FIGURE, div().text_color(ink).child(is).into_any_element()),
-            ])
-            .into_any_element()
-        })
-        .collect();
-    if rows.is_empty() {
-        return rows;
-    }
-    let head = |words: &'static str| div().text_color(theme.ink3).child(words).into_any_element();
-    let heads = cells(vec![
-        (0., div().into_any_element()),
-        (-FIGURE, head("Before")),
-        (-FIGURE, head("After")),
-    ]);
-    std::iter::once(heads.into_any_element()).chain(rows).collect()
+    let rows = all.map(|what| {
+        let (name, digits, times) = match what {
+            Measured::Errors => ("Board errors".to_owned(), 0, 1.),
+            Measured::Warnings => ("Board warnings".to_owned(), 0, 1.),
+            Measured::Lost(net) => (format!("Drop {}, mV", net_short(net)), 1, 1e3),
+        };
+        let times = |figure: f64| figure * times;
+        Compared {
+            name: name.into(),
+            before: before.and_then(|look| measure(look, what)).map(times),
+            after: after(what).map(times),
+            digits,
+            is_fault: true,
+        }
+    });
+    compared(["Before", "After"], rows.collect(), theme)
 }
 
 fn remark(words: impl Into<gpui::SharedString>, theme: &Theme) -> Div {

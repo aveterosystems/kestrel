@@ -13,7 +13,7 @@ impl Workspace {
     /// What has changes that would be lost. Nobody expects to keep those to the example.
     pub(crate) fn unsaved(&self) -> Vec<Document> {
         let schematic = self.design.schematic_file.is_some() && self.drafting.is_unsaved();
-        let board = self.design.file.is_some() && self.editing.is_unsaved();
+        let board = self.design.file.is_some() && self.own_history().version() != self.editing.saved;
         let all = [(schematic, Document::Schematic), (board, Document::Board)];
         all.into_iter().filter(|(is, _)| *is).map(|(_, which)| which).collect()
     }

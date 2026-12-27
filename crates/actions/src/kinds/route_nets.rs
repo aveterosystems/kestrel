@@ -10,7 +10,7 @@ use serde_json::json;
 use crate::{
     Action, Done, Kind, Run,
     given::Given,
-    names::net_name,
+    names::{net_name, of_nets},
     words::{counted, listed},
 };
 
@@ -28,7 +28,7 @@ pub(crate) const KIND: Kind = Kind {
         })
     },
     needs: &[],
-    verbs: ("Routing", "Routed"),
+    verbs: ("Routing", "Routed", "Couldn't route"),
     object: "nets",
     read,
 };
@@ -45,21 +45,23 @@ pub(crate) fn run(options: &ManyOptions, run: &Run) -> Result<Done, String> {
     let many = route_nets(run.world, options, run.watch).ok_or("Stopped. Nothing was routed.")?;
     Ok(Done {
         commands: many.command().into_iter().collect(),
-        said: said(&many, run.length),
+        said: said(&many, &of_nets(run.world.board(), &options.nets), run.length),
         left: left(&many, run.world.board()),
     })
 }
 
 /// Such as "Routed 41 connections: 812 mm, 23 vias." or "Routed 38 of 41 connections: 790 mm, 21 vias. 3 still open."
-fn said(many: &Many, length: &dyn Fn(i64) -> String) -> String {
+fn said(many: &Many, of: &str, length: &dyn Fn(i64) -> String) -> String {
     let done = many.wanted.saturating_sub(many.open.len());
     let (long, vias) = many.size();
+    // A tenth of a millimetre is as much as anyone reads of a total.
+    let long = long / 100_000 * 100_000;
     let laid = format!("{}, {}", length(long), counted(vias, "via"));
     match (many.wanted, many.open.len()) {
         (0, _) => "Nothing to route.".into(),
-        (wanted, 0) => format!("Routed {}: {laid}.", counted(wanted, "connection")),
-        (wanted, open) if done > 0 => format!("Routed {done} of {wanted} connections: {laid}. {open} still open."),
-        (wanted, _) => format!("No room to route {}.", counted(wanted, "connection")),
+        (wanted, 0) => format!("Routed {}{of}: {laid}.", counted(wanted, "connection")),
+        (wanted, open) if done > 0 => format!("Routed {done} of {wanted} connections{of}: {laid}. {open} still open."),
+        (wanted, _) => format!("No room to route {}{of}.", counted(wanted, "connection")),
     }
 }
 
@@ -97,7 +99,7 @@ mod tests {
 
     use super::*;
 
-    fn many(wanted: usize, open: usize) -> String {
+    fn many(wanted: usize, open: usize, of: &str) -> String {
         let one = OpenConnection {
             net: NetId(1),
             from: Vec::new(),
@@ -108,14 +110,14 @@ mod tests {
             open: vec![one; open],
             ..Many::default()
         };
-        said(&many, &crate::words::mm)
+        said(&many, of, &crate::words::mm)
     }
 
     #[test]
     fn what_came_of_it_is_said_with_what_is_left() {
-        assert_eq!(many(0, 0), "Nothing to route.");
-        assert_eq!(many(1, 0), "Routed 1 connection: 0 mm, 0 vias.");
-        assert_eq!(many(5, 2), "Routed 3 of 5 connections: 0 mm, 0 vias. 2 still open.");
-        assert_eq!(many(2, 2), "No room to route 2 connections.");
+        assert_eq!(many(0, 0, ""), "Nothing to route.");
+        assert_eq!(many(1, 0, " of GND"), "Routed 1 connection of GND: 0 mm, 0 vias.");
+        assert_eq!(many(5, 2, ""), "Routed 3 of 5 connections: 0 mm, 0 vias. 2 still open.");
+        assert_eq!(many(2, 2, ""), "No room to route 2 connections.");
     }
 }

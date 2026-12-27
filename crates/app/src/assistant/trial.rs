@@ -50,6 +50,7 @@ fn real_questions(cx: &mut TestAppContext) {
         let overheard = Arc::new(Overheard {
             reader: Reader {
                 known: Arc::new(Mutex::new(Some(Arc::new(known)))),
+                bench: Arc::default(),
                 tell: Box::new(|_, _| ()),
             },
             said: Mutex::default(),

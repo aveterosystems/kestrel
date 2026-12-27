@@ -14,6 +14,7 @@ impl Tools for Counter {
             about: "How many of something the open board has.",
             takes: json!({ "what": { "type": "string" } }),
             needs: &["what"],
+            changes: false,
             words: StepWords {
                 running: "Counting",
                 done: "Counted",

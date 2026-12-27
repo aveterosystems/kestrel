@@ -29,7 +29,7 @@ pub(crate) const KIND: Kind = Kind {
         })
     },
     needs: &["net", "layers"],
-    verbs: ("Adding", "Added"),
+    verbs: ("Adding", "Added", "Couldn't add"),
     object: "a copper area",
     read,
 };

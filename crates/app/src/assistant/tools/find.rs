@@ -25,6 +25,7 @@ pub(super) fn tool() -> Tool {
             },
         }),
         needs: &["words"],
+        changes: false,
         words: StepWords {
             running: "Looking for",
             done: "Looked for",

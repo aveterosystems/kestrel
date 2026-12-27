@@ -18,8 +18,8 @@ pub struct Kind {
     pub takes: fn() -> Value,
     /// Which of those it can't do without.
     pub needs: &'static [&'static str],
-    /// What it is called while it runs and once it is done, such as "Routing" and "Routed".
-    pub verbs: (&'static str, &'static str),
+    /// What it is called while it runs, once it is done, and when it failed: "Routing", "Routed", "Couldn't route".
+    pub verbs: (&'static str, &'static str, &'static str),
     /// What it is about when nothing it was given says so.
     pub object: &'static str,
     pub(crate) read: fn(&Given) -> Result<Action, String>,

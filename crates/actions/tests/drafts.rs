@@ -62,7 +62,7 @@ fn parts_go_to_their_places_and_locked_ones_stay() {
     let done = take(&mut draft, "move_parts", json!({ "parts": parts })).unwrap();
     assert_eq!(
         (done.said.as_str(), &done.left[..]),
-        ("Moved 1 part.", &["Locked: U2".to_owned()][..])
+        ("Moved U1.", &["Locked: U2".to_owned()][..])
     );
     let [moved, kept] = &draft.board().footprints[..] else {
         panic!()
@@ -127,4 +127,17 @@ fn what_is_stopped_changes_nothing() {
     let why = draft.take(find("add_area").unwrap(), &area, watch).unwrap_err();
     assert_eq!(why, "Stopped. Nothing was changed.");
     assert!(draft.board().zones.is_empty() && draft.steps().is_empty());
+}
+
+#[test]
+fn teardrops_that_are_there_are_not_added_again() {
+    let mut draft = draft();
+    take(&mut draft, "route_nets", json!({})).unwrap();
+    let done = take(&mut draft, "add_teardrops", json!({})).unwrap();
+    assert!(done.said.starts_with("Added "), "{}", done.said);
+    let again = take(&mut draft, "add_teardrops", json!({})).unwrap_err();
+    assert_eq!(again, "The teardrops here are up to date already.");
+    // A track laid another way needs them anew.
+    take(&mut draft, "unroute", json!({ "nets": "2" })).unwrap();
+    assert!(take(&mut draft, "add_teardrops", json!({})).is_ok());
 }

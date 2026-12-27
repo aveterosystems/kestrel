@@ -26,6 +26,13 @@ impl Workspace {
     /// Takes a step back, or forward, in the view on show, and in the other one too when it is the same change of
     /// variants. `on_sheets` is whether the schematic is on show.
     pub(crate) fn step_both(&mut self, back: bool, on_sheets: bool, cx: &mut Context<Self>) {
+        // That a proposal is on show is no step of the user's.
+        if self.is_trying() {
+            self.show_proposal(false, cx);
+            if !on_sheets {
+                return;
+            }
+        }
         let both = self.variants_in_both(back);
         if !on_sheets || both {
             if back { self.undo(cx) } else { self.redo(cx) }

@@ -28,6 +28,35 @@ pub(crate) struct Found {
 }
 
 impl Before {
+    pub(crate) fn design(&self) -> &Design {
+        &self.design
+    }
+
+    /// The same for another design, stopped together with this one.
+    pub(crate) fn of_design(&self, design: Arc<Design>) -> Self {
+        Self {
+            design,
+            files: self.files.clone(),
+            progress: self.progress.clone(),
+        }
+    }
+
+    /// The same once more, stopped by itself.
+    pub(crate) fn afresh(&self) -> Self {
+        Self {
+            progress: Arc::default(),
+            ..self.of_design(self.design.clone())
+        }
+    }
+
+    /// Runs the checks of the board alone. `None` when they were stopped.
+    pub(crate) fn run_on_board(&self) -> Option<Came> {
+        Some(match &self.design.demands.board {
+            Ok(settings) => Ok(board::check(&self.design, settings, None, &self.files, &self.progress).found?),
+            Err(why) => Err(why.clone()),
+        })
+    }
+
     /// Runs both sets. `None` when it was stopped.
     pub(crate) fn run(&self) -> Option<Found> {
         let design = &self.design;
@@ -37,15 +66,7 @@ impl Before {
             schematic: None,
         };
         if design.has_board {
-            found.board = Some(match &design.demands.board {
-                Ok(settings) => board::check(design, settings, None, &self.files, &self.progress)
-                    .found
-                    .ok_or_else(String::new),
-                Err(why) => Err(why.clone()),
-            });
-            if self.progress.is_stopped() {
-                return None;
-            }
+            found.board = Some(self.run_on_board()?);
         }
         if !design.schematic.instances.is_empty() {
             found.schematic = Some(match &design.demands.schematic {
@@ -62,7 +83,7 @@ impl Before {
 }
 
 /// What a set found and what it couldn't check, or why it couldn't run.
-type Came = Result<(Findings, Vec<String>), String>;
+pub(crate) type Came = Result<(Findings, Vec<String>), String>;
 
 impl Found {
     /// What a set found. `None` if there was nothing for it.

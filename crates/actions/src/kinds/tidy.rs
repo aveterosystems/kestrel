@@ -11,7 +11,7 @@ pub(crate) const KIND: Kind = Kind {
             dangling it also removes tracks that end nowhere, such as those left behind when a part moved.",
     takes: || json!({ "dangling": { "type": "boolean", "description": "Also remove tracks with a loose end." } }),
     needs: &[],
-    verbs: ("Tidying", "Tidied"),
+    verbs: ("Tidying", "Tidied", "Couldn't tidy"),
     object: "tracks",
     read,
 };

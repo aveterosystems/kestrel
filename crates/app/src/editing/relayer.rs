@@ -60,6 +60,7 @@ impl Workspace {
     /// Gives the board the copper layers of a plan, as one step. What is on a layer that goes is deleted with it.
     pub(crate) fn relayer(&mut self, plan: Relayered, name: &'static str, cx: &mut Context<Self>) {
         self.put_back(cx);
+        self.show_proposal(false, cx);
         let board = self.editing.history.board();
         let old = |layer: LayerId| board.layers.get(usize::from(layer.0)).map(|l| l.name.to_string());
         let names = plan

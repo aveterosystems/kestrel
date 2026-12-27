@@ -1,15 +1,16 @@
 //! Tests of the conversation, of keeping a project private, and of switching the assistant off.
 
-use std::{path::PathBuf, time::Duration};
+use std::{path::PathBuf, sync::Arc, time::Duration};
 
-use ecad_assist::Event;
+use ecad_assist::{Event, Tools};
 use gpui::{Context, Entity, TestAppContext, VisualTestContext};
+use serde_json::json;
 
 use super::{
     Account,
     asking::Heard,
     conversation::{State, What},
-    tools::{Step, tool},
+    tools::{Reader, Step, tool},
 };
 use crate::{
     commands::COMMANDS,
@@ -188,5 +189,36 @@ fn switched_off_it_is_nowhere_and_it_starts_so(cx: &mut TestAppContext) {
         assert!(!this.settings.layout.is_on(Panel::Assistant));
         this.switch_assistant(cx);
         assert!(this.settings.layout.is_on(Panel::Assistant));
+    });
+}
+
+#[gpui::test]
+fn a_draft_is_put_before_the_user_when_the_answer_is_over(cx: &mut TestAppContext) {
+    let (view, cx) = talk(cx);
+    let design = view.update(cx, |this, cx| {
+        let known = Arc::new(this.known());
+        *this.assistant.known.lock().unwrap() = Some(known);
+        ask(this, "Unroute VDD", cx);
+        let reader = Reader {
+            known: this.assistant.known.clone(),
+            bench: this.assistant.bench.clone(),
+            tell: Box::new(|_, _| ()),
+        };
+        reader.call("unroute", &json!({ "nets": "VDD" })).unwrap();
+        assert!(!this.has_proposal());
+        this.hear_from_agent(Heard::Agent(Event::Done { is_stopped: false }), cx);
+        assert!(this.has_proposal());
+        this.design.clone()
+    });
+    cx.run_until_parked();
+    view.update(cx, |this, cx| {
+        this.accept_proposal(cx);
+        assert_eq!(said(this), ["You: Unroute VDD", "Notice: 1 change accepted"]);
+        assert!(this.now_in_words().contains("accepted your draft"));
+        assert!(!Arc::ptr_eq(&design, &this.design) && !this.has_proposal());
+        // The next answer begins without a draft.
+        ask(this, "Thanks", cx);
+        this.hear_from_agent(Heard::Agent(Event::Done { is_stopped: false }), cx);
+        assert!(!this.has_proposal());
     });
 }

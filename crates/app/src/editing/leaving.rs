@@ -36,6 +36,7 @@ impl Workspace {
             return;
         }
         self.put_back(cx);
+        self.show_proposal(false, cx);
         let unsaved = self.unsaved();
         if unsaved.is_empty() {
             return self.go_on(then, window, cx);
@@ -79,6 +80,7 @@ impl Workspace {
     /// Saves what has changed, if anything, and does the next thing. Unlike when leaving, nothing may be left out.
     pub(crate) fn save_first(&mut self, then: Then, window: &mut Window, cx: &mut Context<Self>) {
         self.put_back(cx);
+        self.show_proposal(false, cx);
         let refused = |which: &Document| Some((self.file_name(*which), self.refuses(*which)?));
         if let Some((name, why)) = self.unsaved().iter().find_map(refused) {
             return self.flash(format!("Can't save {name}. {why}"), cx);

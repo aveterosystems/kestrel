@@ -77,6 +77,7 @@ mod outlines;
 mod overlays;
 mod panels;
 mod parts;
+mod proposals;
 mod refilling;
 mod releases;
 mod routing;

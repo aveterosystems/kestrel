@@ -21,7 +21,13 @@ const PATIENCE: Duration = Duration::from_secs(10);
 impl Workspace {
     pub(super) fn hear_from_agent(&mut self, heard: Heard, cx: &mut Context<Self>) {
         let now = cx.background_executor().now();
+        // A tool may still be ending after the user stopped the answer.
+        let may_end =
+            self.assistant.talk.is_busy() || matches!(&heard, Heard::Step(_, state) if *state != State::Running);
         self.assistant.hear(heard, now);
+        if may_end && !self.assistant.talk.is_busy() && !self.has_proposal() {
+            self.offer_draft(cx);
+        }
         self.show_what_is_new(now, cx);
     }
 
@@ -53,7 +59,8 @@ impl Workspace {
         self.assistant.talk.is_busy()
     }
 
-    fn show_what_is_new(&mut self, now: Instant, cx: &mut Context<Self>) {
+    /// Something in the conversation has come or grown.
+    pub(crate) fn show_what_is_new(&mut self, now: Instant, cx: &mut Context<Self>) {
         let scroll = self.scroll("assistant");
         self.assistant.talk.release(now);
         self.assistant.read_names();
@@ -70,6 +77,7 @@ impl Workspace {
         assistant.talk.abandon();
         let words = "Claude Code didn't stop by itself, so it was closed. Your next question starts it again.";
         assistant.talk.note(What::Notice(words.to_owned()));
+        self.offer_draft(cx);
         self.show_what_is_new(now, cx);
     }
 }

@@ -54,6 +54,7 @@ impl Workspace {
 
     /// Saves what has changed to its files, and then does the next thing.
     pub(crate) fn save(&mut self, then: Then, window: &mut Window, cx: &mut Context<Self>) {
+        self.show_proposal(false, cx);
         let left = self.savable();
         let damaged: Vec<Document> = left.iter().copied().filter(|which| self.repairs(*which) > 0).collect();
         let job = Job {

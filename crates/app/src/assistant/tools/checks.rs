@@ -30,6 +30,7 @@ pub(super) fn tool() -> Tool {
             "skip": { "type": "integer", "description": "Leaves out this many of the list, to see those after them." },
         }),
         needs: &["of"],
+        changes: false,
         words: StepWords {
             running: "Checking",
             done: "Checked",

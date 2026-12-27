@@ -58,13 +58,15 @@ Nothing about the window is in there, so it's tested without one. Every way that
 
 ## Drafts
 
-A draft is a copy of the schematic and the board with a history of its own. Lists are shared between copies until they change, so it costs little.
+A draft is a copy of the board with a history of its own. Lists are shared between copies until they change, so it costs little. The schematic joins it in step 5.
+
+- **It begins by itself** with the first tool that changes something. From then on every tool reads the draft, so the assistant sees what it did.
 
 - **Edits are kept by name**: references, net names and KiCad's ids, never places in a list, which move with every edit.
 - **Checks and fills run in the draft**, as they do for the user.
-- **`propose` measures it** against the design and shows the difference on the drawings.
+- **It's proposed when the answer ends.** Kestrel measures it against the design, with its own checks and not the assistant's word, and shows the difference on the board.
 - **Accepting makes one step to undo.**
-- **If the user has edited meanwhile**, the work is made again on the design as it is now and checked again. What no longer fits is listed.
+- **If the user has edited meanwhile**, one button makes the same work again on the board as it is now and checks it again. If an action no longer fits, the draft goes and the reason is given.
 
 ## The tools
 
@@ -83,9 +85,9 @@ About forty-five in the end, not hundreds. Each does a whole piece of work, take
 | | `picture`, `compare`, `read_intent` | Step 2 |
 | **Checks** | `run_checks`; `explain_rule` | Built; step 2 |
 | **Simulate** | `simulate`; `review_signals` | Built; step 2 |
-| **Draft** | `open_draft`, `draft_state`, `undo_draft`, `propose`, `discard_draft` | Step 2 |
-| **Route** | `route_nets`, `fan_out`, `stitch`, `tidy_tracks`; `route_pair`, `tune_length` | Step 2; step 4 |
-| **Board** | `place_parts`, `update_board`, `set_rules`, `draw_area`, `remove_from_board` | Steps 2 and 4 |
+| **Draft** | `undo_action`, `discard_draft` | Built |
+| **Route** | `route_nets`, `unroute`, `fan_out`, `stitch`, `shield`, `add_teardrops`, `remove_teardrops`, `tidy_tracks`; `route_pair`, `tune_length` | Built; step 4 |
+| **Board** | `move_parts`, `add_area`; `place_parts`, `update_board`, `set_rules`, `remove_from_board` | Built; steps 2 and 4 |
 | **Schematic** | `place_symbols`, `connect`, `set_fields`, `arrange_sheet`, `remove_from_sheet` | Step 5 |
 | **Parts** | `find_parts`, `check_part`, `make_symbol`, `make_footprint`, `make_model` | Step 3 |
 | **Documents** | `read_document`, `read_guide` | Step 3 |
@@ -102,7 +104,7 @@ About forty-five in the end, not hundreds. Each does a whole piece of work, take
 - **Names in an answer are links** that select the part or light up the net.
 - **While it works** there's one line that says what it's doing, and how long it has been at it. Afterwards the work folds to "Worked for 2m 10s", which opens to every step.
 - **A failed step stays quiet**, as agents often fail one and recover. A failure that ends the work says what's wrong and what to do: signed out, limit reached with the time it ends, too old, no network.
-- **A proposal is one card** with what changes, the checks before and after, **Reject** and **Accept**. The board shows the difference meanwhile. Typing in the box instead asks for changes.
+- **A proposal is one card** with what changes, the checks before and after, **Reject** and **Accept**. The board shows the proposal meanwhile, and a switch over it goes between **Now** and **Proposed**. Nothing can be edited while the proposal is on show, and saving, exporting and leaving take the board as it is without it. Typing in the box instead asks for changes.
 - **Conversations are kept on the user's computer**, outside the project's folder, so they don't end up in Git.
 
 ## The first five minutes
@@ -118,7 +120,7 @@ Nobody should need a terminal or a manual to get the first useful answer.
 | Step | What | State |
 |---|---|---|
 | 1. Ask | Signing in, the panel, tools that read | Built |
-| 2. Propose | The list of actions, drafts, proof, accept and reject, routing and tidying by request | Next |
+| 2. Propose | The list of actions, drafts, proof, accept and reject, routing and tidying by request | Built. `read_intent`, `picture` and accepting single changes are next |
 | 3. Make parts | Symbol, footprint and 3D model from a datasheet, read twice by agents that don't see each other's work | |
 | 4. Lay out | Placement by what the circuit needs, then routing, several ways side by side | The router is built, placement is under way |
 | 5. From words to a board | A plan to agree on, then parts, schematic, board and files, with a stop after each | |
