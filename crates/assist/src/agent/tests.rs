@@ -3,7 +3,7 @@ use std::{sync::mpsc, time::Duration};
 use serde_json::json;
 
 use super::*;
-use crate::{StepWords, Tool};
+use crate::{Answer, StepWords, Tool};
 
 struct Counter;
 
@@ -30,6 +30,14 @@ impl Tools for Counter {
             Some("fault") => panic!("on purpose"),
             _ => Err("Nothing of the kind. Ask for vias.".to_owned()),
         }
+    }
+
+    fn answer(&self, name: &str, given: &Value) -> Result<Answer, String> {
+        let mut answer = Answer::from(self.call(name, given)?);
+        if given["seen"] == true {
+            answer.pictures = vec![b"\x89PNG".to_vec(), b"\x89PNG again".to_vec()];
+        }
+        Ok(answer)
     }
 }
 
@@ -68,6 +76,18 @@ fn tools_are_listed_and_used() {
     assert_eq!(used("fault")["isError"], true);
     let unknown = answered(json!({ "jsonrpc": "2.0", "id": 3, "method": "resources/list" }));
     assert_eq!(unknown["error"]["code"], -32601);
+}
+
+#[test]
+fn pictures_come_after_the_words() {
+    let given = json!({ "name": "count", "arguments": { "what": "vias", "seen": true } });
+    let answer = answered(json!({ "jsonrpc": "2.0", "id": 2, "method": "tools/call", "params": given }));
+    let content = json!([
+        { "type": "text", "text": "vias: 183" },
+        { "type": "image", "data": "iVBORw==", "mimeType": "image/png" },
+        { "type": "image", "data": "iVBORyBhZ2Fpbg==", "mimeType": "image/png" },
+    ]);
+    assert_eq!(answer["result"], json!({ "content": content, "isError": false }));
 }
 
 #[test]

@@ -4,7 +4,7 @@ use std::panic::{AssertUnwindSafe, catch_unwind};
 
 use serde_json::{Value, json};
 
-use crate::{Tool, Tools};
+use crate::{Answer, Tool, Tools};
 
 /// A question about our tools that has to be answered.
 pub(super) struct Asked {
@@ -65,9 +65,9 @@ impl Asked {
 
 /// A tool that fails takes nothing down with it, and the agent is told.
 fn use_tool(tools: &dyn Tools, name: &str, given: &Value) -> Value {
-    let answer = catch_unwind(AssertUnwindSafe(|| tools.call(name, given)));
+    let answer = catch_unwind(AssertUnwindSafe(|| tools.answer(name, given)));
     let answer = answer.unwrap_or_else(|_| Err("This tool failed. Don't use it again for this question.".to_owned()));
     let is_error = answer.is_err();
-    let text = answer.unwrap_or_else(|why| why);
-    json!({ "content": [{ "type": "text", "text": text }], "isError": is_error })
+    let answer = answer.unwrap_or_else(Answer::from);
+    json!({ "content": answer.written(), "isError": is_error })
 }
