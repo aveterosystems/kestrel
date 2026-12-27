@@ -184,7 +184,7 @@ pub enum Command {
     /// Changes net classes, who is in them, or the colours of nets.
     Nets(NetEdit),
     /// The limits of the whole board. Those of solder mask and paste stay as they are.
-    Limits(Limits),
+    Limits(Box<Limits>),
     /// What the checks of return paths and crosstalk look at, and their limits.
     SignalChecks(SignalChecks),
     /// What the checks of test points ask for.

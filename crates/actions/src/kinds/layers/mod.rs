@@ -171,7 +171,7 @@ pub(crate) fn run(layers: &Layers, run: &Run) -> Result<Done, String> {
     };
     let suited = MakerLimits::for_copper(wish.copper_layers, thickest);
     // The one for two layers is taken for any maker.
-    let maker = Some(standard.maker).filter(|_| wish.copper_layers > 2);
+    let maker = (wish.copper_layers > 2).then_some(standard.maker);
     let chosen = layers.limits.on(board, &suited, maker)?;
     let done = restacked(stackup, board)?;
     match (done, chosen) {
@@ -212,7 +212,7 @@ fn restacked(stackup: &Stackup, board: &Board) -> Result<Option<Done>, String> {
 }
 
 fn with_limits(chosen: limits::Chosen, mut done: Done) -> Done {
-    done.commands.push(Command::Limits(chosen.limits));
+    done.commands.push(Command::Limits(Box::new(chosen.limits)));
     let said = [done.said, chosen.said];
     done.said = said
         .iter()

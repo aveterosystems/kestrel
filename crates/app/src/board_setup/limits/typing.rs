@@ -74,7 +74,7 @@ impl Workspace {
 
     /// Gives the board other limits, or says why it can't have them.
     pub(super) fn take_limits(&mut self, to: Limits, cx: &mut Context<Self>) -> Result<(), String> {
-        let command = Command::Limits(to);
+        let command = Command::Limits(Box::new(to));
         command
             .on(self.editing.history().board())
             .map_err(|why| why.to_string())?;

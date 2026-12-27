@@ -209,7 +209,10 @@ pub(crate) fn run(circuit: &Circuit, run: &Run) -> Result<Done, String> {
 /// The one it was given, or else that of its symbol.
 fn footprint_of(part: &NewPart) -> Option<Arc<str>> {
     let of_symbol = || part.def.properties.iter().find(|field| &*field.name == "Footprint");
-    let name = part.footprint.clone().or_else(|| Some(of_symbol()?.text.text.clone()))?;
+    let name = part
+        .footprint
+        .clone()
+        .or_else(|| Some(of_symbol()?.text.text.clone()))?;
     (!name.is_empty()).then_some(name)
 }
 
