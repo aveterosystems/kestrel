@@ -14,6 +14,7 @@ mod schematic;
 
 use std::sync::Arc;
 
+use ecad_actions::loads::Supplies;
 use ecad_model::*;
 use ecad_needs::Rail;
 use ecad_sim::{Demand, Setup};
@@ -21,7 +22,6 @@ use ecad_sim::{Demand, Setup};
 use crate::{
     design::Design,
     example::{board::build, copper::line},
-    simulate::setup::Supplies,
 };
 
 pub(crate) fn design() -> Design {
@@ -29,7 +29,8 @@ pub(crate) fn design() -> Design {
     let mut d = Design::new(board, schematic);
     let mut setup = Setup::default();
     let mut s = Supplies {
-        design: &d,
+        board: &d.board,
+        schematic: &d.schematic,
         setup: &mut setup,
     };
     let part = |name: &str| d.facts.part_of.get(name).copied();
@@ -55,7 +56,7 @@ pub(crate) fn design() -> Design {
             s.warm(p, Some(*watts));
         }
     }
-    d.setup = setup;
+    d.set_up(setup);
     d
 }
 

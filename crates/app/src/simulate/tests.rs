@@ -117,6 +117,9 @@ fn a_real_board_is_solved_and_its_setup_kept(cx: &mut TestAppContext) {
         assert!(heat.from_copper > 0. && heat.hottest[0].celsius > setup.air.ambient_c);
         w.save_setup().unwrap();
     });
+    // The loads are saved with the board.
+    view.update_in(cx, |w, window, cx| w.run("save", window, cx));
+    cx.run_until_parked();
     assert_eq!(open_design(&project).unwrap().setup, setup);
     fs::remove_dir_all(&dir).unwrap();
 }

@@ -2,11 +2,14 @@
 //!
 //! `cables` holds what leaves the board by wire, `heatsinks` what stands on its parts, `readings` what was measured on it,
 //! `surroundings` the air and the materials, and `targets` what is asked of lines. `protocols` says what each net
-//! carries, `drives` what is at the ends of one, and `mistakes` finds what makes no sense.
+//! carries, `drives` what is at the ends of one, and `mistakes` finds what makes no sense. `basis` says where a figure is
+//! from, and `loads` takes supplies, loads and warm parts out of a setup and puts them back.
 
+mod basis;
 mod cables;
 mod drives;
 mod heatsinks;
+mod loads;
 mod mistakes;
 mod protocols;
 mod readings;
@@ -18,9 +21,11 @@ mod tests;
 use ecad_model::{Nm, Point};
 use serde::{Deserialize, Serialize};
 
+pub use basis::Basis;
 pub use cables::{Cable, gauge_mm2, mm2_gauge};
 pub use drives::{Drive, End, Pin};
 pub use heatsinks::{FinRun, Heatsink, PlateFins, RatedSink, SinkKind};
+pub use loads::Loads;
 pub use protocols::{Carried, Carrier, Protocol};
 pub use readings::{Expected, Measured, Reading};
 pub use surroundings::{Air, Copper, Laminate, OuterCopper, Standing, WindFrom};
@@ -116,6 +121,7 @@ impl Setup {
         for c in &mut s.cables {
             (c.mm2, c.bare, c.guessed, c.amps) = (0.0, false, false, None);
         }
+        s.forget_bases();
         s.readings.clear();
         s.necks.clear();
         s.air = Air::default();
@@ -155,6 +161,9 @@ pub struct Supply {
     /// Resistance of each pin's own connection.
     #[serde(default)]
     pub pin_ohms: f64,
+    /// Where its figures are from.
+    #[serde(default, skip_serializing_if = "Basis::is_plain")]
+    pub basis: Basis,
 }
 
 /// Something that draws current.
@@ -170,6 +179,9 @@ pub struct Load {
     /// Without it every pin carries the same current.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub pin_ohms: Option<f64>,
+    /// Where its current is from.
+    #[serde(default, skip_serializing_if = "Basis::is_plain")]
+    pub basis: Basis,
 }
 
 /// How much a load takes.
@@ -214,6 +226,9 @@ pub struct PartHeat {
     /// From the seating plane to the underside of the body: A1 on a package drawing. Without it, as for the height.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub stand_off_mm: Option<f64>,
+    /// Where its watts are from.
+    #[serde(default, skip_serializing_if = "Basis::is_plain")]
+    pub basis: Basis,
 }
 
 /// A line drawn across some copper, to ask how much current crosses it.

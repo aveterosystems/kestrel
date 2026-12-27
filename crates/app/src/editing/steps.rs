@@ -259,7 +259,8 @@ impl Workspace {
             if !changes.iter().any(|change| change.asks_other) {
                 self.routing_keeps_up(self.editing.revision);
             }
-            return self.kept_results(cx);
+            self.kept_results(cx);
+            return self.loads_follow(cx);
         }
         self.pointer.over = None;
         self.board_changed(&was, changes, cx);

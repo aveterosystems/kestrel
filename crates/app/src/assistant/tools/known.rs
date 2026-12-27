@@ -10,7 +10,7 @@ use std::{
     },
 };
 
-use ecad_actions::{BoardFile, Draft, Layered, Start};
+use ecad_actions::{BoardFile, Draft, Layered, Start, loads::loads_of};
 use ecad_connect::Connectivity;
 use ecad_edit::schematic::Change;
 use ecad_model::{Board, NetId, Point, Schematic, to_mm};
@@ -43,6 +43,8 @@ pub(crate) struct Known {
     pub(super) rails: Vec<Rail>,
     /// What the user has set up for simulating.
     pub(super) setup: Setup,
+    /// What the board may reach, in °C.
+    pub(super) limit: f64,
     pub(super) connections: Option<Arc<Connections>>,
     /// What the tables of errors show, where that is about the design as it is.
     shown: [Option<(Arc<Findings>, Vec<String>)>; 2],
@@ -76,6 +78,7 @@ impl Workspace {
             asked: self.design.clone(),
             rails: self.simulation.rails.clone(),
             setup: self.simulation.completed(&self.design),
+            limit: self.simulation.board_limit(),
             connections: self.connections.clone(),
             shown,
             before: self.before(),
@@ -97,11 +100,15 @@ fn bare(board: &Board) -> Board {
     }
 }
 
-/// The setup with the names that layers have in a draft.
-fn setup_of(setup: &Setup, layered: &Layered) -> Setup {
+/// The setup with the loads of a draft, and the names that layers have in it.
+fn setup_of(setup: &Setup, layered: Option<&Layered>, board: &Board) -> Setup {
     let mut setup = setup.clone();
-    let now = (setup.copper.thickness_um, setup.necks);
-    (setup.copper.thickness_um, setup.necks) = under_new_names(&now, &layered.names);
+    if let Some(layered) = layered {
+        let now = (setup.copper.thickness_um, setup.necks);
+        (setup.copper.thickness_um, setup.necks) = under_new_names(&now, &layered.names);
+    }
+    setup.set_loads(loads_of(board));
+    setup.forget_bases();
     setup
 }
 
@@ -184,6 +191,7 @@ impl Known {
             asked: self.asked.clone(),
             rails: self.rails.clone(),
             setup: self.setup.clone(),
+            limit: self.limit,
             connections: self.connections.clone(),
             shown: self.shown.clone(),
             before: self.before.of_design(self.design.clone()),
@@ -226,7 +234,8 @@ impl Known {
         let connections = Connections::new(Connectivity::new(&design.board), &design.board);
         Self {
             rails: self.rails.clone(),
-            setup: layered.map_or_else(|| self.setup.clone(), |layered| setup_of(&self.setup, layered)),
+            setup: setup_of(&self.setup, layered.map(|layered| &**layered), &design.board),
+            limit: self.limit,
             connections: Some(Arc::new(connections)),
             shown: [
                 None,

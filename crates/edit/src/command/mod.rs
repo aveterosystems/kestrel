@@ -206,6 +206,8 @@ pub enum Command {
     Checks(CheckEdit),
     /// What documents and the user say of the needs of the layout, as [`Board::layout_needs`] has it.
     LayoutNeeds(Option<Arc<str>>),
+    /// What feeds the nets, what parts take and the heat they give off, as [`Board::loads`] has it.
+    Loads(Option<Arc<str>>),
     /// What single nets ask for, as [`Rules::change_nets`](ecad_rules::Rules::change_nets) gives it.
     NetRules(ecad_rules::NetChange),
     /// Other corners for areas and drawings. An area takes a [`ShapeKind::Polygon`]. What is removed and added goes
@@ -389,6 +391,7 @@ impl Command {
             Self::Accept(found) => check_settings::accept(&mut draft, found),
             Self::Checks(edit) => check_settings::change(&mut draft, edit),
             Self::LayoutNeeds(to) => draft.board.layout_needs.clone_from(to),
+            Self::Loads(to) => draft.board.loads.clone_from(to),
             Self::NetRules(to) => {
                 draft.board.custom_rules.clone_from(&to.custom_rules);
                 draft.board.net_routing = to.net_routing.clone();
@@ -442,6 +445,7 @@ impl Command {
             Self::Accept(found) => name_of_accepting(found.len()),
             Self::Checks(edit) => edit.name(),
             Self::LayoutNeeds(_) => "Change layout needs",
+            Self::Loads(_) => "Change loads",
             Self::NetRules(_) => "Change net settings",
             Self::Reshape { .. } => "Change shape",
             Self::Origin(of, at) => of.step_name(at.is_some()),

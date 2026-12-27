@@ -2,12 +2,13 @@
 //! on it. The loss grows in step with the current, so this already compares one way of laying a net with another. It is
 //! never written into the user's setup, and neither is what stands in for hole sizes the file leaves out.
 
+use ecad_actions::loads::Supplies;
 use ecad_model::to_mm;
 use ecad_sim::{Demand, Setup, Study, odd_hole};
 
 use crate::{
     design::Design,
-    simulate::{ResultKind, Simulation, setup::Supplies},
+    simulate::{ResultKind, Simulation},
 };
 
 /// What every part takes, in amps.
@@ -34,6 +35,7 @@ impl Simulation {
     pub(crate) fn completed(&self, design: &Design) -> Setup {
         let mut setup = self.setup.clone();
         (setup.ordered_thickness, setup.board_limit_c) = (None, None);
+        setup.forget_bases();
         let hole = &mut setup.copper.unset_hole_mm;
         *hole = hole.or_else(|| smallest_hole(design));
         setup
@@ -45,7 +47,8 @@ impl Simulation {
         setup.sources.clear();
         setup.loads.clear();
         let mut supplies = Supplies {
-            design,
+            board: &design.board,
+            schematic: &design.schematic,
             setup: &mut setup,
         };
         supplies.feed(rail.net, rail.source?, rail.volts.unwrap_or(ANY_VOLTS));

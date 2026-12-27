@@ -2,8 +2,6 @@
 
 use std::{
     collections::{BTreeSet, HashMap},
-    fs,
-    io::ErrorKind,
     path::{Path, PathBuf},
     sync::Arc,
     thread,
@@ -13,7 +11,6 @@ use std::{
 use ecad_kicad::{LoadedBoard, LoadedSchematic, ProjectRules};
 use ecad_model::{Board, Schematic};
 use ecad_render::{Scene, SheetStyle, three::Library};
-use ecad_sim::Setup;
 
 use crate::{
     PROJECT_ENDING,
@@ -23,6 +20,7 @@ use crate::{
         demands::Demands,
         project_file, rules_file,
         schematic_file::SchematicFile,
+        setup_file,
         sheet_files::SheetFiles,
     },
     editing::RecoveryCopy,
@@ -131,7 +129,8 @@ pub(crate) fn open_with(path: &Path, copy: Option<&RecoveryCopy>, sheet_style: S
         }
         Arc::new(file)
     });
-    read_setup(path, &mut design, &mut notes);
+    let copy = copies(setup_file::ENDING).pop().map(|(_, copy)| copy);
+    read_setup(path, copy.as_deref(), &mut design, &mut notes);
     design.library = library(path, models);
     design.name = path.file_stem().unwrap_or_default().to_string_lossy().into_owned();
     design.note = (!notes.is_empty()).then(|| notes.join(" "));
@@ -222,17 +221,18 @@ fn note_repairs(board: Option<&LoadedBoard>, schematic: Option<&LoadedSchematic>
     }
 }
 
-/// Reads the simulation setup that is kept beside the project.
-fn read_setup(path: &Path, design: &mut Design, notes: &mut Vec<String>) {
-    let file = path.with_extension("simulation.json");
-    let setup = match fs::read_to_string(&file) {
-        Ok(text) => Setup::from_json(&text),
-        Err(e) if e.kind() == ErrorKind::NotFound => Ok(Setup::default()),
-        Err(e) => Err(format!("Couldn't read the simulation setup: {e}.")),
-    };
+/// Reads the simulation setup that is kept beside the project, with the loads of a recovery copy if it has them.
+fn read_setup(path: &Path, copy: Option<&Path>, design: &mut Design, notes: &mut Vec<String>) {
+    let file = setup_file::beside(path);
+    let setup = setup_file::read(&file).map(|mut setup| {
+        if let Some(Ok(copy)) = copy.map(setup_file::read) {
+            setup.set_loads(copy.loads());
+        }
+        setup
+    });
     match setup {
         Ok(setup) => {
-            design.setup = setup;
+            design.set_up(setup);
             design.setup_file = Some(file);
         }
         Err(e) => notes.push(format!("{e} The file wasn't changed, and new changes won't be saved.")),

@@ -10,9 +10,9 @@ use ecad_route::{FanoutOptions, Tidying, ViaRows, World};
 use crate::{
     Kind, Watch,
     kinds::{
-        areas, arranging, circuit, fan_out, fields, layers, layout_needs, making, match_lengths, moving, net_class,
-        outline, place_names, placing, removal, round_corners, route_nets, rows, spokes, teardrops, tidy, unroute,
-        update,
+        areas, arranging, circuit, fan_out, fields, layers, layout_needs, loads, making, match_lengths, moving,
+        net_class, outline, place_names, placing, removal, round_corners, route_nets, rows, spokes, teardrops, tidy,
+        unroute, update,
     },
 };
 
@@ -65,6 +65,8 @@ pub enum Action {
     SetOutline(outline::Outline),
     /// Says what the layout needs, or that something found isn't so.
     SetLayoutNeeds(Vec<layout_needs::Saying>),
+    /// Says what feeds the nets, what parts take from them and the heat they give off.
+    SetLoads(Vec<loads::LoadSaying>),
     /// Works out places for parts.
     PlaceParts(placing::Placing),
     /// Puts parts at places, turned and on a side as asked.
@@ -170,6 +172,7 @@ impl Action {
             Self::SetLayers(_) => &layers::KIND,
             Self::SetOutline(_) => &outline::KIND,
             Self::SetLayoutNeeds(_) => &layout_needs::KIND,
+            Self::SetLoads(_) => &loads::KIND,
             Self::PlaceParts(_) => &placing::KIND,
             Self::MoveParts(_) => &moving::KIND,
             Self::PlaceNames(_) => &place_names::KIND,
@@ -213,6 +216,7 @@ impl Action {
             Self::SetLayers(layers) => layers::run(layers, run),
             Self::SetOutline(outline) => outline::run(outline, run),
             Self::SetLayoutNeeds(all) => layout_needs::run(all, run),
+            Self::SetLoads(all) => loads::run(all, run),
             Self::PlaceParts(placing) => placing::run(placing, run),
             Self::MoveParts(spots) => moving::run(spots, run),
             Self::PlaceNames(parts) => place_names::run(parts.as_deref(), run),

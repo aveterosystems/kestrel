@@ -55,7 +55,7 @@ fn case(
         draws: Demand::Amps(amps),
         from: pins(part, net),
         to: Some(pins(part, gnd)),
-        pin_ohms: None,
+        ..Default::default()
     });
     // Every load turns a fifth of what it draws into heat, so that the boards stay cool enough
     // to be real.

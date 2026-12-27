@@ -55,6 +55,7 @@ pub(crate) struct Step {
     via_rules: Arc<ViaRules>,
     net_routing: Arc<BTreeMap<Arc<str>, NetRouting>>,
     layout_needs: Option<Arc<str>>,
+    loads: Option<Arc<str>>,
     custom_rules: Option<Arc<str>>,
     check_settings: Option<Arc<CheckSettings>>,
     variants: Variants,
@@ -137,6 +138,7 @@ impl Step {
             via_rules: before.via_rules.clone(),
             net_routing: before.net_routing.clone(),
             layout_needs: before.layout_needs.clone(),
+            loads: before.loads.clone(),
             custom_rules: before.custom_rules.clone(),
             check_settings: before.check_settings.clone(),
             variants: before.variants.clone(),
@@ -149,8 +151,14 @@ impl Step {
     pub fn goes_on(&self, more: &Change, name: &str) -> bool {
         let same = self.change.changed == more.changed && self.name == name;
         let only_changes = |c: &Change| {
-            let has_other_rules =
-                c.restacked || c.reclassed || c.relimited || c.rechecked || c.reruled || c.asks_other || c.relayered;
+            let has_other_rules = c.restacked
+                || c.reclassed
+                || c.relimited
+                || c.rechecked
+                || c.reruled
+                || c.asks_other
+                || c.reloaded
+                || c.relayered;
             c.removed.is_empty() && c.added.is_empty() && !c.regrouped && !has_other_rules
         };
         same && only_changes(&self.change) && only_changes(more) && !more.is_empty()
@@ -187,6 +195,7 @@ impl Step {
         std::mem::swap(&mut self.via_rules, &mut board.via_rules);
         std::mem::swap(&mut self.net_routing, &mut board.net_routing);
         std::mem::swap(&mut self.layout_needs, &mut board.layout_needs);
+        std::mem::swap(&mut self.loads, &mut board.loads);
         std::mem::swap(&mut self.custom_rules, &mut board.custom_rules);
         std::mem::swap(&mut self.check_settings, &mut board.check_settings);
         std::mem::swap(&mut self.variants, &mut board.variants);

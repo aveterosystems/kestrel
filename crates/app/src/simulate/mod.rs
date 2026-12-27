@@ -6,6 +6,7 @@
 //!   the setup
 //! - `readings`: temperatures measured on the real board, in the setup
 //! - `figures`: reading and writing figures with units; `fields`: the boxes they are typed in
+//! - `worst`: the largest drop and the hottest place in one go, for a proposal
 //! - `lost`: the voltage each supply loses, for comparing versions
 //! - `flow`: what one track or via has to carry, by the answer or by what the setup draws
 //! - `part_heat`: how warm one part gets, by the answer
@@ -48,9 +49,11 @@ mod tests_readings;
 #[cfg(test)]
 mod tests_surroundings;
 mod trial;
+mod worst;
 
 use std::collections::{HashMap, HashSet};
 
+use ecad_actions::loads::loads_of;
 use ecad_model::NetId;
 use ecad_needs::{Circuit, Rail};
 use ecad_sim::{Background, Measured, Power, Problem, Results, Setup, Study};
@@ -62,6 +65,7 @@ pub(crate) use figures::give_or_take;
 pub(crate) use flow::Needs;
 pub(crate) use lost::lost;
 pub(crate) use part_heat::PartWarmth;
+pub(crate) use worst::{Hottest, Loss, Worst, near, over_heat, worst};
 
 /// The results that can be on show.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -73,7 +77,7 @@ pub(crate) enum ResultKind {
 }
 
 /// A net passes while it loses no more than this share of its voltage.
-const MOST_LOST: f64 = 0.03;
+pub(crate) const MOST_LOST: f64 = 0.03;
 /// What a board may reach, in °C, until the user says. No standard sets one, so this is our own choice.
 const USUAL_LIMIT: f64 = 85.;
 
@@ -198,10 +202,12 @@ fn rails(design: &Design) -> Vec<Rail> {
 
 impl Simulation {
     pub(crate) fn new(design: &Design) -> Self {
+        let mut setup = design.setup.clone();
+        setup.set_loads(loads_of(&design.board));
         let mut rails = if design.has_board { rails(design) } else { vec![] };
         let part = |name: &str| design.facts.part_of.get(name).copied();
         // What the setup says goes before what the design suggests.
-        for pins in design.setup.sources.iter().map(|s| &s.from) {
+        for pins in setup.sources.iter().map(|s| &s.from) {
             let (Some(net), Some(p)) = (design.board.net(&pins.net), part(&pins.part)) else {
                 continue;
             };
@@ -209,7 +215,7 @@ impl Simulation {
             rail.source = Some(p);
             rail.loads.retain(|l| *l != p);
         }
-        for pins in design.setup.loads.iter().map(|l| &l.from) {
+        for pins in setup.loads.iter().map(|l| &l.from) {
             let (Some(net), Some(p)) = (design.board.net(&pins.net), part(&pins.part)) else {
                 continue;
             };
@@ -220,21 +226,20 @@ impl Simulation {
         }
         // What has figures comes first. The order stays from then on, so that no row moves while it is typed in.
         let named = |n: NetId| design.board.nets.get(n.0 as usize).map(|n| &*n.name);
-        let source = |r: &Rail| design.setup.sources.iter().any(|s| Some(&*s.from.net) == named(r.net));
+        let source = |r: &Rail| setup.sources.iter().any(|s| Some(&*s.from.net) == named(r.net));
         rails.sort_by_key(|r| !source(r));
         for r in &mut rails {
             let takes = |p: usize| {
                 let from = |f: &ecad_sim::Pins| Some(&*f.net) == named(r.net) && part(&f.part) == Some(p);
-                design.setup.loads.iter().any(|l| from(&l.from))
+                setup.loads.iter().any(|l| from(&l.from))
             };
             r.loads.sort_by_key(|p| !takes(*p));
         }
         // The first one with a load is the most useful to begin with.
-        let fed = |r: &&Rail| design.setup.loads.iter().any(|l| Some(&*l.from.net) == named(r.net));
+        let fed = |r: &&Rail| setup.loads.iter().any(|l| Some(&*l.from.net) == named(r.net));
         Self {
             net: rails.iter().find(fed).or(rails.first()).map(|r| r.net),
             rails,
-            setup: design.setup.clone(),
             unsaved: false,
             saving: None,
             engine: None,
@@ -249,16 +254,17 @@ impl Simulation {
             painting: None,
             choose: true,
             fields: HashMap::new(),
-            warm: design.setup.parts.iter().filter_map(|p| part(&p.part)).collect(),
-            cabled: design.setup.cables.iter().filter_map(|c| part(&c.part)).collect(),
-            measured: design.setup.readings.iter().map(|r| r.of.clone()).collect(),
+            warm: setup.parts.iter().filter_map(|p| part(&p.part)).collect(),
+            cabled: setup.cables.iter().filter_map(|c| part(&c.part)).collect(),
+            measured: setup.readings.iter().map(|r| r.of.clone()).collect(),
             picking: false,
             all: HashSet::new(),
+            setup,
         }
     }
 
     /// What the board may reach, in °C.
-    fn board_limit(&self) -> f64 {
+    pub(crate) fn board_limit(&self) -> f64 {
         self.setup.board_limit_c.unwrap_or(USUAL_LIMIT)
     }
 

@@ -13,7 +13,7 @@ use ecad_model::{Board, CheckSettings, DesignSettings};
 use ecad_rules::ItemId;
 use serde::{Deserialize, Serialize};
 
-use crate::design::{demands::Demands, project_file, rules_file::RulesFile};
+use crate::design::{demands::Demands, project_file, rules_file::RulesFile, setup_file};
 
 /// What a file is known by: when it was last written, and its length.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, Serialize, Deserialize)]
@@ -228,6 +228,9 @@ impl BoardFile {
         });
         if let Err(why) = written {
             return Saving::Failed(format!("Couldn't save the project file. {why}"));
+        }
+        if let Err(why) = setup_file::save_loads(board, &setup_file::beside(&self.path)) {
+            return Saving::Failed(format!("Couldn't save the loads. {why}"));
         }
         if let Err(why) = self.rules.save(board) {
             return Saving::Failed(format!("Couldn't save the custom rules. {why}."));

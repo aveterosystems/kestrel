@@ -1,13 +1,16 @@
 //! The answers of the solver in words, each with how sure it is.
 
-use ecad_model::Point;
+use ecad_actions::loads::{assumed, loads_of};
 use ecad_sim::{Heat, Power, Results, Setup};
 
 use super::{
     Answer, Known,
     writing::{listed, trimmed},
 };
-use crate::{design::names::net_short, simulate::give_or_take};
+use crate::{
+    design::names::net_short,
+    simulate::{MOST_LOST, give_or_take, near, over_heat},
+};
 
 /// How many of the worst places are listed.
 const PLACES: usize = 6;
@@ -63,8 +66,12 @@ fn losses(power: &Power, setup: &Setup) -> Vec<Loss> {
             .position(|source| source.from.net == load.from.net)?;
         let volts = power.sources.get(source)?.volts.abs();
         let lost = volts - found.volts.abs();
+        let over = match lost / volts > MOST_LOST {
+            true => format!(", over the limit of {} %", MOST_LOST * 100.),
+            false => String::new(),
+        };
         let line = format!(
-            "- {} on {}: {} A, {} V reaches it of {} V, {} mV lost ({} %)",
+            "- {} on {}: {} A, {} V reaches it of {} V, {} mV lost ({} %){over}",
             load.from.part,
             net_short(&load.from.net),
             trimmed(found.amps, 3),
@@ -94,9 +101,13 @@ pub(super) fn heat(known: &Known, found: &Results, setup: &Setup) -> Answer {
     out.push("Hottest places on the board, with the range they may well be in:".to_owned());
     out.extend(heat.hottest.iter().take(PLACES).map(|place| {
         let layer = known.design.layer_name(place.layer);
-        let near = near(known, place.at);
+        let near = near(&known.design, place.at);
+        let over = over_heat(place.celsius, place.within, known.limit);
+        let over = over.map_or(String::new(), |over| {
+            format!(", {over} the limit of {} °C", known.limit)
+        });
         format!(
-            "- {} °C on {layer} near {near}, {}",
+            "- {} °C on {layer} near {near}, {}{over}",
             give_or_take(place.celsius, place.within),
             known.at(place.at)
         )
@@ -130,19 +141,15 @@ fn parts(heat: &Heat) -> Vec<String> {
         .collect()
 }
 
-/// The part whose middle is closest to a place.
-fn near(known: &Known, place: Point) -> String {
-    let parts = known.design.facts.part_list.iter();
-    let parts = parts.filter_map(|part| known.design.board.footprints.get(*part));
-    let nearest = parts.min_by(|a, b| a.place.at.distance(place).total_cmp(&b.place.at.distance(place)));
-    nearest.map_or("no part".to_owned(), |part| part.reference().to_owned())
-}
-
 /// What the answer rests on.
-pub(super) fn notes(found: &Results, is_tried: bool) -> String {
+pub(super) fn notes(known: &Known, found: &Results, is_tried: bool) -> String {
     let mut out = String::new();
+    let assumed = assumed(&loads_of(&known.design.board));
+    if !assumed.is_empty() {
+        out += &format!("\nAssumed loads: {}", listed(assumed, 12));
+    }
     if is_tried {
-        out += "\nThis was worked out with figures given for this question. The user's own setup has not changed.";
+        out += "\nThis was worked out with figures given for this question. The loads that are set haven't changed.";
     }
     if !found.assumptions.is_empty() {
         out += &format!("\nTaken for granted: {}", listed(&found.assumptions, 12));

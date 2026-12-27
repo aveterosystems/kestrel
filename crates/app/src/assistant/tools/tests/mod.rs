@@ -261,7 +261,7 @@ fn a_load_given_with_a_question_is_not_kept(cx: &mut TestAppContext) {
     assert!(took(&twice).1 > took(&once).1);
     assert!(known.setup == before);
     for wrong in [json!(0), json!(-1), json!("lots")] {
-        assert!(load(wrong).unwrap_err().contains("above zero"));
+        assert!(load(wrong).unwrap_err().contains("above 0"));
     }
 }
 
