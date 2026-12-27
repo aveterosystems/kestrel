@@ -1,6 +1,7 @@
 //! Changing what a body is made of by hand: adding, copying and removing its parts, and their choices.
 
-use ecad_model::Nm;
+use ecad_model::{Nm, mm};
+use ecad_render::three::pads::Outline;
 
 use super::{Axis, Body, Cut, Edge, Figure, Form, Material, Origin, PinKind, Pins, Row, Shape, Solid};
 
@@ -58,16 +59,23 @@ impl Body {
         }
     }
 
-    /// Adds a solid as big as the total, or else of a few millimetres, on the board at the origin.
-    pub fn add_solid(&mut self, form: Form) -> Part {
+    /// Adds a solid on the board: on all of the body that the footprint draws, or else at the origin. It is as big as the
+    /// total, or that body, or a few millimetres.
+    pub fn add_solid(&mut self, form: Form, drawn: Option<&Outline>) -> Part {
         let from = self.source(Origin::User);
-        let usual = [5_000_000, 3_000_000, 2_000_000];
-        let size = self
-            .total
-            .as_ref()
-            .map_or(usual, |(sizes, _)| sizes.map(|size| size.usual));
+        let mut size = [5_000_000, 3_000_000, 2_000_000];
+        let mut at = [0; 3];
+        if let Some(Outline { min, max, .. }) = drawn {
+            (size[0], size[1]) = (mm(max[0] - min[0]), mm(max[1] - min[1]));
+            (at[0], at[1]) = (mm((min[0] + max[0]) / 2.0), mm(-(min[1] + max[1]) / 2.0));
+        }
+        if let Some((sizes, _)) = &self.total {
+            size = sizes.map(|size| size.usual);
+        }
+        let mut shape = shaped(form, size, from);
+        shape.at = at.map(|at| Figure::new(at, from));
         self.solids.push(Solid {
-            shape: shaped(form, size, from),
+            shape,
             ..Default::default()
         });
         Part::Solid(self.solids.len() - 1)

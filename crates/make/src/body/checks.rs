@@ -6,7 +6,7 @@ use ecad_render::three::pads;
 use super::feet::{feet, holes};
 use super::pins::{Plan, named};
 use super::touching::{Copy, copies};
-use super::{Body, Built, Edge, Piece, PinKind};
+use super::{Body, Built, Edge, Piece};
 use crate::footprint::Size;
 
 /// How far the body can be from what the fabrication layer draws, in millimetres.
@@ -29,7 +29,7 @@ pub struct Checked {
 pub fn check(body: &Body, built: &Built, footprint: &Footprint, layers: &[Layer]) -> Result<Checked, Vec<String>> {
     let (mut wrong, mut checked) = (vec![], Checked::default());
     if body.solids.is_empty() {
-        return Err(vec!["There's no solid. Describe the body first.".into()]);
+        return Err(vec!["There's no solid. Add one first.".into()]);
     }
     totals(body, built, &mut wrong, &mut checked);
     wrong.extend(without_pins(body, footprint));
@@ -46,7 +46,7 @@ pub fn check(body: &Body, built: &Built, footprint: &Footprint, layers: &[Layer]
 
 fn totals(body: &Body, built: &Built, wrong: &mut Vec<String>, checked: &mut Checked) {
     let Some((sizes, _)) = &body.total else {
-        wrong.push("There's no total. Give the greatest length, width and height of the drawing.".into());
+        wrong.push("There's no overall size. Give the total length, width and height of the drawing.".into());
         return;
     };
     // The pins under the board aren't part of any of them.
@@ -91,9 +91,8 @@ fn without_pins(body: &Body, footprint: &Footprint) -> Option<String> {
     left.dedup();
     (!left.is_empty()).then(|| {
         format!(
-            "No pins for pad {}. Write pins for them, or “pins {} pads …” if they have none.",
-            left.join(", "),
-            PinKind::Without.name()
+            "No pins for pad {}. Add pins for them, of the kind “none” if they have none.",
+            left.join(", ")
         )
     })
 }
@@ -199,7 +198,7 @@ fn outline(
     let how = format!("The body takes {}, and the footprint draws {}", text(is), text(drawn));
     match &body.differs {
         Some(why) => checked.notes.push(format!("{how}: {why}")),
-        None => wrong.push(format!("{how}. Correct it, or say why with “differs …”.")),
+        None => wrong.push(format!("{how}. Correct it, or say why it differs.")),
     }
 }
 
@@ -222,7 +221,7 @@ fn outside(body: &Body, built: &Built, footprint: &Footprint, layers: &[Layer]) 
         .collect();
     (!out.is_empty()).then(|| {
         format!(
-            "It reaches out of the courtyard by {}. Only what goes over the board's edge may, with “over” and the side.",
+            "It reaches out of the courtyard by {}. Only what goes over the board's edge may: give the side that does.",
             out.join(" and ")
         )
     })

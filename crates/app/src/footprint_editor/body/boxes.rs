@@ -50,7 +50,8 @@ impl BodyField {
             Self::Length(Length::Foot) => "Foot",
             Self::Length(Length::Span(n)) => axis(["Tip to tip X", "Tip to tip Y", ""], n),
             Self::Word(Word::Points) => "Corners, mm",
-            Self::Word(Word::Copies(_)) => "Copies",
+            Self::Word(Word::Copies(0)) => "Copies",
+            Self::Word(Word::Copies(_)) => "Rows of copies",
             Self::Word(Word::Pads) => "Pads",
             Self::Word(Word::Source) | Self::Whole(Whole::Source) => "Source",
             Self::Whole(Whole::Total(n)) => axis(["Size X, mm", "Size Y, mm", "Height, mm"], n),
@@ -67,6 +68,7 @@ impl BodyField {
             Self::Word(Word::Pads) => "All others",
             Self::Length(Length::PinSize(1)) => "Round",
             Self::Whole(Whole::Total(_)) => "None",
+            Self::Whole(Whole::Source) => "Datasheet, page 3",
             _ => "",
         }
     }

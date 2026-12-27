@@ -8,11 +8,12 @@ use super::{
     boxes::BodyField,
     choices::{along_name, form_name, kind_name, material_name},
     files::file_name,
+    steps::is_unsaved,
 };
 use crate::{
     drawings::board_3d::ModelShown,
     footprint_editor::FootprintEditor,
-    panels::section::{list_line, wrapped_line},
+    panels::section::list_line,
     widgets::{small_button, tick, tip},
     workspace::Workspace,
 };
@@ -64,14 +65,16 @@ impl Workspace {
             let is_on = n == at && models.len() > 1;
             list_line(
                 ("model of", n),
-                file_name(&model.path).to_owned(),
+                file_name(&model.path, editor.has_changes()).to_owned(),
                 "",
                 is_on,
                 high,
                 &self.theme,
             )
             .when(is_on, |s| s.bg(self.theme.pick))
-            .tooltip(tip(&self.theme, model.path.to_string(), String::new()))
+            .when(!is_unsaved(&model.path), |s| {
+                s.tooltip(tip(&self.theme, model.path.to_string(), String::new()))
+            })
             .on_click(cx.listener(move |this, _, _, cx| {
                 if let Some(editor) = this.footprint.open.as_deref_mut() {
                     (editor.body.at, editor.body.part) = (n, None);
@@ -266,13 +269,6 @@ impl Workspace {
     /// The sizes that the drawing gives for the whole, and what is wrong with the body by them and by the footprint.
     fn whole_body_section(&mut self, window: &mut Window, cx: &mut Context<Self>) -> AnyElement {
         let whole = BodyField::Whole;
-        let mut rows = vec![
-            self.body_boxes(&[0, 1, 2].map(|n| whole(Whole::Total(n))), window, cx)
-                .into_any_element(),
-            self.body_boxes(&[whole(Whole::Source)], window, cx).into_any_element(),
-            self.body_boxes(&[whole(Whole::Differs)], window, cx).into_any_element(),
-            self.edge_ticks(cx),
-        ];
         let wrong = self
             .footprint
             .open
@@ -283,14 +279,23 @@ impl Workspace {
             Some([]) => "Fits",
             Some(_) => "Doesn't fit",
         };
-        let high = self.row_height();
-        let lines = wrong.unwrap_or_default().iter().enumerate();
-        let lines = lines.map(|(n, why)| {
-            wrapped_line(("wrong with body", n), why.clone(), high, &self.theme)
-                .text_color(self.theme.warn)
-                .tooltip(tip(&self.theme, why.clone(), String::new()))
-        });
-        rows.push(Self::wide_rows(lines.collect()));
+        let lines = div()
+            .text_color(self.theme.warn)
+            .children(
+                wrong
+                    .unwrap_or_default()
+                    .iter()
+                    .map(|why| div().mb(px(6.)).child(why.clone())),
+            )
+            .into_any_element();
+        let rows = vec![
+            lines,
+            self.body_boxes(&[0, 1, 2].map(|n| whole(Whole::Total(n))), window, cx)
+                .into_any_element(),
+            self.body_boxes(&[whole(Whole::Source)], window, cx).into_any_element(),
+            self.body_boxes(&[whole(Whole::Differs)], window, cx).into_any_element(),
+            self.edge_ticks(cx),
+        ];
         self.section("Overall size", note, rows, window, cx)
     }
 

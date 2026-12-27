@@ -133,10 +133,11 @@ impl Workspace {
     }
 }
 
-/// The name of a model's file for the panel.
-pub(super) fn file_name(path: &str) -> &str {
+/// The name of a model's file for the panel. A body that was changed keeps a path of its own after it is saved.
+pub(super) fn file_name(path: &str, is_edited: bool) -> &str {
     match is_unsaved(path) {
-        true => "Not saved yet",
+        true if is_edited => "Not saved yet",
+        true => "Saved with the footprint",
         false => path.rsplit(['/', '\\']).next().unwrap_or(path),
     }
 }

@@ -39,7 +39,7 @@ fn a_body_is_made_typed_refused_and_undone(cx: &mut TestAppContext) {
     view.update_in(cx, |this, window, cx| {
         this.start_body(Body::default(), cx);
         assert!(this.is_body_shown() && editor(this).body().is_some());
-        this.edit_body(|body| Some(body.add_solid(Form::Box)), cx);
+        this.edit_body(|body| Some(body.add_solid(Form::Box, None)), cx);
         assert_eq!(editor(this).body_part(), Some(Part::Solid(0)));
 
         this.run("duplicate", window, cx);
@@ -73,7 +73,7 @@ fn a_body_is_made_typed_refused_and_undone(cx: &mut TestAppContext) {
     view.update(cx, |this, _| {
         let wrong = editor(this).wrong_with_body().unwrap();
         assert!(
-            wrong.iter().any(|why| why.starts_with("There's no total.")),
+            wrong.iter().any(|why| why.starts_with("There's no overall size.")),
             "{wrong:?}"
         );
     });
@@ -91,7 +91,7 @@ fn a_body_is_saved_beside_the_footprint_and_read_back(cx: &mut TestAppContext) {
     std::fs::write(models.join("Two.step"), "ISO-10303-21;").unwrap();
     view.update_in(cx, |this, window, cx| {
         this.start_body(Body::default(), cx);
-        this.edit_body(|body| Some(body.add_solid(Form::Cylinder)), cx);
+        this.edit_body(|body| Some(body.add_solid(Form::Cylinder, None)), cx);
         this.edit_body(|body| Some(body.add_pins()), cx);
         this.set_on_body(BodyField::Whole(Whole::Total(2)), "2", Unit::Mm, cx)
             .unwrap();
@@ -141,5 +141,35 @@ fn a_file_is_used_moved_and_taken_away(cx: &mut TestAppContext) {
         assert!(editor(this).model().is_none());
         this.step_footprint(true, cx);
         assert!(editor(this).model().is_some());
+    });
+}
+
+#[gpui::test]
+fn a_body_that_cant_be_built_leaves_the_last_one_on_show(cx: &mut TestAppContext) {
+    let folder = Project::new();
+    let (view, cx) = window(&folder, cx);
+    let shown = |this: &Workspace| editor(this).body.made.as_ref().unwrap().scene.clone();
+    view.update(cx, |this, cx| this.start_body(Body::default(), cx));
+    cx.run_until_parked();
+    let empty = view.read_with(cx, |this, _| shown(this));
+    assert!(
+        empty.board.footprints[0].models.is_empty(),
+        "no other shape stands in for it"
+    );
+    view.update(cx, |this, cx| {
+        this.edit_body(|body| Some(body.add_solid(Form::Box, None)), cx)
+    });
+    cx.run_until_parked();
+    let whole = view.read_with(cx, |this, _| shown(this));
+    assert_eq!(whole.board.footprints[0].models.len(), 1);
+    view.update(cx, |this, cx| {
+        let chamfer = BodyField::Length(Length::Chamfer);
+        this.set_on_body(chamfer, "9", Unit::Mm, cx).unwrap();
+    });
+    cx.run_until_parked();
+    view.read_with(cx, |this, _| {
+        assert!(Arc::ptr_eq(&shown(this), &whole));
+        let wrong = editor(this).wrong_with_body().unwrap();
+        assert!(wrong[0].contains("too much for its size"), "{wrong:?}");
     });
 }

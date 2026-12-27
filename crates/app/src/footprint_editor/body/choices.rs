@@ -3,6 +3,7 @@
 use std::sync::Arc;
 
 use ecad_make::body::{Axis, Body, Form, Material, Part, PinKind};
+use ecad_render::three::pads::outline;
 use gpui::{Context, SharedString};
 
 use crate::{footprint_editor::FootprintEditor, overlays::MenuLine, workspace::Workspace};
@@ -70,9 +71,17 @@ impl Workspace {
     }
 
     pub(super) fn body_add_lines(&self) -> Vec<MenuLine> {
+        let editor = self.footprint.open.as_deref();
+        let drawn = editor.and_then(|e| outline(e.history.footprint(), e.history.layers()));
+        let drawn = Arc::new(drawn);
         let mut lines: Vec<MenuLine> = FORMS
             .into_iter()
-            .map(|(form, name)| line(name, move |body| Some(body.add_solid(form.clone()))))
+            .map(|(form, name)| {
+                let drawn = drawn.clone();
+                line(name, move |body| {
+                    Some(body.add_solid(form.clone(), Option::as_ref(&drawn)))
+                })
+            })
             .collect();
         let part = self.body_now().and_then(|(_, part)| part);
         if let Some(Part::Solid(n) | Part::Cut(n, _)) = part {

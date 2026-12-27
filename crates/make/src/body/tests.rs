@@ -246,7 +246,7 @@ fn a_body_that_fits_passes_and_each_fault_is_named() {
         assert!(GOOD.contains(from));
         refused(&GOOD.replace(from, to))
     };
-    assert!(changed("total 10±0.1,6,8 [1]", "").contains("There's no total"));
+    assert!(changed("total 10±0.1,6,8 [1]", "").contains("There's no overall size"));
     assert!(
         changed("0.1,6,8", "0.1,6,9")
             .contains("The total height is 8.00 mm above the board, and the drawing gives 9 mm")

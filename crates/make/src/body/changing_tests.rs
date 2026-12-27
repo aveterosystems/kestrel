@@ -1,5 +1,7 @@
 //! Changes by hand against the lines that they should come to.
 
+use ecad_render::three::pads::Outline;
+
 use super::*;
 
 const BODY: &str = "[1] X datasheet, page 3
@@ -75,7 +77,7 @@ fn copies_come_with_a_step_and_go_with_it() {
 #[test]
 fn solids_are_added_copied_changed_and_removed() {
     let mut body = Body::default();
-    let one = body.add_solid(Form::Box);
+    let one = body.add_solid(Form::Box, None);
     assert_eq!(body.to_string(), "[1] user\nbox black at 0,0,0 size 5,3,2 [1]\n");
     body.set_material(one, Material::Blue);
     let two = body.copy(one).unwrap();
@@ -113,7 +115,7 @@ fn solids_are_added_copied_changed_and_removed() {
 #[test]
 fn the_total_takes_ranges_and_goes_when_it_is_emptied() {
     let mut body = Body::default();
-    body.add_solid(Form::Box);
+    body.add_solid(Form::Box, None);
     body.set_whole(Whole::Total(0), "9.9-10.1").unwrap();
     body.set_whole(Whole::Total(1), "6").unwrap();
     body.set_whole(Whole::Source, "X datasheet, page 3").unwrap();
@@ -121,4 +123,16 @@ fn the_total_takes_ranges_and_goes_when_it_is_emptied() {
     assert!(body.set_whole(Whole::Total(0), "ten").is_err());
     body.set_whole(Whole::Total(2), " ").unwrap();
     assert_eq!((body.total, body.sources.len()), (None, 1));
+}
+
+#[test]
+fn a_solid_is_put_on_the_body_that_the_footprint_draws() {
+    let mut body = Body::default();
+    let drawn = Outline {
+        min: [-1.0, -10.0],
+        max: [3.0, 0.0],
+        round: false,
+    };
+    body.add_solid(Form::Box, Some(&drawn));
+    assert_eq!(body.to_string(), "[1] user\nbox black at 1,5,0 size 4,10,2 [1]\n");
 }
