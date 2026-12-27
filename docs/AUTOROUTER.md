@@ -6,18 +6,46 @@ Kestrel routes the nets you choose, or all that are open, by itself. The same en
 
 The method is known: nets bargain for places until no two want the same one ([PathFinder, McMurchie and Ebeling, FPGA 1995](https://doi.org/10.1145/201310.201328)). How it's carried over to a board, with narrower tracks near pads as a second state of each place, follows [Trouting](https://github.com/TommyHolt/trouting) (MIT, © 2026 Tommy Holt).
 
-1. **Grid.** Every copper layer becomes a grid with a step of 0.05 mm, shifted so that as many pads as can be lie on it. The step doubles on boards too large for the memory.
+1. **Grid.** Every copper layer becomes a grid with a step of 0.05 mm, shifted so that as many pads as can be lie on it. The step doubles where tracks are wide and far apart, and on boards too large for the memory.
 2. **Walls.** For each kind of net (width, clearance, via), every place is open, shut, or open to one net only. The rules engine answers this, so custom rules count. A track that keeps its distance at both ends of a step and not between them can't take that step.
-3. **First round.** Every net takes its cheapest way, even through others. Length, vias, turns, narrow tracks and layers with planes each have a price.
-4. **Bargaining.** Where nets meet, the place gets dearer, and the nets there are laid again. The price of meeting rises by 60 % each round.
-5. **Settling.** What still meets is taken out and joined again round everything else, if need be by laying what is in the way again.
-6. **Shortening.** Each net is laid again beside all others as long as that makes it cheaper. Only nets near a change are tried again.
-   Where the first go leaves something open, eleven more follow with other prices, and the best three are made shorter. The answer hangs on how much was looked at, never on the clock, so it's the same each time.
-7. **Exact check.** The tracks are measured by the exact shapes and rules, not by the grid. A net with something too close is left out and reported as open.
-8. **Areas.** Areas are filled again round the new tracks. If that cut one apart, its net is joined again, up to four times.
-9. **Thermal spokes.** Pads that the new tracks took spokes from get them back as short tracks into the area, on another side.
+3. **First round.** Every net takes its cheapest way, even through others. Length, vias, turns, narrow tracks and layers with large areas each have a price. A track over an inner layer marked for power costs ten times as much, so it's the last resort. A net with no way at all, even through others, may be narrower for longer and take a smaller via (see [Necks](#necks)). If that doesn't help either, the pad is shut in: it's left out, and the answer says what is round it.
+4. **Bargaining.** Where nets meet, the place gets dearer, and the nets there are laid again. The price of meeting rises by 60 % each round. It ends when nets no longer meet, or after 15 rounds that weren't clearly calmer.
+5. **Settling.** What still meets is taken out and joined again round everything else. If need be it goes through what is in the way, which is then laid again, and so on for up to 30 nets in a row. That only counts if fewer connections are open at the end.
+6. **More goes.** Where something is still open, the router goes on from what it has, with narrower tracks and smaller vias allowed for the nets that are open. Then up to eleven goes with other prices follow, four at a time, until one joins everything.
+7. **Shortening.** In the best three, each net is laid again beside all others as long as that makes it at least 1 % cheaper. Only nets near a change are tried again. A via counts as much as 8 mm of track here, and that's what keeps vias few.
+8. **Exact check.** The tracks are measured by the exact shapes and rules, not by the grid. A net with something too close is left out and tried again round the rest.
+9. **Necks.** Each narrow part gets as wide as it has room for.
+10. **Areas.** Areas are filled again round the new tracks. If that cut one apart or left a pad without its area, the router goes on from there. Its own tracks may move for that, except those of nets with areas.
+11. **Thermal spokes.** Pads that the new tracks took spokes from get them back as short tracks into the area, on another side.
 
 A net with an area is joined to it by a track and a via beside the pad. Holes stay out of a net's own solder pads, unless the board has its vias filled and capped. Pads that carry heat away are left out of that rule.
+
+## Necks
+
+A wide track often can't reach a fine pin at its full width. Near a pad it may be as narrow as the board's minimum track width, for 1 mm. If the net or its class sets a neck of its own, that counts instead.
+
+Where that isn't enough, the neck may be longer, but no longer than its heat allows:
+
+- A neck makes more heat than it can give off, and passes it on to the copper at both ends. How warm it gets follows from the equation of the fin (Incropera and DeWitt, *Fundamentals of Heat and Mass Transfer*, chapter 3).
+- The current is what the wide track may carry by IPC-2221B, 6.2, on an outer layer, at a rise of 10 K.
+- The longest neck is the one whose hottest place is twice as far above the board's temperature as the wide track. In 35 µm copper, 0.2 mm in a track of 1 mm may be 2 mm long.
+
+Such a net may also take a smaller via near its pads: the smallest that any net class of the board has.
+
+The answer names the narrowest track and the smallest via of each net, with the width, the length outside the pad, and the pad. Judge the current there, above all on inner layers, where a track gives off less heat.
+
+## How much work it may do
+
+Limits count the places looked at, never the time, so the same board gives the same tracks on every computer. The measure is the first round of the board:
+
+| What | At most |
+|---|---|
+| The first go | 300 first rounds |
+| Each go with other prices | 100 first rounds, and three times the work of the first that joins everything |
+| Shortening | 100 first rounds |
+| Any of these | 500 million places, a minute or two |
+
+At a limit, the best so far counts. A pad that is shut in costs no more than the first round.
 
 ## Missing thermal spokes
 
@@ -53,8 +81,9 @@ On the third row, connections, vias and the routed tracks are the same as withou
 - Blind, buried and microvias. Only vias through the whole board.
 - The order that a net's own setting asks for (daisy chain, star).
 - Copper that joins two nets on purpose (net ties).
+- More than one via where the current asks for it. A wide track joins its plane through a single via.
 - Lengths, return paths and voltage loss. The checks and simulations find these afterwards.
-- Moving tracks that are there already.
+- Moving tracks that were there before it started.
 
 ## How it's measured
 
