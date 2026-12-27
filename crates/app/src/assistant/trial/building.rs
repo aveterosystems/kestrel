@@ -15,7 +15,7 @@
 use std::{
     path::Path,
     sync::{Arc, Mutex},
-    time::{Duration, Instant},
+    time::Instant,
 };
 
 use ecad_assist::{Answer, Tool, Tools};
@@ -169,7 +169,7 @@ fn followed(known: Known, bench: &Arc<Mutex<Workbench>>, answer: Option<String>)
 pub(crate) fn watch_again(
     workspace: &mut crate::workspace::Workspace,
     earlier: &Path,
-    pause: Duration,
+    pause: std::time::Duration,
     cx: &mut gpui::Context<crate::workspace::Workspace>,
 ) {
     use ecad_assist::Event;
