@@ -114,8 +114,19 @@ pub struct Board {
     pub locked: Arc<HashSet<u32>>,
     /// Texts in footprints that may turn upside down with the part, by `src`. The others stay readable.
     pub free_texts: Arc<HashSet<u32>>,
+    /// Markings: the texts that this program wrote by itself, by `src`, each with its uuid. That is marked with
+    /// [`MARKING_TAG`] and says what the text is about, as KiCad keeps uuids. All other texts are the user's.
+    pub markings: Arc<BTreeMap<u32, u128>>,
     /// The design variants, and how its parts differ in them.
     pub variants: crate::Variants,
+}
+
+/// The first 48 bits of the uuid of a [marking](Board::markings), which are the letters of "legend".
+pub const MARKING_TAG: u128 = 0x6c65_6765_6e64;
+
+/// Whether a uuid is that of a marking.
+pub fn is_marking(uuid: u128) -> bool {
+    uuid >> 80 == MARKING_TAG
 }
 
 /// A `src` from here up is of something made in the app, see [`Board::made`].
