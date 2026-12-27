@@ -1,11 +1,12 @@
 //! The window for how the board is made: its layers, and the rules its copper keeps to.
 //!
-//! - `stack`: the page of the layer stack; `classes`: that of net classes; `rules`: the pages of the other design rules; `signals`: the page of signal checks;
+//! - `stack`: the page of the layer stack; `classes`: that of net classes; `limits`: that of the limits of the board; `rules`: the pages of the other design rules; `signals`: the page of signal checks;
 //!   `testing`: the page of test point checks; `severity`: that of how bad each kind of finding is
 //! - `grid`: the tables and notes on a page; `steps`: undo and redo while one is open
 
 mod classes;
 mod grid;
+mod limits;
 mod rules;
 mod severity;
 mod signals;
@@ -26,6 +27,7 @@ use crate::{
 };
 pub(crate) use classes::ClassesPage;
 use grid::Page;
+pub(crate) use limits::LimitsPage;
 pub(crate) use severity::severities;
 pub(crate) use signals::SignalsPage;
 pub(crate) use stack::{StackPage, ratio_in_words};
@@ -71,6 +73,7 @@ impl Workspace {
         let page = match self.setup_page {
             SetupPage::Stack => self.stack_view(window, cx),
             SetupPage::Classes => self.classes_view(window, cx),
+            SetupPage::Limits => self.limits_view(window, cx),
             SetupPage::Signals => self.signals_view(window, cx),
             SetupPage::Testing => self.testing_view(window, cx),
             SetupPage::Severity => self.severity_view(cx),
@@ -112,13 +115,17 @@ impl Workspace {
         };
         match self.setup_page {
             // They have views of their own, as they can be changed.
-            SetupPage::Stack | SetupPage::Classes | SetupPage::Signals | SetupPage::Testing | SetupPage::Severity => {
+            SetupPage::Stack
+            | SetupPage::Classes
+            | SetupPage::Limits
+            | SetupPage::Signals
+            | SetupPage::Testing
+            | SetupPage::Severity => {
                 vec![]
             }
             SetupPage::BetweenClasses => page.between_classes(&design.board.classes),
             SetupPage::Areas => page.areas(&design.board),
             SetupPage::Pairs => vec![page.note("Length targets and pair matching aren't read from the design yet.")],
-            SetupPage::Limits => page.limits(&design.board),
         }
     }
 
