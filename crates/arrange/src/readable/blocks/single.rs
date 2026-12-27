@@ -57,13 +57,19 @@ fn turns(piece: &Piece) -> Vec<(Turn, i32)> {
     match letters(piece) {
         _ if is_connector => vec![plain, (mirrored, 0)],
         _ if is_free => Turn::ALL.map(|turn| (turn, 0)).to_vec(),
-        "Q" | "T" => Turn::ALL
-            .map(|turn| (turn, i32::from(turn.quarters % 2 == 1) * 2 * UPRIGHT))
-            .to_vec(),
+        "Q" | "T" => {
+            let cost = |turn: Turn| i32::from(turn.quarters % 2 == 1) * 2 * UPRIGHT + i32::from(leads_back(turn)) * 6;
+            Turn::ALL.map(|turn| (turn, cost(turn))).to_vec()
+        }
         "U" | "IC" if piece.pins.len() > 5 => vec![plain],
         "U" | "IC" => vec![plain, (upside_down, 3)],
-        _ => vec![plain, (mirrored, 1), (upside_down, 3), (turn(2, false), 3)],
+        _ => vec![plain, (mirrored, 4), (upside_down, 3), (turn(2, false), 6)],
     }
+}
+
+/// Whether what was on the left of a symbol is on the right.
+fn leads_back(turn: Turn) -> bool {
+    turn.quarters == 2 && !turn.flipped || turn.quarters == 0 && turn.flipped
 }
 
 /// Joins pins of one net that follow each other on one side, such as the supply pins of a controller, by a wire

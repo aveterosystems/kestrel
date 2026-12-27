@@ -1459,6 +1459,7 @@ dependencies = [
  "ecad-model",
  "ecad-nets",
  "ecad-text",
+ "rayon",
 ]
 
 [[package]]

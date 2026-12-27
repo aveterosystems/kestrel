@@ -1,6 +1,8 @@
 //! From an empty paper to the best drawing found: blocks are placed one after another, and then each is taken off and
-//! placed again as long as that helps. This is done from several beginnings, and the best drawing is kept.
+//! placed again as long as that helps. This is done from several beginnings. In the best of them, neighbours are then
+//! placed again two at a time, as one often stands where the other should be.
 
+use std::collections::BTreeSet;
 use std::sync::atomic::{AtomicUsize, Ordering};
 
 use rayon::prelude::*;
@@ -13,8 +15,15 @@ use crate::{Error, Watch};
 
 /// How many orders to place the blocks in are tried.
 const BEGINNINGS: usize = 8;
+/// How far apart large parts are at first, for one beginning after another, so that there is room for what goes
+/// between them.
+const AIR: [i32; 4] = [0, 12, 6, 18];
 /// How often every block is placed again at most.
 const ROUNDS: usize = 4;
+/// How many of the drawings are improved by pairs.
+const IMPROVED: usize = 4;
+/// Nets with more blocks than this make no pairs, as they would make too many.
+const NEIGHBOURS: usize = 5;
 
 /// Follows the work of several threads.
 pub(super) struct Steps<'a> {
@@ -25,7 +34,7 @@ pub(super) struct Steps<'a> {
 
 impl Steps<'_> {
     pub fn count(blocks: usize) -> usize {
-        blocks * BEGINNINGS * (ROUNDS + 1)
+        blocks * (BEGINNINGS * (ROUNDS + 1) + IMPROVED * (ROUNDS + 1))
     }
 
     fn step(&self, by: usize) -> Result<(), Error> {
@@ -38,69 +47,123 @@ impl Steps<'_> {
 
 /// `None` if there was no room for a block, which only happens when paper is far too small.
 pub(super) fn draw(scene: &Scene, steps: &Steps) -> Result<Option<Sketch>, Error> {
-    let tries: Vec<Result<Option<(i32, Sketch)>, Error>> = (0..BEGINNINGS)
+    let tries: Result<Vec<_>, Error> = (0..BEGINNINGS)
         .into_par_iter()
         .map(|n| from_beginning(scene, steps, n))
         .collect();
-    let mut best: Option<(i32, Sketch)> = None;
-    for found in tries {
-        let Some(found) = found? else { continue };
-        if best.as_ref().is_none_or(|best| found.0 < best.0) {
-            best = Some(found);
-        }
-    }
-    Ok(best.map(|best| best.1))
+    let mut best: Vec<Work> = tries?.into_iter().flatten().collect();
+    best.sort_by_key(|work| work.cost);
+    best.truncate(IMPROVED);
+    best.dedup_by_key(|work| work.cost);
+    let better: Result<Vec<Work>, Error> = best.into_par_iter().map(|work| by_pairs(work, steps)).collect();
+    Ok(better?.into_iter().min_by_key(|work| work.cost).map(|work| work.sketch))
 }
 
-fn from_beginning(scene: &Scene, steps: &Steps, beginning: usize) -> Result<Option<(i32, Sketch)>, Error> {
-    let mut floods = Floods::default();
-    let mut sketch = Sketch::new(scene);
-    let order = order(scene, beginning);
-    for &block in &order {
+/// A drawing that is being improved.
+struct Work<'a> {
+    scene: &'a Scene<'a>,
+    floods: Floods,
+    order: Vec<usize>,
+    sketch: Sketch,
+    cost: i32,
+}
+
+fn from_beginning<'a>(scene: &'a Scene, steps: &Steps, beginning: usize) -> Result<Option<Work<'a>>, Error> {
+    let mut work = Work {
+        scene,
+        floods: Floods::default(),
+        order: order(scene, beginning),
+        sketch: Sketch::new(scene),
+        cost: 0,
+    };
+    for block in work.order.clone() {
         steps.step(1)?;
-        match place(&sketch, scene, &mut floods, block) {
-            Some(next) => sketch = next,
+        match place(&work.sketch, scene, &mut work.floods, block, AIR[beginning % AIR.len()]) {
+            Some(next) => work.sketch = next,
             None => return Ok(None),
         }
     }
-    let mut cost = sketch.cost(scene);
-    for round in 0..ROUNDS {
-        let before = cost;
-        for &block in &order {
+    work.cost = work.sketch.cost(scene);
+    let mut rounds = 0;
+    loop {
+        let before = work.cost;
+        for block in work.order.clone() {
             steps.step(1)?;
-            let mut without = sketch.clone();
-            for net in without.lift(scene, block) {
-                join(&mut without, scene, floods.first(), net);
-            }
-            keep_better(
-                scene,
-                &mut sketch,
-                &mut cost,
-                place(&without, scene, &mut floods, block),
-            );
+            work.place_again(&[block]);
         }
-        for net in 0..scene.nets.len() {
-            if scene.nets[net].blocks.len() > 1 {
-                let mut again = sketch.clone();
-                again.clear(scene, net);
-                join(&mut again, scene, floods.first(), net);
-                keep_better(scene, &mut sketch, &mut cost, Some(again));
-            }
-        }
-        if cost == before {
-            steps.step((ROUNDS - round - 1) * order.len())?;
+        work.join_again();
+        rounds += 1;
+        if work.cost == before || rounds == ROUNDS {
             break;
         }
     }
-    Ok(Some((cost, sketch)))
+    steps.step((ROUNDS - rounds) * work.order.len())?;
+    Ok(Some(work))
 }
 
-fn keep_better(scene: &Scene, sketch: &mut Sketch, cost: &mut i32, other: Option<Sketch>) {
-    if let Some(other) = other
-        && other.cost(scene) < *cost
-    {
-        *cost = other.cost(scene);
-        *sketch = other;
+fn by_pairs<'a>(mut work: Work<'a>, steps: &Steps) -> Result<Work<'a>, Error> {
+    let count = work.scene.blocks.len();
+    let signals = (0..work.scene.nets.len()).filter(|&net| !work.scene.is_supply(net));
+    let nets = signals
+        .map(|net| &work.scene.nets[net].blocks)
+        .filter(|blocks| blocks.len() <= NEIGHBOURS);
+    let pairs: BTreeSet<(usize, usize)> = nets
+        .flat_map(|blocks| blocks.iter().flat_map(|&a| blocks.iter().map(move |&b| (a, b))))
+        .filter(|(a, b)| a != b)
+        .collect();
+    for round in 0..ROUNDS / 2 {
+        let before = work.cost;
+        for &(a, b) in &pairs {
+            steps.step(0)?;
+            work.place_again(&[a, b]);
+        }
+        for block in 0..count {
+            steps.step(2)?;
+            work.place_again(&[block]);
+        }
+        work.join_again();
+        if work.cost == before {
+            steps.step((ROUNDS / 2 - round - 1) * 2 * count)?;
+            break;
+        }
+    }
+    steps.step(count)?;
+    Ok(work)
+}
+
+impl Work<'_> {
+    /// Takes blocks off and places them again, one after another.
+    fn place_again(&mut self, blocks: &[usize]) {
+        let mut without = self.sketch.clone();
+        for &block in blocks {
+            for net in without.lift(self.scene, block) {
+                join(&mut without, self.scene, self.floods.first(), net);
+            }
+        }
+        let mut again = Some(without);
+        for &block in blocks {
+            again = again.and_then(|sketch| place(&sketch, self.scene, &mut self.floods, block, 0));
+        }
+        self.keep_better(again);
+    }
+
+    /// Lays the wires of each net again.
+    fn join_again(&mut self) {
+        for net in (0..self.scene.nets.len()).filter(|&net| self.scene.nets[net].blocks.len() > 1) {
+            let mut again = self.sketch.clone();
+            again.clear(self.scene, net);
+            join(&mut again, self.scene, self.floods.first(), net);
+            self.keep_better(Some(again));
+        }
+    }
+
+    fn keep_better(&mut self, other: Option<Sketch>) {
+        if let Some(other) = other
+            && other.cost(self.scene) < self.cost
+        {
+            self.cost = other.cost(self.scene);
+            self.sketch = other;
+        }
     }
 }
 

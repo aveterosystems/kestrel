@@ -6,8 +6,9 @@ use super::body::{Body, stand_in};
 use super::fields::{Looks, looks};
 use crate::squares::{Area, Cell, STEP, Way};
 
-/// The room around texts, besides what everything has, so that the lines of two parts are not read as one.
-pub(super) const ROOM: Nm = 400_000;
+/// The room around texts, besides what everything has. Two texts that cover neighbouring crossings are twice as far
+/// apart as this makes them, less one step of the grid, and mustn't be read as one.
+pub(super) const ROOM: Nm = 650_000;
 
 /// How a symbol is turned: anticlockwise in quarters, and then left and right change places.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]

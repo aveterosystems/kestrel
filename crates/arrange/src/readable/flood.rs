@@ -100,7 +100,7 @@ impl Flood {
                     continue;
                 }
                 let (cell, way) = self.cell(state);
-                let is_end = canvas.pin(cell).is_some() || meets(canvas, cell, net);
+                let is_end = canvas.pin(cell).is_some() || canvas.has(cell, net);
                 let arrival = Arrival {
                     cell,
                     way,
@@ -152,6 +152,9 @@ impl Flood {
 
     /// What it costs to arrive somewhere, once it has spread.
     pub fn cost(&self, cell: Cell, way: Way) -> Option<i32> {
+        if cell.x < 0 || cell.y < 0 || cell.x >= self.size.x || cell.y >= self.size.y {
+            return None;
+        }
         Some(self.costs[self.state(cell, way) as usize]).filter(|&cost| cost < FAR)
     }
 
@@ -182,31 +185,28 @@ impl Flood {
     }
 }
 
-fn meets(canvas: &Canvas, cell: Cell, net: usize) -> bool {
-    Way::ALL.iter().any(|&way| canvas.wire(cell, way) == Some(net))
-}
-
 /// What it costs more to come to a place, or `None` if no wire of this net may.
 fn entry(canvas: &Canvas, net: usize, to: Cell, way: Way) -> Option<i32> {
     if canvas.is_covered(to) {
         let is_own = canvas.pin(to).is_some_and(|(pin, out)| pin == net && out == way.back());
         return is_own.then_some(0);
     }
-    let sides = Way::ALL.into_iter().filter(|side| side.is_level() != way.is_level());
-    let across: Vec<Option<usize>> = sides.clone().map(|side| canvas.wire(to, side)).collect();
-    let is_along = canvas.wire(to, way).is_some();
     let count = canvas.count(to);
-    if count > 0 {
-        if meets(canvas, to, net) {
-            return (count < 3).then_some(BRANCH);
-        }
-        let is_straight = !is_along && across[0].is_some() && across[0] == across[1];
-        return is_straight.then_some(CROSSING);
+    if count == 0 {
+        let held = if canvas.is_held(to, net) { HELD } else { 0 };
+        return Some(canvas.beside(to, way, net) * BESIDE + held);
     }
-    let beside = sides.filter(|&side| canvas.is_inside(to.step(side, 1)));
-    let beside = beside.filter(|&side| canvas.wire(to.step(side, 1), way).is_some_and(|other| other != net));
-    let held = if canvas.is_held(to, net) { HELD } else { 0 };
-    Some(beside.count() as i32 * BESIDE + held)
+    if canvas.has(to, net) {
+        return (count < 3).then_some(BRANCH);
+    }
+    let (one, other) = if way.is_level() {
+        (Way::Up, Way::Down)
+    } else {
+        (Way::Left, Way::Right)
+    };
+    let across = canvas.wire(to, one);
+    let is_straight = count == 2 && across.is_some() && across == canvas.wire(to, other);
+    is_straight.then_some(CROSSING)
 }
 
 #[cfg(test)]

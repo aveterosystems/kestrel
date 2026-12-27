@@ -18,7 +18,7 @@ const STANDING: i32 = 12;
 /// What a part costs whose supply is below it or whose ground is above.
 const UPSIDE_DOWN: i32 = 12;
 /// What a part costs that signals run through from right to left.
-const BACKWARDS: i32 = 6;
+const BACKWARDS: i32 = 10;
 
 /// Adds what it costs to stand the wrong way round to every way of drawing a part.
 pub(super) fn weigh(circuit: &Circuit, blocks: &mut [Block]) {

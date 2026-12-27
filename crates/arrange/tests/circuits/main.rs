@@ -4,6 +4,7 @@
 //! libraries. `PICTURES=folder` keeps a picture of each, and `ONLY=buck` takes the circuits with this in their names.
 
 mod changes;
+mod demos;
 mod made;
 mod read_back;
 mod same_circuit;

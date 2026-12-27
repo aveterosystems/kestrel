@@ -5,10 +5,8 @@ use crate::squares::{Area, Cell, Way};
 /// One crossing of the grid. Nets are by their places, from one on, and zero is none.
 #[derive(Clone, Copy, Debug, Default)]
 struct Square {
-    /// The net of the wire from here to the right.
-    level: u16,
-    /// The net of the wire from here down.
-    upright: u16,
+    /// The nets of the wires that leave here, in the order of [`Way::ALL`]. A wire is noted at both its ends.
+    wires: [u16; 4],
     /// The net of the pin that ends here.
     pin: u16,
     /// Which way a wire leaves that pin.
@@ -85,35 +83,41 @@ impl Canvas {
     /// Draws a wire along its corners.
     pub fn draw(&mut self, path: &[Cell], net: usize) {
         for (cell, way) in steps(path) {
-            let (from, is_level) = match way {
-                Way::Right | Way::Down => (cell, way == Way::Right),
-                _ => (cell.step(way, 1), way == Way::Left),
-            };
-            if let Some(square) = self.at_mut(from) {
-                let side = if is_level {
-                    &mut square.level
-                } else {
-                    &mut square.upright
-                };
-                *side = number(net);
+            for (end, way) in [(cell, way), (cell.step(way, 1), way.back())] {
+                if let Some(square) = self.at_mut(end) {
+                    square.wires[way as usize] = number(net);
+                }
             }
         }
     }
 
     /// The net of the wire that leaves a crossing one way.
     pub fn wire(&self, cell: Cell, way: Way) -> Option<usize> {
-        let net = match way {
-            Way::Right => self.at(cell).level,
-            Way::Down => self.at(cell).upright,
-            Way::Left => self.at(cell.step(way, 1)).level,
-            Way::Up => self.at(cell.step(way, 1)).upright,
+        place(self.at(cell).wires[way as usize])
+    }
+
+    /// Whether a net has a wire here.
+    pub fn has(&self, cell: Cell, net: usize) -> bool {
+        self.at(cell).wires.contains(&number(net))
+    }
+
+    /// Whether wires run past here on either side.
+    pub fn beside(&self, cell: Cell, way: Way, net: usize) -> i32 {
+        let sides = if way.is_level() {
+            [Way::Up, Way::Down]
+        } else {
+            [Way::Left, Way::Right]
         };
-        place(net)
+        let other = |side: &&Way| {
+            let wire = self.at(cell.step(**side, 1)).wires[way as usize];
+            wire != 0 && wire != number(net)
+        };
+        sides.iter().filter(other).count() as i32
     }
 
     /// How many wires meet at a crossing.
     pub fn count(&self, cell: Cell) -> usize {
-        Way::ALL.iter().filter(|&&way| self.wire(cell, way).is_some()).count()
+        self.at(cell).wires.iter().filter(|&&net| net != 0).count()
     }
 
     pub fn is_covered(&self, cell: Cell) -> bool {
@@ -219,6 +223,12 @@ impl Sums {
             }
         }
         Self { size, sums }
+    }
+
+    /// Whether an area is on the paper, with a little room around it.
+    pub fn holds(&self, area: Area) -> bool {
+        let last = self.size - Cell::new(4, 4);
+        area.min.x > 3 && area.min.y > 3 && area.max.x < last.x && area.max.y < last.y
     }
 
     /// The sum over an area. What sticks out over the edge is left out.

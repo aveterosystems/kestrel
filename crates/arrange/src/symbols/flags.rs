@@ -51,7 +51,7 @@ impl Flag {
                 let value = value_of(def).map(|text| {
                     let text = &text.text;
                     let room = extent(name, text.at + place, text.angle, &text.style);
-                    let more = Point::new(ROOM, 0);
+                    let more = Point::new(ROOM, ROOM / 2);
                     Rect {
                         min: room.min - more,
                         max: room.max + more,

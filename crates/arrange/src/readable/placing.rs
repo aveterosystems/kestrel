@@ -8,6 +8,7 @@ use super::flood::Flood;
 use super::joining::{furthest, join};
 use super::scene::Scene;
 use super::sketch::{Sketch, Spot};
+use crate::circuit::NetKind;
 use crate::squares::{Area, Cell, Way};
 
 /// How many places are tried with their wires.
@@ -32,8 +33,8 @@ impl Floods {
     }
 }
 
-/// Puts a block where the whole drawing gets best. `None` when there is no room at all.
-pub(super) fn place(sketch: &Sketch, scene: &Scene, floods: &mut Floods, block: usize) -> Option<Sketch> {
+/// Puts a block where the whole drawing gets best. A large one stays `air` away from all others. `None` when there is no room at all.
+pub(super) fn place(sketch: &Sketch, scene: &Scene, floods: &mut Floods, block: usize, air: i32) -> Option<Sketch> {
     let around = sketch.area(scene);
     if around.is_empty() {
         let variant = &scene.blocks[block].variants[0];
@@ -53,7 +54,7 @@ pub(super) fn place(sketch: &Sketch, scene: &Scene, floods: &mut Floods, block: 
         ));
     }
     let mut best: Option<(i32, Sketch)> = None;
-    for spot in candidates(sketch, scene, floods, block, around) {
+    for spot in candidates(sketch, scene, floods, block, air) {
         let tried = with(sketch, scene, floods.first(), block, spot);
         let cost = tried.cost(scene);
         if best.as_ref().is_none_or(|best| cost < best.0) {
@@ -86,9 +87,11 @@ struct Estimate<'a> {
     around: Area,
     /// Where the block belongs that has nothing but supplies.
     owner: Option<Area>,
+    air: i32,
 }
 
-fn candidates(sketch: &Sketch, scene: &Scene, floods: &mut Floods, block: usize, around: Area) -> Vec<Spot> {
+fn candidates(sketch: &Sketch, scene: &Scene, floods: &mut Floods, block: usize, air: i32) -> Vec<Spot> {
+    let around = sketch.area(scene);
     let mut known = Vec::new();
     for &net in &scene.blocks[block].nets {
         let cells: Vec<Cell> = sketch
@@ -111,6 +114,11 @@ fn candidates(sketch: &Sketch, scene: &Scene, floods: &mut Floods, block: usize,
         held,
         around,
         owner: owner(sketch, scene, block),
+        air: if scene.blocks[block].variants[0].joints.len() > 2 {
+            air
+        } else {
+            0
+        },
     };
     let mut best: Vec<(i32, Spot)> = Vec::new();
     for (n, variant) in scene.blocks[block].variants.iter().enumerate() {
@@ -150,7 +158,9 @@ fn owner(sketch: &Sketch, scene: &Scene, block: usize) -> Option<Area> {
         return None;
     }
     let placed = (0..scene.blocks.len()).filter_map(|n| Some((n, sketch.variant(scene, n)?)));
-    let sharing = placed.filter(|(n, _)| nets.intersection(&scene.blocks[*n].nets).count() > 0);
+    let is_supply = |net: &usize| scene.nets[*net].kind == NetKind::Supply;
+    let shared = |n: usize| nets.intersection(&scene.blocks[n].nets).any(is_supply);
+    let sharing = placed.filter(|(n, _)| shared(*n));
     let largest = sharing.max_by_key(|(n, (variant, _))| (variant.joints.len(), std::cmp::Reverse(*n)));
     largest.map(|(_, (variant, spot))| variant.area().moved(spot.at))
 }
@@ -171,7 +181,7 @@ impl Estimate<'_> {
         cost += (whole.x + whole.y) / 3;
         let own = variant.cost + self.owner.map_or(0, |owner| gap(&owner, &area) / 2);
         cost += own - variant.cost;
-        if cost >= most || !self.fits(variant, at) {
+        if cost >= most || !self.fits(variant, at) || self.air > 0 && self.taken.over(area.grown(self.air)) > 0 {
             return None;
         }
         let held: i32 = variant.solid.iter().map(|solid| self.held.over(solid.moved(at))).sum();
@@ -183,7 +193,9 @@ impl Estimate<'_> {
     fn fits(&self, variant: &Variant, at: Cell) -> bool {
         let is_free = |area: Area| self.taken.over(area.moved(at)) == 0;
         let mut wires = variant.wires.iter().flat_map(|wire| wire.1.windows(2));
-        variant.solid.iter().all(|&solid| is_free(solid)) && wires.all(|pair| is_free(Area::around([pair[0], pair[1]])))
+        self.taken.holds(variant.area().moved(at))
+            && variant.solid.iter().all(|&solid| is_free(solid))
+            && wires.all(|pair| is_free(Area::around([pair[0], pair[1]])))
     }
 
     fn joint(&self, joint: &Joint, at: Cell) -> i32 {
