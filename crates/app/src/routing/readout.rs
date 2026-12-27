@@ -180,7 +180,11 @@ impl Workspace {
         lines
     }
 
+    /// Those of a via or a test point to come.
     fn via_lines(&self) -> Option<Vec<Div>> {
+        if self.tool == "testpoint" && self.lays_copper() {
+            return self.test_point_note();
+        }
         if self.tool != "via" || !self.lays_copper() {
             return None;
         }
@@ -198,7 +202,7 @@ impl Workspace {
     }
 
     /// The first few things in the way. Several bits of the same copper are said once.
-    fn clash_lines(&self, clashes: &[Clash]) -> impl Iterator<Item = Div> {
+    pub(super) fn clash_lines(&self, clashes: &[Clash]) -> impl Iterator<Item = Div> {
         let mut lines: Vec<String> = vec![];
         for clash in clashes {
             let words = self.clash_in_words(clash);

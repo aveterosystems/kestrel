@@ -59,7 +59,10 @@ impl Workspace {
             Some(UnderWay::Pair(_)) => self.follow_pair(at, cx),
             Some(UnderWay::Tune(_)) => self.follow_tune(at, cx),
             Some(UnderWay::Search(_)) => {}
-            None => self.aim_via(at, cx),
+            None => {
+                self.aim_via(at, cx);
+                self.aim_test_point(at, cx);
+            }
         }
         cx.notify();
     }
@@ -68,6 +71,7 @@ impl Workspace {
     pub(crate) fn click_to_lay(&mut self, at: Point, by_itself: bool, cx: &mut Context<Self>) {
         match self.routing.now {
             None if self.tool == "via" => self.place_via(at, cx),
+            None if self.tool == "testpoint" => self.click_test_point(at, cx),
             None if self.tool == "pair" => self.start_pair(at, cx),
             None if self.tool == "tune" => self.start_tune(at, cx),
             None => self.start_track(at, cx),

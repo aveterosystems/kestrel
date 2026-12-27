@@ -46,7 +46,7 @@ impl Workspace {
     /// Ends whatever is on its way: a track is laid as far as clicks have fixed it, and what is dragged goes back.
     pub(crate) fn stop_routing(&mut self, cx: &mut Context<Self>) {
         self.stop_search();
-        (self.routing.wish, self.routing.via) = (None, None);
+        (self.routing.wish, self.routing.via, self.routing.test_point) = (None, None, None);
         match self.routing.now {
             None => {}
             Some(UnderWay::Track(_)) => self.lay_track(false, cx),

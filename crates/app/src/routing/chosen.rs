@@ -61,6 +61,8 @@ impl Workspace {
             },
             Figure::NextVia => Some(self.via_sizes_to_come().0),
             Figure::NextHole => Some(self.via_sizes_to_come().1),
+            Figure::TestPointSize => Some(self.settings.routing.test_point.size),
+            Figure::TestPointHole => self.settings.routing.test_point.hole,
             Figure::BendHeight => self.settings.routing.amplitude,
             Figure::BendSpacing => self.settings.routing.spacing,
             _ => None,
@@ -100,6 +102,11 @@ impl Workspace {
                     return Some(Err("The hole must be smaller than the via."));
                 }
                 self.choose_via(via, cx);
+            }
+            Figure::TestPointSize | Figure::TestPointHole => {
+                if let Err(why) = self.type_test_point(figure, value, cx) {
+                    return Some(Err(why));
+                }
             }
             _ if value.is_some_and(|value| value < SMALLEST_BEND) => return Some(Err("Too small for a bend.")),
             Figure::BendHeight => self.choose_routing(cx, |choices| choices.amplitude = value),

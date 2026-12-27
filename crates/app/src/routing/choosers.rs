@@ -31,6 +31,15 @@ impl Workspace {
             all.extend(self.tuning_choices());
             return all;
         }
+        if self.tool == "testpoint" {
+            all.push(Choice {
+                command: "testpointtype",
+                title: "Type",
+                now: now.test_point.type_name().into(),
+                lines: Self::test_point_types,
+            });
+            return all;
+        }
         if self.tool != "via" {
             all.push(Choice {
                 command: "corners",

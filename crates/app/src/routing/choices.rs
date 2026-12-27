@@ -4,6 +4,8 @@ use ecad_model::Nm;
 use ecad_route::{Corners, Mode, Style, Through};
 use serde::{Deserialize, Serialize};
 
+use super::test_points::TestPointChoice;
+
 /// How tracks and vias are laid.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Serialize, Deserialize)]
 #[serde(default)]
@@ -25,6 +27,7 @@ pub(crate) struct RoutingChoices {
     pub skew: bool,
     /// Whether parts leave their tracks behind when they are moved.
     pub leave_tracks: bool,
+    pub test_point: TestPointChoice,
 }
 
 /// Every way to deal with what is in the way, in the order that a key steps through them.

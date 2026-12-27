@@ -21,6 +21,7 @@ pub(super) enum Wish {
     Pair(Point),
     Tune(Point),
     Via(Point),
+    TestPoint(Point),
     /// From where to where so far, and whether it was let go by then.
     Drag {
         from: Point,
@@ -118,6 +119,7 @@ impl Workspace {
             Some(Wish::Pair(at)) => self.start_pair(at, cx),
             Some(Wish::Tune(at)) => self.start_tune(at, cx),
             Some(Wish::Via(at)) => self.place_via(at, cx),
+            Some(Wish::TestPoint(at)) => self.click_test_point(at, cx),
             Some(Wish::Drag {
                 from,
                 to,

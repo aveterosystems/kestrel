@@ -15,7 +15,14 @@ impl Figure {
     pub(crate) fn is_for_laying(self) -> bool {
         matches!(
             self,
-            Self::NextWidth | Self::NextGap | Self::NextVia | Self::NextHole | Self::BendHeight | Self::BendSpacing
+            Self::NextWidth
+                | Self::NextGap
+                | Self::NextVia
+                | Self::NextHole
+                | Self::TestPointSize
+                | Self::TestPointHole
+                | Self::BendHeight
+                | Self::BendSpacing
         )
     }
 
