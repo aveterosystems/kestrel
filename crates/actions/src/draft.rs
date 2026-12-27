@@ -5,13 +5,12 @@ use std::sync::Arc;
 
 use ecad_connect::Connectivity;
 use ecad_edit::{Command, History, schematic};
-use ecad_fill::Control;
 use ecad_model::{Board, DesignSettings, NetId, Nm, Schematic};
 use ecad_parts::Libraries;
 use ecad_route::{Watch, World};
 use serde_json::Value;
 
-use crate::{Done, Kind, Run, given::Given, words, world_of};
+use crate::{Done, Kind, Run, given::Given, ground::filled, words, world_of};
 
 /// What a draft begins from.
 #[derive(Clone, Default)]
@@ -180,15 +179,7 @@ impl Draft {
 
     /// The copy as the router sees it, with its areas filled. `None` when it was stopped.
     fn filled(&self, watch: Watch) -> Option<Arc<World>> {
-        let rules = self.world.rules().after(self.history.board());
-        let control = Control {
-            stop: watch.stop,
-            progress: None,
-        };
-        let mut board = self.history.board().clone();
-        let filled = ecad_fill::fill(rules, &control)?;
-        filled.put_into(&mut board, &filled.areas());
-        Some(Arc::new(World::new(Arc::new(filled.rules().after(&board)))))
+        filled(self.world.rules(), self.history.board(), watch)
     }
 
     /// Takes the last action back, and says which that was.

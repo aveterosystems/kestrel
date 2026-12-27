@@ -10,7 +10,7 @@ use crate::{
     Kind,
     kinds::{
         areas, circuit, fan_out, fields, moving, net_class, outline, place_names, placing, removal, round_corners,
-        route_nets, rows, teardrops, tidy, unroute, update,
+        route_nets, rows, spokes, teardrops, tidy, unroute, update,
     },
 };
 
@@ -42,6 +42,8 @@ pub enum Action {
     RemoveTeardrops {
         on: Option<Vec<Item>>,
     },
+    /// Gives pads in areas the thermal spokes they lack.
+    AddSpokes,
     /// Takes away what is spare of tracks and vias.
     Tidy(Tidying),
     /// Turns corners between tracks into arcs. With a radius, the arcs among them get it too.
@@ -124,6 +126,7 @@ impl Action {
             Self::Shield { .. } => &rows::SHIELD,
             Self::AddTeardrops { .. } => &teardrops::ADD,
             Self::RemoveTeardrops { .. } => &teardrops::REMOVE,
+            Self::AddSpokes => &spokes::KIND,
             Self::Tidy(_) => &tidy::KIND,
             Self::RoundCorners { .. } => &round_corners::KIND,
             Self::SetOutline(_) => &outline::KIND,
@@ -159,6 +162,7 @@ impl Action {
             Self::Shield { tracks, rows } => rows::shield(tracks, rows, run),
             Self::AddTeardrops { on, setup } => teardrops::add(on.as_deref(), setup, run),
             Self::RemoveTeardrops { on } => teardrops::remove(on.as_deref(), run),
+            Self::AddSpokes => spokes::run(run),
             Self::Tidy(what) => tidy::run(*what, run),
             Self::RoundCorners { tracks, radius } => round_corners::run(tracks, *radius, run),
             Self::SetOutline(outline) => outline::run(outline, run),
