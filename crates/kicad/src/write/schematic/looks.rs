@@ -24,13 +24,6 @@ pub(super) fn put(f: &mut Fragment, list: Node, name: &str, after: &[&str], text
     }
 }
 
-pub(super) fn paper(name: &str) -> String {
-    let mut words = name.split(' ');
-    let size = quote(words.next().filter(|w| !w.is_empty()).unwrap_or("A4"));
-    let rest: String = words.map(|w| format!(" {w}")).collect();
-    format!("(paper {size}{rest})")
-}
-
 fn colour([r, g, b, a]: [u8; 4]) -> String {
     // Read back, the opacity has to give the same step of 255.
     format!("(color {r} {g} {b} {})", number((a as f64 / 255.0 * 1e6).round() / 1e6))

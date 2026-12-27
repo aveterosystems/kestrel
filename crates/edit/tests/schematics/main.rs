@@ -22,6 +22,7 @@ mod sheet_files;
 mod small;
 mod taken_in;
 mod times;
+mod titles;
 mod wiring;
 
 #[path = "../../../kicad/tests/common/mod.rs"]

@@ -35,9 +35,9 @@ mod words;
 use std::path::{Component, Path, PathBuf};
 use std::sync::Arc;
 
-use ecad_model::{Schematic, Sheet, SymbolDef};
+use ecad_model::{Schematic, Sheet, SymbolDef, Title};
 
-use super::uuid::Uuids;
+use super::{page, uuid::Uuids};
 use crate::{Error, LoadedSchematic, SheetFile, Tree};
 pub use accepted::name_sheet_exclusions;
 use sheet::SheetWriter;
@@ -81,7 +81,11 @@ pub fn write_schematic(loaded: &LoadedSchematic, edited: &Schematic) -> Result<V
                 blank_tree = blank(sheet, top.tree.version())?;
                 blank_sheet = Sheet {
                     uuid: sheet.uuid.clone(),
-                    title: sheet.title.clone(),
+                    // The file has the size of the page already, and nothing else.
+                    title: Title {
+                        paper: sheet.title.paper.clone(),
+                        ..Title::default()
+                    },
                     ..Sheet::default()
                 };
                 (&blank_tree, &blank_sheet)
@@ -143,7 +147,7 @@ fn beside_top(loaded: &LoadedSchematic, file: &str) -> Result<PathBuf, Error> {
 
 /// The file of a sheet with nothing on it.
 fn blank(sheet: &Sheet, version: u32) -> Result<Tree, Error> {
-    let (uuid, paper) = (crate::quote(&sheet.uuid), looks::paper(&sheet.title.paper));
+    let (uuid, paper) = (crate::quote(&sheet.uuid), page::paper(&sheet.title.paper));
     let text = format!(
         "(kicad_sch\n\t(version {version})\n\t(generator \"ecad\")\n\t(uuid {uuid})\n\t{paper}\n\t(lib_symbols)\n)\n"
     );

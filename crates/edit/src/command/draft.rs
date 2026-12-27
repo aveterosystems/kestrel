@@ -6,10 +6,11 @@ use std::sync::Arc;
 
 use ecad_model::*;
 
-use super::{New, Outcome, dimension, group};
+use super::{Error, New, Outcome, dimension, group};
 use crate::change::{Change, split};
 use crate::item::Item;
 use crate::motion::*;
+use crate::page::{PageSetting, names_title};
 use crate::step::without;
 
 pub(super) struct Draft {
@@ -145,6 +146,20 @@ impl Draft {
         self.changed.insert(item);
     }
 
+    /// Changes the page. Texts that say something of it count as changed.
+    pub fn retitle(&mut self, to: &PageSetting) -> Result<(), Error> {
+        to.put_on_board(&mut self.board.title).map_err(Error::Unfit)?;
+        let texts = (0..).zip(&*self.board.texts);
+        let texts = texts.filter(|(_, t)| names_title(&t.text));
+        let parts = (0..).zip(&*self.board.footprints);
+        let parts = parts.filter(|(_, part)| texts_of(part).any(|t| names_title(&t.text)));
+        let items = texts
+            .map(|(n, _)| Item::Text(n))
+            .chain(parts.map(|(n, _)| Item::Footprint(n)));
+        self.changed.extend(items);
+        Ok(())
+    }
+
     /// A number for something new, which may be a copy.
     pub fn number(&mut self, copy_of: Source) -> u32 {
         let made = Arc::make_mut(&mut self.board.made);
@@ -241,7 +256,15 @@ fn new_uuid(board: &Board, src: Source) -> u128 {
     (0..).map(made).find(is_new).unwrap_or_default()
 }
 
+fn texts_of(part: &Footprint) -> impl Iterator<Item = &Text> {
+    part.properties
+        .iter()
+        .filter_map(|p| p.text.as_ref())
+        .chain(&part.texts)
+}
+
 fn differs(old: &Board, new: &Board, item: Item) -> bool {
+    let retitled = |text: &Text| old.title != new.title && names_title(&text.text);
     let relocked = |src: Source| src.is_some_and(|n| old.locked.contains(&n) != new.locked.contains(&n));
     let measures = |board: &Board, src: Source| board.dimensions.get(&src?).cloned();
     let is_other = |src: Source| relocked(src) || measures(old, src) != measures(new, src);
@@ -251,10 +274,12 @@ fn differs(old: &Board, new: &Board, item: Item) -> bool {
         Item::Zone(n) => old.zones[n as usize] != new.zones[n as usize],
         Item::Footprint(n) | Item::Property(n, _) => {
             let (old, new) = (&old.footprints[n as usize], &new.footprints[n as usize]);
-            let texts = || new.properties.iter().filter_map(|p| p.text.as_ref()).chain(&new.texts);
-            old != new || texts().any(|t| relocked(t.src))
+            old != new || texts_of(new).any(|t| relocked(t.src) || retitled(t))
         }
         Item::Shape(n) => old.shapes[n as usize] != new.shapes[n as usize] || is_other(item.src(new)),
-        Item::Text(n) => old.texts[n as usize] != new.texts[n as usize] || is_other(item.src(new)),
+        Item::Text(n) => {
+            let text = &new.texts[n as usize];
+            old.texts[n as usize] != *text || is_other(item.src(new)) || retitled(text)
+        }
     }
 }

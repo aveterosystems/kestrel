@@ -3,8 +3,8 @@
 use ecad_model::*;
 
 use super::super::fragment::Fragment;
-use super::super::place;
 use super::super::uuid::Uuids;
+use super::super::{page, place};
 use super::groups::forget;
 use super::thing::{Thing, Things};
 use super::words::Words;
@@ -66,10 +66,11 @@ impl SheetWriter<'_> {
 
     pub fn write(&self) -> Result<Tree, Error> {
         let (old, new) = (self.old, self.new);
-        if old.title != new.title || old.bus_aliases != new.bus_aliases || old.uuid != new.uuid {
+        if old.bus_aliases != new.bus_aliases || old.uuid != new.uuid {
             return Err(UNSAVED);
         }
         let mut tree = self.tree.clone();
+        page::change(self.tree, &mut tree, &old.title, &new.title)?;
         let (before, after) = (Things::on(old), Things::on(new));
         if after.has_unnumbered {
             return Err(UNSAVED);
