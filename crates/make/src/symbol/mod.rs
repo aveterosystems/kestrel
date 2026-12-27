@@ -19,11 +19,13 @@
 //! - `sides`: which pin goes to which side, in which order
 //! - `drawing`: where that puts them, and the body round them
 //! - `copy`: a changed copy of a symbol, with a pin more or other numbers
+//! - `room`: where that pin goes, so that its name can be read
 
 mod copy;
 mod drawing;
 mod kind;
 mod pin;
+mod room;
 mod sides;
 mod table;
 #[cfg(test)]

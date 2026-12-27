@@ -9,8 +9,8 @@ use serde::{Deserialize, Serialize};
 
 use super::{
     Made, drawing, finished, name,
-    pin::{Known, Pin, Side, by_unit, numbers, stack},
-    sides::Sides,
+    pin::{Known, Pin, by_unit, numbers, stack},
+    room::Room,
 };
 
 const STEP: Nm = 2_540_000;
@@ -129,59 +129,35 @@ fn add(symbol: &mut SymbolDef, unit: usize, pins: Vec<Known>) -> Result<(), Stri
     let shown: Vec<UnitDef> = shown.cloned().collect();
     let body = shown.iter().filter_map(drawing::body).reduce(Rect::union);
     let body = body.ok_or("The symbol has no body to add a pin to. Make a new one.")?;
-    let mut taken: Vec<Point> = shown.iter().flat_map(|drawn| &drawn.pins).map(|pin| pin.at).collect();
+    let mut all: Vec<PinDef> = shown.into_iter().flat_map(|drawn| drawn.pins).collect();
+    let offset = symbol.show_pin_names.then_some(symbol.pin_name_offset);
     let drawn = &mut symbol.units[unit];
     for known in pins {
         let is_supply = matches!(known.kind, PinKind::PowerIn | PinKind::PowerOut);
         let same = |pin: &&mut PinDef| is_supply && pin.visible && *pin.name == *known.name && pin.kind == known.kind;
         if let Some(pin) = drawn.pins.iter_mut().find(same) {
-            let mut all = numbers(&pin.number)?;
-            all.extend(known.numbers);
-            pin.number = stack(&all).into();
+            let mut joined = numbers(&pin.number)?;
+            joined.extend(known.numbers);
+            pin.number = stack(&joined).into();
             continue;
         }
         let length = drawn.pins.first().map_or(STEP, |pin| pin.length);
-        let side = known.side.unwrap_or_else(|| usual_side(&known));
-        let (at, angle) = free(side, body, length, &taken).ok_or_else(|| {
+        let pin = Room {
+            body,
+            all: &all,
+            offset,
+        }
+        .place(&known, length)
+        .ok_or_else(|| {
             format!(
                 "There's no room for pin {} on that side. Choose another, or make a new symbol.",
                 known.number()
             )
         })?;
-        taken.push(at);
-        drawn.pins.push(drawing::pin(&known, at, angle, length));
+        all.push(pin.clone());
+        drawn.pins.push(pin);
     }
     Ok(())
-}
-
-/// Where a new symbol would have it.
-fn usual_side(pin: &Known) -> Side {
-    let sides = Sides::new(vec![pin.clone()]);
-    match () {
-        () if !sides.top.is_empty() => Side::Top,
-        () if !sides.right.is_empty() => Side::Right,
-        () if !sides.left.is_empty() => Side::Left,
-        () => Side::Bottom,
-    }
-}
-
-/// The free place on a side that is nearest to its middle, a step or more from every other pin.
-fn free(side: Side, body: Rect, length: Nm, taken: &[Point]) -> Option<(Point, f64)> {
-    let (least, most) = match side {
-        Side::Top | Side::Bottom => (body.min.x, body.max.x),
-        Side::Left | Side::Right => (body.min.y, body.max.y),
-    };
-    let middle = (least + most) / 2 / STEP * STEP;
-    let steps = (0..=(most - least) / STEP).flat_map(|n| [middle + n * STEP, middle - n * STEP]);
-    let on_edge = steps.filter(|along| *along > least && *along < most);
-    let mut places = on_edge.map(|along| match side {
-        Side::Top => (Point::new(along, body.min.y - length), 270.),
-        Side::Bottom => (Point::new(along, body.max.y + length), 90.),
-        Side::Left => (Point::new(body.min.x - length, along), 0.),
-        Side::Right => (Point::new(body.max.x + length, along), 180.),
-    });
-    let near = |a: Point, b: Point| (a.x - b.x).abs() < STEP && (a.y - b.y).abs() < STEP;
-    places.find(|(at, _)| !taken.iter().any(|other| near(*at, *other)))
 }
 
 /// A pad can be on one pin only.
