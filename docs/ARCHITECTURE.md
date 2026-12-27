@@ -19,6 +19,7 @@ How the code is laid out, and where to find each part of the app. What is planne
 | `pdf` | PDF drawings of the schematic and of chosen layers of the board, drawn by `render` and `fab` as the screen and the Gerber files have them. |
 | `fill`, `edit`, `fab` | Filling copper areas, changes of boards and schematics with undo, and the files a maker needs with the list of parts to buy. |
 | `parts` | Every symbol and footprint of the libraries: an index kept between starts, the search, whether a part fits together, and parts out of the zips of part sites. |
+| `make` | Makes a footprint from the sizes of a package or from its land pattern: [MAKING_PARTS.md](MAKING_PARTS.md). |
 | `update` | Turns accepted differences between a board and its schematic into one step of `edit`. |
 | `route` | Laying tracks and vias by hand. It gives previews while the pointer moves, and one `edit` command at the end. |
 | `actions` | The one list of what can be done to a design in one go, for the window and the assistant alike. Each entry has a name, its choices, and what it gives back: commands for `edit`, and a sentence about them. |

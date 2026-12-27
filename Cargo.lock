@@ -1681,6 +1681,19 @@ dependencies = [
 ]
 
 [[package]]
+name = "ecad-make"
+version = "0.1.0-alpha.1"
+dependencies = [
+ "ecad-check",
+ "ecad-edit",
+ "ecad-kicad",
+ "ecad-model",
+ "ecad-parts",
+ "serde",
+ "serde_json",
+]
+
+[[package]]
 name = "ecad-model"
 version = "0.1.0-alpha.1"
 dependencies = [
