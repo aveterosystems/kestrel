@@ -7,6 +7,7 @@ use super::{Family, Form, Generic, axial, standard::standard, tails::Contacts, w
 pub(super) fn usual(generic: &Generic) -> f64 {
     let [length, width, _] = generic.mm();
     let (long, wide) = (length.max(width), length.min(width));
+    let upright = generic.form == Form::Upright;
     let through = generic.terminals.iter().any(|t| t.hole);
     match generic.family {
         Family::WireHeader
@@ -19,6 +20,42 @@ pub(super) fn usual(generic: &Generic) -> f64 {
         | Family::BoardToBoard
         | Family::SpringContacts
         | Family::FlexConnector => connector(generic),
+        // As CUI's SJ1 and SJ2 for 3.5 mm plugs, and slim jacks for 6.35 mm ones.
+        Family::AudioJack if generic.name.contains("6.35MM") => {
+            if upright {
+                22.0
+            } else {
+                wide * 0.8
+            }
+        }
+        Family::AudioJack if upright => 10.0,
+        Family::AudioJack => 5.5,
+        // KiCad's footprints of the same series that open upwards show how high their fronts are.
+        Family::Xlr if generic.name.contains("SPEAKON") => {
+            if upright {
+                22.0
+            } else {
+                31.0
+            }
+        }
+        Family::Xlr if upright => 22.0,
+        Family::Xlr => length * 0.95,
+        // CUI's and Kycon's for 5.5 mm plugs.
+        Family::PowerJack if wide < 8.5 => 5.3,
+        Family::PowerJack => 11.0,
+        Family::DinSocket => wide * 0.8,
+        Family::FibreJack => 10.0,
+        // The front of IEC 60603-7 with its shield.
+        Family::ModularJack if upright => 17.3,
+        Family::ModularJack if generic.name.contains("RJ45") => 13.4,
+        Family::ModularJack => 11.6,
+        Family::UsbSocket => usb(&generic.name, upright),
+        // SFF-8432, the cage of an SFP.
+        Family::Cage => 9.8,
+        Family::CardSocket if long > 40.0 => 5.0,
+        Family::CardSocket if long > 21.0 => 2.9,
+        Family::CardSocket => 1.7,
+        Family::Coaxial => coaxial(&generic.name, upright, long),
         // JEDEC's MS-001 and MS-018, MS-027, and Infineon's drawings of its DirectFETs.
         Family::Dip => 4.6,
         Family::JLeaded if generic.name.contains("PLCC") => 4.4,
@@ -91,6 +128,60 @@ pub(super) fn usual(generic: &Generic) -> f64 {
         Family::TerminalBlock if !through => 4.0,
         // Screw terminals with 5 mm pitch are 10 mm high most often.
         _ => 10.0,
+    }
+}
+
+/// How high USB sockets are, by the openings in the USB specifications: 5.1 mm for type A, 7.8 for type B, 3.1 for
+/// mini and 1.8 for micro, with their shells and the way to the board.
+fn usb(name: &str, upright: bool) -> f64 {
+    let is = |key: &str| name.contains(key);
+    match () {
+        () if is("STACKED") => 15.6,
+        () if is("MICRO") => {
+            if upright {
+                5.0
+            } else {
+                2.7
+            }
+        }
+        () if is("MINI") => {
+            if upright {
+                8.0
+            } else {
+                3.9
+            }
+        }
+        () if is("USB_B") && upright => 16.0,
+        () if is("USB_B") => 11.0,
+        () if upright => 14.0,
+        () => 7.0,
+    }
+}
+
+/// How high coaxial connectors are: upright ones by the length of their barrel, others by their base.
+fn coaxial(name: &str, upright: bool, long: f64) -> f64 {
+    let is = |key: &str| name.contains(key);
+    match () {
+        () if is("U.FL") => 1.25,
+        () if is("COAXIALSWITCH") => 1.4,
+        () if is("MMCX") => {
+            if upright {
+                3.5
+            } else {
+                3.8
+            }
+        }
+        () if is("SMB") => 8.0,
+        () if is("BNC") => {
+            if upright {
+                20.0
+            } else {
+                14.5
+            }
+        }
+        () if is("SMA") && upright => 9.5,
+        () if is("SMA") => 6.35,
+        () => long.min(12.0),
     }
 }
 

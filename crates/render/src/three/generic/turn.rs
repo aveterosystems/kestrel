@@ -12,6 +12,11 @@ impl Turn {
         Self(u8::from(turned))
     }
 
+    /// Brings the front of the package, its negative y, to the side of the footprint that lies this way.
+    pub fn facing(side: [i8; 2]) -> Self {
+        Self((0..4).find(|t| Self(*t).out([0, -1]) == side).unwrap_or(0))
+    }
+
     /// From the package to the footprint.
     pub fn out<T: Neg<Output = T>>(self, [x, y]: [T; 2]) -> [T; 2] {
         match self.0 % 4 {
@@ -35,4 +40,5 @@ fn back_undoes_out() {
         assert_eq!(turn.back(turn.out([1.0, 2.0])), [1.0, 2.0]);
     }
     assert_eq!(Turn(1).out([1.0, 0.0]), [0.0, 1.0]);
+    assert_eq!(Turn::facing([1, 0]).out([0, -1]), [1, 0]);
 }

@@ -55,7 +55,7 @@ fn long(description: &str) -> Option<f64> {
 /// A height in a text: `D14mm_H7mm`, `L29.0-W12.7-H15.7`, `height 25mm`, or the third of three sizes whose first two
 /// are near the outline's, such as `22.61x23.11x14.19mm`.
 fn written(text: &str, size: [f64; 2]) -> Option<f64> {
-    let text = text.to_uppercase().replace(" X ", "X");
+    let text = text.to_uppercase().replace(" X ", "X").replace(" MM", "MM");
     let sensible = |h: &f64| (0.2..100.0).contains(h);
     let words = || text.split(['_', '-', ' ', ',', ';', '(', ')']);
     let sized = words().any(|w| {

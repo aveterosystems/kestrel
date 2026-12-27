@@ -27,6 +27,9 @@
 //! - `strips`: socket strips, card edge sockets and board-to-board connectors
 //! - `flex`: connectors for flat and flexible cables
 //! - `wires`: wires soldered to the board
+//! - `jacks`: jacks with a round opening, for audio, power and optical fibre
+//! - `shells`: modular jacks, USB, cages and card sockets
+//! - `coaxial`: coaxial and other connectors with a barrel
 //! - `tails`: how the contacts of connectors reach the board
 //! - `kinds`: which kinds begin with which maker's or series' name, and their colours
 //! - `fit`: whether the leads land on the pads and the model stays inside the courtyard
@@ -34,12 +37,14 @@
 mod axial;
 mod cans;
 mod cases;
+mod coaxial;
 mod connectors;
 mod family;
 mod fit;
 mod flex;
 mod fuses;
 mod heights;
+mod jacks;
 mod kinds;
 mod layout;
 mod leaded;
@@ -49,6 +54,7 @@ mod outlined;
 mod pads;
 mod series;
 mod series_connectors;
+mod shells;
 mod shroud;
 mod small;
 mod sockets;
@@ -259,6 +265,13 @@ impl Generic {
             Family::PowerLed => lights::power_led(self, &mut solid),
             Family::OpticalSensor => lights::optical(self, &mut solid),
             Family::LightPipe => lights::light_pipe(self, &mut solid),
+            Family::AudioJack | Family::Xlr | Family::PowerJack | Family::DinSocket | Family::FibreJack => {
+                jacks::jack(self, &mut solid)
+            }
+            Family::ModularJack | Family::UsbSocket | Family::Cage | Family::CardSocket => {
+                shells::shell(self, &mut solid)
+            }
+            Family::Coaxial => coaxial::coaxial(self, &mut solid),
             Family::DirectFet => small::metal_lid(self, &mut solid),
         }
         solid

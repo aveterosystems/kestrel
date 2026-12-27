@@ -62,6 +62,16 @@ pub enum Family {
     PowerLed,
     OpticalSensor,
     LightPipe,
+    AudioJack,
+    Xlr,
+    PowerJack,
+    DinSocket,
+    FibreJack,
+    ModularJack,
+    UsbSocket,
+    Cage,
+    CardSocket,
+    Coaxial,
 }
 
 impl Family {
@@ -127,26 +137,37 @@ impl Family {
             Self::PowerLed => "Power LED",
             Self::OpticalSensor => "Optical sensor",
             Self::LightPipe => "Light pipe",
+            Self::AudioJack => "Audio jack",
+            Self::Xlr => "XLR or speakON connector",
+            Self::PowerJack => "Barrel jack",
+            Self::DinSocket => "DIN socket",
+            Self::FibreJack => "Fibre optic connector",
+            Self::ModularJack => "Modular jack",
+            Self::UsbSocket => "USB socket",
+            Self::Cage => "Module cage",
+            Self::CardSocket => "Card socket",
+            Self::Coaxial => "Coaxial connector",
         }
     }
 
     /// Whether it has a front, away from the pads of its contacts: the side a connector's mate comes from, or a tab.
     pub(super) fn has_front(self) -> bool {
-        matches!(
-            self,
-            Self::WireHeader
-                | Self::LockHeader
-                | Self::CellHeader
-                | Self::BoxHeader
-                | Self::TabPackage
-                | Self::SmallTransistor
-                | Self::BarePins
-                | Self::SocketStrip
-                | Self::EdgeSocket
-                | Self::BoardToBoard
-                | Self::SpringContacts
-                | Self::FlexConnector
-        )
+        self.at_the_edge()
+            || matches!(
+                self,
+                Self::WireHeader
+                    | Self::LockHeader
+                    | Self::CellHeader
+                    | Self::BoxHeader
+                    | Self::TabPackage
+                    | Self::SmallTransistor
+                    | Self::BarePins
+                    | Self::SocketStrip
+                    | Self::EdgeSocket
+                    | Self::BoardToBoard
+                    | Self::SpringContacts
+                    | Self::FlexConnector
+            )
     }
 
     /// Whether its contacts stand closer along the part than from row to row.
@@ -170,6 +191,23 @@ impl Family {
                 | Self::Dip
                 | Self::IcSocket
                 | Self::JLeaded
+        )
+    }
+
+    /// Whether its front goes to the edge of the board, or over it.
+    pub(super) fn at_the_edge(self) -> bool {
+        matches!(
+            self,
+            Self::AudioJack
+                | Self::Xlr
+                | Self::PowerJack
+                | Self::DinSocket
+                | Self::FibreJack
+                | Self::ModularJack
+                | Self::UsbSocket
+                | Self::Cage
+                | Self::CardSocket
+                | Self::Coaxial
         )
     }
 }

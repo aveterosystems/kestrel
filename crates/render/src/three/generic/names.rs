@@ -65,7 +65,8 @@ fn family(up: &str) -> Option<Named> {
     let tokens: Vec<&str> = up.split(['_', '-']).collect();
     let (family, kind, leads) = match head {
         "SOD" => (Family::SodDiode, format!("SOD-{}", parts.get(1)?), Some(2)),
-        "SMA" | "SMB" | "SMC" => (Family::MouldedDiode, head.to_owned(), Some(2)),
+        // `SMA_Amphenol` is a coaxial connector, `SMA_L4.3-W2.6` and `SMA_Handsoldering` are diodes.
+        "SMA" | "SMB" | "SMC" if !coaxial(up) => (Family::MouldedDiode, head.to_owned(), Some(2)),
         // What `ecad_make` calls parts whose sizes are all that is known.
         "MOULDED" => (Family::MouldedDiode, "SMA".into(), Some(2)),
         "CHIP" => (Family::ChipResistor, "CHIP".into(), Some(2)),
@@ -108,6 +109,18 @@ fn family(up: &str) -> Option<Named> {
         leads,
         ..Default::default()
     })
+}
+
+/// Whether a name that starts with `SMA` goes on with its maker, or says how the connector sits.
+fn coaxial(up: &str) -> bool {
+    let after = up
+        .get(4..)
+        .filter(|_| up.starts_with("SMA_") || up.starts_with("SMB_"))
+        .unwrap_or("");
+    let letters = after
+        .get(..2)
+        .is_some_and(|s| s.bytes().all(|b| b.is_ascii_alphabetic()));
+    letters && !after.starts_with("HANDSOLDER")
 }
 
 /// Chip parts, named after their size code: `R0603`, `R_0603_1608Metric`, `LED0603-RD_RED`, `F1206`.

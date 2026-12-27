@@ -74,14 +74,57 @@ pub(super) fn outline(footprint: &Footprint, layers: &[Layer], whole: bool) -> O
     Some(Outline { min, max, round })
 }
 
+/// The side of a body that goes over the edge of the board, as a model sees it, by the silkscreen: that stops at the
+/// edge, while the body goes on.
+pub(super) fn overhang(footprint: &Footprint, layers: &[Layer], body: &Outline) -> Option<[i8; 2]> {
+    let silk = drawn(footprint, layers, LayerKind::Silk);
+    let [min, max] = silk.map(|s| reach(footprint, s)).reduce(union)?;
+    let mut sides = [
+        (min[0] - body.min[0], [-1, 0]),
+        (body.max[0] - max[0], [1, 0]),
+        (min[1] - body.min[1], [0, -1]),
+        (body.max[1] - max[1], [0, 1]),
+    ];
+    sides.sort_by(|a, b| b.0.total_cmp(&a.0));
+    (sides[0].0 > sides[1].0.max(0.0) + 0.6).then_some(sides[0].1)
+}
+
 /// The shapes a footprint has on layers of one kind.
 fn drawn<'a>(footprint: &'a Footprint, layers: &'a [Layer], kind: LayerKind) -> impl Iterator<Item = &'a Shape> {
     let on = move |layer: usize| layers.get(layer).is_some_and(|l| l.kind == kind);
     footprint.shapes.iter().filter(move |s| on(s.layer.0 as usize))
 }
 
+/// The side of a body with a round nose, as a model sees it: the drawing is narrower there than across from it.
+pub(super) fn nose(footprint: &Footprint, layers: &[Layer], body: &Outline) -> Option<[i8; 2]> {
+    let points: Vec<[f64; 2]> = drawn(footprint, layers, LayerKind::Fab)
+        .flat_map(|s| points(footprint, s))
+        .collect();
+    let wide = |[x, y]: [i8; 2]| {
+        let (axis, up) = if x == 0 { (1, y > 0) } else { (0, x > 0) };
+        let edge = if up { body.max[axis] } else { body.min[axis] };
+        let along = points
+            .iter()
+            .filter(|p| (p[axis] - edge).abs() < 0.12)
+            .map(|p| p[1 - axis]);
+        let from = along.clone().fold(f64::MAX, f64::min);
+        (along.fold(f64::MIN, f64::max) - from).max(0.0) / (body.max[1 - axis] - body.min[1 - axis])
+    };
+    let sides = [[-1, 0], [1, 0], [0, -1], [0, 1]];
+    let ends = sides
+        .into_iter()
+        .filter(|s| wide(*s) < 0.9 && wide(s.map(|v: i8| -v)) > 0.97);
+    ends.min_by(|a, b| wide(*a).total_cmp(&wide(*b)))
+}
+
 /// The box around the middle of a shape's line, `[min, max]`, as a model sees it.
 fn reach(footprint: &Footprint, shape: &Shape) -> [[f64; 2]; 2] {
+    let boxes = points(footprint, shape).into_iter().map(|p| [p; 2]);
+    boxes.reduce(union).unwrap_or_default()
+}
+
+/// The corners of a shape as a model sees them, close enough together where it is round.
+fn points(footprint: &Footprint, shape: &Shape) -> Vec<[f64; 2]> {
     let mut points = vec![];
     if let ShapeKind::Circle { centre, radius } = shape.kind {
         let r = Point { x: radius, y: radius };
@@ -91,8 +134,7 @@ fn reach(footprint: &Footprint, shape: &Shape) -> [[f64; 2]; 2] {
     } else {
         shape.clone().kind.each_point(|p| points.push(*p));
     }
-    let boxes = points.into_iter().map(|p| [seen(footprint, p); 2]);
-    boxes.reduce(union).unwrap_or_default()
+    points.into_iter().map(|p| seen(footprint, p)).collect()
 }
 
 fn union(a: [[f64; 2]; 2], b: [[f64; 2]; 2]) -> [[f64; 2]; 2] {

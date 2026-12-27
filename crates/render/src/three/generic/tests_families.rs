@@ -106,3 +106,83 @@ fn a_led_has_its_well_and_a_power_led_its_dome() {
         2.03,
     );
 }
+
+#[test]
+fn jacks_and_sockets_open_away_from_their_pins() {
+    // A row of pins at the top as drawn, so the front is below: the metal or plastic reaches down to the outline's end.
+    let row: Vec<Land> = vec![
+        ("1", [-2.0, 0.0], [1.6, 1.6], true),
+        ("2", [2.0, 0.0], [1.6, 1.6], true),
+    ];
+    let cases = [
+        (
+            "Connector_Audio:Jack_3.5mm_X_Horizontal",
+            [-3.0, -1.0, 3.0, 13.0],
+            Family::AudioJack,
+            5.5,
+        ),
+        (
+            "Connector_Audio:Jack_XLR_Neutrik_NC3MAH_Horizontal",
+            [-13.0, -1.5, 13.0, 20.5],
+            Family::Xlr,
+            24.7,
+        ),
+        (
+            "Connector_BarrelJack:BarrelJack_X_Horizontal",
+            [-4.5, -1.0, 4.5, 13.0],
+            Family::PowerJack,
+            11.0,
+        ),
+        (
+            "Connector_RJ:RJ45_X_Horizontal",
+            [-8.0, -4.0, 8.0, 17.0],
+            Family::ModularJack,
+            13.4,
+        ),
+        (
+            "Connector_USB:USB_A_X_Horizontal",
+            [-7.2, -1.0, 7.2, 13.0],
+            Family::UsbSocket,
+            7.0,
+        ),
+        (
+            "Connector_Card:microSD_HC_X",
+            [-7.0, -1.0, 7.0, 14.0],
+            Family::CardSocket,
+            1.7,
+        ),
+        (
+            "Connector_Coaxial:BNC_X_Horizontal",
+            [-7.0, -3.0, 7.0, 22.0],
+            Family::Coaxial,
+            14.5,
+        ),
+    ];
+    for (name, body, family, height) in cases {
+        let jack = stands(name, body, &row, family, height);
+        let solid = jack.solid();
+        // Its opening is where the triangles across the front leave most of it free.
+        let covered = |y: f64| {
+            let across = solid
+                .triangles()
+                .map(|(_, t)| t)
+                .filter(move |t| t.iter().all(|p| (f64::from(p[1]) - y).abs() < 0.02));
+            let area = across.map(|[a, b, c]| {
+                let side = |p: [f32; 3]| [p[0] - a[0], p[2] - a[2]].map(f64::from);
+                let ([ax, az], [bx, bz]) = (side(b), side(c));
+                (ax * bz - az * bx).abs() / 2.0
+            });
+            area.sum::<f64>()
+        };
+        let half = to_mm(jack.sizes.width) / 2.0;
+        assert!(
+            covered(-half) < covered(half) * 0.95,
+            "{name}: {} {}",
+            covered(-half),
+            covered(half)
+        );
+        // And it lies below as the footprint is drawn, where y points up in a model.
+        let front = jack.turn.out([0.0, -1.0]);
+        assert_eq!(front, [0.0, -1.0], "{name}");
+    }
+}

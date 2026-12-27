@@ -10,7 +10,7 @@ use super::{
     kinds::KINDS,
     layout::{Shown, place, terminal},
     names::{read, stem},
-    pads::{Outline, Pad, holes, outline, pads},
+    pads::{Outline, Pad, holes, nose, outline, overhang, pads},
     solid::colour,
     turn::Turn,
 };
@@ -42,13 +42,19 @@ pub(super) fn lay_out(footprint: &Footprint, layers: &[Layer], names: &[&str]) -
         // These have no other form, whatever a name calls it.
         Family::SocketStrip | Family::BoardToBoard | Family::SpringContacts => true,
         Family::EdgeSocket if name.contains("-DV") => true,
-        _ => name.contains("VERTICAL"),
+        _ => name.contains("VERTICAL") || name.contains("STRAIGHT"),
     };
+    let over = match family {
+        Family::AudioJack => nose(footprint, layers, &body),
+        _ => None,
+    };
+    let over = over.or_else(|| overhang(footprint, layers, &body));
     let turn = match family {
         // KiCad draws terminal blocks with the wires coming from below, so those are never turned.
         Family::TerminalBlock | Family::SolderWire => Turn(0),
         // One that stands has its back at the top as drawn, and its leads can be too near its middle to tell.
         Family::TabPackage if upright && size[0] > size[1] => Turn(2),
+        _ if family.at_the_edge() && !upright && over.is_some() => Turn::facing(over.unwrap_or([0, -1])),
         _ if family.has_front() => way(family, &pads, centre, size, upright),
         _ if family.leads_across() => Turn::quarter(place(family, &pads).0),
         _ => Turn::quarter(size[1] > size[0] + 0.01),
@@ -80,7 +86,7 @@ pub(super) fn lay_out(footprint: &Footprint, layers: &[Layer], names: &[&str]) -
         turn,
         centre,
         light: None,
-        form: match (body.round, upright) {
+        form: match (body.round && !family.has_front(), upright) {
             (true, _) => Form::Round,
             (_, true) => Form::Upright,
             _ => Form::Flat,
