@@ -36,8 +36,8 @@ impl Workspace {
         self.schematic_edited(&change, cx);
     }
 
-    /// The same for one press of an arrow key. Several, one soon after the other, are one step.
-    pub(super) fn draft_by_key(&mut self, command: &Command, cx: &mut Context<Self>) {
+    /// The same for one press of an arrow key, or a slider on its way. Several, one soon after the other, are one step.
+    pub(crate) fn draft_by_key(&mut self, command: &Command, cx: &mut Context<Self>) {
         if self.refuses_to_edit(cx) {
             return;
         }

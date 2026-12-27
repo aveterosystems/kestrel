@@ -3,10 +3,12 @@
 use std::sync::Arc;
 
 use ecad_edit::{Command, NetEdit};
+use ecad_model::SchFill;
 use gpui::{Context, Div, ElementId, ParentElement, SharedString, Stateful, Styled, div, prelude::*, px};
 
 use super::NEEDS_BOARD;
 use crate::{
+    sheet_shapes::{Look, opaque},
     widgets::{colour_button, colour_sliders, small_button},
     workspace::Workspace,
 };
@@ -19,6 +21,10 @@ pub(crate) enum Coloured {
     /// A class by its number, for its copper or for its wires.
     ClassOnBoard(u32),
     ClassOnSheets(u32),
+    /// The lines of the shapes on a sheet that are selected, or of the next one.
+    SheetLine,
+    /// The inside of those.
+    SheetFill,
 }
 
 /// Colours to begin with. They stand out from each other on a dark ground and on a light one.
@@ -47,6 +53,7 @@ impl Workspace {
             }
             Coloured::ClassOnBoard(id) => class(*id)?.board_colour,
             Coloured::ClassOnSheets(id) => class(*id)?.sheet_colour,
+            Coloured::SheetLine | Coloured::SheetFill => self.look_colour(*what == Coloured::SheetFill),
         }
     }
 
@@ -61,7 +68,8 @@ impl Workspace {
     ) -> Stateful<Div> {
         let open = self.colouring.as_ref() == Some(&what);
         colour_button(id, name, shown, open, &self.theme).on_click(cx.listener(move |this, _, _, cx| {
-            if !this.design.has_board {
+            let is_on_sheet = matches!(what, Coloured::SheetLine | Coloured::SheetFill);
+            if !this.design.has_board && !is_on_sheet {
                 return this.flash(NEEDS_BOARD, cx);
             }
             this.end_nudging();
@@ -124,6 +132,11 @@ impl Workspace {
             classes.iter().find(|class| class.id == id).cloned().map(Box::new)
         };
         let edit = match what {
+            Coloured::SheetLine => return self.give_look(Look::Colour(colour), true, cx),
+            Coloured::SheetFill => {
+                let fill = colour.map_or(SchFill::None, |colour| SchFill::Colour(opaque(colour)));
+                return self.give_look(Look::Fill(fill), true, cx);
+            }
             Coloured::Nets(nets) => NetEdit::Colour {
                 nets: nets.clone(),
                 colour,

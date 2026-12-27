@@ -72,6 +72,7 @@ impl KeySet {
                 ("power", "P"),
                 ("sheet", "S"),
                 ("nc", "Q"),
+                ("sheetshape", "I"),
                 ("move", "M"),
                 ("placeparts", "Ctrl+M"),
                 ("gather", "P"),

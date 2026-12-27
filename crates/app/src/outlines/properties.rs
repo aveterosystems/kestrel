@@ -9,6 +9,7 @@ use super::choices::NEXT;
 use crate::{
     editing::boxes::Figure,
     overlays::FoundKind,
+    sheet_shapes::SHEET_SHAPE,
     widgets::{
         opens, row_chooser,
         rows::{named, pairs, row},
@@ -33,7 +34,7 @@ impl Workspace {
         window: &mut Window,
         cx: &mut Context<Self>,
     ) -> Option<Vec<AnyElement>> {
-        if !self.draws_outline() || self.selection != Selection::Nothing {
+        if !self.draws_by_clicks() || self.selection != Selection::Nothing {
             return None;
         }
         let layer = self
@@ -49,6 +50,7 @@ impl Workspace {
             "rulearea" => ("New rule area", format!("On {layer}")),
             "keepout" => ("New keep-out", "On every copper layer".into()),
             "shape" => ("New drawing", format!("On {drawn_on}")),
+            SHEET_SHAPE => ("New drawing", "On this sheet".into()),
             "text" => ("New text", format!("On {drawn_on}")),
             "dim" => ("New dimension", format!("On {drawn_on}")),
             "hole" => ("New mounting hole", self.settings.outlines.hole_size()),
@@ -63,6 +65,7 @@ impl Workspace {
         match self.tool {
             "zone" => out.push(self.next_area_net(window, cx)),
             "shape" | "text" => out.push(self.next_layer(window, cx)),
+            SHEET_SHAPE => out.extend(self.looks_section(window, cx)),
             "dim" => {
                 out.push(self.next_layer(window, cx));
                 out.extend(self.next_dimension_sections(window, cx));
@@ -121,12 +124,12 @@ impl Workspace {
     /// The keys worth knowing for the tool in hand. What is made by a few clicks has no corners to turn or take back.
     pub(crate) fn outline_keys(&self) -> impl Iterator<Item = (&'static str, &'static str)> {
         let next = match self.tool {
-            "outline" | "shape" => "Next shape",
+            "outline" | "shape" | SHEET_SHAPE => "Next shape",
             "hole" => "Next size",
             "dim" => "Next type",
             _ => "Next corner style",
         };
-        let lines = self.tool == "shape" && self.draws_lines();
+        let lines = self.draws_shape() && self.draws_lines();
         let shown: &[usize] = match self.tool {
             "text" | "gridorigin" | "drillorigin" => &[],
             "hole" => &[1],

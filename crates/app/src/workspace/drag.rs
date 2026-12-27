@@ -160,6 +160,7 @@ impl Workspace {
             Some(Drag::Drawing { .. }) => {
                 // A corner that was on its way stays where it was.
                 self.outlines.end_drag();
+                self.sheet_shapes.end_drag();
             }
             _ => {}
         }

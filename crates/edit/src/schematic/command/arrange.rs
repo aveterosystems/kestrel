@@ -274,13 +274,15 @@ fn extent(work: &Work, item: Item) -> Option<Rect> {
         Item::Sheet(n) => work.children.get(n as usize).map(|c| sized(c.at, c.size))?,
         Item::SheetPin(n, k) => Rect::around([work.children.get(n as usize)?.pins.get(k as usize)?.at]),
         Item::Shape(n) => {
-            let mut around = Rect::EMPTY;
-            let mut kind = work.shapes.get(n as usize)?.kind.clone();
-            if let ShapeKind::Circle { centre, radius } = kind {
+            let shape = work.shapes.get(n as usize)?;
+            if let ShapeKind::Circle { centre, radius } = shape.kind {
                 let reach = Point::new(radius, radius);
                 return Some(Rect::around([centre - reach, centre + reach]));
             }
-            kind.each_point(|p| around.add(*p));
+            // Lines of one drawing go together.
+            let own = work.shapes.iter().filter(|other| other.src == shape.src);
+            let mut around = Rect::EMPTY;
+            own.for_each(|line| line.kind.clone().each_point(|p| around.add(*p)));
             around
         }
         Item::Text(n) => work

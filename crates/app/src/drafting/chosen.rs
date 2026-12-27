@@ -1,7 +1,9 @@
 //! The things on the sheets that commands work on, and what to call them.
 
-use ecad_edit::schematic::SheetItem;
-use ecad_model::{Point, Rect, Schematic, WireKind};
+use std::sync::Arc;
+
+use ecad_edit::schematic::{SheetItem, drawing_of};
+use ecad_model::{Point, Rect, Schematic, Sheet, WireKind};
 use ecad_nets::{Item, Page, whole_wire};
 use ecad_text::plain;
 
@@ -12,9 +14,12 @@ use crate::{
 
 impl Workspace {
     /// What is selected on the sheets, by its numbers there. For a part that was selected elsewhere that is its
-    /// symbols.
+    /// symbols, and for a drawing the first of its lines, as commands work on it as a whole.
     pub(crate) fn chosen_on_sheets(&self) -> Vec<SheetItem> {
-        self.things_of(&self.selection)
+        let mut chosen = self.things_of(&self.selection);
+        let sheets = &self.design.schematic.sheets;
+        chosen.retain(|thing| lines_with(sheets, *thing).first().is_none_or(|first| first == thing));
+        chosen
     }
 
     /// The same of any selection.
@@ -79,15 +84,27 @@ impl Workspace {
             .filter(|_| self.is_one_wire(&self.chosen_on_sheets()))
     }
 
-    /// These things as a selection, on the sheet on show if it is theirs.
-    pub(super) fn selection_of(&self, items: &[SheetItem]) -> Selection {
+    /// The first line of the drawing that is selected, if that is all that is.
+    pub(crate) fn selected_drawing(&self) -> Option<SheetItem> {
+        match self.chosen_on_sheets()[..] {
+            [one] if matches!(one.item, Item::Shape(_)) => Some(one),
+            _ => None,
+        }
+    }
+
+    /// These things as a selection, on the sheet on show if it is theirs. Drawings are selected with all their lines.
+    pub(crate) fn selection_of(&self, items: &[SheetItem]) -> Selection {
         let instances = &self.design.schematic.instances;
         let is_on = |at: usize, sheet: u32| instances.get(at).is_some_and(|i| i.sheet as u32 == sheet);
         let place = |item: &SheetItem| {
             let at = std::iter::once(self.sheet).chain(0..instances.len());
             Some((at.into_iter().find(|&at| is_on(at, item.sheet))? as u32, item.item))
         };
-        Selection::on_sheets(items.iter().filter_map(place).collect())
+        let whole = |item: &SheetItem| match lines_with(&self.design.schematic.sheets, *item) {
+            lines if lines.is_empty() => vec![*item],
+            lines => lines,
+        };
+        Selection::on_sheets(items.iter().flat_map(whole).filter_map(|item| place(&item)).collect())
     }
 
     /// Whether a symbol goes by a reference. After an edit another may be in its place until the rest has caught up.
@@ -162,6 +179,18 @@ pub(super) fn places(schematic: &Schematic, items: &[SheetItem], displaced: &[(S
     around
 }
 
+/// All lines of the drawing that something is part of. None for what is no drawing.
+fn lines_with(sheets: &[Arc<Sheet>], SheetItem { sheet, item }: SheetItem) -> Vec<SheetItem> {
+    let (Item::Shape(n), Some(on)) = (item, sheets.get(sheet as usize)) else {
+        return vec![];
+    };
+    let line = |n| SheetItem {
+        sheet,
+        item: Item::Shape(n),
+    };
+    drawing_of(on, n).into_iter().map(line).collect()
+}
+
 fn add_places(schematic: &Schematic, SheetItem { sheet, item }: SheetItem, add: &mut dyn FnMut(Point)) -> Option<()> {
     let sheet = schematic.sheets.get(sheet as usize)?;
     match item {
@@ -184,7 +213,13 @@ fn add_places(schematic: &Schematic, SheetItem { sheet, item }: SheetItem, add: 
             [child.at, far].into_iter().for_each(add);
         }
         Item::SheetPin(n, k) => add(sheet.children.get(n as usize)?.pins.get(k as usize)?.at),
-        Item::Shape(n) => sheet.shapes.get(n as usize)?.kind.clone().each_point(|p| add(*p)),
+        Item::Shape(n) => {
+            let lines = drawing_of(sheet, n);
+            let own = if lines.is_empty() { &[n][..] } else { &lines };
+            for &n in own {
+                sheet.shapes.get(n as usize)?.kind.clone().each_point(|p| add(*p));
+            }
+        }
         Item::Text(n) => add(sheet.texts.get(n as usize)?.at),
     }
     Some(())

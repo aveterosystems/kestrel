@@ -52,6 +52,7 @@ impl Workspace {
                 .chain(self.found_text_marks())
                 .chain(self.proposal_sheet_marks())
                 .chain(self.tool_marks(cx))
+                .chain(self.sheet_shape_marks(cx))
                 .collect(),
         }
     }

@@ -256,6 +256,7 @@ All paths are below `crates/app/src`.
 | Where a track can stand for a missing thermal spoke | `spokes/` in `crates/route`, and which pads lack one in `drc/checks/spokes.rs` in `crates/check` |
 | The note at the pointer and the panel while routing | `routing/readout.rs`, `routing/properties.rs` |
 | Placing test points | `routing/test_points.rs`; where they go is `test_point.rs` in `crates/route` |
+| Lines and shapes on a sheet: their look, and dragging their corners | `sheet_shapes/`, clicked with `outlines/`, with the geometry in `schematic/drawn.rs` in `crates/edit/src` |
 | Drawing copper areas, rule areas, keep-outs and the board outline; closing them | `outlines/clicks.rs`, with the geometry in `ecad_edit::outline` |
 | Dragging, adding and removing corners of what is selected | `outlines/grips.rs` |
 | Dimensions, leaders and centre marks | `dimensions/`; what they measure and are drawn with is `crates/dimension`, the command `command/dimension.rs` in `crates/edit` |

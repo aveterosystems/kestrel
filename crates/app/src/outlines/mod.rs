@@ -1,7 +1,8 @@
 //! Drawing on the board by clicks: copper areas, rule areas, keep-outs and the board's outline, lines and shapes on
-//! any layer, texts, dimensions and mounting holes, and changing the corners of what is there.
+//! any layer, texts, dimensions and mounting holes, and changing the corners of what is there. The lines and shapes of a
+//! sheet are clicked the same way.
 //!
-//! What each becomes is up to `ecad_edit`. This follows the pointer and the keys.
+//! What each becomes is up to `ecad_edit`, and to `sheet_shapes` on a sheet. This follows the pointer and the keys.
 //!
 //! - `clicks`: corners, closing, and the one step that puts an outline on the board
 //! - `placed`: lines and shapes, texts and holes, which the clicks make
@@ -29,7 +30,7 @@ pub(crate) use choices::{AREA_CORNERS, AreaCorners, NEXT, OutlineChoices};
 use grips::GripDrag;
 pub(crate) use marks::{gold, pieces};
 
-use crate::{drawings::DrawingId, workspace::Workspace};
+use crate::{drawings::DrawingId, sheet_shapes::SHEET_SHAPE, workspace::Workspace};
 
 /// The tools that draw on the board by clicks.
 const TOOLS: [&str; 10] = [
@@ -98,6 +99,16 @@ impl Workspace {
         TOOLS.contains(&self.tool) && self.can_edit() && self.drawing_in_pane(1) == DrawingId::Board
     }
 
+    /// The same for a sheet as well, whose lines and shapes are clicked like those of the board.
+    pub(crate) fn draws_by_clicks(&self) -> bool {
+        self.draws_outline() || self.draws_sheet_shape()
+    }
+
+    /// Whether the tool in hand draws lines and shapes, on the board or on a sheet.
+    pub(super) fn draws_shape(&self) -> bool {
+        matches!(self.tool, "shape" | SHEET_SHAPE)
+    }
+
     /// Why a tool that draws on the board cannot be taken. `None` for every other command.
     pub(crate) fn why_not_outline(&self, id: &str) -> Option<String> {
         if !TOOLS.contains(&id) {
@@ -116,6 +127,7 @@ impl Workspace {
         self.outlines.drawing = None;
         self.outlines.points.clear();
         self.outlines.grip = None;
+        self.sheet_shapes.end_drag();
         if was {
             cx.notify();
         }
@@ -124,47 +136,47 @@ impl Workspace {
 
     /// Whether the tool in hand makes what it makes from a fixed number of clicks, such as the two corners of a box.
     pub(crate) fn draws_box(&self) -> bool {
-        self.draws_outline() && self.settings.outlines.bend(self.tool).is_none()
+        self.draws_by_clicks() && self.settings.outlines.bend(self.tool).is_none()
     }
 
     /// What the tool row says while something is drawn, or before it is begun.
     pub(crate) fn outline_note(&self) -> Option<&'static str> {
-        if !self.draws_outline() {
+        if !self.draws_by_clicks() {
             return None;
         }
         let clicks = self.outlines.points.len();
         if self.draws_box() {
             return Some(self.click_note(clicks));
         }
-        let open = self.tool == "shape" && self.settings.outlines.shape.clicks().is_none() && self.draws_lines();
+        let open = self.draws_shape() && self.draws_lines();
         match (self.outlines.is_busy(), open) {
             (true, true) => Some("Click the next corner. Double-click or Enter to finish."),
             (true, false) => Some("Click the start to close it. Backspace undoes a corner."),
             (false, true) => Some("Click the first point."),
-            (false, false) if self.tool == "shape" => Some("Click the corners."),
+            (false, false) if self.draws_shape() => Some("Click the corners."),
             (false, false) => None,
         }
     }
 
     /// Whether the drawing tool makes lines that stay open.
     pub(super) fn draws_lines(&self) -> bool {
-        self.settings.outlines.shape == ecad_edit::outline::ShapeTool::Line
+        self.settings.outlines.shape_of(self.tool) == ecad_edit::outline::ShapeTool::Line
     }
 
     /// What to click next with a tool that makes what it makes from a fixed number of clicks.
     fn click_note(&self, clicks: usize) -> &'static str {
         use ecad_edit::outline::ShapeTool;
-        match (self.tool, self.settings.outlines.shape, clicks) {
+        match (self.tool, self.settings.outlines.shape_of(self.tool), clicks) {
             ("text", ..) => "Click to place the text.",
             ("dim", ..) => self.settings.outlines.dimension.kind.note(clicks),
             ("hole", ..) => "Click where it goes.",
             ("gridorigin", ..) => "Click where the grid starts.",
             ("drillorigin", ..) => "Click where drill files are measured from.",
-            ("shape", ShapeTool::Circle, 0) => "Click the centre of the circle.",
-            ("shape", ShapeTool::Circle, _) => "Click a point on the circle.",
-            ("shape", ShapeTool::Arc, 0) => "Click the start of the arc.",
-            ("shape", ShapeTool::Arc, 1) => "Click a point on the arc.",
-            ("shape", ShapeTool::Arc, _) => "Click the end of the arc.",
+            ("shape" | SHEET_SHAPE, ShapeTool::Circle, 0) => "Click the centre of the circle.",
+            ("shape" | SHEET_SHAPE, ShapeTool::Circle, _) => "Click a point on the circle.",
+            ("shape" | SHEET_SHAPE, ShapeTool::Arc, 0) => "Click the start of the arc.",
+            ("shape" | SHEET_SHAPE, ShapeTool::Arc, 1) => "Click a point on the arc.",
+            ("shape" | SHEET_SHAPE, ShapeTool::Arc, _) => "Click the end of the arc.",
             (_, _, 0) => "Click two opposite corners.",
             _ => "Click the opposite corner.",
         }

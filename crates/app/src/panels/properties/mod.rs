@@ -104,7 +104,8 @@ impl Workspace {
             },
             (Selection::Drawn(l), _) => {
                 let (parts, net) = (self.selected_parts(), self.selected_net());
-                match (self.selected_wire().map_or(&l[..], |_| &l[..1]), &parts[..], net) {
+                let is_one = self.selected_wire().is_some() || self.selected_drawing().is_some();
+                match (if is_one { &l[..1] } else { &l[..] }, &parts[..], net) {
                     ([(_, Drawn::Symbol(_))], [part], _) => self.part_properties(*part, window, cx),
                     ([(_, Drawn::Wire(_) | Drawn::Junction(_))], _, Some(net)) => {
                         self.net_with_partners(net, window, cx)

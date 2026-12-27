@@ -132,6 +132,11 @@ impl Workspace {
                 self.pointer.position = at;
                 return self.drag_grip_to(place, cx);
             }
+            if let Some(place) = place.filter(|_| drawing == DrawingId::Sheet && self.sheet_shapes.is_dragging()) {
+                self.pointer.spot = Some((drawing, place));
+                self.pointer.position = at;
+                return self.drag_sheet_grip_to(place, cx);
+            }
             if began && self.tool == "select" && self.picked_up(drawing, from, modifiers, cx) {
                 // A thing that is locked cannot be dragged, and no box is meant by that either.
                 self.drag = self.drag.take().filter(|_| self.is_held());
@@ -203,6 +208,12 @@ impl Workspace {
             return match moved {
                 true => self.land_grip(cx),
                 false => self.outlines.end_drag(),
+            };
+        }
+        if self.sheet_shapes.is_dragging() {
+            return match moved {
+                true => self.land_sheet_grip(cx),
+                false => self.sheet_shapes.end_drag(),
             };
         }
         if drawing == DrawingId::Board && button == MouseButton::Left && self.lays_copper() {
@@ -297,6 +308,7 @@ impl Workspace {
         let found = match (drawing, at) {
             // A corner of the selected outline keeps it selected, so the menu can take that corner away.
             (DrawingId::Board, Some(at)) if self.is_on_grip(at, cx) => Selection::Nothing,
+            (DrawingId::Sheet, Some(at)) if self.is_on_sheet_grip(at, cx) => Selection::Nothing,
             (DrawingId::Sheet, Some(at)) => self.sheet_meant(at, net, cx),
             _ => self.board_meant(self.board_thing_under(drawing, from, cx), net),
         };
@@ -372,7 +384,8 @@ impl Workspace {
             }) if *here == drawing
                 && !self.is_held()
                 && (!self.lays_copper() || self.picks_pads())
-                && !self.outlines.takes_drag() =>
+                && !self.outlines.takes_drag()
+                && !self.sheet_shapes.is_dragging() =>
             {
                 let area = Rect::around([
                     self.drawing_position(drawing, *from, cx)?,

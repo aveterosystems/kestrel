@@ -173,7 +173,7 @@ fn a_text_box_and_its_outline_have_one_size() {
         centre: at(0, 0),
         radius: STEP,
     };
-    assert!(h.apply(&set(&[Item::Text(0)], Setting::Shape(circle))).is_err());
+    assert!(h.apply(&set(&[Item::Text(0)], Setting::Shape(vec![circle]))).is_err());
 
     // With a second text it is a table, whose cells cannot be changed yet.
     let mut table = Small::default();

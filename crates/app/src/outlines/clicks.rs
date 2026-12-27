@@ -2,11 +2,16 @@
 //! number of clicks is made in `placed`.
 
 use ecad_edit::outline::{Drawing, Leg, leg_shape};
-use ecad_edit::{Command, New};
+use ecad_edit::{Command, New, schematic::row};
 use ecad_model::{Keepout, LayerSet, NetId, Point, ShapeKind};
 use gpui::{Context, Window};
 
-use crate::workspace::{Selection, Workspace};
+use crate::{
+    drawings::schematic::GRID,
+    editing::places::snapped,
+    sheet_shapes::SHEET_SHAPE,
+    workspace::{Selection, Workspace},
+};
 
 /// How near the start a click closes the outline, in pixels.
 const CLOSE_BY: f64 = 8.;
@@ -43,11 +48,20 @@ impl Workspace {
         if self.sets_origin() {
             return self.origin_landing(at, cx);
         }
+        let is_on_sheet = self.draws_sheet_shape();
+        let reach = match is_on_sheet {
+            true => self.on_sheet(CLOSE_BY, cx),
+            false => self.pixels_on_board(CLOSE_BY, cx),
+        };
         let start = self.outlines.drawing.as_ref().map(Drawing::start);
-        if let Some(start) = start.filter(|s| s.distance(at) <= self.pixels_on_board(CLOSE_BY, cx)) {
+        if let Some(start) = start.filter(|s| s.distance(at) <= reach) {
             return start;
         }
-        self.on_grid(at)
+        if is_on_sheet {
+            snapped(at, GRID)
+        } else {
+            self.on_grid(at)
+        }
     }
 
     /// Closes the outline and puts it on the board, or says why it cannot be.
@@ -63,6 +77,7 @@ impl Workspace {
                 .shape
                 .shapes_of(&drawing)
                 .map(|kinds| self.drawings_of(kinds)),
+            SHEET_SHAPE => return self.close_on_sheet(&drawing, cx),
             _ => drawing.ring().map(|ring| self.area_of(ring)),
         };
         match made {
@@ -71,6 +86,27 @@ impl Workspace {
                 self.put_outline(new, cx);
             }
             Ok(None) => self.flash("This board has no Edge.Cuts layer.", cx),
+            Err(why) => self.flash(why, cx),
+        }
+    }
+
+    /// The same for lines or a polygon on a sheet, where the lines are one drawing.
+    fn close_on_sheet(&mut self, drawing: &Drawing, cx: &mut Context<Self>) {
+        let corners = match self.draws_lines() {
+            true if drawing.legs().is_empty() => Err("A line needs two points."),
+            true => Ok(std::iter::once(drawing.start())
+                .chain(drawing.legs().iter().map(Leg::end))
+                .collect()),
+            false => drawing.ring().map(|mut ring| {
+                ring.push(ring[0]);
+                ring
+            }),
+        };
+        match corners {
+            Ok(corners) => {
+                self.outlines.drawing = None;
+                self.put_on_sheet(row(corners), cx);
+            }
             Err(why) => self.flash(why, cx),
         }
     }

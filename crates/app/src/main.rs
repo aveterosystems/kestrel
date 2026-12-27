@@ -26,6 +26,7 @@
 //! - `bom`: the bill of materials: its columns and presets
 //! - `export`: the files for the board maker and the assembler
 //! - `commands`, `keys`: everything the user can ask for, and the shortcuts for it
+//! - `sheet_shapes`: lines and shapes drawn on a sheet, how they look, and their corners
 //! - `title_block`: the size of the page and what its title block says, of the board and of each sheet
 //! - `board_setup`: the layers of the board, and the rules its copper keeps to
 //!
@@ -90,6 +91,7 @@ mod refilling;
 mod releases;
 mod routing;
 mod settings;
+mod sheet_shapes;
 mod sheet_tools;
 mod shell;
 mod simulate;

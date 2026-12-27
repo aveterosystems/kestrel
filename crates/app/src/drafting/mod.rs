@@ -57,7 +57,7 @@ pub(crate) struct Drafting {
     /// The only place where the schematic changes. `Design::schematic` is a copy of it, which costs nothing.
     history: History,
     /// The last step made with an arrow key, when, and what was selected then. Another one soon after it joins it.
-    nudged: Option<(u64, Instant, Selection)>,
+    pub(crate) nudged: Option<(u64, Instant, Selection)>,
     /// Goes up with every change, back and forth alike.
     pub revision: u64,
     /// The revision that the nets and all that goes by them were worked out for.

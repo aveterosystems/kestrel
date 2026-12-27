@@ -11,6 +11,7 @@ use crate::{
     dimensions::{DimensionChoices, KINDS},
     overlays::{MenuLine, OverlayContent},
     routing::{after, name},
+    sheet_shapes::SHEET_SHAPE,
     widgets::{opens, tool_chooser},
     workspace::Workspace,
 };
@@ -26,7 +27,10 @@ pub(crate) struct OutlineChoices {
     /// What the drawing tool makes.
     #[serde(with = "SavedShape")]
     pub shape: ShapeTool,
-    /// Whether new circles, boxes and outlines are filled.
+    /// What the drawing tool of a sheet makes.
+    #[serde(with = "SavedShape")]
+    pub sheet_shape: ShapeTool,
+    /// Whether new circles, boxes and outlines on the board are filled.
     pub filled: bool,
     /// Of a new mounting hole.
     pub hole_drill: Nm,
@@ -41,6 +45,7 @@ impl Default for OutlineChoices {
             areas: AreaCorners::default(),
             edge: EdgeShape::default(),
             shape: ShapeTool::default(),
+            sheet_shape: ShapeTool::default(),
             filled: false,
             // For M3, the most common screw.
             hole_drill: MountingHole::COMMON[2].1,
@@ -126,6 +131,7 @@ enum Chooser {
     Corners,
     Edge,
     Shape,
+    SheetShape,
     HoleSize,
     HoleKind,
     Dimension,
@@ -142,6 +148,20 @@ impl AreaCorners {
 }
 
 impl OutlineChoices {
+    /// What a drawing tool makes, on the board or on a sheet.
+    pub(super) fn shape_of(&self, tool: &str) -> ShapeTool {
+        if tool == SHEET_SHAPE {
+            self.sheet_shape
+        } else {
+            self.shape
+        }
+    }
+
+    /// Whether what the tool of a sheet makes goes round something that can be filled.
+    pub(crate) fn makes_inside(&self) -> bool {
+        !matches!(self.sheet_shape, ShapeTool::Line | ShapeTool::Arc)
+    }
+
     /// How the next corner goes, or `None` for a tool that makes what it makes from a fixed number of clicks.
     pub(super) fn bend(&self, tool: &str) -> Option<Bend> {
         let areas = self.areas.bend();
@@ -153,7 +173,7 @@ impl OutlineChoices {
                 EdgeShape::Free => Some(Bend::Free),
                 EdgeShape::Arcs => Some(Bend::Arc),
             },
-            "shape" => self.shape.clicks().is_none().then_some(areas),
+            "shape" | SHEET_SHAPE => self.shape_of(tool).clicks().is_none().then_some(areas),
             "text" | "hole" | "dim" | "gridorigin" | "drillorigin" => None,
             _ => Some(areas),
         }
@@ -162,7 +182,7 @@ impl OutlineChoices {
     /// How many clicks make one with a tool that does not draw corner by corner.
     pub(super) fn clicks(&self, tool: &str) -> usize {
         match tool {
-            "shape" => self.shape.clicks().unwrap_or(2),
+            "shape" | SHEET_SHAPE => self.shape_of(tool).clicks().unwrap_or(2),
             "text" | "hole" | "gridorigin" | "drillorigin" => 1,
             "dim" => self.dimension.kind.clicks(),
             _ => 2,
@@ -174,6 +194,7 @@ impl OutlineChoices {
         match tool {
             "outline" => step(&EDGE_SHAPES, &mut self.edge),
             "shape" => step(&SHAPES, &mut self.shape),
+            SHEET_SHAPE => step(&SHAPES, &mut self.sheet_shape),
             "dim" => step(&KINDS, &mut self.dimension.kind),
             "hole" => {
                 let at = MountingHole::COMMON.iter().position(|(_, d)| *d == self.hole_drill);
@@ -204,6 +225,8 @@ impl OutlineChoices {
             "outline" => vec![Chooser::Edge],
             "shape" if self.shape.clicks().is_none() => vec![Chooser::Shape, Chooser::Corners],
             "shape" => vec![Chooser::Shape],
+            SHEET_SHAPE if self.sheet_shape.clicks().is_none() => vec![Chooser::SheetShape, Chooser::Corners],
+            SHEET_SHAPE => vec![Chooser::SheetShape],
             "hole" => vec![Chooser::HoleSize, Chooser::HoleKind],
             "text" | "gridorigin" | "drillorigin" => vec![],
             "dim" => vec![Chooser::Dimension],
@@ -216,7 +239,7 @@ impl Chooser {
     fn title(self) -> &'static str {
         match self {
             Self::Corners => "Corners",
-            Self::Edge | Self::Shape => "Shape",
+            Self::Edge | Self::Shape | Self::SheetShape => "Shape",
             Self::HoleSize => "Size",
             Self::HoleKind | Self::Dimension => "Type",
         }
@@ -227,6 +250,7 @@ impl Chooser {
             Self::Corners => name(&AREA_CORNERS, choices.areas).into(),
             Self::Edge => name(&EDGE_SHAPES, choices.edge).into(),
             Self::Shape => name(&SHAPES, choices.shape).into(),
+            Self::SheetShape => name(&SHAPES, choices.sheet_shape).into(),
             Self::HoleSize => choices.hole_size(),
             Self::HoleKind => name(&HOLE_KINDS, choices.hole_kind).into(),
             Self::Dimension => name(&KINDS, choices.dimension.kind).into(),
@@ -252,6 +276,7 @@ impl Chooser {
             Self::Corners => lines(&AREA_CORNERS, now.areas, |c, v| c.areas = v),
             Self::Edge => lines(&EDGE_SHAPES, now.edge, |c, v| c.edge = v),
             Self::Shape => lines(&SHAPES, now.shape, |c, v| c.shape = v),
+            Self::SheetShape => lines(&SHAPES, now.sheet_shape, |c, v| c.sheet_shape = v),
             Self::HoleSize => lines(&MountingHole::COMMON.map(|(n, d)| (d, n)), now.hole_drill, |c, v| {
                 c.hole_drill = v
             }),
@@ -262,9 +287,9 @@ impl Chooser {
 }
 
 impl Workspace {
-    /// The choices on the toolbar's row while a tool that draws on the board is in hand.
+    /// The choices on the toolbar's row while a tool that draws by clicks is in hand.
     pub(crate) fn outline_choices_in_short(&self, cx: &mut Context<Self>) -> Option<Div> {
-        if !self.draws_outline() {
+        if !self.draws_by_clicks() {
             return None;
         }
         let choices = self.settings.outlines;

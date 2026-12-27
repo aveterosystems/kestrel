@@ -44,6 +44,7 @@ impl Workspace {
             (selection, _, Some(net)) if selection.len() <= 1 || self.selected_wire().is_some() => {
                 self.design.net_marked(net)
             }
+            (Selection::Drawn(_), ..) => format!("{} selected", self.chosen_on_sheets().len()),
             (selection, ..) => format!("{} selected", selection.len()),
         }
     }
