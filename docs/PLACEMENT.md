@@ -46,6 +46,10 @@ What the circuit needs of its layout is under **Checks → Layout needs**: capac
 
 If a connector finds no room at the edge, the message after placing names it. Old tracks are the usual reason: they stay when a part is taken off, and only copper of the pad's own net may lie under a pad.
 
+- **A limit is the furthest a part may be.** Up to a centimetre it's also what placing aims at. A longer one says what no layout may pass, and the part is drawn closer than that.
+- **Some have no limit, as no source gives a figure.** They never count as not met. The answer says how many there are and which part is the furthest from its pin.
+- **An antenna is at the edge itself**, not the courtyard that keeps the room round it clear.
+
 ## High voltage
 
 Courtyards keep parts apart, but by less than a clearance of several millimetres between two nets. Where the rules ask for more than 0.5 mm between two nets, their pads keep that distance from each other as well. It goes by the nets, so a rule for one area or one layer of the board isn't seen.
