@@ -24,6 +24,7 @@ pub(super) fn gull_wing(generic: &Generic, solid: &mut Solid) {
         } else {
             length / 2.0 + (span - width) / 2.0
         };
+        let tip = tip.min(terminal.at[axis].abs() + terminal.half[axis]).max(edge);
         let out = terminal.at[axis].signum();
         let knee = edge + (tip - edge) * 0.35;
         let wide = lead_width(generic, terminal, axis);
@@ -35,6 +36,31 @@ pub(super) fn gull_wing(generic: &Generic, solid: &mut Solid) {
         part(knee, tip, [0.0, thick]);
     }
     generic.mark(solid, [width, length], height, mark_radius(generic));
+}
+
+/// A PLCC or SOJ: a body whose leads go down its sides and curl under it.
+pub(super) fn j_leads(generic: &Generic, solid: &mut Solid) {
+    let [length, width, height] = generic.mm();
+    let (stand, thick) = (0.6, 0.2);
+    // The drawing shows the leads too, which stand out by less than their width.
+    let size = [
+        width - 0.5,
+        length - if generic.name.contains("PLCC") { 0.5 } else { 0.0 },
+    ];
+    solid.moulded(colour::BODY, [0.0, 0.0], size, [stand, height], 0.2);
+    let exit = stand + (height - stand) * 0.45;
+    for terminal in generic.leads() {
+        let (axis, edge) = side(terminal, size);
+        let out = terminal.at[axis].signum();
+        let wide = lead_width(generic, terminal, axis);
+        let mut part = |from: f64, to: f64, z: [f64; 2]| {
+            lead(solid, terminal, axis, [out * from, out * to], wide, z);
+        };
+        part(edge - 0.05, edge + thick, [0.0, exit]);
+        let toe = terminal.at[axis].abs().min(edge) - 0.3;
+        part(toe, edge + thick, [0.0, thick]);
+    }
+    generic.mark(solid, size, height, mark_radius(generic));
 }
 
 /// A QFN or DFN: a thin body with tinned terminals at its edge, where its pads are.
@@ -65,6 +91,16 @@ pub(super) fn balls(generic: &Generic, solid: &mut Solid) {
     let radius = (pitch * 0.3).clamp(0.1, 0.4);
     for terminal in &generic.terminals {
         solid.ball(colour::TIN, [terminal.at[0], terminal.at[1], radius], radius, false);
+    }
+    if ["CSP", "WLP", "DSBGA"].iter().any(|n| generic.name.contains(n)) {
+        // The bare chip, with no substrate.
+        let size = [width, length];
+        solid.cuboid(
+            colour::GREY,
+            [-width / 2.0, -length / 2.0, radius * 1.6],
+            [width / 2.0, length / 2.0, height],
+        );
+        return generic.mark(solid, size, height, mark_radius(generic));
     }
     let base = radius * 1.6;
     let substrate = (height - base) * 0.3;

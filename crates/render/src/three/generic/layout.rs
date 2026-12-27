@@ -8,7 +8,7 @@ use ecad_model::{Footprint, PadKind, mm};
 
 use super::{
     Family, Fit, Form, Generic, Sizes, Source, Terminal,
-    names::{Named, read},
+    names::{Named, read, stem},
     pads::{Pad, pads},
     solid::colour,
     standard::{Standard, standard},
@@ -49,7 +49,11 @@ pub(super) fn lay_out(footprint: &Footprint, names: &[&str]) -> Option<Generic> 
         centre,
         light: merged.light.map(light),
         form: Form::Flat,
-        name: String::new(),
+        name: names
+            .iter()
+            .map(|n| stem(n).to_uppercase())
+            .collect::<Vec<_>>()
+            .join(" "),
         housing: colour::BODY,
     };
     generic.sizes = sizes(&generic, &merged, &standard);
@@ -100,7 +104,7 @@ fn source(read: &[(&str, Named)], named: Option<&str>, standard: &Standard) -> S
 
 /// Which way the package lies and where its middle is, from the pads. The package's x is where a part with two
 /// ends has them, or where the leads of a part with rows point.
-fn place(family: Family, pads: &[Pad]) -> (bool, [f64; 2]) {
+pub(super) fn place(family: Family, pads: &[Pad]) -> (bool, [f64; 2]) {
     let first = pads[0].at;
     let (min, max) = pads.iter().fold((first, first), |(min, max), p| {
         (
@@ -170,15 +174,22 @@ fn sizes(generic: &Generic, named: &Named, standard: &Standard) -> Sizes {
     let leads = named.grid.map(|[r, c]| r * c);
     let leads = named.leads.or(leads).or(standard.leads).unwrap_or(shown.count);
     let pitch = named.pitch.or(standard.pitch).or(shown.pitch);
-    let (length, width) = match (named.diameter, generic.family) {
+    let (mut length, mut width) = match (named.diameter, generic.family) {
         (Some(d), Family::Electrolytic | Family::ThroughHoleLed) => (d, d),
         _ => (
             named.length.or(standard.length).unwrap_or(shown.size[0]),
             named.width.or(standard.width).unwrap_or(shown.size[1]),
         ),
     };
+    // Some names give the side along the leads first, which the pads show.
+    let off = |a: f64, b: f64| (a - shown.size[0]).abs() + (b - shown.size[1]).abs();
+    if generic.family.leads_across() && off(width, length) + 0.5 < off(length, width) {
+        (length, width) = (width, length);
+    }
     let rows = matches!(generic.family, Family::Sot | Family::Soic | Family::Ssop | Family::Qfp);
-    let span = named.span.or(standard.span).or(rows.then_some(shown.span));
+    // The standard's span goes with the standard's width; a wider body has its own.
+    let usual = standard.span.filter(|s| *s > width + 0.3);
+    let span = named.span.or(usual).or(rows.then_some(shown.span));
     Sizes {
         leads,
         pitch: pitch.filter(|p| *p > 0.0).map(mm),
@@ -190,17 +201,17 @@ fn sizes(generic: &Generic, named: &Named, standard: &Standard) -> Sizes {
 }
 
 /// What the pads show of a package's sizes.
-struct Shown {
+pub(super) struct Shown {
     count: usize,
-    pitch: Option<f64>,
+    pub pitch: Option<f64>,
     /// Length and width of a body that would sit over them.
     size: [f64; 2],
     /// From the outer end of one row of pads to the other, short of their full length.
-    span: f64,
+    pub span: f64,
 }
 
 impl Shown {
-    fn new(generic: &Generic) -> Self {
+    pub fn new(generic: &Generic) -> Self {
         let terminals = &generic.terminals;
         let mut numbers: Vec<&str> = terminals.iter().map(|t| &*t.number).collect();
         numbers.sort_unstable();
@@ -221,7 +232,9 @@ impl Shown {
                 .fold(0.0, f64::max)
         };
         let middle = |axis: usize| terminals.iter().map(|t| t.at[axis].abs()).fold(0.0, f64::max);
-        let pad_long = terminals.iter().map(|t| t.half[0]).fold(0.0, f64::max);
+        // Of the outer pads, as the one under the middle can be larger.
+        let outer = terminals.iter().filter(|t| t.at[0].abs() > middle(0) - 0.6);
+        let pad_long = outer.map(|t| t.half[0]).fold(0.0, f64::max);
         let rows_long = 2.0 * middle(1) + pitch.unwrap_or(0.0);
         // shortcut: bodies are guessed from how far pads reach, by family; good to a few tenths of a millimetre
         let size = match generic.family {

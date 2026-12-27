@@ -52,6 +52,16 @@ pub enum Family {
     SpringContacts,
     FlexConnector,
     SolderWire,
+    Dip,
+    Sip,
+    IcSocket,
+    LeverSocket,
+    JLeaded,
+    DirectFet,
+    TopLed,
+    PowerLed,
+    OpticalSensor,
+    LightPipe,
 }
 
 impl Family {
@@ -107,6 +117,16 @@ impl Family {
             Self::SpringContacts => "Spring contacts",
             Self::FlexConnector => "FFC/FPC connector",
             Self::SolderWire => "Soldered wire",
+            Self::Dip => "DIP",
+            Self::Sip => "SIP",
+            Self::IcSocket => "IC socket",
+            Self::LeverSocket => "Zero insertion force socket",
+            Self::JLeaded => "PLCC and SOJ",
+            Self::DirectFet => "DirectFET",
+            Self::TopLed => "LED",
+            Self::PowerLed => "Power LED",
+            Self::OpticalSensor => "Optical sensor",
+            Self::LightPipe => "Light pipe",
         }
     }
 
@@ -134,6 +154,22 @@ impl Family {
         matches!(
             self,
             Self::SocketStrip | Self::EdgeSocket | Self::BoardToBoard | Self::SpringContacts | Self::FlexConnector
+        )
+    }
+
+    /// Whether its x is across its rows of leads and its y along them.
+    pub(super) fn leads_across(self) -> bool {
+        matches!(
+            self,
+            Self::Sot
+                | Self::Soic
+                | Self::Ssop
+                | Self::Qfp
+                | Self::Qfn
+                | Self::Bga
+                | Self::Dip
+                | Self::IcSocket
+                | Self::JLeaded
         )
     }
 }

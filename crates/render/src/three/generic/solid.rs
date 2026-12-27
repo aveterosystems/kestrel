@@ -185,6 +185,42 @@ impl Solid {
         }
     }
 
+    /// A block of `size` around the middle with a round hole through it from below to above, `at` its middle.
+    pub fn bored(&mut self, colour: Colour, size: [f64; 2], at: [f64; 2], radius: f64, z: [f64; 2]) {
+        let inner = circle(at, radius);
+        // Each corner of the hole meets the point of the rim that lies the same way, and the nearest ones its corners.
+        let mut rim: Vec<[f64; 2]> = inner
+            .iter()
+            .map(|p| {
+                let way = [p[0] - at[0], p[1] - at[1]];
+                let far = |i: usize| {
+                    let edge = way[i].signum() * size[i] / 2.0 - at[i];
+                    if way[i].abs() < 1e-9 { f64::MAX } else { edge / way[i] }
+                };
+                let far = far(0).min(far(1));
+                [at[0] + way[0] * far, at[1] + way[1] * far]
+            })
+            .collect();
+        for corner in rectangle([0.0, 0.0], size) {
+            let away = |p: &[f64; 2]| (p[0] - corner[0]).hypot(p[1] - corner[1]);
+            if let Some(nearest) = rim.iter_mut().min_by(|a, b| away(a).total_cmp(&away(b))) {
+                *nearest = corner;
+            }
+        }
+        let rings = [
+            (z[0], rim.clone(), false),
+            (z[1], rim.clone(), false),
+            (z[1], inner.clone(), true),
+            (z[0], inner, false),
+            (z[0], rim, false),
+        ];
+        let piece = self.piece(colour);
+        for pair in rings.windows(2) {
+            let (low, high) = ((pair[0].0, pair[0].1.clone()), (pair[1].0, pair[1].1.clone()));
+            band(piece, &low, &high, pair[0].2);
+        }
+    }
+
     /// A ball, or the top half of one when `half`.
     pub fn ball(&mut self, colour: Colour, centre: [f64; 3], radius: f64, half: bool) {
         let bands = 8;
@@ -327,4 +363,20 @@ fn vertex(p: DVec3, normal: DVec3) -> Vertex {
         at: p.as_vec3().to_array(),
         normal: normal.as_vec3().to_array(),
     }
+}
+
+#[test]
+fn a_bored_block_is_open_through_its_hole_and_closed_around_it() {
+    let mut solid = Solid::default();
+    solid.bored(colour::BODY, [6.0, 4.0], [0.5, 0.0], 1.0, [0.0, 2.0]);
+    let volume: f64 = solid
+        .triangles()
+        .map(|(_, t)| {
+            let [a, b, c] = t.map(|p| glam::Vec3::from(p).as_dvec3());
+            a.dot(b.cross(c)) / 6.0
+        })
+        .sum();
+    // A circle of 24 sides is a little smaller than a round one.
+    let hole = 12.0 * (TAU / 24.0).sin();
+    assert!((volume - 2.0 * (24.0 - hole)).abs() < 1e-3, "{volume}");
 }

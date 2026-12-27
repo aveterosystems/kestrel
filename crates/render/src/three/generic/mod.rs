@@ -12,6 +12,8 @@
 //! - `solid`: boxes, cylinders and balls as coloured triangles
 //! - `small`: chip parts, inductors, diodes and crystals
 //! - `leaded`: SOT, SOIC, SSOP and QFP with gull-wing leads, QFN and DFN, and BGA
+//! - `lights`: LEDs for surface mounting, optical sensors and light pipes
+//! - `sockets`: DIP and SIP packages, and sockets for packages
 //! - `through_hole`: electrolytics, LEDs and tactile switches
 //! - `connectors`: pin headers, sockets and USB-C sockets
 //! - `cases`: relays, power modules, transformers in a case, and buzzers
@@ -41,6 +43,7 @@ mod heights;
 mod kinds;
 mod layout;
 mod leaded;
+mod lights;
 mod names;
 mod outlined;
 mod pads;
@@ -48,6 +51,7 @@ mod series;
 mod series_connectors;
 mod shroud;
 mod small;
+mod sockets;
 mod solid;
 mod standard;
 mod strips;
@@ -58,6 +62,8 @@ mod terminal_block;
 mod tests;
 #[cfg(test)]
 mod tests_connectors;
+#[cfg(test)]
+mod tests_families;
 #[cfg(test)]
 mod tests_libraries;
 #[cfg(test)]
@@ -244,6 +250,16 @@ impl Generic {
             Family::SpringContacts => strips::spring_contacts(self, &mut solid),
             Family::FlexConnector => flex::flex(self, &mut solid),
             Family::SolderWire => wires::wires(self, &mut solid),
+            Family::Dip => sockets::dual_in_line(self, &mut solid),
+            Family::Sip => sockets::single_in_line(self, &mut solid),
+            Family::IcSocket => sockets::socket(self, &mut solid),
+            Family::LeverSocket => sockets::lever_socket(self, &mut solid),
+            Family::JLeaded => leaded::j_leads(self, &mut solid),
+            Family::TopLed => lights::top_led(self, &mut solid),
+            Family::PowerLed => lights::power_led(self, &mut solid),
+            Family::OpticalSensor => lights::optical(self, &mut solid),
+            Family::LightPipe => lights::light_pipe(self, &mut solid),
+            Family::DirectFet => small::metal_lid(self, &mut solid),
         }
         solid
     }

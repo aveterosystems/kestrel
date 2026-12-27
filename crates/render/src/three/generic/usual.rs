@@ -1,6 +1,6 @@
 //! How high parts of a family usually are, for those whose name, description and series do not say it.
 
-use super::{Family, Form, Generic, axial, tails::Contacts, wires};
+use super::{Family, Form, Generic, axial, standard::standard, tails::Contacts, wires};
 
 /// What most parts of a family have, where nothing narrower is known. Each figure is one of the series'
 /// in `series`, or a standard's.
@@ -19,6 +19,28 @@ pub(super) fn usual(generic: &Generic) -> f64 {
         | Family::BoardToBoard
         | Family::SpringContacts
         | Family::FlexConnector => connector(generic),
+        // JEDEC's MS-001 and MS-018, MS-027, and Infineon's drawings of its DirectFETs.
+        Family::Dip => 4.6,
+        Family::JLeaded if generic.name.contains("PLCC") => 4.4,
+        Family::JLeaded => 3.5,
+        Family::DirectFet => 0.7,
+        // A PLCC-2 of 3.5 by 2.8 mm is 1.9 mm high, a 5 by 5 mm LED 1.6 mm, and chips with a clear top half their width.
+        Family::TopLed if wide < 1.9 => (wide * 0.7).max(0.35),
+        Family::TopLed => 1.7,
+        // Cree's XP is 3.45 mm wide and 2 mm high.
+        Family::PowerLed => wide * 0.58,
+        Family::OpticalSensor => (wide * 0.4).clamp(0.6, 4.0),
+        Family::LightPipe => wide.min(8.0),
+        // Such as TE's 8-pin DIP socket, and its sockets for PLCC.
+        Family::IcSocket if generic.name.contains("PLCC") => 7.6,
+        Family::IcSocket => 5.1,
+        Family::LeverSocket => 14.0,
+        Family::Sip => wide * 2.0 + 1.0,
+        // Chips in wafer level packages are 0.3 to 0.65 mm high with their balls.
+        Family::Bga if ["CSP", "WLP", "DSBGA"].iter().any(|n| generic.name.contains(n)) => 0.6,
+        f if f.leads_across() => standard(f, thin(&generic.name)).height,
+        Family::SodDiode => 1.0,
+        Family::MouldedDiode => wide.min(2.1),
         Family::SolderWire => wires::height(wires::diameter(generic), !generic.holes.is_empty()),
         // The cap of a TO-46 is low, that of a TO-99 for amplifiers half as high as it is wide, and others are higher.
         Family::MetalCan if generic.name.contains("TO-46") => 2.6,
@@ -70,6 +92,12 @@ pub(super) fn usual(generic: &Generic) -> f64 {
         // Screw terminals with 5 mm pitch are 10 mm high most often.
         _ => 10.0,
     }
+}
+
+/// The word of a chip's name that says how thin it is, such as `WQFN` in `Texas_RGV_WQFN-16`.
+fn thin(name: &str) -> &str {
+    let of = |w: &&str| ["QFN", "DFN", "SON", "QFP", "SOP"].iter().any(|end| w.ends_with(end));
+    name.split([' ', '_', '-']).find(of).unwrap_or("")
 }
 
 /// What connectors have that take a plug on wires, which goes by the way from one contact to the next.

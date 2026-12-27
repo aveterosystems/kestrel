@@ -8,7 +8,7 @@ use super::{
     Family, Fit, Form, Generic, Sizes, Source,
     heights::{Height, height},
     kinds::KINDS,
-    layout::terminal,
+    layout::{Shown, place, terminal},
     names::{read, stem},
     pads::{Outline, Pad, holes, outline, pads},
     solid::colour,
@@ -28,8 +28,9 @@ pub(super) fn lay_out(footprint: &Footprint, layers: &[Layer], names: &[&str]) -
         Some(body) => (body, None),
         None => named_body(names, &pads)?,
     };
+    let family = by_leads(family, &pads, &body, names);
     let size = [0, 1].map(|i| body.max[i] - body.min[i]);
-    if size[0].min(size[1]) < 0.5 {
+    if size[0].min(size[1]) < 0.15 {
         return None;
     }
     let stems: Vec<String> = names.iter().map(|n| stem(n).to_uppercase()).collect();
@@ -49,9 +50,14 @@ pub(super) fn lay_out(footprint: &Footprint, layers: &[Layer], names: &[&str]) -
         // One that stands has its back at the top as drawn, and its leads can be too near its middle to tell.
         Family::TabPackage if upright && size[0] > size[1] => Turn(2),
         _ if family.has_front() => way(family, &pads, centre, size, upright),
+        _ if family.leads_across() => Turn::quarter(place(family, &pads).0),
         _ => Turn::quarter(size[1] > size[0] + 0.01),
     };
-    let [length, width] = turn.back(size).map(f64::abs);
+    let mut sides = turn.back(size).map(f64::abs);
+    if family.leads_across() {
+        sides.reverse();
+    }
+    let [length, width] = sides;
     let mut numbers: Vec<&str> = pads.iter().map(|p| &*p.number).collect();
     numbers.sort_unstable();
     numbers.dedup();
@@ -82,6 +88,11 @@ pub(super) fn lay_out(footprint: &Footprint, layers: &[Layer], names: &[&str]) -
         name,
         housing,
     };
+    if family.leads_across() || family == Family::SodDiode {
+        let shown = Shown::new(&generic);
+        generic.sizes.pitch = shown.pitch.map(mm);
+        generic.sizes.span = Some(mm(shown.span));
+    }
     let (high, from) = height(&generic, &stems, &description);
     generic.sizes.height = mm(high);
     generic.source = named.map_or(Source::Outline(from), Source::Name);
@@ -101,6 +112,19 @@ fn drop_vias(pads: &mut Vec<Pad>) {
         larger && o.number == p.number && (0..2).all(|i| (p.at[i] - o.at[i]).abs() < o.half[i])
     };
     pads.retain(|p| !p.hole || !all.iter().any(|o| inside(p, o)));
+}
+
+/// Which package it is of those a library holds side by side: one in a socket, one whose pads lie beyond its body,
+/// for leads, or one whose pads are under its edge.
+fn by_leads(family: Family, pads: &[Pad], body: &Outline, names: &[&str]) -> Family {
+    let says = |word: &str| names.iter().any(|n| stem(n).to_uppercase().contains(word));
+    let outside = |p: &&Pad| (0..2).any(|i| p.at[i] < body.min[i] - 0.06 || p.at[i] > body.max[i] + 0.06);
+    match family {
+        Family::Dip | Family::JLeaded if says("SOCKET") => Family::IcSocket,
+        Family::Soic | Family::Sot if pads.iter().filter(outside).count() * 2 < pads.len() => Family::Qfn,
+        Family::Bga if says("LFCSP") => Family::Qfn,
+        family => family,
+    }
 }
 
 /// How a connector lies. One that opens to the side has its front, negative y, away from the pads of its contacts, as
@@ -150,13 +174,14 @@ fn step(contacts: &[[f64; 2]], axis: usize) -> f64 {
     steps.fold(f64::MAX, f64::min)
 }
 
-/// The family and the colour of a kind that is known by its maker or series.
+/// The family and the colour of a kind that is known by its maker or series, or else by its library.
 fn kind(name: &str) -> Option<(Family, ecad_step::Colour)> {
+    let known = read(name).is_some_and(|n| n.family.is_some());
     let up = name.to_uppercase();
     let stem = stem(&up);
     let starts = |key: &str| {
         if key.contains(':') {
-            up.starts_with(key)
+            !known && up.starts_with(key)
         } else {
             stem.starts_with(key)
         }

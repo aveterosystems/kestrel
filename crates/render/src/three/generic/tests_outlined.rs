@@ -86,12 +86,8 @@ fn a_part_with_no_size_anywhere_stays_a_block() {
         &[("1", [1.0, 1.0])],
     );
     assert_eq!(generic(&part, &layers()), None);
-    // A socket says nothing of the relay in it, and an electronic fuse is a chip.
-    for name in [
-        "Relay_THT:Relay_Socket_DPDT_Finder_96.12",
-        "Fuse:Fuse_Bourns_TBU-CA",
-        "Sensor:Sensor_X",
-    ] {
+    // A socket says nothing of the relay in it.
+    for name in ["Relay_THT:Relay_Socket_DPDT_Finder_96.12", "Library:Anything_X"] {
         let corners = [0.0, 0.0, 8.0, 20.0];
         let part = drawn(name, "", &rectangle(corners), corners, &[("1", [1.0, 1.0])]);
         assert_eq!(generic(&part, &layers()), None, "{name}");

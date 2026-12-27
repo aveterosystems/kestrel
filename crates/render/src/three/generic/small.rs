@@ -94,6 +94,29 @@ pub(super) fn crystal(generic: &Generic, solid: &mut Solid) {
     terminals_beneath(generic, solid, [length, width], base + 0.01);
 }
 
+/// A chip under a metal can that is its drain, soldered at its ends, with its other pads beneath.
+pub(super) fn metal_lid(generic: &Generic, solid: &mut Solid) {
+    let [length, width, height] = generic.mm();
+    let (x, y) = (length / 2.0, width / 2.0);
+    let foot = length * 0.12;
+    solid.moulded(
+        colour::BAND,
+        [0.0, 0.0],
+        [length - 2.0 * foot, width],
+        [0.15, height],
+        0.15,
+    );
+    for side in [-1.0, 1.0] {
+        let (a, b) = (side * x, side * (x - foot * 1.5));
+        solid.cuboid(
+            colour::BAND,
+            [a.min(b), -y * 0.85, 0.05],
+            [a.max(b), y * 0.85, height * 0.6],
+        );
+    }
+    terminals_beneath(generic, solid, [length, width], 0.16);
+}
+
 /// Tinned terminals under a body, where its pads are, and no further out than its edge.
 fn terminals_beneath(generic: &Generic, solid: &mut Solid, size: [f64; 2], high: f64) {
     let half = [size[0] / 2.0 + 0.01, size[1] / 2.0 + 0.01];
