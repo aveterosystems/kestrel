@@ -102,7 +102,9 @@ impl Workspace {
             }
             let keeps = matches!(
                 o.what,
-                OverlayContent::Setup | OverlayContent::Making | OverlayContent::Popover(Popover::Dxf | Popover::Grid)
+                OverlayContent::Setup
+                    | OverlayContent::Making
+                    | OverlayContent::Popover(Popover::Dxf | Popover::Grid | Popover::LayoutNeed)
             );
             menu && o.closing.is_none() && keeps
         };

@@ -9,7 +9,7 @@ use crate::{names, words::listed};
 
 /// The sorts of [`Ask`], as the assistant names them.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub(crate) enum Sort {
+pub enum Sort {
     Near,
     Loop,
     Order,
@@ -20,6 +20,7 @@ pub(crate) enum Sort {
 }
 
 impl Sort {
+    /// All of them, by those names.
     pub const ALL: [(&str, Self); 7] = [
         ("near", Self::Near),
         ("loop", Self::Loop),
@@ -31,14 +32,9 @@ impl Sort {
     ];
 }
 
-/// A part, or one pin of it, close to a pin. An error says what can be asked for instead.
-pub fn near(board: &Board, what: &str, to: &str, limit: Option<Nm>) -> Result<Ask, String> {
-    ask(board, Sort::Near, &[what, to], limit)
-}
-
 /// What is asked of the parts or pins in `of`. `length` is the most there may be between two that are to be near, and
-/// the least between two that are to be apart.
-pub(crate) fn ask(board: &Board, sort: Sort, of: &[&str], length: Option<Nm>) -> Result<Ask, String> {
+/// the least between two that are to be apart. An error says what can be asked for instead.
+pub fn ask(board: &Board, sort: Sort, of: &[&str], length: Option<Nm>) -> Result<Ask, String> {
     if length.is_some() && !matches!(sort, Sort::Near | Sort::Apart) {
         return Err("Only near and apart take mm.".into());
     }
@@ -58,7 +54,7 @@ pub(crate) fn ask(board: &Board, sort: Sort, of: &[&str], length: Option<Nm>) ->
             closed(board, of)?;
             Ask::Loop { pads: pins(board, of)? }
         }
-        (Sort::Loop, _) => return Err("loop takes three pins or more, in the order of the current.".into()),
+        (Sort::Loop, _) => return Err("A loop takes three pins or more, in the order of the current.".into()),
         (Sort::Order, [_, _, ..]) => Ask::Order { pads: pins(board, of)? },
         (Sort::Together, [_, _, ..]) => Ask::Together {
             parts: different(of, parts()?)?,

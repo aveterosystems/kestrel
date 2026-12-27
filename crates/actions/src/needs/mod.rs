@@ -11,8 +11,8 @@ mod words;
 use ecad_model::{Board, Schematic};
 use ecad_needs::{Corrections, Judgement, Need, find, merge};
 
-pub use asks::near;
-pub(crate) use asks::{Sort, ask, key};
+pub(crate) use asks::key;
+pub use asks::{Sort, ask};
 pub(crate) use limits::possible;
 pub use words::{figure, heading, short, source, wanted, whole};
 
