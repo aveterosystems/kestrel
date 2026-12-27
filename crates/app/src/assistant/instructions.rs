@@ -100,7 +100,7 @@ pub(super) fn instructions() -> String {
          - Then set_loads, on every board with a supply: what feeds each net, what each part takes from it at its most, \
          and the watts it turns into heat. Take them from datasheets or the user, and else assume them and say why. Current \
          that only passes through counts as well: a connector feeds the net at its voltage, the relay takes 5 A from it and \
-         feeds the next net, whose connector takes the 5 A.\n\
+         feeds the next net, whose connector takes the 5 A. Add what the answer says is missing.\n\
          - Give nets with much current a net class with wide enough tracks before you route, by those loads.\n\
          - Ground areas come before routing: add_area for ground on the layer with the fewest parts, so that its pins need \
          only a via, or on In1.Cu if there is one, and there also for the supply on its plane. Then route_nets once for the \

@@ -14,7 +14,7 @@ mod supplies;
 use ecad_model::Board;
 use ecad_sim::{Loads, Setup};
 
-pub(crate) use gaps::gaps;
+pub use gaps::gaps;
 pub use subject::Subject;
 pub use supplies::Supplies;
 

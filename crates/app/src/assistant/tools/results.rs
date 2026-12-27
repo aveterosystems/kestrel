@@ -1,6 +1,6 @@
 //! The answers of the solver in words, each with how sure it is.
 
-use ecad_actions::loads::{assumed, loads_of};
+use ecad_actions::loads::{assumed, gaps, loads_of};
 use ecad_sim::{Heat, Power, Results, Setup};
 
 use super::{
@@ -142,9 +142,16 @@ fn parts(heat: &Heat) -> Vec<String> {
 }
 
 /// What the answer rests on.
-pub(super) fn notes(known: &Known, found: &Results, is_tried: bool) -> String {
+pub(super) fn notes(known: &Known, found: &Results, setup: &Setup, is_tried: bool) -> String {
     let mut out = String::new();
     let assumed = assumed(&loads_of(&known.design.board));
+    let gaps = gaps(&known.design.board, &known.design.schematic, setup);
+    if !gaps.is_empty() {
+        out += &format!(
+            "\nMissing loads, so the figures look better than they are:\n{}",
+            gaps.join("\n")
+        );
+    }
     if !assumed.is_empty() {
         out += &format!("\nAssumed loads: {}", listed(assumed, 12));
     }

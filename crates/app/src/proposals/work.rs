@@ -173,7 +173,7 @@ impl Workspace {
                 if let Some(loaded) = open.and_then(|open| open.loaded.as_mut()) {
                     loaded.came(found);
                 }
-                cx.notify();
+                this.show_what_is_new(cx.background_executor().now(), cx);
             });
         });
         self.proposals.open = Some(Proposal {

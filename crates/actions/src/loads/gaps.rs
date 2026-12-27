@@ -13,7 +13,7 @@ use crate::words::{listed, trimmed};
 const LITTLE: f64 = 0.01;
 
 /// One line for each thing that is missing.
-pub(crate) fn gaps(board: &Board, schematic: &Schematic, setup: &Setup) -> Vec<String> {
+pub fn gaps(board: &Board, schematic: &Schematic, setup: &Setup) -> Vec<String> {
     let circuit = Circuit::read(board, schematic);
     let mut out: Vec<String> = unloaded(&circuit, board, setup).into_iter().collect();
     out.extend(unfed(&circuit, board, setup));

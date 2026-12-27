@@ -65,7 +65,7 @@ pub(super) fn answer(known: &Known, given: &Value) -> Result<Answer, String> {
         true => results::heat(known, &found, &setup),
         false => results::drop(known, &found, &setup),
     };
-    answer.text += &results::notes(known, &found, is_tried);
+    answer.text += &results::notes(known, &found, &setup, is_tried);
     Ok(answer)
 }
 

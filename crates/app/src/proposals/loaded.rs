@@ -3,7 +3,7 @@
 
 use std::sync::{Arc, atomic::AtomicBool};
 
-use ecad_actions::loads::{assumed, loads_of};
+use ecad_actions::loads::{assumed, gaps, loads_of};
 use ecad_sim::Setup;
 use gpui::{Div, ParentElement, Styled, div, px};
 
@@ -22,6 +22,8 @@ const NAMED: usize = 4;
 pub(super) struct Loaded {
     /// The loads that nobody has said.
     assumed: Vec<String>,
+    /// What the loads leave out, without which the figures look better than they are.
+    gaps: Vec<String>,
     /// What the board may reach, in °C.
     limit: f64,
     figures: Figures,
@@ -41,6 +43,7 @@ pub(super) struct Loading {
     now: (Design, Setup),
     after: (Design, Setup),
     assumed: Vec<String>,
+    gaps: Vec<String>,
     limit: f64,
     pub(super) stop: Arc<AtomicBool>,
 }
@@ -58,6 +61,7 @@ impl Loading {
         let design = after.checks.design();
         Some(Self {
             assumed: assumed(&loads_of(&design.board)),
+            gaps: gaps(&design.board, &design.schematic, &after.setup),
             now: (now.checks.design().clone(), same),
             after: (design.clone(), after.setup.clone()),
             limit,
@@ -85,6 +89,7 @@ impl Loaded {
     pub(super) fn new(loading: Option<&Loading>) -> Self {
         Self {
             assumed: loading.map_or(vec![], |loading| loading.assumed.clone()),
+            gaps: loading.map_or(vec![], |loading| loading.gaps.clone()),
             limit: loading.map_or(0., |loading| loading.limit),
             figures: loading.map_or(Figures::Unset, |_| Figures::Working),
         }
@@ -142,6 +147,7 @@ impl Loaded {
                 }
             }
         }
+        out.extend(self.gaps.iter().cloned());
         out.extend((!self.assumed.is_empty()).then(|| {
             let named = self.assumed.iter().take(NAMED).cloned().collect::<Vec<_>>().join(", ");
             match self.assumed.len().saturating_sub(NAMED) {
@@ -291,6 +297,7 @@ mod tests {
             };
             Loaded {
                 assumed: vec![],
+                gaps: vec![],
                 limit: 85.,
                 figures: Figures::Known([Worst::default(), after]),
             }
