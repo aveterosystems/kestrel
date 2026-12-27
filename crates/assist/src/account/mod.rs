@@ -135,8 +135,6 @@ impl std::fmt::Display for Version {
 
 #[cfg(test)]
 pub(super) mod tests {
-    use std::time::Instant;
-
     use super::*;
 
     #[test]
@@ -181,7 +179,7 @@ pub(super) mod tests {
         assert_eq!(found, Standing::SignedIn(program));
         let (found, _) = stands("strange", new, "echo 'oh no'; exit 1");
         assert!(matches!(found, Standing::Unsure(..)), "{found:?}");
-        let begun = Instant::now();
+        let begun = std::time::Instant::now();
         let (found, _) = stands("slow", new, "sleep 30");
         assert!(
             matches!(&found, Standing::Unsure(_, why) if why.contains("in time")),
