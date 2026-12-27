@@ -3,11 +3,13 @@
 use std::sync::Arc;
 
 use ecad_actions::{Draft, Start, find};
+use ecad_nets::Nets;
 use ecad_route::Watch;
 use gpui::{Entity, TestAppContext, VisualTestContext};
-use serde_json::json;
+use serde_json::{Value, json};
 
 use crate::{
+    checks::Set,
     design::Design,
     example,
     proposals::{Offer, State, TRYING},
@@ -16,6 +18,14 @@ use crate::{
 
 /// Another value for R1, and with it VDD without tracks if the board is to change as well.
 fn propose(view: &Entity<Workspace>, value: &str, on_board: bool, cx: &mut VisualTestContext) {
+    let mut steps = vec![("set_fields", json!({ "parts": { "R1": { "Value": value } } }))];
+    if on_board {
+        steps.push(("unroute", json!({ "nets": "VDD" })));
+    }
+    propose_steps(view, &steps, cx);
+}
+
+fn propose_steps(view: &Entity<Workspace>, steps: &[(&str, Value)], cx: &mut VisualTestContext) {
     view.update(cx, |this, cx| {
         let start = Start {
             board: this.design.board.clone(),
@@ -24,14 +34,13 @@ fn propose(view: &Entity<Workspace>, value: &str, on_board: bool, cx: &mut Visua
             ..Start::default()
         };
         let mut draft = Draft::new(start).unwrap();
-        let mut take = |name, given| draft.take(find(name).unwrap(), &given, Watch::default()).unwrap();
-        take("set_fields", json!({ "parts": { "R1": { "Value": value } } }));
-        if on_board {
-            take("unroute", json!({ "nets": "VDD" }));
+        for (name, given) in steps {
+            draft.take(find(name).unwrap(), given, Watch::default()).unwrap();
         }
         let after = Arc::new(Design {
             board: draft.board().clone(),
             schematic: Arc::new(draft.schematic().clone()),
+            nets: Arc::new(Nets::build(draft.schematic())),
             ..Design::clone(&this.design)
         });
         let now = this.before();
@@ -117,4 +126,29 @@ fn what_is_done_to_both_is_undone_together(cx: &mut TestAppContext) {
     view.update(cx, |this, cx| this.reject_proposal(cx));
     cx.run_until_parked();
     assert_eq!(stand(&view, cx), after);
+}
+
+/// The nets of the sheets follow later than the board, and the board is compared with both.
+#[gpui::test]
+fn the_board_is_checked_against_the_nets_after_an_undo(cx: &mut TestAppContext) {
+    let (view, cx) = open(example::design(), cx);
+    let found = |cx: &mut VisualTestContext| {
+        view.read_with(cx, |this, _| {
+            let findings = this.checks.of(Set::Board).findings.as_ref().unwrap();
+            (findings.errors, findings.warnings)
+        })
+    };
+    view.update(cx, |this, cx| this.run_checks(Set::Board, cx));
+    cx.run_until_parked();
+    let before = found(cx);
+    let steps = [
+        ("remove_from_sheet", json!({ "parts": ["R1"] })),
+        ("unroute", json!({ "nets": "VDD" })),
+    ];
+    propose_steps(&view, &steps, cx);
+    view.update(cx, |this, cx| this.accept_proposal(cx));
+    cx.run_until_parked();
+    assert_ne!(found(cx), before);
+    run(&view, "undo", cx);
+    assert_eq!(found(cx), before);
 }

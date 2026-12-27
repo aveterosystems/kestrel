@@ -5,7 +5,8 @@ use std::sync::{Arc, Mutex};
 
 use ecad_check::drc::Progress;
 use ecad_kicad::FootprintFiles;
-use ecad_model::{Board, Schematic};
+use ecad_model::Board;
+use ecad_nets::Nets;
 use gpui::Context;
 
 use super::{Set, board, finding::Findings, schematic};
@@ -21,8 +22,8 @@ pub(crate) struct Before {
 
 /// What each set found, with what it could not check. `None` for a set there was nothing for.
 pub(crate) struct Found {
-    /// The board and schematic as they were checked.
-    of: (Board, Arc<Schematic>),
+    /// The board and the nets of the schematic as they were checked.
+    of: (Board, Arc<Nets>),
     board: Option<Came>,
     schematic: Option<Came>,
 }
@@ -61,7 +62,7 @@ impl Before {
     pub(crate) fn run(&self) -> Option<Found> {
         let design = &self.design;
         let mut found = Found {
-            of: (design.board.clone(), design.schematic.clone()),
+            of: (design.board.clone(), design.nets.clone()),
             board: None,
             schematic: None,
         };
@@ -121,8 +122,8 @@ impl Workspace {
         for (set, found) in [(Set::Board, found.board), (Set::Schematic, found.schematic)] {
             if let Some(found) = found {
                 if set == Set::Board {
-                    let (board, schematic) = found_of.clone();
-                    (self.checks.board, self.checks.compared) = (Some(board), Some(schematic));
+                    let (board, nets) = found_of.clone();
+                    (self.checks.board, self.checks.compared) = (Some(board), Some(nets));
                 }
                 self.checks_ended(set, found, cx);
             }

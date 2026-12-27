@@ -63,10 +63,10 @@ impl Workspace {
         board.is_some_and(|board| !board::is_same(board, &self.design.board))
     }
 
-    /// Whether the schematic has changed since the board was compared with it.
+    /// Whether the nets of the schematic were worked out again since the board was compared with it.
     fn compares_with_another(&self) -> bool {
         let compared = self.checks.compared.as_ref();
-        compared.is_some_and(|schematic| !Arc::ptr_eq(schematic, &self.design.schematic))
+        compared.is_some_and(|nets| !Arc::ptr_eq(nets, &self.design.nets))
     }
 
     /// Checks the board again after an edit of it or of its schematic, once its areas are filled again. A run on its way goes on to its end first, and one that was stopped or
@@ -116,7 +116,7 @@ impl Workspace {
             }
         };
         let watched = progress.clone();
-        let (board, schematic) = (design.board.clone(), design.schematic.clone());
+        let (board, nets) = (design.board.clone(), design.nets.clone());
         let files = self.checks.footprint_files.clone();
         let work = move || {
             // Something else may still be reading the last one, and then all is checked again.
@@ -133,7 +133,7 @@ impl Workspace {
                 };
                 this.checks.checked = outcome.checked.map(Arc::new);
                 if let Some(found) = outcome.found {
-                    (this.checks.board, this.checks.compared) = (Some(board), Some(schematic));
+                    (this.checks.board, this.checks.compared) = (Some(board), Some(nets));
                     this.checks_ended(Set::Board, Ok(found), cx);
                     if !this.editing.is_behind() {
                         this.check_changes(cx);
