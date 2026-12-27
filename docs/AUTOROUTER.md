@@ -35,6 +35,20 @@ Such a net may also take a smaller via near its pads: the smallest that any net 
 
 The answer names the narrowest track and the smallest via of each net, with the width, the length outside the pad, and the pad. Judge the current there, above all on inner layers, where a track gives off less heat.
 
+## Pairs
+
+With **Lay side by side** on, the two nets of a differential pair are laid first, as a pair, before all other nets. That's `crates/route/src/pair/whole.rs`.
+
+- **Only pairs with a gap of their own** are laid like this: from their net class, a custom rule or a tuning profile. In Board setup, Net classes, the width and gap can be typed as an impedance, such as 90 Ω, and are worked out from the stackup.
+- **The width can be less** where the full one has no way through, down to 40 %. It gets wider again wherever there is room.
+- **No pair costs a connection.** If more is open at the end than with single nets, the pairs are laid as single nets, and the answer says so.
+- **The answer gives** the width, gap, impedance and the difference in length of each pair.
+- **On a board that's full already**, a pair rarely finds a way. Of ten pairs on finished demo boards, six were laid with all other tracks taken away, and none with them in place. So route pairs first.
+
+## Matching lengths
+
+**Match lengths** in the Route menu bends the tracks of routed nets until they are as long as the longest, or as a length you type, within a tolerance. `match_lengths` is the same for the assistant. The two halves of one pair are matched to each other, and in a group with other nets they get longer together. A bend that breaks a rule or cuts an area apart is taken back. Nets with no room for bends are named with what they lack.
+
 ## How much work it may do
 
 Limits count the places looked at, never the time, so the same board gives the same tracks on every computer. The measure is the first round of the board:
@@ -79,12 +93,12 @@ On the third row, connections, vias and the routed tracks are the same as withou
 
 ## What it doesn't do yet
 
-- Differential pairs as pairs. They're routed as two single nets.
+- Differential pairs on inner layers.
 - Blind, buried and microvias. Only vias through the whole board.
 - The order that a net's own setting asks for (daisy chain, star).
 - Copper that joins two nets on purpose (net ties).
 - More than one via where the current asks for it. A wide track joins its plane through a single via.
-- Lengths, return paths and voltage loss. The checks and simulations find these afterwards.
+- Lengths, return paths and voltage loss. **Match lengths** in the Route menu evens out lengths afterwards, and the checks and simulations find the rest.
 - Moving tracks that were there before it started.
 
 ## How it's measured
@@ -100,5 +114,5 @@ The boards are those of [PCBWorld](https://github.com/LGAI-Research/PCBWorld) (B
 | 1. Grid, walls, bargaining, exact check | Built |
 | 2. Areas and planes | Built |
 | 3. In the window: chosen nets or all, with progress, Stop and one undo step | Built |
-| 4. Pairs, exits from under a BGA, length | |
+| 4. Pairs, exits from under a BGA, length | Pairs on the outer layers and matching lengths are built |
 | 5. Blind and buried vias, return paths, loss | |
