@@ -53,6 +53,14 @@ fn pins(symbol: &SymbolDef) -> Vec<Pin> {
     pins
 }
 
+/// The numbers of the pads that the symbol has no pin for. Those that only hold the part are left out.
+pub fn without_pin<'a>(symbol: &SymbolDef, footprint: &'a Footprint) -> Vec<&'a str> {
+    let pins = pins(symbol);
+    let seen: HashSet<_> = pins.iter().map(|pin| &*pin.number).collect();
+    let numbers = numbers(footprint).into_iter();
+    numbers.filter(|number| !seen.contains(number)).collect()
+}
+
 pub(super) fn check(symbol: &SymbolDef, footprint: &Footprint) -> Vec<Check> {
     let pins = pins(symbol);
     let pads: HashSet<_> = footprint.pads.iter().map(|pad| &*pad.number).collect();
@@ -91,11 +99,7 @@ pub(super) fn check(symbol: &SymbolDef, footprint: &Footprint) -> Vec<Check> {
         };
         checks.push(Check::new(Weight::Good, text));
     }
-    let seen: HashSet<_> = pins.iter().map(|pin| &*pin.number).collect();
-    let alone: Vec<_> = numbers(footprint)
-        .into_iter()
-        .filter(|number| !seen.contains(number))
-        .collect();
+    let alone = without_pin(symbol, footprint);
     if !alone.is_empty() {
         let text = match alone.len() {
             1 => format!("Pad {} has no pin on the symbol and won't be connected.", alone[0]),

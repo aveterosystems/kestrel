@@ -58,6 +58,18 @@ impl Default for Limits {
     }
 }
 
+impl Limits {
+    /// Those of a board, and the usual ones where it doesn't say.
+    pub fn of(board: &ecad_model::Limits) -> Self {
+        let usual = Self::default();
+        Self {
+            clearance: board.clearance.unwrap_or(usual.clearance),
+            hole: board.hole.unwrap_or(usual.hole),
+            ring: board.annular_ring.unwrap_or(usual.ring),
+        }
+    }
+}
+
 /// A footprint that was made.
 #[derive(Clone, Debug)]
 pub struct Made {

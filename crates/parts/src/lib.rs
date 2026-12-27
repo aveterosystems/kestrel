@@ -35,7 +35,7 @@ mod search;
 mod symbol;
 
 pub use bench::{BOARD_MARGIN, Bench, Joined, body_size};
-pub use checks::{Check, Legs, Triangle, Weight, check_model, check_pins, legs, turned};
+pub use checks::{Check, Legs, Triangle, Weight, check_model, check_pins, legs, turned, without_pin};
 pub use families::Family;
 pub use fit::footprints_for;
 pub use import::{INSIDE, NewFootprint, NewPart, Supplied, SuppliedFootprint, SuppliedModel, unzip};

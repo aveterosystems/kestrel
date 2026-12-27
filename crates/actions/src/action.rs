@@ -4,19 +4,22 @@ use std::sync::Arc;
 
 use ecad_edit::{Command, Item, Relayered, schematic};
 use ecad_model::{Board, NetId, Nm, Schematic, TeardropSetup};
+use ecad_parts::MadePart;
 use ecad_route::{FanoutOptions, ManyOptions, Tidying, ViaRows, World};
 
 use crate::{
     Kind, Watch,
     kinds::{
-        areas, arranging, circuit, fan_out, fields, layers, layout_needs, moving, net_class, outline, place_names,
-        placing, removal, round_corners, route_nets, rows, spokes, teardrops, tidy, unroute, update,
+        areas, arranging, circuit, fan_out, fields, layers, layout_needs, making, moving, net_class, outline,
+        place_names, placing, removal, round_corners, route_nets, rows, spokes, teardrops, tidy, unroute, update,
     },
 };
 
 /// A job with all it needs to know. The numbers in it are those of the board it was made for.
 #[derive(Clone, Debug)]
 pub enum Action {
+    /// Puts a symbol or a footprint that no library has into the project's own.
+    MakePart(Box<making::NewPart>),
     /// Lays tracks and vias for whole nets.
     RouteNets(ManyOptions),
     /// Gives each pad of a part a track and a via.
@@ -101,6 +104,8 @@ pub struct Done {
     pub relayered: Option<Relayered>,
     /// The changes to the schematic.
     pub on_sheets: Vec<schematic::Command>,
+    /// Symbols and footprints for the project's own library.
+    pub made: Vec<MadePart>,
     /// What came of it, in a sentence or two.
     pub said: String,
     /// What it couldn't do, what else could be had or what to look at, one line for each.
@@ -128,6 +133,7 @@ impl Done {
 impl Action {
     fn kind(&self) -> &'static Kind {
         match self {
+            Self::MakePart(new) => new.kind(),
             Self::RouteNets(_) => &route_nets::KIND,
             Self::FanOut { .. } => &fan_out::KIND,
             Self::Stitch { .. } => &rows::STITCH,
@@ -169,6 +175,7 @@ impl Action {
     /// Works it out for the board of `run`, which stays as it is. An error says why nothing can be done.
     pub fn run(&self, run: &Run) -> Result<Done, String> {
         match self {
+            Self::MakePart(new) => Ok(new.done()),
             Self::RouteNets(options) => route_nets::run(options, run),
             Self::FanOut { part, options } => fan_out::run(*part, options, run),
             Self::Stitch { areas, rows } => rows::stitch(areas, rows, run),

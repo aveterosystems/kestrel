@@ -1,0 +1,114 @@
+//! Making a footprint from the sizes of a package, or from the land pattern in its datasheet.
+
+use ecad_make::footprint::{Limits, Made, Package, Style, make, pads_from_table};
+use ecad_model::to_mm;
+use ecad_parts::{MadeBody, MadePart, MadeParts};
+use serde_json::{Value, json};
+
+use super::{NewPart, check_name, checks, source};
+use crate::{
+    Action, Kind,
+    given::Given,
+    words::{counted, listed, trimmed},
+};
+
+pub(crate) const KIND: Kind = Kind {
+    name: "make_footprint",
+    about: "Makes a footprint that no library has. Look at the drawing in the datasheet first. If it has a land \
+            pattern, give that: style drawn with pads, or land. Else give body and leads, and IPC-7351 works out the \
+            pads. Sizes are mm: 0.4, \"0.35-0.45\" or \"0.4±0.05\". Pairs are x, y.",
+    takes: || {
+        let text = |about: &str| json!({ "type": "string", "description": about });
+        let (size, count) = (json!({}), json!({ "type": "integer" }));
+        let pair = json!({ "type": "array", "items": {} });
+        json!({
+            "style": { "enum": Style::ALL, "description": "lands: LGA grid. holes: through the board. folded: SMA, tantalum." },
+            "name": text("Leave it out for KiCad's."),
+            "source": text("Document and page of each figure."),
+            "pads": text("A line a pad: \"number, x, y, width, height, shape, hole\", from the middle, y down."),
+            "from_below": { "type": "boolean", "description": "pads are of a bottom view." },
+            "body": pair,
+            "sides": { "type": "array", "items": count, "description": "Leads left, bottom, right, top." },
+            "columns": count, "rows": count,
+            "pitch": size, "column_pitch": size,
+            "span": { "type": "array", "items": {}, "description": "Lead tip to tip." },
+            "lead_length": size, "lead_width": size,
+            "edge": { "description": "Lead to body edge, no_lead." },
+            "missing": { "type": "array", "items": { "type": "string" }, "description": "Places without a lead: 5 or B2." },
+            "first": { "type": "integer", "description": "Place of pin 1 if not top left." },
+            "clockwise": { "type": "boolean" },
+            "around": { "type": "boolean", "description": "Numbered as a DIP." },
+            "polarised": { "type": "boolean" },
+            "density": { "enum": ["least", "nominal", "most"] },
+            "land": { "type": "object", "properties": { "length": size, "width": size, "apart": pair } },
+            "exposed": { "type": "object", "properties": { "size": pair, "at": pair, "vias": pair, "hole": size }, "description": "vias: thermal, columns and rows." },
+        })
+    },
+    needs: &["style", "source"],
+    verbs: ("Making", "Made", "Couldn't make"),
+    object: "a footprint",
+    needs_board: false,
+    read,
+};
+
+fn read(given: &Given) -> Result<Action, String> {
+    let source = source(given)?;
+    let made = make(&package(given.given)?, &Limits::of(&given.board.limits))?;
+    check_name(given, &made.name, false)?;
+    let tight = checks::footprint(&made.read.footprint, given.board)?;
+    // A symbol that was made for it has to fit it still.
+    for part in given.libraries.made().all() {
+        if let MadeBody::Symbol(symbol, entry) = &part.body
+            && *entry.footprint == *MadeParts::id(&made.name)
+        {
+            checks::pins(symbol, &made.read.footprint).map_err(|why| format!("{} is for it. {why}", part.id()))?;
+        }
+    }
+    let pads = pads(&made);
+    let said = format!(
+        "Made footprint {}, {}.",
+        MadeParts::id(&made.name),
+        counted(pads.len(), "pad")
+    );
+    let part = MadePart::footprint(&made.name, made.read, source).map_err(|why| why.to_string())?;
+    let notes: Vec<String> = made.notes.into_iter().chain(tight).collect();
+    let look = format!(
+        "Hold it against the drawing. From above with y down, in mm: {}",
+        listed(pads, 12)
+    );
+    Ok(Action::MakePart(Box::new(NewPart {
+        left: std::iter::once(look).chain(notes.iter().cloned()).collect(),
+        part: MadePart { notes, ..part },
+        said,
+    })))
+}
+
+/// The package as it was given, whose pads are a table.
+fn package(given: &Value) -> Result<Package, String> {
+    let mut sizes = given.clone();
+    let pads = sizes.as_object_mut().and_then(|all| all.remove("pads"));
+    let mut package: Package =
+        serde_json::from_value(sizes).map_err(|why| format!("Couldn't read the sizes: {why}."))?;
+    if let Some(pads) = pads {
+        let table = pads
+            .as_str()
+            .ok_or("pads has to be a text with one pad on each line.")?;
+        if package.style != Style::Drawn {
+            return Err("pads go with the style drawn. The others work them out from the leads.".into());
+        }
+        package.pads = pads_from_table(table)?;
+    }
+    Ok(package)
+}
+
+/// Where each pad is and how large.
+fn pads(made: &Made) -> Vec<String> {
+    let figure = |length| trimmed(to_mm(length), 4);
+    let pads = made.read.footprint.pads.iter().filter(|pad| !pad.number.is_empty());
+    let one = pads.map(|pad| {
+        let (width, height) = pad.size;
+        let [x, y, width, height] = [pad.at.x, pad.at.y, width, height].map(figure);
+        format!("{} at {x}, {y} of {width} × {height}", pad.number)
+    });
+    one.collect()
+}

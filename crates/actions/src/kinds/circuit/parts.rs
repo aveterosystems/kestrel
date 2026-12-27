@@ -79,7 +79,7 @@ fn part(given: &Given, one: &Value, chosen: &mut Vec<String>) -> Result<NewPart,
 }
 
 /// A symbol by its id, such as `Device:R`.
-fn symbol<'a>(given: &'a Given, id: &str) -> Result<(&'a SymbolEntry, SymbolDef), String> {
+pub(in crate::kinds) fn symbol<'a>(given: &'a Given, id: &str) -> Result<(&'a SymbolEntry, SymbolDef), String> {
     let index = &given.libraries.search().index;
     let found = index.find_symbol(id).and_then(|place| index.symbol(place));
     let (library, entry) = found.ok_or_else(|| format!("There's no symbol {id}. Look for it with find_parts."))?;

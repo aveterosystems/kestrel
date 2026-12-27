@@ -1447,6 +1447,7 @@ dependencies = [
  "ecad-edit",
  "ecad-fill",
  "ecad-kicad",
+ "ecad-make",
  "ecad-model",
  "ecad-needs",
  "ecad-nets",
