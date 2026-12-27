@@ -12,10 +12,10 @@ use crate::drawing::unfit;
 use crate::figures::figures;
 use crate::paper::Paper;
 use crate::patch::Patch;
-use crate::plain;
 use crate::squares::{Area, Cell, STEP};
 use crate::writing::{TITLE, Written, write};
 use crate::{Drawing, Error, Request, Watch};
+use crate::{plain, readable};
 
 /// Draws what the request asks for. The schematic itself stays as it is.
 ///
@@ -24,9 +24,7 @@ use crate::{Drawing, Error, Request, Watch};
 pub fn arrange(schematic: &Schematic, request: &Request, watch: Watch) -> Result<Drawing, Error> {
     watch.check()?;
     let reading = read(schematic, request)?;
-    watch.tell(1, 3);
-    let (written, nets) = finish(request, &reading, plain::patches(&reading.circuit))?;
-    watch.tell(3, 3);
+    let (written, nets) = draw(request, &reading, watch)?;
     let references = std::iter::zip(&request.parts, &reading.names);
     Ok(Drawing {
         figures: figures(&written.schematic, &nets, reading.instance),
@@ -38,6 +36,15 @@ pub fn arrange(schematic: &Schematic, request: &Request, watch: Watch) -> Result
         outcomes: written.outcomes,
         schematic: written.schematic,
     })
+}
+
+/// The readable drawing, or the plain one if that doesn't hold.
+fn draw(request: &Request, reading: &Reading, watch: Watch) -> Result<(Written, Nets), Error> {
+    let patches = readable::patches(&reading.circuit, watch)?;
+    match patches.map(|patches| finish(request, reading, patches)) {
+        Some(Err(Error::Unfit(_))) | None => finish(request, reading, plain::patches(&reading.circuit)),
+        Some(done) => done,
+    }
 }
 
 /// Puts patches on the sheet, and proves that they join what they should.

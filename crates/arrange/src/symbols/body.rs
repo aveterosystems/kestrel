@@ -93,7 +93,7 @@ fn measure(symbol: &Symbol, def: &SymbolDef, pin: &PinDef) -> BodyPin {
     let (at, inner) = (pin.at, pin.at + Point::new(pin.length, 0).rotated(pin.angle));
     let out = symbol.turn(Point::new(-MM, 0).rotated(pin.angle));
     let (at, inner, way) = (symbol.apply(at), symbol.apply(inner), Way::towards(out));
-    if !pin.visible {
+    if !pin.visible || pin.length == 0 {
         return BodyPin {
             at,
             way,

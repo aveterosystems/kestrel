@@ -6,6 +6,9 @@ use super::body::{Body, stand_in};
 use super::fields::{Looks, looks};
 use crate::squares::{Area, Cell, STEP, Way};
 
+/// The room around texts, besides what everything has, so that the lines of two parts are not read as one.
+pub(super) const ROOM: Nm = 400_000;
+
 /// How a symbol is turned: anticlockwise in quarters, and then left and right change places.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub(crate) struct Turn {
@@ -97,7 +100,9 @@ fn is_covered(body: &Body, room: &Rect) -> bool {
 
 fn outline(body: &Body, turn: Turn, offset: Point, fields: Looks, rank: usize, rooms: &[Rect]) -> Outline {
     let bodies = body.pins.iter().map(|pin| pin.room).chain([body.shapes]);
-    let solid = bodies.filter(|r| !r.is_empty()).chain(rooms.iter().copied());
+    let solid = bodies
+        .filter(|r| !r.is_empty())
+        .chain(rooms.iter().map(|room| room.grown(ROOM)));
     let pins = body.pins.iter().map(|pin| OutlinePin {
         at: pin.at,
         cell: Cell::at(pin.at),

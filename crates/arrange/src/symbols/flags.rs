@@ -5,6 +5,7 @@ use std::sync::Arc;
 use ecad_model::*;
 
 use super::body::{Body, stand_in};
+use super::outline::ROOM;
 use super::texts::{SIZE, extent, letters};
 use crate::squares::Way;
 
@@ -36,6 +37,11 @@ impl Flag {
         }
     }
 
+    /// Whether its text stands on a wire, and not behind the end of one.
+    pub fn is_on_its_wire(&self) -> bool {
+        matches!(self, Self::Label(LabelKind::Local))
+    }
+
     /// The room it takes at a place, with the name it shows.
     pub fn rooms(&self, name: &str, at: Point, way: Way) -> Vec<Rect> {
         match self {
@@ -44,7 +50,12 @@ impl Flag {
                 let body = Body::of(&stand_in(place, 0.0, Mirror::None, 1), def, 1);
                 let value = value_of(def).map(|text| {
                     let text = &text.text;
-                    extent(name, text.at + place, text.angle, &text.style)
+                    let room = extent(name, text.at + place, text.angle, &text.style);
+                    let more = Point::new(ROOM, 0);
+                    Rect {
+                        min: room.min - more,
+                        max: room.max + more,
+                    }
                 });
                 [body.whole()].into_iter().chain(value).collect()
             }

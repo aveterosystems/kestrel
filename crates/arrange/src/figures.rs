@@ -14,7 +14,7 @@ use crate::paper::symbol_rooms;
 use crate::symbols::{extent, label_room};
 
 /// How far two things may reach into each other before anybody sees it.
-const TOUCH: Nm = 200_000;
+const TOUCH: Nm = 400_000;
 
 /// The figures of one use of a sheet, a place in [`Schematic::instances`]. Without such a use all are zero.
 pub fn figures(schematic: &Schematic, nets: &Nets, instance: usize) -> Figures {

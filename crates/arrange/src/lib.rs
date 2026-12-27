@@ -27,13 +27,10 @@
 //! - `run`: from one to the other, with the proof that the drawing joins what was asked for.
 //! - `circuit`: the parts and nets to draw, read from the request and the schematic.
 //! - `squares` and `symbols`: the grid, and how much room symbols, texts and labels take on it.
-//! - `patch` and `plain`: pieces of the drawing, and the plainest way to make them.
+//! - `patch`: pieces of the drawing. `readable` makes good ones, and `plain` what is left when that won't hold.
 //! - `anchors` and `paper`: where what is on the sheet can be joined, and where there is room beside it.
 //! - `writing`: the commands for the schematic.
 //! - `figures`: how easy a sheet is to read.
-
-// The plain drawing doesn't use all of the measuring yet.
-#![allow(dead_code)]
 
 mod anchors;
 mod circuit;
@@ -42,6 +39,7 @@ mod figures;
 mod paper;
 mod patch;
 mod plain;
+mod readable;
 mod request;
 mod run;
 mod squares;
