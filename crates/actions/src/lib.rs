@@ -41,10 +41,11 @@ pub mod words;
 
 pub use action::{Action, Done, Run};
 pub use draft::{Draft, Size, Start, Taken};
+pub use ecad_place::Which;
 pub use following::areas_follow;
 pub use ground::{strokes_of, world_of};
 pub use kinds::{
-    arranging::Arranging, layout_needs::Saying, match_lengths::Matching, net_class::ClassChange,
+    arranging::Arranging, layout_needs::Saying, match_lengths::Matching, net_class::ClassChange, placing::Placing,
     route_nets::RouteOptions,
 };
 pub use layered::{BoardFile, Layered};

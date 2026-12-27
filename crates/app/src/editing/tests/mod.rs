@@ -20,6 +20,7 @@
 //! - `several_nets`: tracks of several nets laid side by side
 //! - `net_settings`: what single nets ask for
 //! - `versions`: saving versions in git, what each did, and bringing one back
+//! - `autoplacing`: parts placed by what the circuit needs
 //! - `autorouting`: whole nets routed at once
 //! - `proposing`: changes of the assistant, looked at, accepted and rejected
 //! - `test_points`: placing test points
@@ -28,6 +29,7 @@
 //! - `naming`: names of parts placed on the silkscreen
 //! - `copper_jobs`: teardrops, stitching, shielding and tidying
 
+mod autoplacing;
 mod autorouting;
 mod changing;
 mod changing_layer;

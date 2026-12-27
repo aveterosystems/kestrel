@@ -75,6 +75,8 @@ pub(crate) fn run(placing: &Placing, run: &Run) -> Result<Done, String> {
         which: placing.which.clone(),
         wishes: wishes(board, &needs),
         spacing: placing.spacing,
+        // Whoever names a connector wants it placed.
+        keep_connectors: !matches!(placing.which, Which::Parts(_)),
         layouts: 1,
         ..Request::new(run.world.rules())
     };
@@ -82,7 +84,7 @@ pub(crate) fn run(placing: &Placing, run: &Run) -> Result<Done, String> {
     let tell = move |done: f32| watch.tell(format!("{:.0}%", done * 100.));
     let layouts = place(&request, &Progress::followed(run.watch.stop, &tell)).map_err(|why| match why {
         ecad_place::Error::NothingToMove if placing.which == Which::Outside => {
-            "No part lies beside the board. Name those to place again.".to_owned()
+            "No parts off the board. Choose the ones to place again.".to_owned()
         }
         why => why.to_string(),
     })?;
@@ -92,11 +94,15 @@ pub(crate) fn run(placing: &Placing, run: &Run) -> Result<Done, String> {
     let best = layouts.first().ok_or("There is no place for these parts.")?;
     let command = best.command();
     let after = command.on(board).map_err(|why| why.to_string())?.board;
-    let judged = needs.iter().zip(judge(&after, &needs));
-    let missed = judged.filter(|(_, judged)| is_missed(judged));
+    let judged: Vec<_> = needs.iter().zip(judge(&after, &needs)).collect();
+    let missed = || judged.iter().filter(|(_, judged)| is_missed(judged));
+    let mut said = said(best);
+    if !needs.is_empty() {
+        said += &format!(" Layout needs: {}, {} not met.", needs.len(), missed().count());
+    }
     Ok(Done {
-        left: missed.map(|(need, judged)| short(&after, need, &judged)).collect(),
-        ..Done::new([command], said(best))
+        left: missed().map(|(need, judged)| short(&after, need, judged)).collect(),
+        ..Done::new([command], said)
     })
 }
 

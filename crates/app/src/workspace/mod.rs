@@ -30,6 +30,7 @@ use gpui_base::input::{InputState, TextareaState};
 use crate::{
     acting::Acting,
     assembly::Assembly,
+    autoplacing::Autoplacing,
     autorouting::Autorouting,
     board_setup::{ClassesPage, LimitsPage, SetupPage, SignalsPage, StackPage, TestingPage},
     board_update::BoardUpdate,
@@ -110,6 +111,7 @@ pub(crate) struct Workspace {
     pub fanning: Fanning,
     /// The action that is running.
     pub acting: Option<Acting>,
+    pub autoplacing: Autoplacing,
     pub autorouting: Autorouting,
     pub board_update: BoardUpdate,
     /// What the circuit needs of its layout.

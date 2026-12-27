@@ -58,6 +58,7 @@ impl Workspace {
             "refillchosen",
             "fanout",
             "auto",
+            "autoplace",
             "placeparts",
             "gather",
             "replicate",

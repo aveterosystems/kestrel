@@ -244,6 +244,8 @@ All paths are below `crates/app/src`.
 | The title block and the size of the page, of the board and of a sheet | `title_block/`, with the change in `page.rs` in `crates/edit/src` and the file in `write/page.rs` in `crates/kicad/src` |
 | Tracks of a part that is moved | `routing/follow.rs`; which ones and their new ways: `crates/route/src/attached` |
 | Placing selected parts one by one, and gathering them | `editing/placing.rs`; where gathered parts go: `packing.rs` in `crates/edit` |
+| Placing parts automatically: which parts, and the room between them | `autoplacing/`; the work is `kinds/placing/` in `crates/actions` |
+| Adding a layout need, with the boxes of each sort | `layout_needs/adding.rs`, `layout_needs/sorts.rs` |
 | Repeating a layout | `editing/repeating.rs`; finding the matching parts: `repeat/` in `crates/edit`, and laying them out: `command/repeat.rs` there |
 | Teardrops kept up with every step | `editing/steps.rs`; which ones: `crates/route/src/teardrops/renew.rs` |
 | When a command that edits can run, and what it does | `editing/commands.rs` |
