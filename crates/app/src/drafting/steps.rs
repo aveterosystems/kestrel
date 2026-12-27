@@ -129,6 +129,7 @@ impl Workspace {
         self.pointer.over = None;
         self.drafting.revision += 1;
         self.leave_finding(cx);
+        self.search_texts(cx);
         self.show_draft(cx);
         self.keep_recovery(cx);
         self.catch_up_draft(cx);

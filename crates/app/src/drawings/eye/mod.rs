@@ -333,6 +333,22 @@ impl Eye {
         self.fly(self.close_to(area, most), FLY);
     }
 
+    /// Glides to an area at the same zoom if what covers so much of the top right corner is over it.
+    pub(crate) fn bring_out_of_corner(&mut self, area: Rect, corner: [f32; 2]) {
+        if area.is_empty() || self.size[0] == 0 {
+            return;
+        }
+        let mut to = self.goal();
+        let corner = self.pixel(corner.map(f64::from));
+        let ends = [area.min, area.max].map(|p| to.to_pixel(p, self.size));
+        let (right, top) = (ends[0][0].max(ends[1][0]), ends[0][1]);
+        if right > f64::from(self.size[0]) - corner[0] && top < corner[1] {
+            to.centre = [area.min.x + area.max.x, area.min.y + area.max.y].map(|sum| sum as f64 / 2.);
+            self.held = Held::Nothing;
+            self.fly(to, FLY);
+        }
+    }
+
     fn close_to(&self, area: Rect, most: f64) -> Camera {
         let least = f64::from(self.size[0].min(self.size[1]));
         let mut to = Camera::fit(area, self.size, least * 0.3, self.camera.flipped);

@@ -94,6 +94,8 @@ pub(crate) struct Workspace {
     pub editing: Editing,
     pub drafting: Drafting,
     pub sheet_tools: SheetTools,
+    /// The bar that finds and replaces texts on the schematic.
+    pub find_text: crate::find_text::FindText,
     /// Draws copper areas, rule areas and the board's outline, and changes their corners.
     pub outlines: Outlines,
     /// Keeps the copper of areas up to date.
@@ -220,6 +222,9 @@ pub(crate) struct Inputs {
     pub preset: Entity<InputState>,
     pub output_set: Entity<InputState>,
     pub version: Entity<InputState>,
+    /// What to look for in the schematic, and what to put in its place.
+    pub find: Entity<InputState>,
+    pub replace: Entity<InputState>,
     /// The question to the assistant.
     pub ask: Entity<TextareaState>,
 }

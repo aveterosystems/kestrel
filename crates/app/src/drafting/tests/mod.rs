@@ -6,7 +6,7 @@
 //! - `moving`: dragging, turning and nudging; `changing`: copying, pasting and deleting
 //! - `placing`: parts, power symbols and bus entries that follow the pointer; `wiring`: wires, buses and open pins
 //! - `naming`: labels and texts; `frames`: child sheets and their pins; `odd_order`: what nobody means to do
-//! - `repeating`: drawing the last thing once more
+//! - `repeating`: drawing the last thing once more; `finding`: looking for texts and replacing them
 //! - `typing`: what things say, in the panel; `numbering`: the numbers of the parts
 //! - `circuit`: a whole design from an empty project, which KiCad has to read as we do
 //! - `demos`: KiCad's own demos, worked on and compared, and how long that takes; `kicad`: asking KiCad
@@ -17,6 +17,7 @@
 mod changing;
 mod circuit;
 mod demos;
+mod finding;
 mod frames;
 mod kicad;
 mod moving;

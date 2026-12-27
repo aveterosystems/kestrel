@@ -8,6 +8,7 @@
 //! - `item` is what a command works on, `command` what it does, `change` what it did, and `history` the way back.
 //! - `draft` holds the schematic while a command works on it, `uses` where its sheets are used, and `work` one
 //!   sheet, with `library` for its drawings of symbols and `names` for new uuids.
+//! - `finding` looks for words in all texts of a schematic, and works out what replaces them.
 //! - `motion` moves and turns single things. `contacts` finds where things join, and `wiring` keeps the wires on
 //!   them in order.
 
@@ -15,6 +16,7 @@ mod change;
 mod command;
 mod contacts;
 mod draft;
+mod finding;
 mod history;
 mod item;
 mod library;
@@ -29,6 +31,7 @@ pub use command::{
     Clipboard, Command, Count, Error, FieldSetting, New, NewSheet, NewSymbol, Numbering, Order, Outcome, Parts, Pivot,
     References, Setting, SheetSource, Wires,
 };
+pub use finding::{Found, Search, Searched, Wanted};
 pub use history::History;
 pub use item::SheetItem;
 pub use wiring::{Corners, elbow, stretch_around};

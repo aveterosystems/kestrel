@@ -134,7 +134,7 @@ impl Workspace {
         cx: &mut Context<Self>,
     ) -> Vec<AnyElement> {
         let mut out = vec![self.middle_back().into_any_element()];
-        out.extend(self.panes_view(places.panes, cx));
+        out.extend(self.panes_view(places.panes, window, cx));
         out.extend(
             self.strips(places.feet, shows_sheets, window, cx)
                 .into_iter()

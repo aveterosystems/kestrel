@@ -106,6 +106,8 @@ pub enum Command {
         items: Vec<SheetItem>,
         to: Setting,
     },
+    /// Gives each item a setting of its own, in one step. This is how texts that were found are replaced.
+    Replace(Vec<(SheetItem, Setting)>),
     /// Draws things and puts dots where they belong.
     Add {
         sheet: u32,
@@ -229,6 +231,11 @@ impl Command {
                 references,
             } => clipboard.paste(to, *sheet, *by, *references)?,
             Self::Set { items, to: setting } => setting::set(to, items, setting)?,
+            Self::Replace(settings) => {
+                for (item, setting) in settings {
+                    setting::set(to, &[*item], setting)?;
+                }
+            }
             Self::Add { sheet, new } => draw::add(to, *sheet, new)?,
             Self::Tidy { sheet } => tidy_all(to.sheet(*sheet)?),
             Self::Number(numbering) => numbering.carry_out(to)?,
@@ -257,6 +264,7 @@ impl Command {
             Self::Lock { .. } => "Unlock",
             Self::Align { .. } => "Align",
             Self::Set { .. } => "Change properties",
+            Self::Replace(_) => "Replace",
             Self::Add { .. } => "Add",
             Self::Tidy { .. } => "Tidy wires",
             Self::Number(_) => "Number parts",

@@ -1,6 +1,6 @@
 //! Which drawing fills which area, with the bar along its top.
 
-use gpui::{AnyElement, Context, IntoElement, ParentElement, Role, Styled, div, prelude::*, px};
+use gpui::{AnyElement, Context, IntoElement, ParentElement, Role, Styled, Window, div, prelude::*, px};
 
 use crate::{
     layout::Rect,
@@ -49,7 +49,12 @@ impl Workspace {
             .into_any_element()
     }
 
-    pub(crate) fn panes_view(&mut self, panes: [Rect; 2], cx: &mut Context<Self>) -> Vec<AnyElement> {
+    pub(crate) fn panes_view(
+        &mut self,
+        panes: [Rect; 2],
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) -> Vec<AnyElement> {
         self.sync_board_3d(cx);
         let twin = self.settings.layout.twin && self.view != View::Schematic;
         let what = [
@@ -63,13 +68,20 @@ impl Workspace {
         let mut out = vec![];
         for (i, r) in panes.into_iter().enumerate() {
             if r.w > 1. && r.h > 1. {
-                out.push(self.pane_view(i, what[i], r, cx));
+                out.push(self.pane_view(i, what[i], r, window, cx));
             }
         }
         out
     }
 
-    fn pane_view(&mut self, i: usize, what: PaneContent, rect: Rect, cx: &mut Context<Self>) -> AnyElement {
+    fn pane_view(
+        &mut self,
+        i: usize,
+        what: PaneContent,
+        rect: Rect,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) -> AnyElement {
         let theme = self.theme.clone();
         let solid = self.board_3d.shown && self.board_3d.pane == i;
         let name = match what {
@@ -119,6 +131,9 @@ impl Workspace {
             )
             .when(self.board_3d.pane == i, |s| s.children(self.board_3d_tools(cx)))
             .child(self.drawing_bar(i, what, cx))
+            .when(what == PaneContent::Schematic, |s| {
+                s.children(self.find_text_bar(window, cx))
+            })
             .into_any_element()
     }
 }

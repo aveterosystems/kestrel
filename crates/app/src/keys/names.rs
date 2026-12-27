@@ -6,7 +6,7 @@ const MAC: bool = cfg!(target_os = "macos");
 
 /// On a Mac these go with Command, as every Mac app has them. The rest keep Control, so they
 /// cannot hide a system shortcut such as Command W.
-const COMMAND_KEYS: [&str; 11] = ["K", "Z", "A", "Y", "X", "C", "V", "S", "O", "Q", "P"];
+const COMMAND_KEYS: [&str; 12] = ["F", "K", "Z", "A", "Y", "X", "C", "V", "S", "O", "Q", "P"];
 
 /// The name of a key as shortcuts are written here, such as `Ctrl+Shift+L`, or `None` for a
 /// modifier on its own.
@@ -27,7 +27,8 @@ pub(crate) fn chord(keystroke: &Keystroke) -> Option<String> {
     let long = key.chars().count() > 1;
     let letter = key.chars().all(char::is_alphabetic);
     let mut s = String::new();
-    if m.platform && MAC && !COMMAND_KEYS.contains(&key.as_str()) {
+    // With Control held as well it is the system's, such as the one for full screen.
+    if m.platform && MAC && (m.control || !COMMAND_KEYS.contains(&key.as_str())) {
         s += "Cmd+";
     } else if m.control || (m.platform && MAC) {
         s += "Ctrl+";

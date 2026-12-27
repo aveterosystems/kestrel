@@ -8,6 +8,7 @@
 //! What is done with it:
 //! - `workspace`: the state of the window. Every feature below adds its own methods to it.
 //! - `editing`: changing the board, undoing it and saving it
+//! - `find_text`: finding texts in the schematic, and replacing them
 //! - `refilling`: filling copper areas again after each edit
 //! - `routing`: laying tracks and vias by hand, and dragging them
 //! - `copper_jobs`: teardrops, stitching and shielding with vias, and tidying tracks, over much copper at once
@@ -65,6 +66,7 @@ mod example;
 mod export;
 mod fanout;
 mod faults;
+mod find_text;
 mod fonts;
 mod footprint_editor;
 mod keys;

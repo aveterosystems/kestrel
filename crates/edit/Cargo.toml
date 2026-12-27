@@ -9,6 +9,7 @@ publish.workspace = true
 ecad-model = { path = "../model" }
 ecad-nets = { path = "../nets" }
 ecad-rules = { path = "../rules" }
+regex = { version = "1", default-features = false, features = ["std", "unicode"] }
 
 [dev-dependencies]
 ecad-kicad = { path = "../kicad" }
