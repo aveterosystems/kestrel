@@ -148,7 +148,7 @@ Of the 196 rows in sections 1 to 11, Kestrel has 102, part of 49, and not the ot
 | Push other parts away | Yes, also avoid mode | Unconfirmed | No | Pushing and avoiding other parts |
 | Place from the schematic selection | Yes, by cross-select | Yes, pack and move | Yes. One by one in the order they were selected, or gathered into a block. Tab skips a part | – |
 | Arrange in an area or room | Yes | Pack and move; auto-place | Partly. Chosen parts are gathered side by side; new parts are set down packed beside the board | Arranging parts inside a drawn area or by sheet |
-| Place parts automatically | Unconfirmed | Yes, selected or off the board | Yes. The selected parts, those off the board, or all but locked ones, with extra room between them, by the list of layout needs. One step to undo | Placing inside a drawn area; a side to keep to |
+| Place parts automatically | Unconfirmed | Yes, selected or off the board | Yes. The selected parts, those off the board, or all but locked ones, spread over the free room, by the list of layout needs. One step to undo | Placing inside a drawn area; a side to keep to |
 | Place part names clear of pads and each other | Partly. A chosen position at each part, not checked for what is there | With plugins | Yes. For chosen parts or all, clear of pads, holes, the board edge, other silkscreen and each other | – |
 | List of what the circuit needs of the placement, met or not | Unconfirmed | Unconfirmed | Yes. Found in the schematic, or from a datasheet or the user, each with its source. Any can be marked as not needed, and every sort added by hand | – |
 | Arrays and paste array | Yes | Grid and circular | Yes. Grid or circle, with new numbers | – |
