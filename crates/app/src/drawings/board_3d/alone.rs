@@ -35,6 +35,14 @@ impl Board3dDraw {
         self.enter(None);
     }
 
+    /// Goes over to the same part with another model or other pads, seen from where it is seen now.
+    pub(crate) fn show_changed(&mut self, scene: Arc<Scene>, library: Library) {
+        if !self.is_alone {
+            return self.show_alone(scene, library);
+        }
+        (self.scene, self.library, self.light) = (scene, library, None);
+    }
+
     /// Has all of the part in view, which stands far above its board if it is a tall one, until the user looks elsewhere.
     pub(super) fn make_room(&mut self) {
         let over = self.height(0).unwrap_or(0.).max(0.);

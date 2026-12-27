@@ -13,7 +13,7 @@ use crate::{
 };
 
 /// The commands that do something of their own while the footprint editor is in front.
-const OWN: [&str; 10] = [
+const OWN: [&str; 12] = [
     "undo",
     "redo",
     "delete",
@@ -24,6 +24,8 @@ const OWN: [&str; 10] = [
     "save",
     "saveas",
     "fit",
+    "d2",
+    "d3",
 ];
 
 impl Workspace {
@@ -58,6 +60,9 @@ impl Workspace {
             "editfp" => self.edit_chosen_footprint(window, cx),
             "fp-close" => self.close_footprint(window, cx),
             _ if FOOTPRINT_TOOLS.contains(&id) => {
+                if id != "select" {
+                    self.show_body(false, cx);
+                }
                 self.take_tool(id, window, cx);
                 if let Some(editor) = self.footprint.open.as_deref_mut() {
                     (editor.points, editor.pointing.measured) = (vec![], None);
@@ -91,6 +96,11 @@ impl Workspace {
     fn run_own(&mut self, id: &str, window: &mut Window, cx: &mut Context<Self>) {
         if let Some(Some(why)) = self.why_not_on_footprint(id) {
             return self.flash(why, cx);
+        }
+        match id {
+            "d2" | "d3" => return self.show_body(id == "d3", cx),
+            "fit" if self.is_body_shown() => return self.fit_body(cx),
+            _ => {}
         }
         let grid = self.grid_step();
         let Some(editor) = self.footprint.open.as_deref_mut() else {

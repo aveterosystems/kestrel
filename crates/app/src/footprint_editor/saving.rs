@@ -105,8 +105,10 @@ impl Workspace {
         };
         let (text, layers) = (editor.text.clone(), editor.history.layers().clone());
         let (footprint, version) = (editor.history.footprint().clone(), editor.history.version());
+        let (bodies, project) = (editor.unwritten(), self.design.library.project.clone());
         let at = path.clone();
         let write = cx.background_spawn(async move {
+            let footprint = bodies.write(&footprint, &layers, &at, &project)?;
             let written = write_footprint(&text, &layers, &footprint).map_err(|e| e.to_string())?;
             std::fs::write(&at, &written).map_err(|e| e.to_string())?;
             Ok::<_, String>(written)

@@ -9,10 +9,12 @@
 //! - `steps`: making a change, undoing it, and checking the footprint again in the background
 //! - `properties`: the selection in the properties panel; `figures`: the boxes its figures are typed in; `pads`:
 //!   the choices for pads and the section that makes rows of them
+//! - `body`: its 3D body, made of solids or a file that is chosen
 //! - `listing`: what it holds, as rows of the Design panel
 //! - `commands`: the window's commands as they work here, and those that open it
 //! - `saving`: writing it to its file, and asking before changes are lost
 
+mod body;
 mod commands;
 mod figures;
 mod listing;
@@ -41,6 +43,7 @@ use crate::{
     library_editor::Pointing,
 };
 
+use body::BodyEditing;
 pub(crate) use figures::Field;
 use figures::RowChoices;
 pub(crate) use tools::FOOTPRINT_TOOLS;
@@ -79,6 +82,7 @@ pub(crate) struct FootprintEditor {
     /// The places clicked so far with a drawing tool.
     points: Vec<Point>,
     boxes: TypedBoxes<Field>,
+    pub body: BodyEditing,
     /// What the next rows of pads are to be.
     rows: RowChoices,
     /// The number the next new pad gets.
