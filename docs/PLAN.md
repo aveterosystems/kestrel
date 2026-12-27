@@ -294,7 +294,7 @@ The assistant uses the same checks and solvers to test what it proposes.
 
 ## Parity table
 
-This lists areas. [PARITY.md](PARITY.md) goes through 167 capabilities one by one, against Altium, KiCad and the mockup. When a phase starts, expand its rows from the matching chapters of the KiCad manual.
+This lists areas. [PARITY.md](PARITY.md) goes through them one by one against Altium and KiCad, and says what Kestrel has today. When a phase starts, expand its rows from the matching chapters of the KiCad manual.
 
 | Area | Includes | Phase |
 |---|---|---|
@@ -380,36 +380,25 @@ A web version, mobile versions, real-time collaboration and a native file format
 
 Decided on 2026-12-25: everything below is wanted, in this order. Each item is done when it works in the window, not when it is a menu item. Waves run five or six at a time and never two in the same part of the window.
 
-Apart from the waves: Kestrel's own generic 3D models, built from a package's sizes for any part whose model is missing, so that no board shows bare boxes and no KiCad model stands in. The look is in `design/mockup/generic-models.html`.
+Apart from the waves, and built: Kestrel's own generic 3D models, made from a package's sizes for any part whose model is missing, so that no board shows bare boxes and no KiCad model stands in. The look is in `design/mockup/generic-models.html`.
 
-**Wave 1: make a board from nothing, and dense routing**
-1. Draw copper areas, rule areas, keep-outs and the board outline.
-2. Push and shove while routing and dragging.
-3. Footprint editor.
-4. PDF of schematic and board, and printing.
-5. Via protection (IPC-4761: tented, plugged, filled, capped), via in pad, stacked and staggered microvias, and their aspect ratios as rules and checks.
+Where each stands on 2026-12-26. [PARITY.md](PARITY.md) says what is still missing in each.
 
-**Wave 2**
-6. Lines, shapes, text, dimensions, mounting holes, paste as an array, lasso selection.
-7. Differential pairs: route, drag and tune them.
-8. Length and delay tuning, with signals through series parts (xSignals).
-9. Symbol editor.
-10. Output sets (job sets), IPC-2581, ODB++ and IPC-D-356.
-11. The assistant (see "Assistant"): answers questions about the open design, then proposes edits that the checks test before they are offered. Its first job is making 3D models for parts that no generic family covers, from the datasheet.
+| Wave | Built | Still to do |
+|---|---|---|
+| 1. A board from nothing, dense routing | Copper areas, rule areas, keep-outs and the outline. Push and shove. Footprint editor. PDF and printing. Via protection, vias in pads, microvia rules | |
+| 2 | Lines, shapes, text, mounting holes, paste as an array, lasso. Differential pairs. Length tuning. Symbol editor. Output sets, IPC-2581, ODB++ and IPC-D-356. The assistant answers questions | Dimensions. Tuning a signal through series parts, and by delay in the window. The assistant proposes edits that the checks test first, then makes 3D models from datasheets |
+| 3 | Fan out and BGA escape. Teardrops, stitching, shielding, tidying. Variants, and updating the schematic from the board. Return path and crosstalk checks | Routing several nets together, and the selected nets by themselves |
+| 4 | Marking pads as test points, with checks and a list. Back drilling. STEP export and panels. DXF import. Comparing with an earlier version | Repeating a layout. A test point tool. Circuit simulation with ngspice, emissions, power network analysis, eye diagrams |
 
-**Wave 3**
-12. Fan out a part, and escape routes under a BGA.
-13. Teardrops, via stitching and shielding, tidying tracks.
-14. Routing several nets together, and routing the selected nets by themselves.
-15. Variants, and updating the schematic from the board.
-16. Return path and reference plane checks; crosstalk as a check.
+**Next: edit as Altium and KiCad do.** Decided on 2026-12-26: schematic and layout editing has to match both. Read what both do before building a gesture, and take Altium's way where they differ. In this order:
 
-**Wave 4**
-17. Repeating a layout for repeated channels.
-18. Test points, back drilling drawn by the designer.
-19. STEP export and panels.
-20. DXF import, comparing with an earlier version.
-21. Circuit simulation with ngspice, emissions, power network analysis, eye diagrams.
+1. Schematic: find and replace, repeat the last item, break a wire, wires at 45° and any angle.
+2. Board: parts keep their tracks when moved, and are placed from the selection in the schematic.
+3. Tracks: break one, drag arcs, round corners. Dimensions and test points.
+4. Checks: accept a violation with a reason, and set how serious each check is.
+5. Repeating a layout, routing several nets together, free grids and origins.
+6. Sheets: title block and page size, shapes, blocks to reuse.
 
 After those, the list in "Where Kestrel goes beyond KiCad" from the top.
 
