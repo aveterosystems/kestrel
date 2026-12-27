@@ -225,7 +225,6 @@ fn what_is_not_ours_is_left_out_of_the_list() {
 #[cfg(unix)]
 #[gpui::test]
 fn what_claude_code_has_forgotten_is_told_again(cx: &mut TestAppContext) {
-    use std::os::unix::fs::PermissionsExt;
     const PROGRAM: &str = r#"#!/bin/sh
 case "$*" in *--resume*)
     echo '{"type":"result","is_error":true,"startup_failure_reason":"resume_target_not_found","errors":["No conversation"]}'
@@ -237,8 +236,11 @@ cat > asked.txt
     cx.executor().allow_parking();
     let (trial, view, cx) = Trial::open("forgotten", cx);
     let program = trial.root.join("claude");
-    std::fs::write(&program, PROGRAM).unwrap();
-    std::fs::set_permissions(&program, std::fs::Permissions::from_mode(0o755)).unwrap();
+    // The shell writes it: a program that another test starts meanwhile would hold our open file, and Linux refuses to
+    // start what is still open for writing.
+    let write = ["-c", r#"printf '%s' "$1" > "$0" && chmod 755 "$0""#];
+    let mut shell = std::process::Command::new("/bin/sh");
+    assert!(shell.args(write).arg(&program).arg(PROGRAM).status().unwrap().success());
     let folder = view.update(cx, |this, cx| {
         this.assistant.account = Account::Stands(Standing::SignedIn(program));
         talk_about(this, "How many parts?", cx);

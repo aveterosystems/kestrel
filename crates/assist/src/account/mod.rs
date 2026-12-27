@@ -150,10 +150,12 @@ pub(super) mod tests {
     /// A program that says what `script` says.
     #[cfg(unix)]
     pub(super) fn stand_in(name: &str, script: &str) -> PathBuf {
-        use std::os::unix::fs::PermissionsExt;
         let file = env::temp_dir().join(format!("ecad-claude-{name}-{}", std::process::id()));
-        std::fs::write(&file, format!("#!/bin/sh\n{script}\n")).unwrap();
-        std::fs::set_permissions(&file, std::fs::Permissions::from_mode(0o755)).unwrap();
+        // The shell writes it: a program that another test starts meanwhile would hold our open file, and Linux refuses
+        // to start what is still open for writing.
+        let write = ["-c", r#"printf '#!/bin/sh\n%s\n' "$1" > "$0" && chmod 755 "$0""#];
+        let mut shell = std::process::Command::new("/bin/sh");
+        assert!(shell.args(write).arg(&file).arg(script).status().unwrap().success());
         file
     }
 
