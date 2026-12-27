@@ -134,7 +134,7 @@ Kestrel was checked against its code on 2026-12-26. "Yes" and "Partly" count onl
 | Board outline and cutouts | Board planning mode | Drawn on Edge Cuts | Yes. Rectangle, lines and arcs; corners can be dragged, added and removed | Outline from a 3D body |
 | DXF import | Yes | Yes | Yes. Layer, units, scale, line width and position | – |
 | Geometric constraints | Unconfirmed | v11 | No | All of it |
-| Copy layout to repeated circuits | Rooms; also in flat designs | Repeat Layout | Yes. The selected parts and tracks, for every other set of the same footprints joined in the same way, on repeated sheets or a flat design. In place, or one set after the other with the pointer | Choosing the main part, and which of several equal parts stands for which |
+| Copy layout to repeated circuits | Rooms; also in flat designs | Repeat Layout | Yes. The selected parts and tracks, for every other set of the same footprints joined in the same way, on repeated sheets, or on one sheet when each circuit is numbered in the same order. In place, or one set after the other with the pointer | Choosing the main part, and which of several equal parts stands for which |
 
 ## 6. Copper areas
 

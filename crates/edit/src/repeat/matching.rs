@@ -30,7 +30,8 @@ struct Part<'a> {
     value: &'a str,
     /// Its sheets and its symbol.
     path: Vec<&'a str>,
-    /// Of its reference.
+    /// Its reference, such as "R" and 12.
+    letters: &'a str,
     number: u32,
 }
 
@@ -43,6 +44,7 @@ impl<'a> Part<'a> {
             library: &part.library,
             value: part.value(),
             path: part.path.as_deref().unwrap_or("").split('/').collect(),
+            letters,
             number: reference[letters.len()..].parse().unwrap_or(0),
         }
     }
@@ -166,19 +168,36 @@ impl Search<'_> {
     }
 
     /// A part of the same symbol on the sheet that stands for the block's comes first, then those with the same value,
-    /// and then by their numbers, as a designer counts them.
+    /// and then the one whose number is as far from the block's as those of the parts settled before, as designers
+    /// count one circuit after the other.
     fn sorted(&self, part: u32, mut all: Vec<u32>, pairs: &Pairs) -> Vec<u32> {
         let own = self.part(part);
         let main = self.block[0];
         let expected = pairs.parts.get(&main).map(|&twin| self.moved_path(part, main, twin));
+        let number = self.expected_number(part, pairs);
         all.sort_by_key(|&n| {
             let other = self.part(n);
             let same = expected
                 .as_ref()
                 .map_or(other.path.last() == own.path.last(), |path| *path == other.path);
-            (Reverse(same), other.value != own.value, other.number, n)
+            (
+                Reverse(same),
+                other.value != own.value,
+                number.map(|number| (i64::from(other.number) - number).abs()),
+                other.number,
+                n,
+            )
         });
         all
+    }
+
+    /// The number that a counterpart would have if it were counted on from the nearest part with the same letters.
+    fn expected_number(&self, part: u32, pairs: &Pairs) -> Option<i64> {
+        let own = self.part(part);
+        let settled = pairs.parts.iter().map(|(&of, &twin)| (self.part(of), self.part(twin)));
+        let alike = settled.filter(|(of, twin)| of.letters == own.letters && twin.letters == own.letters);
+        let (of, twin) = alike.min_by_key(|(of, _)| (of.number.abs_diff(own.number), of.number))?;
+        Some(i64::from(own.number) + i64::from(twin.number) - i64::from(of.number))
     }
 
     /// The path of a part with the sheets that differ between two others swapped.

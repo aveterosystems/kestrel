@@ -140,6 +140,32 @@ fn a_twin_with_a_locked_part_stays_as_it_is() {
 }
 
 #[test]
+fn equal_parts_are_told_apart_by_how_the_others_are_numbered() {
+    // R11, R13 and R14 are joined to ground alone, so either of the last two would do for U2.
+    let mut board = amplifiers();
+    let ground = board.net("GND").unwrap();
+    let new = [("C1", "R11"), ("R2", "R4"), ("C2", "R14"), ("C3", "R13")];
+    for (old, name) in new {
+        let n = number(&board, old) as usize;
+        let part = Arc::make_mut(&mut Arc::make_mut(&mut board.footprints)[n]);
+        let reference = part
+            .properties
+            .iter_mut()
+            .find(|property| &*property.name == "Reference");
+        reference.unwrap().value = name.into();
+        if name.len() == 3 {
+            part.pads.iter_mut().for_each(|pad| pad.net = ground);
+        }
+    }
+    let items = ["U1", "R1", "R11"].map(|name| Item::Footprint(number(&board, name)));
+    let twins = Block::new(&board, &items).unwrap().twins().unwrap();
+    let all: Vec<_> = twins.iter().map(|twin| names(&board, twin)).collect();
+    assert_eq!(all[0][0], "U2");
+    assert_eq!(all[0][1..], ["R4", "R14"]);
+    assert_eq!(all[1][1..], ["R3", "R13"]);
+}
+
+#[test]
 fn rule_areas_are_repeated_once_and_rooms_not_at_all() {
     let mut history = History::new(amplifiers());
     let layers: LayerSet = history.board().copper().collect();
@@ -205,6 +231,9 @@ fn repeated_sheets_are_found_on_real_boards() {
             let whole = |parts: &[u32]| parts.iter().copied().collect::<BTreeSet<_>>();
             let flat: Vec<_> = flat.iter().map(|twin| whole(&twin.parts)).collect();
             let flat = all.iter().filter(|parts| flat.contains(&whole(parts))).count();
+            if path.to_string_lossy().contains("multichannel_mixer") {
+                assert_eq!(flat, all.len(), "{} is numbered channel by channel", path.display());
+            }
             let right = all.iter().filter(|parts| found.contains(parts)).count();
             println!(
                 "{}: {} parts, {right} of {} uses, {flat} when flat, {} found, {taken:?}",
