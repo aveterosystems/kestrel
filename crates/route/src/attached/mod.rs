@@ -115,6 +115,19 @@ impl Attached {
         }
     }
 
+    /// How many of the vias that go along would be too close to something there, on any layer, and were not before.
+    pub fn vias_without_room(&self, board: &Board, by: Point) -> usize {
+        let before = self.ways.board();
+        let clashes = |item: &&Item| {
+            let Item::Via(n) = **item else { return false };
+            let (Some(now), Some(was)) = (board.vias.get(n as usize), before.vias.get(n as usize)) else {
+                return false;
+            };
+            !self.ways.has_room(now, now.at + by) && self.ways.has_room(was, was.at)
+        };
+        self.whole.iter().filter(clashes).count()
+    }
+
     /// How many tracks are laid again.
     pub fn tied(&self) -> usize {
         self.tied.len()

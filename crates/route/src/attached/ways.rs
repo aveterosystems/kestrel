@@ -4,14 +4,14 @@ use std::collections::HashSet;
 use std::sync::Arc;
 
 use ecad_edit::Item as Gone;
-use ecad_model::{LayerId, Nm, Point, Track};
+use ecad_model::{Board, LayerId, Nm, Point, Track, Via};
 use ecad_rules::shape::{self, Outline};
 use ecad_rules::{Constraint, Item, ItemId};
 
 use super::frame::Frame;
 use super::moving::Moving;
 use super::tied::Tied;
-use crate::drag::{Arm, cost, plain_ways};
+use crate::drag::{Arm, cost, drills, plain_ways};
 use crate::room::Room;
 use crate::route::Mode;
 use crate::shape::{Corners, Path};
@@ -111,6 +111,19 @@ impl Ways {
                 let room = self.moves_room(Pen { layer, ..pen });
                 room.too_close(frame.back(a), frame.back(b)).is_empty()
             })
+    }
+
+    /// The board as it was.
+    pub fn board(&self) -> &Board {
+        self.world.board()
+    }
+
+    /// Whether a via that goes along has room among what stays.
+    pub fn has_room(&self, via: &Via, at: Point) -> bool {
+        drills(&self.world, via).into_iter().all(|drill| {
+            let room = Room::new(self.world.clone(), Tool::Via(drill), Corners::FortyFive);
+            room.without(self.without.iter().copied()).is_clear(at, at)
+        })
     }
 
     fn stays_room(&mut self, pen: Pen) -> &mut Room {

@@ -30,6 +30,7 @@ use crate::world::World;
 pub(crate) use arm::Arm;
 use held::Held;
 pub use held::NoDrag;
+pub(crate) use held::drills;
 pub(crate) use joint::{cost, plain_ways};
 use mate::Mate;
 

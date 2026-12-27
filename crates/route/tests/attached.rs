@@ -276,3 +276,24 @@ fn on_the_other_side_only_drilled_pads_keep_their_tracks() {
     assert_eq!((open, missing(&now)), (1, 1));
     assert!(now.tracks.iter().all(|t| t.net == NetId(1)));
 }
+
+#[test]
+fn a_via_in_the_pad_that_lands_on_a_track_of_another_layer_is_told() {
+    let mut board = with_part(
+        vec![pad(1, (0.0, 0.0))],
+        vec![pad(2, (20.0, 3.0))],
+        vec![track(2, 3, (-10.0, 3.0), (10.0, 3.0))],
+    );
+    board.vias = vec![via(1, (0, 3), (0.0, 0.0))].into();
+    let attached = attached(&board, Mode::WalkAround);
+    let without_room = |y| attached.vias_without_room(&board, at((0.0, y)));
+    assert_eq!([0.0, 1.5, 3.0, 5.0].map(without_room), [0, 0, 1, 0]);
+    // One that clashed before it was moved is known already.
+    board.tracks = vec![
+        track(2, 3, (-10.0, 0.0), (10.0, 0.0)),
+        track(2, 3, (-10.0, 3.0), (10.0, 3.0)),
+    ]
+    .into();
+    let attached = self::attached(&board, Mode::WalkAround);
+    assert_eq!(attached.vias_without_room(&board, at((0.0, 3.0))), 0);
+}

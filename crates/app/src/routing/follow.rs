@@ -62,6 +62,16 @@ impl Workspace {
         }
     }
 
+    /// How many vias that go along with what is carried have no room where they are now.
+    pub(crate) fn vias_without_room(&self) -> usize {
+        match (&self.routing.following, &self.editing.carried) {
+            (Some(Following::On(attached)), Some(carried)) => {
+                attached.vias_without_room(carried.board(self.editing.history().board()), carried.by)
+            }
+            _ => 0,
+        }
+    }
+
     /// Whether what is carried can only land once its tracks are there. It then lands by itself.
     pub(crate) fn lands_with_tracks(&mut self) -> bool {
         let Some(Following::Waiting { let_go }) = &mut self.routing.following else {
@@ -130,6 +140,24 @@ impl Workspace {
         };
         under.or_else(|| self.selection.things().into_iter().find(is_part))
     }
+}
+
+/// What to say of tracks and vias that had no room where their part has landed.
+pub(crate) fn without_room(tracks: usize, vias: usize) -> Option<String> {
+    let tracks = match tracks {
+        0 => None,
+        1 => Some("1 track had no room and wasn't laid.".to_owned()),
+        many => Some(format!("{many} tracks had no room and weren't laid.")),
+    };
+    let vias = match vias {
+        0 => None,
+        1 => Some("1 via of the part has no room here. Move the part or undo.".to_owned()),
+        many => Some(format!(
+            "{many} vias of the part have no room here. Move the part or undo."
+        )),
+    };
+    let all: Vec<String> = tracks.into_iter().chain(vias).collect();
+    (!all.is_empty()).then(|| all.join(" "))
 }
 
 /// The step that takes away the tracks which are laid anew.

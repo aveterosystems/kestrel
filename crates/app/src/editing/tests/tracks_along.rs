@@ -194,3 +194,28 @@ fn teardrops_go_with_the_part_in_the_same_step(cx: &mut TestAppContext) {
     assert_eq!(outlines(&zones(cx)), outlines(&before));
     view.read_with(cx, |this, _| assert_eq!(this.selection, Selection::Parts(vec![0])));
 }
+
+#[gpui::test]
+fn a_via_that_lands_on_another_layer_s_track_is_told(cx: &mut TestAppContext) {
+    let file = Copy::new();
+    // A via in the right pad of R1, and a track on the back that R1 is moved over.
+    let more = r#"	(via (at 110.825 100) (size 0.6) (drill 0.3) (layers "F.Cu" "B.Cu") (net "OUT") (uuid "77000000-0000-4000-8000-000000000001"))
+	(segment (start 105 106) (end 118 106) (width 0.2) (layer "B.Cu") (net "IN") (uuid "77000000-0000-4000-8000-000000000002"))
+	(embedded"#;
+    let text = file.text();
+    let end = text.rfind("\t(embedded").unwrap();
+    fs::write(
+        file.path(),
+        text[..end].to_owned() + more + &text[end + "\t(embedded".len()..],
+    )
+    .unwrap();
+    let (view, cx) = window(&file, cx);
+    drag(&view, cx, &[(110., 100.), (110., 103.), (110., 106.)], NONE);
+    let_go(cx);
+    assert_eq!(part(&view, cx, "R1"), (110., 106., 0.));
+    let told = said(&view, cx);
+    assert!(
+        told.ends_with("1 via of the part has no room here. Move the part or undo."),
+        "{told}"
+    );
+}
