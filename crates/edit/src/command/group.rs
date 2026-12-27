@@ -11,6 +11,9 @@ use super::units::Units;
 use crate::groups::Groups;
 use crate::item::Item;
 
+/// What KiCad calls a group of tuned tracks.
+const TUNED: &str = "Tuning Pattern";
+
 /// Puts items into one new group. Groups that are among them as a whole stay as they are inside it, and what was
 /// in a group with others leaves that, unless all of them are from the same one.
 pub(super) fn group(draft: &mut Draft, items: &[Item]) -> Result<(), Error> {
@@ -50,6 +53,19 @@ pub(super) fn group(draft: &mut Draft, items: &[Item]) -> Result<(), Error> {
         generated: None,
     });
     Ok(())
+}
+
+/// Puts tracks that were tuned into one group, with the pattern they were made by.
+pub(super) fn tuned(draft: &mut Draft, members: Vec<u32>, pattern: &Arc<str>) {
+    let src = Some(draft.number(None));
+    Arc::make_mut(&mut draft.board.groups).push(Group {
+        name: TUNED.into(),
+        members,
+        has_more: false,
+        locked: false,
+        src,
+        generated: Some(pattern.clone()),
+    });
 }
 
 /// Takes the outermost groups apart that are among the items as a whole. What is in them goes to the group they

@@ -87,7 +87,7 @@ About forty-five in the end, not hundreds. Each does a whole piece of work, take
 | **Simulate** | `simulate`; `review_signals` | Built; step 2 |
 | **Draft** | `undo_action`, `discard_draft` | Built |
 | **Route** | `route_nets`, `unroute`, `fan_out`, `stitch`, `shield`, `add_teardrops`, `remove_teardrops`, `tidy_tracks`, `round_corners`; `route_pair`, `tune_length` | Built; step 4 |
-| **Board** | `move_parts`, `add_area`; `place_parts`, `update_board`, `set_rules`, `remove_from_board` | Built; steps 2 and 4 |
+| **Board** | `move_parts`, `place_names`, `add_area`; `place_parts`, `update_board`, `set_rules`, `remove_from_board` | Built; steps 2 and 4 |
 | **Schematic** | `place_symbols`, `connect`, `set_fields`, `arrange_sheet`, `remove_from_sheet` | Step 5 |
 | **Parts** | `find_parts`, `check_part`, `make_symbol`, `make_footprint`, `make_model` | Step 3 |
 | **Documents** | `read_document`, `read_guide` | Step 3. The engine for documents is built, in `crates/documents` |
@@ -98,6 +98,7 @@ About forty-five in the end, not hundreds. Each does a whole piece of work, take
 - **`place_symbols`, `connect` and `arrange_sheet`** take parts and the pins that are joined, never coordinates. `crates/arrange` draws the sheet from that, proves that every net is as asked, and says how readable the result is. The engine is built, the tools aren't.
 - **`read_document`** finds the pages that say something about a question, gives their text, and shows a page or a part of it as a picture. Layout examples and land patterns are read off the picture. Claude Code takes 14 pictures in one answer and leaves out the rest, so a tool gives one or a few.
 - **Some makers refuse programs**: Analog Devices, NXP, Nordic and Würth did so in December 2026. We say what we are and don't get round it. The user downloads the PDF and drops it in.
+- **`place_names`** takes parts, or none for all. It says which names have no clear place.
 - **`place_parts`** takes places, or wishes such as "within 2 mm of U3.14".
 
 ## In the window

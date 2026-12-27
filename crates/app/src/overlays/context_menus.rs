@@ -40,6 +40,7 @@ impl Workspace {
             self.command_item("rotate"),
             self.command_item("lock"),
             self.command_item("side"),
+            self.command_item("names"),
             self.command_item("similar"),
             None,
             self.command_item("dnp"),
@@ -92,6 +93,7 @@ impl Workspace {
         if self.has_mark(Mark::DoNotPlace) != Marked::Nothing {
             list.extend([
                 None,
+                self.command_item("names"),
                 self.command_item("dnp"),
                 self.command_item("nobom"),
                 self.command_item("nopos"),

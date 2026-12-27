@@ -13,12 +13,15 @@
 //! - `tries`: does this many times with other settings and keeps the best
 //! - `prepare`: turns parts over, and lays out channels that are alike, before all of that
 //! - `measure` and `layout`: what comes out
+//!
+//! [`place_names`] stands by itself: it finds places for the names of parts on the silkscreen, in `names`.
 
 mod anneal;
 mod dice;
 mod global;
 mod layout;
 mod measure;
+mod names;
 mod place;
 mod prepare;
 mod request;
@@ -30,6 +33,7 @@ mod wish;
 
 pub use layout::Layout;
 pub use measure::{Measures, Met, measure};
+pub use names::{Names, place_names};
 pub use place::place;
 pub use request::{Error, Progress, Request, Which};
 pub use wish::{Need, PadRef, Run, Thing, Wish};

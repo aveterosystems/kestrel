@@ -41,10 +41,10 @@ pub mod symbol;
 pub use bounds::{around, body, grip};
 pub use change::{Change, Touched};
 pub use command::{
-    Anchor, AreaSetting, Array, Clipboard, Command, CoverPart, Edge, Error, HoleKind, Laying, MountingHole, NetEdit,
-    New, Outcome, PadUpdate, PartPlace, PartUpdate, Pivot, Relayered, Setting, SheetSetting, StackEdit, TextSetting,
-    Update, add_layers, class_fits, is_plated_hole, is_read_from_below, is_symmetric, movable, opposite, remove_layers,
-    signal_checks_fit, spans_in_use, test_point_checks_fit,
+    Anchor, AreaSetting, Array, Clipboard, Command, CoverPart, Edge, Error, HoleKind, Laying, MountingHole, NamePlace,
+    NetEdit, New, Outcome, PadUpdate, PartPlace, PartUpdate, Pivot, Relayered, Setting, SheetSetting, StackEdit,
+    TextSetting, Update, add_layers, class_fits, is_plated_hole, is_read_from_below, is_symmetric, movable,
+    name_of_part, opposite, remove_layers, signal_checks_fit, spans_in_use, test_point_checks_fit,
 };
 pub use groups::Groups;
 pub use history::History;

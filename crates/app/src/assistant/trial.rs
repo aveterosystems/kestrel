@@ -81,7 +81,7 @@ fn answer(question: &str, tools: Arc<dyn Tools>) -> String {
         choice: Default::default(),
     };
     let agent = Agent::start(start, move |event| drop(tell.send(event))).unwrap();
-    agent.say(&new_id(), question).unwrap();
+    agent.say(&new_id(), question);
     let mut answer = String::new();
     loop {
         match heard.recv_timeout(PATIENCE).expect("an answer in time") {
