@@ -90,7 +90,11 @@ pub(super) fn overhang(footprint: &Footprint, layers: &[Layer], body: &Outline) 
 }
 
 /// The shapes a footprint has on layers of one kind.
-fn drawn<'a>(footprint: &'a Footprint, layers: &'a [Layer], kind: LayerKind) -> impl Iterator<Item = &'a Shape> {
+pub(super) fn drawn<'a>(
+    footprint: &'a Footprint,
+    layers: &'a [Layer],
+    kind: LayerKind,
+) -> impl Iterator<Item = &'a Shape> {
     let on = move |layer: usize| layers.get(layer).is_some_and(|l| l.kind == kind);
     footprint.shapes.iter().filter(move |s| on(s.layer.0 as usize))
 }
@@ -124,7 +128,7 @@ fn reach(footprint: &Footprint, shape: &Shape) -> [[f64; 2]; 2] {
 }
 
 /// The corners of a shape as a model sees them, close enough together where it is round.
-fn points(footprint: &Footprint, shape: &Shape) -> Vec<[f64; 2]> {
+pub(super) fn points(footprint: &Footprint, shape: &Shape) -> Vec<[f64; 2]> {
     let mut points = vec![];
     if let ShapeKind::Circle { centre, radius } = shape.kind {
         let r = Point { x: radius, y: radius };

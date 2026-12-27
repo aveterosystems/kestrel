@@ -34,6 +34,8 @@ pub(super) mod colour {
     /// The housing of a terminal block.
     pub const GREEN: Colour = [0.18, 0.42, 0.27, 1.0];
     /// The housing of TE's Micro-MaTch.
+    /// Cermet trimmers and their like.
+    pub const BLUE: Colour = [0.09, 0.27, 0.55, 1.0];
     pub const RED: Colour = [0.66, 0.13, 0.11, 1.0];
     pub const GLASS: Colour = [0.85, 0.9, 0.92, 0.4];
 }

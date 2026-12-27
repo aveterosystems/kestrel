@@ -8,6 +8,7 @@ use ecad_model::{Footprint, PadKind, mm};
 
 use super::{
     Family, Fit, Form, Generic, Sizes, Source, Terminal,
+    drawing::Drawing,
     names::{Named, read, stem},
     pads::{Pad, pads},
     solid::colour,
@@ -49,6 +50,7 @@ pub(super) fn lay_out(footprint: &Footprint, names: &[&str]) -> Option<Generic> 
         centre,
         light: merged.light.map(light),
         form: Form::Flat,
+        drawing: Drawing::default(),
         name: names
             .iter()
             .map(|n| stem(n).to_uppercase())

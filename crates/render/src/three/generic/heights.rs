@@ -5,6 +5,7 @@ use super::{
     Family, Form, Generic, axial,
     series::{RND_205, SERIES},
     series_connectors::CONNECTORS,
+    series_controls::CONTROLS,
     tabbed::case,
     usual::usual,
 };
@@ -110,7 +111,7 @@ fn number(text: &str) -> Option<(f64, &str)> {
     Some((text[..end].parse().ok()?, &text[end..]))
 }
 
-/// The height of the longest series named in `stem`, from [`SERIES`] or [`CONNECTORS`], and whose it is.
+/// The height of the longest series named in `stem`, from [`SERIES`], [`CONNECTORS`] or [`CONTROLS`], and whose it is.
 fn series(stem: &str) -> Option<(f64, &'static str)> {
     if let Some(number) = stem
         .split_once("RND_205-")
@@ -134,6 +135,7 @@ fn series(stem: &str) -> Option<(f64, &'static str)> {
     let rows = SERIES
         .iter()
         .chain(CONNECTORS)
+        .chain(CONTROLS)
         .filter(|(key, ..)| key.split('*').all(named));
     let (_, height, sheet) = rows.max_by_key(|(key, ..)| key.len())?;
     Some((*height, sheet))

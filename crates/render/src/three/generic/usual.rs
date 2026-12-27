@@ -70,6 +70,28 @@ pub(super) fn usual(generic: &Generic) -> f64 {
         Family::SpringContact => (wide * 1.2).clamp(1.5, 7.25),
         Family::TestPoint if through => 4.6,
         Family::TestPoint => 1.4,
+        // Shafts come in several lengths: these are the shortest most series have, body included.
+        Family::Potentiometer | Family::RotaryEncoder
+            if generic.name.contains("HOLE") && !generic.name.contains("MOUNTINGHOLES") =>
+        {
+            5.0
+        }
+        Family::Potentiometer | Family::RotaryEncoder if upright => 20.0,
+        Family::Potentiometer | Family::RotaryEncoder => length,
+        // The lever of a fader, 10 mm over its case.
+        Family::SlidePotentiometer => 16.6,
+        Family::Trimmer if upright => (wide * 0.6).clamp(1.5, 6.5),
+        // A thin one stands on its edge, so it is as high as it is wide.
+        Family::Trimmer => length.min(wide * 2.0).max(wide),
+        Family::RotarySwitch => 9.0,
+        Family::KeySwitch => 15.2,
+        Family::SlideSwitch if wide < 3.0 => 2.5,
+        Family::SlideSwitch if through => 7.0,
+        Family::SlideSwitch => 3.5,
+        Family::RockerSwitch => 9.0,
+        Family::ReedSwitch => wide,
+        Family::TactileSwitch if through => 5.0,
+        Family::TactileSwitch => 3.0,
         // JEDEC's MS-001 and MS-018, MS-027, and Infineon's drawings of its DirectFETs.
         Family::Dip => 4.6,
         Family::JLeaded if generic.name.contains("PLCC") => 4.4,

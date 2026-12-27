@@ -74,26 +74,6 @@ pub(super) fn led(generic: &Generic, solid: &mut Solid) {
     solid.ball(lens, [0.0, 0.0, dome], radius, true);
 }
 
-/// A tactile switch: a square body under a metal plate, with a round plunger.
-pub(super) fn tactile(generic: &Generic, solid: &mut Solid) {
-    let [length, width, height] = generic.mm();
-    let stand = 0.3;
-    pins(generic, solid, 0.35, stand);
-    let plate = height * 0.66;
-    solid.cuboid(
-        colour::BODY,
-        [-width / 2.0, -length / 2.0, stand],
-        [width / 2.0, length / 2.0, plate],
-    );
-    solid.cuboid(
-        colour::TIN,
-        [-width / 2.0, -length / 2.0, plate],
-        [width / 2.0, length / 2.0, plate + 0.3],
-    );
-    let plunger = width.min(length) * 0.29;
-    solid.cylinder(colour::BODY, [0.0, 0.0], [plunger, plunger], [plate + 0.3, height]);
-}
-
 /// Round tinned pins through every pad, up to `top`.
 fn pins(generic: &Generic, solid: &mut Solid, radius: f64, top: f64) {
     for t in &generic.terminals {

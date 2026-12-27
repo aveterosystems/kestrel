@@ -80,6 +80,15 @@ pub enum Family {
     TestPoint,
     SpringContact,
     BoltTerminal,
+    Potentiometer,
+    SlidePotentiometer,
+    Trimmer,
+    RotaryEncoder,
+    RotarySwitch,
+    KeySwitch,
+    SlideSwitch,
+    RockerSwitch,
+    ReedSwitch,
 }
 
 impl Family {
@@ -163,12 +172,22 @@ impl Family {
             Self::TestPoint => "Test point",
             Self::SpringContact => "Spring contact",
             Self::BoltTerminal => "Terminal for a bolt",
+            Self::Potentiometer => "Potentiometer",
+            Self::SlidePotentiometer => "Slide potentiometer",
+            Self::Trimmer => "Trimmer",
+            Self::RotaryEncoder => "Rotary encoder",
+            Self::RotarySwitch => "Rotary switch",
+            Self::KeySwitch => "Key switch",
+            Self::SlideSwitch => "Slide switch",
+            Self::RockerSwitch => "Rocker switch",
+            Self::ReedSwitch => "Reed switch",
         }
     }
 
     /// Whether it has a front, away from the pads of its contacts: the side a connector's mate comes from, or a tab.
     pub(super) fn has_front(self) -> bool {
         self.at_the_edge()
+            || self.worked_by_hand()
             || matches!(
                 self,
                 Self::WireHeader
@@ -185,6 +204,20 @@ impl Family {
                     | Self::FlexConnector
                     | Self::DinConnector
             )
+    }
+
+    /// Whether it has a shaft, a screw or a lever, which points up unless its name says that it lies.
+    pub(super) fn worked_by_hand(self) -> bool {
+        matches!(
+            self,
+            Self::Potentiometer
+                | Self::SlidePotentiometer
+                | Self::Trimmer
+                | Self::RotaryEncoder
+                | Self::RotarySwitch
+                | Self::SlideSwitch
+                | Self::RockerSwitch
+        )
     }
 
     /// Whether its contacts stand closer along the part than from row to row.

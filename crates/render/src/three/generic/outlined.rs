@@ -6,6 +6,7 @@ use ecad_model::{Footprint, Layer, mm};
 
 use super::{
     Family, Fit, Form, Generic, Sizes, Source,
+    drawing::Drawing,
     heights::{Height, height},
     kinds::KINDS,
     layout::{Shown, place, terminal},
@@ -42,11 +43,15 @@ pub(super) fn lay_out(footprint: &Footprint, layers: &[Layer], names: &[&str]) -
         // These have no other form, whatever a name calls it.
         Family::SocketStrip | Family::BoardToBoard | Family::SpringContacts => true,
         Family::BananaSocket if name.contains("BANANA_JACK") => true,
+        family if family.worked_by_hand() => {
+            let sideways = ["HORIZONTAL", "ANGLED", "GW12LXH", "SAQN", "MSK12C02"];
+            !sideways.iter().any(|word| name.contains(word))
+        }
         Family::EdgeSocket if name.contains("-DV") => true,
         _ => name.contains("VERTICAL") || name.contains("STRAIGHT"),
     };
     let over = match family {
-        Family::AudioJack => nose(footprint, layers, &body),
+        family if family == Family::AudioJack || family.worked_by_hand() => nose(footprint, layers, &body),
         _ => None,
     };
     let over = over.or_else(|| overhang(footprint, layers, &body));
@@ -55,7 +60,9 @@ pub(super) fn lay_out(footprint: &Footprint, layers: &[Layer], names: &[&str]) -
         Family::TerminalBlock | Family::SolderWire => Turn(0),
         // One that stands has its back at the top as drawn, and its leads can be too near its middle to tell.
         Family::TabPackage if upright && size[0] > size[1] => Turn(2),
-        _ if family.at_the_edge() && !upright && over.is_some() => Turn::facing(over.unwrap_or([0, -1])),
+        _ if (family.at_the_edge() || family.worked_by_hand()) && !upright && over.is_some() => {
+            Turn::facing(over.unwrap_or([0, -1]))
+        }
         _ if family.has_front() => way(family, &pads, centre, size, upright),
         _ if family.leads_across() => Turn::quarter(place(family, &pads).0),
         _ => Turn::quarter(size[1] > size[0] + 0.01),
@@ -93,6 +100,7 @@ pub(super) fn lay_out(footprint: &Footprint, layers: &[Layer], names: &[&str]) -
             _ => Form::Flat,
         },
         name,
+        drawing: Drawing::new(footprint, layers, turn, centre),
         housing,
     };
     if family.leads_across() || family == Family::SodDiode {

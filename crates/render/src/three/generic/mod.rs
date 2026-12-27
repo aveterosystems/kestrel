@@ -7,8 +7,10 @@
 //! - `layout`: which family, which sizes, and where the package sits over its pads
 //! - `turn`: which way a package lies on its footprint
 //! - `outlined`: the same for parts whose names give no sizes, from the body drawn in the footprint
-//! - `heights`, `series`, `series_connectors`: how high those parts stand, by their names and their makers' datasheets
+//! - `heights`, `series`, `series_connectors`, `series_controls`: how high those parts stand, by their names and their makers' datasheets
 //! - `usual`: how high they usually are, where neither says it
+//! - `drawing`: what the footprint draws beside the outline, such as a shaft or a window
+//! - `build`: which builder makes which family
 //! - `solid`: boxes, cylinders and balls as coloured triangles
 //! - `small`: chip parts, inductors, diodes and crystals
 //! - `leaded`: SOT, SOIC, SSOP and QFP with gull-wing leads, QFN and DFN, and BGA
@@ -32,15 +34,20 @@
 //! - `coaxial`: coaxial and other connectors with a barrel
 //! - `power_plugs`: battery connectors and banana sockets
 //! - `posts`: pins, test points, spring contacts and terminals for a bolt
+//! - `controls`: potentiometers, trimmers and encoders
+//! - `switches`: keys, tactile, slide and rocker switches
 //! - `tails`: how the contacts of connectors reach the board
 //! - `kinds`: which kinds begin with which maker's or series' name, and their colours
 //! - `fit`: whether the leads land on the pads and the model stays inside the courtyard
 
 mod axial;
+mod build;
 mod cans;
 mod cases;
 mod coaxial;
 mod connectors;
+mod controls;
+mod drawing;
 mod family;
 mod fit;
 mod flex;
@@ -58,6 +65,7 @@ mod posts;
 mod power_plugs;
 mod series;
 mod series_connectors;
+mod series_controls;
 mod shells;
 mod shroud;
 mod small;
@@ -65,6 +73,7 @@ mod sockets;
 mod solid;
 mod standard;
 mod strips;
+mod switches;
 mod tabbed;
 mod tails;
 mod terminal_block;
@@ -72,6 +81,8 @@ mod terminal_block;
 mod tests;
 #[cfg(test)]
 mod tests_connectors;
+#[cfg(test)]
+mod tests_controls;
 #[cfg(test)]
 mod tests_families;
 #[cfg(test)]
@@ -91,6 +102,7 @@ use std::sync::Arc;
 use ecad_model::{Footprint, Layer, Nm, to_mm};
 use ecad_step::Mesh;
 
+use drawing::Drawing;
 use turn::Turn;
 
 pub use family::Family;
@@ -164,6 +176,8 @@ pub struct Generic {
     /// The colour of a LED, from its name.
     light: Option<ecad_step::Colour>,
     form: Form,
+    /// What the footprint draws of it beside its outline.
+    drawing: Drawing,
     /// Its names in upper case, for what they alone tell, such as which side a tab is on.
     name: String,
     /// The colour of its plastic, for kinds that come in several.
@@ -213,76 +227,6 @@ impl Generic {
     /// The sizes in millimetres, as the builders take them.
     fn mm(&self) -> [f64; 3] {
         [self.sizes.length, self.sizes.width, self.sizes.height].map(to_mm)
-    }
-
-    /// The package in its own frame: the middle at the origin, leads pointing along x.
-    fn solid(&self) -> solid::Solid {
-        let mut solid = solid::Solid::default();
-        match self.family {
-            Family::ChipResistor
-            | Family::ChipCapacitor
-            | Family::ChipInductor
-            | Family::ChipFuse
-            | Family::ChipLed => small::chip(self, &mut solid),
-            Family::PowerInductor => small::power_inductor(self, &mut solid),
-            Family::SodDiode | Family::MouldedDiode => small::diode(self, &mut solid),
-            Family::Crystal => small::crystal(self, &mut solid),
-            Family::Sot | Family::Soic | Family::Ssop | Family::Qfp => leaded::gull_wing(self, &mut solid),
-            Family::Qfn => leaded::no_leads(self, &mut solid),
-            Family::Bga => leaded::balls(self, &mut solid),
-            Family::Electrolytic => through_hole::electrolytic(self, &mut solid),
-            Family::ThroughHoleLed => through_hole::led(self, &mut solid),
-            Family::TactileSwitch => through_hole::tactile(self, &mut solid),
-            Family::PinHeader | Family::Socket => connectors::header(self, &mut solid),
-            Family::UsbC => connectors::usb_c(self, &mut solid),
-            Family::Relay => cases::relay(self, &mut solid),
-            Family::PowerModule | Family::Transformer => cases::block(self, &mut solid),
-            Family::Buzzer => cases::buzzer(self, &mut solid),
-            Family::OpenTransformer => windings::transformer(self, &mut solid),
-            Family::Toroid => windings::toroid(self, &mut solid),
-            Family::Fuse | Family::GasTube => fuses::fuse(self, &mut solid),
-            Family::BladeFuse => fuses::blade(self, &mut solid),
-            Family::ResettableFuse => fuses::resettable(self, &mut solid),
-            Family::FuseClips => fuses::clips(self, &mut solid),
-            Family::FuseHolder => fuses::holder(self, &mut solid),
-            Family::TerminalBlock => terminal_block::terminal_block(self, &mut solid),
-            Family::DinConnector | Family::WireHeader | Family::LockHeader | Family::CellHeader | Family::BoxHeader => {
-                shroud::header(self, &mut solid)
-            }
-            Family::TabPackage => tabbed::tabbed(self, &mut solid),
-            Family::MetalCan => cans::can(self, &mut solid),
-            Family::SmallTransistor => cans::small(self, &mut solid),
-            Family::AxialDiode => axial::axial(self, &mut solid),
-            Family::BarePins => shroud::header(self, &mut solid),
-            Family::SocketStrip => strips::socket_strip(self, &mut solid),
-            Family::EdgeSocket => strips::edge_socket(self, &mut solid),
-            Family::BoardToBoard => strips::board_to_board(self, &mut solid),
-            Family::SpringContacts => strips::spring_contacts(self, &mut solid),
-            Family::FlexConnector => flex::flex(self, &mut solid),
-            Family::SolderWire => wires::wires(self, &mut solid),
-            Family::Dip => sockets::dual_in_line(self, &mut solid),
-            Family::Sip => sockets::single_in_line(self, &mut solid),
-            Family::IcSocket => sockets::socket(self, &mut solid),
-            Family::LeverSocket => sockets::lever_socket(self, &mut solid),
-            Family::JLeaded => leaded::j_leads(self, &mut solid),
-            Family::TopLed => lights::top_led(self, &mut solid),
-            Family::PowerLed => lights::power_led(self, &mut solid),
-            Family::OpticalSensor => lights::optical(self, &mut solid),
-            Family::LightPipe => lights::light_pipe(self, &mut solid),
-            Family::AudioJack | Family::Xlr | Family::PowerJack | Family::DinSocket | Family::FibreJack => {
-                jacks::jack(self, &mut solid)
-            }
-            Family::DSub | Family::ModularJack | Family::UsbSocket | Family::Cage | Family::CardSocket => {
-                shells::shell(self, &mut solid)
-            }
-            Family::Coaxial => coaxial::coaxial(self, &mut solid),
-            Family::PowerPlug | Family::BananaSocket => power_plugs::poles(self, &mut solid),
-            Family::Pin | Family::TestPoint | Family::SpringContact | Family::BoltTerminal => {
-                posts::post(self, &mut solid)
-            }
-            Family::DirectFet => small::metal_lid(self, &mut solid),
-        }
-        solid
     }
 
     /// The pad numbered first, 1 or A1, which a pin 1 mark stands beside.
