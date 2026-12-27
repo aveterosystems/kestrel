@@ -12,6 +12,8 @@
 //! The copper of areas follows from the rest of the board. [`History::follow`] takes it over once it is worked out,
 //! and it then comes and goes with the step before it.
 //!
+//! [`gather`] puts chosen parts side by side, and [`pack`] does that with any boxes.
+//!
 //! [`outline`] draws new outlines by clicks and changes the corners of those that are there, each as a [`Command`].
 //!
 //! In reading order: `item`, `groups`, `command`, `motion`, `bounds`, `change`, `copper`, `label`, `step`,
@@ -30,6 +32,7 @@ mod item;
 mod label;
 mod motion;
 pub mod outline;
+mod packing;
 pub mod schematic;
 mod step;
 mod steps;
@@ -46,3 +49,4 @@ pub use command::{
 pub use groups::Groups;
 pub use history::History;
 pub use item::{Axis, Item};
+pub use packing::{Packed, gather, pack};

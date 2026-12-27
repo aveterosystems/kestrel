@@ -122,8 +122,8 @@ Kestrel was checked against its code on 2026-12-26. "Yes" and "Partly" count onl
 | Flip a part to the other side | Yes | F | Yes. Also while moving it | – |
 | Align and space evenly | Yes | Yes | Yes | – |
 | Push other parts away | Yes, also avoid mode | Unconfirmed | No | Pushing and avoiding other parts |
-| Place from the schematic selection | Yes, by cross-select | Yes, pack and move | No. The parts are shown on the board only | Picking up the selected parts and placing them |
-| Arrange in an area or room | Yes | Pack and move; auto-place | No. New parts are set down packed beside the board | Arranging chosen parts in an area or by sheet |
+| Place from the schematic selection | Yes, by cross-select | Yes, pack and move | Yes. One by one in the order they were selected, or gathered into a block. Tab skips a part | – |
+| Arrange in an area or room | Yes | Pack and move; auto-place | Partly. Chosen parts are gathered side by side; new parts are set down packed beside the board | Arranging parts inside a drawn area or by sheet |
 | Arrays and paste array | Yes | Grid and circular | Yes. Grid or circle, with new numbers | – |
 | Grids and polar grids | Several, by area | Per object type; local grids v11 | Partly. One grid with six fixed sizes | Own sizes, polar grids, grids by area, grid origin |
 | Snap to objects, guides | Yes | Pads, tracks, shapes | Partly. Tracks snap to pads and tracks; moved parts go by the grid | Snapping of moved parts and drawings; guides |

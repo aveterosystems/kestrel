@@ -89,3 +89,26 @@ fn locked_parts_stay_and_odd_places_are_refused() {
         assert!(Command::Place(vec![odd]).on(h.board()).is_err(), "{odd:?}");
     }
 }
+
+#[test]
+fn gathered_parts_stand_side_by_side_where_the_first_one_was() {
+    let mut h = free();
+    let before = h.board().clone();
+    let parts: Vec<u32> = (0..before.footprints.len() as u32).collect();
+    assert!(parts.len() > 1);
+    let command = gather(&before, &parts);
+    step(&mut h, command);
+    let boxes: Vec<Rect> = parts.iter().map(|&n| body(h.board(), Item::Footprint(n))).collect();
+    let whole = around(boxes.iter().copied());
+    let first = body(&before, Item::Footprint(0)).min;
+    assert!((whole.min.x - first.x).abs() <= MM / 5 && (whole.min.y - first.y).abs() <= MM / 5);
+    for (n, a) in boxes.iter().enumerate() {
+        let (was, is) = (&before.footprints[n], &h.board().footprints[n]);
+        assert_eq!((was.side, was.place.angle), (is.side, is.place.angle));
+        for b in &boxes[..n] {
+            let across = (a.min.x - b.max.x).max(b.min.x - a.max.x);
+            let down = (a.min.y - b.max.y).max(b.min.y - a.max.y);
+            assert!(across.max(down) >= MM, "{a:?} {b:?}");
+        }
+    }
+}

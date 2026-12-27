@@ -7,6 +7,7 @@
 //! - `catch_up`: drawing the changed board at once, and working the rest out again in the background
 //! - `carry`: things that go with the pointer, from the drawing or off the clipboard; `carried`: what they are, and
 //!   the board with them on it; `places`: the grid they keep to
+//! - `placing`: parts selected on the schematic or the board, placed one after the other or gathered
 //! - `groups`: selecting a group as one, and going inside
 //! - `commands`: the commands that edit, when they can run and what they do
 //! - `documents`: the schematic and the board as what is saved; `saving`: writing them to their files; `areas`: not with
@@ -35,6 +36,7 @@ mod groups;
 mod leaving;
 mod moving_to;
 pub(crate) mod places;
+mod placing;
 pub(crate) mod recovery;
 pub(crate) mod relayer;
 mod saving;
@@ -43,7 +45,7 @@ mod steps;
 mod tests;
 pub(crate) mod typed;
 
-use std::{sync::Arc, time::Instant};
+use std::{collections::VecDeque, sync::Arc, time::Instant};
 
 use ecad_edit::{Change, Clipboard, History};
 use ecad_model::{Board, NetClass, Point};
@@ -82,6 +84,8 @@ pub(crate) struct Editing {
     /// Goes up with every change, and whenever what is carried is another thing or turned.
     pub version: u64,
     pub carried: Option<Carried>,
+    /// Parts that follow the pointer after the one that does now.
+    to_place: VecDeque<u32>,
     grouped: Grouped,
     /// How far the connections being pulled along were last from where they were worked out.
     pub pulled: Point,
@@ -128,6 +132,7 @@ impl Editing {
             revision: 0,
             version: 0,
             carried: None,
+            to_place: VecDeque::new(),
             grouped: Grouped::default(),
             pulled: Point::ZERO,
             clipboard: None,

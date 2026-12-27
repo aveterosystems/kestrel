@@ -17,7 +17,7 @@ mod make;
 mod review;
 mod show;
 #[cfg(test)]
-mod tests;
+pub(crate) mod tests;
 mod view;
 mod watch;
 

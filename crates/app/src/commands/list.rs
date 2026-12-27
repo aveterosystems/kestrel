@@ -85,6 +85,11 @@ pub(crate) const COMMANDS: &[Command] = &[
     cmd("topcopper", "Top copper layer", "PageUp").board(),
     cmd("bottomcopper", "Bottom copper layer", "PageDown").board(),
     cmd("move", "Move the selection", "M M|M S"),
+    cmd("placeparts", "Place the selected parts one by one", "T O C|I C")
+        .also("reposition selected components move individually"),
+    cmd("gather", "Gather the selected parts", "")
+        .board()
+        .also("pack and move footprints arrange"),
     cmd("rotate", "Rotate the selection", "Space"),
     cmd("rotateback", "Rotate the other way", "Shift+Space"),
     cmd("lock", "Lock or unlock", "").board(),

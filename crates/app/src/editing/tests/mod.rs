@@ -12,6 +12,7 @@
 //! - `refilling`: the copper of areas, which follows every edit
 //! - `laying`: tracks and vias; `router_drags`: dragging them with the router
 //! - `tracks_along`: parts that take their tracks along
+//! - `placing`: parts selected on the schematic, placed one after the other or gathered
 //! - `outlining`: areas and outlines drawn by clicks, and their corners
 //! - `changing_layer`: vias on the way, and every way of asking for one
 //! - `pairs_and_tuning`: both tracks of a pair, and bends that add length
@@ -36,6 +37,7 @@ mod moving;
 mod net_settings;
 mod outlining;
 mod pairs_and_tuning;
+mod placing;
 mod proposing;
 mod recovery;
 mod refilling;

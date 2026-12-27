@@ -41,7 +41,7 @@ const BOARD: &str = r#"(kicad_pcb (version 20260206) (generator "pcbnew")
         (property "Value" "9k" (at 0 1 0) (layer "F.Fab") (uuid "h"))))"#;
 
 /// Resistors from A to B with their values, below each other.
-fn sheet(parts: &[(&str, &str)]) -> String {
+pub(crate) fn sheet(parts: &[(&str, &str)]) -> String {
     let part = |(n, (reference, value)): (usize, &(&str, &str))| {
         let y = 50.8 + 10.16 * n as f64;
         format!(

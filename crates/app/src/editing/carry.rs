@@ -98,7 +98,7 @@ impl Workspace {
         }
     }
 
-    fn carry(
+    pub(super) fn carry(
         &mut self,
         items: Vec<Item>,
         outcomes: Vec<Outcome>,
@@ -190,6 +190,7 @@ impl Workspace {
             ("Space", _) | (_, "rotate") => self.turn_carried(Some(90.), cx),
             ("Shift+Space", _) | (_, "rotateback") => self.turn_carried(Some(-90.), cx),
             (_, "side") => self.turn_carried(None, cx),
+            ("Tab", _) => return self.skip_part(cx),
             // Altium's key for the tracks of a part that is moved.
             ("Shift+R", _) | (_, "follow") => self.switch_following(cx),
             // In KiCad that key locks.
@@ -241,6 +242,7 @@ impl Workspace {
             Ok(steps) => steps,
             Err(why) => {
                 self.flash(why.to_string(), cx);
+                self.editing.to_place.clear();
                 return self.nothing_carried(cx);
             }
         };
@@ -271,12 +273,14 @@ impl Workspace {
                 open => self.flash(format!("{open} tracks had no room and weren't laid."), cx),
             }
         }
+        self.has_placed_one(cx);
     }
 
     /// Puts what is carried back where it came from, and ends a track that is on its way.
     pub(crate) fn put_back(&mut self, cx: &mut Context<Self>) {
         self.put_back_on_sheet(cx);
         self.stop_routing(cx);
+        self.editing.to_place.clear();
         if let Some(carried) = self.editing.carried.take() {
             // The button may still be down, and drags nothing any more.
             self.drag = self.drag.take().filter(|_| !carried.held);

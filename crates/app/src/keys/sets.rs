@@ -73,6 +73,8 @@ impl KeySet {
                 ("sheet", "S"),
                 ("nc", "Q"),
                 ("move", "M"),
+                ("placeparts", "Ctrl+M"),
+                ("gather", "P"),
                 ("duplicate", "Ctrl+D"),
                 ("rotate", "R"),
                 ("rotateback", "Shift+R"),

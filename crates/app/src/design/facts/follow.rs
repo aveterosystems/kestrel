@@ -9,8 +9,12 @@ use super::Facts;
 impl Facts {
     /// The same facts with the numbers that parts have after a change. Parts that are new are not in them yet.
     pub(crate) fn follow(self: &Arc<Self>, change: &Change) -> Arc<Self> {
-        let is_part = |item: &Item| matches!(item, Item::Footprint(_));
-        if !change.removed.iter().chain(&change.added).any(is_part) {
+        let parts = |items: &[Item]| -> Vec<Item> {
+            let parts = items.iter().filter(|item| matches!(item, Item::Footprint(_)));
+            parts.copied().collect()
+        };
+        // A part that was moved with its tracks counts as gone and back again.
+        if !change.relayered && parts(&change.removed) == parts(&change.added) {
             return self.clone();
         }
         let now = |part: usize| match change.follow(Item::Footprint(part as u32))? {
