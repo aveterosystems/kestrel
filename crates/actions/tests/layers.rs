@@ -14,6 +14,7 @@ use ecad_actions::Watch;
 use ecad_actions::{BoardFile, Draft, Size, Start};
 use ecad_kicad::{load_board, write_board};
 use ecad_model::*;
+use ecad_needs::Corrections;
 use kicad_trial::{Trial, faults, new_faults, resaved_by_kicad};
 use serde_json::json;
 
@@ -151,11 +152,18 @@ fn it_is_taken_back_and_taken_again() {
     assert_eq!(draft.undo().unwrap().kind.name, "set_layers");
     assert!(draft.layered().is_none());
     assert_eq!((copper(draft.board()).len(), draft.board().stackup.len()), (2, 0));
+    let needs = json!([{ "ask": "edge", "of": ["U1"], "why": "The case.", "source": "user" }]);
+    take(&mut draft, "set_layout_needs", json!({ "needs": needs })).unwrap();
     // Six layers by way of four are six.
     for count in [4, 6] {
         take(&mut draft, "set_layers", json!({ "copper_layers": count })).unwrap();
     }
     assert_eq!(copper(draft.board()).len(), 6);
+    assert_eq!(
+        Corrections::on(draft.board()).needs.len(),
+        1,
+        "no file of KiCad has them"
+    );
 }
 
 #[test]

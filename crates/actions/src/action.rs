@@ -9,8 +9,8 @@ use ecad_route::{FanoutOptions, ManyOptions, Tidying, ViaRows, World};
 use crate::{
     Kind, Watch,
     kinds::{
-        areas, arranging, circuit, fan_out, fields, layers, moving, net_class, outline, place_names, placing, removal,
-        round_corners, route_nets, rows, spokes, teardrops, tidy, unroute, update,
+        areas, arranging, circuit, fan_out, fields, layers, layout_needs, moving, net_class, outline, place_names,
+        placing, removal, round_corners, route_nets, rows, spokes, teardrops, tidy, unroute, update,
     },
 };
 
@@ -55,6 +55,8 @@ pub enum Action {
     SetLayers(layers::Layers),
     /// Draws the outline of the board, in place of the one it has.
     SetOutline(outline::Outline),
+    /// Says what the layout needs, or that something found isn't so.
+    SetLayoutNeeds(Vec<layout_needs::Saying>),
     /// Works out places for parts.
     PlaceParts(placing::Placing),
     /// Puts parts at places, turned and on a side as asked.
@@ -137,6 +139,7 @@ impl Action {
             Self::RoundCorners { .. } => &round_corners::KIND,
             Self::SetLayers(_) => &layers::KIND,
             Self::SetOutline(_) => &outline::KIND,
+            Self::SetLayoutNeeds(_) => &layout_needs::KIND,
             Self::PlaceParts(_) => &placing::KIND,
             Self::MoveParts(_) => &moving::KIND,
             Self::PlaceNames(_) => &place_names::KIND,
@@ -177,6 +180,7 @@ impl Action {
             Self::RoundCorners { tracks, radius } => round_corners::run(tracks, *radius, run),
             Self::SetLayers(layers) => layers::run(layers, run),
             Self::SetOutline(outline) => outline::run(outline, run),
+            Self::SetLayoutNeeds(all) => layout_needs::run(all, run),
             Self::PlaceParts(placing) => placing::run(placing, run),
             Self::MoveParts(spots) => moving::run(spots, run),
             Self::PlaceNames(parts) => place_names::run(parts.as_deref(), run),

@@ -24,7 +24,7 @@ pub(super) fn tool() -> Tool {
             "parts": { "type": "array", "items": { "type": "string" }, "description": "References, such as U3." },
             "pins": {
                 "type": "array", "items": { "type": "string" },
-                "description": "Only the pins with these numbers or names. Leave it out for all of them.",
+                "description": "Only the pins with these numbers or names.",
             },
         }),
         needs: &["parts"],

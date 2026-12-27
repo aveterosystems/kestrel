@@ -77,7 +77,7 @@ pub(crate) fn run(outline: &Outline, run: &Run) -> Result<Done, String> {
 }
 
 /// The box round the board's outline, along the middle of its lines.
-pub(super) fn edge(board: &Board) -> Option<Rect> {
+pub(crate) fn edge(board: &Board) -> Option<Rect> {
     let lines = pieces(board).into_iter().map(|item| {
         let width = match item {
             Item::Shape(n) => board.shapes[n as usize].width,

@@ -11,9 +11,9 @@ use crate::background::on_few_cores;
 pub(super) fn tool() -> Tool {
     Tool {
         name: "simulate",
-        about: "Solves the board's copper for voltage drop and current, or for temperature. It uses the supplies and loads \
-                the user has set up. More can be given for this question only, and nothing of that is kept. Take them from \
-                what the user says, or name where they are from. It takes seconds to a minute.",
+        about: "Solves the board's copper for voltage drop and current, or for temperature. It uses the supplies and \
+            loads the user has set up. More can be given for this question only, and nothing of that is kept. Take \
+            them from what the user says, or name where they are from.",
         takes: json!({
             "what": { "type": "string", "enum": ["drop", "heat"] },
             "loads": {

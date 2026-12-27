@@ -190,6 +190,27 @@ impl Ask {
     }
 }
 
+impl Key {
+    /// Whether two mean the same thing. What is said of a whole part is said of each of its pins as well.
+    pub fn means(&self, other: &Self) -> bool {
+        match (self, other) {
+            (Self::Near(a), Self::Near(b)) if matches!(a, Spot::Part(_)) || matches!(b, Spot::Part(_)) => {
+                a.part() == b.part()
+            }
+            // It is as far from one as from the other.
+            (Self::Apart(a, Some(b)), Self::Apart(c, Some(d))) => (a, b) == (c, d) || (a, b) == (d, c),
+            _ => self == other,
+        }
+    }
+}
+
+impl Need {
+    /// Whether it says something of what a key stands for.
+    pub fn is_about(&self, key: &Key) -> bool {
+        self.ask.key().is_some_and(|own| own.means(key))
+    }
+}
+
 impl Origin {
     pub(crate) fn rank(&self) -> u8 {
         match self {

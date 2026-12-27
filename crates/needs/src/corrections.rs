@@ -6,7 +6,7 @@ use ecad_model::Board;
 use serde_json::{Map, Value};
 
 use crate::find::groups;
-use crate::{Ask, Key, Need, Origin, Spot};
+use crate::{Ask, Key, Need, Origin};
 
 /// What is known beyond what the finder says. Saved with the project.
 #[derive(Clone, Debug, Default, PartialEq)]
@@ -20,6 +20,38 @@ pub struct Corrections {
 impl Corrections {
     pub fn is_empty(&self) -> bool {
         self.wrong.is_empty() && self.needs.is_empty()
+    }
+
+    /// Says that something is needed, in place of what was said of it before.
+    pub fn add(&mut self, need: Need) {
+        if let Some(key) = need.ask.key() {
+            self.wrong.retain(|wrong| !wrong.means(&key));
+            self.needs.retain(|other| !other.is_about(&key));
+            self.needs.push(need);
+        }
+    }
+
+    /// Says that something isn't needed, whoever else says so.
+    pub fn mark_wrong(&mut self, key: Key) {
+        self.needs
+            .retain(|need| need.origin != Origin::User || !need.is_about(&key));
+        if !self.wrong.contains(&key) {
+            self.wrong.push(key);
+        }
+    }
+
+    /// Takes back the last word on something: that it is wrong, or else what was said to be needed.
+    pub fn take_back(&mut self, key: &Key) {
+        let count = self.wrong.len();
+        self.wrong.retain(|wrong| !wrong.means(key));
+        if self.wrong.len() == count {
+            self.needs.retain(|need| !need.is_about(key));
+        }
+    }
+
+    /// Whether a need is said to be wrong. What the user asks for never is.
+    pub fn is_wrong(&self, need: &Need) -> bool {
+        need.origin != Origin::User && self.wrong.iter().any(|wrong| need.is_about(wrong))
     }
 
     /// Those that a board has. What can't be read of them is left out.
@@ -55,37 +87,22 @@ pub fn merge(found: &[Need], corrections: &Corrections) -> Vec<Need> {
 }
 
 fn corrected(mut needs: Vec<Need>, corrections: &Corrections) -> Vec<Need> {
-    let is_wrong = |need: &Need| {
-        let key = need.ask.key();
-        need.origin != Origin::User && key.is_some_and(|key| corrections.wrong.iter().any(|wrong| is_same(wrong, &key)))
-    };
     for need in &corrections.needs {
         let Some(key) = need.ask.key() else { continue };
-        let is_about = |other: &Need| other.ask.key().is_some_and(|other| is_same(&key, &other));
         let stands = |other: &Need| other.origin.rank() > need.origin.rank();
-        if !needs.iter().any(|other| is_about(other) && stands(other)) {
-            needs.retain(|other| !is_about(other));
+        if !needs.iter().any(|other| other.is_about(&key) && stands(other)) {
+            needs.retain(|other| !other.is_about(&key));
             needs.push(need.clone());
         }
     }
-    needs.retain(|need| !is_wrong(need));
+    needs.retain(|need| !corrections.is_wrong(need));
     needs
-}
-
-/// Whether two keys mean the same thing. What is said of a whole part is said of each of its pins as well.
-fn is_same(one: &Key, other: &Key) -> bool {
-    match (one, other) {
-        (Key::Near(a), Key::Near(b)) if matches!(a, Spot::Part(_)) || matches!(b, Spot::Part(_)) => {
-            a.part() == b.part()
-        }
-        _ => one == other,
-    }
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::{Document, Kind, PinName, Sure};
+    use crate::{Document, Kind, PinName, Spot, Sure};
 
     fn pin(part: &str, number: &str) -> PinName {
         PinName {
@@ -179,5 +196,32 @@ mod tests {
             needs: vec![],
         };
         assert!(groups(&corrections).is_empty());
+    }
+
+    #[test]
+    fn the_last_word_on_something_is_what_is_taken_back() {
+        let part = |name: &str| Spot::Part(name.into());
+        let found = [near(part("C1"), "1", Origin::Found(None))];
+        let key = Key::Near(part("C1"));
+        let mut said = Corrections::default();
+        let now = |said: &Corrections| merge(&found[..], said).len();
+        said.mark_wrong(key.clone());
+        said.mark_wrong(key.clone());
+        assert!(said.is_wrong(&found[0]) && now(&said) == 0);
+        // Asking for it again says that it isn't wrong, also of one pin of it.
+        let own = Spot::Pin(pin("C1", "2"));
+        said.add(near(own, "5", Origin::User));
+        assert!(said.wrong.is_empty() && !said.is_wrong(&said.needs[0]));
+        assert_eq!(targets(&merge(&found, &said)), [["C1", "5"]]);
+        said.add(near(part("C1"), "6", Origin::User));
+        assert_eq!(targets(&merge(&found, &said)), [["C1", "6"]]);
+        said.take_back(&key);
+        assert_eq!(said, Corrections::default());
+        // What a document says is only marked, so that it is there again afterwards.
+        said.add(near(part("C1"), "4", Origin::Document(Document::default())));
+        said.mark_wrong(key.clone());
+        assert_eq!(now(&said), 0);
+        said.take_back(&key);
+        assert_eq!(targets(&merge(&found, &said)), [["C1", "4"]]);
     }
 }
