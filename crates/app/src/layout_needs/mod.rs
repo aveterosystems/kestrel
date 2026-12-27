@@ -19,10 +19,10 @@ use std::sync::Arc;
 
 use ecad_actions::needs::{all_of, figure, heading, is_missed, source, wanted};
 use ecad_model::{Board, Schematic};
-use ecad_needs::{Judgement, Key, Need, judge, part_with};
+use ecad_needs::{Judgement, Key, Need, Origin, judge, part_with};
 use gpui::{Context, Task};
 
-use crate::{background::in_background, settings::Unit, workspace::Workspace};
+use crate::{background::in_background, checks::standing::capital, settings::Unit, workspace::Workspace};
 
 /// The list of the board that is open.
 #[derive(Default)]
@@ -59,12 +59,12 @@ impl Listed {
     /// What the board has of it, and what is asked for.
     pub(crate) fn figures(&self, unit: Unit) -> [String; 2] {
         let length = |nm| format!("{} {}", unit.short(nm as f64), unit.name());
-        [figure(&self.judged.measured, &length), wanted(&self.need.ask, &length)].map(sentence)
+        [figure(&self.judged.measured, &length), wanted(&self.need.ask, &length)].map(|words| capital(&words))
     }
 
     /// Who says that it is needed.
     pub(crate) fn source(&self) -> String {
-        sentence(source(&self.need.origin))
+        said_by(&self.need.origin)
     }
 }
 
@@ -106,11 +106,15 @@ impl Workspace {
     }
 }
 
-/// With a capital, as it stands by itself.
-fn sentence(words: String) -> String {
-    let mut letters = words.chars();
-    let first = letters.next().map(|first| first.to_ascii_uppercase());
-    first.into_iter().chain(letters).collect()
+/// The source as it stands by itself. A title such as "dsPIC33 data sheet" keeps its own spelling.
+fn said_by(origin: &Origin) -> String {
+    let source = source(origin);
+    let first = source.split(' ').next().unwrap_or_default();
+    if first.contains(char::is_uppercase) {
+        source
+    } else {
+        capital(&source)
+    }
 }
 
 /// Those that aren't met first, then those nobody gave a figure for, those that are met, and at the end those that

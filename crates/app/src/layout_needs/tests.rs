@@ -1,5 +1,5 @@
 use ecad_model::{Board, Schematic, mm};
-use ecad_needs::{Ask, Corrections, Origin, Spot};
+use ecad_needs::{Ask, Corrections, Document, Origin, Spot};
 use gpui::{Entity, TestAppContext, VisualTestContext};
 
 use crate::{
@@ -134,4 +134,18 @@ fn another_design_starts_with_a_list_of_its_own(cx: &mut TestAppContext) {
     view.update(cx, |this, cx| this.set_design(nothing, None, cx));
     cx.run_until_parked();
     view.read_with(cx, |this, _| assert!(this.layout_needs.list.is_none()));
+}
+
+#[test]
+fn a_title_keeps_its_own_spelling() {
+    let titled = |title: &str| {
+        super::said_by(&Origin::Document(Document {
+            title: title.to_owned(),
+            page: "19".to_owned(),
+            ..Document::default()
+        }))
+    };
+    assert_eq!(titled("dsPIC33 data sheet"), "dsPIC33 data sheet, page 19");
+    assert_eq!(super::said_by(&Origin::User), "The user");
+    assert_eq!(super::said_by(&Origin::Found(None)), "Rule of thumb");
 }
