@@ -11,7 +11,7 @@ use super::{
     rows::{Live, Row, lasted, rows},
 };
 use crate::{
-    assistant::{Account, start_page::grey, tools::Step},
+    assistant::{start_page::grey, tools::Step},
     checks::Set,
     panels::section::{caret, scroller},
     widgets::{floating, icon, icons, link, press, turned, wash},
@@ -40,11 +40,9 @@ impl Workspace {
             for row in turn {
                 rows = rows.child(self.row(row, window, cx));
             }
-            let is_in = matches!(self.assistant.account, Account::SignedIn(_));
             let is_last = at == last;
             body = body.child(
                 rows.children(is_last.then(|| self.proposal_card(cx)).flatten())
-                    .when(is_last && !is_in, |s| s.child(self.account_part(cx)))
                     .when(is_last, |s| s.min_h(px(room.max(0.)))),
             );
         }
@@ -113,7 +111,7 @@ impl Workspace {
                 .into_any_element(),
             What::Step(step) => self.told_step(step, item.state, cx).into_any_element(),
             What::Notice(words) => grey(words.clone(), theme).into_any_element(),
-            What::Failure(words) => div().text_color(theme.err).child(words.clone()).into_any_element(),
+            What::Failure(why) => self.failure(item, why, cx).into_any_element(),
             What::Message(message) => self.message(item, message, cx).into_any_element(),
         }
     }

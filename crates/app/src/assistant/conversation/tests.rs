@@ -12,7 +12,7 @@ use super::{
     rows::{Live, Row, lasted, rows},
 };
 use crate::assistant::tools::{Step, tool};
-use ecad_assist::Phase;
+use ecad_assist::{Failure, Phase};
 
 struct Try {
     talk: Talk,
@@ -94,7 +94,8 @@ fn told(item: &Item) -> String {
         What::Answer(text) => text.words.text.clone(),
         What::Thought(text) => format!("thought {}", text.words.text),
         What::Step(step) => step.told(item.state),
-        What::Notice(words) | What::Failure(words) => format!("! {words}"),
+        What::Notice(words) => format!("! {words}"),
+        What::Failure(why) => format!("! {why:?}"),
     }
 }
 
@@ -233,8 +234,8 @@ fn a_failure_and_a_notice_never_fold() {
     all.talk.step(step, State::Done);
     all.talk.note(What::Notice("Mind this.".to_owned()));
     all.talk.end(State::Failed, all.now());
-    all.talk.note(What::Failure("No more.".to_owned()));
-    assert_eq!(all.seen()[1..], ["Worked for 0s ›", "! Mind this.", "! No more."]);
+    all.talk.note(What::Failure(Failure::Offline));
+    assert_eq!(all.seen()[1..], ["Worked for 0s ›", "! Mind this.", "! Offline"]);
 }
 
 #[test]

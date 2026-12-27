@@ -39,7 +39,7 @@ fn asked(message: Value) -> answers::Asked {
         "request_id": "7",
         "request": { "subtype": "mcp_message", "server_name": "ecad", "message": message },
     });
-    match heard::read(&line.to_string()) {
+    match Listener::default().read(&line.to_string()) {
         Line::Asked(asked) => asked,
         _ => panic!("not taken as a question"),
     }
@@ -72,7 +72,7 @@ fn tools_are_listed_and_used() {
 
 #[test]
 fn lines_become_what_happened() {
-    let heard = |line: Value| match heard::read(&line.to_string()) {
+    let heard = |line: Value| match Listener::default().read(&line.to_string()) {
         Line::Heard(event) => Some(event),
         _ => None,
     };
@@ -91,16 +91,53 @@ fn lines_become_what_happened() {
     let stopped =
         json!({ "type": "result", "is_error": true, "terminal_reason": "aborted_streaming", "errors": ["x"] });
     assert_eq!(heard(stopped), Some(Event::Done { is_stopped: true }));
-    let limit = json!({ "type": "result", "is_error": true, "result": "You've hit your limit" });
-    assert_eq!(heard(limit), Some(Event::Failed("You've hit your limit".to_owned())));
-    let out = json!({ "type": "assistant", "error": "authentication_failed", "message": {} });
-    assert_eq!(heard(out), Some(Event::SignedOut));
     let status = |error: Value| json!({ "type": "system", "subtype": "api_retry", "error_status": error });
     assert_eq!(heard(status(json!(null))), Some(Event::Phase(Phase::Offline)));
     assert_eq!(heard(status(json!(529))), Some(Event::Phase(Phase::Busy)));
     // Something a later version says, and something that is no JSON.
     assert_eq!(heard(json!({ "type": "weather", "is": "fine" })), None);
-    assert!(matches!(heard::read("Warning: old"), Line::Other));
+    assert!(matches!(Listener::default().read("Warning: old"), Line::Other));
+}
+
+/// The lines are as version 2.1.353 says them, without what isn't read here.
+#[test]
+fn a_failure_has_its_class() {
+    let error = |kind: &str| json!({ "type": "assistant", "error": kind, "message": {} });
+    let end = |status: Value, why: &str| {
+        json!({ "type": "result", "is_error": true, "terminal_reason": "api_error", "api_error_status": status,
+                "result": why })
+    };
+    let limit = json!({ "type": "rate_limit_event",
+                        "rate_limit_info": { "status": "rejected", "resetsAt": 1_800_000_000u64 } });
+    let ends = std::time::SystemTime::UNIX_EPOCH + Duration::from_secs(1_800_000_000);
+    let odd = "API Error: 400 something odd";
+    // One listener for all, as what was said of one answer mustn't count for the next.
+    let mut listener = Listener::default();
+    let mut heard = |lines: &[Value]| {
+        let all = lines.iter().map(|line| listener.read(&line.to_string()));
+        match all.last() {
+            Some(Line::Heard(Event::Failed(why))) => why,
+            _ => panic!("no failure"),
+        }
+    };
+    let out = [
+        error("authentication_failed"),
+        end(json!(null), "Not logged in · Please run /login"),
+    ];
+    assert_eq!(heard(&out), Failure::SignedOut);
+    let used_up = [limit, error("rate_limit"), end(json!(429), "You've hit your limit")];
+    assert_eq!(heard(&used_up), Failure::Limit { ends: Some(ends) });
+    let too_many = [error("rate_limit"), end(json!(429), "Too many")];
+    assert_eq!(heard(&too_many), Failure::Limit { ends: None });
+    let offline = [error("server_error"), end(json!(null), "API Error: Connection refused")];
+    assert_eq!(heard(&offline), Failure::Offline);
+    assert_eq!(heard(&[error("server_error"), end(json!(529), "x")]), Failure::Busy);
+    let other = Failure::Other("400 something odd".to_owned());
+    assert_eq!(heard(&[error("invalid_request"), end(json!(400), odd)]), other);
+    assert_eq!(heard(&[end(json!(400), odd)]), other);
+    let unknown = "error: unknown option '--thinking-display'".to_owned();
+    assert_eq!(Failure::ended(unknown), Failure::TooOld);
+    assert_eq!(Failure::ended("Killed".to_owned()), Failure::Ended("Killed".to_owned()));
 }
 
 /// As version 2.1.353 said it, without what isn't read here.
@@ -109,7 +146,7 @@ fn a_message_sent_while_it_works_is_read_between_two_steps() {
     let recorded = include_str!("steered.jsonl");
     let heard: Vec<Event> = recorded
         .lines()
-        .filter_map(|line| match heard::read(line) {
+        .filter_map(|line| match Listener::default().read(line) {
             Line::Heard(event) => Some(event),
             _ => None,
         })
@@ -142,8 +179,7 @@ fn a_program_that_is_not_there_is_an_error() {
         instructions: String::new(),
         tools: Arc::new(Counter),
     };
-    let why = Agent::start(start, |_| {}).err().unwrap();
-    assert!(why.starts_with("Couldn't start Claude Code"), "{why}");
+    assert_eq!(Agent::start(start, |_| {}).err(), Some(Failure::Missing));
 }
 
 /// Takes a little of the account that is signed in on this computer.
@@ -152,7 +188,7 @@ fn a_program_that_is_not_there_is_an_error() {
 fn the_real_program_uses_our_tool_and_nothing_else() {
     let (send, heard) = mpsc::channel();
     let start = Start {
-        program: find().expect("Claude Code is not installed"),
+        program: crate::account::find().expect("Claude Code is not installed"),
         instructions: "Answer in one line, from the tools.".to_owned(),
         tools: Arc::new(Counter),
     };

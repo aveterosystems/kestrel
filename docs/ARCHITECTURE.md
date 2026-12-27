@@ -175,6 +175,8 @@ Two limits come with KiCad's rules. A limit for via holes also counts for the ho
 - **Nothing in the panel is redrawn all the time.** While there is work, `keep_time` looks ten times a second whether text is due, and redraws when it is, or once a second for the clock.
 - **Scrolling**: the last message and its work are at least as high as the panel. So the end of the conversation has the new message at the top, and following the end is all there is to do.
 
+When there is no answer, `crates/assist` gives it a class, a `Failure`, from the lines that Claude Code wrote about it, and the panel says what to do about each. Before the first question it asks the program for its version and whether it is signed in, each with a time limit. What couldn't be told is `Standing::Unsure`, which is not the same as signed out: a question can be tried. The oldest version that works is `OLDEST` in `crates/assist/src/account.rs`.
+
 ## Where do I find…
 
 All paths are below `crates/app/src`.
@@ -226,8 +228,9 @@ All paths are below `crates/app/src`.
 | Saving a version, bringing one back | `versions/asking.rs`, `versions/keeping.rs`, with git in `versions/` in `crates/compare` |
 | What each version did to the board | `versions/look.rs`, `versions/panel.rs`, `versions/chart.rs` |
 | **The assistant** | |
-| Signing in; switching it off, and keeping a project private | `assistant/account.rs`, `assistant/privacy.rs` |
+| Whether Claude Code is there, new enough and signed in; switching the assistant off, and keeping a project private | `assistant/account/` with `crates/assist/src/account.rs`, `assistant/privacy.rs` |
 | Sending a question, and what comes back | `assistant/asking.rs`, `assistant/hearing.rs`, with the program in `crates/assist` |
+| Why there is no answer, and what helps | `crates/assist/src/agent/failure.rs`, `assistant/conversation/failure.rs` |
 | What the assistant is told about how to answer | `assistant/instructions.rs` |
 | What it can look up; its draft of the board | `assistant/tools/`, `assistant/tools/workbench.rs` |
 | A proposal: its card, its figures, showing it on the board, accepting and rejecting | `proposals/`, handed over by `assistant/drafting.rs` |

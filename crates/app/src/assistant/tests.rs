@@ -2,7 +2,7 @@
 
 use std::{path::PathBuf, sync::Arc, time::Duration};
 
-use ecad_assist::{Event, Tools};
+use ecad_assist::{Event, Failure, Standing, Tools};
 use gpui::{Context, Entity, TestAppContext, VisualTestContext};
 use serde_json::json;
 
@@ -23,7 +23,7 @@ fn talk(cx: &mut TestAppContext) -> (Entity<Workspace>, &mut VisualTestContext) 
     let (view, cx) = open(example::design(), cx);
     view.update(cx, |this, cx| {
         this.switch_assistant(cx);
-        this.assistant.account = Account::SignedIn(PathBuf::from("/nowhere/claude"));
+        this.assistant.account = Account::Stands(Standing::SignedIn(PathBuf::from("/nowhere/claude")));
         this.file = Some(PathBuf::from("/nowhere/board.kicad_pro"));
     });
     (view, cx)
@@ -36,7 +36,7 @@ fn said(this: &Workspace) -> Vec<String> {
         What::Thought(text) => format!("Thought: {}", text.text),
         What::Step(step) => format!("Step: {}", step.told(State::Done)),
         What::Notice(words) => format!("Notice: {words}"),
-        What::Failure(words) => format!("Failure: {words}"),
+        What::Failure(why) => format!("Failure: {why:?}"),
     };
     this.assistant.talk.items.iter().map(|item| one(&item.what)).collect()
 }
@@ -122,8 +122,10 @@ fn a_question_without_claude_code_says_so(cx: &mut TestAppContext) {
         this.ask_words("Why?".to_owned(), cx);
         let said = said(this);
         assert_eq!(said[0], "You: Why? +");
-        assert!(said[1].starts_with("Failure: Couldn't start Claude Code"), "{said:?}");
+        assert_eq!(said[1], "Failure: Missing");
         assert!(!this.assistant.talk.is_busy());
+        assert!(!this.can_ask(), "it is to be installed first");
+        this.assistant.account = Account::Unknown;
         // What is selected can be left out, until something else is.
         this.assistant.left_out = Some(this.selection.clone());
         assert_eq!(this.asked_with(), None);
@@ -138,11 +140,45 @@ fn signing_out_keeps_the_question(cx: &mut TestAppContext) {
     let (view, cx) = talk(cx);
     view.update(cx, |this, cx| {
         ask(this, "Why?", cx);
-        this.hear_from_agent(Heard::Agent(Event::SignedOut), cx);
-        assert!(matches!(this.assistant.account, Account::SignedOut(_)));
+        this.hear_from_agent(Heard::Agent(Event::Failed(Failure::SignedOut)), cx);
+        assert!(matches!(
+            this.assistant.account,
+            Account::Stands(Standing::SignedOut(_))
+        ));
         assert!(!this.can_ask());
-        assert_eq!(said(this), ["You: Why?"]);
+        assert_eq!(said(this), ["You: Why?", "Failure: SignedOut"]);
         assert_eq!(this.assistant.talk.items[0].state, State::Failed);
+    });
+}
+
+#[gpui::test]
+fn it_can_be_asked_when_its_account_could_not_be_checked(cx: &mut TestAppContext) {
+    let (view, cx) = talk(cx);
+    view.update(cx, |this, _| {
+        let program = PathBuf::from("/nowhere/claude");
+        this.assistant.account = Account::Stands(Standing::Unsure(program, "Too slow.".to_owned()));
+        assert!(this.can_ask());
+        let program = PathBuf::from("/nowhere/claude");
+        let old = |text: &str| text.to_owned();
+        this.assistant.account = Account::Stands(Standing::TooOld {
+            program,
+            has: old("2.1.100"),
+            needs: old("2.1.280"),
+        });
+        assert!(!this.can_ask());
+    });
+}
+
+#[gpui::test]
+fn a_question_that_failed_is_asked_again_in_its_place(cx: &mut TestAppContext) {
+    let (view, cx) = talk(cx);
+    view.update(cx, |this, cx| {
+        ask(this, "Why?", cx);
+        this.hear_from_agent(Heard::Agent(Event::Failed(Failure::Offline)), cx);
+        assert_eq!(said(this), ["You: Why?", "Failure: Offline"]);
+        this.ask_the_last_again(cx);
+        // There is no program, which the second try says.
+        assert_eq!(said(this), ["You: Why?", "Failure: Missing"]);
     });
 }
 

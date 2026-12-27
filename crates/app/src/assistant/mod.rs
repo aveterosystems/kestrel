@@ -1,7 +1,7 @@
 //! The assistant: answers questions about the open design and works on a draft of it, on the user's own Claude Code. Its
 //! tools ask the same engines as the rest of the window. What it changed in the draft is handed to `crate::proposals`.
 //!
-//! - `account`: whether Claude Code is installed and signed in, and signing in
+//! - `account`: whether Claude Code is installed, new enough and signed in, and mending it
 //! - `asking`: sending a question with what is selected, stopping, and starting again; `instructions`: who the agent is
 //!   and how it answers
 //! - `hearing`: what comes back
@@ -10,12 +10,14 @@
 //! - `privacy`: switching the assistant off, and keeping one project from it
 //! - `panel`: the Assistant panel; `start_page`: before the first question; `ask_box`: where questions are typed
 //! - `tools`: what it can ask of the design, and do to its draft
+//! - `dates`: points in time in words
 //! - `trial`: asking real questions and holding the figures of the answers against what the tools said, by hand
 
 mod account;
 mod ask_box;
 mod asking;
 mod conversation;
+mod dates;
 mod drafting;
 mod hearing;
 mod instructions;
@@ -45,6 +47,8 @@ use tools::{Known, Workbench};
 #[derive(Default)]
 pub(crate) struct Assistant {
     account: Account,
+    /// Why signing in or updating didn't work the last time.
+    not_mended: Option<String>,
     talk: Talk,
     /// Claude Code while it runs, from the first question on, and what listens to it.
     agent: Option<(Agent, Task<()>)>,
