@@ -3,7 +3,7 @@ Kestrel was checked against its code on 2026-12-27. "Yes" and "Partly" count onl
 
 ## Where Kestrel stands
 
-Of the 205 rows in sections 1 to 11, Kestrel has 109, part of 51, and not the other 45. Counted on 2026-12-27.
+Of the 205 rows in sections 1 to 11, Kestrel has 110, part of 50, and not the other 45. Counted on 2026-12-27.
 
 | Section | Yes | Partly | No |
 |---|---|---|---|
@@ -17,7 +17,7 @@ Of the 205 rows in sections 1 to 11, Kestrel has 109, part of 51, and not the ot
 | 8. Schematic, variants, libraries | 12 | 5 | 3 |
 | 9. Outputs and documents | 5 | 2 | 1 |
 | 10. Simulation, teamwork, automation | 4 | 2 | 8 |
-| 11. Everyday editing | 19 | 3 | 6 |
+| 11. Everyday editing | 20 | 2 | 6 |
 
 - **Closest**: routing, placement, and drawing a schematic.
 - **Behind both**: circuit simulation, importing from other tools, scripts and plug-ins, looking at finished Gerbers, and database libraries.
@@ -261,7 +261,7 @@ Found missing while checking the list above. Down to "Set how serious each check
 | Capability | Altium | KiCad | Kestrel | Still missing |
 |---|---|---|---|---|
 | Find and replace texts and fields | Yes, with wildcards and rules for part of a text | Yes | Yes. Ctrl+F and Ctrl+H, over all sheets or one: values and other fields, references, labels, sheet pins and names, drawn texts. Case, whole words, wildcards | Within a selection; a list of what was found; regular expressions; pin names |
-| Repeat the last item | Unconfirmed; the same tool stays in hand, and numbers count up | Yes | Partly. F1 on a Mac, Insert elsewhere: 2.54 mm further down, numbers counted up; a part follows the pointer | Another distance or step; shapes, pictures and pins of sheets |
+| Repeat the last item | Unconfirmed; the same tool stays in hand, and numbers count up | Yes | Partly. F1 on a Mac, Insert elsewhere: 2.54 mm further down, numbers counted up; a part follows the pointer | Another distance or step; shapes, pictures, tables and pins of sheets |
 | Arrange a drawn sheet | Unconfirmed; lining up what is selected | No | Yes. The whole sheet or the selected parts, in one step. Nets, names, references, notes, titles and frames are kept. A sheet that is too full is refused with what to do | Moving bus entries and child sheets |
 | Break a wire or a track | Break Wire, Slice Tracks | Break and Slice | Partly. A click takes 2.54, 5.08 or 10.16 mm, or the whole segment, out of a wire or bus. M B puts a corner in a track, which follows the pointer | Cutting several tracks along a line |
 | Wires at 45° or any angle | 90° and 45°; any angle unconfirmed | All three | Yes. Shift+Space steps through 90°, 45° and any angle, Space turns the corner | – |

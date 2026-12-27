@@ -404,7 +404,7 @@ Where each stands on 2026-12-27. [PARITY.md](PARITY.md) says what is still missi
 5. Repeating a layout and routing several nets together: built, and so are the grouped toolbar and right-click menus, free grids and origins.
 6. Sheets: built. Title block, page size, lines and shapes, text boxes, pictures, tables, and blocks to reuse.
 
-After those, the list in "Where Kestrel goes beyond KiCad" from the top.
+All six are built. Next is the list in "Where Kestrel goes beyond KiCad" from the top. Beside it stand the things that both Altium and KiCad have and Kestrel lacks, listed in [PARITY.md](PARITY.md#where-kestrel-stands).
 
 ## Sources
 
