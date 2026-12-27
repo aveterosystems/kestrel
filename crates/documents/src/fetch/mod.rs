@@ -6,11 +6,13 @@
 //! - `address`: which addresses are asked; `robots`: what a server asks of programs
 //! - `makers`: makers that are known to refuse programs, and those that gave their documents new addresses
 //! - `answer`: what a server gives, and what that means
+//! - `microchip`: passages from the server that Microchip runs for programs
 //! - `shelf`: what was fetched before
 
 mod address;
 mod answer;
 mod makers;
+mod microchip;
 mod robots;
 mod shelf;
 #[cfg(test)]
@@ -43,6 +45,7 @@ use robots::Rules;
 
 pub use answer::LINKS;
 pub use makers::refuses;
+pub use microchip::{Passage, gives_passages, passages};
 pub use shelf::Kept;
 
 /// Neither the name of this program nor anything of its user.
@@ -127,6 +130,11 @@ fn asked(of: &str) -> String {
 }
 
 fn fetch(url: Url) -> Result<Came, String> {
+    let agent = agent();
+    get(url, &KNOWN, &|url| ask(&agent, url))
+}
+
+fn agent() -> Agent {
     #[expect(
         deprecated,
         reason = "it lacks what keeps secrets from quantum computers, and datasheets are public"
@@ -149,8 +157,7 @@ fn fetch(url: Url) -> Result<Came, String> {
         .timeout_recv_response(Some(FIRST))
         .tls_config(tls)
         .build();
-    let agent = Agent::with_parts(config, DefaultConnector::default(), PublicOnly);
-    get(url, &KNOWN, &|url| ask(&agent, url))
+    Agent::with_parts(config, DefaultConnector::default(), PublicOnly)
 }
 
 /// Tries the new address of a document that has one first. What is said in the end is about the one that was given.
