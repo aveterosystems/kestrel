@@ -1,0 +1,126 @@
+//! From the finished drawing to commands for the schematic.
+//!
+//! `new_parts` makes the symbols, `moved_parts` puts those that were there in their new places.
+
+mod moved_parts;
+mod new_parts;
+
+use std::collections::HashMap;
+use std::sync::Arc;
+
+use ecad_edit::schematic::{Command, New, Outcome};
+use ecad_model::*;
+
+use crate::Error;
+use crate::circuit::{Circuit, Origin, Reading, Who};
+use crate::drawing::unfit;
+use crate::patch::Patch;
+use crate::squares::Cell;
+use crate::symbols::{Flag, label_of, letters};
+
+/// The size of the name above a group, larger than all other texts.
+pub(crate) const TITLE: Nm = 2_000_000;
+
+/// Commands, and what each led to.
+pub(crate) struct Written {
+    pub commands: Vec<Command>,
+    pub outcomes: Vec<Outcome>,
+    pub schematic: Schematic,
+    /// Which new part each new symbol is, by its uuid.
+    pub who: HashMap<Arc<str>, Who>,
+}
+
+impl Written {
+    fn run(&mut self, command: Command) -> Result<(), Error> {
+        let outcome = command.on(&self.schematic)?;
+        if !outcome.locked.is_empty() {
+            return unfit("What's to be drawn again is locked. Unlock it first.");
+        }
+        self.schematic = outcome.schematic.clone();
+        self.commands.push(command);
+        self.outcomes.push(outcome);
+        Ok(())
+    }
+}
+
+/// Puts a drawing on the sheet.
+pub(crate) fn write(sheet: u32, reading: &Reading, drawing: &Patch) -> Result<Written, Error> {
+    let mut written = Written {
+        commands: Vec::new(),
+        outcomes: Vec::new(),
+        schematic: reading.loose.schematic.clone(),
+        who: HashMap::new(),
+    };
+    if let Some((command, outcome)) = &reading.loose.step {
+        if !outcome.locked.is_empty() {
+            return unfit("What's to be drawn again is locked. Unlock it first.");
+        }
+        written.commands.push(command.clone());
+        written.outcomes.push(outcome.clone());
+    }
+    let circuit = &reading.circuit;
+    for placed in &drawing.symbols {
+        if let Origin::Again(symbol) = circuit.pieces[placed.piece].origin {
+            moved_parts::put(&mut written, sheet, symbol, placed)?;
+        }
+    }
+    let first = written.schematic.sheets[sheet as usize].symbols.len();
+    let new = all_new(circuit, drawing);
+    if !new.is_empty() {
+        written.run(Command::Add { sheet, new })?;
+    }
+    let fresh = drawing.symbols.iter().filter_map(|placed| {
+        let piece = &circuit.pieces[placed.piece];
+        match piece.origin {
+            Origin::New(part) => Some(Who::New(part, piece.unit)),
+            Origin::Again(_) => None,
+        }
+    });
+    let symbols = written.schematic.sheets[sheet as usize].symbols.clone();
+    written.who = std::iter::zip(symbols[first..].iter().map(|s| s.uuid.clone()), fresh).collect();
+    Ok(written)
+}
+
+/// Everything new, the parts first, so that they can be found again.
+fn all_new(circuit: &Circuit, drawing: &Patch) -> Vec<New> {
+    let mut new = Vec::new();
+    for placed in &drawing.symbols {
+        let piece = &circuit.pieces[placed.piece];
+        if matches!(piece.origin, Origin::New(_)) {
+            new.push(New::Symbol(Box::new(new_parts::part(piece, placed))));
+        }
+    }
+    for placed in &drawing.symbols {
+        let pins = std::iter::zip(&circuit.pieces[placed.piece].pins, &placed.outline.pins);
+        let unused = pins.filter(|(pin, _)| pin.unused);
+        new.extend(unused.map(|(_, at)| New::NoConnect(at.at + placed.at.point())));
+    }
+    for mark in &drawing.marks {
+        let net = &circuit.nets[mark.net];
+        new.push(match &net.flag {
+            Flag::Supply(def) => New::Symbol(Box::new(new_parts::supply(def, &net.name, net.flag.place(mark.at)))),
+            Flag::Label(kind) => New::Label(label_of(*kind, &net.name, mark.at, mark.way)),
+        });
+    }
+    new.extend(drawing.wires.iter().map(|path| New::Wire {
+        kind: WireKind::Wire,
+        path: path.iter().map(|cell| cell.point()).collect(),
+    }));
+    new.extend(drawing.titles.iter().map(|(text, at)| New::Text(title(text, *at))));
+    new
+}
+
+fn title(text: &Arc<str>, at: Cell) -> SchText {
+    SchText {
+        text: text.clone(),
+        at: at.point(),
+        angle: 0.0,
+        style: TextStyle {
+            bold: true,
+            ..letters(TITLE, HAlign::Left, VAlign::Bottom)
+        },
+        visible: true,
+        boxed: None,
+        src: None,
+    }
+}

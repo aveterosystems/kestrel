@@ -1,0 +1,84 @@
+//! From the schematic and the request to the circuit.
+
+use std::collections::BTreeSet;
+use std::sync::Arc;
+
+use ecad_model::*;
+use ecad_nets::{Nets, Page};
+
+use super::asking::Asking;
+use super::before::Before;
+use super::kinds::Supplies;
+use super::loosen::{Loose, loosen};
+use super::pieces::{number_parts, pieces_of};
+use super::{Circuit, Joins};
+use crate::{Error, Request};
+
+/// The circuit, and what is known of the schematic it goes on.
+pub(crate) struct Reading {
+    pub instance: usize,
+    pub circuit: Circuit,
+    pub joins: Joins,
+    pub loose: Loose,
+    /// The nets of the schematic once everything is loose.
+    pub nets: Nets,
+    /// What each new part is called.
+    pub names: Vec<Arc<str>>,
+    /// Parts that are drawn again although nobody asked for it.
+    pub moved: Vec<Arc<str>>,
+}
+
+/// Reads what a request means on a schematic.
+pub(crate) fn read(schematic: &Schematic, request: &Request) -> Result<Reading, Error> {
+    let instance = schematic
+        .instances
+        .iter()
+        .position(|i| i.sheet == request.sheet as usize);
+    let page = instance.and_then(|i| Page::new(schematic, i));
+    let Some(page) = page else {
+        return Err(Error::Unfit(format!("The schematic has no sheet {}.", request.sheet)));
+    };
+    let nets = Nets::build(schematic);
+    let names = number_parts(schematic, &request.parts)?;
+    let old = Before {
+        page: &page,
+        nets: &nets,
+    };
+    let (chosen, cut) = (old.chosen(&request.again)?, old.cut(&request.cut)?);
+    let mut all = chosen.clone();
+    let loose = loop {
+        let loose = loosen(&page, &nets, &all, &cut)?;
+        if loose.stuck.is_empty() {
+            break loose;
+        }
+        all.extend(&loose.stuck);
+    };
+    let moved: BTreeSet<Arc<str>> = all
+        .difference(&chosen)
+        .map(|&n| page.reference(&page.sheet().symbols[n]).into())
+        .collect();
+    let now = Nets::build(&loose.schematic);
+    let after = Page {
+        schematic: &loose.schematic,
+        ..page
+    };
+    let pieces = pieces_of(&request.parts, &names, &after, &loose.chosen);
+    let mut asking = Asking {
+        old,
+        request,
+        pieces,
+        joins: Joins::of(schematic, &nets, &old.keys(&cut)),
+        supplies: Supplies::of(&request.power, page.sheet()),
+    };
+    asking.join_all()?;
+    let circuit = asking.circuit(&after, &now)?;
+    Ok(Reading {
+        instance: page.instance,
+        circuit,
+        joins: asking.joins,
+        nets: now,
+        names,
+        moved: moved.into_iter().collect(),
+        loose,
+    })
+}

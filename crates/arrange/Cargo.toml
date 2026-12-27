@@ -1,0 +1,18 @@
+[package]
+name = "ecad-arrange"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[dependencies]
+ecad-edit = { path = "../edit" }
+ecad-model = { path = "../model" }
+ecad-nets = { path = "../nets" }
+ecad-text = { path = "../text" }
+
+[dev-dependencies]
+ecad-kicad = { path = "../kicad" }
+
+[lints]
+workspace = true

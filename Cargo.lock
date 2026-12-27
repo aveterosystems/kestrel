@@ -1451,6 +1451,17 @@ dependencies = [
 ]
 
 [[package]]
+name = "ecad-arrange"
+version = "0.1.0-alpha.1"
+dependencies = [
+ "ecad-edit",
+ "ecad-kicad",
+ "ecad-model",
+ "ecad-nets",
+ "ecad-text",
+]
+
+[[package]]
 name = "ecad-assist"
 version = "0.1.0-alpha.1"
 dependencies = [
