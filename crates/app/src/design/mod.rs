@@ -35,7 +35,7 @@ mod tests;
 use std::{path::PathBuf, sync::Arc};
 
 use ecad_edit::{Change, schematic};
-use ecad_model::{Board, Footprint, LayerId, NetId, PartVariant, Schematic};
+use ecad_model::{Board, CheckSettings, Footprint, LayerId, NetId, PartVariant, Schematic};
 use ecad_nets::Nets;
 use ecad_render::{Scene, SheetScene, SheetStyle, three::Library};
 use ecad_sim::Setup;
@@ -146,6 +146,13 @@ impl Design {
             demands: Arc::default(),
             note: None,
         }
+    }
+
+    /// Which findings on its board are accepted, and how bad each kind is.
+    pub(crate) fn check_settings(&self) -> Arc<CheckSettings> {
+        let read = || self.demands.board.as_ref().map(|settings| settings.checks.clone());
+        let own = self.board.check_settings.clone();
+        own.unwrap_or_else(|| Arc::new(read().unwrap_or_default()))
     }
 
     /// The design variant it is shown and made as. `None` for the design as it is drawn.

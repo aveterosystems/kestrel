@@ -219,6 +219,7 @@ fn finding(n: usize) -> Finding {
         found: Some(Amount::Length(n as i64 * 7919 % 100_000)),
         wanted: None,
         rule: None,
+        accepted: None,
     }
 }
 

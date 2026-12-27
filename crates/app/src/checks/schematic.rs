@@ -53,6 +53,7 @@ fn from_engine(found: erc::Finding, design: &Design) -> Finding {
     Finding {
         kind: Kind::Schematic(found.kind),
         severity: found.severity,
+        accepted: None,
         between: names::on_sheets(design, &found.items),
         nets: nets_of(design, &found.items),
         text: found.text,

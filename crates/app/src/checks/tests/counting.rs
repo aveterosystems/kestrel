@@ -22,10 +22,8 @@ pub(super) fn compare_with_engine(this: &Workspace, name: &str) {
         &design.board,
         parity::Match::References,
     );
-    let severity = |kind: &drc::Kind| {
-        let own = settings.severities.get(kind.key()).copied();
-        own.unwrap_or(kind.usual_severity())
-    };
+    let checks = design.check_settings();
+    let severity = |kind: &drc::Kind| kind.severity_in(&checks);
     let kind = |d: &parity::Difference| drc::Kind::ALL.iter().find(|k| Some(k.key()) == d.change.key()).copied();
     let differ = differences
         .iter()

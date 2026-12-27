@@ -8,8 +8,8 @@ use std::{
 };
 
 use ecad_edit::Relayered;
-use ecad_kicad::{BOARD_VERSION, LoadedBoard, Note};
-use ecad_model::{Board, NetSettings};
+use ecad_kicad::{BOARD_VERSION, LoadedBoard, Note, Tree};
+use ecad_model::{Board, CheckSettings, DesignSettings, NetSettings};
 use serde::{Deserialize, Serialize};
 
 use crate::design::{demands::Demands, project_file, rules_file::RulesFile};
@@ -50,6 +50,8 @@ pub(crate) struct BoardFile {
     pub repairs: usize,
     /// What the project file beside it says about nets, as it was last read or written.
     nets: Mutex<Arc<NetSettings>>,
+    /// What it says of the checks, as it was last read or written.
+    checks: Mutex<CheckSettings>,
     /// The project's own rules, some of which are of the nets of this board.
     pub rules: RulesFile,
     loaded: Arc<LoadedBoard>,
@@ -67,9 +69,11 @@ pub(crate) enum Saving {
 }
 
 impl BoardFile {
-    /// `rules` is what was read from the file of the project's own rules.
-    pub(crate) fn new(path: PathBuf, loaded: LoadedBoard, stamp: Stamp, rules: Option<Arc<str>>) -> Self {
+    /// `settings` is what was read from the other files of the project.
+    pub(crate) fn new(path: PathBuf, loaded: LoadedBoard, stamp: Stamp, settings: &DesignSettings) -> Self {
+        let rules = settings.custom_rules.clone();
         Self {
+            checks: Mutex::new(settings.checks.clone()),
             rules: RulesFile::beside(&path, rules),
             path,
             stamp,
@@ -93,6 +97,7 @@ impl BoardFile {
         Self {
             path: self.path.clone(),
             nets: Mutex::new(self.nets_in_file()),
+            checks: Mutex::new(self.checks_in_file()),
             rules: RulesFile::beside(&self.path, self.rules.known()),
             loaded,
             ..*self
@@ -129,30 +134,55 @@ impl BoardFile {
             .then_some("It was made by a newer version of KiCad. Saving it here could lose data.")
     }
 
-    /// The text of the file with the board as it is now. Takes a while for a large board.
-    pub(crate) fn text(&self, board: &Board) -> Result<Vec<u8>, String> {
-        let made = ecad_kicad::write_board(&self.loaded, board).map_err(|e| e.to_string())?;
-        Ok(made.to_bytes().into_owned())
+    /// The file with the board as it is now. Takes a while for a large board.
+    pub(crate) fn written(&self, board: &Board) -> Result<Tree, String> {
+        ecad_kicad::write_board(&self.loaded, board).map_err(|e| e.to_string())
     }
 
     fn nets_in_file(&self) -> Arc<NetSettings> {
         self.nets.lock().unwrap_or_else(PoisonError::into_inner).clone()
     }
 
-    /// The project file beside it, and its text with the net classes and colours of the board as it is now. `None` when
-    /// it has them already.
-    pub(crate) fn project_text(&self, board: &Board) -> Result<Option<(PathBuf, String)>, String> {
-        let project = self.path.with_extension("kicad_pro");
-        let text = ecad_kicad::net_settings_text(&project, &self.nets_in_file(), &board.net_settings);
-        Ok(text.map_err(|e| e.to_string())?.map(|text| (project, text)))
+    fn checks_in_file(&self) -> CheckSettings {
+        self.checks.lock().unwrap_or_else(PoisonError::into_inner).clone()
     }
 
-    /// Writes the net classes and colours to the project file.
-    fn save_nets(&self, board: &Board) -> Result<(), String> {
+    /// What the project file is to say of the checks, once the board is written as `made`.
+    fn checks_of(&self, board: &Board, made: &Tree) -> Result<CheckSettings, String> {
+        let named = ecad_kicad::name_exclusions(&self.loaded, board, made).map_err(|e| e.to_string())?;
+        Ok(named.unwrap_or_else(|| self.checks_in_file()))
+    }
+
+    /// What a board that belongs to another file says of its checks, for the numbers that things have in this one.
+    pub(super) fn checks_from(&self, old: &Self, board: &Board) -> Result<Option<Arc<CheckSettings>>, String> {
+        self.loaded
+            .check_settings_from(&old.loaded, board)
+            .map_err(|e| e.to_string())
+    }
+
+    /// The project file beside it, and its text with the net classes, colours and accepted findings of the board as it
+    /// is now. `None` when it has them already.
+    pub(crate) fn project_text(&self, board: &Board, made: &Tree) -> Result<Option<(PathBuf, String)>, String> {
+        self.project_with(board, &self.checks_of(board, made)?)
+    }
+
+    fn project_with(&self, board: &Board, checks: &CheckSettings) -> Result<Option<(PathBuf, String)>, String> {
         let project = self.path.with_extension("kicad_pro");
-        let written = ecad_kicad::write_net_settings(&project, &self.nets_in_file(), &board.net_settings);
-        written.map_err(|e| e.to_string())?;
+        let nets = ecad_kicad::net_settings_text(&project, &self.nets_in_file(), &board.net_settings);
+        let nets = nets.map_err(|e| e.to_string())?;
+        let whole = ecad_kicad::check_settings_text(&project, nets.clone(), &self.checks_in_file(), checks);
+        let whole = whole.map_err(|e| e.to_string())?;
+        Ok(whole.or(nets).map(|text| (project, text)))
+    }
+
+    /// Writes the net classes, colours and accepted findings to the project file.
+    fn save_project(&self, board: &Board, made: &Tree) -> Result<(), String> {
+        let checks = self.checks_of(board, made)?;
+        if let Some((project, text)) = self.project_with(board, &checks)? {
+            ecad_kicad::write_project_text(&project, &text).map_err(|e| e.to_string())?;
+        }
         *self.nets.lock().unwrap_or_else(PoisonError::into_inner) = board.net_settings.clone();
+        *self.checks.lock().unwrap_or_else(PoisonError::into_inner) = checks;
         Ok(())
     }
 
@@ -167,9 +197,9 @@ impl BoardFile {
         if let Some(why) = self.refuses() {
             return Saving::Failed(why.into());
         }
-        let made = match ecad_kicad::write_board(&self.loaded, board) {
+        let made = match self.written(board) {
             Ok(made) => made,
-            Err(e) => return Saving::Failed(e.to_string()),
+            Err(why) => return Saving::Failed(why),
         };
         // Looked at as late as can be. A file that is gone is no reason to stop: there is nothing to lose.
         if known.is_some() && Stamp::of(&self.path).is_some_and(|now| known != Some(now)) {
@@ -195,8 +225,8 @@ impl BoardFile {
                 return Saving::Failed(format!("Couldn't save the variants. {why}"));
             }
         }
-        if let Err(why) = self.save_nets(board) {
-            return Saving::Failed(format!("Couldn't save the net classes and colours. {why}"));
+        if let Err(why) = self.save_project(board, &made) {
+            return Saving::Failed(format!("Couldn't save the project settings. {why}"));
         }
         match ecad_kicad::save(&made, &self.path) {
             Ok(saved) => Saving::Done {

@@ -13,7 +13,7 @@ use serde_json::{Value, json};
 use crate::json_text::Step::Key;
 use crate::json_text::{JsonText, Step};
 use crate::project::open_project;
-use crate::write::project_settings;
+use crate::write::{name_exclusions, project_settings, write_board};
 use crate::{Error, LoadedBoard};
 
 /// Stands where a finding is about one thing only.
@@ -93,9 +93,20 @@ impl LoadedBoard {
         }
     }
 
-    /// The same accepted findings for the board as this file has it, where things have other numbers. What has not been
-    /// [named](crate::name_exclusions) is left out.
-    pub fn renumbered(&self, settings: &CheckSettings) -> CheckSettings {
+    /// What a board that belongs to the file `old` says of its checks, for the numbers that things have in this one.
+    pub fn check_settings_from(&self, old: &Self, board: &Board) -> Result<Option<Arc<CheckSettings>>, Error> {
+        let Some(settings) = board.check_settings.as_deref() else {
+            return Ok(None);
+        };
+        let named = match settings.exclusions.iter().all(|e| e.written.is_some()) {
+            true => None,
+            // Writing a large board takes a while.
+            false => name_exclusions(old, board, &write_board(old, board)?)?,
+        };
+        Ok(Some(Arc::new(self.renumbered(named.as_ref().unwrap_or(settings)))))
+    }
+
+    fn renumbered(&self, settings: &CheckSettings) -> CheckSettings {
         let named = settings.exclusions.iter();
         let named: Vec<Accepted> = named
             .filter_map(|e| Accepted::new(e.written.as_ref()?, &e.comment))

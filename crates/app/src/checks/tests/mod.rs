@@ -1,12 +1,17 @@
+//! - `accepting`: accepting findings, and how bad each kind is
 //! - `choosing`: going to a finding, and marks
 //! - `counting`: the findings of the window against those of the engine
 //! - `following`: the checks after an edit
 
+mod accepting;
 mod choosing;
 mod counting;
 mod following;
 
-use std::{path::PathBuf, sync::Arc};
+use std::{
+    path::{Path, PathBuf},
+    sync::Arc,
+};
 
 use ecad_check::{drc, erc, parity};
 use ecad_model::{Severity, mm};
@@ -44,9 +49,16 @@ fn track(net: u32, name: &str, from: (f64, f64), to: (f64, f64)) -> String {
     format!("(segment (start {a} {b}) (end {c} {d}) (width 0.2) (layer \"F.Cu\") (net {net}) (uuid \"{name}\"))\n")
 }
 
+fn faulty(name: &str, with_sheet: bool) -> Design {
+    let file = faulty_file(name, with_sheet);
+    let design = opened(&file);
+    std::fs::remove_dir_all(file.parent().unwrap()).unwrap();
+    design
+}
+
 /// Two tracks 0.1 mm apart where 0.2 are asked for, two more of which the project accepts it, two that cross, a part
 /// that is only on the board and one that is only on the sheet.
-fn faulty(name: &str, with_sheet: bool) -> Design {
+fn faulty_file(name: &str, with_sheet: bool) -> PathBuf {
     let body = [
         track(1, "a", (0., 0.), (10., 0.)),
         track(2, "b", (0., 0.3), (10., 0.3)),
@@ -73,8 +85,11 @@ fn faulty(name: &str, with_sheet: bool) -> Design {
     if with_sheet {
         std::fs::write(file("kicad_sch"), SHEET).unwrap();
     }
-    let mut design = open_design(&file("kicad_pcb")).unwrap();
-    std::fs::remove_dir_all(&folder).unwrap();
+    file("kicad_pcb")
+}
+
+fn opened(file: &Path) -> Design {
+    let mut design = open_design(file).unwrap();
     // Whether KiCad is on this computer must make no difference.
     design.demands = Arc::new(crate::design::demands::Demands {
         board_file: None,
@@ -250,12 +265,13 @@ fn a_design_counts_as_free_of_errors_only_when_all_was_checked(cx: &mut TestAppC
             "{:?}",
             found(this, Set::Board).all
         );
-        let mut design = Design::new(this.design.board.clone(), ecad_model::Schematic::default());
+        let mut board = this.design.board.clone();
+        let checks = Arc::make_mut(board.check_settings.get_or_insert_default());
+        let profiles = drc::Kind::TuningProfileTracks.key();
+        checks.severities.insert(profiles.into(), Severity::Error);
+        let mut design = Design::new(board, ecad_model::Schematic::default());
         demands.unread.push("Board: something was not read.".to_owned());
         let asked = demands.board.as_mut().unwrap();
-        asked
-            .severities
-            .insert(drc::Kind::TuningProfileTracks.key().into(), Severity::Error);
         asked.tuning_profiles.push(ecad_model::TuningProfile {
             class: "Fast".into(),
             name: "Thin".into(),
@@ -300,6 +316,7 @@ fn a_change_of_plane_with_no_return_near_says_how_far_none_was_found() {
         found,
         wanted: wanted.map(|limit| super::finding::Wanted::new(limit, Amount::Length)),
         rule: None,
+        accepted: None,
     };
     assert_eq!(finding.figures(crate::settings::Unit::Mm), ["> 20.3 mm", "≤ 5.080 mm"]);
     assert_eq!(

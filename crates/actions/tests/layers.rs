@@ -159,6 +159,35 @@ fn it_is_taken_back_and_taken_again() {
 }
 
 #[test]
+fn accepted_findings_are_still_about_the_same_things() {
+    let small = Small::new("accepted");
+    let project = json!({ "board": { "design_settings": {
+        "drc_exclusions": [["clearance|1000|2000|U11|U21", "As agreed"]],
+        "rule_severities": { "clearance": "warning" }
+    } } });
+    let path = small.path().with_extension("kicad_pro");
+    fs::write(&path, project.to_string()).unwrap();
+    let mut start = small.start();
+    let loaded = start.file.as_ref().unwrap().loaded.clone();
+    start.board.check_settings = Some(Arc::new(loaded.check_settings_in(&path)));
+    let mut draft = Draft::new(start).unwrap();
+    // The first four layers move everything along in the file, and the next six do so again.
+    for count in [0, 4, 6] {
+        if count > 0 {
+            take(&mut draft, "set_layers", json!({ "copper_layers": count })).unwrap();
+        }
+        let board = draft.board();
+        let settings = board.check_settings.as_ref().expect("the project's settings");
+        let pads = |part: usize| (board.footprints[part].src, board.footprints[part].pads[1].src);
+        let items = &settings.exclusions[0].items;
+        let found: Vec<_> = items.iter().map(|item| (item.part, item.src)).collect();
+        assert_eq!(found, [pads(0), pads(1)], "{count} layers");
+        assert_eq!(settings.exclusions[0].comment.as_ref(), "As agreed");
+        assert_eq!(settings.severities.len(), 1);
+    }
+}
+
+#[test]
 fn a_stackup_is_chosen_by_what_is_asked() {
     let small = Small::new("asked");
     let mut draft = Draft::new(small.start()).unwrap();

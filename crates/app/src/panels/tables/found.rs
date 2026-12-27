@@ -114,9 +114,14 @@ impl Table<'_> {
         })
     }
 
-    /// What a row says first when its kind is named above it: what it is about, and then only what is its own.
+    /// What a row says first when its kind is named above it: what it is about, and then only what is its own, or why
+    /// it is accepted.
     fn under_heading(&self, finding: &Finding) -> Cell {
-        let own = finding.own_text().unwrap_or_default();
+        let why = finding.accepted.as_ref().map_or("", |exclusion| &*exclusion.comment);
+        let own = match why {
+            "" => finding.own_text().unwrap_or_default(),
+            why => why,
+        };
         let (text, aside) = match finding.between.is_empty() {
             true if own.is_empty() => (finding.text.clone(), ""),
             true => (own.to_owned(), ""),

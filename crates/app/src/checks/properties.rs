@@ -21,7 +21,7 @@ impl Workspace {
     ) -> Option<Vec<AnyElement>> {
         let (place, count) = self.place_in_kind()?;
         let (chosen, finding) = self.chosen_finding()?;
-        let (set, finding) = (chosen.set, finding.clone());
+        let (set, at, finding) = (chosen.set, chosen.at, finding.clone());
         let severity = match finding.severity {
             Severity::Error => "Error",
             Severity::Warning => "Warning",
@@ -35,7 +35,8 @@ impl Workspace {
             let note = div().px(px(14.)).pb(px(8.)).text_color(self.theme.warn).child(note);
             out.push(note.into_any_element());
         }
-        let facts = self.finding_facts(&finding, cx);
+        let mut facts = self.finding_facts(&finding, cx);
+        facts.extend(self.acceptance(set, at, &finding, window, cx));
         out.push(self.section("Finding", "", facts, window, cx));
         if !finding.between.is_empty() {
             let line = |words: &String| div().py(px(2.)).child(marked(words.clone())).into_any_element();
