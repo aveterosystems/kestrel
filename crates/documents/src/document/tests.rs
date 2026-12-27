@@ -136,6 +136,17 @@ fn a_small_file_that_unpacks_to_gigabytes_is_refused() {
     }
 }
 
+/// As in the datasheet of a current sensor, with several such fonts between two streams.
+#[test]
+fn a_font_whose_name_holds_that_of_a_filter_is_none() {
+    let mut made = Made::new(&[&hello()]);
+    for _ in 0..3 {
+        made.add("<< /Type /Font /BaseFont /TJLZWW+Times /Widths [1 2] /W [3] >>");
+    }
+    made.add_stream("/Filter /FlateDecode", &deflated(b"font"));
+    assert_eq!(made.open().unwrap().page_count(), 1);
+}
+
 #[test]
 fn one_large_page_used_many_times_is_refused() {
     let mut made = Made::new(&[&hello()]);

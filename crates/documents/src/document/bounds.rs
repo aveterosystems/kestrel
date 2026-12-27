@@ -35,8 +35,9 @@ pub(super) fn check_file(file: &[u8]) -> Result<(), String> {
             continue;
         }
         let packed = file[start..].trim_ascii_start();
-        // Packed twice, which makes a million bytes of one. Nobody does that to a list.
-        if find_all(head, b"Flate").chain(find_all(head, b"LZW")).count() > 1 {
+        // Packed twice, which makes a million bytes of one. Nobody does that to a list. With the slash, as fonts are
+        // called such things as TJLZWW+Times.
+        if find_all(head, b"/Flate").chain(find_all(head, b"/LZW")).count() > 1 {
             return Err(TOO_LARGE.to_owned());
         }
         left = left.checked_sub(inflated(packed, None)?).ok_or(TOO_LARGE)?;

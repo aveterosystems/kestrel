@@ -1,24 +1,28 @@
 //! Getting a document from the web, if the caller allows it, and keeping it.
 //!
 //! We say plainly that we are a program. A maker that gives its documents to browsers only is not tricked: the user
-//! gets the file and drops it in.
+//! gets the file and drops it in. Neither is one asked whose `robots.txt` or terms want no programs.
 //!
-//! - `address`: which addresses are asked
+//! - `address`: which addresses are asked; `robots`: what a server asks of programs
+//! - `makers`: makers that are known to refuse programs, and those that gave their documents new addresses
 //! - `answer`: what a server gives, and what that means
 //! - `shelf`: what was fetched before
 
 mod address;
 mod answer;
+mod makers;
+mod robots;
 mod shelf;
 #[cfg(test)]
 mod tests;
 
 use std::{
+    collections::BTreeMap,
     fs,
+    io::Read,
     path::{Path, PathBuf},
-    sync::Arc,
-    sync::atomic::AtomicBool,
-    time::Duration,
+    sync::{Arc, Mutex, PoisonError, atomic::AtomicBool},
+    time::{Duration, Instant},
 };
 
 use ureq::{
@@ -34,9 +38,11 @@ use crate::{
     watch::{Unfinished, watched},
 };
 use address::PublicOnly;
-use answer::{Answer, Came};
+use answer::{Answer, Came, MOST_HOPS};
+use robots::Rules;
 
 pub use answer::LINKS;
+pub use makers::refuses;
 pub use shelf::Kept;
 
 /// Neither the name of this program nor anything of its user.
@@ -46,6 +52,17 @@ const FIRST: Duration = Duration::from_secs(20);
 /// For one address, and for all of them when we are sent on.
 const ONE: Duration = Duration::from_secs(60);
 const ALL: Duration = Duration::from_secs(120);
+/// For the rules of a server, which are a few lines.
+const FOR_RULES: Duration = Duration::from_secs(5);
+const ROBOTS: &str = "/robots.txt";
+/// By RFC 9309, 2.4.
+const RULES_LAST: Duration = Duration::from_secs(24 * 60 * 60);
+/// What the user can do where a program can't.
+const BY_HAND: &str = "Open the link in a browser, then drop the PDF in.";
+
+/// The rules of the servers that were asked, and when.
+type Known = Mutex<BTreeMap<String, (Instant, Rules)>>;
+static KNOWN: Known = Mutex::new(BTreeMap::new());
 
 /// Whether the web may be used. That is for the user to say.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -130,21 +147,79 @@ fn fetch(url: Url) -> Result<Came, String> {
         .http_status_as_error(false)
         .timeout_connect(Some(FIRST))
         .timeout_recv_response(Some(FIRST))
-        .timeout_global(Some(ONE))
         .tls_config(tls)
         .build();
     let agent = Agent::with_parts(config, DefaultConnector::default(), PublicOnly);
-    answer::get(url, &|url| ask(&agent, url))
+    get(url, &KNOWN, &|url| ask(&agent, url))
+}
+
+/// Tries the new address of a document that has one first. What is said in the end is about the one that was given.
+fn get(url: Url, known: &Known, ask: &dyn Fn(&Url) -> Result<Answer, String>) -> Result<Came, String> {
+    if let Some(why) = makers::forbids(&url) {
+        return Err(why);
+    }
+    let ask = |url: &Url| politely(url, known, ask);
+    if let Some(new) = makers::new_address(&url)
+        && let Ok(came) = answer::get(new, &ask)
+    {
+        return Ok(came);
+    }
+    answer::get(url, &ask)
+}
+
+/// Asks an address if the server lets programs do so.
+fn politely(url: &Url, known: &Known, ask: &dyn Fn(&Url) -> Result<Answer, String>) -> Result<Answer, String> {
+    let host = url.host_str().unwrap_or_default();
+    let locked = || known.lock().unwrap_or_else(PoisonError::into_inner);
+    let kept = locked().get(host).cloned();
+    let rules = match kept {
+        Some((when, rules)) if when.elapsed() < RULES_LAST => rules,
+        _ => {
+            let rules = rules_of(url, ask);
+            locked().insert(host.to_owned(), (Instant::now(), rules.clone()));
+            rules
+        }
+    };
+    match rules.allow(url) {
+        true => ask(url),
+        false => Err(format!(
+            "{host} asks programs to stay away from this address. {BY_HAND}"
+        )),
+    }
+}
+
+/// What the server of an address asks of programs.
+///
+/// One that gives no such file has no rules. One that doesn't answer when it is asked for them, as that of ST, is asked
+/// for the document all the same. RFC 9309, 2.3.1.4, has crawlers stay away then. We aren't one: somebody has named this
+/// one document, and the server says itself whether it gives it.
+fn rules_of(url: &Url, ask: &dyn Fn(&Url) -> Result<Answer, String>) -> Rules {
+    let mut at = address::next(url, ROBOTS).ok();
+    for _ in 0..MOST_HOPS {
+        let Some(Ok(answer)) = at.as_ref().map(ask) else { break };
+        match (answer.status, &answer.location) {
+            (300..=399, Some(to)) => at = at.and_then(|at| address::next(&at, to).ok()),
+            (200..=299, _) => {
+                let mut text = Vec::new();
+                // What came before the connection broke off holds all the same.
+                let _ = answer.body.take(robots::MOST_BYTES).read_to_end(&mut text);
+                return Rules::read(&String::from_utf8_lossy(&text));
+            }
+            _ => break,
+        }
+    }
+    Rules::default()
 }
 
 fn ask(agent: &Agent, url: &Url) -> Result<Answer, String> {
     let host = url.host_str().unwrap_or("the server");
-    let by_hand = "Open the link in a browser, then drop the PDF in.";
-    let answer = agent.get(url.as_str()).call().map_err(|e| match e {
+    let most = if url.path() == ROBOTS { FOR_RULES } else { ONE };
+    let asked = agent.get(url.as_str()).config().timeout_global(Some(most)).build();
+    let answer = asked.call().map_err(|e| match e {
         Error::Other(why) => why.to_string(),
         Error::HostNotFound => format!("There's no {host}. Check the address and the connection."),
-        Error::Timeout(_) => format!("{host} doesn't answer. Some makers leave programs waiting. {by_hand}"),
-        e => format!("Couldn't reach {host} over https: {e}. {by_hand}"),
+        Error::Timeout(_) => format!("{host} doesn't answer. Some makers leave programs waiting. {BY_HAND}"),
+        e => format!("Couldn't reach {host} over https: {e}. {BY_HAND}"),
     })?;
     let location = answer.headers().get(LOCATION);
     Ok(Answer {
