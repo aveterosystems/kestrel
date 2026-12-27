@@ -126,7 +126,11 @@ impl Tools for Reader {
         }
         (self.tell)(step, if answer.is_ok() { State::Done } else { State::Failed });
         answer.map(|answer| ecad_assist::Answer {
-            text: shortened(answer.text),
+            // This one says itself which pages it left out.
+            text: match name == datasheets::NAME {
+                true => answer.text,
+                false => shortened(answer.text),
+            },
             pictures: answer.pictures,
         })
     }

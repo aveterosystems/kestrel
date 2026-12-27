@@ -8,8 +8,10 @@ use serde_json::{Value, json};
 
 use super::{Answer, Known, given, writing::counted};
 
-/// The most letters of text in one answer.
-const TEXT: usize = 20_000;
+pub(super) const NAME: &str = "read_document";
+/// The most letters of text in one answer. It is more than other tools give, as each further call sends all that was
+/// said before once more. Claude Code takes 25,000 tokens.
+const TEXT: usize = 40_000;
 /// The most chapters that are listed. Those further down are left out first.
 const CHAPTERS: usize = 60;
 /// How many pages are named for some words.
@@ -17,7 +19,7 @@ const FOUND: usize = 4;
 
 pub(super) fn tool() -> Tool {
     Tool {
-        name: "read_document",
+        name: NAME,
         about: "Reads a datasheet or application note. Give everything you want of it in one call: `find` gives the page \
                 that fits each of the words best and names others, `pages` gives their text, `picture` shows one, for \
                 layout examples, land patterns, circuits and graphs. With neither it lists the chapters. If the user has \
@@ -93,7 +95,7 @@ pub(super) fn answer(known: &Known, given: &Value) -> Result<Answer, String> {
         (read, _) => counted(read, "page"),
     };
     let count = counted(document.page_count(), "page");
-    let head = format!("{name}, {count}. Where you give a figure of it, name the page like this: {name}, page 3.");
+    let head = format!("{name}, {count}. Name the page of a figure like this, each time in full: {name}, page 3.");
     Ok(Answer {
         text: format!("{head}\n{}", reading.in_words()),
         figure,
@@ -132,28 +134,16 @@ impl Reading<'_> {
         }
     }
 
-    /// The page that fits the words best is read, and the others are named with what they say.
+    /// The page that fits the words best is read, and the others are named.
     fn find(&mut self, words: &str, pages: &mut Vec<usize>) -> Result<(), String> {
         let found = self.document.find(words, FOUND, &self.known.stop)?;
-        let Some(best) = found.first() else {
-            self.notes.push(format!("Nothing on “{words}”."));
-            return Ok(());
-        };
-        self.notes.push(format!("“{words}”: best on page {}.", best.page));
-        pages.push(best.page);
-        if let [_, others @ ..] = &found[..]
-            && !others.is_empty()
-        {
-            let _ = writeln!(self.quoted, "\nAlso on {words}:");
-            for other in others {
-                let _ = writeln!(
-                    self.quoted,
-                    "page {}: {}",
-                    other.page,
-                    other.lines.plain().replace('\n', " / ")
-                );
-            }
-        }
+        let found: Vec<String> = found.iter().map(|found| found.page.to_string()).collect();
+        self.notes.push(match &found[..] {
+            [] => format!("Nothing on “{words}”."),
+            [best] => format!("“{words}”: page {best}."),
+            [best, others @ ..] => format!("“{words}”: page {best}. Perhaps also {}.", others.join(", ")),
+        });
+        pages.extend(found.first().and_then(|best| best.parse::<usize>().ok()));
         Ok(())
     }
 

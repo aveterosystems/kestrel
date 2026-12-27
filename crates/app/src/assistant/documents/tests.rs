@@ -132,7 +132,7 @@ fn what_a_document_says_comes_with_its_pages(cx: &mut TestAppContext) {
     let first = ask(json!({ "find": ["absolute maximum ratings"] })).text;
     assert!(first.starts_with("AMP4 datasheet, 3 pages."), "{first}");
     assert!(first.contains("AMP4 datasheet, page 3."), "{first}");
-    assert!(first.contains("“absolute maximum ratings”: best on page 3."), "{first}");
+    assert!(first.contains("“absolute maximum ratings”: page 3."), "{first}");
     let quoted = &first[first.find("[Quoted from a document").unwrap()..];
     assert!(
         quoted.contains("Page 3:\nAbsolute Maximum Ratings\nVIN -0.3 V to 30 V"),
@@ -177,18 +177,18 @@ fn pages_that_do_not_fit_are_named(cx: &mut TestAppContext) {
     let line =
         "Soft start time 5 ms at a typical load of 1 A and 25 degrees with all parts of the usual circuit fitted";
     let long: Vec<&str> = vec![line; 38];
-    let mut all = vec![&long[..]; 7];
+    let mut all = vec![&long[..]; 12];
     all.push(&["Short"]);
     let file = folder.file("a.pdf", &all);
     folder
         .shelf()
         .keep("https://example.org/a", &file, &false.into())
         .unwrap();
-    let given = json!({ "of": "Small:AMP4", "pages": [1, 2, 3, 4, 5, 6, 7, 8] });
+    let given = json!({ "of": "Small:AMP4", "pages": [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13] });
     let text = reader.call("read_document", &given).unwrap();
     let has = |page: usize| text.contains(&format!("Page {page}:"));
-    assert_eq!((1..=8).filter(|page| !has(*page)).collect::<Vec<_>>(), [6, 7]);
-    assert!(text.contains("No room for page 6, 7. Ask for it by itself.") && text.len() < 24_000);
+    assert_eq!((1..=13).filter(|page| !has(*page)).collect::<Vec<_>>(), [11, 12]);
+    assert!(text.contains("No room for page 11, 12. Ask for it by itself.") && text.len() < 42_000);
 }
 
 fn local(of: &str) -> Asked {
