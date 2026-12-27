@@ -10,7 +10,7 @@ use crate::{
 impl Workspace {
     pub(super) fn board_properties(&mut self, window: &mut Window, cx: &mut Context<Self>) -> Vec<AnyElement> {
         let theme = self.theme.clone();
-        let design = self.design.clone();
+        let design = self.drawn_design().clone();
         let unit = self.unit();
         let facts = &design.facts;
         let layers = format!("{} layers", facts.copper.len());

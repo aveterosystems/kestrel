@@ -3,12 +3,14 @@
 //! - `look`: what is drawn, in which colours, and what is lit
 //! - `shown`: what of the board is on the graphics card, and what has changed since
 //! - `showing`: opening a board, bringing things into view and turning it over
+//! - `filming`: the board being made, drawn in place of the board
 //! - `pointer`: what a click, a box or the pointer means here
 //! - `alone`: a part by itself, for the part browser
 //! - `edited`: a footprint in the footprint editor
 
 mod alone;
 mod edited;
+mod filming;
 mod look;
 pub(crate) mod pointer;
 mod showing;
@@ -33,6 +35,7 @@ use crate::drawings::{
     board::shown::{Moment, Shown},
     card::{Card, Loaded, clear},
     eye::Eye,
+    film::{BoardReel, Film},
 };
 
 /// The most interface pixels a millimetre takes when something is brought into view.
@@ -56,6 +59,8 @@ struct BoardLook {
     /// The version of the board whose numbers those two are.
     pub version: u64,
     pub ratsnest: Arc<Ratsnest>,
+    /// The user wants to see what is still to route.
+    pub shows_ratsnest: bool,
     pub flags: Arc<Flags>,
     /// How far the ends of connections on what is carried are from where they were worked out.
     pub pulled: Point,
@@ -133,6 +138,8 @@ pub(crate) struct BoardDraw {
     /// Results over the copper, while they are looked at.
     pub painting: Option<Of<Painting>>,
     pub eye: Eye,
+    /// The board being made, while that is shown in place of the board.
+    pub film: Film<BoardReel>,
     /// Where the last picture was drawn from.
     seen_from: Option<Camera>,
     renderer: Option<Renderer>,
@@ -157,6 +164,7 @@ impl BoardDraw {
             hovered: None,
             version: 0,
             ratsnest: Arc::default(),
+            shows_ratsnest: false,
             flags: Arc::default(),
             pulled: Point::ZERO,
             marks: vec![],
@@ -171,6 +179,7 @@ impl BoardDraw {
             light: None,
             painting: None,
             eye,
+            film: Film::default(),
             seen_from: None,
             renderer: None,
             loaded,
@@ -280,6 +289,9 @@ impl BoardDraw {
     }
 
     fn pick(&self, at: Point) -> Vec<Item> {
+        if !self.film.is_empty() {
+            return vec![];
+        }
         let (view, near) = (self.view(), self.eye.near());
         self.shown.find(
             |scene| scene.pick(&view, at, near),
@@ -288,6 +300,9 @@ impl BoardDraw {
     }
 
     fn pick_box(&self, area: Rect, touching: bool) -> Vec<Item> {
+        if !self.film.is_empty() {
+            return vec![];
+        }
         let view = self.view();
         self.shown.find(
             |scene| scene.pick_box(&view, area, touching),
@@ -306,14 +321,23 @@ impl Draw for BoardDraw {
     fn draw(&mut self, frame: &mut Frame) -> bool {
         let size = [frame.width, frame.height];
         let flying = self.next(size, frame.scale.into());
-        let waiting = self.shown.settle(frame, &self.loaded);
+        let filming = self.film_goes_on(frame);
+        let waiting = filming || self.shown.settle(frame, &self.loaded);
+        // Copper areas flood in softly.
+        if self.film.hand_over(!waiting && self.shown.is_whole()) || self.film.has_arrived() {
+            frame.fade = Fade::Begin;
+        }
         let from = Some(self.eye.camera());
         if self.look.still || std::mem::replace(&mut self.seen_from, from) != from {
             frame.fade = Fade::End;
         }
         let mut view = self.view();
         (view.selected, view.hovered) = self.shown.mark(self.look.version, (view.selected, view.hovered));
-        let (Some(renderer), Some(scene)) = (&mut self.renderer, self.shown.scene()) else {
+        let mut scene = self.shown.scene();
+        if let Some(reel) = self.film.reel() {
+            (view, scene) = (self.view_of(reel), Some(reel.scene()));
+        }
+        let (Some(renderer), Some(scene)) = (&mut self.renderer, scene) else {
             clear(frame, view.theme.ground);
             return waiting;
         };

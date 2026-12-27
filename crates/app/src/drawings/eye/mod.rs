@@ -62,7 +62,8 @@ pub(crate) struct Eye {
 pub(super) struct Flight {
     from: Camera,
     to: Camera,
-    at: Instant,
+    /// What the clock said when it set out.
+    began: f64,
     time: f64,
 }
 
@@ -170,7 +171,7 @@ impl Eye {
         }
         let turning = self.turning.is_some();
         let Some(f) = &self.flight else { return turning };
-        let t = (f.at.elapsed().as_secs_f64() / f.time).min(1.);
+        let t = ((self.clock - f.began) / f.time).min(1.);
         self.camera = between(&f.from, &f.to, 1. - (1. - t).powi(3));
         if t >= 1. {
             self.flight = None;
@@ -202,6 +203,16 @@ impl Eye {
     /// The drawing has grown or shrunk. Nothing moves until all of it is asked for.
     pub(crate) fn reaches(&mut self, all: Rect) {
         self.all = all;
+    }
+
+    /// The same for a drawing that is being made: whoever looks at all of it goes on doing so.
+    pub(super) fn grows_to(&mut self, all: Rect) {
+        if self.all != all {
+            self.all = all;
+            if self.held == Held::All {
+                self.fly(self.whole(), FLY);
+            }
+        }
     }
 
     /// The same, but arriving from a little further away.
@@ -254,7 +265,7 @@ impl Eye {
             self.flight = Some(Flight {
                 from: self.camera,
                 to,
-                at: Instant::now(),
+                began: self.clock,
                 time,
             });
         }

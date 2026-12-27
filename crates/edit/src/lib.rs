@@ -57,6 +57,7 @@ pub use command::{
 pub use groups::Groups;
 pub use history::History;
 pub use item::{Axis, Item};
+pub use motion::part_at;
 pub use packing::{Packed, gather, pack};
 pub use page::{PageSetting, TitleLine};
 pub use repeat::{Block, Twin};

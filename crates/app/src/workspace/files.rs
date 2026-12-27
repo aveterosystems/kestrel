@@ -161,6 +161,7 @@ impl Workspace {
         self.forget_refilling(cx);
         self.forget_routing(cx);
         self.proposals = Default::default();
+        self.drop_films(cx);
         self.editing.open(&design);
         self.drafting.open(&design);
         self.sheet_tools = SheetTools::default();

@@ -47,7 +47,7 @@ impl Workspace {
 
     /// The layers of the board that show.
     pub(crate) fn visible_layers(&self) -> impl Iterator<Item = LayerId> {
-        let (shows, design) = (&self.board_shows, &self.design);
+        let (shows, design) = (&self.board_shows, self.drawn_design());
         let near = if shows.flipped { Side::Bottom } else { Side::Top };
         let layers = design.board.layers.iter().take(128).enumerate();
         let visible = layers.filter_map(move |(i, l)| {
@@ -71,11 +71,13 @@ impl Workspace {
 
     pub(super) fn board_look(&self, cx: &App) -> BoardLook {
         let shows = &self.board_shows;
-        let design = &self.design;
+        let design = self.drawn_design();
         let on = |id| shows.extras.contains(id);
         let [tracks, pads, vias, areas, dim] = shows.strength;
         let grid = self.grid();
         let usual = Strengths::default();
+        // Results are about the copper that is there.
+        let shows_ratsnest = on("ratsnest") && self.view != View::Simulate;
         let mut marks = self.chosen_marks(DrawingId::Board);
         marks.extend(self.first_pad_marks());
         if let Some((a, b, _)) = self.measured_span().filter(|_| self.tool == "measure") {
@@ -104,7 +106,7 @@ impl Workspace {
                 areas: areas * usual.areas,
                 outlines: usual.outlines,
             },
-            theme: Arc::new(self.board_theme()),
+            theme: Arc::new(self.theme_of_board(&design.board, &design.facts.copper)),
             net_colours: self.net_colours(),
             grid: Some(Grid {
                 step: grid.step,
@@ -122,10 +124,10 @@ impl Workspace {
             version: self.editing.version,
             pulled: self.editing.pulled,
             ratsnest: match &self.connections {
-                // Results are about the copper that is there.
-                Some(c) if on("ratsnest") && self.view != View::Simulate => c.ratsnest.clone(),
+                Some(c) if shows_ratsnest => c.ratsnest.clone(),
                 _ => Arc::default(),
             },
+            shows_ratsnest,
             flags: match self.view {
                 View::Simulate => Arc::default(),
                 _ => self.flags_on(DrawingId::Board),

@@ -37,6 +37,8 @@ mod tests;
 mod tools;
 #[cfg(test)]
 pub(crate) mod trial;
+#[cfg(test)]
+mod watching_tests;
 
 use std::{
     collections::{HashMap, HashSet},

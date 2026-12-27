@@ -46,7 +46,9 @@ impl Workspace {
             if this.drafting.revision != revision {
                 return this.flash("The schematic changed in the meantime. Try again.", cx);
             }
+            let before = this.snapshot();
             this.draft_as_one(&steps, name, cx);
+            this.film_from(&before, cx);
             if !this.is_trying() {
                 this.flash(said, cx);
             }

@@ -151,6 +151,7 @@ impl Workspace {
             return self.flash("Couldn't read this conversation.", cx);
         };
         let now = cx.background_executor().now();
+        self.stop_watching(cx);
         self.forget_assistant(false);
         self.renew_known();
         let assistant = &mut self.assistant;

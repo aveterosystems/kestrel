@@ -157,6 +157,19 @@ impl Shown {
         self.on_card.as_ref().map(|on| on.scene.clone())
     }
 
+    /// Whether the board as it is now is on show, drawn as a whole.
+    pub(super) fn is_whole(&self) -> bool {
+        let is_shown = |on: &OnCard| on.moment.is(&self.wanted) && on.patch.is_none();
+        self.since.is_empty() && self.on_card.as_ref().is_some_and(is_shown)
+    }
+
+    /// Draws another board, and until that is there still the one that was.
+    pub(super) fn replace(&mut self, scene: Arc<Scene>, version: u64) {
+        let on_card = self.on_card.take();
+        *self = Self::new(scene, version);
+        self.on_card = on_card;
+    }
+
     /// The version of the board on show, once there is one.
     pub(super) fn version(&self) -> Option<u64> {
         self.on_card.as_ref().map(|on| on.moment.version)

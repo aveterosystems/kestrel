@@ -19,7 +19,7 @@ impl Workspace {
     /// Everything at a place, the likeliest first.
     fn sheet_things(&self, at: Point, cx: &App) -> Vec<Item> {
         let b = self.sheet_canvas.read(cx).drawer();
-        let scene = b.scene.as_ref();
+        let scene = b.scene.as_ref().filter(|_| b.film.is_empty());
         scene.map_or(vec![], |scene| scene.pick(&b.view(), at, b.eye.near()))
     }
 
@@ -96,8 +96,12 @@ impl Workspace {
     }
 
     /// Everything in a box. What is part of something else goes with that.
-    pub(crate) fn sheet_box(&self, area: Rect, touching: bool, _: &App) -> Selection {
-        let list = self.sheet_scene().map_or(vec![], |s| s.pick_box(area, touching));
+    pub(crate) fn sheet_box(&self, area: Rect, touching: bool, cx: &App) -> Selection {
+        let is_itself = self.sheet_canvas.read(cx).drawer().film.is_empty();
+        let list = self
+            .sheet_scene()
+            .filter(|_| is_itself)
+            .map_or(vec![], |s| s.pick_box(area, touching));
         let is_whole = |i: &Item| !matches!(i, Item::Pin(..) | Item::Field(..) | Item::SheetPin(..));
         let here = self.sheet as u32;
         Selection::on_sheets(list.into_iter().filter(is_whole).map(|i| (here, i)).collect())

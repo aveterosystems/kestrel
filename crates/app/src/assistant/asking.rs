@@ -2,6 +2,7 @@
 
 use std::sync::{Arc, atomic::Ordering};
 
+use async_channel::Sender;
 use ecad_assist::{Agent, Choice, Event, Failure, Phase, Start, new_id};
 use gpui::{Context, Window};
 
@@ -12,12 +13,14 @@ use super::{
     telling::is_same_design,
     tools::{Reader, Request, Step},
 };
-use crate::{layout::Panel, workspace::Workspace};
+use crate::{drawings::film::Snapshot, layout::Panel, workspace::Workspace};
 
 /// Something that comes from Claude Code or from a tool it uses.
 pub(super) enum Heard {
     Agent(Event),
     Step(Step, State),
+    /// The draft after a change to it, or that it is gone.
+    Draft(Option<Snapshot>),
     /// A tool waits for the window or the user.
     Request(Request, Reply),
 }
@@ -69,7 +72,12 @@ impl Workspace {
     /// Asks something. While there is work under way it waits until Claude Code reads it.
     pub(super) fn ask_words(&mut self, words: String, cx: &mut Context<Self>) {
         self.assistant.held.store(false, Ordering::Relaxed);
-        // It goes on with its draft, and hands it over again when it is done.
+        // It goes on with its draft, and hands it over again when it is done. Until then that stays on show.
+        let bench = self.assistant.bench.clone();
+        let draft = bench.try_lock().ok().and_then(|bench| bench.snapshot());
+        if let Some(draft) = draft.filter(|_| self.is_trying()) {
+            self.watch(draft, cx);
+        }
         self.withdraw_proposal(cx);
         let about = self.asked_with();
         let sent = format!("{}{words}", self.now_in_words());
@@ -86,6 +94,7 @@ impl Workspace {
         self.assistant.talk.say(words, about, id.clone(), now);
         if let Err(why) = self.send_to_agent(&id, &sent, cx) {
             self.assistant.lose_agent(why, now);
+            self.offer_draft(cx);
         }
         // After it was sent, so that it is there when a waiting tool ends.
         self.assistant.documents.begin();
@@ -155,18 +164,24 @@ impl Workspace {
         *known = Some(Arc::new(before.map_or_else(|| self.known(), |known| known.again())));
     }
 
-    fn start_agent(&mut self, cx: &mut Context<Self>) -> Result<Running, Failure> {
-        let program = self.assistant.account.program().cloned().ok_or(Failure::SignedOut)?;
-        let (send, heard) = async_channel::unbounded();
-        let (from_tools, requests) = (send.clone(), send.clone());
-        let reader = Reader {
+    /// The tools for the design that is open. What they say of their work comes out of the channel.
+    pub(super) fn reader(&self, send: &Sender<Heard>) -> Reader {
+        let (from_tools, drafts, requests) = (send.clone(), send.clone(), send.clone());
+        Reader {
             known: self.assistant.known.clone(),
             bench: self.assistant.bench.clone(),
             // Nobody listens any more once the conversation is over.
             tell: Box::new(move |step, state| drop(from_tools.try_send(Heard::Step(step, state)))),
+            show: Box::new(move |draft| drop(drafts.try_send(Heard::Draft(draft)))),
             hand_over: Box::new(move |request, reply| drop(requests.try_send(Heard::Request(request, reply)))),
             held: self.assistant.held.clone(),
-        };
+        }
+    }
+
+    fn start_agent(&mut self, cx: &mut Context<Self>) -> Result<Running, Failure> {
+        let program = self.assistant.account.program().cloned().ok_or(Failure::SignedOut)?;
+        let (send, heard) = async_channel::unbounded();
+        let reader = self.reader(&send);
         let choice = self.settings.assistant_choice.told();
         let may_search = self.assistant.documents.is_web_allowed();
         self.assistant.documents.let_search(may_search);
@@ -227,6 +242,7 @@ impl Workspace {
 
     pub(super) fn start_over(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         self.withdraw_proposal(cx);
+        self.stop_watching(cx);
         self.forget_assistant(false);
         self.inputs.ask.update(cx, |input, cx| input.focus(window, cx));
         cx.notify();

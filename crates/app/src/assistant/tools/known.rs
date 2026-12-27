@@ -30,6 +30,7 @@ use crate::{
         facts::Facts,
         join::{joined, with_nets},
     },
+    drawings::film::Snapshot,
     editing::relayer::under_new_names,
     grids::MeasuredFrom,
     proposals::{self, Count},
@@ -248,6 +249,14 @@ impl Known {
             measured_from: self.measured_from,
             net_names: net_names(&design),
             design,
+        }
+    }
+
+    /// The design with what is still to route, to be watched.
+    pub(super) fn snapshot(&self) -> Snapshot {
+        Snapshot {
+            design: self.design.clone(),
+            connections: self.connections.clone(),
         }
     }
 

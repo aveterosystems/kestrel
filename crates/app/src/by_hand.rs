@@ -14,8 +14,9 @@
 //! `dxf <file>`, `compare <file>` and `datasheet <file>` stand for the answer of the file dialogue of importing a drawing, of comparing
 //! with a file and of choosing the first datasheet that is waited for, and `bringback <n>` for agreeing to bring back the n-th version from the top.
 //!
-//! `propose <file>` has the tools of the assistant do again what they did in an earlier run of `a_board_from_a_brief`, by
-//! what that printed, and puts it before the user. No agent is asked.
+//! `watch <ms> <file>` has the tools of the assistant do again what they did in an earlier run of `a_board_from_a_brief`,
+//! by what that printed, with a pause before each step. No agent is asked. `film <count> <folder>` takes so many pictures,
+//! one for each step of the clock, for a recording.
 //!
 //! For a Mac only. It is GPUI's own window but not the system's: the menu bar, file dialogues and how smoothly it moves are not tried.
 
@@ -27,7 +28,7 @@ use gpui::{
 };
 
 use crate::{
-    assistant::trial::building::propose_again, design::Design, drawings::board_3d::portrait::load_whole, editing::Then,
+    assistant::trial::building::watch_again, design::Design, drawings::board_3d::portrait::load_whole, editing::Then,
     fonts::FONTS, settings, settings::Settings, workspace::Workspace,
 };
 
@@ -148,7 +149,18 @@ impl Trial {
             "dxf" => self.update(|w, window, cx| w.read_dxf(rest.into(), window, cx)),
             "compare" => self.update(|w, window, cx| w.compare_with_file(rest.into(), window, cx)),
             "datasheet" => self.update(|w, _, cx| w.give_first_document(rest.into(), cx)),
-            "propose" => self.update(|w, _, cx| propose_again(w, Path::new(rest), cx)),
+            "watch" => {
+                let (pause, file) = rest.split_once(' ').unwrap();
+                let pause = Duration::from_millis(pause.parse().unwrap());
+                self.update(|w, _, cx| watch_again(w, Path::new(file), pause, cx));
+            }
+            "film" => {
+                let (count, folder) = rest.split_once(' ').unwrap();
+                for n in 0..count.parse::<usize>().unwrap() {
+                    self.picture(&Path::new(folder).join(format!("{n:05}.png")));
+                    self.wait(TICK);
+                }
+            }
             "bringback" => self.update(|w, window, cx| {
                 let version = w.versions.list.as_ref().unwrap()[read(0) as usize - 1].clone();
                 w.save_first(Then::BringBack(version), window, cx);
