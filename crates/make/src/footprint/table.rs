@@ -1,0 +1,90 @@
+//! The pads of a land pattern from a table: number, x, y, width and height, and after those the shape and the hole.
+
+use super::{DrawnPad, DrawnShape};
+use crate::cells::rows;
+
+/// What the columns hold when no line of titles says so.
+const COLUMNS: [Column; 7] = [
+    Column::Number,
+    Column::X,
+    Column::Y,
+    Column::Width,
+    Column::Height,
+    Column::Shape,
+    Column::Hole,
+];
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum Column {
+    Number,
+    X,
+    Y,
+    Width,
+    Height,
+    Shape,
+    Hole,
+    Other,
+}
+
+/// The pads of a table, one for each line, with x to the right, y down and lengths in millimetres. An error says which
+/// line can't be read.
+pub fn pads_from_table(text: &str) -> Result<Vec<DrawnPad>, String> {
+    let mut rows = rows(text);
+    let titles = rows.first().and_then(|row| titles(row));
+    if titles.is_some() {
+        rows.remove(0);
+    }
+    let columns = titles.unwrap_or(COLUMNS.to_vec());
+    if rows.is_empty() {
+        return Err("The table is empty. Paste one pad on each line: number, x, y, width, height.".into());
+    }
+    rows.iter().map(|row| pad(row, &columns)).collect()
+}
+
+fn pad(row: &[String], columns: &[Column]) -> Result<DrawnPad, String> {
+    let of = |column: Column| {
+        let at = columns.iter().position(|other| *other == column);
+        at.and_then(|at| row.get(at)).map_or("", |text| text.trim())
+    };
+    let number = of(Column::Number);
+    let length = |column: Column, name: &str| {
+        let text = of(column).to_lowercase().replace("mm", "").replace(['−', '–'], "-");
+        let read = text.trim().parse::<f64>().ok().filter(|length| length.is_finite());
+        read.ok_or_else(|| format!("Pad {number} has no {name}. Each line needs number, x, y, width and height."))
+    };
+    Ok(DrawnPad {
+        number: number.to_owned(),
+        at: [length(Column::X, "x")?, length(Column::Y, "y")?],
+        size: [length(Column::Width, "width")?, length(Column::Height, "height")?],
+        shape: match &*of(Column::Shape).to_lowercase() {
+            "" | "rounded" | "roundrect" => DrawnShape::Rounded,
+            "square" | "rect" | "rectangle" => DrawnShape::Square,
+            "round" | "circle" | "oval" => DrawnShape::Round,
+            other => {
+                return Err(format!(
+                    "Pad {number} has the shape “{other}”. Write rounded, square or round."
+                ));
+            }
+        },
+        hole: match of(Column::Hole) {
+            "" | "-" => 0.,
+            _ => length(Column::Hole, "hole")?,
+        },
+    })
+}
+
+/// What the columns hold, if this is a line of titles.
+fn titles(row: &[String]) -> Option<Vec<Column>> {
+    let column = |cell: &String| match cell.to_lowercase().trim_end_matches("(mm)").trim() {
+        "pad" | "pin" | "number" | "no" | "no." | "#" => Column::Number,
+        "x" => Column::X,
+        "y" => Column::Y,
+        "width" | "w" | "size x" => Column::Width,
+        "height" | "length" | "h" | "l" | "size y" => Column::Height,
+        "shape" => Column::Shape,
+        "hole" | "drill" => Column::Hole,
+        _ => Column::Other,
+    };
+    let columns: Vec<Column> = row.iter().map(column).collect();
+    (columns.contains(&Column::X) && columns.contains(&Column::Y)).then_some(columns)
+}

@@ -335,3 +335,26 @@ fn silkscreen_and_courtyard_are_as_the_convention_has_them() {
         assert!(on_grid, "{}: {a:?} {b:?}", made.name);
     }
 }
+
+#[test]
+fn pads_come_from_a_table_with_titles_or_without() {
+    let plain = pads_from_table("1 -0.76 -0.5 0.275 0.25\n2 -0.76 0 0.275 0.25").unwrap();
+    assert_eq!((plain[1].at, plain[1].size), ([-0.76, 0.], [0.275, 0.25]));
+    let titled = "Shape\tX (mm)\tY (mm)\tPad\tW\tL\tDrill\nround\t1\t−2\tA1\t1.6\t1.6\t0.8\nsquare\t0\t0\t\t1\t2\t";
+    let titled = pads_from_table(titled).unwrap();
+    assert_eq!(
+        (&*titled[0].number, titled[0].at, titled[0].hole),
+        ("A1", [1., -2.], 0.8)
+    );
+    assert_eq!((titled[1].shape, titled[1].size), (DrawnShape::Square, [1., 2.]));
+    for (table, why) in [
+        ("", "empty"),
+        ("1 0 0 1", "height"),
+        ("1 0 0 1 1 star", "star"),
+        ("1 0 up 1 1", "no y"),
+        ("1 0 inf 1 1", "no y"),
+    ] {
+        let said = pads_from_table(table).unwrap_err();
+        assert!(said.contains(why), "{table}: {said}");
+    }
+}

@@ -14,6 +14,7 @@
 //! - `drawing`: courtyard, fabrication outline, silkscreen and texts
 //! - `marks`: what tells pin 1 on the silkscreen
 //! - `name`: what KiCad would call it
+//! - `table`: the pads of a land pattern from a table
 
 mod drawing;
 mod exposed;
@@ -24,6 +25,7 @@ mod name;
 mod package;
 mod pads;
 mod size;
+mod table;
 #[cfg(test)]
 mod tests;
 
@@ -34,6 +36,7 @@ use ecad_parts::plain_layers;
 pub use goals::Density;
 pub use package::{DrawnPad, DrawnShape, Exposed, Land, Package, Style};
 pub use size::Size;
+pub use table::pads_from_table;
 
 /// The least that the board can be made with, which a made footprint keeps to.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
