@@ -137,6 +137,8 @@ impl Assistant {
                 }
                 self.documents.found(addresses);
             }
+            // Only trials count it.
+            Event::Spent(_) => {}
             Event::Done { is_stopped } => talk.end(if is_stopped { State::Stopped } else { State::Done }, now),
             Event::Failed(why) => {
                 talk.end(State::Failed, now);

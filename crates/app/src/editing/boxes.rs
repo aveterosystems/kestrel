@@ -77,6 +77,9 @@ pub(crate) enum Figure {
     GridY,
     DrillX,
     DrillY,
+    /// How long nets are to be, and how near that.
+    MatchLength,
+    MatchWithin,
 }
 
 /// The boxes that have been on show, each with what is in it.
@@ -129,6 +132,8 @@ impl Figure {
             Self::GridStep => "Spacing",
             Self::GridX | Self::DrillX => "X",
             Self::GridY | Self::DrillY => "Y",
+            Self::MatchLength => "Length",
+            Self::MatchWithin => "Tolerance",
         }
     }
 
@@ -292,6 +297,7 @@ impl Workspace {
         let value = self.figure_of_selection(figure);
         let placeholder = match (figure, value) {
             (Figure::BendHeight | Figure::BendSpacing, _) => "Auto",
+            (Figure::MatchLength, _) => "Longest",
             (figure, _) if figure.is_for_laying() => "From rules",
             (_, Some(Some(_))) => "",
             (_, None) => "Not set",

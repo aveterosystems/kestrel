@@ -54,6 +54,8 @@ impl Figure {
                     | Self::GridY
                     | Self::DrillX
                     | Self::DrillY
+                    | Self::MatchLength
+                    | Self::MatchWithin
             )
     }
 }
@@ -81,6 +83,8 @@ impl Workspace {
             Figure::TeardropWidth => self.teardrop_setup().round.width_ratio,
             Figure::TeardropWidest => self.teardrop_setup().round.max_width as f64,
             Figure::Pitch => self.copper_jobs.pitch as f64,
+            Figure::MatchLength => return self.copper_jobs.matching.0.map(|length| length as f64),
+            Figure::MatchWithin => self.copper_jobs.matching.1 as f64,
             _ => return self.laying_figure(figure).or_else(|| self.grid_figure(figure)),
         })
     }

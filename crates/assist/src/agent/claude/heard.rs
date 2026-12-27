@@ -2,8 +2,8 @@
 
 use serde_json::Value;
 
-use super::{answers::Asked, lines::SEARCH, trouble::Trouble};
-use crate::agent::{Event, Phase};
+use super::{answers::Asked, lines::SEARCH, spent, trouble::Trouble};
+use crate::agent::{Event, Phase, Spent};
 
 /// What a line from it comes to.
 pub(super) enum Line {
@@ -19,6 +19,7 @@ pub(super) struct Listener {
     trouble: Trouble,
     /// The searches that are on their way, by id.
     searches: Vec<String>,
+    spent: Vec<Spent>,
 }
 
 impl Listener {
@@ -35,7 +36,10 @@ impl Listener {
             Some("system") => phase(&line),
             Some("assistant") => self.search(&line),
             Some("user") => self.found(&line),
-            Some("result") => Some(self.end(&line)),
+            Some("result") => {
+                self.spent = spent::read(&line);
+                Some(self.end(&line))
+            }
             _ => None,
         };
         heard.map_or(Line::Other, Line::Heard)
@@ -60,6 +64,12 @@ impl Listener {
             .find(|(id, _)| self.searches.contains(id))?;
         self.searches.retain(|search| *search != id);
         Some(Event::Found { id, addresses })
+    }
+
+    /// What the conversation has taken so far, once after each answer.
+    pub fn spent(&mut self) -> Option<Event> {
+        let spent = std::mem::take(&mut self.spent);
+        (!spent.is_empty()).then_some(Event::Spent(spent))
     }
 
     /// How an answer ended. One that was stopped counts as an error there, but not here.

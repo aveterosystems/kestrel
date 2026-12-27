@@ -2,8 +2,8 @@
 //! number of clicks is made in `placed`.
 
 use ecad_edit::outline::{Drawing, Leg, leg_shape};
-use ecad_edit::{Command, New, schematic::row};
-use ecad_model::{Keepout, LayerSet, NetId, Point, ShapeKind};
+use ecad_edit::{Command, New, add_area, schematic::row};
+use ecad_model::{NetId, Point, ShapeKind};
 use gpui::{Context, Window};
 
 use crate::{
@@ -133,35 +133,10 @@ impl Workspace {
             .collect()
     }
 
-    /// A copper area of the net chosen for it, or a rule area, on the layer being worked on. A keep-out is on every
-    /// copper layer and forbids everything, as in Altium.
+    /// A copper area of the net chosen for it, or a rule area, on the layers chosen for it.
     fn area_of(&self, ring: Vec<Point>) -> Option<Vec<New>> {
-        let layer = self.active_copper()?;
-        let (layers, forbids) = match self.tool {
-            "keepout" => {
-                let all = Keepout {
-                    tracks: true,
-                    vias: true,
-                    pads: true,
-                    copper: true,
-                    footprints: true,
-                };
-                (self.design.board.copper().collect(), Some(all))
-            }
-            "rulearea" => {
-                // What KiCad forbids in a new rule area, from `pcbnew/zone_settings.cpp`.
-                let usual = Keepout {
-                    tracks: true,
-                    vias: true,
-                    pads: true,
-                    copper: true,
-                    footprints: false,
-                };
-                (std::iter::once(layer).collect::<LayerSet>(), Some(usual))
-            }
-            _ => (std::iter::once(layer).collect(), None),
-        };
-        Some(vec![New::area(layers, self.area_net(), ring, forbids)])
+        let forbids = (self.tool != "zone").then(|| self.next_forbids());
+        Some(vec![New::area(self.layers_for_area()?, self.area_net(), ring, forbids)])
     }
 
     /// The net chosen for the next copper area, if the board still has it.
@@ -176,17 +151,19 @@ impl Workspace {
 
     /// Puts what was drawn on the board as one step, selects it, and says what it is.
     pub(super) fn put_outline(&mut self, new: Vec<New>, cx: &mut Context<Self>) {
-        let Some(change) = self.edit(&Command::Add(new), cx) else {
+        // A copper area also gets its place in the order of filling, which may lift others.
+        let commands = match <[New; 1]>::try_from(new) {
+            Ok([one]) => add_area(&self.design.board, one),
+            Err(new) => vec![Command::Add(new)],
+        };
+        let Some(change) = self.edit_as(&commands, "Add", cx) else {
             return;
         };
         self.select(Selection::of(change.added.iter().copied()), false, cx);
         if let Some(layer) = self.drawing_layer().filter(|_| self.tool == "shape") {
             self.show_drawings_on(layer, cx);
         }
-        let layer = self
-            .active_copper()
-            .map_or("", |l| self.design.layer_name(l))
-            .to_owned();
+        let layer = self.layer_names(self.layers_for_area().unwrap_or_default());
         let said = match self.tool {
             "zone" => match self.area_net() {
                 NetId::NONE => format!("Copper area added on {layer}. Choose its net in Properties."),

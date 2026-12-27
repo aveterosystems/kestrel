@@ -79,10 +79,11 @@ impl Goal {
     }
 }
 
-/// What a track of `net` aims at when it is tuned this way. `mate` is the other half of its pair.
+/// What a track of `net` aims at when it is tuned this way: a length of its own, or what the rules ask for. `mate` is
+/// the other half of its pair.
 pub(crate) fn goal(
     world: &World,
-    what: Tuned,
+    (what, own): (Tuned, Option<Target>),
     track: &Track,
     mate: Option<NetId>,
     measure: &dyn Fn(NetId) -> Measure,
@@ -94,7 +95,7 @@ pub(crate) fn goal(
     let asked = world
         .rules()
         .ask(constraint, Item::Track(track), None, Some(track.layer));
-    let in_time = asked.in_time;
+    let in_time = asked.in_time && own.is_none();
     let of = |net| {
         let measure = measure(net);
         if in_time { measure.delay } else { measure.length as f64 }
@@ -103,10 +104,10 @@ pub(crate) fn goal(
         (Tuned::Pair, Some(mate)) => (of(track.net) + of(mate)) / 2.0,
         _ => of(track.net),
     };
-    let target = match (what, mate) {
+    let target = own.or_else(|| match (what, mate) {
         (Tuned::Skew, Some(mate)) => Some(skew_target(&asked, of(mate))),
         _ => length_target(&asked),
-    };
+    });
     let per_nanometre = match in_time {
         true => world.rules().track_delay(track.net, track.layer, track.width),
         false => 1.0,

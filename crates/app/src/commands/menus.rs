@@ -135,6 +135,7 @@ pub(crate) const MENUS: [(&str, &[&str]); 10] = [
             "pair",
             "multi",
             "tune",
+            "matchlengths",
             "drag",
             "breaktrack",
             "finish",

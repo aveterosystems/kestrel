@@ -1,20 +1,25 @@
 //! Work over much copper at once: teardrops on pads and vias, stitching an area with vias, shielding tracks with
-//! rows of vias, tidying tracks and rounding their corners. Most are chosen in a small popover, and each is one step to undo. What it does is up
-//! to `ecad_actions`.
+//! rows of vias, tidying tracks, rounding their corners and matching lengths. Most are chosen in a small popover, and
+//! each is one step to undo. What it does is up to `ecad_actions`.
 //!
 //! - `teardrops`: adding and removing teardrops
 //! - `vias`: stitching and shielding
 //! - `tidying`: what tidying would change, shown before it is done
 //! - `rounding`: rounding the corners between tracks, and the radius of arcs
+//! - `matching`: making nets as long as each other
 //! - `choices`: what is typed in their boxes
 
 mod choices;
+mod matching;
 mod rounding;
 mod teardrops;
+#[cfg(test)]
+mod tests;
 mod tidying;
 mod vias;
 
-use ecad_model::{DesignSettings, MM, NetId, TeardropSetup};
+use ecad_actions::Matching;
+use ecad_model::{DesignSettings, MM, NetId, Nm, TeardropSetup};
 use ecad_route::{Tidy, Tidying};
 use gpui::{Context, Task, Window};
 
@@ -31,6 +36,8 @@ pub(crate) struct CopperJobs {
     /// The popover to open again once a net has been chosen for the vias.
     pub(crate) choosing_net: Option<Popover>,
     pub tidying: Tidying,
+    /// How long nets are to be, as the longest of them if `None`, and how near that they have to come.
+    pub matching: (Option<Nm>, Nm),
     /// What tidying the board of that revision would do.
     pub tidy: Option<(u64, Tidy)>,
     looking: Option<Task<()>>,
@@ -44,6 +51,7 @@ impl Default for CopperJobs {
             net: None,
             choosing_net: None,
             tidying: Tidying::default(),
+            matching: (None, Matching::WITHIN),
             tidy: None,
             looking: None,
         }
@@ -62,6 +70,7 @@ impl Workspace {
             "stitch" => Popover::Stitch,
             "shield" => Popover::Shield,
             "tidy" => Popover::Tidy,
+            "matchlengths" => Popover::MatchLengths,
             _ => return false,
         };
         if !self.design.has_board || !self.can_edit() {

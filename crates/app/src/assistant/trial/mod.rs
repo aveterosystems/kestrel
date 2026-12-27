@@ -7,19 +7,24 @@
 //! With `TRY_DOCUMENTS=<folder>` it may search for datasheets and fetch them, which are kept there.
 //!
 //! `building` gives it a brief instead, to make a board from nothing.
+//!
+//! Each conversation ends with a table of what it took, from `figures`.
 
 pub(crate) mod building;
+mod figures;
 
 use std::{
+    cell::RefCell,
     path::Path,
     sync::{Arc, Mutex, mpsc},
-    time::Duration,
+    time::{Duration, Instant},
 };
 
-use ecad_assist::{Agent, Answer, Event, Session, Standing, Start, Tool, Tools, look, new_id};
+use ecad_assist::{Agent, Answer, Event, Session, Spent, Standing, Start, Tool, Tools, look, new_id};
 use gpui::TestAppContext;
 use serde_json::Value;
 
+use self::figures::{Counted, table};
 use super::{documents::Documents, instructions::instructions, tools::Reader};
 use crate::{design::open::open_design, parts::places::Places, workspace::tests::open};
 
@@ -93,6 +98,9 @@ struct Talk {
     agent: Agent,
     heard: mpsc::Receiver<Event>,
     documents: Arc<Documents>,
+    began: Instant,
+    spent: RefCell<Vec<Spent>>,
+    tools: Arc<Counted>,
 }
 
 impl Talk {
@@ -101,11 +109,12 @@ impl Talk {
         let Standing::SignedIn(program) = look(Default::default()) else {
             panic!("needs Claude Code, signed in");
         };
+        let tools = Arc::new(Counted::new(tools));
         let start = Start {
             kind: Default::default(),
             program,
             instructions: instructions(),
-            tools,
+            tools: tools.clone(),
             session: session(),
             choice: Default::default(),
             may_search: documents.is_web_allowed(),
@@ -116,6 +125,9 @@ impl Talk {
             agent,
             heard,
             documents,
+            began: Instant::now(),
+            spent: RefCell::default(),
+            tools,
         }
     }
 
@@ -133,10 +145,22 @@ impl Talk {
                     println!("\n[the web gave] {}", addresses.join(" "));
                     self.documents.found(addresses);
                 }
+                Event::Spent(spent) => *self.spent.borrow_mut() = spent,
                 Event::Phase(_) | Event::Thought(_) | Event::Taken(_) => {}
                 other => panic!("{other:?}"),
             }
         }
+    }
+}
+
+/// The figures are wanted all the more of a conversation that ended badly.
+impl Drop for Talk {
+    fn drop(&mut self) {
+        let took = self.began.elapsed();
+        println!(
+            "\n--- figures\n{}",
+            table(took, &self.spent.borrow(), &self.tools.calls())
+        );
     }
 }
 

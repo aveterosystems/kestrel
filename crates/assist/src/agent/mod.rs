@@ -2,7 +2,7 @@
 //! or keeps a login.
 //!
 //! - `claude` and `codex`: how each of them is talked to
-//! - `failure`: why there is no answer; `models`: which models there are
+//! - `failure`: why there is no answer; `models`: which models there are; `spent`: the tokens it took of them
 //! - `asking`: starting a program for a single question
 
 mod asking;
@@ -10,6 +10,7 @@ mod claude;
 pub(crate) mod codex;
 mod failure;
 mod models;
+mod spent;
 #[cfg(test)]
 mod tests;
 
@@ -29,6 +30,7 @@ use crate::{Answer, Kind, Tools};
 pub(crate) use asking::{ask_once, soon};
 pub use failure::Failure;
 pub use models::{DEFAULT, Model, models};
+pub use spent::Spent;
 
 /// Something that happened in the conversation.
 #[derive(Clone, Debug, PartialEq)]
@@ -49,6 +51,9 @@ pub enum Event {
     Searches { id: String, words: String },
     /// The addresses that a search gave, as they stand in its answer.
     Found { id: String, addresses: Vec<String> },
+    /// What the conversation has taken of each model so far. It comes before the end of an answer. Only that of Claude Code is
+    /// read.
+    Spent(Vec<Spent>),
     /// The answer is complete, or was stopped.
     Done { is_stopped: bool },
     /// There is no answer, and why.

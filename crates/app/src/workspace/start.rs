@@ -128,6 +128,7 @@ impl Workspace {
             solo: None,
             all_pins: false,
             colouring: None,
+            kept_clear: None,
             setup_page: SetupPage::default(),
             settings_page: Default::default(),
             stack_page: StackPage::default(),

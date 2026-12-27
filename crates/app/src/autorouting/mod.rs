@@ -3,7 +3,7 @@
 
 mod popover;
 
-use ecad_actions::Action;
+use ecad_actions::{Action, RouteOptions};
 use ecad_edit::Item;
 use ecad_model::{LayerSet, NetId};
 use ecad_route::ManyOptions;
@@ -21,6 +21,8 @@ pub(crate) struct Autorouting {
     pub all: bool,
     /// The layers not to use.
     pub without: LayerSet,
+    /// Differential pairs are laid as single nets.
+    pub pairs_apart: bool,
 }
 
 impl Workspace {
@@ -38,8 +40,15 @@ impl Workspace {
         (self.to_route() == Some(0)).then_some("Everything is routed.")
     }
 
-    /// The nets of what is selected that have connections left to route. Those of a part are the nets of its pads.
+    /// The nets of what is selected that have connections left to route.
     fn open_nets_selected(&self) -> Vec<NetId> {
+        let nets = self.nets_selected();
+        let connections = self.connections.as_ref();
+        connections.map_or(Vec::new(), |known| known.state.nets_to_route(nets))
+    }
+
+    /// The nets of what is selected. Those of a part are the nets of its pads.
+    pub(crate) fn nets_selected(&self) -> Vec<NetId> {
         let board = &self.design.board;
         let mut nets = self.lit_nets();
         for item in self.selected_on_board() {
@@ -54,15 +63,14 @@ impl Workspace {
         nets.sort_unstable();
         nets.dedup();
         nets.retain(|net| *net != NetId::NONE);
-        let connections = self.connections.as_ref();
-        connections.map_or(Vec::new(), |known| known.state.nets_to_route(nets))
+        nets
     }
 
     /// Routes the chosen nets.
     pub(crate) fn autoroute(&mut self, cx: &mut Context<Self>) {
         let layers = self.editing.history().board().copper();
         let layers = layers.filter(|&layer| !self.autorouting.without.contains(layer));
-        let options = ManyOptions {
+        let many = ManyOptions {
             layers: layers.collect(),
             nets: match self.autorouting.all {
                 true => Vec::new(),
@@ -70,6 +78,7 @@ impl Workspace {
             },
             ..ManyOptions::default()
         };
-        self.act(Action::RouteNets(options), cx);
+        let pairs = !self.autorouting.pairs_apart;
+        self.act(Action::RouteNets(RouteOptions { many, pairs }), cx);
     }
 }

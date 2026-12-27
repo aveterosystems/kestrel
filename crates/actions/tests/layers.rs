@@ -330,3 +330,17 @@ fn the_limits_come_from_the_maker_of_the_stackup_or_the_one_named() {
     take(&mut draft, "set_layers", json!({ "copper_layers": 4 })).unwrap();
     assert_eq!(draft.board().limits.hole, Some(mm(0.4)));
 }
+
+#[test]
+fn a_width_by_impedance_says_whether_copper_beside_it_counts() {
+    let small = Small::new("beside");
+    let mut draft = Draft::new(small.start()).unwrap();
+    take(&mut draft, "set_layers", json!({ "copper_layers": 4 })).unwrap();
+    let class = json!({ "class": "Clock", "track_ohm": 50 });
+    let without = take(&mut draft, "set_net_class", class.clone()).unwrap().said;
+    assert!(without.contains("without a copper area beside it"), "{without}");
+    let area = json!({ "net": "GND", "layers": ["F.Cu"], "corners_mm": [[0, 0], [9, 0], [9, 9]] });
+    take(&mut draft, "add_area", area).unwrap();
+    let with = take(&mut draft, "set_net_class", class).unwrap().said;
+    assert!(!with.contains("beside"), "{with}");
+}

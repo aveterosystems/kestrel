@@ -17,8 +17,8 @@ const MOST: usize = 60;
 pub(super) fn tool() -> Tool {
     Tool {
         name: "find",
-        about: "Finds parts by reference, value, footprint, description or any field, and nets by name. Gives them in \
-                short. An empty list of words gives everything there is.",
+        about: "Finds parts by reference, value, footprint, description or any field, and nets by name. An empty \
+                list gives everything.",
         takes: json!({
             "words": {
                 "type": "string",

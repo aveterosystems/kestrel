@@ -23,7 +23,7 @@ mod placed;
 mod properties;
 
 use ecad_edit::outline::Drawing;
-use ecad_model::{LayerId, NetId, Point};
+use ecad_model::{Keepout, LayerId, LayerSet, NetId, Point};
 use gpui::Context;
 
 pub(crate) use choices::{AREA_CORNERS, AreaCorners, EDGE_SHAPES, HOLE_KINDS, NEXT, OutlineChoices};
@@ -57,6 +57,11 @@ pub(crate) struct Outlines {
     points: Vec<Point>,
     /// The net of the next copper area.
     net: NetId,
+    /// The layers of the next copper area or rule area, for as long as this layer is the one being worked on. Without,
+    /// they go on that one alone.
+    area_layers: Option<(LayerId, LayerSet)>,
+    /// What the next rule area keeps out. `None` for the usual.
+    forbids: Option<Keepout>,
     /// The layer of the next drawing or text. `None` until one is chosen.
     layer: Option<LayerId>,
     /// The same of the next dimension, as those go on a layer that is not printed.
@@ -185,6 +190,34 @@ impl Workspace {
     /// The copper layer being worked on, where new areas go.
     fn active_copper(&self) -> Option<LayerId> {
         self.design.facts.copper.get(self.board_shows.layer).copied()
+    }
+
+    /// The layers a new area goes on. A keep-out is on every one, as in Altium.
+    fn layers_for_area(&self) -> Option<LayerSet> {
+        if self.tool == "keepout" {
+            return Some(self.design.board.copper().collect());
+        }
+        let active = self.active_copper()?;
+        let chosen = self.outlines.area_layers.filter(|(on, _)| *on == active);
+        let copper: LayerSet = self.design.board.copper().collect();
+        let chosen = chosen.map(|(_, layers)| LayerSet(layers.0 & copper.0));
+        Some(chosen.unwrap_or_else(|| std::iter::once(active).collect()))
+    }
+
+    /// What a new rule area keeps out. A keep-out forbids everything, as in Altium.
+    fn next_forbids(&self) -> Keepout {
+        // What KiCad forbids in a new rule area, from `pcbnew/zone_settings.cpp`.
+        let usual = Keepout {
+            tracks: true,
+            vias: true,
+            pads: true,
+            copper: true,
+            footprints: self.tool == "keepout",
+        };
+        self.outlines
+            .forbids
+            .filter(|_| self.tool == "rulearea")
+            .unwrap_or(usual)
     }
 
     /// The layer new drawings and texts go on: the one chosen for them, or else the front silkscreen. Dimensions go on

@@ -5,7 +5,7 @@ use serde_json::{Value, json};
 use super::*;
 use crate::{
     Choice, Kind, Session,
-    agent::{Event, Failure, Phase, tests::Counter},
+    agent::{Event, Failure, Phase, Spent, tests::Counter},
 };
 
 fn asked(message: Value) -> answers::Asked {
@@ -164,6 +164,38 @@ fn a_failure_has_its_class() {
     let unknown = "error: unknown option '--thinking-display'".to_owned();
     assert_eq!(Failure::ended(unknown), Failure::TooOld);
     assert_eq!(Failure::ended("Killed".to_owned()), Failure::Ended("Killed".to_owned()));
+}
+
+/// The figures of two answers in one conversation, as version 2.1.353 said them.
+#[test]
+fn what_was_taken_is_told_once_for_each_answer() {
+    let end = |input: u64, output: u64, read: u64, write: u64, dollars: f64| {
+        let taken = json!({ "inputTokens": input, "outputTokens": output, "cacheReadInputTokens": read,
+                            "cacheCreationInputTokens": write, "costUSD": dollars });
+        json!({ "type": "result", "is_error": false, "modelUsage": { "claude-opus-5-5": taken } }).to_string()
+    };
+    let mut listener = Listener::default();
+    listener.read(&end(2, 4, 0, 12_802, 0.102504));
+    assert!(matches!(listener.spent(), Some(Event::Spent(all)) if all[0].cache_write == 12_802));
+    listener.read(&end(6, 9, 12_801, 12_812, 0.1052602));
+    let wanted = Spent {
+        model: "claude-opus-5-5".to_owned(),
+        input: 6,
+        output: 9,
+        cache_read: 12_801,
+        cache_write: 12_812,
+        dollars: 0.1052602,
+    };
+    assert_eq!(listener.spent(), Some(Event::Spent(vec![wanted])));
+    assert_eq!(listener.spent(), None);
+    listener.read(&json!({ "type": "result", "is_error": false }).to_string());
+    assert_eq!(listener.spent(), None);
+    let (arguments, listener) = (vec![], Listener::default());
+    let heard = Claude { arguments, listener }.read(&end(2, 4, 0, 0, 0.1));
+    assert!(matches!(
+        &heard[..],
+        [Heard::Event(Event::Spent(_)), Heard::Event(Event::Done { .. })]
+    ));
 }
 
 /// As version 2.1.353 said it, without what isn't read here.

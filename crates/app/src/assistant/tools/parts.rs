@@ -1,5 +1,6 @@
 //! `read_parts`: all that is known of some parts, with their pins.
 
+use ecad_actions::{kept_clear::of_part, standing::Standing};
 use ecad_assist::{StepWords, Tool};
 use ecad_model::{Footprint, NetId, Pad, PadKind, Side, Symbol};
 use ecad_nets::property;
@@ -14,8 +15,8 @@ use crate::design::{
 pub(super) fn tool() -> Tool {
     Tool {
         name: "read_parts",
-        about: "Everything known of the parts named: value, footprint, fields, sheet, place on the board, and each pin \
-                with its name, type and net.",
+        about: "Everything known of the parts named: value, footprint, fields, sheet, place on the board, how far it \
+                reaches and which way it opens, and each pin with its name, type and net.",
         takes: json!({
             "parts": { "type": "array", "items": { "type": "string" }, "description": "References, such as U3." },
             "pins": {
@@ -146,6 +147,15 @@ fn about(known: &Known, name: &str, words: &Words, part: Option<&Footprint>) -> 
             known.at(part.place.at),
             part.place.angle
         ));
+        let at = design
+            .board
+            .footprints
+            .iter()
+            .position(|other| std::ptr::eq(&**other, part));
+        let standing = at.and_then(|at| Standing::of(&design.board, at as u32));
+        out.extend(standing.map(|standing| standing.in_words()));
+        let areas = at.map_or(Vec::new(), |at| of_part(&design.board, at as u32));
+        out.extend(areas.iter().map(|area| area.in_words(&design.board)));
     }
     let flags = [
         (part.flags.do_not_fit, "not fitted"),

@@ -18,7 +18,8 @@ const SEARCHES: usize = 6;
 
 impl PairRoute {
     /// The holds to try after the usual one, the shortest first, within what the rules let a pair run apart. Only
-    /// those whose leads off the pads are clear by themselves are worth a search.
+    /// those whose leads off the pads are clear by themselves are worth a search. None at one end may still go where
+    /// the way goes straight on there, but comes last if its lead isn't clear.
     pub(super) fn holds(&mut self, pointer: Point, pads: Option<[Point; 2]>) -> Vec<[f64; 2]> {
         let pitch = (self.width + self.gap) as f64;
         let most = self.uncoupled_limit().unwrap_or(f64::INFINITY).min(MOST_HELD * pitch);
@@ -29,9 +30,11 @@ impl PairRoute {
                 .map(move |n| n as f64 * step * pitch)
                 .take_while(move |&h| h <= most)
         };
+        let mut last = [false; 2];
         let starts: Vec<f64> = match self.run.middle.points().len() == 1 {
             true => {
                 let from = self.run.from;
+                last[0] = !self.leads_clear(from, start, goal, 0.0);
                 steps(START_STEP)
                     .filter(|&h| h == 0.0 || self.leads_clear(from, start, goal, h))
                     .collect()
@@ -39,9 +42,12 @@ impl PairRoute {
             false => vec![self.run.hold],
         };
         let ends: Vec<f64> = match pads {
-            Some(pads) => steps(END_STEP)
-                .filter(|&h| h == 0.0 || self.leads_clear(pads, goal, start, h))
-                .collect(),
+            Some(pads) => {
+                last[1] = !self.leads_clear(pads, goal, start, 0.0);
+                steps(END_STEP)
+                    .filter(|&h| h == 0.0 || self.leads_clear(pads, goal, start, h))
+                    .collect()
+            }
             None => vec![0.0],
         };
         let mut holds: Vec<[f64; 2]> = starts
@@ -49,7 +55,11 @@ impl PairRoute {
             .flat_map(|&s| ends.iter().map(move |&e| [s, e]))
             .filter(|&[s, e]| s + e > self.run.hold && s + e <= most)
             .collect();
-        holds.sort_by(|a, b| (a[0] + a[1]).total_cmp(&(b[0] + b[1])));
+        let unlikely = |hold: &[f64; 2]| (0..2).filter(|&n| last[n] && hold[n] == 0.0).count();
+        holds.sort_by(|a, b| {
+            let shorter = (a[0] + a[1]).total_cmp(&(b[0] + b[1]));
+            unlikely(a).cmp(&unlikely(b)).then(shorter)
+        });
         holds.truncate(SEARCHES);
         holds
     }

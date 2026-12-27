@@ -16,7 +16,7 @@ use crate::{
     workspace::{Selection, Workspace, tests::open},
 };
 
-const BOARD: &str = r#"(kicad_pcb (version 20241229) (generator "pcbnew") (generator_version "9.0")
+pub(crate) const BOARD: &str = r#"(kicad_pcb (version 20241229) (generator "pcbnew") (generator_version "9.0")
     (layers (0 "F.Cu" signal) (2 "B.Cu" signal) (25 "Edge.Cuts" user))
     (net 0 "") (net 1 "VCC") (net 2 "GND") (net 3 "/DDR0")
     (gr_rect (start 0 0) (end 40 30) (stroke (width 0.1) (type solid)) (fill no) (layer "Edge.Cuts") (uuid "e"))

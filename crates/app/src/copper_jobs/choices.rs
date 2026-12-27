@@ -1,4 +1,4 @@
-//! What is typed in the boxes of the teardrop, stitching and shielding popovers.
+//! What is typed in the boxes of the teardrop, stitching, shielding and matching popovers.
 
 use ecad_model::MM;
 
@@ -32,6 +32,7 @@ impl Workspace {
                 self.copper_jobs.pitch = length(PITCHES, "The pitch must be 0.2 to 50 mm.")?;
                 return Ok(Some(()));
             }
+            Figure::MatchLength | Figure::MatchWithin => return self.set_matching(figure, words).map(Some),
             Figure::TeardropLength => setup.round.length_ratio = share()?,
             Figure::TeardropWidth => setup.round.width_ratio = share()?,
             Figure::TeardropLongest => setup.round.max_length = length(TEARDROP_SIZES, sizes)?,

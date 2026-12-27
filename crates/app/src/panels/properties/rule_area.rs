@@ -1,26 +1,10 @@
-//! A rule area or keep-out: where it is and what it keeps out.
+//! A rule area or keep-out: where it is, what it keeps out and what is in it all the same.
 
-use ecad_edit::{AreaSetting, Command, Item, Setting};
-use ecad_model::{Keepout, LayerSet, Zone};
-use gpui::{AnyElement, Context, InteractiveElement, IntoElement, ParentElement, Styled, Window, div, prelude::*};
+use ecad_edit::{AreaSetting, Item};
+use ecad_model::{LayerSet, Zone};
+use gpui::{AnyElement, Context, Window};
 
-use crate::{
-    widgets::rows::{pairs, row},
-    widgets::tick,
-    workspace::Workspace,
-};
-
-/// Where a switch is kept in what a rule area forbids.
-type Field = fn(&mut Keepout) -> &mut bool;
-
-/// What a rule area can keep out, with its name and where it is kept.
-const FORBIDDEN: [(&str, Field); 5] = [
-    ("Tracks", |k| &mut k.tracks),
-    ("Vias", |k| &mut k.vias),
-    ("Pads", |k| &mut k.pads),
-    ("Copper areas", |k| &mut k.copper),
-    ("Parts", |k| &mut k.footprints),
-];
+use crate::workspace::Workspace;
 
 impl Workspace {
     /// The number of the rule area, if that is all that is selected.
@@ -47,40 +31,23 @@ impl Workspace {
             .unwrap_or(if everywhere { "Keep-out" } else { "Rule area" });
         let heading = self.heading(title.to_owned(), "Keep-out", buttons);
         let place = self.rule_area_place(&zone, copper, cx);
-        let forbids = self.rule_area_ticks(zone.keepout.unwrap_or_default(), cx);
+        let keepout = zone.keepout.unwrap_or_default();
+        let forbids = |this: &mut Self, to, cx: &mut Context<Self>| this.set_areas(AreaSetting::Forbids(to), cx);
+        let forbids = self.forbidden_switches(keepout, forbids, cx);
+        let inside = self.in_rule_area(area);
         vec![
             heading,
-            self.section("Place", "", place, window, cx),
-            self.section("Keeps out", "", vec![forbids], window, cx),
+            self.section("Layers", "", place, window, cx),
+            self.section("Keeps out", "", vec![forbids, inside], window, cx),
         ]
     }
 
-    /// Its layers, and the choice of one or all of them.
+    /// The choice of one layer or all of them, and a switch for each.
     fn rule_area_place(&self, zone: &Zone, copper: LayerSet, cx: &mut Context<Self>) -> Vec<AnyElement> {
-        let names: Vec<&str> = zone.layers.iter().map(|l| self.design.layer_name(l)).collect();
         let one = zone.layers.iter().next().or(self.design.facts.copper.first().copied());
         let one: LayerSet = one.into_iter().collect();
         let choices = [("One layer", one), ("Every copper layer", copper)];
-        let now = if zone.layers == copper { copper } else { zone.layers };
-        let layers = self.area_chooser("Covers", &choices, now, AreaSetting::Layers, cx);
-        let shown = row(if names.len() == 1 { "Layer" } else { "Layers" }, names.join(", "));
-        vec![layers, pairs(&self.theme, vec![shown])]
-    }
-
-    /// A switch for each thing it can keep out.
-    fn rule_area_ticks(&self, keepout: Keepout, cx: &mut Context<Self>) -> AnyElement {
-        let switches = FORBIDDEN.map(|(name, field)| {
-            let mut flipped = keepout;
-            let on = *field(&mut flipped);
-            *field(&mut flipped) = !on;
-            let to = Setting::Area(AreaSetting::Forbids(flipped));
-            tick(name, name, on, &self.theme)
-                .debug_selector(move || format!("keeps-out-{name}"))
-                .on_click(cx.listener(move |this, _, _, cx| {
-                    let items = this.selection.things();
-                    this.edit(&Command::Set { items, to: to.clone() }, cx);
-                }))
-        });
-        div().flex().flex_col().children(switches).into_any_element()
+        let covers = self.area_chooser("Covers", &choices, zone.layers, AreaSetting::Layers, cx);
+        vec![covers, self.area_layers(zone, cx)]
     }
 }

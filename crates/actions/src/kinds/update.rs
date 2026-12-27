@@ -37,7 +37,7 @@ impl std::fmt::Debug for Updating {
 pub(crate) const KIND: Kind = Kind {
     name: "update_board",
     about: "Brings new parts, footprints, values and connections from the schematic to the board. New parts stand to \
-            the right of it until they are placed. Others keep their places.",
+            the right of it until they are placed.",
     takes: || {
         json!({
             "remove_extra": {

@@ -2,7 +2,7 @@
 //!
 //! `mod` holds the commands and carries out the plain ones, and `laying` names those that lay tracks. `draft` keeps track of what a command touches,
 //! `dimension` puts dimensions on the board, `units` finds what belongs together and what is locked, `group` makes and breaks up groups, `arrange` aligns
-//! and spaces, `setting` changes one property, `area` one of a copper area, `cover` how the hole of a via is closed and `lettering` one of a text, `add` checks and adds new items, `drawn` makes drawings and texts as KiCad sizes them, `hole` makes mounting holes, `test_point` test points,
+//! and spaces, `setting` changes one property, `area` one of a copper area, `precedence` which area is filled first, `cover` how the hole of a via is closed and `lettering` one of a text, `add` checks and adds new items, `drawn` makes drawings and texts as KiCad sizes them, `hole` makes mounting holes, `test_point` test points,
 //! `places` puts many parts where they were found a place and `names` their names, `repeat` lays parts out as others are, `update` brings parts and nets up to date, `copy` duplicates and pastes, and `foreign` makes what comes from
 //! another board fit. `reshape` gives areas and drawings other corners, and `stack` changes what the board itself is
 //! made of, `nets` the net classes and the colours of nets, `limits` the limits of the board and those of board makers, `check_settings` which findings are accepted and how bad each kind is, `signal_checks` what the checks of return paths and crosstalk ask for, `test_point_checks` what those of test
@@ -29,6 +29,7 @@ mod names;
 mod nets;
 mod origin;
 mod places;
+mod precedence;
 mod references;
 mod repeat;
 mod reshape;
@@ -72,6 +73,7 @@ pub(crate) use nets::has_same_classes;
 pub use nets::{NetEdit, class_fits};
 pub use origin::Origin;
 pub use places::PartPlace;
+pub use precedence::add_area;
 pub use setting::Setting;
 pub use signal_checks::fits as signal_checks_fit;
 pub use stack::{

@@ -20,6 +20,7 @@ ecad-parts = { path = "../parts" }
 ecad-place = { path = "../place" }
 ecad-route = { path = "../route" }
 ecad-rules = { path = "../rules" }
+ecad-sim = { path = "../sim" }
 ecad-text = { path = "../text" }
 ecad-update = { path = "../update" }
 serde_json = "1"

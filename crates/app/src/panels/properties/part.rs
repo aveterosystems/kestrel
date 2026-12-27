@@ -2,6 +2,7 @@
 
 use std::sync::Arc;
 
+use ecad_actions::standing::Standing;
 use ecad_model::{Footprint, Side};
 use ecad_nets::Item;
 use gpui::{AnyElement, Context, IntoElement, ParentElement, Styled, Window, div, px};
@@ -46,6 +47,7 @@ impl Workspace {
             out.push(self.part_position(part, window, cx));
             out.extend(self.heat_section(footprint.reference(), window, cx));
             out.extend(self.layout_needs_section(&[part], window, cx));
+            out.extend(self.part_keeps_clear(part, window, cx));
         }
         out.extend(self.part_pins(footprint.reference(), &footprint.pads, window, cx));
         out.extend(self.part_fabrication(is_on_board.then_some(part), window, cx));
@@ -130,7 +132,18 @@ impl Workspace {
             named(&theme, "Side", div().pr(px(6.)).child(side.w_full())).into_any_element(),
         ];
         let height = self.board_3d.canvas.read(cx).drawer().height(part);
-        rows.extend(height.map(|h| pairs(&theme, vec![row("Height", unit.full(h, 2))])));
+        let mut facts = Vec::from_iter(height.map(|h| row("Height", unit.full(h, 2))));
+        let opening = Standing::of(&self.design.board, part as u32).and_then(|standing| standing.opening);
+        if let Some(opening) = opening {
+            facts.push(row("Opens to", opening.to()));
+            facts.extend(opening.edge_line().map(|(axis, at, over)| {
+                let (at, over) = (unit.full(at as f64, 2), unit.full(over as f64, 2));
+                row("Edge line", format!("{axis} {at}, {over} over it"))
+            }));
+        }
+        if !facts.is_empty() {
+            rows.push(pairs(&theme, facts));
+        }
         self.section("Position", unit.name(), rows, window, cx)
     }
 

@@ -1,5 +1,6 @@
 //! The boxes for the names and values of net classes, and what is typed there.
 
+use ecad_actions::{Action, ClassChange, widths::OHMS};
 use ecad_edit::{Command, NetEdit};
 use ecad_model::{ClassSettings, NetClass};
 use gpui::{Context, Div, Styled, TextAlign, Window, prelude::*, px};
@@ -62,6 +63,29 @@ impl Workspace {
             return;
         };
         let Some(mut to) = known(self) else { return };
+        if let Some(ohms) = typed_ohms(&words)
+            && matches!(what, ClassBox::Track | ClassBox::PairTrack)
+        {
+            if !OHMS.contains(&ohms) {
+                let (least, most) = (OHMS.start(), OHMS.end());
+                self.classes_page
+                    .boxes
+                    .refuse(&key, format!("Impedances go from {least} to {most} Ω."));
+                return cx.notify();
+            }
+            self.classes_page
+                .boxes
+                .fill(&key, shown, (0, Selection::Nothing), window, cx);
+            let is_pair = what == ClassBox::PairTrack;
+            let change = ClassChange {
+                class: to.values.name.clone(),
+                nets: Vec::new(),
+                values: NetClass::default(),
+                track_ohms: (!is_pair).then_some(ohms),
+                pair_ohms: is_pair.then_some(ohms),
+            };
+            return self.act(Action::SetNetClass(change), cx);
+        }
         let old = to.values.name.clone();
         let read = match what.slot(&mut to.values) {
             _ if words == shown => Ok(()),
@@ -128,4 +152,13 @@ impl Workspace {
             );
         }
     }
+}
+
+/// The impedance in words such as "90 Ω" or "50ohm". `None` for anything else, such as a length.
+fn typed_ohms(words: &str) -> Option<f64> {
+    let words = words.trim().to_lowercase();
+    // Small omega is what both the letter and the sign for ohms become.
+    let units = ["ω", "ohms", "ohm"];
+    let number = units.iter().find_map(|unit| words.strip_suffix(unit))?;
+    number.trim().replace(',', ".").parse().ok()
 }

@@ -108,6 +108,9 @@ impl Workspace {
             "Lengths in {}. A dash takes the value of the Default class.",
             page.unit.name()
         )));
+        body.push(page.note(
+            "Type an impedance under Track or Pair track, such as 90 Ω, to work the widths out from the stackup.",
+        ));
         body.push(page.note("Copper and Wires are the colours its nets are shown in on the board and the schematic."));
         body.push(page.note("A net in several classes takes each value from the first class here that has it."));
         body.push(page.note("Priority: rule area, then class-to-class value, then net class."));
