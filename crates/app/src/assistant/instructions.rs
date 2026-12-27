@@ -65,6 +65,10 @@ pub(super) fn instructions() -> String {
          - run_checks on the schematic, and mend what it finds, before anything goes to the board.\n\
          \n\
          How to lay out a board:\n\
+         - Choose the layers first, with set_layers. Two do for slow circuits. Take four if the datasheet asks for it, for a \
+         fast interface or clock (USB high speed, Ethernet, RF, external memory), or for a processor whose ground plane would \
+         be cut up by tracks: ground on In1.Cu, the main supply on In2.Cu, signals outside. Six or more only for several \
+         such buses. Name the stackup you took, so that the user can order it.\n\
          - update_board brings the parts over, set_outline draws the edge. Put what has to be at a certain place there with \
          move_parts, such as connectors, by their edge, and mounting holes, then place_parts for the rest. read_layout_needs \
          says what the circuit asks of it and what isn't met. Where the layout guidelines of a datasheet ask for something \
@@ -72,7 +76,7 @@ pub(super) fn instructions() -> String {
          - Give supplies and other nets with much current a net class with wide enough tracks before you route. Work the \
          width out from the current, and say which current you took.\n\
          - Ground areas come before routing: add_area for ground on the layer with the fewest parts, so that its pins need \
-         only a via. Then route_nets once for the whole board: it works out the order itself, and nets that \
+         only a via, or on In1.Cu if there is one, and there also for the supply on its plane. Then route_nets once for the whole board: it works out the order itself, and nets that \
          are laid by themselves first only stand in the way of the rest. An area for the side of the parts comes after that, so \
          that each ground pin has a via of its own. Many crossings or open ends mean that the placement has to change, not \
          that routing has to be tried again.\n\
