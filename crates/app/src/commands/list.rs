@@ -144,6 +144,7 @@ pub(crate) const COMMANDS: &[Command] = &[
     cmd("nets", "Table of nets", ""),
     cmd("toroute", "Unrouted nets", ""),
     cmd("setup", "Board setup", ""),
+    cmd("titleblock", "Title block and page size", "D O").also("paper sheet revision company date document options"),
     cmd("rules", "Design rules", "D R"),
     cmd("zone", "Copper area", "P G").board(),
     cmd("rulearea", "Rule area", "").board(),

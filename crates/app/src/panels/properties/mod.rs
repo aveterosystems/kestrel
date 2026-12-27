@@ -63,7 +63,7 @@ use crate::{
     panels::section::scroller,
     widgets::rows::{cells, text},
     widgets::{button, link, swatch, tip},
-    workspace::{Selection, View, Workspace},
+    workspace::{Selection, Workspace},
 };
 
 impl Workspace {
@@ -81,12 +81,13 @@ impl Workspace {
             _ if drawing.is_some() => drawing.unwrap_or_default(),
             _ if self.is_group() => self.many_properties(window, cx),
             _ if dimension.is_some() => dimension.unwrap_or_default(),
-            (Selection::Nothing, view) => match self.finding_properties(window, cx) {
+            (Selection::Nothing, _) => match self.finding_properties(window, cx) {
                 Some(list) => list,
                 None => {
-                    let mut list = match view {
-                        View::Schematic => self.sheet_properties(window, cx),
-                        _ => self.board_properties(window, cx),
+                    let mut list = if self.sheet_active() {
+                        self.sheet_properties(window, cx)
+                    } else {
+                        self.board_properties(window, cx)
                     };
                     list.extend(self.variant_about(window, cx));
                     list

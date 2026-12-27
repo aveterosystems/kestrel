@@ -26,6 +26,7 @@
 //! - `bom`: the bill of materials: its columns and presets
 //! - `export`: the files for the board maker and the assembler
 //! - `commands`, `keys`: everything the user can ask for, and the shortcuts for it
+//! - `title_block`: the size of the page and what its title block says, of the board and of each sheet
 //! - `board_setup`: the layers of the board, and the rules its copper keeps to
 //!
 //! What is on screen:
@@ -95,6 +96,7 @@ mod simulate;
 mod start;
 mod symbol_editor;
 mod theme;
+mod title_block;
 mod variants;
 mod versions;
 mod widgets;

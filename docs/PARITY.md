@@ -238,7 +238,8 @@ Found missing while checking the list above. The Altium and KiCad columns here a
 | Break a wire or a track | Yes | Yes | Partly. A click takes 2.54, 5.08 or 10.16 mm, or the whole segment, out of a wire or bus. M B puts a corner in a track, which follows the pointer | Cutting several tracks along a line |
 | Wires at 45° or any angle | Yes | Yes | Yes. Shift+Space steps through 90°, 45° and any angle, Space turns the corner | – |
 | Lines, shapes, tables and pictures on a sheet | Yes | Yes | No. Those in a file are shown | Tools for them |
-| Page size, title block, text variables | Yes | Yes | No. Those in a file are shown | Editing them |
+| Page size and title block | Yes | Yes | Yes, for the board and each sheet: KiCad's sizes or one of your own, both ways round, title, revision, date, company and nine comments. A line can be put on all sheets at once | Drawing sheets of your own (`.kicad_wks`); the frame around the board in the window, which only the PDF has |
+| Text variables of the project | Yes | Yes | No. Those in a project are filled in | Editing them |
 | Net class directives on a sheet | Yes | Yes | No | Placing them |
 | Lock and group on a sheet | Yes | Yes | No. On the board only | Both |
 | Drag a track arc, round the corners of tracks | Yes | Yes | Yes. Dragging an arc changes its radius, which can be typed as well; the corners between selected tracks or of a net are rounded at once | – |

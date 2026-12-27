@@ -68,6 +68,7 @@ use crate::{
     start::Start,
     symbol_editor::SymbolEditing,
     theme::Theme,
+    title_block::TitleBlock,
     workspace::motion::Sliding,
 };
 
@@ -125,6 +126,7 @@ pub(crate) struct Workspace {
     /// The DXF drawing to import, and how.
     pub dxf: crate::dxf_import::DxfImport,
     pub export: Export,
+    pub title_block: TitleBlock,
     pub parts: PartBrowser,
     /// The windows that make a footprint or a symbol.
     pub making: crate::making::Maker,
