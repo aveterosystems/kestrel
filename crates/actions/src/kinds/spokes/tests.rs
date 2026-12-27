@@ -97,7 +97,11 @@ fn tracks_make_room_for_the_spokes_of_a_pad_and_stay_joined() {
 #[test]
 fn tracks_stay_when_they_are_locked_or_nobody_wants_them_moved() {
     let mut board = wound_round();
-    let refused = |board: &Board, move_tracks| with_run(board, |run| super::run(move_tracks, run)).unwrap_err();
+    let refused = |board: &Board, move_tracks| {
+        let done = with_run(board, |run| super::run(move_tracks, run)).unwrap();
+        assert!(done.commands.is_empty());
+        done.said
+    };
     assert_eq!(
         refused(&board, false),
         "No room for more at .1 on L0. Make room beside it."

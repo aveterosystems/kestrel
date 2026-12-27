@@ -10,14 +10,14 @@ use ecad_check::drc::{self, Kind as Fault, Limit};
 use ecad_edit::{Command, Groups, Item, Laying, New};
 use ecad_model::{Severity, Zone};
 use ecad_route::{Laid, Starved, World};
-use ecad_rules::ItemId;
+use ecad_rules::{ItemId, shape};
 use serde_json::json;
 
 pub(crate) use mending::Mended;
 use mending::mend;
 
 use crate::{
-    Action, Done, Kind, Run,
+    Action, Done, Kind, Place, Run,
     names::of_nets,
     words::{counted, listed},
 };
@@ -54,20 +54,32 @@ pub(crate) fn run(move_tracks: bool, run: &Run) -> Result<Done, String> {
     let groups = Groups::on(board);
     let may_move = |item: Item| move_tracks && !groups.is_locked(item);
     let mended = mend(&world, &starved, may_move, run.watch).ok_or(STOPPED)?;
-    let left = names_of(&mended);
+    let lacking = lacking(&mended);
     let no_room = format!(
         "No room for more at {}. Make room beside {}.",
-        listed(&left, 3),
-        if left.len() == 1 { "it" } else { "them" }
+        listed(lacking.iter().map(|pad| &pad.text), 3),
+        if lacking.len() == 1 { "it" } else { "them" }
     );
+    let places: Vec<Place> = lacking
+        .into_iter()
+        .map(|pad| Place {
+            text: format!("{}: no room for more spokes", pad.text),
+            ..pad
+        })
+        .collect();
+    let left = places.iter().map(|place| place.text.clone()).collect();
     if mended.mended == 0 {
-        return Err(no_room);
+        return Ok(Done {
+            left,
+            places,
+            ..Done::new([], no_room)
+        });
     }
     let mut said = format!("Mended {}.", counted(mended.mended, "pad"));
     if !mended.moved.is_empty() {
         said = format!("{said} Moved tracks{} to make room.", of_nets(board, &mended.moved));
     }
-    if !left.is_empty() {
+    if !places.is_empty() {
         said = format!("{said} {no_room}");
     }
     let (tracks, vias) = mended.came();
@@ -80,9 +92,9 @@ pub(crate) fn run(move_tracks: bool, run: &Run) -> Result<Done, String> {
             .chain(vias.into_iter().map(New::Via))
             .collect(),
     };
-    let left = left.into_iter().map(|pad| format!("{pad}: no room for more spokes"));
     Ok(Done {
-        left: left.collect(),
+        left,
+        places,
         ..Done::new([command], said)
     })
 }
@@ -134,18 +146,22 @@ fn starved(world: &World) -> Vec<Starved> {
     pads.collect()
 }
 
-/// The pads of a board that nothing gave their spokes, by name.
-pub(crate) fn names_of(mended: &Mended) -> Vec<String> {
-    mended.left.iter().filter_map(|pad| name(&mended.world, pad)).collect()
-}
-
-/// Such as "U1.2 on F.Cu", as a pad with a hole can lack them on one layer and have them on another.
-fn name(world: &World, pad: &Starved) -> Option<String> {
-    let board = world.board();
-    let part = board.footprints.get(pad.footprint as usize)?;
-    let layer = &board.layers.get(usize::from(pad.layer.0))?.name;
-    let number = &part.pads.get(pad.pad as usize)?.number;
-    Some(format!("{}.{number} on {layer}", part.reference()))
+/// The pads of a board that nothing gave their spokes, by name. Such as "U1.2 on F.Cu", as a pad with a hole can lack
+/// them on one layer and have them on another.
+pub(crate) fn lacking(mended: &Mended) -> Vec<Place> {
+    let board = mended.world.board();
+    let place = |starved: &Starved| {
+        let part = board.footprints.get(starved.footprint as usize)?;
+        let pad = part.pads.get(starved.pad as usize)?;
+        let layer = &board.layers.get(usize::from(starved.layer.0))?.name;
+        let text = format!("{}.{} on {layer}", part.reference(), pad.number);
+        Some(Place::new(
+            text,
+            shape::pad_centre(pad, &part.place),
+            Some(starved.layer),
+        ))
+    };
+    mended.left.iter().filter_map(place).collect()
 }
 
 #[cfg(test)]

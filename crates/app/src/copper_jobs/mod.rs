@@ -5,6 +5,7 @@
 //! - `teardrops`: adding and removing teardrops
 //! - `vias`: stitching and shielding
 //! - `tidying`: what tidying would change, shown before it is done
+//! - `spokes`: adding the thermal spokes that pads lack
 //! - `rounding`: rounding the corners between tracks, and the radius of arcs
 //! - `matching`: making nets as long as each other
 //! - `choices`: what is typed in their boxes
@@ -12,6 +13,7 @@
 mod choices;
 mod matching;
 mod rounding;
+mod spokes;
 mod teardrops;
 #[cfg(test)]
 mod tests;
@@ -35,6 +37,8 @@ pub(crate) struct CopperJobs {
     pub net: Option<NetId>,
     /// The popover to open again once a net has been chosen for the vias.
     pub(crate) choosing_net: Option<Popover>,
+    /// Whether tracks make room for thermal spokes.
+    pub move_tracks: bool,
     pub tidying: Tidying,
     /// How long nets are to be, as the longest of them if `None`, and how near that they have to come.
     pub matching: (Option<Nm>, Nm),
@@ -50,6 +54,7 @@ impl Default for CopperJobs {
             pitch: 2 * MM,
             net: None,
             choosing_net: None,
+            move_tracks: true,
             tidying: Tidying::default(),
             matching: (None, Matching::WITHIN),
             tidy: None,
@@ -71,6 +76,7 @@ impl Workspace {
             "shield" => Popover::Shield,
             "tidy" => Popover::Tidy,
             "matchlengths" => Popover::MatchLengths,
+            "spokes" => Popover::Spokes,
             _ => return false,
         };
         if !self.design.has_board || !self.can_edit() {

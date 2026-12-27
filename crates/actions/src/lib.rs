@@ -39,7 +39,7 @@ mod watch;
 pub mod widths;
 pub mod words;
 
-pub use action::{Action, Done, Run};
+pub use action::{Action, Done, Place, Run};
 pub use draft::{Draft, Size, Start, Taken};
 pub use ecad_place::Which;
 pub use following::areas_follow;

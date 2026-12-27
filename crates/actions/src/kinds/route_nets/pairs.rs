@@ -10,7 +10,7 @@ use ecad_rules::{Constraint, Origin};
 
 use super::{Length, RouteOptions};
 use crate::{
-    Run, ground,
+    Run,
     names::net_name,
     pairs::{Halves, impedance},
     words::counted,
@@ -130,7 +130,7 @@ impl LaidPairs {
             return (Vec::new(), self.all.iter().map(one).collect());
         }
         let laid = command.and_then(|command| Some(command.on(board).ok()?.board));
-        let filled = laid.and_then(|laid| ground::filled(run.world.rules(), &laid, run.watch));
+        let filled = laid.and_then(|laid| run.world.filled(&laid, run.watch.stop));
         let board = filled.as_ref().map_or(board, |world| world.board());
         let joined = Connectivity::new(board);
         let laid = self.all.iter().filter(|pair| !pair.stretches.is_empty());

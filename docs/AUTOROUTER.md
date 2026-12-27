@@ -39,6 +39,8 @@ A connection that has no way even then may have a longer neck near its pads. The
 
 The answer names each neck with its narrowest width, its length outside pads and vias, how long it may be, and the nearest pad. The one that uses most of what its heat allows comes first. Judge the current there, above all on inner layers, where a track gives off less heat.
 
+In the window the same list stands at the foot of the board once the nets are routed: connections that are still open, pads without room for their spokes, necks too long for their heat, places with too few vias, and then the other necks. A click on a line goes there. It stays until it's closed, the routing is undone or the next job starts.
+
 ## Pairs
 
 With **Lay side by side** on, the two nets of a differential pair are laid first, as a pair, before all other nets. That's `crates/route/src/pair/whole.rs`.

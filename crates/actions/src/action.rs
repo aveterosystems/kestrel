@@ -3,7 +3,7 @@
 use std::sync::Arc;
 
 use ecad_edit::{Command, Item, Relayered, schematic};
-use ecad_model::{Board, NetId, Nm, Schematic, TeardropSetup};
+use ecad_model::{Board, LayerId, NetId, Nm, Point, Schematic, TeardropSetup};
 use ecad_parts::MadePart;
 use ecad_route::{FanoutOptions, Tidying, ViaRows, World};
 
@@ -115,6 +115,24 @@ pub struct Done {
     pub said: String,
     /// What it couldn't do, what else could be had or what to look at, one line for each.
     pub left: Vec<String>,
+    /// The same as places on the board, for a window to go to, where it is about places.
+    pub places: Vec<Place>,
+}
+
+/// A place on the board to look at, and why.
+#[derive(Clone, Debug, PartialEq)]
+pub struct Place {
+    /// Such as "Too few vias for the current: GND 1 of 2 at C3.1, no room for more".
+    pub text: String,
+    pub at: Point,
+    /// `None` where it is about all layers.
+    pub layer: Option<LayerId>,
+}
+
+impl Place {
+    pub(crate) fn new(text: String, at: Point, layer: Option<LayerId>) -> Self {
+        Self { text, at, layer }
+    }
 }
 
 impl Done {

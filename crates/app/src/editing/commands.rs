@@ -2,7 +2,6 @@
 
 use std::sync::Arc;
 
-use ecad_actions::Action;
 use ecad_edit::{Axis, Clipboard, Command, Edge, Groups, Item, Pivot, grip};
 use ecad_model::{Point, Rect};
 use gpui::{Context, SharedString};
@@ -221,7 +220,6 @@ impl Workspace {
             "group" => drop(self.edit(&Command::Group { items }, cx)),
             "ungroup" => drop(self.edit(&Command::Ungroup { items }, cx)),
             "refill" => self.refill(Wanted::All, cx),
-            "spokes" => self.act(Action::AddSpokes { move_tracks: true }, cx),
             "refillchosen" => {
                 if let Some(chosen) = self.chosen_areas() {
                     self.refill(chosen, cx);

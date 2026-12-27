@@ -66,8 +66,8 @@ use ecad_model::{LayerId, NetId, Nm};
 
 use crate::route::Laid;
 use crate::world::World;
-pub(crate) use lay::world_with;
 pub use barrels::FewVias;
+pub(crate) use lay::world_with;
 pub use necks::Neck;
 pub use shut::ShutIn;
 

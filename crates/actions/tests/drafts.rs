@@ -371,8 +371,9 @@ fn a_pad_with_no_room_for_more_spokes_is_named_unless_tracks_may_move() {
     Arc::make_mut(&mut board.tracks).extend(rest);
     let mut draft = Draft::new(of(board)).unwrap();
     take(&mut draft, "add_area", json!({ "net": "2", "layers": ["L0"] })).unwrap();
-    let why = take(&mut draft, "add_thermal_spokes", json!({ "move_tracks": false })).unwrap_err();
-    assert_eq!(why, "No room for more at U1.1 on L0. Make room beside it.");
+    let done = take(&mut draft, "add_thermal_spokes", json!({ "move_tracks": false })).unwrap();
+    assert_eq!(done.said, "No room for more at U1.1 on L0. Make room beside it.");
+    assert!(done.commands.is_empty() && done.places[0].text.starts_with("U1.1 on L0:"));
     let done = take(&mut draft, "add_thermal_spokes", json!({})).unwrap();
     assert_eq!(done.said, "Mended 1 pad. Moved tracks of 1 to make room.");
 }
