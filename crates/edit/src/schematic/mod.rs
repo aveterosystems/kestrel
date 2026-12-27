@@ -10,6 +10,7 @@
 //!   sheet, with `library` for its drawings of symbols and `names` for new uuids.
 //! - `finding` looks for words in all texts of a schematic, and works out what replaces them.
 //! - `drawn` has the corners of drawn lines and shapes, of text boxes and of pictures, and `pictures` how large those are.
+//!   `tables` puts rows and columns into tables and merges their cells.
 //! - `motion` moves and turns single things. `contacts` finds where things join, and `wiring` keeps the wires on
 //!   them in order.
 
@@ -25,6 +26,7 @@ mod library;
 mod motion;
 mod names;
 mod pictures;
+mod tables;
 mod uses;
 mod wiring;
 mod work;
@@ -38,4 +40,5 @@ pub use drawn::{drag_drawing, drawing_grips, drawing_of, row, text_box, text_in_
 pub use finding::{Found, Search, Searched, Wanted};
 pub use history::History;
 pub use item::SheetItem;
+pub use tables::{Along, MOST_ROWS, cells_between, merged, new_table, unmerged, with_count, with_line, without_lines};
 pub use wiring::{Corners, elbow, stretch_around};

@@ -34,6 +34,7 @@ pub fn sheet(p: &mut Painter, page: &Page) {
         (0..list.len() as u32).map(kind)
     }
     each(&sheet.shapes, Item::Shape)
+        .chain(each(&sheet.tables, Item::Table))
         .chain(each(&sheet.children, Item::Sheet))
         .chain(each(&sheet.wires, Item::Wire))
         .chain(each(&sheet.bus_entries, Item::BusEntry))
@@ -64,6 +65,7 @@ pub fn one(p: &mut Painter, page: &Page, item: Item) {
         Item::Label(i) => label(p, page, i as usize),
         Item::Text(i) if sheet.texts[i as usize].visible => text(p, page, &sheet.texts[i as usize], i),
         Item::Picture(i) => picture(p, &sheet.pictures[i as usize], i),
+        Item::Table(i) => table(p, page, &sheet.tables[i as usize], i),
         // The others are parts of something.
         _ => {}
     }
@@ -85,17 +87,43 @@ fn picture(p: &mut Painter, picture: &Picture, i: u32) {
 
 /// A text of the sheet itself, in a box or without one.
 fn text(p: &mut Painter, page: &Page, t: &SchText, i: u32) {
-    let words = page.shown(Owner::Sheet, &t.text);
-    let colour = Shade::Quiet as u32;
     let area = match t.boxed {
-        Some((w, h)) => {
-            let area = Rect::around([t.at, t.at + Point::new(w, h)]);
-            words::boxed(p, colour, &words, t, area, t.style.size.1 * 3 / 4);
-            Some(Solid::upright(&area))
+        Some(size) => Some(boxed(p, page, t, size)),
+        None => {
+            let words = page.shown(Owner::Sheet, &t.text);
+            p.words(
+                Shade::Quiet as u32,
+                &words,
+                t.at - Point::new(0, 250_000),
+                t.angle,
+                &t.style,
+            )
         }
-        None => p.words(colour, &words, t.at - Point::new(0, 250_000), t.angle, &t.style),
     };
     area.into_iter().for_each(|a| p.hit(Item::Text(i), a));
+}
+
+/// A text that breaks into the lines its box has room for.
+fn boxed(p: &mut Painter, page: &Page, t: &SchText, (w, h): (Nm, Nm)) -> Solid {
+    let words = page.shown(Owner::Sheet, &t.text);
+    let area = Rect::around([t.at, t.at + Point::new(w, h)]);
+    words::boxed(p, Shade::Quiet as u32, &words, t, area, t.style.size.1 * 3 / 4);
+    Solid::upright(&area)
+}
+
+fn table(p: &mut Painter, page: &Page, table: &Table, i: u32) {
+    for shape in table.shapes() {
+        shapes::shape(p, &shape, |p| p, Shade::Graphic as u32, 0);
+    }
+    p.hit(Item::Table(i), Solid::upright(&table.area()));
+    for n in 0..table.cells.len() {
+        if let Some(text) = table.text(n) {
+            boxed(p, page, &text, text.boxed.unwrap_or_default());
+        }
+        if !table.cells[n].is_covered() {
+            p.hit(Item::Cell(i, n as u32), Solid::upright(&table.cell_area(n)));
+        }
+    }
 }
 
 /// Whether what an item is on is a bus. Until the nets are known again after an edit, that goes by what is there.

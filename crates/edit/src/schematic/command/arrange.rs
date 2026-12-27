@@ -290,5 +290,7 @@ fn extent(work: &Work, item: Item) -> Option<Rect> {
             .get(n as usize)
             .map(|t| sized(t.at, t.boxed.unwrap_or_default()))?,
         Item::Picture(n) => work.pictures.get(n as usize)?.area(),
+        Item::Table(n) => work.tables.get(n as usize)?.area(),
+        Item::Cell(n, k) => work.tables.get(n as usize)?.cell_area(k as usize),
     })
 }

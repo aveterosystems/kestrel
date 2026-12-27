@@ -44,7 +44,7 @@ fn a_picture_is_changed_and_comes_back_from_its_file() {
     // Dragging a corner keeps the proportions and the corner across from it.
     let sheet = &history.schematic().sheets[0];
     let area = first.area();
-    let kinds = drag_drawing(
+    let drag = drag_drawing(
         sheet,
         PICTURE,
         Grip::Corner(area.max),
@@ -55,7 +55,7 @@ fn a_picture_is_changed_and_comes_back_from_its_file() {
         items: vec![on(PICTURE)],
         to,
     };
-    history.apply(&set(Setting::Shape(kinds))).unwrap();
+    history.apply(&set(drag)).unwrap();
     let larger = picture(&history);
     assert_eq!((larger.area().min, larger.size()), (area.min, (80 * MM, 40 * MM)));
 

@@ -11,6 +11,7 @@ use gpui::{AnyElement, Context, ElementId, IntoElement, SharedString, Stateful, 
 use crate::{
     layout::Rect,
     overlays::Popover,
+    sheet_shapes::TableLineKind,
     widgets::{colour_button, colour_picker, heading, opens, palette, quiet},
     workspace::Workspace,
 };
@@ -31,6 +32,8 @@ pub(crate) enum Coloured {
     SheetLine,
     /// The inside of those.
     SheetFill,
+    /// The lines of a table that is selected, or of the new one.
+    TableLines(TableLineKind),
 }
 
 impl Coloured {
@@ -43,7 +46,7 @@ impl Coloured {
     fn clearing(&self) -> Option<&'static str> {
         match self {
             Self::Accent => None,
-            Self::Layer(_) | Self::SheetLine => Some("Reset"),
+            Self::Layer(_) | Self::SheetLine | Self::TableLines(_) => Some("Reset"),
             Self::SheetFill => Some("No fill"),
             _ => Some("No colour"),
         }

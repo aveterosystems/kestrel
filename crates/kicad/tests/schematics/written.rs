@@ -194,6 +194,9 @@ fn moved(sheet: &mut Sheet) {
     Arc::make_mut(&mut sheet.pictures)
         .iter_mut()
         .for_each(|p| shift(&mut p.at));
+    Arc::make_mut(&mut sheet.tables)
+        .iter_mut()
+        .for_each(|t| shift(&mut t.at));
 }
 
 /// Gives every item another number. `change` gets the numbers of what is inside items.
@@ -232,6 +235,10 @@ fn renumber(sheet: &mut Sheet, mut number: impl FnMut(&mut Source), change: impl
     Arc::make_mut(&mut sheet.pictures)
         .iter_mut()
         .for_each(|p| number(&mut p.src));
+    for t in Arc::make_mut(&mut sheet.tables) {
+        number(&mut t.src);
+        t.cells.iter_mut().for_each(|c| change(&mut c.src));
+    }
 }
 
 fn copied(sheet: &mut Sheet) {
@@ -250,25 +257,8 @@ fn copied(sheet: &mut Sheet) {
 }
 
 fn fresh(sheet: &mut Sheet) {
-    // Tables are not made in the app.
-    let mut lines: BTreeMap<u32, usize> = BTreeMap::new();
-    for shape in sheet.shapes.iter().filter(|s| matches!(s.kind, ShapeKind::Line { .. })) {
-        *lines.entry(shape.src.unwrap()).or_default() += 1;
-    }
     copied(sheet);
-    let texts = |src: Source| sheet.texts.iter().filter(|t| t.src == src).count();
-    let shapes = |src: Source| sheet.shapes.iter().filter(|s| s.src == src).count();
-    let is_table = |n: usize| {
-        let src = Some(MADE + n as u32);
-        texts(src) > 1 || (texts(src) == 1 && shapes(src) > 1) || !joined(sheet, src)
-    };
-    let made = sheet
-        .made
-        .iter()
-        .enumerate()
-        .map(|(n, from)| from.filter(|_| is_table(n)));
-    let made: Vec<_> = made.collect();
-    sheet.made = Arc::new(made);
+    sheet.made = Arc::new(vec![None; sheet.made.len()]);
     let kept = |src: Source| src.is_some_and(|n| n >= MADE);
     assert!(sheet.symbols.iter().all(|s| kept(s.src)));
     let none = |src: &mut Source| *src = None;
@@ -279,15 +269,6 @@ fn fresh(sheet: &mut Sheet) {
         c.properties.iter_mut().for_each(|p| none(&mut p.text.src));
         c.pins.iter_mut().for_each(|p| none(&mut p.src));
     }
-}
-
-/// Whether the lines with one number run on from each other, which those of a table do not.
-fn joined(sheet: &Sheet, src: Source) -> bool {
-    let mut last = None;
-    sheet.shapes.iter().filter(|s| s.src == src).all(|s| match s.kind {
-        ShapeKind::Line { start, end } => last.replace(end).is_none_or(|last| last == start),
-        _ => true,
-    })
 }
 
 /// What two schematics do not have in common, but for numbers and the order of things.
@@ -356,5 +337,6 @@ fn listed(sheet: &Sheet) -> BTreeSet<String> {
     );
     all.extend(sheet.texts.iter().map(|x| format!("{x:?}")));
     all.extend(sheet.pictures.iter().map(|x| format!("{x:?}")));
+    all.extend(sheet.tables.iter().map(|x| format!("{x:?}")));
     all
 }

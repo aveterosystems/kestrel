@@ -4,7 +4,7 @@ use std::collections::HashMap;
 use std::sync::Arc;
 
 use ecad_model::{
-    BusAlias, ChildSheet, Junction, Label, Picture, Point, SchShape, SchText, Sheet, Source, Wire, WireKind,
+    BusAlias, ChildSheet, Junction, Label, Picture, Point, SchShape, SchText, Sheet, Source, Table, Wire, WireKind,
 };
 
 use super::child_sheets::{Below, ByPath, page_name};
@@ -41,6 +41,7 @@ struct Items<'a> {
     rule_areas: Vec<u32>,
     texts: Vec<SchText>,
     pictures: Vec<Picture>,
+    tables: Vec<Table>,
     bus_aliases: Vec<BusAlias>,
 }
 
@@ -73,6 +74,7 @@ impl<'a> Reader<'a> {
         sheet.rule_areas = Arc::new(items.rule_areas);
         sheet.texts = Arc::new(items.texts);
         sheet.pictures = Arc::new(items.pictures);
+        sheet.tables = Arc::new(items.tables);
         sheet.bus_aliases = Arc::new(items.bus_aliases);
         part
     }
@@ -124,7 +126,7 @@ impl<'a> Reader<'a> {
             }
             b"text" => items.texts.extend(self.text(node, DrawnIn::Sheet, 1.0)),
             b"text_box" => self.text_box(node, DrawnIn::Sheet, &mut items.shapes, &mut items.texts),
-            b"table" => self.table(node, &mut items.shapes, &mut items.texts),
+            b"table" => items.tables.extend(self.table(node)),
             b"polyline" | b"arc" | b"circle" | b"rectangle" | b"bezier" => {
                 self.shape(node, DrawnIn::Sheet, &mut items.shapes);
             }

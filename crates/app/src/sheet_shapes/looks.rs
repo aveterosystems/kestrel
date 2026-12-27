@@ -1,8 +1,8 @@
 //! How lines and shapes on a sheet look: what is so now of those that are selected or of the next one, and changing
 //! one thing about that.
 
-use ecad_edit::schematic::{Command, Setting, SheetItem};
-use ecad_model::{LineStyle, Nm, SchFill, SchShape, ShapeKind, Sheet};
+use ecad_edit::schematic::{Setting, SheetItem};
+use ecad_model::{Cell, LineStyle, Nm, SchFill, SchShape, ShapeKind, Sheet};
 use ecad_nets::Item;
 use gpui::Context;
 
@@ -35,11 +35,13 @@ pub(crate) enum Look {
     Fill(SchFill),
 }
 
-/// A drawing that is selected.
+/// A drawing that is selected, or a cell of a table.
 pub(super) struct Chosen {
     pub item: SheetItem,
     pub looks: Looks,
     pub has_inside: bool,
+    /// Cells have none of their own.
+    pub has_line: bool,
 }
 
 impl Looks {
@@ -97,14 +99,24 @@ impl Looks {
 }
 
 impl Workspace {
-    /// The drawings that are selected, and the boxes round texts.
+    /// The drawings that are selected, the boxes round texts, and the cells of tables.
     pub(super) fn chosen_shapes(&self) -> Vec<Chosen> {
         let mut seen = vec![];
         let mut chosen = vec![];
-        for SheetItem { sheet: at, item } in self.chosen_on_sheets() {
-            let Some(sheet) = self.design.schematic.sheets.get(at as usize) else {
+        let (schematic, items) = self.things_on_show();
+        for SheetItem { sheet: at, item } in items {
+            let Some(sheet) = schematic.sheets.get(at as usize) else {
                 continue;
             };
+            chosen.extend(cells(sheet, item).map(|(item, cell)| Chosen {
+                item: SheetItem { sheet: at, item },
+                looks: Looks {
+                    fill: cell.fill,
+                    ..Looks::default()
+                },
+                has_inside: true,
+                has_line: false,
+            }));
             let Some(n) = shape_of(sheet, item) else { continue };
             let shape = &sheet.shapes[n as usize];
             if seen.contains(&(at, shape.src)) {
@@ -118,6 +130,7 @@ impl Workspace {
                 },
                 looks: Looks::of(shape),
                 has_inside: has_inside(&shape.kind),
+                has_line: true,
             });
         }
         chosen
@@ -138,7 +151,7 @@ impl Workspace {
         let fills = matches!(look, Look::Fill(_));
         let list: Vec<(SheetItem, Setting)> = chosen
             .iter()
-            .filter(|one| !fills || one.has_inside)
+            .filter(|one| if fills { one.has_inside } else { one.has_line })
             .flat_map(|one| {
                 let settings = one.looks.with(look).settings(one.looks);
                 settings.map(|to| (one.item, to))
@@ -154,24 +167,6 @@ impl Workspace {
             _ => self.draws_sheet_shape().then_some(self.sheet_shapes.next),
         }
     }
-
-    /// Changes something about each of these, as one step.
-    pub(super) fn set_each(&mut self, list: Vec<(SheetItem, Setting)>, by_slider: bool, cx: &mut Context<Self>) {
-        let Some((_, first)) = list.first() else { return };
-        let command = if list.iter().all(|(_, to)| to == first) {
-            Command::Set {
-                items: list.iter().map(|(item, _)| *item).collect(),
-                to: first.clone(),
-            }
-        } else {
-            Command::Replace(list)
-        };
-        if by_slider {
-            self.draft_by_key(&command, cx);
-        } else {
-            self.draft(&command, cx);
-        }
-    }
 }
 
 /// Whether a shape goes round something that can be filled.
@@ -182,17 +177,32 @@ fn has_inside(kind: &ShapeKind) -> bool {
     )
 }
 
-/// The shape that something on a sheet is or has round it. None for a table, whose lines can't be changed yet.
+/// The shape that something on a sheet is or has round it.
 fn shape_of(sheet: &Sheet, item: Item) -> Option<u32> {
     let src = match item {
         Item::Shape(n) => sheet.shapes.get(n as usize)?.src,
         Item::Text(n) => sheet.texts.get(n as usize)?.src,
         _ => return None,
     };
-    let mut own = (0..).zip(sheet.shapes.iter()).filter(|(_, shape)| shape.src == src);
-    let (first, _) = own.next()?;
-    let is_table = own.next().is_some() && sheet.texts.iter().any(|text| text.src == src);
-    (!is_table).then_some(first)
+    (0..)
+        .zip(sheet.shapes.iter())
+        .find(|(_, shape)| shape.src == src)
+        .map(|(n, _)| n)
+}
+
+/// The cells that something is: one, or all open ones of a table.
+pub(super) fn cells(sheet: &Sheet, item: Item) -> impl Iterator<Item = (Item, &Cell)> {
+    let (table, only) = match item {
+        Item::Table(n) => (Some(n), None),
+        Item::Cell(n, cell) => (Some(n), Some(cell)),
+        _ => (None, None),
+    };
+    let table = table.and_then(|n| Some((n, sheet.tables.get(n as usize)?)));
+    table.into_iter().flat_map(move |(n, table)| {
+        let cells = (0..).zip(&table.cells);
+        let cells = cells.filter(move |(k, cell)| !cell.is_covered() && only.is_none_or(|only| only == *k));
+        cells.map(move |(k, cell)| (Item::Cell(n, k), cell))
+    })
 }
 
 pub(crate) fn opaque(colour: u32) -> [u8; 4] {

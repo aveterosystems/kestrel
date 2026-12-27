@@ -166,14 +166,12 @@ fn a_reference_is_replaced_on_its_own_use_of_the_sheet() {
 }
 
 #[test]
-fn what_is_locked_or_in_a_table_stays() {
+fn what_is_locked_stays_and_cells_are_found() {
     let mut small = Small::default().label("CLK", 0, 0);
-    let cell = |x| SchText {
-        boxed: Some((STEP, STEP)),
-        src: Some(70),
-        ..text("CLK", at(x, 5))
-    };
-    Arc::make_mut(&mut small.0.texts).extend([cell(0), cell(1)]);
+    let mut table = new_table(1, 2, (STEP, STEP), text("", at(0, 0)).style);
+    table.cells.iter_mut().for_each(|cell| cell.text = "CLK".into());
+    table.at = at(0, 5);
+    small.0.tables = vec![table].into();
     let mut h = small.open();
     let label = found(&h, &wanted("clk"))[0].item;
     assert_eq!(label.item, Item::Label(0));
@@ -183,9 +181,11 @@ fn what_is_locked_or_in_a_table_stays() {
     };
     h.apply(&lock).unwrap();
     let all = found(&h, &wanted("clk"));
-    assert_eq!(all.iter().map(|f| f.is_fixed).collect::<Vec<_>>(), [true; 3]);
-    let outcome = replace(&mut h, &wanted("clk"), "SCK");
-    assert!(outcome.change.is_empty());
+    assert_eq!(all.iter().map(|f| f.is_fixed).collect::<Vec<_>>(), [true, false, false]);
+    replace(&mut h, &wanted("clk"), "SCK");
+    let sheet = &h.schematic().sheets[0];
+    assert_eq!(&*sheet.labels[0].text, "CLK");
+    assert!(sheet.tables[0].cells.iter().all(|cell| &*cell.text == "SCK"));
 }
 
 #[test]

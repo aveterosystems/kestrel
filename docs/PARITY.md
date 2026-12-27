@@ -256,7 +256,7 @@ Found missing while checking the list above. The Altium and KiCad columns here a
 
 | Capability | Altium | KiCad | Kestrel | Still missing |
 |---|---|---|---|---|
-| Find and replace texts and fields | Yes | Yes | Yes. Ctrl+F and Ctrl+H, over all sheets or one: values and other fields, references, labels, sheet pins and names, drawn texts. Case, whole words, wildcards | Within a selection; a list of what was found; regular expressions; pin names; cells of tables are found but not replaced |
+| Find and replace texts and fields | Yes | Yes | Yes. Ctrl+F and Ctrl+H, over all sheets or one: values and other fields, references, labels, sheet pins and names, drawn texts. Case, whole words, wildcards | Within a selection; a list of what was found; regular expressions; pin names |
 | Repeat the last item | Yes | Yes | Partly. F1 on a Mac, Insert elsewhere: 2.54 mm further down, numbers counted up; a part follows the pointer | Another distance or step; pins of sheets |
 | Arrange a drawn sheet | No | No | Yes. The whole sheet or the selected parts, in one step. Nets, names, references, notes, titles and frames are kept. A sheet that is too full is refused with what to do | Moving bus entries and child sheets |
 | Break a wire or a track | Yes | Yes | Partly. A click takes 2.54, 5.08 or 10.16 mm, or the whole segment, out of a wire or bus. M B puts a corner in a track, which follows the pointer | Cutting several tracks along a line |
@@ -264,7 +264,7 @@ Found missing while checking the list above. The Altium and KiCad columns here a
 | Lines and shapes on a sheet | Yes | Yes | Yes. Lines, arcs, circles, rectangles and polygons, with width, style, colour and fill set before or after. Corners are dragged, added and removed | Béziers and ellipses; the radius of a rectangle's corners |
 | Texts and text boxes on a sheet | Yes | Yes | Yes. Several lines, typed where they stand. Height, bold, italic and alignment, also of labels; the line and fill of a box. Set before or after placing. Corners of a box are dragged | Fonts, colour and links of texts; the margins of a box |
 | Pictures on a sheet | Yes | Yes | Yes. PNG, JPEG, BMP and GIF, from a file, dropped on the window or pasted from another program. Size set before or after placing, or by dragging a corner. Turned and mirrored. In the PDF too | Other kinds of files; pictures on a board |
-| Tables on a sheet | Unconfirmed | Yes | Partly. Tables in a file are shown, moved and copied | Drawing and editing tables |
+| Tables on a sheet | Unconfirmed | Yes | Yes. Rows, columns, sizes and lines set before or after placing. Cells are typed in with Tab, merged and filled; rows and columns are inserted, deleted and dragged | Saving a table as CSV, pasting one from a spreadsheet, copying single cells |
 | Page size and title block | Yes | Yes | Yes, for the board and each sheet: KiCad's sizes or one of your own, both ways round, title, revision, date, company and nine comments. A line can be put on all sheets at once | Drawing sheets of your own (`.kicad_wks`); the frame around the board in the window, which only the PDF has |
 | Text variables of the project | Yes | Yes | No. Those in a project are filled in | Editing them |
 | Net class directives on a sheet | Yes | Yes | No | Placing them |

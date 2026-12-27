@@ -226,6 +226,54 @@ pub fn buses() -> String {
 
 /// A child sheet with a pin of each shape, on every side.
 /// Every way a text can be drawn, with letters that few fonts have.
+/// A table of three rows and columns with its first two cells merged and filled, and one that stands upright.
+pub fn tables() -> String {
+    let cell = |words: &str, (x, y, angle): (f64, f64, u32), (wide, high): (f64, f64), more: &str| {
+        format!(
+            "(table_cell \"{words}\" (exclude_from_sim no) (at {x} {y} {angle}) (size {wide} {high})
+               (margins 0.95 0.95 0.95 0.95) {more} (effects (font (size 1.27 1.27)) (justify left)) (uuid \"{}\"))",
+            id()
+        )
+    };
+    let table = |columns: u32, border: &str, rows: &str, widths: &str, heights: &str, cells: &str| {
+        format!(
+            "(table (column_count {columns}) (border (external yes) (header yes) (stroke {border}))
+               (separators (rows {rows}) (cols yes) (stroke (width 0) (type dash))) (column_widths {widths})
+               (row_heights {heights}) (uuid \"{}\") (cells {cells}))",
+            id()
+        )
+    };
+    let (plain, filled) = (
+        "(span 1 1) (fill (type none))",
+        "(span 2 1) (fill (type color) (color 200 80 0 0.5))",
+    );
+    let level = [
+        cell("Supplies", (20.0, 20.0, 0), (40.0, 5.0), filled),
+        cell("", (40.0, 20.0, 0), (20.0, 5.0), "(span 0 0) (fill (type none))"),
+        cell("Amps", (60.0, 20.0, 0), (20.0, 5.0), plain),
+        cell("5 V", (20.0, 25.0, 0), (20.0, 5.0), plain),
+        cell("USB", (40.0, 25.0, 0), (20.0, 5.0), plain),
+        cell("0.5", (60.0, 25.0, 0), (20.0, 5.0), plain),
+        cell("Two words", (20.0, 30.0, 0), (20.0, 5.0), plain),
+        cell("", (40.0, 30.0, 0), (20.0, 5.0), plain),
+        cell("", (60.0, 30.0, 0), (20.0, 5.0), plain),
+    ];
+    let upright = [
+        cell("Up", (90.0, 40.0, 90), (5.0, -20.0), plain),
+        cell("", (95.0, 40.0, 90), (5.0, -20.0), plain),
+    ];
+    let level = table(
+        3,
+        "(width 0.4) (type solid)",
+        "yes",
+        "20 20 20",
+        "5 5 5",
+        &level.concat(),
+    );
+    let upright = table(1, "(width 0) (type solid)", "no", "20", "5 5", &upright.concat());
+    file(TOP, &(level + &upright))
+}
+
 pub fn letters() -> String {
     let text = |words: &str, (x, y, angle): (f64, f64, u32), size: &str, more: &str| {
         format!(

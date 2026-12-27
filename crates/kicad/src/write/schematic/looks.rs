@@ -11,6 +11,7 @@ use ecad_model::*;
 use super::super::fragment::Fragment;
 use super::super::text::justify;
 use super::words::Words;
+use crate::schematic::are_usual_margins;
 use crate::{Error, Node, length, number, quote};
 
 /// Puts `text` where the list has something that starts with the word `name`, or after the last thing in it that
@@ -53,6 +54,12 @@ pub(super) fn fill(fill: SchFill) -> String {
         SchFill::Pattern(Fill::CrossHatch) => "cross_hatch",
     };
     format!("(fill (type {kind}))")
+}
+
+/// What KiCad leaves round a text in a cell when nobody chose it.
+pub(super) fn usual_margins(letter_height: Nm) -> String {
+    let margin = length(letter_height * 3 / 4);
+    format!("(margins {margin} {margin} {margin} {margin})")
 }
 
 impl Words {
@@ -101,6 +108,11 @@ impl Words {
             put(f, font, "face", &[], face.as_deref())?;
         }
         if old.size != new.size {
+            // Margins that nobody chose go by the letters.
+            let margins = node.get("margins");
+            if let Some(margins) = margins.filter(|given| are_usual_margins(*given, old.size.1, 0)) {
+                f.replace(margins, &usual_margins(new.size.1))?;
+            }
             let size = format!("(size {} {})", length(new.size.1), length(new.size.0));
             put(f, font, "size", &["face"], Some(&size))?;
         }

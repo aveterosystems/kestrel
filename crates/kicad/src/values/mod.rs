@@ -21,7 +21,7 @@ use crate::Node;
 
 pub(crate) use outlines::{CURVE_TOLERANCE, points};
 pub(crate) use strokes::{Stroke, colour, stroke};
-pub(crate) use table_rules::table_rules;
+pub(crate) use table_rules::{cell_span, column_count, table_looks, table_rules};
 pub(crate) use text_style::{Effects, effects, new_overbars};
 pub(crate) use title_block::{paper, read_title};
 

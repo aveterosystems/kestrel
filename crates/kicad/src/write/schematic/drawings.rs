@@ -1,4 +1,4 @@
-//! Drawn lines and shapes, texts, text boxes, tables and rule areas.
+//! Drawn lines and shapes, texts, text boxes and rule areas.
 
 use ecad_model::*;
 
@@ -101,31 +101,32 @@ impl Words {
         );
         let line = border.map_or_else(|| stroke(-1, LineStyle::Solid, None, "solid"), line_of);
         let inside = fill(border.map_or(SchFill::None, |b| b.fill));
-        let (words, effects) = (quote(&self.value(&text.text)), self.effects(&text.style, false));
+        let (words, effects) = (quote(&text.text), self.effects(&text.style, false));
         let sim = self.flag("exclude_from_sim", false);
         let size = format!("(size {} {})", length(width), length(height));
         format!("(text_box {words}{sim} {place} {size} {line} {inside} {effects} {uuid})")
     }
 
     pub fn change_drawing(self, f: &mut Fragment, node: Node, old: &Drawing, new: &Drawing) -> Result<(), Error> {
-        match node.head() {
-            b"table" => return change_table(f, node, old, new),
-            b"rule_area" => {
-                let line = node.get("polyline").ok_or(UNSAVED)?;
-                return change_shape(f, line, &old.shapes, &new.shapes);
-            }
-            _ => {}
+        if node.head() == b"rule_area" {
+            let line = node.get("polyline").ok_or(UNSAVED)?;
+            return change_shape(f, line, &old.shapes, &new.shapes);
         }
         let ([was], [is]) = (&old.texts[..], &new.texts[..]) else {
             return change_shape(f, node, &old.shapes, &new.shapes);
         };
         match is.boxed {
-            Some(size) => self.change_box(f, node, is, size)?,
+            Some((width, height)) => change_corners(f, node, (is.at, is.at + Point::new(width, height)))?,
             None => f.point(node.get("at").ok_or(UNSAVED)?, is.at)?,
         }
         if was.text != is.text {
             let mut words = crate::schematic::words_of(node);
-            f.replace(words.next().ok_or(UNSAVED)?, &quote(&self.value(&is.text)))?;
+            // Only old files have other words for bars over names and for nothing, and those had no boxes.
+            let text = match is.boxed {
+                Some(_) => quote(&is.text),
+                None => quote(&self.value(&is.text)),
+            };
+            f.replace(words.next().ok_or(UNSAVED)?, &text)?;
         }
         if was.angle != is.angle {
             f.angle(node.get("at").or_else(|| node.get("start")).ok_or(UNSAVED)?, is.angle)?;
@@ -133,23 +134,22 @@ impl Words {
         self.restyle(f, node, &was.style, &is.style)?;
         change_line(f, node, old.shapes.first().copied(), new.shapes.first().copied())
     }
+}
 
-    /// Where a text box is. Older ones have two corners, and others may start at any of the four.
-    fn change_box(self, f: &mut Fragment, node: Node, new: &SchText, (width, height): (Nm, Nm)) -> Result<(), Error> {
-        let far = new.at + Point::new(width, height);
-        let from = node.get("at").or_else(|| node.get("start")).ok_or(UNSAVED)?;
-        let start = point(from).ok_or(UNSAVED)?;
-        let (to, end) = match (node.get("end"), node.get("size")) {
-            (Some(end), _) => (end, point(end).ok_or(UNSAVED)?),
-            (None, Some(size)) => (size, start + point(size).ok_or(UNSAVED)?),
-            (None, None) => return Err(UNSAVED),
-        };
-        if Rect::around([start, end]) == Rect::around([new.at, far]) {
-            return Ok(());
-        }
-        f.point(from, new.at)?;
-        f.point(to, if to.head() == b"end" { far } else { far - new.at })
+/// Where a text box or a cell is. Older boxes have two corners, and others may start at any of the four.
+pub(super) fn change_corners(f: &mut Fragment, node: Node, (new, far): (Point, Point)) -> Result<(), Error> {
+    let from = node.get("at").or_else(|| node.get("start")).ok_or(UNSAVED)?;
+    let start = point(from).ok_or(UNSAVED)?;
+    let (to, end) = match (node.get("end"), node.get("size")) {
+        (Some(end), _) => (end, point(end).ok_or(UNSAVED)?),
+        (None, Some(size)) => (size, start + point(size).ok_or(UNSAVED)?),
+        (None, None) => return Err(UNSAVED),
+    };
+    if Rect::around([start, end]) == Rect::around([new, far]) {
+        return Ok(());
     }
+    f.point(from, new)?;
+    f.point(to, if to.head() == b"end" { far } else { far - new })
 }
 
 fn change_shape(f: &mut Fragment, node: Node, old: &[&SchShape], new: &[&SchShape]) -> Result<(), Error> {
@@ -187,19 +187,6 @@ fn change_line(f: &mut Fragment, node: Node, old: Option<&SchShape>, new: Option
     }
     if old.map(|s| s.fill) != new.map(|s| s.fill) {
         put(f, node, "fill", &["stroke"], new.map(|s| fill(s.fill)).as_deref())?;
-    }
-    Ok(())
-}
-
-/// A table can only be moved as a whole.
-fn change_table(f: &mut Fragment, node: Node, old: &Drawing, new: &Drawing) -> Result<(), Error> {
-    let by = old.moved_to(new).ok_or(UNSAVED)?;
-    for cell in node.get("cells").into_iter().flat_map(Node::args) {
-        for name in ["at", "start", "end"] {
-            if let Some((list, p)) = cell.get(name).and_then(|list| Some((list, point(list)?))) {
-                f.point(list, p + by)?;
-            }
-        }
     }
     Ok(())
 }

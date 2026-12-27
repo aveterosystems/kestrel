@@ -16,54 +16,16 @@ pub(super) enum Thing<'a> {
     Child(&'a ChildSheet),
     Drawing(Drawing<'a>),
     Picture(&'a Picture),
+    Table(&'a Table),
 }
 
-/// What the model has of one drawn item: a table is many lines and texts, and a text box a box and a text.
+/// What the model has of one drawn item: a row of lines is many shapes, and a text box a box and a text.
 #[derive(Clone, Debug, Default, PartialEq)]
 pub(super) struct Drawing<'a> {
     pub shapes: Vec<&'a SchShape>,
     pub texts: Vec<&'a SchText>,
     /// The outline of an area with rules of its own.
     pub is_area: bool,
-}
-
-impl Drawing<'_> {
-    /// How far this moved to become `new`, when that is all that changed.
-    pub fn moved_to(&self, new: &Self) -> Option<Point> {
-        let line = |d: &Self| match d.shapes.first()?.kind {
-            ShapeKind::Line { start, .. } => Some(start),
-            ShapeKind::Rect { a, .. } => Some(a),
-            _ => None,
-        };
-        let place = |d: &Self| line(d).or_else(|| Some(d.texts.first()?.at));
-        let by = place(new)? - place(self)?;
-        // A copy has the number of its own.
-        let shape = |s: &&SchShape, by: Point| {
-            let mut s = SchShape {
-                src: None,
-                ..(*s).clone()
-            };
-            s.kind.each_point(|p| *p = *p + by);
-            s
-        };
-        let text = |t: &&SchText, by: Point| SchText {
-            at: t.at + by,
-            src: None,
-            ..(*t).clone()
-        };
-        let here = Point::ZERO;
-        let same_shapes = self
-            .shapes
-            .iter()
-            .map(|s| shape(s, by))
-            .eq(new.shapes.iter().map(|s| shape(s, here)));
-        let same_texts = self
-            .texts
-            .iter()
-            .map(|t| text(t, by))
-            .eq(new.texts.iter().map(|t| text(t, here)));
-        (same_shapes && same_texts).then_some(by)
-    }
 }
 
 /// Everything on a sheet that has a `src`.
@@ -100,6 +62,7 @@ impl<'a> Things<'a> {
             }
         }
         sheet.pictures.iter().for_each(|p| all.add(p.src, Thing::Picture(p)));
+        sheet.tables.iter().for_each(|t| all.add(t.src, Thing::Table(t)));
         for text in sheet.texts.iter() {
             if let Some(drawing) = all.drawing(text.src) {
                 drawing.texts.push(text);

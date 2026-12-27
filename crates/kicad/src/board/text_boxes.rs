@@ -15,7 +15,7 @@ use super::reader::{Frame, Reader};
 use super::texts::DEFAULT_TEXT_SIZE;
 use crate::Node;
 use crate::notes::Notes;
-use crate::values::{Stroke, effects, first_number, point, points, stroke};
+use crate::values::{Stroke, cell_span, effects, first_number, point, points, stroke};
 
 /// A text box or a cell of a table.
 pub(super) struct TextBox {
@@ -26,7 +26,7 @@ pub(super) struct TextBox {
     border: Option<Stroke>,
     layer: Option<LayerId>,
     /// Columns and rows it covers. Zero when another cell covers it.
-    pub span: (i64, i64),
+    pub span: (u32, u32),
 }
 
 /// What the words of a text box say, before they are put together.
@@ -43,7 +43,7 @@ struct Written {
     margins: Option<[Nm; 4]>,
     layer: Option<LayerId>,
     knockout: bool,
-    span: (i64, i64),
+    span: (u32, u32),
     style: Option<TextStyle>,
     outlines: Option<Arc<Vec<Polygon>>>,
 }
@@ -131,10 +131,7 @@ impl<'a> Reader<'a> {
                 }
                 b"layer" => written.layer = self.layers.of_item(Some(word), node, notes),
                 b"knockout" => written.knockout = word.is_on(),
-                b"span" => {
-                    let count = |n| word.arg(n).and_then(Node::integer).unwrap_or(1);
-                    written.span = (count(0), count(1));
-                }
+                b"span" => written.span = cell_span(node),
                 b"effects" => written.style = Some(effects(Some(word), DEFAULT_TEXT_SIZE, notes).style),
                 b"render_cache" => written.outlines = Some(self.outlines(word, frame, notes)),
                 _ => notes.unknown(word),

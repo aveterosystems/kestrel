@@ -41,6 +41,7 @@ pub(super) struct Work {
     pub areas: HashSet<u32>,
     pub texts: Vec<SchText>,
     pub pictures: Vec<Picture>,
+    pub tables: Vec<Table>,
     pub locked: Arc<HashSet<u32>>,
     pub file: Arc<str>,
     pub title: Title,
@@ -88,6 +89,7 @@ impl Work {
             areas: areas.filter_map(|&n| sheet.shapes.get(n as usize)?.src).collect(),
             texts: sheet.texts.to_vec(),
             pictures: sheet.pictures.to_vec(),
+            tables: sheet.tables.to_vec(),
             locked: sheet.locked.clone(),
             file: sheet.file.clone(),
             title: sheet.title.clone(),
@@ -126,6 +128,7 @@ impl Work {
         let rest = rest.chain(self.shapes.iter_mut().map(|s| &mut s.src));
         let rest = rest.chain(self.texts.iter_mut().map(|t| &mut t.src));
         let rest = rest.chain(self.pictures.iter_mut().map(|p| &mut p.src));
+        let rest = rest.chain(self.tables.iter_mut().map(|t| &mut t.src));
         symbols.chain(marks).chain(rest).for_each(change);
     }
 
@@ -153,6 +156,7 @@ impl Work {
             shapes: kept.list(&base.shapes, Arc::new(self.shapes)),
             texts: kept.list(&base.texts, Arc::new(self.texts)),
             pictures: kept.list(&base.pictures, Arc::new(self.pictures)),
+            tables: kept.list(&base.tables, Arc::new(self.tables)),
             locked: kept.list(&base.locked, self.locked),
             made: Arc::new(self.made),
             file: self.file.clone(),
@@ -190,9 +194,11 @@ impl Work {
         Some(MADE + self.made.len() as u32 - 1)
     }
 
-    /// Whether something is a table.
-    pub fn is_table(&self, src: u32) -> bool {
-        is_table(&self.texts, &self.shapes, src)
+    /// Gives cells that are new in a table a number, to tell them from the others.
+    pub fn number_cells(&mut self, table: &mut Table) {
+        for cell in table.cells.iter_mut().filter(|cell| cell.src.is_none()) {
+            cell.src = self.new_source();
+        }
     }
 
     /// The number of an item as a whole.
@@ -208,6 +214,7 @@ impl Work {
             Item::Shape(n) => self.shapes.get(n as usize)?.src,
             Item::Text(n) => self.texts.get(n as usize)?.src,
             Item::Picture(n) => self.pictures.get(n as usize)?.src,
+            Item::Table(n) | Item::Cell(n, _) => self.tables.get(n as usize)?.src,
         }
     }
 
@@ -237,6 +244,7 @@ impl Work {
         self.areas.extend(other.areas);
         self.texts.extend(other.texts);
         self.pictures.extend(other.pictures);
+        self.tables.extend(other.tables);
     }
 
     /// Takes out what has one of these numbers.
@@ -252,6 +260,7 @@ impl Work {
         self.shapes.retain(|s| stays(s.src));
         self.texts.retain(|t| stays(t.src));
         self.pictures.retain(|p| stays(p.src));
+        self.tables.retain(|t| stays(t.src));
     }
 }
 
@@ -261,12 +270,4 @@ pub(super) fn origin_of(made: &[Option<(u32, u32)>], sheet: Option<u32>, src: So
         Some(n) => *made.get(n as usize)?,
         None => Some((sheet?, src?)),
     }
-}
-
-/// Whether something is a table. A text box has one outline and one text, and a table many of either.
-pub(super) fn is_table(texts: &[SchText], shapes: &[SchShape], src: u32) -> bool {
-    let texts = texts.iter().filter(|t| t.src == Some(src) && t.boxed.is_some());
-    let lines = shapes.iter().filter(|s| s.src == Some(src));
-    let texts = texts.take(2).count();
-    texts > 1 || (texts == 1 && lines.take(2).count() > 1)
 }

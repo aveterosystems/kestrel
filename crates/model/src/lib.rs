@@ -4,7 +4,7 @@
 //! constant time, so background work takes a clone and the editor carries on.
 //!
 //! `geometry` holds points, boxes and arcs, `grid` what things are placed on. `board` and `schematic` hold the two halves of a design,
-//! `symbol_place` how a symbol lies on its sheet, `picture` a picture on one, `pin_functions` what its pins do, `settings` and `erc_settings` what a project asks of
+//! `symbol_place` how a symbol lies on its sheet, `picture` a picture on one, `table` a table on one, `pin_functions` what its pins do, `settings` and `erc_settings` what a project asks of
 //! each, `libraries` what a schematic can take its parts from, and `variant` the ways one design is built.
 
 mod board;
@@ -17,6 +17,7 @@ mod pin_functions;
 mod schematic;
 mod settings;
 mod symbol_place;
+mod table;
 mod variant;
 
 pub use board::*;
@@ -28,6 +29,7 @@ pub use picture::*;
 pub use schematic::*;
 pub use settings::*;
 pub use symbol_place::*;
+pub use table::*;
 pub use variant::*;
 
 /// Where an item came from in its file, so a save can change that place and leave the rest alone.

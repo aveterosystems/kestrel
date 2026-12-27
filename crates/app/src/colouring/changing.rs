@@ -30,7 +30,7 @@ impl Workspace {
             },
             Coloured::ClassOnBoard(id) => format!("{}, copper", class(id)),
             Coloured::ClassOnSheets(id) => format!("{}, wires", class(id)),
-            Coloured::SheetLine => "Line colour".to_owned(),
+            Coloured::SheetLine | Coloured::TableLines(_) => "Line colour".to_owned(),
             Coloured::SheetFill => "Fill colour".to_owned(),
         }
     }
@@ -54,6 +54,7 @@ impl Workspace {
             Coloured::ClassOnBoard(id) => class(*id)?.board_colour,
             Coloured::ClassOnSheets(id) => class(*id)?.sheet_colour,
             Coloured::SheetLine | Coloured::SheetFill => self.look_colour(*what == Coloured::SheetFill),
+            Coloured::TableLines(kind) => self.table_line_colour(*kind),
         }
     }
 
@@ -79,6 +80,7 @@ impl Workspace {
         let edit = match what {
             Coloured::Accent | Coloured::Layer(_) => return self.colour_window(what, colour, cx),
             Coloured::SheetLine => return self.give_look(Look::Colour(colour), true, cx),
+            Coloured::TableLines(kind) => return self.give_table_line(*kind, Look::Colour(colour), true, cx),
             Coloured::SheetFill => {
                 let fill = colour.map_or(SchFill::None, |colour| SchFill::Colour(opaque(colour)));
                 return self.give_look(Look::Fill(fill), true, cx);

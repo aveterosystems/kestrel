@@ -2,7 +2,7 @@
 
 use std::collections::{BTreeMap, HashSet};
 
-use ecad_model::Schematic;
+use ecad_model::{Cell, Schematic, Table};
 use ecad_nets::Item;
 
 use super::command::Error;
@@ -23,6 +23,8 @@ pub(super) struct Picked {
     /// Fields whose symbol, and pins whose sheet, is not chosen itself, with their places in its list.
     pub fields: Vec<(u32, usize)>,
     pub pins: Vec<(u32, usize)>,
+    /// Cells whose table is not chosen itself.
+    pub cells: Vec<(u32, usize)>,
 }
 
 impl Picked {
@@ -30,7 +32,25 @@ impl Picked {
         src.is_some_and(|src| self.whole.contains(&src))
     }
 
+    /// The chosen cells, with all those of a table that is chosen.
+    pub fn cells_in<'w>(&self, tables: &'w mut [Table]) -> impl Iterator<Item = &'w mut Cell> {
+        tables.iter_mut().flat_map(move |table| {
+            let (src, whole) = (table.src, self.has(table.src));
+            let cells = table.cells.iter_mut().enumerate();
+            cells
+                .filter(move |(n, _)| whole || src.is_some_and(|src| self.cells.contains(&(src, *n))))
+                .map(|(_, c)| c)
+        })
+    }
+
+    /// With cells standing for their table, which is what can be moved, copied and turned.
     pub fn of(work: &Work, items: &[SheetItem]) -> Result<Self, Error> {
+        let mut picked = Self::with_cells(work, items)?;
+        picked.whole.extend(picked.cells.drain(..).map(|(table, _)| table));
+        Ok(picked)
+    }
+
+    pub fn with_cells(work: &Work, items: &[SheetItem]) -> Result<Self, Error> {
         let mut picked = Self::default();
         for &item in items {
             let gone = Error::NoItem(item);
@@ -45,6 +65,11 @@ impl Picked {
                     child.pins.get(n as usize).ok_or(gone.clone())?;
                     picked.pins.push((child.src.ok_or(gone)?, n as usize));
                 }
+                Item::Cell(t, n) => {
+                    let table = work.tables.get(t as usize).ok_or(gone.clone())?;
+                    table.cells.get(n as usize).ok_or(gone.clone())?;
+                    picked.cells.push((table.src.ok_or(gone)?, n as usize));
+                }
                 whole => {
                     picked.whole.insert(work.src(whole).ok_or(gone)?);
                 }
@@ -53,7 +78,8 @@ impl Picked {
         // What is part of something chosen goes with it anyway.
         picked.fields.retain(|(symbol, _)| !picked.whole.contains(symbol));
         picked.pins.retain(|(child, _)| !picked.whole.contains(child));
-        for list in [&mut picked.fields, &mut picked.pins] {
+        picked.cells.retain(|(table, _)| !picked.whole.contains(table));
+        for list in [&mut picked.fields, &mut picked.pins, &mut picked.cells] {
             list.sort();
             list.dedup();
         }

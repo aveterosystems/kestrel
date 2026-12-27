@@ -105,6 +105,16 @@ pub(crate) fn thing_name(design: &Design, at: usize, item: Item) -> Option<(Stri
             (if is_boxed { "Text box" } else { "Text" }.into(), String::new())
         }
         Item::Picture(_) => ("Picture".into(), String::new()),
+        Item::Table(n) => {
+            let table = sheet.tables.get(n as usize)?;
+            let count = |n: usize, one: &str| format!("{n} {one}{}", if n == 1 { "" } else { "s" });
+            let (rows, columns) = (count(table.rows.len(), "row"), count(table.columns.len(), "column"));
+            ("Table".into(), format!("{rows}, {columns}"))
+        }
+        Item::Cell(n, k) => {
+            let (row, column) = sheet.tables.get(n as usize)?.place_of(k as usize);
+            ("Cell".into(), format!("Row {}, column {}", row + 1, column + 1))
+        }
         Item::NoConnect(_) => ("Not connected".into(), "Marked no-connect".into()),
         _ => {
             let carries = design.nets.net(at, item).map_or(0, |n| design.nets.members(n).len());

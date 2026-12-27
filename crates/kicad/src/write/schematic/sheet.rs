@@ -84,7 +84,7 @@ impl SheetWriter<'_> {
                 Some(is) if was == is && !self.has_new_pages(is) => {}
                 Some(is) => {
                     let mut fragment = Fragment::of(self.tree, node)?;
-                    self.change(&mut fragment, node, (old, was), is, false)?;
+                    self.change(&mut fragment, (self.tree, node, src), (old, was), is, false)?;
                     tree.edit(node.span(), fragment.finish()?)?;
                 }
             }
@@ -129,7 +129,7 @@ impl SheetWriter<'_> {
         let was = things.by_src.get(&origin).ok_or(UNSAVED)?;
         let node = node_of(&from.tree, origin)?;
         let mut fragment = Fragment::of(&from.tree, node)?;
-        self.change(&mut fragment, node, (sheet, was), thing, true)?;
+        self.change(&mut fragment, (&from.tree, node, src), (sheet, was), thing, true)?;
         let own = match thing {
             Thing::Symbol(s) => Some(&*s.uuid),
             Thing::Child(c) => Some(&*c.uuid),
@@ -138,11 +138,12 @@ impl SheetWriter<'_> {
         self.uuids.rename(fragment.finish()?, src, own).map(Some)
     }
 
-    /// Changes the text of an item from what it was, on the sheet it was on, to what it is.
+    /// Changes the text of an item from what it was, on the sheet it was on, to what it is. `src` is the number it
+    /// has now, and `tree` the file its text is from.
     fn change(
         &self,
         f: &mut Fragment,
-        node: Node,
+        (tree, node, src): (&Tree, Node, u32),
         (sheet, old): (&Sheet, &Thing),
         new: &Thing,
         is_copy: bool,
@@ -158,6 +159,9 @@ impl SheetWriter<'_> {
             (Thing::Child(old), Thing::Child(new)) => self.change_child(f, node, (old, new), is_copy),
             (Thing::Drawing(old), Thing::Drawing(new)) => words.change_drawing(f, node, old, new),
             (Thing::Picture(old), Thing::Picture(new)) => words.change_picture(f, node, old, new),
+            (Thing::Table(old), Thing::Table(new)) => {
+                words.change_table(f, (tree, node), (old, new), (&self.uuids, src))
+            }
             _ => Err(UNSAVED),
         }
     }
@@ -179,6 +183,7 @@ impl SheetWriter<'_> {
             Thing::Child(c) => self.child(c, &mut name),
             Thing::Drawing(d) => words.drawing(d, &name())?,
             Thing::Picture(p) => words.picture(p, &name()),
+            Thing::Table(t) => words.table(t, &mut name),
         })
     }
 }

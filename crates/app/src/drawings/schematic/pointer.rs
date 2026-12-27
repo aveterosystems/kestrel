@@ -58,15 +58,16 @@ impl Workspace {
     }
 
     pub(crate) fn sheet_meant(&self, at: Point, net: bool, cx: &App) -> Selection {
-        self.sheet_thing(at, cx)
-            .map_or(Selection::Nothing, |i| self.sheet_item_meant(i, net))
+        self.sheet_thing(at, cx).map_or(Selection::Nothing, |i| {
+            self.sheet_item_meant(self.cell_meant(i, at, true), net)
+        })
     }
 
     pub(crate) fn sheet_click(&mut self, at: Point, add: bool, net: bool, cx: &mut Context<Self>) {
         let pick = match self.sheet_thing(at, cx) {
             // Adding is always about things, never a whole net.
-            Some(i) if add => self.whole_on_sheet(i),
-            Some(i) => self.sheet_item_meant(i, net),
+            Some(i) if add => self.whole_on_sheet(self.cell_meant(i, at, true)),
+            Some(i) => self.sheet_item_meant(self.cell_meant(i, at, false), net),
             None => Selection::Nothing,
         };
         if add && pick == Selection::Nothing {
@@ -101,8 +102,11 @@ impl Workspace {
         true
     }
 
-    /// Everything in a box. What is part of something else goes with that.
+    /// Everything in a box. What is part of something else goes with that, unless cells beside it are selected.
     pub(crate) fn sheet_box(&self, area: Rect, touching: bool, cx: &App) -> Selection {
+        if let Some(cells) = self.cells_in_box(area) {
+            return cells;
+        }
         let is_itself = self.sheet_canvas.read(cx).drawer().film.is_empty();
         let list = self
             .sheet_scene()

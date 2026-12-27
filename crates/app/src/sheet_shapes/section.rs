@@ -4,7 +4,7 @@ use ecad_model::{Fill, LineStyle, SchFill};
 use gpui::{AnyElement, Context, IntoElement, ParentElement, Styled, Window, div, prelude::*, px};
 
 use super::{
-    lengths::Length,
+    figures::Figure,
     looks::{Look, Looks, plain},
 };
 use crate::{
@@ -44,14 +44,16 @@ impl Workspace {
     /// How the selected drawings look, or how the next one will while the tool is in hand. `None` with neither.
     pub(crate) fn looks_section(&mut self, window: &mut Window, cx: &mut Context<Self>) -> Option<AnyElement> {
         let looks = self.looks_on_show(false);
-        looks.first()?;
-        let width = same(&looks, |look| look.width);
-        let mut rows = vec![
-            self.length_row(Length::LineWidth, width, window, cx),
-            self.style_row(&looks, cx),
-        ];
-        let colour = same(&looks, |look| look.colour);
-        rows.push(self.colour_row("Colour", Coloured::SheetLine, colour, cx));
+        let has_line = !looks.is_empty();
+        let mut rows = vec![];
+        if has_line {
+            let width = same(&looks, |look| look.width);
+            rows.push(self.sheet_figure_row(Figure::LineWidth, width, window, cx));
+            let set = |this: &mut Self, look, cx: &mut Context<Self>| this.give_look(look, false, cx);
+            rows.push(self.style_row(&looks, set, cx));
+            let colour = same(&looks, |look| look.colour);
+            rows.push(self.colour_row("Colour", Coloured::SheetLine, colour, cx));
+        }
         if self.can_fill() {
             let filled = self.looks_on_show(true);
             rows.push(self.fill_row(&filled, cx));
@@ -59,24 +61,31 @@ impl Workspace {
                 rows.push(self.colour_row("Fill colour", Coloured::SheetFill, Some(Some(colour)), cx));
             }
         }
-        let title = if self.can_fill() { "Line and fill" } else { "Line" };
+        let title = match (has_line, self.can_fill()) {
+            (false, false) => return None,
+            (true, true) => "Line and fill",
+            (true, false) => "Line",
+            (false, true) => "Fill of cells",
+        };
         Some(self.section(title, "", rows, window, cx))
     }
 
-    /// The looks that the section is about, or only those of what can be filled.
+    /// The looks of the lines that the section is about, or of what can be filled.
     fn looks_on_show(&self, with_inside: bool) -> Vec<Looks> {
         let chosen = self.chosen_shapes();
         if let (true, Some(next)) = (chosen.is_empty(), self.next_looks()) {
             return vec![next];
         }
-        let shown = chosen.iter().filter(|one| one.has_inside || !with_inside);
+        let shown = chosen
+            .iter()
+            .filter(|one| if with_inside { one.has_inside } else { one.has_line });
         shown.map(|one| one.looks).collect()
     }
 
     fn can_fill(&self) -> bool {
         let chosen = self.chosen_shapes();
         match chosen.is_empty() {
-            true => self.places_text() || self.settings.outlines.makes_inside(),
+            true => self.next_looks().is_some() && (self.places_text() || self.settings.outlines.makes_inside()),
             false => chosen.iter().any(|one| one.has_inside),
         }
     }
@@ -94,7 +103,13 @@ impl Workspace {
         colour.map(plain)
     }
 
-    fn style_row(&self, looks: &[Looks], cx: &mut Context<Self>) -> AnyElement {
+    /// The style of lines. `set` gives them the one that is chosen.
+    pub(super) fn style_row(
+        &self,
+        looks: &[Looks],
+        set: impl Fn(&mut Self, Look, &mut Context<Self>) + Copy + 'static,
+        cx: &mut Context<Self>,
+    ) -> AnyElement {
         let now = same(looks, |look| (look.width >= 0).then_some(look.style));
         let word = match now {
             None => "Mixed",
@@ -108,16 +123,12 @@ impl Workspace {
         let button = row_chooser("linestyle", "Line style", word, &self.theme).debug_selector(|| "Line style".into());
         let button = opens(button, cx, move |this, at, window, cx| {
             let line = |(style, name): (LineStyle, &'static str)| {
-                let line = MenuLine::new(name, move |this: &mut Self, _, cx| {
-                    this.give_look(Look::Style(style), false, cx)
-                });
+                let line = MenuLine::new(name, move |this: &mut Self, _, cx| set(this, Look::Style(style), cx));
                 Some(line.on(now == Some(Some(style))))
             };
             let mut list: Vec<_> = STYLES.into_iter().map(line).collect();
             if can_go {
-                let none = MenuLine::new(NO_LINE, |this: &mut Self, _, cx| {
-                    this.give_look(Look::NoLine, false, cx)
-                });
+                let none = MenuLine::new(NO_LINE, move |this: &mut Self, _, cx| set(this, Look::NoLine, cx));
                 list.extend([None, Some(none.on(now == Some(None)))]);
             }
             this.open_overlay(OverlayContent::Menu(list, None), at, window, cx);
@@ -126,7 +137,7 @@ impl Workspace {
     }
 
     /// The button with a colour, which opens the picker. `None` for those that differ.
-    fn colour_row(
+    pub(super) fn colour_row(
         &self,
         name: &'static str,
         what: Coloured,
