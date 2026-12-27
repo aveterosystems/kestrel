@@ -18,6 +18,9 @@
 //! by what that printed, with a pause before each step. No agent is asked, and its questions wait for a click. `film <count> <folder>` takes so many pictures,
 //! one for each step of the clock, for a recording.
 //!
+//! With `TRY_THREADS=1` long work goes on while the steps do, so that its progress can be seen and it can be stopped.
+//! Without, each step waits until it is done.
+//!
 //! For a Mac only. It is GPUI's own window but not the system's: the menu bar, file dialogues and how smoothly it moves are not tried.
 
 use std::{borrow::Cow, fs::File, io::BufWriter, path::Path, sync::Arc, time::Duration};

@@ -12,7 +12,7 @@ use ecad_place::*;
 use ecad_rules::Rules;
 
 #[path = "../../../check/tests/boards/mod.rs"]
-mod boards;
+pub mod boards;
 
 /// Boards of different sizes, the smallest first.
 pub const BOARDS: [&str; 12] = [

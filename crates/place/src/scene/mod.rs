@@ -7,13 +7,19 @@
 //! - `ground`: where bodies may be
 //! - `wires`: which pins have to be joined, and the lines that join them
 //! - `wants`: how far off each wish is
+//! - `spare`: the room that is left over, shared out between the bodies
+//! - `strict`: nets that keep further apart than courtyards see to
+//! - `printed`: marks and texts on the silkscreen that a part must not hide
 //!
 //! Lengths are whole nanometres here too, so two bodies touch or they do not.
 
 mod body;
 mod cover;
 mod ground;
+mod printed;
+mod spare;
 mod staying;
+mod strict;
 mod taken;
 mod wants;
 mod wires;
@@ -28,7 +34,9 @@ use crate::request::Request;
 use crate::wish::{Need, Wish};
 pub(crate) use body::{Body, Pose, Spot, area, moved};
 pub(crate) use ground::{Ground, SIDES, overlap};
+pub(crate) use spare::{ROOM_FOR_NAMES, Spare};
 pub(crate) use staying::{Unit, units};
+use strict::Strict;
 use wants::Places;
 pub(crate) use wants::{Kind, Want, middle, reach, way};
 pub(crate) use wires::{Link, PinAt, Wire, half_round};
@@ -48,6 +56,10 @@ pub(crate) struct Scene {
     gap: Nm,
     /// Pairs of bodies that keep another distance.
     gaps: HashMap<(u32, u32), Nm>,
+    /// The bodies that are drawn past their courtyards.
+    pub drawn_past: Vec<usize>,
+    pub strict: Strict,
+    pub spare: Spare,
 }
 
 impl Scene {
@@ -97,11 +109,17 @@ impl Scene {
             tracks: Tracks::on(board),
             gap: request.spacing.max(1),
             gaps: HashMap::new(),
+            spare: Spare::default(),
+            drawn_past: (0..bodies.len())
+                .filter(|&b| bodies[b].poses[0].drawn.iter().any(|drawn| !drawn.is_empty()))
+                .collect(),
+            strict: Strict::of(rules),
             bodies,
             wires,
             wants,
         };
         scene.ask_for_gaps(rules, request.spacing.max(0));
+        scene.spare = Spare::of(&scene);
         scene
     }
 
@@ -155,10 +173,9 @@ impl Scene {
         self.pose(body as usize, spot).pins[pin as usize] + spot.at
     }
 
-    /// The box round a body on both sides.
+    /// The box round the courtyards and pads of a body on both sides.
     pub fn around(&self, body: usize, spot: Spot) -> Rect {
-        let whole = &self.pose(body, spot).whole;
-        moved(&whole[0].union(whole[1]), spot.at)
+        moved(&self.pose(body, spot).yard, spot.at)
     }
 
     /// The closest place on the grid.
@@ -178,7 +195,8 @@ impl Scene {
                     .any(|r| walls.iter().any(|wall| overlap(wall, &moved(r, spot.at))))
                     && !pose.pads[side]
                         .iter()
-                        .any(|r| self.ground.has_copper_under(side, &moved(r, spot.at)))
+                        .zip(&self.bodies[body].pad_nets[side])
+                        .any(|(r, net)| self.ground.has_copper_under(side, &moved(r, spot.at), *net))
             })
     }
 
@@ -186,7 +204,11 @@ impl Scene {
     pub fn collide(&self, a: usize, spot_a: Spot, b: usize, spot_b: Spot) -> bool {
         let gap = self.gap(a, b);
         let (one, other) = (self.pose(a, spot_a), self.pose(b, spot_b));
+        let (body_a, body_b) = ((&self.bodies[a], spot_a), (&self.bodies[b], spot_b));
         (0..2).any(|side| {
+            if self.strict.short(body_a, body_b, side) > 0 {
+                return true;
+            }
             let near = |x: &Rect, y: &Rect| overlap(&moved(x, spot_a.at).grown(gap), &moved(y, spot_b.at));
             !one.whole[side].is_empty()
                 && !other.whole[side].is_empty()
@@ -204,6 +226,13 @@ impl Scene {
                 .into_iter()
                 .any(|other| other != body && self.collide(body, spot, other, spots[other]))
     }
+}
+
+/// How far two boxes are apart in the direction where that is most. Below zero they overlap by so much.
+pub(crate) fn separation(a: &Rect, b: &Rect) -> Nm {
+    let across = (b.min.x - a.max.x).max(a.min.x - b.max.x);
+    let down = (b.min.y - a.max.y).max(a.min.y - b.max.y);
+    across.max(down)
 }
 
 /// A square with twice the room that some bodies need.

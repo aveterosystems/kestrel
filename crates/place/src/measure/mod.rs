@@ -9,7 +9,7 @@ mod overlaps;
 use ecad_model::{Nm, mm};
 use ecad_rules::{BoardEdge, Rules};
 
-use crate::anneal::{Anneal, Line, Weights, crossings};
+use crate::anneal::{Anneal, Line, MISSED, Weights, crossings, price_of_missing};
 use crate::dice::Dice;
 use crate::request::{Error, Request, Which};
 use crate::scene::{Scene, Spot, Unit, Wire, half_round, units};
@@ -48,6 +48,9 @@ pub(crate) const USUAL: Weights = Weights {
     over: 20.0,
     crossing: 1.5,
     halo: 0.5,
+    room: 4.0,
+    drawn: 20.0,
+    text: 5.0,
     tidy: 0.5,
     row: 0.5,
     wish: 1.0,
@@ -100,7 +103,9 @@ pub(crate) fn score(scene: &Scene, spots: &[Spot]) -> f64 {
     let lines = lines(scene, spots);
     let weights = Weights { over: 0.0, ..USUAL };
     let cost = Anneal::new(scene, spots.to_vec(), weights, 1.0, Dice::new(0, 0)).cost();
-    cost + (crowding::crowding(scene, spots, &lines) - ROOMY).max(0.0) * length(scene, spots) * 1e-6
+    let missed = scene.wants.iter().filter(|want| want.is_missed(scene, spots));
+    let missed: f64 = missed.map(|want| (MISSED - price_of_missing(want)) * want.weight).sum();
+    cost + missed + (crowding::crowding(scene, spots, &lines) - ROOMY).max(0.0) * length(scene, spots) * 1e-6
 }
 
 fn lines(scene: &Scene, spots: &[Spot]) -> Vec<Line> {

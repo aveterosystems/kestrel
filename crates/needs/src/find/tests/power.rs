@@ -1,5 +1,5 @@
 use super::{found, needs};
-use crate::Kind;
+use crate::{Ask, Kind};
 
 const NONE: [&str; 0] = [];
 
@@ -26,7 +26,7 @@ fn a_buck_converter_has_its_parts_around_it() {
     assert_eq!(needs(BUCK, Kind::Feedback), ["R1 U1.FB", "R2 U1.FB"]);
     // The current is switched on the side of the input alone, and the ground for power is where it comes back.
     assert_eq!(needs(BUCK, Kind::HotLoop), ["C1.1 U1.VIN U1.PGND C1.2", "U1 L1"]);
-    assert_eq!(needs(BUCK, Kind::Group), ["U1 C1 C2 C3 C4 L1 R1 R2 R3"]);
+    assert_eq!(needs(BUCK, Kind::Group), ["U1 L1 C3 R3 C4 R1 R2 C1 C2"]);
 }
 
 /// As in the data sheet of the LM5166, page 19.
@@ -259,4 +259,44 @@ fn a_large_capacitor_is_where_the_supply_comes_in() {
         C2 Device:C 100u | 1=+5V 2=GND";
     let bulk = needs(entry, Kind::Bulk);
     assert!(bulk.iter().any(|need| need.ends_with("J1.1")), "{bulk:?}");
+}
+
+/// How far each capacitor may be from its pin, in millimetres.
+fn limits(lines: &str) -> Vec<(String, Option<i64>)> {
+    let near = |need: &crate::Need| match &need.ask {
+        Ask::Near { what, limit, .. } if what.part().starts_with("id-C") => {
+            Some((what.part()[3..].to_owned(), limit.map(|limit| limit / 1_000_000)))
+        }
+        _ => None,
+    };
+    let mut limits: Vec<_> = found(lines).1.needs.iter().filter_map(near).collect();
+    limits.sort();
+    limits
+}
+
+#[test]
+fn a_capacitor_at_a_supply_has_a_limit_where_a_source_gives_one() {
+    let of = |list: &[(&str, Option<i64>)]| -> Vec<(String, Option<i64>)> {
+        list.iter().map(|(name, limit)| (name.to_string(), *limit)).collect()
+    };
+    let regulator = "
+        U1 Regulator_Linear:LP2985 | IN=+5V! OUT=+3V3^ GND=GND
+        C1 Device:C 1u | 1=+5V 2=GND
+        C2 Device:C 2.2u | 1=+3V3 2=GND
+        J1 Connector:Header | 1=+3V3 2=GND 3=SDA
+        J2 Connector:Header | 1=SDA 2=GND";
+    assert_eq!(limits(regulator), of(&[("C1", Some(10)), ("C2", Some(10))]));
+    assert_eq!(limits(BUCK)[0], ("C1".to_owned(), Some(20)));
+    // Nothing but connectors, and what one of them feeds is further away than its pins.
+    let adapter = "
+        J1 Connector:Socket | 1=+3V3 2=GND 3=TX
+        J2 Connector:Socket | 1=+3V3 2=GND 3=TX
+        C1 Device:C 100n | 1=+3V3 2=GND
+        C2 Device:C 22u | 1=+3V3 2=GND";
+    assert_eq!(limits(adapter), of(&[("C1", Some(50)), ("C2", Some(50))]));
+    // Where a supply comes in, no source has a figure.
+    let entry = "
+        J1 Connector:Barrel_Jack | 1=+3V3 2=GND
+        C1 Device:C 22u | 1=+3V3 2=GND";
+    assert_eq!(limits(entry), of(&[("C1", None)]));
 }

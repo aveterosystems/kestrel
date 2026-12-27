@@ -11,6 +11,16 @@ pub(crate) fn in_background<T: Send + 'static>(
     work: impl FnOnce() -> T + Send + 'static,
     cx: &Context<Workspace>,
 ) -> Task<Option<T>> {
+    #[cfg(test)]
+    if std::env::var_os("TRY_THREADS").is_some() {
+        // The window without a screen does what is in the background before its next picture, so that nobody would see
+        // it on its way.
+        let (tell, told) = async_channel::bounded(1);
+        std::thread::spawn(move || tell.send_blocking(catch_unwind(AssertUnwindSafe(work)).ok()));
+        return cx
+            .background_executor()
+            .spawn(async move { told.recv().await.ok().flatten() });
+    }
     let guarded = async move { catch_unwind(AssertUnwindSafe(work)).ok() };
     cx.background_executor().spawn_with_priority(Priority::Low, guarded)
 }

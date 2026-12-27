@@ -1,12 +1,18 @@
 //! Which way a part looks out of the board, read from its footprint.
 
-use std::sync::Arc;
+use std::{collections::BTreeMap, sync::Arc};
 
 use ecad_edit::{Item, around, body};
-use ecad_model::{Board, Footprint, LayerKind, MM, Nm, Pad, Placement, Rect, Shape, ShapeKind, Side};
+use ecad_model::{
+    Board, Footprint, LayerId, LayerKind, LayerSet, MM, Nm, Pad, Placement, Rect, Shape, ShapeKind, Side,
+};
+use ecad_rules::limits_in_force;
 
 /// Keeps what is printed off the line that the board is cut along.
 const SILK_GAP: Nm = MM / 10;
+
+/// Fewer pads without paste are test points or a jumper.
+const CONTACTS: usize = 4;
 
 /// The way out of the board in the part's own drawing, in degrees anticlockwise from its right.
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -18,14 +24,31 @@ pub(crate) struct Facing {
     pub edge: Option<Nm>,
     /// How far its body goes over the edge.
     pub overhang: Nm,
-    /// How far its body with the drawing of it, and its pads, reach that way from its place.
+    /// How far its body with the drawing of it, its pads and its courtyard reach that way from its place.
     pub front: Nm,
     pub pads: Nm,
+    pub courtyard: Nm,
 }
 
-/// A connector for a plug from the side has its body reach out over its pads on that side. Where it reaches out on
-/// none, it stands with its long side to the edge. A terminal block has most of its body behind the pads instead.
+impl Facing {
+    /// How far the edge is from the place of the part when that is at it. What reaches over the edge is drawn so on
+    /// purpose. Otherwise the pads keep their distance from it.
+    pub fn to_edge(self, board: &Board) -> Nm {
+        let clearance = limits_in_force(&board.limits).edge_clearance.unwrap_or(0);
+        match self.overhang {
+            0 => self.front.max(self.pads + clearance),
+            over => self.front - over,
+        }
+    }
+}
+
+/// The contacts of a card go into a socket by their ends. Any other connector for a plug from the side has its body
+/// reach out over its pads on that side. Where it reaches out on none, it stands with its long side to the edge. A
+/// terminal block has most of its body behind the pads instead.
 pub(crate) fn facing(board: &Board, part: &Footprint) -> Facing {
+    if let Some(card) = card_edge(board, part) {
+        return card;
+    }
     let is_on = |kind: LayerKind| move |shape: &&Shape| board.layers[shape.layer.0 as usize].kind == kind;
     // The middle of a line is where its body ends.
     let fab = drawn(part.shapes.iter().filter(is_on(LayerKind::Fab)), |_| 0);
@@ -44,7 +67,9 @@ pub(crate) fn facing(board: &Board, part: &Footprint) -> Facing {
         .iter()
         .any(|text| text.text.to_lowercase().contains("pcb edge"));
     let lines = part.shapes.iter().filter(is_on(LayerKind::User));
-    let edges = lines.filter_map(|shape| edge_line(shape, angle)).filter(|_| is_marked);
+    let edges = lines
+        .filter_map(|shape| Some(edge_line(shape, angle)?.0))
+        .filter(|_| is_marked);
     let edge = edges.max();
     let overhang = edge.map_or(0, |edge| side(outside, angle) - edge);
     Facing {
@@ -57,6 +82,7 @@ pub(crate) fn facing(board: &Board, part: &Footprint) -> Facing {
         overhang: overhang.max(0),
         front: side(outside, angle).max(side(silk, angle) + SILK_GAP),
         pads: side(pads, angle),
+        courtyard: courtyard(board, part, angle),
     }
 }
 
@@ -64,6 +90,72 @@ pub(crate) fn facing(board: &Board, part: &Footprint) -> Facing {
 fn wire_side(part: &Footprint) -> Option<f64> {
     let is_terminal_block = part.library.contains("TerminalBlock");
     is_terminal_block.then_some(if part.side == Side::Bottom { 90.0 } else { 270.0 })
+}
+
+/// The way out of a card that goes into a socket. Its contacts are bare copper without solder paste, and they lie along
+/// the way out with their ends next to the line that the board is cut along. Where the part doesn't draw that line, the
+/// end of its body stands for it.
+fn card_edge(board: &Board, part: &Footprint) -> Option<Facing> {
+    let is_on = |layers: LayerSet, kind: LayerKind| {
+        let mut all = (0u8..).map(LayerId).zip(board.layers.iter());
+        all.any(|(id, layer)| layer.kind == kind && layers.contains(id))
+    };
+    let is_contact = |pad: &&Pad| pad.drill.is_none() && !is_on(pad.layers, LayerKind::Paste);
+    let contacts: Vec<Pad> = part.pads.iter().filter(is_contact).cloned().collect();
+    if contacts.len() < CONTACTS || contacts.len() * 2 <= part.pads.len() {
+        return None;
+    }
+    // Lying across or along the drawing, by the most of them.
+    let is_level = |pad: &&Pad| {
+        let (width, height) = pad.size;
+        let turned = ((pad.angle - part.place.angle) / 90.0).round() as i64 % 2 != 0;
+        (width > height) != turned
+    };
+    let level = contacts.iter().filter(is_level).count() * 2 > contacts.len();
+    let ways = if level { [0.0, 180.0] } else { [270.0, 90.0] };
+    let ends = box_of_pads(&Footprint {
+        place: part.place,
+        pads: contacts,
+        ..Footprint::default()
+    });
+    let width = |angle: f64| side(ends, angle + 90.0) + side(ends, angle - 90.0);
+    // Slots between the contacts have short lines the same way.
+    let next_line = |kind: LayerKind, angle: f64| {
+        let mut lines: BTreeMap<Nm, Nm> = BTreeMap::new();
+        for shape in &part.shapes {
+            if board.layers[shape.layer.0 as usize].kind == kind
+                && let Some((line, length)) = edge_line(shape, angle)
+            {
+                *lines.entry(line).or_default() += length;
+            }
+        }
+        let long = lines.into_iter().filter(|(_, length)| length * 2 >= width(angle));
+        long.map(|(line, _)| line)
+            .min_by_key(|line| (line - side(ends, angle)).abs())
+    };
+    [LayerKind::Edge, LayerKind::Fab].into_iter().find_map(|kind| {
+        let lines = ways
+            .into_iter()
+            .filter_map(|angle| Some((angle, next_line(kind, angle)?)));
+        let (angle, front) = lines.min_by_key(|&(angle, line)| (line - side(ends, angle)).abs())?;
+        let pads = side(ends, angle);
+        Some(Facing {
+            angle,
+            opens: true,
+            edge: Some(front),
+            overhang: 0,
+            front: front.max(pads),
+            pads,
+            courtyard: courtyard(board, part, angle),
+        })
+    })
+}
+
+/// How far the courtyard of a part, pads included, reaches one way.
+fn courtyard(board: &Board, part: &Footprint, angle: f64) -> Nm {
+    let is_yard = |shape: &&Shape| board.layers[shape.layer.0 as usize].kind == LayerKind::Courtyard;
+    let yard = drawn(part.shapes.iter().filter(is_yard), |_| 0);
+    side(yard.union(box_of_pads(part)), angle)
 }
 
 /// How far a box reaches from the origin in one of the four ways.
@@ -76,14 +168,14 @@ fn side(area: Rect, angle: f64) -> Nm {
     }
 }
 
-/// How far out a line is that runs across a way.
-fn edge_line(shape: &Shape, angle: f64) -> Option<Nm> {
+/// How far out a line is that runs across a way, and how long it is.
+fn edge_line(shape: &Shape, angle: f64) -> Option<(Nm, Nm)> {
     let ShapeKind::Line { start, end } = shape.kind else {
         return None;
     };
     let line = Rect::around([start, end]);
     let is_across = side(line, angle) == -side(line, angle + 180.0);
-    is_across.then(|| side(line, angle))
+    is_across.then(|| (side(line, angle), side(line, angle + 90.0) + side(line, angle - 90.0)))
 }
 
 /// The box round shapes whose lines are as wide as `width` says.

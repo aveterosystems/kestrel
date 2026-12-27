@@ -9,24 +9,28 @@ use crate::{Ask, Kind, Need, Origin, Sure};
 /// its chip. Two that name each other would go round for ever.
 const MOST_STEPS: usize = 4;
 
-/// The groups that these needs make, the large part first in each.
+/// The groups that these needs make, the large part first in each. They come in the order of the needs: the names of
+/// parts are drawn by chance when a board is made, so sorting by them would give another order each time.
 pub(crate) fn groups(needs: &[Need]) -> Vec<Need> {
     let mut close: BTreeMap<&Arc<str>, &Arc<str>> = BTreeMap::new();
+    let mut parts = Vec::new();
     for need in needs {
         if let Ask::Near { what, to, .. } = &need.ask
             && *what.part() != to.part
+            && !close.contains_key(what.part())
         {
-            close.entry(what.part()).or_insert(&to.part);
+            close.insert(what.part(), &to.part);
+            parts.push(what.part());
         }
     }
-    let mut groups: BTreeMap<&Arc<str>, Vec<Arc<str>>> = BTreeMap::new();
-    for &part in close.keys() {
+    let mut groups: Vec<Vec<Arc<str>>> = Vec::new();
+    for part in parts {
         let steps = std::iter::successors(Some(part), |at| close.get(at).copied());
         if let Some(main) = steps.take(MOST_STEPS).last().filter(|main| *main != part) {
-            groups
-                .entry(main)
-                .or_insert_with(|| vec![main.clone()])
-                .push(part.clone());
+            match groups.iter_mut().find(|group| group[0] == *main) {
+                Some(group) => group.push(part.clone()),
+                None => groups.push(vec![main.clone(), part.clone()]),
+            }
         }
     }
     let group = |parts| Need {
@@ -36,5 +40,5 @@ pub(crate) fn groups(needs: &[Need]) -> Vec<Need> {
         sure: Sure::Likely,
         origin: Origin::Found(None),
     };
-    groups.into_values().map(group).collect()
+    groups.into_iter().map(group).collect()
 }

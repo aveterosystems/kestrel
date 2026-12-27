@@ -7,7 +7,7 @@ use ecad_model::{Nm, Point, Rect, to_mm};
 use super::body::moved;
 use super::wires::{PinAt, half_round};
 use super::{Body, Scene, Spot};
-use crate::wish::{Need, PadRef, Run, Thing, Wish};
+use crate::wish::{AT_EDGE, Need, PadRef, Run, Thing, Wish};
 
 pub(crate) struct Want {
     /// Its place in the list of wishes.
@@ -190,6 +190,16 @@ impl Want {
                 edge.map_or(1000.0, |edge| (edge - front).abs() * nm)
             }
             Kind::Apart { a, b, distance } => (*distance as f64 - apart(&body(*a), &body(*b))).max(0.0) * nm,
+        }
+    }
+
+    /// Whether it has a limit that is not kept. A plug does not reach a connector that is not at the edge.
+    pub fn is_missed(&self, scene: &Scene, spots: &[Spot]) -> bool {
+        let is_off = |most: f64| self.off(scene, spots) > most;
+        match self.kind {
+            Kind::Near { distance, .. } | Kind::Apart { distance, .. } => distance > 0 && is_off(0.0),
+            Kind::Edge { .. } => is_off(to_mm(AT_EDGE)),
+            _ => false,
         }
     }
 }

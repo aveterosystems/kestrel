@@ -62,6 +62,15 @@ pub(crate) static CONVERTER_INPUT: Rule = Rule {
     says: "The input capacitor is placed first, as close to the IC as the making of the board allows. It matters most.",
 };
 
+/// That much only for a large capacitor with a small one nearer. Which of them are there differs, so it is what no
+/// capacitor at the input may go past.
+pub(crate) static CONVERTER_RESERVOIR: Rule = Rule {
+    title: "PCB Layout Techniques of Buck Converter",
+    number: "ROHM 60AN066E",
+    page: "1",
+    says: "The input capacitor is as close to the IC as possible. A large one can be about 2 cm away when a ceramic one is at the pins.",
+};
+
 pub(crate) static CONVERTER_PARTS: Rule = Rule {
     title: CONVERTER_INPUT.title,
     number: CONVERTER_INPUT.number,
@@ -98,15 +107,15 @@ pub(crate) static SENSE: Rule = Rule {
 };
 
 pub(crate) static REGULATOR: Rule = Rule {
-    title: "Hardware design with RP2040",
-    number: "Raspberry Pi, hardware-design-with-rp2040.pdf",
-    page: "9",
-    says: "A capacitor at the input and at the output of the regulator, close to its pins.",
+    title: "LP2985 data sheet",
+    number: "Texas Instruments SLVS522S",
+    page: "20 to 21",
+    says: "The capacitors at the input and at the output of the regulator are within 1 cm of its pins.",
 };
 
 pub(crate) static SERIES: Rule = Rule {
-    title: REGULATOR.title,
-    number: REGULATOR.number,
+    title: "Hardware design with RP2040",
+    number: "Raspberry Pi, hardware-design-with-rp2040.pdf",
     page: "12",
     says: "The series resistors of the USB lines are close to the chip.",
 };

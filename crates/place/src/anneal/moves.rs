@@ -18,7 +18,7 @@ impl Anneal<'_> {
             u if u < 0.55 => one(self.turned(body)?),
             u if u < 0.7 => self.swapped(body),
             u if u < 0.85 => one(self.beside_a_pin(body)?),
-            _ => one(self.lined_up(body)?),
+            _ => self.lined_up(body),
         }
     }
 

@@ -19,7 +19,7 @@ mod near;
 use ecad_model::{Nm, Point, Rect};
 
 use crate::dice::Dice;
-use crate::scene::{Link, Scene, Spot, half_round, moved};
+use crate::scene::{Kind, Link, Scene, Spot, Want, half_round, moved};
 use boxes::Boxes;
 use crossing::Lines;
 pub(crate) use crossing::{Line, crossings};
@@ -32,6 +32,12 @@ pub(crate) struct Weights {
     pub crossing: f64,
     /// A millimetre less than the room for the tracks of a body.
     pub halo: f64,
+    /// Nothing left between two bodies of the most room they could have. It falls with the square of what is there.
+    pub room: f64,
+    /// A millimetre into a body that is drawn past its courtyard.
+    pub drawn: f64,
+    /// A millimetre on a text of the silkscreen.
+    pub text: f64,
     /// Two small or alike parts next to each other that are not in line.
     pub tidy: f64,
     /// What two alike parts side by side in a row save, for each millimetre of their shorter side.
@@ -82,6 +88,19 @@ pub(crate) struct Anneal<'a> {
 const FEW: usize = 100;
 /// Parts up to this size on both sides are small.
 const SMALL: Nm = 6_000_000;
+
+/// What a missed limit counts for when layouts are compared, in millimetres for each unit of its weight. On boards of
+/// 80 to 200 parts this met more of the needs than none did, for wires 2 % longer; see `docs/PLACEMENT.md`.
+pub(crate) const MISSED: f64 = 30.0;
+
+/// What it counts for during the search. At the full price for all, wires were 2.5 % longer. Only the edge has it:
+/// otherwise a connector leaves the edge for shorter wires, and every layout that is compared misses it.
+pub(crate) fn price_of_missing(want: &Want) -> f64 {
+    match want.kind {
+        Kind::Edge { .. } => MISSED,
+        _ => 1.0,
+    }
+}
 
 impl<'a> Anneal<'a> {
     pub fn new(scene: &'a Scene, spots: Vec<Spot>, weights: Weights, halo: f64, dice: Dice) -> Self {
@@ -165,7 +184,13 @@ impl<'a> Anneal<'a> {
 
     fn want(&self, want: usize) -> f64 {
         let want = &self.scene.wants[want];
-        self.weights.wish * want.weight * want.off(self.scene, &self.spots)
+        let off = want.off(self.scene, &self.spots);
+        let missed = if want.is_missed(self.scene, &self.spots) {
+            price_of_missing(want)
+        } else {
+            0.0
+        };
+        self.weights.wish * want.weight * (off + missed)
     }
 
     /// Draws the lines of every net anew, as which pins are closest has changed.

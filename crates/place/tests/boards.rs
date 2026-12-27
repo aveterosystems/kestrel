@@ -164,6 +164,28 @@ fn tracks_that_stay_are_kept_clear() {
     assert!(!after.footprints[..3].iter().any(touches));
 }
 
+/// Its tracks end at no pad while it is off the board, and lead to the only place it has.
+#[test]
+fn a_part_fits_again_where_its_tracks_end() {
+    let connector = part("J1", (8.0, 4.0), &[(-3.0, 0.0, 1), (3.0, 0.0, 2)]);
+    let mut board = board((9.0, 5.0), vec![connector]);
+    let track = |x: f64, net: u32| Track {
+        shape: TrackShape::Line {
+            start: Point::mm(x, 0.8),
+            end: Point::mm(x, 4.2),
+        },
+        width: MM,
+        layer: TOP,
+        net: NetId(net),
+        locked: false,
+        src: None,
+    };
+    board.tracks = Arc::new(vec![track(1.5, 1), track(7.5, 2)]);
+    let (_, after) = placed(&board, vec![]);
+    let at = |pad: usize| after.footprints[0].place.apply(after.footprints[0].pads[pad].at);
+    assert!((to_mm(at(0).x) - 1.5).abs() < 0.6 && (to_mm(at(1).x) - 7.5).abs() < 0.6);
+}
+
 #[test]
 fn the_projects_own_rules_count() {
     let mut board = chain(5, (30.0, 30.0));

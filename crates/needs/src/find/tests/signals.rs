@@ -15,7 +15,7 @@ fn a_crystal_has_two_pins_two_capacitors_and_a_resistor() {
     assert_eq!(needs(crystal, Kind::Crystal), ["Y1.1 U1.XIN", "Y1.2 U1.XOUT"]);
     assert_eq!(needs(crystal, Kind::CrystalCapacitor), ["C1 Y1.1", "C2 Y1.2"]);
     assert_eq!(needs(crystal, Kind::CrystalResistor), ["R1 U1.XOUT", "R2 Y1.1"]);
-    assert_eq!(needs(crystal, Kind::Group), ["U1 C1 C2 R1 R2 Y1"]);
+    assert_eq!(needs(crystal, Kind::Group), ["U1 C1 Y1 C2 R1 R2"]);
     // An oscillator comes in the same case, but takes a supply.
     let oscillator = "
         U1 Lib:Chip | VDD=+3V3! CLK=CLK GND=GND

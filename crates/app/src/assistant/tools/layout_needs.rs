@@ -1,7 +1,7 @@
 //! `read_layout_needs`: what the circuit needs of its layout, and whether the board gives it.
 
 use ecad_actions::{
-    needs::{Listed, all_of, heading, is_missed, whole},
+    needs::{Listed, all_of, heading, is_missed, whole, without_limit},
     words::counted,
 };
 use ecad_assist::{StepWords, Tool};
@@ -60,11 +60,13 @@ pub(super) fn answer(known: &Known, given: &Value) -> Result<Answer, String> {
     };
     let wrong = wrong.iter().map(|one| heading(&design.board, &one.need.ask));
     let wrong = wrong.map(|heading| format!("- Marked as wrong, doesn't count: {heading}"));
+    let open = without_limit(&design.board, &needs, &judged).map(|open| format!(" {open}"));
     let lines: Vec<String> = needs.iter().zip(&judged).map(line).chain(wrong).collect();
     Ok(Answer {
         text: format!(
-            "{}, {missed} not met.\n{}",
+            "{}, {missed} not met.{}\n{}",
             counted(needs.len(), "need"),
+            open.unwrap_or_default(),
             lines.join("\n")
         ),
         figure: format!("{missed} not met"),

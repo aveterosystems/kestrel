@@ -29,6 +29,10 @@ pub(crate) struct Pin {
 pub(crate) struct Pose {
     /// What it keeps for itself on the top and the bottom.
     pub boxes: [Vec<Rect>; 2],
+    /// What its body covers past that on each side. Others keep off it wherever they can.
+    pub drawn: [Vec<Rect>; 2],
+    /// Round its courtyards and pads, without the marks beside them.
+    pub yard: Rect,
     /// Round all of `boxes`. Empty on a side it is not on.
     pub whole: [Rect; 2],
     /// Its pads on each side, with what copper they need round them.
@@ -43,6 +47,8 @@ impl Pose {
     const fn empty() -> Self {
         Self {
             boxes: [Vec::new(), Vec::new()],
+            drawn: [Vec::new(), Vec::new()],
+            yard: Rect::EMPTY,
             whole: [Rect::EMPTY; 2],
             pads: [Vec::new(), Vec::new()],
             on_board: Vec::new(),
@@ -55,6 +61,8 @@ pub(crate) struct Body {
     /// Its parts and their places to the anchor before any turn.
     pub parts: Vec<(u32, Placement)>,
     pub pins: Vec<Pin>,
+    /// The nets of the pads of each pose on each side.
+    pub pad_nets: [Vec<NetId>; 2],
     /// By quarter turns.
     pub poses: Vec<Pose>,
     pub start: Spot,
@@ -70,9 +78,13 @@ impl Body {
         let footprints = || parts.iter().map(|&n| (n, &*board.footprints[n as usize]));
         let anchor = footprints().next().map(|(_, f)| f.place.at).unwrap_or_default();
         let mut flat = Pose::empty();
-        parts.iter().for_each(|&part| add_part(&mut flat, rules, part));
+        let mut pad_nets = [Vec::new(), Vec::new()];
+        parts
+            .iter()
+            .for_each(|&part| add_part(&mut flat, &mut pad_nets, rules, part));
         if flat.boxes.iter().all(Vec::is_empty) {
-            flat.boxes[0].push(Rect::around([anchor]).grown(MARGIN));
+            flat.yard = Rect::around([anchor]).grown(MARGIN);
+            flat.boxes[0].push(flat.yard);
         }
         let shifted = |quarter: u8| turned(&flat, anchor, quarter);
         let poses: Vec<Pose> = (0..if turns { 4 } else { 1 }).map(shifted).collect();
@@ -94,6 +106,7 @@ impl Body {
         Self {
             parts: footprints().map(|(n, f)| (n, place(f))).collect(),
             pins: pins.collect(),
+            pad_nets,
             start: Spot { at: anchor, turn: 0 },
             moves,
             area: if size.is_empty() { 0.0 } else { area(&size) },
@@ -104,10 +117,7 @@ impl Body {
     /// Lets its front stick out of the board, where that faces before any turn.
     pub fn hang_over(&mut self, faces: f64, overhang: Nm) {
         for (quarter, pose) in (0..).zip(&mut self.poses) {
-            let (way, whole) = (
-                way(faces + 90.0 * f64::from(quarter)),
-                pose.whole[0].union(pose.whole[1]),
-            );
+            let (way, whole) = (way(faces + 90.0 * f64::from(quarter)), pose.yard);
             for r in &mut pose.on_board {
                 *r = cut_front(r, &whole, way, overhang);
             }
@@ -160,6 +170,12 @@ fn turned(pose: &Pose, anchor: Point, quarter: u8) -> Pose {
     let boxes = [all(&pose.boxes[0]), all(&pose.boxes[1])];
     let round = |list: &Vec<Rect>| list.iter().fold(Rect::EMPTY, |all, r| all.union(*r));
     Pose {
+        drawn: [all(&pose.drawn[0]), all(&pose.drawn[1])],
+        yard: if pose.yard.is_empty() {
+            pose.yard
+        } else {
+            turn(&pose.yard)
+        },
         whole: [round(&boxes[0]), round(&boxes[1])],
         boxes,
         pads: [all(&pose.pads[0]), all(&pose.pads[1])],

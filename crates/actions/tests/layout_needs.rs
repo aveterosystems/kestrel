@@ -7,7 +7,7 @@ use std::sync::Arc;
 use common::{of, sketch, take};
 use ecad_actions::{
     Draft,
-    needs::{Listed, Sort, all_of, ask, heading, needs_of, source},
+    needs::{Listed, Sort, all_of, ask, heading, needs_of, source, without_limit},
 };
 use ecad_edit::History;
 use ecad_model::*;
@@ -363,4 +363,86 @@ fn placing_goes_by_what_was_said() {
     need["mm"] = 1.5.into();
     set(&mut told, json!([need])).unwrap();
     assert!(gap(&mut told));
+}
+
+/// No source says how far in a connector may be, so its need can't be missed, and it used to pass without a word.
+#[test]
+fn a_part_that_finds_no_room_at_the_edge_is_named() {
+    let placed = |board: Board| {
+        let mut draft = Draft::new(of(board)).unwrap();
+        set(&mut draft, json!([from_the_sheet("edge", &["C2"])])).unwrap();
+        take(&mut draft, "place_parts", json!({ "parts": ["C2"] })).unwrap()
+    };
+    let is_named = |done: &ecad_actions::Done| {
+        let says = |text: &String| text.contains("No room at the board edge for C2");
+        says(&done.said) && done.left.iter().any(says)
+    };
+    // Nothing but the edge pulls at it.
+    let mut free = board();
+    let alone = part("C2", (0., 6.), &[(0, ""), (0, "")]);
+    Arc::make_mut(&mut free.footprints)[4] = alone;
+    let mut full = free.clone();
+    assert!(!is_named(&placed(free)));
+    // Old tracks of another net along every edge.
+    let corners = [(-8., -8.), (8., -8.), (8., 8.), (-8., 8.), (-8., -8.)];
+    let mut wall = |ends: &[sketch::At]| Track {
+        width: 4 * MM,
+        ..sketch::track(5, 0, ends[0], ends[1])
+    };
+    full.tracks = Arc::new(corners.windows(2).map(&mut wall).collect());
+    assert!(is_named(&placed(full)));
+}
+
+/// Its courtyard keeps 2.5 mm in front of the antenna clear. That is at the edge when the antenna is not.
+#[test]
+fn placing_has_the_antenna_of_a_module_at_the_edge() {
+    let mut board = board();
+    let fab = board.layers.len() as u8;
+    Arc::make_mut(&mut board.layers).push(Layer {
+        name: "F.Fab".into(),
+        title: None,
+        kind: LayerKind::Fab,
+        side: Side::Top,
+    });
+    let outline = |layer, (left, top): sketch::At, (right, bottom): sketch::At| {
+        let corners = [(left, top), (right, top), (right, bottom), (left, bottom), (left, top)];
+        let lines: Vec<Shape> = corners
+            .windows(2)
+            .map(|ends| sketch::line(layer, 0, ends[0], ends[1]))
+            .collect();
+        lines
+    };
+    let parts = Arc::make_mut(&mut board.footprints);
+    let module = Arc::make_mut(&mut parts[0]);
+    module.library = "RF_Module:ESP32-WROOM-32".into();
+    module.shapes = outline(fab, (-3., -5.), (3., 5.));
+    module.shapes.extend(outline(YARD, (-3.5, -7.5), (3.5, 5.5)));
+    let mut draft = Draft::new(of(board)).unwrap();
+    take(&mut draft, "place_parts", json!({ "parts": ["*"] })).unwrap();
+    let needs = needs(draft.board());
+    let judged = ecad_needs::judge(draft.board(), &needs);
+    let at = needs
+        .iter()
+        .position(|need| need.kind == ecad_needs::Kind::Antenna)
+        .unwrap();
+    assert_eq!(judged[at].met, Some(true), "{:?}", judged[at]);
+}
+
+#[test]
+fn a_part_that_no_source_gives_a_limit_for_is_said_with_how_far_off_it_is() {
+    let board = board();
+    let near = |of: [&str; 2], limit| Need {
+        ask: ask(&board, Sort::Near, &of, limit).unwrap(),
+        ..needs(&board)[0].clone()
+    };
+    let said = |needs: &[Need]| without_limit(&board, needs, &ecad_needs::judge(&board, needs));
+    let (close, far) = (near(["C1", "U1.2"], None), near(["C2", "U1.2"], None));
+    let judged = near(["C1", "U1.2"], Some(mm(1.0)));
+    assert_eq!(said(std::slice::from_ref(&judged)), None);
+    let all = said(&[judged, close, far]).unwrap();
+    assert!(
+        all.starts_with("Without a limit from a source: 2 parts. The furthest is C2, ")
+            && all.ends_with(" mm from U1.2."),
+        "{all}"
+    );
 }

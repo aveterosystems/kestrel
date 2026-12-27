@@ -10,16 +10,16 @@ mod wishes;
 
 use std::sync::atomic::Ordering;
 
-use ecad_model::Nm;
+use ecad_model::{Board, Nm};
 use ecad_needs::judge;
-use ecad_place::{Layout, Progress, Request, Which, place};
+use ecad_place::{AT_EDGE, Layout, Need as Wanted, Progress, Request, Which, Wish, place};
 use serde_json::json;
 
 use crate::{
     Action, Done, Kind, Run,
     given::Given,
     names,
-    needs::{is_missed, needs_of, short},
+    needs::{is_missed, needs_of, short, without_limit},
     words::{counted, mm},
 };
 pub(crate) use facing::facing;
@@ -71,9 +71,10 @@ fn read(given: &Given) -> Result<Action, String> {
 pub(crate) fn run(placing: &Placing, run: &Run) -> Result<Done, String> {
     let board = run.world.board();
     let needs = needs_of(board, run.schematic);
+    let wishes = wishes(board, &needs);
     let request = Request {
         which: placing.which.clone(),
-        wishes: wishes(board, &needs),
+        wishes: wishes.clone(),
         spacing: placing.spacing,
         // Whoever names a connector wants it placed.
         keep_connectors: !matches!(placing.which, Which::Parts(_)),
@@ -94,16 +95,43 @@ pub(crate) fn run(placing: &Placing, run: &Run) -> Result<Done, String> {
     let best = layouts.first().ok_or("There is no place for these parts.")?;
     let command = best.command();
     let after = command.on(board).map_err(|why| why.to_string())?.board;
-    let judged: Vec<_> = needs.iter().zip(judge(&after, &needs)).collect();
-    let missed = || judged.iter().filter(|(_, judged)| is_missed(judged));
+    let judged = judge(&after, &needs);
+    let missed = || needs.iter().zip(&judged).filter(|(_, judged)| is_missed(judged));
+    let short_of_edge = short_of_edge(best, &wishes, board);
     let mut said = said(best);
+    if !short_of_edge.is_empty() {
+        said += &format!(
+            " No room at the board edge for {}. If old tracks or parts are in the way there, move them and place again.",
+            short_of_edge.join(", ")
+        );
+    }
     if !needs.is_empty() {
         said += &format!(" Layout needs: {}, {} not met.", needs.len(), missed().count());
+        said.extend(without_limit(&after, &needs, &judged).map(|open| format!(" {open}")));
     }
     Ok(Done {
-        left: missed().map(|(need, judged)| short(&after, need, judged)).collect(),
+        left: missed()
+            .map(|(need, judged)| short(&after, need, judged))
+            .chain(
+                short_of_edge
+                    .iter()
+                    .map(|part| format!("No room at the board edge for {part}")),
+            )
+            .collect(),
         ..Done::new([command], said)
     })
+}
+
+/// The parts placed now that are not at the edge they belong at, or face away from it. No source says how far in a
+/// connector may be, so its need has no limit to miss.
+fn short_of_edge(layout: &Layout, wishes: &[Wish], board: &Board) -> Vec<String> {
+    let is_placed = |part: u32| layout.places.iter().any(|place| place.part == part);
+    let far = layout.measures.wishes.iter().filter(|met| met.off > AT_EDGE);
+    far.filter_map(|met| match wishes[met.wish].need {
+        Wanted::Edge { part, .. } if is_placed(part) => Some(board.footprints[part as usize].reference().to_owned()),
+        _ => None,
+    })
+    .collect()
 }
 
 fn said(layout: &Layout) -> String {

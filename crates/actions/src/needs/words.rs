@@ -5,7 +5,7 @@ use std::sync::Arc;
 use ecad_model::{Board, Nm};
 use ecad_needs::{Ask, Judgement, Measured, Need, Origin, PinName, Spot, Sure, part_with};
 
-use crate::words::{listed, mm, trimmed};
+use crate::words::{counted, listed, mm, trimmed};
 
 /// How lengths are written, such as in the unit of the window.
 type Length<'a> = &'a dyn Fn(Nm) -> String;
@@ -40,6 +40,32 @@ pub fn whole(board: &Board, need: &Need, judged: &Judgement) -> String {
     };
     let short = short(board, need, judged);
     format!("{short}. {}{sure} Source: {}.", need.reason, source(&need.origin))
+}
+
+/// The parts that no source gives a limit for, which are never counted as not met, with the one that is the furthest from
+/// its pin. Nothing when all have a limit.
+pub fn without_limit(board: &Board, needs: &[Need], judged: &[Judgement]) -> Option<String> {
+    let mut open = vec![];
+    for (need, judged) in needs.iter().zip(judged) {
+        if let (
+            Ask::Near {
+                what, to, limit: None, ..
+            },
+            Measured::Gap(gap),
+        ) = (&need.ask, judged.measured)
+        {
+            open.push((gap, what, to));
+        }
+    }
+    let (gap, what, to) = open.iter().max_by(|a, b| a.0.total_cmp(&b.0))?;
+    let names = Names(board);
+    Some(format!(
+        "Without a limit from a source: {}. The furthest is {}, {} from {}.",
+        counted(open.len(), "part"),
+        names.spot(what),
+        figure(&Measured::Gap(*gap), &mm),
+        names.pin(to),
+    ))
 }
 
 /// Who says that something is needed.

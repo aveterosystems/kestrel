@@ -7,7 +7,7 @@
 
 use std::time::Instant;
 
-use ecad_model::{Nm, Point};
+use ecad_model::{Nm, Point, to_mm};
 use rayon::prelude::*;
 
 use crate::anneal::{Anneal, Schedule, Weights};
@@ -89,9 +89,11 @@ fn first_round(scene: &Scene, mut dice: Dice, limit: &Limit) -> Option<Found> {
         crossing: USUAL.crossing * dice.between(0.3, 2.0),
         ..USUAL
     };
+    // Half of the room between two bodies is round each.
+    let spare = to_mm(scene.spare.most()) / 2.0;
     let settings = Settings {
         crossing: weights.crossing,
-        halo: dice.between(0.0, 0.5),
+        halo: dice.between(0.0, 0.5).max(spare * dice.between(0.5, 1.0)),
     };
     // Some designs come out better from anywhere than from where the pull of the wires leads.
     let spots = if dice.below(4) == 0 {

@@ -14,7 +14,7 @@ use ecad_needs::{Corrections, Judgement, Need, find, merge};
 pub(crate) use asks::key;
 pub use asks::{Sort, ask};
 pub(crate) use limits::possible;
-pub use words::{figure, heading, short, source, wanted, whole};
+pub use words::{figure, heading, short, source, wanted, whole, without_limit};
 
 /// A need, and whether it is said to be wrong.
 #[derive(Clone, Debug, PartialEq)]

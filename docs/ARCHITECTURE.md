@@ -126,10 +126,11 @@ The copper of areas follows from the rest of the board, so it is not part of wha
 
 ### How parts are placed
 
-`ecad_place::place` takes the `Rules` of a board, which parts may move, and wishes such as a capacitor near its pin. The action `place_parts` runs it for the window and the assistant.
+`ecad_place::place` takes the `Rules` of a board, which parts may move, and wishes such as a capacitor near its pin. The action `place_parts` runs it for the window and the assistant. [PLACEMENT.md](PLACEMENT.md) has the methods, their papers and what a layout costs.
 
 - **Overlaps, forbidden areas and the edge** are asked of `rules` as the check does, on the board as it would be. While it searches it uses a few boxes for each part, which cover a little more than the part.
 - **Many tries on all cores**, each with other settings. A try starts from `global/`, where all parts move at once, or from anywhere. Then `anneal/` moves one or two parts at a time on the exact measures, and `settle.rs` takes the last overlaps out. The better quarter goes on.
+- **`scene/` is the board as the search sees it**: what each part takes (`taken`, `printed`), the free room shared out between the parts (`spare`) and nets of a high voltage (`strict`).
 - **One score** compares layouts: millimetres of wire, with a price for crossings, wishes that are missed, crowding and disorder. `measure` gives the same figures for any board.
 - **The same request gives the same layouts** on any number of threads. Only a time limit or stopping it changes that.
 

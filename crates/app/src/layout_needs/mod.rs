@@ -19,8 +19,8 @@ mod tests;
 use std::sync::Arc;
 
 use ecad_actions::needs::{all_of, figure, heading, is_missed, source, wanted};
-use ecad_model::{Board, Schematic};
-use ecad_needs::{Judgement, Key, Need, Origin, judge, part_with};
+use ecad_model::{Board, Nm, Schematic};
+use ecad_needs::{Judgement, Key, Measured, Need, Origin, judge, part_with};
 use gpui::{Context, Task};
 
 use crate::{background::in_background, checks::standing::capital, settings::Unit, workspace::Workspace};
@@ -127,8 +127,8 @@ fn said_by(origin: &Origin) -> String {
     }
 }
 
-/// Those that aren't met first, then those nobody gave a figure for, those that are met, and at the end those that
-/// aren't needed.
+/// Those that aren't met first, then those nobody gave a figure for with the furthest off first, those that are met, and
+/// at the end those that aren't needed.
 fn listed(board: &Board, schematic: &Schematic) -> Vec<Listed> {
     let all = all_of(board, schematic);
     let needs: Vec<Need> = all.iter().map(|one| one.need.clone()).collect();
@@ -153,6 +153,10 @@ fn listed(board: &Board, schematic: &Schematic) -> Vec<Listed> {
             [Some(false), None, Some(true)]
                 .iter()
                 .position(|met| *met == one.judged.met),
+            match (one.judged.met, one.judged.measured) {
+                (None, Measured::Gap(gap)) => -(gap as Nm),
+                _ => 0,
+            },
         )
     });
     listed

@@ -14,7 +14,8 @@ use super::{
 };
 use crate::circuit::{At, Sort};
 use crate::rules_used::{
-    BOOST_OUTPUT, BULK, CONVERTER_INPUT, CONVERTER_PARTS, CORE_SUPPLY, DECOUPLING, REGULATOR, RESET, SUPPLY_ENTRY,
+    BOOST_OUTPUT, BULK, CONVERTER_INPUT, CONVERTER_PARTS, CONVERTER_RESERVOIR, CORE_SUPPLY, DECOUPLING, REGULATOR,
+    RESET, SUPPLY_ENTRY,
 };
 use crate::{Kind, Rule, Sure};
 
@@ -224,7 +225,6 @@ impl Finder<'_> {
             return;
         }
         let is_core = self.circuit.pin(seat.at).says(CORE_PINS);
-        // The figures are for the pins of chips. What is on the other side of a connector is not known here.
         let is_chip = self.circuit.sort(seat.at.0) == Sort::Chip;
         let (kind, limit, weight, why, rule) = match (is_bulk, is_core) {
             (true, _) => (
@@ -234,6 +234,8 @@ impl Finder<'_> {
                 format!("is the bulk capacitor at {pin}"),
                 &BULK,
             ),
+            // A small one has to be at the chip as well, but nobody knows here how far behind the connector that is.
+            _ if !is_chip => (Kind::Decoupling, 50_800_000, 0.4, format!("decouples {pin}"), &BULK),
             (_, true) => (
                 Kind::Decoupling,
                 6_000_000,
@@ -249,27 +251,33 @@ impl Finder<'_> {
                 &DECOUPLING,
             ),
         };
-        let is_entry = is_bulk && self.use_of(seat.at.0) == Use::Power;
+        // What a connector feeds is further away than its own pins, so a capacitor too far from them is too far from
+        // that too. Where the supply comes in it is the other way round, and no source has a figure.
+        let is_entry = !is_chip && self.use_of(seat.at.0) == Use::Power;
         self.near(Near {
             kind,
             part,
             to: seat.at,
-            limit: is_chip.then_some(limit),
-            weight: if is_chip { weight } else { 0.4 },
+            limit: (!is_entry).then_some(limit),
+            weight,
             why,
             sure,
-            rule: is_chip.then_some(rule).or(is_entry.then_some(&SUPPLY_ENTRY)),
+            rule: match is_entry {
+                true => is_bulk.then_some(&SUPPLY_ENTRY),
+                false => Some(rule),
+            },
         });
     }
 
     fn of_stage(&self, part: usize, to: At, (stage, kind): (usize, Kind), sure: Sure) -> Near {
         let stage = &self.stages[stage];
-        let rule: Option<&'static Rule> = match (stage.kind, kind) {
-            (StageKind::Boost, Kind::Output) => Some(&BOOST_OUTPUT),
-            (StageKind::Linear, _) => Some(&REGULATOR),
-            (StageKind::Reference | StageKind::Switch, _) => None,
-            (_, Kind::Input) => Some(&CONVERTER_INPUT),
-            _ => Some(&CONVERTER_PARTS),
+        let (rule, limit): (Option<&'static Rule>, Option<Nm>) = match (stage.kind, kind) {
+            (StageKind::Boost, Kind::Output) => (Some(&BOOST_OUTPUT), None),
+            (StageKind::Linear, _) => (Some(&REGULATOR), Some(10_000_000)),
+            (StageKind::Reference | StageKind::Switch, _) => (None, None),
+            (StageKind::Buck | StageKind::BuckBoost, Kind::Input) => (Some(&CONVERTER_RESERVOIR), Some(20_000_000)),
+            (_, Kind::Input) => (Some(&CONVERTER_INPUT), None),
+            _ => (Some(&CONVERTER_PARTS), None),
         };
         // The capacitor in the hot loop goes first: at the input of a buck, at the output of a boost converter.
         let is_hot = match stage.kind {
@@ -284,7 +292,7 @@ impl Finder<'_> {
             kind,
             part,
             to,
-            limit: None,
+            limit,
             weight: if is_hot { 1.0 } else { 0.7 },
             why: format!("is at the {side} of the {what} {chip}"),
             sure,

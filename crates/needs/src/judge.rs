@@ -1,9 +1,14 @@
 //! How well a placed board meets what its circuit needs.
 
-use ecad_connect::{edge_gap, pad_gap};
+use ecad_connect::{antenna_gap, edge_gap, pad_gap};
 use ecad_model::{Board, Footprint, Pad, Point};
 
-use crate::{Ask, Need, PinName, Spot, part_with};
+use crate::{Ask, Kind, Need, PinName, Spot, part_with};
+
+/// An antenna this close to the edge is at it. The line of the silkscreen round the module stays on the board: it is
+/// drawn 0.11 mm beside the body and 0.12 mm wide (KiCad Library Convention F5.1), and parts are placed to a tenth of a
+/// millimetre.
+const AT_EDGE: f64 = 300_000.0;
 
 /// What a board makes of one need.
 #[derive(Clone, Debug, PartialEq)]
@@ -16,8 +21,8 @@ pub struct Judgement {
 /// Lengths are in nanometres and areas in square millimetres.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub enum Measured {
-    /// From pad to pad for [`Ask::Near`] and [`Ask::Apart`], from the part to the outline for [`Ask::Edge`], and from
-    /// the first part to the furthest one for [`Ask::Together`].
+    /// From pad to pad for [`Ask::Near`] and [`Ask::Apart`], from the part or its antenna to the outline for
+    /// [`Ask::Edge`], and from the first part to the furthest one for [`Ask::Together`].
     Gap(f64),
     /// The area that the middles of the pads enclose, and the way round through them.
     Loop {
@@ -39,14 +44,17 @@ pub enum Measured {
 
 /// Measures each need on a board, in their order.
 pub fn judge(board: &Board, needs: &[Need]) -> Vec<Judgement> {
-    needs.iter().map(|need| one(board, &need.ask)).collect()
+    needs.iter().map(|need| one(board, need)).collect()
 }
 
-fn one(board: &Board, ask: &Ask) -> Judgement {
-    let measured = measure(board, ask).unwrap_or(Measured::Missing);
-    let met = match (measured, ask) {
+fn one(board: &Board, need: &Need) -> Judgement {
+    let is_antenna = need.kind == Kind::Antenna;
+    let measured = measure(board, &need.ask, is_antenna).unwrap_or(Measured::Missing);
+    let met = match (measured, &need.ask) {
         (Measured::Missing, _) => Some(false),
         (Measured::Gap(gap), Ask::Near { limit, .. }) => limit.map(|limit| gap <= limit as f64),
+        // The guidelines have an antenna at the edge or over it. A plug may well need its connector further in.
+        (Measured::Gap(gap), Ask::Edge { .. }) if is_antenna => Some(gap <= AT_EDGE),
         (Measured::Gap(gap), Ask::Apart { least, .. }) => Some(gap >= *least as f64),
         (Measured::Order { in_order, .. }, _) => Some(in_order),
         (Measured::Sides { same }, _) => Some(same),
@@ -55,7 +63,7 @@ fn one(board: &Board, ask: &Ask) -> Judgement {
     Judgement { measured, met }
 }
 
-fn measure(board: &Board, ask: &Ask) -> Option<Measured> {
+fn measure(board: &Board, ask: &Ask, is_antenna: bool) -> Option<Measured> {
     let part = |id: &str| board.footprints.get(part_with(board, id)?).map(|f| &**f);
     Some(match ask {
         Ask::Near { what, to, .. } => Measured::Gap(near(part(what.part())?, what, part(&to.part)?, to)?),
@@ -67,6 +75,7 @@ fn measure(board: &Board, ask: &Ask) -> Option<Measured> {
             let gaps: Option<Vec<f64>> = others.iter().map(|other| parts_gap(main, part(other)?)).collect();
             Measured::Gap(gaps?.into_iter().fold(0.0, f64::max))
         }
+        Ask::Edge { part: id } if is_antenna => Measured::Gap(antenna_gap(board, part(id)?)?),
         Ask::Edge { part: id } => Measured::Gap(edge_gap(board, part(id)?)?),
         Ask::Apart { part: id, from, .. } => {
             let one = part(id)?;
