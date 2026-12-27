@@ -20,10 +20,9 @@ const FOUND: usize = 4;
 pub(super) fn tool() -> Tool {
     Tool {
         name: NAME,
-        about: "Reads a datasheet or application note. Give everything you want of it in one call: `find` gives the page \
-                that fits each of the words best and names others, `pages` gives their text, `picture` shows one, for \
-                layout examples, land patterns, circuits and graphs. With neither it lists the chapters. If the user has \
-                to allow or give the document, this waits for them.",
+        about: "Reads a datasheet or application note. Ask for everything in one call: `find` gives the page that fits \
+                each of the words best, `pages` gives their text, `picture` shows one, for layout examples, land \
+                patterns, circuits and graphs. With neither it lists the chapters.",
         takes: json!({
             "of": {
                 "type": "string",
@@ -37,7 +36,7 @@ pub(super) fn tool() -> Tool {
             "picture": { "type": "integer", "description": "A page to look at." },
             "part": {
                 "type": "array", "items": { "type": "number" },
-                "description": "Enlarges this part of the picture: left, top, right, bottom, 0 to 1.",
+                "description": "Only this part of it, larger: left, top, right, bottom, 0 to 1.",
             },
         }),
         needs: &["of"],

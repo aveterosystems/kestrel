@@ -8,11 +8,10 @@ use crate::{Action, Done, Kind, Run, given::Given, names::of_nets, words::counte
 
 pub(crate) const KIND: Kind = Kind {
     name: "unroute",
-    about: "Removes the tracks and vias of nets, to route them again another way or to make room. Locked ones stay, \
-            and so do copper areas.",
+    about: "Removes the tracks and vias of nets, but for locked ones, to route them again or to make room.",
     takes: || {
         json!({
-            "nets": { "type": "array", "items": { "type": "string" }, "description": "Net names. \"*\" for every net." },
+            "nets": { "type": "array", "items": { "type": "string" }, "description": "\"*\" for every net." },
         })
     },
     needs: &["nets"],

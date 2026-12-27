@@ -12,10 +12,9 @@ pub(crate) const KIND: Kind = Kind {
             routed.",
     takes: || {
         json!({
-            "nets": { "type": "array", "items": { "type": "string" }, "description": "Net names." },
+            "nets": { "type": "array", "items": { "type": "string" } },
             "radius_mm": { "type": "number",
-                "description": "Radius for the corners and for the arcs that are there, 0 for sharp corners. Usual: by \
-                                the room, and arcs stay." },
+                "description": "For corners and arcs, 0 for sharp ones. Usual: by the room, and arcs stay." },
         })
     },
     needs: &["nets"],

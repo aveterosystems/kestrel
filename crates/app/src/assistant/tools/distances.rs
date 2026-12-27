@@ -17,7 +17,7 @@ pub(super) fn tool() -> Tool {
                 "type": "array", "items": { "type": "string" },
                 "description": "Parts or pins, such as C8 or C8.1.",
             },
-            "to": { "type": "string", "description": "A part or a pin, such as U2 or U2.32." },
+            "to": { "type": "string" },
         }),
         needs: &["from", "to"],
         changes: false,
