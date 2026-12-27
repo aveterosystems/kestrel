@@ -102,8 +102,8 @@ Kestrel was checked against its code on 2026-12-26. "Yes" and "Partly" count onl
 | Delay (time) rules | Yes, with pin-package delay | Yes, tuning profiles (v10) | Partly. Tuning and checks follow a delay rule from KiCad's custom rules | Setting one in the window; pin-package delay |
 | Signal paths through series parts | xSignals | Net groups for totals; more unconfirmed | Partly. Shows the nets, the parts between and the length of all | Rules and tuning for the whole path |
 | Fanout | Automatic, by rule | Unconfirmed | Yes. One part at a time: dog bone or in pad, and escape on inner layers | By rule, for several parts at once |
-| Finish or route selected | ActiveRoute | Finish track (F), finish selected | Partly. Finishes the track in hand, Ctrl+Enter | Routing the selected nets; shown, not built |
-| Full autorouter | Situs, or ActiveRoute for chosen nets | External, through DSN and SES | No | Autorouter, or DSN and SES files for another one |
+| Finish or route selected | ActiveRoute | Finish track (F), finish selected | Yes. Finishes the track in hand, Ctrl+Enter; routes the nets of the selected tracks, vias and parts, on the layers you tick | – |
+| Full autorouter | Situs, or ActiveRoute for chosen nets | External, through DSN and SES | Yes. All open nets as one step to undo | Pairs routed as pairs; blind and buried vias |
 | Tidy existing tracks | Gloss selected | Cleanup; optimise selected v11 | Partly. Removes spare tracks and vias and joins straight ones, with a preview | Smoothing and shortening what is laid (gloss) |
 | Follow an outline | Follow mode | Unconfirmed | No | All of it |
 | Neck down between pads | Automatic, in open beta | By custom rule; automatic unconfirmed | Partly. At pads, with width and length set per net | Between pads along the way |
