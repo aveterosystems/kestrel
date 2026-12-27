@@ -161,16 +161,24 @@ impl Workspace {
             rows.push(div().mt(px(4.)).flex().child(tick).into_any_element());
         }
         let has_any = repeating.offers.iter().any(|offer| offer.on);
-        let ways = [
-            main_button("repeathere", "Lay out in place", &theme).debug_selector(|| "repeathere".into()),
-            button("repeatplace", "Place one by one", &theme).debug_selector(|| "repeatplace".into()),
+        // Parts for a block have mostly just come to the board, and lie beside it.
+        let mut ways = [
+            ("repeathere", "Lay out in place", true),
+            ("repeatplace", "Place one by one", false),
         ];
-        rows.extend(ways.into_iter().enumerate().map(|(n, way)| {
-            let way = way.w_full().mt(px(if n == 0 { 12. } else { 6. }));
+        if !repeating.block.is_on(&self.design.board) {
+            ways.reverse();
+        }
+        rows.extend(ways.into_iter().enumerate().map(|(n, (id, name, in_place))| {
+            let way = match n {
+                0 => main_button(id, name, &theme).mt(px(12.)),
+                _ => button(id, name, &theme).mt(px(6.)),
+            };
+            let way = way.debug_selector(|| id.into()).w_full();
             let way = way.when(!has_any, |way| way.opacity(0.5)).when(has_any, |way| {
                 way.on_click(cx.listener(move |this, _, window, cx| {
                     this.close_overlay(window, cx);
-                    this.repeat_layout(n == 0, cx);
+                    this.repeat_layout(in_place, cx);
                 }))
             });
             way.into_any_element()
