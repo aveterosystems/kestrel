@@ -59,6 +59,9 @@ Courtyards keep parts apart, but by less than a clearance of several millimetres
 - Areas that relax a rule, and rules for one layer, only count in the check afterwards.
 - Copper that is already on the board stays, and parts keep off it.
 - It estimates tracks and doesn't lay them. A chip with many pins can end up right next to the connector its bus goes to, with too little room for the bus. Place such a chip yourself, then place the rest with **Off the board**.
+- Circuits that are on the board several times, such as two pump channels, aren't laid out alike. Copying the layout of one to the other as a block was tried on a board of 34 parts with two channels of five. The shape of one channel gave 13 crossings instead of 9 and tracks 7% longer. That of the other gave 7 crossings, also 7% longer, but one terminal block ended up 11 mm from the edge. Moving the parts of all channels together while it searches, as chip placers keep pairs symmetric (Lin, Chang and Lin, *Analog Placement Based on Symmetry-Island Formulation*, IEEE TCAD 28(6), 2009), hasn't been tried. Until then, line up the channels by hand.
+- Small parts next to each other are only drawn into line, for half a millimetre of track each. A short net or a need wins, so a group of resistors can still be uneven.
+- Buttons and pin headers that stand upright aren't taken to the edge, and buttons aren't lined up. Mark them under **Checks → Layout needs → Add** if they belong there.
 - Placing never changes the outline or adds layers. If the parts don't fit, it says how much room they need.
 
 ## The measure
