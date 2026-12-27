@@ -79,6 +79,8 @@ pub(super) fn instructions() -> String {
          - Before place_parts, hold that list against the layout guidelines of each datasheet, and give what is missing or \
          otherwise there to set_layout_needs, with the page. The datasheet is right. Do the same with what the user asks. \
          The source is user only for what they said, and assistant for what you think right yourself. \
+         Where the document asks for something without a figure, near needs no mm, and the why of apart says that its \
+         figure is the assistant's. \
          Then place_parts for the rest goes by all of it, and says what it couldn't meet: mend that with move_parts.\n\
          - Where a part of fine pitch has pads closer than the clearance of the default class, set that to what the maker \
          builds, with set_net_class, and say so.\n\
