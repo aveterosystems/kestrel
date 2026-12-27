@@ -34,6 +34,7 @@ ecad-nets = { path = "../nets" }
 ecad-parts = { path = "../parts" }
 ecad-panel = { path = "../panel" }
 ecad-pdf = { path = "../pdf" }
+ecad-picture = { path = "../picture" }
 ecad-render = { path = "../render" }
 ecad-route = { path = "../route" }
 ecad-rules = { path = "../rules" }

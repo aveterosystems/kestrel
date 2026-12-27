@@ -9,6 +9,7 @@ publish.workspace = true
 bytemuck = { version = "1.25", features = ["derive"] }
 ecad-model = { path = "../model" }
 ecad-nets = { path = "../nets" }
+ecad-picture = { path = "../picture" }
 ecad-step = { path = "../step" }
 ecad-text = { path = "../text" }
 glam = { version = "0.33", features = ["bytemuck"] }

@@ -23,6 +23,7 @@ use crate::{
     About,
     ink::{draw, fill},
     letters::{self, Fonts},
+    pictures,
     shapes::{Place, rectangle, solid},
 };
 
@@ -122,6 +123,7 @@ pub(crate) fn draw_marks(surface: &mut Surface, marks: &[Printed], theme: Option
                     draw(surface, &shape, colour);
                 }
             }
+            Printed::Picture(picture) => pictures::draw(surface, picture, theme.is_none()),
             Printed::Text(text) => {
                 // Hidden letters lie over strokes, so they need a colour even where the strokes have none.
                 let colour = paint(text.colour).unwrap_or([0.0, 0.0, 0.0, 1.0]);

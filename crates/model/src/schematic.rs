@@ -3,7 +3,7 @@
 use std::collections::{HashMap, HashSet};
 use std::sync::Arc;
 
-use crate::{CheckSettings, Fill, LineStyle, Nm, Placement, Point, ShapeKind, Source, TextStyle, Title};
+use crate::{CheckSettings, Fill, LineStyle, Nm, Picture, Placement, Point, ShapeKind, Source, TextStyle, Title};
 
 /// Cloning shares the lists, as with [`crate::Board`].
 #[derive(Clone, Debug, Default)]
@@ -54,6 +54,7 @@ pub struct Sheet {
     /// Shapes that are the outline of an area with rules of its own, as places in `shapes`.
     pub rule_areas: Arc<Vec<u32>>,
     pub texts: Arc<Vec<SchText>>,
+    pub pictures: Arc<Vec<Picture>>,
     pub bus_aliases: Arc<Vec<BusAlias>>,
     /// What is locked, by `src`. Files of KiCad 10 cannot hold this, so it lasts as long as the app is open.
     pub locked: Arc<HashSet<u32>>,

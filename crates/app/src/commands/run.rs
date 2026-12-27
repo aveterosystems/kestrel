@@ -279,6 +279,7 @@ impl Workspace {
             "export" | "outputs" => self.open_export(window, cx),
             "print" => self.print(cx),
             "pastemany" => self.ask_for_array(window, cx),
+            "picture" => self.ask_for_picture(window, cx),
             "dxf" => self.ask_for_dxf(window, cx),
             "compare" => self.ask_what_to_compare(window, cx),
             "version" => self.ask_for_version(None, window, cx),

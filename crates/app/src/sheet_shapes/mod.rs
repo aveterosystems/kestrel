@@ -1,4 +1,4 @@
-//! Lines, shapes and texts on a sheet: putting them there, how they look, and their corners.
+//! Lines, shapes, texts and pictures on a sheet: putting them there, how they look, and their corners.
 //!
 //! The clicks and keys that draw lines and shapes are those of the tools that draw on the board, in `outlines`, and
 //! those of texts are in `sheet_tools`.
@@ -6,14 +6,16 @@
 //! - `looks`: the width, style, colour and fill of a shape, of those that are selected or of the next one
 //! - `section`: choosing them in the properties
 //! - `texts`: putting texts and text boxes on a sheet, and changing what they say in their place
+//! - `pictures`: putting pictures on a sheet, and how large they are
 //! - `letters`: the size, weight and alignment of texts and labels, in the properties
-//! - `lengths`: the boxes there for the width of lines and the height of letters
-//! - `grips`: dragging the corners of the drawing or text box that is selected, and taking one away
+//! - `lengths`: the boxes there for the width of lines, the height of letters and the size of pictures
+//! - `grips`: dragging the corners of the drawing, text box or picture that is selected, and taking one away
 
 mod grips;
 mod lengths;
 mod letters;
 mod looks;
+mod pictures;
 mod section;
 mod texts;
 
@@ -24,6 +26,7 @@ use gpui::{Context, Window};
 use lengths::Length;
 use looks::Looks;
 pub(crate) use looks::{Look, opaque};
+pub(crate) use pictures::is_picture;
 use texts::NextTexts;
 pub(crate) use texts::TEXT_BOX;
 

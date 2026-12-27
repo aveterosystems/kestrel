@@ -4,6 +4,7 @@ use std::{collections::HashMap, sync::Arc};
 
 use ecad_model::*;
 use ecad_nets::{Item, Net, Nets, Page};
+use ecad_picture::Pixels;
 
 use super::{
     draw,
@@ -39,6 +40,8 @@ pub struct SheetScene {
     pub(super) hits: Vec<(Item, Solid)>,
     /// What on it has the colour of its net.
     pub(super) colours: HashMap<Item, u32>,
+    /// The pictures on it, from the bottom up.
+    pub(crate) pictures: Vec<(Rect, Arc<Pixels>)>,
     /// The scene that was drawn as a whole, when this is a patch of it.
     pub(super) whole: Option<Arc<SheetScene>>,
 }
@@ -91,6 +94,7 @@ impl SheetScene {
             over: Drawing::default(),
             hits,
             colours,
+            pictures: pictures(&drawn, instance),
             whole: None,
             drawn,
         })
@@ -145,6 +149,7 @@ impl SheetScene {
             hidden: Hidden::default(),
             over: Drawing::default(),
             hits: self.hits.clone(),
+            pictures: self.pictures.clone(),
             whole: None,
             drawn,
             ..*self
@@ -194,4 +199,12 @@ impl SheetScene {
         let to = self.hits.partition_point(|h| h.0 <= Item::Pin(i, u32::MAX));
         own.union(around(&self.hits[from..to]))
     }
+}
+
+/// Where the pictures on a use of a sheet are. Damaged ones are not among them.
+pub(super) fn pictures(schematic: &Schematic, instance: usize) -> Vec<(Rect, Arc<Pixels>)> {
+    let sheet = Page::new(schematic, instance).map(|page| page.sheet().pictures.clone());
+    let all = sheet.iter().flat_map(|all| all.iter());
+    all.filter_map(|p| Some((p.area(), ecad_picture::pixels(&p.file)?)))
+        .collect()
 }

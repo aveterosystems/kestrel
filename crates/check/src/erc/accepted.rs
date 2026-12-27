@@ -122,6 +122,7 @@ fn whose(schematic: &Schematic, (instance, item): Spot) -> Option<Whose> {
             own.map_or((child.src, Some(n)), |own| (None, Some(own)))
         }
         Item::Text(i) => (None, sheet.texts.get(i as usize)?.src),
+        Item::Picture(i) => (None, sheet.pictures.get(i as usize)?.src),
         Item::Shape(i) => (None, sheet.shapes.get(i as usize)?.src),
         Item::Pin(i, n) => {
             let symbol = sheet.symbols.get(i as usize)?;

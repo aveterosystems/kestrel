@@ -5,7 +5,7 @@
 //! words that the version of the file has.
 //!
 //! In reading order: `mod` says which files need writing, `sheet` goes over one of them, and `thing` sorts what
-//! is on a sheet by its place in the file. `marks`, `labels`, `drawings`, `symbols` and `children` write items
+//! is on a sheet by its place in the file. `marks`, `labels`, `drawings`, `pictures`, `symbols` and `children` write items
 //! of their kind. `fields` holds what symbols, labels and child sheets share, `looks` how texts and lines are
 //! drawn, and `words` what depends on the version. `uses` keeps what a sheet says about every place it is used
 //! in, `tables` the lists that older top sheets have instead, `library` the drawings of the
@@ -23,6 +23,7 @@ mod library;
 mod looks;
 mod marks;
 mod old_power;
+mod pictures;
 mod sheet;
 mod symbol_file;
 mod symbol_parts;

@@ -12,6 +12,7 @@ use crate::command::{LETTER_HEIGHTS, NO_SUCH_HEIGHT};
 use crate::schematic::draft::Draft;
 use crate::schematic::drawn::{reshape, set_box};
 use crate::schematic::item::{Picked, SheetItem};
+use crate::schematic::pictures::check_scale;
 use crate::schematic::uses::follow_first_use;
 use crate::schematic::work::Work;
 
@@ -60,6 +61,8 @@ pub enum Setting {
     Shape(Vec<ShapeKind>),
     /// Of dots. Zero is the usual size.
     Diameter(Nm),
+    /// Of pictures, whose middle stays where it is.
+    Scale(f64),
     /// Of child sheets, whose pins stay on their edges, and text boxes.
     Size(Nm, Nm),
     /// How symbols differ in one design variant, on one use of their sheet or on all. Settings that change nothing
@@ -338,6 +341,12 @@ fn set_drawings(work: &mut Work, picked: &Picked, to: &Setting) -> Result<(), Er
                     max: at + Point::new(*wide, *high),
                 },
             )?;
+        }
+    }
+    if let Setting::Scale(scale) = to {
+        for picture in work.pictures.iter_mut().filter(|p| picked.has(p.src)) {
+            check_scale(picture, *scale)?;
+            picture.scale = *scale;
         }
     }
     if let Setting::Diameter(diameter) = to {

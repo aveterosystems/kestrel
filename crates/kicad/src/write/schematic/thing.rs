@@ -15,6 +15,7 @@ pub(super) enum Thing<'a> {
     Label(&'a Label),
     Child(&'a ChildSheet),
     Drawing(Drawing<'a>),
+    Picture(&'a Picture),
 }
 
 /// What the model has of one drawn item: a table is many lines and texts, and a text box a box and a text.
@@ -98,6 +99,7 @@ impl<'a> Things<'a> {
                 drawing.is_area |= sheet.rule_areas.contains(&(n as u32));
             }
         }
+        sheet.pictures.iter().for_each(|p| all.add(p.src, Thing::Picture(p)));
         for text in sheet.texts.iter() {
             if let Some(drawing) = all.drawing(text.src) {
                 drawing.texts.push(text);

@@ -157,6 +157,7 @@ impl SheetWriter<'_> {
             (Thing::Label(old), Thing::Label(new)) => words.change_label(f, node, old, new),
             (Thing::Child(old), Thing::Child(new)) => self.change_child(f, node, (old, new), is_copy),
             (Thing::Drawing(old), Thing::Drawing(new)) => words.change_drawing(f, node, old, new),
+            (Thing::Picture(old), Thing::Picture(new)) => words.change_picture(f, node, old, new),
             _ => Err(UNSAVED),
         }
     }
@@ -177,6 +178,7 @@ impl SheetWriter<'_> {
             Thing::Label(l) => words.label(l, &name()),
             Thing::Child(c) => self.child(c, &mut name),
             Thing::Drawing(d) => words.drawing(d, &name())?,
+            Thing::Picture(p) => words.picture(p, &name()),
         })
     }
 }

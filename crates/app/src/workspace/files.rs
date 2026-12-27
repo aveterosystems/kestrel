@@ -16,6 +16,7 @@ use crate::{
     net_rules::NetRulesPanel,
     outlines::Outlines,
     settings::home::home,
+    sheet_shapes::is_picture,
     sheet_tools::SheetTools,
     simulate::Simulation,
     start::Start,
@@ -46,13 +47,15 @@ impl Workspace {
     }
 
     /// Opens a design, and asks first if there are changes that would be lost. What comes in a zip is a part from a
-    /// part site, and a PDF is a datasheet.
+    /// part site, a PDF is a datasheet, and a picture goes on the sheet.
     pub(crate) fn open_file(&mut self, path: PathBuf, window: &mut Window, cx: &mut Context<Self>) {
         let is = |kind| path.extension().is_some_and(|end| end.eq_ignore_ascii_case(kind));
         if is("zip") {
             self.import_zip(path, window, cx);
         } else if is("pdf") {
             self.take_document(path, cx);
+        } else if is_picture(&path) {
+            self.place_picture_of(path, window, cx);
         } else {
             self.leave(Then::Open(path), window, cx);
         }

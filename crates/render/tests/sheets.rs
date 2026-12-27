@@ -275,3 +275,33 @@ fn an_empty_or_broken_sheet_is_no_trouble() {
         });
     }
 }
+
+/// Pictures lie under the wires, the right way up. They are looked at from near and from far.
+#[test]
+fn a_picture_under_a_wire() {
+    let text = include_str!("../../kicad/tests/files/picture.kicad_sch");
+    with_gpu(|gpu| {
+        let sheet = gpu.upload_sheet(scene(text));
+        for zoom in [1, 8] {
+            let size = [480 / zoom, 240 / zoom];
+            // 60 mm by 30 mm about the middle of the picture, which is 40 mm by 20 mm.
+            let around = Rect {
+                min: Point::new(20_800_000, 10_400_000),
+                max: Point::new(80_800_000, 40_400_000),
+            };
+            let mut view = SheetView::new(Camera::fit(around, size, 0.0, false));
+            view.theme = Arc::new(SheetTheme::light());
+            let drawn = gpu.draw_sheet(&sheet, &view, size);
+            let colour = |x: u32, y: u32| {
+                let n = ((y / zoom * size[0] + x / zoom) * 4) as usize;
+                [drawn.data[n], drawn.data[n + 1], drawn.data[n + 2]]
+            };
+            assert_eq!(colour(160, 80), [255, 0, 0], "top left at {zoom}");
+            assert_eq!(colour(320, 80), [0, 0, 255], "top right at {zoom}");
+            assert_eq!(colour(160, 160), [0, 0, 255], "bottom left at {zoom}");
+            assert_eq!(colour(40, 80), colour(440, 160), "the paper at {zoom}");
+            // The wire goes over the picture and past it.
+            assert_eq!(colour(320, 120), colour(40, 120), "the wire at {zoom}");
+        }
+    });
+}

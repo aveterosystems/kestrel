@@ -18,8 +18,8 @@ mod words;
 use ecad_model::*;
 use ecad_nets::{Item, Owner, Page};
 
-use super::painter::{Painter, Shade};
-use crate::geometry::Solid;
+use super::painter::{LINE, PEN, Painter, Shade};
+use crate::geometry::{self, Solid};
 pub use frame::frame;
 pub use labels::{label, sheet_pin};
 pub use pins::pin_ends;
@@ -42,6 +42,7 @@ pub fn sheet(p: &mut Painter, page: &Page) {
         .chain(each(&sheet.symbols, Item::Symbol))
         .chain(each(&sheet.labels, Item::Label))
         .chain(each(&sheet.texts, Item::Text))
+        .chain(each(&sheet.pictures, Item::Picture))
         .for_each(|item| one(p, page, item));
 }
 
@@ -62,10 +63,24 @@ pub fn one(p: &mut Painter, page: &Page, item: Item) {
         Item::Symbol(i) => symbol(p, page, i as usize),
         Item::Label(i) => label(p, page, i as usize),
         Item::Text(i) if sheet.texts[i as usize].visible => text(p, page, &sheet.texts[i as usize], i),
+        Item::Picture(i) => picture(p, &sheet.pictures[i as usize], i),
         // The others are parts of something.
         _ => {}
     }
     p.owner = None;
+}
+
+/// A picture from a file. A damaged one is a box with a cross, so that it can be found and deleted.
+fn picture(p: &mut Painter, picture: &Picture, i: u32) {
+    let area = picture.area();
+    if ecad_picture::pixels(&picture.file).is_some() {
+        p.picture(picture);
+    } else {
+        let [a, b, c, d] = geometry::corners(&area);
+        p.strokes(LINE, Shade::Error as u32, PEN, &[a, b, c, d, a, c]);
+        p.strokes(LINE, Shade::Error as u32, PEN, &[b, d]);
+    }
+    p.hit(Item::Picture(i), Solid::upright(&area));
 }
 
 /// A text of the sheet itself, in a box or without one.

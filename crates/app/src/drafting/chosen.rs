@@ -160,6 +160,7 @@ impl Workspace {
             Item::NoConnect(_) => "the no-connect mark",
             Item::BusEntry(_) => "the bus entry",
             Item::Shape(_) => "the drawing",
+            Item::Picture(_) => "the picture",
             Item::Text(_) | Item::Field(..) => "the text",
             Item::SheetPin(..) => "the sheet pin",
             Item::Label(n) => {
@@ -241,6 +242,7 @@ fn add_places(schematic: &Schematic, SheetItem { sheet, item }: SheetItem, add: 
             }
         }
         Item::Text(n) => add(sheet.texts.get(n as usize)?.at),
+        Item::Picture(n) => add(sheet.pictures.get(n as usize)?.at),
     }
     Some(())
 }

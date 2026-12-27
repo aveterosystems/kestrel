@@ -1,4 +1,4 @@
-//! One use of a sheet as plain lines, areas and texts from the bottom up, for a PDF or a printer. It is drawn by the
+//! One use of a sheet as plain lines, areas, texts and pictures from the bottom up, for a PDF or a printer. It is drawn by the
 //! same code as the screen, so the two cannot differ.
 
 use std::sync::Arc;
@@ -28,6 +28,7 @@ pub struct SheetPrint {
 pub enum Printed {
     Solid { solid: Solid, colour: u32 },
     Text(PrintedText),
+    Picture(Picture),
 }
 
 /// A text in IBM Plex Sans Condensed.

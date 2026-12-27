@@ -31,8 +31,8 @@ impl Workspace {
         };
         let sheet = self.design.schematic.instances[self.sheet].sheet as u32;
         let selected = self.things_of(&self.selection).contains(&SheetItem { sheet, item });
-        // A drawn shape can lie under everything else, so pressing on it means a box until it is selected.
-        if !selected && matches!(item, Item::Shape(_)) {
+        // A shape or a picture can lie under everything else, so pressing on it means a box until it is selected.
+        if !selected && matches!(item, Item::Shape(_) | Item::Picture(_)) {
             return false;
         }
         if !selected || matches!(item, Item::Wire(_)) && self.selected_wire().is_some() {

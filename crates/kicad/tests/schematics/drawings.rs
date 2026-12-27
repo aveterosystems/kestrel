@@ -81,6 +81,14 @@ impl Comparison {
         for s in sheet.shapes.iter() {
             self.compare_shape("shape", s, |p| p);
         }
+        for picture in sheet.pictures.iter() {
+            let Rect { min: a, max: b } = picture.area();
+            let around = ShapeKind::Rect { a, b, radius: 0 };
+            self.shapes_compared += 1;
+            if !self.plot.has(&around, |p| p) {
+                self.off.push(format!("picture {picture:?} {around:?}"));
+            }
+        }
         for t in sheet.texts.iter() {
             self.compare_text("text", &t.text, t, 0.7);
         }

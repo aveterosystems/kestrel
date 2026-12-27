@@ -20,4 +20,5 @@ pub enum Item {
     SheetPin(u32, u32),
     Shape(u32),
     Text(u32),
+    Picture(u32),
 }

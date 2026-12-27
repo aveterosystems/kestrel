@@ -26,7 +26,7 @@ impl Plotted {
                 let (_, rest) = tag.split_once(&format!(" {name}=\""))?;
                 Some(nm(rest.split_once('"')?.0))
             };
-            if tag.starts_with("rect") {
+            if tag.starts_with("rect") || tag.starts_with("image") {
                 let at = Point::new(get("x").unwrap(), get("y").unwrap());
                 let size = Point::new(get("width").unwrap(), get("height").unwrap());
                 found.points.extend([coarse(at), coarse(at + size)]);

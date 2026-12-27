@@ -7,6 +7,7 @@
 use std::collections::HashMap;
 
 use ecad_model::*;
+use ecad_picture::{Turn, turned};
 
 use super::item::Picked;
 use super::work::Work;
@@ -115,6 +116,22 @@ impl Motion {
         }
     }
 
+    /// A damaged picture is moved and stays as it is.
+    fn picture(self, picture: &mut Picture) {
+        picture.at = self.place(picture.at);
+        let turn = match self {
+            Self::Shift(_) => return,
+            Self::Turn(_) => Turn::Left,
+            Self::Flip(_) => Turn::Flip,
+            Self::Topple(_) => Turn::Topple,
+        };
+        if let Some(new) = turned(&picture.file, turn) {
+            // The new file may have other pixels for an inch, and the picture stays as large as it was.
+            picture.scale *= f64::from(new.dots_per_inch) / f64::from(picture.file.dots_per_inch);
+            picture.file = new;
+        }
+    }
+
     fn child(self, child: &mut ChildSheet) {
         let corner = child.at;
         let corners = [child.at, child.at + Point::new(child.size.0, child.size.1)].map(|p| self.place(p));
@@ -165,6 +182,9 @@ pub(super) fn carry(work: &mut Work, picked: &Picked, motion: Motion) {
     }
     for text in work.texts.iter_mut().filter(|t| picked.has(t.src)) {
         of_table(text.src).unwrap_or(motion).text(text);
+    }
+    for picture in work.pictures.iter_mut().filter(|p| picked.has(p.src)) {
+        motion.picture(picture);
     }
     for &(symbol, n) in &picked.fields {
         let symbol = work.symbols.iter_mut().find(|s| s.src == Some(symbol));

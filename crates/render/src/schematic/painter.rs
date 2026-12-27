@@ -61,6 +61,7 @@ pub fn own([r, g, b, a]: [u8; 4], fill: bool) -> u32 {
 pub enum Level {
     Frame,
     Fill,
+    Picture,
     /// The colours of nets, behind their wires.
     Band,
     Line,
@@ -210,6 +211,13 @@ impl Painter {
             colour,
             ..Default::default()
         });
+    }
+
+    /// A picture from a file. On screen the renderer draws these, so only a PDF is told.
+    pub fn picture(&mut self, picture: &Picture) {
+        if let Some(printed) = &mut self.printed {
+            printed.push((Level::Picture, Printed::Picture(picture.clone())));
+        }
     }
 
     /// Says where an item can be clicked.

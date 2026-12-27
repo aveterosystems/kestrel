@@ -88,6 +88,7 @@ fn sheet_item(design: &Design, (sheet, item): erc::Spot) -> Option<String> {
         Drawn::NoConnect(_) => return Some("No-connect mark".to_owned()),
         Drawn::Text(_) => return Some("Text".to_owned()),
         Drawn::Shape(_) => return Some("Drawing".to_owned()),
+        Drawn::Picture(_) => return Some("Picture".to_owned()),
         Drawn::Wire(_) => "Wire",
         Drawn::Junction(_) => "Junction",
         Drawn::BusEntry(_) => "Bus entry",
