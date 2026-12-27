@@ -20,6 +20,7 @@ mod drilling;
 mod foreign;
 mod group;
 mod hole;
+mod laying;
 mod lettering;
 mod nets;
 mod places;
@@ -51,6 +52,7 @@ pub use copy::{Array, Clipboard};
 pub use cover::CoverPart;
 pub use drilling::is_plated_hole;
 pub use hole::{HoleKind, MountingHole};
+pub use laying::Laying;
 pub use lettering::{TextSetting, is_read_from_below};
 pub(crate) use nets::has_same_classes;
 pub use nets::{NetEdit, class_fits};
@@ -183,61 +185,6 @@ pub enum Command {
         /// Whether teardrops are added, which is what the step is called, or removed.
         adding: bool,
     },
-}
-
-/// What was done to lay tracks and vias, which is what the step is called.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum Laying {
-    Route,
-    Pair,
-    Via,
-    DragTrack,
-    DragVia,
-    /// Vias of one net on a grid over an area.
-    Stitch,
-    /// Rows of vias either side of a track.
-    Shield,
-    /// What is spare of tracks and vias taken away, and what goes on in a line joined.
-    Tidy,
-    /// A short track and a via for each pad of a part, with the ways that carry them out from under it.
-    FanOut,
-    /// Tracks and vias for several nets at once.
-    Nets,
-}
-
-impl Laying {
-    const ALL: [Self; 10] = [
-        Self::Route,
-        Self::Pair,
-        Self::Via,
-        Self::DragTrack,
-        Self::DragVia,
-        Self::Stitch,
-        Self::Shield,
-        Self::Tidy,
-        Self::FanOut,
-        Self::Nets,
-    ];
-
-    const fn name(self) -> &'static str {
-        match self {
-            Self::Route => "Route track",
-            Self::Pair => "Route pair",
-            Self::Via => "Place via",
-            Self::DragTrack => "Drag track",
-            Self::DragVia => "Drag via",
-            Self::Stitch => "Stitch with vias",
-            Self::Shield => "Shield with vias",
-            Self::Tidy => "Tidy tracks",
-            Self::FanOut => "Fan out",
-            Self::Nets => "Route nets",
-        }
-    }
-
-    /// Whether a step of this name is one of them, or of teardrops, which are known by what was done as well.
-    pub(crate) fn is_name(name: &str) -> bool {
-        Self::ALL.iter().any(|what| what.name() == name) || [true, false].iter().any(|&a| teardrops::name(a) == name)
-    }
 }
 
 /// What items turn about.
