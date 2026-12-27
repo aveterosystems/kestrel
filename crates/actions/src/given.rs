@@ -1,0 +1,92 @@
+//! Reading what an action was given by name. What can't be used gets an answer that says what can.
+
+use std::ops::RangeInclusive;
+
+use ecad_model::{Board, DesignSettings, LayerId, NetId, Nm, mm};
+use serde_json::Value;
+
+use crate::{Kind, names, words::listed};
+
+/// What the assistant gave, and the board it means.
+pub(crate) struct Given<'a> {
+    pub board: &'a Board,
+    pub settings: &'a DesignSettings,
+    pub given: &'a Value,
+}
+
+impl Given<'_> {
+    /// Refuses what the action doesn't take, as leaving it out unsaid would do something else than was asked.
+    pub fn check(&self, kind: &Kind) -> Result<(), String> {
+        let takes = (kind.takes)();
+        let mut known: Vec<&String> = takes.as_object().into_iter().flat_map(|all| all.keys()).collect();
+        known.sort();
+        let given = self.given.as_object();
+        if let Some(name) = given
+            .into_iter()
+            .flat_map(|all| all.keys())
+            .find(|name| !known.contains(name))
+        {
+            let takes = match known.is_empty() {
+                true => "takes nothing".to_owned(),
+                false => format!("takes {}", listed(known, 20)),
+            };
+            return Err(format!("{} has no {name}. It {takes}.", kind.name));
+        }
+        match kind.needs.iter().find(|need| self.given[**need].is_null()) {
+            Some(need) => Err(format!("{} needs {need}.", kind.name)),
+            None => Ok(()),
+        }
+    }
+
+    /// A list of names, which may also have been given as one name.
+    pub fn names(&self, key: &str) -> Result<Vec<&str>, String> {
+        let text = |value| Value::as_str(value).ok_or_else(|| format!("{key} has to be a list of names."));
+        match &self.given[key] {
+            Value::Null => Ok(Vec::new()),
+            Value::Array(all) => all.iter().map(text).collect(),
+            one => Ok(vec![text(one)?]),
+        }
+    }
+
+    pub fn nets(&self, key: &str) -> Result<Vec<NetId>, String> {
+        let mut nets = Vec::new();
+        for name in self.names(key)? {
+            nets.extend(names::nets(self.board, name)?);
+        }
+        Ok(nets)
+    }
+
+    /// The one net of a name, if one was given.
+    pub fn net(&self, key: &str) -> Result<Option<NetId>, String> {
+        let name = self.names(key)?.first().copied();
+        name.map(|name| names::net(self.board, name)).transpose()
+    }
+
+    pub fn layers(&self, key: &str) -> Result<Vec<LayerId>, String> {
+        let names = self.names(key)?;
+        names.into_iter().map(|name| names::copper(self.board, name)).collect()
+    }
+
+    /// A length in millimetres.
+    pub fn length(&self, key: &str, usual: Nm, bounds: RangeInclusive<f64>) -> Result<Nm, String> {
+        match &self.given[key] {
+            Value::Null => Ok(usual),
+            value => match value.as_f64().filter(|figure| bounds.contains(figure)) {
+                Some(figure) => Ok(mm(figure)),
+                None => Err(format!(
+                    "{key} has to be a number from {} to {}, and is {value}.",
+                    bounds.start(),
+                    bounds.end()
+                )),
+            },
+        }
+    }
+
+    pub fn is_on(&self, key: &str, usual: bool) -> Result<bool, String> {
+        match &self.given[key] {
+            Value::Null => Ok(usual),
+            Value::Bool(is_on) => Ok(*is_on),
+            value => Err(format!("{key} has to be true or false, and is {value}.")),
+        }
+    }
+}

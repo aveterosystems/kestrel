@@ -44,7 +44,7 @@ panel ── crates/assist ── starts ──→ the user's Claude Code
 
 ## One list of actions
 
-The window and the assistant must be able to do the same things in the same way. So each piece of work that Kestrel can do is written once, in `crates/actions`:
+The window and the assistant must be able to do the same things in the same way. So each piece of work that Kestrel can do is written once, in `crates/actions`. Routing nets, fanning out, stitching, shielding, teardrops, tidying, moving parts, unrouting and drawing areas are there. The window runs the first six from it.
 
 | It has | For the window | For the assistant |
 |---|---|---|

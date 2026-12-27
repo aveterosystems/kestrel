@@ -1387,11 +1387,27 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "d0881ea181b1df73ff77ffaaf9c7544ecc11e82fba9b5f27b262a3c73a332555"
 
 [[package]]
+name = "ecad-actions"
+version = "0.1.0-alpha.1"
+dependencies = [
+ "ecad-connect",
+ "ecad-edit",
+ "ecad-fill",
+ "ecad-model",
+ "ecad-nets",
+ "ecad-route",
+ "ecad-rules",
+ "ecad-text",
+ "serde_json",
+]
+
+[[package]]
 name = "ecad-app"
 version = "0.1.0-alpha.1"
 dependencies = [
  "async-channel",
  "crc32fast",
+ "ecad-actions",
  "ecad-assist",
  "ecad-canvas",
  "ecad-check",
