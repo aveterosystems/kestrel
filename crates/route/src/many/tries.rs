@@ -37,7 +37,8 @@ const VIA_WORTH: Nm = 8_000_000;
 /// How many times more a step on a plane costs. A track there cuts the way back of every signal beside the plane, so it
 /// is the last resort.
 const ON_PLANE: f32 = 10.0;
-/// So many are tried at once with other prices, and more only while something is still open.
+/// So many are tried at once with other prices, and more only while that leaves less open. On 32 boards on which the
+/// first go got stuck none of the eleven others ever got further.
 const AT_ONCE: usize = 4;
 /// Once one has joined everything, those beside it may look at so many times as many places as it did.
 const MORE_WORK: u64 = 3;
@@ -52,8 +53,9 @@ const FINALISTS: usize = 3;
 const FIRST: u64 = 300;
 const OTHERS: u64 = 100;
 const SHORTER: u64 = 100;
-/// More than so many places none of them looks at, however large the board.
-const MOST_WORK: u64 = 500_000_000;
+/// More than so many places none of them looks at, however large the board. Of 88 goes that joined everything on real
+/// boards the longest took 180 million.
+const MOST_WORK: u64 = 250_000_000;
 /// Once so many places were looked at in all, no new go begins. That is some minutes on a large board, and small ones
 /// never come near it.
 const MOST_IN_ALL: u64 = 1_000_000_000;
@@ -98,9 +100,9 @@ impl Goes<'_> {
         self.some(0..1, self.at_most(FIRST)).pop()
     }
 
-    /// Those with other prices, up to `count` with the first, until one joins everything. What comes out is always the
-    /// same for the same board.
-    pub fn others(&self, count: usize) -> Vec<Outcome> {
+    /// Those with other prices, up to `count` with the first, until one joins everything or so many at once leave no
+    /// less open than the `least` before them. What comes out is always the same for the same board.
+    pub fn others(&self, count: usize, mut least: usize) -> Vec<Outcome> {
         let count = count.min(PRICES.len());
         let mut done = Vec::new();
         for first in (1..count).step_by(AT_ONCE) {
@@ -110,9 +112,11 @@ impl Goes<'_> {
                 break;
             }
             done.extend(self.some(first..count.min(first + AT_ONCE), most));
-            if done.iter().any(|one: &Outcome| one.open == 0) {
+            let now = done.iter().map(|one: &Outcome| one.open).min().unwrap_or(least);
+            if now == 0 || now >= least {
                 break;
             }
+            least = now;
         }
         done
     }

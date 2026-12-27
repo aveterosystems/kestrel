@@ -170,7 +170,8 @@ impl Pass<'_> {
             }
         }
         if done[0].open > 0 && !self.is_spent() {
-            done.extend(self.goes(&plan).others(self.tries));
+            let least = done[0].open;
+            done.extend(self.goes(&plan).others(self.tries, least));
         }
         let best = self.goes(&plan).best(done, &self.known)?;
         Some((plan, best))

@@ -11,7 +11,7 @@ The method is known: nets bargain for places until no two want the same one ([Pa
 3. **First round.** Every net takes its cheapest way, even through others. Length, vias, turns, narrow tracks and layers with large areas each have a price. A track over an inner layer marked for power costs ten times as much, so it's the last resort. A net with no way at all, even through others, may be narrower for longer and take a smaller via (see [Necks](#necks)). If that doesn't help either, the pad is shut in: it's left out, and the answer says what is round it.
 4. **Bargaining.** Where nets meet, the place gets dearer, and the nets there are laid again. The price of meeting rises by 60 % each round. It ends when nets no longer meet, or after 15 rounds that weren't clearly calmer.
 5. **Settling.** What still meets is taken out and joined again round everything else. If need be it goes through what is in the way, which is then laid again, and so on for up to 30 nets in a row. That only counts if fewer connections are open at the end.
-6. **More goes.** Where something is still open, the router goes on from what it has, with narrower tracks and smaller vias allowed for the nets that are open. Then up to eleven goes with other prices follow, four at a time, until one joins everything.
+6. **More goes.** Where something is still open, the router goes on from what it has, with narrower tracks and smaller vias allowed for the nets that are open. Then up to eleven goes with other prices follow, four at a time, for as long as they leave less open.
 7. **Shortening.** In the best three, each net is laid again beside all others as long as that makes it at least 1 % cheaper. Only nets near a change are tried again. A via counts as much as 8 mm of track here, and that's what keeps vias few.
 8. **Exact check.** The tracks are measured by the exact shapes and rules, not by the grid. A net with something too close is left out and tried again round the rest.
 9. **Necks.** Each narrow part gets as wide as it has room for.
@@ -74,7 +74,7 @@ Two things end a run that can't join everything: its work and its time. Work cou
 | The first go | 300 first rounds |
 | Each go with other prices | 100 first rounds, and three times the work of the first that joins everything |
 | Shortening | 100 first rounds |
-| Any of these | 500 million places, some minutes |
+| Any of these | 250 million places, a minute or more. The longest go that joined everything on the boards below took 180 million |
 | All of them | 1,000 million places, then only shortening is left. A board with hundreds of connections and no way for some can take over ten minutes |
 
 At a limit, the best so far counts. A pad that is shut in costs no more than the first round.
