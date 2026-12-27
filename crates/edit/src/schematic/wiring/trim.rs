@@ -21,18 +21,8 @@ pub(in crate::schematic) fn trim(work: &mut Work, from: Point, to: Point, made: 
         wire.kind == WireKind::Wire && is_on(wire.start, wire.end, to) && !is_whole
     });
     if let Some(n) = both.filter(|_| from != to) {
-        let (start, end) = (wiring.wire(n).start, wiring.wire(n).end);
-        let is_first = start.distance(from) < start.distance(to);
-        let (near, far) = if is_first { (from, to) } else { (to, from) };
-        if start == near {
-            wiring.set_ends(n, far, end);
-        } else {
-            wiring.set_ends(n, start, near);
-            if far != end {
-                let piece = wiring.add_piece(n, far, end);
-                made.extend(wiring.wire(piece).src);
-            }
-        }
+        let piece = wiring.take_stretch(n, from, to);
+        made.extend(piece.and_then(|piece| wiring.wire(piece).src));
     }
     wiring.finish();
 }

@@ -71,6 +71,12 @@ pub enum Command {
     Delete {
         items: Vec<SheetItem>,
     },
+    /// Takes the stretch between two places out of a wire or a bus.
+    BreakWire {
+        wire: SheetItem,
+        from: Point,
+        to: Point,
+    },
     Duplicate {
         items: Vec<SheetItem>,
         by: Point,
@@ -214,6 +220,7 @@ impl Command {
             Self::Align { items, to: edge, wires } => arrange::align(to, items, *edge, *wires)?,
             Self::Lock { items, locked } => arrange::lock(to, items, *locked)?,
             Self::Delete { items } => delete::delete(to, items)?,
+            Self::BreakWire { wire, from, to: end } => delete::break_wire(to, *wire, *from, *end)?,
             Self::Duplicate { items, by, references } => copy::duplicate(to, items, *by, *references)?,
             Self::Paste {
                 clipboard,
@@ -243,6 +250,7 @@ impl Command {
             Self::Turn { .. } => "Rotate",
             Self::Mirror { .. } => "Mirror",
             Self::Delete { .. } => "Delete",
+            Self::BreakWire { .. } => "Break wire",
             Self::Duplicate { .. } => "Duplicate",
             Self::Paste { .. } => "Paste",
             Self::Lock { locked: true, .. } => "Lock",

@@ -28,6 +28,7 @@ fn settings_come_back_as_they_were_saved() {
         look_for_releases: false,
         symbol_style: SymbolStyle::American,
         key_set: KeySet::Orcad,
+        wire_gap: None,
         ..Default::default()
     };
     s.layout.move_to(Panel::Browse, crate::layout::Side::Right, 0);

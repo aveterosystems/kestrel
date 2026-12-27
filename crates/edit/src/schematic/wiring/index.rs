@@ -111,6 +111,23 @@ impl<'w> Wiring<'w> {
         }
     }
 
+    /// Takes the stretch between two places on a wire out of it. Returns the new piece when both ends are left.
+    pub fn take_stretch(&mut self, n: usize, from: Point, to: Point) -> Option<usize> {
+        let (start, end) = (self.wire(n).start, self.wire(n).end);
+        let is_first = start.distance(from) < start.distance(to);
+        let (near, far) = if is_first { (from, to) } else { (to, from) };
+        match (start == near, far == end) {
+            (true, true) => self.remove_wire(n),
+            (true, false) => self.set_ends(n, far, end),
+            (false, true) => self.set_ends(n, start, near),
+            (false, false) => {
+                self.set_ends(n, start, near);
+                return Some(self.add_piece(n, far, end));
+            }
+        }
+        None
+    }
+
     /// Puts a dot at a place and breaks the wires that pass it, as KiCad does.
     pub fn add_dot(&mut self, at: Point) {
         let src = self.work.new_source();

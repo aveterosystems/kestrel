@@ -31,4 +31,4 @@ pub use command::{
 };
 pub use history::History;
 pub use item::SheetItem;
-pub use wiring::{Corners, elbow};
+pub use wiring::{Corners, elbow, stretch_around};

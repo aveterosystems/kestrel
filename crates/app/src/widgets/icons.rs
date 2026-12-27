@@ -55,6 +55,7 @@ pub(crate) fn tool(id: &str) -> &'static str {
         "part" => r#"<path d="M5 3.5h6v9H5zM2.5 5.5H5M2.5 8H5M2.5 10.5H5M11 5.5h2.5M11 8h2.5M11 10.5h2.5"/>"#,
         "measure" => r#"<path d="M2 10.5 10.5 2 14 5.5 5.5 14zM5 7.5l1.5 1.5M7.5 5 9 6.5"/>"#,
         "wire" => r#"<path d="M2 12.5h6v-9h6"/>"#,
+        "breakwire" => r#"<path d="M1.5 8H5M11 8h3.5M5 5v6M11 5v6"/>"#,
         "bus" => r#"<path d="M2 13h5V4h7M2 11h3V2h9"/>"#,
         "label" => r#"<path d="M2.5 5h7l4 3-4 3h-7z"/>"#,
         "global" => r#"<path d="M2 8l3-3h9v6H5z"/>"#,

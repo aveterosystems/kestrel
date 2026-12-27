@@ -7,6 +7,7 @@ mod copying;
 mod corners;
 mod corpus;
 mod drawing;
+mod gaps;
 mod library_parts;
 mod made_up;
 mod moving;

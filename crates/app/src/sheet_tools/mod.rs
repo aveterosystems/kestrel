@@ -2,7 +2,7 @@
 //!
 //! - `snap`: where a click lands, and what it joins there
 //! - `line`: a wire while it is drawn; `wiring`: drawing wires and buses, and marking pins that are left open;
-//!   `corners`: how they bend
+//!   `corners`: how they bend; `breaking`: taking a stretch out of one
 //! - `naming`: the small box that asks for a name in the drawing, also for the words of a text on the board
 //! - `labels`: naming nets, and renaming them; `frames`: child sheets and their pins
 //! - `power`: the menu of power symbols, and `usual_power`: those that are there without KiCad
@@ -10,6 +10,7 @@
 //!
 //! What follows the pointer until it is put down is in `drafting`.
 
+mod breaking;
 mod corners;
 mod frames;
 mod labels;
@@ -25,12 +26,23 @@ use ecad_model::Point;
 use gpui::{App, Context, Window};
 
 use crate::{drafting::Template, drawings::schematic::GRID, workspace::Workspace};
+pub(crate) use breaking::USUAL_GAP;
 use line::Line;
 use naming::NameBox;
 pub(crate) use naming::Naming;
 
 /// The tools that work by clicks on a sheet.
-const TOOLS: [&str; 8] = ["wire", "bus", "label", "global", "port", "nc", "sheet", "note"];
+const TOOLS: [&str; 9] = [
+    "wire",
+    "bus",
+    "breakwire",
+    "label",
+    "global",
+    "port",
+    "nc",
+    "sheet",
+    "note",
+];
 
 /// What the tool in hand has begun.
 #[derive(Default)]
@@ -67,6 +79,7 @@ impl Workspace {
         }
         match self.tool {
             "wire" | "bus" => self.line_pressed(at, twice, cx),
+            "breakwire" => self.break_pressed(at, twice, cx),
             "nc" => self.left_open(at, cx),
             "sheet" => self.frame_pressed(at, window, cx),
             "note" => self.ask_for_text(at, window, cx),
@@ -77,6 +90,11 @@ impl Workspace {
 
     /// Shows what a click would join.
     pub(crate) fn tool_hovered(&mut self, at: Point, cx: &App) {
+        if self.tool == "breakwire" {
+            let wire = self.wire_gap_at(at, cx).map(|gap| gap.wire.item);
+            self.pointer.over = wire.map(crate::drawings::Thing::Sheet);
+            return;
+        }
         let is_open = self.sheet_tools.naming.is_some();
         let can_join = !is_open && !matches!(self.tool, "sheet" | "note");
         let landing = can_join.then(|| self.click_lands(at, cx));

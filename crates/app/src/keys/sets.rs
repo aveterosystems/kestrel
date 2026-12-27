@@ -85,6 +85,7 @@ impl KeySet {
                 ("fit", "Home|Ctrl+Home"),
                 ("centre", ""),
                 ("findsch", ""),
+                ("breakwire", ""),
                 ("update", "F8"),
                 ("nextfound", "F9"),
                 ("prevfound", "Shift+F9"),

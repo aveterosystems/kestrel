@@ -7,13 +7,14 @@
 use std::collections::HashSet;
 
 use ecad_model::*;
+use ecad_nets::Item;
 
 use super::Error;
 use super::arrange::each;
 use crate::schematic::contacts;
 use crate::schematic::draft::Draft;
 use crate::schematic::item::{Picked, SheetItem};
-use crate::schematic::wiring::{clean, remove_dots};
+use crate::schematic::wiring::{clean, remove_dots, take_stretch_out};
 use crate::schematic::work::Work;
 
 pub(super) fn delete(draft: &mut Draft, items: &[SheetItem]) -> Result<(), Error> {
@@ -28,6 +29,18 @@ pub(super) fn delete(draft: &mut Draft, items: &[SheetItem]) -> Result<(), Error
         draft.uses_change();
     }
     Ok(())
+}
+
+pub(super) fn break_wire(draft: &mut Draft, wire: SheetItem, from: Point, to: Point) -> Result<(), Error> {
+    let Item::Wire(n) = wire.item else {
+        return Err(Error::NoItem(wire));
+    };
+    each(draft, &[wire], |work, _| {
+        match take_stretch_out(work, n as usize, from, to) {
+            true => Ok(()),
+            false => Err(Error::Unfit("That isn't on the wire.")),
+        }
+    })
 }
 
 fn remove(work: &mut Work, picked: &Picked) {
