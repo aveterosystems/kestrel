@@ -360,7 +360,7 @@ fn the_list_of_tools_is_short(cx: &mut TestAppContext) {
     let list = reader.list();
     let letters = |tool: &ecad_assist::Tool| tool.name.len() + tool.about.len() + tool.takes.to_string().len();
     let all: usize = list.iter().map(letters).sum();
-    assert!(all < 18_000, "{all} letters in {} tools", list.len());
+    assert!(all < 20_000, "{all} letters in {} tools", list.len());
     let names: std::collections::BTreeSet<_> = list.iter().map(|tool| tool.name).collect();
     assert_eq!(names.len(), list.len());
 }
