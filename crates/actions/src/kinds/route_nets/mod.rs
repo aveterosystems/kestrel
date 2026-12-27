@@ -90,8 +90,15 @@ pub(crate) fn run(options: &RouteOptions, run: &Run) -> Result<Done, String> {
     let mut left = left(&many, board, run.length);
     let shut = many.open.iter().find_map(|open| open.shut_in.as_ref());
     said += &shut.map_or(String::new(), |shut| format!(" {}.", shut_in(shut, board)));
+    let (too_long, others): (Vec<&Neck>, Vec<&Neck>) = many.necks.iter().partition(|neck| neck.is_too_long());
+    let one = |neck: &&Neck| narrow(neck, board, run.length);
+    if !too_long.is_empty() {
+        said += &format!(" {} too long for the heat.", counted(too_long.len(), "neck"));
+        let each = too_long.iter().map(one);
+        left.extend(each.map(|neck| format!("Too long for the heat: {neck}")));
+    }
     // The worst is enough for a glance.
-    let mut narrow = narrow(&many, board, run.length).into_iter();
+    let mut narrow = others.iter().map(one);
     if let Some(worst) = narrow.next() {
         said += &format!(
             " Narrower at pads: {}.",
@@ -146,26 +153,18 @@ fn said(many: &Many, of: &str, length: Length) -> String {
     }
 }
 
-/// Such as "VM 0.2 mm for 1.9 mm at U2.12 (usually 1 mm)", the narrowest for its net first.
-fn narrow(many: &Many, board: &Board, length: Length) -> Vec<String> {
-    let mut necks: Vec<&Neck> = many.necks.iter().collect();
-    necks.sort_by(|a, b| {
-        let part = |neck: &Neck| neck.width as f64 / neck.usual as f64;
-        part(a).total_cmp(&part(b)).then(b.length.cmp(&a.length))
-    });
-    let one = |neck: &Neck| {
-        let what = match neck.length {
-            Some(long) => format!("{} for {}", length(neck.width), length(long / 10_000 * 10_000)),
-            None => format!("via of {}", length(neck.width)),
-        };
-        let usual = length(neck.usual);
-        format!(
-            "{} {what} at {} (usually {usual})",
-            net_name(board, neck.net),
-            thing(neck.pad, board)
-        )
-    };
-    necks.into_iter().map(one).collect()
+/// Such as "VM 0.2 mm for 1.9 mm at U2.12 (usually 1 mm, at most 2.4 mm long)".
+fn narrow(neck: &Neck, board: &Board, length: Length) -> String {
+    let short = |long: i64| length(long / 10_000 * 10_000);
+    let (net, pad) = (net_name(board, neck.net), thing(neck.pad, board));
+    let (width, usual) = (length(neck.width), length(neck.usual));
+    match neck.length {
+        Some(long) => {
+            let (long, most) = (short(long), short(neck.longest));
+            format!("{net} {width} for {long} at {pad} (usually {usual}, at most {most} long)")
+        }
+        None => format!("{net} via of {width} at {pad} (usually {usual})"),
+    }
 }
 
 /// Such as "GND: U3.4 to C12.2", one for each connection still open, and why where there is no way at all.
@@ -290,27 +289,27 @@ mod tests {
     }
 
     #[test]
-    fn where_it_is_narrow_is_said_with_the_worst_first() {
-        let neck = |net, width, usual, length| Neck {
-            net: NetId(net),
-            pad: Thing::Pad(0, net - 1),
-            width,
-            usual,
-            length,
-        };
-        let many = Many {
-            necks: vec![
-                neck(2, 600_000, 800_000, None),
-                neck(1, 200_000, 1_000_000, Some(1_934_567)),
-            ],
-            ..Many::default()
+    fn where_it_is_narrow_is_said_with_how_long_it_may_be() {
+        let said = |net, width, usual, length| {
+            let neck = Neck {
+                net: NetId(net),
+                pad: Thing::Pad(0, net - 1),
+                at: Default::default(),
+                layer: Default::default(),
+                width,
+                usual,
+                length,
+                longest: 2_400_000,
+            };
+            narrow(&neck, &board(), &crate::words::mm)
         };
         assert_eq!(
-            narrow(&many, &board(), &crate::words::mm),
-            [
-                "VM 0.2 mm for 1.93 mm at U1.1 (usually 1 mm)",
-                "GND via of 0.6 mm at U1.2 (usually 0.8 mm)"
-            ]
+            said(1, 200_000, 1_000_000, Some(1_934_567)),
+            "VM 0.2 mm for 1.93 mm at U1.1 (usually 1 mm, at most 2.4 mm long)"
+        );
+        assert_eq!(
+            said(2, 600_000, 800_000, None),
+            "GND via of 0.6 mm at U1.2 (usually 0.8 mm)"
         );
     }
 

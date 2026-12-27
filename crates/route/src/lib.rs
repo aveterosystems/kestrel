@@ -45,6 +45,7 @@
 //! - `tidy`: makes it one that a designer would lay
 //! - `room`: whether there is room for a track or via, by the rules
 //! - `world`: the board, found by place
+//! - [`current`]: what tracks and vias may carry
 //! - `shape`: directions, corners and paths
 //! - `own`: what of a net joins at a place
 //! - `tool`: the track or via that is being laid
@@ -54,6 +55,7 @@ mod attached;
 pub mod bus;
 mod clash;
 mod cleanup;
+pub mod current;
 mod drag;
 pub mod fanout;
 pub mod many;

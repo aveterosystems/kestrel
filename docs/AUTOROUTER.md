@@ -29,11 +29,14 @@ Where that isn't enough, the neck may be longer, but no longer than its heat all
 - A neck makes more heat than it can give off, and passes it on to the copper at both ends. How warm it gets follows from the equation of the fin (Incropera and DeWitt, *Fundamentals of Heat and Mass Transfer*, chapter 3).
 - The current is what the wide track may carry by IPC-2221B, 6.2, on an outer layer, at a rise of 10 K.
 - The longest neck is the one whose hottest place is twice as far above the board's temperature as the wide track. In 35 µm copper, 0.2 mm in a track of 1 mm may be 2 mm long.
-- The router measures this straight from the edge of the pad. A neck with bends, or one from pad to pad, can be longer than that. The answer gives the real length.
+- The length is measured along the copper, with every bend. A neck that goes on from a narrow pad to the next, through a via or over a branch, counts as one. It ends where the track has had its full width for as long as it's wide, in a pad as wide as the track, and in an area of the net.
+- In a neck of several widths each piece takes its own share of the longest one there may be, and together they may take all of it. That's exact for copper that gives off heat at its ends alone: how warm it gets depends only on the voltage along it (F. Kohlrausch, *Annalen der Physik* 306, 1900).
 
 Such a net may also take a smaller via near its pads: the smallest that any net class of the board has.
 
-The answer names the narrowest track and the smallest via of each net, with the width, the length outside the pad, and the pad. Judge the current there, above all on inner layers, where a track gives off less heat.
+A connection that has no way even then may have a longer neck near its pads. The answer names each of these as too long for the heat.
+
+The answer names each neck with its narrowest width, its length outside pads and vias, how long it may be, and the nearest pad. The one that uses most of what its heat allows comes first. Judge the current there, above all on inner layers, where a track gives off less heat.
 
 ## Pairs
 

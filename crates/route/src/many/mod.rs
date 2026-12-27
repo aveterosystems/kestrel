@@ -7,6 +7,7 @@
 //!
 //! - `grid`, `way`: places on the board, and ways over them
 //! - `brushes`, `neck`: how wide the tracks of each net are, how long they may be narrow at a pad, and its vias
+//! - `chain`: how long the necks of a net are along the copper, over pads and branches
 //! - `walls`, `paint`: what stays where it is
 //! - `spacing`, `traffic`: how far nets keep apart, and which are where now
 //! - `pours`: the filled areas, which nets are joined to like to a track
@@ -18,10 +19,13 @@
 //! - `tries`, `known`: goes with different prices, and what they start from
 //! - `lay`: tracks and vias, measured exactly
 //! - `narrow`: where these are narrower than usual, made as wide as there is room for
+//! - `necks`, `web`: what is still narrower once all is laid, measured along the copper
 //! - `shut`: pads that nothing can lead to, and why
+//! - `now`: the board once something is laid
 //! - `passes`: all of it, and again for what the new tracks cut off from its area
 
 mod brushes;
+mod chain;
 mod grid;
 mod ground;
 mod join;
@@ -30,6 +34,8 @@ mod lay;
 mod look;
 mod narrow;
 mod neck;
+mod necks;
+mod now;
 mod paint;
 mod passes;
 mod pieces;
@@ -47,6 +53,7 @@ mod traffic;
 mod tries;
 mod walls;
 mod way;
+mod web;
 
 use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, Ordering};
@@ -58,7 +65,7 @@ use ecad_model::{LayerId, NetId, Nm};
 use crate::route::Laid;
 use crate::world::World;
 pub(crate) use lay::world_with;
-pub use narrow::Neck;
+pub use necks::Neck;
 pub use shut::ShutIn;
 
 /// Which nets are routed, and how.
@@ -128,7 +135,7 @@ pub struct Many {
     /// How many connections were to be made.
     pub wanted: usize,
     pub open: Vec<OpenConnection>,
-    /// Where it is narrower than the nets ask for: of each net the narrowest track and the smallest via.
+    /// Where it is narrower than the nets ask for, those that are too long for their heat first.
     pub necks: Vec<Neck>,
     /// How many places were looked at, which says how much work it was whatever the machine.
     pub work: u64,

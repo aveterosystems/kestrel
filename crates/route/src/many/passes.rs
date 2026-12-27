@@ -3,22 +3,24 @@
 //! The tracks of the passes before may still move, so that a pad that they have shut in gets out again. Only those of
 //! nets with areas stay, as their areas are filled round them.
 
-use std::collections::BTreeSet;
+use std::collections::BTreeMap;
 use std::sync::Arc;
 use std::sync::atomic::{AtomicU64, Ordering};
 
-use ecad_connect::{Connectivity, ItemId as Joined};
-use ecad_model::{LayerId, NetId, Zone};
+use ecad_connect::Connectivity;
+use ecad_model::{LayerId, NetId};
 use ecad_rules::ItemId;
 
+use super::brushes::Freedom;
 use super::ground::Ground;
 use super::known::Known;
-use super::narrow::necks;
+use super::necks::necks;
+use super::now::Now;
 use super::rounds::Net;
 use super::shut::{self, ShutIn};
 use super::task::named;
 use super::tries::{self, Goes, Outcome};
-use super::{Many, ManyOptions, OpenConnection, Watch, lay};
+use super::{Many, ManyOptions, Watch, lay};
 use crate::route::Laid;
 use crate::world::World;
 
@@ -102,7 +104,7 @@ pub(super) fn route(world: &World, options: &ManyOptions, watch: &Watch) -> Opti
         return None;
     }
     many.work = pass.work.into_inner();
-    many.necks = necks(world, &many.laid);
+    many.necks = necks(&now.world, &now.joined, &many.laid);
     many.open = left.iter().flat_map(|&net| now.open_on(net)).collect();
     for open in &mut many.open {
         let has = |pad: ItemId| open.from.iter().chain(&open.to).any(|&item| named(item) == Some(pad));
@@ -138,27 +140,23 @@ struct Pass<'a> {
 impl Pass<'_> {
     /// The best that can be found, and the plan that it is for.
     fn best(&mut self) -> Option<(Plan, Outcome)> {
-        let mut cramped = BTreeSet::new();
-        let mut plan = self.plan(&mut cramped, None)?;
+        let mut freedom = BTreeMap::new();
+        let mut plan = self.plan(&mut freedom, None)?;
         let mut done = vec![self.goes(&plan).first()?];
         for _ in 0..AGAIN {
             if done[0].open == 0 || self.is_spent() {
                 break;
             }
             // Where only a few are open it is quicker to go on from what there is, with more freedom for those.
-            let lines = plan.ground.lines.iter().zip(&done[0].nets);
-            cramped.extend(
-                lines
-                    .filter(|(_, net)| !net.open.is_empty())
-                    .map(|(line, _)| line.own.net),
-            );
+            let has_more = give_more(&mut freedom, &plan.ground, &done[0].nets);
             let known = Known::new(&plan.ground, &done[0].nets, |_| true);
-            let next = self.plan(&mut cramped, Some(&known))?;
+            let next = self.plan(&mut freedom, Some(&known))?;
             let again = self.goes(&next).first()?;
-            if again.open >= done[0].open {
+            if again.open < done[0].open {
+                (plan, done) = (next, vec![again]);
+            } else if !has_more {
                 break;
             }
-            (plan, done) = (next, vec![again]);
         }
         if done[0].open > 0 && !self.is_spent() {
             done.extend(self.goes(&plan).others(self.tries));
@@ -181,20 +179,16 @@ impl Pass<'_> {
         }
     }
 
-    /// The task, from the ways that are known. Nets that have no way at all may be narrow for longer, and are looked at
-    /// again.
-    fn plan(&mut self, cramped: &mut BTreeSet<NetId>, known: Option<&Known>) -> Option<Plan> {
+    /// The task, from the ways that are known. Nets that have no way at all are looked at again with more freedom.
+    fn plan(&mut self, freedom: &mut BTreeMap<NetId, Freedom>, known: Option<&Known>) -> Option<Plan> {
         let world = &self.base.world;
         let open = self.base.open(self.nets);
         loop {
-            let mut ground = Ground::new(world, &self.base.joined, &open, self.layers.clone(), cramped);
+            let mut ground = Ground::new(world, &self.base.joined, &open, self.layers.clone(), freedom);
             let (mut start, work) = tries::start(world, &ground, known.unwrap_or(&self.known), self.watch)?;
             self.work.fetch_add(work, Ordering::Relaxed);
             self.size = self.size.max(work);
-            let shut = ground.lines.iter().zip(&start).filter(|(_, net)| !net.open.is_empty());
-            let before = cramped.len();
-            cramped.extend(shut.map(|(line, _)| line.own.net));
-            if cramped.len() == before {
+            if !give_more(freedom, &ground, &start) {
                 let left_out = shut::leave_out(world, &mut ground, &mut start);
                 return Some(Plan {
                     ground,
@@ -218,63 +212,22 @@ impl Pass<'_> {
     }
 }
 
+/// Lets the nets with open connections be narrow more freely. `false` when that would change nothing.
+fn give_more(freedom: &mut BTreeMap<NetId, Freedom>, ground: &Ground, nets: &[Net]) -> bool {
+    let mut has_more = false;
+    for (line, _) in ground.lines.iter().zip(nets).filter(|(_, net)| !net.open.is_empty()) {
+        let own = freedom.entry(line.own.net).or_default();
+        if *own == Freedom::Near || line.own.longest.is_some() {
+            *own = own.next();
+            has_more = true;
+        }
+    }
+    has_more
+}
+
 fn joined(fixed: &Laid, laid: &Laid) -> Laid {
     let mut all = fixed.clone();
     all.tracks.extend(laid.tracks.iter().cloned());
     all.vias.extend(laid.vias.iter().cloned());
     all
-}
-
-/// The board with what is laid so far, its areas filled again round that.
-#[derive(Clone)]
-struct Now {
-    world: Arc<World>,
-    joined: Connectivity,
-}
-
-impl Now {
-    /// `None` when it was stopped.
-    fn new(world: &World, laid: &Laid, watch: &Watch) -> Option<Self> {
-        let mut world = lay::world_with(world, laid);
-        let is_poured = |zone: &Arc<Zone>| zone.keepout.is_none() && !zone.teardrop;
-        if world.board().zones.iter().any(is_poured) {
-            let control = ecad_fill::Control {
-                stop: watch.stop,
-                progress: None,
-            };
-            let filled = ecad_fill::fill(world.rules().after(world.board()), &control)?;
-            let mut board = world.board().clone();
-            for (n, zone) in Arc::make_mut(&mut board.zones).iter_mut().enumerate() {
-                Arc::make_mut(zone).fills = filled.fills(ecad_rules::ItemId::Zone(n as u32));
-            }
-            world = Arc::new(World::new(Arc::new(world.rules().after(&board))));
-        }
-        let joined = Connectivity::new(world.board());
-        Some(Self { world, joined })
-    }
-
-    /// Those of the nets with connections left to make.
-    fn open(&self, nets: &[NetId]) -> Vec<NetId> {
-        self.joined.nets_to_route(nets.iter().copied())
-    }
-
-    fn missing(&self, nets: &[NetId]) -> usize {
-        nets.iter().map(|&net| self.joined.missing_on(net)).sum()
-    }
-
-    /// What is not joined yet on a net: its pieces with pads, each with the largest.
-    fn open_on(&self, net: NetId) -> Vec<OpenConnection> {
-        let has_pad = |items: &Vec<Joined>| items.iter().any(|item| matches!(item, Joined::Pad { .. }));
-        let mut pieces: Vec<Vec<Joined>> = self.joined.clusters(net).filter(has_pad).collect();
-        pieces.sort_by_key(|items| std::cmp::Reverse(items.len()));
-        let mut pieces = pieces.into_iter();
-        let Some(from) = pieces.next() else { return Vec::new() };
-        let to = pieces.map(|to| OpenConnection {
-            net,
-            from: from.clone(),
-            to,
-            shut_in: None,
-        });
-        to.collect()
-    }
 }

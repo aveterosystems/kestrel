@@ -4,6 +4,7 @@
 use std::collections::{BTreeSet, VecDeque};
 
 use super::Watch;
+use super::chain::Necks;
 use super::join::Limits;
 use super::pieces::{groups, trim};
 use super::rounds::{Net, Try};
@@ -83,6 +84,7 @@ impl Try<'_> {
         self.traffic.remove(&own, &before);
         trim(line, &mut ways, &self.ground.pours);
         limits.most -= self.price_of(&ways);
+        let mut necks = Necks::new(line, &self.ground.grid, &ways);
         let mut open = Vec::new();
         loop {
             let groups = groups(line, &ways, &self.ground.pours);
@@ -93,9 +95,10 @@ impl Try<'_> {
             let from = main.spots(line, &ways);
             let way = rest
                 .iter()
-                .find_map(|group| self.join(n, &from, &group.spots(line, &ways), limits, &ways));
+                .find_map(|group| self.join(n, &from, &group.spots(line, &ways), limits, (&ways, &necks)));
             let Some(way) = way else { break };
             limits.most -= self.prices.of(&way, &self.ground.grid);
+            necks.add(line, &self.ground.grid, &way);
             ways.push(way);
         }
         trim(line, &mut ways, &self.ground.pours);

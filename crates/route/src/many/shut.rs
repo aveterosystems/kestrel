@@ -8,6 +8,7 @@ use ecad_connect::ItemId as Joined;
 use ecad_model::{Nm, Point};
 use ecad_rules::ItemId;
 
+use super::chain::Necks;
 use super::grid::{Place, WAYS};
 use super::ground::Ground;
 use super::look::Field;
@@ -72,6 +73,7 @@ pub(super) fn leave_out(world: &Arc<World>, ground: &mut Ground, start: &mut [Ne
             at += 1;
             !out.contains(&(at - 1))
         });
+        ground.lines[n].note_pieces();
         start[n].open.clear();
     }
     (count, all)
@@ -134,13 +136,13 @@ impl Try<'_> {
             prices: &self.prices,
         };
         let errand = Errand {
-            own: &line.own,
+            line,
+            necks: &Necks::default(),
             from: &piece.places,
             to: others,
             window,
             pressure: None,
             most: f32::MAX,
-            narrow: &line.narrow,
             no_vias: &ground.walls.own_vias[n],
         };
         if self.seeker.find(&field, &errand).is_some() {
