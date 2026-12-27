@@ -239,6 +239,7 @@ All paths are below `crates/app/src`.
 | The note at the pointer and the panel while routing | `routing/readout.rs`, `routing/properties.rs` |
 | Drawing copper areas, rule areas, keep-outs and the board outline; closing them | `outlines/clicks.rs`, with the geometry in `ecad_edit::outline` |
 | Dragging, adding and removing corners of what is selected | `outlines/grips.rs` |
+| Dimensions, leaders and centre marks | `dimensions/`; what they measure and are drawn with is `crates/dimension`, the command `command/dimension.rs` in `crates/edit` |
 | The panel of a rule area; the net of a copper area | `panels/properties/rule_area.rs`, `panels/properties/area.rs` |
 | Filling copper areas after each edit | `refilling/run.rs`, `refilling/work.rs` |
 | Saving, and asking before changes are lost | `editing/saving.rs`, `editing/leaving.rs`, `design/board_file.rs`, `design/schematic_file.rs` |
