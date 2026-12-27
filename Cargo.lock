@@ -1446,6 +1446,7 @@ dependencies = [
  "ecad-fill",
  "ecad-model",
  "ecad-nets",
+ "ecad-place",
  "ecad-route",
  "ecad-rules",
  "ecad-text",
@@ -1733,6 +1734,7 @@ dependencies = [
 name = "ecad-place"
 version = "0.1.0-alpha.1"
 dependencies = [
+ "ecad-check",
  "ecad-connect",
  "ecad-edit",
  "ecad-kicad",

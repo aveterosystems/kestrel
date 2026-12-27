@@ -6,15 +6,16 @@ license.workspace = true
 publish.workspace = true
 
 [dependencies]
+ecad-check = { path = "../check" }
 ecad-connect = { path = "../connect" }
 ecad-edit = { path = "../edit" }
 ecad-model = { path = "../model" }
 ecad-rules = { path = "../rules" }
+ecad-text = { path = "../text" }
 rayon = "1.12"
 
 [dev-dependencies]
 ecad-kicad = { path = "../kicad" }
-ecad-text = { path = "../text" }
 serde_json = "1"
 
 [lints]

@@ -45,7 +45,10 @@ pub struct Demo {
 
 impl Demo {
     pub fn load(name: &str) -> Self {
-        let path = boards::corpus().join("kicad/demos").join(format!("{name}.kicad_pcb"));
+        Self::read(boards::corpus().join("kicad/demos").join(format!("{name}.kicad_pcb")))
+    }
+
+    pub fn read(path: PathBuf) -> Self {
         let loaded = load_board(&path).unwrap_or_else(|e| panic!("{}: {e}", path.display()));
         Self {
             name: path.file_stem().unwrap().to_string_lossy().replace(' ', "_"),
@@ -125,6 +128,22 @@ impl Demo {
 
 /// How many faults of some kinds KiCad finds that are about where parts are, by its command line.
 pub fn faults(board: &Path) -> Vec<(String, usize)> {
+    let kinds = [
+        "courtyards_overlap",
+        "pth_inside_courtyard",
+        "npth_inside_courtyard",
+        "shorting_items",
+        "clearance",
+        "hole_clearance",
+        "hole_to_hole",
+        "copper_edge_clearance",
+        "items_not_allowed",
+    ];
+    faults_of(board, &kinds)
+}
+
+/// How many faults of each of these kinds KiCad finds, by its command line.
+pub fn faults_of(board: &Path, kinds: &[&str]) -> Vec<(String, usize)> {
     let report = board.with_extension("json");
     let cli = "/Applications/KiCad/KiCad.app/Contents/MacOS/kicad-cli";
     let args = [
@@ -144,17 +163,6 @@ pub fn faults(board: &Path) -> Vec<(String, usize)> {
         .expect("kicad-cli");
     assert!(done.status.success(), "{}", String::from_utf8_lossy(&done.stderr));
     let text = std::fs::read_to_string(&report).expect("a report");
-    let kinds = [
-        "courtyards_overlap",
-        "pth_inside_courtyard",
-        "npth_inside_courtyard",
-        "shorting_items",
-        "clearance",
-        "hole_clearance",
-        "hole_to_hole",
-        "copper_edge_clearance",
-        "items_not_allowed",
-    ];
     let count = |kind: &str| text.matches(&format!("\"type\": \"{kind}\"")).count();
     kinds.iter().map(|kind| ((*kind).to_owned(), count(kind))).collect()
 }
