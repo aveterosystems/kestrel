@@ -39,8 +39,7 @@ pub enum LoadFigure {
 
 pub(crate) const KIND: Kind = Kind {
     name: "set_loads",
-    about: "Sets what feeds each net, what parts take from it and the heat they give off, which simulate and the proposal \
-        work with. Kept with the project.",
+    about: "Sets what feeds each net, what parts take from it and their heat, for simulate and the proposal.",
     takes: || {
         json!({ "loads": {
             "type": "array",
@@ -48,11 +47,11 @@ pub(crate) const KIND: Kind = Kind {
                 "part": { "type": "string" },
                 "net": { "type": "string", "description": "Leave out for heat." },
                 "volts": { "type": "number", "description": "The part feeds the net." },
-                "amps": { "type": "number", "description": "The part takes it from the net." },
-                "watts": { "type": "number", "description": "The same as power, or heat given off where there is no net." },
-                "source": { "type": "string", "description": "Title of the document, user for what they said themselves, else assistant." },
+                "amps": { "type": "number", "description": "Taken from the net." },
+                "watts": { "type": "number", "description": "Power from the net, or heat if there is no net." },
+                "source": { "type": "string", "description": "Title of the document, user if they said it themselves, else assistant." },
                 "page": { "type": "string" },
-                "why": { "type": "string", "description": "What an assumption rests on, or how the figure is worked out." },
+                "why": { "type": "string", "description": "What it rests on, or how it is worked out." },
                 "remove": { "type": "boolean" },
             } },
         } })

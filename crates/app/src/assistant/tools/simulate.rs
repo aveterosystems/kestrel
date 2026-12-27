@@ -19,7 +19,7 @@ pub(super) fn tool() -> Tool {
             "loads": {
                 "type": "array",
                 "items": { "type": "object" },
-                "description": "Others to try for this question only, as set_loads takes them, without a source.",
+                "description": "Others to try this once, as for set_loads, without a source.",
             },
         }),
         needs: &["what"],
