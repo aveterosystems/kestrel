@@ -46,6 +46,8 @@ use ecad_model::{NetId, Nm, Point, Rect};
 use ecad_rules::{Answer, Change, Item, ItemId};
 
 pub(super) use copper::is_free;
+pub(super) use edge::silk_edge;
+pub(super) use silk::clashes;
 
 use super::creepage::CREEPAGE;
 use super::library::LIBRARY;

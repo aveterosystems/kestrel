@@ -13,6 +13,7 @@
 //! - `severities`: how bad each kind is in this project, and which findings it accepts
 //! - `stale`: what has to be checked again after a change
 //! - `run`: runs the checks on all cores
+//! - `silkscreen`: what a text would run into where it is not yet, for whoever looks for a place for it
 
 mod checks;
 mod creepage;
@@ -25,6 +26,7 @@ mod run;
 mod scene;
 mod severities;
 mod signals;
+mod silkscreen;
 mod stale;
 
 pub use finding::{Finding, Limit};
@@ -32,5 +34,6 @@ pub use kind::Kind;
 pub use left_out::{empty_areas, left_out};
 pub use run::{Checked, Progress};
 pub use signals::RETURN_LOOK;
+pub use silkscreen::Silkscreen;
 
 use scene::Scene;

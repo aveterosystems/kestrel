@@ -3,9 +3,9 @@
 //! Ported from KiCad's `pcbnew/drc/drc_test_provider_silk_clearance.cpp`.
 //! Copyright The KiCad Developers, see AUTHORS.txt for contributors. GPL-3.0-or-later.
 
-use ecad_model::{LayerId, LayerKind, Side};
-use ecad_rules::shape::Outline;
-use ecad_rules::{Constraint, Item, ItemId};
+use ecad_model::{LayerId, LayerKind, Nm, Side};
+use ecad_rules::shape::{Near, Outline};
+use ecad_rules::{Answer, Constraint, Item, ItemId};
 
 use super::super::scene::{Entry, hole_of, openings};
 use super::{Check, Finding, Kind, Limit, Scene, item_of, items};
@@ -78,40 +78,97 @@ struct Silk<'a> {
 
 impl Silk<'_> {
     fn against(&self, scene: &Scene, layer: LayerId, out: &mut Vec<Finding>) {
+        let is_told = |other: ItemId, outline: &Outline| {
+            let is_told = layer == self.layer && other < self.id && scene.boundary.has(outline);
+            is_told || out.iter().any(|f| f.items.contains(&other))
+        };
+        let clashes = self.clashes(scene, layer, &is_told);
+        let kind = if is_mask(scene, layer) {
+            Kind::SilkOverMask
+        } else {
+            Kind::SilkOverlap
+        };
+        out.extend(clashes.into_iter().map(|clash| {
+            let finding = Finding::new(kind, [self.id, clash.other], clash.near.from)
+                .on(self.layer)
+                .because(&clash.asked);
+            finding.measured(Limit::AtLeast(clash.least), clash.near.distance)
+        }));
+    }
+
+    /// What is too near to it on a layer, without what is `known` already.
+    fn clashes(&self, scene: &Scene, layer: LayerId, known: &dyn Fn(ItemId, &Outline) -> bool) -> Vec<Clash> {
         // shortcut: mask that is too narrow to stay between two openings still counts as mask here,
         // so join such openings when silkscreen on them matters to somebody.
-        let is_mask = scene.kind(layer) == Some(LayerKind::Mask);
-        let kind = if is_mask { Kind::SilkOverMask } else { Kind::SilkOverlap };
+        let is_mask = is_mask(scene, layer);
         let reach = (SILK.reach)(scene);
         let near = scene.layer(layer).near(&self.own.bounds, reach);
-        for Entry { id: other, outline } in near.chain(scene.fills(layer).near(&self.own.bounds, reach)) {
-            let Some(with) = scene.item(*other).filter(|_| *other != self.id) else {
-                continue;
-            };
-            let is_told = layer == self.layer && *other < self.id && scene.boundary.has(outline);
-            let is_known = out.iter().any(|f| f.items.contains(other));
+        let clash = |Entry { id: other, outline }: &Entry| {
+            let with = scene.item(*other).filter(|_| *other != self.id)?;
             // What overlaps on the silkscreen is told as that alone.
             let on_silk = scene.layer(self.layer).of(*other).filter(|_| layer != self.layer);
-            let is_known = is_known || on_silk.is_some_and(|silk| self.own.touches(silk));
-            if is_told || is_known || is_one_drawing(self.item, with) {
-                continue;
+            let is_known = known(*other, outline) || on_silk.is_some_and(|silk| self.own.touches(silk));
+            if is_known || is_one_drawing(self.item, with) {
+                return None;
             }
             let asked = scene
                 .rules
                 .ask(Constraint::SilkClearance, self.item, Some(with), Some(layer));
             let least = asked.min.unwrap_or(-1).max(if is_mask { 0 } else { -1 });
             if least < 0 {
-                continue;
+                return None;
             }
             let bare = bare_part(scene, with, layer);
-            if let Some(near) = self.own.nearest(bare.as_ref().unwrap_or(outline), least.max(1) as f64) {
-                let finding = Finding::new(kind, [self.id, *other], near.from)
-                    .on(self.layer)
-                    .because(&asked);
-                out.push(finding.measured(Limit::AtLeast(least), near.distance));
+            let near = self
+                .own
+                .nearest(bare.as_ref().unwrap_or(outline), least.max(1) as f64)?;
+            Some(Clash {
+                other: *other,
+                asked,
+                least,
+                near,
+            })
+        };
+        let fills = scene.fills(layer).near(&self.own.bounds, reach);
+        let mut found: Vec<Clash> = Vec::new();
+        for clash in near.chain(fills).filter_map(clash) {
+            // One thing can have several outlines on a layer.
+            if found.iter().all(|other| other.other != clash.other) {
+                found.push(clash);
             }
         }
+        found
     }
+}
+
+/// Something that is too near to something on the silkscreen.
+struct Clash {
+    other: ItemId,
+    asked: Answer,
+    least: Nm,
+    near: Near,
+}
+
+/// Everything that a text would be too near to on its own side of the board, once each, but for what is `left_out`.
+/// `own` is its outline.
+pub(in crate::drc) fn clashes(
+    scene: &Scene,
+    (id, item): (ItemId, Item),
+    (layer, own): (LayerId, &Outline),
+    left_out: &dyn Fn(ItemId) -> bool,
+) -> Vec<ItemId> {
+    let own = own.grown(-1);
+    let silk = Silk { id, item, layer, own };
+    let mut all: Vec<ItemId> = Vec::new();
+    for other in rivals(scene, layer) {
+        let found = silk.clashes(scene, other, &|id, _| left_out(id) || all.contains(&id));
+        all.extend(found.into_iter().map(|clash| clash.other));
+    }
+    all
+}
+
+fn is_mask(scene: &Scene, layer: LayerId) -> bool {
+    scene.kind(layer) == Some(LayerKind::Mask)
 }
 
 /// Graphics are often made of several shapes.
@@ -126,9 +183,10 @@ fn is_one_drawing(a: Item, b: Item) -> bool {
 /// tented via, so only its hole counts. KiCad leaves the margin of openings out where the mask has no
 /// least width, so silkscreen may be drawn right up to a pad.
 fn bare_part(scene: &Scene, item: Item, layer: LayerId) -> Option<Outline> {
-    let is_mask = scene.kind(layer) == Some(LayerKind::Mask);
     match item {
-        Item::Pad(..) if is_mask && scene.board.limits.mask_min_width <= 0 => Some(scene.rules.outline(item, layer)),
+        Item::Pad(..) if is_mask(scene, layer) && scene.board.limits.mask_min_width <= 0 => {
+            Some(scene.rules.outline(item, layer))
+        }
         Item::Via(via) => {
             let side = |l: LayerId| scene.board.layers.get(l.0 as usize).map(|l| l.side);
             let is_open = openings(scene.rules, via).any(|mask| side(mask) == side(layer));

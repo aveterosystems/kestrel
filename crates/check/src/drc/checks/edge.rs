@@ -30,12 +30,16 @@ pub(super) const EDGE: Check = Check {
             if scene.kind(layer) != Some(LayerKind::Silk) {
                 continue;
             }
-            let outline = scene.rules.outline(item, layer);
-            let finding = nearest(scene, id, item, &outline, Kind::SilkEdge);
-            out.extend(finding.or_else(|| across(scene, id, item, &outline)));
+            out.extend(silk_edge(scene, id, item, &scene.rules.outline(item, layer)));
         }
     },
 };
+
+/// Something on the silkscreen that is too close to the edge or lies across it.
+pub(in crate::drc) fn silk_edge(scene: &Scene, id: ItemId, item: Item, outline: &Outline) -> Option<Finding> {
+    let finding = nearest(scene, id, item, outline, Kind::SilkEdge);
+    finding.or_else(|| across(scene, id, item, outline))
+}
 
 /// Tracks and vias that lie wholly outside the board, or in a hole of it, are lost however far the edge is.
 /// Parts out there are waiting to be placed, so their pads do not count. KiCad says nothing of either.
