@@ -382,6 +382,7 @@ All paths are below `crates/app/src`.
 | **Looks and settings** | |
 | The Settings window: its pages, searching them, the shortcuts | `settings_window/`; the page of the assistant is `assistant/settings.rs` |
 | Colours of the window, and layer colours of the user's own | `theme/` |
+| Choosing a colour for the accent, a layer, nets or a class | `colouring/`, with the picker itself in `widgets/colour/` |
 | Colours of the board drawing, and how it is seen in the app | `board/theme.rs` in `crates/render/src`, `drawings/board/look.rs` |
 | Buttons, sliders, ticks, icons, text boxes | `widgets/` |
 | Names with a bar or lowered letters | `widgets/marked.rs`; what the marks mean is in `crates/text` |

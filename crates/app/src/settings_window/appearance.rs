@@ -1,6 +1,6 @@
 //! Dark or light, the scheme, and the colours of the copper layers.
 
-use gpui::{Context, IntoElement, Window, div, prelude::*};
+use gpui::{Context, IntoElement, Window, div, prelude::*, px};
 
 use super::{Group, Row, rows::Of};
 use crate::{
@@ -47,11 +47,12 @@ impl Workspace {
             },
             cx,
         );
-        let mut layers = self.layer_colours(cx);
+        let mut layers = Vec::from_iter(self.layer_colours(4, cx));
         if self.settings.looks.has_own_layers() {
             let reset = quiet("reset", "Reset layer colours", false, &self.theme)
                 .on_click(cx.listener(|this, _, _, cx| this.restyle(cx, |looks| looks.my_layers().clear())));
-            layers.push(div().flex().child(reset).into_any_element());
+            // Its words begin where the swatches do.
+            layers.push(div().flex().mt(px(4.)).ml(px(-9.)).child(reset).into_any_element());
         }
         let layers: Vec<_> = layers.into_iter().map(|row| Row::whole("copper", row)).collect();
         let mut groups = vec![

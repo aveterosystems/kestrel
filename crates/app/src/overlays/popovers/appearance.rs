@@ -6,19 +6,22 @@ use gpui::{
 };
 
 use crate::{
-    overlays::popovers::ColourOf,
+    colouring::Coloured,
     theme::{SCHEMES, Scheme, hex, oklch},
-    widgets::{heading, press, quiet, slide_row, slider, tip},
+    widgets::{heading, named_colour, press, quiet, slide_row, slider, tip},
     workspace::Workspace,
 };
 
 impl Workspace {
     pub(super) fn layer_colours_popover(&self, cx: &mut Context<Self>) -> Vec<AnyElement> {
+        // No taller than the heading, so that nothing moves when it comes.
         let reset = quiet("reset", "Reset", false, &self.theme)
+            .my(px(-4.))
             .font_weight(FontWeight::NORMAL)
             .on_click(cx.listener(|this, _, _, cx| this.restyle(cx, |l| l.my_layers().clear())));
-        let mut out = vec![heading("Layer colours").child(reset).into_any_element()];
-        out.extend(self.layer_colours(cx));
+        let reset = self.settings.looks.has_own_layers().then_some(reset);
+        let mut out = vec![heading("Layer colours").children(reset).into_any_element()];
+        out.extend(self.layer_colours(2, cx));
         out
     }
 
@@ -62,7 +65,6 @@ impl Workspace {
     pub(crate) fn own_scheme(&self, cx: &mut Context<Self>) -> Vec<AnyElement> {
         let theme = &self.theme;
         let scheme = self.settings.looks.scheme();
-        let paint = self.overlay.as_ref().and_then(|o| o.paint);
         let mut out = vec![];
         let own = move |this: &mut Self, cx: &mut Context<Self>, f: &dyn Fn(&mut Scheme)| {
             this.restyle(cx, |l| {
@@ -105,46 +107,36 @@ impl Workspace {
             )
             .into_any_element(),
         );
-        out.push(
-            self.colour_row("Accent".into(), ColourOf::Accent, scheme.accent, cx)
-                .into_any_element(),
-        );
-        if paint == Some(ColourOf::Accent) {
-            out.push(
-                self.colour_editor(ColourOf::Accent, scheme.accent, cx)
-                    .into_any_element(),
-            );
-        }
+        let accent = self.colour_opener("accent", "Accent colour", Coloured::Accent, Some(scheme.accent), cx);
+        let accent = div()
+            .flex()
+            .items_center()
+            .min_h(px(28.))
+            .justify_between()
+            .child("Accent")
+            .child(accent);
+        out.push(accent.into_any_element());
         out
     }
 
-    pub(crate) fn layer_colours(&self, cx: &mut Context<Self>) -> Vec<AnyElement> {
+    /// The colours of the copper layers from the top down, in rows of so many. `None` without any.
+    pub(crate) fn layer_colours(&self, columns: u16, cx: &mut Context<Self>) -> Option<AnyElement> {
         let looks = &self.settings.looks;
-        let paint = self.overlay.as_ref().and_then(|o| o.paint);
-        let mut out = vec![];
         let design = &self.design;
         let count = design.facts.copper.len();
-        for pair in (0..count).collect::<Vec<_>>().chunks(2) {
-            out.push(
-                div()
-                    .flex()
-                    .gap(px(14.))
-                    .children(pair.iter().map(|&i| {
-                        let name = design.layer_name(design.facts.copper[i]).to_owned();
-                        self.colour_row(name.into(), ColourOf::Layer(i), looks.layer(i, count), cx)
-                    }))
-                    .when(pair.len() == 1, |s| s.child(div().flex_1()))
-                    .into_any_element(),
+        let layers = design.facts.copper.iter().enumerate().map(|(i, &layer)| {
+            let (what, name) = (Coloured::Layer(i), design.layer_name(layer).to_owned());
+            let open = self.is_colouring(&what);
+            let button = named_colour(
+                ("layer colour", i),
+                name.into(),
+                looks.layer(i, count),
+                open,
+                &self.theme,
             );
-            if let Some(ColourOf::Layer(i)) = paint
-                && pair.contains(&i)
-            {
-                out.push(
-                    self.colour_editor(ColourOf::Layer(i), looks.layer(i, count), cx)
-                        .into_any_element(),
-                );
-            }
-        }
-        out
+            self.opens_picker(button.debug_selector(move || format!("layer colour {i}")), what, cx)
+        });
+        let grid = div().grid().grid_cols(columns).gap_x(px(12.)).children(layers);
+        (count > 0).then(|| grid.into_any_element())
     }
 }

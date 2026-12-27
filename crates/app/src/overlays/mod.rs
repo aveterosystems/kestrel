@@ -1,5 +1,5 @@
 //! What opens over the window: menus, small windows, the palette and About. Only one is
-//! open at a time, but for a menu over the window it was opened from.
+//! open at a time, but for a menu or the picker of a colour over the window it was opened from.
 //!
 //! - `view`: drawing the one that is open, where it belongs; `window`: the frame of the small windows
 //! - `keyboard`: the keys that work in it
@@ -28,11 +28,7 @@ use std::time::Instant;
 
 use gpui::{Context, FocusHandle, ScrollStrategy, UniformListScrollHandle, Window};
 
-use crate::{
-    layout::Rect,
-    overlays::{palette::Found, popovers::ColourOf},
-    workspace::Workspace,
-};
+use crate::{layout::Rect, overlays::palette::Found, workspace::Workspace};
 
 pub(crate) use menu::MenuLine;
 pub(crate) use palette::FoundKind;
@@ -79,8 +75,7 @@ pub(crate) struct Overlay {
     at_row: Option<usize>,
     found: Vec<Found>,
     scroll: UniformListScrollHandle,
-    paint: Option<ColourOf>,
-    /// The window a menu was opened from, which is there again once the menu shuts. The same goes for a page of a datasheet.
+    /// The window a menu or the picker of a colour was opened from, which is there again once that shuts. The same goes for a page of a datasheet.
     under: Option<Box<Overlay>>,
 }
 
@@ -88,6 +83,7 @@ impl Workspace {
     pub(crate) fn open_overlay(&mut self, what: OverlayContent, at: Rect, window: &mut Window, cx: &mut Context<Self>) {
         let menu = matches!(what, OverlayContent::Menu(..));
         let is_page = matches!(what, OverlayContent::Page);
+        let is_colour = matches!(what, OverlayContent::Popover(Popover::Colour));
         let stays = |o: &mut Overlay| {
             if is_page {
                 // Its figures are held against the page and back.
@@ -98,9 +94,9 @@ impl Workspace {
                 OverlayContent::Setup
                     | OverlayContent::Settings
                     | OverlayContent::Making
-                    | OverlayContent::Popover(Popover::Dxf)
+                    | OverlayContent::Popover(Popover::Dxf | Popover::LayerColours)
             );
-            menu && o.closing.is_none() && keeps
+            (menu || is_colour) && o.closing.is_none() && keeps
         };
         let under = self.overlay.take_if(stays).map(Box::new);
         // Going from one straight to the next, the keyboard still returns to where it began.
@@ -110,7 +106,11 @@ impl Workspace {
         };
         let focus = cx.focus_handle();
         focus.focus(window, cx);
-        self.scrolls.remove("pop");
+        self.scrolls.remove("colour");
+        if !is_colour {
+            self.colouring = None;
+            self.scrolls.remove("pop");
+        }
         self.scrolls.remove("export");
         if under.is_none() {
             self.scrolls.remove("setup");
@@ -126,7 +126,6 @@ impl Workspace {
             at_row: None,
             found: vec![],
             scroll: UniformListScrollHandle::new(),
-            paint: None,
             under,
         });
         if menu && window.last_input_was_keyboard() {
@@ -196,6 +195,7 @@ impl Workspace {
                 (None, None) => self.focus.focus(window, cx),
             }
             if let Some(under) = under {
+                self.colouring = None;
                 self.overlay = Some(*under);
             }
             cx.notify();

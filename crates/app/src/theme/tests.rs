@@ -2,6 +2,7 @@ use gpui::Hsla;
 
 use crate::theme::{
     Theme,
+    hsv::{Hsv, read_hex},
     looks::{Looks, Mode, SCHEMES, scheme},
     oklch::{oklch, to_hex, to_oklch},
 };
@@ -51,4 +52,48 @@ fn odd_saved_looks_are_put_right() {
     assert_eq!(l.mode, Mode::Dark);
     assert_eq!(l.own, Some(scheme(360., 0., 0xffffff)));
     assert_eq!(l.light_layers[&1], 255);
+}
+
+#[test]
+fn a_picker_finds_every_colour_again() {
+    // The six corners by definition, and CSS Color 4: hsl(39 85.7% 58.4%) is about #f0b93a.
+    for (sixth, colour) in [0xff0000, 0xffff00, 0x00ff00, 0x00ffff, 0x0000ff, 0xff00ff]
+        .into_iter()
+        .enumerate()
+    {
+        let at = Hsv::of(colour);
+        assert!((at.hue * 6. - sixth as f32).abs() < 1e-5, "{colour:06x}");
+        assert_eq!((at.strength, at.brightness), (1., 1.));
+    }
+    for colour in (0..0x1000000).step_by(4099).chain([0, 0xffffff, 0x808080, 0xf0b93a]) {
+        assert_eq!(Hsv::of(colour).colour(), colour, "{colour:06x}");
+    }
+}
+
+#[test]
+fn a_picker_keeps_the_hue_through_grey_and_black() {
+    let mut at = Hsv::of(0x3f86f2);
+    let blue = at;
+    at.follow(0x808080);
+    assert_eq!((at.hue, at.strength), (blue.hue, 0.));
+    at.follow(0x3f86f2);
+    at.follow(0x000000);
+    assert_eq!((at.hue, at.strength, at.brightness), (blue.hue, blue.strength, 0.));
+}
+
+#[test]
+fn hex_codes_are_read_as_people_write_them() {
+    for (words, colour) in [
+        ("#f0b93a", 0xf0b93a),
+        (" F0B93A ", 0xf0b93a),
+        ("#1c9", 0x11cc99),
+        ("000000", 0),
+    ] {
+        assert_eq!(read_hex(words), Some(colour), "{words}");
+    }
+    for words in [
+        "", "#", "#12", "#12345", "#1234567", "+12345", "red", "##f0b93a", "#f0b93é",
+    ] {
+        assert_eq!(read_hex(words), None, "{words}");
+    }
 }

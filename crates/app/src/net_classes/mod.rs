@@ -1,11 +1,9 @@
 //! Which class nets are in, and the colours of nets and classes, wherever they can be changed. The project keeps both,
 //! so this needs a board.
 //!
-//! - `colouring`: choosing a colour for nets or for a class
 //! - `moving`: which classes nets are in and what puts them there, and moving them to another
 //! - `section`: both in the properties of nets
 
-mod colouring;
 mod moving;
 mod section;
 #[cfg(test)]
@@ -15,10 +13,9 @@ use ecad_edit::{Change, Command, NetEdit};
 use gpui::Context;
 
 use crate::workspace::Workspace;
-pub(crate) use colouring::Coloured;
 
 /// Why neither can change, if they cannot.
-const NEEDS_BOARD: &str = "Open the project's board to change net classes and colours.";
+pub(crate) const NEEDS_BOARD: &str = "Open the project's board to change net classes and colours.";
 
 impl Workspace {
     /// Changes classes or who is in them. `None` when nothing came of it.

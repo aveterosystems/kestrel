@@ -76,9 +76,14 @@ impl Looks {
 
     /// Whether the user has changed the colour of a layer in this mode.
     pub(crate) fn has_own_layers(&self) -> bool {
+        !self.own_layers().is_empty()
+    }
+
+    /// The colours of layers the user changed in this mode.
+    pub(crate) fn own_layers(&self) -> &BTreeMap<usize, u32> {
         match self.mode {
-            Mode::Dark => !self.dark_layers.is_empty(),
-            Mode::Light => !self.light_layers.is_empty(),
+            Mode::Dark => &self.dark_layers,
+            Mode::Light => &self.light_layers,
         }
     }
 

@@ -1,0 +1,109 @@
+//! The colour each thing has now, and giving it another.
+
+use ecad_edit::{Command, NetEdit};
+use gpui::Context;
+
+use super::Coloured;
+use crate::{design::names::net_short, workspace::Workspace};
+
+impl Workspace {
+    pub(super) fn coloured_name(&self, what: &Coloured) -> String {
+        let class = |id: &u32| {
+            let classes = &self.design.board.net_settings.classes;
+            let class = classes.iter().find(|class| class.id == *id);
+            class.map_or(String::new(), |class| class.values.name.to_string())
+        };
+        match what {
+            Coloured::Accent => "Accent".to_owned(),
+            Coloured::Layer(i) => {
+                let layer = self.design.facts.copper.get(*i);
+                layer.map_or(String::new(), |layer| self.design.layer_name(*layer).to_owned())
+            }
+            Coloured::Nets(nets) => match &nets[..] {
+                [net] => net_short(net),
+                nets => format!("{} nets", nets.len()),
+            },
+            Coloured::ClassOnBoard(id) => format!("{}, copper", class(id)),
+            Coloured::ClassOnSheets(id) => format!("{}, wires", class(id)),
+        }
+    }
+
+    /// The colour something has, given to it or not. `None` as well for nets that differ.
+    pub(crate) fn colour_now(&self, what: &Coloured) -> Option<u32> {
+        let looks = &self.settings.looks;
+        let settings = &self.design.board.net_settings;
+        let class = |id: u32| settings.classes.iter().find(|class| class.id == id);
+        match what {
+            Coloured::Accent => Some(looks.scheme().accent),
+            Coloured::Layer(i) => {
+                let count = self.design.facts.copper.len();
+                (*i < count).then(|| looks.layer(*i, count))
+            }
+            Coloured::Nets(nets) => {
+                let mut colours = nets.iter().map(|net| settings.colours.get(net).copied());
+                let first = colours.next().flatten();
+                first.filter(|_| colours.all(|colour| colour == first))
+            }
+            Coloured::ClassOnBoard(id) => class(*id)?.board_colour,
+            Coloured::ClassOnSheets(id) => class(*id)?.sheet_colour,
+        }
+    }
+
+    /// Whether there is a colour to take away.
+    pub(super) fn has_own_colour(&self, what: &Coloured) -> bool {
+        match what {
+            Coloured::Accent => false,
+            Coloured::Layer(i) => self.settings.looks.own_layers().contains_key(i),
+            Coloured::Nets(nets) => {
+                let colours = &self.design.board.net_settings.colours;
+                nets.iter().any(|net| colours.contains_key(net))
+            }
+            _ => self.colour_now(what).is_some(),
+        }
+    }
+
+    /// Gives a colour, or takes it away. A drag through the picker gives many, which are one step.
+    pub(crate) fn give_colour(&mut self, what: &Coloured, colour: Option<u32>, cx: &mut Context<Self>) {
+        let class = |id: u32| {
+            let classes = &self.design.board.net_settings.classes;
+            classes.iter().find(|class| class.id == id).cloned().map(Box::new)
+        };
+        let edit = match what {
+            Coloured::Accent | Coloured::Layer(_) => return self.give_look(what, colour, cx),
+            Coloured::Nets(nets) => NetEdit::Colour {
+                nets: nets.clone(),
+                colour,
+            },
+            Coloured::ClassOnBoard(id) => {
+                let Some(mut class) = class(*id) else { return };
+                class.board_colour = colour;
+                NetEdit::Class(class)
+            }
+            Coloured::ClassOnSheets(id) => {
+                let Some(mut class) = class(*id) else { return };
+                class.sheet_colour = colour;
+                NetEdit::Class(class)
+            }
+        };
+        self.edit_by_key(&Command::Nets(edit), cx);
+    }
+
+    /// The same for a colour of the window.
+    fn give_look(&mut self, what: &Coloured, colour: Option<u32>, cx: &mut Context<Self>) {
+        self.restyle(cx, |looks| match (what, colour) {
+            (Coloured::Accent, Some(accent)) => {
+                looks.own = Some(crate::theme::Scheme {
+                    accent,
+                    ..looks.scheme()
+                });
+            }
+            (Coloured::Layer(i), Some(colour)) => {
+                looks.my_layers().insert(*i, colour);
+            }
+            (Coloured::Layer(i), None) => {
+                looks.my_layers().remove(i);
+            }
+            _ => {}
+        });
+    }
+}

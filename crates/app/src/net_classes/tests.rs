@@ -155,7 +155,7 @@ fn a_colour_is_chosen_mixed_cleared_and_undone(cx: &mut TestAppContext) {
     let version = view.read_with(cx, |this, _| this.editing.version);
     // One slide of the hue is many colours and one step, and the drawing of the board still holds.
     let steps = view.read_with(cx, |this, _| this.editing.history().depth());
-    let what = super::Coloured::Nets(vec!["VCC".into()]);
+    let what = crate::colouring::Coloured::Nets(vec!["VCC".into()]);
     view.update(cx, |this, cx| {
         this.end_nudging();
         for colour in [0x112233, 0x223344, 0x334455] {
@@ -168,6 +168,7 @@ fn a_colour_is_chosen_mixed_cleared_and_undone(cx: &mut TestAppContext) {
     assert_eq!(colour(cx), Some(0x334455));
     run(&view, cx, "undo");
     assert_eq!(colour(cx), red);
+    press(cx, "netcolour");
     press(cx, "nocolour");
     assert_eq!(colour(cx), None);
     run(&view, cx, "undo");

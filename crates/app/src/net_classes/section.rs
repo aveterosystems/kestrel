@@ -5,8 +5,8 @@ use std::sync::Arc;
 use ecad_model::NetId;
 use gpui::{AnyElement, Context, IntoElement, ParentElement, SharedString, Styled, Window, div, prelude::*, px};
 
-use super::Coloured;
 use crate::{
+    colouring::Coloured,
     drawings::net_colours::NetColourMode,
     overlays::OverlayContent,
     widgets::{
@@ -37,8 +37,6 @@ impl Workspace {
         }
         let (row, has_colour) = self.net_colour_row(&nets, &names, cx);
         body.push(row);
-        let choices = self.colour_choices(&Coloured::Nets(names), cx);
-        body.extend(choices.map(|choices| choices.my(px(4.)).into_any_element()));
         if has_colour && self.settings.net_colours == NetColourMode::Off {
             let key = self.keys.text("netcolours");
             body.push(self.beneath_row(format!("Net colours are off. {key} shows them.")));
@@ -89,7 +87,7 @@ impl Workspace {
         let same = colours.iter().all(|colour| *colour == colours[0]);
         let colour = colours[0].filter(|_| same);
         let what = Coloured::Nets(names.to_vec());
-        let word = match (same, colour, self.own_colour(&what)) {
+        let word = match (same, colour, self.colour_now(&what)) {
             (false, ..) => "Mixed".to_owned(),
             (_, None, _) => "None".to_owned(),
             (_, Some(colour), Some(_)) => format!("#{colour:06x}"),

@@ -17,8 +17,8 @@ use gpui::{
 
 use super::grid::{Page, line};
 use crate::{
+    colouring::Coloured,
     editing::typed::TypedBoxes,
-    net_classes::Coloured,
     panels::section::scroller,
     widgets::{button, icon_button, icons, tip},
     workspace::Workspace,
@@ -88,10 +88,7 @@ impl Workspace {
         table = table.child(line(titles, 1).text_color(self.theme.ink3));
         for class in self.classes_in_order() {
             let row = line(self.class_line(&class, window, cx), 1);
-            let choices = [Coloured::ClassOnBoard(class.id), Coloured::ClassOnSheets(class.id)];
-            let choices = choices.iter().find_map(|what| self.colour_choices(what, cx));
-            let choices = choices.map(|choices| choices.my(px(4.)).max_w(px(420.)));
-            table = table.child(row).children(choices);
+            table = table.child(row);
         }
         let mut body = vec![table.into_any_element()];
         if let Some(why) = self.classes_page.boxes.first_wrong() {
@@ -177,7 +174,6 @@ impl Workspace {
         .tooltip(tip(&self.theme, "Remove class", String::new()))
         .debug_selector(move || id)
         .on_click(cx.listener(move |this, _, _, cx| {
-            this.colouring = None;
             if this.change_classes(NetEdit::RemoveClass(gone.clone()), cx).is_some() {
                 this.say_labels(&gone, cx);
             }

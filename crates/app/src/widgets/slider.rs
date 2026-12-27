@@ -1,10 +1,10 @@
-//! A slider.
+//! A slider, and following the pointer while something is held.
 
 use std::{cell::Cell, rc::Rc};
 
 use gpui::{
-    App, Bounds, Context, Div, ElementId, HitboxBehavior, InteractiveElement, IntoElement, ParentElement, Pixels, Role,
-    Stateful, StatefulInteractiveElement, Styled, Window, canvas, div, fill, point, px, size,
+    App, Bounds, Context, Div, ElementId, Hitbox, HitboxBehavior, InteractiveElement, IntoElement, ParentElement,
+    Pixels, Point, Role, Stateful, StatefulInteractiveElement, Styled, Window, canvas, div, fill, point, px, size,
 };
 
 use crate::{
@@ -29,7 +29,6 @@ pub(crate) fn slider<V: 'static>(
 ) -> Stateful<Div> {
     let (on, off, knob) = (theme.ink2, theme.line, theme.ink);
     let view = cx.entity();
-    let held = Rc::new(Cell::new(false));
     let by_key = set.clone();
     let shadow = ring(theme);
     div()
@@ -60,44 +59,61 @@ pub(crate) fn slider<V: 'static>(
             canvas(
                 |b, window, _| window.insert_hitbox(b, HitboxBehavior::Normal),
                 move |b, hit, window, cx| {
-                    // Kept between frames, as every change of value draws a new slider.
-                    let held = window.use_keyed_state("held", cx, |_, _| held).read(cx).clone();
                     let room = b.size.width - px(14.);
                     let line = |w: Pixels| Bounds::new(point(b.left(), b.center().y - px(2.)), size(w, px(4.)));
                     window.paint_quad(fill(line(b.size.width), off).corner_radii(px(4.)));
                     if fills {
                         window.paint_quad(fill(line(room * value + px(7.)), on).corner_radii(px(4.)));
                     }
-                    let grown = eased(
-                        "knob",
-                        if hit.is_hovered(window) || held.get() { 8. } else { 7. },
-                        200,
-                        POP,
-                        window,
-                        cx,
-                    );
+                    let put = move |at: Point<Pixels>, window: &mut Window, cx: &mut App| {
+                        let v = ((at.x - b.left() - px(7.)) / room).clamp(0., 1.);
+                        view.update(cx, |this, cx| set(this, v, window, cx));
+                    };
+                    let hovered = hit.is_hovered(window);
+                    let held = while_held(hit, window, cx, put);
+                    let grown = eased("knob", if hovered || held { 8. } else { 7. }, 200, POP, window, cx);
                     let c = point(b.left() + px(7.) + room * value, b.center().y);
                     let at = Bounds::centered_at(c, size(px(grown * 2.), px(grown * 2.)));
                     window.paint_quad(fill(at, knob).corner_radii(px(grown)));
-                    let put = move |x: Pixels, window: &mut Window, cx: &mut App| {
-                        let v = ((x - b.left() - px(7.)) / room).clamp(0., 1.);
-                        view.update(cx, |this, cx| set(this, v, window, cx));
-                    };
-                    let (down, up, drag) = (held.clone(), held.clone(), put.clone());
-                    window.on_mouse_event(move |e: &gpui::MouseDownEvent, phase, window, cx| {
-                        if phase.bubble() && hit.is_hovered(window) {
-                            down.set(true);
-                            put(e.position.x, window, cx);
-                        }
-                    });
-                    window.on_mouse_event(move |e: &gpui::MouseMoveEvent, _, window, cx| {
-                        if held.get() {
-                            drag(e.position.x, window, cx);
-                        }
-                    });
-                    window.on_mouse_event(move |_: &gpui::MouseUpEvent, _, _, _| up.set(false));
                 },
             )
             .size_full(),
         )
+}
+
+/// Tells `put` where the pointer is, from a press on `hit` until it is let go, wherever it goes. To be called while
+/// drawing. Whether it is held now.
+pub(crate) fn while_held(
+    hit: Hitbox,
+    window: &mut Window,
+    cx: &mut App,
+    put: impl Fn(Point<Pixels>, &mut Window, &mut App) + 'static + Clone,
+) -> bool {
+    // Kept between frames, as every change of value draws it anew.
+    let kept = window.use_keyed_state("held", cx, |_, _| Rc::new(Cell::new(false)));
+    let held = kept.read(cx).clone();
+    let (down, up, drag, now) = (held.clone(), held.clone(), put.clone(), held.get());
+    window.on_mouse_event(move |e: &gpui::MouseDownEvent, phase, window, cx| {
+        if phase.bubble() && hit.is_hovered(window) {
+            down.set(true);
+            put(e.position, window, cx);
+        }
+    });
+    window.on_mouse_event(move |e: &gpui::MouseMoveEvent, _, window, cx| {
+        if held.get() {
+            drag(e.position, window, cx);
+        }
+    });
+    window.on_mouse_event(move |_: &gpui::MouseUpEvent, _, _, _| up.set(false));
+    now
+}
+
+/// A name with its slider.
+pub(crate) fn slide_row(name: &'static str, slider: impl IntoElement) -> Div {
+    div()
+        .flex()
+        .items_center()
+        .min_h(px(26.))
+        .child(div().w(px(74.)).flex_none().child(name))
+        .child(slider)
 }
