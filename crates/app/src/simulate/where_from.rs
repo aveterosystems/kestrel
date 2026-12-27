@@ -33,9 +33,11 @@ pub(super) struct Sourcing {
     /// A note, the title of the document, or why it is assumed.
     pub words: Entity<InputState>,
     pub page: Entity<InputState>,
+    /// How the figure follows from the document.
+    pub note: Entity<InputState>,
     /// Why it can't be saved as it is.
     pub refused: Option<&'static str>,
-    _entered: [Subscription; 2],
+    _entered: [Subscription; 3],
 }
 
 impl Workspace {
@@ -65,13 +67,14 @@ impl Workspace {
         window: &mut Window,
         cx: &mut Context<Self>,
     ) {
-        let (from, words, page) = match subject.basis(&self.simulation.setup) {
-            Some(Basis::User(note)) => (From::User, note.clone(), String::new()),
-            Some(Basis::Document { title, page }) => (From::Document, title.clone(), page.clone()),
-            Some(Basis::Assumed(why)) => (From::Assumed, why.clone(), String::new()),
-            Some(Basis::Design) | None => (From::User, String::new(), String::new()),
+        let none = String::new;
+        let (from, words, page, note) = match subject.basis(&self.simulation.setup) {
+            Some(Basis::User(note)) => (From::User, note.clone(), none(), none()),
+            Some(Basis::Document { title, page, note }) => (From::Document, title.clone(), page.clone(), note.clone()),
+            Some(Basis::Assumed(why)) => (From::Assumed, why.clone(), none(), none()),
+            Some(Basis::Design) | None => (From::User, none(), none(), none()),
         };
-        let inputs = [words, page].map(|words| cx.new(|cx| InputState::new(window, cx).default_value(words)));
+        let inputs = [words, page, note].map(|words| cx.new(|cx| InputState::new(window, cx).default_value(words)));
         let entered = inputs.each_ref().map(|input| {
             cx.subscribe_in(input, window, |this, _, e: &InputEvent, window, cx| {
                 if matches!(e, InputEvent::PressEnter { .. }) {
@@ -79,13 +82,14 @@ impl Workspace {
                 }
             })
         });
-        let [words, page] = inputs;
+        let [words, page, note] = inputs;
         let first = words.clone();
         self.simulation.sourcing = Some(Sourcing {
             subject,
             from,
             words,
             page,
+            note,
             refused: None,
             _entered: entered,
         });
@@ -113,7 +117,9 @@ impl Workspace {
         };
         let title = title[..1].to_uppercase() + &title[1..];
         let typed = row(words, &sourcing.words).into_any_element();
-        let page = (sourcing.from == From::Document).then(|| row("Page", &sourcing.page).into_any_element());
+        let of_document = [("Page", &sourcing.page), ("Note", &sourcing.note)];
+        let of_document = of_document.map(|(name, input)| row(name, input).into_any_element());
+        let of_document = of_document.into_iter().filter(|_| sourcing.from == From::Document);
         let refused = refusal(sourcing.refused, theme).map(IntoElement::into_any_element);
         let on = ALL.iter().position(|(from, _)| *from == sourcing.from);
         let list = ALL.map(|(_, name)| choice(name)).into();
@@ -134,7 +140,7 @@ impl Workspace {
             .mt(px(8.))
             .on_click(cx.listener(|this, _, window, cx| this.keep_where_from(window, cx)));
         let top = [heading(title).into_any_element(), from.into_any_element(), typed];
-        let below = page.into_iter().chain(refused).chain([save.into_any_element()]);
+        let below = of_document.chain(refused).chain([save.into_any_element()]);
         top.into_iter().chain(below).collect()
     }
 
@@ -143,14 +149,19 @@ impl Workspace {
         let Some(sourcing) = &mut self.simulation.sourcing else {
             return;
         };
-        let [words, page] = [&sourcing.words, &sourcing.page].map(|input| input.read(cx).value().trim().to_owned());
+        let inputs = [&sourcing.words, &sourcing.page, &sourcing.note];
+        let [words, page, note] = inputs.map(|input| input.read(cx).value().trim().to_owned());
         if sourcing.from == From::Document && words.is_empty() {
             sourcing.refused = Some("Enter the title of the document.");
             return cx.notify();
         }
         let basis = match sourcing.from {
             From::User => Basis::User(words),
-            From::Document => Basis::Document { title: words, page },
+            From::Document => Basis::Document {
+                title: words,
+                page,
+                note,
+            },
             From::Assumed => Basis::Assumed(words),
         };
         let subject = sourcing.subject.clone();
@@ -184,12 +195,16 @@ mod tests {
             this.keep_where_from(window, cx);
             let sourcing = this.simulation.sourcing.as_ref().unwrap();
             assert_eq!(sourcing.refused, Some("Enter the title of the document."));
-            let typed = [(&sourcing.words, " STM32G4 datasheet "), (&sourcing.page, "88")];
+            let typed = [
+                (&sourcing.words, " STM32G4 datasheet "),
+                (&sourcing.page, "88"),
+                (&sourcing.note, "all timers on"),
+            ];
             for (input, words) in typed.map(|(input, words)| (input.clone(), words)) {
                 input.update(cx, |input, cx| input.set_value(words, window, cx));
             }
             this.keep_where_from(window, cx);
-            assert_eq!(of(this).in_words(), "STM32G4 datasheet, page 88");
+            assert_eq!(of(this).in_words(), "STM32G4 datasheet, page 88: all timers on");
             assert!(this.simulation.sourcing.is_none());
             this.run("undo", window, cx);
             assert_eq!(of(this), was);

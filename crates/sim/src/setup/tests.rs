@@ -111,6 +111,7 @@ fn a_figure_keeps_where_it_is_from() {
     let document = Basis::Document {
         title: "TPS54202 datasheet".into(),
         page: "5".into(),
+        note: "a third of its peak".into(),
     };
     let mut setup = Setup {
         parts: vec![
@@ -125,7 +126,7 @@ fn a_figure_keeps_where_it_is_from() {
     let words: Vec<String> = setup.parts.iter().map(|p| p.basis.in_words()).collect();
     let expected = [
         "User",
-        "TPS54202 datasheet, page 5",
+        "TPS54202 datasheet, page 5: a third of its peak",
         "Assumed: half of its peak",
         "From the design",
         "User: measured",

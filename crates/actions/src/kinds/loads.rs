@@ -50,9 +50,9 @@ pub(crate) const KIND: Kind = Kind {
                 "volts": { "type": "number", "description": "The part feeds the net." },
                 "amps": { "type": "number", "description": "The part takes it from the net." },
                 "watts": { "type": "number", "description": "The same as power, or heat given off where there is no net." },
-                "source": { "type": "string", "description": "Title of the document, user or assistant." },
+                "source": { "type": "string", "description": "Title of the document, user for what they said themselves, else assistant." },
                 "page": { "type": "string" },
-                "why": { "type": "string", "description": "What an assumption rests on." },
+                "why": { "type": "string", "description": "What an assumption rests on, or how the figure is worked out." },
                 "remove": { "type": "boolean" },
             } },
         } })
@@ -163,6 +163,7 @@ fn basis(one: &Value) -> Result<Basis, String> {
             Some(page) => Ok(Basis::Document {
                 title: title.to_owned(),
                 page,
+                note: why.unwrap_or_default(),
             }),
             None => Err(format!("page is missing: where {title} says so.")),
         },

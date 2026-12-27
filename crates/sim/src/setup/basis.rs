@@ -12,6 +12,9 @@ pub enum Basis {
         title: String,
         #[serde(default, skip_serializing_if = "String::is_empty")]
         page: String,
+        /// How the figure follows from it, if it doesn't stand there just so.
+        #[serde(default, skip_serializing_if = "String::is_empty")]
+        note: String,
     },
     /// Nobody has said it, so it's a guess. This says why it was guessed so.
     Assumed(String),
@@ -49,8 +52,8 @@ impl Basis {
             Self::User(note) => with("User", note),
             Self::Assumed(why) => with("Assumed", why),
             Self::Design => "From the design".to_owned(),
-            Self::Document { title, page } if page.is_empty() => title.clone(),
-            Self::Document { title, page } => format!("{title}, page {page}"),
+            Self::Document { title, page, note } if page.is_empty() => with(title, note),
+            Self::Document { title, page, note } => with(&format!("{title}, page {page}"), note),
         }
     }
 }
