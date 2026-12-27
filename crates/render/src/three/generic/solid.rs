@@ -127,8 +127,24 @@ impl Solid {
     /// Adds what was built upright laid down: its z runs along x, its x along y and its y up, or, when `across`, its z
     /// runs along y, its y along x and its x up.
     pub fn lay(&mut self, upright: Self, across: bool) {
-        let turn = |[x, y, z]: [f32; 3]| if across { [y, z, x] } else { [z, x, y] };
-        for from in upright.pieces {
+        self.add(upright, |[x, y, z]| if across { [y, z, x] } else { [z, x, y] });
+    }
+
+    /// Adds what was built opening upwards laid on its back, `at` in y and z: it opens towards negative y, and its y
+    /// points up.
+    pub fn tip(&mut self, upright: Self, at: [f64; 2]) {
+        let mut laid = Self::default();
+        laid.add(upright, |[x, y, z]| [x, -z, y]);
+        self.join(laid.moved([0.0, at[0], at[1]]));
+    }
+
+    /// Adds another shape as it is.
+    pub fn join(&mut self, other: Self) {
+        self.add(other, |at| at);
+    }
+
+    fn add(&mut self, other: Self, turn: impl Fn([f32; 3]) -> [f32; 3]) {
+        for from in other.pieces {
             let piece = self.piece(from.colour);
             let first = piece.vertices.len() as u32;
             piece.vertices.extend(from.vertices.iter().map(|v| Vertex {
@@ -136,6 +152,30 @@ impl Solid {
                 normal: turn(v.normal),
             }));
             piece.indices.extend(from.indices.iter().map(|i| first + i));
+        }
+    }
+
+    /// A block of `size` around the middle with a rectangular hole at each crossing of `[xs, ys]`, `half` as wide.
+    pub fn pierced(&mut self, colour: Colour, size: [f64; 2], at: [&[f64]; 2], half: [f64; 2], z: [f64; 2]) {
+        let bars = |axis: usize| {
+            let mut from = -size[axis] / 2.0;
+            let mut bars = vec![];
+            for middle in at[axis] {
+                bars.push([from, middle - half[axis]]);
+                from = middle + half[axis];
+            }
+            bars.push([from, size[axis] / 2.0]);
+            bars.retain(|[a, b]| b - a > 0.01);
+            bars
+        };
+        let (across, along) = (bars(0), bars(1));
+        for [a, b] in &along {
+            self.cuboid(colour, [-size[0] / 2.0, *a, z[0]], [size[0] / 2.0, *b, z[1]]);
+        }
+        for y in at[1] {
+            for [a, b] in &across {
+                self.cuboid(colour, [*a, y - half[1], z[0]], [*b, y + half[1], z[1]]);
+            }
         }
     }
 

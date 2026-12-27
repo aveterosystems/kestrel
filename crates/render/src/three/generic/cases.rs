@@ -109,7 +109,7 @@ pub(super) fn pin_radius(terminal: &Terminal) -> f64 {
 }
 
 /// A foot over one pad for surface mounting, from `high` on the body's side.
-fn foot(terminal: &Terminal, solid: &mut Solid, size: [f64; 2], high: f64, stand: f64) {
+pub(super) fn foot(terminal: &Terminal, solid: &mut Solid, size: [f64; 2], high: f64, stand: f64) {
     let beyond = |axis: usize| terminal.at[axis].abs() + terminal.half[axis] - size[axis] / 2.0;
     let axis = usize::from(beyond(1) > beyond(0));
     let (edge, out) = (size[axis] / 2.0, terminal.at[axis].signum());

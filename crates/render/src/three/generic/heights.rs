@@ -2,8 +2,10 @@
 //! comes first, then its maker's datasheet by series, then the usual height of its family.
 
 use super::{
-    Family,
+    Family, Form, Generic,
     series::{RND_205, SERIES},
+    series_connectors::CONNECTORS,
+    tails::Contacts,
 };
 
 /// Where a height came from.
@@ -17,22 +19,17 @@ pub enum Height {
     Usual,
 }
 
-/// The height in millimetres of a part named `stems` with a body of `size`, and where that came from. `through` says
-/// that it has pins through the board.
-pub(super) fn height(
-    family: Family,
-    stems: &[String],
-    description: &str,
-    size: [f64; 2],
-    through: bool,
-) -> (f64, Height) {
+/// The height in millimetres of a part named `stems`, and where that came from.
+pub(super) fn height(generic: &Generic, stems: &[String], description: &str) -> (f64, Height) {
+    let [length, width, _] = generic.mm();
+    let size = [length, width];
     let texts = || stems.iter().map(String::as_str).chain([description]);
     if let Some(height) = texts().find_map(|t| written(t, size)) {
         return (height, Height::Written);
     }
     match stems.iter().find_map(|stem| series(stem)) {
         Some((height, sheet)) => (height, Height::Datasheet(sheet)),
-        None => (usual(family, size, through), Height::Usual),
+        None => (usual(generic, size), Height::Usual),
     }
 }
 
@@ -84,7 +81,7 @@ fn number(text: &str) -> Option<(f64, &str)> {
     Some((text[..end].parse().ok()?, &text[end..]))
 }
 
-/// The height of the longest series named in `stem`, from [`SERIES`], and whose it is.
+/// The height of the longest series named in `stem`, from [`SERIES`] or [`CONNECTORS`], and whose it is.
 fn series(stem: &str) -> Option<(f64, &'static str)> {
     if let Some(number) = stem
         .split_once("RND_205-")
@@ -105,15 +102,22 @@ fn series(stem: &str) -> Option<(f64, &'static str)> {
             !before.is_some_and(char::is_alphanumeric) && !ends.is_some_and(|(a, b)| same(a, b))
         })
     };
-    let rows = SERIES.iter().filter(|(key, ..)| key.split('*').all(named));
+    let rows = SERIES
+        .iter()
+        .chain(CONNECTORS)
+        .filter(|(key, ..)| key.split('*').all(named));
     let (_, height, sheet) = rows.max_by_key(|(key, ..)| key.len())?;
     Some((*height, sheet))
 }
 
 /// What most parts of a family have, where nothing narrower is known. Each figure is one of [`SERIES`] or a standard.
-fn usual(family: Family, size: [f64; 2], through: bool) -> f64 {
+fn usual(generic: &Generic, size: [f64; 2]) -> f64 {
     let (long, wide) = (size[0].max(size[1]), size[0].min(size[1]));
-    match family {
+    let through = generic.terminals.iter().any(|t| t.hole);
+    if generic.family.mates() {
+        return connector(generic);
+    }
+    match generic.family {
         // Signal relays, such as Axicom's IM, are near 5.7 mm high.
         Family::Relay if long < 15.5 => 5.65,
         // Low power relays, such as Omron's G2RL, are 15 to 16 mm high.
@@ -144,7 +148,28 @@ fn usual(family: Family, size: [f64; 2], through: bool) -> f64 {
         // Keystone's 3555 for blade fuses is this high.
         Family::FuseHolder if through => 11.3,
         Family::FuseHolder => (wide * 1.1).max(4.0),
+        // Blocks for surface mounting take a wire pushed in, and are near as high as one pole is wide.
+        Family::TerminalBlock if !through => 4.0,
         // Screw terminals with 5 mm pitch are 10 mm high most often.
         _ => 10.0,
+    }
+}
+
+/// What connectors have that take a plug on wires, which goes by the way from one contact to the next.
+fn connector(generic: &Generic) -> f64 {
+    let contacts = Contacts::new(generic);
+    let upright = generic.form == Form::Upright;
+    match generic.family {
+        // The box of DIN 41651 is near 9 mm high, and as wide.
+        Family::BoxHeader if contacts.pitch < 2.4 => 6.5,
+        Family::BoxHeader => 9.0,
+        // The cavities of Molex's Mini-Fit Jr are as deep as three contacts are apart, and its walls add 1.2 mm.
+        Family::CellHeader if upright => contacts.pitch * 3.05,
+        Family::CellHeader => contacts.rows.len() as f64 * contacts.pitch + 1.2,
+        // JST's VH, at 3.96 mm.
+        Family::LockHeader if upright => contacts.pitch * 2.75,
+        // JST's series from 0.8 mm (SUR) to 2.5 mm (XH) are within a fifth of these.
+        _ if upright => (contacts.pitch * 3.0).min(12.0),
+        _ => (contacts.pitch * 2.4).min(9.0),
     }
 }

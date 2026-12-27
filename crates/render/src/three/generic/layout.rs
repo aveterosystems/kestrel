@@ -10,7 +10,9 @@ use super::{
     Family, Fit, Form, Generic, Sizes, Source, Terminal,
     names::{Named, read},
     pads::{Pad, pads},
+    solid::colour,
     standard::{Standard, standard},
+    turn::Turn,
 };
 
 /// Lays out a package for a footprint, from its names first and its pads after.
@@ -26,7 +28,8 @@ pub(super) fn lay_out(footprint: &Footprint, names: &[&str]) -> Option<Generic> 
     let merged = merge(read.iter().skip(1).chain(read.first()).map(|(_, n)| n), family);
     let standard = standard(family, &merged.kind);
     let (turned, centre) = place(family, &pads);
-    let terminals = pads.iter().map(|p| terminal(p, turned, centre)).collect();
+    let turn = Turn::quarter(turned);
+    let terminals = pads.iter().map(|p| terminal(p, turn, centre)).collect();
     let source = source(&read, named.map(|(name, _)| *name), &standard);
     let mut generic = Generic {
         family,
@@ -41,10 +44,11 @@ pub(super) fn lay_out(footprint: &Footprint, names: &[&str]) -> Option<Generic> 
         source,
         fit: Fit::default(),
         terminals,
-        turned,
+        turn,
         centre,
         light: merged.light.map(light),
         form: Form::Flat,
+        housing: colour::BODY,
     };
     generic.sizes = sizes(&generic, &merged, &standard);
     Some(generic)
@@ -149,17 +153,11 @@ fn extent_of(pads: &[Pad]) -> [f64; 2] {
 }
 
 /// A pad as the package sees it.
-pub(super) fn terminal(pad: &Pad, turned: bool, centre: [f64; 2]) -> Terminal {
-    let [x, y] = [pad.at[0] - centre[0], pad.at[1] - centre[1]];
-    let (at, half) = if turned {
-        ([y, -x], [pad.half[1], pad.half[0]])
-    } else {
-        ([x, y], pad.half)
-    };
+pub(super) fn terminal(pad: &Pad, turn: Turn, centre: [f64; 2]) -> Terminal {
     Terminal {
         number: pad.number.clone(),
-        at,
-        half,
+        at: turn.back([pad.at[0] - centre[0], pad.at[1] - centre[1]]),
+        half: turn.back(pad.half).map(f64::abs),
         hole: pad.hole,
     }
 }

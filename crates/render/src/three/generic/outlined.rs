@@ -1,5 +1,4 @@
-//! Parts whose names give no sizes: relays, power modules, transformers, buzzers, fuses and terminal blocks. The name
-//! gives the family, the outline on the fabrication layer the body, and the pads where the pins are.
+//! Parts whose names give no sizes, such as relays, transformers, fuses and most connectors. The name gives the family, the outline on the fabrication layer the body, and the pads where the pins are.
 
 use std::sync::Arc;
 
@@ -7,19 +6,24 @@ use ecad_model::{Footprint, Layer, mm};
 
 use super::{
     Family, Fit, Form, Generic, Sizes, Source,
-    heights::height,
+    heights::{Height, height},
+    kinds::KINDS,
     layout::terminal,
     names::{read, stem},
     pads::{Outline, Pad, outline, pads},
+    solid::colour,
+    turn::Turn,
 };
 
 /// Lays out such a part. `None` for every other part, and where neither an outline nor a name says how large it is.
 pub(super) fn lay_out(footprint: &Footprint, layers: &[Layer], names: &[&str]) -> Option<Generic> {
     let description = footprint.description.as_deref().unwrap_or("").to_uppercase();
-    let family = names.iter().find_map(|name| family(name, &description, footprint))?;
+    let known = names
+        .iter()
+        .find_map(|name| Some((family(name, &description, footprint)?, colour::BODY)));
+    let (family, housing) = known.or_else(|| names.iter().find_map(|name| kind(name)))?;
     let mut pads = pads(footprint);
-    // Holes this small under a module are vias that cool it, not pins.
-    pads.retain(|p| !p.hole || p.half[0].min(p.half[1]) > 0.42);
+    drop_vias(&mut pads);
     let (body, named) = match outline(footprint, layers) {
         Some(body) => (body, None),
         None => named_body(names, &pads)?,
@@ -29,35 +33,32 @@ pub(super) fn lay_out(footprint: &Footprint, layers: &[Layer], names: &[&str]) -
         return None;
     }
     let stems: Vec<String> = names.iter().map(|n| stem(n).to_uppercase()).collect();
-    let (high, from) = height(
-        family,
-        &stems,
-        &description,
-        size,
-        footprint.pads.iter().any(|p| p.drill.is_some()),
-    );
     let centre = [0, 1].map(|i| (body.min[i] + body.max[i]) / 2.0);
-    // KiCad draws terminal blocks with the wires coming from below, so those are never turned.
-    let turned = family != Family::TerminalBlock && size[1] > size[0] + 0.01;
-    let [length, width] = if turned { [size[1], size[0]] } else { size };
+    let upright = stems.iter().any(|s| s.contains("VERTICAL"));
+    let turn = match family {
+        // KiCad draws terminal blocks with the wires coming from below, so those are never turned.
+        Family::TerminalBlock => Turn(0),
+        _ if family.mates() => way(&pads, centre, size, upright),
+        _ => Turn::quarter(size[1] > size[0] + 0.01),
+    };
+    let [length, width] = turn.back(size).map(f64::abs);
     let mut numbers: Vec<&str> = pads.iter().map(|p| &*p.number).collect();
     numbers.sort_unstable();
     numbers.dedup();
-    let upright = stems.iter().any(|s| s.contains("VERTICAL"));
-    Some(Generic {
+    let mut generic = Generic {
         family,
         sizes: Sizes {
             leads: numbers.len(),
             pitch: None,
             length: mm(length),
             width: mm(width),
-            height: mm(high),
+            height: 0,
             span: None,
         },
-        source: named.map_or(Source::Outline(from), Source::Name),
+        source: Source::Outline(Height::Usual),
         fit: Fit::default(),
-        terminals: pads.iter().map(|p| terminal(p, turned, centre)).collect(),
-        turned,
+        terminals: pads.iter().map(|p| terminal(p, turn, centre)).collect(),
+        turn,
         centre,
         light: None,
         form: match (body.round, upright) {
@@ -65,7 +66,66 @@ pub(super) fn lay_out(footprint: &Footprint, layers: &[Layer], names: &[&str]) -
             (_, true) => Form::Upright,
             _ => Form::Flat,
         },
-    })
+        housing,
+    };
+    let (high, from) = height(&generic, &stems, &description);
+    generic.sizes.height = mm(high);
+    generic.source = named.map_or(Source::Outline(from), Source::Name);
+    Some(generic)
+}
+
+/// Drops the vias that cool a part: small holes, and holes inside a larger pad of the same number.
+fn drop_vias(pads: &mut Vec<Pad>) {
+    let all = pads.clone();
+    let inside = |p: &Pad, o: &Pad| {
+        let larger = o.half[0] * o.half[1] > p.half[0] * p.half[1] * 1.5;
+        larger && o.number == p.number && (0..2).all(|i| (p.at[i] - o.at[i]).abs() < o.half[i])
+    };
+    pads.retain(|p| !p.hole || !all.iter().any(|o| inside(p, o)));
+}
+
+/// How a connector lies. One that opens to the side has its front, negative y, away from the pads of its contacts, as
+/// those are at the back; an upright one has its contacts along x and leans back over them.
+fn way(pads: &[Pad], centre: [f64; 2], size: [f64; 2], upright: bool) -> Turn {
+    let numbered = |p: &&Pad| p.number.bytes().all(|b| b.is_ascii_digit());
+    let contacts: Vec<[f64; 2]> = match pads.iter().filter(numbered).map(|p| p.at).collect::<Vec<_>>() {
+        none if none.is_empty() => pads.iter().map(|p| p.at).collect(),
+        some => some,
+    };
+    let off = [0, 1].map(|i| contacts.iter().map(|at| at[i]).sum::<f64>() / contacts.len().max(1) as f64 - centre[i]);
+    let reach = [0, 1].map(|i| {
+        let along = contacts.iter().map(|at| at[i]);
+        along.clone().fold(f64::MIN, f64::max) - along.fold(f64::MAX, f64::min)
+    });
+    let across = if !upright {
+        off[1].abs() / size[1] >= off[0].abs() / size[0]
+    } else if (reach[0] - reach[1]).abs() > 0.1 {
+        reach[0] > reach[1]
+    } else {
+        size[0] >= size[1]
+    };
+    match across {
+        true if off[1] < -0.01 => Turn(2),
+        true => Turn(0),
+        false if off[0] > 0.01 => Turn(3),
+        false => Turn(1),
+    }
+}
+
+/// The family and the colour of a kind that is known by its maker or series.
+fn kind(name: &str) -> Option<(Family, ecad_step::Colour)> {
+    let up = name.to_uppercase();
+    let stem = stem(&up);
+    let starts = |key: &str| {
+        if key.contains(':') {
+            up.starts_with(key)
+        } else {
+            stem.starts_with(key)
+        }
+    };
+    let rows = KINDS.iter().filter(|(key, ..)| starts(key));
+    let (_, family, colour) = rows.max_by_key(|(key, ..)| key.len())?;
+    Some((*family, *colour))
 }
 
 /// The family by the start of a name, in KiCad's and EasyEDA's styles. The library stands in where a name starts with

@@ -5,8 +5,9 @@
 //! - `standard`: the sizes a family has when no name gives them
 //! - `pads`: the pads and the courtyard, seen the way a model is
 //! - `layout`: which family, which sizes, and where the package sits over its pads
+//! - `turn`: which way a package lies on its footprint
 //! - `outlined`: the same for parts whose names give no sizes, from the body drawn in the footprint
-//! - `heights`, `series`: how high those parts stand, by their names and their makers' datasheets
+//! - `heights`, `series`, `series_connectors`: how high those parts stand, by their names and their makers' datasheets
 //! - `solid`: boxes, cylinders and balls as coloured triangles
 //! - `small`: chip parts, inductors, diodes and crystals
 //! - `leaded`: SOT, SOIC, SSOP and QFP with gull-wing leads, QFN and DFN, and BGA
@@ -16,30 +17,41 @@
 //! - `windings`: transformers with an open core, and toroids
 //! - `fuses`: fuses, gas discharge tubes, and what holds fuses
 //! - `terminal_block`: terminal blocks for wires
+//! - `shroud`: headers for plugs on wires
+//! - `tails`: how the contacts of connectors reach the board
+//! - `kinds`: which kinds begin with which maker's or series' name, and their colours
 //! - `fit`: whether the leads land on the pads and the model stays inside the courtyard
 
 mod cases;
 mod connectors;
+mod family;
 mod fit;
 mod fuses;
 mod heights;
+mod kinds;
 mod layout;
 mod leaded;
 mod names;
 mod outlined;
 mod pads;
 mod series;
+mod series_connectors;
+mod shroud;
 mod small;
 mod solid;
 mod standard;
+mod tails;
 mod terminal_block;
 #[cfg(test)]
 mod tests;
+#[cfg(test)]
+mod tests_connectors;
 #[cfg(test)]
 mod tests_libraries;
 #[cfg(test)]
 mod tests_outlined;
 mod through_hole;
+mod turn;
 mod windings;
 
 use std::sync::Arc;
@@ -47,88 +59,10 @@ use std::sync::Arc;
 use ecad_model::{Footprint, Layer, Nm, to_mm};
 use ecad_step::Mesh;
 
+use turn::Turn;
+
+pub use family::Family;
 pub use heights::Height;
-
-/// The kinds of package Kestrel can build.
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
-pub enum Family {
-    ChipResistor,
-    ChipCapacitor,
-    ChipInductor,
-    ChipFuse,
-    ChipLed,
-    PowerInductor,
-    SodDiode,
-    MouldedDiode,
-    Sot,
-    Soic,
-    Ssop,
-    Qfp,
-    Qfn,
-    Bga,
-    Crystal,
-    Electrolytic,
-    PinHeader,
-    Socket,
-    TactileSwitch,
-    UsbC,
-    ThroughHoleLed,
-    Relay,
-    PowerModule,
-    Transformer,
-    OpenTransformer,
-    Toroid,
-    Buzzer,
-    Fuse,
-    BladeFuse,
-    ResettableFuse,
-    GasTube,
-    FuseClips,
-    FuseHolder,
-    TerminalBlock,
-}
-
-impl Family {
-    /// Its name for the user.
-    pub fn name(self) -> &'static str {
-        match self {
-            Self::ChipResistor => "Chip resistor",
-            Self::ChipCapacitor => "Chip capacitor",
-            Self::ChipInductor => "Chip inductor",
-            Self::ChipFuse => "Chip fuse",
-            Self::ChipLed => "Chip LED",
-            Self::PowerInductor => "Power inductor",
-            Self::SodDiode => "SOD diode",
-            Self::MouldedDiode => "Moulded diode",
-            Self::Sot => "SOT",
-            Self::Soic => "SOIC",
-            Self::Ssop => "TSSOP and SSOP",
-            Self::Qfp => "QFP",
-            Self::Qfn => "QFN and DFN",
-            Self::Bga => "BGA",
-            Self::Crystal => "Crystal",
-            Self::Electrolytic => "Electrolytic",
-            Self::PinHeader => "Pin header",
-            Self::Socket => "Socket",
-            Self::TactileSwitch => "Tactile switch",
-            Self::UsbC => "USB-C socket",
-            Self::ThroughHoleLed => "Through-hole LED",
-            Self::Relay => "Relay",
-            Self::PowerModule => "Power module",
-            Self::Transformer => "Transformer",
-            Self::OpenTransformer => "Transformer with an open core",
-            Self::Toroid => "Toroid",
-            Self::Buzzer => "Buzzer",
-            Self::Fuse => "Fuse",
-            Self::BladeFuse => "Blade fuse",
-            Self::ResettableFuse => "Resettable fuse",
-            Self::GasTube => "Gas discharge tube",
-            Self::FuseClips => "Fuse in clips",
-            Self::FuseHolder => "Fuse holder",
-            Self::TerminalBlock => "Terminal block",
-        }
-    }
-}
 
 /// The sizes a model is built from.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -189,13 +123,15 @@ pub struct Generic {
     pub fit: Fit,
     /// The pads it stands on, as the package sees them.
     terminals: Vec<Terminal>,
-    /// Whether the package's x runs along the footprint's y.
-    turned: bool,
+    /// How the package lies on the footprint.
+    turn: Turn,
     /// The middle of the package, in millimetres from the footprint's origin as a model sees it.
     centre: [f64; 2],
     /// The colour of a LED, from its name.
     light: Option<ecad_step::Colour>,
     form: Form,
+    /// The colour of its plastic, for kinds that come in several.
+    housing: ecad_step::Colour,
 }
 
 /// A pad as the package sees it, in millimetres from the package's middle.
@@ -226,7 +162,10 @@ impl Generic {
     pub fn mesh(&self) -> Mesh {
         let mut mesh = self.solid().mesh();
         let (x, y) = (self.centre[0] as f32, self.centre[1] as f32);
-        let turn = |[a, b, c]: [f32; 3]| if self.turned { [-b, a, c] } else { [a, b, c] };
+        let turn = |[a, b, c]: [f32; 3]| {
+            let [a, b] = self.turn.out([a, b]);
+            [a, b, c]
+        };
         for vertex in mesh.pieces.iter_mut().flat_map(|p| &mut p.vertices) {
             let [a, b, c] = turn(vertex.at);
             vertex.at = [a + x, b + y, c];
@@ -271,6 +210,9 @@ impl Generic {
             Family::FuseClips => fuses::clips(self, &mut solid),
             Family::FuseHolder => fuses::holder(self, &mut solid),
             Family::TerminalBlock => terminal_block::terminal_block(self, &mut solid),
+            Family::WireHeader | Family::LockHeader | Family::CellHeader | Family::BoxHeader => {
+                shroud::header(self, &mut solid)
+            }
         }
         solid
     }
