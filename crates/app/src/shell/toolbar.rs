@@ -94,28 +94,26 @@ impl Workspace {
             .border_color(theme.line)
             .whitespace_nowrap()
             .children(self.side_button("sideleft", Side::Left, icons::LEFT, cx))
-            .when(!self.has_nothing_open() || self.in_library_editor(), |s| {
-                s.child(
-                    // In a narrow window the tools scroll, so what is right of them stays in reach.
-                    follows(
-                        div()
-                            .id("strip")
-                            .flex()
-                            .flex_shrink_1()
-                            .min_w_0()
-                            .overflow_x_scroll()
-                            .rounded(px(6.)),
-                        &self.scroll("tools"),
-                        tools
-                            .role(Role::Toolbar)
-                            .aria_label("Tools")
-                            .flex()
-                            .flex_none()
-                            .gap(px(1.)),
-                    )
-                    .on_mouse_down(MouseButton::Right, customises(Page::Toolbar, cx)),
+            .child(
+                // In a narrow window the tools scroll, so what is right of them stays in reach.
+                follows(
+                    div()
+                        .id("strip")
+                        .flex()
+                        .flex_shrink_1()
+                        .min_w_0()
+                        .overflow_x_scroll()
+                        .rounded(px(6.)),
+                    &self.scroll("tools"),
+                    tools
+                        .role(Role::Toolbar)
+                        .aria_label("Tools")
+                        .flex()
+                        .flex_none()
+                        .gap(px(1.)),
                 )
-            })
+                .on_mouse_down(MouseButton::Right, customises(Page::Toolbar, cx)),
+            )
             .child(self.tool_row(note, cx))
             .child(self.checks_button(cx))
             .children(self.side_button("sidebottom", Side::Bottom, icons::BOTTOM, cx))

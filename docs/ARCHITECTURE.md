@@ -176,7 +176,7 @@ All paths are below `crates/app/src`.
 | What the command line accepts | `arguments.rs` |
 | The report kept when the program hits a fault | `faults.rs` |
 | Whether a newer release is out | `releases.rs` |
-| What is shown before a project is opened | `drawings/start.rs` |
+| The opening screen, shown while no project is open: the last board in 3D, the other recent ones, and the example | `start/`, and the example's files in `crates/app/example` |
 | A design to time and test the window with | `example/` |
 | **Commands** | |
 | Every command, its title and keys | `commands/list.rs` |

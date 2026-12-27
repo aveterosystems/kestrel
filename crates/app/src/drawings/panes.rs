@@ -28,10 +28,6 @@ impl Workspace {
         if what == PaneContent::Board && self.in_symbol() {
             return self.symbol_view(cx);
         }
-        // With two areas it is in the one for the board.
-        if self.has_nothing_open() && (what == PaneContent::Board || self.view == View::Schematic) {
-            return self.start_view(cx);
-        }
         let text = match what {
             PaneContent::Board if self.design.has_board => return self.board_view(cx),
             PaneContent::Board => "No board in this design.",
@@ -122,9 +118,7 @@ impl Workspace {
                     .filter(|_| what == PaneContent::Board && self.view == View::Simulate),
             )
             .when(self.board_3d.pane == i, |s| s.children(self.board_3d_tools(cx)))
-            .when(!self.has_nothing_open() || self.in_library_editor(), |s| {
-                s.child(self.drawing_bar(i, what, cx))
-            })
+            .child(self.drawing_bar(i, what, cx))
             .into_any_element()
     }
 }

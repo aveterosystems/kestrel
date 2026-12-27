@@ -253,7 +253,7 @@ impl Workspace {
 }
 
 /// How long ago something was, in words.
-fn ago(time: Duration) -> String {
+pub(crate) fn ago(time: Duration) -> String {
     let minutes = time.as_secs() / 60;
     let (n, unit) = match minutes {
         0 => return "less than a minute ago".into(),

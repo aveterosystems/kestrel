@@ -3,7 +3,6 @@
 //! - `panes`: which drawing fills which area
 //! - `bar`: the bar along the top of each drawing, with its name and its own buttons
 //! - `strips`: the strip under each drawing, with a tab for each layer or sheet
-//! - `start`: what is there instead of them while no project is open
 //! - `eye`: the camera of a flat drawing and how it moves
 //! - `movement`: moving a drawing with the wheel, a pinch, a drag or the keys
 //! - `pointer`: following the pointer over a drawing, clicks and boxes
@@ -27,7 +26,6 @@ pub(crate) mod schematic;
 pub(crate) mod shows;
 pub(crate) mod small_footprint;
 mod small_symbol;
-mod start;
 mod strips;
 
 use gpui::App;

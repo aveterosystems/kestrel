@@ -1,7 +1,7 @@
 //! How warm the board gets under one part, by the answer for the setup as it is now.
 
 use super::{Simulation, figures::keeps_cool};
-use crate::design::Design;
+use crate::{design::Design, workspace::Workspace};
 
 /// What is known of the heat of one part. Temperatures are in °C.
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -18,6 +18,16 @@ pub(crate) struct PartWarmth {
     pub inside: Option<f64>,
     pub watts: f64,
     pub air: f64,
+}
+
+impl Workspace {
+    /// How hot the board gets and where, such as "45 °C near U1".
+    pub(crate) fn hottest(&self) -> Option<String> {
+        let answer = self.simulation.if_now(&self.simulation.heat, &self.design)?;
+        let place = answer.results.heat.as_ref()?.hottest.first()?;
+        let near = self.near_part(place.at, Some(place.layer));
+        Some(format!("{:.0}\u{a0}°C{near}", place.celsius))
+    }
 }
 
 impl Simulation {

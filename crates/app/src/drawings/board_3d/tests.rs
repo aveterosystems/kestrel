@@ -16,6 +16,7 @@ use crate::{
             cube::{FACES, cube, inside},
             draw::{Look3d, Stage},
             eye::Eye3d,
+            portrait::cut_out,
         },
         eye::MARGIN,
     },
@@ -246,4 +247,16 @@ fn the_board_goes_into_3d_and_turns_with_the_pointer(cx: &mut TestAppContext) {
     view.read_with(cx, |this, _| {
         assert!(!this.board_3d.shown && this.drawing_in_pane(0) == DrawingId::Sheet)
     });
+}
+
+#[test]
+fn a_board_is_cut_out_of_its_ground() {
+    // Nothing there, something solid, and half of it clear: 50 % light is written as 188.
+    assert_eq!(cut_out(&[0, 0, 0, 255], &[255, 255, 255, 255]), [0; 4]);
+    assert_eq!(cut_out(&[12, 90, 200, 255], &[12, 90, 200, 255]), [12, 90, 200, 255]);
+    let [r, g, b, a] = cut_out(&[188, 0, 0, 255], &[255, 188, 188, 255]);
+    assert!(
+        r > 253 && [g, b] == [0, 0] && (127..=129).contains(&a),
+        "{r} {g} {b} {a}"
+    );
 }

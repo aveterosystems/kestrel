@@ -84,6 +84,7 @@ mod settings;
 mod sheet_tools;
 mod shell;
 mod simulate;
+mod start;
 mod symbol_editor;
 mod theme;
 mod variants;

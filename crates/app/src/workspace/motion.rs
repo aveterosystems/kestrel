@@ -16,7 +16,7 @@ use crate::{
 #[derive(Default)]
 pub(crate) struct Sliding {
     pub drawn: DrawnPlaces,
-    pub(super) moving: Option<Moving>,
+    pub moving: Option<Moving>,
     /// How long the next change of layout takes, in milliseconds, and how it speeds up and slows down.
     pub next: Option<(u64, Easing)>,
 }

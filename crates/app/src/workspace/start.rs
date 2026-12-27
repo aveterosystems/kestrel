@@ -104,6 +104,7 @@ impl Workspace {
             settings,
             settings_file: SettingsFile::new(),
             release: Default::default(),
+            start: Default::default(),
             view,
             split_in_3d: false,
             tool: "select",
@@ -258,11 +259,12 @@ impl Workspace {
             }),
             cx.observe_window_activation(window, |_, _, cx| cx.notify()),
             cx.on_app_quit(|this, _| {
-                this.save_settings();
                 // There is no window left to say so in.
                 if let Err(e) = this.save_setup() {
                     eprintln!("Couldn't save the simulation setup: {e}");
                 }
+                this.keep_glance();
+                this.save_settings();
                 async {}
             }),
         ]

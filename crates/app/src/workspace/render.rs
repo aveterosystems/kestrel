@@ -3,15 +3,15 @@
 use std::{sync::Arc, time::Instant};
 
 use gpui::{
-    App, Context, ExternalPaths, FocusHandle, Focusable, FontFeatures, IntoElement, ParentElement, Render, Styled,
-    Window, canvas, div, prelude::*, px,
+    AnyElement, App, Context, ExternalPaths, FocusHandle, Focusable, FontFeatures, IntoElement, ParentElement, Render,
+    Styled, Window, canvas, div, prelude::*, px,
 };
 use gpui_base::input::{Redo, Undo};
 
 use crate::{
     commands::{OpenRecent, Run},
     widgets::Pressed,
-    workspace::{View, Workspace},
+    workspace::{View, Workspace, motion::DrawnPlaces},
 };
 
 impl Render for Workspace {
@@ -26,7 +26,10 @@ impl Render for Workspace {
         } else {
             ""
         };
-        let title = format!("{mark}{} – {}", self.design.name, crate::NAME);
+        let title = match self.has_nothing_open() {
+            true => crate::NAME.to_owned(),
+            false => format!("{mark}{} – {}", self.design.name, crate::NAME),
+        };
         if (title.as_str(), changed) != (self.title.0.as_str(), self.title.1) {
             window.set_window_title(&title);
             window.set_window_edited(changed);
@@ -36,7 +39,8 @@ impl Render for Workspace {
         let size = window.viewport_size();
         let size = (f32::from(size.width), f32::from(size.height));
         let layout = &self.settings.layout;
-        self.frame = if self.has_nothing_open() && !self.in_library_editor() {
+        let is_start = self.shows_start();
+        self.frame = if is_start {
             // The panels would have nothing in them.
             layout.without_sides().arrange(size, self.panes())
         } else {
@@ -59,17 +63,17 @@ impl Render for Workspace {
                 panels.push(self.panel_view(*p, tabs, *r, step.opacity(*p, leaving), window, cx));
             }
         }
-        let gaps: Vec<_> = self
-            .frame
-            .gaps
-            .clone()
-            .into_iter()
-            .map(|(g, r)| self.gap_handle(g, r, cx))
-            .collect();
+        let gaps = if is_start { vec![] } else { self.frame.gaps.clone() };
+        let gaps: Vec<_> = gaps.into_iter().map(|(g, r)| self.gap_handle(g, r, cx)).collect();
 
         let theme = self.theme.clone();
         let hint = theme.act.opacity(0.26);
-        let bar = self.toolbar(step.now.bar, cx);
+        let bar = (!is_start).then(|| self.toolbar(step.now.bar, cx).into_any_element());
+        let status = (!is_start).then(|| self.status_bar(window, cx).into_any_element());
+        let middle = match is_start {
+            true => vec![self.start_view(window, cx)],
+            false => self.middle_view(&step.now, !twin, window, cx),
+        };
         let probe = self.probe.clone();
         div()
             .id("window")
@@ -89,17 +93,14 @@ impl Render for Workspace {
             .font_features(FontFeatures(Arc::new(vec![("tnum".into(), 1)])))
             .text_size(px(12.5))
             .line_height(px(17.5))
-            .child(self.middle_back())
-            .children(self.panes_view(step.now.panes, cx))
-            .children(self.strips(step.now.feet, !twin, window, cx))
-            .child(self.middle_edge())
+            .children(middle)
             // Over the edge of the middle panel, which the open view runs into.
             .child(self.title_bar(window, cx))
             .children(self.name_box_view(window, cx))
-            .child(bar)
+            .children(bar)
             .children(panels)
             .children(gaps)
-            .child(self.status_bar(window, cx))
+            .children(status)
             .children(self.carried_view(window, cx))
             .children(self.hint_bar(window, cx))
             .children(self.overlay_view(window, cx))
@@ -120,6 +121,27 @@ impl Render for Workspace {
             .when_some(probe, |s, probe| {
                 s.child(canvas(|_, _, _| {}, move |_, _, _, _| probe(began)))
             })
+    }
+}
+
+impl Workspace {
+    /// The panel in the middle with the drawings in it.
+    fn middle_view(
+        &mut self,
+        places: &DrawnPlaces,
+        shows_sheets: bool,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) -> Vec<AnyElement> {
+        let mut out = vec![self.middle_back().into_any_element()];
+        out.extend(self.panes_view(places.panes, cx));
+        out.extend(
+            self.strips(places.feet, shows_sheets, window, cx)
+                .into_iter()
+                .map(IntoElement::into_any_element),
+        );
+        out.push(self.middle_edge().into_any_element());
+        out
     }
 }
 

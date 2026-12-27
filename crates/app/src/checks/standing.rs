@@ -119,7 +119,8 @@ impl Workspace {
     }
 }
 
-fn counted(count: usize, name: &str) -> String {
+/// A count with the name of what is counted.
+pub(crate) fn counted(count: usize, name: &str) -> String {
     match count {
         1 => format!("1 {name}"),
         _ => format!("{count} {name}s"),

@@ -1,7 +1,7 @@
 //! Reading a design from its files.
 
 use std::{
-    collections::BTreeSet,
+    collections::{BTreeSet, HashMap},
     fs,
     io::ErrorKind,
     path::{Path, PathBuf},
@@ -12,7 +12,7 @@ use std::{
 
 use ecad_kicad::{LoadedBoard, LoadedSchematic, read_net_settings};
 use ecad_model::Board;
-use ecad_render::{SheetStyle, three::Library};
+use ecad_render::{Scene, SheetStyle, three::Library};
 use ecad_sim::Setup;
 
 use crate::{
@@ -119,15 +119,28 @@ pub(crate) fn open_with(path: &Path, copy: Option<&RecoveryCopy>, sheet_style: S
         Arc::new(file)
     });
     read_setup(path, &mut design, &mut notes);
-    design.library = Library {
-        project: path.parent().unwrap_or(Path::new("")).to_owned(),
-        inside: models,
-        cache: settings::cache("models"),
-        ..Default::default()
-    };
+    design.library = library(path, models);
     design.name = path.file_stem().unwrap_or_default().to_string_lossy().into_owned();
     design.note = (!notes.is_empty()).then(|| notes.join(" "));
     Ok(design)
+}
+
+/// Only the board of a project, to look at in 3D: what there is to draw, and where its models are.
+pub(crate) fn board_alone(path: &Path) -> Result<(Arc<Scene>, Library), String> {
+    let path = path.with_extension("kicad_pcb");
+    let loaded = ecad_kicad::load_board_copy(&path, &path).map_err(|e| e.to_string())?;
+    let library = library(&path, loaded.models());
+    Ok((Arc::new(Scene::build(&loaded.board)), library))
+}
+
+/// The models for the board of a project, of which `inside` are in its file.
+fn library(path: &Path, inside: HashMap<Arc<str>, Arc<[u8]>>) -> Library {
+    Library {
+        project: path.parent().unwrap_or(Path::new("")).to_owned(),
+        inside,
+        cache: settings::cache("models"),
+        ..Default::default()
+    }
 }
 
 /// The board with the net classes and colours of a recovery copy.

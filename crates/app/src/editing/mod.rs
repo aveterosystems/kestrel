@@ -57,7 +57,7 @@ pub(crate) use entered::Entered;
 use groups::Grouped;
 pub(crate) use leaving::{Question, Then};
 use recovery::Recovery;
-pub(crate) use recovery::RecoveryCopy;
+pub(crate) use recovery::{RecoveryCopy, ago};
 
 /// The board of the open design with its way back, and what is being done to it.
 pub(crate) struct Editing {
@@ -89,7 +89,7 @@ pub(crate) struct Editing {
     catching_up: Option<Task<()>>,
     /// The state that was saved last, and what the file was known by then.
     saved: u64,
-    known: Option<Stamp>,
+    pub known: Option<Stamp>,
     /// The user knows that the file was damaged, and wants it saved as it was put right.
     repairs_known: bool,
     /// The state that the user wants saved though its areas are out of date.

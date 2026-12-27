@@ -27,6 +27,8 @@ pub(crate) struct Eye3d {
     /// Device pixels per interface pixel.
     pub(super) ratio: f64,
     pub(super) still: bool,
+    /// Room left round all of the board as a share of the width, in place of the usual margin.
+    pub(super) room: Option<f64>,
     /// Runs only while something moves, so that a change after a quiet minute still fades in.
     pub(super) clock: f64,
     pub(super) drawn: Instant,
@@ -57,6 +59,7 @@ impl Eye3d {
             size: [0; 2],
             ratio: 1.,
             still: false,
+            room: None,
             clock: 0.,
             drawn: Instant::now(),
         }
@@ -121,7 +124,11 @@ impl Eye3d {
         let mut all = self.volume;
         all.min[2] -= self.reach;
         all.max[2] += self.reach;
-        camera.show(&all, self.size, margin(MARGIN + 14., self.size, self.ratio));
+        let edge = match self.room {
+            Some(share) => share * f64::from(self.size[0]),
+            None => margin(MARGIN + 14., self.size, self.ratio),
+        };
+        camera.show(&all, self.size, edge);
         camera
     }
 

@@ -14,6 +14,7 @@ use crate::{
 impl Workspace {
     pub(crate) fn title_bar(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement + use<> {
         let wide = f32::from(window.viewport_size().width);
+        let is_start = self.shows_start();
         let mac = cfg!(target_os = "macos");
         // As far right of the buttons of a Mac's window, which end at 76, as they are from its edge.
         let start = if mac && !window.is_fullscreen() { 92. } else { 24. };
@@ -23,7 +24,6 @@ impl Workspace {
         let state = match (&self.file, self.has_changes()) {
             _ if part == Some(true) => "Edited",
             _ if part.is_some() => "Saved",
-            _ if self.has_nothing_open() => "",
             (None, _) => "Example",
             (_, true) => "Edited",
             _ => "Saved",
@@ -52,7 +52,7 @@ impl Workspace {
                     .pl(px(start))
                     .when(self.own_menus, |s| s.pr(px(12.)).child(self.menu_bar(wide, cx))),
             )
-            .child(self.view_tabs(self.own_menus && wide < 1200., cx))
+            .children((!is_start).then(|| self.view_tabs(self.own_menus && wide < 1200., cx)))
             .child(
                 div()
                     .flex_1()
@@ -61,7 +61,7 @@ impl Workspace {
                     .items_center()
                     .justify_center()
                     .gap(px(8.))
-                    .when(!self.own_menus || wide > 1440., |s| {
+                    .when(!is_start && (!self.own_menus || wide > 1440.), |s| {
                         s.px(px(16.))
                             .child(
                                 div()

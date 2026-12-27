@@ -77,7 +77,7 @@ pub(crate) struct BoardOnCard {
 }
 
 impl BoardOnCard {
-    pub(super) fn prepare(&mut self, device: &wgpu::Device, queue: &wgpu::Queue) {
+    pub(crate) fn prepare(&mut self, device: &wgpu::Device, queue: &wgpu::Queue) {
         if self.solid.as_ref().is_none_or(|s| s.0 != *device) {
             let (d, q) = (device.clone(), queue.clone());
             let made = Card::make(move || Ok(three::Renderer::new(&d, &q, FORMAT)));
