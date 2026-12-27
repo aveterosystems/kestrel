@@ -63,12 +63,14 @@ use crate::{
     routing::Routing,
     settings::{Settings, Unit, keep::SettingsFile},
     settings_window::{SettingsPage, ShortcutCapture},
+    sheet_shapes::SheetShapes,
     sheet_tools::SheetTools,
     shell::messages::Toast,
     simulate::{ResultKind, Simulation},
     start::Start,
     symbol_editor::SymbolEditing,
     theme::Theme,
+    title_block::TitleBlock,
     workspace::motion::Sliding,
 };
 
@@ -126,6 +128,8 @@ pub(crate) struct Workspace {
     /// The DXF drawing to import, and how.
     pub dxf: crate::dxf_import::DxfImport,
     pub export: Export,
+    pub title_block: TitleBlock,
+    pub sheet_shapes: SheetShapes,
     pub parts: PartBrowser,
     /// The windows that make a footprint or a symbol.
     pub making: crate::making::Maker,

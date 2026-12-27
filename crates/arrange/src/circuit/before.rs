@@ -17,42 +17,23 @@ pub(super) struct Before<'a> {
 }
 
 impl Before<'_> {
-    /// The symbols of a part, by its reference.
-    fn symbols(&self, reference: &str) -> impl Iterator<Item = usize> {
-        let symbols = self.page.sheet().symbols.iter().enumerate();
-        symbols
-            .filter(move |(_, s)| self.page.reference(s) == reference)
-            .map(|(n, _)| n)
-    }
-
     pub fn chosen(&self, references: &[Arc<str>]) -> Result<BTreeSet<usize>, Error> {
         let mut chosen = BTreeSet::new();
         for reference in references {
             let before = chosen.len();
-            chosen.extend(self.symbols(reference));
-            if chosen.len() == before && self.symbols(reference).next().is_none() {
+            chosen.extend(symbols_of(self.page, reference));
+            if chosen.len() == before && symbols_of(self.page, reference).next().is_none() {
                 return Err(Error::Unfit(format!("There's no {reference} on this sheet.")));
             }
         }
         Ok(chosen)
     }
 
-    /// The pins of a name, by their symbols and places in it.
-    pub fn pins(&self, pin: &Pin) -> Vec<(usize, usize)> {
-        let sheet = self.page.sheet();
-        let of = |n: usize| {
-            let symbol = &sheet.symbols[n];
-            let pins = pins(sheet, symbol, self.page.unit(symbol)).enumerate();
-            pins.filter(|(_, p)| p.number == pin.number).map(move |(k, _)| (n, k))
-        };
-        self.symbols(&pin.part).flat_map(of).collect()
-    }
-
     /// The pins to cut, with those at the same places.
     pub fn cut(&self, wanted: &[Pin]) -> Result<BTreeSet<(usize, usize)>, Error> {
         let mut cut = BTreeSet::new();
         for pin in wanted {
-            let found = self.pins(pin);
+            let found = pins_of(self.page, pin);
             if found.is_empty() {
                 return Err(Error::Unfit(format!("There's no pin {pin} on this sheet.")));
             }
@@ -88,4 +69,23 @@ impl Before<'_> {
         let uses = schematic.instances.iter().enumerate().filter(|(_, i)| i.sheet == sheet);
         uses.map(|(n, _)| n as u32).collect::<Vec<_>>().into_iter()
     }
+}
+
+/// The symbols of a part on a sheet, by its reference.
+fn symbols_of(page: &Page, reference: &str) -> impl Iterator<Item = usize> {
+    let symbols = page.sheet().symbols.iter().enumerate();
+    symbols
+        .filter(move |(_, s)| page.reference(s) == reference)
+        .map(|(n, _)| n)
+}
+
+/// The pins of a name, by their symbols and places in it.
+pub(super) fn pins_of(page: &Page, pin: &Pin) -> Vec<(usize, usize)> {
+    let sheet = page.sheet();
+    let of = |n: usize| {
+        let symbol = &sheet.symbols[n];
+        let pins = pins(sheet, symbol, page.unit(symbol)).enumerate();
+        pins.filter(|(_, p)| p.number == pin.number).map(move |(k, _)| (n, k))
+    };
+    symbols_of(page, &pin.part).flat_map(of).collect()
 }

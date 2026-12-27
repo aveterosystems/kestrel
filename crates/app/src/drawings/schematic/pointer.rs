@@ -1,5 +1,6 @@
 //! What a click, a box or the pointer means on a sheet.
 
+use ecad_edit::schematic::drawing_of;
 use ecad_model::{NetId, Point, Rect};
 use ecad_nets::{Item, Page, whole_wire};
 use gpui::{App, Context, MouseDownEvent};
@@ -19,7 +20,7 @@ impl Workspace {
     /// Everything at a place, the likeliest first.
     fn sheet_things(&self, at: Point, cx: &App) -> Vec<Item> {
         let b = self.sheet_canvas.read(cx).drawer();
-        let scene = b.scene.as_ref();
+        let scene = b.scene.as_ref().filter(|_| b.film.is_empty());
         scene.map_or(vec![], |scene| scene.pick(&b.view(), at, b.eye.near()))
     }
 
@@ -29,11 +30,16 @@ impl Workspace {
         net.filter(|n| *n != NetId::NONE)
     }
 
-    /// What something is part of: a pin of its symbol, and a piece of wire of the whole wire.
+    /// What something is part of: a pin of its symbol, a piece of wire of the whole wire, and a line of all that are
+    /// one drawing with it.
     pub(crate) fn whole_on_sheet(&self, item: Item) -> Selection {
         let page = Page::new(&self.design.schematic, self.sheet);
         let pieces = match (item, page) {
             (Item::Wire(n), Some(page)) => whole_wire(page, n).into_iter().map(Item::Wire).collect(),
+            (Item::Shape(n), Some(page)) => match drawing_of(page.sheet(), n) {
+                lines if lines.is_empty() => vec![item],
+                lines => lines.into_iter().map(Item::Shape).collect(),
+            },
             _ => vec![whole(item)],
         };
         Selection::on_sheets(pieces.into_iter().map(|i| (self.sheet as u32, i)).collect())
@@ -96,8 +102,12 @@ impl Workspace {
     }
 
     /// Everything in a box. What is part of something else goes with that.
-    pub(crate) fn sheet_box(&self, area: Rect, touching: bool, _: &App) -> Selection {
-        let list = self.sheet_scene().map_or(vec![], |s| s.pick_box(area, touching));
+    pub(crate) fn sheet_box(&self, area: Rect, touching: bool, cx: &App) -> Selection {
+        let is_itself = self.sheet_canvas.read(cx).drawer().film.is_empty();
+        let list = self
+            .sheet_scene()
+            .filter(|_| is_itself)
+            .map_or(vec![], |s| s.pick_box(area, touching));
         let is_whole = |i: &Item| !matches!(i, Item::Pin(..) | Item::Field(..) | Item::SheetPin(..));
         let here = self.sheet as u32;
         Selection::on_sheets(list.into_iter().filter(is_whole).map(|i| (here, i)).collect())

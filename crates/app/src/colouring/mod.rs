@@ -6,7 +6,7 @@ mod changing;
 
 use std::sync::Arc;
 
-use gpui::{AnyElement, Context, ElementId, IntoElement, SharedString, Stateful, prelude::*, px};
+use gpui::{AnyElement, Context, ElementId, IntoElement, SharedString, Stateful, Window, prelude::*, px};
 
 use crate::{
     layout::Rect,
@@ -27,19 +27,24 @@ pub(crate) enum Coloured {
     /// A class by its number, for its copper or for its wires.
     ClassOnBoard(u32),
     ClassOnSheets(u32),
+    /// The lines of the shapes on a sheet that are selected, or of the next one.
+    SheetLine,
+    /// The inside of those.
+    SheetFill,
 }
 
 impl Coloured {
-    /// Whether it belongs to the design, and not to how the window looks.
-    fn is_of_design(&self) -> bool {
-        !matches!(self, Self::Accent | Self::Layer(_))
+    /// Whether the board keeps it, so that there has to be one.
+    fn needs_board(&self) -> bool {
+        matches!(self, Self::Nets(_) | Self::ClassOnBoard(_) | Self::ClassOnSheets(_))
     }
 
     /// What the button is called that takes its own colour away.
     fn clearing(&self) -> Option<&'static str> {
         match self {
             Self::Accent => None,
-            Self::Layer(_) => Some("Reset"),
+            Self::Layer(_) | Self::SheetLine => Some("Reset"),
+            Self::SheetFill => Some("No fill"),
             _ => Some("No colour"),
         }
     }
@@ -67,13 +72,18 @@ impl Workspace {
         cx: &mut Context<Self>,
     ) -> Stateful<gpui::Div> {
         opens(button, cx, move |this, at: Rect, window, cx| {
-            if what.is_of_design() && !this.design.has_board {
+            if what.needs_board() && !this.design.has_board {
                 return this.flash(crate::net_classes::NEEDS_BOARD, cx);
             }
-            this.end_nudging();
-            this.colouring = Some(what.clone());
-            this.open_popover(Popover::Colour, Some(at), window, cx);
+            this.open_picker(what.clone(), at, window, cx);
         })
+    }
+
+    /// Opens the picker for a colour, under what stands at a place.
+    pub(crate) fn open_picker(&mut self, what: Coloured, at: Rect, window: &mut Window, cx: &mut Context<Self>) {
+        self.end_nudging();
+        self.colouring = Some(what);
+        self.open_popover(Popover::Colour, Some(at), window, cx);
     }
 
     /// Whether the picker is open for this.

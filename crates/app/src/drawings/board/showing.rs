@@ -24,7 +24,11 @@ impl Workspace {
     pub(crate) fn board_opened(&mut self, cx: &mut Context<Self>) {
         self.board_replaced(cx);
         let outline = self.design.scene.outline;
-        self.update_board(cx, |b| b.eye.show(outline));
+        self.update_board(cx, |b| match b.film.is_empty() {
+            true => b.eye.show(outline),
+            // The film goes on from where it is looked at.
+            false => b.eye.reaches(outline),
+        });
         self.board_3d_opened(cx);
     }
 
@@ -33,7 +37,11 @@ impl Workspace {
         self.lighting = None;
         let (scene, version) = (self.design.scene.clone(), self.editing.version);
         self.update_board(cx, |b| {
-            (b.shown, b.light, b.painting) = (Shown::new(scene.clone(), version), None, None);
+            (b.light, b.painting) = (None, None);
+            match b.film.is_empty() {
+                true => b.shown = Shown::new(scene.clone(), version),
+                false => b.shown.replace(scene.clone(), version),
+            }
             b.eye.reaches(scene.outline);
         });
         self.update_board_3d(cx, |s| s.go_to(scene));

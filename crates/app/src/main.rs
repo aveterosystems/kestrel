@@ -26,6 +26,8 @@
 //! - `bom`: the bill of materials: its columns and presets
 //! - `export`: the files for the board maker and the assembler
 //! - `commands`, `keys`: everything the user can ask for, and the shortcuts for it
+//! - `sheet_shapes`: lines and shapes drawn on a sheet, how they look, and their corners
+//! - `title_block`: the size of the page and what its title block says, of the board and of each sheet
 //! - `board_setup`: the layers of the board, and the rules its copper keeps to
 //!
 //! What is on screen:
@@ -35,6 +37,7 @@
 //! - `checks`: what is wrong with the board and the schematic
 //! - `simulate`: voltage drop, current and heat over the board, and the impedance of its tracks
 //! - `overlays`: menus, the palette, shortcuts and small windows
+//! - `colouring`: choosing a colour for whatever has one
 //! - `widgets`: the small pieces all of these are made of
 //!
 //! `by_hand` tries the window without a screen. `background` is for work that takes many seconds, and `faults` keeps a report when the program hits a fault. `releases` looks for a newer release of the program. `arguments`, `fonts` and `measure` are for starting the app and timing it.
@@ -91,12 +94,14 @@ mod releases;
 mod routing;
 mod settings;
 mod settings_window;
+mod sheet_shapes;
 mod sheet_tools;
 mod shell;
 mod simulate;
 mod start;
 mod symbol_editor;
 mod theme;
+mod title_block;
 mod variants;
 mod versions;
 mod widgets;

@@ -9,7 +9,7 @@ impl Workspace {
     pub(super) fn panel_in_short(&self, panel: Panel) -> String {
         match panel {
             _ if self.in_library_editor() => String::new(),
-            Panel::Browse => match self.design.facts.part_list.len() {
+            Panel::Browse => match self.drawn_design().facts.part_list.len() {
                 1 => "1 part".to_owned(),
                 count => format!("{count} parts"),
             },
@@ -44,6 +44,7 @@ impl Workspace {
             (selection, _, Some(net)) if selection.len() <= 1 || self.selected_wire().is_some() => {
                 self.design.net_marked(net)
             }
+            (Selection::Drawn(_), ..) => format!("{} selected", self.chosen_on_sheets().len()),
             (selection, ..) => format!("{} selected", selection.len()),
         }
     }

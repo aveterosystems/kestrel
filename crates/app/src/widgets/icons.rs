@@ -79,7 +79,7 @@ pub(crate) fn tool(id: &str) -> &'static str {
         "keepout" => r#"<path d="M8 2.5a5.5 5.5 0 1 0 0 11 5.5 5.5 0 0 0 0-11M4.2 4.2l7.6 7.6"/>"#,
         "stitch" => r#"<path d="M4 4h.1M8 4h.1M12 4h.1M4 8h.1M8 8h.1M12 8h.1M4 12h.1M8 12h.1M12 12h.1"/>"#,
         "shield" => r#"<path d="M2 8h12M4 4.5h.1M8 4.5h.1M12 4.5h.1M4 11.5h.1M8 11.5h.1M12 11.5h.1"/>"#,
-        "shape" => r#"<path d="M2.5 9.5h6v4h-6zM11 2.5a3 3 0 1 0 0 6 3 3 0 0 0 0-6"/>"#,
+        "shape" | "sheetshape" => r#"<path d="M2.5 9.5h6v4h-6zM11 2.5a3 3 0 1 0 0 6 3 3 0 0 0 0-6"/>"#,
         "outline" => r#"<path d="M3 5.5 5.5 3h5L13 5.5v5L10.5 13h-5L3 10.5z"/>"#,
         "hole" => r#"<path d="M8 2.5a5.5 5.5 0 1 0 0 11 5.5 5.5 0 0 0 0-11M8 6v4M6 8h4"/>"#,
         "gridorigin" | "drillorigin" => r#"<path d="M8 4.5a3.5 3.5 0 1 0 0 7 3.5 3.5 0 0 0 0-7M8 1.5v13M1.5 8h13"/>"#,

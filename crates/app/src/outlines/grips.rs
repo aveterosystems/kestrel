@@ -172,12 +172,20 @@ impl Workspace {
     fn reshape(&mut self, command: Result<Command, ecad_edit::Error>, cx: &mut Context<Self>) {
         match command {
             Ok(command) => {
+                let commands = [Some(command.clone()), self.areas_along(&command)];
+                let commands: Vec<Command> = commands.into_iter().flatten().collect();
                 // A box that gets another corner becomes an outline, which is selected in its place.
-                if let Some(change) = self.edit(&command, cx).filter(|c| !c.removed.is_empty()) {
+                if let Some(change) = self.edit_all(&commands, cx).filter(|c| !c.removed.is_empty()) {
                     self.select(Selection::of(change.added.iter().copied()), false, cx);
                 }
             }
             Err(why) => self.flash(why.to_string(), cx),
         }
+    }
+
+    /// Has ground planes and other areas that reach the edge of the board go along when that is what changes.
+    fn areas_along(&self, command: &Command) -> Option<Command> {
+        let after = command.on(&self.design.board).ok()?;
+        ecad_actions::areas_follow(&self.design.board, &after.board)
     }
 }

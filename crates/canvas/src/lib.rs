@@ -100,6 +100,8 @@ pub struct Canvas<D> {
     /// The next picture to go on show lets the one before it fade away.
     fades: bool,
     in_flight: usize,
+    /// A picture was due while the GPU had enough to do.
+    is_held_up: bool,
     finished: Option<Instant>,
     gpu_time: Duration,
 }
@@ -118,6 +120,7 @@ impl<D: Draw> Canvas<D> {
             fading: None,
             fades: false,
             in_flight: 0,
+            is_held_up: false,
             finished: None,
             gpu_time: Duration::ZERO,
         }
@@ -193,6 +196,7 @@ impl<D: Draw> Canvas<D> {
         let busy = self.in_flight >= if slow { 1 } else { 2 };
         let due = resized || self.scale != scale || (self.changed && !busy);
         if !due {
+            self.is_held_up = self.changed;
             return Ok(());
         }
         let largest = gpu.device.limits().max_texture_dimension_2d;
@@ -206,7 +210,7 @@ impl<D: Draw> Canvas<D> {
             None => gpu.checked(|| Shared::new(&gpu, width, height))??,
         };
         // A drawer that fails is not asked again until something changes.
-        self.changed = false;
+        (self.changed, self.is_held_up) = (false, false);
         self.scale = scale;
         let (again, fade, submission) = gpu.checked(|| {
             let mut encoder = gpu.device.create_command_encoder(&Default::default());
@@ -299,7 +303,8 @@ impl<D: Draw> Canvas<D> {
         if let Some(next) = next {
             self.show(next);
         }
-        if replaced || self.changed || gpu.is_lost() {
+        // What goes on moving has asked for the next display refresh already.
+        if replaced || std::mem::take(&mut self.is_held_up) || gpu.is_lost() {
             cx.notify();
         }
     }

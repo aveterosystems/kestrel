@@ -27,8 +27,8 @@ impl Workspace {
             .gap(px(6.))
             .child(self.drawing_name(i, what, cx))
             .children(
-                self.proposal_switch(cx)
-                    .filter(|_| self.proposal_shows_on(what != PaneContent::Schematic) && !self.in_library_editor()),
+                self.proposal_switch(what != PaneContent::Schematic, cx)
+                    .filter(|_| !self.in_library_editor()),
             )
             .child(div().flex_1())
             .when(board, |s| s.child(self.board_dimensions(cx)))

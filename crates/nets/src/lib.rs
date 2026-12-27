@@ -38,5 +38,5 @@ pub use item::Item;
 pub use meaning::{is_ground, net_marked, net_short, volts};
 pub use names::escape;
 pub use nets::{Net, Nets};
-pub use page::{Owner, Page, paper};
+pub use page::{Owner, PAPER_SIZES, Page, Paper, PaperSize, paper};
 pub use symbol::{bodies, pins, property, stacked, unit_letters};

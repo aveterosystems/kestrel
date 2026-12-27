@@ -8,12 +8,13 @@
 //! - `layout_needs`: what the circuit needs of its layout, and whether the board gives it
 //! - `checks`: asking for the checks
 //! - `simulate`: asking the solver; `loads`: what with, `results`: its answers in words
-//! - `find_parts`, `symbols`: the parts there are in the libraries, to build with; `datasheets`: what documents say of
-//!   them, `passages`: what a maker's server says in place of one
+//! - `find_parts`, `symbols`: the parts there are in the libraries, to build with, `alike` for short lists of them;
+//!   `datasheets`: what documents say of them, `passages`: what a maker's server says in place of one
 //! - `window`: questions for the user and the plan, which the window answers
 //! - `workbench`: the draft, with every action of `ecad_actions` as a tool
 //! - `steps`: one use of a tool, as the panel shows it
 
+mod alike;
 mod board_setup;
 mod checks;
 mod datasheets;
@@ -50,6 +51,7 @@ use ecad_assist::{Tool, Tools};
 use serde_json::Value;
 
 use super::conversation::{Reply, State};
+use crate::drawings::film::Snapshot;
 pub(super) use known::Known;
 pub(super) use steps::Step;
 pub(super) use window::Request;
@@ -109,6 +111,8 @@ pub(super) struct Reader {
     pub bench: Arc<Mutex<Workbench>>,
     /// Told when a tool is used, and again when it is done or has failed.
     pub tell: Box<dyn Fn(Step, State) + Send + Sync>,
+    /// Told how the draft stands after each change to it, and `None` when it is gone.
+    pub show: Box<dyn Fn(Option<Snapshot>) + Send + Sync>,
     /// Hands over what only the window can answer.
     pub hand_over: Box<dyn Fn(Request, Reply) + Send + Sync>,
     /// The user is to look at a stage first, so nothing more is done in the draft.
@@ -123,6 +127,7 @@ impl Reader {
             known,
             bench,
             tell: Box::new(|_, _| ()),
+            show: Box::new(|_| ()),
             hand_over: Box::new(|_, _| ()),
             held: Arc::default(),
         }
@@ -197,15 +202,17 @@ impl Reader {
     ) -> Result<Answer, String> {
         // One that failed has left no half of a draft.
         let mut bench = self.bench.lock().unwrap_or_else(PoisonError::into_inner);
-        if let Some(kind) = ecad_actions::find(name) {
-            let mut answer = bench.take(kind, given, asked, so_far)?;
+        let changed = match ecad_actions::find(name) {
+            Some(kind) => Some(bench.take(kind, given, asked, so_far)),
+            None => bench.use_tool(name),
+        };
+        if let Some(answer) = changed {
+            let mut answer = answer?;
+            (self.show)(bench.snapshot());
             if name == "draw_circuit" {
                 answer.text += &datasheets::unread(&*bench.reading(asked)?);
             }
             return Ok(answer);
-        }
-        if let Some(answer) = bench.use_tool(name) {
-            return answer;
         }
         let known = bench.reading(asked)?;
         drop(bench);

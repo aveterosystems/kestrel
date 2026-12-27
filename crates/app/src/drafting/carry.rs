@@ -30,7 +30,7 @@ impl Workspace {
             return false;
         };
         let sheet = self.design.schematic.instances[self.sheet].sheet as u32;
-        let selected = self.chosen_on_sheets().contains(&SheetItem { sheet, item });
+        let selected = self.things_of(&self.selection).contains(&SheetItem { sheet, item });
         // A drawn shape can lie under everything else, so pressing on it means a box until it is selected.
         if !selected && matches!(item, Item::Shape(_)) {
             return false;
@@ -253,7 +253,7 @@ impl Workspace {
 
     /// Whether the schematic is on show and can be changed.
     pub(crate) fn can_draft(&self) -> bool {
-        !self.design.schematic.instances.is_empty() && self.sheet_active() && !self.is_trying()
+        !self.design.schematic.instances.is_empty() && self.sheet_active() && self.why_locked().is_none()
     }
 }
 

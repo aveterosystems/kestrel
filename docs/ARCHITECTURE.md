@@ -242,6 +242,7 @@ All paths are below `crates/app/src`.
 | Selecting a group as one, going inside, grouping | `editing/groups.rs`, and `groups.rs` in `crates/edit` |
 | Dragging, pasting | `editing/carry.rs`, `editing/places.rs` |
 | The grid, its origin and the drill origin, what coordinates are measured from | `grids/` |
+| The title block and the size of the page, of the board and of a sheet | `title_block/`, with the change in `page.rs` in `crates/edit/src` and the file in `write/page.rs` in `crates/kicad/src` |
 | Tracks of a part that is moved | `routing/follow.rs`; which ones and their new ways: `crates/route/src/attached` |
 | Placing selected parts one by one, and gathering them | `editing/placing.rs`; where gathered parts go: `packing.rs` in `crates/edit` |
 | Repeating a layout | `editing/repeating.rs`; finding the matching parts: `repeat/` in `crates/edit`, and laying them out: `command/repeat.rs` there |
@@ -257,6 +258,7 @@ All paths are below `crates/app/src`.
 | Where a track can stand for a missing thermal spoke | `spokes/` in `crates/route`, and which pads lack one in `drc/checks/spokes.rs` in `crates/check` |
 | The note at the pointer and the panel while routing | `routing/readout.rs`, `routing/properties.rs` |
 | Placing test points | `routing/test_points.rs`; where they go is `test_point.rs` in `crates/route` |
+| Lines and shapes on a sheet: their look, and dragging their corners | `sheet_shapes/`, clicked with `outlines/`, with the geometry in `schematic/drawn.rs` in `crates/edit/src` |
 | Drawing copper areas, rule areas, keep-outs and the board outline; closing them | `outlines/clicks.rs`, with the geometry in `ecad_edit::outline` |
 | Dragging, adding and removing corners of what is selected | `outlines/grips.rs` |
 | Dimensions, leaders and centre marks | `dimensions/`; what they measure and are drawn with is `crates/dimension`, the command `command/dimension.rs` in `crates/edit` |
@@ -385,7 +387,7 @@ All paths are below `crates/app/src`.
 | **Looks and settings** | |
 | The Settings window: its pages, searching them, the shortcuts | `settings_window/`; the page of the assistant is `assistant/settings.rs` |
 | Colours of the window, and layer colours of the user's own | `theme/` |
-| Choosing a colour for the accent, a layer, nets or a class | `colouring/`, with the picker itself in `widgets/colour/` |
+| Choosing a colour for the accent, a layer, nets, a class or a shape on a sheet | `colouring/`, with the picker itself in `widgets/colour/` |
 | Colours of the board drawing, and how it is seen in the app | `board/theme.rs` in `crates/render/src`, `drawings/board/look.rs` |
 | Buttons, sliders, ticks, icons, text boxes | `widgets/` |
 | Names with a bar or lowered letters | `widgets/marked.rs`; what the marks mean is in `crates/text` |

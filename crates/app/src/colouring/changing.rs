@@ -1,10 +1,15 @@
 //! The colour each thing has now, and giving it another.
 
 use ecad_edit::{Command, NetEdit};
+use ecad_model::SchFill;
 use gpui::Context;
 
 use super::Coloured;
-use crate::{design::names::net_short, workspace::Workspace};
+use crate::{
+    design::names::net_short,
+    sheet_shapes::{Look, opaque},
+    workspace::Workspace,
+};
 
 impl Workspace {
     pub(super) fn coloured_name(&self, what: &Coloured) -> String {
@@ -25,6 +30,8 @@ impl Workspace {
             },
             Coloured::ClassOnBoard(id) => format!("{}, copper", class(id)),
             Coloured::ClassOnSheets(id) => format!("{}, wires", class(id)),
+            Coloured::SheetLine => "Line colour".to_owned(),
+            Coloured::SheetFill => "Fill colour".to_owned(),
         }
     }
 
@@ -46,6 +53,7 @@ impl Workspace {
             }
             Coloured::ClassOnBoard(id) => class(*id)?.board_colour,
             Coloured::ClassOnSheets(id) => class(*id)?.sheet_colour,
+            Coloured::SheetLine | Coloured::SheetFill => self.look_colour(*what == Coloured::SheetFill),
         }
     }
 
@@ -69,7 +77,12 @@ impl Workspace {
             classes.iter().find(|class| class.id == id).cloned().map(Box::new)
         };
         let edit = match what {
-            Coloured::Accent | Coloured::Layer(_) => return self.give_look(what, colour, cx),
+            Coloured::Accent | Coloured::Layer(_) => return self.colour_window(what, colour, cx),
+            Coloured::SheetLine => return self.give_look(Look::Colour(colour), true, cx),
+            Coloured::SheetFill => {
+                let fill = colour.map_or(SchFill::None, |colour| SchFill::Colour(opaque(colour)));
+                return self.give_look(Look::Fill(fill), true, cx);
+            }
             Coloured::Nets(nets) => NetEdit::Colour {
                 nets: nets.clone(),
                 colour,
@@ -89,7 +102,7 @@ impl Workspace {
     }
 
     /// The same for a colour of the window.
-    fn give_look(&mut self, what: &Coloured, colour: Option<u32>, cx: &mut Context<Self>) {
+    fn colour_window(&mut self, what: &Coloured, colour: Option<u32>, cx: &mut Context<Self>) {
         self.restyle(cx, |looks| match (what, colour) {
             (Coloured::Accent, Some(accent)) => {
                 looks.own = Some(crate::theme::Scheme {

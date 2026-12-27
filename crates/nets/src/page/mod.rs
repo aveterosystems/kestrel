@@ -9,7 +9,7 @@ use ecad_model::*;
 
 use crate::Nets;
 use crate::symbol::{property, unit_letters};
-pub use paper::paper;
+pub use paper::{PAPER_SIZES, Paper, PaperSize, paper};
 
 /// One use of a sheet, to ask what its texts say there.
 #[derive(Clone, Copy)]

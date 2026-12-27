@@ -14,6 +14,7 @@ use ecad_model::*;
 
 pub(crate) use dimension::move_dimension;
 pub(crate) use part::move_part;
+pub use part::part_at;
 pub(crate) use sides::Sides;
 pub(crate) use text::{move_part_text, move_text};
 

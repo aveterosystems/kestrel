@@ -246,41 +246,6 @@ impl Asking<'_> {
             _ => Ok(()),
         }
     }
-
-    /// Marks the pins that the request names, and those of parts drawn again that had a mark.
-    fn mark_unused(&self, page: &Page, pieces: &mut [Piece]) -> Result<(), Error> {
-        let before = self.old.page.sheet();
-        for piece in pieces {
-            let defs: Vec<PinDef> = piece.pin_defs().into_iter().cloned().collect();
-            let was = match piece.origin {
-                Origin::Again(n) => {
-                    let uuid = &page.sheet().symbols[n].uuid;
-                    before.symbols.iter().find(|s| s.uuid == *uuid)
-                }
-                Origin::New(_) => None,
-            };
-            let name = match piece.origin {
-                Origin::New(part) => self.request.parts[part].reference.clone(),
-                Origin::Again(_) => piece.reference.clone(),
-            };
-            for (pin, def) in std::iter::zip(&mut piece.pins, defs) {
-                let asked = self
-                    .request
-                    .unused
-                    .iter()
-                    .any(|p| p.part == name && p.number == pin.number);
-                if asked && pin.net.is_some() {
-                    return unfit(format!(
-                        "{name}.{} is joined, so it can't be marked as not connected.",
-                        pin.number
-                    ));
-                }
-                let had = was.is_some_and(|s| before.no_connects.contains(&s.apply(def.at)));
-                pin.unused = pin.net.is_none() && (had || asked && def.kind != PinKind::NoConnect);
-            }
-        }
-        Ok(())
-    }
 }
 
 /// What belongs together, while it is being gathered.

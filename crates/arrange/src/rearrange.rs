@@ -41,7 +41,7 @@ pub fn rearrange(schematic: &Schematic, sheet: u32, only: &[Arc<str>], watch: Wa
     };
     let mut reading = read(schematic, &request, Some(&chosen))?;
     reading.goes_back = !only.is_empty();
-    finished(&request, reading, watch)
+    finished(schematic, &request, reading, watch)
 }
 
 /// Whether a symbol is drawn like a part. One that only names a supply goes with the wires, and a logo stays.

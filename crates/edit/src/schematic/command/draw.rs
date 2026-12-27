@@ -11,6 +11,7 @@ use super::number::number_new;
 use super::place::{NewSymbol, place};
 use crate::schematic::contacts;
 use crate::schematic::draft::{Draft, check_place};
+use crate::schematic::drawn::check_shapes;
 use crate::schematic::motion::put_on_edge;
 use crate::schematic::wiring::{break_at, plain_wire, tidy, trim};
 use crate::schematic::work::{Cross, Entry, Work};
@@ -35,7 +36,8 @@ pub enum New {
         child: u32,
         pin: Label,
     },
-    Shape(SchShape),
+    /// A drawn shape, or lines one after another that are one drawing.
+    Drawing(Vec<SchShape>),
     Text(SchText),
 }
 
@@ -142,7 +144,14 @@ fn add_one(work: &mut Work, new: &New) -> Result<Option<u32>, Error> {
             child.pins.push(pin);
             return Ok(child.src);
         }
-        New::Shape(shape) => work.shapes.push(SchShape { src, ..shape.clone() }),
+        New::Drawing(shapes) => {
+            if shapes.is_empty() {
+                return Err(Error::Unfit("A line needs two points."));
+            }
+            check_shapes(shapes.iter().map(|shape| &shape.kind))?;
+            let of_one = shapes.iter().map(|shape| SchShape { src, ..shape.clone() });
+            work.shapes.extend(of_one);
+        }
         New::Text(text) => work.texts.push(SchText { src, ..text.clone() }),
         // These are added by the caller.
         New::Wire { .. } | New::Symbol(_) => {}

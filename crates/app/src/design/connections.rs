@@ -36,13 +36,18 @@ impl Connections {
             ratsnest: Arc::default(),
             state,
         };
-        connections.ratsnest = Arc::new(Ratsnest::new(connections.drawn().map(plain)));
+        connections.ratsnest = Arc::new(Ratsnest::new(connections.joins()));
         connections
     }
 
     /// The connections still to route, but for those of nets that hide theirs.
     pub(crate) fn drawn(&self) -> impl Iterator<Item = Line> {
         self.state.lines().filter(|line| !self.hidden.contains(&line.net))
+    }
+
+    /// The same as nets and places.
+    pub(crate) fn joins(&self) -> impl Iterator<Item = (NetId, Point, Point)> {
+        self.drawn().map(plain)
     }
 
     /// The same with the lines apart that end on something that is being moved, and is `by` from its place. They are

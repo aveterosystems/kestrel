@@ -13,7 +13,6 @@ use gpui::{Context, ScrollStrategy};
 use crate::{
     design::{Design, facts::Facts},
     dimensions::{count_of, with_whole_dimensions},
-    proposals::TRYING,
     workspace::{Selection, Workspace},
 };
 
@@ -79,11 +78,11 @@ impl Workspace {
 
     /// Whether the design on show is not the user's own yet, and says so.
     pub(crate) fn refuses_to_edit(&mut self, cx: &mut Context<Self>) -> bool {
-        let is_trying = self.is_trying();
-        if is_trying {
-            self.flash(TRYING, cx);
+        let why = self.why_locked();
+        if let Some(why) = why {
+            self.flash(why, cx);
         }
-        is_trying
+        why.is_some()
     }
 
     /// Makes one step of what commands have led to, with the teardrops of what they changed. Gives what they changed
@@ -138,6 +137,7 @@ impl Workspace {
     /// Has the next change begin a step of its own, however soon it comes.
     pub(crate) fn end_nudging(&mut self) {
         self.editing.nudged = None;
+        self.drafting.nudged = None;
     }
 
     /// The same for one press of an arrow key, or a slider on its way. Several, one soon after the other, are one step.
@@ -175,9 +175,8 @@ impl Workspace {
     /// Undoes the last step, or does the last one that was undone again.
     pub(crate) fn run_step(&mut self, back: bool, cx: &mut Context<Self>) {
         self.put_back(cx);
-        // That a proposal is on show is no step of the user's.
-        if self.is_trying() {
-            return self.show_proposal(false, cx);
+        if self.back_to_own(cx) {
+            return;
         }
         self.toast = None;
         if back { self.undo(cx) } else { self.redo(cx) }
@@ -236,6 +235,7 @@ impl Workspace {
         if changes.is_empty() {
             return;
         }
+        self.skip_films(cx);
         let was = self.design.facts.clone();
         let routing = self.design.board.net_routing.clone();
         for change in changes {

@@ -304,6 +304,38 @@ fn an_outline_takes_the_place_of_the_one_before() {
     assert_eq!(refused, "The board has no outline. Draw one with set_outline.");
 }
 
+#[test]
+fn areas_at_the_edge_of_the_board_go_along_with_it() {
+    let mut draft = draft();
+    take(&mut draft, "add_area", json!({ "net": "2", "layers": ["L0"] })).unwrap();
+    let before = draft.board().clone();
+    let to = json!({ "width_mm": 40, "height_mm": 25 });
+    let done = take(&mut draft, "set_outline", to).unwrap();
+    assert!(
+        done.said.ends_with(" The copper area at its edge goes along."),
+        "{}",
+        done.said
+    );
+    let corners = [(-10., -10.), (30., -10.), (30., 15.), (-10., 15.)].map(sketch::at);
+    assert_eq!(draft.board().zones[0].outline, vec![corners.to_vec()]);
+
+    // One that only reaches the left side stays as wide as it was, and a locked one stays.
+    let after = draft.board().clone();
+    let strip = |right: f64| {
+        vec![
+            [(-9.5, -5.), (right, -5.), (right, 0.), (-9.5, 0.)]
+                .map(sketch::at)
+                .to_vec(),
+        ]
+    };
+    let mut board = before.clone();
+    Arc::make_mut(&mut Arc::make_mut(&mut board.zones)[0]).outline = strip(0.);
+    assert!(ecad_actions::areas_follow(&board, &after).is_none());
+    let mut locked = before;
+    Arc::make_mut(&mut Arc::make_mut(&mut locked.zones)[0]).locked = true;
+    assert!(ecad_actions::areas_follow(&locked, &after).is_none());
+}
+
 /// The small board with an area of net 2 on the top and a track of net 1 beside the pad of U1 on it, across two of its
 /// four spokes, with another across a third.
 fn with_a_starved_pad() -> Board {

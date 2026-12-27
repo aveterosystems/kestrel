@@ -42,6 +42,7 @@ pub(super) struct Work {
     pub texts: Vec<SchText>,
     pub locked: Arc<HashSet<u32>>,
     pub file: Arc<str>,
+    pub title: Title,
     made: Vec<Option<(u32, u32)>>,
 }
 
@@ -87,6 +88,7 @@ impl Work {
             texts: sheet.texts.to_vec(),
             locked: sheet.locked.clone(),
             file: sheet.file.clone(),
+            title: sheet.title.clone(),
             made: sheet.made.to_vec(),
             base: sheet.clone(),
         };
@@ -150,9 +152,10 @@ impl Work {
             locked: kept.list(&base.locked, self.locked),
             made: Arc::new(self.made),
             file: self.file.clone(),
+            title: self.title.clone(),
             ..(**base).clone()
         };
-        if kept.all && sheet.file == base.file {
+        if kept.all && sheet.file == base.file && sheet.title == base.title {
             self.base
         } else {
             Arc::new(sheet)

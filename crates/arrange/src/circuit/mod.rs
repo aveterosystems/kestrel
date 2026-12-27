@@ -11,7 +11,7 @@
 //! - `kept`: what has to be the same where only the places change, `wire_looks` how its wires look, and `notes` the texts
 //!   that go with its parts.
 //! - `before` finds pins and parts by the names a request uses, `asking` joins what it asks for, `sets` makes nets of
-//!   that, and `read` puts it together.
+//!   that, `open_pins` marks what joins nothing, and `read` puts it together.
 
 mod asking;
 mod before;
@@ -22,6 +22,7 @@ mod loosen;
 mod names;
 mod notes;
 mod on_sheet;
+mod open_pins;
 mod origins;
 mod pieces;
 mod read;
@@ -39,6 +40,7 @@ use crate::symbols::{Flag, Shown};
 pub(crate) use joins::{Joins, PinKey, Who};
 pub(crate) use kept::Kept;
 pub(crate) use notes::Note;
+pub(crate) use open_pins::marked;
 pub(crate) use origins::Origins;
 pub(crate) use read::{Reading, read};
 

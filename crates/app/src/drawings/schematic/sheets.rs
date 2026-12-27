@@ -64,7 +64,9 @@ impl Workspace {
         self.update_sheet(cx, |b| {
             b.eye.arrive(whole(scene.as_deref()));
             b.scene = scene;
+            b.film.skip();
         });
+        self.sheet_watched(cx);
         self.light_sheet(None, cx);
         cx.notify();
     }

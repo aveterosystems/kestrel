@@ -3,7 +3,7 @@
 use std::fmt::Write;
 
 use ecad_assist::{StepWords, Tool};
-use ecad_documents::{Document, Part, Quoted};
+use ecad_documents::{Chapter, Document, Part, Quoted};
 use serde_json::{Value, json};
 
 use super::{Answer, Known, given, passages, writing::counted};
@@ -171,8 +171,10 @@ impl Reading<'_> {
             return;
         }
         self.quoted += "Chapters:\n";
-        for chapter in up_to(deepest).take(CHAPTERS) {
-            let _ = writeln!(self.quoted, "page {}: {}", chapter.page, chapter.title);
+        let listed: Vec<&Chapter> = up_to(deepest).take(CHAPTERS).collect();
+        for on_page in listed.chunk_by(|a, b| a.page == b.page) {
+            let titles: Vec<&str> = on_page.iter().map(|chapter| chapter.title.as_str()).collect();
+            let _ = writeln!(self.quoted, "page {}: {}", on_page[0].page, titles.join("; "));
         }
     }
 

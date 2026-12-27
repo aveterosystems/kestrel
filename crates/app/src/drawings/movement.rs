@@ -85,6 +85,7 @@ impl Workspace {
         cx: &mut Context<Self>,
     ) {
         self.pointer.over = None;
+        self.skip_films(cx);
         if (self.in_hand() || self.drags_until_click()) && button != MouseButton::Middle {
             self.drop_carried(drawing, button, e, cx);
             return;
@@ -117,8 +118,9 @@ impl Workspace {
         cx.notify();
     }
 
-    /// A tool works as soon as the button goes down, and so does a double-click: it goes into a child sheet, or asks
-    /// for another name for a label. False when the press may still become a click, a box or a drag.
+    /// A tool works as soon as the button goes down, and so does a double-click: it goes into a child sheet, asks
+    /// for another name for a label, or goes to the title block in the properties. A press on a corner of
+    /// a shape that is selected takes it. False when the press may still become a click, a box or a drag.
     fn sheet_pressed(&mut self, e: &MouseDownEvent, window: &mut Window, cx: &mut Context<Self>) -> bool {
         let Some(at) = self.drawing_position(DrawingId::Sheet, e.position, cx) else {
             return false;
@@ -131,7 +133,24 @@ impl Workspace {
         if self.close_name_box(window, cx) {
             return true;
         }
-        twice && self.tool == "select" && (self.enter_child_sheet(e, cx) || self.rename_at(at, window, cx))
+        if self.draws_sheet_shape() {
+            self.outline_pressed(at, twice, window, cx);
+            return true;
+        }
+        if !twice || self.tool != "select" {
+            self.sheet_grip_pressed(at, cx);
+            return false;
+        }
+        if self.enter_child_sheet(e, cx) || self.rename_at(at, window, cx) {
+            return true;
+        }
+        let on_block = self.sheet_thing(at, cx).is_none() && self.is_on_title_block(at);
+        if on_block {
+            // Or the drawing would take the keyboard.
+            window.prevent_default();
+            self.open_title_block(cx);
+        }
+        on_block
     }
 
     /// A tool that draws on the board works as soon as the button goes down, and a double-click closes the outline. A

@@ -7,7 +7,11 @@ use crate::{widgets::press, workspace::Workspace};
 impl Workspace {
     /// How many connections are left on the whole board. `None` until that is known.
     pub(crate) fn to_route(&self) -> Option<usize> {
-        self.connections.as_ref().map(|c| c.missing)
+        let connections = match self.watched() {
+            Some(draft) => &draft.connections,
+            None => &self.connections,
+        };
+        connections.as_ref().map(|c| c.missing)
     }
 
     /// Red for work left, green for none, and grey until it is known.

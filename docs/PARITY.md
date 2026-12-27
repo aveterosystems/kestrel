@@ -132,7 +132,7 @@ Kestrel was checked against its code on 2026-12-26. "Yes" and "Partly" count onl
 | Snap to objects, guides | Yes | Pads, tracks, shapes | Partly. Tracks snap to pads and tracks; moved parts go by the grid | Snapping of moved parts and drawings; guides |
 | Edit many at once | Properties, list panel | Properties, bulk tools | Yes. Position, width, layer, vias, areas, text, values, net rules | Editing in a list |
 | Groups | Unions | Yes | Yes. On the board | – |
-| Board outline and cutouts | Board planning mode | Drawn on Edge Cuts | Yes. Rectangle, lines and arcs; corners can be dragged, added and removed | Outline from a 3D body |
+| Board outline and cutouts | Board planning mode | Drawn on Edge Cuts | Yes. Rectangle, lines and arcs; corners can be dragged, added and removed, and copper areas that end at the edge go along | Outline from a 3D body, and typing its size |
 | DXF import | Yes | Yes | Yes. Layer, units, scale, line width and position | – |
 | Geometric constraints | Unconfirmed | v11 | No | All of it |
 | Copy layout to repeated circuits | Rooms; also in flat designs | Repeat Layout | Yes. The selected parts and tracks, for every other set of the same footprints joined in the same way, on repeated sheets, or on one sheet when each circuit is numbered in the same order. In place, or one set after the other with the pointer | Choosing the main part, and which of several equal parts stands for which |
@@ -237,8 +237,10 @@ Found missing while checking the list above. The Altium and KiCad columns here a
 | Arrange a drawn sheet | No | No | Yes. The whole sheet or the selected parts, in one step. Nets, names, references, notes, titles and frames are kept. A sheet that is too full is refused with what to do | Moving bus entries and child sheets; keeping clear of pictures on the sheet |
 | Break a wire or a track | Yes | Yes | Partly. A click takes 2.54, 5.08 or 10.16 mm, or the whole segment, out of a wire or bus. M B puts a corner in a track, which follows the pointer | Cutting several tracks along a line |
 | Wires at 45° or any angle | Yes | Yes | Yes. Shift+Space steps through 90°, 45° and any angle, Space turns the corner | – |
-| Lines, shapes, tables and pictures on a sheet | Yes | Yes | No. Those in a file are shown | Tools for them |
-| Page size, title block, text variables | Yes | Yes | No. Those in a file are shown | Editing them |
+| Lines and shapes on a sheet | Yes | Yes | Yes. Lines, arcs, circles, rectangles and polygons, with width, style, colour and fill set before or after. Corners are dragged, added and removed | Béziers and ellipses; the radius of a rectangle's corners |
+| Text boxes, tables and pictures on a sheet | Yes | Yes | No. Those in a file are shown | Tools for them |
+| Page size and title block | Yes | Yes | Yes, for the board and each sheet: KiCad's sizes or one of your own, both ways round, title, revision, date, company and nine comments. A line can be put on all sheets at once | Drawing sheets of your own (`.kicad_wks`); the frame around the board in the window, which only the PDF has |
+| Text variables of the project | Yes | Yes | No. Those in a project are filled in | Editing them |
 | Net class directives on a sheet | Yes | Yes | No | Placing them |
 | Lock and group on a sheet | Yes | Yes | No. On the board only | Both |
 | Drag a track arc, round the corners of tracks | Yes | Yes | Yes. Dragging an arc changes its radius, which can be typed as well; the corners between selected tracks or of a net are rounded at once | – |

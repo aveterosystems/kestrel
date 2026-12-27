@@ -337,6 +337,6 @@ impl Workspace {
 
     /// Whether the board is on show and can be changed.
     pub(crate) fn can_edit(&self) -> bool {
-        self.design.has_board && matches!(self.view, View::Split | View::Board) && !self.is_trying()
+        self.design.has_board && matches!(self.view, View::Split | View::Board) && self.why_locked().is_none()
     }
 }

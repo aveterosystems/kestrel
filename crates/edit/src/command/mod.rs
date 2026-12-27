@@ -47,11 +47,11 @@ use std::sync::Arc;
 use ecad_model::*;
 
 use crate::CheckEdit;
-use crate::bounds::{around, body};
 use crate::change::Change;
 use crate::check_edit::name_of_accepting;
 use crate::item::{Axis, Item};
 use crate::motion::Motion;
+use crate::page::{self, PageSetting};
 use crate::repeat::{Block, Twin};
 use draft::Draft;
 use units::Units;
@@ -215,6 +215,8 @@ pub enum Command {
     },
     /// Where something is measured from. `None` for the corner of the page.
     Origin(Origin, Option<Point>),
+    /// The size of the page, or a line of its title block.
+    Page(PageSetting),
     /// Other design variants, or other ways for parts to differ in them.
     Variants(Variants),
     /// What pads and vias ask of their teardrops, and the teardrops that go and come with that. Only teardrops can
@@ -307,12 +309,12 @@ impl Command {
             }
             Self::Rotate { items, angle, about } => {
                 check_angle(*angle)?;
-                turn(&mut draft, &units(items)?, *about, |about| Motion::Turn {
+                arrange::turn(&mut draft, &units(items)?, *about, |about| Motion::Turn {
                     about,
                     angle: *angle,
                 })?;
             }
-            Self::TurnOver { items, about } => turn(&mut draft, &units(items)?, *about, Motion::Over)?,
+            Self::TurnOver { items, about } => arrange::turn(&mut draft, &units(items)?, *about, Motion::Over)?,
             Self::Place(places) => locked = places::put(&mut draft, places)?,
             Self::RepeatLayout { block, twins } => locked = repeat::repeat(&mut draft, block, twins)?,
             Self::PlaceNames(places) => locked = names::put(&mut draft, places)?,
@@ -391,6 +393,7 @@ impl Command {
             }
             Self::Reshape { change, remove, add } => locked = reshape::reshape(&mut draft, change, remove, add)?,
             Self::Origin(of, at) => of.set(&mut draft.board, *at)?,
+            Self::Page(to) => draft.retitle(to)?,
             Self::Variants(to) => draft.board.variants = to.clone(),
             Self::Teardrops { set, remove, add, .. } => teardrops::change(&mut draft, set, remove, add)?,
         }
@@ -440,6 +443,7 @@ impl Command {
             Self::NetRules(_) => "Change net settings",
             Self::Reshape { .. } => "Change shape",
             Self::Origin(of, at) => of.step_name(at.is_some()),
+            Self::Page(_) => page::NAME,
             Self::Variants(_) => "Change variants",
             Self::Teardrops { adding, .. } => teardrops::name(*adding),
         }
@@ -460,37 +464,5 @@ fn check_angle(angle: f64) -> Result<(), Error> {
         Ok(())
     } else {
         Err(Error::Unfit("Not a valid angle."))
-    }
-}
-
-/// Moves each unit about its pivot.
-fn turn(draft: &mut Draft, units: &[Vec<Item>], about: Pivot, motion: impl Fn(Point) -> Motion) -> Result<(), Error> {
-    if let Pivot::Point(p) = about {
-        check_place(p)?;
-    }
-    for unit in units {
-        let pivot = match about {
-            Pivot::Point(p) => p,
-            Pivot::Each => anchor(&draft.board, unit),
-        };
-        draft.carry(unit, motion(pivot));
-    }
-    Ok(())
-}
-
-/// The place a unit turns about when it turns about itself.
-fn anchor(board: &Board, unit: &[Item]) -> Point {
-    match *unit {
-        [Item::Footprint(n)] => board.footprints[n as usize].place.at,
-        [Item::Via(n)] => board.vias[n as usize].at,
-        [Item::Text(n)] => board.texts[n as usize].at,
-        [item @ Item::Property(f, _)] => {
-            let place = board.footprints[f as usize].place;
-            item.property(board).map_or(place.at, |t| place.apply(t.at))
-        }
-        _ => {
-            let r = around(unit.iter().map(|&i| body(board, i)));
-            Point::new((r.min.x + r.max.x) / 2, (r.min.y + r.max.y) / 2)
-        }
     }
 }

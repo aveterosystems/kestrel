@@ -5,10 +5,12 @@ use ecad_documents::refuses;
 use ecad_parts::{Index, SymbolPlace};
 use serde_json::{Value, json};
 
-use super::{Answer, Known, steps::named, writing::counted};
+use super::{Answer, Known, alike::shortened, steps::named, writing::counted};
 
 /// How many are listed.
 const MOST: usize = 25;
+/// The same where no part has all of the words, as those further down have less and less to do with them.
+const MOST_NEAR: usize = 10;
 
 pub(super) fn tool() -> Tool {
     Tool {
@@ -41,9 +43,9 @@ pub(super) fn answer(known: &Known, given: &Value) -> Result<Answer, String> {
         return Err("There are no symbol libraries. KiCad isn't installed, or its libraries aren't.".to_owned());
     }
     let all = search.find(&words, None, None).places;
-    let list = |places: &[SymbolPlace]| {
+    let list = |places: &[SymbolPlace], most: usize| {
         let lines = places.iter().filter_map(|place| about(known, &search.index, *place));
-        lines.take(MOST).collect::<Vec<_>>().join("\n")
+        shortened(lines.take(most))
     };
     if !all.is_empty() {
         let head = match all.len() {
@@ -51,7 +53,7 @@ pub(super) fn answer(known: &Known, given: &Value) -> Result<Answer, String> {
             count => format!("{}:", counted(count, "part")),
         };
         return Ok(Answer {
-            text: format!("{head}\n{}", list(&all)),
+            text: format!("{head}\n{}", list(&all, MOST)),
             figure: counted(all.len(), "part"),
             ..Answer::default()
         });
@@ -62,7 +64,7 @@ pub(super) fn answer(known: &Known, given: &Value) -> Result<Answer, String> {
         Some(has) => format!(
             "No part has all of these words. {} with {has} of them, the best first:\n{}",
             counted(near.len(), "part"),
-            list(&near)
+            list(&near, MOST_NEAR)
         ),
     };
     Ok(Answer {

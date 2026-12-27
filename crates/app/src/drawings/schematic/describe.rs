@@ -1,6 +1,7 @@
 //! What is said of a thing on a sheet: its name, and a line about it.
 
-use ecad_model::NetId;
+use ecad_edit::schematic::drawing_of;
+use ecad_model::{NetId, ShapeKind};
 use ecad_nets::{Item, Owner, Page, pins, property, unescape};
 use ecad_text::plain;
 
@@ -86,6 +87,18 @@ pub(crate) fn thing_name(design: &Design, at: usize, item: Item) -> Option<(Stri
         Item::Sheet(i) => {
             let c = sheet.children.get(i as usize)?;
             (c.name.to_string(), c.file.to_string())
+        }
+        Item::Shape(n) => {
+            let name = match sheet.shapes.get(n as usize)?.kind {
+                ShapeKind::Line { .. } if drawing_of(sheet, n).len() > 1 => "Lines",
+                ShapeKind::Line { .. } => "Line",
+                ShapeKind::Arc(_) => "Arc",
+                ShapeKind::Circle { .. } => "Circle",
+                ShapeKind::Rect { .. } => "Rectangle",
+                ShapeKind::Polygon(_) => "Polygon",
+                ShapeKind::Bezier(_) => "Curve",
+            };
+            (name.into(), String::new())
         }
         Item::NoConnect(_) => ("Not connected".into(), "Marked no-connect".into()),
         _ => {

@@ -161,10 +161,11 @@ impl Workspace {
     }
 
     fn land_action(&mut self, done: &Done, selects: Selects, cx: &mut Context<Self>) {
-        let selection = self.selection.clone();
+        let (selection, before) = (self.selection.clone(), self.snapshot());
         if let Some(change) = self.edit_all(&done.commands, cx)
             && !change.is_empty()
         {
+            self.film_from(&before, cx);
             match selects {
                 Selects::New => {}
                 Selects::Arcs => self.select_new_arcs(&change, cx),

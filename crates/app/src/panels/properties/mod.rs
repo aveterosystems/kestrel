@@ -63,7 +63,7 @@ use crate::{
     panels::section::scroller,
     widgets::rows::{cells, text},
     widgets::{button, link, swatch, tip},
-    workspace::{Selection, View, Workspace},
+    workspace::{Selection, Workspace},
 };
 
 impl Workspace {
@@ -81,12 +81,13 @@ impl Workspace {
             _ if drawing.is_some() => drawing.unwrap_or_default(),
             _ if self.is_group() => self.many_properties(window, cx),
             _ if dimension.is_some() => dimension.unwrap_or_default(),
-            (Selection::Nothing, view) => match self.finding_properties(window, cx) {
+            (Selection::Nothing, _) => match self.finding_properties(window, cx) {
                 Some(list) => list,
                 None => {
-                    let mut list = match view {
-                        View::Schematic => self.sheet_properties(window, cx),
-                        _ => self.board_properties(window, cx),
+                    let mut list = if self.sheet_active() {
+                        self.sheet_properties(window, cx)
+                    } else {
+                        self.board_properties(window, cx)
                     };
                     list.extend(self.variant_about(window, cx));
                     list
@@ -103,7 +104,8 @@ impl Workspace {
             },
             (Selection::Drawn(l), _) => {
                 let (parts, net) = (self.selected_parts(), self.selected_net());
-                match (self.selected_wire().map_or(&l[..], |_| &l[..1]), &parts[..], net) {
+                let is_one = self.selected_wire().is_some() || self.selected_drawing().is_some();
+                match (if is_one { &l[..1] } else { &l[..] }, &parts[..], net) {
                     ([(_, Drawn::Symbol(_))], [part], _) => self.part_properties(*part, window, cx),
                     ([(_, Drawn::Wire(_) | Drawn::Junction(_))], _, Some(net)) => {
                         self.net_with_partners(net, window, cx)

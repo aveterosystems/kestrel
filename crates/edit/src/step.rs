@@ -59,6 +59,7 @@ pub(crate) struct Step {
     check_settings: Option<Arc<CheckSettings>>,
     variants: Variants,
     origins: [Option<Point>; 2],
+    title: Title,
 }
 
 /// The items of one list that a step touched, with the numbers they go back to.
@@ -140,6 +141,7 @@ impl Step {
             check_settings: before.check_settings.clone(),
             variants: before.variants.clone(),
             origins: [before.grid_origin, before.drill_origin],
+            title: before.title.clone(),
         }
     }
 
@@ -190,6 +192,7 @@ impl Step {
         std::mem::swap(&mut self.variants, &mut board.variants);
         std::mem::swap(&mut self.origins[0], &mut board.grid_origin);
         std::mem::swap(&mut self.origins[1], &mut board.drill_origin);
+        std::mem::swap(&mut self.title, &mut board.title);
         self.change = self.change.reversed();
         self.change.clone()
     }

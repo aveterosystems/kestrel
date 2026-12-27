@@ -31,17 +31,19 @@ impl<'a> Pins<'a> {
         Ok(all)
     }
 
-    /// The pins that are to get a no-connect mark. Those that never join anything need none.
-    pub fn unused(&self, given: &Given) -> Result<Vec<Pin>, String> {
-        let mut pins = self.all(given, "unused")?;
+    /// The pins that are to get a no-connect mark, and those that need none, as their symbols say that they never join
+    /// anything.
+    pub fn unused(&self, given: &Given) -> Result<(Vec<Pin>, Vec<Pin>), String> {
         let joins = |pin: &Pin| {
             let known = self.of_part(&pin.part).map_or(vec![], |(_, known)| known);
             !known
                 .iter()
                 .any(|(number, _, kind)| *number == pin.number && *kind == PinKind::NoConnect)
         };
-        pins.retain(joins);
-        Ok(pins)
+        let mut pins = self.all(given, "unused")?;
+        pins.sort();
+        pins.dedup();
+        Ok(pins.into_iter().partition(joins))
     }
 
     /// The pins that are meant by `U1.4` or `U1.VIN`. Several can have one name.

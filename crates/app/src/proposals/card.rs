@@ -98,13 +98,20 @@ impl Workspace {
             .children(said.iter().enumerate().map(line))
     }
 
-    /// The switch over a drawing, while there is a proposal to look at.
-    pub(crate) fn proposal_switch(&self, cx: &mut Context<Self>) -> Option<Stateful<Div>> {
+    /// The switch over the board or a sheet, while there is a proposal to look at or one is being made.
+    pub(crate) fn proposal_switch(&self, board: bool, cx: &mut Context<Self>) -> Option<Stateful<Div>> {
         let theme = &self.theme;
-        let list = vec![choice("Now"), choice("Proposed")];
-        let on = Some(usize::from(self.is_trying()));
-        let pick = |this: &mut Self, at: usize, _: &mut _, cx: &mut Context<Self>| this.show_proposal(at == 1, cx);
-        self.has_proposal().then(|| {
+        let is_live = self.is_live();
+        let (list, on) = match is_live {
+            true => (vec![choice("Now"), choice("Live")], self.watched().is_some()),
+            false => (vec![choice("Now"), choice("Proposed")], self.is_trying()),
+        };
+        let on = Some(usize::from(on));
+        let pick = move |this: &mut Self, at: usize, _: &mut _, cx: &mut Context<Self>| match is_live {
+            true => this.watch_draft(at == 1, cx),
+            false => this.show_proposal(at == 1, cx),
+        };
+        (is_live || self.has_proposal() && self.proposal_shows_on(board)).then(|| {
             seg("proposal", Seg::Plain, list, on, theme, cx, pick)
                 .aria_label("Drawing with or without the proposal")
                 .rounded(px(9.))

@@ -1,10 +1,10 @@
-//! Lining items up and spacing them evenly, by the boxes round them.
+//! Lining items up and spacing them evenly, by the boxes round them, and turning each about its pivot.
 
 use ecad_model::*;
 
 use super::draft::Draft;
 use super::units::Units;
-use super::{Edge, Error};
+use super::{Edge, Error, Pivot, check_place};
 use crate::bounds::{around, body};
 use crate::item::{Axis, Item};
 use crate::motion::Motion;
@@ -66,4 +66,41 @@ pub(super) fn space(draft: &mut Draft, units: Vec<Vec<Item>>, along: Axis) -> Re
         filled += length(r);
     }
     Ok(())
+}
+
+/// Moves each unit about its pivot.
+pub(super) fn turn(
+    draft: &mut Draft,
+    units: &[Vec<Item>],
+    about: Pivot,
+    motion: impl Fn(Point) -> Motion,
+) -> Result<(), Error> {
+    if let Pivot::Point(p) = about {
+        check_place(p)?;
+    }
+    for unit in units {
+        let pivot = match about {
+            Pivot::Point(p) => p,
+            Pivot::Each => anchor(&draft.board, unit),
+        };
+        draft.carry(unit, motion(pivot));
+    }
+    Ok(())
+}
+
+/// The place a unit turns about when it turns about itself.
+fn anchor(board: &Board, unit: &[Item]) -> Point {
+    match *unit {
+        [Item::Footprint(n)] => board.footprints[n as usize].place.at,
+        [Item::Via(n)] => board.vias[n as usize].at,
+        [Item::Text(n)] => board.texts[n as usize].at,
+        [item @ Item::Property(f, _)] => {
+            let place = board.footprints[f as usize].place;
+            item.property(board).map_or(place.at, |t| place.apply(t.at))
+        }
+        _ => {
+            let r = around(unit.iter().map(|&i| body(board, i)));
+            Point::new((r.min.x + r.max.x) / 2, (r.min.y + r.max.y) / 2)
+        }
+    }
 }

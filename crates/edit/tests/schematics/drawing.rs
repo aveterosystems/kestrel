@@ -25,7 +25,7 @@ fn everything_that_can_be_drawn_is_there_and_goes_again() {
         New::NoConnect(at(0, 9)),
         New::BusEntry(at(5, 5), at(6, 6)),
         New::Label(label("I/O", 9, 0)),
-        New::Shape(shape),
+        New::Drawing(vec![shape]),
         New::Text(text("Note", at(1, 1))),
     ];
     let change = h.apply(&Command::Add { sheet: 0, new }).unwrap().change;

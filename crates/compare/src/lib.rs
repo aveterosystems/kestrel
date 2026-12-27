@@ -12,6 +12,7 @@
 //! - [`schematic`]: what changed in a schematic, as its netlist has it
 //! - `nets`: which nets came, went or join other pins, on either
 //! - `summary`: a list of changes in a few words
+//! - [`passage`]: the way from one state to the other a moment at a time, to watch a design being made
 //! - [`versions`]: the versions of a project kept in git, saving one and bringing one back
 
 pub mod board;
@@ -19,6 +20,7 @@ pub mod difference;
 mod identity;
 mod nets;
 mod pairs;
+pub mod passage;
 pub mod schematic;
 mod summary;
 pub mod versions;
