@@ -59,7 +59,10 @@ impl Workspace {
                 picture(&[&preview.fixed, &preview.head, &preview.pushed], 0, &preview.clashes)
             }
             Some(UnderWay::Tune(tuning)) => picture(&[&tuning.now.laid], 0, &tuning.now.clashes),
-            None => self.via_to_come()?,
+            None => match &self.editing.carried {
+                Some(carried) if !carried.brought.laid.tracks.is_empty() => picture(&[&carried.brought.laid], 0, &[]),
+                _ => self.via_to_come()?,
+            },
         };
         if let Some(hidden) = self.routing.hidden() {
             // Without what is dragged, the rest has other numbers.

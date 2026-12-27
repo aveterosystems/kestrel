@@ -9,6 +9,7 @@
 //! - `vias`: placing one alone; `drag`: dragging what is there; `by_itself`: finishing a track without the pointer
 //! - `choices`: what is chosen for tracks; `choosers`: where that is shown and changed
 //! - `commands`: the commands of the tools, and their keys
+//! - `follow`: the tracks of parts that are carried, which stay joined to them
 //! - `picture`: what is drawn; `readout`: the note at the pointer; `words`: what is in the way, in words
 //! - `properties`: the panel; `size_boxes`: the sizes and layers in it; `chosen`: those chosen for what is laid next
 
@@ -19,6 +20,7 @@ mod chosen;
 mod commands;
 mod drag;
 mod end;
+pub(crate) mod follow;
 mod layers;
 mod pair;
 mod picture;
@@ -45,6 +47,7 @@ use by_itself::Search;
 pub(crate) use choices::{RoutingChoices, after, name};
 use chosen::Chosen;
 use drag::Dragging;
+use follow::Following;
 pub(crate) use layers::PIXELS_FOR_A_LAYER;
 use pair::PairTrack;
 use ready::Wish;
@@ -62,6 +65,8 @@ pub(crate) struct Routing {
     /// What was asked for while that was being made.
     wish: Option<Wish>,
     now: Option<UnderWay>,
+    /// Those of the parts that are carried.
+    following: Option<Following>,
     /// Where the next click would put a via, or why it would not.
     via: Option<Result<PlacedVia, NoVia>>,
     /// What was laid last. It is drawn until the drawing of the board has this version.

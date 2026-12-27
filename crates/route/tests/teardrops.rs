@@ -6,9 +6,9 @@ use std::sync::Arc;
 
 use common::sketch::{self, at};
 use common::*;
-use ecad_edit::{Anchor, Command, History, Item};
+use ecad_edit::{Anchor, Command, History, Item, New};
 use ecad_model::*;
-use ecad_route::{add_teardrops, remove_teardrops};
+use ecad_route::{Attached, Mode, add_teardrops, remove_teardrops, renew_teardrops};
 
 /// A via of net 1 at the origin with a track out to the right, and a rectangular pad with a track up from it.
 fn board_with_both() -> Board {
@@ -84,6 +84,100 @@ fn adding_again_makes_them_anew_and_removing_takes_them_all() {
     assert_eq!(after.vias[0].teardrop.length_ratio, 0.5);
     history.undo();
     assert_eq!(teardrops(history.board()).len(), 2);
+}
+
+/// The board with teardrops after a command, and after those have been renewed.
+fn with_renewed(command: &Command) -> (Board, Option<Board>) {
+    let mut history = History::new(board_with_both());
+    let all = add_teardrops(history.board(), None, &TeardropSetup::default());
+    history.apply(&all.command).unwrap();
+    let step = command.on(history.board()).unwrap();
+    let renewed = renew_teardrops(history.board(), &step).map(|c| c.on(&step.board).unwrap().board);
+    (step.board, renewed)
+}
+
+/// Around the outline of the only teardrop of a net.
+fn extent(board: &Board, net: u32) -> [Nm; 4] {
+    let of_net: Vec<&Zone> = teardrops(board).into_iter().filter(|z| z.net == NetId(net)).collect();
+    let [zone] = of_net[..] else {
+        panic!("{} teardrops", of_net.len())
+    };
+    let (xs, ys) = (zone.outline[0].iter().map(|p| p.x), zone.outline[0].iter().map(|p| p.y));
+    [xs.clone().min(), ys.clone().min(), xs.max(), ys.max()].map(Option::unwrap)
+}
+
+#[test]
+fn teardrops_go_where_their_copper_goes() {
+    let items = vec![Item::Footprint(0), Item::Track(1)];
+    let by = at((2.0, 1.0));
+    let (moved, renewed) = with_renewed(&Command::Move { items, by });
+    let renewed = renewed.unwrap();
+    let was = extent(&moved, 2);
+    assert_eq!(
+        extent(&renewed, 2),
+        [was[0] + by.x, was[1] + by.y, was[2] + by.x, was[3] + by.y]
+    );
+    assert_eq!(extent(&renewed, 1), extent(&moved, 1));
+}
+
+#[test]
+fn a_part_without_its_track_loses_its_teardrop() {
+    let items = vec![Item::Footprint(0)];
+    let (_, renewed) = with_renewed(&Command::Move {
+        items,
+        by: at((5.0, 0.0)),
+    });
+    let renewed = renewed.unwrap();
+    assert!(teardrops(&renewed).iter().all(|z| z.net == NetId(1)));
+    // It still asks for one, for the next track.
+    assert!(renewed.footprints[0].pads[0].teardrop.enabled);
+}
+
+#[test]
+fn a_track_takes_its_teardrops_away_and_a_new_one_gets_some() {
+    let gone = vec![Item::Track(0)];
+    let (_, renewed) = with_renewed(&Command::Delete { items: gone });
+    assert!(teardrops(&renewed.unwrap()).iter().all(|z| z.net == NetId(2)));
+    let new = New::Track(sketch::track(1, 0, (0.0, 0.0), (0.0, 3.0)));
+    let (_, renewed) = with_renewed(&Command::Add(vec![new]));
+    assert_eq!(teardrops(&renewed.unwrap()).len(), 3);
+}
+
+#[test]
+fn teardrops_stay_as_they_are_when_their_copper_does() {
+    let (_, renewed) = with_renewed(&Command::Lock {
+        items: vec![Item::Footprint(0)],
+        locked: true,
+    });
+    assert!(renewed.is_none());
+    // One that is deleted by itself stays away.
+    let (_, renewed) = with_renewed(&Command::Delete {
+        items: vec![Item::Zone(0)],
+    });
+    assert!(renewed.is_none());
+    // A board that has none and asks for none gets none.
+    let board = board_with_both();
+    let items = vec![Item::Footprint(0)];
+    let step = Command::Move {
+        items,
+        by: at((2.0, 0.0)),
+    }
+    .on(&board)
+    .unwrap();
+    assert!(renew_teardrops(&board, &step).is_none());
+}
+
+#[test]
+fn teardrops_go_with_the_tracks_that_are_laid_again() {
+    let mut history = History::new(board_with_both());
+    let all = add_teardrops(history.board(), None, &TeardropSetup::default());
+    history.apply(&all.command).unwrap();
+    let board = history.board();
+    let on_the_pad = board.zones.iter().position(|z| z.net == NetId(2)).unwrap();
+    let mut attached = Attached::to(world(board), &[Item::Footprint(0)], Mode::default()).unwrap();
+    let brought = attached.move_to(board, at((1.0, 0.0)));
+    assert_eq!(brought.replaced, [Item::Track(1), Item::Zone(on_the_pad as u32)]);
+    assert!(attached.move_to(board, Point::ZERO).replaced.is_empty());
 }
 
 #[test]

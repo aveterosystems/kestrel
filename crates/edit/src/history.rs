@@ -82,15 +82,19 @@ impl History {
     /// Keeps what several commands led to as one step, which is what a drag that also turned things is.
     /// `outcomes` are theirs, each worked out from the board of the one before and the first from this one.
     pub fn apply_as_one(&mut self, outcomes: &[Outcome], name: &'static str) -> Change {
-        let Some(last) = outcomes.last() else {
-            return Change::joined(&self.board, &self.board, &[]);
+        self.apply_with(outcomes, &[], name)
+    }
+
+    /// The same with outcomes that only follow from the others, such as new teardrops. The step isn't called after
+    /// what those touched.
+    pub fn apply_with(&mut self, outcomes: &[Outcome], following: &[Outcome], name: &'static str) -> Change {
+        let Some(main) = Outcome::joined(&self.board, outcomes) else {
+            return Change::default();
         };
-        let changes: Vec<Change> = outcomes.iter().map(|o| o.change.clone()).collect();
-        let whole = Outcome {
-            change: Change::joined(&self.board, &last.board, &changes),
-            ..last.clone()
-        };
-        self.keep(&whole, name);
+        let label = label(name, &main.change, &self.board, &main.board);
+        let all = [outcomes, following].concat();
+        let whole = Outcome::joined(&self.board, &all).unwrap_or(main);
+        self.keep_as(&whole, name, label);
         whole.change
     }
 
@@ -124,11 +128,15 @@ impl History {
     }
 
     fn keep(&mut self, outcome: &Outcome, name: &'static str) {
+        let label = label(name, &outcome.change, &self.board, &outcome.board);
+        self.keep_as(outcome, name, label);
+    }
+
+    fn keep_as(&mut self, outcome: &Outcome, name: &'static str, label: String) {
         if outcome.change.is_empty() {
             return;
         }
         self.states += 1;
-        let label = label(name, &outcome.change, &self.board, &outcome.board);
         let mut step = Step::new(&self.board, &outcome.change, (name, label), self.states);
         step.state.file = self.state().file;
         // The change alone doesn't tell the project's rules from what KiCad has no place for.

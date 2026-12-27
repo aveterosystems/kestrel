@@ -102,6 +102,10 @@ impl Bench {
         Arc::new(World::new(Arc::new(self.rules.after(&self.board))))
     }
 
+    pub fn findings(&self) -> Vec<Finding> {
+        self.checked.findings()
+    }
+
     /// What the design rule check says about the board as it is, by kind and place.
     pub fn wrong(&self) -> Vec<(Kind, Point)> {
         self.checked.findings().iter().map(|f| (f.kind, f.at)).collect()

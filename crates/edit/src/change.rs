@@ -6,7 +6,7 @@ use std::sync::Arc;
 use ecad_model::{Board, Layer, NetRouting, NetSettings, Nm, Rect, StackLayer};
 
 use crate::bounds::{around, reach};
-use crate::command::has_same_classes;
+use crate::command::{Outcome, has_same_classes};
 use crate::item::Item;
 
 /// The items of one step, and where they are.
@@ -192,6 +192,18 @@ impl Change {
             before: self.after,
             after: self.before,
         }
+    }
+}
+
+impl Outcome {
+    /// Several as one, each worked out from the board of the one before and the first from `before`. `None` for none.
+    pub fn joined(before: &Board, outcomes: &[Self]) -> Option<Self> {
+        let last = outcomes.last()?;
+        let changes: Vec<Change> = outcomes.iter().map(|outcome| outcome.change.clone()).collect();
+        Some(Self {
+            change: Change::joined(before, &last.board, &changes),
+            ..last.clone()
+        })
     }
 }
 

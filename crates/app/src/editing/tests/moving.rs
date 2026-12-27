@@ -7,6 +7,7 @@ fn a_part_is_dragged_undone_redone_and_saved(cx: &mut TestAppContext) {
     let file = Copy::new();
     let (view, cx) = window(&file, cx);
     let before = file.text();
+    view.update(cx, |this, _| this.settings.routing.leave_tracks = true);
     // It is taken by a pad, not by its middle, and still its own place ends up on the grid.
     drag(&view, cx, &[(110.8, 100.), (112., 101.), (113.9, 105.2)], NONE);
     view.read_with(cx, |this, _| {

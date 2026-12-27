@@ -395,7 +395,7 @@ Where each stands on 2026-12-26. [PARITY.md](PARITY.md) says what is still missi
 **Next: edit as Altium and KiCad do.** Decided on 2026-12-26: schematic and layout editing has to match both. Read what both do before building a gesture, and take Altium's way where they differ. In this order:
 
 1. Schematic: built. Wires at 45° and any angle, breaking a wire, repeating the last item, and find and replace.
-2. Board: parts keep their tracks when moved, and are placed from the selection in the schematic.
+2. Board: parts keep their tracks when moved, which is built. Next, parts are placed from the selection in the schematic.
 3. Tracks: break one, drag arcs, round corners. Dimensions and test points.
 4. Checks: accept a violation with a reason, and set how serious each check is.
 5. Repeating a layout, routing several nets together, free grids and origins.

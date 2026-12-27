@@ -7,6 +7,7 @@ use crate::{
     board::{View, items::solids},
     flat::{
         marks::line,
+        net_colours::net_bits,
         palette::{Palette, VIAS},
         prims::{Class, Ink, Prim},
     },
@@ -27,10 +28,10 @@ pub(super) fn draw(board: &Board, origin: Point, view: &View, out: &mut Vec<Ink>
         }
     }
     let disc = |via: &Via, across: Nm| Solid::disc(via.at, across as f64 / 2.0);
-    let tracks: Vec<(Solid, usize)> = laying
+    let tracks: Vec<(Solid, &Track)> = laying
         .tracks
         .iter()
-        .flat_map(|t| geometry::track(t).into_iter().map(|solid| (solid, t.layer.0 as usize)))
+        .flat_map(|t| geometry::track(t).into_iter().map(move |solid| (solid, t)))
         .collect();
     if laying.gap > 0 {
         let wide = |solid: &Solid| grown(solid, laying.gap as f64);
@@ -45,17 +46,23 @@ pub(super) fn draw(board: &Board, origin: Point, view: &View, out: &mut Vec<Ink>
             geometry::edges(&ring).for_each(|(a, b)| line(a, b, origin, colour, ratio, 0.0, out));
         }
     }
-    let mut fill = |solid: &Solid, colour: usize| {
-        out.extend(Prim::new(solid, Class::Graphic, 0, origin).map(|prim| Ink {
-            prim,
-            colour: colour as u32,
-            ..Default::default()
+    let is_coloured = view.on_copper().is_some();
+    let mut fill = |solid: &Solid, colour: usize, net: NetId| {
+        out.extend(Prim::new(solid, Class::Graphic, 0, origin).map(|mut prim| {
+            prim.bits |= if is_coloured { net_bits(net) } else { 0 };
+            Ink {
+                prim,
+                colour: colour as u32,
+                ..Default::default()
+            }
         }));
     };
-    tracks.iter().for_each(|(solid, layer)| fill(solid, *layer));
+    tracks
+        .iter()
+        .for_each(|(solid, track)| fill(solid, track.layer.0 as usize, track.net));
     for via in &laying.vias {
-        fill(&disc(via, via.size), VIAS);
-        fill(&disc(via, via.drill), Palette::Hole as usize);
+        fill(&disc(via, via.size), VIAS, via.net);
+        fill(&disc(via, via.drill), Palette::Hole as usize, NetId::NONE);
     }
 }
 

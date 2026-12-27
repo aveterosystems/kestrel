@@ -4,6 +4,7 @@
 //! - `anchors`: the pads and vias, their copper, the tracks that run out of them and their teardrops
 //! - `shape`: the outline of one teardrop
 //! - `outline`: convex rings, as pads and vias are turned into for that
+//! - `renew`: teardrops kept up with the copper they are on
 //!
 //! Which ones get teardrops and their priorities follow `TEARDROP_MANAGER` in KiCad's `pcbnew/teardrop/teardrop.cpp`.
 //! Copyright (C) 2021 Jean-Pierre Charras. Copyright The KiCad Developers, see AUTHORS.txt for contributors.
@@ -11,9 +12,10 @@
 
 mod anchors;
 mod outline;
+mod renew;
 mod shape;
 
-use std::collections::{BTreeMap, BTreeSet};
+use std::collections::{BTreeMap, BTreeSet, HashSet};
 use std::sync::Arc;
 
 use ecad_edit::{Anchor, Command, Item, New};
@@ -21,6 +23,8 @@ use ecad_model::{Board, Islands, LayerId, MM, NetId, PadJoin, Point, Pour, Teard
 
 use anchors::{Kind, Spot, is_wanted, meetings, spots, target, teardrops_of, tracks_by_net};
 pub(crate) use outline::{circle, contains, cross, encloses, from_leg, from_side, pad_ring};
+pub use renew::renew_teardrops;
+pub(crate) use renew::teardrops_on;
 
 /// What adding or removing teardrops comes to, as one step.
 #[derive(Clone, Debug)]
@@ -93,14 +97,10 @@ fn finish(set: Vec<(Anchor, Teardrop)>, remove: Vec<Item>, add: Vec<New>, spots:
 fn in_scope(board: &Board, chosen: Option<&[Item]>) -> Vec<Spot> {
     let all = spots(board);
     let Some(chosen) = chosen else { return all };
-    let by_net = tracks_by_net(board);
-    let tracks: BTreeSet<usize> = chosen
-        .iter()
-        .filter_map(|i| match i {
-            Item::Track(n) => Some(*n as usize),
-            _ => None,
-        })
-        .collect();
+    let chosen: HashSet<Item> = chosen.iter().copied().collect();
+    let mut by_net = tracks_by_net(board);
+    let is_chosen_track = |n: &usize| u32::try_from(*n).is_ok_and(|n| chosen.contains(&Item::Track(n)));
+    by_net.values_mut().for_each(|tracks| tracks.retain(is_chosen_track));
     let has_chosen_teardrop = |spot: &Spot| {
         let any_zone = chosen.iter().any(|i| matches!(i, Item::Zone(_)));
         any_zone
@@ -112,7 +112,7 @@ fn in_scope(board: &Board, chosen: Option<&[Item]>) -> Vec<Spot> {
         Anchor::Via(n) => chosen.contains(&Item::Via(n)) || has_chosen_teardrop(spot),
         Anchor::Pad(f, _) => chosen.contains(&Item::Footprint(f)) || has_chosen_teardrop(spot),
     };
-    let is_met = |spot: &Spot| meetings(board, &by_net, spot).iter().any(|(n, _)| tracks.contains(n));
+    let is_met = |spot: &Spot| !meetings(board, &by_net, spot).is_empty();
     all.into_iter().filter(|s| is_chosen(s) || is_met(s)).collect()
 }
 

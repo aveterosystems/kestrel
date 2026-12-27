@@ -63,6 +63,29 @@ fn copper_takes_the_colours_of_its_nets() {
     });
 }
 
+#[test]
+fn copper_that_is_being_laid_takes_them_too() {
+    gpu::with_gpu(|gpu| {
+        let outline = COPPER.lines().nth(1).unwrap();
+        let bare = gpu.upload(Scene::build(&board(outline)));
+        let mut draw = |net_colours: Option<NetColours>| {
+            let mut v = view(&bare.scene, SIZE, false);
+            v.net_colours = net_colours;
+            let track = board(COPPER).tracks[0];
+            v.laying = Some(Arc::new(Laying {
+                tracks: vec![track],
+                ..Default::default()
+            }));
+            gpu.draw(&bare, &v, SIZE).data
+        };
+        let orange = [0xff, 0x7a, 0x1a];
+        let count = |data: Vec<u8>| data.chunks(4).filter(|pixel| pixel[..3] == orange).count();
+        assert!(count(draw(colours([None, Some(ORANGE), None], true))) > 500);
+        assert_eq!(count(draw(colours([None, Some(ORANGE), None], false))), 0);
+        assert_eq!(count(draw(None)), 0);
+    });
+}
+
 /// Without a colour, and with colours for connections alone, every pixel of copper is as it always was.
 #[test]
 fn nothing_changes_without_colours() {

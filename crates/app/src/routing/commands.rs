@@ -36,8 +36,9 @@ impl Workspace {
         if is_tool && let Err(why) = &self.design.demands.board {
             return Some(why.clone());
         }
-        if id == "drag" && (!self.can_edit() || self.thing_to_drag().is_none()) {
-            return Some("Point at or select a track or via that isn't in a group.".into());
+        let has_any = || self.thing_to_drag().is_some() || self.part_to_drag().is_some();
+        if id == "drag" && (!self.can_edit() || !has_any()) {
+            return Some("Point at or select a part, or a track or via that isn't in a group.".into());
         }
         let is_pair = self.routing.pair().is_some() && FOR_PAIRS.contains(&id);
         if ON_THE_WAY.contains(&id) && self.routing.track().is_none() && !is_pair {
@@ -127,6 +128,8 @@ impl Workspace {
             "drag" => {
                 if let Some((thing, at)) = self.thing_to_drag() {
                     self.drag_with_router(thing, at, false, cx);
+                } else if let Some(part) = self.part_to_drag() {
+                    self.carry_with_tracks(part, cx);
                 }
             }
             _ => return false,
