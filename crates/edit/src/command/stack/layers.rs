@@ -56,6 +56,7 @@ impl Relayered {
             test_points: before.test_points.clone(),
             via_rules: before.via_rules.clone(),
             net_routing: before.net_routing.clone(),
+            layout_needs: before.layout_needs.clone(),
             custom_rules: before.custom_rules.clone(),
             ..read
         };

@@ -146,3 +146,47 @@ fn spans_of_layers_that_are_gone_are_told_of_and_stay_in_the_file() {
     assert_eq!(**read.spans, [span(0, 7, false), span(0, 1, false)]);
     assert_eq!(text(&read, &file.0), Ok(None));
 }
+
+#[test]
+fn layout_needs_come_back_and_what_is_not_understood_stays() {
+    use ecad_needs::{Ask, Corrections, Key, Kind, Need, Origin, Spot, Sure};
+    // As written before there were needs in it.
+    let older = r#"{"version": 1, "later": [1]}"#;
+    let file = File::new("needs").with(older);
+    let mut with = board(vec![]);
+    let corrections = Corrections {
+        wrong: vec![Key::Near(Spot::Part("/c5".into()))],
+        needs: vec![Need {
+            kind: Kind::Edge,
+            ask: Ask::Edge { part: "/j1".into() },
+            reason: "The case has its hole there.".into(),
+            sure: Sure::Certain,
+            origin: Origin::User,
+        }],
+    };
+    with.layout_needs = corrections.text_for(&with).unwrap();
+    write_whole(&text(&with, &file.0).unwrap().unwrap(), &file.0).unwrap();
+    let mut read = board(vec![]);
+    assert_eq!(read_into(&mut read, &file.0), Ok(()));
+    assert_eq!(Corrections::on(&read), corrections);
+    assert_eq!(text(&read, &file.0), Ok(None), "nothing is new");
+
+    // One entry that no version so far knows leaves the others alone, and outlives them.
+    let odd = r#""needs":[{"ask":"twisted"},"#;
+    let odd = read.layout_needs.as_deref().unwrap().replace(r#""needs":["#, odd);
+    let odd = File::new("odd-needs").with(&format!(r#"{{"version": 1, "layout_needs": {odd}}}"#));
+    let told = read_into(&mut read, &odd.0);
+    assert_eq!(told, Err("Skipped a layout need that couldn't be read.".into()));
+    assert_eq!(Corrections::on(&read), corrections);
+    read.layout_needs = Corrections::default().text_for(&read).unwrap();
+    let left = String::from_utf8(text(&read, &odd.0).unwrap().unwrap()).unwrap();
+    assert!(left.contains("twisted") && !left.contains("/j1"), "{left}");
+
+    // Without any the file is as it was.
+    let mut without = board(vec![]);
+    let _ = read_into(&mut without, &file.0);
+    without.layout_needs = None;
+    let left = text(&without, &file.0).unwrap().unwrap();
+    let json = |text: &[u8]| serde_json::from_slice::<Value>(text).unwrap();
+    assert_eq!(json(&left), json(older.as_bytes()));
+}

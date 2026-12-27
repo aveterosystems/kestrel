@@ -346,3 +346,18 @@ fn settings_of_nets_are_one_step_and_only_rules_make_areas_old() {
     h.undo().unwrap();
     assert!(h.board().net_routing.is_empty());
 }
+
+#[test]
+fn layout_needs_are_a_step_that_leaves_the_board_as_it_is() {
+    let mut h = history();
+    let said = Command::LayoutNeeds(Some("{}".into()));
+    let change = h.apply(&said).unwrap().change;
+    assert!(change.asks_other && change.keeps_results() && !change.is_empty());
+    assert!(h.is_filled());
+    assert_eq!(h.to_undo(), Some("Change layout needs"));
+    assert!(h.apply(&said).unwrap().change.is_empty(), "the same again is no step");
+    h.undo().unwrap();
+    assert_eq!(h.board().layout_needs, None);
+    h.redo().unwrap();
+    assert_eq!(h.board().layout_needs.as_deref(), Some("{}"));
+}

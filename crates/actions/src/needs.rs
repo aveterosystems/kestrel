@@ -1,13 +1,14 @@
 //! What the circuit needs of its layout, in words.
 
 use ecad_model::{Board, Nm, Schematic};
-use ecad_needs::{Ask, Judgement, Measured, Need, Origin, PinName, Spot, find, part_with};
+use ecad_needs::{Ask, Corrections, Judgement, Measured, Need, Origin, PinName, Spot, find, merge, part_with};
 
 use crate::words::{listed, mm, trimmed};
 
-/// All that a circuit needs of its layout, the most certain first. It takes a while on a large design.
+/// All that a circuit needs of its layout, the most certain first: what is found, below what documents and the user say
+/// of it. It takes a while on a large design.
 pub fn needs_of(board: &Board, schematic: &Schematic) -> Vec<Need> {
-    let mut needs = find(board, schematic).needs;
+    let mut needs = merge(&find(board, schematic).needs, &Corrections::on(board));
     needs.sort_by_key(|need| std::cmp::Reverse(need.sure));
     needs
 }

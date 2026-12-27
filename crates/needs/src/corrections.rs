@@ -1,5 +1,10 @@
 //! What documents and the user say of the needs of a circuit, and how that wins over what was found.
 
+use std::sync::Arc;
+
+use ecad_model::Board;
+use serde_json::{Map, Value};
+
 use crate::find::groups;
 use crate::{Ask, Key, Need, Origin, Spot};
 
@@ -16,6 +21,26 @@ impl Corrections {
     pub fn is_empty(&self) -> bool {
         self.wrong.is_empty() && self.needs.is_empty()
     }
+
+    /// Those that a board has. What can't be read of them is left out.
+    pub fn on(board: &Board) -> Self {
+        Self::read(&part_of(board)).0
+    }
+
+    /// The text that puts them on a board in place of those it has, see [`Board::layout_needs`]. What can't be read
+    /// there stays.
+    pub fn text_for(&self, board: &Board) -> Result<Option<Arc<str>>, String> {
+        let mut part = part_of(board);
+        self.write(&mut part)?;
+        Ok((!part.is_empty()).then(|| Value::from(part).to_string().into()))
+    }
+}
+
+/// All that a board has been told, with what can't be read.
+fn part_of(board: &Board) -> Map<String, Value> {
+    let text = board.layout_needs.as_deref();
+    text.and_then(|text| serde_json::from_str(text).ok())
+        .unwrap_or_default()
 }
 
 /// The needs to go by. Of those that say something of the same thing, see [`Key`], the user's counts for more than that
