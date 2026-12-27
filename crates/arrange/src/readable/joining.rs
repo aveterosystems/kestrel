@@ -1,7 +1,7 @@
 //! Joining the parts of a net: by a wire where that is short, and by its name everywhere else.
 
 use super::canvas::Canvas;
-use super::costs::{BEND, BRANCH, REACH, UPRIGHT};
+use super::costs::{BEND, BRANCH, REACH, SUPPLY_LABEL, UPRIGHT};
 use super::flood::{Arrival, Flood};
 use super::scene::{FlagShape, Scene};
 use super::sketch::{Part, Raised, Route, Sketch};
@@ -110,7 +110,7 @@ fn next(
         shapes: &scene.nets[net].flags,
         cost: scene.nets[net].flag_cost,
     };
-    let mut best: Option<(i32, Arrival, Option<(Cell, usize)>)> = None;
+    let mut best: Option<Found> = None;
     if may_flag {
         for &cell in &part.cells {
             for way in Way::ALL.into_iter().filter(|&way| canvas.may_leave(cell, way)) {
@@ -127,19 +127,23 @@ fn next(
     }
     let limit = if may_flag { REACH } else { most };
     flood.run(canvas, net, &part.cells, limit, goal, |arrival| {
-        if best.as_ref().is_some_and(|best| arrival.cost >= best.0) {
+        if best.is_some_and(|best| arrival.cost >= best.cost) {
             return false;
         }
         if arrival.is_end {
             if arrival.cost <= most {
-                best = Some((arrival.cost, arrival, None));
+                best = Some(Found {
+                    cost: arrival.cost,
+                    arrival,
+                    flag: None,
+                });
             }
         } else if may_flag {
             flags.keep_better(&arrival, false, &mut best);
         }
         true
     });
-    let (cost, arrival, flag) = best?;
+    let Found { cost, arrival, flag } = best?;
     let is_start = part.cells.contains(&arrival.cell);
     let path = if is_start {
         vec![arrival.cell]
@@ -177,6 +181,16 @@ fn straight_on(mut path: Vec<Cell>, to: Cell, way: Way) -> Vec<Cell> {
     path
 }
 
+/// The best way to go on that is known so far.
+#[derive(Clone, Copy)]
+struct Found {
+    cost: i32,
+    /// Where the wire comes to, or where it goes on straight to the flag.
+    arrival: Arrival,
+    /// The place of a flag, and which of the net it is.
+    flag: Option<(Cell, usize)>,
+}
+
 /// The flags of a net, for finding places where one fits.
 struct Flags<'a> {
     canvas: &'a Canvas,
@@ -185,7 +199,7 @@ struct Flags<'a> {
 }
 
 impl Flags<'_> {
-    fn keep_better(&self, from: &Arrival, is_start: bool, best: &mut Option<(i32, Arrival, Option<(Cell, usize)>)>) {
+    fn keep_better(&self, from: &Arrival, is_start: bool, best: &mut Option<Found>) {
         if !is_start && self.canvas.count(from.cell) > 0 {
             return;
         }
@@ -193,8 +207,12 @@ impl Flags<'_> {
             let Some((at, cost)) = self.fit(from, is_start, shape) else {
                 continue;
             };
-            if best.as_ref().is_none_or(|best| cost < best.0) {
-                *best = Some((cost, *from, Some((at, n))));
+            if best.is_none_or(|best| cost < best.cost) {
+                *best = Some(Found {
+                    cost,
+                    arrival: *from,
+                    flag: Some((at, n)),
+                });
             }
         }
     }
@@ -209,7 +227,7 @@ impl Flags<'_> {
             if !is_clear {
                 return None;
             }
-        } else if shape.way == from.way.back() || is_start && shape.way != from.way {
+        } else if shape.way == from.way.back() || (is_start || shape.is_label) && shape.way != from.way {
             return None;
         } else if shape.way != from.way {
             cost += BEND;
@@ -218,7 +236,7 @@ impl Flags<'_> {
         if !shape.rooms.iter().all(is_free) {
             return None;
         }
-        cost += self.cost;
+        cost += self.cost + if shape.is_label { SUPPLY_LABEL } else { 0 };
         cost += if shape.run > 0 && !shape.way.is_level() {
             UPRIGHT
         } else {

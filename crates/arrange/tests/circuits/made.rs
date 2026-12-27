@@ -8,6 +8,7 @@ pub const CIRCUITS: &[(&str, &str)] = &[
     ("usb", USB),
     ("sensor", SENSOR),
     ("relay", RELAY),
+    ("node", NODE),
     ("board", BOARD),
 ];
 
@@ -167,6 +168,52 @@ _ = Q1.3 K1.2 D1.2
 _ = K1.1 J2.2
 _ = K1.4 J2.1
 _ = K1.3 J2.3
+";
+
+const NODE: &str = "
+power GND +3V3 VBUS
+[USB-C power input]
+J1 Connector:USB_C_Receptacle_PowerOnly_6P USB-C
+R1 Device:R 5.1k
+R2 Device:R 5.1k
+VBUS = J1.A9 J1.B9
+_ = J1.A5 R1.1
+_ = J1.B5 R2.1
+[3.3 V supply]
+U1 Regulator_Linear:AP2112K-3.3 AP2112K-3.3
+C1 Device:C 1uF
+C2 Device:C 1uF
+VBUS = U1.1 U1.3 C1.1
++3V3 = U1.5 C2.1
+[Microcontroller]
+U2 MCU_Microchip_ATtiny:ATtiny402-SS ATtiny402
+C3 Device:C 100nF
+J2 Connector:Conn_01x03_Pin UPDI
++3V3 = U2.1 C3.1 J2.2
+UPDI = U2.6 J2.1
+SDA = U2.4
+SCL = U2.5
+LED = U2.7
+x = U2.2 U2.3
+[Status LED]
+D1 Device:LED Green
+R3 Device:R 1k
+LED = R3.1
+_ = R3.2 D1.2
+[Humidity sensor]
+U3 Sensor_Humidity:SHT4x SHT40
+C4 Device:C 100nF
++3V3 = U3.3 C4.1
+SDA = U3.1
+SCL = U3.2
+[I2C]
+R4 Device:R 4.7k
+R5 Device:R 4.7k
+J3 Connector:Conn_01x04_Pin I2C
++3V3 = R4.1 R5.1 J3.1
+SDA = R4.2 J3.3
+SCL = R5.2 J3.4
+GND = J1.A12 J1.B12 J1.SH R1.2 R2.2 U1.2 C1.2 C2.2 U2.8 C3.2 J2.3 D1.1 U3.4 C4.2 J3.2
 ";
 
 const BOARD: &str = "

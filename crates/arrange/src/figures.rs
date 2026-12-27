@@ -115,14 +115,40 @@ fn overlaps(wires: &[&Wire], page: &Page) -> usize {
     let pairs = pairs
         .map(|(n, a)| rooms[..n].iter().filter(|b| meets(a, b)).count())
         .sum::<usize>();
+    let ends = pins_of(page);
     let runs_through = |w: &&&Wire| {
-        let wire = Rect::around([w.start, w.end]);
+        let wire = between_pins(w, &ends);
         rooms
             .iter()
             .flatten()
             .any(|room| room.intersects(&wire) && is_level_or_upright(w))
     };
     pairs + wires.iter().filter(runs_through).count()
+}
+
+fn pins_of(page: &Page) -> HashSet<Point> {
+    let symbols = page.sheet().symbols.iter();
+    symbols
+        .flat_map(|s| pins(page.sheet(), s, page.unit(s)).map(|pin| s.apply(pin.at)))
+        .collect()
+}
+
+/// A wire without the last bit before a pin, as some symbols begin right at their pins.
+fn between_pins(wire: &Wire, pins: &HashSet<Point>) -> Rect {
+    let way = wire.end - wire.start;
+    let last = |v: Nm| (v / 2).clamp(-MM, MM);
+    let bit = Point::new(last(way.x), last(way.y));
+    let start = if pins.contains(&wire.start) {
+        wire.start + bit
+    } else {
+        wire.start
+    };
+    let end = if pins.contains(&wire.end) {
+        wire.end - bit
+    } else {
+        wire.end
+    };
+    Rect::around([start, end])
 }
 
 fn is_level_or_upright(w: &Wire) -> bool {

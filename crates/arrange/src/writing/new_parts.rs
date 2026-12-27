@@ -7,7 +7,7 @@ use ecad_model::*;
 
 use crate::circuit::Piece;
 use crate::patch::Placed;
-use crate::symbols::{FieldSpot, stand_in};
+use crate::symbols::{FieldSpot, stand_in, value_of};
 
 /// The symbol of a part.
 pub(super) fn part(piece: &Piece, placed: &Placed) -> NewSymbol {
@@ -15,6 +15,12 @@ pub(super) fn part(piece: &Piece, placed: &Placed) -> NewSymbol {
     let at = placed.at.point() + outline.offset;
     let turn = outline.turn;
     let mut fields = fields_of(&piece.def, &stand_in(at, turn.angle(), turn.mirror(), piece.body));
+    // Only the reference and the value have places of their own.
+    let is_placed = |name: &str| matches!(name, "Reference" | "Value");
+    fields
+        .iter_mut()
+        .filter(|f| !is_placed(&f.name))
+        .for_each(|f| f.text.visible = false);
     for (name, text) in &piece.fields {
         match fields.iter_mut().find(|f| f.name == *name) {
             Some(field) => field.text.text = text.clone(),
@@ -43,6 +49,12 @@ pub(super) fn part(piece: &Piece, placed: &Placed) -> NewSymbol {
 pub(super) fn supply(def: &Arc<SymbolDef>, name: &Arc<str>, at: Point) -> NewSymbol {
     let mut fields = fields_of(def, &stand_in(at, 0.0, Mirror::None, 1));
     if let Some(value) = fields.iter_mut().find(|f| &*f.name == "Value") {
+        if let Some(text) = value_of(def) {
+            value.text = SchText {
+                at: text.at + at,
+                ..text
+            };
+        }
         value.text.text = name.clone();
     }
     NewSymbol {

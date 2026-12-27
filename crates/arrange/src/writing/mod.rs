@@ -16,7 +16,7 @@ use crate::circuit::{Circuit, Origin, Reading, Who};
 use crate::drawing::unfit;
 use crate::patch::Patch;
 use crate::squares::Cell;
-use crate::symbols::{Flag, label_of, letters};
+use crate::symbols::{Flag, SUPPLY_LABEL, label_of, letters};
 
 /// The size of the name above a group, larger than all other texts.
 pub(crate) const TITLE: Nm = 2_000_000;
@@ -97,8 +97,9 @@ fn all_new(circuit: &Circuit, drawing: &Patch) -> Vec<New> {
     }
     for mark in &drawing.marks {
         let net = &circuit.nets[mark.net];
-        new.push(match &net.flag {
-            Flag::Supply(def) => New::Symbol(Box::new(new_parts::supply(def, &net.name, net.flag.place(mark.at)))),
+        let flag = if mark.is_label { &SUPPLY_LABEL } else { &net.flag };
+        new.push(match flag {
+            Flag::Supply(def) => New::Symbol(Box::new(new_parts::supply(def, &net.name, flag.place(mark.at)))),
             Flag::Label(kind) => New::Label(label_of(*kind, &net.name, mark.at, mark.way)),
         });
     }

@@ -72,6 +72,7 @@ pub(crate) fn flags(circuit: &Circuit, page: &Page, nets: &Nets, again: &[usize]
                 net,
                 at,
                 way: best_way(&one.flag, way),
+                is_label: false,
             }));
         }
     }

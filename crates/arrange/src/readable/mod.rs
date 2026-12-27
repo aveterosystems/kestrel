@@ -81,6 +81,7 @@ fn patch(scene: &Scene, sketch: &Sketch) -> Patch {
             net: flag.net,
             at: flag.at.point(),
             way: shape.way,
+            is_label: shape.is_label,
         });
     }
     patch
@@ -96,6 +97,7 @@ fn loose_pins(circuit: &Circuit, placed: &Placed) -> Vec<Mark> {
             net,
             at: place.at + placed.at.point(),
             way: plain::best_way(&circuit.nets[net].flag, place.way),
+            is_label: false,
         })
     });
     marks.collect()

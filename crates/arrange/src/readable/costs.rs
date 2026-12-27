@@ -17,6 +17,8 @@ pub const BESIDE: i32 = 1;
 pub const HELD: i32 = 2;
 /// The symbol of a supply, or a label for one.
 pub const SUPPLY: i32 = 8;
+/// How much more a label costs than the symbol of a supply.
+pub const SUPPLY_LABEL: i32 = 10;
 /// A label. A join by name takes two.
 pub const LABEL: i32 = 18;
 /// How much more a label costs on a net that nobody named, as its name tells the reader nothing.

@@ -81,11 +81,15 @@ pub(crate) fn outlines(def: &SymbolDef, unit: u32, body: u32, texts: [&str; 2], 
         let at = |place: Point| Body::of(&stand_in(place, turn.angle(), turn.mirror(), body), def, unit);
         let offset = to_grid(&at(Point::ZERO));
         let body = at(offset);
-        for (rank, fields) in looks(&body, texts).into_iter().enumerate() {
+        let first = all.len();
+        let looks = looks(&body, texts);
+        let last = looks.len() - 1;
+        for (rank, fields) in looks.into_iter().enumerate() {
             let rooms: Vec<Rect> = std::iter::zip(fields, texts)
                 .filter_map(|(spot, text)| Some(spot?.room(text)))
                 .collect();
-            if rank > 0 && rooms.iter().any(|room| is_covered(&body, room)) {
+            let is_only = rank == last && all.len() == first;
+            if !is_only && rooms.iter().any(|room| is_covered(&body, room)) {
                 continue;
             }
             all.push(outline(&body, turn, offset, fields, rank, &rooms));

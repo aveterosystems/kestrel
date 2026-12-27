@@ -128,10 +128,6 @@ fn demos_are_drawn_anew() {
             if request.parts.len() < 5 || !name.contains(&only) {
                 continue;
             }
-            if std::env::var_os("LIST").is_some() {
-                println!("{name}: {} parts", request.parts.len());
-                continue;
-            }
             if let Err(why) = draw_anew(&name, &request, &figures(&loaded.schematic, &nets, n)) {
                 println!("{name}: {why}");
                 wrong.push(name);

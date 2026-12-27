@@ -9,7 +9,7 @@ use ecad_model::Point;
 use crate::circuit::{Circuit, Piece};
 use crate::patch::{Patch, Placed};
 use crate::squares::{Area, Cell, Way};
-use crate::symbols::{Flag, Mark, Turn, outlines};
+use crate::symbols::{Flag, Mark, SUPPLY_LABEL, Turn, outlines};
 
 /// One patch for each part.
 pub(crate) fn patches(circuit: &Circuit) -> Vec<Patch> {
@@ -30,8 +30,16 @@ fn patch(circuit: &Circuit, n: usize, piece: &Piece) -> Patch {
         };
         seen.push(at.at);
         let (name, flag) = (&circuit.nets[net].name, &circuit.nets[net].flag);
+        // At the side the symbols of neighbouring pins would lie on each other.
+        let is_label = !flag.ways().contains(&at.way);
+        let flag = if is_label { &SUPPLY_LABEL } else { flag };
         let way = best_way(flag, at.way);
-        let mark = Mark { net, at: at.at, way };
+        let mark = Mark {
+            net,
+            at: at.at,
+            way,
+            is_label,
+        };
         solid.extend(flag.rooms(name, mark.at, way).into_iter().map(Area::under));
         marks.push(mark);
     }

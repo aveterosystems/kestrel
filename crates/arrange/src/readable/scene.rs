@@ -4,7 +4,7 @@ use super::blocks::Block;
 use super::costs::{LABEL, NAMELESS, SUPPLY};
 use crate::circuit::{Circuit, NetKind};
 use crate::squares::{Area, Cell, STEP, Way};
-use crate::symbols::Flag;
+use crate::symbols::{Flag, SUPPLY_LABEL};
 
 /// What a drawing is made from, and what never changes while it is made.
 #[derive(Clone, Debug)]
@@ -43,6 +43,8 @@ pub(super) struct FlagShape {
     pub rooms: Vec<Area>,
     /// How far the wire goes on below a label, whose text runs back along it. Zero for all others.
     pub run: i32,
+    /// Whether it's a label that stands for the symbol of a supply.
+    pub is_label: bool,
 }
 
 impl<'a> Scene<'a> {
@@ -59,7 +61,7 @@ impl<'a> Scene<'a> {
                 flags: if here.is_empty() {
                     Vec::new()
                 } else {
-                    shapes(&one.flag, &one.name)
+                    all_shapes(&one.flag, &one.name)
                 },
                 flag_cost: match one.kind {
                     NetKind::Signal if one.is_named => LABEL,
@@ -100,6 +102,19 @@ fn is_off_the_grid(circuit: &Circuit, block: &Block, net: usize) -> bool {
     })
 }
 
+/// Every way a net can be named. A supply may have a label too, for where its symbol has no room.
+fn all_shapes(flag: &Flag, name: &str) -> Vec<FlagShape> {
+    let mut all = shapes(flag, name);
+    if matches!(flag, Flag::Supply(_)) {
+        let labels = shapes(&SUPPLY_LABEL, name).into_iter();
+        all.extend(labels.map(|shape| FlagShape {
+            is_label: true,
+            ..shape
+        }));
+    }
+    all
+}
+
 fn shapes(flag: &Flag, name: &str) -> Vec<FlagShape> {
     let shape = |way: Way| {
         let rooms = flag.rooms(name, Cell::default().point(), way);
@@ -110,7 +125,7 @@ fn shapes(flag: &Flag, name: &str) -> Vec<FlagShape> {
                 r.max.y - r.min.y
             }
         });
-        let run = long.max().unwrap_or(0).div_euclid(STEP) as i32 + 1;
+        let run = long.max().unwrap_or(0).div_euclid(STEP) as i32 + 2;
         let beyond = |area: Area| match way {
             // What is left of the row or column that the wire comes in is no trouble to anybody.
             Way::Up => Area {
@@ -140,12 +155,29 @@ fn shapes(flag: &Flag, name: &str) -> Vec<FlagShape> {
                 ..area
             },
         };
+        // Only on one side, so that two of them fit on neighbouring pins.
+        let more = match flag.is_boxed() {
+            true if way.is_level() => Cell::new(0, 1),
+            true => Cell::new(1, 0),
+            false => Cell::default(),
+        };
+        let boxed = |area: Area| Area {
+            max: area.max + more,
+            ..area
+        };
         let is_on_wire = flag.is_on_its_wire();
-        let areas = rooms.into_iter().map(Area::under);
-        let areas = areas.map(|area| if is_on_wire { above(area) } else { beyond(area) });
+        let next = Cell::default().step(way, 1);
+        // The outline begins right where the wire ends, so the text below it has to stay clear there too.
+        let corner = flag.is_boxed().then_some(Area { min: more, max: more });
+        let areas = rooms
+            .into_iter()
+            .map(Area::under)
+            .chain((!is_on_wire).then_some(Area { min: next, max: next }));
+        let areas = areas.map(|area| if is_on_wire { above(area) } else { beyond(boxed(area)) });
         FlagShape {
             way,
-            rooms: areas.filter(|area| !area.is_empty()).collect(),
+            is_label: false,
+            rooms: areas.chain(corner).filter(|area| !area.is_empty()).collect(),
             run: if is_on_wire { run } else { 0 },
         }
     };

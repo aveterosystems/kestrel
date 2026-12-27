@@ -24,6 +24,13 @@ const BACKWARDS: i32 = 10;
 pub(super) fn weigh(circuit: &Circuit, blocks: &mut [Block]) {
     let flow = Flow::of(circuit, blocks);
     for block in blocks.iter_mut().filter(|block| block.pieces.len() == 1) {
+        for variant in block
+            .variants
+            .iter_mut()
+            .filter(|variant| is_upside_down(circuit, variant))
+        {
+            variant.cost += UPSIDE_DOWN;
+        }
         let nets: Vec<usize> = block.nets.iter().copied().collect();
         if is_connector(circuit, block) {
             let wrong = flow.wrong_side(&nets);
@@ -42,11 +49,6 @@ pub(super) fn weigh(circuit: &Circuit, blocks: &mut [Block]) {
                     Some(true) if !is_level => STANDING,
                     Some(false) if is_level => LYING,
                     _ => 0,
-                };
-                variant.cost += if is_upside_down(circuit, variant) {
-                    UPSIDE_DOWN
-                } else {
-                    0
                 };
 
                 variant.cost += if flow.runs_back(variant) { BACKWARDS } else { 0 };

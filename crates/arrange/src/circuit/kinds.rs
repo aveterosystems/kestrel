@@ -16,7 +16,10 @@ const SUPPLIES: [&str; 12] = [
 
 /// Words that make a name with a voltage in it a signal: `VBAT_SENSE`, `3V3_EN`.
 // shortcut: a guess from the name alone, let the request say so once someone names a supply otherwise.
-const SIGNALS: [&str; 9] = ["EN", "PG", "FB", "SENSE", "SNS", "SEL", "OK", "GOOD", "DET"];
+const SIGNALS: [&str; 20] = [
+    "EN", "PG", "FB", "SENSE", "SNS", "SEL", "OK", "GOOD", "DET", "SW", "LX", "PH", "PHASE", "BOOT", "BST", "MODE",
+    "COMP", "ON", "FLT", "ILIM",
+];
 
 /// The symbols that supplies may have.
 #[derive(Clone, Debug, Default)]
@@ -50,7 +53,9 @@ impl Supplies {
             return NetKind::Ground;
         }
         let upper = name.to_uppercase();
-        let is_signal = upper.split(['_', '-', '.', ' ']).any(|word| SIGNALS.contains(&word));
+        let is_signal = upper
+            .split(['_', '-', '.', ' '])
+            .any(|word| SIGNALS.contains(&word.trim_end_matches(|c: char| c.is_ascii_digit())));
         let begins = upper.starts_with(['+', '-', 'V']) || upper.starts_with(|c: char| c.is_ascii_digit());
         let is_usual = SUPPLIES.iter().any(|usual| {
             let rest = upper.strip_prefix(usual);
@@ -90,7 +95,16 @@ mod tests {
         for name in ["+3V3", "VCC", "VDDA", "VBUS", "3V3", "+BATT", "-12V", "VDD_IO", "5V"] {
             assert_eq!(supplies.kind(name), NetKind::Supply, "{name}");
         }
-        for name in ["SDA", "VBAT_SENSE", "3V3_EN", "VOUT", "LEVEL1", "VREF"] {
+        for name in [
+            "SDA",
+            "VBAT_SENSE",
+            "3V3_EN",
+            "5V_SW",
+            "3V3_MODE1",
+            "VOUT",
+            "LEVEL1",
+            "VREF",
+        ] {
             assert_eq!(supplies.kind(name), NetKind::Signal, "{name}");
         }
         assert_eq!(supplies.kind("GNDA"), NetKind::Ground);

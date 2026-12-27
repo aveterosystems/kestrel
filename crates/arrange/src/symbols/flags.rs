@@ -17,6 +17,9 @@ pub(crate) enum Flag {
     Label(LabelKind),
 }
 
+/// What stands for a supply whose symbol has no room. Both name the net on every sheet.
+pub(crate) const SUPPLY_LABEL: Flag = Flag::Label(LabelKind::Global(PortShape::Passive));
+
 /// A flag somewhere on the sheet.
 #[derive(Clone, Debug)]
 pub(crate) struct Mark {
@@ -25,6 +28,8 @@ pub(crate) struct Mark {
     pub at: Point,
     /// Where it reaches from there.
     pub way: Way,
+    /// Whether a supply gets a label for all sheets, as its symbol has no room.
+    pub is_label: bool,
 }
 
 impl Flag {
@@ -42,6 +47,11 @@ impl Flag {
         matches!(self, Self::Label(LabelKind::Local))
     }
 
+    /// Whether it has an outline, which reaches down to the text above the next wire.
+    pub fn is_boxed(&self) -> bool {
+        matches!(self, Self::Label(LabelKind::Global(_) | LabelKind::Hierarchical(_)))
+    }
+
     /// The room it takes at a place, with the name it shows.
     pub fn rooms(&self, name: &str, at: Point, way: Way) -> Vec<Rect> {
         match self {
@@ -49,9 +59,8 @@ impl Flag {
                 let place = self.place(at);
                 let body = Body::of(&stand_in(place, 0.0, Mirror::None, 1), def, 1);
                 let value = value_of(def).map(|text| {
-                    let text = &text.text;
                     let room = extent(name, text.at + place, text.angle, &text.style);
-                    let more = Point::new(ROOM, ROOM / 2);
+                    let more = Point::new(ROOM, ROOM);
                     Rect {
                         min: room.min - more,
                         max: room.max + more,
@@ -72,9 +81,28 @@ impl Flag {
     }
 }
 
-/// The value of a supply's symbol, where its library draws it.
-pub(super) fn value_of(def: &SymbolDef) -> Option<&SchProperty> {
-    def.properties.iter().find(|p| &*p.name == "Value" && p.text.visible)
+/// The value of a supply's symbol. Some libraries leave it far away for the user to move, and then it's centred right
+/// beyond the symbol.
+pub(crate) fn value_of(def: &SymbolDef) -> Option<SchText> {
+    let mut text = def
+        .properties
+        .iter()
+        .find(|p| &*p.name == "Value" && p.text.visible)?
+        .text
+        .clone();
+    let body = Body::of(&stand_in(Point::ZERO, 0.0, Mirror::None, 1), def, 1);
+    let (room, whole) = (extent("GND", text.at, text.angle, &text.style), body.whole());
+    if !room.intersects(&whole.grown(2 * SIZE)) {
+        let is_below = supply_pin(def).is_some_and(|(_, way)| way == Way::Up);
+        let y = if is_below {
+            whole.max.y + SIZE
+        } else {
+            whole.min.y - SIZE
+        };
+        (text.at, text.angle) = (Point::new(whole.min.x.midpoint(whole.max.x), y), 0.0);
+        text.style = letters(SIZE, HAlign::Centre, VAlign::Middle);
+    }
+    Some(text)
 }
 
 /// The place of the only pin that a supply has, and which way a wire leads from it.

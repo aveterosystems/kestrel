@@ -273,7 +273,7 @@ fn turned(net: &SceneNet, joint: &Joint) -> i32 {
         () if way == out.back() => 2 * BEND + 4,
         () => BEND + 1,
     };
-    let ways = net.flags.iter().map(|flag| flag.way);
+    let ways = net.flags.iter().filter(|flag| !flag.is_label).map(|flag| flag.way);
     let all = ways.flat_map(|way| joint.places.iter().map(move |place| turns(way, place.1)));
     all.min().unwrap_or(0)
 }
