@@ -24,7 +24,7 @@ How the code is laid out, and where to find each part of the app. What is planne
 | `actions` | The one list of what can be done to a board in one go, for the window and the assistant alike. Each entry has a name, its choices, and what it gives back: commands for `edit`, and a sentence about them. |
 | `assist` | Runs the Claude Code installed on this computer for the assistant, and passes on what it asks of our tools, which answer in words and pictures. It knows nothing about boards. |
 | `documents` | Gets a datasheet from a file or over https and keeps it. Gives its text by page with the tables kept, finds words in it, and draws pages as pictures. The app doesn't use it yet. |
-| `place` | Places the parts of a board by itself. It gives a few layouts that differ, each with its figures and one `edit` command. |
+| `place` | Places the parts of a board by itself. It gives a few layouts that differ, each with its figures and one `edit` command. It also finds places for the names of parts. |
 
 A design goes through them in one direction:
 
@@ -128,6 +128,14 @@ The copper of areas follows from the rest of the board, so it is not part of wha
 - **Many tries on all cores**, each with other settings. A try starts from `global/`, where all parts move at once, or from anywhere. Then `anneal/` moves one or two parts at a time on the exact measures, and `settle.rs` takes the last overlaps out. The better quarter goes on.
 - **One score** compares layouts: millimetres of wire, with a price for crossings, wishes that are missed, crowding and disorder. `measure` gives the same figures for any board.
 - **The same request gives the same layouts** on any number of threads. Only a time limit or stopping it changes that.
+
+### How part names are placed
+
+`ecad_place::place_names` takes the `Rules` of a board and which parts, and gives one `edit` command. The action `place_names` runs it for the window and the assistant.
+
+- **What is in the way** is asked of `check` through `Silkscreen`, so a name that is put where nothing is in the way has no findings there.
+- **Each name has a set of places** along the four sides of its part, each with a cost: over a part, nearer to another part than to its own, further away. Annealing picks one for each name, so that as few as possible are in conflict. Names without a clear place get smaller letters, down to the limits of the board, and places over their own part.
+- **There are never more findings than before**, and the same board gives the same places. A name that is clear, near its part and apart from others stays.
 
 ### What a net asks for itself
 

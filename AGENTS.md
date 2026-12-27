@@ -22,8 +22,8 @@ Read [docs/PLAN.md](docs/PLAN.md) first. It holds the architecture, the phases a
 | `crates/arrange` | Drawing a readable schematic from parts and what joins them | model, nets, text, edit |
 | `crates/compare` | What changed between an earlier version of a board or schematic and the one now, by uuid. Saving versions of a project in git, and bringing one back | model, kicad, nets, check, edit |
 | `crates/route` | Laying tracks and vias, by hand or for many nets at once, with every rule kept | model, rules, connect, edit, fill |
-| `crates/place` | Placing the parts of a board by itself, by its rules and by wishes that say what the circuit needs | model, rules, connect, edit |
-| `crates/actions` | The one list of what can be done to a board in one go, such as routing nets or tidying tracks. The window and the assistant both run it from here. Also drafts: a copy of a board with steps of its own | model, nets, text, rules, connect, edit, fill, route |
+| `crates/place` | Placing the parts of a board by itself, by its rules and by wishes that say what the circuit needs. Placing their names on the silkscreen | model, text, rules, connect, check, edit |
+| `crates/actions` | The one list of what can be done to a board in one go, such as routing nets or tidying tracks. The window and the assistant both run it from here. Also drafts: a copy of a board with steps of its own | model, nets, text, rules, connect, edit, fill, route, place |
 | `crates/fab` | Gerber, drill, position and parts list files | model, text |
 | `crates/pdf` | PDF drawings of schematics and boards, for sharing and printing | model, nets, text, render, fab |
 | `crates/solids` | The board and its parts as a STEP file | model, fab, render, step |
