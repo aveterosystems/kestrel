@@ -53,6 +53,8 @@ struct Proposal {
     whole: Option<Whole>,
     /// Symbols and footprints for the project's library.
     made: MadeParts,
+    /// New parts whose values hang on a datasheet that wasn't read.
+    unread: Vec<String>,
     /// The schematic with the changes, if any are to it.
     sheets: Option<Schematic>,
     /// The states of the board and the schematic they are for, as the histories count them. `None` if those were gone

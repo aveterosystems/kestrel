@@ -40,6 +40,8 @@ pub(crate) struct Offer {
     pub whole: Option<Whole>,
     /// Symbols and footprints for the project's library.
     pub made: MadeParts,
+    /// New parts whose values hang on a datasheet that wasn't read.
+    pub unread: Vec<String>,
     /// The schematic with the changes, if any are to it.
     pub sheets: Option<Schematic>,
     pub now: State,
@@ -118,6 +120,7 @@ impl Workspace {
             commands,
             whole,
             made,
+            unread,
             sheets,
             now,
             after,
@@ -143,6 +146,7 @@ impl Workspace {
             commands,
             whole,
             made,
+            unread,
             sheets,
             state,
             figures: None,

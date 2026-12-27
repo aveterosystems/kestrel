@@ -153,6 +153,16 @@ impl Known {
         all
     }
 
+    /// Those of `unread` that an earlier state of the design doesn't have.
+    pub(in crate::assistant) fn unread_beside(&self, before: &Known) -> Vec<String> {
+        let index = &self.libraries.search().index;
+        let is_new = |(part, asked): &(String, Asked)| {
+            of_part(before.design(), Some(index), part).is_none_or(|was| was.of != asked.of)
+        };
+        let new = self.unread().into_iter().filter(is_new);
+        new.map(|(part, _)| part).collect()
+    }
+
     /// Whether an address says nothing by being asked: the design as the user has it names it, or a library, or it is on
     /// a server that KiCad's own libraries name, or a search gave it. What follows a question mark can say anything, or send on to anyone.
     fn is_usual(&self, address: &str) -> bool {

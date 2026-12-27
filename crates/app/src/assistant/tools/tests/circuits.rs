@@ -101,9 +101,12 @@ fn parts_whose_datasheet_was_not_read_are_named(cx: &mut TestAppContext) {
     let amplifiers = ["U1", "U2"].map(|reference| json!({ "reference": reference, "symbol": "Small:AMP4" }));
     let said = draw(json!(amplifiers));
     assert!(said.contains("Datasheets not read yet: U1 (AMP4). Read them"), "{said}");
+    let unread = || tools.bench.lock().unwrap().offer().unwrap().unread;
+    assert_eq!(unread(), ["U1"], "the card names it");
     known.documents.note(&known.document("Small:AMP4", None).unwrap());
     let said = draw(json!([{ "reference": "U3", "symbol": "Small:AMP4" }]));
     assert!(!said.contains("Datasheets not read"), "{said}");
+    assert!(unread().is_empty());
 }
 
 #[gpui::test]
