@@ -21,7 +21,8 @@ fn taken_apart(schematic: &Schematic, nets: &Nets, instance: usize) -> Option<Re
     let mut units: HashMap<Arc<str>, BTreeSet<u32>> = HashMap::new();
     let is_part = |n: usize| {
         let def = sheet.symbols[n].def.map(|d| &sheet.library[d]);
-        def.is_some_and(|def| !def.power)
+        // Older demos have symbols of supplies that only their references tell from parts.
+        def.is_some_and(|def| !def.power && !page.reference(&sheet.symbols[n]).starts_with('#'))
             && pins(sheet, &sheet.symbols[n], page.unit(&sheet.symbols[n]))
                 .next()
                 .is_some()
@@ -163,8 +164,10 @@ fn draw_anew(name: &str, request: &Request, theirs_were: &Figures) -> Result<(),
         pads.collect()
     };
     let wanted: BTreeSet<_> = wanted.iter().map(stacked_out).filter(|set| set.len() > 1).collect();
-    if ours(&drawing.schematic) != wanted {
-        return Err("The nets are not those asked for.".into());
+    let ours = ours(&drawing.schematic);
+    if ours != wanted {
+        let other: Vec<_> = ours.symmetric_difference(&wanted).collect();
+        return Err(format!("The nets are not those asked for: {other:?}"));
     }
     let kicads: BTreeSet<_> = theirs(&path).into_values().filter(|set| set.len() > 1).collect();
     if kicads != wanted {
