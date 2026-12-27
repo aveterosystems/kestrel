@@ -99,7 +99,7 @@ pub struct Done {
     pub on_sheets: Vec<schematic::Command>,
     /// What came of it, in a sentence or two.
     pub said: String,
-    /// What it couldn't do, one line for each.
+    /// What it couldn't do, or what else could be had, one line for each.
     pub left: Vec<String>,
 }
 

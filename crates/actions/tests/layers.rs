@@ -162,7 +162,7 @@ fn it_is_taken_back_and_taken_again() {
 fn a_stackup_is_chosen_by_what_is_asked() {
     let small = Small::new("asked");
     let mut draft = Draft::new(small.start()).unwrap();
-    let mut set = |given| take(&mut draft, "set_layers", given).map(|done| done.said);
+    let mut set = |given| take(&mut draft, "set_layers", given).map(|done| done.said + &done.left.join(""));
     let said = set(json!({ "copper_layers": 4 })).unwrap();
     assert!(
         said.starts_with(

@@ -140,6 +140,7 @@ pub(crate) fn run(layers: &Layers, run: &Run) -> Result<Done, String> {
     Ok(Done {
         relayered: Some(plan),
         said,
+        left: others(standard).into_iter().collect(),
         ..Done::default()
     })
 }
@@ -148,7 +149,7 @@ fn name(board: &Board, layer: LayerId) -> &str {
     &board.layers[usize::from(layer.0)].name
 }
 
-/// What was taken, what is worth knowing of it, and what else there is.
+/// What was taken, and what is worth knowing of it.
 fn said(layers: &Layers, thickness: Nm, planes: &[String]) -> String {
     let Layers { standard, wish, .. } = layers;
     let (outer, inner) = (
@@ -178,13 +179,17 @@ fn said(layers: &Layers, thickness: Nm, planes: &[String]) -> String {
         [one] => said += &format!(" Plane: {one}."),
         _ => said += &format!(" Planes: {}.", listed(planes, 8)),
     }
+    said
+}
+
+/// The other stackups with as many layers.
+fn others(standard: &Standard) -> Option<String> {
+    let count = standard.copper_layers();
     let others = of_count(count).filter(|one| one.name != standard.name);
     let others = others.map(|one| format!("{} ({}, {})", one.name, mm(one.thickness), mm(gap(one))));
     let others: Vec<String> = others.collect();
-    if !others.is_empty() {
-        said += &format!(" Others: {}.", listed(others, 8));
-    }
-    said
+    let head = "Other stackups, with thickness and gap from outer to next layer";
+    (!others.is_empty()).then(|| format!("{head}: {}", listed(others, 8)))
 }
 
 /// From an outer layer to the next, which decides the width of a track for an impedance.
