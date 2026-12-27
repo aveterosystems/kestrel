@@ -5,12 +5,13 @@ use std::sync::{Arc, atomic::Ordering};
 use ecad_connect::Connectivity;
 use ecad_edit::Command;
 use ecad_model::{Board, NetId, Nm};
-use ecad_route::{Target, Tuned, Watch, World, lengthen};
+use ecad_route::{Judge, Target, Tuned, Watch, World, lengthen};
 use serde_json::{Value, json};
 
 use crate::{
     Action, Done, Kind, Run,
     given::Given,
+    ground,
     names::net_name,
     pairs::Halves,
     words::{counted, listed},
@@ -85,6 +86,7 @@ pub(crate) fn run(matching: &Matching, run: &Run) -> Result<Done, String> {
         aim: aims,
         most: Some(aims + within),
     };
+    let open_before = open(board, run);
     let watch = Watch {
         stop: run.watch.stop,
         progress: None,
@@ -92,8 +94,11 @@ pub(crate) fn run(matching: &Matching, run: &Run) -> Result<Done, String> {
     let mut world: Arc<World> = run.world.clone();
     let mut commands: Vec<Command> = Vec::new();
     for line in &mut lines {
-        let of = |board: &Board, _: NetId| length(board, line);
-        let longer = lengthen(&world, line.net, line.what, target, &of, watch);
+        let judge = Judge {
+            length: &|board, _| length(board, line),
+            will_do: &|board| open(board, run) <= open_before,
+        };
+        let longer = lengthen(&world, line.net, line.what, target, judge, watch);
         line.length = longer.length;
         world = longer.world;
         commands.extend(longer.commands);
@@ -115,6 +120,13 @@ pub(crate) fn run(matching: &Matching, run: &Run) -> Result<Done, String> {
         left,
         ..Done::default()
     })
+}
+
+/// How many connections are open once the areas are filled, as bends may cut one in two or leave behind what met the
+/// track part way.
+fn open(board: &Board, run: &Run) -> usize {
+    let filled = ground::filled(run.world.rules(), board, run.watch);
+    filled.map_or(usize::MAX, |world| Connectivity::new(world.board()).lines().count())
 }
 
 /// The nets with how long each is now.

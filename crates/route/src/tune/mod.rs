@@ -45,7 +45,7 @@ pub(crate) use base::beside;
 use base::{Base, find_base};
 use fit::{Limits, fit};
 pub use pattern::Style;
-pub use whole::{Lengthened, lengthen};
+pub use whole::{Judge, Lengthened, lengthen};
 
 /// What is tuned.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]

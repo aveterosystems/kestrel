@@ -3,7 +3,6 @@
 
 use std::sync::Arc;
 
-use ecad_connect::Connectivity;
 use ecad_edit::Command;
 use ecad_model::{Board, NetId, Nm, Point, TrackShape};
 
@@ -21,8 +20,14 @@ pub struct Lengthened {
     pub world: Arc<World>,
 }
 
-/// How long a net is on a board, by whatever is to be matched.
-pub type LengthOf<'a> = &'a dyn Fn(&Board, NetId) -> Nm;
+/// What bends with nobody at the pointer are judged by.
+#[derive(Clone, Copy)]
+pub struct Judge<'a> {
+    /// How long a net is on a board, by whatever is to be matched.
+    pub length: &'a dyn Fn(&Board, NetId) -> Nm,
+    /// Whether a board with new bends will do, such as that nothing is cut off by them.
+    pub will_do: &'a dyn Fn(&Board) -> bool,
+}
 
 /// So many places for bends are looked for on one net at most.
 const MOST_PLACES: usize = 20;
@@ -39,15 +44,16 @@ const LEAST_GAIN: Nm = 1_000;
 
 /// Makes `net` longer until it is within `target`, or as near it as there is room for. With [`Tuned::Pair`] both halves
 /// get the same bends, and with [`Tuned::Skew`] only this one does.
-pub fn lengthen(world: &Arc<World>, net: NetId, what: Tuned, target: Target, of: LengthOf, watch: Watch) -> Lengthened {
+pub fn lengthen(world: &Arc<World>, net: NetId, what: Tuned, target: Target, judge: Judge, watch: Watch) -> Lengthened {
     let mut found = Lengthened {
         commands: Vec::new(),
-        length: of(world.board(), net),
+        length: (judge.length)(world.board(), net),
         world: world.clone(),
     };
     let is_short = |length: Nm| (length as f64) < target.least.unwrap_or(target.aim);
     while is_short(found.length) && found.commands.len() < MOST_PLACES && !watch.is_stopped() {
-        let Some((command, next, length)) = best_bends(&found.world, net, what, target, of, found.length, watch) else {
+        let Some((command, next, length)) = best_bends(&found.world, net, what, target, judge, found.length, watch)
+        else {
             break;
         };
         found.commands.push(command);
@@ -63,7 +69,7 @@ fn best_bends(
     net: NetId,
     what: Tuned,
     target: Target,
-    of: LengthOf,
+    judge: Judge,
     before: Nm,
     watch: Watch,
 ) -> Option<(Command, Arc<World>, Nm)> {
@@ -73,12 +79,8 @@ fn best_bends(
         ..TuneOptions::of(what)
     };
     let measure = |net| Measure {
-        length: of(world.board(), net),
+        length: (judge.length)(world.board(), net),
         delay: 0.0,
-    };
-    let missing = |board: &Board, nets: &[NetId]| {
-        let joined = Connectivity::new(board);
-        nets.iter().map(|net| joined.missing_on(*net)).sum::<usize>()
     };
     let mut best: Option<(Command, Arc<World>, Nm)> = None;
     for (a, b) in straight(world.board(), net) {
@@ -105,14 +107,13 @@ fn best_bends(
                     continue;
                 };
                 // Bends on a branch add nothing to a length from one part to another.
-                let now = of(&board, net);
+                let now = (judge.length)(&board, net);
                 let most = target.most.unwrap_or(f64::INFINITY);
                 let least = best.as_ref().map_or(before + LEAST_GAIN, |best| best.2 + 1);
                 if now < least || now as f64 > most {
                     continue;
                 }
-                // Something else may meet the track where it would bend away.
-                if missing(&board, &tune.nets()) > missing(world.board(), &tune.nets()) {
+                if !(judge.will_do)(&board) {
                     continue;
                 }
                 let is_there = now as f64 >= target.least.unwrap_or(target.aim);
