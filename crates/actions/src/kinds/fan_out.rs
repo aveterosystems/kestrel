@@ -17,7 +17,7 @@ pub(crate) const KIND: Kind = Kind {
             escape layers it also carries the nets out from under the part. Ordinary parts don't need it.",
     takes: || {
         json!({
-            "part": { "type": "string", "description": "Such as U3." },
+            "part": { "type": "string" },
             "pads": { "type": "array", "items": { "type": "string" },
                 "description": "Usual: all that have a net." },
             "escape": { "type": "array", "items": { "type": "string" },

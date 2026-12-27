@@ -1,9 +1,10 @@
 //! What width, and what gap for a pair, gives an impedance on a layer.
 
-use ecad_model::{CopperUse, LayerId, LayerKind, MM, Nm};
+use ecad_actions::widths::{fitting, limits, planes};
+use ecad_model::{LayerId, MM, Nm};
 use ecad_sim::{
     Failure, Problem,
-    impedance::{Arrangement, Found, Limits, Line, Stackup, find_width, find_width_and_gap, impedance_by_width},
+    impedance::{Found, Limits, Line, Stackup, impedance_by_width},
 };
 use gpui::{AppContext, Context};
 
@@ -14,11 +15,8 @@ use crate::{
     workspace::Workspace,
 };
 
-/// The widest track and gap that are looked at.
+/// The widest track on the chart.
 const WIDEST: Nm = 5 * MM;
-const FURTHEST: Nm = MM;
-/// The thinnest track and gap most makers can etch, for boards whose rules ask for nothing.
-const THINNEST: Nm = 75_000;
 /// Places on the chart.
 const POINTS: i64 = 17;
 
@@ -79,9 +77,9 @@ impl Workspace {
             gap: own.gap.filter(|_| paired),
             planes: match there {
                 Some(p) => p.planes.into_iter().flatten().collect(),
-                None => planes(&self.design, layer),
+                None => planes(&self.design.board, layer),
             },
-            limits: limits(&self.design, self.clearance_of(chosen)),
+            limits: limits(&self.design.board, self.clearance_of(chosen)),
         })
     }
 
@@ -155,56 +153,4 @@ fn work(design: &Design, question: Question) -> Result<Worked, Failure> {
     let curve = impedance_by_width(&stack, &line, &widths);
     let curve = curve.map_or(vec![], |ohms| widths.into_iter().zip(ohms).collect());
     Ok(Worked { question, found, curve })
-}
-
-/// The line like this one that has the impedance. A pair without a gap to keep is as tight as it can be.
-pub(crate) fn fitting(
-    stack: &Stackup,
-    line: &Line,
-    ohms: f64,
-    gap: Option<Nm>,
-    limits: &Limits,
-) -> Result<Found, Problem> {
-    match (line.arrangement, gap) {
-        (Arrangement::Pair { .. }, None) => find_width_and_gap(stack, line, ohms, limits),
-        _ => find_width(stack, line, ohms, limits.width.clone()),
-    }
-}
-
-/// What the rules of the board allow, and the clearance of a net's class.
-pub(crate) fn limits(design: &Design, clearance: Option<Nm>) -> Limits {
-    let board = &design.board;
-    let least = |all: [Option<Nm>; 2]| all.into_iter().flatten().filter(|v| *v > 0).max().unwrap_or(THINNEST);
-    let width = least([board.limits.track_width, None]).min(WIDEST);
-    let gap = least([board.limits.clearance, clearance]).min(FURTHEST);
-    Limits {
-        width: width..=WIDEST,
-        gap: gap..=FURTHEST,
-    }
-}
-
-/// The nearest layer above and below that is there for ground or power, or simply the nearest ones. A layer marked as
-/// a plane is one, whatever has been poured on it so far.
-pub(crate) fn planes(design: &Design, layer: LayerId) -> Vec<LayerId> {
-    let copper = &design.facts.copper;
-    let Some(at) = design.copper_at(layer) else {
-        return vec![];
-    };
-    let plane = |i: &usize| {
-        let role = design.facts.role.get(*i).map_or("", |r| r);
-        let marked = design.board.layers.get(copper[*i].0 as usize).map(|l| l.kind);
-        let is_marked = marked == Some(LayerKind::Copper(CopperUse::Power));
-        is_marked || role.contains("Ground") || role.contains("Power")
-    };
-    let (above, below) = ((0..at).rev(), at + 1..copper.len());
-    let mut found: Vec<usize> = above
-        .clone()
-        .find(plane)
-        .into_iter()
-        .chain(below.clone().find(plane))
-        .collect();
-    if found.is_empty() {
-        found = above.take(1).chain(below.take(1)).collect();
-    }
-    found.into_iter().map(|i| copper[i]).collect()
 }

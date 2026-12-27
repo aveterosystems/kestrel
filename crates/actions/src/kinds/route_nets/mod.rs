@@ -1,4 +1,6 @@
-//! Laying tracks and vias for whole nets.
+//! Laying tracks and vias for whole nets. The pairs among them go first, together, in `pairs`.
+
+mod pairs;
 
 use std::collections::BTreeMap;
 
@@ -8,6 +10,7 @@ use ecad_route::{Many, ManyOptions, Neck, ShutIn, Watch, route_nets};
 use ecad_rules::ItemId as Thing;
 use serde_json::json;
 
+use self::pairs::LaidPairs;
 use crate::{
     Action, Done, Kind, Run,
     given::Given,
@@ -20,15 +23,16 @@ use crate::{
 pub(crate) const KIND: Kind = Kind {
     name: "route_nets",
     about: "Routes nets with tracks and vias, keeping every design rule. Tracks already there stay. Give the nets to \
-            route, or none for all that are open. The answer says where tracks and vias at pads are narrower than their \
-            net asks for: judge the current there. It names each connection with no way, and what shuts a pad in: move \
-            parts, unroute what is in the way or lower the clearance, then route again. Differential pairs are routed as \
-            two single nets.",
+            route, or none for all that are open. The answer says where tracks and vias had to be narrower at \
+            pads: judge the current there. It names each connection with no way, and what shuts a pad in: move parts, \
+            unroute what is in the way or lower the clearance, then route again. Two nets named as a pair, such as D+ and \
+            D-, run side by side if their class has pair_ohm or a pair gap.",
     takes: || {
         json!({
             "nets": { "type": "array", "items": { "type": "string" } },
             "layers": { "type": "array", "items": { "type": "string" },
                 "description": "Copper layers. Usual: all." },
+            "pairs": { "type": "boolean", "description": "False lays pairs as single nets." },
         })
     },
     needs: &[],
@@ -38,26 +42,37 @@ pub(crate) const KIND: Kind = Kind {
     read,
 };
 
+/// Which nets are routed, and how.
+#[derive(Clone, Debug, PartialEq)]
+pub struct RouteOptions {
+    pub many: ManyOptions,
+    /// Whether the halves of differential pairs are laid side by side.
+    pub pairs: bool,
+}
+
 /// Writes a length in the unit of whoever reads it.
 type Length<'a> = &'a dyn Fn(i64) -> String;
 
 fn read(given: &Given) -> Result<Action, String> {
-    Ok(Action::RouteNets(ManyOptions {
-        nets: given.nets("nets")?,
-        layers: given.layers("layers")?,
-        ..ManyOptions::default()
+    Ok(Action::RouteNets(RouteOptions {
+        many: ManyOptions {
+            nets: given.nets("nets")?,
+            layers: given.layers("layers")?,
+            ..ManyOptions::default()
+        },
+        pairs: given.is_on("pairs", true)?,
     }))
 }
 
-pub(crate) fn run(options: &ManyOptions, run: &Run) -> Result<Done, String> {
+pub(crate) fn run(options: &RouteOptions, run: &Run) -> Result<Done, String> {
     const STOPPED: &str = "Stopped. Nothing was routed.";
     let followed = run.watch;
     let watch = Watch {
         stop: followed.stop,
         progress: Some(&|progress| followed.tell(routed_so_far(progress))),
     };
-    let mut many = route_nets(run.world, options, watch).ok_or(STOPPED)?;
-    let mut said = said(&many, &of_nets(run.world.board(), &options.nets), run.length);
+    let (mut many, pairs) = route(options, run, watch).ok_or(STOPPED)?;
+    let mut said = said(&many, &of_nets(run.world.board(), &options.many.nets), run.length);
     // The new tracks may have taken the place of spokes.
     if let Some(command) = many.command() {
         let spokes = spokes::after(&command, run).ok_or(STOPPED)?;
@@ -66,6 +81,11 @@ pub(crate) fn run(options: &ManyOptions, run: &Run) -> Result<Done, String> {
         }
         many.laid.tracks.extend(spokes);
     }
+    let (as_pairs, apart) = pairs.said(many.command().as_ref(), run);
+    as_pairs
+        .iter()
+        .take(MOST_PAIRS)
+        .for_each(|pair| said += &format!(" {pair}"));
     let board = run.world.board();
     let mut left = left(&many, board, run.length);
     let shut = many.open.iter().find_map(|open| open.shut_in.as_ref());
@@ -78,6 +98,8 @@ pub(crate) fn run(options: &ManyOptions, run: &Run) -> Result<Done, String> {
             listed(std::iter::once(worst).chain(narrow.clone()), 1)
         );
     }
+    left.extend(apart);
+    left.extend(as_pairs.into_iter().skip(MOST_PAIRS));
     if narrow.len() > 0 {
         left.push(format!("Also narrower at pads: {}", listed(narrow, 10)));
     }
@@ -87,6 +109,26 @@ pub(crate) fn run(options: &ManyOptions, run: &Run) -> Result<Done, String> {
         left,
         ..Done::default()
     })
+}
+
+/// More pairs than this are listed below what is said.
+const MOST_PAIRS: usize = 2;
+
+/// The pairs first and then the other nets round them. Where that leaves more open than single nets do, it is those.
+fn route(options: &RouteOptions, run: &Run, watch: Watch) -> Option<(Many, LaidPairs)> {
+    let mut pairs = pairs::lay(run.world, options, watch);
+    let mut many = route_nets(&pairs.world, &options.many, watch)?;
+    if pairs.connections > 0 && !many.open.is_empty() {
+        let single = route_nets(run.world, &options.many, watch)?;
+        if single.open.len() < many.open.len() {
+            pairs.give_up(many.open.len() - single.open.len());
+            return Some((single, pairs));
+        }
+    }
+    many.wanted += pairs.connections;
+    many.laid.tracks.extend(pairs.laid.tracks.iter().cloned());
+    many.laid.vias.extend(pairs.laid.vias.iter().cloned());
+    Some((many, pairs))
 }
 
 /// Such as "Routed 41 connections: 812 mm, 23 vias." or "Routed 38 of 41 connections: 790 mm, 21 vias. 3 still open."

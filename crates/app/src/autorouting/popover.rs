@@ -3,7 +3,7 @@
 use gpui::{AnyElement, Context, IntoElement, ParentElement, Styled, Window, div, prelude::*, px};
 
 use crate::{
-    widgets::{Seg, choice, heading, main_button, seg, tick},
+    widgets::{Seg, choice, heading, main_button, seg, tick, tip},
     workspace::Workspace,
 };
 
@@ -53,6 +53,19 @@ impl Workspace {
             ));
             Some(div().mt(px(4.)).flex().child(tick).into_any_element())
         }));
+        rows.push(heading("Differential pairs").into_any_element());
+        let pairs = tick("autopairs", "Lay side by side", !self.autorouting.pairs_apart, &theme)
+            .debug_selector(|| "autopairs".into())
+            .tooltip(tip(
+                &theme,
+                "Those whose net class has a pair gap of its own",
+                String::new(),
+            ))
+            .on_click(cx.listener(|this, _, _, cx| {
+                this.autorouting.pairs_apart ^= true;
+                cx.notify();
+            }));
+        rows.push(div().mt(px(4.)).flex().child(pairs).into_any_element());
         let has_layer = layers.iter().any(|&layer| !self.autorouting.without.contains(layer));
         let go = main_button("autoroutenow", "Route", &theme)
             .debug_selector(|| "autoroutenow".into())

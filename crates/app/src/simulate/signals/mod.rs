@@ -60,7 +60,6 @@ pub(super) use running::{Course, Running, SECONDS};
 pub(super) use typing::USUAL_TOLERANCE;
 pub(super) use voltage::volts_of;
 pub(super) use width::{Calculator, Question, Worked};
-pub(crate) use width::{fitting, limits, planes};
 pub(super) use wiring::USUAL_OHMS;
 
 /// What the panel is about.

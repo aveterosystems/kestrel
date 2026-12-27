@@ -3,6 +3,7 @@
 //! Every band is level with its row of the table. Drawn to scale it cannot be, so then a line leads from the one to
 //! the other.
 
+use ecad_actions::widths::planes;
 use ecad_model::{CopperUse, LayerId, LayerKind, Nm, StackKind, StackLayer};
 use gpui::{
     AnyElement, Context, Div, Hsla, IntoElement, ParentElement, PathBuilder, Role, SharedString, Stateful, Styled,
@@ -11,7 +12,6 @@ use gpui::{
 
 use super::{Tab, figures::thin_in_words, name_of, sheets, total};
 use crate::{
-    simulate::planes,
     widgets::{tick, tip},
     workspace::Workspace,
 };
@@ -105,7 +105,9 @@ impl Workspace {
         let stack = &self.design.board.stackup;
         let chosen = stack.get(self.stack_page.chosen).map(|sheet| sheet.kind);
         let planes = match chosen {
-            Some(StackKind::Copper(layer)) if self.stack_page.tab == Tab::Impedance => planes(&self.design, layer),
+            Some(StackKind::Copper(layer)) if self.stack_page.tab == Tab::Impedance => {
+                planes(&self.design.board, layer)
+            }
             _ => vec![],
         };
         let ink = |i: usize, sheet: &StackLayer| match sheet.kind {

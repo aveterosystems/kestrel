@@ -11,6 +11,8 @@
 //! - `holds`: how far the halves stay apart off fine-pitch pads before they come together
 //! - `vias`: two vias side by side
 //! - `result`: what is drawn, and the command that lays it
+//! - `whole`: a pair laid from part to part with nobody at the pointer
+//! - `widened`: its halves as wide as they should be from where there is room
 //!
 //! Ported in idea from KiCad's `pcbnew/router/pns_diff_pair.cpp` and `pns_diff_pair_placer.cpp`, much shortened.
 //! Copyright (C) 2013-2015 CERN, Copyright The KiCad Developers, see AUTHORS.txt for contributors.
@@ -22,6 +24,8 @@ mod holds;
 mod result;
 mod start;
 mod vias;
+mod whole;
+mod widened;
 
 use std::sync::Arc;
 
@@ -35,6 +39,7 @@ use crate::world::World;
 pub(crate) use halves::nearest as halves_nearest;
 pub use start::NoPair;
 pub(crate) use start::sizes;
+pub use whole::{Stretch, WholePair, route_pair};
 
 /// See the [module](self).
 pub struct PairRoute {

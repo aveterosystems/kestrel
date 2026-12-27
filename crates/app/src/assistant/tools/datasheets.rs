@@ -37,7 +37,7 @@ pub(super) fn tool() -> Tool {
             },
             "find": {
                 "type": "array", "items": { "type": "string" },
-                "description": "Such as “pin functions”, “absolute maximum ratings”, “layout guidelines”.",
+                "description": "Such as “pin functions”, “layout guidelines”.",
             },
             "pages": { "type": "array", "items": { "type": "integer" } },
             "picture": { "type": "integer", "description": "A page to look at." },

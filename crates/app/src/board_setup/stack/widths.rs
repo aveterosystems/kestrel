@@ -2,6 +2,7 @@
 
 use std::sync::Arc;
 
+use ecad_actions::widths::{fitting, limits, planes};
 use ecad_model::{Board, LayerId, LayerKind, Nm, StackLayer};
 use ecad_sim::{
     Problem, Profile,
@@ -9,12 +10,7 @@ use ecad_sim::{
 };
 use gpui::{AppContext, Context, Task};
 
-use crate::{
-    design::Design,
-    simulate::{fitting, limits, planes},
-    widgets::ms,
-    workspace::Workspace,
-};
+use crate::{design::Design, widgets::ms, workspace::Workspace};
 
 /// The widths that were asked for, and those that are known.
 #[derive(Default)]
@@ -78,9 +74,9 @@ fn question(design: &Design, profiles: &[Profile]) -> Question {
         .filter(|layer| holds_tracks(&design.board, **layer));
     Question {
         stack: design.board.stackup.clone(),
-        layers: tracks.map(|&layer| (layer, planes(design, layer))).collect(),
+        layers: tracks.map(|&layer| (layer, planes(&design.board, layer))).collect(),
         profiles: profiles.to_vec(),
-        limits: limits(design, None),
+        limits: limits(&design.board, None),
     }
 }
 

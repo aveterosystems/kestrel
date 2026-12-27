@@ -3,7 +3,7 @@
 
 mod popover;
 
-use ecad_actions::Action;
+use ecad_actions::{Action, RouteOptions};
 use ecad_edit::Item;
 use ecad_model::{LayerSet, NetId};
 use ecad_route::ManyOptions;
@@ -21,6 +21,8 @@ pub(crate) struct Autorouting {
     pub all: bool,
     /// The layers not to use.
     pub without: LayerSet,
+    /// Differential pairs are laid as single nets.
+    pub pairs_apart: bool,
 }
 
 impl Workspace {
@@ -62,7 +64,7 @@ impl Workspace {
     pub(crate) fn autoroute(&mut self, cx: &mut Context<Self>) {
         let layers = self.editing.history().board().copper();
         let layers = layers.filter(|&layer| !self.autorouting.without.contains(layer));
-        let options = ManyOptions {
+        let many = ManyOptions {
             layers: layers.collect(),
             nets: match self.autorouting.all {
                 true => Vec::new(),
@@ -70,6 +72,7 @@ impl Workspace {
             },
             ..ManyOptions::default()
         };
-        self.act(Action::RouteNets(options), cx);
+        let pairs = !self.autorouting.pairs_apart;
+        self.act(Action::RouteNets(RouteOptions { many, pairs }), cx);
     }
 }

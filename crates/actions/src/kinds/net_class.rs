@@ -1,14 +1,16 @@
-//! Making net classes, and putting nets in them.
+//! Making net classes, and putting nets in them. Widths can be asked for by the impedance they are to give.
 
 use std::sync::Arc;
 
 use ecad_edit::{Command, NetEdit};
 use ecad_model::{ClassSettings, NetClass, Nm};
+use ecad_sim::impedance::Arrangement;
 use serde_json::json;
 
 use crate::{
     Action, Done, Kind, Run,
     given::Given,
+    widths::{OHMS, sized},
     words::{counted, listed, mm},
 };
 
@@ -20,6 +22,10 @@ pub struct ClassChange {
     pub nets: Vec<Arc<str>>,
     /// What stays as it is, is `None`.
     pub values: NetClass,
+    /// The impedance that the track width is to give, in ohms.
+    pub track_ohms: Option<f64>,
+    /// The same between the halves of a pair, for the pair width and gap.
+    pub pair_ohms: Option<f64>,
 }
 
 type Length = fn(&mut NetClass) -> &mut Option<Nm>;
@@ -36,15 +42,18 @@ const LENGTHS: [(&str, &str, Length); 6] = [
 
 pub(crate) const KIND: Kind = Kind {
     name: "set_net_class",
-    about: "Sets the track width, clearance and vias that nets are routed with. Makes the class if there is none of \
-            that name, and puts the nets in it. Do it before routing, as tracks that are there keep their width. \
-            \"Default\" is the class of all other nets.",
+    about: "Sets the track width, clearance and vias that nets are routed with. Makes the class if there is \
+            none, and puts the nets in it. Do it before routing: tracks that are there keep their width. \"Default\" is \
+            the class of all other nets. track_ohm and pair_ohm work the widths out from the stackup, such as 90 for USB.",
     takes: || {
         let mut takes = json!({
             "class": { "type": "string" },
             "nets": { "type": "array", "items": { "type": "string" } },
         });
         for (key, ..) in LENGTHS {
+            takes[key] = json!({ "type": "number" });
+        }
+        for key in ["track_ohm", "pair_ohm"] {
             takes[key] = json!({ "type": "number" });
         }
         takes
@@ -68,7 +77,19 @@ fn read(given: &Given) -> Result<Action, String> {
             *length(&mut values) = Some(given.length(key, 0, 0.01..=50.0)?);
         }
     }
-    if nets.is_empty() && values == NetClass::default() {
+    let (track_ohms, pair_ohms) = (ohms(given, "track_ohm")?, ohms(given, "pair_ohm")?);
+    let both = [
+        (track_ohms, "track_ohm", "track_mm"),
+        (pair_ohms, "pair_ohm", "pair_track_mm"),
+    ];
+    if let Some((_, by, width)) = both
+        .iter()
+        .find(|(ohms, _, key)| ohms.is_some() && !given.given[*key].is_null())
+    {
+        return Err(format!("Give {by} or {width}, not both."));
+    }
+    let has_ohms = track_ohms.or(pair_ohms).is_some();
+    if nets.is_empty() && values == NetClass::default() && !has_ohms {
         return Err("Give nets to put in the class, or a length to set.".into());
     }
     Ok(Action::SetNetClass(ClassChange {
@@ -78,11 +99,25 @@ fn read(given: &Given) -> Result<Action, String> {
             .map(|net| given.board.nets[net.0 as usize].name.clone())
             .collect(),
         values,
+        track_ohms,
+        pair_ohms,
     }))
 }
 
+fn ohms(given: &Given, key: &str) -> Result<Option<f64>, String> {
+    let value = &given.given[key];
+    if value.is_null() {
+        return Ok(None);
+    }
+    let figure = value.as_f64().filter(|ohms| OHMS.contains(ohms));
+    figure
+        .map(Some)
+        .ok_or_else(|| format!("{key} has to be a number from 10 to 300, and is {value}."))
+}
+
 pub(crate) fn run(change: &ClassChange, run: &Run) -> Result<Done, String> {
-    let known = run.world.board().net_settings.class(&change.class).cloned();
+    let board = run.world.board();
+    let known = board.net_settings.class(&change.class).cloned();
     let mut values = match &known {
         Some(class) => class.values.clone(),
         None => NetClass {
@@ -96,6 +131,26 @@ pub(crate) fn run(change: &ClassChange, run: &Run) -> Result<Done, String> {
         if let Some(value) = *length(&mut wanted) {
             *length(&mut values) = Some(value);
             set.push(format!("{name} {}", mm(value)));
+        }
+    }
+    // By the clearance that the class has now, as the halves of a pair keep that from each other.
+    let clearance = values
+        .clearance
+        .or_else(|| board.net_settings.class("Default")?.values.clearance);
+    let top = board.copper().next().ok_or("The board has no copper layers.")?;
+    let on = &board.layers[top.0 as usize].name;
+    if let Some(ohms) = change.track_ohms {
+        let width = sized(board, top, ohms, false, clearance)?.line.width;
+        values.track_width = Some(width);
+        set.push(format!("track width {} for {ohms} Ω on {on}", mm(width)));
+    }
+    if let Some(ohms) = change.pair_ohms {
+        let line = sized(board, top, ohms, true, clearance)?.line;
+        values.pair_width = Some(line.width);
+        set.push(format!("pair width {}", mm(line.width)));
+        if let Arrangement::Pair { gap } = line.arrangement {
+            values.pair_gap = Some(gap);
+            set.push(format!("pair gap {} for {ohms} Ω on {on}", mm(gap)));
         }
     }
     let mut edits = vec![match known {

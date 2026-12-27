@@ -45,7 +45,7 @@ pub(crate) const KIND: Kind = Kind {
         json!({ "parts": { "type": "array", "items": {
             "type": "object",
             "properties": {
-                "part": { "type": "string", "description": "Such as U3." },
+                "part": { "type": "string" },
                 "x_mm": { "type": "number" },
                 "y_mm": { "type": "number" },
                 "angle": { "type": "number", "description": "In degrees, anticlockwise." },

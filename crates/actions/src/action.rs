@@ -5,7 +5,7 @@ use std::sync::Arc;
 use ecad_edit::{Command, Item, Relayered, schematic};
 use ecad_model::{Board, NetId, Nm, Schematic, TeardropSetup};
 use ecad_parts::MadePart;
-use ecad_route::{FanoutOptions, ManyOptions, Tidying, ViaRows, World};
+use ecad_route::{FanoutOptions, Tidying, ViaRows, World};
 
 use crate::{
     Kind, Watch,
@@ -21,7 +21,7 @@ pub enum Action {
     /// Puts a symbol or a footprint that no library has into the project's own.
     MakePart(Box<making::NewPart>),
     /// Lays tracks and vias for whole nets.
-    RouteNets(ManyOptions),
+    RouteNets(route_nets::RouteOptions),
     /// Gives each pad of a part a track and a via.
     FanOut {
         part: usize,

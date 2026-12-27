@@ -4,7 +4,7 @@ use gpui::{Entity, TestAppContext, VisualTestContext};
 
 use crate::{
     editing::Then,
-    net_classes::tests::{Project, VCC, press, run, said},
+    net_classes::tests::{BOARD, Project, VCC, press, run, said},
     workspace::{Workspace, tests::ALL},
 };
 
@@ -101,4 +101,37 @@ fn classes_are_added_named_coloured_and_removed(cx: &mut TestAppContext) {
         saved.contains("rgb(154, 91, 224)") && !saved.contains(r#""name": "Power""#),
         "{saved}"
     );
+}
+
+#[gpui::test]
+fn an_impedance_gives_the_widths_in_one_step(cx: &mut TestAppContext) {
+    let stackup = r#"(setup (stackup (layer "F.Cu" (type "copper") (thickness 0.035))
+        (layer "dielectric 1" (type "core") (thickness 1.51) (material "FR4") (epsilon_r 4.5) (loss_tangent 0.02))
+        (layer "B.Cu" (type "copper") (thickness 0.035)))) (net 0 "")"#;
+    let project = Project::of(&BOARD.replacen("(net 0 \"\")", stackup, 1));
+    let (view, cx) = project.window(cx);
+    run(&view, cx, "rules");
+    let pair = |cx: &VisualTestContext| {
+        let values = class(&view, cx, "Power").unwrap().values;
+        (values.pair_width, values.pair_gap)
+    };
+    let before = pair(cx);
+    press(cx, of(&view, cx, "PairTrack", "Power"));
+    type_in(cx, "5 Ω");
+    view.read_with(cx, |this, _| {
+        assert_eq!(
+            this.classes_page.boxes.first_wrong(),
+            Some("Impedances go from 10 to 300 Ω.")
+        );
+    });
+    assert_eq!(pair(cx), before);
+    type_in(cx, "90 ohm");
+    let after = pair(cx);
+    assert!(
+        after != before && after.0.is_some() && after.1.is_some(),
+        "{after:?} {}",
+        said(&view, cx)
+    );
+    run(&view, cx, "undo");
+    assert_eq!(pair(cx), before);
 }

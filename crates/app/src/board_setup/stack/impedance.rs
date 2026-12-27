@@ -2,6 +2,7 @@
 //!
 //! It has a row for every sheet, like the table of layers, so the drawing stays level with both.
 
+use ecad_actions::widths::planes;
 use ecad_model::{LayerId, StackKind, StackLayer};
 use gpui::{AnyElement, Context, Div, IntoElement, ParentElement, Role, Styled, Window, div, prelude::*, px};
 
@@ -11,7 +12,6 @@ use super::{
     widths::{Fit, holds_tracks},
 };
 use crate::{
-    simulate::planes,
     widgets::{rows::cells, tip},
     workspace::Workspace,
 };
@@ -104,7 +104,7 @@ impl Workspace {
         let mut row = vec![(0., self.sheet_name(sheet))];
         match sheet.kind {
             StackKind::Copper(layer) if holds_tracks(board, layer) => {
-                let planes = planes(&self.design, layer);
+                let planes = planes(&self.design.board, layer);
                 let names: Vec<&str> = planes.iter().map(|plane| self.design.layer_name(*plane)).collect();
                 row.push((KIND, div().child(kind(planes.len())).into_any_element()));
                 row.push((PLANES, quiet(names.join(", "))));

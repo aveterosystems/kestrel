@@ -46,9 +46,9 @@ const FORBIDDEN: [(&str, Switch); 5] = [
 
 pub(crate) const KIND: Kind = Kind {
     name: "add_area",
-    about: "Adds a copper area: a ground plane over the whole board, or with corners_mm one of that shape, such as for \
-            a supply or a switch node. It keeps every clearance and is filled before the areas it lies in. Add ground \
-            planes before routing: route_nets then joins pads to them with vias. With forbids in place of net it is a \
+    about: "Adds a copper area over the whole board, or of the shape of corners_mm, such as for a supply or a switch \
+            node. It is filled before the areas it lies in. Add ground planes before routing: route_nets then joins pads \
+            to them with vias. With forbids in place of net it is a \
             rule area that keeps those out, such as below an antenna.",
     takes: || {
         json!({
