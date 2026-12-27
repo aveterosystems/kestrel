@@ -13,8 +13,9 @@ use super::Error;
 /// A change to what the project says about nets. Nets go by their names, as the project has them.
 #[derive(Clone, Debug, PartialEq)]
 pub enum NetEdit {
-    /// Adds a class of this name that asks for nothing yet. It counts before the others where a net is in several.
-    AddClass(Arc<str>),
+    /// Adds a class, which counts before the others where a net is in several. It keeps its number, so that the steps
+    /// after this one find it wherever they are taken again.
+    AddClass(Box<ClassSettings>),
     /// Removes a class. Its nets go to the default class, unless something else gives them another.
     RemoveClass(Arc<str>),
     /// Gives a class, known by its number, another name, other values or other colours.
@@ -40,7 +41,7 @@ impl NetEdit {
 pub(super) fn change(board: &mut Board, edit: &NetEdit) -> Result<(), Error> {
     let mut settings = (*board.net_settings).clone();
     match edit {
-        NetEdit::AddClass(name) => add(&mut settings, name)?,
+        NetEdit::AddClass(class) => add(&mut settings, class)?,
         NetEdit::RemoveClass(name) => remove(&mut settings, name)?,
         NetEdit::Class(to) => {
             let renamed = set(&mut settings, to)?;
@@ -79,15 +80,22 @@ pub(crate) fn has_same_classes(a: &NetSettings, b: &NetSettings) -> bool {
     a.patterns == b.patterns && a.assigned == b.assigned && a.classes.iter().map(rules).eq(b.classes.iter().map(rules))
 }
 
-fn add(settings: &mut NetSettings, name: &Arc<str>) -> Result<(), Error> {
-    fits_name(settings, name, None)?;
+fn add(settings: &mut NetSettings, class: &ClassSettings) -> Result<(), Error> {
+    let values = &class.values;
+    fits_name(settings, &values.name, None)?;
+    let usual = settings.classes.first().map(|class| class.values.clone());
+    class_fits(values, &usual.unwrap_or_default()).map_err(Error::Unfit)?;
     let values = NetClass {
-        name: name.trim().into(),
-        ..Default::default()
+        name: values.name.trim().into(),
+        ..values.clone()
     };
     let first = settings.classes.iter().skip(1).map(|class| class.priority).min();
     let priority = first.map_or(0, |first| first.saturating_sub(1));
-    settings.classes.push(ClassSettings::new(values, priority));
+    settings.classes.push(ClassSettings {
+        values,
+        priority,
+        ..class.clone()
+    });
     Ok(())
 }
 

@@ -17,10 +17,16 @@ fn read(name: &str, text: &str) -> LoadedBoard {
 }
 
 /// The board of a project that was just made, which has two layers and no stack.
-fn new_board() -> LoadedBoard {
+/// A new board as KiCad makes it, which says nothing of its stack.
+fn bare_board() -> LoadedBoard {
     let folder = Folder::new("new-stack");
     let project = ecad_kicad::new_project(&folder.0.join("one")).unwrap();
-    load(&project.with_extension("kicad_pcb"))
+    let board = project.with_extension("kicad_pcb");
+    let text = std::fs::read_to_string(&board).unwrap();
+    let (before, rest) = text.split_once("\n\t\t(stackup").unwrap();
+    let (_, after) = rest.split_once("\n\t\t)").unwrap();
+    std::fs::write(&board, format!("{before}{after}")).unwrap();
+    load(&board)
 }
 
 fn sheet(sheet: usize, to: SheetSetting, mirrored: bool) -> Command {
@@ -72,7 +78,7 @@ fn a_changed_sheet_changes_only_its_own_words() {
 
 #[test]
 fn a_board_without_a_stack_gets_one_in_its_file() {
-    let loaded = new_board();
+    let loaded = bare_board();
     assert!(loaded.board.stackup.is_empty());
     let board = edited(&loaded, &[Command::Stack(StackEdit::Start)]);
     let new = written(&loaded, &board);
@@ -144,7 +150,7 @@ fn kicad_reads_a_changed_stack() {
     ];
     for (name, loaded, commands) in [
         ("changed", loaded, commands.to_vec()),
-        ("started", new_board(), vec![Command::Stack(StackEdit::Start)]),
+        ("started", bare_board(), vec![Command::Stack(StackEdit::Start)]),
     ] {
         let board = edited(&loaded, &commands);
         let folder = Folder::new(name);

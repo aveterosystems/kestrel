@@ -253,7 +253,7 @@ impl Workspace {
 
     /// Whether the schematic is on show and can be changed.
     pub(crate) fn can_draft(&self) -> bool {
-        !self.design.schematic.instances.is_empty() && self.sheet_active()
+        !self.design.schematic.instances.is_empty() && self.sheet_active() && !self.is_trying()
     }
 }
 

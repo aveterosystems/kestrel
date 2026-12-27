@@ -18,6 +18,7 @@ pub(crate) const KIND: Kind = Kind {
     needs: &["nets"],
     verbs: ("Unrouting", "Unrouted", "Couldn't unroute"),
     object: "nets",
+    needs_board: true,
     read,
 };
 

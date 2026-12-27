@@ -44,3 +44,19 @@ impl BoardLimits {
         }
     }
 }
+
+/// The limits of a board, with KiCad's own where the project says nothing.
+pub fn limits_in_force(given: &Limits) -> Limits {
+    let all = BoardLimits::new(given, &MoreLimits::default());
+    Limits {
+        clearance: Some(all.clearance),
+        track_width: Some(all.track_width),
+        via_size: Some(all.via_size),
+        annular_ring: Some(all.annular_ring),
+        hole: Some(all.hole),
+        hole_to_hole: Some(all.hole_to_hole),
+        hole_clearance: Some(all.hole_clearance),
+        edge_clearance: Some(all.edge_clearance),
+        ..given.clone()
+    }
+}

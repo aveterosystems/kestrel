@@ -177,7 +177,13 @@ impl Editing {
 
     /// Goes over to another board that stands for a schematic without one. Nothing has been done to it.
     fn replace_board(&mut self, board: Board) {
-        self.history = History::new(board);
+        self.replace_history(History::new(board));
+    }
+
+    /// Goes over to another board with the steps that led to it.
+    pub(crate) fn replace_history(&mut self, history: History) {
+        self.history = history;
+        self.since.clear();
         self.revision += 1;
         self.version += 1;
     }

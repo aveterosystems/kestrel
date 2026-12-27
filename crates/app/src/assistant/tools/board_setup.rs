@@ -2,6 +2,7 @@
 
 use ecad_assist::{StepWords, Tool};
 use ecad_model::{NetClass, StackKind, StackLayer};
+use ecad_rules::{limits_in_force, usual_class};
 use serde_json::{Value, json};
 
 use super::{
@@ -70,7 +71,7 @@ fn layer(layer: &StackLayer) -> String {
 }
 
 fn limits(known: &Known) -> String {
-    let limits = &known.design.board.limits;
+    let limits = limits_in_force(&known.design.board.limits);
     let all = [
         ("clearance", limits.clearance),
         ("track width", limits.track_width),
@@ -89,13 +90,15 @@ fn limits(known: &Known) -> String {
 }
 
 fn class(known: &Known, at: usize, class: &NetClass) -> String {
+    // What the default class leaves open counts as well. The others leave that to it.
+    let usual = if at == 0 { usual_class() } else { NetClass::default() };
     let figures = [
-        ("clearance", class.clearance),
-        ("track width", class.track_width),
-        ("via size", class.via_size),
-        ("via hole", class.via_drill),
-        ("pair width", class.pair_width),
-        ("pair gap", class.pair_gap),
+        ("clearance", class.clearance.or(usual.clearance)),
+        ("track width", class.track_width.or(usual.track_width)),
+        ("via size", class.via_size.or(usual.via_size)),
+        ("via hole", class.via_drill.or(usual.via_drill)),
+        ("pair width", class.pair_width.or(usual.pair_width)),
+        ("pair gap", class.pair_gap.or(usual.pair_gap)),
     ];
     let figures = figures
         .into_iter()

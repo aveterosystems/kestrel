@@ -30,6 +30,7 @@ pub(crate) const KIND: Kind = Kind {
     needs: &[],
     verbs: ("Routing", "Routed", "Couldn't route"),
     object: "nets",
+    needs_board: true,
     read,
 };
 
@@ -47,6 +48,7 @@ pub(crate) fn run(options: &ManyOptions, run: &Run) -> Result<Done, String> {
         commands: many.command().into_iter().collect(),
         said: said(&many, &of_nets(run.world.board(), &options.nets), run.length),
         left: left(&many, run.world.board()),
+        ..Done::default()
     })
 }
 

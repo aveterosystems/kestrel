@@ -1,0 +1,217 @@
+//! Building circuits: parts and what joins them, drawn on a sheet by `ecad_arrange`. Nobody has to say where anything
+//! goes.
+//!
+//! - this file: what it takes, running it and what it says
+//! - `parts`: the new parts, out of the libraries
+//! - `pins`: pins by their numbers or their names
+
+mod parts;
+mod pins;
+
+use std::sync::Arc;
+
+use ecad_arrange::{Drawing, Error, Join, Pin, Request, arrange};
+use ecad_model::Schematic;
+use ecad_nets::Page;
+use serde_json::{Value, json};
+
+use crate::{
+    Action, Done, Kind, Run,
+    given::Given,
+    names,
+    words::{counted, listed},
+};
+use pins::Pins;
+
+/// What to draw, with what has to be said of how it was read.
+#[derive(Clone, Debug)]
+pub struct Circuit {
+    request: Request,
+    sheet: String,
+    /// Such as a footprint that was chosen for a part.
+    notes: Vec<String>,
+}
+
+pub(crate) const KIND: Kind = Kind {
+    name: "draw_circuit",
+    about: "Builds in the schematic: adds parts, joins pins, or takes pins off their nets first. You say what is joined, \
+            and the program draws it. Give a whole piece of the circuit at once, such as a supply with its capacitors, \
+            and give each part its group. Nets named like supplies (GND, +3V3, VBUS) get power symbols. A pin is its part \
+            and its number or name: U1.4 or U1.VIN. A name that several pins have, such as U1.GND, means all of them. \
+            Put power:PWR_FLAG on a supply that only a connector feeds.",
+    takes: || {
+        let pins = |about: &str| json!({ "type": "array", "items": { "type": "string" }, "description": about });
+        json!({
+            "sheet": { "type": "string", "description": "Its name. Leave it out for the only one, or the one of the parts named." },
+            "parts": { "type": "array", "description": "New parts.", "items": {
+                "type": "object",
+                "properties": {
+                    "reference": { "type": "string", "description": "Such as U1. It has to be free." },
+                    "symbol": { "type": "string", "description": "The id that find_parts gives, such as Device:C." },
+                    "value": { "type": "string" },
+                    "footprint": { "type": "string", "description": "Leave it out for the usual one." },
+                    "fields": { "type": "object", "additionalProperties": { "type": "string" }, "description": "Such as MPN." },
+                    "group": { "type": "string", "description": "What it is a part of, such as “3.3 V supply”." },
+                },
+                "required": ["reference", "symbol"],
+                "additionalProperties": false,
+            } },
+            "nets": { "type": "array", "description": "What to join. A net that is there already gets these pins as well.", "items": {
+                "type": "object",
+                "properties": {
+                    "name": { "type": "string", "description": "Leave it out for a net that needs none." },
+                    "pins": pins("Such as U1.4 and C1.1."),
+                },
+                "required": ["pins"],
+                "additionalProperties": false,
+            } },
+            "cut": pins("Pins to take off their nets before anything is joined."),
+            "unused": pins("Pins that stay open on purpose. They get a no-connect mark."),
+            "redraw": { "type": "array", "items": { "type": "string" }, "description": "Parts on the sheet to draw somewhere better." },
+        })
+    },
+    needs: &[],
+    verbs: ("Drawing", "Drew", "Couldn't draw"),
+    object: "circuit",
+    needs_board: false,
+    read,
+};
+
+fn read(given: &Given) -> Result<Action, String> {
+    let (parts, notes) = parts::read(given)?;
+    let pins = Pins::new(given.schematic, &parts);
+    let nets = joins(given, &pins)?;
+    let (cut, unused) = (pins.all(given, "cut")?, pins.unused(given)?);
+    let again: Vec<Arc<str>> = given.names("redraw")?.into_iter().map(Into::into).collect();
+    for part in &again {
+        names::symbols(given.schematic, part)?;
+    }
+    if parts.is_empty() && nets.is_empty() && cut.is_empty() && unused.is_empty() && again.is_empty() {
+        return Err("Say what to draw: parts, nets, cut, unused or redraw.".into());
+    }
+    let named = nets.iter().flat_map(|net| &net.pins).chain(&cut).chain(&unused);
+    let named = named.map(|pin| &pin.part).chain(&again);
+    let sheet = sheet(given, named)?;
+    let instance = &given.schematic.instances[sheet];
+    let request = Request {
+        sheet: instance.sheet as u32,
+        power: parts::supplies(given, &nets)?,
+        parts,
+        nets,
+        unused,
+        again,
+        cut,
+    };
+    let sheet = instance.name.to_string();
+    Ok(Action::DrawCircuit(Box::new(Circuit { request, sheet, notes })))
+}
+
+fn joins(given: &Given, pins: &Pins) -> Result<Vec<Join>, String> {
+    let shape = "nets has to be a list of {\"name\": \"SDA\", \"pins\": [\"U1.4\", \"R1.2\"]}.";
+    let all = match &given.given["nets"] {
+        Value::Null => return Ok(Vec::new()),
+        all => all.as_array().ok_or(shape)?,
+    };
+    let mut joins: Vec<Join> = Vec::new();
+    for net in all {
+        let name = net["name"].as_str().map(str::trim).filter(|name| !name.is_empty());
+        let mut found = Vec::new();
+        for pin in net["pins"].as_array().ok_or(shape)? {
+            found.extend(pins.of(pin.as_str().ok_or(shape)?)?);
+        }
+        if let Some((pin, other)) = found
+            .iter()
+            .find_map(|pin| Some((pin, joins.iter().find(|net| net.pins.contains(pin))?)))
+        {
+            let called = |name: Option<&str>| name.map_or("a net without a name".to_owned(), str::to_owned);
+            return Err(format!(
+                "{pin} is in two nets, {} and {}. That would join them.",
+                called(other.name.as_deref()),
+                called(name)
+            ));
+        }
+        joins.push(Join {
+            name: name.map(Into::into),
+            pins: found,
+        });
+    }
+    Ok(joins)
+}
+
+/// The use of a sheet to draw on: the one named, or that of the parts that are there already, or the first.
+fn sheet<'a>(given: &Given, mut parts: impl Iterator<Item = &'a Arc<str>>) -> Result<usize, String> {
+    let uses = &given.schematic.instances;
+    if uses.is_empty() {
+        return Err("There is no schematic. The user has to make a new project first.".into());
+    }
+    let name_of = |at: usize| Page::new(given.schematic, at).map_or(String::new(), |page| page.path());
+    if let Some(name) = given.names("sheet")?.first().map(|name| name.trim_matches('/')) {
+        let is_it = |at: &usize| uses[*at].name.eq_ignore_ascii_case(name) || name_of(*at).trim_matches('/') == name;
+        return (0..uses.len()).find(is_it).ok_or_else(|| {
+            let all = uses.iter().map(|sheet| &*sheet.name);
+            format!("There is no sheet {name}. There are {}.", listed(all, 30))
+        });
+    }
+    let of_part = |part: &Arc<str>| {
+        let sheet = names::symbols(given.schematic, part).ok()?.first()?.sheet;
+        uses.iter().position(|of| of.sheet == sheet as usize)
+    };
+    Ok(parts.find_map(of_part).unwrap_or(0))
+}
+
+pub(crate) fn run(circuit: &Circuit, run: &Run) -> Result<Done, String> {
+    let watch = ecad_arrange::Watch {
+        stop: run.watch.stop,
+        progress: None,
+    };
+    let drawing = arrange(run.schematic, &circuit.request, watch).map_err(|why| match why {
+        Error::Stopped => "Stopped. Nothing was drawn.".to_owned(),
+        why => why.to_string(),
+    })?;
+    let mut done = Done::on_sheets(drawing.commands.clone(), said(circuit, &drawing, run.schematic));
+    done.left = circuit.notes.clone();
+    if !drawing.moved.is_empty() {
+        done.left
+            .push(format!("Drawn again to do so: {}", listed(&drawing.moved, 20)));
+    }
+    Ok(done)
+}
+
+/// Such as "Added U1 and C1 to C3 on Supply, and joined 9 pins in 3 nets."
+fn said(circuit: &Circuit, drawing: &Drawing, before: &Schematic) -> String {
+    let request = &circuit.request;
+    let mut did = Vec::new();
+    // Flags and supplies are no parts to anyone but the program.
+    let mut new: Vec<&str> = drawing.references.iter().map(|(_, name)| &**name).collect();
+    new.retain(|name| !name.starts_with('#'));
+    new.sort_by(|a, b| names::by_name(a, b));
+    if !new.is_empty() {
+        did.push(format!("added {}", listed(new, 12)));
+    }
+    if !request.cut.is_empty() {
+        did.push(format!(
+            "took off {}",
+            listed(request.cut.iter().map(Pin::to_string), 6)
+        ));
+    }
+    let pins: usize = request.nets.iter().map(|net| net.pins.len()).sum();
+    if pins > 0 {
+        let nets = counted(request.nets.len(), "net");
+        did.push(format!("joined {} in {nets}", counted(pins, "pin")));
+    }
+    if !request.unused.is_empty() {
+        did.push(format!("marked {} as open", counted(request.unused.len(), "pin")));
+    }
+    if !request.again.is_empty() {
+        did.push(format!("redrew {}", listed(&request.again, 6)));
+    }
+    let place = match before.instances.len() {
+        1 => String::new(),
+        _ => format!(" on {}", circuit.sheet),
+    };
+    let mut words = format!("{}{place}.", listed(did, 5));
+    if let Some(first) = words.get(..1).map(str::to_uppercase) {
+        words.replace_range(..1, &first);
+    }
+    words
+}

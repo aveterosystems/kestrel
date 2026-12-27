@@ -1,0 +1,192 @@
+//! Building circuits on an empty sheet, and bringing them to a board that has nothing on it.
+
+use std::path::PathBuf;
+
+use ecad_assist::Tools;
+use gpui::TestAppContext;
+use serde_json::json;
+
+use super::reader_of;
+use crate::{
+    design::open::open_design,
+    parts::{places::Places, tests::Project},
+    workspace::tests::open,
+};
+
+/// An empty project beside a small library, with that library to use.
+fn empty(folder: &Project) -> PathBuf {
+    let project = ecad_kicad::new_project(&folder.path().join("amplifier")).unwrap();
+    let table = |name: &str| std::fs::read_to_string(folder.path().join(name)).unwrap();
+    for name in ["sym-lib-table", "fp-lib-table"] {
+        folder.write(
+            &format!("amplifier/{name}"),
+            &table(name).replace("KIPRJMOD}", "KIPRJMOD}/.."),
+        );
+    }
+    project
+}
+
+#[gpui::test]
+fn what_can_t_be_drawn_is_refused_with_what_can(cx: &mut TestAppContext) {
+    let folder = Project::new();
+    let (view, cx) = open(open_design(&empty(&folder)).unwrap(), cx);
+    view.update(cx, |this, _| this.parts.places = folder.places());
+    let (tools, ..) = reader_of(&view, cx);
+    let refused = |given| tools.call("draw_circuit", &given).unwrap_err();
+    let r1 = json!({ "reference": "R1", "symbol": "Small:R" });
+    for (given, why) in [
+        (json!({}), "Say what to draw: parts, nets, cut, unused or redraw."),
+        (
+            json!({ "parts": [{ "reference": "R1", "symbol": "Small:X" }] }),
+            "There's no symbol Small:X. Look for it with find_parts.",
+        ),
+        (json!({ "parts": [r1, r1] }), "R1 is taken. R2 is free."),
+        (
+            json!({ "parts": [{ "reference": "R1", "symbol": "Small:R", "at": 3 }] }),
+            "A new part has no at. It takes reference, symbol, value, footprint, fields, group.",
+        ),
+        (
+            json!({ "parts": [r1], "nets": [{ "name": "A", "pins": ["R1.3"] }] }),
+            "R1 has no pin 3. It has 1, 2.",
+        ),
+        (
+            json!({ "parts": [r1], "nets": [{ "name": "A", "pins": ["R1.1"] }, { "pins": ["R1.1", "R1.2"] }] }),
+            "R1.1 is in two nets, A and a net without a name. That would join them.",
+        ),
+        (
+            json!({ "parts": [r1], "nets": [{ "name": "A", "pins": ["R1"] }] }),
+            "R1 is no pin. Write its part and its number or name, such as U1.4.",
+        ),
+        (json!({ "parts": [r1], "sheet": "Power" }), "There is no sheet Power."),
+    ] {
+        let said = refused(given.clone());
+        assert!(said.starts_with(why), "{given}: {said}");
+    }
+}
+
+#[gpui::test]
+fn a_new_project_gets_a_circuit_and_a_board(cx: &mut TestAppContext) {
+    let folder = Project::new();
+    let (view, cx) = open(open_design(&empty(&folder)).unwrap(), cx);
+    view.update(cx, |this, _| this.parts.places = folder.places());
+    let (tools, ..) = reader_of(&view, cx);
+    let call = |name: &str, given| tools.call(name, &given).unwrap_or_else(|why| panic!("{name}: {why}"));
+
+    let refused = tools.call("route_nets", &json!({ "nets": "*" })).unwrap_err();
+    assert!(refused.contains("update_board"), "{refused}");
+    call(
+        "draw_circuit",
+        json!({
+            "parts": [
+                { "reference": "U1", "symbol": "Small:AMP4" },
+                { "reference": "R1", "symbol": "Small:R", "value": "10k", "footprint": "Small:R_0402" },
+            ],
+            "nets": [
+                { "name": "SENSE", "pins": ["R1.1", "U1.IN"] },
+                { "name": "OUT", "pins": ["R1.2", "U1.OUT"] },
+            ],
+        }),
+    );
+    let said = call("update_board", json!({}));
+    assert!(
+        said.starts_with("Added R1, U1, to the right of the board.\nDraft with 2 steps: 3 connections"),
+        "{said}"
+    );
+    let again = call("update_board", json!({}));
+    assert!(again.starts_with("The board has nothing to take"), "{again}");
+
+    let stand = |cx: &gpui::VisualTestContext| {
+        view.read_with(cx, |this, _| {
+            let design = &this.design;
+            let parts = design.has_board.then_some(design.board.footprints.len());
+            (
+                parts,
+                design.facts.symbols.len(),
+                design.schematic.sheets[0].symbols.len(),
+            )
+        })
+    };
+    let offer = tools.bench.lock().unwrap().offer().unwrap();
+    view.update(cx, |this, cx| this.propose(offer, cx));
+    cx.run_until_parked();
+    assert_eq!(stand(cx), (Some(2), 2, 2));
+    view.update(cx, |this, cx| this.show_proposal(false, cx));
+    cx.run_until_parked();
+    assert_eq!(stand(cx), (None, 0, 0));
+    view.update(cx, |this, cx| this.accept_proposal(cx));
+    cx.run_until_parked();
+    assert_eq!(stand(cx), (Some(2), 2, 2));
+    view.update(cx, |this, cx| this.step_both(true, false, cx));
+    cx.run_until_parked();
+    assert_eq!(stand(cx), (Some(0), 0, 0));
+    view.update(cx, |this, cx| this.step_both(false, false, cx));
+    cx.run_until_parked();
+    assert_eq!(stand(cx), (Some(2), 2, 2));
+}
+
+#[gpui::test]
+#[ignore = "needs KiCad"]
+fn a_supply_is_drawn_on_an_empty_sheet(cx: &mut TestAppContext) {
+    let folder = Project::new();
+    let project = ecad_kicad::new_project(&folder.path().join("supply")).unwrap();
+    let (view, cx) = open(open_design(&project).unwrap(), cx);
+    view.update(cx, |this, _| this.parts.places = Places::usual());
+    let (tools, ..) = reader_of(&view, cx);
+    let call = |name: &str, given| {
+        let answer = tools.call(name, &given);
+        println!("== {name}\n{}\n", answer.as_ref().unwrap_or_else(|why| why));
+        answer
+    };
+    let part = |reference: &str, symbol: &str, value: &str| json!({ "reference": reference, "symbol": symbol, "value": value, "group": "3.3 V supply" });
+    let supply = json!({
+        "parts": [
+            part("U1", "Regulator_Linear:AP2112K-3.3", "AP2112K-3.3"),
+            part("C1", "Device:C", "1u"),
+            part("C2", "Device:C", "1u"),
+            part("J1", "Connector_Generic:Conn_01x02", "5 V in"),
+            part("FLG1", "power:PWR_FLAG", "PWR_FLAG"),
+            part("FLG2", "power:PWR_FLAG", "PWR_FLAG"),
+        ],
+        "nets": [
+            { "name": "+5V", "pins": ["J1.1", "U1.VIN", "U1.EN", "C1.1", "FLG1.1"] },
+            { "name": "+3V3", "pins": ["U1.VOUT", "C2.1"] },
+            { "name": "GND", "pins": ["J1.2", "U1.GND", "C1.2", "C2.2", "FLG2.1"] },
+        ],
+        "unused": ["U1.4"],
+    });
+    let said = call("draw_circuit", supply.clone()).unwrap();
+    assert!(said.contains("U1"), "{said}");
+    let nets = call("read_nets", json!({ "nets": ["+3V3", "GND"] })).unwrap();
+    assert!(nets.contains("2 pins: C2.1, U1.5 (VOUT)"), "{nets}");
+    assert!(nets.contains("4 pins: C1.2, C2.2, J1.2 (Pin_2), U1.2 (GND)"), "{nets}");
+    call("find", json!({ "words": "" })).unwrap();
+    let checks = call("run_checks", json!({ "of": "schematic" })).unwrap();
+    assert!(checks.contains("0 errors"), "{checks}");
+    let brought = call("update_board", json!({})).unwrap();
+    assert!(brought.starts_with("Added C1, C2, J1, U1"), "{brought}");
+    let again = call("draw_circuit", supply).unwrap_err();
+    assert!(again.starts_with("U1 is taken. U2 is free."), "{again}");
+    call(
+        "draw_circuit",
+        json!({ "cut": ["U1.EN"], "parts": [part("R1", "Device:R", "100k")], "nets": [
+        { "name": "+5V", "pins": ["R1.1"] }, { "name": "EN", "pins": ["R1.2", "U1.EN"] } ] }),
+    )
+    .unwrap();
+    call("read_parts", json!({ "parts": ["U1", "R1"] })).unwrap();
+    call("remove_from_sheet", json!({ "parts": ["R1"] })).unwrap();
+    let nets = call("read_nets", json!({ "nets": ["+5V"] })).unwrap();
+    assert!(nets.contains("3 pins: C1.1, J1.1 (Pin_1), U1.1 (VIN)"), "{nets}");
+    call("update_board", json!({ "remove_extra": true })).unwrap();
+    call(
+        "set_outline",
+        json!({ "width_mm": 30, "height_mm": 20, "radius_mm": 1 }),
+    )
+    .unwrap();
+    call("place_parts", json!({})).unwrap();
+    call("read_layout_needs", json!({})).unwrap();
+    call("add_area", json!({ "net": "GND", "layers": ["B.Cu"] })).unwrap();
+    let routed = call("route_nets", json!({})).unwrap();
+    assert!(routed.contains(" 0 connections to route"), "{routed}");
+    let checks = call("run_checks", json!({ "of": "board" })).unwrap();
+    assert!(checks.contains("0 errors"), "{checks}");
+}

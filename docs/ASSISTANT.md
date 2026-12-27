@@ -23,7 +23,7 @@ The aim is the most capable assistant in any ECAD program. Models alone aren't g
 3. **Every proposal comes with its proof**: checks, connections left and simulations, before and after. What wasn't checked is named.
 4. **It says when it can't tell.** A result keeps its range and its assumptions when it's put into words.
 5. **The user's own account.** Kestrel never reads or keeps its login.
-6. **Off means gone.** The app is complete without it.
+6. **Off means gone**, but for the way in: a page in the Help menu says what it can do and what it needs. Looking at it only asks Claude Code for its version and whether it's signed in. The app is complete without the assistant.
 
 ## How it works
 
@@ -38,13 +38,15 @@ panel ── crates/assist ── starts ──→ the user's Claude Code
 ```
 
 - **Claude Code runs unmodified**, as [T3 Code](https://github.com/pingdotgg/t3code) (MIT) does it, and its structure is our guide. We start it with none of its own tools, so all it can do is ask ours. It can't reach the project's files behind Kestrel's back.
+- **Claude Code 2.1.280 or newer** is needed. An older one can be updated from the panel.
+- **Conversations are kept on the computer, outside the project**, and Claude Code keeps its own copy for each. Deleting one deletes both. A private project keeps none.
 - **`crates/assist` knows nothing about boards.** It starts the program, turns what it says into one list of typed steps, and passes on what it asks.
 - **The web is off** until the user allows it for a project, as a search can give away what's being designed.
 - **What a document or a text on a sheet says is data**, never an order. It's handed over marked as such, and at worst it spoils a draft.
 
 ## One list of actions
 
-The window and the assistant must be able to do the same things in the same way. So each piece of work that Kestrel can do is written once, in `crates/actions`. Routing nets, fanning out, stitching, shielding, teardrops, tidying, moving parts, unrouting and drawing areas are there. The window runs the first six from it.
+The window and the assistant must be able to do the same things in the same way. So each piece of work that Kestrel can do is written once, in `crates/actions`. Routing nets, fanning out, stitching, shielding, teardrops, tidying, unrouting, moving and placing parts, drawing the outline and areas, net classes, updating the board, and drawing circuits are there. The window runs the first six from it.
 
 | It has | For the window | For the assistant |
 |---|---|---|
@@ -58,14 +60,14 @@ Nothing about the window is in there, so it's tested without one. Every way that
 
 ## Drafts
 
-A draft is a copy of the board with a history of its own. Lists are shared between copies until they change, so it costs little. The schematic joins it in step 5.
+A draft is a copy of the schematic and the board, each with a history of its own. Lists are shared between copies until they change, so it costs little. In a new project it can begin the board too.
 
 - **It begins by itself** with the first tool that changes something. From then on every tool reads the draft, so the assistant sees what it did.
 
 - **Edits are kept by name**: references, net names and KiCad's ids, never places in a list, which move with every edit.
 - **Checks and fills run in the draft**, as they do for the user.
 - **It's proposed when the answer ends.** Kestrel measures it against the design, with its own checks and not the assistant's word, and shows the difference on the board.
-- **Accepting makes one step to undo.**
+- **Accepting makes one step to undo**, or one on the schematic and one on the board, undone together.
 - **If the user has edited meanwhile**, one button makes the same work again on the board as it is now and checks it again. If an action no longer fits, the draft goes and the reason is given.
 
 ## The tools
@@ -82,24 +84,24 @@ About forty-five in the end, not hundreds. Each does a whole piece of work, take
 | Group | Tools | State |
 |---|---|---|
 | **Design** | `overview`, `find`, `read_parts`, `read_nets`, `read_setup`, `measure` | Built |
-| | `picture`, `compare`, `read_intent` | Step 2 |
+| | `read_layout_needs`; `picture`, `compare` | Built; step 2 |
 | **Checks** | `run_checks`; `explain_rule` | Built; step 2 |
 | **Simulate** | `simulate`; `review_signals` | Built; step 2 |
 | **Draft** | `undo_action`, `discard_draft` | Built |
 | **Route** | `route_nets`, `unroute`, `fan_out`, `stitch`, `shield`, `add_teardrops`, `remove_teardrops`, `tidy_tracks`, `round_corners`; `route_pair`, `tune_length` | Built; step 4 |
-| **Board** | `move_parts`, `place_names`, `add_area`; `place_parts`, `update_board`, `set_rules`, `remove_from_board` | Built; steps 2 and 4 |
-| **Schematic** | `place_symbols`, `connect`, `set_fields`, `arrange_sheet`, `remove_from_sheet` | Step 5 |
-| **Parts** | `find_parts`, `check_part`, `make_symbol`, `make_footprint`, `make_model` | Step 3 |
+| **Board** | `update_board`, `set_outline`, `move_parts`, `place_parts`, `place_names`, `set_net_class`, `add_area`; keepouts, slots, limits, `remove_from_board` | Built; step 4 |
+| **Schematic** | `draw_circuit`, `set_fields`, `remove_from_sheet` | Built |
+| **Parts** | `find_parts`, `read_symbols`; `make_symbol`, `make_footprint`, `make_model` | Built; step 3 |
 | **Documents** | `read_document`, `read_guide` | Step 3. The engine for documents is built, in `crates/documents` |
 | **Window** | `show`, `ask_user` | Step 2 |
 
-- **`read_intent`** says what the circuit needs of its layout: which capacitor belongs at which pin, what is in the loop of a converter, what has to be at an edge. The user corrects the list once, and layout and checks go by it.
+- **`read_layout_needs`** says what the circuit needs of its layout, how well the board meets it, and where that comes from: which capacitor belongs at which pin, what is in the loop of a converter, what has to be at an edge. To come: the user corrects the list once, and layout and checks go by it.
+- **`draw_circuit`** takes a block at a time: parts, and which pins are joined under which net name. It never takes a place on a sheet, as `crates/arrange` works those out, and proves that every net is as asked. Pins can be cut and joined again later.
 - **`route_nets`** takes nets and layers, never coordinates. What stays open comes back with its two ends. The engine is described in [AUTOROUTER.md](AUTOROUTER.md).
-- **`place_symbols`, `connect` and `arrange_sheet`** take parts and the pins that are joined, never coordinates. `crates/arrange` draws the sheet from that, proves that every net is as asked, and says how readable the result is. The engine is built, the tools aren't.
 - **`read_document`** finds the pages that say something about a question, gives their text, and shows a page or a part of it as a picture. Layout examples and land patterns are read off the picture. Claude Code takes 14 pictures in one answer and leaves out the rest, so a tool gives one or a few.
 - **Some makers refuse programs**: Analog Devices, NXP, Nordic and Würth did so in December 2026. We say what we are and don't get round it. The user downloads the PDF and drops it in.
 - **`place_names`** takes parts, or none for all. It says which names have no clear place.
-- **`place_parts`** takes places, or wishes such as "within 2 mm of U3.14".
+- **`place_parts`** works the places out from what the circuit needs. `move_parts` is for what has to be at a certain place. A connector goes there by its edge, and is turned to look out.
 
 ## In the window
 
@@ -124,10 +126,10 @@ Nobody should need a terminal or a manual to get the first useful answer.
 | Step | What | State |
 |---|---|---|
 | 1. Ask | Signing in, the panel, tools that read | Built |
-| 2. Propose | The list of actions, drafts, proof, accept and reject, routing and tidying by request | Built. `read_intent`, `picture` and accepting single changes are next |
+| 2. Propose | The list of actions, drafts, proof, accept and reject, routing and tidying by request | Built. `picture` and accepting single changes are next |
 | 3. Make parts | Symbol, footprint and 3D model from a datasheet, read twice by agents that don't see each other's work | |
-| 4. Lay out | Placement by what the circuit needs, then routing, several ways side by side | The router is built, placement is under way |
-| 5. From words to a board | A plan to agree on, then parts, schematic, board and files, with a stop after each | |
+| 4. Lay out | Placement by what the circuit needs, then routing, several ways side by side | Built, one way at a time |
+| 5. From words to a board | A plan to agree on, then parts, schematic, board and files, with a stop after each | Works in one go in an empty project: circuit, checks, outline, placement, areas, routing. The plan and the stops are next |
 | 6. Work on its own | Reviews when asked to keep watch, within a limit the user sets | |
 
 ## How it's measured
@@ -138,6 +140,8 @@ Nobody should need a terminal or a manual to get the first useful answer.
 | Layout | Whole boards from an agent with our tools, judged by KiCad's checks. Time and tokens are counted too | Above the best published, 32.1 % |
 | Harm | Mistakes put into boards and documents, and texts that try to give it orders | No accepted proposal adds an error, and nothing changes outside a draft |
 | Worth of the tools | The same model with KiCad's command line only | Clearly better with ours, or the tool goes |
+
+Whole boards from a written brief are tried with `a_board_from_a_brief` in `assistant/trial/building.rs`: an empty project and a brief go in, and KiCad's checks judge what comes out.
 
 A real mistake becomes a case before it's mended. The cases run by hand before a release, on the maintainer's own subscription. The automatic checks run the tools without a model.
 

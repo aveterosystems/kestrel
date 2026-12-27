@@ -50,6 +50,7 @@ impl Workspace {
                 .chain(self.chosen_marks(DrawingId::Sheet))
                 .chain(self.comparison_sheet_marks())
                 .chain(self.found_text_marks())
+                .chain(self.proposal_sheet_marks())
                 .chain(self.tool_marks(cx))
                 .collect(),
         }

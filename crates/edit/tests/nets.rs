@@ -66,6 +66,14 @@ fn changed(history: &History, name: &str, change: impl FnOnce(&mut ClassSettings
     Command::Nets(NetEdit::Class(Box::new(class)))
 }
 
+fn named(name: &str) -> Box<ClassSettings> {
+    let values = NetClass {
+        name: name.into(),
+        ..NetClass::default()
+    };
+    Box::new(ClassSettings::new(values, 0))
+}
+
 #[test]
 fn nets_move_to_classes_by_name_and_back() {
     let mut history = History::new(board());
@@ -98,7 +106,7 @@ fn a_pattern_or_a_label_still_counts_after_a_move() {
 #[test]
 fn a_new_class_counts_first_and_a_removed_one_leaves_nothing() {
     let mut history = History::new(board());
-    history.apply(&Command::Nets(NetEdit::AddClass(" RF ".into()))).unwrap();
+    history.apply(&Command::Nets(NetEdit::AddClass(named(" RF ")))).unwrap();
     history.apply(&move_to(&["/USB_P"], "RF")).unwrap();
     assert_eq!(classes(&history)[2], "RF, Fast");
     let remove = |name: &str| Command::Nets(NetEdit::RemoveClass(name.into()));
@@ -140,7 +148,7 @@ fn names_and_values_that_make_no_sense_are_refused() {
         set("Fast", |c| c.values.pair_gap = Some(mm(51.0))),
         // Its via is that of the default class.
         set("Fast", |c| c.values.via_drill = Some(mm(0.6))),
-        Command::Nets(NetEdit::AddClass("DEFAULT".into())),
+        Command::Nets(NetEdit::AddClass(named("DEFAULT"))),
         move_to(&["/A"], "Nowhere"),
     ];
     for command in wrong {

@@ -14,6 +14,7 @@ use crate::{
     commands::{COMMANDS, index},
     drafting::{chosen::places, fresh::FAR, in_hand::pivot},
     drawings::schematic::GRID,
+    proposals::TRYING,
     workspace::{Selection, Workspace},
 };
 
@@ -43,6 +44,9 @@ const ON_SELECTION: [&str; 17] = [
 impl Workspace {
     /// Why a command cannot change the schematic now, in words for the user. `None` when it can.
     pub(crate) fn why_not_drafted(&self, id: &str) -> Option<String> {
+        if self.is_trying() {
+            return (id != "undo").then(|| TRYING.into());
+        }
         if !self.can_draft() {
             return Some("No schematic open.".into());
         }
@@ -255,8 +259,7 @@ impl Workspace {
                 Err(why) => return self.flash(why.to_string(), cx),
             }
         }
-        let change = self.drafting.history.apply_as_one(&outcomes, "Space evenly");
-        self.schematic_edited(&change, cx);
+        self.draft_as_one(&outcomes, "Space evenly", cx);
     }
 }
 

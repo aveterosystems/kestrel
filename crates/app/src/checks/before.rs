@@ -5,7 +5,8 @@ use std::sync::{Arc, Mutex};
 
 use ecad_check::drc::Progress;
 use ecad_kicad::FootprintFiles;
-use ecad_model::{Board, Schematic};
+use ecad_model::Board;
+use ecad_nets::Nets;
 use gpui::Context;
 
 use super::{Set, board, finding::Findings, schematic};
@@ -21,8 +22,8 @@ pub(crate) struct Before {
 
 /// What each set found, with what it could not check. `None` for a set there was nothing for.
 pub(crate) struct Found {
-    /// The board and schematic as they were checked.
-    of: (Board, Arc<Schematic>),
+    /// The board and the nets of the schematic as they were checked.
+    of: (Board, Arc<Nets>),
     board: Option<Came>,
     schematic: Option<Came>,
 }
@@ -61,7 +62,7 @@ impl Before {
     pub(crate) fn run(&self) -> Option<Found> {
         let design = &self.design;
         let mut found = Found {
-            of: (design.board.clone(), design.schematic.clone()),
+            of: (design.board.clone(), design.nets.clone()),
             board: None,
             schematic: None,
         };
@@ -69,16 +70,17 @@ impl Before {
             found.board = Some(self.run_on_board()?);
         }
         if !design.schematic.instances.is_empty() {
-            found.schematic = Some(match &design.demands.schematic {
-                Ok(settings) => {
-                    let (libraries, mut missed) = schematic::libraries(design);
-                    missed.extend(schematic::not_built(settings));
-                    Ok((schematic::check(design, settings, libraries.as_ref()), missed))
-                }
-                Err(why) => Err(why.clone()),
-            });
+            found.schematic = Some(self.run_on_sheets());
         }
         Some(found)
+    }
+
+    /// Runs the checks of the schematic alone.
+    pub(crate) fn run_on_sheets(&self) -> Came {
+        let settings = self.design.demands.schematic.as_ref().map_err(Clone::clone)?;
+        let (libraries, mut missed) = schematic::libraries(&self.design);
+        missed.extend(schematic::not_built(settings));
+        Ok((schematic::check(&self.design, settings, libraries.as_ref()), missed))
     }
 }
 
@@ -120,8 +122,8 @@ impl Workspace {
         for (set, found) in [(Set::Board, found.board), (Set::Schematic, found.schematic)] {
             if let Some(found) = found {
                 if set == Set::Board {
-                    let (board, schematic) = found_of.clone();
-                    (self.checks.board, self.checks.compared) = (Some(board), Some(schematic));
+                    let (board, nets) = found_of.clone();
+                    (self.checks.board, self.checks.compared) = (Some(board), Some(nets));
                 }
                 self.checks_ended(set, found, cx);
             }

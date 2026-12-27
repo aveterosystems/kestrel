@@ -2,7 +2,7 @@
 
 use std::{sync::Arc, time::Duration};
 
-use ecad_edit::schematic::{Change, Command, Error, Outcome, SheetItem};
+use ecad_edit::schematic::{Change, Command, Error, History, Outcome, SheetItem};
 use gpui::Context;
 
 use crate::{
@@ -17,6 +17,9 @@ impl Workspace {
     /// Carries out a command on the schematic as one step. Says why if it cannot be done, and what stayed because it
     /// is locked. `None` when nothing came of it.
     pub(crate) fn draft(&mut self, command: &Command, cx: &mut Context<Self>) -> Option<Change> {
+        if self.refuses_to_edit(cx) {
+            return None;
+        }
         let outcome = self.drafting.history.apply(&self.as_seen(command));
         let change = self.drafted(outcome, cx)?;
         self.remember_drawn(command);
@@ -25,12 +28,18 @@ impl Workspace {
 
     /// Keeps what several commands led to as one step, each worked out from the schematic of the one before.
     pub(crate) fn draft_as_one(&mut self, outcomes: &[Outcome], name: &'static str, cx: &mut Context<Self>) {
+        if self.refuses_to_edit(cx) {
+            return;
+        }
         let change = self.drafting.history.apply_as_one(outcomes, name);
         self.schematic_edited(&change, cx);
     }
 
     /// The same for one press of an arrow key. Several, one soon after the other, are one step.
     pub(super) fn draft_by_key(&mut self, command: &Command, cx: &mut Context<Self>) {
+        if self.refuses_to_edit(cx) {
+            return;
+        }
         let now = cx.background_executor().now();
         let is_more = self.drafting.nudged.take().is_some_and(|(version, at, selection)| {
             version == self.drafting.history.version() && now - at < PAUSE && selection == self.selection
@@ -75,8 +84,16 @@ impl Workspace {
     /// Undoes or redoes until so many steps are done.
     pub(crate) fn go_to_draft(&mut self, step: usize, cx: &mut Context<Self>) {
         self.put_back(cx);
+        self.show_proposal(false, cx);
         let change = self.drafting.history.go_to(step);
         self.went_through(&change, cx);
+    }
+
+    /// Goes back to a history from before some steps, none of which is left.
+    pub(crate) fn go_back_to_draft(&mut self, history: History, cx: &mut Context<Self>) {
+        let change = Change::between(self.drafting.history.schematic(), history.schematic());
+        self.drafting.history = history;
+        self.schematic_edited(&change, cx);
     }
 
     /// After a step back or forward. What was selected stays so, and when it is gone what is back again is selected.
@@ -109,7 +126,6 @@ impl Workspace {
         if change.is_empty() {
             return;
         }
-        self.show_proposal(false, cx);
         let was = self.design.clone();
         self.design = Arc::new(was.drafted(self.drafting.history.schematic()));
         let instances = &self.design.schematic.instances;

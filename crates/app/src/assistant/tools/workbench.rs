@@ -12,7 +12,7 @@ use ecad_route::Watch;
 use serde_json::{Value, json};
 
 use super::{Answer, Known, steps::named};
-use crate::{checks::is_same, proposals::Offer};
+use crate::proposals::Offer;
 
 /// The draft, once there is one.
 #[derive(Default)]
@@ -90,15 +90,14 @@ impl Workbench {
         if Arc::ptr_eq(&open.asked, asked) {
             return Ok(open.known.clone());
         }
-        let board = &asked.design.board;
-        if !is_same(open.draft.base(), board) {
-            match open.draft.again(board.clone(), watch(asked)) {
+        if !asked.is_start_of(&open.draft) {
+            match asked.start().and_then(|from| open.draft.again(from, watch(asked))) {
                 Ok(draft) => open.draft = draft,
                 Err(_) if asked.is_stopped() => return Err("Stopped.".to_owned()),
                 Err(why) => {
                     self.0 = None;
                     return Err(format!(
-                        "The user has changed the board, and the draft doesn't fit it any more. {why} The draft is \
+                        "The user has changed the design, and the draft doesn't fit it any more. {why} The draft is \
                          gone. Start again from the design as it is now."
                     ));
                 }
@@ -116,6 +115,10 @@ impl Workbench {
             Some(open) => open,
             None => Open::new(asked)?,
         };
+        if !open.known.design.has_board && kind.needs_board {
+            self.keep(open);
+            return Err("There is no board yet. Bring the parts over with update_board first.".to_owned());
+        }
         let done = open.draft.take(kind, given, watch(asked));
         let done = match done {
             Ok(done) => done,
@@ -163,6 +166,7 @@ impl Workbench {
         Some(Offer {
             said: open.draft.steps().iter().map(|step| step.said.clone()).collect(),
             commands: open.draft.commands(),
+            sheets: open.draft.is_on_sheets().then(|| open.draft.schematic().clone()),
             now: open.asked.state(),
             after: open.known.state(),
         })
@@ -171,29 +175,29 @@ impl Workbench {
 
 impl Open {
     fn new(asked: &Arc<Known>) -> Result<Self, String> {
-        if !asked.design.has_board {
-            return Err("There is no board yet. The user has to update it from the schematic first.".to_owned());
-        }
-        let settings = asked.design.demands.board.clone()?;
         Ok(Self {
-            draft: Draft::new(asked.design.board.clone(), settings)?,
+            draft: Draft::new(asked.start()?)?,
             asked: asked.clone(),
             known: asked.clone(),
         })
     }
 
     fn read_again(&mut self) {
-        self.known = Arc::new(self.asked.with_board(self.draft.board().clone()));
+        self.known = Arc::new(self.asked.with_draft(&self.draft));
     }
 
     /// Where the draft stands, for the agent.
     fn in_words(&self) -> String {
+        let steps = counted(self.draft.steps().len(), "step");
+        if !self.known.design.has_board {
+            return format!("Draft with {steps}.");
+        }
         let size = Size::of(self.draft.board());
         format!(
-            "Draft with {}: {} connections to route, {} of tracks, {} vias.",
-            counted(self.draft.steps().len(), "step"),
+            "Draft with {steps}: {} connections to route, {} of tracks, {} vias.",
             size.open,
-            mm(size.tracks),
+            // A tenth of a millimetre is as much as anyone reads of a total.
+            mm(size.tracks / 100_000 * 100_000),
             size.vias
         )
     }

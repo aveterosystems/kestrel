@@ -13,6 +13,7 @@
 //! - `saving`: the files, asking before anything is lost, and what other programs do meanwhile
 //! - `styles`: symbols and their texts in another style than the files have them in
 //! - `undoing`: steps back and forth, next to those of the board; `selecting`: clicks, boxes and Tab
+//! - `proposing`: what the assistant proposes
 
 mod changing;
 mod circuit;
@@ -26,6 +27,7 @@ mod numbering;
 mod odd_order;
 mod placing;
 mod project;
+mod proposing;
 mod repeating;
 mod saving;
 mod selecting;

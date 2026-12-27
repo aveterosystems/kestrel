@@ -72,10 +72,10 @@ const BOARD: &str = r#"(kicad_pcb (version 20260206) (generator "pcbnew")
         (pad "1" smd rect (at -1 0) (size 1 1) (layers "F.Cu" "F.Mask") (uuid "c"))))"#;
 
 /// A project with a folder for KiCad's settings beside it, which all go away with the test.
-struct Project(PathBuf);
+pub(crate) struct Project(PathBuf);
 
 impl Project {
-    fn new() -> Self {
+    pub(crate) fn new() -> Self {
         static NEXT: AtomicUsize = AtomicUsize::new(0);
         let number = NEXT.fetch_add(1, Ordering::Relaxed);
         let project = Self(std::env::temp_dir().join(format!("ecad-parts-{}-{number}", std::process::id())));
@@ -98,11 +98,15 @@ impl Project {
         project
     }
 
-    fn write(&self, name: &str, text: &str) {
+    pub(crate) fn path(&self) -> &std::path::Path {
+        &self.0
+    }
+
+    pub(crate) fn write(&self, name: &str, text: &str) {
         fs::write(self.0.join(name), text).unwrap();
     }
 
-    fn window<'a>(&self, cx: &'a mut TestAppContext) -> (Entity<Workspace>, &'a mut VisualTestContext) {
+    pub(crate) fn window<'a>(&self, cx: &'a mut TestAppContext) -> (Entity<Workspace>, &'a mut VisualTestContext) {
         let file = self.0.join("t.kicad_pcb");
         let design = open_design(&file).unwrap();
         let (view, cx) = open(design, cx);
@@ -110,17 +114,22 @@ impl Project {
         cx.simulate_resize(size(px(1480.), px(872.)));
         view.update(cx, |this, _| {
             this.file = Some(file);
-            this.parts.places = Places {
-                folders: KicadFolders {
-                    settings: self.0.join("settings"),
-                    shared: self.0.join("shared"),
-                },
-                own: Some(OwnLibrary::in_folder(&self.0.join("own"))),
-                index: self.0.join("index.json"),
-            };
+            this.parts.places = self.places();
         });
         cx.run_until_parked();
         (view, cx)
+    }
+
+    /// No other libraries than those of the project.
+    pub(crate) fn places(&self) -> Places {
+        Places {
+            folders: KicadFolders {
+                settings: self.0.join("settings"),
+                shared: self.0.join("shared"),
+            },
+            own: Some(OwnLibrary::in_folder(&self.0.join("own"))),
+            index: self.0.join("index.json"),
+        }
     }
 }
 

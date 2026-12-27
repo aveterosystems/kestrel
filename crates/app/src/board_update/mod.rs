@@ -27,6 +27,7 @@ use ecad_check::parity::{Difference, Match};
 use gpui::Task;
 
 use crate::design::sheet_files::SheetFiles;
+pub(crate) use look::library_footprints;
 use review::Review;
 
 /// An update of the board, from looking for what differs to making the changes.

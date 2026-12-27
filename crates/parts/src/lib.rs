@@ -7,6 +7,7 @@
 //! - [`families`]: what sort of part one is by its reference, and which go first in a list
 //! - [`plain_names`]: what one part and its footprint are called in plain words
 //! - [`search`]: the parts that some words find, best first
+//! - [`libraries`]: all of them, for work away from the window
 //! - [`fit`]: the footprints that a symbol can have
 //! - [`symbol`]: reading one symbol out of a large library
 //! - [`checks`]: whether symbol, footprint and 3D model belong together
@@ -24,6 +25,7 @@ mod import;
 mod index;
 mod kinds;
 mod layers;
+mod libraries;
 mod own;
 mod plain_names;
 mod project_library;
@@ -38,6 +40,7 @@ pub use import::{INSIDE, NewFootprint, NewPart, Supplied, SuppliedFootprint, Sup
 pub use index::{FootprintEntry, FootprintLibrary, Index, SymbolEntry, SymbolLibrary, SymbolPlace, read_index};
 pub use kinds::{Kind, kind_of};
 pub use layers::{OUTLINE, TOP_COPPER, plain_layers};
+pub use libraries::Libraries;
 pub use own::{Listing, NotAdded, OwnLibrary};
 pub use plain_names::{package, what_it_is};
 pub use project_library::list_in_project;

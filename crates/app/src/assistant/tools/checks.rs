@@ -2,6 +2,7 @@
 
 use ecad_assist::{StepWords, Tool};
 use ecad_model::Severity;
+use ecad_rules::ItemId;
 use ecad_text::plain;
 use serde_json::{Value, json};
 
@@ -10,7 +11,7 @@ use super::{
     writing::{at, counted},
 };
 use crate::{
-    checks::{Finding, Findings, Place, Set},
+    checks::{Finding, Findings, Kind, Place, Set},
     settings::Unit,
 };
 
@@ -25,7 +26,7 @@ pub(super) fn tool() -> Tool {
                 it lists them, with what was measured, what is asked for, and which rule asks for it.",
         takes: json!({
             "of": { "type": "string", "enum": ["board", "schematic"] },
-            "kind": { "type": "string", "description": "Only those whose kind has these words, such as “clearance”." },
+            "kind": { "type": "string", "description": "Only those whose kind has these words, such as “clearance”, or “error” or “warning”." },
             "about": { "type": "string", "description": "Only those about this part or net." },
             "skip": { "type": "integer", "description": "Leaves out this many of the list, to see those after them." },
         }),
@@ -53,10 +54,7 @@ pub(super) fn answer(known: &Known, given: &Value) -> Result<Answer, String> {
     let about = about.map(|name| About::read(known, &name)).transpose()?;
     let open = found.all.iter().filter(|f| !f.is_accepted());
     let listed: Vec<&Finding> = open
-        .filter(|f| {
-            kind.as_ref()
-                .is_none_or(|kind| f.kind.title().to_lowercase().contains(kind))
-        })
+        .filter(|f| kind.as_ref().is_none_or(|kind| is_of(f, kind)))
         .filter(|f| about.as_ref().is_none_or(|about| about.is_in(f)))
         .collect();
     let skip = given["skip"].as_u64().unwrap_or(0) as usize;
@@ -64,6 +62,17 @@ pub(super) fn answer(known: &Known, given: &Value) -> Result<Answer, String> {
         figure: listed.len().to_string(),
         text: list(known, &listed, skip, found),
     })
+}
+
+fn is_of(finding: &Finding, kind: &str) -> bool {
+    kind.trim_end_matches('s') == severity(finding.severity) || finding.kind.title().to_lowercase().contains(kind)
+}
+
+fn severity(severity: Severity) -> &'static str {
+    match severity {
+        Severity::Error => "error",
+        _ => "warning",
+    }
 }
 
 /// Which checks are asked for.
@@ -99,7 +108,6 @@ fn summary(found: &Findings, missed: &[String]) -> String {
         counted(found.warnings, "warning"),
         found.accepted
     )];
-    let severity = |s: Severity| if s == Severity::Error { "error" } else { "warning" };
     out.extend(
         found
             .kinds
@@ -141,6 +149,9 @@ fn line(known: &Known, finding: &Finding) -> String {
     if !between.is_empty() {
         out += &format!(". Between {between}");
     }
+    if let Some(part) = is_within(known, finding) {
+        out += &format!(". Both are in the footprint of {part} itself, so moving or routing doesn't change it");
+    }
     let [is, wanted] = finding.figures(Unit::Mm);
     if !is.is_empty() || !wanted.is_empty() {
         out += &format!(". Found {is}, asked for {wanted}");
@@ -155,6 +166,19 @@ fn line(known: &Known, finding: &Finding) -> String {
         }
         Place::Sheet { sheet, .. } => format!(". On sheet {}", known.design.sheet_name(sheet)),
     }
+}
+
+/// The part whose own pads are too close to each other, which comes from its footprint in the library.
+fn is_within(known: &Known, finding: &Finding) -> Option<String> {
+    use ecad_check::drc::Kind as Drc;
+    let is_distance = [Drc::Clearance, Drc::HoleClearance, Drc::HoleToHole]
+        .map(Kind::Board)
+        .contains(&finding.kind);
+    let [ItemId::Pad(first, _), ItemId::Pad(second, _)] = finding.items[..] else {
+        return None;
+    };
+    let footprint = known.design.board.footprints.get(first as usize)?;
+    (is_distance && first == second).then(|| footprint.reference().to_owned())
 }
 
 /// A part or a net that findings are about.

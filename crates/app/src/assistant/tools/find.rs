@@ -1,6 +1,7 @@
 //! `find`: parts and nets by any of their words.
 
 use ecad_assist::{StepWords, Tool};
+use ecad_nets::property;
 use serde_json::{Value, json};
 
 use super::{
@@ -8,7 +9,7 @@ use super::{
     steps::named,
     writing::{counted, listed},
 };
-use crate::design::names::{footprint_name, is_found};
+use crate::design::names::{by_name, footprint_name, is_found};
 
 /// How many of each kind are listed.
 const MOST: usize = 60;
@@ -33,6 +34,33 @@ pub(super) fn tool() -> Tool {
             what: |given| named(given, "words", "parts and nets"),
         },
     }
+}
+
+/// The parts that are in the schematic and not on the board yet.
+fn only_drawn(known: &Known, words: &[&str]) -> Vec<String> {
+    let facts = &known.design.facts;
+    let new = facts
+        .symbols
+        .keys()
+        .filter(|name| !facts.part_of.contains_key(&***name));
+    let mut found: Vec<String> = new
+        .filter_map(|name| {
+            let symbol = known.symbol(name)?;
+            let text = |field| property(&symbol.properties, field).unwrap_or("");
+            let fields = symbol.properties.iter().map(|field| &*field.text.text);
+            let all = fields.chain([&**name]).collect::<Vec<_>>().join(" ").to_lowercase();
+            let is_it = words.iter().all(|word| all.contains(word));
+            is_it.then(|| {
+                format!(
+                    "- {name}: {}, {}, not on the board yet",
+                    text("Value"),
+                    footprint_name(text("Footprint"))
+                )
+            })
+        })
+        .collect();
+    found.sort_by(|a, b| by_name(a, b));
+    found
 }
 
 pub(super) fn answer(known: &Known, given: &Value) -> Result<Answer, String> {
@@ -66,6 +94,8 @@ pub(super) fn answer(known: &Known, given: &Value) -> Result<Answer, String> {
             })
         })
         .collect();
+    let mut parts = parts;
+    parts.extend(only_drawn(known, &words));
     let nets: Vec<String> = design
         .facts
         .net_list

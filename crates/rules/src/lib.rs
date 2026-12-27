@@ -28,7 +28,7 @@ pub use change::Change;
 pub use constraint::Constraint;
 pub use custom::Problem;
 pub use engine::{Answer, ClassPart, Reason, Rules};
-pub use facts::{BoardEdge, Courtyards, EdgeFault, Pair, pairs};
+pub use facts::{BoardEdge, Courtyards, EdgeFault, Pair, limits_in_force, pairs, usual_class};
 pub use item::{Item, ItemId};
 pub use net::{InForce, NetChange, NetRange, NetRules, Origin, rename_nets};
 pub use vias::{AspectRatio, IPC_4761, InPad, Ipc4761, cover_of, is_filled_and_capped};

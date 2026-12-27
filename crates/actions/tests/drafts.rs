@@ -4,7 +4,7 @@ mod common;
 
 use std::sync::{Arc, atomic::AtomicBool};
 
-use common::{draft, sketch, take};
+use common::{draft, of, sketch, take};
 use ecad_actions::{Draft, Size, find};
 use ecad_edit::{History, Outcome};
 use ecad_model::*;
@@ -75,7 +75,7 @@ fn an_area_is_filled_after_each_action() {
 fn parts_go_to_their_places_and_locked_ones_stay() {
     let mut board = common::board();
     Arc::make_mut(&mut Arc::make_mut(&mut board.footprints)[1]).locked = true;
-    let mut draft = Draft::new(board, DesignSettings::default()).unwrap();
+    let mut draft = Draft::new(of(board)).unwrap();
     let parts = json!([
         { "part": "U1", "x_mm": -7, "y_mm": 1.5, "angle": 90, "side": "back" },
         { "part": "U2", "x_mm": 0, "y_mm": 0 },
@@ -98,6 +98,51 @@ fn parts_go_to_their_places_and_locked_ones_stay() {
 }
 
 #[test]
+fn a_connector_is_put_at_an_edge_looking_out() {
+    let mut board = common::board();
+    let layers = Arc::make_mut(&mut board.layers);
+    let fab = LayerId(layers.len() as u8);
+    for (name, side) in [("F.Fab", Side::Top), ("B.Fab", Side::Bottom)] {
+        layers.push(Layer {
+            name: name.into(),
+            title: None,
+            kind: LayerKind::Fab,
+            side,
+        });
+    }
+    // Its body reaches 3 mm up from pads in a row, and 1 mm down.
+    let part = Arc::make_mut(&mut Arc::make_mut(&mut board.footprints)[0]);
+    part.pads = [-2., 0., 2.].map(|x| sketch::pad(1, (x, 0.))).into();
+    let corners = [(-3., -3.), (3., -3.), (3., 1.), (-3., 1.), (-3., -3.)];
+    let line = |ends: &[sketch::At]| sketch::line(fab.0, 0, ends[0], ends[1]);
+    part.shapes = corners.windows(2).map(line).collect();
+    for (side, edge, along, place) in [
+        ("front", "top", "x_mm", (4., -7.)),
+        ("front", "right", "y_mm", (7., 4.)),
+        ("back", "bottom", "x_mm", (4., 7.)),
+        ("back", "left", "y_mm", (-7., 4.)),
+        ("back", "right", "y_mm", (7., 4.)),
+    ] {
+        let mut draft = Draft::new(of(board.clone())).unwrap();
+        let mut to = json!({ "part": "U1", "side": side, "edge": edge });
+        to[along] = json!(4);
+        take(&mut draft, "move_parts", json!({ "parts": [to] })).unwrap();
+        let part = &draft.board().footprints[0];
+        assert_eq!(part.place.at, sketch::at(place), "{edge}, {side}");
+        // The pads stand along the edge.
+        let across = |pad: &Pad| match part.place.apply(pad.at) {
+            at if along == "x_mm" => at.y,
+            at => at.x,
+        };
+        let in_line = part
+            .pads
+            .iter()
+            .all(|pad| (across(pad) - across(&part.pads[0])).abs() < 10);
+        assert!(in_line, "{edge}, {side}");
+    }
+}
+
+#[test]
 fn a_draft_is_taken_over_as_one_step() {
     let mut draft = draft();
     take(&mut draft, "route_nets", json!({})).unwrap();
@@ -106,7 +151,7 @@ fn a_draft_is_taken_over_as_one_step() {
     take(&mut draft, "move_parts", json!({ "parts": parts })).unwrap();
     take(&mut draft, "route_nets", json!({})).unwrap();
 
-    let mut history = History::new(draft.base().clone());
+    let mut history = History::new(draft.from().board.clone());
     let mut outcomes: Vec<Outcome> = Vec::new();
     for command in draft.commands() {
         let board = outcomes.last().map_or(history.board(), |last| &last.board);
@@ -116,7 +161,7 @@ fn a_draft_is_taken_over_as_one_step() {
     let same = |a: &Board, b: &Board| (&a.tracks, &a.vias, &a.footprints) == (&b.tracks, &b.vias, &b.footprints);
     assert!(same(history.board(), draft.board()));
     history.undo().unwrap();
-    assert!(same(history.board(), draft.base()) && history.undo().is_none());
+    assert!(same(history.board(), &draft.from().board) && history.undo().is_none());
     history.redo().unwrap();
     assert!(same(history.board(), draft.board()));
 }
@@ -127,12 +172,12 @@ fn the_same_is_done_on_a_board_that_changed_since() {
     take(&mut draft, "route_nets", json!({ "nets": ["1"] })).unwrap();
     let mut board = common::board();
     Arc::make_mut(&mut Arc::make_mut(&mut board.footprints)[1]).place.at = sketch::at((4., 2.));
-    let again = draft.again(board.clone(), Watch::default()).unwrap();
+    let again = draft.again(of(board.clone()), Watch::default()).unwrap();
     assert_eq!((again.steps().len(), Size::of(again.board()).open), (1, 2));
-    assert_eq!(again.base().footprints[1].place.at, sketch::at((4., 2.)));
+    assert_eq!(again.from().board.footprints[1].place.at, sketch::at((4., 2.)));
 
     Arc::make_mut(&mut board.nets)[1].name = "other".into();
-    let why = draft.again(board, Watch::default()).err().unwrap();
+    let why = draft.again(of(board), Watch::default()).err().unwrap();
     assert_eq!(why, "route_nets: There is no net 1. Use find to look for it.");
 }
 
@@ -189,4 +234,72 @@ fn names_are_placed_on_the_silkscreen_and_what_could_not_be_is_said() {
         none,
         "No names to place. They're hidden, locked or not on the silkscreen."
     );
+}
+
+#[test]
+fn nets_are_routed_as_their_class_says() {
+    let mut draft = draft();
+    let power = json!({ "class": "Power", "nets": ["2"], "track_mm": 0.6 });
+    let done = take(&mut draft, "set_net_class", power).unwrap();
+    assert_eq!(done.said, "Class Power: track width 0.6 mm, 1 net.");
+    take(&mut draft, "route_nets", json!({})).unwrap();
+    for track in draft.board().tracks.iter() {
+        let width = if track.net == NetId(2) { mm(0.6) } else { mm(0.2) };
+        assert_eq!(track.width, width, "{track:?}");
+    }
+    // The class is there now, and keeps what isn't given again.
+    let done = take(
+        &mut draft,
+        "set_net_class",
+        json!({ "class": "Power", "clearance_mm": 0.3 }),
+    )
+    .unwrap();
+    assert_eq!(done.said, "Class Power: clearance 0.3 mm.");
+    let class = draft.board().net_settings.class("Power").unwrap();
+    assert_eq!(
+        (class.values.track_width, class.values.clearance),
+        (Some(mm(0.6)), Some(mm(0.3)))
+    );
+    // The same steps fit the board they began from.
+    let mut history = History::new(draft.from().board.clone());
+    for command in draft.commands() {
+        history.apply(&command).unwrap();
+    }
+    assert_eq!(history.board().net_settings, draft.board().net_settings);
+    let refused = take(
+        &mut draft,
+        "set_net_class",
+        json!({ "class": "Power", "via_mm": 0.3, "hole_mm": 0.4 }),
+    );
+    assert_eq!(refused.unwrap_err(), "The via drill must be smaller than the via.");
+    assert!(take(&mut draft, "set_net_class", json!({ "class": "Power" })).is_err());
+}
+
+#[test]
+fn an_outline_takes_the_place_of_the_one_before() {
+    let mut draft = draft();
+    let to = json!({ "width_mm": 30, "height_mm": 25, "radius_mm": 2 });
+    let done = take(&mut draft, "set_outline", to).unwrap();
+    assert_eq!(
+        done.said,
+        "Drew an outline of 30 mm by 25 mm, from (-10 mm, -10 mm) to (20 mm, 15 mm)."
+    );
+    let [outline] = &draft.board().shapes[..] else {
+        panic!("{:?}", draft.board().shapes)
+    };
+    let (a, b) = (sketch::at((-10., -10.)), sketch::at((20., 15.)));
+    assert_eq!(outline.kind, ShapeKind::Rect { a, b, radius: mm(2.) });
+    let refused = take(
+        &mut draft,
+        "set_outline",
+        json!({ "width_mm": 30, "height_mm": 5, "radius_mm": 3 }),
+    );
+    assert_eq!(refused.unwrap_err(), "radius_mm is more than half the shorter side.");
+
+    let mut bare = common::board();
+    bare.shapes = Vec::new().into();
+    let mut draft = Draft::new(of(bare)).unwrap();
+    let to_edge = json!({ "parts": [{ "part": "U1", "edge": "left" }] });
+    let refused = take(&mut draft, "move_parts", to_edge).unwrap_err();
+    assert_eq!(refused, "The board has no outline. Draw one with set_outline.");
 }

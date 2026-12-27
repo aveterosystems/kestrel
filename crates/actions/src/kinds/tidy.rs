@@ -13,6 +13,7 @@ pub(crate) const KIND: Kind = Kind {
     needs: &[],
     verbs: ("Tidying", "Tidied", "Couldn't tidy"),
     object: "tracks",
+    needs_board: true,
     read,
 };
 

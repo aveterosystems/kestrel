@@ -1,7 +1,7 @@
 //! The boxes for the names and values of net classes, and what is typed there.
 
 use ecad_edit::{Command, NetEdit};
-use ecad_model::ClassSettings;
+use ecad_model::{ClassSettings, NetClass};
 use gpui::{Context, Div, Styled, TextAlign, Window, prelude::*, px};
 
 use super::ClassBox;
@@ -104,7 +104,11 @@ impl Workspace {
         let Some(name) = (1..).map(|n| format!("Class {n}")).find(|name| !taken(name)) else {
             return;
         };
-        self.change_classes(NetEdit::AddClass(name.as_str().into()), cx);
+        let class = NetClass {
+            name: name.as_str().into(),
+            ..NetClass::default()
+        };
+        self.change_classes(NetEdit::AddClass(Box::new(ClassSettings::new(class, 0))), cx);
         let Some(class) = self.design.board.net_settings.class(&name).cloned() else {
             return;
         };

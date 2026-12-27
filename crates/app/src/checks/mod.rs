@@ -28,16 +28,17 @@ mod table;
 #[cfg(test)]
 mod tests;
 
-pub(crate) use before::{Before, Found};
+pub(crate) use before::{Before, Came, Found};
 pub(crate) use board::{count_on_board, is_same};
 pub(crate) use ecad_actions::strokes_of;
-pub(crate) use finding::{Finding, Findings, Place};
+pub(crate) use finding::{Finding, Findings, Kind, Place};
 
 use std::sync::{Arc, Mutex};
 
 use ecad_check::drc::{Checked, Progress};
 use ecad_kicad::FootprintFiles;
-use ecad_model::{Board, Schematic};
+use ecad_model::Board;
+use ecad_nets::Nets;
 use gpui::Task;
 
 use crate::{
@@ -89,8 +90,8 @@ pub(crate) struct Checks {
     footprint_files: Arc<Mutex<FootprintFiles>>,
     /// The board the findings are of. After an edit their numbers may stand for other things.
     board: Option<Board>,
-    /// The schematic that board was compared with.
-    compared: Option<Arc<Schematic>>,
+    /// The nets of the schematic that board was compared with. They follow a change of the sheets.
+    compared: Option<Arc<Nets>>,
     chosen: Option<Chosen>,
     marked: Marked,
     /// All that was not checked is listed over a table, and not only the first.

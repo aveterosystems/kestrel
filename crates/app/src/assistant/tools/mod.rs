@@ -5,8 +5,10 @@
 //! - `given`: reading what a tool was given; `writing`: names, figures and lists in an answer
 //! - `overview`, `find`: what there is
 //! - `parts`, `nets`, `distances`, `board_setup`: what is known of it
+//! - `layout_needs`: what the circuit needs of its layout, and whether the board gives it
 //! - `checks`: asking for the checks
 //! - `simulate`: asking the solver; `loads`: what with, `results`: its answers in words
+//! - `find_parts`, `symbols`: the parts there are in the libraries, to build with
 //! - `workbench`: the draft, with every action of `ecad_actions` as a tool
 //! - `steps`: one use of a tool, as the panel shows it
 
@@ -14,8 +16,10 @@ mod board_setup;
 mod checks;
 mod distances;
 mod find;
+mod find_parts;
 mod given;
 mod known;
+mod layout_needs;
 mod loads;
 mod nets;
 mod overview;
@@ -23,6 +27,7 @@ mod parts;
 mod results;
 mod simulate;
 mod steps;
+mod symbols;
 #[cfg(test)]
 mod tests;
 mod workbench;
@@ -57,15 +62,18 @@ impl Answer {
 type Asking = fn(&Known, &Value) -> Result<Answer, String>;
 
 /// Every tool that only reads, with who answers it.
-const ALL: [(fn() -> Tool, Asking); 8] = [
+const ALL: [(fn() -> Tool, Asking); 11] = [
     (overview::tool, overview::answer),
     (find::tool, find::answer),
     (parts::tool, parts::answer),
     (nets::tool, nets::answer),
     (distances::tool, distances::answer),
+    (layout_needs::tool, layout_needs::answer),
     (board_setup::tool, board_setup::answer),
     (checks::tool, checks::answer),
     (simulate::tool, simulate::answer),
+    (find_parts::tool, find_parts::answer),
+    (symbols::tool, symbols::answer),
 ];
 
 /// One tool by its name.

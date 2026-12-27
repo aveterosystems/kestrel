@@ -47,6 +47,7 @@ use checker::Checker;
 pub use checker::place;
 pub use kind::Kind;
 pub(crate) use libraries::fits_filters;
+pub use names::kind_name;
 pub(crate) use symbol_copies::FILTERS;
 
 /// Something on one use of a sheet: a place in [`Schematic::instances`], and what is there.

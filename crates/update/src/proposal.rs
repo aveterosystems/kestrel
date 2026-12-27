@@ -1,11 +1,23 @@
 //! What an update would change, as a list to accept from.
 
+use std::sync::Arc;
+
 use ecad_check::parity::{Change, Difference};
 use ecad_model::{Board, LibraryFootprints};
 
 use crate::back::Back;
 use crate::nets::{is_loose, net_of};
 use crate::{obstacle::obstacle, sentences};
+
+/// The footprints that differences bring to the board, by library and name, for looking them up.
+pub fn new_footprints(differences: &[Difference]) -> Vec<Arc<str>> {
+    let names = differences.iter().filter_map(|difference| match &difference.change {
+        Change::Add => Some(difference.part.as_ref()?.footprint.as_str()),
+        Change::Replace(name) => Some(name),
+        _ => None,
+    });
+    names.map(Arc::from).collect()
+}
 
 /// What a change is about. Lists show them in this order.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, PartialOrd, Ord)]

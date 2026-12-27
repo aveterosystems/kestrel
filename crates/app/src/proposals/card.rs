@@ -1,6 +1,7 @@
-//! The proposal in the Assistant panel: what changes, what that comes to, and the two buttons. Over the board there is a
-//! switch between the board as it is and as it would be.
+//! The proposal in the Assistant panel: what changes, what that comes to, and the two buttons. Over each
+//! drawing that they change there is a switch between how it is and how it would be.
 
+use ecad_actions::Size;
 use gpui::{AnyElement, Context, Div, FontWeight, IntoElement, ParentElement, Stateful, Styled, div, prelude::*, px};
 
 use super::work::Figures;
@@ -25,15 +26,14 @@ impl Workspace {
         let grey = |words: String| div().text_size(px(12.)).text_color(theme.ink3).child(words);
         let fits = self.proposal_fits();
         let below: Vec<AnyElement> = match &open.figures {
-            _ if !fits => vec![
-                grey("The board has changed since. Do these again on the board as it is now.".into())
-                    .into_any_element(),
-            ],
+            _ if !fits => {
+                vec![grey("The design has changed since. Do these again on it as it is now.".into()).into_any_element()]
+            }
             None => vec![grey("Checking…".into()).into_any_element()],
             Some(Err(why)) => vec![grey(format!("Not checked. {why}")).into_any_element()],
             Some(Ok(figures)) => {
                 let mut rows = table(figures, theme);
-                let missed = &figures[1].count.missed;
+                let missed = figures[1].missed();
                 if !missed.is_empty() {
                     rows.push(
                         grey(format!("Not checked: {}", missed.join(" ")))
@@ -92,7 +92,7 @@ impl Workspace {
             .children(said.iter().enumerate().map(line))
     }
 
-    /// The switch over the board, while there is a proposal to look at.
+    /// The switch over a drawing, while there is a proposal to look at.
     pub(crate) fn proposal_switch(&self, cx: &mut Context<Self>) -> Option<Stateful<Div>> {
         let theme = &self.theme;
         let list = vec![choice("Now"), choice("Proposed")];
@@ -100,7 +100,7 @@ impl Workspace {
         let pick = |this: &mut Self, at: usize, _: &mut _, cx: &mut Context<Self>| this.show_proposal(at == 1, cx);
         self.has_proposal().then(|| {
             seg("proposal", Seg::Plain, list, on, theme, cx, pick)
-                .aria_label("Board with or without the proposal")
+                .aria_label("Drawing with or without the proposal")
                 .rounded(px(9.))
                 .bg(theme.float.opacity(0.88))
                 .shadow(theme.edge())
@@ -109,20 +109,34 @@ impl Workspace {
     }
 }
 
+/// The figures side by side. Only with both halves does a row have to say which it is about.
 fn table([now, after]: &[Figures; 2], theme: &Theme) -> Vec<AnyElement> {
-    let row = |name: &'static str, figure: fn(&Figures) -> usize, is_fault: bool| Compared {
+    let row = |name: &'static str, before: usize, after: usize, is_fault: bool| Compared {
         name: name.into(),
-        before: Some(figure(now) as f64),
-        after: Some(figure(after) as f64),
+        before: Some(before as f64),
+        after: Some(after as f64),
         digits: 0,
         is_fault,
     };
-    let rows = vec![
-        row("To route", |of| of.size.open, true),
-        row("Errors", |of| of.count.errors, true),
-        row("Warnings", |of| of.count.warnings, true),
-        row("Tracks, mm", |of| (of.size.tracks / 1_000_000) as usize, false),
-        row("Vias", |of| of.size.vias, false),
-    ];
+    let has_both = now.sheets.is_some() && now.board.is_some();
+    let named = |alone: &'static str, beside: &'static str| if has_both { beside } else { alone };
+    let mut rows = vec![];
+    if let (Some((parts, was)), Some((parts_after, is))) = (&now.sheets, &after.sheets) {
+        rows.extend([
+            row("Parts", *parts, *parts_after, false),
+            row(named("Errors", "Schematic errors"), was.errors, is.errors, true),
+            row(named("Warnings", "Schematic warnings"), was.warnings, is.warnings, true),
+        ]);
+    }
+    if let (Some((size, was)), Some((size_after, is))) = (&now.board, &after.board) {
+        let long = |size: &Size| (size.tracks / 1_000_000) as usize;
+        rows.extend([
+            row("To route", size.open, size_after.open, true),
+            row(named("Errors", "Board errors"), was.errors, is.errors, true),
+            row(named("Warnings", "Board warnings"), was.warnings, is.warnings, true),
+            row("Tracks, mm", long(size), long(size_after), false),
+            row("Vias", size.vias, size_after.vias, false),
+        ]);
+    }
     compared(["Now", "After"], rows, theme)
 }

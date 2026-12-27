@@ -1,15 +1,18 @@
 //! Reading what an action was given by name. What can't be used gets an answer that says what can.
 
-use std::ops::RangeInclusive;
+use std::{ops::RangeInclusive, sync::Arc};
 
-use ecad_model::{Board, DesignSettings, LayerId, NetId, Nm, mm};
+use ecad_model::{Board, DesignSettings, LayerId, NetId, Nm, Schematic, mm};
+use ecad_parts::Libraries;
 use serde_json::Value;
 
 use crate::{Kind, names, words::listed};
 
-/// What the assistant gave, and the board it means.
+/// What the assistant gave, and the design it means.
 pub(crate) struct Given<'a> {
     pub board: &'a Board,
+    pub schematic: &'a Schematic,
+    pub libraries: &'a Arc<Libraries>,
     pub settings: &'a DesignSettings,
     pub given: &'a Value,
 }

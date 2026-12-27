@@ -9,6 +9,7 @@ use gpui::{Context, Div, InteractiveElement, ParentElement, Styled, Window, div}
 
 use crate::{
     editing::typed::new_box,
+    proposals::TRYING,
     widgets::refusal,
     workspace::{Selection, Workspace},
 };
@@ -212,6 +213,9 @@ impl Workspace {
     }
 
     fn make_it_say(&mut self, word: &Word, words: &str, about: &Selection) -> Result<Change, String> {
+        if self.is_trying() {
+            return Err(TRYING.into());
+        }
         let items = self.things_of(about);
         let command = match (word, &items[..]) {
             (Word::File, [child]) => self.renaming(*child, words)?,

@@ -1,0 +1,125 @@
+//! Gives the assistant a brief and an empty project, accepts what it proposes, and leaves the project to be looked at
+//! and checked with KiCad. It runs on the Claude account of whoever starts it.
+//!
+//! Lines of `---` divide the brief. What stands after one is said if there is no proposal yet, as an answer to what the
+//! assistant may ask.
+//!
+//! With `TRY_REPLAY=<what an earlier run printed>` the tools are asked the same again, and nobody else is asked.
+//!
+//! `TRY_BRIEF=<text file> TRY_FOLDER=<a new folder> cargo test --release -p ecad-app
+//! a_board_from_a_brief -- --ignored --nocapture`
+
+use std::{
+    path::Path,
+    sync::{Arc, Mutex},
+    time::Instant,
+};
+
+use ecad_assist::{Tool, Tools};
+use gpui::TestAppContext;
+use serde_json::Value;
+
+use super::Talk;
+use crate::{
+    assistant::tools::{Reader, Workbench},
+    design::open::open_design,
+    editing::Then,
+    parts::places::Places,
+    proposals::Offer,
+    workspace::tests::open,
+};
+
+/// Prints all that the tools are asked and say, with the time.
+struct Followed {
+    reader: Reader,
+    began: Instant,
+}
+
+impl Tools for Followed {
+    fn list(&self) -> Vec<Tool> {
+        self.reader.list()
+    }
+
+    fn call(&self, name: &str, given: &Value) -> Result<String, String> {
+        let began = self.began.elapsed().as_secs_f64();
+        let answer = self.reader.call(name, given);
+        let took = self.began.elapsed().as_secs_f64() - began;
+        let (mark, text) = match &answer {
+            Ok(text) => ("", text),
+            Err(why) => (" FAILED", why),
+        };
+        println!("\n[{began:.0} s, took {took:.1} s] {name}{mark} {given}\n{text}");
+        answer
+    }
+}
+
+#[gpui::test]
+#[ignore = "asks Claude, on the account of whoever runs it, and needs KiCad"]
+fn a_board_from_a_brief(cx: &mut TestAppContext) {
+    let given = |name: &str| std::env::var(name).unwrap_or_else(|_| panic!("{name} is not set"));
+    let project = ecad_kicad::new_project(Path::new(&given("TRY_FOLDER"))).unwrap();
+    let (view, cx) = open(open_design(&project).unwrap(), cx);
+    let known = view.update(cx, |this, _| {
+        this.file = Some(project.clone());
+        this.parts.places = Places::usual();
+        this.known()
+    });
+    let bench = Arc::default();
+    let began = Instant::now();
+    let followed = Followed {
+        reader: Reader {
+            known: Arc::new(Mutex::new(Some(Arc::new(known)))),
+            bench: Arc::clone(&bench),
+            tell: Box::new(|_, _| ()),
+        },
+        began,
+    };
+    let offer = match std::env::var("TRY_REPLAY") {
+        Ok(earlier) => replay(&std::fs::read_to_string(earlier).unwrap(), &followed, &bench),
+        Err(_) => build(&given("TRY_BRIEF"), followed, &bench),
+    };
+    let Some(offer) = offer else {
+        return println!("--- no proposal");
+    };
+    view.update(cx, |this, cx| this.propose(offer, cx));
+    cx.run_until_parked();
+    let why = view.read_with(cx, |this, _| this.toast.as_ref().map(|toast| toast.text.clone()));
+    assert!(
+        view.read_with(cx, |this, _| this.is_trying()),
+        "It can't be shown: {why:?}"
+    );
+    view.update_in(cx, |this, window, cx| {
+        this.accept_proposal(cx);
+        this.save(Then::Nothing, window, cx);
+    });
+    cx.run_until_parked();
+    assert!(view.read_with(cx, |this, _| !this.has_changes()), "It wasn't saved.");
+    println!("--- saved {}", project.display());
+}
+
+/// Has the assistant work through a brief until it proposes something.
+fn build(brief: &str, followed: Followed, bench: &Mutex<Workbench>) -> Option<Offer> {
+    let brief = std::fs::read_to_string(brief).unwrap();
+    let began = followed.began;
+    let talk = Talk::new(Arc::new(followed));
+    brief.split("\n---\n").find_map(|words| {
+        println!("\n>>> {words}");
+        let said = talk.say(words);
+        println!("\n=== after {:.0} s\n{said}", began.elapsed().as_secs_f64());
+        bench.lock().unwrap().offer()
+    })
+}
+
+/// Asks the tools what they were asked in an earlier run.
+fn replay(earlier: &str, followed: &Followed, bench: &Mutex<Workbench>) -> Option<Offer> {
+    for line in earlier.lines().filter(|line| line.starts_with('[')) {
+        let asked = line.split_once("] ").and_then(|(_, asked)| {
+            let (name, given) = asked.split_once(' ')?;
+            Some((name, serde_json::from_str(given.trim_start_matches("FAILED ")).ok()?))
+        });
+        if let Some((name, given)) = asked {
+            let _ = followed.call(name, &given);
+        }
+    }
+    bench.lock().unwrap().offer()
+}
