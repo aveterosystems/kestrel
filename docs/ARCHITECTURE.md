@@ -152,6 +152,17 @@ Two limits come with KiCad's rules. A limit for via holes also counts for the ho
 - **A recovery copy** of the edited files is written a little after the last edit, in the background, to a folder in the system's folder for application data. It is written under another name first and renamed when it is whole. A lock beside it says that a program still has the board open, so that two windows leave each other's copies alone. It goes away once the board is saved, given up or back as it was. When a design is opened and there is a copy newer than its file, the app asks; the restored board is an edited one, and saving it checks the file as always.
 - **Saving under another name** copies the project's whole folder beside it and renames the copy when it is whole (`ProjectFiles` in `crates/kicad`). It never writes over anything, and neither does making a new project.
 
+### How the assistant's conversation works
+
+`crates/assist` starts Claude Code and turns each line it writes into an `Event`. `assistant/hearing.rs` puts those into `Talk`, one list of typed items (message, answer, thought, step, notice, failure), each with a state. The panel draws only what `rows` makes of that list, and `rows` is a pure function, so all of it is tested without a window.
+
+- **The state of a message is that of the work on it**, which are the items after it up to the next message.
+- **A message sent while it works** goes out at once with `priority: "next"`. Claude Code reads it after the step it is at, and says so (`Event::Taken`). If no step follows, it answers it as the next question. The panel says which of the two happened.
+- **Stop** sends an interrupt that also drops what waits, as Claude Code would otherwise go straight on to it. After 10 s without an answer the program is ended.
+- **A new tool** needs its words for running, done and failed (`StepWords`), or it doesn't compile.
+- **Nothing in the panel is redrawn all the time.** While there is work, `keep_time` looks ten times a second whether text is due, and redraws when it is, or once a second for the clock.
+- **Scrolling**: the last message and its work are at least as high as the panel. So the end of the conversation has the new message at the top, and following the end is all there is to do.
+
 ## Where do I find…
 
 All paths are below `crates/app/src`.
@@ -203,8 +214,10 @@ All paths are below `crates/app/src`.
 | **The assistant** | |
 | Signing in; switching it off, and keeping a project private | `assistant/account.rs`, `assistant/privacy.rs` |
 | Sending a question, and what comes back | `assistant/asking.rs`, `assistant/hearing.rs`, with the program in `crates/assist` |
+| What the assistant is told about how to answer | `assistant/instructions.rs` |
 | What it can look up | `assistant/tools/` |
-| The conversation as it is drawn; names in an answer that can be clicked | `assistant/conversation.rs`, `assistant/words.rs` |
+| The conversation as a list of items; which rows are drawn of it | `assistant/conversation/turns.rs`, `assistant/conversation/rows.rs` |
+| Those rows, the names in an answer that can be clicked, and scrolling | `assistant/conversation/view.rs`, `answer.rs`, `following.rs` |
 | **Drawing a schematic** | |
 | Making a change, undoing it, and what follows it | `drafting/steps.rs`, `drafting/catch_up.rs` |
 | Dragging, pasting, and placing one thing after the other | `drafting/carry.rs`, `drafting/fresh.rs` |
