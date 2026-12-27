@@ -45,6 +45,13 @@ pub enum Family {
     MetalCan,
     SmallTransistor,
     AxialDiode,
+    BarePins,
+    SocketStrip,
+    EdgeSocket,
+    BoardToBoard,
+    SpringContacts,
+    FlexConnector,
+    SolderWire,
 }
 
 impl Family {
@@ -93,6 +100,13 @@ impl Family {
             Self::MetalCan => "Metal can",
             Self::SmallTransistor => "TO-92",
             Self::AxialDiode => "Axial diode",
+            Self::BarePins => "Angled pin header",
+            Self::SocketStrip => "Socket strip",
+            Self::EdgeSocket => "Card edge socket",
+            Self::BoardToBoard => "Board-to-board connector",
+            Self::SpringContacts => "Spring contacts",
+            Self::FlexConnector => "FFC/FPC connector",
+            Self::SolderWire => "Soldered wire",
         }
     }
 
@@ -106,6 +120,20 @@ impl Family {
                 | Self::BoxHeader
                 | Self::TabPackage
                 | Self::SmallTransistor
+                | Self::BarePins
+                | Self::SocketStrip
+                | Self::EdgeSocket
+                | Self::BoardToBoard
+                | Self::SpringContacts
+                | Self::FlexConnector
+        )
+    }
+
+    /// Whether its contacts stand closer along the part than from row to row.
+    pub(super) fn in_long_rows(self) -> bool {
+        matches!(
+            self,
+            Self::SocketStrip | Self::EdgeSocket | Self::BoardToBoard | Self::SpringContacts | Self::FlexConnector
         )
     }
 }

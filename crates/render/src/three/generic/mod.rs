@@ -8,6 +8,7 @@
 //! - `turn`: which way a package lies on its footprint
 //! - `outlined`: the same for parts whose names give no sizes, from the body drawn in the footprint
 //! - `heights`, `series`, `series_connectors`: how high those parts stand, by their names and their makers' datasheets
+//! - `usual`: how high they usually are, where neither says it
 //! - `solid`: boxes, cylinders and balls as coloured triangles
 //! - `small`: chip parts, inductors, diodes and crystals
 //! - `leaded`: SOT, SOIC, SSOP and QFP with gull-wing leads, QFN and DFN, and BGA
@@ -21,6 +22,9 @@
 //! - `fuses`: fuses, gas discharge tubes, and what holds fuses
 //! - `terminal_block`: terminal blocks for wires
 //! - `shroud`: headers for plugs on wires
+//! - `strips`: socket strips, card edge sockets and board-to-board connectors
+//! - `flex`: connectors for flat and flexible cables
+//! - `wires`: wires soldered to the board
 //! - `tails`: how the contacts of connectors reach the board
 //! - `kinds`: which kinds begin with which maker's or series' name, and their colours
 //! - `fit`: whether the leads land on the pads and the model stays inside the courtyard
@@ -31,6 +35,7 @@ mod cases;
 mod connectors;
 mod family;
 mod fit;
+mod flex;
 mod fuses;
 mod heights;
 mod kinds;
@@ -45,6 +50,7 @@ mod shroud;
 mod small;
 mod solid;
 mod standard;
+mod strips;
 mod tabbed;
 mod tails;
 mod terminal_block;
@@ -60,7 +66,9 @@ mod tests_outlined;
 mod tests_packages;
 mod through_hole;
 mod turn;
+mod usual;
 mod windings;
+mod wires;
 
 use std::sync::Arc;
 
@@ -131,6 +139,8 @@ pub struct Generic {
     pub fit: Fit,
     /// The pads it stands on, as the package sees them.
     terminals: Vec<Terminal>,
+    /// The holes that belong to no pad with a number, as the package sees them.
+    holes: Vec<[f64; 2]>,
     /// How the package lies on the footprint.
     turn: Turn,
     /// The middle of the package, in millimetres from the footprint's origin as a model sees it.
@@ -227,6 +237,13 @@ impl Generic {
             Family::MetalCan => cans::can(self, &mut solid),
             Family::SmallTransistor => cans::small(self, &mut solid),
             Family::AxialDiode => axial::axial(self, &mut solid),
+            Family::BarePins => shroud::header(self, &mut solid),
+            Family::SocketStrip => strips::socket_strip(self, &mut solid),
+            Family::EdgeSocket => strips::edge_socket(self, &mut solid),
+            Family::BoardToBoard => strips::board_to_board(self, &mut solid),
+            Family::SpringContacts => strips::spring_contacts(self, &mut solid),
+            Family::FlexConnector => flex::flex(self, &mut solid),
+            Family::SolderWire => wires::wires(self, &mut solid),
         }
         solid
     }

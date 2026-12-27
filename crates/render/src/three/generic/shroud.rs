@@ -25,6 +25,7 @@ pub(super) fn header(generic: &Generic, solid: &mut Solid) {
     match generic.family {
         Family::LockHeader => shape.lock(&mut shell),
         Family::CellHeader => shape.cells(&mut shell),
+        Family::BarePins => shape.bare(&mut shell),
         Family::BoxHeader => shape.boxed(&mut shell, if side { 1.0 } else { first_row(generic) }),
         _ => shape.shroud(&mut shell),
     }
@@ -139,6 +140,19 @@ impl Shape<'_> {
             [x * 0.8, ramp[1], top - deep * 0.02],
         );
         self.pins(solid, colour::TIN, [base, deep]);
+    }
+
+    /// Only the strip that holds the pins.
+    fn bare(&self, solid: &mut Solid) {
+        let [length, thick, deep] = self.size;
+        let base = self.contacts.pitch.min(deep * 0.4);
+        let corner = [length / 2.0, thick / 2.0];
+        solid.cuboid(
+            self.housing,
+            [-corner[0], -corner[1], 0.0],
+            [corner[0], corner[1], base],
+        );
+        self.pins(solid, colour::GOLD, [base, deep]);
     }
 
     /// One block with a cavity around each contact, and the ramp that a plug's latch snaps over.

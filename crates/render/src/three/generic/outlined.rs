@@ -10,7 +10,7 @@ use super::{
     kinds::KINDS,
     layout::terminal,
     names::{read, stem},
-    pads::{Outline, Pad, outline, pads},
+    pads::{Outline, Pad, holes, outline, pads},
     solid::colour,
     turn::Turn,
 };
@@ -38,14 +38,17 @@ pub(super) fn lay_out(footprint: &Footprint, layers: &[Layer], names: &[&str]) -
     let upright = match family {
         // These stand unless they are said to lie, or are soldered to pads.
         Family::TabPackage | Family::SmallTransistor => !name.contains("HORIZONTAL") && !flat(&name, &pads),
+        // These have no other form, whatever a name calls it.
+        Family::SocketStrip | Family::BoardToBoard | Family::SpringContacts => true,
+        Family::EdgeSocket if name.contains("-DV") => true,
         _ => name.contains("VERTICAL"),
     };
     let turn = match family {
         // KiCad draws terminal blocks with the wires coming from below, so those are never turned.
-        Family::TerminalBlock => Turn(0),
+        Family::TerminalBlock | Family::SolderWire => Turn(0),
         // One that stands has its back at the top as drawn, and its leads can be too near its middle to tell.
         Family::TabPackage if upright && size[0] > size[1] => Turn(2),
-        _ if family.has_front() => way(&pads, centre, size, upright),
+        _ if family.has_front() => way(family, &pads, centre, size, upright),
         _ => Turn::quarter(size[1] > size[0] + 0.01),
     };
     let [length, width] = turn.back(size).map(f64::abs);
@@ -65,6 +68,9 @@ pub(super) fn lay_out(footprint: &Footprint, layers: &[Layer], names: &[&str]) -
         source: Source::Outline(Height::Usual),
         fit: Fit::default(),
         terminals: pads.iter().map(|p| terminal(p, turn, centre)).collect(),
+        holes: holes(footprint)
+            .map(|at| turn.back([at[0] - centre[0], at[1] - centre[1]]))
+            .collect(),
         turn,
         centre,
         light: None,
@@ -99,30 +105,49 @@ fn drop_vias(pads: &mut Vec<Pad>) {
 
 /// How a connector lies. One that opens to the side has its front, negative y, away from the pads of its contacts, as
 /// those are at the back; an upright one has its contacts along x and leans back over them.
-fn way(pads: &[Pad], centre: [f64; 2], size: [f64; 2], upright: bool) -> Turn {
+fn way(family: Family, pads: &[Pad], centre: [f64; 2], size: [f64; 2], upright: bool) -> Turn {
     let numbered = |p: &&Pad| p.number.bytes().all(|b| b.is_ascii_digit());
     let contacts: Vec<[f64; 2]> = match pads.iter().filter(numbered).map(|p| p.at).collect::<Vec<_>>() {
         none if none.is_empty() => pads.iter().map(|p| p.at).collect(),
         some => some,
     };
-    let off = [0, 1].map(|i| contacts.iter().map(|at| at[i]).sum::<f64>() / contacts.len().max(1) as f64 - centre[i]);
+    let middle = |of: &[[f64; 2]], i: usize| of.iter().map(|at| at[i]).sum::<f64>() / of.len().max(1) as f64;
+    let off = [0, 1].map(|i| middle(&contacts, i) - centre[i]);
     let reach = [0, 1].map(|i| {
         let along = contacts.iter().map(|at| at[i]);
         along.clone().fold(f64::MIN, f64::max) - along.fold(f64::MAX, f64::min)
     });
-    let across = if !upright {
+    let steps = [0, 1].map(|i| step(&contacts, i));
+    let across = if family.in_long_rows() && (steps[0] - steps[1]).abs() > 0.1 {
+        steps[0] < steps[1]
+    } else if !upright {
         off[1].abs() / size[1] >= off[0].abs() / size[0]
     } else if (reach[0] - reach[1]).abs() > 0.1 {
         reach[0] > reach[1]
     } else {
         size[0] >= size[1]
     };
+    let axis = usize::from(across);
+    let mut back = off[axis];
+    if back.abs() < 0.05 {
+        // Contacts at the front and the back alike leave the pads that hold the body to tell.
+        let all: Vec<[f64; 2]> = pads.iter().map(|p| p.at).collect();
+        back = middle(&all, axis) - centre[axis];
+    }
     match across {
-        true if off[1] < -0.01 => Turn(2),
+        true if back < -0.01 => Turn(2),
         true => Turn(0),
-        false if off[0] > 0.01 => Turn(3),
+        false if back > 0.01 => Turn(3),
         false => Turn(1),
     }
+}
+
+/// The least step from one contact to the next along an axis, which is their pitch where they stand in a row.
+fn step(contacts: &[[f64; 2]], axis: usize) -> f64 {
+    let mut at: Vec<f64> = contacts.iter().map(|at| at[axis]).collect();
+    at.sort_by(f64::total_cmp);
+    let steps = at.windows(2).map(|p| p[1] - p[0]).filter(|s| *s > 0.12);
+    steps.fold(f64::MAX, f64::min)
 }
 
 /// The family and the colour of a kind that is known by its maker or series.

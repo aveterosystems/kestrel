@@ -44,6 +44,7 @@ pub(super) fn lay_out(footprint: &Footprint, names: &[&str]) -> Option<Generic> 
         source,
         fit: Fit::default(),
         terminals,
+        holes: vec![],
         turn,
         centre,
         light: merged.light.map(light),

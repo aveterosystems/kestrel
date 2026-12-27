@@ -37,6 +37,12 @@ pub(super) fn pads(footprint: &Footprint) -> Vec<Pad> {
         .collect()
 }
 
+/// The holes that belong to no pad with a number: for pegs, screws and wires.
+pub(super) fn holes(footprint: &Footprint) -> impl Iterator<Item = [f64; 2]> {
+    let bare = |p: &&ecad_model::Pad| p.drill.is_some() && (p.number.is_empty() || p.kind == PadKind::Unplated);
+    footprint.pads.iter().filter(bare).map(|p| seen(footprint, p.at))
+}
+
 /// The box of the courtyard as a model sees it, `[min, max]`, if the footprint has one.
 pub(super) fn courtyard(footprint: &Footprint, layers: &[Layer]) -> Option<[[f64; 2]; 2]> {
     drawn(footprint, layers, LayerKind::Courtyard)
