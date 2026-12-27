@@ -101,14 +101,16 @@ About forty-five in the end, not hundreds. Each does a whole piece of work, take
 | **Simulate** | `simulate`; `review_signals` | Built; step 2 |
 | **Draft** | `undo_action`, `discard_draft` | Built |
 | **Route** | `route_nets`, `unroute`, `fan_out`, `stitch`, `shield`, `add_teardrops`, `remove_teardrops`, `tidy_tracks`, `round_corners`, `add_thermal_spokes`; `route_pair`, `tune_length` | Built; step 4 |
-| **Board** | `set_layers`, `update_board`, `set_outline`, `move_parts`, `place_parts`, `place_names`, `set_net_class`, `add_area`; keepouts, slots, limits, `remove_from_board` | Built; step 4 |
+| **Board** | `set_layers`, `update_board`, `set_outline`, `move_parts`, `place_parts`, `place_names`, `set_net_class`, `add_area`; keepouts, slots, `remove_from_board` | Built; step 4 |
 | **Schematic** | `draw_circuit`, `set_fields`, `remove_from_sheet` | Built |
 | **Parts** | `find_parts`, `read_symbols`; `make_symbol`, `make_footprint`, `make_model` | Built; step 3 |
 | **Documents** | `read_document`; `read_guide` | Built; step 3 |
 | **Window** | `ask_user`, `set_plan`, `finish_stage`; `show` | Built; step 2 |
 
 - **`read_layout_needs`** says what the circuit needs of its layout, how well the board meets it, and where that comes from: which capacitor belongs at which pin, what is in the loop of a converter, what has to be at an edge. To come: the user corrects the list once, and layout and checks go by it.
-- **`set_layers`** takes how many copper layers there are to be, and if need be the thickness, the copper and what each inner layer is for. It gives the board the closest of the [standard stackups](#standard-stackups) and names it, so that the user can order the same. What is on a layer that would go is named, and nothing is deleted.
+- **`set_layers`** takes how many copper layers there are to be, and if need be the thickness, the copper and what each inner layer is for. It gives the board the closest of the [standard stackups](#standard-stackups) and names it, so that the user can order the same. What is on a layer that would go is named, and nothing is deleted. The [limits of the board maker](#limits-of-board-makers) come with it: those of `maker`, or of whoever makes the stackup where the user has set none.
+- **The assistant can't loosen a limit by itself.** It takes a maker's published figures as they are, or stricter ones, and the proposal says whose they are and which limits are less than before. Anything looser is left to the user, so that no error goes away because its limit did.
+- **A new footprint is held to the limits alone**, in the answer of `draw_circuit` and `update_board`: its own pads, holes and lines on the edge. So another one can be chosen before anything is laid out. What a maker needs between pads counts there too, though KiCad has no limit for it.
 - **`draw_circuit`** takes a block at a time: parts, and which pins are joined under which net name. It never takes a place on a sheet, as `crates/arrange` works those out, and proves that every net is as asked. It leaves out names that tell the reader nothing, such as that of a wire between a resistor and its light, and says which. A later request goes by a pin of such a net. Pins can be cut and joined again later. With `redraw` it draws parts somewhere better, and `["all"]` arranges the whole sheet, as **Arrange sheet** in the Design menu does.
 - **`route_nets`** takes nets and layers, never coordinates. What stays open comes back with its two ends. The engine is described in [AUTOROUTER.md](AUTOROUTER.md).
 - **`read_document`** takes a part, a symbol or the address of a PDF. In one call it finds the page that fits each of several questions, gives the text of pages, and shows a page or a part of it as a picture. Layout examples and land patterns are read off the picture. It's one tool rather than several, so that a question takes one round trip.
@@ -131,6 +133,21 @@ They are in `crates/edit/src/command/stack/standards.rs`, and Board setup offers
 | AISLER | Four layers, 0.8 mm | [Stackup](https://community.aisler.net/t/4-layers-0-8mm-35-m-stackup/5460), 2026-12-17 |
 
 JLCPCB and OSH Park give no loss tangent, nor does AISLER for this one. It's taken as 0.02, which Multi-CB gives for its FR-4 and AISLER for its [six](https://community.aisler.net/t/5458) layers. Two layers can have any thickness: the core is made to fit.
+
+### Limits of board makers
+
+They are in `crates/edit/src/command/limits/published.rs`, for so many copper layers and copper of such a weight, and Board setup > Board limits offers the same list. All are of the usual service, read on 2026-12-27. A figure that no page gives stays unset, and KiCad's own counts.
+
+| Maker | For | Not in a limit, so it is said | Pages |
+|---|---|---|---|
+| JLCPCB | 2 layers up to 4.5 oz, 4 to 32 layers up to 2 oz. Holes from 0.2 mm and vias from 0.45 mm, as smaller ones cost more | 0.15 mm between SMD pads; more for pads with holes and V-cut edges | [Capabilities](https://jlcpcb.com/capabilities/pcb-capabilities) |
+| OSH Park | 2 layers up to 2 oz, 4 and 6 layers at 1 oz | Inner copper to plated holes | [KiCad design rules](https://docs.oshpark.com/design-tools/kicad/kicad-design-rules/) and the page of each service |
+| Multi-CB | Standard, not special production, up to 210 µm. No distance between holes, and no least via over 35 µm | Pads with holes, scored edges | [Basic design rules](https://www.multi-circuit-boards.eu/fileadmin/user_upload/downloads/leiterplatten_design-hilfe/Multi-CB-Leiterplatten_Basic-Design-Rules_en.pdf) V 2.7, 03.2025 |
+| AISLER | HASL and ENIG apart, 35 and 70 µm. No least via for 70 µm | Pads with holes, unplated slots | Design rules for [2 layers HASL](https://community.aisler.net/t/3735), [2 ENIG](https://community.aisler.net/t/3732), [4 ENIG](https://community.aisler.net/t/3733), [6 and more](https://community.aisler.net/t/5467), and 70 µm: [5464](https://community.aisler.net/t/5464), [5465](https://community.aisler.net/t/5465), [5772](https://community.aisler.net/t/5772), [5773](https://community.aisler.net/t/5773); vias from its [files for KiCad](https://github.com/AislerHQ/aisler-support/tree/HEAD/kicad) |
+
+JLCPCB's annular ring of 0.075 mm is worked out: half of the 0.15 mm by which it prefers a via to be wider than its hole. Whose limits a board has isn't saved. It's told from the figures themselves, with up to three that differ.
+
+Pads of one footprint are held to the clearance of their net class, as in KiCad, which makes no exception for them. A class can't go below the board's limit.
 
 When the assistant takes four layers or more, and what goes on the inner ones, is from:
 

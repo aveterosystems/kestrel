@@ -4,13 +4,12 @@
 //! Copyright (C) 2020 CERN. Copyright The KiCad Developers, see AUTHORS.txt for contributors.
 //! GPL-3.0-or-later.
 
-use std::path::Path;
 use std::sync::Arc;
 
 use ecad_model::{ClassPattern, ClassSettings, NetClass, NetSettings};
 use serde_json::Value;
 
-use super::{Project, length, list, words};
+use super::{length, list, words};
 use crate::colours::colour_of_text;
 use crate::values::new_overbars;
 
@@ -20,13 +19,6 @@ pub(super) const PATTERNS: i64 = 3;
 pub(super) const PRIORITIES: i64 = 4;
 /// The newest version that is known.
 pub(super) const NEWEST: i64 = 5;
-
-/// Reads what a project file says about nets, for a schematic whose board is not there. There is only the default class
-/// if there is no such file or it cannot be read, which [`load_schematic`](crate::load_schematic) notes.
-pub fn read_net_settings(path: &Path) -> NetSettings {
-    let project = Project::read(path);
-    project.ok().flatten().unwrap_or_default().nets
-}
 
 /// Which version of KiCad's `net_settings` a file has. A file without any is taken to be the newest that is known.
 pub(super) fn version_of(json: &Value) -> i64 {

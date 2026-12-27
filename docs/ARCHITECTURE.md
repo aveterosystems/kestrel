@@ -345,7 +345,9 @@ All paths are below `crates/app/src`.
 | Its figures typed in, and materials with their figures | `board_setup/stack/figures.rs`, `board_setup/stack/materials.rs` |
 | The width of each impedance on every layer | `board_setup/stack/impedance.rs`, `board_setup/stack/widths.rs` |
 | What a change to the stack does | `command/stack/` in `crates/edit/src`, `write/stackup.rs` in `crates/kicad/src` |
-| The standard stackups of board makers, for the page and the assistant alike | `command/stack/standards.rs` and `restack.rs` in `crates/edit/src`, `board_setup/stack/standards.rs`, `kinds/layers.rs` in `crates/actions/src` |
+| The standard stackups of board makers, for the page and the assistant alike | `command/stack/standards.rs` and `restack.rs` in `crates/edit/src`, `board_setup/stack/standards.rs`, `kinds/layers/` in `crates/actions/src` |
+| The limits of the board, and those that board makers publish | `board_setup/limits/`; `command/limits/` in `crates/edit/src`, `kinds/layers/limits.rs` in `crates/actions/src`. Saved with the net classes by `project/rules.rs` in `crates/kicad/src` |
+| What a new footprint breaks by itself | `own_faults.rs` in `crates/actions/src` |
 | The spans vias may have: the table, a new one, and the bars beside the drawing | `board_setup/stack/spans.rs`, `board_setup/stack/new_span.rs`, `board_setup/stack/bars.rs`; `board/spans.rs` in `crates/model/src`, `drc/checks/via_spans.rs` in `crates/check/src` |
 | What KiCad has no place for, in `<name>.kestrel` | `design/project_file/`, with what nets ask for in `net_routing.rs` |
 | What single nets ask for | `net/` in `crates/rules/src`, saved by `design/rules_file.rs` |

@@ -292,3 +292,33 @@ fn kicad_finds_nothing_new_on_boards_with_tracks() {
         assert_eq!(resaved_by_kicad(&after).stackup, draft.board().stackup);
     }
 }
+
+#[test]
+fn the_limits_come_from_the_maker_of_the_stackup_or_the_one_named() {
+    let small = Small::new("limits");
+    let mut draft = Draft::new(small.start()).unwrap();
+    let mut set = |given| {
+        let done = take(&mut draft, "set_layers", given).unwrap();
+        let whose = ecad_edit::MakerLimits::on(draft.board()).map(|(maker, _)| maker.name);
+        (done.said, whose)
+    };
+    let (_, whose) = set(json!({ "copper_layers": 2 }));
+    assert_eq!(whose, None, "nobody has been chosen");
+    assert_eq!(set(json!({ "copper_layers": 4 })).1, Some("JLCPCB"));
+    let (said, whose) = set(json!({ "copper_layers": 4, "maker": "Multi-CB", "thickness_mm": 1.55 }));
+    assert!(
+        said.contains("from Multi-CB") && said.contains("Limits of Multi-CB"),
+        "{said}"
+    );
+    assert_eq!(whose, Some("Multi-CB"));
+    let (said, whose) = set(json!({ "copper_layers": 2, "maker": "AISLER ENIG" }));
+    assert!(said.contains("Copper 35 µm. Limits of AISLER ENIG"), "{said}");
+    assert_eq!(whose, Some("AISLER ENIG"));
+
+    // What the user has set stays, unless a maker is named.
+    let mut start = small.start();
+    Arc::make_mut(&mut start.board.limits).hole = Some(mm(0.4));
+    let mut draft = Draft::new(start).unwrap();
+    take(&mut draft, "set_layers", json!({ "copper_layers": 4 })).unwrap();
+    assert_eq!(draft.board().limits.hole, Some(mm(0.4)));
+}

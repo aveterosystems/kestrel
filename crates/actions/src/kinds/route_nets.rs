@@ -20,14 +20,13 @@ use crate::{
 pub(crate) const KIND: Kind = Kind {
     name: "route_nets",
     about: "Routes nets with tracks and vias, keeping every design rule. Tracks already there stay. Give the nets to \
-            route, or none to route everything that is open. It takes a second for a small board and a minute for a \
-            large one. The answer says where tracks and vias are narrower than their net asks for, only at pads: \
-            judge the current there. It names each connection it found no way for: make room by moving parts or \
-            unrouting what is in the way, then route again. A pad that is shut in needs less clearance, or another \
-            footprint or place. Differential pairs are routed as two single nets.",
+            route, or none for all that are open. The answer says where tracks and vias at pads are narrower than their \
+            net asks for: judge the current there. It names each connection with no way, and what shuts a pad in: move \
+            parts, unroute what is in the way or lower the clearance, then route again. Differential pairs are routed as \
+            two single nets.",
     takes: || {
         json!({
-            "nets": { "type": "array", "items": { "type": "string" }, "description": "Net names. Leave out for all." },
+            "nets": { "type": "array", "items": { "type": "string" } },
             "layers": { "type": "array", "items": { "type": "string" },
                 "description": "Copper layers to use, such as F.Cu. Leave out for all." },
         })

@@ -24,6 +24,8 @@ pub struct Change {
     pub restacked: bool,
     /// Nets are in other classes, or classes ask for something else.
     pub reclassed: bool,
+    /// The limits of the board are others.
+    pub relimited: bool,
     /// Nets are shown in other colours, or their connections to route are shown or hidden.
     pub recoloured: bool,
     /// What the checks look at or ask for is other, or what they make of what they find.
@@ -53,6 +55,7 @@ impl Default for Change {
             regrouped: false,
             restacked: false,
             reclassed: false,
+            relimited: false,
             recoloured: false,
             rechecked: false,
             reruled: false,
@@ -74,6 +77,7 @@ impl Change {
             regrouped: !Arc::ptr_eq(&old.groups, &new.groups) && old.groups != new.groups,
             restacked: stack_of(old) != stack_of(new) || old.spans != new.spans || old.via_rules != new.via_rules,
             reclassed: !is_same(old, new, has_same_classes),
+            relimited: old.limits != new.limits,
             recoloured: !is_same(old, new, has_same_colours) || hidden_ratsnests(old) != hidden_ratsnests(new),
             rechecked: old.signal_checks != new.signal_checks
                 || old.test_points != new.test_points
@@ -98,6 +102,7 @@ impl Change {
             && !self.regrouped
             && !self.restacked
             && !self.reclassed
+            && !self.relimited
             && !self.recoloured
             && !self.rechecked
             && !self.reruled
@@ -116,7 +121,7 @@ impl Change {
 
     /// Whether areas that were filled still are. Groups, the layer stack and colours have no say in where copper runs.
     pub(crate) fn keeps_copper(&self) -> bool {
-        self.touches_nothing() && !self.reclassed
+        self.touches_nothing() && !self.reclassed && !self.relimited
     }
 
     /// Whether everything on the board is where it was, as it was.
@@ -185,6 +190,7 @@ impl Change {
             regrouped: self.regrouped,
             restacked: self.restacked,
             reclassed: self.reclassed,
+            relimited: self.relimited,
             recoloured: self.recoloured,
             rechecked: self.rechecked,
             reruled: self.reruled,

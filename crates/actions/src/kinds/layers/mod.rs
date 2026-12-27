@@ -1,7 +1,11 @@
-//! How many copper layers the board has, and what it is made of: one of the stackups that board makers sell.
+//! How many copper layers the board has, and what it is made of: one of the stackups that board makers sell. `limits`
+//! holds what copper on it has to keep to, which goes by the maker as well.
 
-use ecad_edit::{STANDARDS, StackWish, Standard, Uses, layers_that_go, restack, what_is_on};
+mod limits;
+
+use ecad_edit::{Command, MakerLimits, STANDARDS, StackWish, Standard, Uses, layers_that_go, restack, what_is_on};
 use ecad_model::{Board, CopperUse, LayerId, LayerKind, Nm};
+use limits::Wanted;
 use serde_json::{Value, json};
 
 use crate::{
@@ -12,9 +16,23 @@ use crate::{
 
 const USUAL_THICKNESS: Nm = 1_600_000;
 
-/// The stackup a board is to have.
+/// An ounce of copper, as makers call it.
+const USUAL_COPPER: Nm = 35_000;
+
+/// What can be asked of the layers besides their number.
+const OF_STACKUP: [&str; 5] = ["thickness_mm", "outer_copper_um", "inner_copper_um", "inner", "stackup"];
+
+/// What a board is to be made of.
 #[derive(Clone, Debug)]
 pub struct Layers {
+    /// `None` leaves the layers as they are.
+    pub stackup: Option<Stackup>,
+    pub limits: Wanted,
+}
+
+/// The stackup a board is to have.
+#[derive(Clone, Debug)]
+pub struct Stackup {
     pub standard: &'static Standard,
     pub wish: StackWish,
     pub uses: Uses,
@@ -22,9 +40,9 @@ pub struct Layers {
 
 pub(crate) const KIND: Kind = Kind {
     name: "set_layers",
-    about: "Sets how many copper layers the board has, with a standard stackup of a board maker. Do it before routing.",
+    about: "Sets how many copper layers the board has, with a board maker's standard stackup and limits. Do it before routing.",
     takes: || {
-        json!({
+        let mut takes = json!({
             "copper_layers": { "type": "integer", "enum": [2, 4, 6, 8] },
             "thickness_mm": { "type": "number" },
             "outer_copper_um": { "type": "number" },
@@ -32,7 +50,11 @@ pub(crate) const KIND: Kind = Kind {
             "inner": { "type": "array", "items": { "enum": ["signal", "plane", "mixed"] },
                 "description": "From the top" },
             "stackup": { "type": "string", "description": "By name" },
-        })
+        });
+        for (key, value) in limits::takes() {
+            takes[key] = value;
+        }
+        takes
     },
     needs: &["copper_layers"],
     verbs: ("Setting", "Set", "Couldn't set"),
@@ -46,6 +68,18 @@ fn read(given: &Given) -> Result<Action, String> {
     if !STANDARDS.iter().any(|one| one.copper_layers() == copper_layers) {
         return Err("Standard stackups have 2, 4, 6 or 8 copper layers. Others are made in Board setup.".into());
     }
+    let limits = limits::read(given)?;
+    let has_it = given.board.copper().count() == copper_layers && !given.board.stackup.is_empty();
+    let is_as_it_was = OF_STACKUP.iter().all(|&key| given.given[key].is_null());
+    if has_it && !limits.is_empty() && is_as_it_was {
+        return Ok(Action::SetLayers(Layers { stackup: None, limits }));
+    }
+    let maker = limits.maker.and_then(|name| {
+        STANDARDS
+            .iter()
+            .map(|one| one.maker)
+            .find(|maker| name.starts_with(maker))
+    });
     let copper = |key: &str| -> Result<Option<Nm>, String> {
         match given.given[key].is_null() {
             true => Ok(None),
@@ -62,7 +96,7 @@ fn read(given: &Given) -> Result<Action, String> {
         copper: (copper("outer_copper_um")?, copper("inner_copper_um")?),
     };
     let standard = match &given.given["stackup"] {
-        Value::Null => Standard::closest(&wish).ok_or_else(|| none_so_thick(&wish))?,
+        Value::Null => Standard::closest(&wish, maker).ok_or_else(|| none_so_thick(&wish))?,
         name => {
             let standard = named(name.as_str().unwrap_or_default(), copper_layers)?;
             if copper_layers > 2 {
@@ -71,8 +105,13 @@ fn read(given: &Given) -> Result<Action, String> {
             standard
         }
     };
+    // The two layers there are figures for are those of OSH Park, whose copper is a little thicker than that of others.
+    if copper_layers == 2 && maker.is_some_and(|maker| maker != standard.maker) {
+        wish.copper.0 = wish.copper.0.or(Some(USUAL_COPPER));
+    }
     let uses = uses(given, copper_layers - 2)?;
-    Ok(Action::SetLayers(Layers { standard, wish, uses }))
+    let stackup = Some(Stackup { standard, wish, uses });
+    Ok(Action::SetLayers(Layers { stackup, limits }))
 }
 
 fn of_count(count: usize) -> impl Iterator<Item = &'static Standard> {
@@ -116,7 +155,35 @@ fn uses(given: &Given, count: usize) -> Result<Uses, String> {
 
 pub(crate) fn run(layers: &Layers, run: &Run) -> Result<Done, String> {
     let board = run.world.board();
-    let Layers { standard, wish, uses } = layers;
+    let Some(stackup) = &layers.stackup else {
+        let chosen = layers.limits.on(board, &MakerLimits::for_board(board), None)?;
+        return Ok(with_limits(
+            chosen.ok_or("The board has these limits already.")?,
+            Done::default(),
+        ));
+    };
+    let Stackup { standard, wish, .. } = stackup;
+    let (outer, inner) = copper(stackup);
+    let thickest = if wish.copper_layers > 2 {
+        outer.max(inner)
+    } else {
+        outer
+    };
+    let suited = MakerLimits::for_copper(wish.copper_layers, thickest);
+    // The one for two layers is taken for any maker.
+    let maker = (wish.copper_layers > 2).then_some(standard.maker);
+    let chosen = layers.limits.on(board, &suited, maker)?;
+    let done = restacked(stackup, board)?;
+    match (done, chosen) {
+        (None, None) => Err(format!("The board has the stackup {} already.", standard.name)),
+        (done, None) => Ok(done.unwrap_or_default()),
+        (done, Some(chosen)) => Ok(with_limits(chosen, done.unwrap_or_default())),
+    }
+}
+
+/// `None` when the board has that stackup already.
+fn restacked(stackup: &Stackup, board: &Board) -> Result<Option<Done>, String> {
+    let Stackup { standard, wish, uses } = stackup;
     let gone = layers_that_go(board, wish.copper_layers);
     let on = what_is_on(board, &gone);
     if !on.is_empty() {
@@ -128,7 +195,7 @@ pub(crate) fn run(layers: &Layers, run: &Run) -> Result<Done, String> {
     }
     let plan = restack(board, standard, wish, uses).map_err(|why| why.to_string())?;
     if plan.is_of(board) {
-        return Err(format!("The board has the stackup {} already.", standard.name));
+        return Ok(None);
     }
     let thickness = plan.sheets.iter().map(|sheet| sheet.0.thickness).sum();
     let planes = plan
@@ -136,13 +203,34 @@ pub(crate) fn run(layers: &Layers, run: &Run) -> Result<Done, String> {
         .iter()
         .filter(|copper| copper.0.kind == LayerKind::Copper(CopperUse::Power));
     let planes: Vec<_> = planes.map(|copper| copper.0.name.to_string()).collect();
-    let said = said(layers, thickness, &planes);
-    Ok(Done {
+    Ok(Some(Done {
         relayered: Some(plan),
-        said,
+        said: said(stackup, thickness, &planes),
         left: others(standard).into_iter().collect(),
         ..Done::default()
-    })
+    }))
+}
+
+fn with_limits(chosen: limits::Chosen, mut done: Done) -> Done {
+    done.commands.push(Command::Limits(Box::new(chosen.limits)));
+    let said = [done.said, chosen.said];
+    done.said = said
+        .iter()
+        .filter(|part| !part.is_empty())
+        .cloned()
+        .collect::<Vec<_>>()
+        .join(" ");
+    done.left.extend(chosen.left);
+    done
+}
+
+/// Of the outer layers and of the inner ones.
+fn copper(stackup: &Stackup) -> (Nm, Nm) {
+    let Stackup { standard, wish, .. } = stackup;
+    (
+        wish.copper.0.unwrap_or(standard.copper.0),
+        wish.copper.1.unwrap_or(standard.copper.1),
+    )
 }
 
 fn name(board: &Board, layer: LayerId) -> &str {
@@ -150,12 +238,9 @@ fn name(board: &Board, layer: LayerId) -> &str {
 }
 
 /// What was taken, and what is worth knowing of it.
-fn said(layers: &Layers, thickness: Nm, planes: &[String]) -> String {
-    let Layers { standard, wish, .. } = layers;
-    let (outer, inner) = (
-        wish.copper.0.unwrap_or(standard.copper.0),
-        wish.copper.1.unwrap_or(standard.copper.1),
-    );
+fn said(stackup: &Stackup, thickness: Nm, planes: &[String]) -> String {
+    let standard = stackup.standard;
+    let (outer, inner) = copper(stackup);
     let um = |length: Nm| format!("{} µm", trimmed(length as f64 / 1000.0, 1));
     let count = standard.copper_layers();
     let mut said = format!("{count} copper layers, {} thick. ", mm(thickness / 10_000 * 10_000));

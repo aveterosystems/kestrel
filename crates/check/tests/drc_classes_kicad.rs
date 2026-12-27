@@ -14,7 +14,7 @@ use std::process::Command;
 use boards::names::{Key, Words, key, name_in_report, name_of};
 use boards::{corpus, draw};
 use ecad_check::drc::{Checked, Kind, Progress};
-use ecad_kicad::{load_board, load_settings, read_net_settings, write_net_settings};
+use ecad_kicad::{ProjectRules, load_board, load_settings};
 use ecad_model::{NetSettings, Nm, mm};
 use ecad_rules::{ItemId, Rules};
 
@@ -96,7 +96,7 @@ fn theirs(path: &Path) -> BTreeSet<Key> {
 /// The same for us, by the project as it is on disk.
 fn ours(path: &Path) -> BTreeSet<Key> {
     let mut loaded = load_board(path).unwrap();
-    loaded.board.net_settings = read_net_settings(&path.with_extension("kicad_pro")).into();
+    loaded.board.net_settings = ProjectRules::read(&path.with_extension("kicad_pro")).nets;
     loaded.board.settle_classes();
     let settings = load_settings(path, &loaded).unwrap();
     let checked = Checked::new(Rules::new(&loaded.board, &settings, draw), &Progress::default()).unwrap();
@@ -111,10 +111,10 @@ fn ours(path: &Path) -> BTreeSet<Key> {
 
 fn write(path: &Path, change: impl FnOnce(&mut NetSettings)) {
     let project = path.with_extension("kicad_pro");
-    let before = read_net_settings(&project);
+    let before = ProjectRules::read(&project);
     let mut after = before.clone();
-    change(&mut after);
-    write_net_settings(&project, &before, &after).unwrap();
+    change(std::sync::Arc::make_mut(&mut after.nets));
+    after.write(&project, &before).unwrap();
 }
 
 #[test]

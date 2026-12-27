@@ -50,6 +50,7 @@ impl Relayered {
     pub fn completed(&self, before: &Board, read: Board) -> Board {
         let mut board = Board {
             net_settings: before.net_settings.clone(),
+            limits: before.limits.clone(),
             spans: self.spans(before).into(),
             signal_checks: before.signal_checks.clone(),
             test_points: before.test_points.clone(),

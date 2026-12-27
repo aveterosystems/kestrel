@@ -10,8 +10,8 @@ mod pins;
 
 use std::sync::Arc;
 
-use ecad_arrange::{Drawing, Error, Join, Pin, Request, arrange};
-use ecad_model::Schematic;
+use ecad_arrange::{Drawing, Error, Join, NewPart, Pin, Request, arrange};
+use ecad_model::{LibraryFootprints, Schematic};
 use ecad_nets::Page;
 use serde_json::{Value, json};
 
@@ -20,6 +20,7 @@ use crate::{
     given::Given,
     kinds::arranging::Arranging,
     names,
+    own_faults::of_libraries,
     words::{counted, listed},
 };
 use pins::Pins;
@@ -28,6 +29,8 @@ use pins::Pins;
 #[derive(Clone, Debug)]
 pub struct Circuit {
     request: Request,
+    /// The footprints of the new parts, as their libraries have them.
+    footprints: LibraryFootprints,
     sheet: String,
     /// Such as a footprint that was chosen for a part.
     notes: Vec<String>,
@@ -115,7 +118,15 @@ fn read(given: &Given) -> Result<Action, String> {
         cut,
     };
     let sheet = instance.name.to_string();
-    Ok(Action::DrawCircuit(Box::new(Circuit { request, sheet, notes })))
+    let mut names: Vec<Arc<str>> = request.parts.iter().filter_map(footprint_of).collect();
+    names.sort();
+    names.dedup();
+    Ok(Action::DrawCircuit(Box::new(Circuit {
+        request,
+        footprints: given.libraries.footprints(&given.board.layers, &names),
+        sheet,
+        notes,
+    })))
 }
 
 fn joins(given: &Given, pins: &Pins) -> Result<Vec<Join>, String> {
@@ -187,7 +198,22 @@ pub(crate) fn run(circuit: &Circuit, run: &Run) -> Result<Done, String> {
         done.left
             .push(format!("Drawn again to do so: {}", listed(&drawing.moved, 20)));
     }
+    let new = circuit.request.parts.iter();
+    let new = new.filter_map(|part| Some((&*part.reference, footprint_of(part)?)));
+    let rules = run.world.rules();
+    done.left
+        .extend(of_libraries(rules, run.world.board(), &circuit.footprints, new));
     Ok(done)
+}
+
+/// The one it was given, or else that of its symbol.
+fn footprint_of(part: &NewPart) -> Option<Arc<str>> {
+    let of_symbol = || part.def.properties.iter().find(|field| &*field.name == "Footprint");
+    let name = part
+        .footprint
+        .clone()
+        .or_else(|| Some(of_symbol()?.text.text.clone()))?;
+    (!name.is_empty()).then_some(name)
 }
 
 /// Names that aren't on the sheet, each with a pin to go by, as asking for such a name again would make another net.

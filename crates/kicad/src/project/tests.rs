@@ -51,6 +51,6 @@ fn an_older_project_lists_nets_in_their_classes_and_orders_them_by_place() {
 
 #[test]
 fn without_a_project_there_is_one_class_for_all() {
-    let none = read_net_settings(Path::new("/nowhere/at-all.kicad_pcb"));
-    assert_eq!(none, NetSettings::default());
+    let none = ProjectRules::read(Path::new("/nowhere/at-all.kicad_pcb"));
+    assert_eq!(*none.nets, NetSettings::default());
 }

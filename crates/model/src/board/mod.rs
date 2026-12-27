@@ -8,6 +8,7 @@ mod dimensions;
 mod drawings;
 mod footprints;
 mod layers;
+mod limits;
 mod machining;
 mod net_routing;
 mod net_settings;
@@ -33,6 +34,7 @@ pub use dimensions::*;
 pub use drawings::*;
 pub use footprints::*;
 pub use layers::*;
+pub use limits::*;
 pub use machining::*;
 pub use net_routing::*;
 pub use net_settings::*;
@@ -184,23 +186,6 @@ pub struct Title {
     pub comments: Vec<Arc<str>>,
     /// The page size as written, such as `A4`.
     pub paper: Arc<str>,
-}
-
-/// Limits for the whole board. `None` means the file does not say.
-#[derive(Clone, Debug, Default, PartialEq)]
-pub struct Limits {
-    pub clearance: Option<Nm>,
-    pub track_width: Option<Nm>,
-    pub via_size: Option<Nm>,
-    pub annular_ring: Option<Nm>,
-    pub hole: Option<Nm>,
-    pub hole_to_hole: Option<Nm>,
-    pub hole_clearance: Option<Nm>,
-    pub edge_clearance: Option<Nm>,
-    pub mask_margin: Nm,
-    pub mask_min_width: Nm,
-    pub paste_margin: Nm,
-    pub paste_ratio: f64,
 }
 
 /// Items that move together.

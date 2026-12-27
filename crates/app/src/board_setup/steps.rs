@@ -71,6 +71,7 @@ fn own_steps(page: SetupPage) -> Option<(&'static str, Vec<&'static str>)> {
                 net(NetEdit::Class(Box::default())),
             ],
         )),
+        SetupPage::Limits => Some(("limit", vec![Command::Limits(Box::default()).name()])),
         SetupPage::Severity => {
             let set = Command::Checks(CheckEdit::Severity("".into(), None));
             Some(("check severity", vec![set.name()]))

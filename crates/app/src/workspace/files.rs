@@ -9,7 +9,7 @@ use std::{
 use gpui::{AppContext, Context, PathPromptOptions, Window};
 
 use crate::{
-    board_setup::{ClassesPage, SignalsPage, StackPage, TestingPage},
+    board_setup::{ClassesPage, LimitsPage, SignalsPage, StackPage, TestingPage},
     design::{Design, open::open_with},
     drawings::shows::BoardShows,
     editing::{RecoveryCopy, Then},
@@ -199,6 +199,7 @@ impl Workspace {
         self.export.open(design);
         self.stack_page = StackPage::default();
         self.classes_page = ClassesPage::default();
+        self.limits_page = LimitsPage::default();
         self.net_rules = NetRulesPanel::default();
         self.signals_page = SignalsPage::default();
         self.testing_page = TestingPage::default();

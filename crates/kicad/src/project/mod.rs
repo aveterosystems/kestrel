@@ -2,8 +2,11 @@
 //!
 //! - this file: what is in the project file
 //! - [`net_settings`]: the classes, what is in them, and the colours of nets, and [`write`]: writing them back
+//! - [`limits`]: the limits, read and written, and [`rules`]: both together, as a board has them
 
+mod limits;
 mod net_settings;
+mod rules;
 #[cfg(test)]
 mod tests;
 mod write;
@@ -20,8 +23,7 @@ use crate::format::clamp_mm;
 use crate::json_text::JsonText;
 use crate::save::write_over;
 
-pub use net_settings::read_net_settings;
-pub use write::{net_settings_text, write_net_settings};
+pub use rules::ProjectRules;
 
 #[derive(Debug, Default)]
 pub(crate) struct Project {
@@ -35,6 +37,10 @@ pub(crate) struct Project {
 
 fn length(of: &Value, key: &str) -> Option<Nm> {
     of.get(key)?.as_f64().map(clamp_mm)
+}
+
+fn millimetres(length: Nm) -> Value {
+    Value::from(length as f64 / 1e6)
 }
 
 fn list<'a>(of: &'a Value, key: &str) -> &'a [Value] {
@@ -67,20 +73,9 @@ impl Project {
     }
 
     fn new(json: &Value) -> Self {
-        let rules = &json["board"]["design_settings"]["rules"];
         let mut project = Self {
             nets: net_settings::read(&json["net_settings"]),
-            limits: Limits {
-                clearance: length(rules, "min_clearance"),
-                track_width: length(rules, "min_track_width"),
-                via_size: length(rules, "min_via_diameter"),
-                annular_ring: length(rules, "min_via_annular_width"),
-                hole: length(rules, "min_through_hole_diameter"),
-                hole_to_hole: length(rules, "min_hole_to_hole"),
-                hole_clearance: length(rules, "min_hole_clearance"),
-                edge_clearance: length(rules, "min_copper_edge_clearance"),
-                ..Default::default()
-            },
+            limits: limits::read(&json["board"]["design_settings"]),
             variants: crate::variants::project_variants(json),
             ..Default::default()
         };
@@ -99,7 +94,7 @@ impl Project {
     }
 }
 
-/// Writes the text of a project file, as [`net_settings_text`] and [`check_settings_text`](crate::check_settings_text)
+/// Writes the text of a project file, as [`ProjectRules::text`] and [`check_settings_text`](crate::check_settings_text)
 /// give it.
 pub fn write_project_text(path: &Path, text: &str) -> Result<(), Error> {
     write_over(path, text.as_bytes())

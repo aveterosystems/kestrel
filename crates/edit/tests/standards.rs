@@ -48,7 +48,7 @@ fn the_figures_add_up_to_what_the_maker_sells() {
         assert!((all - one.thickness).abs() * 20 <= one.thickness, "{}: {all}", one.name);
         assert_eq!(one.insulation().count(), one.copper_layers() - 1, "{}", one.name);
         assert_eq!(StackWish::default().copper, (None, None));
-        let found = Standard::closest(&wish(one.copper_layers(), one.thickness)).unwrap();
+        let found = Standard::closest(&wish(one.copper_layers(), one.thickness), None).unwrap();
         assert_eq!(
             (found.copper_layers(), found.thickness),
             (one.copper_layers(), one.thickness)
@@ -58,7 +58,7 @@ fn the_figures_add_up_to_what_the_maker_sells() {
 
 #[test]
 fn the_closest_stackup_is_taken_and_none_that_is_far_off() {
-    let name = |wish: &StackWish| Standard::closest(wish).map(|one| one.name);
+    let name = |wish: &StackWish| Standard::closest(wish, None).map(|one| one.name);
     assert_eq!(name(&wish(4, 1_600_000)), Some("JLC04161H-7628"));
     let copper = (None, Some(35_000));
     let thick_inside = StackWish {
@@ -135,7 +135,7 @@ fn copper_thickness_and_use_are_as_asked() {
             copper,
             ..wish(copper_layers, thickness)
         };
-        restack(&empty.board, Standard::closest(&wish).unwrap(), &wish, &uses)
+        restack(&empty.board, Standard::closest(&wish, None).unwrap(), &wish, &uses)
     };
     let uses = vec![CopperUse::Mixed, CopperUse::Signal];
     let plan = one(4, 1_600_000, (Some(70_000), None), Some(uses.clone())).unwrap();

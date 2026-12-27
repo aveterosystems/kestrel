@@ -7,20 +7,16 @@
 //! contributors. GPL-3.0-or-later.
 
 use std::collections::BTreeSet;
-use std::path::Path;
 use std::sync::Arc;
 
 use ecad_model::{ClassPattern, ClassSettings, DEFAULT_CLASS, NetClass, NetSettings, Nm};
 use serde_json::{Map, Value, json};
 
+use super::millimetres;
 use super::net_settings::{PATTERNS, PRIORITIES, read, version_of};
-use super::open_project;
-use crate::Error;
 use crate::colours::text_of_colour;
 use crate::json_text::Step::{At, Key};
 use crate::json_text::{JsonText, Step};
-use crate::save::write_over;
-use crate::write::project_settings;
 
 const NETS: Step = Key("net_settings");
 const CLASSES: Step = Key("classes");
@@ -36,29 +32,8 @@ const LENGTHS: [Length; 6] = [
     ("via_drill", |c| c.via_drill),
 ];
 
-/// Writes what is different between `old` and `new` into the project file. `old` is what the file held when it was last
-/// read or written. Where there is no file, one is made that holds all of `new`.
-pub fn write_net_settings(path: &Path, old: &NetSettings, new: &NetSettings) -> Result<(), Error> {
-    match net_settings_text(path, old, new)? {
-        Some(text) => write_over(path, text.as_bytes()),
-        None => Ok(()),
-    }
-}
-
-/// The text that the project file gets by that. `None` when nothing is different.
-pub fn net_settings_text(path: &Path, old: &NetSettings, new: &NetSettings) -> Result<Option<String>, Error> {
-    if old == new {
-        return Ok(None);
-    }
-    let usual = NetSettings::default();
-    let (text, old) = match open_project(path)? {
-        Some(text) => (text, old),
-        None => {
-            let name = path.file_stem().unwrap_or_default().to_string_lossy();
-            let text = JsonText::new(project_settings(&name));
-            (text.map_err(|e| Error::file(path, e.into()))?, &usual)
-        }
-    };
+/// The text of a project file with what is different between `old` and `new`.
+pub(super) fn with_nets(text: JsonText, old: &NetSettings, new: &NetSettings) -> JsonText {
     let mut file = NetFile::new(text);
     file.classes(old, new);
     if old.patterns != new.patterns {
@@ -66,7 +41,7 @@ pub fn net_settings_text(path: &Path, old: &NetSettings, new: &NetSettings) -> R
     }
     file.assigned(old, new);
     file.colours(old, new);
-    Ok(Some(file.text.into_text()))
+    file.text
 }
 
 /// The project file on its way to hold other settings.
@@ -250,8 +225,4 @@ const USUAL: [(&str, f64); 11] = [
 fn nets_in(text: &JsonText) -> Value {
     let whole: Value = serde_json::from_str(text.as_text()).unwrap_or_default();
     whole["net_settings"].clone()
-}
-
-fn millimetres(length: Nm) -> Value {
-    Value::from(length as f64 / 1e6)
 }

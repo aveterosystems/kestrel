@@ -8,8 +8,8 @@ use std::{
 };
 
 use ecad_edit::Relayered;
-use ecad_kicad::{BOARD_VERSION, LoadedBoard, Note, Tree};
-use ecad_model::{Board, CheckSettings, DesignSettings, NetSettings};
+use ecad_kicad::{BOARD_VERSION, LoadedBoard, Note, ProjectRules, Tree};
+use ecad_model::{Board, CheckSettings, DesignSettings};
 use ecad_rules::ItemId;
 use serde::{Deserialize, Serialize};
 
@@ -49,8 +49,8 @@ pub(crate) struct BoardFile {
     pub has_old_areas: bool,
     /// How many places were damaged and put right to read it.
     pub repairs: usize,
-    /// What the project file beside it says about nets, as it was last read or written.
-    nets: Mutex<Arc<NetSettings>>,
+    /// The net classes, colours and limits in the project file beside it, as it was last read or written.
+    in_project: Mutex<ProjectRules>,
     /// What it says of the checks, as it was last read or written.
     checks: Mutex<CheckSettings>,
     /// The project's own rules, some of which are of the nets of this board.
@@ -81,7 +81,7 @@ impl BoardFile {
             is_restored: false,
             has_old_areas: false,
             repairs: loaded.tree.repairs().len(),
-            nets: Mutex::new(loaded.board.net_settings.clone()),
+            in_project: Mutex::new(ProjectRules::of(&loaded.board)),
             loaded: Arc::new(loaded),
         }
     }
@@ -97,7 +97,7 @@ impl BoardFile {
     pub(super) fn read_again(&self, loaded: Arc<LoadedBoard>) -> Self {
         Self {
             path: self.path.clone(),
-            nets: Mutex::new(self.nets_in_file()),
+            in_project: Mutex::new(self.in_project()),
             checks: Mutex::new(self.checks_in_file()),
             rules: RulesFile::beside(&self.path, self.rules.known()),
             loaded,
@@ -140,8 +140,8 @@ impl BoardFile {
         ecad_kicad::write_board(&self.loaded, board).map_err(|e| e.to_string())
     }
 
-    fn nets_in_file(&self) -> Arc<NetSettings> {
-        self.nets.lock().unwrap_or_else(PoisonError::into_inner).clone()
+    fn in_project(&self) -> ProjectRules {
+        self.in_project.lock().unwrap_or_else(PoisonError::into_inner).clone()
     }
 
     fn checks_in_file(&self) -> CheckSettings {
@@ -167,34 +167,34 @@ impl BoardFile {
             .map_err(|e| e.to_string())
     }
 
-    /// The project file beside it, and its text with the net classes, colours and accepted findings of the board as it
-    /// is now. `None` when it has them already.
+    /// The project file beside it, and its text with the net classes, colours, limits and accepted findings of the board
+    /// as it is now. `None` when it has them already.
     pub(crate) fn project_text(&self, board: &Board, made: &Tree) -> Result<Option<(PathBuf, String)>, String> {
         self.project_with(board, &self.checks_of(board, made)?)
     }
 
     fn project_with(&self, board: &Board, checks: &CheckSettings) -> Result<Option<(PathBuf, String)>, String> {
         let project = self.path.with_extension("kicad_pro");
-        let nets = ecad_kicad::net_settings_text(&project, &self.nets_in_file(), &board.net_settings);
-        let nets = nets.map_err(|e| e.to_string())?;
+        let rules = ProjectRules::of(board).text(&project, &self.in_project());
+        let rules = rules.map_err(|e| e.to_string())?;
         let whole = ecad_kicad::check_settings_text(
             &project,
             ecad_kicad::ChecksOf::Board,
-            nets.clone(),
+            rules.clone(),
             &self.checks_in_file(),
             checks,
         );
         let whole = whole.map_err(|e| e.to_string())?;
-        Ok(whole.or(nets).map(|text| (project, text)))
+        Ok(whole.or(rules).map(|text| (project, text)))
     }
 
-    /// Writes the net classes, colours and accepted findings to the project file.
+    /// Writes the net classes, colours, limits and accepted findings to the project file.
     fn save_project(&self, board: &Board, made: &Tree) -> Result<(), String> {
         let checks = self.checks_of(board, made)?;
         if let Some((project, text)) = self.project_with(board, &checks)? {
             ecad_kicad::write_project_text(&project, &text).map_err(|e| e.to_string())?;
         }
-        *self.nets.lock().unwrap_or_else(PoisonError::into_inner) = board.net_settings.clone();
+        *self.in_project.lock().unwrap_or_else(PoisonError::into_inner) = ProjectRules::of(board);
         *self.checks.lock().unwrap_or_else(PoisonError::into_inner) = checks;
         Ok(())
     }

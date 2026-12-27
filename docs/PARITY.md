@@ -155,7 +155,7 @@ Kestrel was checked against its code on 2026-12-26. "Yes" and "Partly" count onl
 | Clearance table, class against class | Constraint Manager, spreadsheet style | Custom rules or form editor; table unconfirmed | Partly. A table to read; it shows the larger class clearance | Setting a clearance between two classes |
 | Rules set from the schematic | Yes, shared with the board | Net classes and directives | Partly. A net's class and rules can be set with the net selected on a sheet | Directives placed on the sheet |
 | Rules by query or expression | Yes | Yes | Partly. KiCad's custom rules are kept to, and classes take name patterns | Writing such rules in the window |
-| Form-based rule editor | Yes | Yes (v10) | Partly. Forms for classes, single nets, stackup, test points and signal checks | Forms for board limits, lengths by group and other rules |
+| Form-based rule editor | Yes | Yes (v10) | Partly. Forms for classes, single nets, stackup, board limits with those of board makers, test points and signal checks | Forms for lengths by group and other rules |
 | Rules by area | Rooms | Rule areas | Partly. Draw areas and choose what is kept out; KiCad's rules by area are kept to | Own widths and clearance for an area |
 | Live checks | Yes | On demand; router stops violations | Yes. After each edit | – |
 | Full check and list | Yes | Yes | Yes. Board and schematic, with each board check as an error, a warning or off | Setting that for the electrical checks |

@@ -11,6 +11,7 @@
 //! - [`needs`]: what the circuit needs of its layout, in words
 //! - `given`: reading what an action was given by name
 //! - [`words`]: lengths, counts and lists in what is said
+//! - `own_faults`: what a new footprint breaks by itself
 //! - `ground`: the board and its rules as the router needs them
 //! - `draft`: a copy of the design that actions are tried on
 //! - `layered`: the same board with other copper layers, which is another file
@@ -24,6 +25,7 @@ mod layered;
 mod list;
 pub mod names;
 pub mod needs;
+mod own_faults;
 mod watch;
 pub mod words;
 

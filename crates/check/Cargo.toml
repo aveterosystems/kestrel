@@ -16,6 +16,7 @@ rayon = "1.12"
 rstar = "0.14"
 
 [dev-dependencies]
+ecad-edit = { path = "../edit" }
 ecad-kicad = { path = "../kicad" }
 ecad-text = { path = "../text" }
 serde_json = "1"

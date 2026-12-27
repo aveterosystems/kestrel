@@ -42,7 +42,7 @@ pub use format::{length, number, quote};
 pub use jobset::{Destination, JOBSET_ENDING, Job, Jobset};
 pub use libraries::{KicadFolders, LibraryKind, ListedLibrary, listed_libraries, load_libraries, load_symbol};
 pub use notes::{Note, NoteKind};
-pub use project::{net_settings_text, read_net_settings, write_net_settings, write_project_text};
+pub use project::{ProjectRules, write_project_text};
 pub use project_copy::ProjectFiles;
 pub use save::{Lock, Saved, lock_on, save};
 pub use schematic::{

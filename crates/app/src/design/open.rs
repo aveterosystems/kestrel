@@ -10,7 +10,7 @@ use std::{
     time::SystemTime,
 };
 
-use ecad_kicad::{LoadedBoard, LoadedSchematic, read_net_settings};
+use ecad_kicad::{LoadedBoard, LoadedSchematic, ProjectRules};
 use ecad_model::{Board, Schematic};
 use ecad_render::{Scene, SheetStyle, three::Library};
 use ecad_sim::Setup;
@@ -92,14 +92,14 @@ pub(crate) fn open_with(path: &Path, copy: Option<&RecoveryCopy>, sheet_style: S
         restored.extend(checks.is_some().then_some(project));
     }
     let without_board = || Board {
-        net_settings: Arc::new(read_net_settings(&path.with_extension("kicad_pro"))),
+        net_settings: ProjectRules::read(&path.with_extension("kicad_pro")).nets,
         ..Board::default()
     };
     let mut design = Design::styled(
         board
             .as_ref()
             .map_or_else(without_board, |b| match copies("kicad_pro").pop() {
-                Some((_, copy)) => with_net_settings_of(b.board.clone(), &copy),
+                Some((_, copy)) => with_rules_of(b.board.clone(), &copy),
                 None => b.board.clone(),
             }),
         schematic.as_ref().map(|s| s.schematic.clone()).unwrap_or_default(),
@@ -156,11 +156,12 @@ fn library(path: &Path, inside: HashMap<Arc<str>, Arc<[u8]>>) -> Library {
     }
 }
 
-/// The board with the net classes and colours of a recovery copy.
-fn with_net_settings_of(mut board: Board, copy: &Path) -> Board {
-    let mut settings = read_net_settings(copy);
-    settings.number_like(&board.net_settings);
-    board.net_settings = Arc::new(settings);
+/// The board with the net classes, colours and limits of a recovery copy.
+fn with_rules_of(mut board: Board, copy: &Path) -> Board {
+    let mut rules = ProjectRules::read(copy);
+    Arc::make_mut(&mut rules.nets).number_like(&board.net_settings);
+    board.net_settings = rules.nets;
+    board.limits = Arc::new(board.limits.with(&rules.limits));
     board.settle_classes();
     board
 }
