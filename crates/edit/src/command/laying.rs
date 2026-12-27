@@ -7,6 +7,8 @@ use super::teardrops;
 pub enum Laying {
     Route,
     Pair,
+    /// The tracks of several nets side by side, by hand.
+    Bus,
     Via,
     DragTrack,
     DragVia,
@@ -29,9 +31,10 @@ pub enum Laying {
 }
 
 impl Laying {
-    const ALL: [Self; 13] = [
+    const ALL: [Self; 14] = [
         Self::Route,
         Self::Pair,
+        Self::Bus,
         Self::Via,
         Self::DragTrack,
         Self::DragVia,
@@ -49,6 +52,7 @@ impl Laying {
         match self {
             Self::Route => "Route track",
             Self::Pair => "Route pair",
+            Self::Bus => "Route nets together",
             Self::Via => "Place via",
             Self::DragTrack => "Drag track",
             Self::DragVia => "Drag via",

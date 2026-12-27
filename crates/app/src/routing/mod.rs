@@ -5,7 +5,7 @@
 //! - `ready`: the board as the router wants it, made away from the interface
 //! - `start`: starting a track; `way`: following the pointer, clicks and going back; `end`: putting it on the board
 //! - `layers`: another layer while a track or pair is on its way, through a via at the head
-//! - `pair`: both tracks of a differential pair at once; `tune`: bends that make a track or a pair longer
+//! - `pair`: both tracks of a differential pair at once; `bus`: several nets side by side; `tune`: bends that make a track or a pair longer
 //! - `vias`: placing one alone; `test_points`: placing test points; `drag`: dragging what is there; `by_itself`: finishing a track without the pointer
 //! - `choices`: what is chosen for tracks; `choosers`: where that is shown and changed
 //! - `commands`: the commands of the tools, and their keys
@@ -13,6 +13,7 @@
 //! - `picture`: what is drawn; `readout`: the note at the pointer; `words`: what is in the way, in words
 //! - `properties`: the panel; `size_boxes`: the sizes and layers in it; `chosen`: those chosen for what is laid next
 
+mod bus;
 mod by_itself;
 mod choices;
 pub(crate) mod choosers;
@@ -38,12 +39,13 @@ mod words;
 use std::sync::Arc;
 
 use ecad_edit::Outcome;
-use ecad_model::NetId;
+use ecad_model::{LayerId, NetId};
 use ecad_render::Laying;
-use ecad_route::{NoTestPoint, NoVia, PlacedTestPoint, PlacedVia, World};
+use ecad_route::{BusEnd, NoTestPoint, NoVia, PlacedTestPoint, PlacedVia, World};
 use gpui::{AppContext, Context, Task};
 
 use crate::{drawings::DrawingId, workspace::Workspace};
+use bus::BusTrack;
 use by_itself::Search;
 pub(crate) use choices::{RoutingChoices, after, name};
 use chosen::Chosen;
@@ -66,6 +68,8 @@ pub(crate) struct Routing {
     /// What was asked for while that was being made.
     wish: Option<Wish>,
     now: Option<UnderWay>,
+    /// The pads that several nets are to start from together.
+    picked: Vec<BusEnd>,
     /// Those of the parts that are carried.
     following: Option<Following>,
     /// Where the next click would put a via, or why it would not.
@@ -87,6 +91,7 @@ enum UnderWay {
     Search(Search),
     Drag(Box<Dragging>),
     Pair(Box<PairTrack>),
+    Bus(Box<BusTrack>),
     Tune(Box<Tuning>),
 }
 
@@ -106,6 +111,28 @@ impl Routing {
     fn pair(&self) -> Option<&PairTrack> {
         match &self.now {
             Some(UnderWay::Pair(pair)) => Some(pair),
+            _ => None,
+        }
+    }
+
+    fn bus(&self) -> Option<&BusTrack> {
+        match &self.now {
+            Some(UnderWay::Bus(bus)) => Some(bus),
+            _ => None,
+        }
+    }
+
+    /// Whether tracks follow the pointer that clicks fix one corner after the other: of one net, a pair or several.
+    fn has_corners(&self) -> bool {
+        self.track().is_some() || self.pair().is_some() || self.bus().is_some()
+    }
+
+    /// The layer that such tracks go on with after the next click.
+    fn layer_to_come(&self) -> Option<LayerId> {
+        match &self.now {
+            Some(UnderWay::Track(track)) => Some(track.layer_to_come()),
+            Some(UnderWay::Pair(pair)) => Some(pair.layer_to_come()),
+            Some(UnderWay::Bus(bus)) => Some(bus.layer_to_come()),
             _ => None,
         }
     }
@@ -130,6 +157,7 @@ impl Routing {
             Some(UnderWay::Track(track)) => track.hidden.as_ref(),
             Some(UnderWay::Drag(dragging)) => dragging.hidden.as_ref(),
             Some(UnderWay::Pair(pair)) => pair.hidden.as_ref(),
+            Some(UnderWay::Bus(bus)) => bus.hidden.as_ref(),
             Some(UnderWay::Tune(tuning)) => tuning.hidden.as_ref(),
             Some(UnderWay::Search(_)) | None => None,
         }
@@ -147,7 +175,7 @@ impl Workspace {
 
     /// Whether a click on the board lays copper.
     pub(crate) fn lays_copper(&self) -> bool {
-        matches!(self.tool, "route" | "via" | "testpoint" | "pair" | "tune")
+        matches!(self.tool, "route" | "via" | "testpoint" | "pair" | "multi" | "tune")
             && self.can_edit()
             && self.drawing_in_pane(1) == DrawingId::Board
     }

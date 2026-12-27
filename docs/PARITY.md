@@ -96,7 +96,7 @@ Kestrel was checked against its code on 2026-12-26. "Yes" and "Partly" count onl
 | Show clearance while routing | Ctrl+W | Yes | Yes. Outline round the track, and the figure | – |
 | Corner styles, any angle | Five styles | 45 and 90, arcs; free angle in highlight mode | Yes. 45°, rounded, 90°, any angle | – |
 | Route differential pairs | Yes | Yes; dragging whole pairs v11 | Yes. At the pair's width and gap; dragging one half takes the other along | – |
-| Route several nets together | Interactive multi-routing | One after another; together unconfirmed | No. Shown, not built | All of it |
+| Route several nets together | Interactive multi-routing | One after another; together unconfirmed | Partly. A box over the pads or clicks on them, then all tracks side by side at one gap, round what is in the way or pushing it, through rows of vias, onto pads in the same order | Bringing nets into another order, arcs at the corners, pads whose way out is blocked |
 | Length tuning | Accordion, trombone, sawtooth | Single, pair, skew | Yes. Accordion, trombone, sawtooth; single, pair, skew | – |
 | Live length target | Gauge while tuning | Pop-up by the cursor | Yes. Length now and target, and the bends stop there | – |
 | Delay (time) rules | Yes, with pin-package delay | Yes, tuning profiles (v10) | Partly. Tuning and checks follow a delay rule from KiCad's custom rules | Setting one in the window; pin-package delay |

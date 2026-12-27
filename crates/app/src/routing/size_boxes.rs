@@ -18,15 +18,23 @@ impl Workspace {
         window: &mut Window,
         cx: &mut Context<Self>,
     ) -> AnyElement {
-        let is_pair = self.tool == "pair";
+        let (is_pair, is_bus) = (self.tool == "pair", self.tool == "multi");
         let under_way = figures.is_some();
         let mut body = vec![];
-        if is_pair {
+        if is_pair || is_bus {
             let boxes = self.figure_boxes(&[Figure::NextWidth, Figure::NextGap], window, cx);
             body.push(boxes.into_any_element());
-            if self.routing.chosen.pair != (None, None) {
+            let chosen = if is_pair {
+                self.routing.chosen.pair
+            } else {
+                self.routing.chosen.bus
+            };
+            if chosen != (None, None) {
                 let back = link("pairrules", BY_RULES, &self.theme);
-                let back = back.on_click(cx.listener(|this, _, _, cx| this.choose_pair(None, None, cx)));
+                let back = back.on_click(cx.listener(move |this, _, _, cx| match is_pair {
+                    true => this.choose_pair(None, None, cx),
+                    false => this.choose_bus(None, None, cx),
+                }));
                 body.push(div().flex().mt(px(4.)).child(back).into_any_element());
             }
         } else {
@@ -37,6 +45,7 @@ impl Workspace {
         body.push(self.layer_chooser("laylayer", Some(self.layer_to_lay_on()), true, cx, pick));
         body.extend(figures);
         let title = match (is_pair, under_way) {
+            _ if is_bus => "Tracks",
             (true, false) => "Pair",
             (true, true) => "This pair",
             (false, false) => "Track",
@@ -107,9 +116,7 @@ impl Workspace {
     }
 
     fn layer_to_lay_on(&self) -> LayerId {
-        let pair = self.routing.pair().map(super::pair::PairTrack::layer_to_come);
-        let track = self.routing.track().map(super::way::Track::layer_to_come);
-        track.or(pair).unwrap_or(self.active_layer())
+        self.routing.layer_to_come().unwrap_or(self.active_layer())
     }
 
     fn name_of_width(&self) -> &'static str {

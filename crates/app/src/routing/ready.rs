@@ -6,7 +6,7 @@ use std::{
     sync::Arc,
 };
 
-use ecad_model::Point;
+use ecad_model::{Point, Rect};
 use ecad_route::World;
 use ecad_rules::Rules;
 use gpui::{AppContext, Context};
@@ -19,6 +19,9 @@ use crate::{checks::strokes_of, workspace::Workspace};
 pub(super) enum Wish {
     Track(Point),
     Pair(Point),
+    Bus(Point),
+    /// What a box holds, and where it ended.
+    BusBox(Rect, Point),
     Tune(Point),
     Via(Point),
     TestPoint(Point),
@@ -84,6 +87,8 @@ impl Workspace {
         if self.routing.making.is_some() {
             return;
         }
+        // They are of the board as it was.
+        self.routing.picked.clear();
         let revision = self.editing.revision;
         let board = self.editing.history().board().clone();
         let work = move || Arc::new(World::new(Arc::new(Rules::new(&board, &settings, strokes_of))));
@@ -117,6 +122,8 @@ impl Workspace {
         match self.routing.wish.take() {
             Some(Wish::Track(at)) => self.start_track(at, cx),
             Some(Wish::Pair(at)) => self.start_pair(at, cx),
+            Some(Wish::Bus(at)) => self.click_for_bus(at, cx),
+            Some(Wish::BusBox(area, at)) => self.box_for_bus(area, at, cx),
             Some(Wish::Tune(at)) => self.start_tune(at, cx),
             Some(Wish::Via(at)) => self.place_via(at, cx),
             Some(Wish::TestPoint(at)) => self.click_test_point(at, cx),

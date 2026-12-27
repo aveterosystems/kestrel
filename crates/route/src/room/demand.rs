@@ -160,7 +160,7 @@ impl Room {
         }
         // Pads without a net are joined to nothing, and an unplated hole is always in the way.
         let is_bare = matches!(item, Item::Pad(_, p) if p.kind == PadKind::Unplated);
-        let is_own = thing.net == self.tool.net() || Some(thing.net) == self.mate;
+        let is_own = thing.net == self.tool.net() || self.mates.contains(&thing.net);
         if is_own && !(is_bare && thing.net == NetId::NONE) {
             let is_cut = thing.is_cut || matches!(self.tool, Tool::Via(drill) if drill.is_cut);
             demands[0] = is_cut.then(|| self.demand(ClashKind::Hole, false, half, &Answer::default()));

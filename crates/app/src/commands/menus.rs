@@ -174,7 +174,6 @@ pub(crate) const MENUS: [(&str, &[&str]); 10] = [
             "nobom",
             "nopos",
             "noboard",
-            "rooms",
             "",
             "drc",
             "erc",

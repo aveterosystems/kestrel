@@ -112,7 +112,7 @@ impl Workspace {
             names: on("names"),
             part_names: on("refs"),
             flipped: shows.flipped,
-            selected: Arc::new(self.outlined()),
+            selected: Arc::new(self.outlined().into_iter().chain(self.picked_pads()).collect()),
             hovered: match self.pointer.over {
                 Some(Thing::Board(i)) => Some(i),
                 _ => None,

@@ -80,11 +80,11 @@ impl Workspace {
             self.pointer.over = None;
             return cx.notify();
         }
-        let is_outlined = matches!(self.tool, "select" | "route") && !self.routing.is_under_way();
+        let is_outlined = matches!(self.tool, "select" | "route" | "multi") && !self.routing.is_under_way();
         self.pointer.over = match (drawing, place) {
             _ if !is_outlined => None,
             (DrawingId::Sheet, Some(place)) => self.sheet_thing(place, cx).map(Thing::Sheet),
-            (DrawingId::Board, Some(place)) if self.tool == "route" => {
+            (DrawingId::Board, Some(place)) if self.tool != "select" => {
                 self.copper_to_start_on(place, cx).map(Thing::Board)
             }
             _ => self.board_thing_under(drawing, at, cx).map(Thing::Board),
@@ -207,7 +207,13 @@ impl Workspace {
         }
         if drawing == DrawingId::Board && button == MouseButton::Left && self.lays_copper() {
             if let Some(at) = self.drawing_position(drawing, last, cx) {
-                self.click_to_lay(at, net, cx);
+                match self
+                    .drawing_position(drawing, from, cx)
+                    .filter(|_| moved && self.picks_pads())
+                {
+                    Some(corner) => self.box_for_bus(Rect::around([corner, at]), at, cx),
+                    None => self.click_to_lay(at, net, cx),
+                }
             }
             return;
         }
@@ -363,12 +369,17 @@ impl Workspace {
                 moved: true,
                 button: MouseButton::Left,
                 ..
-            }) if *here == drawing && !self.is_held() && !self.lays_copper() && !self.outlines.takes_drag() => {
+            }) if *here == drawing
+                && !self.is_held()
+                && (!self.lays_copper() || self.picks_pads())
+                && !self.outlines.takes_drag() =>
+            {
                 let area = Rect::around([
                     self.drawing_position(drawing, *from, cx)?,
                     self.drawing_position(drawing, *last, cx)?,
                 ]);
-                Some((area, last.x < from.x))
+                // Pads are picked by their middles, whichever way the box is drawn.
+                Some((area, last.x < from.x && !self.picks_pads()))
             }
             _ => None,
         }

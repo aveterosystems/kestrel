@@ -1,5 +1,5 @@
-//! Changing layer while a track or a pair is on its way. Every way of asking for another layer comes here through
-//! `take_track_to`: a via, or a pair of vias, goes in at the head and the route goes on from it. Stepping passes
+//! Changing layer while a track, a pair or several nets are on their way. Every way of asking for another layer comes here through
+//! `take_track_to`: a via, or one for each net, goes in at the head and the route goes on from it. Stepping passes
 //! over layers that no via may reach, a list at the pointer offers those it may, and a via that is refused says why
 //! and leaves the route as it was.
 
@@ -15,12 +15,16 @@ pub(crate) const PIXELS_FOR_A_LAYER: f32 = 40.;
 
 impl Workspace {
     /// The layer the route is on, the one it goes on to with the next click, and those a via may reach from the
-    /// head. `None` when no track or pair is on its way.
+    /// head. `None` when no track, pair or bus is on its way.
     fn routing_layers(&self) -> Option<(LayerId, LayerId, Vec<LayerId>)> {
         let through = self.settings.routing.through;
         if let Some(track) = self.routing.track() {
             let route = &track.route;
             return Some((route.layer(), track.layer_to_come(), route.reachable_layers(through)));
+        }
+        if let Some(bus) = self.routing.bus() {
+            let route = &bus.route;
+            return Some((route.layer(), bus.layer_to_come(), route.reachable_layers(through)));
         }
         let pair = self.routing.pair()?;
         Some((
@@ -108,7 +112,7 @@ impl Workspace {
         };
         let pair = self.routing.pair().map(|pair| pair.route.nets().to_vec());
         let track = self.routing.track().map(|track| vec![track.route.net()]);
-        let nets = pair.or(track).unwrap_or_default();
+        let nets = pair.or(track).unwrap_or(self.nets_together());
         nets.iter().any(|&net| !world.rules().layers_for(net).contains(layer))
     }
 

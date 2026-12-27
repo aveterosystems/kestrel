@@ -58,6 +58,10 @@ impl Workspace {
                 let preview = &pair.preview;
                 picture(&[&preview.fixed, &preview.head, &preview.pushed], 0, &preview.clashes)
             }
+            Some(UnderWay::Bus(bus)) => {
+                let preview = &bus.preview;
+                picture(&[&preview.fixed, &preview.head, &preview.pushed], 0, &preview.clashes)
+            }
             Some(UnderWay::Tune(tuning)) => picture(&[&tuning.now.laid], 0, &tuning.now.clashes),
             None => match &self.editing.carried {
                 Some(carried) if !carried.brought.laid.tracks.is_empty() => picture(&[&carried.brought.laid], 0, &[]),
@@ -125,7 +129,7 @@ fn follow_one(change: &Change, item: Item) -> Option<Item> {
 }
 
 /// The thing on the board that something in the way is drawn with.
-fn drawn(item: ItemId) -> Item {
+pub(super) fn drawn(item: ItemId) -> Item {
     match item {
         ItemId::Track(n) => Item::Track(n),
         ItemId::Via(n) => Item::Via(n),

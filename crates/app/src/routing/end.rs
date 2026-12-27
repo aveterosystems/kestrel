@@ -47,10 +47,12 @@ impl Workspace {
     pub(crate) fn stop_routing(&mut self, cx: &mut Context<Self>) {
         self.stop_search();
         (self.routing.wish, self.routing.via, self.routing.test_point) = (None, None, None);
+        self.routing.picked.clear();
         match self.routing.now {
             None => {}
             Some(UnderWay::Track(_)) => self.lay_track(false, cx),
             Some(UnderWay::Pair(_)) => self.lay_pair(cx),
+            Some(UnderWay::Bus(_)) => self.lay_bus(cx),
             Some(UnderWay::Tune(_)) => {
                 self.routing.now = None;
                 self.put_light_out(cx);
@@ -82,7 +84,8 @@ impl Workspace {
             self.stop_search();
             return true;
         }
-        let had_any = self.routing.is_under_way() || self.routing.wish.is_some();
+        let is_waiting = self.routing.wish.is_some() || !self.routing.picked.is_empty();
+        let had_any = self.routing.is_under_way() || is_waiting;
         if had_any {
             self.stop_routing(cx);
         }
