@@ -290,3 +290,29 @@ fn try_altered(whole: &[u8], times: u64) {
         }
     }
 }
+
+#[test]
+fn a_list_of_chapters_is_given_without_its_dots_and_never_found() {
+    let entries = ["Features", "Pin functions", "Ratings", "Timing", "Layout"];
+    let entries: Vec<String> = entries
+        .iter()
+        .map(|title| format!("{title} . . . . . . . . 2"))
+        .collect();
+    let place = |line: usize| 700.0 - 15.0 * line as f64;
+    let lines = entries.iter().enumerate();
+    let lines: Vec<_> = lines.map(|(n, entry)| (50.0, place(n), 10.0, entry.as_str())).collect();
+    let pins = texts(&[
+        (50.0, 700.0, 10.0, "Pinout, etc. in V1.5"),
+        (50.0, 600.0, 10.0, "Pin 1 is the input"),
+    ]);
+    let document = Made::new(&[&texts(&lines), &pins]).open().unwrap();
+    let found = document.find("pin functions", 2, &GO_ON).unwrap();
+    assert_eq!(found.iter().map(|found| found.page).collect::<Vec<_>>(), [2]);
+    let text = |page| document.text(page, &GO_ON).unwrap().plain().to_owned();
+    assert!(
+        text(1).starts_with("Features ... 2\nPin functions ... 2"),
+        "{}",
+        text(1)
+    );
+    assert!(text(2).starts_with("Pinout, etc. in V1.5"));
+}

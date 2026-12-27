@@ -7,7 +7,7 @@ use ecad_model::Schematic;
 use ecad_nets::{Nets, Page};
 
 use crate::anchors;
-use crate::circuit::{Reading, read};
+use crate::circuit::{Reading, marked, read};
 use crate::drawing::unfit;
 use crate::figures::figures;
 use crate::grouping::by_group;
@@ -29,14 +29,26 @@ const SMALL: usize = 12;
 /// The same request on the same schematic always gives the same drawing.
 pub fn arrange(schematic: &Schematic, request: &Request, watch: Watch) -> Result<Drawing, Error> {
     watch.check()?;
-    finished(request, read(schematic, request, None)?, watch)
+    finished(schematic, request, read(schematic, request, None)?, watch)
 }
 
 /// Draws what was read.
-pub(crate) fn finished(request: &Request, reading: Reading, watch: Watch) -> Result<Drawing, Error> {
+pub(crate) fn finished(
+    schematic: &Schematic,
+    request: &Request,
+    reading: Reading,
+    watch: Watch,
+) -> Result<Drawing, Error> {
     let (written, nets) = draw(request, &reading, watch)?;
     let references = std::iter::zip(&request.parts, &reading.names);
+    let page = |schematic| Page {
+        schematic,
+        instance: reading.instance,
+        nets: None,
+    };
+    let marked = marked(request, &reading.names, &page(schematic), &page(&written.schematic))?;
     Ok(Drawing {
+        marked,
         figures: figures(&written.schematic, &nets, reading.instance),
         references: references
             .map(|(part, name)| (part.reference.clone(), name.clone()))

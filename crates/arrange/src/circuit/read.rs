@@ -29,6 +29,8 @@ pub(crate) struct Reading {
     pub nets: Nets,
     /// Where the nets begin that are there already: a symbol, and which of its pins.
     pub beginnings: HashMap<Net, (usize, usize)>,
+    /// Where pins of parts that stay in their places get a no-connect mark.
+    pub open_places: BTreeSet<Point>,
     /// What each new part is called.
     pub names: Vec<Arc<str>>,
     /// The groups that stay on the sheet under their titles, and what they cover.
@@ -113,9 +115,11 @@ pub(crate) fn read(schematic: &Schematic, request: &Request, only: Option<&BTree
     };
     asking.join_all()?;
     let circuit = asking.circuit(&after, &now)?;
+    let open_places = asking.open_places(&after, &now)?;
     Ok(Reading {
         instance: page.instance,
         circuit,
+        open_places,
         joins: asking.joins,
         beginnings: beginnings(&after, &now, &loose.chosen, &asking.supplies),
         nets: now,

@@ -7,6 +7,8 @@ use std::sync::atomic::{AtomicBool, Ordering};
 use ecad_edit::schematic::{Command, Outcome};
 use ecad_model::{Nm, Schematic, to_mm};
 
+use crate::Pin;
+
 /// A finished drawing. Nothing of it is in the schematic yet.
 #[derive(Clone, Debug)]
 pub struct Drawing {
@@ -23,6 +25,8 @@ pub struct Drawing {
     /// Names from the request that aren't on the sheet, as a wire joins the whole net and the name told no more than
     /// that. Whatever joins one of these nets later has to go by a pin of it.
     pub unnamed: Vec<Arc<str>>,
+    /// Pins of the request that have a no-connect mark now and had none, as the request calls them.
+    pub marked: Vec<Pin>,
     pub figures: Figures,
 }
 
