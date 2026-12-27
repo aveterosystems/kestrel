@@ -15,7 +15,7 @@
 use std::{
     path::Path,
     sync::{Arc, Mutex},
-    time::Instant,
+    time::{Duration, Instant},
 };
 
 use ecad_assist::{Answer, Tool, Tools};
