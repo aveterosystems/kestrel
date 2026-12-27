@@ -2,7 +2,7 @@
 
 use super::{
     Family, Generic,
-    cases::legs,
+    cases::{block, legs},
     solid::{Solid, colour},
     through_hole::PIN_BELOW,
 };
@@ -10,6 +10,10 @@ use super::{
 /// A coin cell with tabs welded to it, or a capacitor of the same form. It stands on its edge where it is drawn thin.
 pub(super) fn cell(generic: &Generic, solid: &mut Solid) {
     let [length, width, height] = generic.mm();
+    if generic.name.contains("CAP-XX") {
+        // A flat pouch.
+        return block(generic, solid);
+    }
     let capacitor = generic.family == Family::Supercapacitor;
     let sleeve = if capacitor { colour::SLEEVE } else { colour::TIN };
     let radius = length / 2.0;

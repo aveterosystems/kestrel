@@ -103,9 +103,13 @@ mod tests_libraries;
 #[cfg(test)]
 mod tests_modules;
 #[cfg(test)]
+mod tests_names;
+#[cfg(test)]
 mod tests_outlined;
 #[cfg(test)]
 mod tests_packages;
+#[cfg(test)]
+mod tests_wound;
 mod through_hole;
 mod turn;
 mod usual;
@@ -215,7 +219,7 @@ pub fn generic(footprint: &Footprint, layers: &[Layer]) -> Option<Generic> {
     let names = std::iter::once(&*footprint.library).chain(footprint.models.iter().map(|m| &*m.path));
     let names: Vec<&str> = names.collect();
     let outlined = outlined::lay_out(footprint, layers, &names);
-    let mut generic = outlined.or_else(|| layout::lay_out(footprint, &names))?;
+    let mut generic = outlined.or_else(|| layout::lay_out(footprint, layers, &names))?;
     let (solid, inside) = (generic.solid(), pads::courtyard(footprint, layers));
     generic.fit = fit::fit(&generic, &solid, inside);
     Some(generic)

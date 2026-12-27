@@ -35,6 +35,14 @@ pub(super) fn block(generic: &Generic, solid: &mut Solid) {
     match drawn {
         // One with steps in its outline has straight sides.
         Some(outline) => solid.prism(generic.housing, outline, [STAND.min(height * 0.1), height]),
+        None if generic.form == Form::Round => {
+            solid.cylinder(
+                generic.housing,
+                [0.0, 0.0],
+                [length / 2.0; 2],
+                [STAND.min(height * 0.1), height],
+            );
+        }
         None => solid.moulded(
             generic.housing,
             [0.0, 0.0],
@@ -43,7 +51,9 @@ pub(super) fn block(generic: &Generic, solid: &mut Solid) {
             (width * 0.03).clamp(0.05, 0.6),
         ),
     }
-    generic.mark(solid, size, height, dot(size));
+    if generic.form != Form::Round {
+        generic.mark(solid, size, height, dot(size));
+    }
     if generic.family == Family::PowerModule && width > 5.0 {
         let half = [length * 0.3, width * 0.22];
         solid.cuboid(

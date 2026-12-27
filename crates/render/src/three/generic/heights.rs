@@ -37,10 +37,13 @@ pub(super) fn height(generic: &Generic, stems: &[String], description: &str) -> 
             case.sheet.map_or(Height::Usual, Height::Datasheet),
         );
     }
-    if generic.family == Family::AxialDiode
+    if matches!(generic.family, Family::AxialDiode | Family::AxialInductor)
         && let Some(long) = long(description)
     {
         return (axial::height([long, width], upright), Height::Written);
+    }
+    if let Some(height) = stems.iter().find_map(|stem| eia(stem)) {
+        return (height, Height::Written);
     }
     match stems.iter().find_map(|stem| series(stem)) {
         Some((height, sheet)) => (height, Height::Datasheet(sheet)),
@@ -48,8 +51,14 @@ pub(super) fn height(generic: &Generic, stems: &[String], description: &str) -> 
     }
 }
 
+/// The height of a tantalum capacitor, in tenths of a millimetre after its length and width: `CP_EIA-7260-15`.
+fn eia(stem: &str) -> Option<f64> {
+    let high = stem.strip_prefix("CP_EIA-")?.split(['-', '_']).nth(1)?;
+    high.parse::<f64>().ok().map(|tenths| tenths / 10.0)
+}
+
 /// The length of an axial body, from `length*diameter=5.2*2.7mm^2`.
-fn long(description: &str) -> Option<f64> {
+pub(super) fn long(description: &str) -> Option<f64> {
     let (_, after) = description.split_once("LENGTH*DIAMETER=")?;
     number(after).map(|(v, _)| v)
 }

@@ -17,7 +17,7 @@ impl Generic {
             | Family::ChipFuse
             | Family::ChipLed => small::chip(self, &mut solid),
             Family::PowerInductor => small::power_inductor(self, &mut solid),
-            Family::SodDiode | Family::MouldedDiode => small::diode(self, &mut solid),
+            Family::SodDiode | Family::MouldedDiode | Family::TantalumCapacitor => small::diode(self, &mut solid),
             Family::Crystal => small::crystal(self, &mut solid),
             Family::Sot | Family::Soic | Family::Ssop | Family::Qfp => leaded::gull_wing(self, &mut solid),
             Family::Qfn => leaded::no_leads(self, &mut solid),
@@ -30,6 +30,8 @@ impl Generic {
             Family::PowerModule | Family::Transformer | Family::ReedSwitch => cases::block(self, &mut solid),
             Family::Buzzer => cases::buzzer(self, &mut solid),
             Family::OpenTransformer => windings::transformer(self, &mut solid),
+            Family::AirCoil => windings::air_coil(self, &mut solid),
+            Family::CylinderCrystal => cans::crystal(self, &mut solid),
             Family::Toroid => windings::toroid(self, &mut solid),
             Family::Fuse | Family::GasTube => fuses::fuse(self, &mut solid),
             Family::BladeFuse => fuses::blade(self, &mut solid),
@@ -43,7 +45,7 @@ impl Generic {
             Family::TabPackage => tabbed::tabbed(self, &mut solid),
             Family::MetalCan => cans::can(self, &mut solid),
             Family::SmallTransistor => cans::small(self, &mut solid),
-            Family::AxialDiode => axial::axial(self, &mut solid),
+            Family::AxialDiode | Family::AxialInductor => axial::axial(self, &mut solid),
             Family::BarePins => shroud::header(self, &mut solid),
             Family::SocketStrip => strips::socket_strip(self, &mut solid),
             Family::EdgeSocket => strips::edge_socket(self, &mut solid),
@@ -86,7 +88,9 @@ impl Generic {
             | Family::Choke
             | Family::Filter
             | Family::RfComponent
-            | Family::PottedModule => cases::block(self, &mut solid),
+            | Family::PottedModule
+            | Family::Inductor
+            | Family::Oscillator => cases::block(self, &mut solid),
             Family::CurrentSensor => sensors::transducer(self, &mut solid),
             Family::CardLatch => cases::card_latch(self, &mut solid),
             Family::RelaySocket => cases::relay_socket(self, &mut solid),

@@ -112,6 +112,12 @@ pub enum Family {
     Valve,
     RelaySocket,
     CardLatch,
+    Inductor,
+    AxialInductor,
+    AirCoil,
+    CylinderCrystal,
+    Oscillator,
+    TantalumCapacitor,
     VibrationMotor,
     AudioPlug,
     FlexTail,
@@ -231,6 +237,12 @@ impl Family {
             Self::Valve => "Valve",
             Self::RelaySocket => "Relay socket",
             Self::CardLatch => "Card latch",
+            Self::Inductor => "Inductor",
+            Self::AxialInductor => "Axial inductor",
+            Self::AirCoil => "Air coil",
+            Self::CylinderCrystal => "Cylinder crystal",
+            Self::Oscillator => "Oscillator",
+            Self::TantalumCapacitor => "Tantalum capacitor",
             Self::VibrationMotor => "Vibration motor",
             Self::AudioPlug => "Audio plug",
             Self::FlexTail => "Flat cable",
@@ -257,6 +269,7 @@ impl Family {
                     | Self::SpringContacts
                     | Self::FlexConnector
                     | Self::DinConnector
+                    | Self::CylinderCrystal
             )
     }
 

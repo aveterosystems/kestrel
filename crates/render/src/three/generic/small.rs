@@ -5,6 +5,7 @@ use ecad_model::to_mm;
 
 use super::{
     Family, Generic,
+    cases::foot,
     solid::{Solid, colour},
 };
 
@@ -43,15 +44,24 @@ pub(super) fn chip(generic: &Generic, solid: &mut Solid) {
 pub(super) fn power_inductor(generic: &Generic, solid: &mut Solid) {
     let [length, width, height] = generic.mm();
     solid.moulded(colour::GREY, [0.0, 0.0], [length, width], [0.0, height], 0.2);
+    beside(generic, solid, [length, width], height * 0.4);
     terminals_beneath(generic, solid, [length, width], 0.3);
 }
 
-/// A SOD diode with flat leads, or an SMA, SMB or SMC diode with leads bent under its body. The band marks the
-/// cathode, which is pad 1.
+/// Feet on the pads that lie beside a body, not under it.
+fn beside(generic: &Generic, solid: &mut Solid, size: [f64; 2], high: f64) {
+    let out = |t: &&super::Terminal| (0..2).any(|i| t.at[i].abs() > size[i] / 2.0);
+    for terminal in generic.terminals.iter().filter(out) {
+        foot(terminal, solid, size, high, 0.1);
+    }
+}
+
+/// A SOD diode with flat leads, or an SMA, SMB or SMC diode with leads bent under its body, as a moulded tantalum
+/// capacitor has. The band marks the cathode, or the plus of a capacitor, which is pad 1.
 pub(super) fn diode(generic: &Generic, solid: &mut Solid) {
     let [length, width, height] = generic.mm();
     let stand = 0.05;
-    solid.moulded(colour::BODY, [0.0, 0.0], [length, width], [stand, height], 0.08);
+    solid.moulded(generic.housing, [0.0, 0.0], [length, width], [stand, height], 0.08);
     let cathode = generic.first().map_or(-1.0, |t| t.at[0].signum());
     let band = (length * 0.13).max(0.2);
     let band_x = [cathode * (length / 2.0 - 0.15), cathode * (length / 2.0 - 0.15 - band)];
@@ -91,6 +101,7 @@ pub(super) fn crystal(generic: &Generic, solid: &mut Solid) {
     );
     let lid = [(length - 0.5).max(length * 0.8), (width - 0.5).max(width * 0.8)];
     solid.moulded(colour::TIN, [0.0, 0.0], lid, [base, height], 0.05);
+    beside(generic, solid, [length, width], base);
     terminals_beneath(generic, solid, [length, width], base + 0.01);
 }
 

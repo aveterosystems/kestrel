@@ -22,6 +22,9 @@ pub(super) const MODULES: &[(&str, f64, &str)] = &[
     ("ONION_OMEGA2S", 2.8, "Onion Omega2S"),
     // A LED, up to the shoulders of its leads
     ("LED_BL-FL7680RGB", 6.9, "BetLux BL-FL7680"),
+    // Chokes
+    ("T60405-S6123-X140", 33.0, "VAC T60405-S6123-X140"),
+    ("PULSEELECTRONICS_PH9455*", 28.0, "Pulse PH9455"),
     // Antennas
     ("ABRACON_PRO-OB-440", 3.53, "Abracon PRO-OB-440"),
     ("ABRACON_PRO-OB-471", 4.93, "Abracon PRO-OB-471"),

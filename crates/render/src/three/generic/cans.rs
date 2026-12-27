@@ -1,4 +1,4 @@
-//! Metal cans with their leads in a circle, such as TO-5 and TO-18, and the small moulded TO-92.
+//! Metal cans with their leads in a circle, such as TO-5 and TO-18, crystals in a thin can, and the small moulded TO-92.
 
 use std::f64::consts::{FRAC_PI_4, PI, TAU};
 
@@ -59,6 +59,64 @@ fn tab(generic: &Generic, centre: [f64; 2]) -> Option<f64> {
     }
     let on = (angle("2")? - first).rem_euclid(TAU);
     Some(if on < PI { first - FRAC_PI_4 } else { first + FRAC_PI_4 })
+}
+
+/// A crystal in a thin can that lies on the board, with both leads at one end.
+pub(super) fn crystal(generic: &Generic, solid: &mut Solid) {
+    let [length, width, height] = generic.mm();
+    let radius = (height - 0.1) / 2.0;
+    let whole = [[-length / 2.0, -width / 2.0], [length / 2.0, width / 2.0]];
+    // The can is the rectangle in the drawing, and what is behind it are the leads.
+    let [min, max] = generic.drawing.boxes().next().unwrap_or(whole);
+    let (middle, long) = ((min[0] + max[0]) / 2.0, max[1] - min[1]);
+    let mut can = Solid::default();
+    can.cylinder(colour::BAND, [0.0, 0.0], [radius * 0.85, radius], [0.0, radius * 0.3]);
+    can.cylinder(
+        colour::BAND,
+        [0.0, 0.0],
+        [radius; 2],
+        [radius * 0.3, long - radius * 0.3],
+    );
+    can.cylinder(
+        colour::BAND,
+        [0.0, 0.0],
+        [radius, radius * 0.85],
+        [long - radius * 0.3, long],
+    );
+    solid.lay(can.moved([radius + 0.1, middle, min[1]]), true);
+    let thin = (radius * 0.2).min(0.15);
+    for t in &generic.terminals {
+        let [x, y] = t.at;
+        if y <= max[1] {
+            // A pad under the can, or beside it for a strap, holds it down.
+            let [low, high] = [y - t.half[1] * 0.6, y + t.half[1] * 0.6];
+            let edge = if t.half[0] > radius {
+                radius * 0.5
+            } else {
+                t.half[0] * 0.8
+            };
+            solid.cuboid(colour::TIN, [x - edge, low, 0.0], [x + edge, high, 0.15]);
+            continue;
+        }
+        let near = middle + (x - middle).signum() * radius * 0.45;
+        let up = radius + 0.1;
+        solid.cuboid(
+            colour::TIN,
+            [near.min(x) - thin, max[1], up - thin],
+            [near.max(x) + thin, max[1] + 2.0 * thin, up + thin],
+        );
+        solid.cuboid(
+            colour::TIN,
+            [x - thin, max[1], up - thin],
+            [x + thin, y + thin, up + thin],
+        );
+        let below = if t.hole { -PIN_BELOW } else { 0.0 };
+        solid.cuboid(
+            colour::TIN,
+            [x - thin, y - thin, below],
+            [x + thin, y + thin, up + thin],
+        );
+    }
 }
 
 /// A TO-92: a round body cut flat on one side, standing on its leads, or lying with them bent down.

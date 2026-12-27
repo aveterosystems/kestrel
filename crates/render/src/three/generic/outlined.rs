@@ -7,7 +7,7 @@ use ecad_model::{Footprint, Layer, mm};
 use super::{
     Family, Fit, Form, Generic, Sizes, Source,
     drawing::Drawing,
-    heights::{Height, height},
+    heights::{Height, height, long},
     kinds::KINDS,
     layout::{Shown, place, terminal},
     names::{read, stem},
@@ -57,6 +57,9 @@ pub(super) fn lay_out(footprint: &Footprint, layers: &[Layer], names: &[&str]) -
             !sideways.iter().any(|word| name.contains(word))
         }
         Family::EdgeSocket if name.contains("-DV") => true,
+        // A ring that lies is as long as it is wide.
+        Family::Toroid if name.contains("HORIZONTAL") || name.contains("L_COMMONMODE_VAC") => false,
+        Family::Toroid if size[0].max(size[1]) > size[0].min(size[1]) * 1.3 => true,
         _ => name.contains("VERTICAL") || name.contains("STRAIGHT"),
     };
     let over = nose.or_else(|| overhang(footprint, layers, &body));
@@ -80,6 +83,7 @@ pub(super) fn lay_out(footprint: &Footprint, layers: &[Layer], names: &[&str]) -
     let mut numbers: Vec<&str> = pads.iter().map(|p| &*p.number).collect();
     numbers.sort_unstable();
     numbers.dedup();
+    let axial = matches!(family, Family::AxialDiode | Family::AxialInductor);
     let mut generic = Generic {
         family,
         sizes: Sizes {
@@ -99,7 +103,7 @@ pub(super) fn lay_out(footprint: &Footprint, layers: &[Layer], names: &[&str]) -
         turn,
         centre,
         light: None,
-        form: match (body.round && !family.has_front(), upright) {
+        form: match (body.round && !family.has_front() && !(axial && upright), upright) {
             (true, _) => Form::Round,
             (_, true) => Form::Upright,
             _ => Form::Flat,
@@ -112,6 +116,13 @@ pub(super) fn lay_out(footprint: &Footprint, layers: &[Layer], names: &[&str]) -
         let shown = Shown::new(&generic);
         generic.sizes.pitch = shown.pitch.map(mm);
         generic.sizes.span = Some(mm(shown.span));
+    }
+    if axial
+        && !upright
+        && let Some(long) = long(&description)
+    {
+        // The box around one that lies has its leads too.
+        generic.sizes.length = mm(long.min(length));
     }
     let (high, from) = height(&generic, &stems, &description);
     generic.sizes.height = mm(high);

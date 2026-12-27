@@ -77,28 +77,123 @@ fn upright(solid: &mut Solid, [length, width, height]: [f64; 3], stand: f64) {
     );
 }
 
-/// A toroid lying on the board: a core wound with wire, whose ends go to the pads.
+/// A toroid: a core wound with wire, whose ends go to the pads. It lies on the board, or stands on its edge. One that
+/// filters several lines has a winding for each, with a gap between them.
 pub(super) fn toroid(generic: &Generic, solid: &mut Solid) {
-    let [length, _, height] = generic.mm();
-    let radius = length / 2.0;
-    let wire = (radius * 0.08).clamp(0.3, 0.8);
-    let inner = radius * 0.5;
+    let [length, width, height] = generic.mm();
     let stand = 0.2;
-    solid.tube(colour::GREY, [inner, radius - wire], [stand + wire, height - wire]);
-    let turns = 26;
-    for turn in 0..turns {
-        let angle = TAU * f64::from(turn) / f64::from(turns);
-        let way = [angle.cos(), angle.sin()];
-        let at = |r: f64| way.map(|v| v * r);
-        bar(solid, at(inner - wire), at(radius), wire, [stand, height]);
+    if generic.form != Form::Upright {
+        let ring = ring(generic, length / 2.0, height - stand);
+        solid.join(ring.moved([0.0, 0.0, stand]));
+        let (radius, wire) = (length / 2.0, wire(length / 2.0));
+        for terminal in &generic.terminals {
+            let [x, y] = terminal.at;
+            let far = x.hypot(y).max(0.1);
+            let pin = pin_radius(terminal);
+            solid.cylinder(colour::TIN, terminal.at, [pin, pin], [-PIN_BELOW, stand + wire]);
+            let on_ring = [x, y].map(|v| v / far * radius * 0.85);
+            bar(solid, on_ring, terminal.at, wire, [stand, stand + wire]);
+        }
+        return;
+    }
+    // A mount has its pins beyond the core it carries.
+    let beyond = if generic.name.contains("L_MOUNT") { 0.85 } else { 1.0 };
+    let radius = height.min(length * beyond) / 2.0;
+    let middle = height - radius;
+    solid.tip(
+        ring(generic, radius, width).moved([0.0, 0.0, -width / 2.0]),
+        [0.0, middle],
+    );
+    if generic.name.contains("COMMONMODE") {
+        // The plastic that holds the ring and its pins.
+        solid.moulded(
+            colour::BODY,
+            [0.0, 0.0],
+            [length, width],
+            [stand, (height * 0.1).min(4.0)],
+            0.3,
+        );
     }
     for terminal in &generic.terminals {
+        // Each end leaves the ring at its face and goes straight down.
         let [x, y] = terminal.at;
-        let far = x.hypot(y).max(0.1);
         let pin = pin_radius(terminal);
-        solid.cylinder(colour::TIN, terminal.at, [pin, pin], [-PIN_BELOW, stand + wire]);
-        let on_ring = [x, y].map(|v| v / far * radius * 0.85);
-        bar(solid, on_ring, terminal.at, wire, [stand, stand + wire]);
+        let up = middle - (radius * radius - x * x).max(0.0).sqrt() * 0.85;
+        solid.cylinder(colour::TIN, terminal.at, [pin, pin], [-PIN_BELOW, stand]);
+        solid.cylinder(colour::COPPER, terminal.at, [pin, pin], [stand, up.max(stand + 0.5)]);
+        let edge = y.clamp(-width / 2.0, width / 2.0);
+        if (edge - y).abs() > pin {
+            bar(
+                solid,
+                terminal.at,
+                [x, edge],
+                2.0 * pin,
+                [up.max(stand + 0.5) - 2.0 * pin, up.max(stand + 0.5)],
+            );
+        }
+    }
+}
+
+/// How thick the wire of a toroid is.
+fn wire(radius: f64) -> f64 {
+    (radius * 0.08).clamp(0.3, 0.8)
+}
+
+/// A wound core around the middle, from the board up to `high`.
+fn ring(generic: &Generic, radius: f64, high: f64) -> Solid {
+    let mut solid = Solid::default();
+    let wire = wire(radius);
+    let inner = radius * 0.5;
+    solid.tube(colour::GREY, [inner, radius - wire], [wire, high - wire]);
+    let windings = if generic.name.contains("COMMONMODE") {
+        (generic.terminals.len() / 2).max(1)
+    } else {
+        1
+    };
+    let turns = 32 / windings;
+    for turn in 0..turns * windings {
+        if windings > 1 && turn % turns == 0 {
+            continue;
+        }
+        let angle = TAU * turn as f64 / (turns * windings) as f64;
+        let way = [angle.cos(), angle.sin()];
+        let at = |r: f64| way.map(|v| v * r);
+        bar(&mut solid, at(inner - wire), at(radius), wire, [0.0, high]);
+    }
+    solid
+}
+
+/// A coil of wire with nothing in it, along y, whose ends go out to its pads at both sides.
+pub(super) fn air_coil(generic: &Generic, solid: &mut Solid) {
+    let [length, width, height] = generic.mm();
+    let radius = height / 2.0;
+    let (from, to) = (-width / 2.0, width / 2.0);
+    // `4TURN`, or as many as fit.
+    let words = generic.name.split(['_', ' ']);
+    let said = words
+        .filter_map(|w| w.strip_suffix("TURN")?.parse::<usize>().ok())
+        .next();
+    let turns = said.unwrap_or((width / (radius * 0.6)) as usize).max(1) + 1;
+    let step = width / turns as f64;
+    let wire = (step * 0.8).min(radius * 0.45);
+    for i in 0..turns {
+        let mut turn = Solid::default();
+        turn.tube(colour::COPPER, [radius - wire, radius], [0.0, wire]);
+        let at = from + (i as f64 + 0.5) * step - wire / 2.0;
+        solid.lay(turn.moved([radius, 0.0, at]), true);
+    }
+    for t in &generic.terminals {
+        let (side, y) = (t.at[0].signum(), t.at[1].clamp(from + wire / 2.0, to - wire / 2.0));
+        let (inner, outer) = (t.at[0] - side * t.half[0], side * length / 2.0);
+        let mut piece = |colour, a: f64, b: f64| {
+            solid.cuboid(
+                colour,
+                [a.min(b), y - wire / 2.0, 0.0],
+                [a.max(b), y + wire / 2.0, wire],
+            );
+        };
+        piece(colour::COPPER, 0.0, inner);
+        piece(colour::TIN, inner, outer);
     }
 }
 

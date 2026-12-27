@@ -4,20 +4,21 @@
 
 use std::sync::Arc;
 
-use ecad_model::{Footprint, PadKind, mm};
+use ecad_model::{Footprint, Layer, PadKind, mm};
 
 use super::{
     Family, Fit, Form, Generic, Sizes, Source, Terminal,
     drawing::Drawing,
+    heights::height,
     names::{Named, read, stem},
-    pads::{Pad, pads},
+    pads::{Pad, outline, pads},
     solid::colour,
     standard::{Standard, standard},
     turn::Turn,
 };
 
 /// Lays out a package for a footprint, from its names first and its pads after.
-pub(super) fn lay_out(footprint: &Footprint, names: &[&str]) -> Option<Generic> {
+pub(super) fn lay_out(footprint: &Footprint, layers: &[Layer], names: &[&str]) -> Option<Generic> {
     let pads = pads(footprint);
     let read: Vec<(&str, Named)> = names.iter().filter_map(|n| Some((*n, read(n)?))).collect();
     let named = read.iter().find(|(_, n)| n.family.is_some());
@@ -28,8 +29,15 @@ pub(super) fn lay_out(footprint: &Footprint, names: &[&str]) -> Option<Generic> 
     // Model names come first, as EasyEDA's give the height and footprint names do not.
     let merged = merge(read.iter().skip(1).chain(read.first()).map(|(_, n)| n), family);
     let standard = standard(family, &merged.kind);
-    let (turned, centre) = place(family, &pads);
+    let (turned, middle) = place(family, &pads);
     let turn = Turn::quarter(turned);
+    // Where no name gives a size, the body is as it is drawn.
+    let sized = family != Family::UsbC && merged.length.or(merged.diameter).or(standard.length).is_some();
+    let body = outline(footprint, layers, false);
+    let centre = body
+        .as_ref()
+        .filter(|_| !sized)
+        .map_or(middle, |b| [0, 1].map(|i| (b.min[i] + b.max[i]) / 2.0));
     let terminals = pads.iter().map(|p| terminal(p, turn, centre)).collect();
     let source = source(&read, named.map(|(name, _)| *name), &standard);
     let mut generic = Generic {
@@ -59,6 +67,26 @@ pub(super) fn lay_out(footprint: &Footprint, names: &[&str]) -> Option<Generic> 
         housing: colour::BODY,
     };
     generic.sizes = sizes(&generic, &merged, &standard);
+    let Some(body) = body else { return Some(generic) };
+    let mut sides = turn.back([0, 1].map(|i| body.max[i] - body.min[i])).map(f64::abs);
+    if family.leads_across() || family == Family::UsbC {
+        sides.reverse();
+    }
+    if sized {
+        // Some names give the shorter side first, which the drawing shows.
+        let [length, width, _] = generic.mm();
+        let off = |a: f64, b: f64| (a - sides[0]).abs() + (b - sides[1]).abs();
+        if off(width, length) + 0.5 < off(length, width) {
+            (generic.sizes.length, generic.sizes.width) = (generic.sizes.width, generic.sizes.length);
+        }
+        return Some(generic);
+    }
+    [generic.sizes.length, generic.sizes.width] = sides.map(|v| mm(v.max(0.2)));
+    let stems: Vec<String> = names.iter().map(|n| stem(n).to_uppercase()).collect();
+    let description = footprint.description.as_deref().unwrap_or("").to_uppercase();
+    let (high, from) = height(&generic, &stems, &description);
+    generic.sizes.height = mm(high);
+    generic.source = Source::Outline(from);
     Some(generic)
 }
 

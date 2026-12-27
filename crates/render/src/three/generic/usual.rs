@@ -94,6 +94,7 @@ pub(super) fn usual(generic: &Generic) -> f64 {
         Family::TactileSwitch if through => 5.0,
         Family::TactileSwitch => 3.0,
         // A cell stands on the ends of its tabs, a little over the board.
+        Family::Supercapacitor if generic.name.contains("CAP-XX") => 3.2,
         Family::CoinCell | Family::Supercapacitor if wide < long * 0.7 => long + 0.5,
         Family::CoinCell => cell(&generic.name) + 0.8,
         Family::Supercapacitor => 6.0,
@@ -105,8 +106,12 @@ pub(super) fn usual(generic: &Generic) -> f64 {
         Family::BatteryHolder => 16.0,
         // Film capacitors are near twice as high as they are wide.
         Family::FilmCapacitor => (wide * 1.6).max(6.5),
-        Family::Varistor => long,
+        Family::Choke if !through => wide * 0.6,
         Family::Choke => long * 0.8,
+        Family::Varistor if !through => 3.2,
+        Family::Varistor => long,
+        // Moulded ones are near half as high as they are wide.
+        Family::PowerInductor => (wide * 0.5).clamp(0.5, 8.0),
         Family::Filter if through => wide * 1.0,
         Family::Filter if wide > 5.0 => 3.5,
         Family::Filter => 1.2,
@@ -206,6 +211,24 @@ pub(super) fn usual(generic: &Generic) -> f64 {
         Family::PowerModule => 10.2,
         // Parts for a few watts are near two thirds of their width; small ones for signals near 5.5 mm.
         Family::Transformer | Family::OpenTransformer => (wide * 0.6).max(5.5),
+        // Distributors list Würth's WE-CMB as 5 mm higher than long, in each of three sizes.
+        Family::Toroid if upright && generic.name.contains("WE-CMB") => long + 5.0,
+        Family::Toroid if upright => long + 0.5,
+        Family::AirCoil => long * 0.26,
+        // A shielded drum core is as high as it is wide, a pot core lower.
+        Family::Inductor if generic.name.contains("SELF") => long * 0.55,
+        Family::Inductor => long,
+        Family::AxialInductor => axial::height([wide * 2.0, wide], upright),
+        Family::CylinderCrystal => {
+            generic
+                .drawing
+                .boxes()
+                .next()
+                .map_or(wide, |[min, max]| max[0] - min[0])
+                + 0.1
+        }
+        Family::Oscillator => 12.7,
+        Family::TantalumCapacitor => 2.0,
         // The core and a layer of wire on both sides, as on Amidon's T30 to T50.
         Family::Toroid => long * 0.45,
         // Such as Star Micronics' QMX, and Murata's PKLCS1212E for surface mounting.
@@ -231,7 +254,9 @@ pub(super) fn usual(generic: &Generic) -> f64 {
         // Blocks for surface mounting take a wire pushed in, and are near as high as one pole is wide.
         Family::TerminalBlock if !through => 4.0,
         // Screw terminals with 5 mm pitch are 10 mm high most often.
-        _ => 10.0,
+        Family::TerminalBlock => 10.0,
+        Family::UsbC => 3.3,
+        family => standard(family, "").height,
     }
 }
 
