@@ -102,6 +102,26 @@ fn a_name_that_tells_nothing_is_left_out_and_reported() {
 }
 
 #[test]
+fn a_name_stays_at_a_connector_even_if_a_pin_says_it() {
+    let mut terminal = ecad_model::SymbolDef::clone(&resistor());
+    terminal.id = "Connector:Terminal".into();
+    let mut driver = terminal.clone();
+    driver.units[0].pins[0].name = "A".into();
+    let request = Request {
+        parts: vec![
+            NewPart::new(terminal.into(), "J1"),
+            NewPart::new(driver.into(), "D1"),
+            NewPart::new(resistor(), "R1"),
+        ],
+        nets: vec![Join::of(Some("RS485_A"), &["J1.1", "D1.1", "R1.1"])],
+        ..Request::default()
+    };
+    let drawing = draw(&empty(), &request);
+    assert!(drawing.unnamed.is_empty());
+    assert_eq!(&*drawing.schematic.sheets[0].labels[0].text, "RS485_A");
+}
+
+#[test]
 fn a_part_goes_beside_the_pin_it_belongs_to() {
     let before = draw(&empty(), &amplifier()).schematic;
     let request = Request {
