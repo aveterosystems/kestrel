@@ -1,4 +1,5 @@
-//! What the panel shows before the first question: what the assistant needs, what is sent, and something to begin with.
+//! What the panel shows before the first question: what is still missing, earlier conversations, something to begin with,
+//! and in one line who gets what is asked.
 //! While the assistant is off, it says what it does, and has the button that switches it on.
 //!
 //! - `questions`: first questions that suit the open design
@@ -11,8 +12,9 @@ use gpui::{
 };
 
 use crate::{
+    settings_window::SettingsPage,
     theme::Theme,
-    widgets::{main_button, press, switch, wash},
+    widgets::{icon, icons, link, main_button, press, switch, wash},
     workspace::Workspace,
 };
 
@@ -34,29 +36,42 @@ impl Workspace {
         let theme = &self.theme;
         let page = div().flex().flex_col().gap(px(14.));
         if !self.settings.assistant {
+            let sent = format!(
+                "{} Nothing is sent before your first message.",
+                goes_to(self.agent_kind())
+            );
             return page
                 .child(stages(theme))
                 .child(self.needs_part(cx))
-                .child(sent(sent_to(self.agent_kind()), theme));
+                .child(div().child(title("What is sent")).child(grey(sent, theme)));
         }
         if self.file.is_none() {
             return page
-                .child(self.needs_part(cx))
+                .children(self.missing_part(cx))
                 .child(grey("No project open. Open one to ask about it.", theme));
         }
-        let is_private = self.assistant.is_private;
-        let needs = (!is_private).then(|| self.needs_part(cx));
-        let sent = self.privacy_part(cx);
-        let earlier = self.conversations_part(cx);
-        if !self.can_ask() {
-            return page.children(needs).child(sent).children(earlier);
+        if self.assistant.is_private {
+            return page.child(self.private_part(cx));
         }
-        let questions = self.questions_part(cx);
-        match earlier {
-            // Whoever has been here before knows the rest.
-            Some(earlier) => page.child(earlier).child(questions).children(needs).child(sent),
-            None => page.child(sent).child(questions).child(stages(theme)).children(needs),
-        }
+        let questions = self.can_ask().then(|| self.questions_part(cx));
+        page.children(self.missing_part(cx))
+            .children(self.conversations_part(cx))
+            .children(questions)
+    }
+
+    /// Over the box until something has been asked: who gets it, and the way to what can be kept back.
+    pub(super) fn sent_line(&self, cx: &mut Context<Self>) -> Div {
+        let theme = &self.theme;
+        let privacy = link("privacy", "Privacy", theme).on_click(cx.listener(|this, _, window, cx| {
+            this.open_settings(Some(SettingsPage::Project), window, cx);
+        }));
+        div()
+            .flex_none()
+            .px(px(14.))
+            .pb(px(10.))
+            .text_size(px(12.))
+            .child(grey(goes_to(self.agent_kind()), theme))
+            .child(div().flex().child(privacy))
     }
 
     /// Below the page while the assistant is off. Nothing is asked, sent or kept before this is pressed.
@@ -76,36 +91,28 @@ impl Workspace {
     /// What has to be there. Once it all is, one line says so.
     fn needs_part(&self, cx: &mut Context<Self>) -> Div {
         let part = div().child(title("What it needs"));
-        match self.assistant.account.program().is_some() && self.settings.assistant {
+        match self.assistant.account.is_signed_in() {
             true => part.child(self.account_line(cx)),
             false => part.child(self.account_steps(cx)),
         }
     }
 
-    fn privacy_part(&self, cx: &mut Context<Self>) -> Div {
-        let theme = &self.theme;
-        let is_private = self.assistant.is_private;
-        let name = "Keep this project private";
-        let switch = switch("private", name, is_private, theme)
-            .on_click(cx.listener(move |this, _, _, cx| this.keep_private(!is_private, cx)));
-        let words = match is_private {
-            true => PRIVATE.to_owned(),
-            false => sent_to(self.agent_kind()),
-        };
-        sent(words, theme)
-            .child(line().child(div().flex_1().child(name)).child(switch))
-            .when(self.has_conversations(), |s| s.child(grey(DELETES, theme)))
-            .children((!is_private).then(|| self.web_part(cx)))
+    /// The same as long as something is missing or unsure.
+    fn missing_part(&self, cx: &mut Context<Self>) -> Option<Div> {
+        let account = &self.assistant.account;
+        // It is found at once as a rule, and what comes and goes again only disturbs.
+        let is_fine = account.is_signed_in() || account.is_being_looked_for();
+        (!is_fine).then(|| self.needs_part(cx))
     }
 
-    fn web_part(&self, cx: &mut Context<Self>) -> Div {
-        let (theme, is_on) = (&self.theme, self.assistant.documents.is_web_allowed());
-        let name = "Fetch datasheets from the web";
-        let switch =
-            switch("web", name, is_on, theme).on_click(cx.listener(move |this, _, _, cx| this.set_web(!is_on, cx)));
+    /// Of a project that is private, and the way out of that.
+    fn private_part(&self, cx: &mut Context<Self>) -> Div {
+        let name = "Keep this project private";
+        let switch = switch("private", name, true, &self.theme)
+            .on_click(cx.listener(|this, _, _, cx| this.keep_private(false, cx)));
         div()
             .child(line().child(div().flex_1().child(name)).child(switch))
-            .child(grey(web(self.agent_kind()), theme))
+            .child(grey(PRIVATE, &self.theme))
     }
 
     fn questions_part(&self, cx: &mut Context<Self>) -> Div {
@@ -113,16 +120,25 @@ impl Workspace {
         let lines = self.first_questions().into_iter().enumerate().map(|(at, words)| {
             let asked = words.clone();
             press(("suggested", at), words.clone(), theme)
-                .mx(px(-6.))
-                .px(px(6.))
-                .py(px(4.))
+                .gap(px(8.))
+                .px(px(10.))
+                .py(px(7.))
+                .rounded(px(8.))
+                .border_1()
+                .border_color(theme.line)
                 .whitespace_normal()
-                .text_color(theme.link)
-                .child(wash(theme.raised, 6.))
-                .child(div().relative().min_w_0().child(words))
+                .child(wash(theme.raised, 8.))
+                .child(div().relative().flex_1().min_w_0().child(words))
+                .child(
+                    div()
+                        .relative()
+                        .text_color(theme.ink3)
+                        .child(icon(icons::NEXT).size(px(14.))),
+                )
                 .on_click(cx.listener(move |this, _, window, cx| this.begin_with(&asked, window, cx)))
         });
-        div().child(title("To begin with")).children(lines)
+        let lines = div().flex().flex_col().gap(px(6.)).children(lines);
+        div().child(title("To begin with")).child(lines)
     }
 
     /// Asks it, or puts its beginning into the box for the user to complete.
@@ -137,6 +153,12 @@ impl Workspace {
             input.focus(window, cx);
         });
     }
+}
+
+/// The same in short.
+fn goes_to(kind: Kind) -> String {
+    let company = kind.company();
+    format!("Your questions and what it reads of the design go to {company}, under your own account.")
 }
 
 /// What is sent, and who gets it.
@@ -158,10 +180,6 @@ fn stages(theme: &Theme) -> Div {
         .child(title("What it can do"))
         .children(lines)
         .child(grey(ACCEPT, theme).pt(px(4.)))
-}
-
-fn sent(words: impl Into<SharedString>, theme: &Theme) -> Div {
-    div().child(title("What is sent")).child(grey(words, theme))
 }
 
 pub(super) fn grey(words: impl Into<SharedString>, theme: &Theme) -> Div {

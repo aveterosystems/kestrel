@@ -180,6 +180,8 @@ When the assistant takes four layers or more, and what goes on the inner ones, i
 - **A proposal is one card** with what changes, the checks before and after, **Reject** and **Accept**. The board shows the proposal meanwhile, and a switch over it goes between **Now** and **Proposed**. Nothing can be edited while the proposal is on show, and saving, exporting and leaving take the board as it is without it. Typing in the box instead asks for changes.
 - **The card shows voltage drop and heat as well**, for every board with loads: the net that loses the largest share of its voltage, and the hottest place. Our own solver works them out, for the board as it is and with the changes, under the same loads, so that only the layout makes the difference. They come after the checks and don't hold those up. The card says what is over its limit, which loads are only assumed, and why a figure is missing. The limits are those of the Simulate view, [3 % and 85 °C](SIMULATION.md#in-the-app).
 - **Whatever it sets, the user can set too**: the loads and their sources are in the Simulation panel, with the same choices.
+- **Each answer is signed** with the logo of the model's maker and the model's name, as the agent itself reports it. Resting the pointer on it shows the program and the effort. The model beside the box is who answers next.
+- **Another agent can take over** between two answers. It's told what was said so far, and a line in the conversation shows who handed over to whom. In the list of earlier conversations the last one's logo stands beside the title, after the faded ones of those before it.
 - **Conversations are kept on the user's computer**, outside the project's folder, so they don't end up in Git.
 
 ## The first five minutes
@@ -187,8 +189,10 @@ When the assistant takes four layers or more, and what goes on the inner ones, i
 Nobody should need a terminal or a manual to get the first useful answer.
 
 1. **Found.** Whether the agent is there, new enough, and signed in, with one button for what's missing. "Couldn't check" isn't the same as "signed out".
-2. **What is sent**, and to whom, before the first message in a project. A project can be kept private for good.
-3. **A first question worth asking**, made from the open design: its errors, its supplies, what is left to route.
+2. **What is sent**, and to whom, in one line over the box until something is asked. **Privacy** beside it leads to Settings, where a project can be kept private for good and datasheets may be fetched from the web.
+3. **A first question worth asking**, up to three of them, made from the open design: its errors, its supplies, what is left to route. Earlier conversations stand above them.
+
+What it needs is only shown while something is missing.
 
 ## Steps
 
@@ -221,6 +225,7 @@ A real mistake becomes a case before it's mended. The cases run by hand before a
 | What | Decided |
 |---|---|
 | The conversation happens in Kestrel's window | 2026-12-26 |
+| Each answer shows the logo and the model of who gave it | 2026-12-27 |
 | It runs the user's own Claude Code, later Codex as well | 2026-12-26 |
 | Agents are set up in Settings, and Gemini may follow by Google's Antigravity | 2026-12-27 |
 | It never changes the design by itself. The user confirms every time | 2026-12-26 |
@@ -232,6 +237,7 @@ A real mistake becomes a case before it's mended. The cases run by hand before a
 | Risk | Response |
 |---|---|
 | The rules on subscriptions change | We run their program unmodified and touch no login. The terms are read again before each release |
+| The logos belong to Anthropic and OpenAI | They're only used to say who answered. Their leave is asked before a release, and without it the name alone does the job |
 | Claude Code or Codex changes | The version is checked, and recorded lines are replayed in the tests |
 | A convincing answer that's wrong | Figures are checked by a program. The proof is shown before the words |
 | Fluent work that nobody looks through | Small proposals, with the largest effects first |

@@ -39,6 +39,7 @@ impl Workspace {
             .when(!is_new, |s| s.child(self.talk_title(cx)))
             .child(body)
             .children(self.waiting_card(cx))
+            .when(is_new && self.has_ask_box(), |s| s.child(self.sent_line(cx)))
             .when(self.has_ask_box(), |s| s.child(self.ask_box(window, cx)))
             .when(!self.settings.assistant, |s| s.child(self.switch_on_part(cx)))
             .into_any_element()

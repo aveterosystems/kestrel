@@ -4,8 +4,8 @@
 
 use crate::{checks::Set, workspace::Workspace};
 
-/// So many fit without scrolling far.
-const MOST: usize = 5;
+/// So many can be taken in at a glance.
+const MOST: usize = 3;
 
 /// What is known of the design that a question can be about.
 #[derive(Default)]
@@ -130,8 +130,6 @@ mod tests {
                 "Which of the 5 errors matter most?",
                 "Route the 12 connections that are left",
                 "What feeds +3V3, and what does it supply?",
-                "Is the decoupling close enough?",
-                "What does this circuit do?",
             ]
         );
         let done = State {
