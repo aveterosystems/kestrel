@@ -68,7 +68,20 @@ impl Flag {
                 });
                 [body.whole()].into_iter().chain(value).collect()
             }
-            Self::Label(kind) => vec![label_room(&label_of(*kind, name, at, way))],
+            Self::Label(kind) => {
+                let room = label_room(&label_of(*kind, name, at, way));
+                // An outline that ends between two crossings mustn't touch one that stands on the next.
+                let along = if self.is_boxed() { ROOM } else { 0 };
+                let more = if way.is_level() {
+                    Point::new(along, 0)
+                } else {
+                    Point::new(0, along)
+                };
+                vec![Rect {
+                    min: room.min - more,
+                    max: room.max + more,
+                }]
+            }
         }
     }
 

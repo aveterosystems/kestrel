@@ -111,7 +111,8 @@ pub(crate) fn standing(page: &Page, without: &[usize]) -> Vec<Rect> {
     let sheet = page.sheet();
     let mut all = Vec::new();
     for (_, symbol) in sheet.symbols.iter().enumerate().filter(|(n, _)| !without.contains(n)) {
-        all.extend(symbol_rooms(page, symbol));
+        all.extend(body_rooms(page, symbol));
+        all.extend(field_rooms(symbol));
     }
     all.extend(sheet.wires.iter().map(|w| Rect::around([w.start, w.end])));
     all.extend(sheet.bus_entries.iter().map(|e| Rect::around([e.0, e.1])));
@@ -134,8 +135,8 @@ pub(crate) fn standing(page: &Page, without: &[usize]) -> Vec<Rect> {
     all
 }
 
-/// The body of a symbol, its pins and each of its fields that is shown.
-pub(crate) fn symbol_rooms(page: &Page, symbol: &Symbol) -> Vec<Rect> {
+/// The body of a symbol and each of its pins.
+pub(crate) fn body_rooms(page: &Page, symbol: &Symbol) -> Vec<Rect> {
     let sheet = page.sheet();
     let Some(def) = symbol.def.and_then(|d| sheet.library.get(d)) else {
         return Vec::new();
@@ -144,13 +145,13 @@ pub(crate) fn symbol_rooms(page: &Page, symbol: &Symbol) -> Vec<Rect> {
         return Vec::new();
     }
     let body = Body::of(symbol, def, page.unit(symbol));
-    let fields = symbol.properties.iter().filter(|p| p.text.visible);
-    let fields = fields.map(|p| extent(&p.text.text, p.text.at, p.text.angle, &p.text.style));
-    let mut all: Vec<Rect> = [body.shapes]
-        .into_iter()
-        .chain(body.pins.iter().map(|p| p.room))
-        .collect();
-    all.extend(fields.filter(|r| r.min.x < r.max.x));
-    all.retain(|r| !r.is_empty());
-    all
+    let all = [body.shapes].into_iter().chain(body.pins.iter().map(|p| p.room));
+    all.filter(|r| !r.is_empty()).collect()
+}
+
+/// Each field of a symbol that is shown.
+pub(crate) fn field_rooms(symbol: &Symbol) -> impl Iterator<Item = Rect> {
+    let shown = symbol.properties.iter().filter(|p| p.text.visible);
+    let rooms = shown.map(|p| extent(&p.text.text, p.text.at, p.text.angle, &p.text.style));
+    rooms.filter(|r| r.min.x < r.max.x)
 }

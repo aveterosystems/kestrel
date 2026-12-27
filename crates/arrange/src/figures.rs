@@ -10,11 +10,13 @@ use ecad_model::*;
 use ecad_nets::{Item, Nets, Page, pins, touches};
 
 use crate::drawing::Figures;
-use crate::paper::symbol_rooms;
+use crate::paper::{body_rooms, field_rooms};
 use crate::symbols::{extent, label_room};
 
-/// How far two things may reach into each other before anybody sees it.
-const TOUCH: Nm = 400_000;
+/// How far a text or a label may reach into something else before anybody sees it.
+const TOUCH: Nm = 50_000;
+/// The same for a body, as the corners around round and slanted ones are empty.
+const CORNER: Nm = 400_000;
 
 /// The figures of one use of a sheet, a place in [`Schematic::instances`]. Without such a use all are zero.
 pub fn figures(schematic: &Schematic, nets: &Nets, instance: usize) -> Figures {
@@ -82,25 +84,27 @@ fn rooms(page: &Page) -> Vec<Vec<Rect>> {
     let sheet = page.sheet();
     let mut all: Vec<Vec<Rect>> = Vec::new();
     for symbol in sheet.symbols.iter() {
-        all.push(symbol_rooms(page, symbol));
+        let bodies = body_rooms(page, symbol).into_iter().map(|room| shrunk(room, CORNER));
+        all.push(
+            bodies
+                .chain(field_rooms(symbol).map(|room| shrunk(room, TOUCH)))
+                .collect(),
+        );
     }
     all.extend(
         sheet
             .labels
             .iter()
             .filter(|l| l.kind != LabelKind::Directive)
-            .map(|l| vec![label_room(l)]),
+            .map(|l| vec![shrunk(label_room(l), TOUCH)]),
     );
     let texts = sheet.texts.iter().filter(|t| t.visible && t.boxed.is_none());
-    all.extend(texts.map(|t| vec![extent(&t.text, t.at, t.angle, &t.style)]));
-    for room in all.iter_mut().flatten() {
-        *room = shrunk(*room);
-    }
+    all.extend(texts.map(|t| vec![shrunk(extent(&t.text, t.at, t.angle, &t.style), TOUCH)]));
     all
 }
 
-fn shrunk(r: Rect) -> Rect {
-    let by = |from: Nm, to: Nm| TOUCH.min((to - from) / 3);
+fn shrunk(r: Rect, most: Nm) -> Rect {
+    let by = |from: Nm, to: Nm| most.min((to - from) / 3);
     let by = Point::new(by(r.min.x, r.max.x), by(r.min.y, r.max.y));
     Rect {
         min: r.min + by,

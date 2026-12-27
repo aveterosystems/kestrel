@@ -7,6 +7,9 @@ use super::scene::{FlagShape, Scene};
 use super::sketch::{Part, Raised, Route, Sketch};
 use crate::squares::{Area, Cell, Way};
 
+/// What a flag costs that lies on something else, as there was no room.
+pub(super) const FORCED: i32 = 8 * REACH;
+
 /// How a part of a net goes on.
 enum Next {
     Wire(Route),
@@ -87,7 +90,7 @@ fn raise_anyway(sketch: &mut Sketch, scene: &Scene, net: usize, part: &Part) {
         net,
         at,
         shape: flags.iter().position(|shape| shape.way == out).unwrap_or(0),
-        cost: 8 * REACH,
+        cost: FORCED,
     };
     sketch.raise(scene, flag);
 }

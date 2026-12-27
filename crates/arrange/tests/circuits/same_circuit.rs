@@ -17,6 +17,7 @@ fn circuits_are_joined_as_asked() {
         let start = Instant::now();
         let (loaded, drawing) = draw(&folder, &request).unwrap();
         println!("{name}: {:?} in {:?}", drawing.figures, start.elapsed());
+        assert_eq!(drawing.figures.overlaps, 0, "{name}");
         let wanted = asked(&request);
         assert_eq!(ours(&drawing.schematic), wanted, "{name}");
         let path = save(&loaded, &drawing);

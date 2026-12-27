@@ -7,10 +7,11 @@ use std::sync::atomic::{AtomicUsize, Ordering};
 
 use rayon::prelude::*;
 
-use super::joining::join;
+use super::joining::{FORCED, join};
 use super::placing::{Floods, place};
 use super::scene::Scene;
 use super::sketch::Sketch;
+use crate::squares::Cell;
 use crate::{Error, Watch};
 
 /// How many orders to place the blocks in are tried.
@@ -26,6 +27,9 @@ const LARGE: usize = 150;
 const IMPROVED: usize = 4;
 /// Nets with more blocks than this make no pairs, as they would make too many.
 const NEIGHBOURS: usize = 5;
+
+/// How many steps from a flag without room others are looked at that may be in its way.
+const IN_THE_WAY: i32 = 10;
 
 /// Follows the work of several threads.
 pub(super) struct Steps<'a> {
@@ -162,6 +166,30 @@ impl Work<'_> {
             again.clear(self.scene, net);
             join(&mut again, self.scene, self.floods.first(), net);
             self.keep_better(Some(again));
+        }
+        self.make_room();
+    }
+
+    /// Where a flag found no room, its net goes first and the one that is in its way after it.
+    fn make_room(&mut self) {
+        let forced: BTreeSet<(usize, Cell)> = self
+            .sketch
+            .flags
+            .iter()
+            .filter(|flag| flag.cost >= FORCED)
+            .map(|flag| (flag.net, flag.at))
+            .collect();
+        for (net, at) in forced {
+            let near = self.sketch.flags.iter().filter(|flag| flag.net != net);
+            let near = near.filter(|flag| (flag.at.x - at.x).abs() + (flag.at.y - at.y).abs() <= IN_THE_WAY);
+            for other in near.map(|flag| flag.net).collect::<BTreeSet<_>>() {
+                let mut again = self.sketch.clone();
+                again.clear(self.scene, net);
+                again.clear(self.scene, other);
+                join(&mut again, self.scene, self.floods.first(), net);
+                join(&mut again, self.scene, self.floods.first(), other);
+                self.keep_better(Some(again));
+            }
         }
     }
 
