@@ -159,7 +159,7 @@ Kestrel was checked against its code on 2026-12-26. "Yes" and "Partly" count onl
 | Rules by area | Rooms | Rule areas | Partly. Draw areas and choose what is kept out; KiCad's rules by area are kept to | Own widths and clearance for an area |
 | Live checks | Yes | On demand; router stops violations | Yes. After each edit | – |
 | Full check and list | Yes | Yes | Yes. Board and schematic, with each board check as an error, a warning or off | Setting that for the electrical checks |
-| Accept a violation | Waive | Exclude | Partly. On the board, one or all of a kind, with a reason, kept in KiCad's project file | Accepting schematic findings; KiCad shows some again, where it measures the place differently |
+| Accept a violation | Waive | Exclude | Yes. On the board and the schematic, one or all of a kind, with a reason, kept in KiCad's project file | KiCad shows some again, where it measures the place differently. Not in files from before KiCad 6 that have no UUIDs, until KiCad has saved them |
 | Creepage | Yes | Yes, by custom rule | Yes. By KiCad's custom rule | Setting the rule in the window |
 | Return path check | Yes | Unconfirmed | Yes. Gaps, layer changes and crosstalk; off by default | – |
 | 3D part spacing rule | Yes | Unconfirmed | No | All of it |
@@ -176,7 +176,7 @@ Kestrel was checked against its code on 2026-12-26. "Yes" and "Partly" count onl
 | Wires, buses, labels, sheets | Yes | Yes | Yes. Also bus entries, sheet pins and power symbols | – |
 | Move a wire's corner by its square | Yes, the wire's ends stay | Yes, the other end of each line stays | Yes. The other ends stay, at any angle | – |
 | Signal harnesses | Yes | Bus aliases and groups | No. Bus aliases in KiCad files are read | Harnesses; making bus aliases |
-| Electrical checks | Yes | Yes | Yes. KiCad's list of checks; once run, again after each edit | Editing the pin conflict table and severities |
+| Electrical checks | Yes | Yes | Yes. KiCad's list of checks, each an error, a warning or off; once run, again after each edit | Editing the pin conflict table |
 | Annotate parts | Schematic, board, positional | Yes, also by board position | Partly. All, sheet or selection; across or down | By position on the board |
 | Repeated channels | Yes, one sheet many times | Repeated sheets | Partly. A sheet can be used again by its file name | One sheet many times from one symbol; repeating its layout |
 | Reuse blocks | Yes | Design blocks | No. Copy and paste only | Saved blocks with their layout |
