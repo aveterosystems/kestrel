@@ -77,7 +77,7 @@ Kestrel was checked against its code on 2026-12-26. "Yes" and "Partly" count onl
 | 3D clearance check | Live, as a rule, with vertical gap | Unconfirmed; courtyard check is 2D | No | All of it |
 | Import an enclosure | STEP, Parasolid, SolidWorks | As a footprint model; dedicated import unconfirmed | No. Shown, not built | STEP enclosure around the board |
 | Edit parts in 3D | Yes | Unconfirmed; viewer only | No. View and select only | Moving parts, and placing their models |
-| Simple bodies for parts with no model | Extruded, cylinder, sphere | Extruded bodies (v11) | Yes. Kestrel's own models by package, else a block | Bodies drawn by hand |
+| Simple bodies for parts with no model | Extruded, cylinder, sphere | Extruded bodies (v11) | Yes. Kestrel's own models for common packages, relays, power modules, transformers, buzzers, fuses and terminal blocks, else a block | Bodies drawn by hand; models for most connectors |
 | Image export | Chosen resolution, clipboard | Chosen size, clipboard | Partly. PNG, up to 3840 pixels wide | Chosen size; clipboard |
 | Ray tracing | Unconfirmed | Yes, also from the command line | No | All of it |
 | 3D PDF | Yes | Yes (v10) | No | All of it |

@@ -6,7 +6,7 @@ use ecad_render::three::Library;
 use ecad_solids::{Choice, step};
 
 const BOARD: &str = r#"(kicad_pcb (version 20240108) (generator "test")
-  (layers (0 "F.Cu" signal) (31 "B.Cu" signal) (37 "F.SilkS" user) (44 "Edge.Cuts" user))
+  (layers (0 "F.Cu" signal) (31 "B.Cu" signal) (37 "F.SilkS" user) (44 "Edge.Cuts" user) (49 "F.Fab" user))
   (gr_rect (start 100 50) (end 120 60) (layer "Edge.Cuts") (stroke (width 0.1)))
   (gr_line (start 102 52) (end 110 52) (layer "F.SilkS") (stroke (width 0.2)))
   (segment (start 101 55) (end 119 55) (width 0.5) (layer "F.Cu") (net 0))
@@ -15,6 +15,12 @@ const BOARD: &str = r#"(kicad_pcb (version 20240108) (generator "test")
     (pad "1" smd rect (at -0.8 0) (size 0.8 0.9) (layers "F.Cu" "F.Mask"))
     (pad "2" smd rect (at 0.8 0) (size 0.8 0.9) (layers "F.Cu" "F.Mask"))
     (model "${KIPRJMOD}/missing/R_0603_1608Metric.step"))
+  (footprint "Relay_THT:Relay_SPST_Omron_G2RL-1A" (layer "F.Cu") (at 112 52)
+    (property "Reference" "K1")
+    (fp_rect (start -2.5 -2.3) (end 10 26.5) (stroke (width 0.1)) (layer "F.Fab"))
+    (pad "A1" thru_hole rect (at 0 0) (size 2 2) (drill 1.3) (layers "*.Cu" "*.Mask"))
+    (pad "A2" thru_hole circle (at 7.5 0) (size 2 2) (drill 1.3) (layers "*.Cu" "*.Mask"))
+    (model "${KIPRJMOD}/missing/G2RL-1A.step"))
   (footprint "MountingHole" (layer "F.Cu") (at 115 52)
     (property "Reference" "H1")
     (pad "" np_thru_hole circle (at 0 0) (size 3 3) (drill 3) (layers "*.Cu"))))
@@ -90,4 +96,11 @@ fn a_missing_model_is_replaced_by_kestrels_own() {
     let (low, high) = extent(&made.text);
     // The resistor stands on the copper; the silkscreen and copper lie on the faces.
     assert!(high[2] > 1.6 && low[2] < 0.0 + 1e-3, "{low:?} {high:?}");
+    // A relay is as large as its outline, and 15.7 mm high by its datasheet.
+    assert!(made.text.contains("PRODUCT('Relay'"));
+    let near = |a: f32, b: f32| (a - b).abs() < 0.1;
+    assert!(
+        near(high[0], 22.0) && near(low[1], -28.5) && near(high[2], 1.6 + 15.7),
+        "{low:?} {high:?}"
+    );
 }

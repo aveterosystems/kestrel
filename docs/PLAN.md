@@ -383,7 +383,7 @@ A web version, mobile versions, real-time collaboration and a native file format
 
 Decided on 2026-12-25: everything below is wanted, in this order. Each item is done when it works in the window, not when it is a menu item. Waves run five or six at a time and never two in the same part of the window.
 
-Apart from the waves, and built: Kestrel's own generic 3D models, made from a package's sizes for any part whose model is missing, so that no board shows bare boxes and no KiCad model stands in. The look is in `design/mockup/generic-models.html`.
+Apart from the waves, and built: Kestrel's own generic 3D models, made from a package's sizes for any part whose model is missing, so that few boards show bare boxes and no KiCad model stands in. The look is in `design/mockup/generic-models.html`. [MAKING_PARTS.md](MAKING_PARTS.md#3d-models) lists the kinds and counts what is still a block; wire-to-board connectors are next.
 
 Where each stands on 2026-12-26. [PARITY.md](PARITY.md) says what is still missing in each.
 

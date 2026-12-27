@@ -1,9 +1,9 @@
-//! A footprint's pads and courtyard as a model sees them: in millimetres from the footprint's origin, with y
+//! A footprint's pads, courtyard and drawn body as a model sees them: in millimetres from the footprint's origin, with y
 //! pointing up, the way [`place`](crate::three::parts::place) turns a model with no offset onto the board.
 
 use std::sync::Arc;
 
-use ecad_model::{Footprint, Layer, LayerKind, PadKind, Point, ShapeKind, Side, to_mm};
+use ecad_model::{Footprint, Layer, LayerKind, PadKind, Point, Shape, ShapeKind, Side, to_mm};
 
 /// A pad's copper, as a box.
 #[derive(Clone, Debug, PartialEq)]
@@ -39,25 +39,58 @@ pub(super) fn pads(footprint: &Footprint) -> Vec<Pad> {
 
 /// The box of the courtyard as a model sees it, `[min, max]`, if the footprint has one.
 pub(super) fn courtyard(footprint: &Footprint, layers: &[Layer]) -> Option<[[f64; 2]; 2]> {
-    let on_courtyard = |layer: usize| layers.get(layer).is_some_and(|l| l.kind == LayerKind::Courtyard);
+    drawn(footprint, layers, LayerKind::Courtyard)
+        .map(|s| reach(footprint, s))
+        .reduce(union)
+}
+
+/// A body as the fabrication layer shows it from above.
+pub(super) struct Outline {
+    pub min: [f64; 2],
+    pub max: [f64; 2],
+    /// It is a circle.
+    pub round: bool,
+}
+
+/// The body drawn on the fabrication layer, if there is one: the rectangle or circle that covers most of what is
+/// drawn, as leads are drawn there too, or the box around everything. A smaller circle is only the head of a screw.
+pub(super) fn outline(footprint: &Footprint, layers: &[Layer]) -> Option<Outline> {
+    let area = |[min, max]: [[f64; 2]; 2]| (max[0] - min[0]) * (max[1] - min[1]);
+    let all = || drawn(footprint, layers, LayerKind::Fab);
+    let whole = all().map(|s| reach(footprint, s)).reduce(union)?;
+    let main = all()
+        .filter(|s| matches!(s.kind, ShapeKind::Circle { .. } | ShapeKind::Rect { .. }))
+        .map(|s| (reach(footprint, s), matches!(s.kind, ShapeKind::Circle { .. })))
+        .filter(|(shape, round)| area(*shape) > area(whole) * if *round { 0.75 } else { 0.5 })
+        .max_by(|(a, _), (b, _)| area(*a).total_cmp(&area(*b)));
+    let ([min, max], round) = main.unwrap_or((whole, false));
+    Some(Outline { min, max, round })
+}
+
+/// The shapes a footprint has on layers of one kind.
+fn drawn<'a>(footprint: &'a Footprint, layers: &'a [Layer], kind: LayerKind) -> impl Iterator<Item = &'a Shape> {
+    let on = move |layer: usize| layers.get(layer).is_some_and(|l| l.kind == kind);
+    footprint.shapes.iter().filter(move |s| on(s.layer.0 as usize))
+}
+
+/// The box around the middle of a shape's line, `[min, max]`, as a model sees it.
+fn reach(footprint: &Footprint, shape: &Shape) -> [[f64; 2]; 2] {
     let mut points = vec![];
-    for shape in footprint.shapes.iter().filter(|s| on_courtyard(s.layer.0 as usize)) {
-        if let ShapeKind::Circle { centre, radius } = shape.kind {
-            let r = Point { x: radius, y: radius };
-            points.extend([centre - r, centre + r]);
-        } else {
-            shape.clone().kind.each_point(|p| points.push(*p));
-        }
+    if let ShapeKind::Circle { centre, radius } = shape.kind {
+        let r = Point { x: radius, y: radius };
+        points.extend([centre - r, centre + r]);
+    } else {
+        shape.clone().kind.each_point(|p| points.push(*p));
     }
-    let seen: Vec<[f64; 2]> = points.into_iter().map(|p| seen(footprint, p)).collect();
-    let first = *seen.first()?;
-    let grow = |[min, max]: [[f64; 2]; 2], p: [f64; 2]| {
-        [
-            [min[0].min(p[0]), min[1].min(p[1])],
-            [max[0].max(p[0]), max[1].max(p[1])],
-        ]
-    };
-    Some(seen.into_iter().fold([first, first], grow))
+    let boxes = points.into_iter().map(|p| [seen(footprint, p); 2]);
+    boxes.reduce(union).unwrap_or_default()
+}
+
+fn union(a: [[f64; 2]; 2], b: [[f64; 2]; 2]) -> [[f64; 2]; 2] {
+    [
+        [a[0][0].min(b[0][0]), a[0][1].min(b[0][1])],
+        [a[1][0].max(b[1][0]), a[1][1].max(b[1][1])],
+    ]
 }
 
 /// A point of the footprint as a model sees it. A footprint on the bottom is stored turned over already, and

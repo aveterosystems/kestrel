@@ -5,32 +5,49 @@
 //! - `standard`: the sizes a family has when no name gives them
 //! - `pads`: the pads and the courtyard, seen the way a model is
 //! - `layout`: which family, which sizes, and where the package sits over its pads
+//! - `outlined`: the same for parts whose names give no sizes, from the body drawn in the footprint
+//! - `heights`, `series`: how high those parts stand, by their names and their makers' datasheets
 //! - `solid`: boxes, cylinders and balls as coloured triangles
 //! - `small`: chip parts, inductors, diodes and crystals
 //! - `leaded`: SOT, SOIC, SSOP and QFP with gull-wing leads, QFN and DFN, and BGA
 //! - `through_hole`: electrolytics, LEDs and tactile switches
 //! - `connectors`: pin headers, sockets and USB-C sockets
+//! - `cases`: relays, power modules, transformers in a case, and buzzers
+//! - `windings`: transformers with an open core, and toroids
+//! - `fuses`: fuses, gas discharge tubes, and what holds fuses
+//! - `terminal_block`: terminal blocks for wires
 //! - `fit`: whether the leads land on the pads and the model stays inside the courtyard
 
+mod cases;
 mod connectors;
 mod fit;
+mod fuses;
+mod heights;
 mod layout;
 mod leaded;
 mod names;
+mod outlined;
 mod pads;
+mod series;
 mod small;
 mod solid;
 mod standard;
+mod terminal_block;
 #[cfg(test)]
 mod tests;
 #[cfg(test)]
 mod tests_libraries;
+#[cfg(test)]
+mod tests_outlined;
 mod through_hole;
+mod windings;
 
 use std::sync::Arc;
 
 use ecad_model::{Footprint, Layer, Nm, to_mm};
 use ecad_step::Mesh;
+
+pub use heights::Height;
 
 /// The kinds of package Kestrel can build.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
@@ -56,6 +73,19 @@ pub enum Family {
     TactileSwitch,
     UsbC,
     ThroughHoleLed,
+    Relay,
+    PowerModule,
+    Transformer,
+    OpenTransformer,
+    Toroid,
+    Buzzer,
+    Fuse,
+    BladeFuse,
+    ResettableFuse,
+    GasTube,
+    FuseClips,
+    FuseHolder,
+    TerminalBlock,
 }
 
 impl Family {
@@ -83,6 +113,19 @@ impl Family {
             Self::TactileSwitch => "Tactile switch",
             Self::UsbC => "USB-C socket",
             Self::ThroughHoleLed => "Through-hole LED",
+            Self::Relay => "Relay",
+            Self::PowerModule => "Power module",
+            Self::Transformer => "Transformer",
+            Self::OpenTransformer => "Transformer with an open core",
+            Self::Toroid => "Toroid",
+            Self::Buzzer => "Buzzer",
+            Self::Fuse => "Fuse",
+            Self::BladeFuse => "Blade fuse",
+            Self::ResettableFuse => "Resettable fuse",
+            Self::GasTube => "Gas discharge tube",
+            Self::FuseClips => "Fuse in clips",
+            Self::FuseHolder => "Fuse holder",
+            Self::TerminalBlock => "Terminal block",
         }
     }
 }
@@ -112,6 +155,18 @@ pub enum Source {
     Standard(Arc<str>),
     /// The pads alone.
     Pads,
+    /// The body drawn in the footprint, with a height from elsewhere.
+    Outline(Height),
+}
+
+/// What tells apart the parts of a family that comes in more than one form.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum Form {
+    Flat,
+    /// Its body is round seen from above.
+    Round,
+    /// Its name says that it stands up, or takes its wires from above.
+    Upright,
 }
 
 /// How well the model sits on its footprint.
@@ -140,6 +195,7 @@ pub struct Generic {
     centre: [f64; 2],
     /// The colour of a LED, from its name.
     light: Option<ecad_step::Colour>,
+    form: Form,
 }
 
 /// A pad as the package sees it, in millimetres from the package's middle.
@@ -156,7 +212,9 @@ struct Terminal {
 /// Kestrel's own model for a footprint, if its names or pads say what package it is. `layers` are the board's.
 pub fn generic(footprint: &Footprint, layers: &[Layer]) -> Option<Generic> {
     let names = std::iter::once(&*footprint.library).chain(footprint.models.iter().map(|m| &*m.path));
-    let mut generic = layout::lay_out(footprint, names.collect())?;
+    let names: Vec<&str> = names.collect();
+    let outlined = outlined::lay_out(footprint, layers, &names);
+    let mut generic = outlined.or_else(|| layout::lay_out(footprint, &names))?;
     let (solid, inside) = (generic.solid(), pads::courtyard(footprint, layers));
     generic.fit = fit::fit(&generic, &solid, inside);
     Some(generic)
@@ -202,6 +260,17 @@ impl Generic {
             Family::TactileSwitch => through_hole::tactile(self, &mut solid),
             Family::PinHeader | Family::Socket => connectors::header(self, &mut solid),
             Family::UsbC => connectors::usb_c(self, &mut solid),
+            Family::Relay => cases::relay(self, &mut solid),
+            Family::PowerModule | Family::Transformer => cases::block(self, &mut solid),
+            Family::Buzzer => cases::buzzer(self, &mut solid),
+            Family::OpenTransformer => windings::transformer(self, &mut solid),
+            Family::Toroid => windings::toroid(self, &mut solid),
+            Family::Fuse | Family::GasTube => fuses::fuse(self, &mut solid),
+            Family::BladeFuse => fuses::blade(self, &mut solid),
+            Family::ResettableFuse => fuses::resettable(self, &mut solid),
+            Family::FuseClips => fuses::clips(self, &mut solid),
+            Family::FuseHolder => fuses::holder(self, &mut solid),
+            Family::TerminalBlock => terminal_block::terminal_block(self, &mut solid),
         }
         solid
     }

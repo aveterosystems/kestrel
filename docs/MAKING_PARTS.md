@@ -57,6 +57,43 @@ KiCad opens all 1,191 files. The checker of KiCad's library convention has nothi
 - Pins that keep their number when another is absent. Correct those in the editor, or give the land pattern.
 - The courtyard is a rectangle, where KiCad follows body and pads.
 
+## 3D models
+
+A part whose 3D model cannot be found gets one of Kestrel's own, in the 3D view and in the STEP export. `crates/render/src/three/generic` builds it from sizes. No model of KiCad or of a maker is copied.
+
+| Families | Sizes from |
+|---|---|
+| Chips, power inductors, diodes, crystals, SOT, SOIC, SSOP, QFP, QFN, BGA, electrolytics, LEDs, tactile switches, pin headers and sockets, USB-C sockets | The name of the footprint or of the model, then the standard of the package, then the pads |
+| Relays, power modules, transformers in a case or with an open core, toroids, buzzers, fuses, fuse clips and holders, gas discharge tubes, terminal blocks | The body drawn on the fabrication layer, or the sizes in the name where none is drawn. Pins stand where the pads are |
+
+A footprint does not hold the height of a part. For the second row it comes from the first of these that has it, and Properties says which:
+
+1. The name or the description of the footprint, such as `H7mm`, "height 25mm" or `22.61x23.11x14.19mm`.
+2. The maker's datasheet, by series. `series.rs` holds the heights and whose datasheet each is from: 15.7 mm for Omron's G2RL.
+3. The usual height of the family, for a series that isn't in the table. Properties says that it is assumed.
+
+A part of another kind, or with no size to be found, is shown as a see-through block. So are sockets for relays, whose footprints say nothing of the relay.
+
+### Counted over KiCad's library
+
+KiCad 10 does not ship the 3D model that 7,324 of its 15,428 footprints name. 5,314 of those are still a block. The test `parts_of_kicad_without_a_model` counts them:
+
+`cargo test --release -p ecad-render --lib parts_of_kicad -- --ignored --nocapture`
+
+| Library | No model | Still a block |
+|---|---|---|
+| Terminal blocks | 575 | 0 |
+| Converters, AC and DC | 95 | 0 |
+| Fuses | 90 | 1 |
+| Transformers | 72 | 0 |
+| Relays | 59 | 4 |
+| Buzzers | 19 | 0 |
+| Connectors | 3,830 | 3,796 |
+| Packages | 1,373 | 777 |
+| All others | 1,211 | 736 |
+
+Wire-to-board connectors come next: those of two makers are 1,124 blocks. Of the packages it is TO-220 and its relatives.
+
 ## Symbols
 
 A symbol is made from a list of pins: number, name, kind, and if wanted group, unit and side. The list can be typed or pasted, from a datasheet or a spreadsheet, with a line of titles or without.
