@@ -42,11 +42,12 @@ pub(super) fn ways(
     cost: f64,
 ) -> Vec<Way> {
     let rows = rows(rules.board(), part, pins);
+    let room = body.on(rules.board(), layer);
     let sides = rows.first().map_or(0, |row| row.sides.len());
     let mut ways = Vec::new();
     for (side, is_across) in (0..sides).flat_map(|side| [(side, false), (side, true)]) {
         for (n, gap) in GAPS.into_iter().enumerate() {
-            let around = body.outline.bounds.grown(gap);
+            let around = room.grown(gap);
             let texts = |row: &Row| texts(row, row.sides[side], &around, is_across, (layer, style));
             let texts = rows.iter().flat_map(texts).collect();
             let look = Look::of(rules, None, texts, None);
@@ -69,10 +70,11 @@ pub(super) fn staggered(
     pins: &[(u32, Arc<str>)],
 ) -> Vec<Vec<Vec<Text>>> {
     let rows = rows(rules.board(), part, pins);
+    let room = body.on(rules.board(), layer);
     let sides = rows.first().map_or(0, |row| row.sides.len());
     let way = |(side, is_across): (usize, bool)| {
         let at = |step: Nm| {
-            let around = body.outline.bounds.grown(step * STAGGER);
+            let around = room.grown(step * STAGGER);
             let texts = |row: &Row| texts(row, row.sides[side], &around, is_across, (layer, style));
             rows.iter().flat_map(texts).collect::<Vec<Text>>()
         };

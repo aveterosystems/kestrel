@@ -21,12 +21,12 @@ const OUT_OF_LINE: f64 = 0.2;
 /// What it costs to list the pins in one text beside their part, as one has to count the pins then.
 const LISTED: f64 = 0.35;
 /// What it costs to have that list elsewhere on the board, and for each millimetre between the middles.
-const ELSEWHERE: f64 = 0.1;
-const AWAY: f64 = 0.015;
+const ELSEWHERE: f64 = 0.15;
+const AWAY: f64 = 0.03;
 /// What it costs to be on the other side of the board than the part.
-const FAR_SIDE: f64 = 0.8;
+const FAR_SIDE: f64 = 1.2;
 /// What it costs that something isn't said at all.
-const MISSING: f64 = 6.0;
+const MISSING: f64 = 8.0;
 
 /// A caption that wants a place.
 #[derive(Clone, Debug, PartialEq)]
@@ -178,15 +178,17 @@ fn drawn(rules: &Rules, bodies: &[Body], caption: &Caption, look: (LayerId, &Tex
                 return Vec::new();
             };
             let pad = footprint.place.apply(pad.at);
-            let choices = |size, _| at_pad(&body.outline.bounds, pad, size);
+            let room = body.on(rules.board(), look.0);
+            let choices = |size, _| at_pad(&room, pad, size);
             turned(rules, look, words, &[0.0], cost, choices)
         }
     }
 }
 
 fn round_part(rules: &Rules, body: &Body, look: (LayerId, &TextStyle), words: &Arc<str>, cost: f64) -> Vec<Way> {
+    let room = body.on(rules.board(), look.0);
     turned(rules, look, words, &[0.0, 90.0], cost, |size, is_turned| {
-        beside(&body.outline.bounds, size, is_turned, true)
+        beside(&room, size, is_turned, true)
     })
 }
 

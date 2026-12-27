@@ -25,6 +25,8 @@ const OFF_BOARD: f64 = 0.9;
 const ASKEW: f64 = 0.8;
 /// Nearer to another part than to its own.
 const ASTRAY: f64 = 0.25;
+/// Nearer to another connector than to its own, though it has the name of its own.
+const MISTAKEN: f64 = 0.4;
 /// Nearer to something than [`ROOM`].
 const TIGHT: f64 = 0.1;
 /// Each step to smaller letters.
@@ -229,10 +231,10 @@ impl<'a> Surroundings<'a> {
                 .fold(reach as f64, f64::min)
         };
         let own = label.part.map(|part| far(&self.bodies[part as usize]));
-        let is_mistaken =
-            !label.is_name() && !look_of.is_titled && own.is_some_and(|own| nearest(&|body| body.has_caption) < own);
+        let is_mistaken = !label.is_name() && own.is_some_and(|own| nearest(&|body| body.has_caption) < own);
         let nearest = nearest(&|_| true);
-        spot.is_covered = nearest <= 0.0 || is_mistaken;
+        spot.is_covered = nearest <= 0.0 || is_mistaken && !look_of.is_titled;
+        cost += if is_mistaken { MISTAKEN } else { 0.0 };
         cost += match own {
             _ if spot.is_covered => COVERED,
             Some(own) if own <= 0.0 => OVER_OWN,

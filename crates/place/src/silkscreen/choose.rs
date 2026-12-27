@@ -18,8 +18,11 @@ const COOLING: f64 = 0.9;
 
 /// Two names next to each other are read as one, so they are kept this far apart where there is room.
 const APART: Nm = 300_000;
+/// The same with a caption, which has spaces between its own words.
+const APART_FROM_CAPTION: Nm = 1_000_000;
 /// What it costs when they aren't, as a share of a conflict.
 const TOGETHER: f64 = 0.1;
+const TOGETHER_WITH_CAPTION: f64 = 0.25;
 /// What a conflict of two names costs, as each is a finding.
 const CONFLICT: f64 = 1.0;
 /// With a caption it costs more than to leave that out, so none is ever in conflict.
@@ -40,7 +43,8 @@ impl<'a> Chooser<'a> {
             .iter()
             .map(|label| {
                 let all = label.spots.iter().map(|spot| spot.bounds);
-                all.fold(ecad_model::Rect::EMPTY, ecad_model::Rect::union).grown(APART)
+                all.fold(ecad_model::Rect::EMPTY, ecad_model::Rect::union)
+                    .grown(APART_FROM_CAPTION)
             })
             .collect();
         let near = |a: usize| {
@@ -143,11 +147,16 @@ impl<'a> Chooser<'a> {
             .iter()
             .map(|&other| match meet(self, (name, spot), (other, chosen[other])) {
                 Meeting::Apart => 0.0,
-                Meeting::Together => TOGETHER,
-                Meeting::Conflict if self.labels[name].is_name() && self.labels[other].is_name() => CONFLICT,
+                Meeting::Together if self.are_names(name, other) => TOGETHER,
+                Meeting::Together => TOGETHER_WITH_CAPTION,
+                Meeting::Conflict if self.are_names(name, other) => CONFLICT,
                 Meeting::Conflict => WITH_CAPTION,
             });
         self.labels[name].spots[spot].cost + others.sum::<f64>()
+    }
+
+    fn are_names(&self, one: usize, other: usize) -> bool {
+        self.labels[one].is_name() && self.labels[other].is_name()
     }
 
     /// How many findings there are about one name.
@@ -190,6 +199,11 @@ impl<'a> Chooser<'a> {
 
     /// How they meet by the boxes round them, which is far quicker and hardly differs for names that are upright.
     fn boxes_meet(&self, (a, spot): Chosen, (b, other): Chosen) -> Meeting {
+        let apart = if self.are_names(a, b) {
+            APART
+        } else {
+            APART_FROM_CAPTION
+        };
         let (a, b) = (&self.labels[a], &self.labels[b]);
         let (first, second) = (&a.spots[spot], &b.spots[other]);
         let (one, other) = (&first.bounds, &second.bounds);
@@ -197,7 +211,7 @@ impl<'a> Chooser<'a> {
             Meeting::Apart
         } else if one.grown(self.silkscreen.reach()).intersects(other) {
             Meeting::Conflict
-        } else if one.grown(APART).intersects(other) {
+        } else if one.grown(apart).intersects(other) {
             Meeting::Together
         } else {
             Meeting::Apart

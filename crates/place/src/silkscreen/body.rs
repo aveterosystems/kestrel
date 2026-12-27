@@ -1,6 +1,6 @@
 //! The room a part takes up on the board: its pads and what is drawn of it, without its texts.
 
-use ecad_model::{Board, Footprint, LayerKind, Placement, Rect, Side};
+use ecad_model::{Board, Footprint, LayerId, LayerKind, Placement, Rect, Side};
 use ecad_rules::shape::{Core, Outline, Part, drawing, pad};
 
 pub(super) struct Body {
@@ -9,20 +9,24 @@ pub(super) struct Body {
     pub has_caption: bool,
     /// A box that is turned as the part is.
     pub outline: Outline,
+    /// What is seen of it from the other side.
+    pads: Rect,
 }
 
 impl Body {
     pub fn of(board: &Board, f: &Footprint) -> Self {
         let own = Placement::default();
-        let is_drawn = |layer: ecad_model::LayerId| {
+        let is_drawn = |layer: LayerId| {
             let kind = board.layers.get(layer.0 as usize).map(|l| l.kind);
             matches!(kind, Some(LayerKind::Silk | LayerKind::Fab))
         };
         let drawn = f.shapes.iter().filter(|s| is_drawn(s.layer));
-        let parts = drawn
-            .flat_map(|s| drawing(s, &own))
-            .chain(f.pads.iter().flat_map(|p| pad(p, &own, 0)));
-        let bounds = parts.fold(Rect::EMPTY, |all, part| all.union(part.bounds()));
+        let drawn = drawn.flat_map(|s| drawing(s, &own));
+        let pads = |place: &Placement| {
+            let pads = f.pads.iter().flat_map(|p| pad(p, place, 0));
+            pads.fold(Rect::EMPTY, |all, part| all.union(part.bounds()))
+        };
+        let bounds = drawn.fold(pads(&own), |all, part| all.union(part.bounds()));
         let outline = match bounds.is_empty() {
             true => Part::new(Core::Point(f.place.at), 0.0),
             false => {
@@ -34,6 +38,17 @@ impl Body {
             side: f.side,
             has_caption: false,
             outline: Outline::new(vec![outline]),
+            pads: pads(&f.place),
+        }
+    }
+
+    /// The room it takes up on a layer.
+    pub fn on(&self, board: &Board, layer: LayerId) -> Rect {
+        let is_its = board.layers.get(layer.0 as usize).is_none_or(|l| l.side == self.side);
+        if is_its || self.pads.is_empty() {
+            self.outline.bounds
+        } else {
+            self.pads
         }
     }
 }
