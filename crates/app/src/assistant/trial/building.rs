@@ -20,14 +20,14 @@ use std::{
 
 use ecad_assist::{Answer, Tool, Tools};
 use ecad_documents::Shelf;
-use gpui::TestAppContext;
+use gpui::{Context, TestAppContext};
 use serde_json::Value;
 
 use super::Talk;
 use crate::{
     assistant::{
         consulting::{begun, finished},
-        conversation::{Plan, Questions, Reply},
+        conversation::{Plan, Questions, Reply, State},
         documents::Documents,
         tools::{Known, Reader, Request, Workbench},
     },
@@ -35,7 +35,7 @@ use crate::{
     editing::Then,
     parts::places::Places,
     proposals::Offer,
-    workspace::tests::open,
+    workspace::{Workspace, tests::open},
 };
 
 /// Prints all that the tools are asked and say, with the time.
@@ -161,11 +161,18 @@ fn followed(known: Known, bench: &Arc<Mutex<Workbench>>, answer: Option<String>)
     }
 }
 
-/// What the tools make of a design when they are asked what they were in an earlier run, by what that printed.
-pub(crate) fn offer_again(known: Known, earlier: &Path) -> Option<Offer> {
+/// Puts before the user what the tools make of the design when they are asked what they were in an earlier run, by what
+/// that printed.
+pub(crate) fn propose_again(workspace: &mut Workspace, earlier: &Path, cx: &mut Context<Workspace>) {
     let bench = Arc::default();
-    let followed = followed(known, &bench, None);
-    replay(&std::fs::read_to_string(earlier).unwrap(), &followed, &bench)
+    let followed = followed(workspace.known(), &bench, None);
+    let offer = replay(&std::fs::read_to_string(earlier).unwrap(), &followed, &bench);
+    // The card of a proposal stands under a message.
+    let (talk, now) = (&mut workspace.assistant.talk, Instant::now());
+    talk.say("Do it again".to_owned(), None, "again".to_owned(), now);
+    talk.taken("again", now);
+    talk.end(State::Done, now);
+    workspace.propose(offer.expect("it changes something"), cx);
 }
 
 /// Asks the tools what they were asked in an earlier run.

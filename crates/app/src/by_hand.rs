@@ -27,7 +27,7 @@ use gpui::{
 };
 
 use crate::{
-    assistant::trial::building::offer_again, design::Design, drawings::board_3d::portrait::load_whole, editing::Then,
+    assistant::trial::building::propose_again, design::Design, drawings::board_3d::portrait::load_whole, editing::Then,
     fonts::FONTS, settings, settings::Settings, workspace::Workspace,
 };
 
@@ -148,10 +148,7 @@ impl Trial {
             "dxf" => self.update(|w, window, cx| w.read_dxf(rest.into(), window, cx)),
             "compare" => self.update(|w, window, cx| w.compare_with_file(rest.into(), window, cx)),
             "datasheet" => self.update(|w, _, cx| w.give_first_document(rest.into(), cx)),
-            "propose" => self.update(|w, _, cx| {
-                let offer = offer_again(w.known(), Path::new(rest)).expect("it changes something");
-                w.propose(offer, cx);
-            }),
+            "propose" => self.update(|w, _, cx| propose_again(w, Path::new(rest), cx)),
             "bringback" => self.update(|w, window, cx| {
                 let version = w.versions.list.as_ref().unwrap()[read(0) as usize - 1].clone();
                 w.save_first(Then::BringBack(version), window, cx);
