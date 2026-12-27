@@ -196,3 +196,46 @@ fn capacitors_get_a_pin_each_with_the_large_one_apart() {
     assert_eq!(needs(signal, Kind::Decoupling), NONE);
     assert_eq!(needs(signal, Kind::Setting), ["C1 U1.VBUS_SENSE"]);
 }
+
+#[test]
+fn a_connector_waits_for_the_chips_unless_it_feeds_something() {
+    let with = |connector: &str, more: &str| {
+        let circuit = format!(
+            "U1 Lib:Micro | VCC=+3V3! PA0/UPDI=UPDI SDA=SDA GND=GND
+             J1 Connector:PinHeader_1x03 | {connector}
+             C1 Device:C 100n | 1=+3V3 2=GND
+             C2 Device:C 1u | 1=+3V3 2=GND
+             {more}"
+        );
+        needs(&circuit, Kind::Decoupling)
+    };
+    let third = "C3 Device:C 100n | 1=+3V3 2=GND";
+    // The one for a programmer never has any, and one with nothing but the supply has what is left.
+    let programmer = "1=UPDI 2=+3V3 3=GND";
+    assert_eq!(with(programmer, third), ["C1 U1.VCC", "C2 U1.VCC", "C3 U1.VCC"]);
+    let supply = "1=+3V3 2=GND";
+    assert_eq!(with(supply, ""), ["C1 U1.VCC", "C2 U1.VCC"]);
+    assert_eq!(
+        with(supply, third).iter().filter(|need| need.ends_with("J1.1")).count(),
+        1
+    );
+    // A module on the other side of the connector draws current as a chip does.
+    assert!(with("1=SDA 2=+3V3 3=GND", "").contains(&"C2 J1.2".to_owned()));
+    // With no chip to serve, the capacitor is there for the connector.
+    let alone = "
+        J1 Connector:PinHeader_1x03 | 1=UPDI 2=+3V3 3=GND
+        TP1 Lib:X | 1=UPDI
+        C1 Device:C 100n | 1=+3V3 2=GND";
+    assert_eq!(needs(alone, Kind::Decoupling), ["C1 J1.2"]);
+}
+
+#[test]
+fn a_large_capacitor_is_where_the_supply_comes_in() {
+    let entry = "
+        J1 Connector:Screw_Terminal | 1=+5V 2=GND
+        U1 Lib:Chip | VCC=+5V! GND=GND
+        C1 Device:C 10u | 1=+5V 2=GND
+        C2 Device:C 100u | 1=+5V 2=GND";
+    let bulk = needs(entry, Kind::Bulk);
+    assert!(bulk.iter().any(|need| need.ends_with("J1.1")), "{bulk:?}");
+}

@@ -18,7 +18,7 @@ use std::sync::Arc;
 use ecad_model::{Board, NetId, PinKind, Point};
 
 pub(crate) use ask::At;
-pub(crate) use pin::is_supply_name;
+pub(crate) use pin::{is_called, is_supply_name};
 pub(crate) use sort::Sort;
 
 /// A board and its schematic, read for what they say of each other.

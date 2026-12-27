@@ -10,12 +10,14 @@
 //! - `sense`: resistors that measure a current
 //! - `protection`: what stands between a connector and a chip
 //! - `capacitors`: every other capacitor, at a supply pin or at one it sets something at
+//! - `connectors`: what a connector is there for. Only looks as well.
 //! - `resistors`: series, pull and setting resistors, and those of LEDs
 //! - `places`: what belongs at an edge, and what gets hot
 //! - `groups`: which small parts belong with which large one
 //! - `supplies`: the supplies, with what makes them
 
 mod capacitors;
+mod connectors;
 mod converters;
 mod crystals;
 pub(crate) mod groups;

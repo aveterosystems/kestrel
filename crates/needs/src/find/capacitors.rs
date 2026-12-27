@@ -9,11 +9,12 @@ use ecad_model::{NetId, Nm, PinKind};
 
 use super::{
     Finder, Near,
+    connectors::Use,
     stages::{OUTPUT_PINS, StageKind, pin_at},
 };
 use crate::circuit::{At, Sort};
 use crate::rules_used::{
-    BOOST_OUTPUT, BULK, CONVERTER_INPUT, CONVERTER_PARTS, CORE_SUPPLY, DECOUPLING, REGULATOR, RESET,
+    BOOST_OUTPUT, BULK, CONVERTER_INPUT, CONVERTER_PARTS, CORE_SUPPLY, DECOUPLING, REGULATOR, RESET, SUPPLY_ENTRY,
 };
 use crate::{Kind, Rule, Sure};
 
@@ -29,6 +30,9 @@ const STAGE_ROOM: usize = 4;
 
 /// Up to here a capacitor that is the only one at a chip is there for its pins. The same page of AN4488.
 const LARGEST_ALONE: f64 = 10e-6;
+
+/// How many a chip gets besides one at each supply pin. The same page of AN4488.
+const PER_PACKAGE: usize = 1;
 
 /// Stands for a part on another sheet.
 const ELSEWHERE: Nm = 10_000_000_000;
@@ -98,8 +102,10 @@ impl Finder<'_> {
                 seats.push(Seat { at, stage: None });
             }
         }
+        let has_chip = !seats.is_empty();
         for at in self.circuit.of_sort(net, Sort::Connector) {
-            if is_supply || self.circuit.pin(at).is_supply_name() {
+            let is_for_programmer = has_chip && self.use_of(at.0) == Use::Programming;
+            if (is_supply || self.circuit.pin(at).is_supply_name()) && !is_for_programmer {
                 seats.push(Seat { at, stage: None });
             }
         }
@@ -167,6 +173,9 @@ impl Finder<'_> {
         order.sort_by_key(|&part| places.keys().map(|&owner| gaps[&(part, owner)]).min());
         let mut out: BTreeMap<usize, Vec<usize>> = BTreeMap::new();
         for part in order {
+            let lacks = places.iter().any(|(&owner, &pins)| {
+                self.circuit.sort(owner) == Sort::Chip && out.get(&owner).map_or(0, Vec::len) < pins + PER_PACKAGE
+            });
             // A part with one at each pin already counts as twice as far away, and so on. A row that is drawn apart
             // from everything is dealt out evenly that way, and what stands right at a part stays with it.
             let cost = |owner: usize| {
@@ -178,9 +187,15 @@ impl Finder<'_> {
                 let has = out.get(&owner).map_or(0, Vec::len);
                 gaps[&(part, owner)] * (1 + (has + 1).saturating_sub(room) as Nm)
             };
+            // A connector that only passes the supply on gets a small one once every chip has its own.
+            let waits = |owner: usize| !is_bulk && lacks && self.use_of(owner) == Use::Power;
             // Where nothing is drawn, a stage needs one most, and a connector least.
             let rank = |owner: usize| (!makers.contains(&owner), self.circuit.sort(owner) == Sort::Connector);
-            if let Some(owner) = places.keys().copied().min_by_key(|&owner| (cost(owner), rank(owner))) {
+            if let Some(owner) = places
+                .keys()
+                .copied()
+                .min_by_key(|&owner| (waits(owner), cost(owner), rank(owner)))
+            {
                 out.entry(owner).or_default().push(part);
             }
         }
@@ -226,6 +241,7 @@ impl Finder<'_> {
                 &DECOUPLING,
             ),
         };
+        let is_entry = is_bulk && self.use_of(seat.at.0) == Use::Power;
         self.near(Near {
             kind,
             part,
@@ -234,7 +250,7 @@ impl Finder<'_> {
             weight: if is_chip { weight } else { 0.4 },
             why,
             sure,
-            rule: is_chip.then_some(rule),
+            rule: is_chip.then_some(rule).or(is_entry.then_some(&SUPPLY_ENTRY)),
         });
     }
 
