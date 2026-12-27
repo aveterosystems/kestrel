@@ -1,6 +1,6 @@
 use ecad_actions::needs::Sort;
 use ecad_model::{Board, Schematic, mm};
-use ecad_needs::{Ask, Corrections, Document, Origin, Spot};
+use ecad_needs::{Ask, Corrections, Document, Measured, Origin, Spot};
 use gpui::{Entity, TestAppContext, VisualTestContext};
 
 use crate::{
@@ -180,4 +180,20 @@ fn a_title_keeps_its_own_spelling() {
     assert_eq!(titled("dsPIC33 data sheet"), "dsPIC33 data sheet, page 19");
     assert_eq!(super::said_by(&Origin::User), "Added by hand");
     assert_eq!(super::said_by(&Origin::Found(None)), "Rule of thumb");
+}
+
+#[gpui::test]
+fn parts_without_a_limit_are_listed_with_the_furthest_first(cx: &mut TestAppContext) {
+    let (view, cx) = window(cx);
+    view.read_with(cx, |this, _| {
+        let list = this.layout_needs.list.as_ref().unwrap();
+        let open = list.iter().filter(|one| !one.is_wrong && one.judged.met.is_none());
+        let gaps: Vec<f64> = open
+            .filter_map(|one| match one.judged.measured {
+                Measured::Gap(gap) => Some(gap),
+                _ => None,
+            })
+            .collect();
+        assert!(gaps.len() > 2 && gaps.is_sorted_by(|a, b| a >= b), "{gaps:?}");
+    });
 }

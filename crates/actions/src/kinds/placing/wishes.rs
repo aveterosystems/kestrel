@@ -17,6 +17,10 @@ const APART: f64 = 3.0;
 const ORDER: f64 = 1.0;
 const TOGETHER: f64 = 0.3;
 
+/// From a centimetre on, a limit in a data sheet says what no layout may pass, and not what a good one has. The part is
+/// drawn to its pin inside it as well.
+const FAR: Nm = 10_000_000;
+
 /// Parts by their ids, with the places they have on a board.
 struct Parts<'a> {
     board: &'a Board,
@@ -49,7 +53,13 @@ impl Parts<'_> {
                 to,
                 limit,
                 weight,
-            } => vec![(self.near(what, to, limit.unwrap_or(0))?, NEAR * weight)],
+            } => {
+                let closest = (*limit).filter(|limit| *limit < FAR).unwrap_or(0);
+                let furthest = (*limit).filter(|limit| *limit >= FAR);
+                let near = |limit: Nm| Some((self.near(what, to, limit)?, NEAR * weight));
+                let near = std::iter::once(closest).chain(furthest).map(near);
+                near.collect::<Option<_>>()?
+            }
             Ask::Loop { pads } => vec![(Wanted::Loop(self.pads(pads)?), LOOP)],
             Ask::Order { pads } => vec![(self.line(pads)?, ORDER)],
             Ask::Together { parts } => vec![(Wanted::Together(self.all(parts)?), TOGETHER)],

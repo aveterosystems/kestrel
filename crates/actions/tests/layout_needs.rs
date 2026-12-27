@@ -7,7 +7,7 @@ use std::sync::Arc;
 use common::{of, sketch, take};
 use ecad_actions::{
     Draft,
-    needs::{Listed, Sort, all_of, ask, heading, needs_of, source},
+    needs::{Listed, Sort, all_of, ask, heading, needs_of, source, without_limit},
 };
 use ecad_edit::History;
 use ecad_model::*;
@@ -426,4 +426,23 @@ fn placing_has_the_antenna_of_a_module_at_the_edge() {
         .position(|need| need.kind == ecad_needs::Kind::Antenna)
         .unwrap();
     assert_eq!(judged[at].met, Some(true), "{:?}", judged[at]);
+}
+
+#[test]
+fn a_part_that_no_source_gives_a_limit_for_is_said_with_how_far_off_it_is() {
+    let board = board();
+    let near = |of: [&str; 2], limit| Need {
+        ask: ask(&board, Sort::Near, &of, limit).unwrap(),
+        ..needs(&board)[0].clone()
+    };
+    let said = |needs: &[Need]| without_limit(&board, needs, &ecad_needs::judge(&board, needs));
+    let (close, far) = (near(["C1", "U1.2"], None), near(["C2", "U1.2"], None));
+    let judged = near(["C1", "U1.2"], Some(mm(1.0)));
+    assert_eq!(said(std::slice::from_ref(&judged)), None);
+    let all = said(&[judged, close, far]).unwrap();
+    assert!(
+        all.starts_with("Without a limit from a source: 2 parts. The furthest is C2, ")
+            && all.ends_with(" mm from U1.2."),
+        "{all}"
+    );
 }
