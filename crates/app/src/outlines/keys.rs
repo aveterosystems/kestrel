@@ -46,7 +46,7 @@ impl Workspace {
         if !self.outlines.is_busy() {
             return false;
         }
-        let lines = self.tool == "shape" && self.draws_lines();
+        let lines = self.draws_shape() && self.draws_lines();
         let can_close = self.outlines.drawing.as_ref().is_some_and(|d| {
             if lines {
                 !d.legs().is_empty()

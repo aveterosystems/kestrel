@@ -6,7 +6,10 @@ use ecad_model::{Arc3, Point, Rect, ShapeKind};
 use ecad_render::{Mark, Tone};
 use gpui::App;
 
-use crate::workspace::Workspace;
+use crate::{sheet_shapes::SHEET_SHAPE, workspace::Workspace};
+
+/// How large the ring round the start is, in pixels.
+const CLOSES: f64 = 7.;
 
 impl Workspace {
     pub(crate) fn outline_marks(&self, cx: &App) -> Vec<Mark> {
@@ -18,9 +21,24 @@ impl Workspace {
         let Some(at) = self.pointer_on_board().map(|at| self.outline_landing(at, cx)) else {
             return marks;
         };
+        marks.extend(self.marks_so_far(at, self.pixels_on_board(CLOSES, cx), cx));
+        marks
+    }
+
+    /// The same over a sheet, for its lines and shapes.
+    pub(crate) fn sheet_shape_marks(&self, cx: &App) -> Vec<Mark> {
+        if !self.draws_sheet_shape() {
+            return self.sheet_grip_marks(cx);
+        }
+        let at = self.pointer_on_sheet().map(|at| self.outline_landing(at, cx));
+        at.map_or(vec![], |at| self.marks_so_far(at, self.on_sheet(CLOSES, cx), cx))
+    }
+
+    /// What there is so far with the pointer at a place. `closes` is how large the ring is that says a click there
+    /// closes it.
+    fn marks_so_far(&self, at: Point, closes: f64, cx: &App) -> Vec<Mark> {
         if self.draws_box() {
-            marks.extend(self.click_marks(at, cx));
-            return marks;
+            return self.click_marks(at, cx);
         }
         let Some(drawing) = &self.outlines.drawing else {
             return vec![Mark::Dot(at, Tone::Gold)];
@@ -31,11 +49,10 @@ impl Workspace {
             .chain(&drawing.to(at))
             .copied()
             .collect::<Vec<_>>();
-        marks.extend(gold(legs.iter().flat_map(Leg::pieces)));
-        let open = self.tool == "shape" && self.draws_lines();
+        let mut marks = gold(legs.iter().flat_map(Leg::pieces));
+        let open = self.draws_shape() && self.draws_lines();
         if at == drawing.start() && drawing.closes_at(at) {
-            let radius = self.pixels_on_board(7., cx) as i64;
-            marks.push(Mark::Ring(at, radius, Tone::Gold));
+            marks.push(Mark::Ring(at, closes as i64, Tone::Gold));
         } else if at != drawing.start() && !open {
             marks.push(Mark::Line(at, drawing.start(), Tone::Ink));
         }
@@ -63,7 +80,7 @@ impl Workspace {
             }
             ("gridorigin" | "drillorigin", _) => return vec![Mark::Origin(at)],
             ("dim", points) => self.dimension_marks(points, cx),
-            ("shape", _) => match self.settings.outlines.shape.shape(&points) {
+            ("shape" | SHEET_SHAPE, _) => match self.settings.outlines.shape_of(self.tool).shape(&points) {
                 Ok(kind) => gold(pieces(&kind)),
                 // Of an arc there is only the way to its middle so far.
                 Err(_) => gold(points.windows(2).map(|p| (p[0], p[1]))),

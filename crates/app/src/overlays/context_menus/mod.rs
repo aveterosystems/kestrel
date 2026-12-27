@@ -37,7 +37,7 @@ impl Workspace {
                 let any = self.symbol.open.as_deref().is_some_and(|e| !e.selection.is_empty());
                 self.editor_menu(any, &["sym-pin", "sym-rect", "sym-text", "measure", "", "fit", "all"])
             }
-            DrawingId::Sheet if !self.chosen_on_sheets().is_empty() => self.drawn_menu(),
+            DrawingId::Sheet if !self.chosen_on_sheets().is_empty() => self.drawn_menu(cx),
             DrawingId::Sheet => self.sheet_menu(),
             DrawingId::Solid if self.selection.things().is_empty() => {
                 let ids = [

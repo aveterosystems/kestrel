@@ -158,6 +158,9 @@ pub(crate) const COMMANDS: &[Command] = &[
     cmd("port", "Hierarchical label", "").sch(),
     cmd("nc", "No-connect mark", "").sch(),
     cmd("note", "Text on the sheet", "").sch(),
+    cmd("sheetshape", "Line or shape on the sheet", "P D")
+        .sch()
+        .also("graphics rectangle circle arc polygon box frame"),
     cmd("repeat", "Repeat last item", REPEAT).sch(),
     cmd("parts", "Table of parts", ""),
     cmd("tracks", "Table of tracks", ""),

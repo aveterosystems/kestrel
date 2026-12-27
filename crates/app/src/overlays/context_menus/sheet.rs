@@ -1,5 +1,7 @@
 //! What a right click offers on a sheet.
 
+use gpui::App;
+
 use super::{Lines, leading, sections};
 use crate::{
     commands::groups::{ARRANGE, ASSEMBLY, LABEL, MOVE, PLACE_ON_SHEET, SELECT, VIEW_OF_SHEET, WIRE},
@@ -27,7 +29,9 @@ impl Workspace {
     }
 
     /// What can be done with things on the sheet.
-    pub(super) fn drawn_menu(&self) -> Lines {
+    pub(super) fn drawn_menu(&self, cx: &App) -> Lines {
+        let at = self.pointer_on_sheet();
+        let corner = at.and_then(|at| self.sheet_corner_line(at, cx)).map(Some);
         let mut first = self.usable_lines(MOVE);
         let net = self.selected_net();
         if self.selected_wire().is_some() {
@@ -37,6 +41,7 @@ impl Workspace {
             first.extend(self.whole_net_line().map(Some));
         }
         sections([
+            corner.into_iter().collect(),
             first,
             only([
                 net.and_then(|net| leading("Net", self.lines_of_net(net))),

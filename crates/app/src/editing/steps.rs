@@ -137,6 +137,7 @@ impl Workspace {
     /// Has the next change begin a step of its own, however soon it comes.
     pub(crate) fn end_nudging(&mut self) {
         self.editing.nudged = None;
+        self.drafting.nudged = None;
     }
 
     /// The same for one press of an arrow key, or a slider on its way. Several, one soon after the other, are one step.

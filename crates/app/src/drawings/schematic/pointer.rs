@@ -1,5 +1,6 @@
 //! What a click, a box or the pointer means on a sheet.
 
+use ecad_edit::schematic::drawing_of;
 use ecad_model::{NetId, Point, Rect};
 use ecad_nets::{Item, Page, whole_wire};
 use gpui::{App, Context, MouseDownEvent};
@@ -29,11 +30,16 @@ impl Workspace {
         net.filter(|n| *n != NetId::NONE)
     }
 
-    /// What something is part of: a pin of its symbol, and a piece of wire of the whole wire.
+    /// What something is part of: a pin of its symbol, a piece of wire of the whole wire, and a line of all that are
+    /// one drawing with it.
     pub(crate) fn whole_on_sheet(&self, item: Item) -> Selection {
         let page = Page::new(&self.design.schematic, self.sheet);
         let pieces = match (item, page) {
             (Item::Wire(n), Some(page)) => whole_wire(page, n).into_iter().map(Item::Wire).collect(),
+            (Item::Shape(n), Some(page)) => match drawing_of(page.sheet(), n) {
+                lines if lines.is_empty() => vec![item],
+                lines => lines.into_iter().map(Item::Shape).collect(),
+            },
             _ => vec![whole(item)],
         };
         Selection::on_sheets(pieces.into_iter().map(|i| (self.sheet as u32, i)).collect())

@@ -7,6 +7,7 @@ use ecad_model::{LayerId, MoreLimits, Point, ShapeKind};
 use gpui::{Context, Window};
 
 use crate::{
+    sheet_shapes::SHEET_SHAPE,
     sheet_tools::Naming,
     workspace::{Selection, Workspace},
 };
@@ -32,7 +33,8 @@ impl Workspace {
             ("gridorigin" | "drillorigin", &[at]) => self.origin_clicked(at, cx),
             ("text", &[at]) => self.ask_for_board_text(at, window, cx),
             ("dim", points) => self.dimension_clicked(points, window, cx),
-            _ => match self.settings.outlines.shape.shape(&points) {
+            (tool, _) => match self.settings.outlines.shape_of(tool).shape(&points) {
+                Ok(kind) if tool == SHEET_SHAPE => self.put_on_sheet(vec![kind], cx),
                 Ok(kind) => {
                     let new = self.drawings_of(vec![kind]);
                     self.put_drawings(new, cx);
