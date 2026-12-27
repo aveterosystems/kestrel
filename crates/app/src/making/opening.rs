@@ -92,7 +92,7 @@ impl Workspace {
     pub(super) fn make_again(&mut self, cx: &mut Context<Self>) {
         let job = match self.making.what {
             Making::Footprint => {
-                let limits = self.limits_of_board();
+                let limits = Limits::of(&self.design.board.limits);
                 self.making
                     .package
                     .package()
@@ -144,17 +144,6 @@ impl Workspace {
         let library = self.design.library.clone();
         if let Some(stage) = &mut self.making.stage {
             stage.show(sheet, board, &library, cx);
-        }
-    }
-
-    /// What the board that is open can be made with.
-    fn limits_of_board(&self) -> Limits {
-        let usual = Limits::default();
-        let board = &self.design.board.limits;
-        Limits {
-            clearance: board.clearance.unwrap_or(usual.clearance),
-            hole: board.hole.unwrap_or(usual.hole),
-            ring: board.annular_ring.unwrap_or(usual.ring),
         }
     }
 

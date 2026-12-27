@@ -34,6 +34,8 @@ pub struct MadePart {
     pub body: MadeBody,
     /// Where its figures are from: documents and pages.
     pub source: Arc<str>,
+    /// What there is to know of how it was made, one line for each.
+    pub notes: Vec<String>,
 }
 
 #[derive(Clone, Debug)]
@@ -57,6 +59,7 @@ impl MadePart {
             name,
             body: MadeBody::Symbol(Arc::new(symbol), Arc::new(entry)),
             source: source.into(),
+            notes: vec![],
         })
     }
 
@@ -67,6 +70,7 @@ impl MadePart {
             name: name.into(),
             body: MadeBody::Footprint(Arc::new(read), Arc::new(entry)),
             source: source.into(),
+            notes: vec![],
         })
     }
 
