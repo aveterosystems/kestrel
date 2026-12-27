@@ -30,6 +30,7 @@ pub mod words;
 pub use action::{Action, Done, Run};
 pub use draft::{Draft, Size, Start, Taken};
 pub use ground::{strokes_of, world_of};
+pub use kinds::arranging::Arranging;
 pub use layered::{BoardFile, Layered};
 pub use list::{ALL, Kind, find};
 pub use watch::Watch;

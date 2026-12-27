@@ -143,6 +143,7 @@ impl Workspace {
         }
         list.extend(self.placing_lines());
         if self.has_mark(Mark::DoNotPlace) != Marked::Nothing {
+            list.push(self.command_item("arrange"));
             list.push(None);
             list.extend(Mark::ALL.map(|mark| self.command_item(mark.command())));
         }

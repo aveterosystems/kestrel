@@ -1,5 +1,10 @@
 //! Running the actions of `ecad_actions` from the window: away from the interface, one at a time, with how far it is in
 //! the status bar and a way to stop it. What comes of one lands as one step.
+//!
+//! - this file: running one, following it and stopping it, and those that change the board
+//! - `sheets`: arranging a sheet
+
+mod sheets;
 
 use std::sync::{
     Arc, Mutex,
@@ -71,18 +76,39 @@ impl Workspace {
             _ => Selects::New,
         };
         let (revision, ready) = (self.editing.revision, self.ready_world(cx));
-        let (along, unit) = (Arc::<Along>::default(), self.unit());
-        let theirs = along.clone();
-        let work = move || {
+        let unit = self.unit();
+        let work = move |watch: Watch| {
             let world = ready.unwrap_or_else(|| world_of(&board, &settings));
             action.run(&Run {
                 world: &world,
                 schematic: &schematic,
-                watch: Watch {
-                    stop: Some(&theirs.stop),
-                    so_far: Some(&|so_far| theirs.tell(so_far)),
-                },
+                watch,
                 length: &|length| format!("{} {}", unit.show(length as f64, 0), unit.name()),
+            })
+        };
+        let land = move |this: &mut Self, done: Done, cx: &mut Context<Self>| {
+            if this.editing.revision != revision {
+                return this.flash("The board changed in the meantime. Try again.", cx);
+            }
+            this.land_action(&done, selects, cx);
+        };
+        self.carry_out(doing, work, land, cx);
+    }
+
+    /// Does the work away from the interface and hands what comes of it to `land`, or says why nothing did.
+    fn carry_out<T: Send + 'static>(
+        &mut self,
+        doing: String,
+        work: impl FnOnce(Watch) -> Result<T, String> + Send + 'static,
+        land: impl FnOnce(&mut Self, T, &mut Context<Self>) + 'static,
+        cx: &mut Context<Self>,
+    ) {
+        let along = Arc::<Along>::default();
+        let theirs = along.clone();
+        let work = move || {
+            work(Watch {
+                stop: Some(&theirs.stop),
+                so_far: Some(&|so_far| theirs.tell(so_far)),
             })
         };
         let done = in_background(work, cx);
@@ -93,10 +119,7 @@ impl Workspace {
                 this.acting = None;
                 cx.notify();
                 match done {
-                    _ if this.editing.revision != revision => {
-                        this.flash("The board changed in the meantime. Try again.", cx)
-                    }
-                    Some(Ok(done)) => this.land_action(&done, selects, cx),
+                    Some(Ok(done)) => land(this, done, cx),
                     Some(Err(why)) => this.flash(why, cx),
                     None => this.flash("Internal error. Nothing was changed.", cx),
                 }

@@ -64,6 +64,7 @@ impl Workspace {
         match id {
             "undo" if history.to_undo().is_none() => Some("Nothing to undo in the schematic.".into()),
             "redo" if history.to_redo().is_none() => Some("Nothing to redo in the schematic.".into()),
+            "arrange" => self.why_not_act(),
             "repeat" if self.drafting.last.is_none() => Some("Nothing drawn yet to repeat.".into()),
             "paste" if self.drafting.clipboard.is_none() => Some("Nothing copied from a schematic yet.".into()),
             "side" | "names" | "lock" | "group" | "ungroup" | "refill" | "refillchosen" => {
@@ -76,6 +77,9 @@ impl Workspace {
     /// What a command is called now, such as "Undo move".
     pub(crate) fn draft_title(&self, id: &str) -> SharedString {
         let plain = index(id).map_or("", |i| COMMANDS[i].title);
+        if id == "arrange" {
+            return self.arranging_title().into();
+        }
         let history = self.drafting.history();
         let step = match id {
             "undo" => history.to_undo(),
@@ -99,6 +103,7 @@ impl Workspace {
             "paste" => self.paste_on_sheet(cx),
             "duplicate" => self.duplicate_on_sheet(items, cx),
             "repeat" => self.repeat_last(cx),
+            "arrange" => self.arrange_sheet(cx),
             "delete" => self.delete_from_sheet(items, cx),
             "move" => self.carry_on_sheet(self.pointer_on_sheet(), false, cx),
             "rotate" | "rotateback" => {

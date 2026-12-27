@@ -65,6 +65,30 @@ fn what_can_t_be_drawn_is_refused_with_what_can(cx: &mut TestAppContext) {
 }
 
 #[gpui::test]
+fn a_whole_sheet_is_arranged(cx: &mut TestAppContext) {
+    let folder = Project::new();
+    let (view, cx) = open(open_design(&empty(&folder)).unwrap(), cx);
+    view.update(cx, |this, _| this.parts.places = folder.places());
+    let (tools, ..) = reader_of(&view, cx);
+    let r1 = json!({ "reference": "R1", "symbol": "Small:R" });
+    let call = |given| tools.call("draw_circuit", &given);
+    let refused = call(json!({ "redraw": ["all"] })).unwrap_err();
+    assert_eq!(refused, "There are no parts to arrange.");
+    call(json!({ "parts": [r1], "nets": [{ "name": "A", "pins": ["R1.1"] }] })).unwrap();
+    let refused = call(json!({ "redraw": ["all"], "cut": ["R1.1"] })).unwrap_err();
+    assert!(
+        refused.starts_with("redraw \"all\" arranges the whole sheet"),
+        "{refused}"
+    );
+    // The assistant may send the lists it has nothing for as well.
+    let said = call(json!({ "redraw": ["all"], "parts": [], "nets": [] })).unwrap();
+    assert!(
+        said.starts_with("Everything stands where it would go.") || said.starts_with("Arranged 1 part."),
+        "{said}"
+    );
+}
+
+#[gpui::test]
 fn a_new_project_gets_a_circuit_and_a_board(cx: &mut TestAppContext) {
     let folder = Project::new();
     let (view, cx) = open(open_design(&empty(&folder)).unwrap(), cx);
