@@ -95,6 +95,7 @@ About forty-five in the end, not hundreds. Each does a whole piece of work, take
 
 - **`read_intent`** says what the circuit needs of its layout: which capacitor belongs at which pin, what is in the loop of a converter, what has to be at an edge. The user corrects the list once, and layout and checks go by it.
 - **`route_nets`** takes nets and layers, never coordinates. What stays open comes back with its two ends. The engine is described in [AUTOROUTER.md](AUTOROUTER.md).
+- **`place_symbols`, `connect` and `arrange_sheet`** take parts and the pins that are joined, never coordinates. `crates/arrange` draws the sheet from that, proves that every net is as asked, and says how readable the result is. The engine is built, the tools aren't.
 - **`place_parts`** takes places, or wishes such as "within 2 mm of U3.14".
 
 ## In the window
