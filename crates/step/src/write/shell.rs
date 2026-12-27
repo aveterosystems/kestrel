@@ -15,7 +15,7 @@ const WELD: f64 = 1e-5;
 // edge has two faces and write a closed shell when a user needs volumes of these models
 pub(super) fn shell(records: &mut Records, piece: &Piece) -> Option<u32> {
     let mut corners: HashMap<[i64; 3], (u32, DVec3)> = HashMap::new();
-    let mut edges: HashMap<(u32, u32), u32> = HashMap::new();
+    let mut edges: HashMap<(u32, u32), (u32, [bool; 2])> = HashMap::new();
     let mut faces = vec![];
     for triangle in piece.indices.as_chunks::<3>().0 {
         let at = triangle.map(|i| piece.vertices.get(i as usize).map(|v| DVec3::from(v.at.map(f64::from))));
@@ -32,10 +32,14 @@ pub(super) fn shell(records: &mut Records, piece: &Piece) -> Option<u32> {
         for (from, to) in [(ids[0], ids[1]), (ids[1], ids[2]), (ids[2], ids[0])] {
             let low_first = from.0 < to.0;
             let pair = if low_first { (from, to) } else { (to, from) };
-            let edge = *edges
-                .entry((pair.0.0, pair.1.0))
-                .or_insert_with(|| records.line_edge(pair.0, pair.1));
-            sides.push((edge, low_first));
+            let mut new = || (records.line_edge(pair.0, pair.1), [false; 2]);
+            let edge = edges.entry((pair.0.0, pair.1.0)).or_insert_with(&mut new);
+            // Where two solids meet, each needs an edge of its own: KiCad drops faces that share one with two others.
+            if edge.1[usize::from(low_first)] {
+                *edge = new();
+            }
+            edge.1[usize::from(low_first)] = true;
+            sides.push((edge.0, low_first));
         }
         let plane = records.axis(a, normal, b - a);
         faces.push(records.flat_face(plane, &[sides]));

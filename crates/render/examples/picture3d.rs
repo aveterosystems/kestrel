@@ -37,7 +37,9 @@ fn main() {
 
     let gpu = gpu::Gpu::open().expect("no graphics card");
     let flat = Arc::new(ecad_render::GpuScene::new(&gpu.device, &gpu.queue, flat).expect("room"));
+    let start = Instant::now();
     let mut on_card = GpuScene::new(&gpu.device, scene.clone(), flat);
+    println!("on the graphics card in {:?}", start.elapsed());
     let start = Instant::now();
     let library = Library {
         project: path.parent().unwrap_or(Path::new("")).to_owned(),

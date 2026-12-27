@@ -1,134 +1,131 @@
 //! Kestrel's own 3D models, built from a package's sizes for a part whose model file cannot be found or read.
-//! They are plain on purpose: one look for every part, clearly a stand-in, and nobody's library copied.
+//! Each has the shape its kind is known by, one look for every part, and nobody's library copied.
 //!
 //! - `names`: what a footprint's name or a model's file name says about the package, in KiCad's and EasyEDA's styles
 //! - `standard`: the sizes a family has when no name gives them
 //! - `pads`: the pads and the courtyard, seen the way a model is
 //! - `layout`: which family, which sizes, and where the package sits over its pads
+//! - `turn`: which way a package lies on its footprint
 //! - `outlined`: the same for parts whose names give no sizes, from the body drawn in the footprint
-//! - `heights`, `series`: how high those parts stand, by their names and their makers' datasheets
+//! - `heights`, `series`, `series_connectors`, `series_controls`, `series_modules`: how high those parts stand, by their names and their makers' datasheets
+//! - `usual`: how high they usually are, where neither says it
+//! - `drawing`: what the footprint draws beside the outline, such as a shaft or a window
+//! - `build`: which builder makes which family
 //! - `solid`: boxes, cylinders and balls as coloured triangles
+//! - `prism`: solids over an outline of any shape
 //! - `small`: chip parts, inductors, diodes and crystals
 //! - `leaded`: SOT, SOIC, SSOP and QFP with gull-wing leads, QFN and DFN, and BGA
+//! - `lights`: LEDs for surface mounting, optical sensors and light pipes
+//! - `sockets`: DIP and SIP packages, and sockets for packages
 //! - `through_hole`: electrolytics, LEDs and tactile switches
 //! - `connectors`: pin headers, sockets and USB-C sockets
 //! - `cases`: relays, power modules, transformers in a case, and buzzers
+//! - `tabbed`: transistor packages with a cooling tab
+//! - `cans`: metal cans and TO-92
+//! - `axial`: diodes with a lead at each end
 //! - `windings`: transformers with an open core, and toroids
 //! - `fuses`: fuses, gas discharge tubes, and what holds fuses
 //! - `terminal_block`: terminal blocks for wires
+//! - `shroud`: headers for plugs on wires
+//! - `strips`: socket strips, card edge sockets and board-to-board connectors
+//! - `flex`: connectors for flat and flexible cables
+//! - `wires`: wires soldered to the board
+//! - `jacks`: jacks with a round opening, for audio, power and optical fibre
+//! - `shells`: modular jacks, USB, cages and card sockets
+//! - `coaxial`: coaxial and other connectors with a barrel
+//! - `power_plugs`: battery connectors and banana sockets
+//! - `posts`: pins, test points, spring contacts and terminals for a bolt
+//! - `controls`: potentiometers, trimmers and encoders
+//! - `switches`: keys, tactile, slide and rocker switches
+//! - `cells`: batteries and what holds them
+//! - `boards`: radio modules, development boards and shields
+//! - `displays`: LCD and OLED displays, and digits of seven segments
+//! - `sensors`: sensors, antennas and chips with several terminals
+//! - `cooling`: heatsinks and valves
+//! - `tails`: how the contacts of connectors reach the board
+//! - `kinds`: which kinds begin with which maker's or series' name, and their colours
 //! - `fit`: whether the leads land on the pads and the model stays inside the courtyard
 
+mod axial;
+mod boards;
+mod build;
+mod cans;
 mod cases;
+mod cells;
+mod coaxial;
 mod connectors;
+mod controls;
+mod cooling;
+mod displays;
+mod drawing;
+mod family;
 mod fit;
+mod flex;
 mod fuses;
 mod heights;
+mod jacks;
+mod kinds;
 mod layout;
 mod leaded;
+mod lights;
 mod names;
 mod outlined;
 mod pads;
+mod posts;
+mod power_plugs;
+mod prism;
+mod sensors;
 mod series;
+mod series_connectors;
+mod series_controls;
+mod series_modules;
+mod shells;
+mod shroud;
 mod small;
+mod sockets;
 mod solid;
 mod standard;
+mod strips;
+mod switches;
+mod tabbed;
+mod tails;
 mod terminal_block;
 #[cfg(test)]
 mod tests;
 #[cfg(test)]
+mod tests_connectors;
+#[cfg(test)]
+mod tests_controls;
+#[cfg(test)]
+mod tests_families;
+#[cfg(test)]
 mod tests_libraries;
 #[cfg(test)]
+mod tests_modules;
+#[cfg(test)]
+mod tests_names;
+#[cfg(test)]
 mod tests_outlined;
+#[cfg(test)]
+mod tests_packages;
+#[cfg(test)]
+mod tests_wound;
 mod through_hole;
+mod turn;
+mod usual;
 mod windings;
+mod wires;
 
 use std::sync::Arc;
 
 use ecad_model::{Footprint, Layer, Nm, to_mm};
 use ecad_step::Mesh;
 
+use drawing::Drawing;
+use turn::Turn;
+
+pub use family::Family;
 pub use heights::Height;
-
-/// The kinds of package Kestrel can build.
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
-pub enum Family {
-    ChipResistor,
-    ChipCapacitor,
-    ChipInductor,
-    ChipFuse,
-    ChipLed,
-    PowerInductor,
-    SodDiode,
-    MouldedDiode,
-    Sot,
-    Soic,
-    Ssop,
-    Qfp,
-    Qfn,
-    Bga,
-    Crystal,
-    Electrolytic,
-    PinHeader,
-    Socket,
-    TactileSwitch,
-    UsbC,
-    ThroughHoleLed,
-    Relay,
-    PowerModule,
-    Transformer,
-    OpenTransformer,
-    Toroid,
-    Buzzer,
-    Fuse,
-    BladeFuse,
-    ResettableFuse,
-    GasTube,
-    FuseClips,
-    FuseHolder,
-    TerminalBlock,
-}
-
-impl Family {
-    /// Its name for the user.
-    pub fn name(self) -> &'static str {
-        match self {
-            Self::ChipResistor => "Chip resistor",
-            Self::ChipCapacitor => "Chip capacitor",
-            Self::ChipInductor => "Chip inductor",
-            Self::ChipFuse => "Chip fuse",
-            Self::ChipLed => "Chip LED",
-            Self::PowerInductor => "Power inductor",
-            Self::SodDiode => "SOD diode",
-            Self::MouldedDiode => "Moulded diode",
-            Self::Sot => "SOT",
-            Self::Soic => "SOIC",
-            Self::Ssop => "TSSOP and SSOP",
-            Self::Qfp => "QFP",
-            Self::Qfn => "QFN and DFN",
-            Self::Bga => "BGA",
-            Self::Crystal => "Crystal",
-            Self::Electrolytic => "Electrolytic",
-            Self::PinHeader => "Pin header",
-            Self::Socket => "Socket",
-            Self::TactileSwitch => "Tactile switch",
-            Self::UsbC => "USB-C socket",
-            Self::ThroughHoleLed => "Through-hole LED",
-            Self::Relay => "Relay",
-            Self::PowerModule => "Power module",
-            Self::Transformer => "Transformer",
-            Self::OpenTransformer => "Transformer with an open core",
-            Self::Toroid => "Toroid",
-            Self::Buzzer => "Buzzer",
-            Self::Fuse => "Fuse",
-            Self::BladeFuse => "Blade fuse",
-            Self::ResettableFuse => "Resettable fuse",
-            Self::GasTube => "Gas discharge tube",
-            Self::FuseClips => "Fuse in clips",
-            Self::FuseHolder => "Fuse holder",
-            Self::TerminalBlock => "Terminal block",
-        }
-    }
-}
 
 /// The sizes a model is built from.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -189,13 +186,21 @@ pub struct Generic {
     pub fit: Fit,
     /// The pads it stands on, as the package sees them.
     terminals: Vec<Terminal>,
-    /// Whether the package's x runs along the footprint's y.
-    turned: bool,
+    /// The holes that belong to no pad with a number, as the package sees them.
+    holes: Vec<[f64; 2]>,
+    /// How the package lies on the footprint.
+    turn: Turn,
     /// The middle of the package, in millimetres from the footprint's origin as a model sees it.
     centre: [f64; 2],
     /// The colour of a LED, from its name.
     light: Option<ecad_step::Colour>,
     form: Form,
+    /// What the footprint draws of it beside its outline.
+    drawing: Drawing,
+    /// Its names in upper case, for what they alone tell, such as which side a tab is on.
+    name: String,
+    /// The colour of its plastic, for kinds that come in several.
+    housing: ecad_step::Colour,
 }
 
 /// A pad as the package sees it, in millimetres from the package's middle.
@@ -214,7 +219,7 @@ pub fn generic(footprint: &Footprint, layers: &[Layer]) -> Option<Generic> {
     let names = std::iter::once(&*footprint.library).chain(footprint.models.iter().map(|m| &*m.path));
     let names: Vec<&str> = names.collect();
     let outlined = outlined::lay_out(footprint, layers, &names);
-    let mut generic = outlined.or_else(|| layout::lay_out(footprint, &names))?;
+    let mut generic = outlined.or_else(|| layout::lay_out(footprint, layers, &names))?;
     let (solid, inside) = (generic.solid(), pads::courtyard(footprint, layers));
     generic.fit = fit::fit(&generic, &solid, inside);
     Some(generic)
@@ -226,7 +231,10 @@ impl Generic {
     pub fn mesh(&self) -> Mesh {
         let mut mesh = self.solid().mesh();
         let (x, y) = (self.centre[0] as f32, self.centre[1] as f32);
-        let turn = |[a, b, c]: [f32; 3]| if self.turned { [-b, a, c] } else { [a, b, c] };
+        let turn = |[a, b, c]: [f32; 3]| {
+            let [a, b] = self.turn.out([a, b]);
+            [a, b, c]
+        };
         for vertex in mesh.pieces.iter_mut().flat_map(|p| &mut p.vertices) {
             let [a, b, c] = turn(vertex.at);
             vertex.at = [a + x, b + y, c];
@@ -238,41 +246,6 @@ impl Generic {
     /// The sizes in millimetres, as the builders take them.
     fn mm(&self) -> [f64; 3] {
         [self.sizes.length, self.sizes.width, self.sizes.height].map(to_mm)
-    }
-
-    /// The package in its own frame: the middle at the origin, leads pointing along x.
-    fn solid(&self) -> solid::Solid {
-        let mut solid = solid::Solid::default();
-        match self.family {
-            Family::ChipResistor
-            | Family::ChipCapacitor
-            | Family::ChipInductor
-            | Family::ChipFuse
-            | Family::ChipLed => small::chip(self, &mut solid),
-            Family::PowerInductor => small::power_inductor(self, &mut solid),
-            Family::SodDiode | Family::MouldedDiode => small::diode(self, &mut solid),
-            Family::Crystal => small::crystal(self, &mut solid),
-            Family::Sot | Family::Soic | Family::Ssop | Family::Qfp => leaded::gull_wing(self, &mut solid),
-            Family::Qfn => leaded::no_leads(self, &mut solid),
-            Family::Bga => leaded::balls(self, &mut solid),
-            Family::Electrolytic => through_hole::electrolytic(self, &mut solid),
-            Family::ThroughHoleLed => through_hole::led(self, &mut solid),
-            Family::TactileSwitch => through_hole::tactile(self, &mut solid),
-            Family::PinHeader | Family::Socket => connectors::header(self, &mut solid),
-            Family::UsbC => connectors::usb_c(self, &mut solid),
-            Family::Relay => cases::relay(self, &mut solid),
-            Family::PowerModule | Family::Transformer => cases::block(self, &mut solid),
-            Family::Buzzer => cases::buzzer(self, &mut solid),
-            Family::OpenTransformer => windings::transformer(self, &mut solid),
-            Family::Toroid => windings::toroid(self, &mut solid),
-            Family::Fuse | Family::GasTube => fuses::fuse(self, &mut solid),
-            Family::BladeFuse => fuses::blade(self, &mut solid),
-            Family::ResettableFuse => fuses::resettable(self, &mut solid),
-            Family::FuseClips => fuses::clips(self, &mut solid),
-            Family::FuseHolder => fuses::holder(self, &mut solid),
-            Family::TerminalBlock => terminal_block::terminal_block(self, &mut solid),
-        }
-        solid
     }
 
     /// The pad numbered first, 1 or A1, which a pin 1 mark stands beside.

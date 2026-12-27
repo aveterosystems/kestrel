@@ -4,17 +4,21 @@
 
 use std::sync::Arc;
 
-use ecad_model::{Footprint, PadKind, mm};
+use ecad_model::{Footprint, Layer, PadKind, mm};
 
 use super::{
     Family, Fit, Form, Generic, Sizes, Source, Terminal,
-    names::{Named, read},
-    pads::{Pad, pads},
+    drawing::Drawing,
+    heights::height,
+    names::{Named, read, stem},
+    pads::{Pad, outline, pads},
+    solid::colour,
     standard::{Standard, standard},
+    turn::Turn,
 };
 
 /// Lays out a package for a footprint, from its names first and its pads after.
-pub(super) fn lay_out(footprint: &Footprint, names: &[&str]) -> Option<Generic> {
+pub(super) fn lay_out(footprint: &Footprint, layers: &[Layer], names: &[&str]) -> Option<Generic> {
     let pads = pads(footprint);
     let read: Vec<(&str, Named)> = names.iter().filter_map(|n| Some((*n, read(n)?))).collect();
     let named = read.iter().find(|(_, n)| n.family.is_some());
@@ -25,8 +29,16 @@ pub(super) fn lay_out(footprint: &Footprint, names: &[&str]) -> Option<Generic> 
     // Model names come first, as EasyEDA's give the height and footprint names do not.
     let merged = merge(read.iter().skip(1).chain(read.first()).map(|(_, n)| n), family);
     let standard = standard(family, &merged.kind);
-    let (turned, centre) = place(family, &pads);
-    let terminals = pads.iter().map(|p| terminal(p, turned, centre)).collect();
+    let (turned, middle) = place(family, &pads);
+    let turn = Turn::quarter(turned);
+    // Where no name gives a size, the body is as it is drawn.
+    let sized = family != Family::UsbC && merged.length.or(merged.diameter).or(standard.length).is_some();
+    let body = outline(footprint, layers, false);
+    let centre = body
+        .as_ref()
+        .filter(|_| !sized)
+        .map_or(middle, |b| [0, 1].map(|i| (b.min[i] + b.max[i]) / 2.0));
+    let terminals = pads.iter().map(|p| terminal(p, turn, centre)).collect();
     let source = source(&read, named.map(|(name, _)| *name), &standard);
     let mut generic = Generic {
         family,
@@ -41,12 +53,40 @@ pub(super) fn lay_out(footprint: &Footprint, names: &[&str]) -> Option<Generic> 
         source,
         fit: Fit::default(),
         terminals,
-        turned,
+        holes: vec![],
+        turn,
         centre,
         light: merged.light.map(light),
         form: Form::Flat,
+        drawing: Drawing::default(),
+        name: names
+            .iter()
+            .map(|n| stem(n).to_uppercase())
+            .collect::<Vec<_>>()
+            .join(" "),
+        housing: colour::BODY,
     };
     generic.sizes = sizes(&generic, &merged, &standard);
+    let Some(body) = body else { return Some(generic) };
+    let mut sides = turn.back([0, 1].map(|i| body.max[i] - body.min[i])).map(f64::abs);
+    if family.leads_across() || family == Family::UsbC {
+        sides.reverse();
+    }
+    if sized {
+        // Some names give the shorter side first, which the drawing shows.
+        let [length, width, _] = generic.mm();
+        let off = |a: f64, b: f64| (a - sides[0]).abs() + (b - sides[1]).abs();
+        if off(width, length) + 0.5 < off(length, width) {
+            (generic.sizes.length, generic.sizes.width) = (generic.sizes.width, generic.sizes.length);
+        }
+        return Some(generic);
+    }
+    [generic.sizes.length, generic.sizes.width] = sides.map(|v| mm(v.max(0.2)));
+    let stems: Vec<String> = names.iter().map(|n| stem(n).to_uppercase()).collect();
+    let description = footprint.description.as_deref().unwrap_or("").to_uppercase();
+    let (high, from) = height(&generic, &stems, &description);
+    generic.sizes.height = mm(high);
+    generic.source = Source::Outline(from);
     Some(generic)
 }
 
@@ -94,7 +134,7 @@ fn source(read: &[(&str, Named)], named: Option<&str>, standard: &Standard) -> S
 
 /// Which way the package lies and where its middle is, from the pads. The package's x is where a part with two
 /// ends has them, or where the leads of a part with rows point.
-fn place(family: Family, pads: &[Pad]) -> (bool, [f64; 2]) {
+pub(super) fn place(family: Family, pads: &[Pad]) -> (bool, [f64; 2]) {
     let first = pads[0].at;
     let (min, max) = pads.iter().fold((first, first), |(min, max), p| {
         (
@@ -149,17 +189,11 @@ fn extent_of(pads: &[Pad]) -> [f64; 2] {
 }
 
 /// A pad as the package sees it.
-pub(super) fn terminal(pad: &Pad, turned: bool, centre: [f64; 2]) -> Terminal {
-    let [x, y] = [pad.at[0] - centre[0], pad.at[1] - centre[1]];
-    let (at, half) = if turned {
-        ([y, -x], [pad.half[1], pad.half[0]])
-    } else {
-        ([x, y], pad.half)
-    };
+pub(super) fn terminal(pad: &Pad, turn: Turn, centre: [f64; 2]) -> Terminal {
     Terminal {
         number: pad.number.clone(),
-        at,
-        half,
+        at: turn.back([pad.at[0] - centre[0], pad.at[1] - centre[1]]),
+        half: turn.back(pad.half).map(f64::abs),
         hole: pad.hole,
     }
 }
@@ -170,15 +204,22 @@ fn sizes(generic: &Generic, named: &Named, standard: &Standard) -> Sizes {
     let leads = named.grid.map(|[r, c]| r * c);
     let leads = named.leads.or(leads).or(standard.leads).unwrap_or(shown.count);
     let pitch = named.pitch.or(standard.pitch).or(shown.pitch);
-    let (length, width) = match (named.diameter, generic.family) {
+    let (mut length, mut width) = match (named.diameter, generic.family) {
         (Some(d), Family::Electrolytic | Family::ThroughHoleLed) => (d, d),
         _ => (
             named.length.or(standard.length).unwrap_or(shown.size[0]),
             named.width.or(standard.width).unwrap_or(shown.size[1]),
         ),
     };
+    // Some names give the side along the leads first, which the pads show.
+    let off = |a: f64, b: f64| (a - shown.size[0]).abs() + (b - shown.size[1]).abs();
+    if generic.family.leads_across() && off(width, length) + 0.5 < off(length, width) {
+        (length, width) = (width, length);
+    }
     let rows = matches!(generic.family, Family::Sot | Family::Soic | Family::Ssop | Family::Qfp);
-    let span = named.span.or(standard.span).or(rows.then_some(shown.span));
+    // The standard's span goes with the standard's width; a wider body has its own.
+    let usual = standard.span.filter(|s| *s > width + 0.3);
+    let span = named.span.or(usual).or(rows.then_some(shown.span));
     Sizes {
         leads,
         pitch: pitch.filter(|p| *p > 0.0).map(mm),
@@ -190,17 +231,17 @@ fn sizes(generic: &Generic, named: &Named, standard: &Standard) -> Sizes {
 }
 
 /// What the pads show of a package's sizes.
-struct Shown {
+pub(super) struct Shown {
     count: usize,
-    pitch: Option<f64>,
+    pub pitch: Option<f64>,
     /// Length and width of a body that would sit over them.
     size: [f64; 2],
     /// From the outer end of one row of pads to the other, short of their full length.
-    span: f64,
+    pub span: f64,
 }
 
 impl Shown {
-    fn new(generic: &Generic) -> Self {
+    pub fn new(generic: &Generic) -> Self {
         let terminals = &generic.terminals;
         let mut numbers: Vec<&str> = terminals.iter().map(|t| &*t.number).collect();
         numbers.sort_unstable();
@@ -221,7 +262,9 @@ impl Shown {
                 .fold(0.0, f64::max)
         };
         let middle = |axis: usize| terminals.iter().map(|t| t.at[axis].abs()).fold(0.0, f64::max);
-        let pad_long = terminals.iter().map(|t| t.half[0]).fold(0.0, f64::max);
+        // Of the outer pads, as the one under the middle can be larger.
+        let outer = terminals.iter().filter(|t| t.at[0].abs() > middle(0) - 0.6);
+        let pad_long = outer.map(|t| t.half[0]).fold(0.0, f64::max);
         let rows_long = 2.0 * middle(1) + pitch.unwrap_or(0.0);
         // shortcut: bodies are guessed from how far pads reach, by family; good to a few tenths of a millimetre
         let size = match generic.family {

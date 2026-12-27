@@ -1,7 +1,7 @@
 //! Parts that stand up from the board: radial electrolytics, LEDs and tactile switches.
 
 use super::{
-    Generic,
+    Generic, Source,
     solid::{Solid, colour},
 };
 
@@ -61,10 +61,22 @@ pub(super) fn electrolytic(generic: &Generic, solid: &mut Solid) {
     );
 }
 
-/// A round LED with a domed lens, standing on its leads.
+/// A LED with a domed lens, standing on its leads: round, square with a dome on it, or a rectangular bar.
 pub(super) fn led(generic: &Generic, solid: &mut Solid) {
-    let [diameter, _, height] = generic.mm();
+    let [diameter, width, height] = generic.mm();
     let lens = generic.light.unwrap_or([0.302, 0.561, 0.91, 0.78]);
+    if let Source::Outline(_) = generic.source {
+        // A square one stands on the shoulders of its leads, and its dome is a third of its width high.
+        let square = (diameter - width).abs() < 0.1;
+        let dome = diameter * 0.33;
+        let z = if square { [1.9, height - dome] } else { [0.5, height] };
+        pins(generic, solid, 0.25, z[0]);
+        solid.moulded(lens, [0.0, 0.0], [diameter, width], z, 0.2);
+        if square {
+            solid.ball(lens, [0.0, 0.0, z[1]], dome, true);
+        }
+        return;
+    }
     let (flange, radius) = (diameter / 2.0, (diameter / 2.0 - 0.4).max(diameter * 0.3));
     let stand = 1.0;
     pins(generic, solid, 0.22, stand);
@@ -72,26 +84,6 @@ pub(super) fn led(generic: &Generic, solid: &mut Solid) {
     let dome = (height - radius).max(stand + 1.0);
     solid.cylinder(lens, [0.0, 0.0], [radius, radius], [stand + 0.9, dome]);
     solid.ball(lens, [0.0, 0.0, dome], radius, true);
-}
-
-/// A tactile switch: a square body under a metal plate, with a round plunger.
-pub(super) fn tactile(generic: &Generic, solid: &mut Solid) {
-    let [length, width, height] = generic.mm();
-    let stand = 0.3;
-    pins(generic, solid, 0.35, stand);
-    let plate = height * 0.66;
-    solid.cuboid(
-        colour::BODY,
-        [-width / 2.0, -length / 2.0, stand],
-        [width / 2.0, length / 2.0, plate],
-    );
-    solid.cuboid(
-        colour::TIN,
-        [-width / 2.0, -length / 2.0, plate],
-        [width / 2.0, length / 2.0, plate + 0.3],
-    );
-    let plunger = width.min(length) * 0.29;
-    solid.cylinder(colour::BODY, [0.0, 0.0], [plunger, plunger], [plate + 0.3, height]);
 }
 
 /// Round tinned pins through every pad, up to `top`.

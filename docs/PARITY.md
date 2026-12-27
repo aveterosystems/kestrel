@@ -103,7 +103,7 @@ Of the 205 rows in sections 1 to 11, Kestrel has 110, part of 50, and not the ot
 | 3D clearance check | Live, as a rule, with vertical gap | Unconfirmed; courtyard check is 2D | No | All of it |
 | Import an enclosure | STEP, Parasolid, SolidWorks | As a footprint model; dedicated import unconfirmed | No. Shown, not built | STEP enclosure around the board |
 | Edit parts in 3D | Yes | Unconfirmed; viewer only | Partly. Turned, flipped, aligned, locked and deleted, and placed by typed figures | Dragging parts, and placing their models |
-| Simple bodies for parts with no model | Extruded, cylinder, sphere | Extruded bodies (v11) | Yes. Kestrel's own models for common packages, relays, power modules, transformers, buzzers, fuses and terminal blocks, else a block | Bodies drawn by hand; models for most connectors |
+| Simple bodies for parts with no model | Extruded, cylinder, sphere | Extruded bodies (v11) | Yes. Kestrel's own models for packages, connectors, switches, modules, displays, batteries and more: all but 6 of the 7,324 footprints whose model KiCad 10 doesn't ship. Else a block | Bodies drawn by hand |
 | Image export | Chosen resolution, clipboard | Chosen size, clipboard | Partly. PNG, up to 3840 pixels wide | Chosen size; clipboard |
 | Ray tracing | Unconfirmed | Yes, also from the command line | No | All of it |
 | 3D PDF | Yes | Yes (v10) | No | All of it |

@@ -1,7 +1,7 @@
 //! Pin headers, sockets and USB-C sockets.
 
 use super::{
-    Family, Generic,
+    Family, Generic, Source,
     solid::{Solid, colour},
 };
 
@@ -59,8 +59,12 @@ pub(super) fn usb_c(generic: &Generic, solid: &mut Solid) {
         (mean(&holes) - row).signum()
     };
     let mouth = if mouth == 0.0 { -1.0 } else { mouth };
-    let back = row + mouth * 0.7;
+    // The drawing shows where the body is; without one it starts at its contacts.
+    let drawn = matches!(generic.source, Source::Outline(_));
+    let back = if drawn { -mouth * depth / 2.0 } else { row + mouth * 0.7 };
     let front = back + mouth * depth;
+    // A flange or tabs beside the shell are drawn too.
+    let width = width.min(8.94);
     stadium(
         solid,
         colour::TIN,
@@ -78,7 +82,13 @@ pub(super) fn usb_c(generic: &Generic, solid: &mut Solid) {
     );
     for t in surface {
         let wide = t.half[0] * 1.4;
-        let near = t.at[1] - mouth * t.half[1] * 0.5;
+        let half = t.half[1] * 0.5;
+        solid.cuboid(
+            colour::TIN,
+            [t.at[0] - wide / 2.0, t.at[1] - half, 0.0],
+            [t.at[0] + wide / 2.0, t.at[1] + half, 0.1],
+        );
+        let near = t.at[1] - mouth * half;
         solid.cuboid(
             colour::TIN,
             [t.at[0] - wide / 2.0, near.min(back), 0.0],

@@ -30,15 +30,30 @@ pub(super) fn relay(generic: &Generic, solid: &mut Solid) {
 pub(super) fn block(generic: &Generic, solid: &mut Solid) {
     let [length, width, height] = generic.mm();
     let size = [length, width];
-    legs(generic, solid, size, STAND);
-    solid.moulded(
-        colour::BODY,
-        [0.0, 0.0],
-        size,
-        [STAND, height],
-        (width * 0.03).clamp(0.1, 0.6),
-    );
-    generic.mark(solid, size, height, dot(size));
+    legs(generic, solid, size, STAND.min(height * 0.1));
+    let drawn = generic.drawing.loops.first().filter(|ring| ring.len() > 5);
+    match drawn {
+        // One with steps in its outline has straight sides.
+        Some(outline) => solid.prism(generic.housing, outline, [STAND.min(height * 0.1), height]),
+        None if generic.form == Form::Round => {
+            solid.cylinder(
+                generic.housing,
+                [0.0, 0.0],
+                [length / 2.0; 2],
+                [STAND.min(height * 0.1), height],
+            );
+        }
+        None => solid.moulded(
+            generic.housing,
+            [0.0, 0.0],
+            size,
+            [STAND.min(height * 0.1), height],
+            (width * 0.03).clamp(0.05, 0.6),
+        ),
+    }
+    if generic.form != Form::Round {
+        generic.mark(solid, size, height, dot(size));
+    }
     if generic.family == Family::PowerModule && width > 5.0 {
         let half = [length * 0.3, width * 0.22];
         solid.cuboid(
@@ -46,6 +61,41 @@ pub(super) fn block(generic: &Generic, solid: &mut Solid) {
             [-half[0], -half[1], height],
             [half[0], half[1], height + 0.02],
         );
+    }
+}
+
+/// A socket for a relay: a block or a round one, with a slot over each of its contacts.
+pub(super) fn relay_socket(generic: &Generic, solid: &mut Solid) {
+    let [length, width, height] = generic.mm();
+    let size = [length, width];
+    legs(generic, solid, size, STAND);
+    if generic.form == Form::Round {
+        solid.cylinder(generic.housing, [0.0, 0.0], [length / 2.0; 2], [STAND, height]);
+        // The hole for the key of the relay's plug.
+        solid.cylinder(colour::HOLE, [0.0, 0.0], [length * 0.13; 2], [height, height + 0.02]);
+    } else {
+        solid.moulded(generic.housing, [0.0, 0.0], size, [STAND, height], 0.4);
+    }
+    for t in &generic.terminals {
+        let [x, y] = t.at.map(|v| v * 0.92);
+        solid.cuboid(
+            colour::HOLE,
+            [x - 0.5, y - 1.3, height],
+            [x + 0.5, y + 1.3, height + 0.02],
+        );
+    }
+}
+
+/// The end of a flat cable, soldered to its pads.
+pub(super) fn flat(generic: &Generic, solid: &mut Solid) {
+    let [length, width, height] = generic.mm();
+    let [x, y] = [length / 2.0, width / 2.0];
+    let whole = [[-x, -y], [x, -y], [x, y], [-x, y]];
+    let outline = generic.drawing.loops.first().map_or(&whole[..], |ring| ring);
+    solid.prism(colour::TAPE, outline, [0.05, height]);
+    for t in &generic.terminals {
+        let ([x, y], [a, b]) = (t.at, t.half.map(|v| v * 0.8));
+        solid.cuboid(colour::TIN, [x - a, y - b, 0.0], [x + a, y + b, height + 0.01]);
     }
 }
 
@@ -90,6 +140,22 @@ pub(super) fn buzzer(generic: &Generic, solid: &mut Solid) {
     }
 }
 
+/// A latch for the end of a small card: a bar across the board with an arm at each side, open to the front.
+pub(super) fn card_latch(generic: &Generic, solid: &mut Solid) {
+    let [length, width, height] = generic.mm();
+    let (x, y) = (length / 2.0, width / 2.0);
+    legs(generic, solid, [length, width], 0.1);
+    solid.cuboid(generic.housing, [-x, y * 0.2, 0.1], [x, y * 0.8, height * 0.7]);
+    for side in [-1.0, 1.0] {
+        let (outer, inner) = (side * x, side * x * 0.67);
+        solid.cuboid(
+            generic.housing,
+            [outer.min(inner), -y, 0.1],
+            [outer.max(inner), y * 0.8, height],
+        );
+    }
+}
+
 /// What holds a body of `size` to the board: a pin through each hole up to `stand`, or a foot that comes down the
 /// body's side and reaches out over its pad.
 pub(super) fn legs(generic: &Generic, solid: &mut Solid, size: [f64; 2], stand: f64) {
@@ -109,7 +175,7 @@ pub(super) fn pin_radius(terminal: &Terminal) -> f64 {
 }
 
 /// A foot over one pad for surface mounting, from `high` on the body's side.
-fn foot(terminal: &Terminal, solid: &mut Solid, size: [f64; 2], high: f64, stand: f64) {
+pub(super) fn foot(terminal: &Terminal, solid: &mut Solid, size: [f64; 2], high: f64, stand: f64) {
     let beyond = |axis: usize| terminal.at[axis].abs() + terminal.half[axis] - size[axis] / 2.0;
     let axis = usize::from(beyond(1) > beyond(0));
     let (edge, out) = (size[axis] / 2.0, terminal.at[axis].signum());

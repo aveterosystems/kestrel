@@ -64,35 +64,49 @@ A part whose 3D model cannot be found gets one of Kestrel's own, in the 3D view 
 | Families | Sizes from |
 |---|---|
 | Chips, power inductors, diodes, crystals, SOT, SOIC, SSOP, QFP, QFN, BGA, electrolytics, LEDs, tactile switches, pin headers and sockets, USB-C sockets | The name of the footprint or of the model, then the standard of the package, then the pads |
-| Relays, power modules, transformers in a case or with an open core, toroids, buzzers, fuses, fuse clips and holders, gas discharge tubes, terminal blocks | The body drawn on the fabrication layer, or the sizes in the name where none is drawn. Pins stand where the pads are |
+| All others: connectors, jacks, card and USB sockets, sockets, transistors with a tab, metal cans, switches, potentiometers, relays, power modules, transformers, chokes, batteries, radio modules, displays, sensors, shields, heatsinks, valves and more | The body drawn on the fabrication layer, or the sizes in the name where none is drawn. Pins stand where the pads are |
+
+`kinds.rs` says which family a footprint belongs to, by how its name or its library begins. An opening, a shaft, a window or a digit stands where the footprint draws it. Openings face the way they do in KiCad's model of a relative, where it has one.
 
 A footprint does not hold the height of a part. For the second row it comes from the first of these that has it, and Properties says which:
 
 1. The name or the description of the footprint, such as `H7mm`, "height 25mm" or `22.61x23.11x14.19mm`.
-2. The maker's datasheet, by series. `series.rs` holds the heights and whose datasheet each is from: 15.7 mm for Omron's G2RL.
-3. The usual height of the family, for a series that isn't in the table. Properties says that it is assumed.
+2. The maker's datasheet, by series. `series.rs`, `series_connectors.rs`, `series_controls.rs` and `series_modules.rs` hold the heights and whose datasheet each is from: 15.7 mm for Omron's G2RL.
+3. The usual height of the kind, in `usual.rs`, for a series that isn't in those tables. Properties says that it is assumed.
 
-A part of another kind, or with no size to be found, is shown as a see-through block. So are sockets for relays, whose footprints say nothing of the relay.
+A part of another kind, or with no size to be found, is shown as a see-through block.
 
 ### Counted over KiCad's library
 
-KiCad 10 does not ship the 3D model that 7,324 of its 15,428 footprints name. 5,314 of those are still a block. The test `parts_of_kicad_without_a_model` counts them:
+KiCad 10 does not ship the 3D model that 7,324 of its 15,428 footprints name. 6 of those are still a block. The test `parts_of_kicad_without_a_model` counts them:
 
 `cargo test --release -p ecad-render --lib parts_of_kicad -- --ignored --nocapture`
 
 | Library | No model | Still a block |
 |---|---|---|
+| Connectors | 3,830 | 5 |
+| Packages | 1,387 | 0 |
 | Terminal blocks | 575 | 0 |
+| Inductors | 295 | 0 |
+| RF modules, antennas and shields | 156 | 0 |
+| Potentiometers | 111 | 0 |
 | Converters, AC and DC | 95 | 0 |
-| Fuses | 90 | 1 |
+| Fuses | 90 | 0 |
+| Buttons and switches | 75 | 1 |
 | Transformers | 72 | 0 |
-| Relays | 59 | 4 |
-| Buzzers | 19 | 0 |
-| Connectors | 3,830 | 3,796 |
-| Packages | 1,373 | 777 |
-| All others | 1,211 | 736 |
+| All others | 638 | 0 |
 
-Wire-to-board connectors come next: those of two makers are 1,124 blocks. Of the packages it is TO-220 and its relatives.
+The 6 are four Molex EdgeLock footprints, which are only pads on the edge of the board as the part is on the cable, one where the board itself is the SD card, and one switch whose drawing has no body.
+
+Of the 7,318 models, 4,344 have an assumed height. Most makers of connectors don't give their datasheets to a program, and many links in the library are dead. Length, width and pins are those of the footprint in all of them.
+
+50 models reach outside the courtyard, and 6 have a lead off its pad. Most are light pipes and connectors whose courtyard in the library is smaller than the body it draws.
+
+### Not covered
+
+- Vertical USB-C sockets are drawn lying down.
+- A push button with its plunger at the side is drawn with it on top.
+- What a footprint doesn't draw is left out: ribs, printing, and the shape of a latch beyond its kind.
 
 ## Symbols
 

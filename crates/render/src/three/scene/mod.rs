@@ -12,6 +12,7 @@ use std::{collections::HashMap, sync::Arc};
 
 use ecad_model::*;
 use glam::DAffine3;
+use rayon::prelude::*;
 
 use crate::{
     board::{self, scene::edge::edge_rings},
@@ -147,5 +148,5 @@ fn generics(board: &Board, origin: Point, lands: [f64; 2]) -> Vec<Option<(Generi
         let named = !f.models.is_empty() && to.is_finite();
         Some((generic(f, &board.layers).filter(|_| named)?, to))
     };
-    board.footprints.iter().map(|f| one(f)).collect()
+    board.footprints.par_iter().map(|f| one(f)).collect()
 }

@@ -101,3 +101,38 @@ fn triangles_become_a_shell_with_shared_edges() {
         "{low} {high}"
     );
 }
+
+#[test]
+fn solids_that_meet_have_edges_of_their_own() {
+    let vertex = |at: [f32; 3]| Vertex { at, normal: [0.0; 3] };
+    let corners = [
+        [0.0, 0.0, 0.0],
+        [1.0, 0.0, 0.0],
+        [0.0, 1.0, 0.0],
+        [0.0, 0.0, 1.0],
+        [0.0, 0.0, -1.0],
+    ];
+    let piece = Piece {
+        colour: GREEN,
+        vertices: corners.map(vertex).into(),
+        // Two tetrahedra, one under the other, with a face of each between them.
+        indices: vec![
+            0, 2, 1, 0, 1, 3, 1, 2, 3, 2, 0, 3, //
+            0, 1, 2, 1, 0, 4, 2, 1, 4, 0, 2, 4,
+        ],
+    };
+    let mut writer = Writer::new("model");
+    let part = writer.part("model");
+    let pieces = vec![piece];
+    assert!(writer.mesh(
+        part,
+        &Mesh {
+            pieces,
+            faces: 8,
+            failed: 0
+        }
+    ));
+    let file = writer.finish("model.step", "Test");
+    assert_eq!(file.matches("ADVANCED_FACE").count(), 8);
+    assert_eq!(file.matches("EDGE_CURVE").count(), 12);
+}

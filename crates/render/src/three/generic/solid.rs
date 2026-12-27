@@ -25,6 +25,10 @@ pub(super) mod colour {
     pub const BAND: Colour = [0.604, 0.627, 0.651, 1.0];
     pub const HOLE: Colour = [0.047, 0.047, 0.055, 1.0];
     pub const SUBSTRATE: Colour = [0.227, 0.29, 0.2, 1.0];
+    /// The solder resist of a module's board.
+    pub const BOARD: Colour = [0.07, 0.16, 0.24, 1.0];
+    /// The glass under a liquid crystal, with no board.
+    pub const GLASS_EDGE: Colour = [0.55, 0.62, 0.6, 1.0];
     pub const SLEEVE: Colour = [0.173, 0.188, 0.212, 1.0];
     /// The tape around a winding, and the coating of a resettable fuse.
     pub const TAPE: Colour = [0.82, 0.62, 0.14, 1.0];
@@ -33,6 +37,10 @@ pub(super) mod colour {
     pub const COPPER: Colour = [0.704, 0.27, 0.083, 1.0];
     /// The housing of a terminal block.
     pub const GREEN: Colour = [0.18, 0.42, 0.27, 1.0];
+    /// The housing of TE's Micro-MaTch.
+    /// Cermet trimmers and their like.
+    pub const BLUE: Colour = [0.09, 0.27, 0.55, 1.0];
+    pub const RED: Colour = [0.66, 0.13, 0.11, 1.0];
     pub const GLASS: Colour = [0.85, 0.9, 0.92, 0.4];
 }
 
@@ -128,14 +136,94 @@ impl Solid {
     /// runs along y, its y along x and its x up.
     pub fn lay(&mut self, upright: Self, across: bool) {
         let turn = |[x, y, z]: [f32; 3]| if across { [y, z, x] } else { [z, x, y] };
-        for from in upright.pieces {
+        self.add(upright, turn, turn);
+    }
+
+    /// Adds what was built opening upwards laid on its back, `at` in y and z: it opens towards negative y, and its y
+    /// points up.
+    pub fn tip(&mut self, upright: Self, at: [f64; 2]) {
+        let mut laid = Self::default();
+        let turn = |[x, y, z]: [f32; 3]| [x, -z, y];
+        laid.add(upright, turn, turn);
+        self.join(laid.moved([0.0, at[0], at[1]]));
+    }
+
+    /// Adds another shape as it is.
+    pub fn join(&mut self, other: Self) {
+        self.add(other, |at| at, |normal| normal);
+    }
+
+    /// Adds another shape with its corners put through `place`, which has to turn and move without mirroring, and its
+    /// normals through `turn`.
+    pub fn add(&mut self, other: Self, place: impl Fn([f32; 3]) -> [f32; 3], turn: impl Fn([f32; 3]) -> [f32; 3]) {
+        for from in other.pieces {
             let piece = self.piece(from.colour);
             let first = piece.vertices.len() as u32;
             piece.vertices.extend(from.vertices.iter().map(|v| Vertex {
-                at: turn(v.at),
+                at: place(v.at),
                 normal: turn(v.normal),
             }));
             piece.indices.extend(from.indices.iter().map(|i| first + i));
+        }
+    }
+
+    /// A block of `size` around the middle with a rectangular hole at each crossing of `[xs, ys]`, `half` as wide.
+    pub fn pierced(&mut self, colour: Colour, size: [f64; 2], at: [&[f64]; 2], half: [f64; 2], z: [f64; 2]) {
+        let bars = |axis: usize| {
+            let mut from = -size[axis] / 2.0;
+            let mut bars = vec![];
+            for middle in at[axis] {
+                bars.push([from, middle - half[axis]]);
+                from = middle + half[axis];
+            }
+            bars.push([from, size[axis] / 2.0]);
+            bars.retain(|[a, b]| b - a > 0.01);
+            bars
+        };
+        let (across, along) = (bars(0), bars(1));
+        for [a, b] in &along {
+            self.cuboid(colour, [-size[0] / 2.0, *a, z[0]], [size[0] / 2.0, *b, z[1]]);
+        }
+        for y in at[1] {
+            for [a, b] in &across {
+                self.cuboid(colour, [*a, y - half[1], z[0]], [*b, y + half[1], z[1]]);
+            }
+        }
+    }
+
+    /// A block of `size` around the middle with a round hole through it from below to above, `at` its middle.
+    pub fn bored(&mut self, colour: Colour, size: [f64; 2], at: [f64; 2], radius: f64, z: [f64; 2]) {
+        let inner = circle(at, radius);
+        // Each corner of the hole meets the point of the rim that lies the same way, and the nearest ones its corners.
+        let mut rim: Vec<[f64; 2]> = inner
+            .iter()
+            .map(|p| {
+                let way = [p[0] - at[0], p[1] - at[1]];
+                let far = |i: usize| {
+                    let edge = way[i].signum() * size[i] / 2.0 - at[i];
+                    if way[i].abs() < 1e-9 { f64::MAX } else { edge / way[i] }
+                };
+                let far = far(0).min(far(1));
+                [at[0] + way[0] * far, at[1] + way[1] * far]
+            })
+            .collect();
+        for corner in rectangle([0.0, 0.0], size) {
+            let away = |p: &[f64; 2]| (p[0] - corner[0]).hypot(p[1] - corner[1]);
+            if let Some(nearest) = rim.iter_mut().min_by(|a, b| away(a).total_cmp(&away(b))) {
+                *nearest = corner;
+            }
+        }
+        let rings = [
+            (z[0], rim.clone(), false),
+            (z[1], rim.clone(), false),
+            (z[1], inner.clone(), true),
+            (z[0], inner, false),
+            (z[0], rim, false),
+        ];
+        let piece = self.piece(colour);
+        for pair in rings.windows(2) {
+            let (low, high) = ((pair[0].0, pair[0].1.clone()), (pair[1].0, pair[1].1.clone()));
+            band(piece, &low, &high, pair[0].2);
         }
     }
 
@@ -188,7 +276,7 @@ impl Solid {
         }
     }
 
-    fn piece(&mut self, colour: Colour) -> &mut Piece {
+    pub fn piece(&mut self, colour: Colour) -> &mut Piece {
         let at = match self.pieces.iter().position(|p| p.colour == colour) {
             Some(at) => at,
             None => {
@@ -222,7 +310,7 @@ pub(super) fn circle(centre: [f64; 2], radius: f64) -> Vec<[f64; 2]> {
 }
 
 /// The sides between two rings.
-fn band(piece: &mut Piece, low: &(f64, Vec<[f64; 2]>), high: &(f64, Vec<[f64; 2]>), smooth: bool) {
+pub(super) fn band(piece: &mut Piece, low: &(f64, Vec<[f64; 2]>), high: &(f64, Vec<[f64; 2]>), smooth: bool) {
     let n = low.1.len().min(high.1.len());
     let point = |ring: &(f64, Vec<[f64; 2]>), i: usize| {
         let [x, y] = ring.1[i % n];
@@ -265,15 +353,16 @@ fn band(piece: &mut Piece, low: &(f64, Vec<[f64; 2]>), high: &(f64, Vec<[f64; 2]
 /// A flat end, facing down when `way` is below zero.
 fn cap(piece: &mut Piece, ring: &(f64, Vec<[f64; 2]>), way: f64) {
     let first = piece.vertices.len() as u32;
-    for &[x, y] in &ring.1 {
-        piece
-            .vertices
-            .push(vertex(DVec3::new(x, y, ring.0), DVec3::new(0.0, 0.0, way)));
-    }
+    piece.vertices.extend(ring.1.iter().map(|p| cap_point(*p, ring.0, way)));
     for i in 1..ring.1.len().saturating_sub(1) as u32 {
         let (b, c) = if way > 0.0 { (i, i + 1) } else { (i + 1, i) };
         piece.indices.extend([first, first + b, first + c]);
     }
+}
+
+/// A corner of a flat end at a height, which faces up or down.
+pub(super) fn cap_point([x, y]: [f64; 2], z: f64, way: f64) -> Vertex {
+    vertex(DVec3::new(x, y, z), DVec3::new(0.0, 0.0, way))
 }
 
 fn vertex(p: DVec3, normal: DVec3) -> Vertex {
@@ -281,4 +370,20 @@ fn vertex(p: DVec3, normal: DVec3) -> Vertex {
         at: p.as_vec3().to_array(),
         normal: normal.as_vec3().to_array(),
     }
+}
+
+#[test]
+fn a_bored_block_is_open_through_its_hole_and_closed_around_it() {
+    let mut solid = Solid::default();
+    solid.bored(colour::BODY, [6.0, 4.0], [0.5, 0.0], 1.0, [0.0, 2.0]);
+    let volume: f64 = solid
+        .triangles()
+        .map(|(_, t)| {
+            let [a, b, c] = t.map(|p| glam::Vec3::from(p).as_dvec3());
+            a.dot(b.cross(c)) / 6.0
+        })
+        .sum();
+    // A circle of 24 sides is a little smaller than a round one.
+    let hole = 12.0 * (TAU / 24.0).sin();
+    assert!((volume - 2.0 * (24.0 - hole)).abs() < 1e-3, "{volume}");
 }

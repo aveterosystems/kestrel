@@ -33,7 +33,7 @@ impl Generic {
         let mut max = [f64::MIN; 2];
         for (_, triangle) in solid.triangles() {
             for [x, y, _] in triangle.map(|p| p.map(f64::from)) {
-                let p = if self.turned { [-y, x] } else { [x, y] };
+                let p = self.turn.out([x, y]);
                 let p = [p[0] + self.centre[0], p[1] + self.centre[1]];
                 min = [min[0].min(p[0]), min[1].min(p[1])];
                 max = [max[0].max(p[0]), max[1].max(p[1])];

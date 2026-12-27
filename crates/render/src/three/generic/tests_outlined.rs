@@ -8,7 +8,13 @@ use super::{
 };
 
 /// A footprint named `name` with its body drawn on the fabrication layer, a courtyard 0.25 mm around that, and pins.
-fn drawn(name: &str, description: &str, body: &str, corners: [f64; 4], pads: &[(&str, [f64; 2])]) -> Footprint {
+pub(super) fn drawn(
+    name: &str,
+    description: &str,
+    body: &str,
+    corners: [f64; 4],
+    pads: &[(&str, [f64; 2])],
+) -> Footprint {
     let pads: Vec<_> = pads.iter().map(|(n, at)| (*n, *at, [2.0, 2.0], true)).collect();
     let [x0, y0, x1, y1] = corners;
     let around = [x0 - 0.25, y0 - 0.25, x1 + 0.25, y1 + 0.25];
@@ -20,7 +26,7 @@ fn drawn(name: &str, description: &str, body: &str, corners: [f64; 4], pads: &[(
     part
 }
 
-fn rectangle([x0, y0, x1, y1]: [f64; 4]) -> String {
+pub(super) fn rectangle([x0, y0, x1, y1]: [f64; 4]) -> String {
     format!("(fp_rect (start {x0} {y0}) (end {x1} {y1}) (stroke (width 0.1) (type solid)) (fill no) (layer \"F.Fab\"))")
 }
 
@@ -80,16 +86,16 @@ fn a_part_with_no_size_anywhere_stays_a_block() {
         &[("1", [1.0, 1.0])],
     );
     assert_eq!(generic(&part, &layers()), None);
-    // A socket says nothing of the relay in it, and an electronic fuse is a chip.
-    for name in [
-        "Relay_THT:Relay_Socket_DPDT_Finder_96.12",
-        "Fuse:Fuse_Bourns_TBU-CA",
-        "Sensor:Sensor_X",
-    ] {
-        let corners = [0.0, 0.0, 8.0, 20.0];
-        let part = drawn(name, "", &rectangle(corners), corners, &[("1", [1.0, 1.0])]);
-        assert_eq!(generic(&part, &layers()), None, "{name}");
-    }
+    // Neither does an outline say what a part is.
+    let corners = [0.0, 0.0, 8.0, 20.0];
+    let part = drawn(
+        "Library:Anything_X",
+        "",
+        &rectangle(corners),
+        corners,
+        &[("1", [1.0, 1.0])],
+    );
+    assert_eq!(generic(&part, &layers()), None);
 }
 
 #[test]
