@@ -78,3 +78,16 @@ fn a_place_without_room_for_them_is_told() {
     };
     assert_eq!((has, needs), (1, 2));
 }
+
+/// The width of a pair is for its impedance.
+#[test]
+fn half_of_a_pair_gets_no_more_vias_and_no_necks() {
+    let mut board = board();
+    let class = &mut Arc::make_mut(&mut board.classes)[1];
+    (class.pair_width, class.pair_gap) = (Some(mm(1.0)), Some(mm(0.3)));
+    let nets = Arc::make_mut(&mut board.nets);
+    (nets[1].name, nets[2].name) = ("D_P".into(), "D_N".into());
+    let many = routed(&board, &few());
+    assert_eq!((many.open.len(), many.laid.vias.len()), (0, 1));
+    assert_eq!((many.few_vias, many.necks), (vec![], vec![]));
+}

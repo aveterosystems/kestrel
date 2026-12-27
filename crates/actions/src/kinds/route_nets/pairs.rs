@@ -6,7 +6,6 @@ use ecad_connect::Connectivity;
 use ecad_edit::Command;
 use ecad_model::{Board, NetId};
 use ecad_route::{Laid, Stretch, Watch, World, route_pair};
-use ecad_rules::{Constraint, Origin};
 
 use super::{Length, RouteOptions};
 use crate::{
@@ -76,23 +75,13 @@ pub(super) fn lay(world: &Arc<World>, options: &RouteOptions, watch: Watch) -> L
 fn chosen(world: &World, among: &[NetId]) -> Vec<[NetId; 2]> {
     let rules = world.rules();
     let is_wanted = |net: &NetId| among.is_empty() || among.contains(net);
-    let asks = |net: NetId| {
-        let gap = rules.in_force(net, Constraint::PairGap, None).usual;
-        let by_class = gap.is_some_and(|(_, origin)| match origin {
-            Origin::Class(name) => &*name != "Default",
-            Origin::Rule(_) | Origin::Net => true,
-            Origin::Board | Origin::Area => false,
-        });
-        let mut copper = world.board().copper();
-        by_class || copper.any(|layer| rules.profile_sizes(net, layer).is_some_and(|(_, gap)| gap.is_some()))
-    };
     let nets = (0..world.board().nets.len() as u32).map(NetId);
     let positive = nets.filter_map(|net| {
         let pair = rules.pair(net).filter(|pair| pair.is_positive)?;
         Some([net, pair.other])
     });
     positive
-        .filter(|nets| nets.iter().all(|net| is_wanted(net) && asks(*net)))
+        .filter(|nets| nets.iter().all(|net| is_wanted(net) && rules.is_side_by_side(*net)))
         .collect()
 }
 

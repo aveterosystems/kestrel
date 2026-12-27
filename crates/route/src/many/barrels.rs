@@ -106,6 +106,8 @@ struct Place {
 fn short_of(now: &Now, laid: &Laid) -> Vec<Place> {
     let first = now.world.board().vias.len() - laid.vias.len();
     let vias = laid.vias.iter().zip(first..);
+    // The width of a pair is for its impedance, and more vias would spoil that.
+    let vias = vias.filter(|(via, _)| !now.world.rules().is_side_by_side(via.net));
     let places = vias.filter_map(|(via, n)| {
         let sides = sides(now, n);
         let needs = (carried(&sides) / current::of_via(via.drill, PLATING)).ceil() as usize;

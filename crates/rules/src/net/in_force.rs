@@ -107,6 +107,22 @@ impl Sample {
 }
 
 impl Rules {
+    /// Whether the net is half of a pair with a gap of its own, from its class, a rule or a tuning profile. Its width is
+    /// for the impedance then and not for the current. Names such as V+ and V− alone don't make a pair.
+    pub fn is_side_by_side(&self, net: NetId) -> bool {
+        if self.pair(net).is_none() {
+            return false;
+        }
+        let gap = self.in_force(net, Constraint::PairGap, None).usual;
+        let by_class = gap.is_some_and(|(_, origin)| match origin {
+            Origin::Class(name) => &*name != "Default",
+            Origin::Rule(_) | Origin::Net => true,
+            Origin::Board | Origin::Area => false,
+        });
+        let mut copper = self.board().copper();
+        by_class || copper.any(|layer| self.profile_sizes(net, layer).is_some_and(|(_, gap)| gap.is_some()))
+    }
+
     /// What counts for a net on a layer: for its track width, via diameter, via hole, clearance, length, via count, or
     /// the gap and width of the spokes on its pads. Without a layer, one that has its tracks.
     pub fn in_force(&self, net: NetId, constraint: Constraint, layer: Option<LayerId>) -> InForce {

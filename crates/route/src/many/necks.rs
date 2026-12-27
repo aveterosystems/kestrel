@@ -47,14 +47,16 @@ const PIECE: f64 = 10_000.0;
 /// The parts that the heat of a neck is counted in. So many are all that it may have.
 const ALL: f64 = 1e6;
 
-/// All necks with something of what was laid, on the board that it is laid on already, the worst first.
+/// All necks with something of what was laid, on the board that it is laid on already, the worst first. Differential
+/// pairs have none, as their width is for the impedance.
 pub(super) fn necks(world: &World, joined: &Connectivity, laid: &Laid) -> Vec<Neck> {
     let board = world.board();
     let first_new = board.tracks.len() - laid.tracks.len();
     let is_narrow =
         |n: &usize| ends(&board.tracks[*n]).is_some() && board.tracks[*n].width < usual(world, &board.tracks[*n]);
     let new = (first_new..board.tracks.len()).filter(is_narrow);
-    let nets: BTreeSet<NetId> = new.map(|n| board.tracks[n].net).collect();
+    let nets = new.map(|n| board.tracks[n].net);
+    let nets: BTreeSet<NetId> = nets.filter(|&net| !world.rules().is_side_by_side(net)).collect();
     let mut necks = Vec::new();
     for net in nets {
         let copper = Copper::new(world, joined, net);
@@ -78,7 +80,8 @@ pub(super) fn necks(world: &World, joined: &Connectivity, laid: &Laid) -> Vec<Ne
 fn small_vias(world: &World, laid: &Laid) -> Vec<Neck> {
     let small = laid.vias.iter().filter_map(|via| {
         let usual = drill(world, via.net, NOWHERE, via.kind, via.span, None).size;
-        let pad = nearest_pad(world, via.net, via.at).filter(|_| via.size < usual)?;
+        let is_small = via.size < usual && !world.rules().is_side_by_side(via.net);
+        let pad = nearest_pad(world, via.net, via.at).filter(|_| is_small)?;
         Some(Neck {
             net: via.net,
             pad,
