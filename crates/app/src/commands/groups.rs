@@ -98,6 +98,7 @@ pub(crate) const ARRANGE: Ids = &[
 ];
 pub(crate) const ASSEMBLY: Ids = &["dnp", "nobom", "nopos", "noboard"];
 pub(crate) const IN_LIBRARY: Ids = &["editfp", "editsym"];
+pub(crate) const DATASHEET: Ids = &["datasheet", "adddatasheet"];
 /// For one copper area, whose menu is otherwise that of the board it covers.
 pub(crate) const AREA: Ids = &[
     "refillchosen",
@@ -137,6 +138,8 @@ pub(crate) fn short_name(id: &str) -> Option<&'static str> {
         "props" => "Properties",
         "editfp" => "Footprint",
         "editsym" => "Symbol",
+        "datasheet" => "Open",
+        "adddatasheet" => "Add PDF",
         _ => return None,
     })
 }
@@ -158,6 +161,7 @@ mod tests {
             ARRANGE,
             ASSEMBLY,
             IN_LIBRARY,
+            DATASHEET,
             AREA,
         ];
         let tools = BOARD_TOOLS.iter().chain(SHEET_TOOLS).map(|tools| tools.ids);

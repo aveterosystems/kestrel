@@ -323,6 +323,9 @@ impl Workspace {
                 self.tables.grouped = id == "bom";
                 self.show_table(TableTab::Parts, window, cx);
             }
+            "datasheet" => self.open_datasheet(window, cx),
+            "adddatasheet" => self.add_datasheet(window, cx),
+            "nodatasheet" => self.list_missing_datasheets(window, cx),
             "bomcheck" => self.list_doubts(window, cx),
             "bomcolumns" => {
                 self.run("bom", window, cx);

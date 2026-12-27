@@ -64,7 +64,7 @@ pub(crate) enum OverlayContent {
     Making,
     /// The window of `proposals::new_parts`.
     NewParts,
-    /// A page of a datasheet, of `assistant::documents`.
+    /// A page of a document, of `datasheets`.
     Page,
     /// The list of footprints for symbols, also of `parts`.
     Footprints,

@@ -35,7 +35,9 @@ impl Table<'_> {
             Some(bom) => bom.review.doubts.contains_key(&(*row as usize)),
             None => !is_of_checks || self.lets_through(*row),
         };
+        let only = self.bom.and_then(|bom| bom.only);
         let rows: Vec<u32> = (0..self.len() as u32)
+            .filter(|row| only.is_none_or(|only| only.contains(&(*row as usize))))
             .filter(is_wanted)
             .filter(shown)
             .filter(has)

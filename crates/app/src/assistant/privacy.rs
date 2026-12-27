@@ -70,6 +70,7 @@ impl Workspace {
         if is_same_project && self.settings.assistant {
             return;
         }
+        self.datasheets = Default::default();
         self.assistant.stop_working();
         let old = std::mem::take(&mut self.assistant);
         let documents = Documents::default();

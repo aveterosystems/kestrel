@@ -51,6 +51,7 @@ impl Workspace {
         if design.has_board {
             out.extend(self.part_model(part, footprint, window, cx));
         }
+        out.extend(self.datasheet_section(footprint.reference(), window, cx));
         out.push(self.part_library(footprint, window, cx));
         out
     }

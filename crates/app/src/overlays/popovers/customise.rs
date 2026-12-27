@@ -69,6 +69,7 @@ const SECTIONS: [(&str, &[&str]); 5] = [
             "Pins",
             "Fabrication",
             "3D model",
+            "Datasheet",
             "Library",
         ],
     ),

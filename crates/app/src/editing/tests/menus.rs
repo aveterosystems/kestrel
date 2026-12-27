@@ -103,6 +103,7 @@ fn a_part_leads_to_its_own_groups(cx: &mut TestAppContext) {
         "line Select",
         "line Arrange",
         "line Assembly",
+        "line Datasheet",
         "line Copy",
         "line Delete",
         "line Properties",

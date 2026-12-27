@@ -28,6 +28,7 @@ impl Workspace {
         out.extend(self.include_section(window, cx));
         out.extend(self.part_pins(&reference, &[], window, cx));
         out.extend(self.part_fabrication(None, window, cx));
+        out.extend(self.datasheet_section(&reference, window, cx));
         Some(out)
     }
 

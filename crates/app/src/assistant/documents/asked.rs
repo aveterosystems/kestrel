@@ -11,7 +11,7 @@ use crate::{
 };
 
 /// What a document is called after its part.
-const DATASHEET: &str = " datasheet";
+pub(crate) const DATASHEET: &str = " datasheet";
 
 /// A document that is asked for.
 #[derive(Clone, Debug, PartialEq, Eq)]

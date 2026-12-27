@@ -227,8 +227,8 @@ impl Documents {
         self.inside().wanted.iter().any(|wanted| wanted.given.is_none())
     }
 
-    /// Goes up with each change to what is waited for.
-    pub(in crate::assistant) fn changes(&self) -> u64 {
+    /// Goes up with each change to what is waited for or is here.
+    pub(crate) fn changes(&self) -> u64 {
         self.inside().changes
     }
 
@@ -244,6 +244,11 @@ impl Documents {
         all.for_each(|wanted| wanted.given = Some(given));
         inside.changes += 1;
         self.answered.notify_all();
+    }
+
+    /// The user has a document after all, whichever way it came.
+    pub(crate) fn is_kept(&self, of: &str) {
+        self.answer(of, Given::Kept);
     }
 
     /// Lets the web be used, or no more.

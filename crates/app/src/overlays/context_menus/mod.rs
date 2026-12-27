@@ -15,7 +15,7 @@ use gpui::{Context, Window};
 use crate::{
     commands::{
         COMMANDS, Place,
-        groups::{IN_LIBRARY, Ids, short_name},
+        groups::{DATASHEET, IN_LIBRARY, Ids, short_name},
         index,
     },
     drawings::DrawingId,
@@ -138,6 +138,11 @@ impl Workspace {
         };
         let lines = IN_LIBRARY.iter().filter(has).map(|id| self.short_item(id));
         leading("Edit in library", lines.collect())
+    }
+
+    /// The datasheet of the one part that is selected.
+    fn datasheet_line(&self) -> Option<MenuLine> {
+        self.leading_to("Datasheet", DATASHEET)
     }
 }
 

@@ -63,21 +63,21 @@ pub(in crate::assistant) fn pdf(pages: &[&[&str]]) -> Vec<u8> {
 }
 
 /// A folder for documents, and a file such as the user has it.
-struct Folder(PathBuf);
+pub(crate) struct Folder(pub PathBuf);
 
 impl Folder {
-    fn new(name: &str) -> Self {
+    pub(crate) fn new(name: &str) -> Self {
         let folder = std::env::temp_dir().join(format!("ecad-documents-{name}-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&folder);
         std::fs::create_dir_all(&folder).unwrap();
         Self(folder)
     }
 
-    fn shelf(&self) -> Shelf {
+    pub(crate) fn shelf(&self) -> Shelf {
         Shelf::new(self.0.join("documents"))
     }
 
-    fn file(&self, name: &str, pages: &[&[&str]]) -> PathBuf {
+    pub(crate) fn file(&self, name: &str, pages: &[&[&str]]) -> PathBuf {
         let file = self.0.join(name);
         std::fs::write(&file, pdf(pages)).unwrap();
         file
@@ -90,7 +90,7 @@ impl Drop for Folder {
     }
 }
 
-const PAGES: [&[&str]; 3] = [
+pub(crate) const PAGES: [&[&str]; 3] = [
     &["Step-down converter", "Features and applications"],
     &[
         "Pin Functions",
@@ -397,8 +397,19 @@ fn a_dropped_pdf_is_for_the_part_that_is_selected(cx: &mut TestAppContext) {
     assert!(folder.shelf().kept(&of).is_some());
     view.update(cx, |this, cx| {
         assert!(toast(this).starts_with("Kept as the "), "{}", toast(this));
+        // It is the user's own doing, so what the assistant may see doesn't matter.
         this.assistant.is_private = true;
+        this.toast = None;
         this.take_document(file.clone(), cx);
-        assert!(toast(this).starts_with("Couldn't open this."), "{}", toast(this));
+    });
+    for _ in 0..200 {
+        cx.run_until_parked();
+        if view.read_with(cx, |this, _| this.toast.is_some()) {
+            break;
+        }
+        std::thread::sleep(Duration::from_millis(5));
+    }
+    view.read_with(cx, |this, _| {
+        assert!(toast(this).starts_with("Kept as the "), "{}", toast(this))
     });
 }

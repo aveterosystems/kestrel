@@ -24,7 +24,10 @@ pub(crate) mod view;
 pub(crate) use columns::TABS;
 pub(crate) use only::Only;
 
-use std::{collections::BTreeMap, sync::Arc};
+use std::{
+    collections::{BTreeMap, BTreeSet},
+    sync::Arc,
+};
 
 use ecad_model::{NetId, Point};
 use gpui::{AppContext, Context, ScrollStrategy, Task, UniformListScrollHandle, Window};
@@ -70,6 +73,8 @@ struct List {
     tab: TableTab,
     grouped: bool,
     only_doubts: bool,
+    /// The lines without a datasheet, if only those are listed.
+    undocumented: Option<Arc<BTreeSet<usize>>>,
     /// The group of nets it is limited to.
     only: Option<String>,
     edition: u32,
@@ -173,7 +178,10 @@ impl Workspace {
             design,
             connections: self.connections.as_deref(),
             tab,
-            bom: (self.tables.grouped && tab == TableTab::Parts).then(|| self.bom.rows(&self.settings.bom.now)),
+            bom: (self.tables.grouped && tab == TableTab::Parts).then(|| BomRows {
+                only: self.datasheets.missing.only().map(|lines| &**lines),
+                ..self.bom.rows(&self.settings.bom.now)
+            }),
             only: self.only_in(tab).map(|only| &only.nets[..]),
             found: self.findings_behind(tab).map(|findings| Found {
                 findings,
@@ -229,6 +237,7 @@ impl Workspace {
             tab,
             grouped,
             only_doubts: grouped && self.bom.rows(&self.settings.bom.now).only_doubts,
+            undocumented: self.datasheets.missing.only().filter(|_| grouped).cloned(),
             only: self.only_in(tab).map(|only| only.key.clone()),
             edition: self.edition,
             run: self.checks.of(Set::of(tab).unwrap_or(Set::Board)).run,
@@ -255,6 +264,7 @@ impl Workspace {
     fn order_rows(&mut self, tab: TableTab, cx: &mut Context<Self>) {
         if self.tables.grouped && tab == TableTab::Parts {
             self.list_parts();
+            self.find_missing_datasheets();
         }
         let stamp = self.stamp(tab);
         if self.tables.stamp.as_ref() == Some(&stamp) {
@@ -300,6 +310,7 @@ impl Workspace {
                     review,
                     set,
                     only_doubts: stamp.list.only_doubts,
+                    only: stamp.list.undocumented.as_deref(),
                     has_boxes: false,
                 }),
                 only: stamp.only.as_ref().map(|nets| &nets[..]),

@@ -41,7 +41,7 @@ impl Workspace {
         };
         let choose = choose.on_click(cx.listener({
             let wanted = wanted.clone();
-            move |this, _, window, cx| this.choose_document(wanted.clone(), window, cx)
+            move |this, _, window, cx| this.choose_document(wanted.asked.clone(), window, cx)
         }));
         let open = wanted.asked.address.clone().map(|address| {
             link(id("browse"), "Open in browser", theme).on_click(cx.listener(move |_, _, _, cx| cx.open_url(&address)))
