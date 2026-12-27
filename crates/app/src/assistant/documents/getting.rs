@@ -1,5 +1,5 @@
-//! Getting a document for the tool that reads it: the one that is kept, or from the web, or from the user. It waits for
-//! the user, but not for ever.
+//! Getting a document for the tool that reads it: the one that is kept, or from the web, or from the user. Before the
+//! user is asked, the agent has a look on the web itself. The tool waits for the user, but not for ever.
 
 use std::{
     path::Path,
@@ -10,7 +10,7 @@ use std::{
     time::{Duration, Instant},
 };
 
-use ecad_documents::{Document, LINKS, Web};
+use ecad_documents::{Document, Kept, LINKS, Shelf, Web, host};
 
 use super::{Asked, Documents};
 
@@ -18,6 +18,9 @@ use super::{Asked, Documents};
 const BEAT: Duration = Duration::from_millis(100);
 /// How many documents stay open.
 const OPEN: usize = 4;
+
+/// What the agent does when an address gives nothing.
+const ANOTHER: &str = "If none gives it, call this without an address, and the user is asked for the PDF.";
 
 /// Why the user is needed.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -59,16 +62,23 @@ impl Documents {
     pub(in crate::assistant) fn get(&self, asked: &Asked, stop: &AtomicBool) -> Result<Document, String> {
         let shelf = self.shelf.as_ref();
         let shelf = shelf.ok_or("There's no folder on this computer to keep documents in.")?;
-        if self.inside().declined.contains(&asked.of) {
-            return Err(without(asked, "The user has none to give."));
-        }
         let (mut may_fetch, mut refused) = (asked.is_usual, None);
         loop {
-            if let Some(kept) = shelf.kept(&asked.of) {
+            // Another address takes the place of what the web gave before, which may have been the wrong document. One that
+            // the user gave stays.
+            let gives_way = |kept: &Kept| {
+                let address = asked.address.as_deref().filter(|_| asked.is_elsewhere());
+                let can_get = |address| shelf.has(address) || (self.is_web_allowed() && may_fetch);
+                kept.address != asked.of && address.is_some_and(can_get)
+            };
+            if let Some(kept) = shelf.kept(&asked.of).filter(|kept| !gives_way(kept)) {
                 match self.opened(&kept.path, stop) {
                     Ok(document) => return Ok(document),
                     Err(why) => refused = Some(why),
                 }
+            }
+            if self.inside().declined.contains(&asked.of) {
+                return Err(without(asked, "The user has none to give."));
             }
             if stop.load(Ordering::Relaxed) {
                 return Err("Stopped.".to_owned());
@@ -76,15 +86,27 @@ impl Documents {
             let why = match (&asked.address, refused.take()) {
                 (_, Some(why)) => Why::Refused(why),
                 (None, None) => Why::NoAddress,
-                (Some(_), None) if !self.is_web_allowed() => Why::WebOff,
-                (Some(_), None) if !may_fetch => Why::Unusual,
-                (Some(address), None) => match shelf.get(address, Web::Allowed, stop) {
-                    Ok(_) => continue,
+                (Some(address), None) if !self.is_web_allowed() && !shelf.has(address) => Why::WebOff,
+                (Some(address), None) if !may_fetch && !shelf.has(address) => Why::Unusual,
+                (Some(address), None) => match self.fetch(shelf, asked, address, stop) {
+                    Ok(Some(elsewhere)) => return Ok(elsewhere),
+                    Ok(None) => continue,
                     // The agent can go on by itself from a page that links to the PDF.
-                    Err(why) if why.contains(LINKS) => return Err(why),
+                    Err(why) if why.contains(LINKS) => {
+                        self.found(
+                            why.split_whitespace()
+                                .filter(|word| host(word).is_some())
+                                .map(str::to_owned),
+                        );
+                        return Err(why);
+                    }
+                    Err(why) if asked.is_elsewhere() => return Err(format!("{why} {ANOTHER}")),
                     Err(why) => Why::Refused(why),
                 },
             };
+            if let Some(advice) = self.search_first(asked, &why) {
+                return Err(advice);
+            }
             match self.ask_user(asked, why, stop)? {
                 Given::Nothing => return Err(without(asked, "The user has none to give.")),
                 Given::Message => return Err("The user has sent a message instead. Go by that.".to_owned()),
@@ -92,6 +114,50 @@ impl Documents {
                 Given::WebAllowed | Given::Kept => {}
             }
         }
+    }
+
+    /// Gets a document from the web. One from another address than the part names is given at once, and kept for the part
+    /// as well if it names it.
+    fn fetch(
+        &self,
+        shelf: &Shelf,
+        asked: &Asked,
+        address: &str,
+        stop: &AtomicBool,
+    ) -> Result<Option<Document>, String> {
+        let web = if self.is_web_allowed() { Web::Allowed } else { Web::Off };
+        let kept = shelf.get(address, web, stop)?;
+        self.inside().changes += 1;
+        if !asked.is_elsewhere() {
+            return Ok(None);
+        }
+        let document = self.opened(&kept.path, stop)?;
+        if asked
+            .part()
+            .is_none_or(|part| document.names(part, stop) != Some(false))
+        {
+            shelf.share(address, &asked.of)?;
+        }
+        Ok(Some(document))
+    }
+
+    /// What the agent can do about a document before the user is asked: once for each, and only if it can search.
+    fn search_first(&self, asked: &Asked, why: &Why) -> Option<String> {
+        let why = match why {
+            Why::NoAddress => "Its symbol names no web address.",
+            Why::Refused(why) => why,
+            Why::WebOff | Why::Unusual => return None,
+        };
+        let mut inside = self.inside();
+        if !inside.can_search || !inside.is_web_allowed || inside.searched.contains(&asked.of) {
+            return None;
+        }
+        inside.searched.push(asked.of.clone());
+        Some(format!(
+            "No {} yet. {why} Now search the web for it, then call this again with the same `of` and the `address` that \
+             you found: the maker's own first, then a distributor's copy, but not farnell.com, whose terms forbid programs. {ANOTHER}",
+            asked.name
+        ))
     }
 
     /// Has the panel ask the user, and waits for what they say.
@@ -144,6 +210,7 @@ impl Documents {
     pub(in crate::assistant) fn begin(&self) {
         let mut inside = self.inside();
         inside.declined.clear();
+        inside.searched.clear();
         inside.is_away = false;
         let waiting = inside.wanted.iter_mut().filter(|wanted| wanted.given.is_none());
         waiting.for_each(|wanted| wanted.given = Some(Given::Message));
@@ -167,21 +234,28 @@ impl Documents {
         self.inside().wanted.iter().any(|wanted| wanted.given.is_none())
     }
 
-    /// Goes up with each change to what is waited for.
-    pub(in crate::assistant) fn changes(&self) -> u64 {
+    /// Goes up with each change to what is waited for or is here.
+    pub(crate) fn changes(&self) -> u64 {
         self.inside().changes
     }
 
     /// Tells all tools that wait for a document what the user made of it.
     pub(super) fn answer(&self, of: &str, given: Given) {
         let mut inside = self.inside();
-        if given == Given::Nothing {
-            inside.declined.push(of.to_owned());
+        match given {
+            Given::Nothing => inside.declined.push(of.to_owned()),
+            Given::Kept => inside.declined.retain(|declined| declined != of),
+            _ => {}
         }
         let all = inside.wanted.iter_mut().filter(|wanted| wanted.asked.of == of);
         all.for_each(|wanted| wanted.given = Some(given));
         inside.changes += 1;
         self.answered.notify_all();
+    }
+
+    /// The user has a document after all, whichever way it came.
+    pub(crate) fn is_kept(&self, of: &str) {
+        self.answer(of, Given::Kept);
     }
 
     /// Lets the web be used, or no more.
@@ -199,7 +273,9 @@ impl Documents {
 
 fn without(asked: &Asked, why: &str) -> String {
     format!(
-        "No {}. {why} Go on without it, and say at the end that it is missing and which values are from memory.",
+        "No {}. {why} Don't fill its values in from memory. If another part does the same job and its datasheet can be \
+         read, take that one and say why. If not, tell the user now with ask_user which datasheet is missing and what \
+         hangs on it, before you choose any value.",
         asked.name
     )
 }

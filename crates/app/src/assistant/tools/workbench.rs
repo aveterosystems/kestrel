@@ -181,6 +181,7 @@ impl Workbench {
                 names: layered.names.clone(),
             }),
             made: open.draft.made().clone(),
+            unread: open.known.unread_beside(&open.asked),
             sheets: open.draft.is_on_sheets().then(|| open.draft.schematic().clone()),
             now: open.asked.state(),
             after: open.known.state(),

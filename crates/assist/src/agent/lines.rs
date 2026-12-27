@@ -8,9 +8,11 @@ use super::Start;
 
 /// What our tools are known by together.
 const SERVER: &str = "ecad";
+/// Its own tool that searches the web.
+pub(super) const SEARCH: &str = "WebSearch";
 
 pub(super) fn arguments(start: &Start) -> Vec<String> {
-    let mut all = usual_arguments();
+    let mut all = arguments_with(if start.may_search { SEARCH } else { "" });
     let mut add = |name: &str, value: &str| all.extend([name.to_owned(), value.to_owned()]);
     add("--system-prompt", &start.instructions);
     match &start.session {
@@ -30,8 +32,16 @@ pub(super) fn arguments(start: &Start) -> Vec<String> {
 
 /// Starts it with our tools and no others: not its own, not those the user has set up, and no settings of a project.
 pub(super) fn usual_arguments() -> Vec<String> {
+    arguments_with("")
+}
+
+/// The same with one of its own tools, or none.
+fn arguments_with(own: &str) -> Vec<String> {
     let servers = json!({ "mcpServers": { SERVER: { "type": "sdk", "name": SERVER } } });
-    let allowed = format!("mcp__{SERVER}");
+    let allowed = match own {
+        "" => format!("mcp__{SERVER}"),
+        own => format!("mcp__{SERVER},{own}"),
+    };
     let all = [
         "--print",
         "--verbose",
@@ -42,7 +52,7 @@ pub(super) fn usual_arguments() -> Vec<String> {
         "--no-chrome",
         "--strict-mcp-config",
         "--tools",
-        "",
+        own,
         "--setting-sources",
         "",
         "--mcp-config",

@@ -68,6 +68,7 @@ impl Workspace {
             .child(self.proposed_changes(&open.said))
             .children(self.new_parts_button(cx))
             .children(self.unchecked_parts())
+            .children(self.unread_parts())
             .child(div().children(below))
             .child(div().flex().gap(px(6.)).mt(px(2.)).child(accept).child(reject));
         Some(card)

@@ -56,7 +56,7 @@ pub(crate) struct Known {
     /// Where KiCad has its own.
     pub(in crate::assistant) kicad: PathBuf,
     /// The datasheets.
-    pub(super) documents: Arc<Documents>,
+    pub(in crate::assistant) documents: Arc<Documents>,
     /// The user doesn't want the answer any more.
     pub(super) stop: Arc<AtomicBool>,
     /// Every net by its short name and its whole one.

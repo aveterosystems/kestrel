@@ -11,7 +11,7 @@
 //! - `privacy`: switching the assistant off, and keeping one project from it
 //! - `panel`: the Assistant panel; `start`: before the first question; `ask_box`: where questions are typed
 //! - `tools`: what it can ask of the design, and do to its draft
-//! - `documents`: datasheets: which one is meant, getting it, asking the user for it, and showing a page
+//! - `documents`: datasheets: which one is meant, getting it, and asking the user for it
 //! - `keeping`: conversations on this computer, to go on with another day; `choosing`: which model answers
 //! - `dates`: points in time in words
 //! - `trial`: asking real questions and holding the figures of the answers against what the tools said, by hand
@@ -23,7 +23,7 @@ mod choosing;
 mod consulting;
 mod conversation;
 mod dates;
-mod documents;
+pub(crate) mod documents;
 mod drafting;
 mod hearing;
 mod instructions;
@@ -51,9 +51,9 @@ use account::Account;
 pub(crate) use choosing::AssistantChoice;
 pub(crate) use consulting::HINT;
 use conversation::{Following, Talk};
-use documents::{Documents, PageShown};
+use documents::Documents;
 use keeping::Keeping;
-use tools::{Known, Workbench};
+use tools::{Known, Step, Workbench};
 
 /// Claude Code, what listens to it, and what it was started with.
 struct Running {
@@ -62,6 +62,7 @@ struct Running {
     agent: Agent,
     _listens: Task<()>,
     choice: Choice,
+    may_search: bool,
 }
 
 /// The conversation about the open design.
@@ -86,11 +87,11 @@ pub(crate) struct Assistant {
     /// The draft it works on.
     bench: Arc<Mutex<Workbench>>,
     /// The datasheets it reads.
-    documents: Arc<Documents>,
+    pub(crate) documents: Arc<Documents>,
+    /// The searches of the web on their way, by the agent's id for each.
+    searches: HashMap<String, Step>,
     /// How far what the tools wait for has changed, as it was drawn.
     documents_drawn: u64,
-    /// The page of a datasheet that its window shows.
-    page_shown: Option<PageShown>,
     /// A stage waits for the user, and the tools change nothing until they have said something.
     held: Arc<AtomicBool>,
     /// What the empty box to ask in says.

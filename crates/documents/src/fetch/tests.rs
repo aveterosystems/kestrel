@@ -98,7 +98,9 @@ fn a_document_from_the_user_is_kept_for_what_it_is_given_for() {
 
     fs::write(&file, crate::made::Made::new(&[""]).bytes()).unwrap();
     for of in ["TPS54202", "http://ti.com/a.pdf"] {
+        assert!(!shelf.has(of));
         let kept = shelf.keep(of, &file, &GO_ON).unwrap();
+        assert!(shelf.has(of));
         assert_eq!(shelf.kept(of), Some(kept));
     }
     // The same address, as it is fetched.
@@ -142,4 +144,74 @@ fn real_makers_are_understood() {
     let document = crate::Document::open(&kept.path, &GO_ON).unwrap();
     assert!(document.title().contains("TPS6217x"), "{}", document.title());
     assert!(get("https://www.we-online.com/components/products/datasheet/693072010801.pdf").is_err());
+}
+
+#[test]
+fn a_server_that_wants_no_programs_is_not_asked() {
+    let asked = Mutex::new(vec![]);
+    let ask = |url: &Url| {
+        asked.lock().unwrap().push(url.to_string());
+        match (url.host_str(), url.path()) {
+            (Some("closed.com"), ROBOTS) => answer(200, None, "User-agent: *\nDisallow: /docs/"),
+            (Some("moved.com"), ROBOTS) => answer(301, Some("https://moved.com/rules"), ""),
+            (_, "/rules") => answer(200, None, "User-agent: *\nDisallow: /"),
+            (Some("silent.com"), ROBOTS) => Err("silent.com doesn't answer.".to_owned()),
+            (Some("broken.com"), ROBOTS) => answer(503, None, ""),
+            (_, ROBOTS) => answer(404, None, ""),
+            (Some("open.com"), "/away.pdf") => answer(302, Some("https://closed.com/docs/a.pdf"), ""),
+            _ => answer(200, None, PDF),
+        }
+    };
+    let known = Known::default();
+    let get = |address| super::get(address::read(address).unwrap(), &known, &ask);
+    let refused =
+        "closed.com asks programs to stay away from this address. Open the link in a browser, then drop the PDF in.";
+    assert_eq!(get("https://closed.com/docs/a.pdf").unwrap_err(), refused);
+    // Nor by way of another one, and its rules are asked for once.
+    assert_eq!(get("https://open.com/away.pdf").unwrap_err(), refused);
+    assert!(get("https://closed.com/b.pdf").is_ok() && get("https://open.com/a.pdf").is_ok());
+    assert!(get("https://moved.com/a.pdf").is_err() && get("https://broken.com/a.pdf").is_err());
+    // Silence isn't leave, and is no rule to keep either.
+    assert!(get("https://silent.com/a.pdf").is_err() && known.lock().unwrap().get("silent.com").is_none());
+    let asked = asked.lock().unwrap();
+    for closed in [
+        "https://closed.com/docs/a.pdf",
+        "https://silent.com/a.pdf",
+        "https://broken.com/a.pdf",
+    ] {
+        assert!(!asked.contains(&closed.to_owned()));
+    }
+    assert_eq!(
+        asked
+            .iter()
+            .filter(|url| *url == "https://closed.com/robots.txt")
+            .count(),
+        1
+    );
+    assert!(get("https://www.farnell.com/datasheets/1.pdf").is_err());
+}
+
+#[test]
+fn a_page_that_only_shows_a_pdf_is_seen_through() {
+    let page = r#"<html><iframe src="https://static.shop.com/viewer.html?file=https%3A%2F%2Fx"></iframe>
+        <script>{"url":"https://files.shop.com/pdf/1f.pdf","self":"https://www.shop.com/datasheet/C1.pdf"}</script>"#;
+    let ask = |url: &str| match url {
+        "https://files.shop.com/pdf/1f.pdf" => answer(200, None, PDF),
+        _ => answer(200, None, page),
+    };
+    let came = get("https://www.shop.com/datasheet/C1.pdf", &ask).unwrap();
+    assert_eq!(came.from.as_str(), "https://files.shop.com/pdf/1f.pdf");
+    // A page that was asked for as a page is one, and so is that of somebody else.
+    assert!(get("https://www.shop.com/part/C1", &ask).is_err());
+    assert!(get("https://www.other.com/C1.pdf", &ask).is_err());
+}
+
+#[test]
+fn the_link_a_page_is_about_comes_first() {
+    let page = r#"<html><title>1N4148W product information</title><a href="/a/marking.pdf"><a href="/b/1n4148w.pdf">"#;
+    let why = get("https://vishay.com/en/product/86356/", &|_| answer(200, None, page)).unwrap_err();
+    assert!(
+        why.ends_with("https://vishay.com/b/1n4148w.pdf https://vishay.com/a/marking.pdf"),
+        "{why}"
+    );
 }

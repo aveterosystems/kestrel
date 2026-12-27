@@ -88,6 +88,27 @@ fn a_whole_sheet_is_arranged(cx: &mut TestAppContext) {
     );
 }
 
+/// A chip comes with a word on its datasheet, as its values are chosen next. A resistor needs none.
+#[gpui::test]
+fn parts_whose_datasheet_was_not_read_are_named(cx: &mut TestAppContext) {
+    let folder = Project::new();
+    let (view, cx) = open(open_design(&empty(&folder)).unwrap(), cx);
+    view.update(cx, |this, _| this.parts.places = folder.places());
+    let (tools, known, _) = reader_of(&view, cx);
+    let draw = |parts: serde_json::Value| tools.call("draw_circuit", &json!({ "parts": parts })).unwrap();
+    let resistor = draw(json!([{ "reference": "R1", "symbol": "Small:R" }]));
+    assert!(!resistor.contains("Datasheets not read"), "{resistor}");
+    let amplifiers = ["U1", "U2"].map(|reference| json!({ "reference": reference, "symbol": "Small:AMP4" }));
+    let said = draw(json!(amplifiers));
+    assert!(said.contains("Datasheets not read yet: U1 (AMP4). Read them"), "{said}");
+    let unread = || tools.bench.lock().unwrap().offer().unwrap().unread;
+    assert_eq!(unread(), ["U1"], "the card names it");
+    known.documents.note(&known.document("Small:AMP4", None).unwrap());
+    let said = draw(json!([{ "reference": "U3", "symbol": "Small:AMP4" }]));
+    assert!(!said.contains("Datasheets not read"), "{said}");
+    assert!(unread().is_empty());
+}
+
 #[gpui::test]
 fn a_new_project_gets_a_circuit_and_a_board(cx: &mut TestAppContext) {
     let folder = Project::new();

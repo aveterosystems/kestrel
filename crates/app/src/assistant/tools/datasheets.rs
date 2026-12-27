@@ -6,7 +6,8 @@ use ecad_assist::{StepWords, Tool};
 use ecad_documents::{Document, Part, Quoted};
 use serde_json::{Value, json};
 
-use super::{Answer, Known, given, writing::counted};
+use super::{Answer, Known, given, passages, writing::counted};
+use crate::assistant::documents::Asked;
 
 pub(super) const NAME: &str = "read_document";
 /// The most letters of text in one answer. It is more than other tools give, as each further call sends all that was
@@ -14,6 +15,8 @@ pub(super) const NAME: &str = "read_document";
 const TEXT: usize = 40_000;
 /// The most chapters that are listed. Those further down are left out first.
 const CHAPTERS: usize = 60;
+/// How many parts are named whose datasheet wasn't read.
+const NAMED: usize = 12;
 /// How many pages are named for some words.
 const FOUND: usize = 4;
 
@@ -27,6 +30,10 @@ pub(super) fn tool() -> Tool {
             "of": {
                 "type": "string",
                 "description": "A part such as “U3”, the id of a symbol, or the web address of a PDF.",
+            },
+            "address": {
+                "type": "string",
+                "description": "Another web address to get it from, once its own fails.",
             },
             "find": {
                 "type": "array", "items": { "type": "string" },
@@ -59,7 +66,10 @@ pub(super) fn tool() -> Tool {
 pub(super) fn answer(known: &Known, given: &Value) -> Result<Answer, String> {
     let of = given["of"].as_str().filter(|of| !of.trim().is_empty());
     let of = of.ok_or("Say which document: a part such as U3, the id of a symbol, or a web address.")?;
-    let asked = known.document(of)?;
+    let asked = known.document(of, given["address"].as_str())?;
+    if let Some(answer) = passages::answer(known, &asked, given)? {
+        return Ok(answer);
+    }
     let document = known.documents.get(&asked, &known.stop)?;
     let (name, is_new) = known.documents.note(&asked);
     let mut reading = Reading {
@@ -77,6 +87,16 @@ pub(super) fn answer(known: &Known, given: &Value) -> Result<Answer, String> {
         .flatten()
         .filter_map(page)
         .collect();
+    let is_other = is_new
+        && asked
+            .part()
+            .is_some_and(|part| document.names(part, &known.stop) == Some(false));
+    if is_other {
+        let part = asked.part().unwrap_or_default();
+        let words =
+            "Its first pages don't name {part}. Make sure that it is the right document before you use a figure.";
+        reading.notes.push(words.replace("{part}", part));
+    }
     if is_new || (words.is_empty() && pages.is_empty() && picture.is_none()) {
         reading.chapters();
     }
@@ -100,6 +120,29 @@ pub(super) fn answer(known: &Known, given: &Value) -> Result<Answer, String> {
         figure,
         pictures,
     })
+}
+
+/// Names the parts of the draft whose datasheet wasn't read. It comes with each block of a circuit, as values are chosen
+/// right after.
+pub(super) fn unread(known: &Known) -> String {
+    let all = known.unread();
+    if all.is_empty() {
+        return String::new();
+    }
+    let part = |(reference, asked): &(String, Asked)| match asked.part() {
+        Some(part) => format!("{reference} ({part})"),
+        None => reference.clone(),
+    };
+    let named: Vec<String> = all.iter().take(NAMED).map(part).collect();
+    let more = match all.len().saturating_sub(NAMED) {
+        0 => String::new(),
+        more => format!(" and {more} more"),
+    };
+    format!(
+        "\nDatasheets not read yet: {}{more}. Read them before you count on any value around these parts, or tell the \
+         user which one is missing.",
+        named.join(", ")
+    )
 }
 
 /// What an answer is made of.

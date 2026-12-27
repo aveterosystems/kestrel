@@ -8,6 +8,15 @@ use serde_json::Value;
 use super::given;
 use crate::{assistant::conversation::State, checks::Set};
 
+static COUNT: AtomicU64 = AtomicU64::new(0);
+
+const SEARCH: StepWords = StepWords {
+    running: "Searching the web for",
+    done: "Searched the web for",
+    failed: "Couldn't search the web for",
+    what: |_| String::new(),
+};
+
 /// One use of a tool.
 #[derive(Clone, Debug)]
 pub(crate) struct Step {
@@ -24,7 +33,6 @@ pub(crate) struct Step {
 
 impl Step {
     pub(in crate::assistant) fn begun(tool: &Tool, given: &Value) -> Self {
-        static COUNT: AtomicU64 = AtomicU64::new(0);
         let mut what = (tool.words.what)(given);
         if what.is_empty() {
             what = ecad_actions::find(tool.name).map_or("", |kind| kind.object).to_owned();
@@ -35,6 +43,17 @@ impl Step {
             what,
             figure: String::new(),
             checked: (tool.name == "run_checks").then(|| super::checks::set(given)),
+        }
+    }
+
+    /// The agent's own search of the web, which is none of our tools.
+    pub(in crate::assistant) fn search(words: &str) -> Self {
+        Self {
+            id: COUNT.fetch_add(1, Ordering::Relaxed),
+            words: SEARCH,
+            what: words.to_owned(),
+            figure: String::new(),
+            checked: None,
         }
     }
 

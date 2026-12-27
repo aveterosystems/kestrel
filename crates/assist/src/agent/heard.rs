@@ -2,7 +2,7 @@
 
 use serde_json::Value;
 
-use super::{Event, Phase, answers::Asked, failure::Trouble};
+use super::{Event, Phase, answers::Asked, failure::Trouble, lines::SEARCH};
 
 /// What a line from it comes to.
 pub(super) enum Line {
@@ -14,7 +14,11 @@ pub(super) enum Line {
 
 /// Listens to it, and remembers of an answer what its end depends on.
 #[derive(Default)]
-pub(super) struct Listener(Trouble);
+pub(super) struct Listener {
+    trouble: Trouble,
+    /// The searches that are on their way, by id.
+    searches: Vec<String>,
+}
 
 impl Listener {
     /// Reads a line. What it doesn't know it leaves out, as each version of the program says more.
@@ -22,16 +26,39 @@ impl Listener {
         let Ok(line) = serde_json::from_str::<Value>(line) else {
             return Line::Other;
         };
-        self.0.read(&line);
+        self.trouble.read(&line);
         let heard = match line["type"].as_str() {
             Some("control_request") => return Asked::read(&line).map_or(Line::Other, Line::Asked),
             Some("stream_event") => streamed(&line["event"]),
             Some("command_lifecycle") => message(&line),
             Some("system") => phase(&line),
+            Some("assistant") => self.search(&line),
+            Some("user") => self.found(&line),
             Some("result") => Some(self.end(&line)),
             _ => None,
         };
         heard.map_or(Line::Other, Line::Heard)
+    }
+
+    /// Each use of a tool comes in a line of its own.
+    fn search(&mut self, line: &Value) -> Option<Event> {
+        let mut blocks = line["message"]["content"].as_array()?.iter();
+        let block = blocks.find(|block| block["type"] == "tool_use" && block["name"] == SEARCH)?;
+        let id = block["id"].as_str()?.to_owned();
+        self.searches.push(id.clone());
+        let words = block["input"]["query"].as_str().unwrap_or_default().to_owned();
+        Some(Event::Searches { id, words })
+    }
+
+    fn found(&mut self, line: &Value) -> Option<Event> {
+        let blocks = line["message"]["content"].as_array()?;
+        let of = |block: &Value| Some((block["tool_use_id"].as_str()?.to_owned(), addresses(&block["content"])));
+        let (id, addresses) = blocks
+            .iter()
+            .filter_map(of)
+            .find(|(id, _)| self.searches.contains(id))?;
+        self.searches.retain(|search| *search != id);
+        Some(Event::Found { id, addresses })
     }
 
     /// How an answer ended. One that was stopped counts as an error there, but not here.
@@ -39,12 +66,26 @@ impl Listener {
         let is_stopped = line["terminal_reason"]
             .as_str()
             .is_some_and(|why| why.starts_with("aborted"));
-        let trouble = self.0.end(line);
+        let trouble = self.trouble.end(line);
         match line["is_error"] == true && !is_stopped {
             true => Event::Failed(trouble),
             false => Event::Done { is_stopped },
         }
     }
+}
+
+/// The addresses of what a search says, which are in a list of JSON on a line of its own: `Links: [{"title", "url"}]`.
+fn addresses(said: &Value) -> Vec<String> {
+    let parts = said.as_array().into_iter().flatten();
+    let texts = parts.filter_map(|part| part["text"].as_str()).chain(said.as_str());
+    let lists = texts
+        .flat_map(str::lines)
+        .filter_map(|line| line.strip_prefix("Links: "));
+    lists
+        .filter_map(|list| serde_json::from_str::<Vec<Value>>(list).ok())
+        .flatten()
+        .filter_map(|link| link["url"].as_str().map(str::to_owned))
+        .collect()
 }
 
 /// A piece of what it writes or thinks.
