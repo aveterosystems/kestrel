@@ -43,8 +43,7 @@ impl Workspace {
             }
             let is_last = at == last;
             body = body.child(
-                rows.children(is_last.then(|| self.document_cards(cx)).into_iter().flatten())
-                    .children(is_last.then(|| self.proposal_card(cx)).flatten())
+                rows.children(is_last.then(|| self.proposal_card(cx)).flatten())
                     .children(is_last.then(|| self.go_on_button(cx)).flatten())
                     .when(is_last, |s| s.min_h(px(room.max(0.)))),
             );
@@ -187,7 +186,7 @@ impl Workspace {
                 with_so_far(&step.told(State::Running), &step.figure)
             }
             Live::Step(step, state) => step.told(*state),
-            Live::Asking => "Waiting for your answer".to_owned(),
+            Live::Asking => "Waiting for you".to_owned(),
             Live::Thought(words) => words.clone(),
             Live::Writing => "Writing".to_owned(),
             Live::Phase(phase) => match phase {

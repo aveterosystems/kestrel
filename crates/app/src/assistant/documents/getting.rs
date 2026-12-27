@@ -41,6 +41,8 @@ pub(super) enum Given {
     Kept,
     /// There is none.
     Nothing,
+    /// The user has written something instead.
+    Message,
 }
 
 /// A document that a tool waits for.
@@ -85,6 +87,7 @@ impl Documents {
             };
             match self.ask_user(asked, why, stop)? {
                 Given::Nothing => return Err(without(asked, "The user has none to give.")),
+                Given::Message => return Err("The user has sent a message instead. Go by that.".to_owned()),
                 Given::Fetch => may_fetch = true,
                 Given::WebAllowed | Given::Kept => {}
             }
@@ -136,11 +139,16 @@ impl Documents {
         Ok(document)
     }
 
-    /// The user is here, and what they have none of may be asked for again.
+    /// The user has sent a message. A tool that waits goes on, so that the agent reads it, and what the user had none of
+    /// may be asked for again.
     pub(in crate::assistant) fn begin(&self) {
         let mut inside = self.inside();
         inside.declined.clear();
         inside.is_away = false;
+        let waiting = inside.wanted.iter_mut().filter(|wanted| wanted.given.is_none());
+        waiting.for_each(|wanted| wanted.given = Some(Given::Message));
+        inside.changes += 1;
+        self.answered.notify_all();
     }
 
     /// What is waited for, each document once.
@@ -156,7 +164,7 @@ impl Documents {
     }
 
     pub(in crate::assistant) fn is_waiting(&self) -> bool {
-        !self.inside().wanted.is_empty()
+        self.inside().wanted.iter().any(|wanted| wanted.given.is_none())
     }
 
     /// Goes up with each change to what is waited for.

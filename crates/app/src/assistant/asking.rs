@@ -77,7 +77,6 @@ impl Workspace {
         let id = new_id();
         let now = cx.background_executor().now();
         self.renew_known();
-        self.assistant.documents.begin();
         self.assistant.asked_about = Some(self.design.clone());
         if !self.assistant.talk.is_busy() {
             self.assistant
@@ -87,6 +86,8 @@ impl Workspace {
         if let Err(why) = self.send_to_agent(&id, &sent, cx) {
             self.assistant.lose_agent(why, now);
         }
+        // After it was sent, so that it is there when a waiting tool ends.
+        self.assistant.documents.begin();
         let scroll = self.scroll("assistant");
         self.assistant.following.begin(&scroll);
         self.keep_time(cx);

@@ -16,17 +16,34 @@ impl Talk {
 
     /// Since when it waits for the user.
     pub(super) fn waits_since(&self) -> Option<Instant> {
-        self.items.iter().find_map(|item| match &item.what {
-            What::Questions(questions) if item.state == State::Running => Some(questions.since),
-            _ => None,
-        })
+        self.waits
+    }
+
+    /// A tool begins to wait for a datasheet from the user, or no longer does.
+    pub(in crate::assistant) fn want_document(&mut self, is_wanted: bool, now: Instant) {
+        self.wants_document = is_wanted && self.run.is_some();
+        self.leave_waiting_out(now);
+    }
+
+    /// Stops the clock while the user is waited for, and lets it go on after that.
+    fn leave_waiting_out(&mut self, now: Instant) {
+        let waits = self.wants_document || self.questions_mut().is_some();
+        match self.waits {
+            None if waits => self.waits = Some(now),
+            Some(since) if !waits => {
+                self.waits = None;
+                self.leave_out(now.duration_since(since));
+            }
+            _ => {}
+        }
     }
 
     /// The assistant asks the user something. Nobody answers it once the work is over, which it learns by that.
-    pub(in crate::assistant) fn ask(&mut self, questions: Questions) {
+    pub(in crate::assistant) fn ask(&mut self, questions: Questions, now: Instant) {
         if self.run.is_some() && !self.is_stopping() {
             self.settle();
             self.add(State::Running, What::Questions(questions));
+            self.leave_waiting_out(now);
         }
     }
 
@@ -38,10 +55,9 @@ impl Talk {
         if !questions.answer(words) {
             return;
         }
-        let waited = now.duration_since(questions.since);
         *item = State::Done;
         self.count += 1;
-        self.leave_out(waited);
+        self.leave_waiting_out(now);
     }
 
     /// Goes back to the question before.

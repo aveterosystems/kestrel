@@ -149,7 +149,7 @@ impl Tools for Reader {
         let tool = self.list().into_iter().find(|tool| tool.name == name);
         let tool = tool.ok_or_else(|| no_tool(name))?;
         if let Some(request) = window::request(name, given) {
-            return window::answered(request?, &*self.hand_over, &known);
+            return window::answered(request?, &*self.hand_over, &known).map(Into::into);
         }
         let mut step = Step::begun(&tool, given);
         (self.tell)(step.clone(), State::Running);

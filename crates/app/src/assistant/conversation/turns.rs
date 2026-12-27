@@ -222,7 +222,8 @@ impl Talk {
 
     /// Ends the work on the message that was read last.
     fn close(&mut self, state: State, now: Instant) {
-        let now = self.waits_since().unwrap_or(now);
+        let now = self.waits.take().unwrap_or(now);
+        self.wants_document = false;
         if let Some(plan) = self.plan_mut() {
             plan.rest(now);
         }

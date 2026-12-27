@@ -26,7 +26,7 @@ pub(super) const TOOLS: [fn() -> Tool; 3] = [
     || Tool {
         name: "ask_user",
         about: "Asks the user one to four questions and waits for the answers. Only for what changes the result and \
-                can't be found out or sensibly assumed. Never put a question in an answer instead.",
+                can't be found out or sensibly assumed.",
         takes: json!({
             "questions": {
                 "type": "array",
@@ -36,11 +36,11 @@ pub(super) const TOOLS: [fn() -> Tool; 3] = [
                         "question": { "type": "string", "description": "One short sentence, with the figures that matter." },
                         "choices": {
                             "type": "array",
-                            "description": "Two to five, the one you recommend first. The user can also type an answer.",
+                            "description": "Two to five, the one you recommend first.",
                             "items": {
                                 "type": "object",
                                 "properties": {
-                                    "name": { "type": "string", "description": "The choice, in one to five words." },
+                                    "name": { "type": "string", "description": "One to five words." },
                                     "why": { "type": "string", "description": "What speaks for it, in a few words." },
                                 },
                                 "required": ["name"],
@@ -68,7 +68,7 @@ pub(super) const TOOLS: [fn() -> Tool; 3] = [
                         "title": { "type": "string", "description": "One to three words." },
                         "settled": {
                             "type": "array", "items": { "type": "string" },
-                            "description": "What is settled for it, a few words each: parts, currents, sizes, assumptions.",
+                            "description": "A few words each: parts, currents, sizes, assumptions.",
                         },
                     },
                     "required": ["title"],
@@ -81,13 +81,12 @@ pub(super) const TOOLS: [fn() -> Tool; 3] = [
     },
     || Tool {
         name: "finish_stage",
-        about: "Says that a stage of the plan is done and checked. The answer says whether to go on or to stop for the \
-                user to look at it.",
+        about: "Says that a stage of the plan is done and checked. The answer says whether to go on.",
         takes: json!({
             "stage": { "type": "string", "description": "Its title. Leave out for the current one." },
             "settled": {
                 "type": "array", "items": { "type": "string" },
-                "description": "What was settled in it that the plan doesn't say yet, a few words each.",
+                "description": "What the plan doesn't say yet.",
             },
         }),
         needs: &[],
@@ -129,7 +128,7 @@ pub(super) fn answered(
         match answer.recv_timeout(LOOK) {
             Ok(answer) => return answer,
             Err(mpsc::RecvTimeoutError::Timeout) if !known.is_stopped() => {}
-            Err(_) => return Err("Stopped. There is no answer.".to_owned()),
+            Err(_) => return Err("Stopped.".to_owned()),
         }
     }
 }

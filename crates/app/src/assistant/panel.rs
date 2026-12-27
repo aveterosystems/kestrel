@@ -38,7 +38,7 @@ impl Workspace {
             .min_h_0()
             .when(!is_new, |s| s.child(self.talk_title(cx)))
             .child(body)
-            .children(self.questions_card(cx))
+            .children(self.waiting_card(cx))
             .when(self.has_ask_box(), |s| s.child(self.ask_box(window, cx)))
             .when(!self.settings.assistant, |s| s.child(self.switch_on_part(cx)))
             .into_any_element()

@@ -1,27 +1,20 @@
-//! The question that is open, over the box to ask in: what could be the answer, one row each. Another answer is typed
-//! into the box.
+//! The question that is open: what could be the answer, one row each. Another answer is typed into the box.
 
 use gpui::{Context, Div, IntoElement, ParentElement, Point, Styled, div, prelude::*, px};
-use gpui_base::Scrollbar;
 
+use super::card::SCROLL;
 use crate::{
     assistant::{
         conversation::{Choice, Item, Questions, State},
         start::grey,
     },
-    widgets::{follows, link, press, wash},
+    widgets::{link, press, wash},
     workspace::Workspace,
 };
 
-/// How high it gets before it scrolls, so that some of the conversation stays in sight.
-const HIGH: f32 = 320.;
-/// Where it is scrolled to is kept under this name.
-pub(super) const SCROLL: &str = "questions";
-
 impl Workspace {
     /// The question to be answered next, if there is one.
-    pub(in crate::assistant) fn questions_card(&mut self, cx: &mut Context<Self>) -> Option<Div> {
-        let scroll = self.scroll(SCROLL);
+    pub(super) fn open_question(&self, cx: &mut Context<Self>) -> Option<Div> {
         let theme = &self.theme;
         let questions = self.assistant.talk.open_questions()?;
         let (at, question) = questions.next()?;
@@ -52,22 +45,7 @@ impl Workspace {
             .pb(px(4.))
             .child(head)
             .children(rows);
-        let page = div().id(SCROLL).w_full().min_h_0().max_h(px(HIGH)).overflow_y_scroll();
-        let card = div()
-            .relative()
-            // In a low window it shrinks, so that the box below stays in sight.
-            .flex()
-            .flex_col()
-            .min_h_0()
-            .mx(px(8.))
-            .mb(px(6.))
-            .rounded(px(10.))
-            .border_1()
-            .border_color(theme.line);
-        Some(
-            card.child(follows(page, &scroll, body))
-                .child(div().absolute().inset_0().child(Scrollbar::vertical(&scroll))),
-        )
+        Some(body)
     }
 
     fn choice_row(

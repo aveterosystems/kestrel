@@ -160,6 +160,7 @@ impl Known {
     pub(in crate::assistant) fn again(&self) -> Self {
         Self {
             design: self.design.clone(),
+            asked: self.asked.clone(),
             rails: self.rails.clone(),
             setup: self.setup.clone(),
             connections: self.connections.clone(),
@@ -167,6 +168,8 @@ impl Known {
             before: self.before.of_design(self.design.clone()),
             found: OnceLock::new(),
             libraries: self.libraries.clone(),
+            kicad: self.kicad.clone(),
+            documents: self.documents.clone(),
             stop: Arc::default(),
             net_names: self.net_names.clone(),
         }

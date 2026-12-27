@@ -1,7 +1,9 @@
 //! The assistant's questions for the user, and its plan: what the window does with both, and what the user makes of them.
 //!
-//! - `questions_card`: the question that is open, over the box to ask in
+//! - `card`: the frame over the box to ask in, for whatever the assistant needs of the user
+//! - `questions_card`: the question that is open, and those that were answered
 
+mod card;
 mod questions_card;
 #[cfg(test)]
 mod tests;
@@ -31,7 +33,7 @@ impl Workspace {
             return;
         }
         let answer = match request {
-            Request::Ask(all) => return assistant.talk.ask(Questions::new(all, reply, now)),
+            Request::Ask(all) => return assistant.talk.ask(Questions::new(all, reply), now),
             Request::Plan(stages) => assistant.set_plan(stages, stops, now),
             Request::Finished(title, settled) => assistant.finish_stage(title.as_deref(), settled, stops, now),
         };
@@ -43,7 +45,7 @@ impl Workspace {
     pub(super) fn answer_question(&mut self, words: String, cx: &mut Context<Self>) {
         let now = cx.background_executor().now();
         self.assistant.talk.answer_question(words, now);
-        self.scroll(questions_card::SCROLL).set_offset(Point::default());
+        self.scroll(card::SCROLL).set_offset(Point::default());
         self.show_what_is_new(now, cx);
     }
 
@@ -61,7 +63,7 @@ impl Workspace {
 
     /// What the empty box to ask in says.
     pub(super) fn box_hint(&self) -> &'static str {
-        if self.assistant.talk.open_questions().is_some() {
+        if self.is_waiting_for_user() {
             "Or type your own answer"
         } else if self.has_proposal() {
             "Or say what to change"

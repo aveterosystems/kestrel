@@ -1,6 +1,6 @@
 //! Questions that the assistant has for the user. They are answered one after the other, and it waits for all of them.
 
-use std::{sync::mpsc::Sender, time::Instant};
+use std::sync::mpsc::Sender;
 
 /// One question, with what could be the answer. The user can always give another.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -25,24 +25,21 @@ pub(in crate::assistant) struct Questions {
     pub all: Vec<Question>,
     /// The answers so far, in the same order.
     pub answers: Vec<String>,
-    /// Since when it waits.
-    pub since: Instant,
     /// `None` once they are answered or nobody waits any more.
     pub reply: Option<Reply>,
 }
 
 impl Questions {
-    pub fn new(all: Vec<Question>, reply: Reply, now: Instant) -> Self {
+    pub fn new(all: Vec<Question>, reply: Reply) -> Self {
         Self {
             all,
             answers: vec![],
-            since: now,
             reply: Some(reply),
         }
     }
 
     /// Those of a conversation that was kept. The answers that are missing were never given.
-    pub fn past(asked: Vec<(String, Option<String>)>, now: Instant) -> Self {
+    pub fn past(asked: Vec<(String, Option<String>)>) -> Self {
         let question = |asks: &String| Question {
             asks: asks.clone(),
             choices: vec![],
@@ -50,7 +47,6 @@ impl Questions {
         Self {
             all: asked.iter().map(|(asks, _)| question(asks)).collect(),
             answers: asked.into_iter().map_while(|(_, answer)| answer).collect(),
-            since: now,
             reply: None,
         }
     }

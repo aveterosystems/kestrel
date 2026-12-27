@@ -309,7 +309,7 @@ fn while_it_asks_the_clock_stands_still() {
         asks: "Which size?".to_owned(),
         choices: vec![],
     };
-    all.talk.ask(Questions::new(vec![question], reply, all.now()));
+    all.talk.ask(Questions::new(vec![question], reply), all.now());
     all.seconds = 60;
     let seen = all.seen();
     assert_eq!(seen[2], "Working for 4s");
@@ -320,4 +320,28 @@ fn while_it_asks_the_clock_stands_still() {
     let seen = all.seen();
     assert_eq!(seen[2..4], ["Working for 5s", "? Which size? 50 mm"]);
     assert_eq!(all.talk.plan().unwrap().time_of(1, all.now()).as_secs(), 1);
+}
+
+#[test]
+fn a_datasheet_that_is_waited_for_stops_the_clock_too() {
+    let mut all = planned();
+    let (reply, _answer) = std::sync::mpsc::channel();
+    let question = Question {
+        asks: "Which size?".to_owned(),
+        choices: vec![],
+    };
+    let now = all.now();
+    all.talk.want_document(true, now);
+    all.seconds = 20;
+    assert_eq!(all.seen().last().unwrap(), "* asking");
+    all.talk.ask(Questions::new(vec![question], reply), all.now());
+    all.seconds = 40;
+    let now = all.now();
+    all.talk.want_document(false, now);
+    all.seconds = 60;
+    assert_eq!(all.seen()[2], "Working for 4s", "the question is still open");
+    let now = all.now();
+    all.talk.answer_question("50 mm".to_owned(), now);
+    all.seconds = 61;
+    assert_eq!(all.seen()[2], "Working for 5s");
 }

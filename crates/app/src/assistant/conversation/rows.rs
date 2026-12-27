@@ -138,7 +138,7 @@ fn live<'a>(work: &[&'a Item], talk: &Talk) -> Option<Live<'a>> {
     if run.stopping.is_some() {
         return Some(Live::Stopping);
     }
-    if talk.open_questions().is_some() {
+    if talk.waits_since().is_some() {
         return Some(Live::Asking);
     }
     if matches!(run.phase, Phase::Offline | Phase::Busy) {

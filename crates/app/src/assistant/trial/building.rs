@@ -125,7 +125,7 @@ fn user_with(answer: Option<String>) -> Box<dyn Fn(Request, Reply) + Send + Sync
         let mut plan = plan.lock().unwrap();
         let answer = match request {
             Request::Ask(all) => {
-                let mut questions = Questions::new(all, reply, Instant::now());
+                let mut questions = Questions::new(all, reply);
                 while let Some((_, question)) = questions.next() {
                     let best = question.choices[0].name.clone();
                     questions.answer(answer.clone().unwrap_or(best));

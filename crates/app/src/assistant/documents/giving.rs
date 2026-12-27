@@ -71,8 +71,9 @@ impl Workspace {
         self.keep_document(first.of, first.name, path, cx);
     }
 
-    pub(super) fn answer_document(&mut self, of: &str, given: Given, cx: &mut Context<Self>) {
+    pub(super) fn answer_document(&mut self, of: &str, given: Given, window: &mut Window, cx: &mut Context<Self>) {
         self.assistant.documents.answer(of, given);
+        self.focus_assistant(window, cx);
         cx.notify();
     }
 

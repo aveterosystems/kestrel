@@ -108,11 +108,7 @@ fn tools(folder: &Folder, view: &Entity<Workspace>, cx: &mut VisualTestContext) 
         this.assistant.documents = Arc::new(Documents::new(Some(folder.shelf()), false));
         Arc::new(this.known())
     });
-    let reader = Reader {
-        known: Arc::new(Mutex::new(Some(known.clone()))),
-        bench: Arc::default(),
-        tell: Box::new(|_, _| ()),
-    };
+    let reader = Reader::alone(Arc::new(Mutex::new(Some(known.clone()))), Arc::default());
     (reader, known)
 }
 
@@ -272,6 +268,12 @@ fn without_a_document_or_an_answer_the_tool_ends() {
         // It isn't asked for twice, until there is another question.
         assert_eq!(documents.get(&asked, &stop).err().unwrap(), why);
         documents.begin();
+        let tool = scope.spawn(|| documents.get(&asked, &stop));
+        assert_eq!(asked_why(&documents), Why::NoAddress);
+        // A message is an answer too.
+        documents.begin();
+        let why = tool.join().unwrap().err().unwrap();
+        assert!(why.starts_with("The user has sent a message"), "{why}");
         let tool = scope.spawn(|| documents.get(&asked, &stop));
         assert_eq!(asked_why(&documents), Why::NoAddress);
         stop.store(true, Ordering::Relaxed);

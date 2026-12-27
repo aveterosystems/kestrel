@@ -124,7 +124,8 @@ About forty-five in the end, not hundreds. Each does a whole piece of work, take
 - **Names in an answer are links** that select the part or light up the net. A source such as "TPS54202 datasheet, page 14" opens that page in a window.
 - **While it works** there's one line that says what it's doing, and how long it has been at it. Afterwards the work folds to "Worked for 2m 10s", which opens to every step.
 - **A failed step stays quiet**, as agents often fail one and recover. A failure that ends the work says what's wrong and what to do: signed out, limit reached with the time it ends, too old, no network.
-- **A document it needs is one card** with why it can't get it, **Allow the web** or **Choose PDF**, the link for the browser, and **Go on without**. A PDF can be dropped anywhere on the window. With nothing waiting, it's kept for the part that is selected.
+- **What it needs of the user stands in one card over the box**, be it a question or a datasheet. The panel then says "Waiting for you", also when it's folded, and the clock stands still. Typing in the box instead always gets through, and Stop ends the wait.
+- **For a document the card says** why it can't get it, with **Allow the web** or **Choose PDF**, the link for the browser, and **Go on without**. A PDF can be dropped anywhere on the window. With nothing waiting, it's kept for the part that is selected.
 - **A proposal is one card** with what changes, the checks before and after, **Reject** and **Accept**. The board shows the proposal meanwhile, and a switch over it goes between **Now** and **Proposed**. Nothing can be edited while the proposal is on show, and saving, exporting and leaving take the board as it is without it. Typing in the box instead asks for changes.
 - **Conversations are kept on the user's computer**, outside the project's folder, so they don't end up in Git.
 

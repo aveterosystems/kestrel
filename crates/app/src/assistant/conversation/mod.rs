@@ -106,6 +106,10 @@ pub(super) struct Run {
 pub(super) struct Talk {
     pub items: Vec<Item>,
     pub run: Option<Run>,
+    /// Since when it waits for the user, which is no work.
+    waits: Option<Instant>,
+    /// A tool waits for a datasheet that only the user can get it.
+    wants_document: bool,
     /// Goes up with each item, and when one of them has changed that stays.
     count: u64,
 }

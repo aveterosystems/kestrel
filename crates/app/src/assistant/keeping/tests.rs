@@ -191,11 +191,10 @@ fn a_plan_and_answers_are_kept_and_what_was_only_drafted_is_open_again() {
         choices: vec![],
     };
     let (reply, _answer) = std::sync::mpsc::channel();
-    talk.ask(Questions::new(
-        vec![question("Which size?"), question("Why?")],
-        reply,
+    talk.ask(
+        Questions::new(vec![question("Which size?"), question("Why?")], reply),
         now,
-    ));
+    );
     talk.answer_question("50 mm".to_owned(), now);
 
     let kept = Kept::of(&talk, "a".into(), None, now + Duration::from_secs(5)).unwrap();

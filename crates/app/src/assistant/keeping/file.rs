@@ -257,7 +257,7 @@ fn bring_back(what: KeptWhat, now: Instant) -> What {
         KeptWhat::Answer { text } => What::Answer(whole(text)),
         KeptWhat::Thought { text } => What::Thought(whole(text)),
         KeptWhat::Step { words, figure } => What::PastStep { words, figure },
-        KeptWhat::Questions { asked } => What::Questions(Questions::past(asked, now)),
+        KeptWhat::Questions { asked } => What::Questions(Questions::past(asked)),
         KeptWhat::Plan { stages } => What::Plan(Plan::of(stages.into_iter().map(stage).collect())),
         KeptWhat::Notice { words } => What::Notice(words),
         KeptWhat::Failure { words } => What::PastFailure(words),
