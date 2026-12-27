@@ -59,7 +59,8 @@ pub fn wrong_name(name: &str) -> Option<&'static str> {
     }
 }
 
-/// Makes the block in the folder of a library, which is made if it isn't there.
+/// Makes the block in the folder of a library, which is made if it isn't there. One that is replaced leaves the new
+/// one what was said of it, where that says nothing.
 pub fn save_block(library: &Path, new: &NewBlock, replaces: bool) -> Result<(), NotSaved> {
     if let Some(why) = wrong_name(new.name) {
         return Err(NotSaved::Failed(why.into()));
@@ -68,8 +69,11 @@ pub fn save_block(library: &Path, new: &NewBlock, replaces: bool) -> Result<(), 
     if folder.exists() && !replaces {
         return Err(NotSaved::Taken);
     }
+    let old = fs::read(file(&folder, new.name, "json")).ok();
+    let old: Option<About> = old.and_then(|text| serde_json::from_slice(&text).ok());
+    let about = new.about.clone().or(old.unwrap_or_default());
     let aside = library.join(format!(".new-{}", std::process::id()));
-    let made = make(&aside, new).and_then(|made| {
+    let made = make(&aside, new, &about).and_then(|made| {
         // The old one is only gone once the new one is in its place.
         let old = aside.join("old");
         if folder.exists() {
@@ -89,7 +93,7 @@ fn words(why: impl std::fmt::Display) -> String {
 }
 
 /// The files of the block in a folder of its own, inside another that is only for this.
-fn make(aside: &Path, new: &NewBlock) -> Result<PathBuf, String> {
+fn make(aside: &Path, new: &NewBlock, about: &About) -> Result<PathBuf, String> {
     let _ = fs::remove_dir_all(aside);
     fs::create_dir_all(aside).map_err(words)?;
     let folder = aside.join(new.name);
@@ -98,12 +102,20 @@ fn make(aside: &Path, new: &NewBlock) -> Result<PathBuf, String> {
     circuit(&file(&folder, new.name, "kicad_sch"), new)?;
     let board = file(&folder, new.name, "kicad_pcb");
     match &new.layout {
-        Some(layout) => save(&laid(layout)?, &board).map(drop).map_err(words)?,
+        Some(layout) => write(&laid(layout)?, &board)?,
         None => fs::remove_file(&board).map_err(words)?,
     }
-    let about = serde_json::to_vec_pretty(&new.about).map_err(words)?;
+    let about = serde_json::to_vec_pretty(about).map_err(words)?;
     fs::write(file(&folder, new.name, "json"), about).map_err(words)?;
     Ok(folder)
+}
+
+/// Saves a file in place of the empty one of a new project, of which no copy has to stay.
+fn write(tree: &Tree, path: &Path) -> Result<(), String> {
+    match save(tree, path).map_err(words)?.backup {
+        Some(empty) => fs::remove_file(empty).map_err(words),
+        None => Ok(()),
+    }
 }
 
 /// Puts the circuit on the empty sheet in a file.
@@ -120,7 +132,7 @@ fn circuit(path: &Path, new: &NewBlock) -> Result<(), String> {
     history.apply(&paste).map_err(words)?;
     let written = write_schematic(&loaded, history.schematic()).map_err(words)?;
     for sheet in written {
-        save(&sheet.tree, &sheet.path).map_err(words)?;
+        write(&sheet.tree, &sheet.path)?;
     }
     Ok(())
 }

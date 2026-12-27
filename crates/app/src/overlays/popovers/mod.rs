@@ -78,7 +78,7 @@ pub(crate) enum Popover {
 /// Wide enough for the five pages of Customise as tabs, and for what is written in words.
 fn width(pop: Popover) -> f32 {
     match pop {
-        Popover::Customise(_) | Popover::Version | Popover::SaveBlock | Popover::Blocks => 368.,
+        Popover::Customise(_) | Popover::Version | Popover::Repeat | Popover::SaveBlock | Popover::Blocks => 368.,
         _ => 252.,
     }
 }

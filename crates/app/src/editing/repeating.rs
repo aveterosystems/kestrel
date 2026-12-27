@@ -57,6 +57,8 @@ impl Workspace {
     ) {
         let history = &self.editing.history;
         let (board, version) = (history.board().clone(), history.version());
+        // Those that an update has just added, for one.
+        let selected = self.selected_on_board();
         let work = move || {
             let twins = block.twins_on(&board).map_err(|part| {
                 let name = part.map(|n| block.board().footprints[n as usize].reference());
@@ -75,6 +77,15 @@ impl Workspace {
             };
             let mut offers: Vec<Offer> = twins.into_iter().map(offer).collect();
             offers.sort_by_key(|offer| offer.has_tracks);
+            let is_selected = |offer: &Offer| {
+                let mut parts = offer.twin.parts.iter();
+                parts.any(|&part| selected.contains(&Item::Footprint(part)))
+            };
+            if offers.iter().any(is_selected) {
+                for offer in &mut offers {
+                    offer.on &= is_selected(offer);
+                }
+            }
             Ok::<_, String>(Repeating {
                 title,
                 block,

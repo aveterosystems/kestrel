@@ -128,7 +128,14 @@ fn a_block_comes_back_with_its_circuit_and_its_layout() {
     let library = folder.library();
     save_block(&library.path, &new, false).unwrap();
     assert_eq!(save_block(&library.path, &new, false), Err(NotSaved::Taken));
-    save_block(&library.path, &new, true).unwrap();
+    // Again without a word on it, it keeps what was said of it.
+    let silent = NewBlock {
+        about: About::default(),
+        ..new
+    };
+    save_block(&library.path, &silent, true).unwrap();
+    let block = std::fs::read_dir(library.path.join("Amplifier.kicad_block")).unwrap();
+    assert_eq!(block.count(), 3, "the circuit, the layout and what is said of them");
     let files = std::fs::read_dir(&library.path).unwrap().count();
     assert_eq!(files, 1, "nothing is left beside it");
 

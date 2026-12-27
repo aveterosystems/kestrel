@@ -29,6 +29,20 @@ pub struct About {
     pub fields: BTreeMap<String, String>,
 }
 
+impl About {
+    /// What is said here, and of the rest what another one says.
+    pub(crate) fn or(self, other: Self) -> Self {
+        let text = |one: String, other: String| if one.is_empty() { other } else { one };
+        let mut fields = other.fields;
+        fields.extend(self.fields);
+        Self {
+            description: text(self.description, other.description),
+            keywords: text(self.keywords, other.keywords),
+            fields,
+        }
+    }
+}
+
 /// A block in a library.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct BlockEntry {

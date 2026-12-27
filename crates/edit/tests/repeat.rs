@@ -134,7 +134,9 @@ fn a_layout_goes_onto_another_board() {
     let text = text
         .unwrap()
         .replacen("\"F.Cu\" signal)", inner, 1)
-        .replace("\"OUTB\"", "\"Left\"");
+        .replace("\"OUTB\"", "\"Left\"")
+        // Another project calls the library something else.
+        .replace("(footprint \"Small:", "(footprint \"Other:");
     let path = folder.join("other.kicad_pcb");
     std::fs::write(&path, text).unwrap();
     let mut history = History::new(load(&path).board);

@@ -3,7 +3,6 @@
 
 use std::cmp::Reverse;
 use std::collections::{BTreeMap, HashMap, HashSet};
-use std::sync::Arc;
 
 use ecad_model::*;
 
@@ -26,7 +25,8 @@ pub(super) fn pins(part: &Footprint) -> BTreeMap<&str, NetId> {
 
 struct Part<'a> {
     pins: BTreeMap<&'a str, NetId>,
-    library: &'a Arc<str>,
+    /// Its name without that of its library, as projects call the same library differently.
+    footprint: &'a str,
     value: &'a str,
     /// Its sheets and its symbol.
     path: Vec<&'a str>,
@@ -45,7 +45,7 @@ impl<'a> Part<'a> {
         let letters = reference.trim_end_matches(|c: char| c.is_ascii_digit());
         Self {
             pins: pins(part),
-            library: &part.library,
+            footprint: part.library.rsplit(':').next().unwrap_or_default(),
             value: part.value(),
             path: part.path.as_deref().unwrap_or("").split('/').collect(),
             letters,
@@ -54,7 +54,7 @@ impl<'a> Part<'a> {
     }
 
     fn is_like(&self, other: &Self) -> bool {
-        self.library == other.library && self.pins.keys().eq(other.pins.keys())
+        self.footprint == other.footprint && self.pins.keys().eq(other.pins.keys())
     }
 }
 
