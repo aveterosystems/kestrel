@@ -161,6 +161,9 @@ pub(crate) const COMMANDS: &[Command] = &[
     cmd("port", "Hierarchical label", "").sch(),
     cmd("nc", "No-connect mark", "").sch(),
     cmd("note", "Text on the sheet", "").sch(),
+    cmd("textbox", "Text box on the sheet", "")
+        .sch()
+        .also("frame note paragraph"),
     cmd("sheetshape", "Line or shape on the sheet", "P D")
         .sch()
         .also("graphics rectangle circle arc polygon box frame"),

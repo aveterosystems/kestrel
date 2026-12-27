@@ -48,6 +48,8 @@ pub(crate) fn text_area(state: &Entity<TextareaState>, theme: &Theme, window: &W
         .border_1()
         .border_color(if focused { theme.act } else { theme.line })
         .bg(theme.field)
+        // What floats over the window is painted without the line height of the window, which rows would then not have.
+        .line_height(px(17.5))
         .child(Textarea::new(state))
 }
 

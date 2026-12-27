@@ -6,6 +6,7 @@ use ecad_model::{LineStyle, Nm, SchFill, SchShape, ShapeKind, Sheet};
 use ecad_nets::Item;
 use gpui::Context;
 
+use super::texts::TEXT_BOX;
 use crate::workspace::Workspace;
 
 /// The width of a line that isn't there, as KiCad writes it. It counts in steps of 100 nm on a sheet, and less would be
@@ -126,8 +127,12 @@ impl Workspace {
     /// in hand. A slider on its way gives many changes, which are one step.
     pub(crate) fn give_look(&mut self, look: Look, by_slider: bool, cx: &mut Context<Self>) {
         let chosen = self.chosen_shapes();
-        if self.draws_sheet_shape() {
-            self.sheet_shapes.next = self.sheet_shapes.next.with(look);
+        if let Some(next) = self.next_looks() {
+            let next = next.with(look);
+            match self.tool {
+                TEXT_BOX => self.sheet_shapes.next_texts.looks = next,
+                _ => self.sheet_shapes.next = next,
+            }
             cx.notify();
         }
         let fills = matches!(look, Look::Fill(_));
@@ -139,6 +144,19 @@ impl Workspace {
                 settings.map(|to| (one.item, to))
             })
             .collect();
+        self.set_each(list, by_slider, cx);
+    }
+
+    /// How the next shape or text box will look, while the tool for it is in hand.
+    pub(super) fn next_looks(&self) -> Option<Looks> {
+        match self.tool {
+            TEXT_BOX if self.places_text() => Some(self.sheet_shapes.next_texts.looks),
+            _ => self.draws_sheet_shape().then_some(self.sheet_shapes.next),
+        }
+    }
+
+    /// Changes something about each of these, as one step.
+    pub(super) fn set_each(&mut self, list: Vec<(SheetItem, Setting)>, by_slider: bool, cx: &mut Context<Self>) {
         let Some((_, first)) = list.first() else { return };
         let command = if list.iter().all(|(_, to)| to == first) {
             Command::Set {

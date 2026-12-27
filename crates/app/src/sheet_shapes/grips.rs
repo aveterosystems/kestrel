@@ -1,10 +1,9 @@
-//! The corners of the one line or shape on a sheet that is selected: dragged to move them, the middle of a line
+//! The corners of the one line, shape or text box on a sheet that is selected: dragged to move them, the middle of a line
 //! dragged to add one, and one taken away from the menu of a right click on it.
 
 use ecad_edit::outline::Grip;
 use ecad_edit::schematic::{Command, Setting, SheetItem, drag_drawing, drawing_grips, without_corner};
 use ecad_model::{Nm, Point, ShapeKind, Sheet};
-use ecad_nets::Item;
 use ecad_render::{Mark, Tone};
 use gpui::{App, Context};
 
@@ -40,7 +39,7 @@ impl Workspace {
         let Some(&ShapeDrag { shape, grip, .. }) = self.sheet_shapes.drag.as_ref() else {
             return;
         };
-        let kinds = self.on_shape(shape, |sheet, n| drag_drawing(sheet, n, grip, to));
+        let kinds = self.on_its_sheet(shape, |sheet| drag_drawing(sheet, shape.item, grip, to));
         // Where it can't go it stays as it was last.
         if let (Some(Ok(kinds)), Some(drag)) = (kinds, &mut self.sheet_shapes.drag) {
             drag.to = Some((to, kinds));
@@ -70,15 +69,17 @@ impl Workspace {
             return None;
         };
         // Shapes that are no lines have no corners to spare.
-        let has_row = |sheet: &Sheet, n| {
-            drawing_grips(sheet, n)
+        let has_row = |sheet: &Sheet| {
+            drawing_grips(sheet, shape.item)
                 .iter()
                 .any(|grip| matches!(grip, Grip::Middle(..)))
         };
-        self.on_shape(shape, has_row).filter(|has| *has)?;
+        self.on_its_sheet(shape, has_row).filter(|has| *has)?;
         Some(MenuLine::new(
             "Remove corner",
-            move |this: &mut Workspace, _, cx| match this.on_shape(shape, |sheet, n| without_corner(sheet, n, corner)) {
+            move |this: &mut Workspace, _, cx| match this
+                .on_its_sheet(shape, |sheet| without_corner(sheet, shape.item, corner))
+            {
                 Some(Ok(kinds)) => this.reshape_on_sheet(shape, kinds, cx),
                 Some(Err(why)) => this.flash(why.to_string(), cx),
                 None => {}
@@ -110,19 +111,19 @@ impl Workspace {
             .map_or(vec![], |(_, grips)| grips.into_iter().map(mark).collect())
     }
 
-    /// The drawing that is selected with its grips, if it is all that is and lies on the sheet on show.
+    /// The drawing or text box that is selected with its grips, if it is all that is and lies on the sheet on show.
     fn sheet_grips(&self) -> Option<(SheetItem, Vec<Grip>)> {
         if self.tool != "select" || !self.can_draft() || self.drafting.carried.is_some() {
             return None;
         }
-        let shape = self.selected_drawing()?;
-        let Item::Shape(n) = shape.item else { return None };
-        let schematic = &self.design.schematic;
-        if schematic.instances.get(self.sheet)?.sheet as u32 != shape.sheet {
+        let [shape] = self.chosen_on_sheets()[..] else {
+            return None;
+        };
+        if self.design.schematic.instances.get(self.sheet)?.sheet as u32 != shape.sheet {
             return None;
         }
-        let sheet = schematic.sheets.get(shape.sheet as usize)?;
-        Some((shape, drawing_grips(sheet, n)))
+        let grips = self.on_its_sheet(shape, |sheet| drawing_grips(sheet, shape.item))?;
+        Some((shape, grips))
     }
 
     /// The grip of what is selected nearest a place, within reach.
@@ -136,11 +137,9 @@ impl Workspace {
         near.min_by(|a, b| a.0.total_cmp(&b.0)).map(|(_, grip)| (shape, grip))
     }
 
-    /// Works something out from a shape and the sheet it is on.
-    fn on_shape<T>(&self, shape: SheetItem, work: impl FnOnce(&Sheet, u32) -> T) -> Option<T> {
-        let Item::Shape(n) = shape.item else { return None };
-        let sheet = self.design.schematic.sheets.get(shape.sheet as usize)?;
-        Some(work(sheet, n))
+    /// Works something out from the sheet that a shape is on.
+    fn on_its_sheet<T>(&self, shape: SheetItem, work: impl FnOnce(&Sheet) -> T) -> Option<T> {
+        Some(work(self.design.schematic.sheets.get(shape.sheet as usize)?))
     }
 
     /// Makes other shapes of a drawing as one step. It stays selected, with all its lines.

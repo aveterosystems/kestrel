@@ -282,6 +282,7 @@ const PLACE_SCHEMATIC: &[&str] = &[
     "",
     "sheet",
     "note",
+    "textbox",
     "sheetshape",
     "",
     "repeat",

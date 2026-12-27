@@ -37,7 +37,7 @@ impl Workspace {
         let pieces = match (item, page) {
             (Item::Wire(n), Some(page)) => whole_wire(page, n).into_iter().map(Item::Wire).collect(),
             (Item::Shape(n), Some(page)) => match drawing_of(page.sheet(), n) {
-                lines if lines.is_empty() => vec![item],
+                lines if lines.is_empty() => vec![self.on_sheet_shown(item)],
                 lines => lines.into_iter().map(Item::Shape).collect(),
             },
             _ => vec![whole(item)],
@@ -110,7 +110,14 @@ impl Workspace {
             .map_or(vec![], |s| s.pick_box(area, touching));
         let is_whole = |i: &Item| !matches!(i, Item::Pin(..) | Item::Field(..) | Item::SheetPin(..));
         let here = self.sheet as u32;
-        Selection::on_sheets(list.into_iter().filter(is_whole).map(|i| (here, i)).collect())
+        let list = list.into_iter().filter(is_whole);
+        Selection::on_sheets(list.map(|i| (here, self.on_sheet_shown(i))).collect())
+    }
+
+    /// Something on the sheet on show, where a text stands for the box round it.
+    fn on_sheet_shown(&self, item: Item) -> Item {
+        let on = self.design.schematic.instances.get(self.sheet);
+        on.map_or(item, |on| self.or_boxed_text(on.sheet as u32, item))
     }
 
     /// Opens the child sheet under the pointer. True when there was one.

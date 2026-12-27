@@ -90,17 +90,8 @@ impl Word {
 }
 
 impl Workspace {
-    /// A box for words of the selection, and under it why they cannot be what was typed.
-    pub(crate) fn word_box(&mut self, word: Word, window: &mut Window, cx: &mut Context<Self>) -> Div {
-        self.box_for(word, false, window, cx)
-    }
-
-    /// The same for a row of the panel.
+    /// A row's box for words of the selection, and under it why they cannot be what was typed.
     pub(crate) fn word_row(&mut self, word: Word, window: &mut Window, cx: &mut Context<Self>) -> Div {
-        self.box_for(word, true, window, cx)
-    }
-
-    fn box_for(&mut self, word: Word, in_row: bool, window: &mut Window, cx: &mut Context<Self>) -> Div {
         let shown = self.word_of_selection(&word);
         let placeholder = match (&word, &shown) {
             (Word::NewField, _) => "Name",
@@ -119,12 +110,8 @@ impl Workspace {
         let make = |window: &mut Window, cx: &mut Context<Self>| new_box(name, entered, window, cx);
         let theme = self.theme.clone();
         let boxes = &mut self.drafting.boxes;
-        let body = if in_row {
-            let what = (shown, (placeholder, ""), about);
-            boxes.show_in_row(&word, what, make, &theme, window, cx)
-        } else {
-            boxes.show(&word, (shown, placeholder, about), make, &theme, window, cx)
-        };
+        let what = (shown, (placeholder, ""), about);
+        let body = boxes.show_in_row(&word, what, make, &theme, window, cx);
         let refusal = refusal(boxes.wrong(&word), &theme);
         self.go_to_opened(&word, window, cx);
         div()

@@ -200,7 +200,7 @@ impl Workspace {
     }
 
     pub(super) fn say_placed(&mut self, items: &[SheetItem], cx: &mut Context<Self>) {
-        let name = self.call_all(items);
+        let name = self.call_all(&self.each_once(items.to_vec()));
         let is_part = |i: &SheetItem| matches!(i.item, Item::Symbol(_)) && !self.call(*i).starts_with("the ");
         let next = match (
             items.iter().any(is_part),
