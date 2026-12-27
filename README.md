@@ -22,7 +22,7 @@ It covers the whole job, from schematic to Gerbers. It's still early, so keep yo
 
 ## Assistant
 
-The board above began as a paragraph: an ESP32-C3 module that switches two relays, powered and programmed over USB-C, on no more than 80 × 60 mm. The assistant read the datasheets, drew the schematic, placed the 37 parts and routed them. Then it simulated the voltage drop and the heat. That took it 3 minutes and 41 seconds, and the recording leaves out the waiting. KiCad's own checks find no errors or warnings on the result. It still said what to look at before ordering: the relays are only good for 2.5 A if the load is inductive, and it hadn't checked the current rating of the terminals.
+The board above began as a paragraph: an ESP32-C3 module that switches two relays, powered and programmed over USB-C, on no more than 80 × 60 mm. The assistant read the datasheets, drew the schematic, placed the 37 parts and routed them. Then it simulated the voltage drop and the heat. That took it 3 minutes and 41 seconds. The recording replays the steps of that run without the waiting. KiCad's own checks find no errors or warnings on the result. It still said what to look at before ordering: the relays are only good for 2.5 A if the load is inductive, and it hadn't checked the current rating of the terminals.
 
 It also works on a board you already have. Ask where a net loses its voltage, or have it reroute a net, stitch an area or move a capacitor closer to its pin. It uses the same placement, routing, checks and simulations as you do.
 
