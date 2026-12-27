@@ -18,6 +18,7 @@
 //! - `tries`, `known`: goes with different prices, and what they start from
 //! - `lay`: tracks and vias, measured exactly
 //! - `narrow`: where these are narrower than usual, made as wide as there is room for
+//! - `shut`: pads that nothing can lead to, and why
 //! - `passes`: all of it, and again for what the new tracks cut off from its area
 
 mod brushes;
@@ -37,6 +38,7 @@ mod prices;
 mod rounds;
 mod seek;
 mod settle;
+mod shut;
 mod spacing;
 mod task;
 #[cfg(test)]
@@ -56,6 +58,7 @@ use ecad_model::{LayerId, NetId, Nm};
 use crate::route::Laid;
 use crate::world::World;
 pub use narrow::Neck;
+pub use shut::ShutIn;
 
 /// Which nets are routed, and how.
 #[derive(Clone, Debug, PartialEq)]
@@ -113,6 +116,8 @@ pub struct OpenConnection {
     /// The two pieces of copper that it is between. What is new is in them by where it comes once it is laid.
     pub from: Vec<ItemId>,
     pub to: Vec<ItemId>,
+    /// Why it has no way at all. `None` when it may have one once something else makes room.
+    pub shut_in: Option<ShutIn>,
 }
 
 /// New tracks and vias. Nothing of it is on the board yet.

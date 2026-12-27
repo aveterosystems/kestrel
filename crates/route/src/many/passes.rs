@@ -9,11 +9,14 @@ use std::sync::atomic::{AtomicU64, Ordering};
 
 use ecad_connect::{Connectivity, ItemId as Joined};
 use ecad_model::{LayerId, NetId, Zone};
+use ecad_rules::ItemId;
 
 use super::ground::Ground;
 use super::known::Known;
 use super::narrow::necks;
 use super::rounds::Net;
+use super::shut::{self, ShutIn};
+use super::task::named;
 use super::tries::{self, Goes, Outcome};
 use super::{Many, ManyOptions, OpenConnection, Watch, lay};
 use crate::route::Laid;
@@ -47,7 +50,7 @@ pub(super) fn route(world: &World, options: &ManyOptions, watch: &Watch) -> Opti
         size: 0,
         work: AtomicU64::new(0),
     };
-    let mut in_vain = 0;
+    let (mut shut_in, mut in_vain) = (Vec::new(), 0);
     for _ in 0..PASSES {
         if left.is_empty() || pass.layers.is_empty() {
             break;
@@ -61,12 +64,13 @@ pub(super) fn route(world: &World, options: &ManyOptions, watch: &Watch) -> Opti
         let still = next.open(&nets);
         // What has no way on the grid has none in the next pass either. That is for what the exact measure and the
         // areas make of it.
-        let is_as_seen = next.missing(&still) == best.open;
+        let is_as_seen = next.missing(&still) == best.open + plan.left_out.0;
         // What the exact measure has thrown out has to go round what is there, so then nothing moves. Nor do nets with
         // areas, as these are filled round their tracks.
         let has_area = |net: NetId| board.zones.iter().any(|zone| zone.net == net);
         let moves = |net: NetId| wrong.is_empty() && !still.contains(&net) && !has_area(net);
         if next.missing(&still) < now.missing(&left) {
+            shut_in = plan.left_out.1;
             pass.known = Known::new(&plan.ground, &best.nets, moves);
             pass.go_on(world, &next, &all);
             (many.laid, now, left) = (all, next, still);
@@ -100,6 +104,10 @@ pub(super) fn route(world: &World, options: &ManyOptions, watch: &Watch) -> Opti
     many.work = pass.work.into_inner();
     many.necks = necks(world, &many.laid);
     many.open = left.iter().flat_map(|&net| now.open_on(net)).collect();
+    for open in &mut many.open {
+        let has = |pad: ItemId| open.from.iter().chain(&open.to).any(|&item| named(item) == Some(pad));
+        open.shut_in = shut_in.iter().find(|shut| has(shut.pad)).cloned();
+    }
     Some(many)
 }
 
@@ -107,6 +115,8 @@ pub(super) fn route(world: &World, options: &ManyOptions, watch: &Watch) -> Opti
 pub(super) struct Plan {
     pub ground: Ground,
     pub start: Vec<Net>,
+    /// How many connections have no way at all and are left out, and why.
+    left_out: (usize, Vec<ShutIn>),
 }
 
 /// What a pass starts from.
@@ -173,15 +183,20 @@ impl Pass<'_> {
         let world = &self.base.world;
         let open = self.base.open(self.nets);
         loop {
-            let ground = Ground::new(world, &self.base.joined, &open, self.layers.clone(), cramped);
-            let (start, work) = tries::start(world, &ground, known.unwrap_or(&self.known), self.watch)?;
+            let mut ground = Ground::new(world, &self.base.joined, &open, self.layers.clone(), cramped);
+            let (mut start, work) = tries::start(world, &ground, known.unwrap_or(&self.known), self.watch)?;
             self.work.fetch_add(work, Ordering::Relaxed);
             self.size = self.size.max(work);
             let shut = ground.lines.iter().zip(&start).filter(|(_, net)| !net.open.is_empty());
             let before = cramped.len();
             cramped.extend(shut.map(|(line, _)| line.own.net));
             if cramped.len() == before {
-                return Some(Plan { ground, start });
+                let left_out = shut::leave_out(world, &mut ground, &mut start);
+                return Some(Plan {
+                    ground,
+                    start,
+                    left_out,
+                });
             }
         }
     }
@@ -254,6 +269,7 @@ impl Now {
             net,
             from: from.clone(),
             to,
+            shut_in: None,
         });
         to.collect()
     }

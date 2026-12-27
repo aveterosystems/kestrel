@@ -87,6 +87,20 @@ fn a_narrow_part_is_as_wide_as_there_is_room_for() {
 }
 
 #[test]
+fn a_pad_that_nothing_can_leave_is_told_with_what_shuts_it_in() {
+    let board = board(0.4);
+    let many = routed(&board, &few());
+    assert_eq!((many.wanted, many.open.len()), (5, 1));
+    let shut_in = many.open[0].shut_in.as_ref().unwrap();
+    assert_eq!(shut_in.pad, PIN);
+    assert_eq!(shut_in.by[..2], [ItemId::Pad(0, 1), ItemId::Pad(0, 3)]);
+    assert_eq!((shut_in.width, shut_in.clearance), (mm(0.2), mm(0.4)));
+    // The others are laid as if it weren't there, at once. The pin is too close to its neighbours itself.
+    assert_eq!(faults(&after(&board, &many)), faults(&board));
+    assert!(many.work < 2_000_000, "{}", many.work);
+}
+
+#[test]
 fn a_track_that_shuts_a_pad_off_from_its_area_makes_room_again() {
     let mut board = common::with_edge();
     let wall = |place, size: At| Pad {
