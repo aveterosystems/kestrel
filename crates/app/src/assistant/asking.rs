@@ -113,7 +113,8 @@ impl Workspace {
 
     fn send_to_agent(&mut self, id: &str, words: &str, cx: &mut Context<Self>) -> Result<(), Failure> {
         if let Some(running) = &self.assistant.agent {
-            return running.agent.say(id, words);
+            running.agent.say(id, words);
+            return Ok(());
         }
         let words = match self.assistant.kept.has_session() {
             true => words.to_owned(),
@@ -121,9 +122,9 @@ impl Workspace {
         };
         let running = self.start_agent(cx)?;
         self.assistant.talk.enter(Phase::Starting);
-        let said = running.agent.say(id, &words);
+        running.agent.say(id, &words);
         self.assistant.agent = Some(running);
-        said
+        Ok(())
     }
 
     /// Has the tools read the design as it is now. What is being worked out for a question on its way holds for one that

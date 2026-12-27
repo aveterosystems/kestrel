@@ -236,6 +236,24 @@ fn a_program_that_is_not_there_is_an_error() {
     assert_eq!(Agent::start(start, |_| {}).err(), Some(Failure::Missing));
 }
 
+/// It ends without reading anything, as Claude Code does when it can't go on with a conversation.
+#[cfg(unix)]
+#[test]
+fn a_program_that_has_ended_still_says_so() {
+    let (send, heard) = mpsc::channel();
+    let start = Start {
+        program: "false".into(),
+        instructions: String::new(),
+        tools: Arc::new(Counter),
+        session: None,
+        choice: Choice::default(),
+    };
+    let agent = Agent::start(start, move |event| drop(send.send(event))).unwrap();
+    let ended = heard.recv_timeout(Duration::from_secs(10)).unwrap();
+    agent.say(&new_id(), "Anyone there?");
+    assert_eq!(ended, Event::Ended(Failure::Ended(String::new())));
+}
+
 /// Takes a little of the account that is signed in on this computer.
 #[test]
 #[ignore = "needs Claude Code, signed in"]
@@ -250,7 +268,7 @@ fn the_real_program_uses_our_tool_and_nothing_else() {
     };
     let agent = Agent::start(start, move |event| drop(send.send(event))).unwrap();
     let answer = |words: &str| {
-        agent.say(&new_id(), words).unwrap();
+        agent.say(&new_id(), words);
         let mut said = String::new();
         loop {
             match heard.recv_timeout(Duration::from_secs(60)).unwrap() {

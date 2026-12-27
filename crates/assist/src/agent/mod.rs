@@ -128,7 +128,8 @@ impl Agent {
             return Err(gone());
         };
         let pipe: Pipe = Arc::new(Mutex::new(Some(input)));
-        write(&pipe, &lines::hello())?;
+        // If it is gone already, the thread that listens to it says why.
+        let _ = write(&pipe, &lines::hello());
         let said = thread::spawn(move || last_words(complaints));
         let (answering, tools) = (pipe.clone(), start.tools);
         thread::spawn(move || {
@@ -146,9 +147,10 @@ impl Agent {
     }
 
     /// Says something to it under an id of its own, from `new_id`. `Event::Taken` tells when it was read: at once, or
-    /// between two steps while it works, or after its answer if no step follows.
-    pub fn say(&self, id: &str, words: &str) -> Result<(), Failure> {
-        write(&self.pipe, &lines::said(id, words))
+    /// between two steps while it works, or after its answer if no step follows. If the program is gone,
+    /// `Event::Failed` or `Event::Ended` tells why.
+    pub fn say(&self, id: &str, words: &str) {
+        let _ = write(&self.pipe, &lines::said(id, words));
     }
 
     /// Stops the answer it is working on, and drops what it hasn't read yet. The conversation can go on.
