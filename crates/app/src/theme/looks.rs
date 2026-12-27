@@ -42,6 +42,8 @@ pub(crate) const SCHEMES: [(&str, Scheme); 6] = [
 #[derive(Clone, Debug, Default, PartialEq, Serialize)]
 pub(crate) struct Looks {
     pub mode: Mode,
+    /// The mode is that of the system, and changes with it.
+    pub follows_system: bool,
     /// The user's own values, or `None` while a built-in scheme is on.
     pub own: Option<Scheme>,
     pub scheme: String,
@@ -54,6 +56,7 @@ impl Looks {
     pub(crate) fn read(value: &Value) -> Self {
         let mut l = Self::default();
         take(value, "mode", &mut l.mode);
+        take(value, "follows_system", &mut l.follows_system);
         take(value, "own", &mut l.own);
         take(value, "scheme", &mut l.scheme);
         take(value, "dark_layers", &mut l.dark_layers);
@@ -69,6 +72,14 @@ impl Looks {
     pub(crate) fn scheme(&self) -> Scheme {
         self.own
             .unwrap_or_else(|| SCHEMES.iter().find(|(n, _)| *n == self.scheme).unwrap_or(&SCHEMES[0]).1)
+    }
+
+    /// Whether the user has changed the colour of a layer in this mode.
+    pub(crate) fn has_own_layers(&self) -> bool {
+        match self.mode {
+            Mode::Dark => !self.dark_layers.is_empty(),
+            Mode::Light => !self.light_layers.is_empty(),
+        }
     }
 
     pub(crate) fn my_layers(&mut self) -> &mut BTreeMap<usize, u32> {

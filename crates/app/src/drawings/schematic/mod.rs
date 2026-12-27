@@ -28,6 +28,7 @@ use gpui::{App, AppContext, Entity};
 
 pub(crate) use describe::thing_name;
 pub(crate) use edited::EditedSheetLook;
+pub(crate) use style::STYLES;
 
 use crate::drawings::{
     card::{Card, Loaded, clear},

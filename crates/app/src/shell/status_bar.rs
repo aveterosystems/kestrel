@@ -215,7 +215,7 @@ impl Workspace {
         }
         let line = |&grid: &f32| {
             let shown = unit.show(f64::from(grid) * 1e6, 3);
-            let line = MenuLine::new(shown, move |this, _, _| this.board_shows.grid = grid);
+            let line = MenuLine::new(shown, move |this, _, cx| this.set_board_grid(grid, cx));
             Some(line.on(grid == self.board_shows.grid))
         };
         GRIDS.iter().map(line).collect()

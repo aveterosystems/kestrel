@@ -64,6 +64,7 @@ impl Workspace {
             OverlayContent::Export
                 | OverlayContent::Update
                 | OverlayContent::Setup
+                | OverlayContent::Settings
                 | OverlayContent::Parts
                 | OverlayContent::Making
                 | OverlayContent::NewParts
@@ -74,12 +75,12 @@ impl Workspace {
         // How far from the top the ones over a dimmed window are.
         let modal = match &overlay.what {
             OverlayContent::Palette(_) => Some(68.),
-            OverlayContent::Keys => Some(high * 0.07),
             OverlayContent::About => Some(high * 0.22),
             // These stand in the middle, as they are as high as what is in them.
             OverlayContent::Export
             | OverlayContent::Update
             | OverlayContent::Setup
+            | OverlayContent::Settings
             | OverlayContent::Parts
             | OverlayContent::Making
             | OverlayContent::NewParts
@@ -156,10 +157,10 @@ impl Workspace {
     fn overlay_body(&mut self, window: &mut Window, cx: &mut Context<Self>) -> Div {
         match self.overlay.as_ref().map(|o| &o.what) {
             Some(OverlayContent::Palette(_)) => self.palette_view(cx),
-            Some(OverlayContent::Keys) => self.shortcuts_view(window, cx),
             Some(OverlayContent::About) => self.about_view(cx),
             Some(OverlayContent::Update) => self.update_view(window, cx),
             Some(OverlayContent::Setup) => self.setup_view(window, cx),
+            Some(OverlayContent::Settings) => self.settings_view(window, cx),
             Some(OverlayContent::Export) => self.export_view(window, cx),
             Some(OverlayContent::Parts) => self.parts_window(window, cx),
             Some(OverlayContent::Making) => self.making_view(window, cx),

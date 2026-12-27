@@ -6,7 +6,12 @@ use ecad_model::{LayerId, LayerKind};
 use gpui::{Context, Window};
 use serde::{Deserialize, Serialize};
 
-use crate::{design::Design, settings::BoardView, widgets::name_from, workspace::Workspace};
+use crate::{
+    design::Design,
+    settings::{BoardView, Settings},
+    widgets::name_from,
+    workspace::Workspace,
+};
 
 /// What happens to the layers other than the one being worked on.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
@@ -75,6 +80,15 @@ impl BoardShows {
             flipped: false,
             grid: 0.1,
         }
+    }
+
+    /// The same, as the user has it from the start.
+    pub(crate) fn opened(design: &Design, settings: &Settings) -> Self {
+        let mut shows = Self::new(design);
+        shows.grid = settings.board_grid;
+        shows.others = settings.other_layers;
+        shows.strength[4] = settings.dimmed;
+        shows
     }
 
     /// Draws dimmed layers stronger or weaker, and never so weak that they are gone.
@@ -150,6 +164,14 @@ impl Workspace {
             design.facts.role[l].to_lowercase()
         );
         self.flash(note, cx);
+    }
+
+    /// Snaps to another grid, on this board and on those after it.
+    pub(crate) fn set_board_grid(&mut self, grid: f32, cx: &mut Context<Self>) {
+        self.board_shows.grid = grid;
+        self.settings.board_grid = grid;
+        self.save_settings_soon(cx);
+        cx.notify();
     }
 
     /// Works on another layer. A track that is on its way goes there with the next click.

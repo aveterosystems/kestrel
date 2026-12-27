@@ -7,8 +7,12 @@ use gpui::{
 
 use crate::{
     drawings::{DrawingId, eye::Eye},
+    settings::{Pointing, Scrolling},
     workspace::{Drag, Workspace},
 };
+
+/// How far a drawing moves for a line of the wheel.
+const DOTS_FOR_A_LINE: f64 = 48.;
 
 impl Workspace {
     /// Canvases filling a pane, one over the other, with everything the pointer does on it.
@@ -187,16 +191,31 @@ impl Workspace {
         if drawing == DrawingId::Board && zoom && e.modifiers.shift && self.wheel_layer(-lines, cx) {
             return;
         }
+        let pointing = self.settings.pointing;
         match e.delta {
-            // A trackpad moves the drawing and a wheel zooms it, unless a key says otherwise.
-            ScrollDelta::Pixels(d) if !zoom => self.pan_view(drawing, pixels(d), cx),
-            ScrollDelta::Pixels(d) => {
+            // A trackpad tells how many dots it moved, and a wheel how many lines.
+            ScrollDelta::Pixels(d) if zoom || pointing.trackpad == Scrolling::Zooms => {
                 let by = f64::from(f32::from(d.y)).clamp(-120., 120.);
-                self.zoom_view(drawing, at, (by * 0.006).exp(), false, cx);
+                // Fingers and what they move go the same way, so there is nothing to reverse.
+                let factor = Pointing {
+                    reversed: false,
+                    ..pointing
+                }
+                .zoom(by * 0.006);
+                self.zoom_view(drawing, at, factor, false, cx);
+            }
+            ScrollDelta::Pixels(d) => self.pan_view(drawing, pixels(d), cx),
+            ScrollDelta::Lines(d) if zoom || pointing.wheel == Scrolling::Zooms => {
+                let by = f64::from(d.y).clamp(-4., 4.);
+                self.zoom_view(drawing, at, pointing.zoom(by * 0.3), true, cx);
             }
             ScrollDelta::Lines(d) => {
-                let by = f64::from(d.y).clamp(-4., 4.);
-                self.zoom_view(drawing, at, (by * 0.3).exp(), true, cx);
+                // Only macOS turns a wheel held with Shift sideways by itself.
+                let by = match e.modifiers.shift && d.x == 0. {
+                    true => [d.y, 0.],
+                    false => [d.x, d.y],
+                };
+                self.pan_view(drawing, by.map(|lines| f64::from(lines) * DOTS_FOR_A_LINE), cx);
             }
         }
         self.drawing_hovered(drawing, e.position, e.modifiers, cx);

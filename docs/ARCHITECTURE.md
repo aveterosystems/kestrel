@@ -375,9 +375,10 @@ All paths are below `crates/app/src`.
 | Signal checks: return paths and crosstalk, which nets and the limits | `board_setup/signals.rs`; `drc/signals/` in `crates/check/src`, `command/signal_checks.rs` in `crates/edit/src` |
 | Adding and removing copper layers | `board_setup/stack/pairs.rs`, then `editing/relayer.rs` and `design/relayered.rs`; `command/stack/layers.rs` in `crates/edit/src`, `write/relayer/` in `crates/kicad/src` |
 | **Over the window** | |
-| Palette, list of shortcuts, About | `overlays/palette.rs`, `overlays/shortcuts.rs`, `overlays/about.rs` |
-| Small windows under a button: layouts, filter, appearance | `overlays/popovers/` |
+| Palette, About | `overlays/palette.rs`, `overlays/about.rs` |
+| Small windows under a button: layouts, filter, layer colours | `overlays/popovers/` |
 | **Looks and settings** | |
+| The Settings window: its pages, searching them, the shortcuts | `settings_window/`; the page of the assistant is `assistant/settings.rs` |
 | Colours of the window, and layer colours of the user's own | `theme/` |
 | Colours of the board drawing, and how it is seen in the app | `board/theme.rs` in `crates/render/src`, `drawings/board/look.rs` |
 | Buttons, sliders, ticks, icons, text boxes | `widgets/` |

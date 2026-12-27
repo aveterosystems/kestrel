@@ -87,6 +87,7 @@ mod refilling;
 mod releases;
 mod routing;
 mod settings;
+mod settings_window;
 mod sheet_tools;
 mod shell;
 mod simulate;

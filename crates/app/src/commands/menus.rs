@@ -6,7 +6,7 @@ use crate::{NAME, commands::Place};
 pub(crate) const MENUS: [(&str, &[&str]); 10] = [
     (
         NAME,
-        &["about", "newrelease", "", "looks", "keys", "script", "", "quit"],
+        &["about", "newrelease", "", "settings", "keys", "script", "", "quit"],
     ),
     (
         "File",
@@ -109,6 +109,7 @@ pub(crate) const MENUS: [(&str, &[&str]); 10] = [
             "ldim",
             "lonly",
             "viewopts",
+            "layercolours",
             "",
             "symbols-drawn",
             "symbols-european",

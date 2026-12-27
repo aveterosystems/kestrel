@@ -1,0 +1,69 @@
+use gpui::{Modifiers, TestAppContext, VisualTestContext, px, size};
+
+use super::{PAGES, SettingsPage};
+use crate::{example, settings::Settings, workspace::tests::open};
+
+fn click(name: &'static str, cx: &mut VisualTestContext) {
+    let at = cx.debug_bounds(name).unwrap_or_else(|| panic!("{name} is shown"));
+    cx.simulate_click(at.center(), Modifiers::default());
+    cx.run_until_parked();
+}
+
+#[gpui::test]
+fn the_window_opens_on_what_was_asked_for_and_every_page_can_be_seen(cx: &mut TestAppContext) {
+    let (view, cx) = open(example::design(), cx);
+    cx.simulate_resize(size(px(1480.), px(872.)));
+    view.update(cx, |this, _| this.assistant_is_signed_in());
+    for (command, page) in [
+        ("settings", SettingsPage::General),
+        ("looks", SettingsPage::Appearance),
+        ("keys", SettingsPage::Shortcuts),
+        ("settings", SettingsPage::Shortcuts),
+    ] {
+        view.update_in(cx, |this, window, cx| this.run(command, window, cx));
+        cx.run_until_parked();
+        assert!(cx.debug_bounds("settings").is_some(), "{command} opens it");
+        view.update(cx, |this, _| assert_eq!(this.settings_page, page, "{command}"));
+    }
+    for (page, name) in PAGES {
+        let selector: &'static str = Box::leak(format!("settings {name}").into_boxed_str());
+        click(selector, cx);
+        view.update(cx, |this, _| assert_eq!(this.settings_page, page));
+    }
+    cx.simulate_keystrokes("escape");
+    view.update(cx, |this, _| {
+        assert!(this.overlay.as_ref().is_none_or(|open| open.closing.is_some()));
+    });
+}
+
+#[gpui::test]
+fn a_setting_is_found_from_any_page_and_can_be_put_back(cx: &mut TestAppContext) {
+    let (view, cx) = open(example::design(), cx);
+    cx.simulate_resize(size(px(1480.), px(872.)));
+    view.update_in(cx, |this, window, cx| {
+        this.open_settings(Some(SettingsPage::General), window, cx);
+        let input = this.inputs.settings.clone();
+        input.update(cx, |input, cx| input.set_value("lettering", window, cx));
+    });
+    cx.run_until_parked();
+    let usual = Settings::default().kicad_letters;
+    click("KiCad's lettering", cx);
+    view.update(cx, |this, _| assert_eq!(this.settings.kicad_letters, !usual));
+    click("reset KiCad's lettering", cx);
+    view.update(cx, |this, _| assert_eq!(this.settings.kicad_letters, usual));
+    assert!(cx.debug_bounds("reset KiCad's lettering").is_none());
+}
+
+#[gpui::test]
+fn the_assistant_is_switched_and_set_up_on_its_page(cx: &mut TestAppContext) {
+    let (view, cx) = open(example::design(), cx);
+    cx.simulate_resize(size(px(1480.), px(872.)));
+    view.update_in(cx, |this, window, cx| {
+        this.assistant_is_signed_in();
+        this.open_settings(Some(SettingsPage::Assistant), window, cx);
+    });
+    cx.run_until_parked();
+    let was = view.update(cx, |this, _| this.settings.assistant);
+    click("Use the assistant", cx);
+    view.update(cx, |this, _| assert_eq!(this.settings.assistant, !was));
+}

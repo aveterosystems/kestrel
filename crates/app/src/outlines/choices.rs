@@ -95,7 +95,7 @@ pub(crate) const AREA_CORNERS: [(AreaCorners, &str); 3] = [
     (AreaCorners::Free, "Any angle"),
 ];
 
-const EDGE_SHAPES: [(EdgeShape, &str); 5] = [
+pub(crate) const EDGE_SHAPES: [(EdgeShape, &str); 5] = [
     (EdgeShape::Box, "Rectangle"),
     (EdgeShape::FortyFive, "Lines at 45°"),
     (EdgeShape::Ninety, "Lines at 90°"),
@@ -111,7 +111,7 @@ const SHAPES: [(ShapeTool, &str); 5] = [
     (ShapeTool::Polygon, "Polygon"),
 ];
 
-const HOLE_KINDS: [(HoleKind, &str); 3] = [
+pub(crate) const HOLE_KINDS: [(HoleKind, &str); 3] = [
     (HoleKind::Unplated, "Not plated"),
     (HoleKind::Plated, "Plated"),
     (HoleKind::PlatedWithRing, "Annular ring"),

@@ -19,11 +19,18 @@ use crate::{
     workspace::{Selection, Workspace, tests::open},
 };
 
+impl Workspace {
+    /// Spares a test asking the real program of this computer.
+    pub(crate) fn assistant_is_signed_in(&mut self) {
+        self.assistant.account = Account::Stands(Standing::SignedIn(PathBuf::from("/nowhere/claude")));
+    }
+}
+
 pub(super) fn talk(cx: &mut TestAppContext) -> (Entity<Workspace>, &mut VisualTestContext) {
     let (view, cx) = open(example::design(), cx);
     view.update(cx, |this, cx| {
         this.switch_assistant(cx);
-        this.assistant.account = Account::Stands(Standing::SignedIn(PathBuf::from("/nowhere/claude")));
+        this.assistant_is_signed_in();
         this.file = Some(PathBuf::from("/nowhere/board.kicad_pro"));
     });
     (view, cx)

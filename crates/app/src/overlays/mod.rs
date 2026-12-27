@@ -1,17 +1,17 @@
-//! What opens over the window: menus, small windows, the palette, the list of shortcuts and About. Only one is
+//! What opens over the window: menus, small windows, the palette and About. Only one is
 //! open at a time, but for a menu over the window it was opened from.
 //!
 //! - `view`: drawing the one that is open, where it belongs; `window`: the frame of the small windows
 //! - `keyboard`: the keys that work in it
 //! - `menu`: a menu, from the menu bar or anywhere else; `context_menus`: what a right click offers
 //! - `palette`: searching commands, parts, nets and sheets; `fuzzy`: how well a name matches
-//! - `shortcuts`: the list of shortcuts, and giving a command new keys
 //! - `popovers`: the small windows that open under a button
 //! - `about`: what this program is
 //!
 //! The window that updates the board from the schematic is in `board_update`.
 //! A page of a datasheet is in `assistant::documents`.
-//! The Export window is in `export`, that of the layers and rules in `board_setup`, the part browser in `parts`, and the
+//! The Export window is in `export`, that of the layers and rules in `board_setup`, Settings in
+//! `settings_window`, the part browser in `parts`, and the
 //! windows that make a part in `making`.
 
 mod about;
@@ -21,7 +21,6 @@ mod keyboard;
 mod menu;
 mod palette;
 mod popovers;
-mod shortcuts;
 mod view;
 mod window;
 
@@ -37,8 +36,7 @@ use crate::{
 
 pub(crate) use menu::MenuLine;
 pub(crate) use palette::FoundKind;
-pub(crate) use popovers::{Page, Popover, can_be_hidden, customises};
-pub(crate) use shortcuts::ShortcutCapture;
+pub(crate) use popovers::{FOOT, Page, Popover, can_be_hidden, customises};
 pub(crate) use window::{INSET, room_for_window};
 
 /// What can open over the window.
@@ -48,7 +46,6 @@ pub(crate) enum OverlayContent {
     Popover(Popover),
     /// Everything, or only one kind.
     Palette(Option<FoundKind>),
-    Keys,
     About,
     /// The window of `board_update`.
     Update,
@@ -56,6 +53,8 @@ pub(crate) enum OverlayContent {
     Export,
     /// The window of `board_setup`.
     Setup,
+    /// The window of `settings_window`.
+    Settings,
     /// The window of `parts`.
     Parts,
     /// The windows of `making`.
@@ -96,7 +95,10 @@ impl Workspace {
             }
             let keeps = matches!(
                 o.what,
-                OverlayContent::Setup | OverlayContent::Making | OverlayContent::Popover(Popover::Dxf)
+                OverlayContent::Setup
+                    | OverlayContent::Settings
+                    | OverlayContent::Making
+                    | OverlayContent::Popover(Popover::Dxf)
             );
             menu && o.closing.is_none() && keeps
         };
@@ -109,10 +111,10 @@ impl Workspace {
         let focus = cx.focus_handle();
         focus.focus(window, cx);
         self.scrolls.remove("pop");
-        self.scrolls.remove("shortcuts");
         self.scrolls.remove("export");
         if under.is_none() {
             self.scrolls.remove("setup");
+            self.scrolls.remove("settings");
         }
         self.overlay = Some(Overlay {
             what,

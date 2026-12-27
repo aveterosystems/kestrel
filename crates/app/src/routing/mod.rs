@@ -47,7 +47,7 @@ use gpui::{AppContext, Context, Task};
 use crate::{drawings::DrawingId, workspace::Workspace};
 use bus::BusTrack;
 use by_itself::Search;
-pub(crate) use choices::{RoutingChoices, after, name};
+pub(crate) use choices::{CORNERS, MODES, RoutingChoices, STYLES, THROUGH, TUNED, after, name};
 use chosen::Chosen;
 use drag::Dragging;
 use follow::Following;

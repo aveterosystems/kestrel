@@ -3,7 +3,7 @@
 //! - `board_view`: what the board shows, and `board_view_3d` what it shows in 3D; `selection_filter`: what a click can select
 //! - `customise`: what the window shows; its pages `layout_page`: layouts and panels, and `toolbar_page`: the tools
 //! - `numbering`: numbering the parts of the schematic
-//! - `appearance`: dark or light, schemes and colours; `colour_editor`: changing one colour
+//! - `appearance`: schemes and the colours of layers; `colour_editor`: changing one colour
 //!
 //! The one for the columns of the bill of materials is in `bom`, those for pasting as an array and for repeating a
 //! layout in `editing`, the one for importing a DXF drawing in `dxf_import`, the one for adding a layout need in
@@ -35,14 +35,14 @@ use crate::{
 };
 
 pub(crate) use colour_editor::ColourOf;
-pub(crate) use customise::{Page, can_be_hidden, customises};
+pub(crate) use customise::{FOOT, Page, can_be_hidden, customises};
 
 /// The small windows that open under a button.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(crate) enum Popover {
     View,
     Filter,
-    Looks,
+    LayerColours,
     Customise(Page),
     Numbering,
     Columns,
@@ -85,7 +85,7 @@ impl Workspace {
         let list: Vec<AnyElement> = match pop {
             Popover::View => self.board_view_popover(window, cx),
             Popover::Filter => self.selection_filter_popover(cx),
-            Popover::Looks => self.appearance_popover(cx),
+            Popover::LayerColours => self.layer_colours_popover(cx),
             Popover::Customise(page) => self.customise_popover(page, window, cx),
             Popover::Numbering => self.numbering_popover(cx),
             Popover::Columns => self.columns_popover(window, cx),
@@ -105,7 +105,7 @@ impl Workspace {
         let name = match pop {
             Popover::View => "Board display options",
             Popover::Filter => "Selection filter",
-            Popover::Looks => "Appearance",
+            Popover::LayerColours => "Layer colours",
             Popover::Customise(_) => "Customise",
             Popover::Numbering => "Number the parts",
             Popover::Columns => "Columns and presets",

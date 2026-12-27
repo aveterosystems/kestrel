@@ -14,7 +14,7 @@ use crate::{
 };
 
 /// How long the stretch can be. `None` is the wire as far as its next corner or dot.
-const LENGTHS: [Option<Nm>; 4] = [Some(2 * GRID), Some(4 * GRID), Some(8 * GRID), None];
+pub(crate) const LENGTHS: [Option<Nm>; 4] = [Some(2 * GRID), Some(4 * GRID), Some(8 * GRID), None];
 pub(crate) const USUAL_GAP: Option<Nm> = LENGTHS[0];
 const NEXT: &str = "Space";
 
@@ -86,13 +86,13 @@ impl Workspace {
         true
     }
 
-    fn set_wire_gap(&mut self, length: Option<Nm>, cx: &mut Context<Self>) {
+    pub(crate) fn set_wire_gap(&mut self, length: Option<Nm>, cx: &mut Context<Self>) {
         self.settings.wire_gap = length;
         self.save_settings_soon(cx);
         cx.notify();
     }
 
-    fn gap_name(&self, length: Option<Nm>) -> String {
+    pub(crate) fn gap_name(&self, length: Option<Nm>) -> String {
         let unit = self.settings.unit;
         length.map_or("Whole segment".into(), |length| {
             format!("{} {}", unit.short(length as f64), unit.name())

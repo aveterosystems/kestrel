@@ -9,6 +9,7 @@
 //! - `drafting`: handing its draft over for the user to decide on, and what comes of that
 //! - `conversation`: what is said, looked up and answered, as a list of items, and how it is drawn
 //! - `privacy`: switching the assistant off, and keeping one project from it
+//! - `settings`: its pages in the Settings window
 //! - `panel`: the Assistant panel; `start`: before the first question; `ask_box`: where questions are typed
 //! - `tools`: what it can ask of the design, and do to its draft
 //! - `documents`: datasheets: which one is meant, getting it, asking the user for it, and showing a page
@@ -30,6 +31,7 @@ mod instructions;
 mod keeping;
 mod panel;
 mod privacy;
+mod settings;
 mod start;
 mod telling;
 #[cfg(test)]

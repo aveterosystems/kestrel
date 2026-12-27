@@ -1,8 +1,11 @@
 //! Giving the window new colours.
 
-use gpui::Context;
+use gpui::{Context, Window, WindowAppearance};
 
-use crate::{theme::Theme, workspace::Workspace};
+use crate::{
+    theme::{Mode, Theme},
+    workspace::Workspace,
+};
 
 impl Workspace {
     pub(crate) fn restyle(&mut self, cx: &mut Context<Self>, change: impl FnOnce(&mut crate::theme::Looks)) {
@@ -11,6 +14,32 @@ impl Workspace {
         self.style_text_boxes(cx);
         self.save_settings_soon(cx);
         cx.notify();
+    }
+
+    /// Has the window be dark or light as the system is, from now on or not any more.
+    pub(crate) fn follow_system_mode(&mut self, follows: bool, window: &Window, cx: &mut Context<Self>) {
+        self.restyle(cx, |looks| looks.follows_system = follows);
+        self.system_mode_changed(window, cx);
+    }
+
+    /// The system is dark or light now.
+    pub(crate) fn system_mode_changed(&mut self, window: &Window, cx: &mut Context<Self>) {
+        let mode = match window.appearance() {
+            WindowAppearance::Dark | WindowAppearance::VibrantDark => Mode::Dark,
+            WindowAppearance::Light | WindowAppearance::VibrantLight => Mode::Light,
+        };
+        let looks = &self.settings.looks;
+        if looks.follows_system && looks.mode != mode {
+            self.restyle(cx, |looks| looks.mode = mode);
+        }
+    }
+
+    /// Chooses one of them, whatever the system is.
+    pub(crate) fn set_mode_of_window(&mut self, mode: Mode, cx: &mut Context<Self>) {
+        self.restyle(cx, |looks| {
+            looks.mode = mode;
+            looks.follows_system = false;
+        });
     }
 
     /// Gives the text boxes and scroll bars our colours.

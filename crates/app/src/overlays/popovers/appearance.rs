@@ -1,5 +1,5 @@
-//! Dark or light, the colour scheme, the letters of schematics, and the colour of each layer.
-//! Dark or light, the colour scheme, how symbols are drawn, and the colour of each layer.
+//! The colour scheme, and the colour of each layer. The Settings window shows them, and the layer colours have a small
+//! window of their own as well, with the board in sight.
 
 use gpui::{
     AnyElement, Context, FontWeight, IntoElement, Styled, div, linear_color_stop, linear_gradient, prelude::*, px,
@@ -7,47 +7,22 @@ use gpui::{
 
 use crate::{
     overlays::popovers::ColourOf,
-    theme::{Mode, SCHEMES, Scheme, hex, oklch},
-    widgets::{Seg, choice, heading, press, quiet, seg, slide_row, slider, tip},
+    theme::{SCHEMES, Scheme, hex, oklch},
+    widgets::{heading, press, quiet, slide_row, slider, tip},
     workspace::Workspace,
 };
 
 impl Workspace {
-    pub(super) fn appearance_popover(&self, cx: &mut Context<Self>) -> Vec<AnyElement> {
-        let theme = &self.theme;
-        let looks = &self.settings.looks;
-        let mut out = vec![heading("Appearance").into_any_element()];
-        out.push(
-            seg(
-                "mode",
-                Seg::Wide,
-                vec![choice("Dark"), choice("Light")],
-                Some(usize::from(looks.mode == Mode::Light)),
-                theme,
-                cx,
-                |this, i, _, cx| this.restyle(cx, |l| l.mode = if i == 0 { Mode::Dark } else { Mode::Light }),
-            )
-            .into_any_element(),
-        );
-        out.push(heading("Scheme").into_any_element());
-        out.push(self.schemes(cx));
-        out.push(heading("Custom").into_any_element());
-        out.extend(self.own_scheme(cx));
-        out.extend(self.sheet_style_choices(cx));
-        out.push(
-            heading("Layer colours")
-                .child(
-                    quiet("reset", "Reset", false, theme)
-                        .font_weight(FontWeight::NORMAL)
-                        .on_click(cx.listener(|this, _, _, cx| this.restyle(cx, |l| l.my_layers().clear()))),
-                )
-                .into_any_element(),
-        );
+    pub(super) fn layer_colours_popover(&self, cx: &mut Context<Self>) -> Vec<AnyElement> {
+        let reset = quiet("reset", "Reset", false, &self.theme)
+            .font_weight(FontWeight::NORMAL)
+            .on_click(cx.listener(|this, _, _, cx| this.restyle(cx, |l| l.my_layers().clear())));
+        let mut out = vec![heading("Layer colours").child(reset).into_any_element()];
         out.extend(self.layer_colours(cx));
         out
     }
 
-    fn schemes(&self, cx: &mut Context<Self>) -> AnyElement {
+    pub(crate) fn schemes(&self, cx: &mut Context<Self>) -> AnyElement {
         let theme = &self.theme;
         let looks = &self.settings.looks;
         let named = |n: &str| looks.scheme == n || (looks.scheme.is_empty() && n == SCHEMES[0].0);
@@ -84,7 +59,7 @@ impl Workspace {
     }
 
     /// The tint, its strength and the accent, to make a scheme from.
-    fn own_scheme(&self, cx: &mut Context<Self>) -> Vec<AnyElement> {
+    pub(crate) fn own_scheme(&self, cx: &mut Context<Self>) -> Vec<AnyElement> {
         let theme = &self.theme;
         let scheme = self.settings.looks.scheme();
         let paint = self.overlay.as_ref().and_then(|o| o.paint);
@@ -143,7 +118,7 @@ impl Workspace {
         out
     }
 
-    fn layer_colours(&self, cx: &mut Context<Self>) -> Vec<AnyElement> {
+    pub(crate) fn layer_colours(&self, cx: &mut Context<Self>) -> Vec<AnyElement> {
         let looks = &self.settings.looks;
         let paint = self.overlay.as_ref().and_then(|o| o.paint);
         let mut out = vec![];

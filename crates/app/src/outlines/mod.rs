@@ -25,7 +25,7 @@ use ecad_edit::outline::Drawing;
 use ecad_model::{LayerId, NetId, Point};
 use gpui::Context;
 
-pub(crate) use choices::{AREA_CORNERS, AreaCorners, NEXT, OutlineChoices};
+pub(crate) use choices::{AREA_CORNERS, AreaCorners, EDGE_SHAPES, HOLE_KINDS, NEXT, OutlineChoices};
 use grips::GripDrag;
 pub(crate) use marks::{gold, pieces};
 

@@ -25,8 +25,10 @@ impl Workspace {
             .map(|editor| editor.grid)
     }
 
-    /// Draws the symbol on another grid.
+    /// Draws symbols on another grid, this one and those after it.
     pub(crate) fn set_symbol_grid(&mut self, grid: Nm, cx: &mut Context<Self>) {
+        self.settings.symbol_grid = grid;
+        self.save_settings_soon(cx);
         if let Some(editor) = self.symbol.open.as_deref_mut() {
             editor.grid = grid;
         }

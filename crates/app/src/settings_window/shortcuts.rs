@@ -1,4 +1,4 @@
-//! The list of shortcuts, and giving a command new keys.
+//! The page of shortcuts, and giving a command new keys.
 
 use std::collections::BTreeSet;
 
@@ -10,10 +10,12 @@ use crate::{
         menus::{MENUS, menu_items},
     },
     keys::{KeySet, Keys, show},
-    overlays::INSET,
     widgets::{Seg, button, choice, field, follows, heading, ms, press, quiet, seg, wash},
     workspace::Workspace,
 };
+
+/// Below this width of the program's window there is room for one column.
+const NARROW: f32 = 860.;
 
 /// New keys on their way in for a command.
 pub(crate) struct ShortcutCapture {
@@ -55,12 +57,14 @@ impl Workspace {
         cx.notify();
     }
 
-    pub(super) fn shortcuts_view(&mut self, window: &mut Window, cx: &mut Context<Self>) -> Div {
+    pub(super) fn shortcuts_page(&mut self, window: &mut Window, cx: &mut Context<Self>) -> Div {
         let theme = self.theme.clone();
         let ask = self.inputs.keys.read(cx).value().trim().to_lowercase();
-        let screen = window.viewport_size();
-        let (w, h) = (f32::from(screen.width).min(892.) - 32., f32::from(screen.height) * 0.86);
-        let columns = (((w - INSET - 20.) + 20.) / 250.).floor().max(1.) as usize;
+        let columns = if f32::from(window.viewport_size().width) < NARROW {
+            1
+        } else {
+            2
+        };
 
         // Room at the left for the key buttons, which start a little before the text.
         let mut body = div().pl(px(7.)).pr(px(4.)).pb(px(24.));
@@ -88,14 +92,13 @@ impl Workspace {
             .min_h_0()
             .flex()
             .flex_col()
-            .pl(px(INSET))
+            .pl(px(20.))
             .pr(px(20.))
             .child(
                 div()
                     .flex()
                     .items_center()
                     .gap(px(12.))
-                    .mt(px(10.))
                     .mb(px(8.))
                     .child(
                         field(&self.inputs.keys, &theme, window, cx)
@@ -121,19 +124,14 @@ impl Workspace {
             ))
             .child(follows(
                 div().id("shortcuts").flex_1().min_h_0().overflow_y_scroll().ml(px(-7.)),
-                &self.scroll("shortcuts"),
+                &self.scroll("settings"),
                 body,
             ));
-        // The list goes on to the edge of the window.
-        let frame = self
-            .window_frame("shortcutsWindow", "Shortcuts", w, cx)
-            .h(px(h))
-            .pb(px(0.));
-        div().child(frame.child(body))
+        div().flex().flex_col().child(body)
     }
 
     /// The commands under each menu that match, then those in none. Each is listed once.
-    fn shortcut_groups(&self, ask: &str) -> Vec<(&'static str, Vec<&'static Command>)> {
+    pub(super) fn shortcut_groups(&self, ask: &str) -> Vec<(&'static str, Vec<&'static Command>)> {
         let mut seen = BTreeSet::new();
         let menus = MENUS.iter().enumerate();
         let menus = menus.map(|(i, m)| {

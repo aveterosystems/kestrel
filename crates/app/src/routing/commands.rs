@@ -174,7 +174,7 @@ impl Workspace {
     }
 
     /// Changes how tracks and vias are laid, from here on.
-    pub(super) fn choose_routing(&mut self, cx: &mut Context<Self>, change: impl FnOnce(&mut RoutingChoices)) {
+    pub(crate) fn choose_routing(&mut self, cx: &mut Context<Self>, change: impl FnOnce(&mut RoutingChoices)) {
         change(&mut self.settings.routing);
         self.save_settings_soon(cx);
         let choices = self.settings.routing;
