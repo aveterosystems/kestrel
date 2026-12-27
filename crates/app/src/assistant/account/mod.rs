@@ -1,0 +1,134 @@
+//! Whether Claude Code is installed, new enough and signed in, and mending it when it isn't. Signing in and updating are
+//! done by Claude Code itself.
+//!
+//! - `view`: how it is shown, with the button for what is missing
+
+mod view;
+
+use std::{
+    path::PathBuf,
+    sync::{
+        Arc,
+        atomic::{AtomicBool, Ordering},
+    },
+    thread,
+};
+
+use ecad_assist::{Standing, look, sign_in, update};
+use gpui::{AppContext, Context, Task};
+
+use crate::workspace::Workspace;
+
+/// How the user's account stands.
+#[derive(Default)]
+pub(super) enum Account {
+    #[default]
+    Unknown,
+    Looking {
+        _task: Task<()>,
+    },
+    Stands(Standing),
+    Updating {
+        _task: Task<()>,
+    },
+    SigningIn {
+        _until: SigningIn,
+    },
+}
+
+/// On its way in the browser. It is given up when this goes.
+pub(super) struct SigningIn {
+    given_up: Arc<AtomicBool>,
+    _task: Task<()>,
+}
+
+impl Drop for SigningIn {
+    fn drop(&mut self) {
+        self.given_up.store(true, Ordering::Relaxed);
+    }
+}
+
+impl Account {
+    /// The program, if it can be asked something. That is worth trying as well when its state couldn't be told.
+    pub(super) fn program(&self) -> Option<&PathBuf> {
+        match self {
+            Self::Stands(Standing::SignedIn(program) | Standing::Unsure(program, _)) => Some(program),
+            _ => None,
+        }
+    }
+
+    /// The program said that nobody is signed in.
+    pub(super) fn sign_out(&mut self) {
+        if let Some(program) = self.program() {
+            *self = Self::Stands(Standing::SignedOut(program.clone()));
+        }
+    }
+}
+
+impl Workspace {
+    /// Finds out how the account stands. If all is well, `asks` has the question asked again that had no answer.
+    pub(super) fn look_for_account(&mut self, asks: bool, cx: &mut Context<Self>) {
+        let found = cx.background_spawn(async { look() });
+        let _task = cx.spawn(async move |this, cx| {
+            let found = found.await;
+            let _ = this.update(cx, |this, cx| this.account_stands(found, asks, cx));
+        });
+        self.assistant.account = Account::Looking { _task };
+        cx.notify();
+    }
+
+    fn account_stands(&mut self, found: Standing, asks: bool, cx: &mut Context<Self>) {
+        self.assistant.account = Account::Stands(found);
+        if asks && self.assistant.account.program().is_some() {
+            self.ask_the_last_again(cx);
+        }
+        cx.notify();
+    }
+
+    /// Has Claude Code sign the user in, and then answers what was asked already.
+    fn sign_in_to_assistant(&mut self, program: PathBuf, cx: &mut Context<Self>) {
+        let given_up = Arc::new(AtomicBool::new(false));
+        let watched = given_up.clone();
+        // On a thread of its own, as it waits for as long as the user takes in the browser.
+        let (tell, done) = async_channel::bounded(1);
+        thread::spawn(move || tell.send_blocking((sign_in(&program, &watched), program)));
+        let _task = cx.spawn(async move |this, cx| {
+            let Ok((done, program)) = done.recv().await else {
+                return;
+            };
+            let _ = this.update(cx, |this, cx| match done {
+                Ok(()) => this.account_stands(Standing::SignedIn(program), true, cx),
+                Err(why) => {
+                    this.account_stands(Standing::SignedOut(program), false, cx);
+                    this.assistant.not_mended = Some(why);
+                }
+            });
+        });
+        self.assistant.account = Account::SigningIn {
+            _until: SigningIn { given_up, _task },
+        };
+        self.assistant.not_mended = None;
+        cx.notify();
+    }
+
+    /// Has Claude Code bring itself up to date, and looks again.
+    fn update_claude(&mut self, program: PathBuf, cx: &mut Context<Self>) {
+        let done = cx.background_spawn(async move { update(&program) });
+        let _task = cx.spawn(async move |this, cx| {
+            let done = done.await;
+            let _ = this.update(cx, |this, cx| {
+                this.look_for_account(true, cx);
+                this.assistant.not_mended = done.err();
+            });
+        });
+        self.assistant.account = Account::Updating { _task };
+        self.assistant.not_mended = None;
+        cx.notify();
+    }
+
+    /// Goes back from waiting for the browser.
+    fn give_up_signing_in(&mut self, cx: &mut Context<Self>) {
+        self.assistant.account = Account::Unknown;
+        cx.notify();
+    }
+}

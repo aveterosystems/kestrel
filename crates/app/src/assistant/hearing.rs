@@ -1,8 +1,11 @@
 //! What comes back from Claude Code and the tools, put into the conversation, and the clock that runs while it works.
 
-use std::{sync::Arc, time::Duration, time::Instant};
+use std::{
+    sync::Arc,
+    time::{Duration, Instant, SystemTime},
+};
 
-use ecad_assist::Event;
+use ecad_assist::{Event, Failure, Standing};
 use gpui::Context;
 
 use super::{
@@ -40,8 +43,13 @@ impl Workspace {
                 beats += 1;
                 let goes_on = this.update(cx, |this, cx| this.beat(beats, cx));
                 if !goes_on.unwrap_or(false) {
-                    return;
+                    break;
                 }
+            }
+            // Asking again is offered from the moment a limit has ended.
+            if let Ok(Some(rest)) = this.update(cx, |this, _| this.assistant.limit_left()) {
+                cx.background_executor().timer(rest).await;
+                let _ = this.update(cx, |_, cx| cx.notify());
             }
         }));
     }
@@ -100,49 +108,56 @@ impl Assistant {
             Event::Words(more) => talk.answer(&more, now),
             Event::Paragraph => talk.paragraph(now),
             Event::Done { is_stopped } => talk.end(if is_stopped { State::Stopped } else { State::Done }, now),
-            Event::SignedOut => {
-                let account = std::mem::take(&mut self.account);
-                self.account = match account {
-                    Account::SignedIn(program) => Account::SignedOut(program),
-                    other => other,
-                };
-                self.agent = None;
-                talk.end(State::Failed, now);
-                talk.abandon();
-            }
             Event::Failed(why) => {
                 talk.end(State::Failed, now);
-                talk.note(What::Failure(why));
+                self.note_failure(why);
             }
-            Event::Ended(why) => self.end_with(why, now),
+            Event::Ended(_) if !talk.is_busy() => self.agent = None,
+            Event::Ended(_) if talk.is_stopping() => {
+                self.agent = None;
+                talk.end(State::Stopped, now);
+                talk.abandon();
+            }
+            Event::Ended(why) => self.lose_agent(why, now),
         }
     }
 
-    /// The program is gone.
-    fn end_with(&mut self, said: String, now: Instant) {
+    /// There is no program any more that could answer.
+    pub(super) fn lose_agent(&mut self, why: Failure, now: Instant) {
         self.agent = None;
-        if !self.talk.is_busy() {
-            return;
-        }
-        let is_stopping = self.talk.is_stopping();
-        self.talk
-            .end(if is_stopping { State::Stopped } else { State::Failed }, now);
+        self.talk.end(State::Failed, now);
         self.talk.abandon();
-        if !is_stopping {
-            let said = if said.is_empty() {
-                said
-            } else {
-                format!(" It said: {said}")
-            };
-            let why = format!("Claude Code stopped before it answered.{said}");
-            self.talk.note(What::Failure(why));
+        self.note_failure(why);
+    }
+
+    fn note_failure(&mut self, why: Failure) {
+        match why {
+            Failure::Missing => self.account = Account::Stands(Standing::Missing),
+            Failure::SignedOut => self.account.sign_out(),
+            // The panel looks how old it is.
+            Failure::TooOld => self.account = Account::Unknown,
+            _ => {}
         }
+        if matches!(why, Failure::Missing | Failure::TooOld | Failure::SignedOut) {
+            // One that is started anew knows that it has been mended.
+            self.agent = None;
+            self.talk.abandon();
+        }
+        self.talk.note(What::Failure(why));
     }
 
     /// Whether it was told to stop and doesn't react.
     fn is_deaf(&self, now: Instant) -> bool {
         let since = self.talk.run.as_ref().and_then(|run| run.stopping);
         since.is_some_and(|since| now.duration_since(since) >= PATIENCE)
+    }
+
+    /// How long a limit still lasts that the last question ran into.
+    fn limit_left(&self) -> Option<Duration> {
+        match self.talk.items.last().map(|item| &item.what) {
+            Some(What::Failure(Failure::Limit { ends })) => (*ends)?.duration_since(SystemTime::now()).ok(),
+            _ => None,
+        }
     }
 
     fn read_names(&mut self) {

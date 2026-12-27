@@ -2,7 +2,7 @@
 
 use serde_json::Value;
 
-use super::{Event, Phase, answers::Asked};
+use super::{Event, Phase, answers::Asked, failure::Trouble};
 
 /// What a line from it comes to.
 pub(super) enum Line {
@@ -12,21 +12,39 @@ pub(super) enum Line {
     Other,
 }
 
-/// Reads a line. What it doesn't know it leaves out, as each version of the program says more.
-pub(super) fn read(line: &str) -> Line {
-    let Ok(line) = serde_json::from_str::<Value>(line) else {
-        return Line::Other;
-    };
-    let heard = match line["type"].as_str() {
-        Some("control_request") => return Asked::read(&line).map_or(Line::Other, Line::Asked),
-        Some("stream_event") => streamed(&line["event"]),
-        Some("command_lifecycle") => message(&line),
-        Some("system") => phase(&line),
-        Some("assistant") if line["error"] == "authentication_failed" => Some(Event::SignedOut),
-        Some("result") => Some(end(&line)),
-        _ => None,
-    };
-    heard.map_or(Line::Other, Line::Heard)
+/// Listens to it, and remembers of an answer what its end depends on.
+#[derive(Default)]
+pub(super) struct Listener(Trouble);
+
+impl Listener {
+    /// Reads a line. What it doesn't know it leaves out, as each version of the program says more.
+    pub fn read(&mut self, line: &str) -> Line {
+        let Ok(line) = serde_json::from_str::<Value>(line) else {
+            return Line::Other;
+        };
+        self.0.read(&line);
+        let heard = match line["type"].as_str() {
+            Some("control_request") => return Asked::read(&line).map_or(Line::Other, Line::Asked),
+            Some("stream_event") => streamed(&line["event"]),
+            Some("command_lifecycle") => message(&line),
+            Some("system") => phase(&line),
+            Some("result") => Some(self.end(&line)),
+            _ => None,
+        };
+        heard.map_or(Line::Other, Line::Heard)
+    }
+
+    /// How an answer ended. One that was stopped counts as an error there, but not here.
+    fn end(&mut self, line: &Value) -> Event {
+        let is_stopped = line["terminal_reason"]
+            .as_str()
+            .is_some_and(|why| why.starts_with("aborted"));
+        let trouble = self.0.end(line);
+        match line["is_error"] == true && !is_stopped {
+            true => Event::Failed(trouble),
+            false => Event::Done { is_stopped },
+        }
+    }
 }
 
 /// A piece of what it writes or thinks.
@@ -65,17 +83,4 @@ fn phase(line: &Value) -> Option<Event> {
         "api_retry" => Some(Event::Phase(Phase::Busy)),
         _ => None,
     }
-}
-
-/// How an answer ended. One that was stopped counts as an error there, but not here.
-fn end(line: &Value) -> Event {
-    let is_stopped = line["terminal_reason"]
-        .as_str()
-        .is_some_and(|why| why.starts_with("aborted"));
-    if line["is_error"] != true || is_stopped {
-        return Event::Done { is_stopped };
-    }
-    let listed = line["errors"].as_array().and_then(|all| all.first());
-    let why = line["result"].as_str().or(listed.and_then(Value::as_str));
-    Event::Failed(why.unwrap_or("Claude Code couldn't answer.").to_owned())
 }

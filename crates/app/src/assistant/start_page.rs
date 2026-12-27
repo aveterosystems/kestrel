@@ -2,16 +2,12 @@
 
 use gpui::{Context, Div, FontWeight, ParentElement, Styled, div, prelude::*, px};
 
-use super::Account;
 use crate::{
     checks::Set,
     theme::Theme,
-    widgets::{button, link, main_button, switch},
+    widgets::{link, switch},
     workspace::Workspace,
 };
-
-/// Where Claude Code is to be had.
-const INSTALL: &str = "https://code.claude.com/docs/en/setup";
 
 impl Workspace {
     pub(super) fn assistant_start(&self, cx: &mut Context<Self>) -> Div {
@@ -27,50 +23,8 @@ impl Workspace {
     }
 
     /// The account the answers come from, and what to do when there is none.
-    pub(super) fn account_part(&self, cx: &mut Context<Self>) -> Div {
-        let theme = &self.theme;
-        let part = div().child(title("Account"));
-        let (state, act, words) = match &self.assistant.account {
-            Account::Unknown | Account::Looking { .. } => ("Looking…", None, None),
-            Account::SignedIn(_) => ("Signed in", None, None),
-            Account::Missing => {
-                let get = button("getclaude", "Get Claude Code", theme)
-                    .on_click(cx.listener(|_, _, _, cx| cx.open_url(INSTALL)));
-                let words = "The assistant runs on Claude Code, with your own Claude account. It isn't installed on this \
-                             computer.";
-                ("", Some(get), Some(words.to_owned()))
-            }
-            Account::SignedOut(program) => {
-                let program = program.clone();
-                let sign_in = main_button("signin", "Sign in", theme)
-                    .on_click(cx.listener(move |this, _, _, cx| this.sign_in_to_assistant(program.clone(), cx)));
-                (
-                    "",
-                    Some(sign_in),
-                    Some("Claude Code opens your browser to sign in.".to_owned()),
-                )
-            }
-            Account::SigningIn { .. } => {
-                let stop = button("stopsignin", "Cancel", theme)
-                    .on_click(cx.listener(|this, _, _, cx| this.give_up_signing_in(cx)));
-                ("", Some(stop), Some("Finish in your browser.".to_owned()))
-            }
-            Account::Failed(why) => ("", None, Some(why.clone())),
-        };
-        let is_ready = matches!(self.assistant.account, Account::SignedIn(_) | Account::Looking { .. });
-        let again = button("lookagain", "Check again", theme).on_click(cx.listener(|this, _, _, cx| {
-            this.look_for_account(cx);
-            cx.notify();
-        }));
-        let can_retry = matches!(self.assistant.account, Account::Missing | Account::Failed(_));
-        let row = line()
-            .child("Claude")
-            .child(div().flex_1())
-            .child(grey(state, theme))
-            .children(act);
-        part.child(row)
-            .children(words.filter(|_| !is_ready).map(|words| grey(words, theme).py(px(4.))))
-            .when(can_retry, |s| s.child(line().child(again)))
+    fn account_part(&self, cx: &mut Context<Self>) -> Div {
+        div().child(title("Account")).child(self.account_line(cx))
     }
 
     fn privacy_part(&self, cx: &mut Context<Self>) -> Div {
@@ -130,6 +84,6 @@ fn title(words: &'static str) -> Div {
     div().h(px(24.)).font_weight(FontWeight::SEMIBOLD).child(words)
 }
 
-fn line() -> Div {
+pub(super) fn line() -> Div {
     div().flex().items_center().gap(px(8.)).min_h(px(30.))
 }

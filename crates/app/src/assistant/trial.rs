@@ -10,7 +10,7 @@ use std::{
     time::Duration,
 };
 
-use ecad_assist::{Agent, Event, Start, Tool, Tools, find, new_id};
+use ecad_assist::{Agent, Event, Standing, Start, Tool, Tools, look, new_id};
 use gpui::TestAppContext;
 use serde_json::Value;
 
@@ -70,8 +70,11 @@ fn real_questions(cx: &mut TestAppContext) {
 
 fn answer(question: &str, tools: Arc<dyn Tools>) -> String {
     let (tell, heard) = mpsc::channel();
+    let Standing::SignedIn(program) = look() else {
+        panic!("needs Claude Code, signed in");
+    };
     let start = Start {
-        program: find().expect("Claude Code is installed"),
+        program,
         instructions: instructions(),
         tools,
     };

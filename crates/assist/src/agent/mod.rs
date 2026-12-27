@@ -1,12 +1,11 @@
 //! A conversation with Claude Code. The program is the user's own, unmodified and signed in by itself: nothing here sees
 //! or keeps a login.
 //!
-//! - `find`: where it is installed, and whether it is signed in
-//! - `lines`: what is written to it; `heard`: what it says
+//! - `lines`: what is written to it; `heard`: what it says; `failure`: why there is no answer
 //! - `answers`: what it asks of our tools, and what it gets back
 
 mod answers;
-mod find;
+mod failure;
 mod heard;
 mod lines;
 #[cfg(test)]
@@ -23,9 +22,9 @@ use std::{
 use serde_json::Value;
 
 use crate::Tools;
-use heard::Line;
+use heard::{Line, Listener};
 
-pub use find::{find, is_signed_in, sign_in};
+pub use failure::Failure;
 
 /// Something that happened in the conversation.
 #[derive(Clone, Debug, PartialEq)]
@@ -44,12 +43,10 @@ pub enum Event {
     Paragraph,
     /// The answer is complete, or was stopped.
     Done { is_stopped: bool },
-    /// Its user has to sign in to it before it can answer.
-    SignedOut,
     /// There is no answer, and why.
-    Failed(String),
-    /// The program has ended, so there is nobody to talk to. With what it said last, if that was a complaint.
-    Ended(String),
+    Failed(Failure),
+    /// The program has ended, so there is nobody to talk to. This is why, if an answer was still to come.
+    Ended(Failure),
 }
 
 /// What it is doing between the pieces of an answer.
@@ -89,7 +86,7 @@ pub struct Agent {
 
 impl Agent {
     /// Starts the program. `hear` is told what happens, from a thread of its own.
-    pub fn start(start: Start, hear: impl Fn(Event) + Send + 'static) -> Result<Self, String> {
+    pub fn start(start: Start, hear: impl Fn(Event) + Send + 'static) -> Result<Self, Failure> {
         let mut command = Command::new(&start.program);
         command.args(lines::arguments(&start.instructions));
         // Away from the project, so that nothing lying there is read as an instruction.
@@ -99,37 +96,38 @@ impl Agent {
             .stdin(Stdio::piped())
             .stdout(Stdio::piped())
             .stderr(Stdio::piped());
-        let mut child = piped.spawn().map_err(|e| format!("Couldn't start Claude Code: {e}"))?;
+        let mut child = piped.spawn().map_err(|e| not_started(&e))?;
         let (Some(input), Some(output), Some(complaints)) =
             (child.stdin.take(), child.stdout.take(), child.stderr.take())
         else {
-            return Err("Couldn't talk to Claude Code.".to_owned());
+            return Err(gone());
         };
         let pipe: Pipe = Arc::new(Mutex::new(Some(input)));
         write(&pipe, &lines::hello())?;
         let said = thread::spawn(move || last_words(complaints));
         let (answering, tools) = (pipe.clone(), start.tools);
         thread::spawn(move || {
+            let mut listener = Listener::default();
             for line in BufReader::new(output).lines().map_while(Result::ok) {
-                match heard::read(&line) {
+                match listener.read(&line) {
                     Line::Heard(event) => hear(event),
                     Line::Asked(asked) => answer(asked, tools.clone(), answering.clone()),
                     Line::Other => {}
                 }
             }
-            hear(Event::Ended(said.join().unwrap_or_default()));
+            hear(Event::Ended(Failure::ended(said.join().unwrap_or_default())));
         });
         Ok(Self { child, pipe })
     }
 
     /// Says something to it under an id of its own, from `new_id`. `Event::Taken` tells when it was read: at once, or
     /// between two steps while it works, or after its answer if no step follows.
-    pub fn say(&self, id: &str, words: &str) -> Result<(), String> {
+    pub fn say(&self, id: &str, words: &str) -> Result<(), Failure> {
         write(&self.pipe, &lines::said(id, words))
     }
 
     /// Stops the answer it is working on, and drops what it hasn't read yet. The conversation can go on.
-    pub fn stop(&self) -> Result<(), String> {
+    pub fn stop(&self) -> Result<(), Failure> {
         write(&self.pipe, &lines::stop())
     }
 }
@@ -150,13 +148,25 @@ fn answer(asked: answers::Asked, tools: Arc<dyn Tools>, pipe: Pipe) {
     });
 }
 
-fn write(pipe: &Pipe, line: &Value) -> Result<(), String> {
-    let gone = |_| "Claude Code has stopped.".to_owned();
-    let mut pipe = pipe.lock().map_err(|_| "Claude Code has stopped.".to_owned())?;
-    let input = pipe.as_mut().ok_or("Claude Code has stopped.")?;
+fn write(pipe: &Pipe, line: &Value) -> Result<(), Failure> {
+    let mut pipe = pipe.lock().map_err(|_| gone())?;
+    let input = pipe.as_mut().ok_or_else(gone)?;
     // In one piece, as a line may not be split by another.
-    input.write_all(format!("{line}\n").as_bytes()).map_err(gone)?;
-    input.flush().map_err(gone)
+    input
+        .write_all(format!("{line}\n").as_bytes())
+        .and_then(|()| input.flush())
+        .map_err(|_| gone())
+}
+
+fn gone() -> Failure {
+    Failure::Ended(String::new())
+}
+
+fn not_started(why: &std::io::Error) -> Failure {
+    match why.kind() {
+        std::io::ErrorKind::NotFound => Failure::Missing,
+        _ => Failure::Other(why.to_string()),
+    }
 }
 
 /// The last line of what it complained of.
@@ -170,7 +180,7 @@ fn last_words(mut complaints: impl Read) -> String {
 }
 
 /// Without a console window on Windows.
-fn quiet(command: &mut Command) {
+pub(crate) fn quiet(command: &mut Command) {
     #[cfg(windows)]
     {
         use std::os::windows::process::CommandExt;

@@ -4,10 +4,11 @@
 //! - `turns`: what happens to the list as questions are asked and the program answers
 //! - `rows`: what is drawn of it, as a function of the list alone
 //! - `paced`: text that is shown a paragraph at a time; `words`: its paragraphs, points and names
-//! - `view`: drawing the rows; `answer`: drawing the text of an answer
+//! - `view`: drawing the rows; `answer`: the text of an answer; `failure`: why there is none, and what helps
 //! - `following`: where the conversation is scrolled to
 
 mod answer;
+mod failure;
 mod following;
 mod paced;
 mod rows;
@@ -19,7 +20,7 @@ mod words;
 
 use std::time::{Duration, Instant};
 
-use ecad_assist::Phase;
+use ecad_assist::{Failure, Phase};
 
 use super::tools::Step;
 pub(super) use following::Following;
@@ -54,7 +55,7 @@ pub(super) enum What {
     /// Something the user should know, in words of ours.
     Notice(String),
     /// Why there is no answer.
-    Failure(String),
+    Failure(Failure),
 }
 
 /// What the user said. Its state is that of the work on it, which are the items after it.

@@ -2,11 +2,11 @@
 
 use std::{fmt::Write, sync::Arc};
 
-use ecad_assist::{Agent, Event, Phase, Start, new_id};
+use ecad_assist::{Agent, Event, Failure, Phase, Start, new_id};
 use gpui::{Context, Task, Window};
 
 use super::{
-    Account, Assistant,
+    Assistant,
     conversation::{Item, State, What},
     instructions::instructions,
     tools::{Reader, Step},
@@ -46,8 +46,7 @@ impl Workspace {
 
     /// Whether a question could be sent now.
     pub(super) fn can_ask(&self) -> bool {
-        let is_in = matches!(self.assistant.account, Account::SignedIn(_));
-        is_in && self.file.is_some() && !self.assistant.is_private
+        self.assistant.account.program().is_some() && self.file.is_some() && !self.assistant.is_private
     }
 
     /// Asks something. While there is work under way it waits until Claude Code reads it.
@@ -63,10 +62,7 @@ impl Workspace {
         self.assistant.asked_about = Some(self.design.clone());
         self.assistant.talk.say(words, about, id.clone(), now);
         if let Err(why) = self.send_to_agent(&id, &sent, cx) {
-            self.assistant.agent = None;
-            self.assistant.talk.end(State::Failed, now);
-            self.assistant.talk.abandon();
-            self.assistant.talk.note(What::Failure(why));
+            self.assistant.lose_agent(why, now);
         }
         let scroll = self.scroll("assistant");
         self.assistant.following.begin(&scroll);
@@ -81,7 +77,7 @@ impl Workspace {
         }
     }
 
-    /// Asks the last question again, which has no answer as nobody was signed in.
+    /// Asks the last question again, which has no answer.
     pub(super) fn ask_the_last_again(&mut self, cx: &mut Context<Self>) {
         let is_message = |item: &&Item| matches!(item.what, What::Message(_));
         let last = self.assistant.talk.items.iter().rev().find(is_message);
@@ -90,7 +86,7 @@ impl Workspace {
         }
     }
 
-    fn send_to_agent(&mut self, id: &str, words: &str, cx: &mut Context<Self>) -> Result<(), String> {
+    fn send_to_agent(&mut self, id: &str, words: &str, cx: &mut Context<Self>) -> Result<(), Failure> {
         if let Some((agent, _)) = &self.assistant.agent {
             return agent.say(id, words);
         }
@@ -115,10 +111,8 @@ impl Workspace {
         }
     }
 
-    fn start_agent(&self, cx: &mut Context<Self>) -> Result<(Agent, Task<()>), String> {
-        let Account::SignedIn(program) = &self.assistant.account else {
-            return Err("Claude Code isn't signed in.".to_owned());
-        };
+    fn start_agent(&self, cx: &mut Context<Self>) -> Result<(Agent, Task<()>), Failure> {
+        let program = self.assistant.account.program().ok_or(Failure::SignedOut)?;
         let (send, heard) = async_channel::unbounded();
         let from_tools = send.clone();
         let reader = Reader {
@@ -152,9 +146,9 @@ impl Workspace {
         run.stopping = Some(now);
         self.assistant.stop_working();
         if let Some((agent, _)) = &self.assistant.agent
-            && agent.stop().is_err()
+            && let Err(why) = agent.stop()
         {
-            self.assistant.hear(Heard::Agent(Event::Ended(String::new())), now);
+            self.assistant.hear(Heard::Agent(Event::Ended(why)), now);
         }
         cx.notify();
     }

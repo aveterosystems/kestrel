@@ -12,7 +12,7 @@ use crate::{
 impl Workspace {
     pub(crate) fn assistant_body(&mut self, window: &mut Window, cx: &mut Context<Self>) -> AnyElement {
         if matches!(self.assistant.account, Account::Unknown) {
-            self.look_for_account(cx);
+            self.look_for_account(false, cx);
         }
         let is_new = self.assistant.talk.items.is_empty();
         let body = match is_new {

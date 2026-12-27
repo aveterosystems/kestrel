@@ -57,7 +57,7 @@ impl Workspace {
                         let scroll = this.scroll("assistant");
                         this.assistant.following.begin(&scroll);
                     }
-                    Err(why) => this.assistant.talk.note(What::Failure(why)),
+                    Err(why) => this.assistant.talk.note(What::Notice(why)),
                 }
                 cx.notify();
             });
