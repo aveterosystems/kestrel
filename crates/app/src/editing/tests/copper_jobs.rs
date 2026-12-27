@@ -94,7 +94,19 @@ fn an_area_on_both_sides_is_stitched_and_a_track_shielded(cx: &mut TestAppContex
     });
     run(&view, cx, "undo");
     assert_eq!(count(&view, cx), before);
-    view.update(cx, |this, cx| this.select(Selection::of([Item::Track(0)]), false, cx));
+    // Its net stands for the area.
+    view.update(cx, |this, cx| {
+        let ground = this.design.board.zones[0].net;
+        this.select(Selection::Net(ground), false, cx);
+    });
+    run(&view, cx, "stitch");
+    press(cx, "placerows");
+    assert_eq!(count(&view, cx).1 - before.1, stitched, "{}", said(&view, cx));
+    run(&view, cx, "undo");
+    view.update(cx, |this, cx| {
+        let net = this.design.board.tracks[0].net;
+        this.select(Selection::Net(net), false, cx);
+    });
     run(&view, cx, "shield");
     // The net is chosen in the palette, which then opens the popover again.
     view.update_in(cx, |this, window, cx| {
@@ -118,7 +130,7 @@ fn stitching_asks_for_an_area_and_places_nothing_that_would_join_one_layer(cx: &
     let before = count(&view, cx);
     run(&view, cx, "stitch");
     press(cx, "placerows");
-    assert_eq!(said(&view, cx), "Select one copper area or closed shape first.");
+    assert_eq!(said(&view, cx), "Select a copper area, closed shape or net first.");
     view.update(cx, |this, cx| this.select(Selection::of([Item::Zone(0)]), false, cx));
     run(&view, cx, "stitch");
     press(cx, "placerows");
