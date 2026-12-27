@@ -9,7 +9,11 @@ use super::{SymbolEntry, each_once};
 
 /// Reads the entries of a library, in the order of the file, and says whether the file is whole.
 pub(super) fn read_symbols(path: &Path) -> Result<(Vec<SymbolEntry>, bool), Error> {
-    let tree = Tree::read(path)?;
+    symbols_in(&Tree::read(path)?, path)
+}
+
+/// The same for the text of such a file, which would be at `path`.
+pub(crate) fn symbols_in(tree: &Tree, path: &Path) -> Result<(Vec<SymbolEntry>, bool), Error> {
     if tree.root().head() != b"kicad_symbol_lib" {
         return Err(Error::WrongKind {
             path: path.to_owned(),

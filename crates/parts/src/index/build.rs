@@ -44,6 +44,7 @@ pub fn read_index(project: &Path, folders: &KicadFolders, own: &[(LibraryKind, L
             name: library.name.clone(),
             path: library.path.clone(),
             symbols: kept.entries.clone(),
+            made: vec![],
         }));
     let listed = libraries(LibraryKind::Footprints, &mut index.notes);
     let (footprints, new_footprints) = read_all(&listed, &old.footprints, footprint_library, &mut index.notes);

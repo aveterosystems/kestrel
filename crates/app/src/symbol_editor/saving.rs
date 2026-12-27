@@ -5,7 +5,7 @@
 
 use std::path::{Path, PathBuf};
 
-use ecad_kicad::{new_symbol_library, write_library_symbol};
+use ecad_kicad::{LibraryKind, new_symbol_library, write_library_symbol};
 use ecad_parts::list_in_project;
 use gpui::{AppContext, Context, Window};
 
@@ -118,7 +118,7 @@ impl Workspace {
             // So the project can place what was saved, wherever the library is.
             let listed = match project.as_os_str().is_empty() {
                 true => Ok(None),
-                false => list_in_project(&project, &at, &folders),
+                false => list_in_project(&project, LibraryKind::Symbols, &at, &folders),
             };
             Ok::<_, String>((written, listed))
         });

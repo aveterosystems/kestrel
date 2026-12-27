@@ -138,6 +138,7 @@ mod tests {
             name: name.into(),
             path: "".into(),
             symbols: Arc::new(symbols.iter().map(entry).collect()),
+            made: vec![],
         };
         let entry_list = [
             library(
