@@ -30,7 +30,7 @@ impl Workspace {
                 count = standard.copper_layers();
                 lines.push(Some(MenuLine::head(format!("{count} copper layers"))));
             }
-            let wish = wish_for(standard, board);
+            let wish = wish_for(standard);
             let line = match restack(board, standard, &wish, &None) {
                 Err(why) => MenuLine::cannot(format!("{}. {why}", standard.name)),
                 Ok(plan) => {
@@ -50,15 +50,11 @@ impl Workspace {
     }
 }
 
-/// The stackup as its maker has it. Two layers are sold at any thickness, so that of the board stays.
-fn wish_for(standard: &Standard, board: &Board) -> StackWish {
-    let copper_layers = standard.copper_layers();
+/// The stackup just as its maker has it.
+fn wish_for(standard: &Standard) -> StackWish {
     StackWish {
-        copper_layers,
-        thickness: match copper_layers == 2 && board.thickness > 0 {
-            true => board.thickness,
-            false => standard.thickness,
-        },
+        copper_layers: standard.copper_layers(),
+        thickness: standard.thickness,
         copper: (None, None),
     }
 }
@@ -74,7 +70,12 @@ fn in_words(standard: &Standard, board: &Board, show: impl Fn(Nm) -> String) -> 
         true => String::new(),
         false => format!(", deletes {}", on.join(" and ")),
     };
-    format!("{name}, {}{deletes}", show(wish_for(standard, board).thickness))
+    // Some have it in their name.
+    let thickness = match name.ends_with(" mm") {
+        true => String::new(),
+        false => format!(", {}", show(standard.thickness)),
+    };
+    format!("{name}{thickness}{deletes}")
 }
 
 #[cfg(test)]
@@ -94,6 +95,6 @@ mod tests {
             line(4)
         );
         assert_eq!(line(8), "Multi-CB 8L-01, 1.7 mm");
-        assert!(line(2).starts_with("OSH Park 2-layer, "), "{}", line(2));
+        assert!(line(2).starts_with("OSH Park 2-layer, 1.6 mm, deletes "), "{}", line(2));
     }
 }

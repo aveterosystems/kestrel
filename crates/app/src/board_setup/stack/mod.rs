@@ -177,10 +177,6 @@ impl Workspace {
                 this.stack_page.keep_symmetric ^= true;
                 cx.notify();
             }));
-        let scale = tick("to scale", "Draw to scale", page.to_scale, theme).on_click(cx.listener(|this, _, _, cx| {
-            this.stack_page.to_scale ^= true;
-            cx.notify();
-        }));
         let on = TABS.iter().position(|tab| tab.0 == page.tab);
         let names = TABS.map(|tab| tab.1);
         let tabs = tabs("stackTabs", "Tables", names, on, theme, cx, |this, i, _, cx| {
@@ -205,7 +201,6 @@ impl Workspace {
             .child(div().flex_1())
             .children(symmetric)
             .children(limit)
-            .when(!page.narrow, |s| s.child(div().flex().child(scale.flex_none())))
     }
 
     /// What is wrong with what was typed, and whether the board is as thick as ordered.

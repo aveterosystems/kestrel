@@ -10,7 +10,11 @@ use gpui::{
 };
 
 use super::{Tab, figures::thin_in_words, name_of, sheets, total};
-use crate::{simulate::planes, widgets::tip, workspace::Workspace};
+use crate::{
+    simulate::planes,
+    widgets::{tick, tip},
+    workspace::Workspace,
+};
 
 const RESIN: u32 = 0xb9a36c;
 const MASK: u32 = 0x2f7d4f;
@@ -31,7 +35,8 @@ const MIXED: [(f32, f32); 2] = [(0., 0.48), (0.56, 0.44)];
 const PLANE: [(f32, f32); 1] = [(0., 1.)];
 
 impl Workspace {
-    /// The drawing, and under it how thick the board is. It starts as high up as the first row of the table.
+    /// The drawing, and under it how thick the board is and whether it is to scale. It starts as high up as the first
+    /// row of the table.
     pub(super) fn cut_through(&self, cx: &mut Context<Self>) -> AnyElement {
         let stack = &self.design.board.stackup;
         let whole = total(stack);
@@ -53,8 +58,14 @@ impl Workspace {
                 .children(self.frames(&heights))
                 .when(self.stack_page.to_scale, |s| s.child(self.leads(&heights)))
         };
+        let scale = tick("to scale", "Draw to scale", self.stack_page.to_scale, &self.theme);
+        let scale = scale.on_click(cx.listener(|this, _, _, cx| {
+            this.stack_page.to_scale ^= true;
+            cx.notify();
+        }));
         drawing
             .child(div().pt(px(10.)).text_color(self.theme.ink3).child(caption))
+            .child(div().pt(px(6.)).flex().child(scale.flex_none()))
             .into_any_element()
     }
 
