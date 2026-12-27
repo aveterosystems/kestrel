@@ -24,6 +24,7 @@ Read [docs/PLAN.md](docs/PLAN.md) first. It holds the architecture, the phases a
 | `crates/compare` | What changed between an earlier version of a board or schematic and the one now, by uuid. Saving versions of a project in git, and bringing one back | model, kicad, nets, check, edit |
 | `crates/route` | Laying tracks and vias, by hand or for many nets at once, with every rule kept | model, rules, connect, edit, fill |
 | `crates/place` | Placing the parts of a board by itself, by its rules and by wishes that say what the circuit needs. Placing their names on the silkscreen | model, text, rules, connect, check, edit |
+| `crates/blocks` | Pieces of circuits with their layouts, saved in KiCad's design block format to use again | model, kicad, nets, edit |
 | `crates/actions` | The one list of what can be done to a design in one go, such as making a part, drawing a circuit, setting its layers, placing parts or routing nets. The window and the assistant both run it from here. Also drafts: a copy of a schematic and its board with steps of its own | model, kicad, nets, text, rules, connect, edit, fill, route, parts, arrange, check, sim, update, needs, place, make |
 | `crates/fab` | Gerber, drill, position and parts list files | model, text |
 | `crates/pdf` | PDF drawings of schematics and boards, for sharing and printing | model, nets, text, render, fab |

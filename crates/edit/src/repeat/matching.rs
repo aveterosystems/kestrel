@@ -3,7 +3,6 @@
 
 use std::cmp::Reverse;
 use std::collections::{BTreeMap, HashMap, HashSet};
-use std::sync::Arc;
 
 use ecad_model::*;
 
@@ -26,7 +25,8 @@ pub(super) fn pins(part: &Footprint) -> BTreeMap<&str, NetId> {
 
 struct Part<'a> {
     pins: BTreeMap<&'a str, NetId>,
-    library: &'a Arc<str>,
+    /// Its name without that of its library, as projects call the same library differently.
+    footprint: &'a str,
     value: &'a str,
     /// Its sheets and its symbol.
     path: Vec<&'a str>,
@@ -36,12 +36,16 @@ struct Part<'a> {
 }
 
 impl<'a> Part<'a> {
+    fn all(board: &'a Board) -> Vec<Self> {
+        board.footprints.iter().map(|part| Self::new(part)).collect()
+    }
+
     fn new(part: &'a Footprint) -> Self {
         let reference = part.reference();
         let letters = reference.trim_end_matches(|c: char| c.is_ascii_digit());
         Self {
             pins: pins(part),
-            library: &part.library,
+            footprint: part.library.rsplit(':').next().unwrap_or_default(),
             value: part.value(),
             path: part.path.as_deref().unwrap_or("").split('/').collect(),
             letters,
@@ -50,14 +54,17 @@ impl<'a> Part<'a> {
     }
 
     fn is_like(&self, other: &Self) -> bool {
-        self.library == other.library && self.pins.keys().eq(other.pins.keys())
+        self.footprint == other.footprint && self.pins.keys().eq(other.pins.keys())
     }
 }
 
 struct Search<'a> {
+    /// The parts of the board that the block is on.
+    own: Vec<Part<'a>>,
+    /// Those of the board that is searched, which can be the same one.
     parts: Vec<Part<'a>>,
     block: &'a [u32],
-    /// The parts on each net.
+    /// The parts on each net of the board that is searched.
     on_net: HashMap<NetId, Vec<u32>>,
     /// The nets that join parts of the block to one another.
     joins: HashSet<NetId>,
@@ -76,8 +83,9 @@ struct Pairs {
     back: HashMap<NetId, NetId>,
 }
 
-pub(super) fn twins(board: &Board, block: &[u32]) -> Result<Vec<Twin>, Option<u32>> {
-    let parts: Vec<Part> = board.footprints.iter().map(|part| Part::new(part)).collect();
+/// `board` is where the block is, and `on` the board that is searched. `None` for that is the same board.
+pub(super) fn twins(board: &Board, block: &[u32], on: Option<&Board>) -> Result<Vec<Twin>, Option<u32>> {
+    let (own, parts) = (Part::all(board), Part::all(on.unwrap_or(board)));
     let mut on_net: HashMap<NetId, Vec<u32>> = HashMap::new();
     for (n, part) in (0..).zip(&parts) {
         for net in part.pins.values().collect::<HashSet<_>>() {
@@ -85,14 +93,15 @@ pub(super) fn twins(board: &Board, block: &[u32]) -> Result<Vec<Twin>, Option<u3
         }
     }
     let mut seen = HashSet::new();
-    let all = block.iter().flat_map(|&n| parts[n as usize].pins.values().copied());
+    let all = block.iter().flat_map(|&n| own[n as usize].pins.values().copied());
     let joins = all.filter(|net| *net != NetId::NONE && !seen.insert(*net)).collect();
     let mut search = Search {
+        own,
         parts,
         block,
         on_net,
         joins,
-        taken: block.iter().copied().collect(),
+        taken: block.iter().copied().filter(|_| on.is_none()).collect(),
         tries: 0,
         stuck: (0, None),
     };
@@ -117,6 +126,10 @@ pub(super) fn twins(board: &Board, block: &[u32]) -> Result<Vec<Twin>, Option<u3
 }
 
 impl Search<'_> {
+    fn own(&self, n: u32) -> &Part<'_> {
+        &self.own[n as usize]
+    }
+
     fn part(&self, n: u32) -> &Part<'_> {
         &self.parts[n as usize]
     }
@@ -148,7 +161,7 @@ impl Search<'_> {
 
     /// The parts that could stand for one of the block, the likeliest first.
     fn choices(&self, part: u32, pairs: &Pairs) -> Vec<u32> {
-        let own = self.part(part);
+        let own = self.own(part);
         let nets = own.pins.values().filter_map(|net| pairs.nets.get(net));
         let nearest = nets.filter_map(|net| self.on_net.get(net)).min_by_key(|on| on.len());
         let fits = |other: &u32| self.joined(part, *other, pairs).is_some();
@@ -160,7 +173,7 @@ impl Search<'_> {
 
     /// All parts of the same kind that are not taken.
     fn like(&self, part: u32, pairs: &Pairs) -> Vec<u32> {
-        let own = self.part(part);
+        let own = self.own(part);
         let all = (0..)
             .zip(&self.parts)
             .filter(|(n, other)| !self.taken.contains(n) && own.is_like(other));
@@ -171,7 +184,7 @@ impl Search<'_> {
     /// and then the one whose number is as far from the block's as those of the parts settled before, as designers
     /// count one circuit after the other.
     fn sorted(&self, part: u32, mut all: Vec<u32>, pairs: &Pairs) -> Vec<u32> {
-        let own = self.part(part);
+        let own = self.own(part);
         let main = self.block[0];
         let expected = pairs.parts.get(&main).map(|&twin| self.moved_path(part, main, twin));
         let number = self.expected_number(part, pairs);
@@ -193,8 +206,8 @@ impl Search<'_> {
 
     /// The number that a counterpart would have if it were counted on from the nearest part with the same letters.
     fn expected_number(&self, part: u32, pairs: &Pairs) -> Option<i64> {
-        let own = self.part(part);
-        let settled = pairs.parts.iter().map(|(&of, &twin)| (self.part(of), self.part(twin)));
+        let own = self.own(part);
+        let settled = pairs.parts.iter().map(|(&of, &twin)| (self.own(of), self.part(twin)));
         let alike = settled.filter(|(of, twin)| of.letters == own.letters && twin.letters == own.letters);
         let (of, twin) = alike.min_by_key(|(of, _)| (of.number.abs_diff(own.number), of.number))?;
         Some(i64::from(own.number) + i64::from(twin.number) - i64::from(of.number))
@@ -202,9 +215,9 @@ impl Search<'_> {
 
     /// The path of a part with the sheets that differ between two others swapped.
     fn moved_path(&self, part: u32, from: u32, to: u32) -> Vec<&str> {
-        let (from, to) = (&self.part(from).path, &self.part(to).path);
+        let (from, to) = (&self.own(from).path, &self.part(to).path);
         let is_swap = from.len() == to.len();
-        let path = self.part(part).path.iter().enumerate();
+        let path = self.own(part).path.iter().enumerate();
         path.map(|(n, step)| match from.get(n) {
             Some(own) if is_swap && own == step => to[n],
             _ => step,
@@ -214,7 +227,7 @@ impl Search<'_> {
 
     /// The nets that would stand for each other if one part stood for another. `None` when they are not joined alike.
     fn joined(&self, part: u32, other: u32, pairs: &Pairs) -> Option<Vec<(NetId, NetId)>> {
-        let (own, twin) = (self.part(part), self.part(other));
+        let (own, twin) = (self.own(part), self.part(other));
         if self.taken.contains(&other) || pairs.taken.contains(&other) || !own.is_like(twin) {
             return None;
         }

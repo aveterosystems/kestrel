@@ -54,11 +54,13 @@ pub fn load_libraries(top: &Path, schematic: &Schematic, folders: &KicadFolders)
     }
 }
 
-/// Which of the two tables of libraries.
+/// Which of the tables of libraries.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub enum LibraryKind {
     Symbols,
     Footprints,
+    /// Pieces of circuits with their layouts, which KiCad calls design blocks.
+    Blocks,
 }
 
 impl LibraryKind {
@@ -67,6 +69,7 @@ impl LibraryKind {
         match self {
             Self::Symbols => "sym-lib-table",
             Self::Footprints => "fp-lib-table",
+            Self::Blocks => "design-block-lib-table",
         }
     }
 }
@@ -170,6 +173,7 @@ impl Places<'_> {
             match what {
                 "_SYMBOL_DIR" => Some(text(&self.folders.shared.join("symbols"))),
                 "_FOOTPRINT_DIR" => Some(text(&self.folders.shared.join("footprints"))),
+                "_DESIGN_BLOCK_DIR" => Some(text(&self.folders.shared.join("blocks"))),
                 _ => None,
             }
         })
@@ -256,6 +260,7 @@ mod tests {
             ("$(KIPRJMOD)/a.pretty", "/project/a.pretty"),
             ("${KICAD8_SYMBOL_DIR}/b", "/shared/symbols/b"),
             ("${KICAD10_FOOTPRINT_DIR}/b", "/shared/footprints/b"),
+            ("${KICAD10_DESIGN_BLOCK_DIR}/b", "/shared/blocks/b"),
             (
                 "a$b/${NOBODY_KNOWS_THIS}/${KIPRJMOD",
                 "a$b/${NOBODY_KNOWS_THIS}/${KIPRJMOD",

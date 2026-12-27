@@ -18,7 +18,7 @@
 //!   `entered`: undo straight after Enter in one; `figure_rows`: the same boxes as rows of the panel;
 //!   `moving_to`: where a place that is being typed leads
 //! - `arrays`: pasting what was copied as a grid or round a circle; `names`: placing the names of parts;
-//!   `repeating`: laying parts out as the selected ones are
+//!   `repeating`: laying parts out as the selected ones are, or as a block is
 
 pub(crate) mod amount;
 mod areas;
@@ -67,6 +67,7 @@ use groups::Grouped;
 pub(crate) use leaving::{Question, Then};
 use recovery::Recovery;
 pub(crate) use recovery::{RecoveryCopy, ago};
+pub(crate) use repeating::in_words;
 
 /// The board of the open design with its way back, and what is being done to it.
 pub(crate) struct Editing {

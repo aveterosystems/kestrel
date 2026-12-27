@@ -86,6 +86,7 @@ impl Workspace {
             export: Export::new(&design),
             title_block: Default::default(),
             sheet_shapes: Default::default(),
+            blocks: Default::default(),
             parts: PartBrowser::new(cx),
             making: Default::default(),
             footprint: Default::default(),
@@ -230,6 +231,25 @@ impl Workspace {
                     this.save_version(window, cx);
                 }
             }),
+            cx.subscribe_in(&inputs.block_name, window, |this, _, e: &InputEvent, window, cx| {
+                if matches!(e, InputEvent::PressEnter { .. }) {
+                    this.save_block(window, cx);
+                }
+            }),
+            cx.subscribe_in(&inputs.block_about, window, |this, _, e: &InputEvent, window, cx| {
+                if matches!(e, InputEvent::PressEnter { .. }) {
+                    this.save_block(window, cx);
+                }
+            }),
+            cx.subscribe_in(
+                &inputs.block_find,
+                window,
+                |this, _, e: &InputEvent, window, cx| match e {
+                    InputEvent::Change => cx.notify(),
+                    InputEvent::PressEnter { .. } => this.take_first_block(window, cx),
+                    _ => {}
+                },
+            ),
             cx.subscribe_in(&inputs.find, window, |this, _, e: &InputEvent, window, cx| match e {
                 InputEvent::Change => this.search_texts(cx),
                 InputEvent::PressEnter { shift, .. } => this.step_to_text(!shift, window, cx),
@@ -332,6 +352,9 @@ impl Inputs {
             preset: input("Name these columns"),
             output_set: input("Name this set"),
             version: input("What changed"),
+            block_name: input("Name"),
+            block_about: input("Description"),
+            block_find: input("Search blocks"),
             find: input("Find"),
             replace: input("Replace with"),
             document: input("Find in the datasheet"),

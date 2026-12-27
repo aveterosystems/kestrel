@@ -10,7 +10,7 @@
 //! `layout_needs`, the one for comparing with an earlier version in `compare`, the one for saving a version in
 //! `versions`, those for
 //! teardrops, stitching, shielding and tidying in `copper_jobs`, the one for fanning out a part in `fanout`,
-//! the one for routing nets in `autorouting`, and the one for the grid in `grids`.
+//! the one for routing nets in `autorouting`, the one for the grid in `grids`, and those for blocks in `blocks`.
 
 mod appearance;
 mod board_view;
@@ -70,6 +70,17 @@ pub(crate) enum Popover {
     Autoroute,
     /// The grid and the origins of the board, which `grids` holds.
     Grid,
+    /// What to call the block that is saved, and which one to place or lay out from. `blocks` holds both.
+    SaveBlock,
+    Blocks,
+}
+
+/// Wide enough for the five pages of Customise as tabs, and for what is written in words.
+fn width(pop: Popover) -> f32 {
+    match pop {
+        Popover::Customise(_) | Popover::Version | Popover::Repeat | Popover::SaveBlock | Popover::Blocks => 368.,
+        _ => 252.,
+    }
 }
 
 impl Workspace {
@@ -106,6 +117,8 @@ impl Workspace {
             Popover::Fanout => self.fanout_popover(window, cx),
             Popover::Autoroute => self.autoroute_popover(cx),
             Popover::Grid => self.grid_popover(window, cx),
+            Popover::SaveBlock => self.save_block_popover(window, cx),
+            Popover::Blocks => self.blocks_popover(window, cx),
         };
         let name = match pop {
             Popover::View => "Board display options",
@@ -128,6 +141,8 @@ impl Workspace {
             Popover::Fanout => "Fan out a part",
             Popover::Autoroute => "Route nets",
             Popover::Grid => "Grid and origins",
+            Popover::SaveBlock => "Save as a block",
+            Popover::Blocks => "Blocks",
         };
         let high = f32::from(window.viewport_size().height) - 60.;
         div().child(follows(
@@ -135,12 +150,7 @@ impl Workspace {
                 .id("pop")
                 .role(Role::Dialog)
                 .aria_label(name)
-                // Wide enough for the five pages of Customise as tabs, and for the words of a version.
-                .w(px(if matches!(pop, Popover::Customise(_) | Popover::Version) {
-                    368.
-                } else {
-                    252.
-                }))
+                .w(px(width(pop)))
                 .max_h(px(high))
                 .overflow_y_scroll()
                 .px(px(14.))

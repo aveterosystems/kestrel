@@ -62,6 +62,7 @@ pub(crate) const MENUS: [(&str, &[&str]); 10] = [
             "paste",
             "pastemany",
             "duplicate",
+            "saveblock",
             "delete",
             "breakwire",
             "",
@@ -75,6 +76,7 @@ pub(crate) const MENUS: [(&str, &[&str]); 10] = [
             "placeparts",
             "gather",
             "replicate",
+            "layoutblock",
             "rotate",
             "mirror",
             "mirrorup",
@@ -264,6 +266,7 @@ const PLACE_BOARD: &[&str] = &[
 
 const PLACE_SCHEMATIC: &[&str] = &[
     "symbol",
+    "placeblock",
     "power",
     "",
     "wire",

@@ -68,6 +68,10 @@ pub(crate) fn tool(id: &str) -> &'static str {
         "entry" => r#"<path d="M3 13.5 12 4.5M2 2.5v11M12 4.5h2.5"/>"#,
         "note" | "text" => r#"<path d="M4 4h8M8 4v8.5M6.5 12.5h3"/>"#,
         "symbol" => r#"<path d="M4.5 3.5h7v9h-7zM2 6h2.5M2 10h2.5M11.5 8H14"/>"#,
+        // Two parts that are joined, in a frame.
+        "placeblock" | "saveblock" | "layoutblock" => {
+            r#"<path d="M2 2h12v12H2zM4.5 4.5h3v3h-3zM8.5 8.5h3v3h-3zM7.5 6H10v2.5"/>"#
+        }
         "power" => r#"<path d="M8 13V5M4.5 6.5 8 3l3.5 3.5"/>"#,
         "nc" => r#"<path d="m4 4 8 8M12 4l-8 8"/>"#,
         "drag" => {

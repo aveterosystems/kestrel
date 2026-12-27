@@ -1,8 +1,12 @@
-//! Parts laid out as the selected ones are, in place and with the pointer.
+//! Parts laid out as the selected ones are, or as a block is, in place and with the pointer.
 
 use std::time::Duration;
 
+use ecad_edit::{Command, History};
+use ecad_parts::OwnLibrary;
+
 use super::*;
+use crate::parts::places::Places;
 
 const AMPLIFIERS: &str = include_str!("../../../../edit/tests/files/amplifiers.kicad_pcb");
 
@@ -71,6 +75,44 @@ fn chosen_parts_are_laid_out_in_place_as_one_step(cx: &mut TestAppContext) {
     cx.run_until_parked();
     assert_eq!(counts(&view, cx), (2, 1, 1));
     view.read_with(cx, |this, _| assert!(!this.has_changes()));
+}
+
+/// The first amplifier alone, as a block of the user.
+fn save_first_as_block(file: &Copy) {
+    let folder = file.0.join("own/blocks/My_blocks.kicad_blocks/Amplifier.kicad_block");
+    fs::create_dir_all(&folder).unwrap();
+    let loaded = ecad_kicad::load_board(&file.path()).unwrap();
+    let mut history = History::new(loaded.board.clone());
+    let keeps = first(history.board());
+    let others = (0..9).map(Item::Footprint).filter(|item| !keeps.contains(item));
+    let items = others.collect();
+    history.apply(&Command::Delete { items }).unwrap();
+    let board = ecad_kicad::write_board(&loaded, history.board()).unwrap();
+    ecad_kicad::save(&board, &folder.join("Amplifier.kicad_pcb")).unwrap();
+}
+
+#[gpui::test]
+fn parts_are_laid_out_as_a_block_is(cx: &mut TestAppContext) {
+    let file = Copy::new();
+    let (view, cx) = amplifiers(&file, |_| vec![], cx);
+    view.update(cx, |this, _| {
+        this.parts.places = Places {
+            own: Some(OwnLibrary::in_folder(&file.0.join("own"))),
+            ..Places::nowhere()
+        };
+    });
+    run(&view, cx, "layoutblock");
+    assert!(said(&view, cx).starts_with("No blocks with a layout yet."));
+    save_first_as_block(&file);
+    run(&view, cx, "layoutblock");
+    press(&view, cx, "block Amplifier");
+    // The first has tracks already, so it comes last and is off.
+    press(&view, cx, "repeathere");
+    assert_eq!(part(&view, cx, "C3"), (70., 55., 0.));
+    assert_eq!(counts(&view, cx), (6, 3, 3));
+    all_has_caught_up(&view, cx);
+    run(&view, cx, "undo");
+    assert_eq!(counts(&view, cx), (2, 1, 1));
 }
 
 #[gpui::test]

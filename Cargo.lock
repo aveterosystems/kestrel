@@ -1469,6 +1469,7 @@ dependencies = [
  "crc32fast",
  "ecad-actions",
  "ecad-assist",
+ "ecad-blocks",
  "ecad-canvas",
  "ecad-check",
  "ecad-compare",
@@ -1532,6 +1533,18 @@ dependencies = [
  "base64 0.22.1",
  "serde_json",
  "uuid",
+]
+
+[[package]]
+name = "ecad-blocks"
+version = "0.1.0-alpha.1"
+dependencies = [
+ "ecad-edit",
+ "ecad-kicad",
+ "ecad-model",
+ "ecad-nets",
+ "serde",
+ "serde_json",
 ]
 
 [[package]]

@@ -1,6 +1,7 @@
 //! Lays parts out as others are: their places, their texts, and copies of the tracks and whatever else goes with them.
 
 use std::collections::BTreeSet;
+use std::sync::Arc;
 
 use ecad_model::*;
 
@@ -48,7 +49,20 @@ fn lay_out(draft: &mut Draft, before: &Board, block: &Block, twin: &Twin) -> Res
         side: main.side,
     };
     send(&mut there, &whole, &to);
-    let there = there.board;
+    let mut there = there.board;
+    let nets = block.nets_of(before, twin);
+    let is_same = block.is_on(before);
+    if !is_same {
+        // Copies for another board find their nets by name.
+        for (n, net) in (0..).zip(Arc::make_mut(&mut there.nets)) {
+            let other = nets.get(&NetId(n)).and_then(|other| before.nets.get(other.0 as usize));
+            net.name = other.map(|other| other.name.clone()).unwrap_or_default();
+        }
+    }
+    let layer = |layer: LayerId| match is_same {
+        true => Some(layer),
+        false => before.layer(&there.layers.get(layer.0 as usize)?.name),
+    };
 
     for (&own, &part) in block.parts.iter().zip(&twin.parts) {
         let as_this = &there.footprints[own as usize];
@@ -58,15 +72,14 @@ fn lay_out(draft: &mut Draft, before: &Board, block: &Block, twin: &Twin) -> Res
             side: as_this.side,
         };
         send(draft, &[Item::Footprint(part)], &to);
-        copy_texts(as_this, draft.part(part));
+        copy_texts(as_this, draft.part(part), layer);
     }
 
     let area = around(whole.iter().map(|&item| body(&there, item)));
     let mut old = block.copper_of(before, twin, area);
     let copies = Clipboard::copy(&there, &block.others)?.paste(draft, Point::ZERO)?;
-    let nets = block.nets_of(before, twin);
     for item in copies {
-        let other = |net: NetId| nets.get(&net).copied().unwrap_or(net);
+        let other = |net: NetId| nets.get(&net).copied().filter(|_| is_same).unwrap_or(net);
         match item {
             Item::Track(n) => draft.track(n).net = other(draft.board.tracks[n as usize].net),
             Item::Via(n) => draft.via(n).net = other(draft.board.vias[n as usize].net),
@@ -86,15 +99,18 @@ fn lay_out(draft: &mut Draft, before: &Board, block: &Block, twin: &Twin) -> Res
 }
 
 /// Its reference, value and other texts go where those of another part are.
-fn copy_texts(from: &Footprint, to: &mut Footprint) {
+fn copy_texts(from: &Footprint, to: &mut Footprint, layer: impl Fn(LayerId) -> Option<LayerId>) {
     for property in &mut to.properties {
         let same = from.properties.iter().find(|other| other.name == property.name);
-        if let (Some(text), Some(other)) = (&mut property.text, same.and_then(|other| other.text.as_ref())) {
+        if let (Some(text), Some(other)) = (&mut property.text, same.and_then(|other| other.text.as_ref()))
+            && let Some(layer) = layer(other.layer)
+        {
             let (words, src) = (text.text.clone(), text.src);
             *text = Text {
                 text: words,
                 src,
                 outlines: None,
+                layer,
                 ..other.clone()
             };
         }

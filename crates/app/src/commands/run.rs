@@ -282,6 +282,8 @@ impl Workspace {
             "ask" => self.open_assistant(window, cx),
             "auto" => self.ask_to_autoroute(window, cx),
             "replicate" => self.ask_to_repeat(window, cx),
+            "layoutblock" | "placeblock" => self.list_the_blocks(id == "layoutblock", window, cx),
+            "saveblock" => self.ask_to_save_block(window, cx),
             "fanout" => self.ask_to_fan_out(window, cx),
             "power" => self.open_power_menu(None, window, cx),
             "dnp" | "nobom" | "nopos" | "noboard" => {

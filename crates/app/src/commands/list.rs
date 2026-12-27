@@ -110,6 +110,9 @@ pub(crate) const COMMANDS: &[Command] = &[
         .also("pack and move footprints arrange"),
     cmd("replicate", "Repeat this layout", "")
         .also("replicate multichannel channel room copy layout pcb layout replication"),
+    cmd("layoutblock", "Lay out from a block", "")
+        .board()
+        .also("reuse block snippet copy layout design block"),
     cmd("rotate", "Rotate the selection", "Space"),
     cmd("rotateback", "Rotate the other way", "Shift+Space"),
     cmd("lock", "Lock or unlock", "").board(),
@@ -161,6 +164,12 @@ pub(crate) const COMMANDS: &[Command] = &[
     cmd("sheetshape", "Line or shape on the sheet", "P D")
         .sch()
         .also("graphics rectangle circle arc polygon box frame"),
+    cmd("placeblock", "Place a block", "")
+        .sch()
+        .also("reuse block snippet circuit design block"),
+    cmd("saveblock", "Save as a block", "")
+        .sch()
+        .also("reuse block snippet circuit design block"),
     cmd("repeat", "Repeat last item", REPEAT).sch(),
     cmd("parts", "Table of parts", ""),
     cmd("tracks", "Table of tracks", ""),
