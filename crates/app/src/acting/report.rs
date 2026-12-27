@@ -23,8 +23,8 @@ pub(crate) struct Report {
     depth: usize,
 }
 
-/// How high the list gets before it scrolls.
-const LIST: f32 = 150.;
+/// How high the list gets before it scrolls. Higher, it would cover the middle of the board, where it goes to a place.
+const LIST: f32 = 96.;
 
 impl Workspace {
     pub(crate) fn report(&mut self, said: String, places: Vec<Place>, cx: &mut Context<Self>) {
