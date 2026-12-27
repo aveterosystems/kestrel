@@ -32,6 +32,7 @@ Read [docs/PLAN.md](docs/PLAN.md) first. It holds the architecture, the phases a
 | `crates/sim` | Power, heat and later signals | model |
 | `crates/needs` | What a circuit needs of its layout, each need with its source, what the user corrects of that, and how well a placed board meets it | model, nets, text, connect, sim |
 | `crates/assist` | Talking to the agent program installed on this computer, and answering what it asks of our tools. Knows nothing about boards. | nothing here |
+| `crates/documents` | Datasheets and application notes: getting them, their text by page, and pictures of pages | nothing here |
 | `crates/canvas` | Showing wgpu pictures inside a GPUI window. Knows nothing about boards. | GPUI |
 | `crates/app` | The window. Only this crate and `canvas` may import GPUI. | all |
 

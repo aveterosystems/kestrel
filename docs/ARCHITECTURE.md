@@ -22,7 +22,8 @@ How the code is laid out, and where to find each part of the app. What is planne
 | `update` | Turns accepted differences between a board and its schematic into one step of `edit`. |
 | `route` | Laying tracks and vias by hand. It gives previews while the pointer moves, and one `edit` command at the end. |
 | `actions` | The one list of what can be done to a board in one go, for the window and the assistant alike. Each entry has a name, its choices, and what it gives back: commands for `edit`, and a sentence about them. |
-| `assist` | Runs the Claude Code installed on this computer for the assistant, and passes on what it asks of our tools. It knows nothing about boards. |
+| `assist` | Runs the Claude Code installed on this computer for the assistant, and passes on what it asks of our tools, which answer in words and pictures. It knows nothing about boards. |
+| `documents` | Gets a datasheet from a file or over https and keeps it. Gives its text by page with the tables kept, finds words in it, and draws pages as pictures. The app doesn't use it yet. |
 | `place` | Places the parts of a board by itself. It gives a few layouts that differ, each with its figures and one `edit` command. |
 
 A design goes through them in one direction:
@@ -45,6 +46,7 @@ KiCad files → kicad → model → nets ─→ render → canvas → app
 - `actions` takes a **world** as well, and gives commands and a sentence. In the window `acting/` runs any of them in the background, shows its progress with Stop, and lands the result as one step to undo. A `Draft` runs them on a copy of the board instead.
 - The parts list is made in one place, `parts/` in `crates/fab/src`. The table on screen and the exported file are both that list, so they cannot disagree.
 - `assist` starts the program without any tool of its own, so all it can do is ask ours. Those are in `assistant/tools/` of the app, read the design as it was at the question, and ask the same engines as the panels do. The actions among them work on a `Draft`, and from then on all tools read that. When the answer ends, `proposals/` puts the draft before the user. **While it's on show it is on the board as a real step**, so that every drawing and table shows it, with the history from before kept beside it to go back to. Everything that edits, saves or exports goes back first or says why it can't.
+- `documents` marks all text of a document as a quotation, so that whoever reads it takes it for data. It asks public addresses only and stops at limits on size and time, as files and servers can be hostile.
 - Engine crates know nothing of the window, so each can be tested without one. Only `app` and `canvas` import GPUI.
 - Long work (opening, building a scene, solving, painting results, sorting long tables, finding what is joined, filling areas, checking, exporting) runs away from the interface thread, and the window takes in the answer when it comes.
 

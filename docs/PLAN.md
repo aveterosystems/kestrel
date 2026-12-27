@@ -122,7 +122,8 @@ These are cheap now and painful to retrofit:
 | GPU canvas | wgpu | Must share textures with GPUI's Metal and D3D11 renderers; see decision 3 |
 | Polygon operations | `i_overlay` or `clipper2-rust`; compare in phase 2 | |
 | Spatial index | `rstar` | |
-| PDF | `krilla` | |
+| Writing PDF | `krilla` | |
+| Reading PDF | `hayro`, for the pictures and the letters. How letters become rows and columns is ours, in `crates/documents` | Doesn't read scanned pages. They're shown as a picture |
 | Sparse maths for the solvers | `faer` | |
 | Plugins | `wasmtime` (sandboxed) | |
 | STEP and solids | OpenCASCADE through `opencascade` | Large C++ build, LGPL. Keep it in an optional crate. |
