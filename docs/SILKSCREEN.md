@@ -10,12 +10,14 @@ What Kestrel writes on a board so that somebody can wire it, use it and service 
 | Volts and amps at a connector | The loads that the user or a document gave. An assumed figure isn't printed, as nobody could tell it from a rating | |
 | What is on each pin | The net, without the word that all of them begin with: COM, NO and NC for `K1_COM`, `K1_NO` and `K1_NC`. Two pins of a supply without a known voltage get + and −. Plugs with a standard of their own, such as USB, get none | [SparkFun](#sources): label pins where applicable |
 | What a button, LED or jumper is for | Its value, else its signal. An LED takes the signal behind its resistor, the relay whose coil it's on, or POWER | [SparkFun](#sources): label any LED with its purpose, and switches with their states |
-| Test points | The net | |
+| Test points, connectors with one pin | The net | |
 | Polarity and pin 1 | K at an LED or diode, + at a polarised capacitor, 1 at a part that fits two ways round. Only where the footprint looks the same upside down | [KLC F5.1](#sources) |
 | DANGER with the voltage | A connector above 60 V DC or 30 V AC, by its loads or the name of its net | ES1 of IEC 62368-1, by [UL](#sources) |
 | Name, revision and date of the board | The title block of the board, else of the first sheet, else the name of the project | |
 
-What nothing in the design explains is named in the answer and has an empty box in the window. It's never guessed.
+What nothing in the design explains is named in the answer and has an empty box in the window. It's never guessed. The same goes for LEDs or buttons that would all get the same words. A text can have up to 80 letters.
+
+What somebody already wrote beside a part isn't written a second time.
 
 A hot part isn't marked by itself, as that needs a simulation. The assistant writes HOT where one gives a surface that people touch more than 60 °C, the limit for metal touched for up to ten seconds (TS1 of IEC 62368-1).
 
@@ -28,7 +30,7 @@ A hot part isn't marked by itself, as that needs a simulation. The assistant wri
 5. **On the side of the part.** For parts whose pins go through the board the other side is used when there is no room, or both sides if asked for.
 6. **Off vias** where there's a choice.
 
-What the text says about use comes before references. When there's no room for both:
+Texts about use come before references. When there's no room for both:
 
 - A reference moves first, then gets smaller, down to the least height in the board's rules or 0.8 mm.
 - Then it's hidden, but only for resistors, capacitors, inductors and ferrite beads on two pads up to 3.6 mm long, an 0805 with pads for soldering by hand. The assembly drawing still has them.

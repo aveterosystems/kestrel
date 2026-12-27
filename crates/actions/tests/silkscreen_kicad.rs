@@ -72,7 +72,7 @@ fn kicad_finds_nothing_new_and_keeps_what_is_ours() {
         let started = std::time::Instant::now();
         let (board, said) = written(&trial, &trial.loaded.board).unwrap();
         println!("{}: {:.1} s\n  {said}", path.display(), started.elapsed().as_secs_f64());
-        for (at, _) in board.markings.iter() {
+        for at in board.markings.keys() {
             let text = board.texts.iter().find(|text| text.src == Some(*at)).unwrap();
             println!(
                 "    {:?} at {:.2} {:.2}",

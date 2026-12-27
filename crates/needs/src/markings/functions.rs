@@ -86,7 +86,7 @@ impl Circuit<'_> {
             let is_it = |net: &String| net.strip_suffix(*end).is_some_and(|before| !ends_in_letter(before));
             nets.iter().any(is_it)
         };
-        let bus = BUSES.iter().find(|(_, ends)| ends.iter().all(|end| is_there(&end)));
+        let bus = BUSES.iter().find(|(_, ends)| ends.iter().all(&is_there));
         bus.map(|(name, _)| (*name).to_owned())
             .or_else(|| self.supply_function(part))
     }
