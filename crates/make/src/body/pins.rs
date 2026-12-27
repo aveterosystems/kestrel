@@ -63,7 +63,7 @@ fn straight(pins: &Pins, foot: &Foot) -> Result<Pin, String> {
         ));
     };
     if pins.below.is <= 0 || pins.up.is < 0 {
-        return Err("a straight pin needs “below”, how far it goes below the top of the board.".into());
+        return Err("a straight pin needs a length below the board.".into());
     }
     if !hole.takes([x.mm(), y.mm()], form == Form::Cylinder) {
         let of = |[a, b]: [f64; 2]| {
@@ -148,14 +148,14 @@ fn bent(pins: &Pins, foot: &Foot, body: Plan) -> Result<Pin, String> {
         return Err("a bent pin has a width and a thickness.".into());
     };
     let (axis, way) = side(foot, body);
-    let span = span(pins, axis).ok_or("a bent pin needs “span”, from the tips on one side to those on the other.")?;
+    let span = span(pins, axis).ok_or("a bent pin needs a span, from tip to tip.")?;
     let (middle, reach) = (
         (body[0][axis] + body[1][axis]) / 2.0,
         (body[1][axis] - body[0][axis]) / 2.0,
     );
     let (tip, length, thick, out) = (span / 2.0, pins.foot.mm(), thick.mm(), pins.out.mm());
     if length <= 0.0 || out <= 0.0 || thick <= 0.0 {
-        return Err("a bent pin needs “foot”, “out” and a thickness above 0.".into());
+        return Err("a bent pin needs a foot, a thickness and a height where it leaves the body, all above 0.".into());
     }
     let heel = tip - length;
     let least = if is_gull { reach } else { reach + thick };

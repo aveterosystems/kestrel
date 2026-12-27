@@ -136,3 +136,17 @@ fn a_solid_is_put_on_the_body_that_the_footprint_draws() {
     body.add_solid(Form::Box, Some(&drawn));
     assert_eq!(body.to_string(), "[1] user\nbox black at 1,5,0 size 4,10,2 [1]\n");
 }
+
+#[test]
+fn sizes_to_begin_with_are_never_said_to_be_from_a_document() {
+    let mut body = Body::read(BODY).unwrap();
+    let pins = Part::Pins(0);
+    body.set_kind(pins, PinKind::Gull);
+    assert!(body.to_string().contains("assumed: a size to begin with"), "{body}");
+    assert!(!body.word(pins, Word::Source).unwrap().contains("datasheet"));
+    body.set_length(pins, Length::Span(0), 6_000_000).unwrap();
+    body.set_length(pins, Length::Foot, 900_000).unwrap();
+    // Both bent kinds have the same sizes, so what was typed stays.
+    body.set_kind(pins, PinKind::J);
+    assert!(body.to_string().contains("foot 0.9 span 6"), "{body}");
+}

@@ -188,16 +188,27 @@ impl Body {
         Some(self.pins.get(n)?.kind)
     }
 
-    /// Goes over to pins of another kind, with sizes to begin with.
+    /// Goes over to pins of another kind, with sizes to begin with. No document gives those, so they are assumed.
     pub fn set_kind(&mut self, part: Part, to: PinKind) {
         let Part::Pins(n) = part else { return };
         let Some(pins) = self.pins.get_mut(n) else { return };
-        let figure = |is: Nm| Figure::new(is, pins.from);
+        let is_bent = |kind| matches!(kind, PinKind::Gull | PinKind::J);
+        if is_bent(pins.kind) && is_bent(to) {
+            pins.kind = to;
+            return;
+        }
+        let is_users = self.sources.get(pins.from) == Some(&Origin::User);
+        let from = match is_users {
+            true => pins.from,
+            false => self.source(Origin::Assumed("a size to begin with".into())),
+        };
+        let pins = &mut self.pins[n];
+        let figure = |is: Nm| Figure::new(is, from);
         let bare = Pins {
             kind: to,
             material: pins.material,
             pads: pins.pads.clone(),
-            from: pins.from,
+            from,
             ..Default::default()
         };
         // shortcut: the same sizes for every footprint, take them from the pads once the checks aren't enough to go by.
