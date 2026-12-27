@@ -98,7 +98,7 @@ fn missing(failed: &[Failed]) -> String {
     let Some(first) = failed.first() else {
         return "Couldn't show the board's 3D model.".into();
     };
-    if first.why.ends_with("was not found.") {
+    if first.why.ends_with("wasn't found.") {
         format!("Missing from the board: {}.", short(&first.path))
     } else {
         format!("Couldn't read {}. {}", short(&first.path), first.why)
@@ -121,5 +121,29 @@ fn short(path: &str) -> String {
     match parts[..] {
         [first, .., last] if parts.len() > 3 => format!("{first}/…/{last}"),
         _ => path.to_owned(),
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_missing_file_is_told_apart_from_a_bad_one() {
+        let library = ecad_render::three::Library::default();
+        let path: std::sync::Arc<str> = "${KIPRJMOD}/none.step".into();
+        let failed = |why| {
+            [Failed {
+                path: path.clone(),
+                why,
+                part: 0,
+            }]
+        };
+        let not_found = library.data(&path).expect_err("there is no such file");
+        assert_eq!(
+            missing(&failed(not_found)),
+            "Missing from the board: ${KIPRJMOD}/none.step."
+        );
+        assert!(missing(&failed("No solids.".into())).starts_with("Couldn't read"));
     }
 }
