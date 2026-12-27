@@ -23,7 +23,8 @@ impl Effort {
         let (beginnings, promising, improved, pair_tries) = match joints {
             0..=60 => (8, 8, 4, 8),
             61..=150 => (8, 3, 2, 3),
-            _ => (4, 3, 2, 3),
+            151..=250 => (4, 3, 2, 3),
+            _ => (4, 2, 1, 2),
         };
         Self {
             beginnings,
