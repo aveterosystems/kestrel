@@ -145,7 +145,7 @@ fn link(area: ecad_model::Rect, page: Option<usize>) -> Option<Annotation> {
 }
 
 /// The uses of sheets by their page numbers, as KiCad prints them. Numbers count as numbers, so 10 comes after 9.
-fn page_order(schematic: &Schematic) -> Vec<usize> {
+pub fn page_order(schematic: &Schematic) -> Vec<usize> {
     let mut order: Vec<usize> = (0..schematic.instances.len()).collect();
     let number = |i: usize| {
         let page = &schematic.instances[i].page;

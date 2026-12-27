@@ -72,6 +72,7 @@ fn boards_have_the_pages_and_sizes_of_kicads() {
             together: false,
             fit: false,
             frame: true,
+            piece: None,
             colours: None,
             options: Options::new(name.clone(), program()),
             file: format!("{name}.kicad_pcb"),
