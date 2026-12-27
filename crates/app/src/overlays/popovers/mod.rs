@@ -123,7 +123,7 @@ impl Workspace {
             Popover::LayoutNeed => self.layout_need_popover(window, cx),
             Popover::Fanout => self.fanout_popover(window, cx),
             Popover::Autoplace => self.autoplace_popover(window, cx),
-            Popover::Autoroute => self.autoroute_popover(cx),
+            Popover::Autoroute => self.autoroute_popover(window, cx),
             Popover::Grid => self.grid_popover(window, cx),
             Popover::SaveBlock => self.save_block_popover(window, cx),
             Popover::Blocks => self.blocks_popover(window, cx),

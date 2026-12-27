@@ -4,19 +4,21 @@
 mod popover;
 mod unrouting;
 
-use ecad_actions::{Action, RouteOptions};
+use std::time::Duration;
+
+use ecad_actions::{Action, ROUTE_MINUTES, RouteOptions, USUAL_ROUTE_MINUTES};
 use ecad_edit::Item;
 use ecad_model::{LayerSet, NetId};
 use ecad_route::ManyOptions;
 use gpui::{Context, Window};
 
 use crate::{
+    editing::amount,
     overlays::Popover,
     workspace::{Workspace, drawn},
 };
 
 /// What is chosen for routing nets, and for unrouting them.
-#[derive(Default)]
 pub(crate) struct Autorouting {
     /// Every net, even though some are selected.
     pub all: bool,
@@ -24,6 +26,19 @@ pub(crate) struct Autorouting {
     pub without: LayerSet,
     /// Differential pairs are laid as single nets.
     pub pairs_apart: bool,
+    /// After so many minutes the best so far counts.
+    pub minutes: f64,
+}
+
+impl Default for Autorouting {
+    fn default() -> Self {
+        Self {
+            all: false,
+            without: LayerSet::default(),
+            pairs_apart: false,
+            minutes: USUAL_ROUTE_MINUTES,
+        }
+    }
 }
 
 impl Workspace {
@@ -76,9 +91,19 @@ impl Workspace {
                 true => Vec::new(),
                 false => self.open_nets_selected(),
             },
+            time: Some(Duration::from_secs_f64(self.autorouting.minutes * 60.)),
             ..ManyOptions::default()
         };
         let pairs = !self.autorouting.pairs_apart;
         self.act(Action::RouteNets(RouteOptions { many, pairs }), cx);
+    }
+
+    /// Takes the minutes that were typed.
+    pub(crate) fn set_route_minutes(&mut self, words: &str) -> Result<(), &'static str> {
+        match amount::plain(words) {
+            Ok(minutes) if ROUTE_MINUTES.contains(&minutes) => self.autorouting.minutes = minutes,
+            _ => return Err("The time limit must be 0.5 to 120 minutes."),
+        }
+        Ok(())
     }
 }

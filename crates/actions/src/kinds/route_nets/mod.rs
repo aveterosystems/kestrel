@@ -6,11 +6,21 @@
 mod pairs;
 mod telling;
 
+use std::{
+    ops::RangeInclusive,
+    time::{Duration, Instant},
+};
+
 use ecad_route::{Many, ManyOptions, Watch, route_nets};
 use serde_json::json;
 
 use self::pairs::LaidPairs;
 use crate::{Action, Done, Kind, Run, given::Given, kinds::spokes, watch::routed_so_far, words::counted};
+
+/// How many minutes routing may take unless something else is asked for. Boards of the usual kinds need less.
+pub const USUAL_ROUTE_MINUTES: f64 = 5.0;
+/// The bounds of that.
+pub const ROUTE_MINUTES: RangeInclusive<f64> = 0.5..=120.0;
 
 pub(crate) const KIND: Kind = Kind {
     name: "route_nets",
@@ -26,6 +36,7 @@ pub(crate) const KIND: Kind = Kind {
             "layers": { "type": "array", "items": { "type": "string" },
                 "description": "Default all." },
             "pairs": { "type": "boolean", "description": "False lays pairs as single nets." },
+            "minutes": { "type": "number", "description": "Then the best so far counts. Default 5." },
         })
     },
     needs: &[],
@@ -47,10 +58,12 @@ pub struct RouteOptions {
 type Length<'a> = &'a dyn Fn(i64) -> String;
 
 fn read(given: &Given) -> Result<Action, String> {
+    let minutes = given.number("minutes", USUAL_ROUTE_MINUTES, ROUTE_MINUTES)?;
     Ok(Action::RouteNets(RouteOptions {
         many: ManyOptions {
             nets: given.nets("nets")?,
             layers: given.layers("layers")?,
+            time: Some(Duration::from_secs_f64(minutes * 60.0)),
             ..ManyOptions::default()
         },
         pairs: given.is_on("pairs", true)?,
@@ -98,11 +111,17 @@ pub(crate) fn run(options: &RouteOptions, run: &Run) -> Result<Done, String> {
 const MOST_PAIRS: usize = 2;
 
 /// The pairs first and then the other nets round them. Where that leaves more open than single nets do, it is those.
+/// All of it shares the one time limit.
 fn route(options: &RouteOptions, run: &Run, watch: Watch) -> Option<(Many, LaidPairs)> {
+    let began = Instant::now();
+    let in_time = || ManyOptions {
+        time: options.many.time.map(|time| time.saturating_sub(began.elapsed())),
+        ..options.many.clone()
+    };
     let mut pairs = pairs::lay(run.world, options, watch);
-    let mut many = route_nets(&pairs.world, &options.many, watch)?;
+    let mut many = route_nets(&pairs.world, &in_time(), watch)?;
     if pairs.connections > 0 && !many.open.is_empty() {
-        let single = route_nets(run.world, &options.many, watch)?;
+        let single = route_nets(run.world, &in_time(), watch)?;
         if single.open.len() < many.open.len() {
             pairs.give_up(many.open.len() - single.open.len());
             return Some((single, pairs));

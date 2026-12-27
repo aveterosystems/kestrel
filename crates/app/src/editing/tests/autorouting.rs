@@ -96,3 +96,16 @@ fn the_selected_nets_are_unrouted_as_one_step_and_locked_tracks_stay(cx: &mut Te
     let left = view.read_with(cx, |this, _| this.design.board.tracks.clone());
     assert!(!left.is_empty() && left.iter().all(|track| track.locked), "{left:?}");
 }
+
+#[gpui::test]
+fn the_time_limit_is_typed_in_the_popover(cx: &mut TestAppContext) {
+    let file = Copy::new();
+    let (view, cx) = window(&file, cx);
+    view.update(cx, |this, _| {
+        assert_eq!(this.autorouting.minutes, 5.);
+        assert!(this.set_route_minutes("0.1").is_err() && this.set_route_minutes("soon").is_err());
+        assert_eq!(this.autorouting.minutes, 5.);
+        this.set_route_minutes("12").unwrap();
+        assert_eq!(this.autorouting.minutes, 12.);
+    });
+}

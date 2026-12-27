@@ -114,10 +114,23 @@ fn said(many: &Many, of: &str, length: Length) -> String {
     // A tenth of a millimetre is as much as anyone reads of a total.
     let long = long / 100_000 * 100_000;
     let laid = format!("{}, {}", length(long), counted(vias, "via"));
+    let late = if many.is_out_of_time {
+        " when the time was up. Allow more, or route again to go on"
+    } else {
+        ""
+    };
     match (many.wanted, many.open.len()) {
         (0, _) => "Nothing to route.".into(),
         (wanted, 0) => format!("Routed {}{of}: {laid}.", counted(wanted, "connection")),
-        (wanted, open) if done > 0 => format!("Routed {done} of {wanted} connections{of}: {laid}. {open} still open."),
+        (wanted, open) if done > 0 => {
+            format!("Routed {done} of {wanted} connections{of}: {laid}. {open} still open{late}.")
+        }
+        (wanted, _) if many.is_out_of_time => {
+            format!(
+                "The time was up before any of {}{of} was routed. Allow more.",
+                counted(wanted, "connection")
+            )
+        }
         (wanted, _) => format!("No room to route {}{of}.", counted(wanted, "connection")),
     }
 }

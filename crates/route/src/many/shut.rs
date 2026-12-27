@@ -13,7 +13,7 @@ use super::grid::{Place, WAYS};
 use super::ground::Ground;
 use super::look::Field;
 use super::prices::Prices;
-use super::rounds::{Net, Try};
+use super::rounds::{Most, Net, Try};
 use super::seek::{Errand, Spots};
 use super::task::{Piece, named};
 use crate::room::Room;
@@ -51,7 +51,7 @@ pub(super) fn leave_out(world: &Arc<World>, ground: &mut Ground, start: &mut [Ne
         layers: vec![1.0; ground.grid.layers.len()],
         ..Prices::default()
     };
-    let mut look = Try::new(ground, prices, u64::MAX);
+    let mut look = Try::new(ground, prices, Most::ANY);
     let mut all = Vec::new();
     let mut gone = Vec::new();
     for &n in &open {

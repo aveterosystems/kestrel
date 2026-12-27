@@ -3,12 +3,13 @@
 use gpui::{AnyElement, Context, IntoElement, ParentElement, Styled, Window, div, prelude::*, px};
 
 use crate::{
+    editing::boxes::Figure,
     widgets::{Seg, choice, heading, main_button, seg, tick, tip},
     workspace::Workspace,
 };
 
 impl Workspace {
-    pub(crate) fn autoroute_popover(&mut self, cx: &mut Context<Self>) -> Vec<AnyElement> {
+    pub(crate) fn autoroute_popover(&mut self, window: &mut Window, cx: &mut Context<Self>) -> Vec<AnyElement> {
         let theme = self.theme.clone();
         let selected = self.open_nets_selected();
         let board = self.editing.history().board().clone();
@@ -47,6 +48,8 @@ impl Workspace {
                 cx.notify();
             }));
         rows.push(div().mt(px(4.)).flex().child(pairs).into_any_element());
+        let limit = self.figure_boxes(&[Figure::RouteMinutes], window, cx);
+        rows.push(div().mt(px(8.)).child(limit).into_any_element());
         let has_layer = layers.iter().any(|&layer| !self.autorouting.without.contains(layer));
         let go = main_button("autoroutenow", "Route", &theme)
             .debug_selector(|| "autoroutenow".into())

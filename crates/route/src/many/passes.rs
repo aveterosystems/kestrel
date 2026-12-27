@@ -6,6 +6,7 @@
 use std::collections::BTreeMap;
 use std::sync::Arc;
 use std::sync::atomic::{AtomicU64, Ordering};
+use std::time::Instant;
 
 use ecad_connect::Connectivity;
 use ecad_model::{LayerId, NetId};
@@ -16,7 +17,7 @@ use super::ground::Ground;
 use super::known::Known;
 use super::necks::necks;
 use super::now::Now;
-use super::rounds::Net;
+use super::rounds::{Net, is_over};
 use super::shut::{self, ShutIn};
 use super::task::named;
 use super::tries::{self, Goes, Outcome};
@@ -46,6 +47,7 @@ pub(super) fn route(world: &World, options: &ManyOptions, watch: &Watch) -> Opti
         layers: board.copper().filter(|layer| options.allows(*layer)).collect(),
         tries: options.tries,
         watch,
+        until: options.time.and_then(|time| Instant::now().checked_add(time)),
         base: now.clone(),
         fixed: Laid::default(),
         known: Known::default(),
@@ -53,8 +55,9 @@ pub(super) fn route(world: &World, options: &ManyOptions, watch: &Watch) -> Opti
         work: AtomicU64::new(0),
     };
     let (mut shut_in, mut in_vain) = (Vec::new(), 0);
-    for _ in 0..PASSES {
-        if left.is_empty() || pass.layers.is_empty() || pass.is_spent() {
+    for n in 0..PASSES {
+        // However little time there is, the first pass gives something.
+        if left.is_empty() || pass.layers.is_empty() || n > 0 && pass.is_spent() {
             break;
         }
         let Some((plan, best)) = pass.best() else { break };
@@ -103,6 +106,7 @@ pub(super) fn route(world: &World, options: &ManyOptions, watch: &Watch) -> Opti
     if watch.is_stopped() && many.laid == Laid::default() {
         return None;
     }
+    many.is_out_of_time = !left.is_empty() && is_over(pass.until);
     many.work = pass.work.into_inner();
     many.few_vias = barrels::add(world, &mut now, &mut many.laid, watch);
     many.necks = necks(&now.world, &now.joined, &many.laid);
@@ -128,6 +132,8 @@ struct Pass<'a> {
     layers: Vec<LayerId>,
     tries: usize,
     watch: &'a Watch<'a>,
+    /// When the time is up.
+    until: Option<Instant>,
     base: Now,
     /// What the passes before have laid and this one leaves where it is.
     fixed: Laid,
@@ -142,7 +148,9 @@ impl Pass<'_> {
     /// The best that can be found, and the plan that it is for.
     fn best(&mut self) -> Option<(Plan, Outcome)> {
         let mut freedom = BTreeMap::new();
-        let mut plan = self.plan(&mut freedom, None)?;
+        // However little time there is, the first plan is made whole, so that something comes of it.
+        let until = self.until.filter(|_| self.work.load(Ordering::Relaxed) > 0);
+        let mut plan = self.plan(&mut freedom, None, until)?;
         let mut done = vec![self.goes(&plan).first()?];
         for _ in 0..AGAIN {
             if done[0].open == 0 || self.is_spent() {
@@ -151,7 +159,9 @@ impl Pass<'_> {
             // Where only a few are open it is quicker to go on from what there is, with more freedom for those.
             let has_more = give_more(&mut freedom, &plan.ground, &done[0].nets);
             let known = Known::new(&plan.ground, &done[0].nets, |_| true);
-            let next = self.plan(&mut freedom, Some(&known))?;
+            let Some(next) = self.plan(&mut freedom, Some(&known), self.until) else {
+                break;
+            };
             let again = self.goes(&next).first()?;
             if again.open < done[0].open {
                 (plan, done) = (next, vec![again]);
@@ -167,7 +177,7 @@ impl Pass<'_> {
     }
 
     fn is_spent(&self) -> bool {
-        tries::work_left(&self.work) == 0
+        tries::work_left(&self.work) == 0 || is_over(self.until)
     }
 
     fn goes<'a>(&'a self, plan: &'a Plan) -> Goes<'a> {
@@ -177,16 +187,23 @@ impl Pass<'_> {
             size: self.size,
             watch: self.watch,
             work: &self.work,
+            until: self.until,
         }
     }
 
     /// The task, from the ways that are known. Nets that have no way at all are looked at again with more freedom.
-    fn plan(&mut self, freedom: &mut BTreeMap<NetId, Freedom>, known: Option<&Known>) -> Option<Plan> {
+    /// `None` when it was stopped or the time was up.
+    fn plan(
+        &mut self,
+        freedom: &mut BTreeMap<NetId, Freedom>,
+        known: Option<&Known>,
+        until: Option<Instant>,
+    ) -> Option<Plan> {
         let world = &self.base.world;
         let open = self.base.open(self.nets);
         loop {
             let mut ground = Ground::new(world, &self.base.joined, &open, self.layers.clone(), freedom);
-            let (mut start, work) = tries::start(world, &ground, known.unwrap_or(&self.known), self.watch)?;
+            let (mut start, work) = tries::start(world, &ground, known.unwrap_or(&self.known), self.watch, until)?;
             self.work.fetch_add(work, Ordering::Relaxed);
             self.size = self.size.max(work);
             if !give_more(freedom, &ground, &start) {

@@ -32,6 +32,15 @@ fn nets_are_routed_and_taken_away_again() {
 }
 
 #[test]
+fn routing_takes_a_time_within_bounds() {
+    let mut draft = draft();
+    let why = take(&mut draft, "route_nets", json!({ "minutes": 0 })).unwrap_err();
+    assert_eq!(why, "minutes has to be a number from 0.5 to 120, and is 0.");
+    take(&mut draft, "route_nets", json!({ "minutes": 0.5 })).unwrap();
+    assert_eq!(Size::of(draft.board()).open, 0);
+}
+
+#[test]
 fn vias_in_pads_are_said_with_what_they_ask_of_the_maker() {
     let said = |cover: Cover, in_pad: bool| {
         let mut board = common::board();

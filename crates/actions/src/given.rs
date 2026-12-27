@@ -75,8 +75,15 @@ impl Given<'_> {
     pub fn length(&self, key: &str, usual: Nm, bounds: RangeInclusive<f64>) -> Result<Nm, String> {
         match &self.given[key] {
             Value::Null => Ok(usual),
+            _ => self.number(key, 0.0, bounds).map(mm),
+        }
+    }
+
+    pub fn number(&self, key: &str, usual: f64, bounds: RangeInclusive<f64>) -> Result<f64, String> {
+        match &self.given[key] {
+            Value::Null => Ok(usual),
             value => match value.as_f64().filter(|figure| bounds.contains(figure)) {
-                Some(figure) => Ok(mm(figure)),
+                Some(figure) => Ok(figure),
                 None => Err(format!(
                     "{key} has to be a number from {} to {}, and is {value}.",
                     bounds.start(),

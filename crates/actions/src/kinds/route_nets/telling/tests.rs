@@ -4,18 +4,21 @@ use ecad_route::OpenConnection;
 use super::*;
 
 fn many(wanted: usize, open: usize, of: &str) -> String {
+    said(&with(wanted, open), of, &crate::words::mm)
+}
+
+fn with(wanted: usize, open: usize) -> Many {
     let one = OpenConnection {
         net: NetId(1),
         from: Vec::new(),
         to: Vec::new(),
         shut_in: None,
     };
-    let many = Many {
+    Many {
         wanted,
         open: vec![one; open],
         ..Many::default()
-    };
-    said(&many, of, &crate::words::mm)
+    }
 }
 
 #[test]
@@ -24,6 +27,22 @@ fn what_came_of_it_is_said_with_what_is_left() {
     assert_eq!(many(1, 0, " of GND"), "Routed 1 connection of GND: 0 mm, 0 vias.");
     assert_eq!(many(5, 2, ""), "Routed 3 of 5 connections: 0 mm, 0 vias. 2 still open.");
     assert_eq!(many(2, 2, ""), "No room to route 2 connections.");
+}
+
+#[test]
+fn what_is_open_when_the_time_is_up_is_said_so() {
+    let mut late = with(5, 2);
+    late.is_out_of_time = true;
+    let said = |many: &Many| said(many, "", &crate::words::mm);
+    assert_eq!(
+        said(&late),
+        "Routed 3 of 5 connections: 0 mm, 0 vias. 2 still open when the time was up. Allow more, or route again to go on."
+    );
+    late.wanted = 2;
+    assert_eq!(
+        said(&late),
+        "The time was up before any of 2 connections was routed. Allow more."
+    );
 }
 
 #[test]

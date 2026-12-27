@@ -45,8 +45,12 @@ pub use ecad_place::Which;
 pub use following::areas_follow;
 pub use ground::{strokes_of, world_of};
 pub use kinds::{
-    arranging::Arranging, layout_needs::Saying, match_lengths::Matching, net_class::ClassChange, placing::Placing,
-    route_nets::RouteOptions,
+    arranging::Arranging,
+    layout_needs::Saying,
+    match_lengths::Matching,
+    net_class::ClassChange,
+    placing::Placing,
+    route_nets::{ROUTE_MINUTES, RouteOptions, USUAL_ROUTE_MINUTES},
 };
 pub use layered::{BoardFile, Layered};
 pub use list::{ALL, Kind, find};

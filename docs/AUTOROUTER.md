@@ -67,7 +67,7 @@ The answer names each place without room for all of them, with how many there ar
 
 ## How much work it may do
 
-Limits count the places looked at, never the time, so the same board gives the same tracks on every computer. The measure is the first round of the board:
+Two things end a run that can't join everything: its work and its time. Work counts the places looked at, so without a time limit the same board gives the same tracks on every computer. The measure is the first round of the board:
 
 | What | At most |
 |---|---|
@@ -78,6 +78,8 @@ Limits count the places looked at, never the time, so the same board gives the s
 | All of them | 1,000 million places, then only shortening is left. A board with hundreds of connections and no way for some can take over ten minutes |
 
 At a limit, the best so far counts. A pad that is shut in costs no more than the first round.
+
+**Time** is 5 minutes unless something else is asked for: under **Time limit** in the popover, or `minutes` for the assistant. The router then finishes the round that it is in, keeps the best so far with every rule kept, and names what is open. Routing again goes on from there.
 
 ## Missing thermal spokes
 

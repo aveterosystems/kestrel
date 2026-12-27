@@ -59,6 +59,7 @@ mod web;
 
 use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, Ordering};
+use std::time::Duration;
 
 use ecad_connect::{Connectivity, ItemId};
 use ecad_edit::{Command, Laying, New};
@@ -80,6 +81,9 @@ pub struct ManyOptions {
     pub layers: Vec<LayerId>,
     /// How many goes with different prices there may be. All but the first are for when that leaves something open.
     pub tries: usize,
+    /// How long it may take, or none for as long as it needs. Then the best so far counts, once the round that it is in
+    /// is done. Without it the same board gives the same tracks on every computer.
+    pub time: Option<Duration>,
 }
 
 impl Default for ManyOptions {
@@ -88,6 +92,7 @@ impl Default for ManyOptions {
             nets: Vec::new(),
             layers: Vec::new(),
             tries: 12,
+            time: None,
         }
     }
 }
@@ -142,6 +147,8 @@ pub struct Many {
     pub necks: Vec<Neck>,
     /// Where there was no room for as many vias as the current of the tracks needs.
     pub few_vias: Vec<FewVias>,
+    /// Whether the time was up before everything was joined.
+    pub is_out_of_time: bool,
     /// How many places were looked at, which says how much work it was whatever the machine.
     pub work: u64,
 }

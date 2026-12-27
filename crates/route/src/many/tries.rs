@@ -4,6 +4,7 @@ use std::collections::BTreeSet;
 use std::ops::Range;
 use std::sync::Mutex;
 use std::sync::atomic::{AtomicU64, AtomicUsize, Ordering};
+use std::time::Instant;
 
 use ecad_model::{CopperUse, LayerKind, Nm};
 
@@ -11,7 +12,7 @@ use super::ground::Ground;
 use super::known::Known;
 use super::passes::Plan;
 use super::prices::Prices;
-use super::rounds::{Net, Try};
+use super::rounds::{Most, Net, Try, is_over};
 use super::{Progress, Watch};
 use crate::world::World;
 
@@ -65,9 +66,15 @@ pub(super) struct Outcome {
 }
 
 /// The nets after the first round of the first go, and how many places were looked at. As nothing but what is on the
-/// board already keeps a net out then, what is open has no way at all. `None` when it was stopped.
-pub(super) fn start(world: &World, ground: &Ground, known: &Known, watch: &Watch) -> Option<(Vec<Net>, u64)> {
-    let mut one = Try::new(ground, prices_of(world, ground, PRICES[0]), u64::MAX);
+/// board already keeps a net out then, what is open has no way at all. `None` when it was stopped or the time was up.
+pub(super) fn start(
+    world: &World,
+    ground: &Ground,
+    known: &Known,
+    watch: &Watch,
+    until: Option<Instant>,
+) -> Option<(Vec<Net>, u64)> {
+    let mut one = Try::new(ground, prices_of(world, ground, PRICES[0]), Most { until, ..Most::ANY });
     one.start(known, watch).then(|| (one.nets.clone(), one.work()))
 }
 
@@ -80,6 +87,8 @@ pub(super) struct Goes<'a> {
     pub watch: &'a Watch<'a>,
     /// How many places all of them looked at.
     pub work: &'a AtomicU64,
+    /// When the time is up.
+    pub until: Option<Instant>,
 }
 
 impl Goes<'_> {
@@ -95,8 +104,9 @@ impl Goes<'_> {
         let count = count.min(PRICES.len());
         let mut done = Vec::new();
         for first in (1..count).step_by(AT_ONCE) {
-            let most = self.at_most(OTHERS).min(work_left(self.work) / AT_ONCE as u64);
-            if most == 0 {
+            let mut most = self.at_most(OTHERS);
+            most.work = most.work.min(work_left(self.work) / AT_ONCE as u64);
+            if most.work == 0 || is_over(self.until) {
                 break;
             }
             done.extend(self.some(first..count.min(first + AT_ONCE), most));
@@ -129,12 +139,15 @@ impl Goes<'_> {
         finals.into_iter().next()
     }
 
-    fn at_most(&self, times: u64) -> u64 {
-        self.size.saturating_mul(times).min(MOST_WORK)
+    fn at_most(&self, times: u64) -> Most {
+        Most {
+            work: self.size.saturating_mul(times).min(MOST_WORK),
+            until: self.until,
+        }
     }
 
-    /// What comes out with some of the prices, when each may look at so many places.
-    fn some(&self, which: Range<usize>, most: u64) -> Vec<Outcome> {
+    /// What comes out with some of the prices, when each may do so much.
+    fn some(&self, which: Range<usize>, most: Most) -> Vec<Outcome> {
         let ground = &self.plan.ground;
         let least_work = AtomicU64::new(u64::MAX);
         let limit = || least_work.load(Ordering::Relaxed).saturating_mul(MORE_WORK);
