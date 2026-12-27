@@ -51,6 +51,7 @@ fn a_program_that_is_not_there_is_an_error() {
         tools: Arc::new(Counter),
         session: None,
         choice: Choice::default(),
+        home: None,
         may_search: false,
     };
     assert_eq!(Agent::start(start, |_| {}).err(), Some(Failure::Missing));
@@ -68,6 +69,7 @@ fn a_program_that_has_ended_still_says_so() {
         tools: Arc::new(Counter),
         session: None,
         choice: Choice::default(),
+        home: None,
         may_search: false,
     };
     let agent = Agent::start(start, move |event| drop(send.send(event))).unwrap();
@@ -89,6 +91,13 @@ fn codex_uses_our_tool_and_nothing_else() {
     uses_our_tool_and_nothing_else(Kind::Codex);
 }
 
+/// `ECAD_ANTIGRAVITY` is a folder that it is signed in to, as the app has one beside its settings.
+#[test]
+#[ignore = "needs Antigravity, signed in"]
+fn antigravity_uses_our_tool_and_nothing_else() {
+    uses_our_tool_and_nothing_else(Kind::Gemini);
+}
+
 fn uses_our_tool_and_nothing_else(kind: Kind) {
     let (send, heard) = mpsc::channel();
     let start = Start {
@@ -98,6 +107,7 @@ fn uses_our_tool_and_nothing_else(kind: Kind) {
         tools: Arc::new(Counter),
         session: None,
         choice: Choice::default(),
+        home: std::env::var_os("ECAD_ANTIGRAVITY").map(PathBuf::from),
         may_search: false,
     };
     let agent = Agent::start(start, move |event| drop(send.send(event))).unwrap();

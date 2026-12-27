@@ -106,7 +106,7 @@ struct Talk {
 impl Talk {
     fn new(tools: Arc<dyn Tools>, documents: Arc<Documents>) -> Self {
         let (tell, heard) = mpsc::channel();
-        let Standing::SignedIn(program) = look(Default::default()) else {
+        let Standing::SignedIn(program) = look(Default::default(), None) else {
             panic!("needs Claude Code, signed in");
         };
         let tools = Arc::new(Counted::new(tools));
@@ -118,6 +118,7 @@ impl Talk {
             session: session(),
             choice: Default::default(),
             may_search: documents.is_web_allowed(),
+            home: None,
         };
         documents.let_search(start.may_search);
         let agent = Agent::start(start, move |event| drop(tell.send(event))).unwrap();

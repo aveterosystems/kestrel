@@ -6,7 +6,7 @@ use gpui::{AppContext, Context, IntoElement, ParentElement, Styled, Window, div,
 use serde::{Deserialize, Serialize};
 
 use super::{
-    account::Account,
+    account::{Account, home},
     conversation::{Answerer, effort_name, logo},
 };
 use crate::{
@@ -25,6 +25,7 @@ pub(crate) struct AssistantChoice {
     #[serde(flatten)]
     claude: ModelChoice,
     codex: ModelChoice,
+    gemini: ModelChoice,
 }
 
 /// What is chosen for one agent. It stays while another is used.
@@ -49,6 +50,7 @@ impl AssistantChoice {
         match self.agent {
             Kind::Claude => &self.claude,
             Kind::Codex => &self.codex,
+            Kind::Gemini => &self.gemini,
         }
     }
 
@@ -56,6 +58,7 @@ impl AssistantChoice {
         match self.agent {
             Kind::Claude => &mut self.claude,
             Kind::Codex => &mut self.codex,
+            Kind::Gemini => &mut self.gemini,
         }
     }
 
@@ -147,7 +150,7 @@ impl Workspace {
             return;
         };
         let kind = self.agent_kind();
-        let found = cx.background_spawn(async move { models(kind, &program) });
+        let found = cx.background_spawn(async move { models(kind, &program, home(kind).as_deref()) });
         self.assistant.finding_models = Some(cx.spawn_in(window, async move |this, cx| {
             let found = found.await;
             let _ = this.update_in(cx, |this, window, cx| {
@@ -256,6 +259,8 @@ mod tests {
         choice.of_agent_mut().effort = Some("high".to_owned());
         let again: AssistantChoice = serde_json::from_str(&serde_json::to_string(&choice).unwrap()).unwrap();
         assert_eq!(again, choice);
+        choice.agent = Kind::Gemini;
+        assert_eq!(choice.in_words(), "Gemini");
         choice.agent = Kind::Claude;
         assert_eq!(choice.in_words(), "Opus 5.5, low effort");
     }

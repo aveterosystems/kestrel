@@ -21,9 +21,15 @@ pub(super) fn ask(
     arguments: &[&str],
     patience: Duration,
 ) -> Result<(bool, String), String> {
-    let until = Instant::now() + patience;
     let mut command = Command::new(program);
-    quiet(command.args(arguments).stdin(Stdio::null()));
+    command.args(arguments);
+    run(kind, command, patience)
+}
+
+/// The same of a command that is ready.
+pub(super) fn run(kind: Kind, mut command: Command, patience: Duration) -> Result<(bool, String), String> {
+    let until = Instant::now() + patience;
+    quiet(command.stdin(Stdio::null()));
     let piped = command.stdout(Stdio::piped()).stderr(Stdio::null());
     let mut child = piped.spawn().map_err(|e| no_start(kind, &e))?;
     let output = child.stdout.take();

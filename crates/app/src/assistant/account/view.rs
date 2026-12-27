@@ -52,6 +52,8 @@ impl Workspace {
                 .children(act);
             rows = rows.child(row);
         }
+        let out = self.sign_out_button(cx).filter(|_| is_on);
+        let rows = rows.children(out.map(|out| line().child(div().flex_1()).child(out)));
         rows.when(is_on, |s| s.children(self.account_words(cx)))
     }
 
@@ -91,6 +93,17 @@ impl Workspace {
                 this.flash("Copied the link.", cx);
             })),
         ]
+    }
+
+    /// Only for a login that the agent has here and nowhere else. Another would be gone from the user's terminal as well.
+    fn sign_out_button(&self, cx: &mut Context<Self>) -> Option<Stateful<Div>> {
+        let Account::Stands(Standing::SignedIn(program)) = &self.assistant.account else {
+            return None;
+        };
+        let program = program.clone();
+        let out = button("signout", "Sign out", &self.theme);
+        let out = out.on_click(cx.listener(move |this, _, _, cx| this.sign_out_of_assistant(program.clone(), cx)));
+        self.agent_kind().has_own_login().then_some(out)
     }
 
     /// The button for what is missing.
@@ -179,13 +192,17 @@ fn in_words(kind: Kind, account: &Account) -> Option<SharedString> {
         Account::SigningIn(SigningIn { link: Some(_), .. }) => {
             "Sign in on the page in your browser. It goes on here by itself.".into()
         }
-        Account::SigningIn(_) => "Your browser is opening.".into(),
+        Account::SigningIn(_) => "Your browser is opening. Sign in there, and it goes on here by itself.".into(),
         Account::Stands(Standing::Missing) => {
             let (name, own) = (kind.name(), kind.account());
             format!("The assistant runs on {name}, with your own {own}. It isn't installed on this computer.").into()
         }
         Account::Stands(Standing::TooOld { has, needs, .. }) => {
             format!("Version {has} is too old. The assistant needs {needs} or newer.").into()
+        }
+        Account::Stands(Standing::SignedOut(_)) if kind.has_own_login() => {
+            let name = kind.name();
+            format!("You aren't signed in. That's done in your browser, apart from your own use of {name}.").into()
         }
         Account::Stands(Standing::SignedOut(_)) => "You aren't signed in. That's done in your browser.".into(),
         Account::Stands(Standing::Unsure(_, why)) => {

@@ -62,6 +62,9 @@ pub(in crate::assistant) fn in_words(kind: Kind, why: &Failure, now: SystemTime)
         }
         Failure::Offline => format!("Couldn't reach {model}. Check your internet connection and try again.").into(),
         Failure::Busy => format!("{model} is busy at the moment. Try again in a few minutes.").into(),
+        Failure::OwnTool(tool) => {
+            format!("{name} was closed, because it began to use a tool of its own ({tool}). Try again.").into()
+        }
         Failure::Ended(words) => said(format!("{name} stopped before it answered"), words, "Try again.").into(),
         Failure::Other(words) => said(format!("{model} couldn't answer"), words, "Try again.").into(),
     }

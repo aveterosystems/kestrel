@@ -16,6 +16,8 @@ mod tests;
 mod trouble;
 mod turns;
 
+use std::process::Command;
+
 use serde_json::Value;
 
 use super::{Event, Failure, Heard, Speaker, Start, models::name_of};
@@ -95,8 +97,8 @@ impl Codex {
 }
 
 impl Speaker for Codex {
-    fn arguments(&self) -> Vec<String> {
-        vec![lines::SERVER.to_owned()]
+    fn prepare(&self, command: &mut Command) {
+        command.arg(lines::SERVER);
     }
 
     fn greet(&mut self) -> Vec<Value> {

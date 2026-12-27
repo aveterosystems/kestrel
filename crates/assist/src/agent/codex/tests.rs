@@ -22,6 +22,7 @@ fn codex() -> Codex {
             effort: Some("low".to_owned()),
         },
         may_search: false,
+        home: None,
     })
 }
 
@@ -32,6 +33,7 @@ fn read(codex: &mut Codex, line: &Value) -> (Vec<Event>, Vec<String>) {
         match heard {
             Heard::Event(event) => events.push(event),
             Heard::Reply(line) => written.extend(in_short(&[line])),
+            Heard::Over(why) => panic!("{why:?}"),
             Heard::Use(answer) => written.push(answer(&Counter).to_string()),
         }
     }

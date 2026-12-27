@@ -158,9 +158,14 @@ impl Workspace {
 
 /// What is sent, and who gets it.
 pub(super) fn sent_to(kind: Kind) -> String {
+    let use_of_it = match kind {
+        // Its terms say so.
+        Kind::Gemini => " Google may use it to improve its products, and its staff may read it.",
+        Kind::Claude | Kind::Codex => "",
+    };
     format!(
-        "What the assistant reads of this design and of datasheets goes to {}, under your own account. Nothing is sent \
-         before your first message. Conversations are kept on this computer, outside the project.",
+        "What the assistant reads of this design and of datasheets goes to {}, under your own account.{use_of_it} \
+         Nothing is sent before your first message. Conversations are kept on this computer, outside the project.",
         kind.company()
     )
 }

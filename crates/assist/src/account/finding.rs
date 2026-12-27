@@ -46,10 +46,12 @@ impl Version {
             Kind::Claude => Self(2, 1, 280),
             // It can have a thread with none of its own tools in it.
             Kind::Codex => Self(0, 179, 0),
+            // It gives an agent the tools of a server at once, without being asked for them.
+            Kind::Gemini => Self(1, 5, 30),
         }
     }
 
-    /// Reads "2.1.353 (Claude Code)" and "codex-cli 0.180.0".
+    /// Reads "2.1.353 (Claude Code)", "codex-cli 0.180.0" and "1.5.30".
     pub fn read(said: &str) -> Option<Self> {
         said.split_whitespace().find_map(Self::read_word)
     }
