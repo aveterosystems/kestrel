@@ -17,7 +17,7 @@ use crate::values::{first_length, point};
 use crate::{Error, Node};
 
 /// How something on the board moved.
-fn motion_of(old: &Thing, new: &Thing) -> Option<Motion> {
+pub(super) fn motion_of(old: &Thing, new: &Thing) -> Option<Motion> {
     if let ([], [old], [new]) = (&*old.shapes, &*old.texts, &*new.texts) {
         return Some(Motion::of_text(old, new));
     }

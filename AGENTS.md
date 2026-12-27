@@ -7,9 +7,10 @@ Read [docs/PLAN.md](docs/PLAN.md) first. It holds the architecture, the phases a
 | Crate | Holds | May depend on |
 |---|---|---|
 | `crates/model` | Board, sheets, geometry. The shape every other crate agrees on. | nothing here |
-| `crates/kicad` | Reading and writing KiCad files without losing anything | model, text |
+| `crates/kicad` | Reading and writing KiCad files without losing anything | model, text, dimension |
 | `crates/nets` | What joins what in a schematic, and what its texts say | model, text |
 | `crates/text` | What the texts of a board say, breaking them into lines, and the strokes and outlines of their letters | model |
+| `crates/dimension` | What the dimensions on a board measure, and the lines and texts they are drawn with | model, text |
 | `crates/dxf` | Reading DXF drawings into shapes on a board layer | model |
 | `crates/step` | Turning the solids in STEP files into coloured triangles, and writing STEP files | nothing here |
 | `crates/render` | Drawing on the GPU with wgpu, 2D and 3D | model, nets, text, step |
@@ -17,7 +18,7 @@ Read [docs/PLAN.md](docs/PLAN.md) first. It holds the architecture, the phases a
 | `crates/rules` | What the design rules ask for between two things, and what single nets ask for themselves. The one place that answers it. | model |
 | `crates/check` | Design rule checks (`drc`) and electrical rule checks (`erc`) | model, nets, connect, rules, sim |
 | `crates/fill` | Filling copper areas | model, rules |
-| `crates/edit` | Every change to a board or a schematic as a command, with undo | model, rules, nets |
+| `crates/edit` | Every change to a board or a schematic as a command, with undo | model, rules, nets, dimension |
 | `crates/update` | Turning accepted differences from the schematic into one step on the board, and from the board into one step on the schematic | model, nets, check, connect, edit |
 | `crates/arrange` | Drawing a readable schematic from parts and what joins them | model, nets, text, edit |
 | `crates/compare` | What changed between an earlier version of a board or schematic and the one now, by uuid. Saving versions of a project in git, and bringing one back | model, kicad, nets, check, edit |

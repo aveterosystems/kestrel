@@ -1,5 +1,5 @@
 //! Drawing on the board by clicks: copper areas, rule areas, keep-outs and the board's outline, lines and shapes on
-//! any layer, texts and mounting holes, and changing the corners of what is there.
+//! any layer, texts, dimensions and mounting holes, and changing the corners of what is there.
 //!
 //! What each becomes is up to `ecad_edit`. This follows the pointer and the keys.
 //!
@@ -27,11 +27,12 @@ use gpui::Context;
 
 pub(crate) use choices::{AREA_CORNERS, AreaCorners, NEXT, OutlineChoices};
 use grips::GripDrag;
+pub(crate) use marks::{gold, pieces};
 
 use crate::{drawings::DrawingId, workspace::Workspace};
 
 /// The tools that draw on the board by clicks.
-const TOOLS: [&str; 7] = ["zone", "rulearea", "keepout", "outline", "shape", "text", "hole"];
+const TOOLS: [&str; 8] = ["zone", "rulearea", "keepout", "outline", "shape", "text", "dim", "hole"];
 
 /// The tools that put copper areas or rule areas on a copper layer.
 const ON_COPPER: [&str; 3] = ["zone", "rulearea", "keepout"];
@@ -46,6 +47,8 @@ pub(crate) struct Outlines {
     net: NetId,
     /// The layer of the next drawing or text. `None` until one is chosen.
     layer: Option<LayerId>,
+    /// The same of the next dimension, as those go on a layer that is not printed.
+    dimension_layer: Option<LayerId>,
     grip: Option<GripDrag>,
     /// The corners of the lasso being drawn.
     lasso: Vec<Point>,
@@ -57,9 +60,19 @@ impl Outlines {
         self.drawing.is_some() || !self.points.is_empty()
     }
 
+    /// The clicks so far of what is made from a fixed number of them.
+    pub(crate) fn points(&self) -> &[Point] {
+        &self.points
+    }
+
     /// Whether a corner is being dragged.
     pub(crate) fn is_dragging(&self) -> bool {
         self.grip.is_some()
+    }
+
+    /// Whether a drag with the left button is about a corner or a lasso, and so draws no box to select with.
+    pub(crate) fn takes_drag(&self) -> bool {
+        self.is_dragging() || self.is_lassoing()
     }
 
     /// Lets go of a corner without moving it.
@@ -132,6 +145,7 @@ impl Workspace {
         use ecad_edit::outline::ShapeTool;
         match (self.tool, self.settings.outlines.shape, clicks) {
             ("text", ..) => "Click to place the text.",
+            ("dim", ..) => self.settings.outlines.dimension.kind.note(clicks),
             ("hole", ..) => "Click where it goes.",
             ("shape", ShapeTool::Circle, 0) => "Click the centre of the circle.",
             ("shape", ShapeTool::Circle, _) => "Click a point on the circle.",
@@ -148,12 +162,17 @@ impl Workspace {
         self.design.facts.copper.get(self.board_shows.layer).copied()
     }
 
-    /// The layer new drawings and texts go on: the one chosen for them, or else the front silkscreen.
+    /// The layer new drawings and texts go on: the one chosen for them, or else the front silkscreen. Dimensions go on
+    /// one that is not printed, as in KiCad.
     pub(crate) fn drawing_layer(&self) -> Option<LayerId> {
         let board = &self.design.board;
-        let chosen = self.outlines.layer.filter(|l| (l.0 as usize) < board.layers.len());
+        let (chosen, usual) = match self.tool {
+            "dim" => (self.outlines.dimension_layer, "Dwgs.User"),
+            _ => (self.outlines.layer, "F.SilkS"),
+        };
         chosen
-            .or_else(|| board.layer("F.SilkS"))
+            .filter(|l| (l.0 as usize) < board.layers.len())
+            .or_else(|| board.layer(usual))
             .or_else(|| self.active_copper())
     }
 }

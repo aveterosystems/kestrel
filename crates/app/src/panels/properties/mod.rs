@@ -72,6 +72,7 @@ impl Workspace {
         let built = self.assembly_properties(window, cx);
         let routing = self.routing_properties(window, cx);
         let drawing = self.outline_properties(window, cx);
+        let dimension = self.dimension_properties(window, cx);
         let list = match (&self.selection, self.view) {
             _ if self.in_footprint() => self.footprint_properties(window, cx),
             _ if self.in_symbol() => self.symbol_properties(window, cx),
@@ -79,6 +80,7 @@ impl Workspace {
             _ if routing.is_some() => routing.unwrap_or_default(),
             _ if drawing.is_some() => drawing.unwrap_or_default(),
             _ if self.is_group() => self.many_properties(window, cx),
+            _ if dimension.is_some() => dimension.unwrap_or_default(),
             (Selection::Nothing, view) => match self.finding_properties(window, cx) {
                 Some(list) => list,
                 None => {

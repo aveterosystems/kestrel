@@ -33,6 +33,9 @@ impl Workspace {
         if let Some(group) = self.group_name() {
             return group;
         }
+        if self.dimension_of(&self.selection.things()).is_some() {
+            return "Dimension".to_owned();
+        }
         let parts = self.selected_parts();
         match (&self.selection, &parts[..], self.selected_net()) {
             (Selection::Nothing, ..) if self.view == View::Schematic => "Sheet".to_owned(),

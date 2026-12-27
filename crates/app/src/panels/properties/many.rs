@@ -1,9 +1,9 @@
 //! Several things together, and one that is neither a part nor on a net of its own.
 
-use std::collections::HashMap;
+use std::collections::{BTreeSet, HashMap};
 
-use ecad_edit::Item;
-use ecad_model::NetId;
+use ecad_edit::{Item, dimension_number};
+use ecad_model::{Board, NetId};
 use gpui::{AnyElement, Context, IntoElement, ParentElement, Styled, Window, div, prelude::*, px};
 
 use crate::{
@@ -25,12 +25,19 @@ struct Kinds {
     areas: usize,
     drawings: usize,
     texts: usize,
+    dimensions: usize,
 }
 
 impl Kinds {
-    fn of(things: &[Item]) -> Self {
+    /// The lines and the text of a dimension count as one thing.
+    fn of(things: &[Item], board: &Board) -> Self {
         let mut kinds = Self::default();
+        let mut dimensions = BTreeSet::new();
         for thing in things {
+            if let Some(number) = dimension_number(board, *thing) {
+                dimensions.insert(number);
+                continue;
+            }
             *match thing {
                 Item::Footprint(_) => &mut kinds.parts,
                 Item::Track(_) => &mut kinds.tracks,
@@ -40,16 +47,22 @@ impl Kinds {
                 Item::Text(_) | Item::Property(..) => &mut kinds.texts,
             } += 1;
         }
+        kinds.dimensions = dimensions.len();
         kinds
+    }
+
+    fn count(&self) -> usize {
+        let copper = self.tracks + self.vias + self.areas;
+        self.parts + copper + self.drawings + self.texts + self.dimensions
     }
 
     /// Whether there is nothing but tracks and vias.
     fn all_copper(&self) -> bool {
-        self.parts + self.areas + self.drawings + self.texts == 0
+        self.count() == self.tracks + self.vias
     }
 
     fn only_parts(&self) -> bool {
-        self.parts > 0 && self.tracks + self.vias + self.areas + self.drawings + self.texts == 0
+        self.parts > 0 && self.count() == self.parts
     }
 
     fn in_words(&self) -> String {
@@ -60,6 +73,7 @@ impl Kinds {
             (self.areas, "copper area"),
             (self.drawings, "drawing"),
             (self.texts, "text"),
+            (self.dimensions, "dimension"),
         ];
         let some = all.iter().filter(|(n, _)| *n > 0);
         let words = some.map(|(n, what)| {
@@ -77,7 +91,7 @@ impl Workspace {
     pub(super) fn many_properties(&mut self, window: &mut Window, cx: &mut Context<Self>) -> Vec<AnyElement> {
         let design = self.design.clone();
         let things = self.selection.things();
-        let kinds = Kinds::of(&things);
+        let kinds = Kinds::of(&things, &design.board);
         let mut out = vec![self.many_heading(&things, &kinds, cx)];
         if things.len() > 1 {
             out.extend(self.arrange_things(cx));
@@ -96,7 +110,7 @@ impl Workspace {
         }
         // The texts of a part stay on their layers, so there is nothing to say or change for them alone.
         let has_layers = things.iter().any(|i| !matches!(i, Item::Property(..)));
-        if has_layers && kinds.tracks + kinds.drawings + kinds.areas + kinds.texts > 0 {
+        if has_layers && kinds.tracks + kinds.drawings + kinds.areas + kinds.texts + kinds.dimensions > 0 {
             out.push(self.lines_together(&things, &kinds, window, cx));
         }
         out.extend(self.lettering_section(window, cx));
@@ -146,7 +160,7 @@ impl Workspace {
                 self.heading("Copper area", self.design.net_name(net), buttons)
             }
             _ if kinds.only_parts() => self.parts_heading(self.called(&footprints_of(things)), buttons),
-            _ => self.heading(format!("{} selected", things.len()), kinds.in_words(), buttons),
+            _ => self.heading(format!("{} selected", kinds.count()), kinds.in_words(), buttons),
         }
     }
 
@@ -221,7 +235,7 @@ impl Workspace {
         });
         let long: f64 = tracks.map(length).sum();
         let mut body = vec![];
-        if kinds.tracks + kinds.drawings > 0 {
+        if kinds.tracks + kinds.drawings + kinds.dimensions > 0 {
             body.push(self.figure_row(Figure::Width, window, cx));
         }
         if self.figure_of_selection(Figure::Radius).is_some() {

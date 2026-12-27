@@ -11,7 +11,7 @@ use crate::{
         DrawingId, Thing,
         board::BoardLook,
         card::{colour, shown},
-        shows::OtherLayers,
+        shows::{OtherLayers, extra_of},
     },
     theme::hex,
     workspace::{Selection, View, Workspace, drawn},
@@ -45,13 +45,12 @@ impl Workspace {
         self.drawing_view(on, list, failed, cx)
     }
 
-    pub(super) fn board_look(&self, cx: &App) -> BoardLook {
-        let shows = &self.board_shows;
-        let design = &self.design;
+    /// The layers of the board that show.
+    pub(crate) fn visible_layers(&self) -> impl Iterator<Item = LayerId> {
+        let (shows, design) = (&self.board_shows, &self.design);
         let near = if shows.flipped { Side::Bottom } else { Side::Top };
-        let on = |id| shows.extras.contains(id);
         let layers = design.board.layers.iter().take(128).enumerate();
-        let visible = layers.filter_map(|(i, l)| {
+        let visible = layers.filter_map(move |(i, l)| {
             let id = LayerId(i as u8);
             let show = match l.kind {
                 LayerKind::Copper(_) => design
@@ -59,18 +58,21 @@ impl Workspace {
                     .and_then(|k| shows.seen.get(k).copied())
                     .unwrap_or(true),
                 LayerKind::Edge => true,
-                LayerKind::Silk => l.side == near && on("silk"),
-                LayerKind::Courtyard => l.side == near && on("courtyard"),
-                LayerKind::Fab => l.side == near && on("fab"),
-                LayerKind::Mask => l.side == near && on("mask"),
-                LayerKind::Paste => l.side == near && on("paste"),
-                LayerKind::User => on("notes"),
-                LayerKind::Adhesive | LayerKind::Margin => false,
+                kind => {
+                    let is_near = l.side == near || kind == LayerKind::User;
+                    is_near && extra_of(kind).is_some_and(|id| shows.extras.contains(id))
+                }
             };
             show.then_some(id)
         });
         // What is looked at has to be seen.
-        let visible = visible.chain(self.chosen_layer());
+        visible.chain(self.chosen_layer())
+    }
+
+    pub(super) fn board_look(&self, cx: &App) -> BoardLook {
+        let shows = &self.board_shows;
+        let design = &self.design;
+        let on = |id| shows.extras.contains(id);
         let [tracks, pads, vias, areas, dim] = shows.strength;
         let usual = Strengths::default();
         let mut marks = self.chosen_marks(DrawingId::Board);
@@ -86,7 +88,7 @@ impl Workspace {
         marks.extend(self.comparison_marks());
         marks.extend(self.proposal_marks());
         BoardLook {
-            visible: visible.collect(),
+            visible: self.visible_layers().collect(),
             active: design.facts.copper.get(shows.layer).copied().unwrap_or(LayerId(0)),
             mode: match shows.others {
                 OtherLayers::Show => LayerMode::All,

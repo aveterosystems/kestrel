@@ -24,6 +24,7 @@ pub fn assert_same(a: &Board, b: &Board) {
     same_list("footprint", &a.footprints, &b.footprints);
     same_list("shape", &a.shapes, &b.shapes);
     same_list("text", &a.texts, &b.texts);
+    assert_eq!(a.dimensions, b.dimensions);
     same_list("net", &a.nets, &b.nets);
     same_list("group", &a.groups, &b.groups);
     same_list("copy", &a.made, &b.made);
@@ -57,6 +58,7 @@ pub fn difference_but_names(read: &Board, made: &Board) -> Option<String> {
     compare!(footprints);
     compare!(shapes);
     compare!(texts);
+    compare!(dimensions);
     compare!(groups);
     None
 }
@@ -128,6 +130,7 @@ struct Plain {
     footprints: Vec<String>,
     shapes: Vec<String>,
     texts: Vec<String>,
+    dimensions: Vec<String>,
     groups: Vec<String>,
 }
 
@@ -164,6 +167,10 @@ fn plain(b: &Board) -> Plain {
         footprints: words(b.footprints.iter().map(|f| part_words(b, f))),
         shapes: words(b.shapes.iter().map(|s| (net(s.net), locked(s.src), settled(s)))),
         texts: words(b.texts.iter().map(|t| (locked(t.src), Text { src: None, ..t.clone() }))),
+        dimensions: words(b.dimensions.values().map(|d| {
+            let text = d.text.clone().map(|text| Text { src: None, ..text });
+            Dimension { text, ..d.clone() }
+        })),
         groups: words(b.groups.iter().map(|g| (&g.name, g.locked, g.has_more, members(b, g)))),
     }
 }

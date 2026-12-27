@@ -37,6 +37,7 @@ pub(crate) struct Step {
     footprints: Held<Arc<Footprint>>,
     shapes: Held<Shape>,
     texts: Held<Text>,
+    dimensions: Arc<BTreeMap<u32, Dimension>>,
     nets: Arc<Vec<Net>>,
     net_settings: Arc<NetSettings>,
     classes: Arc<Vec<NetClass>>,
@@ -113,6 +114,7 @@ impl Step {
             footprints: held!(Footprint, footprints),
             shapes: held!(Shape, shapes),
             texts: held!(Text, texts),
+            dimensions: before.dimensions.clone(),
             nets: before.nets.clone(),
             net_settings: before.net_settings.clone(),
             classes: before.classes.clone(),
@@ -156,6 +158,7 @@ impl Step {
             };
         }
         each_list!(reverse);
+        std::mem::swap(&mut self.dimensions, &mut board.dimensions);
         std::mem::swap(&mut self.nets, &mut board.nets);
         std::mem::swap(&mut self.net_settings, &mut board.net_settings);
         std::mem::swap(&mut self.classes, &mut board.classes);

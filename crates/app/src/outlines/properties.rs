@@ -50,6 +50,7 @@ impl Workspace {
             "keepout" => ("New keep-out", "On every copper layer".into()),
             "shape" => ("New drawing", format!("On {drawn_on}")),
             "text" => ("New text", format!("On {drawn_on}")),
+            "dim" => ("New dimension", format!("On {drawn_on}")),
             "hole" => ("New mounting hole", self.settings.outlines.hole_size()),
             _ => ("Board outline", "On Edge.Cuts".into()),
         };
@@ -57,6 +58,10 @@ impl Workspace {
         match self.tool {
             "zone" => out.push(self.next_area_net(window, cx)),
             "shape" | "text" => out.push(self.next_layer(window, cx)),
+            "dim" => {
+                out.push(self.next_layer(window, cx));
+                out.extend(self.next_dimension_sections(window, cx));
+            }
             "hole" => {
                 let size = self.figure_row(Figure::HoleSize, window, cx);
                 out.push(self.section("Hole", "", vec![size], window, cx));
@@ -90,7 +95,10 @@ impl Workspace {
     /// The layer of the next drawing or text, and whether a drawing is filled.
     fn next_layer(&mut self, window: &mut Window, cx: &mut Context<Self>) -> AnyElement {
         let pick = |this: &mut Workspace, layer: LayerId, cx: &mut Context<Workspace>| {
-            this.outlines.layer = Some(layer);
+            match this.tool {
+                "dim" => this.outlines.dimension_layer = Some(layer),
+                _ => this.outlines.layer = Some(layer),
+            }
             cx.notify();
         };
         let mut body = vec![self.layer_chooser("newlayer", self.drawing_layer(), false, cx, pick)];
@@ -110,6 +118,7 @@ impl Workspace {
         let next = match self.tool {
             "outline" | "shape" => "Next shape",
             "hole" => "Next size",
+            "dim" => "Next type",
             _ => "Next corner style",
         };
         let lines = self.tool == "shape" && self.draws_lines();

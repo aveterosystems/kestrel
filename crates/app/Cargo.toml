@@ -19,6 +19,7 @@ ecad-canvas = { path = "../canvas" }
 ecad-check = { path = "../check" }
 ecad-compare = { path = "../compare" }
 ecad-connect = { path = "../connect" }
+ecad-dimension = { path = "../dimension" }
 ecad-dxf = { path = "../dxf" }
 ecad-edit = { path = "../edit" }
 ecad-fab = { path = "../fab" }

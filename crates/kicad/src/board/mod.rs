@@ -20,11 +20,10 @@
 //! - `teardrops`: what a pad or via asks of its teardrops
 //!
 //! Items that become the lines and texts KiCad draws for them:
-//! - [`text_boxes`], [`tables`], [`dimensions`] with their [`dimension_text`], and [`targets`]
+//! - [`text_boxes`], [`tables`], [`dimensions`] and [`targets`]
 
 mod assembly;
 mod covers;
-mod dimension_text;
 mod dimensions;
 mod footprints;
 mod header;

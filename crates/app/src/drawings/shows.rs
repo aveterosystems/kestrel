@@ -2,7 +2,7 @@
 
 use std::collections::BTreeSet;
 
-use ecad_model::LayerId;
+use ecad_model::{LayerId, LayerKind};
 use gpui::{Context, Window};
 use serde::{Deserialize, Serialize};
 
@@ -59,12 +59,17 @@ pub(crate) struct BoardShows {
 }
 
 impl BoardShows {
+    /// Dimensions show from the start, whatever layer they are on.
     pub(crate) fn new(design: &Design) -> Self {
+        let layers = &design.board.layers;
+        let measured = design.board.dimensions.values().map(|d| d.layer.0 as usize);
+        let measured = measured.filter_map(|layer| extra_of(layers.get(layer)?.kind));
+        let extras = EXTRAS.iter().filter(|s| s.2).map(|s| s.0);
         Self {
             layer: 0,
             seen: vec![true; design.facts.copper.len()],
             others: OtherLayers::Dim,
-            extras: EXTRAS.iter().filter(|s| s.2).map(|s| s.0).collect(),
+            extras: extras.chain(measured).collect(),
             strength: [1., 1., 1., 1., 0.26],
             filter: [true; 5],
             flipped: false,
@@ -107,7 +112,27 @@ impl BoardShows {
     }
 }
 
+/// The one of the extras that a layer belongs to. Copper and the board's edge show by themselves.
+pub(super) fn extra_of(kind: LayerKind) -> Option<&'static str> {
+    Some(match kind {
+        LayerKind::Silk => "silk",
+        LayerKind::Courtyard => "courtyard",
+        LayerKind::Fab => "fab",
+        LayerKind::Mask => "mask",
+        LayerKind::Paste => "paste",
+        LayerKind::User => "notes",
+        LayerKind::Copper(_) | LayerKind::Edge | LayerKind::Adhesive | LayerKind::Margin => return None,
+    })
+}
+
 impl Workspace {
+    /// Has a layer show that something was just drawn on.
+    pub(crate) fn show_drawings_on(&mut self, layer: LayerId, cx: &mut Context<Self>) {
+        let kind = self.design.board.layers.get(layer.0 as usize).map(|l| l.kind);
+        self.board_shows.extras.extend(kind.and_then(extra_of));
+        cx.notify();
+    }
+
     pub(crate) fn step_layer(&mut self, by: isize, cx: &mut Context<Self>) {
         if self.step_routing_layer(by, cx) {
             return;

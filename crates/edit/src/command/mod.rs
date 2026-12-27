@@ -1,7 +1,7 @@
 //! What can be done to a board.
 //!
 //! `mod` holds the commands and carries out the plain ones. `draft` keeps track of what a command touches,
-//! `units` finds what belongs together and what is locked, `group` makes and breaks up groups, `arrange` aligns
+//! `dimension` puts dimensions on the board, `units` finds what belongs together and what is locked, `group` makes and breaks up groups, `arrange` aligns
 //! and spaces, `setting` changes one property, `area` one of a copper area, `cover` how the hole of a via is closed and `lettering` one of a text, `add` checks and adds new items, `drawn` makes drawings and texts as KiCad sizes them, `hole` makes mounting holes,
 //! `places` puts many parts where they were found a place and `names` their names, `update` brings parts and nets up to date, `copy` duplicates and pastes, and `foreign` makes what comes from
 //! another board fit. `reshape` gives areas and drawings other corners, and `stack` changes what the board itself is
@@ -14,6 +14,7 @@ mod area;
 mod arrange;
 mod copy;
 mod cover;
+mod dimension;
 mod draft;
 mod drawn;
 mod drilling;
@@ -51,6 +52,7 @@ pub use add::New;
 pub use area::AreaSetting;
 pub use copy::{Array, Clipboard};
 pub use cover::CoverPart;
+pub use dimension::number as dimension_number;
 pub use drilling::is_plated_hole;
 pub use hole::{HoleKind, MountingHole};
 pub use laying::Laying;
@@ -146,6 +148,11 @@ pub enum Command {
         to: Setting,
     },
     Add(Vec<New>),
+    /// A dimension, in place of the one that `of` is part of or as a new one. Its text says and stands as `to` has it.
+    Dimension {
+        of: Option<Item>,
+        to: Box<Dimension>,
+    },
     /// What a new or dragged track leads to: it comes, and what it replaces goes.
     Route {
         what: Laying,
@@ -326,6 +333,7 @@ impl Command {
             Self::Add(new) => {
                 add::add(&mut draft, new)?;
             }
+            Self::Dimension { of, to } => locked = dimension::put(&mut draft, *of, to)?,
             Self::Route { remove, add, .. } => {
                 let removed = units(remove)?.concat();
                 draft.remove(removed.clone());
@@ -379,6 +387,8 @@ impl Command {
             Self::Space { .. } => "Space evenly",
             Self::Set { .. } => "Change properties",
             Self::Add(_) => "Add",
+            Self::Dimension { of: None, .. } => "Add dimension",
+            Self::Dimension { .. } => "Change dimension",
             Self::Route { what, .. } => what.name(),
             Self::Tune { .. } => "Tune length",
             Self::Update(_) => UPDATE,

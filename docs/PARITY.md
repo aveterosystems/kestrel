@@ -236,7 +236,7 @@ Found missing while checking the list above. The Altium and KiCad columns here a
 | Net class directives on a sheet | Yes | Yes | No | Placing them |
 | Lock and group on a sheet | Yes | Yes | No. On the board only | Both |
 | Drag a track arc, round the corners of tracks | Yes | Yes | Yes. Dragging an arc changes its radius, which can be typed as well; the corners between selected tracks or of a net are rounded at once | – |
-| Dimensions on the board | Yes | Yes | No. Shown, not built | A tool for them |
+| Dimensions on the board | Yes | Yes | Yes. Across or down, straight between two points, radius, leader and centre mark. Text, unit, decimals, arrows and layer can be changed, and the ends and the crossbar dragged. Saved as KiCad's own | Following the objects they were placed on, as Altium's can; the defaults in KiCad's board setup |
 | Swap the places of two parts | Yes | Yes | No | All of it |
 | Set the grid and drill origins | Yes | Yes | No. A drill origin in the file is used for export | Both |
 | Remove unused pads, merge or subtract areas | Yes | Yes | No | Both |

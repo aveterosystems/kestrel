@@ -58,6 +58,7 @@ mod commands;
 mod compare;
 mod copper_jobs;
 mod design;
+mod dimensions;
 mod drafting;
 mod drawings;
 mod dxf_import;
