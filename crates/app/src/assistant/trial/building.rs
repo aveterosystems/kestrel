@@ -20,14 +20,14 @@ use std::{
 
 use ecad_assist::{Answer, Tool, Tools};
 use ecad_documents::Shelf;
-use gpui::{Context, TestAppContext};
+use gpui::TestAppContext;
 use serde_json::Value;
 
 use super::Talk;
 use crate::{
     assistant::{
         consulting::{begun, finished},
-        conversation::{Plan, Questions, Reply, State},
+        conversation::{Plan, Questions, Reply},
         documents::Documents,
         tools::{Known, Reader, Request, Workbench},
     },
@@ -35,7 +35,7 @@ use crate::{
     editing::Then,
     parts::places::Places,
     proposals::Offer,
-    workspace::{Workspace, tests::open},
+    workspace::tests::open,
 };
 
 /// Prints all that the tools are asked and say, with the time.
@@ -162,8 +162,15 @@ fn followed(known: Known, bench: &Arc<Mutex<Workbench>>, answer: Option<String>)
 }
 
 /// Puts before the user what the tools make of the design when they are asked what they were in an earlier run, by what
-/// that printed.
-pub(crate) fn propose_again(workspace: &mut Workspace, earlier: &Path, cx: &mut Context<Workspace>) {
+/// that printed. Only trying by hand uses it, which there is for a Mac only.
+#[cfg(target_os = "macos")]
+pub(crate) fn propose_again(
+    workspace: &mut crate::workspace::Workspace,
+    earlier: &Path,
+    cx: &mut gpui::Context<crate::workspace::Workspace>,
+) {
+    use crate::assistant::conversation::State;
+
     let bench = Arc::default();
     let followed = followed(workspace.known(), &bench, None);
     let offer = replay(&std::fs::read_to_string(earlier).unwrap(), &followed, &bench);
