@@ -37,6 +37,7 @@
 //! - [`tune`]: makes tracks longer with bends, to a length or a delay
 //! - `teardrops`: teardrops where tracks run out of pads and vias
 //! - `stitching`: vias on a grid over an area, or in rows beside tracks
+//! - `spokes`: tracks for the spokes that pads in areas lack
 //! - `cleanup`: tidying tracks: what is spare goes, and what goes on in a line is joined
 //! - `push`: pushes tracks and vias of other nets aside
 //! - `search`: finds a way through what is on the board
@@ -63,6 +64,7 @@ mod rounding;
 pub mod route;
 mod search;
 mod shape;
+mod spokes;
 mod stitching;
 mod teardrops;
 mod test_point;
@@ -84,6 +86,7 @@ pub use route::{
     Fixed, Laid, Mode, Options, Preview, Refusal, Route, Through, USUAL_VIA, USUAL_WIDTH, Unfinished, Widths,
 };
 pub use shape::Corners;
+pub use spokes::{Spokes, Starved, add_spokes};
 pub use stitching::{NoStitch, Stitched, ViaRows, shield_tracks, stitch_vias};
 pub use teardrops::{Teardrops, add_teardrops, remove_teardrops, renew_teardrops};
 pub use test_point::{NoTestPoint, PlacedTestPoint, TestPointOptions, place_test_point};

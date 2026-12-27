@@ -24,10 +24,12 @@ pub enum Laying {
     Break,
     /// Arcs put into corners, or given another radius.
     Round,
+    /// Short tracks from pads into their areas, where spokes were missing.
+    Spokes,
 }
 
 impl Laying {
-    const ALL: [Self; 12] = [
+    const ALL: [Self; 13] = [
         Self::Route,
         Self::Pair,
         Self::Via,
@@ -40,6 +42,7 @@ impl Laying {
         Self::Nets,
         Self::Break,
         Self::Round,
+        Self::Spokes,
     ];
 
     pub(super) const fn name(self) -> &'static str {
@@ -56,6 +59,8 @@ impl Laying {
             Self::Nets => "Route nets",
             Self::Break => "Break track",
             Self::Round => "Round corners",
+            // As the command is called, so that a search for it finds the command before undoing it.
+            Self::Spokes => "Add missing thermal spokes",
         }
     }
 

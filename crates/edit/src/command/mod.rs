@@ -1,6 +1,6 @@
 //! What can be done to a board.
 //!
-//! `mod` holds the commands and carries out the plain ones. `draft` keeps track of what a command touches,
+//! `mod` holds the commands and carries out the plain ones, and `laying` names those that lay tracks. `draft` keeps track of what a command touches,
 //! `dimension` puts dimensions on the board, `units` finds what belongs together and what is locked, `group` makes and breaks up groups, `arrange` aligns
 //! and spaces, `setting` changes one property, `area` one of a copper area, `cover` how the hole of a via is closed and `lettering` one of a text, `add` checks and adds new items, `drawn` makes drawings and texts as KiCad sizes them, `hole` makes mounting holes, `test_point` test points,
 //! `places` puts many parts where they were found a place and `names` their names, `update` brings parts and nets up to date, `copy` duplicates and pastes, and `foreign` makes what comes from
