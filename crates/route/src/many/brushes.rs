@@ -71,6 +71,25 @@ impl Brushes {
         all
     }
 
+    /// How near the middles of two tracks of different nets may come anywhere.
+    pub fn closest(&self, world: &World, layers: &[LayerId]) -> Nm {
+        let pair = |a: &Track, b: &Track| {
+            let nets = a
+                .nets
+                .iter()
+                .find_map(|&one| Some((one, *b.nets.iter().find(|&&other| other != one)?)));
+            let (one, other) = nets?;
+            let on = |(n, &layer): (usize, &LayerId)| {
+                let (a, b) = (Tool::Track(a.pen(n, layers, one)), Tool::Track(b.pen(n, layers, other)));
+                apart(world, &a, &b, layer)
+            };
+            layers.iter().enumerate().map(on).min()
+        };
+        let all = self.tracks.iter().enumerate();
+        let pairs = all.flat_map(|(n, a)| self.tracks[n..].iter().filter_map(move |b| pair(a, b)));
+        pairs.min().unwrap_or(0)
+    }
+
     fn track(&mut self, widths: &[Nm], net: NetId, like: &Likeness, alike: &mut Vec<Likeness>) -> usize {
         let same = |(track, other): (&Track, &Likeness)| track.widths == widths && other == like;
         let known = self.tracks.iter().zip(alike.iter()).position(same);
