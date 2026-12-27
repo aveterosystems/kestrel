@@ -5,6 +5,7 @@ use ecad_step::Colour;
 
 use super::{
     Family::{self, *},
+    power_plugs::YELLOW,
     solid::colour::*,
 };
 
@@ -110,6 +111,17 @@ pub(super) const KINDS: &[(&str, Family, Colour)] = &[
     ("CONNECTOR_COAXIAL:", Coaxial, BODY),
     ("AMPHENOL_M8", Coaxial, BODY),
     ("TE_T4041", Coaxial, BODY),
+    ("DIN41612", DinConnector, WHITE),
+    ("DSUB-", DSub, BODY),
+    ("AMASS_", PowerPlug, YELLOW),
+    ("CONNECTOR:BANANA", BananaSocket, BODY),
+    ("CONNECTOR:CALTEST", BananaSocket, BODY),
+    ("CONNECTOR:IHI", BoltTerminal, BAND),
+    ("CONNECTOR:SPRINGCONTACT", SpringContact, BAND),
+    ("CONNECTOR:BJB", SpringContact, BAND),
+    ("PIN_D", Pin, BAND),
+    ("TESTPOINT_KEYSTONE", TestPoint, BAND),
+    ("SAS-MINI", Cage, BODY),
     // Chips, by their library where the name is their maker's
     ("PACKAGE_BGA:", Bga, BODY),
     ("PACKAGE_CSP:", Bga, BODY),

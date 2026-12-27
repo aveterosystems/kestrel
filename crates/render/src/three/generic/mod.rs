@@ -30,6 +30,8 @@
 //! - `jacks`: jacks with a round opening, for audio, power and optical fibre
 //! - `shells`: modular jacks, USB, cages and card sockets
 //! - `coaxial`: coaxial and other connectors with a barrel
+//! - `power_plugs`: battery connectors and banana sockets
+//! - `posts`: pins, test points, spring contacts and terminals for a bolt
 //! - `tails`: how the contacts of connectors reach the board
 //! - `kinds`: which kinds begin with which maker's or series' name, and their colours
 //! - `fit`: whether the leads land on the pads and the model stays inside the courtyard
@@ -52,6 +54,8 @@ mod lights;
 mod names;
 mod outlined;
 mod pads;
+mod posts;
+mod power_plugs;
 mod series;
 mod series_connectors;
 mod shells;
@@ -242,7 +246,7 @@ impl Generic {
             Family::FuseClips => fuses::clips(self, &mut solid),
             Family::FuseHolder => fuses::holder(self, &mut solid),
             Family::TerminalBlock => terminal_block::terminal_block(self, &mut solid),
-            Family::WireHeader | Family::LockHeader | Family::CellHeader | Family::BoxHeader => {
+            Family::DinConnector | Family::WireHeader | Family::LockHeader | Family::CellHeader | Family::BoxHeader => {
                 shroud::header(self, &mut solid)
             }
             Family::TabPackage => tabbed::tabbed(self, &mut solid),
@@ -268,10 +272,14 @@ impl Generic {
             Family::AudioJack | Family::Xlr | Family::PowerJack | Family::DinSocket | Family::FibreJack => {
                 jacks::jack(self, &mut solid)
             }
-            Family::ModularJack | Family::UsbSocket | Family::Cage | Family::CardSocket => {
+            Family::DSub | Family::ModularJack | Family::UsbSocket | Family::Cage | Family::CardSocket => {
                 shells::shell(self, &mut solid)
             }
             Family::Coaxial => coaxial::coaxial(self, &mut solid),
+            Family::PowerPlug | Family::BananaSocket => power_plugs::poles(self, &mut solid),
+            Family::Pin | Family::TestPoint | Family::SpringContact | Family::BoltTerminal => {
+                posts::post(self, &mut solid)
+            }
             Family::DirectFet => small::metal_lid(self, &mut solid),
         }
         solid

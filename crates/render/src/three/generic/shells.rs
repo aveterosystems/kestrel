@@ -15,14 +15,24 @@ pub(super) fn shell(generic: &Generic, solid: &mut Solid) {
     let mut shell = Solid::default();
     match generic.family {
         Family::ModularJack => modular(generic, &mut shell, [length, thick, deep]),
+        Family::DSub => d_sub(generic, &mut shell, [length, thick, deep]),
         Family::Cage => cage(generic, &mut shell, [length, thick, deep]),
         Family::CardSocket => card(generic, &mut shell, [length, thick, deep]),
         _ => usb(generic, &mut shell, [length, thick, deep]),
     }
     if side {
-        solid.tip(shell, [width / 2.0, thick / 2.0]);
+        // A D-Sub between the pads of both sides of a board has its middle in the middle of that.
+        let middle = if generic.family == Family::DSub {
+            -0.8
+        } else {
+            thick / 2.0
+        };
+        solid.tip(shell, [width / 2.0, middle]);
     } else {
         solid.join(shell);
+    }
+    if generic.family == Family::DSub {
+        return solder_cups(generic, solid);
     }
     tails(generic, solid, [length, width], &[0.3]);
 }
@@ -151,6 +161,69 @@ fn usb(generic: &Generic, solid: &mut Solid, [length, thick, deep]: [f64; 3]) {
 
 /// The tongue of USB 2 is white or black, that of USB 3 blue.
 const WHITE_OR_BLUE: [ecad_step::Colour; 2] = [colour::WHITE, [0.1, 0.3, 0.7, 1.0]];
+
+/// A D-Sub for the edge of a board: a flange with a hole at each end, the shell in front of it, and the insert with two
+/// rows of contacts.
+fn d_sub(generic: &Generic, solid: &mut Solid, [length, thick, deep]: [f64; 3]) {
+    let (x, y) = (length / 2.0, thick / 2.0);
+    let front = deep - 6.0;
+    let mut along: Vec<f64> = signals(generic).map(|t| t.at[0]).collect();
+    along.sort_by(f64::total_cmp);
+    let reach = along.last().unwrap_or(&0.0) - along.first().unwrap_or(&0.0);
+    let inner = [(reach / 2.0 + 2.8).min(x - 5.0), 4.2];
+    solid.cuboid(
+        colour::BODY,
+        [-inner[0] - 1.0, -4.6, 3.5],
+        [inner[0] + 1.0, 4.6, front - 1.0],
+    );
+    solid.cuboid(colour::TIN, [-x, -y, front - 1.0], [x, y, front]);
+    for end in [-1.0, 1.0] {
+        solid.cylinder(colour::HOLE, [end * (x - 3.0), 0.0], [1.6; 2], [front, front + 0.02]);
+    }
+    let shell = inner.map(|v| v * 2.0);
+    solid.pierced(
+        colour::TIN,
+        shell,
+        [&[0.0], &[0.0]],
+        inner.map(|v| v - 0.4),
+        [front, deep],
+    );
+    let female = generic.name.contains("SOCKET");
+    let face = if female { deep - 0.4 } else { front + 0.3 };
+    let hollow = inner.map(|v| v - 0.4);
+    solid.cuboid(
+        colour::BODY,
+        [-hollow[0], -hollow[1], front],
+        [hollow[0], hollow[1], face],
+    );
+    for (i, at) in along.iter().enumerate() {
+        let y = if i % 2 == 0 { 1.42 } else { -1.42 };
+        let top = if female { face + 0.02 } else { deep - 0.8 };
+        let colour = if female { colour::HOLE } else { colour::GOLD };
+        solid.cylinder(colour, [*at, y], [0.5; 2], [face, top]);
+    }
+}
+
+/// The cups of a D-Sub on the edge of a board: its first row lies on the front, the second on the back.
+fn solder_cups(generic: &Generic, solid: &mut Solid) {
+    let all = signals(generic).count();
+    for t in signals(generic) {
+        let front = t.number.parse::<usize>().is_ok_and(|n| n <= all.div_ceil(2));
+        let z = if front { [0.0, 1.2] } else { [-2.8, -1.6] };
+        let [x, y] = t.at;
+        solid.cuboid(
+            colour::GOLD,
+            [x - 0.6, y - t.half[1] * 0.8, z[0]],
+            [x + 0.6, y + t.half[1] * 0.8, z[1]],
+        );
+        // The pin of the cup goes into the insert, 3.5 mm from the back of the part.
+        solid.cuboid(
+            colour::GOLD,
+            [x - 0.5, generic.mm()[1] / 2.0 - 3.6, z[0] + 0.1],
+            [x + 0.5, y, z[1] - 0.1],
+        );
+    }
+}
 
 /// A cage of sheet metal, open at its front, with the socket for the module's edge at the back.
 fn cage(generic: &Generic, solid: &mut Solid, [length, thick, deep]: [f64; 3]) {

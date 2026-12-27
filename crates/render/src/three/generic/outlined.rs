@@ -41,6 +41,7 @@ pub(super) fn lay_out(footprint: &Footprint, layers: &[Layer], names: &[&str]) -
         Family::TabPackage | Family::SmallTransistor => !name.contains("HORIZONTAL") && !flat(&name, &pads),
         // These have no other form, whatever a name calls it.
         Family::SocketStrip | Family::BoardToBoard | Family::SpringContacts => true,
+        Family::BananaSocket if name.contains("BANANA_JACK") => true,
         Family::EdgeSocket if name.contains("-DV") => true,
         _ => name.contains("VERTICAL") || name.contains("STRAIGHT"),
     };

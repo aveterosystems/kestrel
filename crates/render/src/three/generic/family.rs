@@ -72,6 +72,14 @@ pub enum Family {
     Cage,
     CardSocket,
     Coaxial,
+    DinConnector,
+    DSub,
+    PowerPlug,
+    BananaSocket,
+    Pin,
+    TestPoint,
+    SpringContact,
+    BoltTerminal,
 }
 
 impl Family {
@@ -147,6 +155,14 @@ impl Family {
             Self::Cage => "Module cage",
             Self::CardSocket => "Card socket",
             Self::Coaxial => "Coaxial connector",
+            Self::DinConnector => "DIN 41612 connector",
+            Self::DSub => "D-Sub connector",
+            Self::PowerPlug => "Battery connector",
+            Self::BananaSocket => "Banana socket",
+            Self::Pin => "Pin",
+            Self::TestPoint => "Test point",
+            Self::SpringContact => "Spring contact",
+            Self::BoltTerminal => "Terminal for a bolt",
         }
     }
 
@@ -167,6 +183,7 @@ impl Family {
                     | Self::BoardToBoard
                     | Self::SpringContacts
                     | Self::FlexConnector
+                    | Self::DinConnector
             )
     }
 
@@ -208,6 +225,9 @@ impl Family {
                 | Self::Cage
                 | Self::CardSocket
                 | Self::Coaxial
+                | Self::DSub
+                | Self::PowerPlug
+                | Self::BananaSocket
         )
     }
 }

@@ -26,6 +26,7 @@ pub(super) fn header(generic: &Generic, solid: &mut Solid) {
         Family::LockHeader => shape.lock(&mut shell),
         Family::CellHeader => shape.cells(&mut shell),
         Family::BarePins => shape.bare(&mut shell),
+        Family::DinConnector => shape.din(&mut shell, generic.name.contains("FEMALE")),
         Family::BoxHeader => shape.boxed(&mut shell, if side { 1.0 } else { first_row(generic) }),
         _ => shape.shroud(&mut shell),
     }
@@ -140,6 +141,35 @@ impl Shape<'_> {
             [x * 0.8, ramp[1], top - deep * 0.02],
         );
         self.pins(solid, colour::TIN, [base, deep]);
+    }
+
+    /// DIN 41612: a male half is a shroud with a flange at each end, a female one a block with a hole for each contact.
+    fn din(&self, solid: &mut Solid, female: bool) {
+        let [length, thick, deep] = self.size;
+        let (x, y) = (length / 2.0, thick / 2.0);
+        // The flanges for the screws are 5 mm long at each end, and half as deep.
+        let body = [length - 10.0, thick];
+        let base = deep * 0.45;
+        solid.cuboid(self.housing, [-x, -y, 0.0], [x, y, base]);
+        for end in [-1.0, 1.0] {
+            let at = [end * (x - 2.6), 0.0];
+            solid.cylinder(colour::HOLE, at, [1.4; 2], [base, base + 0.02]);
+        }
+        let half = [self.contacts.pitch * 0.2, 0.5];
+        if female {
+            solid.pierced(
+                self.housing,
+                body,
+                [&self.contacts.along, self.rows],
+                half,
+                [base, deep],
+            );
+            self.pins(solid, colour::GOLD, [base, base + 0.02]);
+        } else {
+            let hollow = [body[0] / 2.0 - 1.0, y - 1.0];
+            solid.pierced(self.housing, body, [&[0.0], &[0.0]], hollow, [base, deep]);
+            self.pins(solid, colour::GOLD, [base, deep * 0.9]);
+        }
     }
 
     /// Only the strip that holds the pins.

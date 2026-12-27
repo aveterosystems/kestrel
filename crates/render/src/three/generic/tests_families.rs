@@ -157,6 +157,18 @@ fn jacks_and_sockets_open_away_from_their_pins() {
             Family::Coaxial,
             14.5,
         ),
+        (
+            "Connector_AMASS:AMASS_XT60PW-F_1x02_P7.20mm_Horizontal",
+            [-8.0, 2.0, 8.0, 16.0],
+            Family::PowerPlug,
+            8.2,
+        ),
+        (
+            "Connector_DIN:DIN41612_B_1x2_Male_Horizontal",
+            [-15.0, 2.0, 15.0, 14.0],
+            Family::DinConnector,
+            11.0,
+        ),
     ];
     for (name, body, family, height) in cases {
         let jack = stands(name, body, &row, family, height);
@@ -185,4 +197,18 @@ fn jacks_and_sockets_open_away_from_their_pins() {
         let front = jack.turn.out([0.0, -1.0]);
         assert_eq!(front, [0.0, -1.0], "{name}");
     }
+}
+
+#[test]
+fn bare_metal_parts_stand_on_their_only_pad() {
+    let hole: Vec<Land> = vec![("1", [0.0, 0.0], [2.5, 2.5], true)];
+    let round = [-0.65, -0.65, 0.65, 0.65];
+    // The pin is 11 mm long, of which 3 mm are in the board and under it.
+    stands("Connector_Pin:Pin_D1.3mm_L11.0mm", round, &hole, Family::Pin, 8.0);
+    let body = [-1.6, -1.6, 1.6, 1.6];
+    stands("TestPoint:TestPoint_Keystone_5010", body, &hole, Family::TestPoint, 4.6);
+    let flat: Vec<Land> = vec![("1", [0.0, 0.0], [4.0, 2.4], false)];
+    let body = [-1.8, -1.0, 1.8, 1.0];
+    stands("TestPoint:TestPoint_Keystone_5015", body, &flat, Family::TestPoint, 1.4);
+    stands("Connector:SpringContact_X", body, &flat, Family::SpringContact, 2.4);
 }

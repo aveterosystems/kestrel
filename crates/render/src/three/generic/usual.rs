@@ -56,6 +56,20 @@ pub(super) fn usual(generic: &Generic) -> f64 {
         Family::CardSocket if long > 21.0 => 2.9,
         Family::CardSocket => 1.7,
         Family::Coaxial => coaxial(&generic.name, upright, long),
+        // Vertical halves of DIN 41612 are near 11 mm high, and those on the edge as high as three rows are wide.
+        Family::DinConnector => 11.0,
+        // The flange of a D-Sub, DIN 41652.
+        Family::DSub => 12.5,
+        Family::PowerPlug if upright => 13.0,
+        Family::PowerPlug if generic.name.contains("XT60") => 8.2,
+        Family::PowerPlug => 5.2,
+        Family::BananaSocket if upright => 15.0,
+        Family::BananaSocket => 13.0,
+        Family::BoltTerminal => 10.0,
+        Family::Pin => pin(&generic.name),
+        Family::SpringContact => (wide * 1.2).clamp(1.5, 7.25),
+        Family::TestPoint if through => 4.6,
+        Family::TestPoint => 1.4,
         // JEDEC's MS-001 and MS-018, MS-027, and Infineon's drawings of its DirectFETs.
         Family::Dip => 4.6,
         Family::JLeaded if generic.name.contains("PLCC") => 4.4,
@@ -129,6 +143,14 @@ pub(super) fn usual(generic: &Generic) -> f64 {
         // Screw terminals with 5 mm pitch are 10 mm high most often.
         _ => 10.0,
     }
+}
+
+/// How far a pin stands above the board: what is left of its length, `L11.0mm`, under the board and in it.
+fn pin(name: &str) -> f64 {
+    let long = name
+        .split(['_', ' '])
+        .find_map(|w| w.strip_prefix('L')?.strip_suffix("MM")?.parse::<f64>().ok());
+    long.map_or(7.0, |long| (long - 3.0).max(1.0))
 }
 
 /// How high USB sockets are, by the openings in the USB specifications: 5.1 mm for type A, 7.8 for type B, 3.1 for
