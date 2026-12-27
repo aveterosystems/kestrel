@@ -8,7 +8,7 @@ use crate::{
     assistant::{
         Account,
         asking::Heard,
-        conversation::{Item, Plan, Question, Questions, Stage, Stands, State, Talk, What},
+        conversation::{Answerer, Item, Plan, Question, Questions, Stage, Stands, State, Talk, What},
         documents::Source,
         tools::{Step, tool},
     },
@@ -86,6 +86,7 @@ fn a_conversation_is_kept_listed_opened_and_deleted(cx: &mut TestAppContext) {
     view.update_in(cx, |this, window, cx| {
         let list = this.assistant.kept.list.clone().unwrap();
         assert_eq!(list.len(), 1);
+        assert_eq!(list[0].by, [Answerer::default()]);
         this.open_conversation(list[0].folder.clone(), window, cx);
         let items = &this.assistant.talk.items;
         assert!(items.iter().all(|item| item.state == State::Done));
@@ -172,6 +173,14 @@ fn an_answer_that_was_cut_off_reads_as_stopped() {
     assert!(!again.is_busy());
     let took = |item: &Item| matches!(&item.what, What::Message(m) if m.took == Some(Duration::from_secs(9)));
     assert!(took(&again.items[0]));
+}
+
+#[test]
+fn a_conversation_from_before_answers_were_signed_opens() {
+    let old = r#"{"version":1,"project":"a","title":"Why?","changed":0,"session":null,"items":[
+        {"state":"done","kind":"message","words":"Why?","about":null,"seconds":2.0,"is_steer":false}]}"#;
+    let talk = serde_json::from_str::<Kept>(old).unwrap().into_talk(Instant::now());
+    assert!(matches!(&talk.items[0].what, What::Message(message) if message.by.is_none()));
 }
 
 #[test]

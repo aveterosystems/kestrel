@@ -3,24 +3,27 @@ Kestrel was checked against its code on 2026-12-27. "Yes" and "Partly" count onl
 
 ## Where Kestrel stands
 
-Of the 196 rows in sections 1 to 11, Kestrel has 102, part of 49, and not the other 45. Counted on 2026-12-27.
+Of the 205 rows in sections 1 to 11, Kestrel has 110, part of 50, and not the other 45. Counted on 2026-12-27.
 
 | Section | Yes | Partly | No |
 |---|---|---|---|
 | 1. Workspace | 7 | 6 | 4 |
 | 2. Layers and object display | 12 | 12 | 5 |
-| 3. 3D | 9 | 3 | 12 |
-| 4. Routing | 17 | 6 | 1 |
+| 3. 3D | 9 | 4 | 11 |
+| 4. Routing | 16 | 7 | 1 |
 | 5. Placement and editing | 13 | 3 | 2 |
 | 6. Copper areas | 2 | 1 | 2 |
 | 7. Rules, checks, stackup | 10 | 6 | 2 |
 | 8. Schematic, variants, libraries | 12 | 5 | 3 |
 | 9. Outputs and documents | 5 | 2 | 1 |
-| 10. Simulation, teamwork, automation | 4 | 2 | 7 |
-| 11. Everyday editing | 11 | 3 | 6 |
+| 10. Simulation, teamwork, automation | 4 | 2 | 8 |
+| 11. Everyday editing | 20 | 2 | 6 |
 
 - **Closest**: routing, placement, and drawing a schematic.
 - **Behind both**: circuit simulation, importing from other tools, scripts and plug-ins, looking at finished Gerbers, and database libraries.
+- **Smaller things both have and Kestrel lacks**:
+  - Editing: swapping two parts, text variables, net class directives, locking and grouping on a sheet, removing unused pads, merging and subtracting areas.
+  - Looking: a second window, saved places on the board, outline drawing, see-through layers and parts, saved 3D views, 3D PDF.
 - **Behind Altium alone**: rigid-flex, enclosures and measuring in 3D, supply and price in the parts list, and working on one design with others.
 - **Ahead, as far as their documents say**: heat on the board, the list of what a circuit needs of its layout, and arranging a sheet that is drawn already. Neither has an assistant of its own that lays out a board: see [section 12](#12-assistant-and-agents).
 
@@ -51,8 +54,8 @@ Of the 196 rows in sections 1 to 11, Kestrel has 102, part of 49, and not the ot
 | Capability | Altium | KiCad | Kestrel | Still missing |
 |---|---|---|---|---|
 | Layer list with eye and colour | All layer types, grouped, eye per group | All layers in one list | Partly. A tab for each copper layer, and one each for silk, courtyards, outlines, mask and paste | One list of all layers, with top and bottom apart |
-| Mask, paste, outline and user layers | Yes | Yes | Partly. Mask, paste and outlines, both sides together; drawings and notes as one | Each side and each user layer by itself |
-| Change layer colour | Click swatch; colour profiles | Double-click swatch; needs custom theme | Partly. Every copper layer, in Settings or beside the layer list | Colours of the other layers; colour profiles |
+| Mask, paste, outline and user layers | Yes | Yes | Partly. Mask, paste and outlines of the side that faces you, a switch for each; drawings and notes as one | Each side and each user layer by itself; adhesive and margin layers |
+| Change layer colour | Click swatch; colour profiles | Double-click swatch; needs custom theme | Partly. Every copper layer, in Settings or from the View menu | Colours of the other layers; colour profiles |
 | Single layer mode | Shift+S cycles enabled modes | Ctrl+H cycles normal, dim, hide | Yes. All, Dim or Only, Shift+S; hold a layer to see it alone | – |
 | Grey and one-grey (monochrome) modes | Both | Unconfirmed; dim only | No | Both modes |
 | Keep a chosen layer shown in single mode | Yes, visibility set to permanent | Unconfirmed | No | All of it |
@@ -99,7 +102,7 @@ Of the 196 rows in sections 1 to 11, Kestrel has 102, part of 49, and not the ot
 | Measure in 3D | Between parts or faces | Unconfirmed | No. Measuring is on the flat board | Distances between parts or faces, and heights |
 | 3D clearance check | Live, as a rule, with vertical gap | Unconfirmed; courtyard check is 2D | No | All of it |
 | Import an enclosure | STEP, Parasolid, SolidWorks | As a footprint model; dedicated import unconfirmed | No. Shown, not built | STEP enclosure around the board |
-| Edit parts in 3D | Yes | Unconfirmed; viewer only | No. View and select only | Moving parts, and placing their models |
+| Edit parts in 3D | Yes | Unconfirmed; viewer only | Partly. Turned, flipped, aligned, locked and deleted, and placed by typed figures | Dragging parts, and placing their models |
 | Simple bodies for parts with no model | Extruded, cylinder, sphere | Extruded bodies (v11) | Yes. Kestrel's own models for packages, connectors, switches, modules, displays, batteries and more: all but 6 of the 7,324 footprints whose model KiCad 10 doesn't ship. Else a block | Bodies drawn by hand |
 | Image export | Chosen resolution, clipboard | Chosen size, clipboard | Partly. PNG, up to 3840 pixels wide | Chosen size; clipboard |
 | Ray tracing | Unconfirmed | Yes, also from the command line | No | All of it |
@@ -116,9 +119,9 @@ Of the 196 rows in sections 1 to 11, Kestrel has 102, part of 49, and not the ot
 | Interactive routing | Yes | Yes | Yes. With vias and layer changes on the way | – |
 | Obstacle modes | Ignore, stop, walk around, push, hug and push | Highlight, walk around, shove | Yes. Walk around, push, stop, mark clashes | Hug and push |
 | Push and shove | Yes | Yes, vias too | Yes. Tracks and vias | Rounded corners while pushing |
-| Show clearance while routing | Ctrl+W | Yes | Yes. Outline round the track, and the figure | – |
-| Corner styles, any angle | Five styles | 45 and 90, arcs; free angle in highlight mode | Yes. 45°, rounded, 90°, any angle | – |
-| Route differential pairs | Yes | Yes; dragging whole pairs v11 | Yes. At the pair's width and gap; dragging one half takes the other along | – |
+| Show clearance while routing | Ctrl+W | Yes | Partly. Outline round a single track, and the figure | For pairs, several nets and tracks being dragged |
+| Corner styles, any angle | Five styles | 45 and 90, arcs; free angle in highlight mode | Yes. 45°, rounded, 90°, any angle | Rounded for pairs and several nets |
+| Route differential pairs | Yes | Yes; dragging whole pairs v11 | Yes. At the pair's width and gap; dragging one half takes the other along | Rounded corners |
 | Route several nets together | Interactive multi-routing | One after another; together unconfirmed | Partly. A box over the pads or clicks on them, then all tracks side by side at one gap, round what is in the way or pushing it, through rows of vias, onto pads in the same order | Bringing nets into another order, arcs at the corners, pads whose way out is blocked |
 | Length tuning | Accordion, trombone, sawtooth | Single, pair, skew | Yes. Accordion, trombone, sawtooth; single, pair, skew. Several nets matched in one step | – |
 | Live length target | Gauge while tuning | Pop-up by the cursor | Yes. Length now and target, and the bends stop there | – |
@@ -131,12 +134,12 @@ Of the 196 rows in sections 1 to 11, Kestrel has 102, part of 49, and not the ot
 | Follow an outline | Follow mode | Unconfirmed | No | All of it |
 | Neck down between pads | Automatic, in open beta | By custom rule; automatic unconfirmed | Partly. At pads, with width and length set per net | Between pads along the way |
 | Drag tracks | Yes, with the obstacle modes | Yes, with the router modes | Yes. Tracks, corners, arcs and vias, with the router modes | Arcs pushing others aside; tracks in a group |
-| Drag parts with tracks attached | Yes, as a preference | Yes, highlight mode only | Yes. Laid again at 45°, clear of everything else; fan-outs go along whole. Shift+R leaves the tracks | Tracks when nudged or placed by typed figures; routing again what had no room |
+| Drag parts with tracks attached | Yes, as a preference | Yes, highlight mode only | Yes. Laid again at 45°, clear of everything else; fan-outs go along whole. Shift+R leaves the tracks | Tracks when nudged, turned or flipped where it stands, aligned or placed by typed figures; routing again what had no room |
 | Via stitching and shielding | Both | v11, with exclusions; free vias before | Yes. A grid over an area or shape, or rows beside tracks | Exclusions; updating them after changes |
 | Teardrops | Yes | Yes | Yes. Add and remove, whole board or selection. Made again when their pad, via or track changes | When nudged with the arrow keys |
 | Pads with too few thermal spokes | Unconfirmed | Found by the check; a track drawn by hand counts as a spoke | Yes. Found by the check, and Add missing thermal spokes lays short tracks for them and moves other tracks out of the way. Routing nets makes up for those it takes | – |
 | Blind, buried, micro vias | Via types in the stackup | Yes, without a list of spans | Yes. Spans in the stackup, kept to while routing and checked | – |
-| Pin and gate swap | Yes, also pairs | Yes (v10) | Partly. Swapped units on a board are taken back to the schematic | A swap tool on the board; pins and pairs |
+| Pin and gate swap | Yes, also pairs | Yes (v10) | Partly. Swapped units on a board are taken back to the schematic; swapped pins are only listed | A swap tool on the board; pins and pairs |
 
 ## 5. Placement and editing
 
@@ -153,7 +156,7 @@ Of the 196 rows in sections 1 to 11, Kestrel has 102, part of 49, and not the ot
 | List of what the circuit needs of the placement, met or not | Unconfirmed | Unconfirmed | Yes. Found in the schematic, or from a datasheet or the user, each with its source. Any can be marked as not needed, and every sort added by hand | – |
 | Arrays and paste array | Yes | Grid and circular | Yes. Grid or circle, with new numbers | – |
 | Grids and polar grids | Several, by area | Per object type; local grids v11 | Partly. One grid of any size, from an origin, remembered between runs | Polar grids, grids by area or object type |
-| Snap to objects, guides | Yes | Pads, tracks, shapes | Partly. Tracks snap to pads and tracks; moved parts go by the grid | Snapping of moved parts and drawings; guides |
+| Snap to objects, guides | Yes | Pads, tracks, shapes | Partly. Tracks snap to pads and tracks; dimensions and origins to pads, vias, track ends and corners; moved parts go by the grid | Snapping of moved parts and drawings; guides |
 | Edit many at once | Properties, list panel | Properties, bulk tools | Yes. Position, width, layer, vias, areas, text, values, net rules | Editing in a list |
 | Groups | Unions | Yes | Yes. On the board | – |
 | Board outline and cutouts | Board planning mode | Drawn on Edge Cuts | Yes. Rectangle, lines and arcs; corners can be dragged, added and removed, and copper areas that end at the edge go along | Outline from a 3D body, and typing its size |
@@ -166,9 +169,9 @@ Of the 196 rows in sections 1 to 11, Kestrel has 102, part of 49, and not the ot
 | Capability | Altium | KiCad | Kestrel | Still missing |
 |---|---|---|---|---|
 | Draw and refill | Yes, automatic refill as an option | Yes, manual by default | Partly. Draw with straight lines; refills by itself or on command | Arcs in the outline |
-| Priority, thermals, hatch | Yes | Yes, zone manager | Yes. Also islands and corners | Width and gap of the hatch |
+| Priority, thermals, hatch | Yes | Yes, zone manager | Yes. Also islands and corners | Width and gap of the hatch; the size of cut and round corners, and of the islands to remove |
 | Switch an area off for now | Shelve | Unconfirmed | No | All of it |
-| Plane layers and splits | Yes | Unconfirmed; uses zones | No. Copper areas are used instead | Plane layers with split lines |
+| Plane layers and splits | Yes | Unconfirmed; uses zones | No. A layer can be marked as a plane, and copper areas fill it | Plane layers with split lines |
 | Keep-out areas | Yes, per object type | Rule areas | Yes. Tracks, vias, pads, copper areas, parts; any copper layers. A part's properties show what its own areas keep clear, and what is in them | – |
 
 ## 7. Rules, checks, stackup
@@ -179,8 +182,8 @@ Of the 196 rows in sections 1 to 11, Kestrel has 102, part of 49, and not the ot
 | Rules of a single net | Yes, by a rule that names it | By custom rule, typed as text | Yes. In the net's properties, for one net or many at once | – |
 | Clearance table, class against class | Constraint Manager, spreadsheet style | Custom rules or form editor; table unconfirmed | Partly. A table to read; it shows the larger class clearance | Setting a clearance between two classes |
 | Rules set from the schematic | Yes, shared with the board | Net classes and directives | Partly. A net's class and rules can be set with the net selected on a sheet | Directives placed on the sheet |
-| Rules by query or expression | Yes | Yes | Partly. KiCad's custom rules are kept to, and classes take name patterns | Writing such rules in the window |
-| Form-based rule editor | Yes | Yes (v10) | Partly. Forms for classes, single nets, stackup, board limits with those of board makers, test points and signal checks | Forms for lengths by group and other rules |
+| Rules by query or expression | Yes | Yes | Partly. KiCad's custom rules and the name patterns of classes are kept to | Writing such rules and patterns in the window |
+| Form-based rule editor | Yes | Yes (v10) | Partly. Forms for classes, single nets, stackup, vias, board limits with those of board makers, test points, signal checks and how serious each check is | Forms for lengths by group and other rules. The page Length and pairs is still empty |
 | Rules by area | Rooms | Rule areas | Partly. Draw areas and choose what is kept out; KiCad's rules by area are kept to | Own widths and clearance for an area |
 | Live checks | Yes | On demand; router stops violations | Yes. After each edit | – |
 | Full check and list | Yes | Yes | Yes. Board and schematic, with each check as an error, a warning or off | – |
@@ -188,7 +191,7 @@ Of the 196 rows in sections 1 to 11, Kestrel has 102, part of 49, and not the ot
 | Creepage | Yes | Yes, by custom rule | Yes. By KiCad's custom rule | Setting the rule in the window |
 | Return path check | Yes | Unconfirmed | Yes. Gaps, layer changes and crosstalk; off by default | – |
 | 3D part spacing rule | Yes | Unconfirmed | No | All of it |
-| Edit the stackup | Yes, materials library | Yes, in Board Setup | Yes. Thickness, materials, layers in pairs, standard stackups of board makers | Materials library |
+| Edit the stackup | Yes, materials library | Yes, in Board Setup | Yes. Thickness, common materials, layers in pairs, standard stackups of board makers | A materials library of your own |
 | Impedance to width and gap | Simbeor solver | Calculated in tuning profiles | Yes. A table for every layer, single and pair | – |
 | Back-drilling | Yes | Yes | Yes. Set, checked and exported | – |
 | Rigid-flex stacks | Yes | Unconfirmed; even layer counts only | No | All of it |
@@ -201,7 +204,7 @@ Of the 196 rows in sections 1 to 11, Kestrel has 102, part of 49, and not the ot
 | Wires, buses, labels, sheets | Yes | Yes | Yes. Also bus entries, sheet pins and power symbols | – |
 | Move a wire's corner by its square | Yes, the wire's ends stay | Yes, the other end of each line stays | Yes. The other ends stay, at any angle | – |
 | Signal harnesses | Yes | Bus aliases and groups | No. Bus aliases in KiCad files are read | Harnesses; making bus aliases |
-| Electrical checks | Yes | Yes | Yes. KiCad's list of checks, each an error, a warning or off; once run, again after each edit | Editing the pin conflict table |
+| Electrical checks | Yes | Yes | Yes. KiCad's list of checks, each an error, a warning or off; run when a project opens and after each edit | Editing the pin conflict table |
 | Annotate parts | Schematic, board, positional | Yes, also by board position | Partly. All, sheet or selection; across or down | By position on the board |
 | Repeated channels | Yes, one sheet many times | Repeated sheets | Partly. A sheet can be used again by its file name | One sheet many times from one symbol |
 | Reuse blocks | Yes | Design blocks | Yes, in KiCad's format. Part of a sheet is saved with the layout of its parts, placed on any other sheet, and laid out on the board after the update, for several copies at once | Pictures of blocks; deleting and renaming them in the window; blocks with child sheets, or placed as a sheet |
@@ -223,12 +226,12 @@ Of the 196 rows in sections 1 to 11, Kestrel has 102, part of 49, and not the ot
 
 | Capability | Altium | KiCad | Kestrel | Still missing |
 |---|---|---|---|---|
-| Gerber and drill | Yes, X2 | Yes, X2 | Yes. X2 | – |
+| Gerber and drill | Yes, X2 | Yes, X2 | Yes. X2, with drill maps | – |
 | Pick and place | Yes | Yes | Yes. CSV | – |
 | IPC-2581 and ODB++ | Both | Both | Yes. Both | – |
 | Saved output sets | Output jobs | Job sets | Yes. Saved as KiCad job sets | – |
 | Release with checks and versions | Yes | Job sets can run checks | Partly. Checks before export, and saved versions, each by itself | One release with its files and version together |
-| Fabrication and assembly drawings | Draftsman: linked views, tables, tolerances | Plots, dimensions, tables, drawing sheets | Partly. Schematic and board PDFs, with frame | Dimensions, tables, linked views |
+| Fabrication and assembly drawings | Draftsman: linked views, tables, tolerances | Plots, dimensions, tables, drawing sheets | Partly. Schematic and board PDFs, with frame and dimensions; drill maps with a list of the bits, as Gerber | Other tables, linked views |
 | Check the output files | CAM editor | Gerber viewer | No | A Gerber viewer |
 | Panelisation | Linked board arrays, V-groove, tabs | Unconfirmed | Yes. Rows and columns, rails, V-score or tabs, fiducials, tooling holes; made as a KiCad board | Panels of different boards; links to the board |
 
@@ -240,6 +243,7 @@ Of the 196 rows in sections 1 to 11, Kestrel has 102, part of 49, and not the ot
 | Signal analysis | Reflections, crosstalk | Unconfirmed on the board | Yes. Impedance, loss, crosstalk, an edge along the track | – |
 | Voltage drop | Add-on by Keysight | Unconfirmed | Yes. Also current density, and the source of each load | – |
 | Heat on the board | Unconfirmed | Unconfirmed | Yes. With heatsinks, wind, cables and measured temperatures | – |
+| Emissions | Unconfirmed | Unconfirmed | No. Shown, not built | All of it |
 | Git | Commit and update inside the app | Status; panel with common commands v11 | Partly. Save, list and bring back versions | Push, pull, branches |
 | Visual compare | Yes, schematic, board, BOM | v11 | Partly. Schematic and board against a version or file: a list and marks | BOM compare; merging |
 | Local history | Project History (Workspace) | Yes, with restore | Yes. Undo list, and versions with their errors and voltage drop | – |
@@ -252,30 +256,38 @@ Of the 196 rows in sections 1 to 11, Kestrel has 102, part of 49, and not the ot
 
 ## 11. Everyday editing
 
-Found missing while checking the list above. The Altium and KiCad columns here are from general knowledge and have not been looked up.
+Found missing while checking the list above. Down to "Set how serious each check is", Altium was looked up in its documentation on 2026-12-27, and KiCad in its source code for version 11. Below that, both are from general knowledge.
 
 | Capability | Altium | KiCad | Kestrel | Still missing |
 |---|---|---|---|---|
-| Find and replace texts and fields | Yes | Yes | Yes. Ctrl+F and Ctrl+H, over all sheets or one: values and other fields, references, labels, sheet pins and names, drawn texts. Case, whole words, wildcards | Within a selection; a list of what was found; regular expressions; pin names; cells of tables are found but not replaced |
-| Repeat the last item | Yes | Yes | Partly. F1 on a Mac, Insert elsewhere: 2.54 mm further down, numbers counted up; a part follows the pointer | Another distance or step; pins of sheets |
-| Arrange a drawn sheet | No | No | Yes. The whole sheet or the selected parts, in one step. Nets, names, references, notes, titles and frames are kept. A sheet that is too full is refused with what to do | Moving bus entries and child sheets |
-| Break a wire or a track | Yes | Yes | Partly. A click takes 2.54, 5.08 or 10.16 mm, or the whole segment, out of a wire or bus. M B puts a corner in a track, which follows the pointer | Cutting several tracks along a line |
-| Wires at 45° or any angle | Yes | Yes | Yes. Shift+Space steps through 90°, 45° and any angle, Space turns the corner | – |
-| Lines and shapes on a sheet | Yes | Yes | Yes. Lines, arcs, circles, rectangles and polygons, with width, style, colour and fill set before or after. Corners are dragged, added and removed | Béziers and ellipses; the radius of a rectangle's corners |
-| Texts and text boxes on a sheet | Yes | Yes | Yes. Several lines, typed where they stand. Height, bold, italic and alignment, also of labels; the line and fill of a box. Set before or after placing. Corners of a box are dragged | Fonts, colour and links of texts; the margins of a box |
-| Pictures on a sheet | Yes | Yes | Yes. PNG, JPEG, BMP and GIF, from a file, dropped on the window or pasted from another program. Size set before or after placing, or by dragging a corner. Turned and mirrored. In the PDF too | Other kinds of files; pictures on a board |
-| Tables on a sheet | Unconfirmed | Yes | Partly. Tables in a file are shown, moved and copied | Drawing and editing tables |
-| Page size and title block | Yes | Yes | Yes, for the board and each sheet: KiCad's sizes or one of your own, both ways round, title, revision, date, company and nine comments. A line can be put on all sheets at once | Drawing sheets of your own (`.kicad_wks`); the frame around the board in the window, which only the PDF has |
-| Text variables of the project | Yes | Yes | No. Those in a project are filled in | Editing them |
-| Net class directives on a sheet | Yes | Yes | No | Placing them |
-| Lock and group on a sheet | Yes | Yes | No. On the board only | Both |
-| Drag a track arc, round the corners of tracks | Yes | Yes | Yes. Dragging an arc changes its radius, which can be typed as well; the corners between selected tracks or of a net are rounded at once | – |
-| Dimensions on the board | Yes | Yes | Yes. Across or down, straight between two points, radius, leader and centre mark. Text, unit, decimals, arrows and layer can be changed, and the ends and the crossbar dragged. Saved as KiCad's own | Following the objects they were placed on, as Altium's can; the defaults in KiCad's board setup |
+| Find and replace texts and fields | Yes, with wildcards and rules for part of a text | Yes | Yes. Ctrl+F and Ctrl+H, over all sheets or one: values and other fields, references, labels, sheet pins and names, drawn texts. Case, whole words, wildcards | Within a selection; a list of what was found; regular expressions; pin names |
+| Repeat the last item | Unconfirmed; the same tool stays in hand, and numbers count up | Yes | Partly. F1 on a Mac, Insert elsewhere: 2.54 mm further down, numbers counted up; a part follows the pointer | Another distance or step; shapes, pictures, tables and pins of sheets |
+| Arrange a drawn sheet | Unconfirmed; lining up what is selected | No | Yes. The whole sheet or the selected parts, in one step. Nets, names, references, notes, titles and frames are kept. A sheet that is too full is refused with what to do | Moving bus entries and child sheets |
+| Break a wire or a track | Break Wire, Slice Tracks | Break and Slice | Partly. A click takes 2.54, 5.08 or 10.16 mm, or the whole segment, out of a wire or bus. M B puts a corner in a track, which follows the pointer | Cutting several tracks along a line |
+| Wires at 45° or any angle | 90° and 45°; any angle unconfirmed | All three | Yes. Shift+Space steps through 90°, 45° and any angle, Space turns the corner | – |
+| Lines and shapes on a sheet | Yes | Yes, also Béziers | Yes. Lines, arcs, circles, rectangles and polygons, with width, style, colour and fill set before or after. Corners are dragged, added and removed | Béziers and ellipses; the radius of a rectangle's corners |
+| Texts and text boxes on a sheet | Yes | Yes | Yes. Several lines, typed where they stand. Height, bold and italic, also of labels; the alignment of texts; the line and fill of a box. Set before or after placing. Corners of a box are dragged | Fonts, colour and links of texts; the margins of a box |
+| Pictures on a sheet | Yes, also linked files and SVG | Yes | Yes. PNG, JPEG, BMP and GIF, from a file, dropped on the window or pasted from another program. Size set before or after placing, or by dragging a corner. Turned and mirrored. In the PDF too | Other kinds of files; pictures on a board |
+| Tables on a sheet | No; cells copied from Excel can be pasted | Yes | Yes. Rows, columns, sizes and lines set before or after placing. Cells are typed in with Tab, merged and filled; rows and columns are inserted, deleted and dragged | Saving a table as CSV, pasting one from a spreadsheet, copying single cells |
+| Page size and title block | Yes, by templates | Yes, with its own editor for drawing sheets | Yes, for the board and each sheet: KiCad's sizes or one of your own, both ways round, title, revision, date, company and nine comments. A line can be put on all sheets at once | Drawing sheets of your own (`.kicad_wks`); the frame around the board in the window, which only the PDF has |
+| Text variables of the project | Parameters and special strings | Yes | No. Those in a project are filled in | Editing them |
+| Net class directives on a sheet | Yes, also over an area | Yes | No | Placing them |
+| Lock and group on a sheet | Yes. Groups are called unions | Yes | No. On the board only | Both |
+| Drag a track arc, round the corners of tracks | Dragging an arc; rounding afterwards unconfirmed | Fillet Tracks | Yes. Dragging an arc changes its radius, which can be typed as well; the corners between selected tracks or of a net are rounded at once | – |
+| Dimensions on the board | Yes, also angles; they follow what they measure | Yes | Yes. Across or down, straight between two points, radius, leader and centre mark. Text, unit, decimals, arrows and layer can be changed, and the ends and the crossbar dragged. Saved as KiCad's own | Following the objects they were placed on, as Altium's can; the defaults in KiCad's board setup |
 | Swap the places of two parts | Yes | Yes | No | All of it |
-| Set the grid and drill origins | Yes | Yes | Yes. By a click or typed, with coordinates from the page, the grid or the drill origin | – |
-| Remove unused pads, merge or subtract areas | Yes | Yes | No | Both |
-| Zoom to a box or to the selection | Yes | Yes | No. Fit and centre only | Both |
+| Set the grid and drill origins | Grid; drill unconfirmed | Both | Yes. By a click or typed, with coordinates from the page, the grid or the drill origin | – |
+| Remove unused pads, merge or subtract areas | Both | Both | No | Both |
+| Zoom to a box or to the selection | Unconfirmed | Both | No. Fit and centre only | Both |
 | Set how serious each check is | Yes | Yes | Yes. In Board setup, for the board and the schematic | – |
+| Texts, lines and shapes on the board | Yes | Yes | Yes. On any layer, filled or not, with corners to drag | – |
+| Mounting holes | Yes | Yes | Yes. Common screw sizes or a typed drill, plated or not | – |
+| Copy, paste and nudge on the board | Yes | Yes | Yes. The arrow keys move by one grid step, or ten with Shift | – |
+| Leave a part out of the assembly, the parts list or the board | Yes | Yes | Yes. Each by itself | – |
+| Netlist for testing bare boards | Yes | Yes | Yes. IPC-D-356 | – |
+| Printing | Yes | Yes | Yes. On macOS with the system's window; elsewhere the PDF opens | A print window on Windows and Linux |
+| Unsaved work after a crash | Yes | Yes | Yes. A copy is kept, to restore or discard at the next start | – |
+| Go through the parts list to fit a board by hand | Unconfirmed | With plugins | Yes. Line by line and one side at a time, with each part lit on the board and ticked off | – |
 
 ## 12. Assistant and agents
 
@@ -314,6 +326,7 @@ So the browser suite is the one to beat. Its agent covers as much of the way fro
 - Rules and stackup: [Constraint Manager](https://www.altium.com/documentation/altium-designer/sch-pcb/constraint-manager), [design rules](https://www.altium.com/documentation/altium-designer/pcb/defining-scoping-managing-design-rules), [electrical rules](https://www.altium.com/documentation/altium-designer/pcb/design-rule-types/electrical), [high-speed rules](https://www.altium.com/documentation/altium-designer/pcb/design-rule-types/high-speed), [placement rules](https://www.altium.com/documentation/altium-designer/pcb/design-rule-types/placement), [checks](https://www.altium.com/documentation/altium-designer/pcb/drc), [violations](https://www.altium.com/documentation/altium-designer/pcb/drc/interrogating-resolving-design-violations), [layer stack](https://www.altium.com/documentation/altium-designer/pcb/defining-layer-stack), [test points](https://www.altium.com/documentation/altium-designer/pcb/adding-testpoints)
 - Schematic and data: [multi-channel](https://www.altium.com/documentation/altium-designer/schematic/creating-multi-channel-design), [buses and harnesses](https://www.altium.com/documentation/altium-designer/schematic/buses-signal-harnesses), [reuse](https://www.altium.com/documentation/altium-designer/schematic/design-reuse), [validation](https://www.altium.com/documentation/altium-designer/schematic/design-validation), [annotation](https://www.altium.com/documentation/altium-designer/schematic/annotating-design-components), [variants](https://www.altium.com/documentation/altium-designer/design-variants), [synchronisation](https://www.altium.com/documentation/altium-designer/sch-pcb/keeping-synchronized), [libraries](https://www.altium.com/documentation/altium-designer/components-libraries), [ActiveBOM](https://www.altium.com/documentation/altium-designer/activebom), [BOM reports](https://www.altium.com/documentation/altium-designer/preparing-for-manufacture/output-jobs/bom-report-manager)
 - Outputs and teamwork: [output jobs](https://www.altium.com/documentation/altium-designer/preparing-for-manufacture/output-jobs), [fabrication data](https://www.altium.com/documentation/altium-designer/preparing-for-manufacture/output-jobs/fabrication-data), [assembly data](https://www.altium.com/documentation/altium-designer/preparing-for-manufacture/output-jobs/assembly-data), [release](https://www.altium.com/documentation/altium-designer/preparing-for-manufacture/design-release), [CAM editor](https://www.altium.com/documentation/altium-designer/preparing-for-manufacture/cam), [Draftsman](https://www.altium.com/documentation/altium-designer/draftsman), [panelisation](https://www.altium.com/documentation/altium-designer/pcb/board-panelization), [circuit simulation](https://www.altium.com/documentation/altium-designer/circuit-simulation), [signal integrity](https://www.altium.com/documentation/altium-designer/analyzing-pcb/si-analysis/si-analyzer-altium), [power analysis](https://www.altium.com/documentation/altium-designer/analyzing-pcb/pi-analysis/power-analyzer-keysight), [version control](https://www.altium.com/documentation/altium-designer/using-external-version-control), [history](https://www.altium.com/documentation/altium-designer/project-history), [comments](https://www.altium.com/documentation/altium-designer/document-commenting), [presence](https://www.altium.com/documentation/altium-designer/collaborators-visualization-conflict-prevention), [board merge](https://www.altium.com/documentation/altium-designer/pcb/codesign), [scripting](https://www.altium.com/documentation/altium-designer/scripting), [import and export](https://www.altium.com/documentation/altium-designer/design-tools-interfacing), [multi-board](https://www.altium.com/documentation/altium-designer/multi-board-design/physical-assembly), [harness](https://www.altium.com/documentation/altium-designer/harness-design), [release notes and version](https://www.altium.com/documentation/altium-designer/new)
+- Everyday editing: [schematic techniques](https://www.altium.com/documentation/altium-designer/schematic/placement-editing-techniques), [schematic shortcuts](https://www.altium.com/documentation/altium-designer/shortcut-keys/schematic-editors), [texts](https://www.altium.com/documentation/altium-designer/schematic/text-objects), [images](https://www.altium.com/documentation/altium-designer/schematic-image?amp=&version=21), [the page](https://www.altium.com/documentation/altium-designer/schematic/setting-up-document), [directives](https://www.altium.com/documentation/altium-designer/schematic/directives), [unions on a sheet](https://www.altium.com/documentation/altium-designer/sch-cmd-manageunionsmanageunions-ad), [tracks and arcs](https://www.altium.com/documentation/altium-designer/pcb/tracks-arcs), [dimensions](https://www.altium.com/documentation/altium-designer/pcb/including-design-details), [combining polygons](https://www.altium.com/documentation/altium-designer/pcb/editing-polygonal-shaped-design-objects)
 - Agents: [MCP server of Altium Designer](https://www.altium.com/documentation/altium-developer-center/altium-designer/mcp), [of Altium 365](https://www.altium.com/documentation/altium-developer-center/altium-365/mcp), [what the developer page calls coming soon](https://developer.altium.com/)
 
 **KiCad**

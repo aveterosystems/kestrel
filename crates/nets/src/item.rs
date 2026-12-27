@@ -21,4 +21,7 @@ pub enum Item {
     Shape(u32),
     Text(u32),
     Picture(u32),
+    Table(u32),
+    /// A table, and the cell's place in it.
+    Cell(u32, u32),
 }

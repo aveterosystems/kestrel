@@ -145,6 +145,7 @@ fn everything_on(sheet: &Sheet) -> Vec<SheetItem> {
         .chain(each(&sheet.labels, Item::Label))
         .chain(each(&sheet.shapes, Item::Shape))
         .chain(each(&sheet.texts, Item::Text))
-        .chain(each(&sheet.pictures, Item::Picture));
+        .chain(each(&sheet.pictures, Item::Picture))
+        .chain(each(&sheet.tables, Item::Table));
     items.map(|item| SheetItem { sheet: 0, item }).collect()
 }

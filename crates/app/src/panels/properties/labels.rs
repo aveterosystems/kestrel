@@ -41,7 +41,7 @@ impl Workspace {
         self.section("Label", "", rows, window, cx)
     }
 
-    pub(super) fn text_section(&mut self, window: &mut Window, cx: &mut Context<Self>) -> AnyElement {
+    pub(crate) fn text_section(&mut self, window: &mut Window, cx: &mut Context<Self>) -> AnyElement {
         let body = self.word_row(Word::Text, window, cx);
         let mut rows = vec![named(&self.theme, "Text", body).into_any_element()];
         rows.extend(self.letter_rows(window, cx));

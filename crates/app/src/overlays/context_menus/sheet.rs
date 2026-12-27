@@ -31,6 +31,11 @@ impl Workspace {
     /// What can be done with things on the sheet.
     pub(super) fn drawn_menu(&self, cx: &App) -> Lines {
         let at = self.pointer_on_sheet();
+        let [cells, insert, remove] = self.table_lines(at);
+        if self.has_only_cells() {
+            let clear = self.command_item("delete").map(|line| line.named("Clear text"));
+            return sections([cells, insert, remove, only([clear]), self.last_lines()]);
+        }
         let corner = at.and_then(|at| self.sheet_corner_line(at, cx)).map(Some);
         let mut first = self.usable_lines(MOVE);
         let net = self.selected_net();
@@ -42,6 +47,9 @@ impl Workspace {
         }
         sections([
             corner.into_iter().collect(),
+            cells,
+            insert,
+            remove,
             first,
             only([
                 net.and_then(|net| leading("Net", self.lines_of_net(net))),

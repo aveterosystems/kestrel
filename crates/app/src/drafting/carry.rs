@@ -31,8 +31,8 @@ impl Workspace {
         };
         let sheet = self.design.schematic.instances[self.sheet].sheet as u32;
         let selected = self.things_of(&self.selection).contains(&SheetItem { sheet, item });
-        // A shape or a picture can lie under everything else, so pressing on it means a box until it is selected.
-        if !selected && matches!(item, Item::Shape(_) | Item::Picture(_)) {
+        // A shape, a picture or a table can lie under everything else, so pressing on it means a box until it is selected.
+        if !selected && matches!(item, Item::Shape(_) | Item::Picture(_) | Item::Table(_)) {
             return false;
         }
         if !selected || matches!(item, Item::Wire(_)) && self.selected_wire().is_some() {
@@ -202,6 +202,7 @@ impl Workspace {
     pub(super) fn say_placed(&mut self, items: &[SheetItem], cx: &mut Context<Self>) {
         let name = self.call_all(&self.each_once(items.to_vec()));
         let is_part = |i: &SheetItem| matches!(i.item, Item::Symbol(_)) && !self.call(*i).starts_with("the ");
+        let is_table = matches!(items, [one] if matches!(one.item, Item::Table(_)));
         let next = match (
             items.iter().any(is_part),
             self.keys.text("wire"),
@@ -210,6 +211,7 @@ impl Workspace {
             (true, wire, update) if !wire.is_empty() && !update.is_empty() => {
                 format!(" {wire}: wire. {update}: update the board.")
             }
+            _ if is_table => " Double-click a cell to type.".into(),
             _ => String::new(),
         };
         self.flash(format!("Placed {name}.{next}"), cx);

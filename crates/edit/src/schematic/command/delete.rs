@@ -20,7 +20,7 @@ use crate::schematic::work::Work;
 pub(super) fn delete(draft: &mut Draft, items: &[SheetItem]) -> Result<(), Error> {
     let mut lost_sheets = false;
     each(draft, items, |work, free| {
-        let picked = Picked::of(work, free)?;
+        let picked = Picked::with_cells(work, free)?;
         lost_sheets |= work.children.iter().any(|c| picked.has(c.src));
         remove(work, &picked);
         Ok(())
@@ -45,6 +45,11 @@ pub(super) fn break_wire(draft: &mut Draft, wire: SheetItem, from: Point, to: Po
 
 fn remove(work: &mut Work, picked: &Picked) {
     hide_fields(work, picked);
+    let left = Picked {
+        cells: picked.cells.clone(),
+        ..Picked::default()
+    };
+    left.cells_in(&mut work.tables).for_each(|cell| cell.text = "".into());
     let on_picked = |c: &contacts::Contact| {
         picked.whole.contains(&c.src) || c.pin.is_some_and(|pin| picked.pins.contains(&(c.src, pin)))
     };

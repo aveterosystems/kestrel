@@ -35,6 +35,9 @@ pub struct BoardLook {
     pub fit: bool,
     /// The frame and the title block of the sheet the board is drawn on.
     pub frame: bool,
+    /// Only this piece of the board, on a page of just its size and always seen from above, so that every place on it is
+    /// known. It takes the place of `fit`, and leaves no room for a frame.
+    pub piece: Option<Rect>,
     /// The colour of each layer by its place on the board, or `None` for black on white.
     pub colours: Option<Vec<Colour>>,
     /// What the Gerber files are made with, such as whether the mask covers vias.
@@ -75,7 +78,10 @@ pub fn board(board: &Board, look: &BoardLook, about: &About, progress: &Progress
         if progress.is_stopped() {
             return None;
         }
-        let Some(settings) = paper(sheet.paper) else { continue };
+        let size = look.piece.map_or(sheet.paper, |piece| {
+            (piece.max.x - piece.min.x, piece.max.y - piece.min.y)
+        });
+        let Some(settings) = paper(size) else { continue };
         let mut page = document.start_page_with(settings);
         draw_page(&mut page, board, &layers, look, &sheet, &holes, &fonts);
         page.finish();
@@ -109,7 +115,13 @@ fn draw_page(
         let layer = &board.layers[l.0 as usize];
         layer.side == Side::Bottom || layer.kind == LayerKind::Edge
     }) && layers.iter().any(|&l| board.layers[l.0 as usize].side == Side::Bottom);
-    let place = placing(board, &drawings, sheet.paper, look, mirror);
+    let place = match look.piece {
+        Some(piece) => Place {
+            shift: [-piece.min.x as f64, -piece.min.y as f64],
+            ..Place::SAME
+        },
+        None => placing(board, &drawings, sheet.paper, look, mirror),
+    };
     for (layer, marks) in &drawings {
         let colour = look.colours.as_ref().and_then(|c| c.get(layer.0 as usize));
         let colour = colour.map_or(BLACK, |&[r, g, b, _]| [r, g, b, 1.0]);

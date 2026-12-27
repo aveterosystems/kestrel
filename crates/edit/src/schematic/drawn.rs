@@ -1,4 +1,4 @@
-//! The lines, shapes and pictures on a sheet: their corners, and moving, adding and taking one away.
+//! The lines, shapes, pictures and tables on a sheet: their corners, and moving, adding and taking one away.
 //!
 //! Lines one after another are one drawing, as in a file, though the model has a shape for each. They have the same
 //! `src`. A row that ends where it began is an outline, whose first corner is there again as its last.
@@ -6,16 +6,17 @@
 use ecad_model::*;
 use ecad_nets::Item;
 
-use super::command::Error;
+use super::command::{Error, Setting};
 use super::draft::check_place;
 use super::pictures::{scale_from, stretched};
-use super::work::{Work, is_table};
+use super::tables;
+use super::work::Work;
 use crate::outline::{Grip, box_corners, corner_moved};
 
 const NONE: Error = Error::Unfit("Only lines and shapes have corners to move.");
 
 /// The shapes of the drawing that one of them belongs to, by their places in the list of the sheet. None for the
-/// lines of a table and the box round a text, which are changed in other ways.
+/// box round a text, which is changed in another way.
 pub fn drawing_of(sheet: &Sheet, shape: u32) -> Vec<u32> {
     let Some(src) = sheet.shapes.get(shape as usize).map(|s| s.src) else {
         return vec![];
@@ -38,8 +39,12 @@ pub fn row(corners: Vec<Point>) -> Vec<ShapeKind> {
     corners.windows(2).map(line).collect()
 }
 
-/// The places a drawing, a text box or a picture can be taken by: its corners, and the middles of its lines, which become corners.
+/// The places a drawing, a text box or a picture can be taken by: its corners, and the middles of its lines, which
+/// become corners. A table is taken by the ends of its lines.
 pub fn drawing_grips(sheet: &Sheet, drawing: Item) -> Vec<Grip> {
+    if let Item::Table(n) = drawing {
+        return sheet.tables.get(n as usize).map(tables::grips).unwrap_or_default();
+    }
     match Form::of(sheet, drawing) {
         Some(Form::Row { corners, .. }) => {
             let own = &corners[..corners.len() - usize::from(is_closed(&corners))];
@@ -58,8 +63,19 @@ pub fn drawing_grips(sheet: &Sheet, drawing: Item) -> Vec<Grip> {
 }
 
 /// What a drawing is with a corner moved, or with a new one at a place. A picture keeps its proportions, and the corner
-/// across from the one that is moved.
-pub fn drag_drawing(sheet: &Sheet, drawing: Item, grip: Grip, to: Point) -> Result<Vec<ShapeKind>, Error> {
+/// across from the one that is moved. In a table the column or row before the line gets another size.
+pub fn drag_drawing(sheet: &Sheet, drawing: Item, grip: Grip, to: Point) -> Result<Setting, Error> {
+    if let (Item::Table(n), Grip::Corner(from)) = (drawing, grip) {
+        let table = sheet
+            .tables
+            .get(n as usize)
+            .and_then(|table| tables::dragged(table, from, to));
+        return Ok(Setting::Table(Box::new(table.ok_or(NONE)?)));
+    }
+    drag_outline(sheet, drawing, grip, to).map(Setting::Shape)
+}
+
+fn drag_outline(sheet: &Sheet, drawing: Item, grip: Grip, to: Point) -> Result<Vec<ShapeKind>, Error> {
     if let (Item::Picture(n), Grip::Corner(from)) = (drawing, grip) {
         return stretched(sheet.pictures.get(n as usize).ok_or(NONE)?, from, to);
     }
@@ -101,14 +117,12 @@ pub fn without_corner(sheet: &Sheet, drawing: Item, at: Point) -> Result<Vec<Sha
     remade(corners, outline)
 }
 
-/// The area of a text box. `None` for a text without a box, and for a cell of a table.
+/// The area of a text box. `None` for a text without a box.
 pub fn text_box(sheet: &Sheet, text: u32) -> Option<Rect> {
-    let text = sheet.texts.get(text as usize)?;
-    let is_cell = text.src.is_some_and(|src| is_table(&sheet.texts, &sheet.shapes, src));
-    box_of(text).filter(|_| !is_cell)
+    box_of(sheet.texts.get(text as usize)?)
 }
 
-/// The text whose box a shape draws. `None` for a line of a table and for a drawing of its own.
+/// The text whose box a shape draws. `None` for a drawing of its own.
 pub fn text_in_box(sheet: &Sheet, shape: u32) -> Option<u32> {
     let src = sheet.shapes.get(shape as usize)?.src?;
     let text = (0..).zip(sheet.texts.iter()).find(|(_, text)| text.src == Some(src))?.0;

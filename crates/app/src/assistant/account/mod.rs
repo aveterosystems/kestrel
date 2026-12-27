@@ -57,6 +57,11 @@ impl Account {
         }
     }
 
+    /// Whether all is there, for certain.
+    pub(super) fn is_signed_in(&self) -> bool {
+        matches!(self, Self::Stands(Standing::SignedIn(_)))
+    }
+
     /// Whether it is about to be known.
     pub(super) fn is_being_looked_for(&self) -> bool {
         matches!(self, Self::Unknown | Self::Looking { .. })

@@ -77,6 +77,7 @@ fn owner(item: Item) -> Item {
     match item {
         Item::Pin(n, _) | Item::Field(n, _) => Item::Symbol(n),
         Item::SheetPin(n, _) => Item::Sheet(n),
+        Item::Cell(n, _) => Item::Table(n),
         item => item,
     }
 }

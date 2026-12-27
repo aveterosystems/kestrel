@@ -92,6 +92,14 @@ impl Comparison {
         for t in sheet.texts.iter() {
             self.compare_text("text", &t.text, t, 0.7);
         }
+        for table in sheet.tables.iter() {
+            for s in table.shapes() {
+                self.compare_shape("table", &s, |p| p);
+            }
+            for t in (0..table.cells.len()).filter_map(|n| table.text(n)) {
+                self.compare_text("cell", &t.text, &t, 0.7);
+            }
+        }
         for l in sheet.labels.iter() {
             let t = SchText {
                 text: l.text.clone(),

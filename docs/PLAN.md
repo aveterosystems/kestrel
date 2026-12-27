@@ -15,8 +15,8 @@ A fast, clean, cross-platform ECAD tool in Rust. It should match KiCad, feel clo
 ## The landscape
 
 - **KiCad** is the bar and is still moving. Version 10 added design variants, time-domain tuning and a graphical rule editor. Version 11 adds geometric constraints, via stitching, visual diff and merge, and a headless API server.
-- **Signex** is the closest competitor: a Rust and wgpu schematic and PCB editor started in April 2026. It already has push routing, differential pairs, DRC and Gerber output. ODB++, IPC-2581, STEP export, simulation and plugins are still on its roadmap. Three people account for nearly all of its roughly 3,500 commits.
-  - Its licence (FSL) forbids commercial competing use, so do not copy from it.
+- **Signex** is the closest competitor: a Rust and wgpu schematic and PCB editor started in April 2026. Looked at again on 2026-12-27, at its version 26.12.2: it has push routing, differential pairs, checks with rules of its own, a 3D view, and Gerber, ODB++ and IPC-2581 files. Simulation and plugins are still planned, and its assistant is only in the paid edition.
+  - Its licence (FSL) forbids commercial competing use, so do not copy from it. Each release becomes Apache-2.0 after two years.
   - Its KiCad import is one-way. Kestrel's in-place editing is the main difference.
 - **Tools with an agent** are the newest rivals. A design suite in the browser goes from a brief to an order, a service lays out boards from a finished schematic, and open-source editors and add-ons let coding agents work on KiCad and Altium projects. [PARITY.md](PARITY.md#12-assistant-and-agents) compares what they say they do with ours.
 - **LibrePCB and Horizon** are established open-source C++ tools with their own file formats.
@@ -402,9 +402,9 @@ Where each stands on 2026-12-27. [PARITY.md](PARITY.md) says what is still missi
 3. Tracks: built. Breaking a track, dragging arcs, rounding corners and typing their radius, dimensions, and placing test points.
 4. Checks: built. Accepting a violation with a reason, and setting how serious each check is.
 5. Repeating a layout and routing several nets together: built, and so are the grouped toolbar and right-click menus, free grids and origins.
-6. Sheets. Title block, page size, lines and shapes, text boxes, pictures, and blocks to reuse are built. Next: tables.
+6. Sheets: built. Title block, page size, lines and shapes, text boxes, pictures, tables, and blocks to reuse.
 
-After those, the list in "Where Kestrel goes beyond KiCad" from the top.
+All six are built. Next is the list in "Where Kestrel goes beyond KiCad" from the top. Beside it stand the things that both Altium and KiCad have and Kestrel lacks, listed in [PARITY.md](PARITY.md#where-kestrel-stands).
 
 ## Sources
 

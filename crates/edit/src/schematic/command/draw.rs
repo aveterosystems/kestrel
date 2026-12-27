@@ -14,6 +14,7 @@ use crate::schematic::draft::{Draft, check_place};
 use crate::schematic::drawn::{box_of, check_shapes, set_box};
 use crate::schematic::motion::put_on_edge;
 use crate::schematic::pictures::check_scale;
+use crate::schematic::tables::check_table;
 use crate::schematic::wiring::{break_at, plain_wire, tidy, trim};
 use crate::schematic::work::{Cross, Entry, Work};
 
@@ -46,6 +47,7 @@ pub enum New {
         outline: SchShape,
     },
     Picture(Picture),
+    Table(Table),
 }
 
 pub(super) fn add(draft: &mut Draft, sheet: u32, new: &[New]) -> Result<(), Error> {
@@ -169,6 +171,13 @@ fn add_one(work: &mut Work, new: &New) -> Result<Option<u32>, Error> {
         New::Picture(picture) => {
             check_scale(picture, picture.scale)?;
             work.pictures.push(Picture { src, ..picture.clone() });
+        }
+        New::Table(table) => {
+            check_table(table)?;
+            let mut table = Table { src, ..table.clone() };
+            table.cells.iter_mut().for_each(|cell| cell.src = None);
+            work.number_cells(&mut table);
+            work.tables.push(table);
         }
         // These are added by the caller.
         New::Wire { .. } | New::Symbol(_) => {}

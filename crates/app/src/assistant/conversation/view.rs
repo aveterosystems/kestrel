@@ -6,7 +6,8 @@ use gpui::{
 };
 
 use super::{
-    Item, Message, State, What,
+    Answerer, Item, Message, State, What,
+    answerer::signature,
     following::is_near,
     rows::{Live, Row, lasted, rows},
 };
@@ -84,16 +85,21 @@ impl Workspace {
     fn row(&self, row: &Row, window: &mut Window, cx: &mut Context<Self>) -> AnyElement {
         match row {
             Row::Message(item, message) => self.message(item, message, cx).into_any_element(),
-            Row::Working(time) => self.clock(format!("Working for {}", lasted(*time))).into_any_element(),
+            Row::Handover { id, from, to } => self.handover(*id, from, to).into_any_element(),
+            Row::Working { id, by, time } => {
+                let clock = self.clock(format!("Working for {}", lasted(*time)));
+                self.signed(*id, *by, clock).into_any_element()
+            }
             Row::Live(live) => self.live(live).into_any_element(),
             Row::Fold {
                 id,
+                by,
                 words,
                 is_open,
                 work,
             } => {
                 let items = work.iter().map(|item| self.item(item, cx)).collect::<Vec<_>>();
-                let line = self.fold(*id, words, *is_open, window, cx);
+                let line = self.signed(*id, *by, self.fold(*id, words, *is_open, window, cx));
                 let all = div().flex().flex_col().gap(px(2.)).child(line);
                 all.children(items).into_any_element()
             }
@@ -172,6 +178,13 @@ impl Workspace {
         div().flex().flex_col().gap(px(4.)).child(said).children(note)
     }
 
+    /// A line about the work on the message `id`, after who does it.
+    fn signed(&self, id: u64, by: Option<&Answerer>, line: impl IntoElement) -> Div {
+        let by = by.map(|by| signature(("by", id), by, &self.theme));
+        let line = div().flex_none().child(line);
+        div().flex().items_center().gap(px(8.)).children(by).child(line)
+    }
+
     /// As high while it works as when it has folded, so that the answer stays where it is.
     fn clock(&self, words: String) -> Div {
         grey(words, &self.theme).min_h(px(LINE)).flex().items_center()
@@ -189,7 +202,7 @@ impl Workspace {
             Live::Asking => "Waiting for you".to_owned(),
             Live::Thought(words) => words.clone(),
             Live::Writing => "Writing".to_owned(),
-            Live::Phase(phase) => phase_in_words(self.assistant.asked, *phase),
+            Live::Phase(phase) => phase_in_words(self.assistant.talk.asked.kind, *phase),
         };
         div()
             .flex()

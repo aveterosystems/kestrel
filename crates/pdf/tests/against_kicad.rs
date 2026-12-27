@@ -20,12 +20,14 @@ use ecad_pdf::{About, BoardLook, SheetLook, board, schematic};
 use ecad_render::SheetStyle;
 
 /// The projects that are compared: their folder in the corpus and the name of their files.
-const PROJECTS: [(&str, &str); 5] = [
+const PROJECTS: [(&str, &str); 6] = [
     ("demos/complex_hierarchy", "complex_hierarchy"),
     ("demos/video", "video"),
     ("demos/kit-dev-coldfire-xilinx_5213", "kit-dev-coldfire-xilinx_5213"),
     ("demos/ecc83", "ecc83-pp"),
     ("demos/pic_programmer", "pic_programmer"),
+    // With a table.
+    ("qa/data/eeschema/issue23840", "BusAndVectors"),
 ];
 
 /// The share of KiCad's words that must be in ours. Some differ by how texts are broken into lines.
@@ -55,7 +57,8 @@ fn schematics_have_the_pages_and_words_of_kicads() {
 #[test]
 #[ignore = "needs the KiCad corpus, kicad-cli and Poppler"]
 fn boards_have_the_pages_and_sizes_of_kicads() {
-    for (folder, name) in wanted() {
+    let has_board = |(folder, name): &(PathBuf, String)| folder.join(format!("{name}.kicad_pcb")).exists();
+    for (folder, name) in wanted().into_iter().filter(has_board) {
         let work = copy_of(&folder, &name);
         let source = work.join(format!("{name}.kicad_pcb"));
         let theirs = work.join("kicad-board.pdf");
@@ -69,6 +72,7 @@ fn boards_have_the_pages_and_sizes_of_kicads() {
             together: false,
             fit: false,
             frame: true,
+            piece: None,
             colours: None,
             options: Options::new(name.clone(), program()),
             file: format!("{name}.kicad_pcb"),

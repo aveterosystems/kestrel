@@ -84,6 +84,7 @@ fn board_look(design: &crate::design::Design, choices: &Choices, options: &Optio
         together: choices.pdf_together,
         fit: choices.pdf_fit,
         frame: choices.pdf_frame,
+        piece: None,
         // Paper is white, so the colours are those of a light board whatever the window shows.
         colours: choices.pdf_in_colour.then(|| Theme::light(board).layers),
         options: options.clone(),

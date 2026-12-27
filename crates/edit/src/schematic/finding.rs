@@ -9,7 +9,6 @@ use regex::{NoExpand, Regex, RegexBuilder};
 
 use super::command::{FieldSetting, Setting};
 use super::item::SheetItem;
-use super::work::is_table;
 
 /// What to look for.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
@@ -44,7 +43,7 @@ pub struct Found {
     /// What it says, as people read it.
     pub says: Arc<str>,
     text: Text,
-    /// What is locked and the cells of tables can only be read.
+    /// What is locked can only be read.
     pub is_fixed: bool,
 }
 
@@ -176,9 +175,15 @@ impl OnSheet<'_> {
                 fields.for_each(|f| self.look_at_field(Item::Sheet(n), f));
             }
             for (n, text) in (0..).zip(sheet.texts.iter()) {
-                let is_cell = text.src.is_some_and(|src| is_table(&sheet.texts, &sheet.shapes, src));
-                self.is_fixed = is_cell || self.is_locked(text.src);
+                self.is_fixed = self.is_locked(text.src);
                 self.look_at(Item::Text(n), text.at, &text.text, Text::Whole);
+            }
+            for (n, table) in (0..).zip(sheet.tables.iter()) {
+                self.is_fixed = self.is_locked(table.src);
+                for cell in (0..table.cells.len()).filter(|&k| !table.cells[k].is_covered()) {
+                    let (at, says) = (table.cell_area(cell).min, &table.cells[cell].text);
+                    self.look_at(Item::Cell(n, cell as u32), at, says, Text::Whole);
+                }
             }
         }
     }

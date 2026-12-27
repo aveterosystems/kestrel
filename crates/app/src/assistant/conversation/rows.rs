@@ -10,17 +10,28 @@ use std::{
 
 use ecad_assist::Phase;
 
-use super::{Item, Message, State, Talk, What};
+use super::{Answerer, Item, Message, State, Talk, What};
 use crate::assistant::tools::Step;
 
 pub(super) enum Row<'a> {
     Message(&'a Item, &'a Message),
-    /// For how long it has been at work.
-    Working(Duration),
+    /// Another agent goes on from here, with the message of this id.
+    Handover {
+        id: u64,
+        from: &'a Answerer,
+        to: &'a Answerer,
+    },
+    /// For how long it has been at work on the message of this id.
+    Working {
+        id: u64,
+        by: Option<&'a Answerer>,
+        time: Duration,
+    },
     Live(Live<'a>),
     /// The work that is over, by the id of its message.
     Fold {
         id: u64,
+        by: Option<&'a Answerer>,
         words: String,
         /// `None` if there is nothing to open.
         is_open: Option<bool>,
@@ -50,6 +61,7 @@ pub(super) fn rows<'a>(talk: &'a Talk, open: &HashSet<u64>, now: Instant) -> Vec
         .chunk_by(|_, next| !is_message(next))
         .map(|turn| turn_rows(turn, talk, open, now))
         .collect();
+    hand_over(&mut all);
     if all.is_empty() {
         all.push(vec![]);
     }
@@ -57,6 +69,23 @@ pub(super) fn rows<'a>(talk: &'a Talk, open: &HashSet<u64>, now: Instant) -> Vec
         last.extend(waiting.into_iter().filter_map(message));
     }
     all
+}
+
+/// Marks each message that went to another agent than the one before.
+fn hand_over(turns: &mut [Vec<Row>]) {
+    let mut before: Option<&Answerer> = None;
+    for turn in turns {
+        let Some(Row::Message(item, message)) = turn.first() else {
+            continue;
+        };
+        let (id, by) = (item.id, message.by.as_ref());
+        if let (Some(from), Some(to)) = (before, by)
+            && from.kind != to.kind
+        {
+            turn.insert(0, Row::Handover { id, from, to });
+        }
+        before = by.or(before);
+    }
 }
 
 /// The plan stands above the work.
@@ -67,6 +96,7 @@ fn turn_rows<'a>(turn: &[&'a Item], talk: &'a Talk, open: &HashSet<u64>, now: In
         Some(Row::Message(item, message)) => (item.id, item.state, Some(*message)),
         _ => (0, State::Done, None),
     };
+    let by = clock.and_then(|message| message.by.as_ref());
     let mut rows: Vec<Row> = said.into_iter().collect();
     let is_plan = |item: &&&Item| matches!(item.what, What::Plan(_));
     rows.extend(work.iter().filter(is_plan).map(|item| Row::Item(item)));
@@ -90,7 +120,8 @@ fn turn_rows<'a>(turn: &[&'a Item], talk: &'a Talk, open: &HashSet<u64>, now: In
         let began = clock.and_then(|message| message.began).unwrap_or(now);
         // While it waits for the user it doesn't work.
         let now = talk.waits_since().unwrap_or(now);
-        rows.push(Row::Working(now.duration_since(began)));
+        let time = now.duration_since(began);
+        rows.push(Row::Working { id, by, time });
         rows.extend(staying);
         rows.extend(live(&work, talk).map(Row::Live));
         return rows;
@@ -98,7 +129,8 @@ fn turn_rows<'a>(turn: &[&'a Item], talk: &'a Talk, open: &HashSet<u64>, now: In
     let folded: Vec<_> = work.iter().enumerate().filter(|(at, item)| !stays(*at, item)).collect();
     if let Some(took) = clock
         .and_then(|message| message.took)
-        .filter(|_| state == State::Stopped || !folded.is_empty())
+        // Each answer says who gave it, also one that took no steps.
+        .filter(|_| state == State::Stopped || !folded.is_empty() || (by.is_some() && last_answer.is_some()))
     {
         let is_open = (!folded.is_empty()).then(|| open.contains(&id));
         let words = match state {
@@ -112,6 +144,7 @@ fn turn_rows<'a>(turn: &[&'a Item], talk: &'a Talk, open: &HashSet<u64>, now: In
             .collect();
         rows.push(Row::Fold {
             id,
+            by,
             words,
             is_open,
             work,

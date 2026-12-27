@@ -15,7 +15,7 @@
 //! - [`reader`]: what the files below share
 //! - [`sheet`]: a sheet, which sends each item to the file that reads it
 //! - [`wires`], [`labels`], [`symbols`], [`child_sheets`], [`shapes`], [`texts`], [`text_boxes`],
-//!   [`pictures`] and [`properties`]: the items
+//!   [`tables`], [`pictures`] and [`properties`]: the items
 //! - [`library`] and [`pins`]: the drawings of symbols, in a sheet or in a library of their own
 //! - [`library_text`]: the text of such a symbol, for a sheet that takes it in
 //! - [`alternates`]: the functions chosen for pins that have several
@@ -36,6 +36,7 @@ mod sheet;
 mod sheet_files;
 mod sheet_uses;
 mod symbols;
+mod tables;
 mod text_boxes;
 mod texts;
 mod wires;
@@ -55,6 +56,7 @@ pub use more_sheets::load_sheet;
 pub(crate) use pictures::LAST_AT_300;
 pub(crate) use reader::{STANDARD_PROPERTIES, with_slashes, words_of};
 pub(crate) use references::{PINS_NAME_POWER_BEFORE, naming_pin};
+pub(crate) use text_boxes::are_usual_margins;
 
 pub struct SheetFile {
     pub path: PathBuf,

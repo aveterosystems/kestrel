@@ -2,10 +2,13 @@
 //! to the agent.
 
 use ecad_assist::{Choice, DEFAULT, Kind, Model, models};
-use gpui::{AppContext, Context, IntoElement, Styled, Window, px};
+use gpui::{AppContext, Context, IntoElement, ParentElement, Styled, Window, div, px};
 use serde::{Deserialize, Serialize};
 
-use super::account::Account;
+use super::{
+    account::Account,
+    conversation::{Answerer, effort_name, logo},
+};
 use crate::{
     layout::Rect,
     overlays::{MenuLine, OverlayContent},
@@ -56,13 +59,18 @@ impl AssistantChoice {
         }
     }
 
-    fn in_words(&self) -> String {
+    /// Who answers the next question, as far as that is chosen.
+    pub(super) fn answerer(&self) -> Answerer {
         let of = self.of_agent();
-        let name = of.model.as_ref().map_or(self.agent.model(), |model| &model.1);
-        match &of.effort {
-            None => name.to_owned(),
-            Some(effort) => format!("{name}, {} effort", effort_name(effort).to_lowercase()),
+        Answerer {
+            kind: self.agent,
+            model: of.model.as_ref().map(|model| model.1.clone()),
+            effort: of.effort.clone(),
         }
+    }
+
+    fn in_words(&self) -> String {
+        self.answerer().with_effort()
     }
 }
 
@@ -119,7 +127,15 @@ impl Workspace {
         let button = chooser("model", "Model and effort", words, theme)
             .text_color(theme.ink3)
             .text_size(px(12.));
-        opens(button, cx, |this, at, window, cx| this.open_models(at, window, cx))
+        let button = opens(button, cx, |this, at, window, cx| this.open_models(at, window, cx));
+        let mark = logo(self.agent_kind(), theme);
+        div()
+            .flex()
+            .items_center()
+            .gap(px(6.))
+            .min_w_0()
+            .child(mark)
+            .child(button)
     }
 
     /// Opens the list, once it is known. The program is asked when it is wanted for the first time.
@@ -190,16 +206,6 @@ impl Workspace {
         self.save_settings_soon(cx);
         cx.notify();
     }
-}
-
-fn effort_name(effort: &str) -> String {
-    if effort == "xhigh" {
-        return "Extra high".to_owned();
-    }
-    let mut letters = effort.chars();
-    letters
-        .next()
-        .map_or(String::new(), |first| first.to_uppercase().chain(letters).collect())
 }
 
 #[cfg(test)]

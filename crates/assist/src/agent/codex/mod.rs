@@ -18,7 +18,7 @@ mod turns;
 
 use serde_json::Value;
 
-use super::{Event, Failure, Heard, Speaker, Start};
+use super::{Event, Failure, Heard, Speaker, Start, models::name_of};
 use trouble::Trouble;
 use turns::Turns;
 
@@ -60,7 +60,12 @@ impl Codex {
     /// Goes on only if it says itself that it has none of its own tools. An older one leaves out what it doesn't know.
     fn thread_started(&mut self, result: &Value) -> Vec<Heard> {
         match (result["isolatedDynamicTools"] == true, result["thread"]["id"].as_str()) {
-            (true, Some(id)) => self.turns.begin(id),
+            (true, Some(id)) => {
+                let model = result["model"].as_str().map(|id| Event::Model(name_of(id)));
+                let mut heard: Vec<Heard> = model.map(Heard::Event).into_iter().collect();
+                heard.extend(self.turns.begin(id));
+                heard
+            }
             _ => {
                 let mut heard = self.turns.drop_all();
                 heard.push(Heard::Event(Event::Failed(Failure::TooOld)));

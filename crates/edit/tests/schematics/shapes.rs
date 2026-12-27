@@ -35,8 +35,13 @@ fn set(shape: u32, kinds: Vec<ShapeKind>) -> Command {
 
 /// Drags a corner of a drawing as one step.
 fn drag(history: &mut History, shape: u32, grip: Grip, to: Point) {
-    let kinds = drag_drawing(&history.schematic().sheets[0], Item::Shape(shape), grip, to).unwrap();
-    history.apply(&set(shape, kinds)).unwrap();
+    let to = drag_drawing(&history.schematic().sheets[0], Item::Shape(shape), grip, to).unwrap();
+    history
+        .apply(&Command::Set {
+            items: vec![on(Item::Shape(shape))],
+            to,
+        })
+        .unwrap();
 }
 
 #[test]

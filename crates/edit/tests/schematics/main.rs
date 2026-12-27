@@ -22,6 +22,7 @@ mod saved;
 mod shapes;
 mod sheet_files;
 mod small;
+mod tables;
 mod taken_in;
 mod times;
 mod titles;

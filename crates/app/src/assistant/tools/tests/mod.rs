@@ -1,13 +1,15 @@
 //! What each tool answers, held against the engine it asks and the design itself.
 //!
 //! - `checks`: what the checks found; `libraries`: finding parts to build with; `circuits`: building with them;
-//!   `layers`: giving the board other copper layers; `making`: parts that no library has
+//!   `layers`: giving the board other copper layers; `making`: parts that no library has;
+//!   `pictures`: what the agent looks at
 
 mod checks;
 mod circuits;
 mod layers;
 mod libraries;
 mod making;
+mod pictures;
 
 use std::sync::{Arc, Mutex, atomic::AtomicBool};
 
@@ -387,7 +389,7 @@ fn the_list_of_tools_is_short(cx: &mut TestAppContext) {
     let list = reader.list();
     let letters = |tool: &ecad_assist::Tool| tool.name.len() + tool.about.len() + tool.takes.to_string().len();
     let all: usize = list.iter().map(letters).sum();
-    assert!(all < 20_000, "{all} letters in {} tools", list.len());
+    assert!(all < 22_000, "{all} letters in {} tools", list.len());
     let names: std::collections::BTreeSet<_> = list.iter().map(|tool| tool.name).collect();
     assert_eq!(names.len(), list.len());
 }

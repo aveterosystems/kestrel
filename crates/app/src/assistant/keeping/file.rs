@@ -10,7 +10,7 @@ use std::{
 use serde::{Deserialize, Serialize};
 
 use crate::assistant::{
-    conversation::{Item, Message, Paced, Plan, Questions, Stage, Stands, State, Talk, What, in_words},
+    conversation::{Answerer, Item, Message, Paced, Plan, Questions, Stage, Stands, State, Talk, What, in_words},
     documents::Source,
 };
 
@@ -41,6 +41,8 @@ pub(in crate::assistant) struct Entry {
     pub folder: PathBuf,
     pub title: String,
     pub changed: SystemTime,
+    /// Who has answered in it, the last one last.
+    pub by: Vec<Answerer>,
 }
 
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
@@ -59,6 +61,9 @@ enum KeptWhat {
         /// How long the work on it took. `None` if it was never read.
         seconds: Option<f64>,
         is_steer: bool,
+        /// Older ones don't say.
+        #[serde(default)]
+        by: Option<Answerer>,
     },
     Answer {
         text: String,
@@ -123,6 +128,18 @@ impl Kept {
         (kept.version <= VERSION).then_some(kept)
     }
 
+    /// Who has answered, each one once and the last one last.
+    fn answerers(&self) -> Vec<Answerer> {
+        let mut all: Vec<Answerer> = vec![];
+        for item in &self.items {
+            if let KeptWhat::Message { by: Some(by), .. } = &item.what {
+                all.retain(|other| other != by);
+                all.push(by.clone());
+            }
+        }
+        all
+    }
+
     pub fn into_talk(self, now: Instant) -> Talk {
         Talk::of(
             self.items
@@ -143,6 +160,7 @@ pub(super) fn list(root: &Path, project: &Path) -> Vec<Entry> {
         let kept = Kept::read(&folder).filter(|kept| kept.project == project)?;
         Some(Entry {
             folder,
+            by: kept.answerers(),
             title: kept.title,
             changed: SystemTime::UNIX_EPOCH.checked_add(Duration::from_secs(kept.changed))?,
         })
@@ -169,6 +187,7 @@ fn keep(item: &Item, now: Instant) -> KeptItem {
                 .began
                 .map(|began| message.took.unwrap_or_else(|| now.duration_since(began)).as_secs_f64()),
             is_steer: message.is_steer,
+            by: message.by.clone(),
         },
         What::Answer(text) => KeptWhat::Answer {
             text: text.text.clone(),
@@ -243,6 +262,7 @@ fn bring_back(what: KeptWhat, now: Instant) -> What {
             about,
             seconds,
             is_steer,
+            by,
         } => {
             let took = seconds.map(|seconds| Duration::try_from_secs_f64(seconds).unwrap_or_default());
             What::Message(Message {
@@ -252,6 +272,7 @@ fn bring_back(what: KeptWhat, now: Instant) -> What {
                 began: took.map(|_| now),
                 took,
                 is_steer,
+                by,
             })
         }
         KeptWhat::Answer { text } => What::Answer(whole(text)),

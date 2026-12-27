@@ -22,7 +22,7 @@ pub(crate) enum Word {
     Field(Arc<str>),
     /// The name of a field to add.
     NewField,
-    /// What labels, pins of sheets and texts say.
+    /// What labels, pins of sheets, texts and cells of tables say.
     Text,
     /// The file of a child sheet.
     File,
@@ -66,6 +66,10 @@ impl Word {
             (Self::Text, Item::SheetPin(n, k)) => {
                 let pin = sheet.children.get(n as usize)?.pins.get(k as usize)?;
                 Some(unescape(&pin.text))
+            }
+            (Self::Text, Item::Cell(n, k)) => {
+                let cell = sheet.tables.get(n as usize)?.cells.get(k as usize)?;
+                Some(cell.text.replace('\n', "\\n"))
             }
             (Self::Text, Item::Text(n)) => Some(sheet.texts.get(n as usize)?.text.replace('\n', "\\n")),
             _ => None,

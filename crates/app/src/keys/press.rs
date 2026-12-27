@@ -74,6 +74,11 @@ impl Workspace {
                 self.focus.focus(window, cx);
                 return true;
             }
+            let modifiers = keystroke.modifiers;
+            let is_tab = by_tab && !(modifiers.control || modifiers.platform || modifiers.alt);
+            if is_tab && self.tab_in_cells(modifiers.shift, window, cx) {
+                return true;
+            }
             return self.find_text_key(keystroke, window, cx);
         }
         if self.assistant_focus.is_focused(window) && plain {
@@ -141,6 +146,7 @@ impl Workspace {
             }
             Press::Nothing if chord == "Tab" && on_drawing && self.select_beneath(cx) => {}
             Press::Nothing if chord == "Enter" && self.go_inside(cx) => {}
+            Press::Nothing if chord == "Enter" && self.type_in_selected_cell(window, cx) => {}
             Press::Nothing if chord == "Shift+F10" || chord == "Contextmenu" => {
                 let at = self.sliding.drawn.panes[usize::from(!self.sheet_active())];
                 self.canvas_menu(at.x + at.w / 2., at.y + at.h / 2., window, cx);
