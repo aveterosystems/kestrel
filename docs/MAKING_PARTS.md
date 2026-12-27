@@ -98,7 +98,7 @@ KiCad 10 does not ship the 3D model that 7,324 of its 15,428 footprints name. 6 
 
 The 6 are four Molex EdgeLock footprints, which are only pads on the edge of the board as the part is on the cable, one where the board itself is the SD card, and one switch whose drawing has no body.
 
-Of the 7,318 models, 4,345 have an assumed height. Most makers of connectors don't give their datasheets to a program, and many links in the library are dead. Length, width and pins are those of the footprint in all of them.
+Of the 7,318 models, 4,344 have an assumed height. Most makers of connectors don't give their datasheets to a program, and many links in the library are dead. Length, width and pins are those of the footprint in all of them.
 
 50 models reach outside the courtyard, and 6 have a lead off its pad. Most are light pipes and connectors whose courtyard in the library is smaller than the body it draws.
 
