@@ -1,38 +1,30 @@
 //! Fanning out the selected part: a short track and a via for each pad with a net, and, if asked, ways out from
-//! under it on other layers. What that means is up to `ecad_route`; this asks for it away from the interface and
-//! lands it as one step.
-//!
-//! - `popover`: the choices, which open from the command
-//! - `summary`: what became of the pads, in words
+//! under it on other layers. What that means is up to `ecad_actions`; this holds what is chosen for it, and `popover`
+//! shows it.
 
 mod popover;
 
 pub(crate) use popover::span_name;
-mod summary;
 
-use std::panic::{AssertUnwindSafe, catch_unwind};
 use std::sync::Arc;
 
+use ecad_actions::Action;
 use ecad_model::{Board, LayerId, LayerSet, ViaSpan};
-use ecad_route::fanout::Fanout;
-use ecad_route::{Direction, FanoutOptions, Pattern, World, fan_out};
-use ecad_rules::Rules;
-use gpui::{AppContext, Context, Entity, Task, Window};
+use ecad_route::{Direction, FanoutOptions, Pattern};
+use gpui::{Context, Entity, Window};
 use gpui_base::input::InputState;
 
 use crate::{
-    checks::strokes_of,
     overlays::Popover,
     workspace::{Selection, Workspace},
 };
 
-/// What is chosen for the next fanout, and the work while it runs.
+/// What is chosen for the next fanout.
 #[derive(Default)]
 pub(crate) struct Fanning {
     pub choices: FanoutChoices,
     /// The box for the numbers of the pads to fan out alone.
     pads: Option<Entity<InputState>>,
-    work: Option<Task<()>>,
 }
 
 /// How to fan out. It stays for the next part.
@@ -74,8 +66,8 @@ pub(crate) fn spans(board: &Board) -> Vec<ViaSpan> {
 impl Workspace {
     /// Opens the choices for fanning out the selected part.
     pub(crate) fn ask_to_fan_out(&mut self, window: &mut Window, cx: &mut Context<Self>) {
-        if self.fanning.work.is_some() {
-            return self.flash("Already fanning out a part.", cx);
+        if let Some(why) = self.why_not_act() {
+            return self.flash(why, cx);
         }
         self.open_popover(Popover::Fanout, None, window, cx);
     }
@@ -89,49 +81,15 @@ impl Workspace {
         }
     }
 
-    /// Fans out the selected part as chosen, away from the interface.
+    /// Fans out the selected part as chosen.
     fn fan_out_selected(&mut self, cx: &mut Context<Self>) {
         let Selection::Parts(parts) = &self.selection else {
             return;
         };
         let Some(&part) = parts.first() else { return };
-        let Ok(settings) = self.design.demands.board.clone() else {
-            return self.flash("Couldn't read this board's rules.", cx);
-        };
         let board = self.editing.history().board().clone();
         let options = self.fanout_options(&board, cx);
-        let (revision, ready) = (self.editing.revision, self.ready_world(cx));
-        let reference = board.footprints.get(part).map_or("", |f| f.reference()).to_owned();
-        let work = move || {
-            let world =
-                ready.unwrap_or_else(|| Arc::new(World::new(Arc::new(Rules::new(&board, &settings, strokes_of)))));
-            fan_out(&world, part, &options)
-        };
-        // A fault in this must not take down the board that is open.
-        let made = cx.background_spawn(async move { catch_unwind(AssertUnwindSafe(work)) });
-        self.flash(format!("Fanning out {reference}…"), cx);
-        self.fanning.work = Some(cx.spawn(async move |this, cx| {
-            let made = made.await;
-            // The window may be gone by now.
-            let _ = this.update(cx, |this, cx| {
-                this.fanning.work = None;
-                match made {
-                    Ok(Ok(fanout)) => this.land_fanout(fanout, revision, &reference, cx),
-                    Ok(Err(why)) => this.flash(why.to_string(), cx),
-                    Err(_) => this.flash("Internal error. Nothing was fanned out.", cx),
-                }
-            });
-        }));
-    }
-
-    fn land_fanout(&mut self, fanout: Fanout, revision: u64, reference: &str, cx: &mut Context<Self>) {
-        if self.editing.revision != revision {
-            return self.flash("The board changed in the meantime. Try again.", cx);
-        }
-        if let Some(command) = fanout.command() {
-            self.edit(&command, cx);
-        }
-        self.flash(summary::of(&fanout, reference), cx);
+        self.act(Action::FanOut { part, options }, cx);
     }
 
     fn fanout_options(&self, board: &Board, cx: &mut Context<Self>) -> FanoutOptions {

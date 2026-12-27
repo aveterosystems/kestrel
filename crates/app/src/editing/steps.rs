@@ -25,6 +25,28 @@ impl Workspace {
         self.edited(outcome, cx)
     }
 
+    /// Carries out several commands as one step, each on the board after the one before.
+    pub(crate) fn edit_all(&mut self, commands: &[Command], cx: &mut Context<Self>) -> Option<Change> {
+        if let [command] = commands {
+            return self.edit(command, cx);
+        }
+        let name = commands.last()?.name();
+        let mut outcomes: Vec<Outcome> = Vec::new();
+        for command in commands {
+            let board = outcomes.last().map_or(self.editing.history.board(), |last| &last.board);
+            match command.on(board) {
+                Ok(outcome) => outcomes.push(outcome),
+                Err(why) => {
+                    self.flash(why.to_string(), cx);
+                    return None;
+                }
+            }
+        }
+        let change = self.editing.history.apply_as_one(&outcomes, name);
+        self.changed(&change, cx);
+        Some(change)
+    }
+
     /// Carries out a command as one step called `name`, so that it can be told apart in the history.
     pub(crate) fn edit_named(&mut self, command: &Command, name: &'static str, cx: &mut Context<Self>) {
         match command.on(self.editing.history.board()) {

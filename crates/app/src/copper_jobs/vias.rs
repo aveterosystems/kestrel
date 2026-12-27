@@ -1,12 +1,12 @@
 //! Stitching a copper area or a closed shape with vias on a grid, and shielding tracks with a row of vias either
 //! side. The net and the pitch are chosen in the popover.
 
+use ecad_actions::Action;
 use ecad_edit::Item;
 use ecad_model::NetId;
-use ecad_route::{ViaRows, shield_tracks, stitch_vias};
+use ecad_route::ViaRows;
 use gpui::{AnyElement, Context, IntoElement, ParentElement, Styled, Window, div, prelude::*, px};
 
-use super::{counted, world_of};
 use crate::{
     editing::boxes::Figure,
     overlays::{FoundKind, Popover},
@@ -88,30 +88,12 @@ impl Workspace {
             pitch: self.copper_jobs.pitch,
             size: None,
         };
-        let area = match chosen[..] {
-            [item @ (Item::Zone(_) | Item::Shape(_))] => Some(item),
-            _ => None,
-        };
-        if !shielding && area.is_none() {
-            return self.flash("Select one copper area or closed shape first.", cx);
+        if shielding {
+            return self.act(Action::Shield { tracks: chosen, rows }, cx);
         }
-        self.copper_job(
-            move |board, settings| {
-                let world = world_of(board, settings);
-                let placed = match area {
-                    Some(area) if !shielding => stitch_vias(&world, area, &rows),
-                    _ => shield_tracks(&world, &chosen, &rows),
-                }
-                .map_err(|why| why.to_string())?;
-                if placed.vias.is_empty() {
-                    return Err("No vias fit. Each needs clearance, and copper of its net on two layers.".into());
-                }
-                Ok((
-                    placed.command,
-                    format!("Placed {}.", counted(placed.vias.len(), "via", "vias")),
-                ))
-            },
-            cx,
-        );
+        match chosen[..] {
+            [Item::Zone(_) | Item::Shape(_)] => self.act(Action::Stitch { areas: chosen, rows }, cx),
+            _ => self.flash("Select one copper area or closed shape first.", cx),
+        }
     }
 }
