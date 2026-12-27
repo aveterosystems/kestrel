@@ -6,8 +6,7 @@
 //! - `appearance`: dark or light, schemes and colours; `colour_editor`: changing one colour
 //!
 //! The one for the columns of the bill of materials is in `bom`, those for pasting as an array and
-//! for repeating a layout in `editing`, the one
-//! for importing a DXF drawing in `dxf_import`, the one for comparing with an earlier version in `compare`, the one for saving a version in `versions`, those for
+//! for repeating a layout in `editing`, the one for importing a DXF drawing in `dxf_import`, the one for comparing with an earlier version in `compare`, the one for saving a version in `versions`, those for
 //! teardrops, stitching, shielding and tidying in `copper_jobs`, the one for fanning out a part in `fanout`,
 //! and the one for routing nets in `autorouting`.
 
