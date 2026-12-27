@@ -17,6 +17,8 @@ fn rank(item: Item, slack: f64) -> (u32, f64) {
         Item::Sheet(_) => (4, 0.0),
         Item::Field(..) | Item::Text(_) => (5, 0.0),
         Item::Shape(_) => (6, slack),
+        // Anything drawn on a picture is meant before it.
+        Item::Picture(_) => (7, 0.0),
     }
 }
 

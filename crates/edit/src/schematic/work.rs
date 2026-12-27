@@ -40,6 +40,7 @@ pub(super) struct Work {
     /// Which shapes are the outline of an area with rules.
     pub areas: HashSet<u32>,
     pub texts: Vec<SchText>,
+    pub pictures: Vec<Picture>,
     pub locked: Arc<HashSet<u32>>,
     pub file: Arc<str>,
     pub title: Title,
@@ -86,6 +87,7 @@ impl Work {
             shapes: sheet.shapes.to_vec(),
             areas: areas.filter_map(|&n| sheet.shapes.get(n as usize)?.src).collect(),
             texts: sheet.texts.to_vec(),
+            pictures: sheet.pictures.to_vec(),
             locked: sheet.locked.clone(),
             file: sheet.file.clone(),
             title: sheet.title.clone(),
@@ -123,6 +125,7 @@ impl Work {
         let rest = rest.chain(self.children.iter_mut().map(|c| &mut c.src));
         let rest = rest.chain(self.shapes.iter_mut().map(|s| &mut s.src));
         let rest = rest.chain(self.texts.iter_mut().map(|t| &mut t.src));
+        let rest = rest.chain(self.pictures.iter_mut().map(|p| &mut p.src));
         symbols.chain(marks).chain(rest).for_each(change);
     }
 
@@ -149,6 +152,7 @@ impl Work {
             children: kept.list(&base.children, Arc::new(self.children)),
             shapes: kept.list(&base.shapes, Arc::new(self.shapes)),
             texts: kept.list(&base.texts, Arc::new(self.texts)),
+            pictures: kept.list(&base.pictures, Arc::new(self.pictures)),
             locked: kept.list(&base.locked, self.locked),
             made: Arc::new(self.made),
             file: self.file.clone(),
@@ -203,6 +207,7 @@ impl Work {
             Item::Sheet(n) | Item::SheetPin(n, _) => self.children.get(n as usize)?.src,
             Item::Shape(n) => self.shapes.get(n as usize)?.src,
             Item::Text(n) => self.texts.get(n as usize)?.src,
+            Item::Picture(n) => self.pictures.get(n as usize)?.src,
         }
     }
 
@@ -231,6 +236,7 @@ impl Work {
         self.shapes.extend(other.shapes);
         self.areas.extend(other.areas);
         self.texts.extend(other.texts);
+        self.pictures.extend(other.pictures);
     }
 
     /// Takes out what has one of these numbers.
@@ -245,6 +251,7 @@ impl Work {
         self.children.retain(|c| stays(c.src));
         self.shapes.retain(|s| stays(s.src));
         self.texts.retain(|t| stays(t.src));
+        self.pictures.retain(|p| stays(p.src));
     }
 }
 

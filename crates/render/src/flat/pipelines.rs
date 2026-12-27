@@ -10,7 +10,7 @@ use super::{
 };
 use crate::{
     gpu::{globals_binding, numbers_binding, picture_binding, sampler_binding, together},
-    mesh::Vertex,
+    mesh::{Local, Vertex},
 };
 
 /// The format of the masks that layers are drawn into first.
@@ -22,6 +22,7 @@ pub(crate) const SHADER: &str = concat!(
     include_str!("shaders/inks.wgsl"),
     include_str!("shaders/outlines.wgsl"),
     include_str!("shaders/pages.wgsl"),
+    include_str!("shaders/pictures.wgsl"),
     include_str!("shaders/letters.wgsl"),
     include_str!("shaders/layers.wgsl"),
     include_str!("shaders/paint.wgsl"),
@@ -79,6 +80,8 @@ pub(crate) struct Pipelines {
     /// Solids and filled areas of a schematic sheet.
     pub page: wgpu::RenderPipeline,
     pub page_area: wgpu::RenderPipeline,
+    /// A picture from a file on a sheet.
+    pub picture: wgpu::RenderPipeline,
     /// Puts the masks together.
     pub composite: wgpu::RenderPipeline,
     /// Results, seen through a mask.
@@ -99,6 +102,7 @@ const CORNERS: &[wgpu::VertexAttribute] =
     &wgpu::vertex_attr_array![0 => Sint32x2, 1 => Snorm16x2, 2 => Uint32, 3 => Uint32];
 const LETTERS: &[wgpu::VertexAttribute] =
     &wgpu::vertex_attr_array![0 => Float32x2, 1 => Float32x2, 2 => Uint16x4, 3 => Uint32, 4 => Float32];
+const PLACES: &[wgpu::VertexAttribute] = &wgpu::vertex_attr_array![0 => Sint32x2, 1 => Sint32x2];
 const TILES: &[wgpu::VertexAttribute] = &wgpu::vertex_attr_array![0 => Sint32x2, 1 => Sint32, 2 => Unorm16x4];
 
 type Buffer = Option<wgpu::VertexBufferLayout<'static>>;
@@ -115,6 +119,7 @@ const PRIM: &[Buffer] = &[buffer::<Prim>(Each, PRIMS)];
 const INK: &[Buffer] = &[buffer::<Ink>(Each, INKS)];
 const CORNER: &[Buffer] = &[buffer::<Vertex>(Every, CORNERS)];
 const LETTER: &[Buffer] = &[buffer::<Letter>(Each, LETTERS)];
+const PLACE: &[Buffer] = &[buffer::<[Local; 2]>(Each, PLACES)];
 const TILE: &[Buffer] = &[buffer::<Tile>(Each, TILES)];
 
 /// What one pipeline is made of.
@@ -173,6 +178,12 @@ impl Pipelines {
             ),
             recipe(["page_vertex", "page_fragment"], INK, outlines, screen),
             recipe(["page_area_vertex", "page_area_fragment"], CORNER, outlines, screen),
+            recipe(
+                ["picture_vertex", "picture_fragment"],
+                PLACE,
+                Some(&layouts.letters),
+                screen,
+            ),
             recipe(["sheet_vertex", "sheet_fragment"], &[], composite, screen),
             recipe(["paint_vertex", "paint_fragment"], TILE, composite, screen),
         ];
@@ -190,6 +201,7 @@ impl Pipelines {
             letter,
             page,
             page_area,
+            picture,
             composite,
             paint,
         ] = together(recipes, |recipe| make(device, module, layouts, recipe));
@@ -204,6 +216,7 @@ impl Pipelines {
             letter,
             page,
             page_area,
+            picture,
             composite,
             paint,
         }

@@ -9,7 +9,7 @@
 //! - `draft` holds the schematic while a command works on it, `uses` where its sheets are used, and `work` one
 //!   sheet, with `library` for its drawings of symbols and `names` for new uuids.
 //! - `finding` looks for words in all texts of a schematic, and works out what replaces them.
-//! - `drawn` has the corners of drawn lines and shapes, and of text boxes.
+//! - `drawn` has the corners of drawn lines and shapes, of text boxes and of pictures, and `pictures` how large those are.
 //! - `motion` moves and turns single things. `contacts` finds where things join, and `wiring` keeps the wires on
 //!   them in order.
 
@@ -24,6 +24,7 @@ mod item;
 mod library;
 mod motion;
 mod names;
+mod pictures;
 mod uses;
 mod wiring;
 mod work;

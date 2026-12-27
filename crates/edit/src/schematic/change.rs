@@ -92,6 +92,7 @@ impl Change {
         list.compare(Item::Sheet, &old.children, &new.children, |c| c.src);
         list.compare(Item::Shape, &old.shapes, &new.shapes, |s| s.src);
         list.compare(Item::Text, &old.texts, &new.texts, |t| t.src);
+        list.compare(Item::Picture, &old.pictures, &new.pictures, |p| p.src);
         let fields = |s: &Symbol| s.properties.iter().map(|p| p.name.clone()).collect::<Vec<_>>();
         list.compare_parts(
             (Item::Symbol, Item::Field),

@@ -125,6 +125,7 @@ impl Workspace {
         if items.iter().all(|i| matches!(i.item, Item::Shape(_) | Item::Text(_))) {
             out.extend(self.looks_section(window, cx));
         }
+        out.extend(self.picture_section(window, cx));
         out.extend(self.include_section(window, cx));
         out.extend(self.part_fabrication(None, window, cx));
         out
@@ -133,7 +134,7 @@ impl Workspace {
 
 /// How many of each kind there are.
 fn in_words(items: &[SheetItem]) -> String {
-    const KINDS: [&str; 8] = [
+    const KINDS: [&str; 9] = [
         "symbol",
         "wire",
         "label",
@@ -142,6 +143,7 @@ fn in_words(items: &[SheetItem]) -> String {
         "text",
         "drawing",
         "mark",
+        "picture",
     ];
     let mut counts = [0; KINDS.len()];
     for item in items {
@@ -154,6 +156,7 @@ fn in_words(items: &[SheetItem]) -> String {
             Item::Text(_) | Item::Field(..) => 5,
             Item::Shape(_) => 6,
             Item::Junction(_) | Item::NoConnect(_) | Item::BusEntry(_) => 7,
+            Item::Picture(_) => 8,
         }] += 1;
     }
     let some = KINDS.iter().zip(counts).filter(|(_, count)| *count > 0);

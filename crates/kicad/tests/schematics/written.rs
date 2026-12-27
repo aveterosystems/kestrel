@@ -191,6 +191,9 @@ fn moved(sheet: &mut Sheet) {
     Arc::make_mut(&mut sheet.texts)
         .iter_mut()
         .for_each(|t| shift(&mut t.at));
+    Arc::make_mut(&mut sheet.pictures)
+        .iter_mut()
+        .for_each(|p| shift(&mut p.at));
 }
 
 /// Gives every item another number. `change` gets the numbers of what is inside items.
@@ -226,6 +229,9 @@ fn renumber(sheet: &mut Sheet, mut number: impl FnMut(&mut Source), change: impl
     Arc::make_mut(&mut sheet.texts)
         .iter_mut()
         .for_each(|t| number(&mut t.src));
+    Arc::make_mut(&mut sheet.pictures)
+        .iter_mut()
+        .for_each(|p| number(&mut p.src));
 }
 
 fn copied(sheet: &mut Sheet) {
@@ -320,6 +326,10 @@ fn listed(sheet: &Sheet) -> BTreeSet<String> {
     let mut sheet = sheet.clone();
     let none = |src: &mut Source| *src = None;
     renumber(&mut sheet, none, none);
+    // Files hold ten places of a scale.
+    for picture in Arc::make_mut(&mut sheet.pictures) {
+        picture.scale = (picture.scale * 1e9).round() / 1e9;
+    }
     let def = |n: Option<usize>| {
         let def = &sheet.library[n?];
         let pins: Vec<_> = def.units.iter().flat_map(|u| &u.pins).collect();
@@ -345,5 +355,6 @@ fn listed(sheet: &Sheet) -> BTreeSet<String> {
             .map(|(n, x)| format!("{x:?} {}", areas(n))),
     );
     all.extend(sheet.texts.iter().map(|x| format!("{x:?}")));
+    all.extend(sheet.pictures.iter().map(|x| format!("{x:?}")));
     all
 }

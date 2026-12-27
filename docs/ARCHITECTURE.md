@@ -11,6 +11,7 @@ How the code is laid out, and where to find each part of the app. What is planne
 | `nets` | Works out what joins what in a schematic, under KiCad's names. |
 | `step` | Turns the solids in STEP files into coloured triangles. |
 | `text` | What the texts of a board say, breaking them into lines, the strokes of KiCad's letters, and the outlines of the letters we draw on schematics. |
+| `picture` | Reads the pictures on a sheet, as large as KiCad takes them to be, and turns them. |
 | `render` | Draws boards and sheets with wgpu, flat and in 3D, into any texture. |
 | `sim` | Voltage drop, current and heat on the real copper of a board. |
 | `canvas` | Shows a wgpu picture inside a GPUI window. |
@@ -263,6 +264,7 @@ All paths are below `crates/app/src`.
 | Placing test points | `routing/test_points.rs`; where they go is `test_point.rs` in `crates/route` |
 | Saving a block, and placing one or laying parts out like it | `blocks/`, with the files in `crates/blocks` and finding matching parts in `repeat/` in `crates/edit/src` |
 | Lines, shapes and texts on a sheet: their look, and dragging their corners | `sheet_shapes/`, clicked with `outlines/` and `sheet_tools/`, with the geometry in `schematic/drawn.rs` in `crates/edit/src` |
+| Pictures on a sheet, from a file or another program, and their size | `sheet_shapes/pictures.rs`; `crates/picture`, `schematic/pictures.rs` in `crates/edit/src`, `schematic/render/pictures.rs` in `crates/render/src` |
 | Drawing copper areas, rule areas, keep-outs and the board outline; closing them | `outlines/clicks.rs`, with the geometry in `ecad_edit::outline` |
 | Dragging, adding and removing corners of what is selected | `outlines/grips.rs` |
 | Dimensions, leaders and centre marks | `dimensions/`; what they measure and are drawn with is `crates/dimension`, the command `command/dimension.rs` in `crates/edit` |

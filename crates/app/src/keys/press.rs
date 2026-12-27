@@ -37,13 +37,17 @@ impl Workspace {
             self.capture_key(chord(keystroke), cx);
             return true;
         }
-        if self.editing.carried.is_some()
+        // What goes with the pointer can have boxes in the properties, and those get what is typed in them.
+        let types = typing(&e.context_stack);
+        if !types
+            && self.editing.carried.is_some()
             && let Some(chord) = chord(keystroke)
             && self.carry_key(&chord, window, cx)
         {
             return true;
         }
-        if self.drafting.carried.is_some()
+        if !types
+            && self.drafting.carried.is_some()
             && let Some(chord) = chord(keystroke)
             && self.carry_key_on_sheet(&chord, window, cx)
         {
@@ -56,7 +60,7 @@ impl Workspace {
         if self.overlay.as_ref().is_some_and(|o| o.closing.is_none()) {
             return self.overlay_key(keystroke, window, cx);
         }
-        if typing(&e.context_stack) {
+        if types {
             // Escape and Tab leave the box; the box and the system's own shortcuts get the rest.
             if keystroke.key == "escape" && plain {
                 if self.close_name_box(window, cx) || self.leave_find_text(window, cx) {

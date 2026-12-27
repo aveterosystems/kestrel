@@ -12,7 +12,8 @@
 //! - `circuit`: a whole design from an empty project, which KiCad has to read as we do
 //! - `demos`: KiCad's own demos, worked on and compared, and how long that takes; `kicad`: asking KiCad
 //! - `saving`: the files, asking before anything is lost, and what other programs do meanwhile
-//! - `styles`: symbols and their texts in another style than the files have them in; `title_block`: the pages; `shapes`: lines and shapes
+//! - `styles`: symbols and their texts in another style than the files have them in; `title_block`: the pages; `shapes`: lines and shapes;
+//!   `texts`: texts and their boxes; `pictures`: pictures from files and other programs
 //! - `undoing`: steps back and forth, next to those of the board; `selecting`: clicks, boxes and Tab
 //! - `proposing`: what the assistant proposes; `arranging`: a whole sheet, or some of its parts, put in better places
 
@@ -28,6 +29,7 @@ mod moving;
 mod naming;
 mod numbering;
 mod odd_order;
+mod pictures;
 mod placing;
 mod project;
 mod proposing;

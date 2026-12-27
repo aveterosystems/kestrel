@@ -1,4 +1,5 @@
-//! The boxes in the properties for the width of drawn lines and the height of letters on a sheet.
+//! The boxes in the properties for the width of drawn lines, the height of letters and the size of pictures
+//! on a sheet.
 
 use ecad_model::Nm;
 use gpui::{AnyElement, Context, IntoElement, ParentElement, Styled, Window, div, prelude::*};
@@ -15,6 +16,8 @@ use crate::{
 pub(crate) enum Length {
     LineWidth,
     TextHeight,
+    PictureWidth,
+    PictureHeight,
 }
 
 impl Length {
@@ -22,14 +25,16 @@ impl Length {
         match self {
             Self::LineWidth => "Line width",
             Self::TextHeight => "Text height",
+            Self::PictureWidth => "Picture width",
+            Self::PictureHeight => "Picture height",
         }
     }
 
     /// What it is called in a section that says the rest.
     fn short_name(self) -> &'static str {
         match self {
-            Self::LineWidth => "Width",
-            Self::TextHeight => "Height",
+            Self::LineWidth | Self::PictureWidth => "Width",
+            Self::TextHeight | Self::PictureHeight => "Height",
         }
     }
 
@@ -37,6 +42,8 @@ impl Length {
     fn check(self, length: Nm) -> Result<Nm, String> {
         match (self, length) {
             (Self::LineWidth, 0..=25_400_000) | (Self::TextHeight, 1_000..=250_000_000) => Ok(length),
+            // What fits goes by the other side as well, which the step finds out.
+            (Self::PictureWidth | Self::PictureHeight, _) => Ok(length),
             (Self::LineWidth, _) => Err("A line is up to 25.4 mm wide.".into()),
             (Self::TextHeight, _) => Err("The text height must be 0.001 to 250 mm.".into()),
         }
@@ -75,6 +82,15 @@ impl Workspace {
         named(&theme, what.short_name(), body).into_any_element()
     }
 
+    fn apply_length(&mut self, what: Length, length: Nm, cx: &mut Context<Self>) -> Result<(), String> {
+        match what {
+            Length::LineWidth => self.give_look(Look::Width(length), false, cx),
+            Length::TextHeight => self.give_lettering(Lettering::Height(length), cx),
+            Length::PictureWidth | Length::PictureHeight => return self.size_pictures(what, length, cx),
+        }
+        Ok(())
+    }
+
     /// What was typed. For a line nothing, or 0, is the usual width.
     fn length_entered(&mut self, what: Length, leaving: bool, window: &mut Window, cx: &mut Context<Self>) {
         let Some((words, shown, about)) = self.sheet_shapes.lengths.typed(&what, cx) else {
@@ -87,15 +103,16 @@ impl Workspace {
             true => Ok(0),
             false => amount::length(&words, self.unit()).map_err(str::to_owned),
         };
-        match length.and_then(|length| what.check(length)) {
+        let length = length.and_then(|length| what.check(length));
+        match length.and_then(|length| self.apply_length(what, length, cx).map(|()| length)) {
             Ok(length) => {
-                match what {
-                    Length::LineWidth => self.give_look(Look::Width(length), false, cx),
-                    Length::TextHeight => self.give_lettering(Lettering::Height(length), cx),
-                }
                 let words = if length == 0 { String::new() } else { words };
                 let now = (self.drafting.revision, self.selection.clone());
                 self.sheet_shapes.lengths.fill(&what, words, now, window, cx);
+                // The next keys turn what follows the pointer.
+                if !leaving && self.new_in_hand().is_some() {
+                    self.panes_focus[0].focus(window, cx);
+                }
             }
             Err(why) if leaving => {
                 let name = what.name().to_lowercase();

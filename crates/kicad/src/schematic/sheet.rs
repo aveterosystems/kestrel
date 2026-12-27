@@ -3,7 +3,9 @@
 use std::collections::HashMap;
 use std::sync::Arc;
 
-use ecad_model::{BusAlias, ChildSheet, Junction, Label, Point, SchShape, SchText, Sheet, Source, Wire, WireKind};
+use ecad_model::{
+    BusAlias, ChildSheet, Junction, Label, Picture, Point, SchShape, SchText, Sheet, Source, Wire, WireKind,
+};
 
 use super::child_sheets::{Below, ByPath, page_name};
 use super::library_text;
@@ -38,6 +40,7 @@ struct Items<'a> {
     shapes: Vec<SchShape>,
     rule_areas: Vec<u32>,
     texts: Vec<SchText>,
+    pictures: Vec<Picture>,
     bus_aliases: Vec<BusAlias>,
 }
 
@@ -69,6 +72,7 @@ impl<'a> Reader<'a> {
         sheet.shapes = Arc::new(items.shapes);
         sheet.rule_areas = Arc::new(items.rule_areas);
         sheet.texts = Arc::new(items.texts);
+        sheet.pictures = Arc::new(items.pictures);
         sheet.bus_aliases = Arc::new(items.bus_aliases);
         part
     }
@@ -132,7 +136,8 @@ impl<'a> Reader<'a> {
                 }
             }
             b"bus_alias" => items.bus_aliases.push(self.bus_alias(node)),
-            b"image" | b"group" | b"embedded_files" => self.notes.left_out(node),
+            b"image" => items.pictures.extend(self.picture(node)),
+            b"group" | b"embedded_files" => self.notes.left_out(node),
             _ => self.notes.unknown(node),
         }
     }

@@ -289,5 +289,6 @@ fn extent(work: &Work, item: Item) -> Option<Rect> {
             .texts
             .get(n as usize)
             .map(|t| sized(t.at, t.boxed.unwrap_or_default()))?,
+        Item::Picture(n) => work.pictures.get(n as usize)?.area(),
     })
 }

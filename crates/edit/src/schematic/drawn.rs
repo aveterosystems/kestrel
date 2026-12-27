@@ -1,4 +1,4 @@
-//! The lines and shapes drawn on a sheet: their corners, and moving, adding and taking one away.
+//! The lines, shapes and pictures on a sheet: their corners, and moving, adding and taking one away.
 //!
 //! Lines one after another are one drawing, as in a file, though the model has a shape for each. They have the same
 //! `src`. A row that ends where it began is an outline, whose first corner is there again as its last.
@@ -8,6 +8,7 @@ use ecad_nets::Item;
 
 use super::command::Error;
 use super::draft::check_place;
+use super::pictures::{scale_from, stretched};
 use super::work::{Work, is_table};
 use crate::outline::{Grip, box_corners, corner_moved};
 
@@ -37,7 +38,7 @@ pub fn row(corners: Vec<Point>) -> Vec<ShapeKind> {
     corners.windows(2).map(line).collect()
 }
 
-/// The places a drawing or a text box can be taken by: its corners, and the middles of its lines, which become corners.
+/// The places a drawing, a text box or a picture can be taken by: its corners, and the middles of its lines, which become corners.
 pub fn drawing_grips(sheet: &Sheet, drawing: Item) -> Vec<Grip> {
     match Form::of(sheet, drawing) {
         Some(Form::Row { corners, .. }) => {
@@ -56,8 +57,12 @@ pub fn drawing_grips(sheet: &Sheet, drawing: Item) -> Vec<Grip> {
     }
 }
 
-/// What a drawing is with a corner moved, or with a new one at a place.
+/// What a drawing is with a corner moved, or with a new one at a place. A picture keeps its proportions, and the corner
+/// across from the one that is moved.
 pub fn drag_drawing(sheet: &Sheet, drawing: Item, grip: Grip, to: Point) -> Result<Vec<ShapeKind>, Error> {
+    if let (Item::Picture(n), Grip::Corner(from)) = (drawing, grip) {
+        return stretched(sheet.pictures.get(n as usize).ok_or(NONE)?, from, to);
+    }
     match (Form::of(sheet, drawing).ok_or(NONE)?, grip) {
         (Form::Row { mut corners, outline }, grip) => {
             match grip {
@@ -140,6 +145,14 @@ pub(super) fn set_box(work: &mut Work, src: Source, area: Rect) -> Result<(), Er
 /// Puts other shapes in the place of those of a drawing. It keeps its width, colours and place among the others.
 /// A text box takes one rectangle, as its size and place.
 pub(super) fn reshape(work: &mut Work, src: Source, kinds: &[ShapeKind]) -> Result<(), Error> {
+    if let Some(picture) = work.pictures.iter_mut().find(|p| p.src == src) {
+        let [ShapeKind::Rect { a, b, .. }] = kinds else {
+            return Err(NONE);
+        };
+        let area = Rect::around([*a, *b]);
+        let scale = (area.max.x - area.min.x) as f64 / picture.file.size().0;
+        return scale_from(picture, scale, area.min);
+    }
     let is_boxed = work.texts.iter().any(|text| text.src == src);
     if let (true, [ShapeKind::Rect { a, b, .. }]) = (is_boxed, kinds) {
         return set_box(work, src, Rect::around([*a, *b]));
@@ -198,6 +211,10 @@ impl Form {
             Item::Shape(shape) => shape,
             Item::Text(text) => {
                 let Rect { min: a, max: b } = text_box(sheet, text)?;
+                return Some(Self::Other(ShapeKind::Rect { a, b, radius: 0 }));
+            }
+            Item::Picture(picture) => {
+                let Rect { min: a, max: b } = sheet.pictures.get(picture as usize)?.area();
                 return Some(Self::Other(ShapeKind::Rect { a, b, radius: 0 }));
             }
             _ => return None,

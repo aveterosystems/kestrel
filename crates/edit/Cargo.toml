@@ -9,6 +9,7 @@ publish.workspace = true
 ecad-dimension = { path = "../dimension" }
 ecad-model = { path = "../model" }
 ecad-nets = { path = "../nets" }
+ecad-picture = { path = "../picture" }
 ecad-rules = { path = "../rules" }
 regex = { version = "1", default-features = false, features = ["std", "unicode"] }
 

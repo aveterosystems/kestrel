@@ -3,10 +3,12 @@
 //!
 //! - `upload`: copies sheets and their lights to the graphics card
 //! - `globals`: the numbers the programs read
+//! - `pictures`: pictures from files
 //! - `outlines`: what is selected or under the pointer
 
 mod globals;
 mod outlines;
+mod pictures;
 mod upload;
 
 use std::{ops::Range, sync::Arc};
@@ -14,7 +16,7 @@ use std::{ops::Range, sync::Arc};
 use super::{
     SheetLight, SheetScene, SheetView,
     letters::{WIDE, packed},
-    steps::{Drawing, Hidden},
+    steps::{Hidden, Step},
 };
 use crate::{
     flat::{Flat, composite::Composite, flags::Flagged, globals::Globals, marks, seen::Seen},
@@ -23,6 +25,7 @@ use crate::{
 };
 use globals::globals;
 use outlines::{outlines, wires};
+use pictures::Pictures;
 pub use upload::GpuSheet;
 use upload::{GpuDrawing, GpuSheetLight};
 
@@ -38,6 +41,7 @@ pub struct SheetRenderer {
     flagged: Flagged,
     /// The selected wires, in the colours of the sheet.
     selected: Stream,
+    pictures: Pictures,
     last: Option<f64>,
 }
 
@@ -55,6 +59,7 @@ impl SheetRenderer {
             lit_by: 0.0,
             flagged: Flagged::default(),
             selected: Stream::new(device),
+            pictures: Pictures::new(device),
             last: None,
         }
     }
@@ -87,13 +92,16 @@ impl SheetRenderer {
         let all = Hidden::default();
         let mut pass = begin_clear(encoder, target);
         self.flat.lay(&mut pass, 0);
-        self.steps(&mut pass, &scene.drawing, &gpu.drawing, &scene.hidden, &seen);
-        self.steps(&mut pass, &scene.over, &gpu.over, &all, &seen);
+        let (under, over) = scene.drawing.steps.split_at(scene.drawing.under);
+        self.steps(&mut pass, under, &gpu.drawing, &scene.hidden, &seen);
+        self.pictures.draw(&mut pass, &self.flat);
+        self.steps(&mut pass, over, &gpu.drawing, &scene.hidden, &seen);
+        self.steps(&mut pass, &scene.over.steps, &gpu.over, &all, &seen);
         if let Some(lit) = &self.lit {
             self.flat.lay(&mut pass, 1);
             pass.set_bind_group(0, &self.lit_bind, &[]);
-            self.steps(&mut pass, &lit.light.around, &lit.around, &all, &seen);
-            self.steps(&mut pass, &lit.light.gold, &lit.gold, &all, &seen);
+            self.steps(&mut pass, &lit.light.around.steps, &lit.around, &all, &seen);
+            self.steps(&mut pass, &lit.light.gold.steps, &lit.gold, &all, &seen);
         }
         pass.set_bind_group(0, &self.flat.bind, &[]);
         self.flagged.draw(&mut pass, &self.flat);
@@ -141,6 +149,7 @@ impl SheetRenderer {
         self.flagged
             .write(device, &view.flags, drawing, scene.origin, view.pixel_ratio);
         self.flat.moving.write(device, queue, &inks);
+        self.pictures.write(device, queue, &self.flat, scene);
         self.flat.make_room(device, size, [0, 0]);
 
         let mut globals = globals(scene, view, size);
@@ -183,8 +192,8 @@ impl SheetRenderer {
         }
     }
 
-    /// Everything of a drawing that is in view, in order. Runs of solids that follow each other go in one draw.
-    fn steps(&self, pass: &mut wgpu::RenderPass, d: &Drawing, gpu: &GpuDrawing, hidden: &Hidden, seen: &Seen) {
+    /// What of some steps of a drawing is in view, in order. Runs of solids that follow each other go in one draw.
+    fn steps(&self, pass: &mut wgpu::RenderPass, steps: &[Step], gpu: &GpuDrawing, hidden: &Hidden, seen: &Seen) {
         pass.set_bind_group(1, &self.outlines, &[]);
         let mut waiting = 0..0;
         let flush = |pass: &mut wgpu::RenderPass, run: &Range<u32>| {
@@ -194,7 +203,7 @@ impl SheetRenderer {
                 pass.draw(0..4, shown);
             }
         };
-        for s in d.steps.iter().filter(|s| seen.sees(s.min, s.max, s.size)) {
+        for s in steps.iter().filter(|s| seen.sees(s.min, s.max, s.size)) {
             if s.indices.is_empty() && s.inks.start == waiting.end {
                 waiting.end = s.inks.end;
                 continue;

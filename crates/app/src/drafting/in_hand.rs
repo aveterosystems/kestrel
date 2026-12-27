@@ -2,7 +2,7 @@
 
 use ecad_edit::{
     Axis,
-    schematic::{Command, Pivot, SheetItem, Wires},
+    schematic::{Command, Error, Pivot, SheetItem, Wires},
 };
 use ecad_model::{Point, Schematic};
 use gpui::{Context, Window};
@@ -53,6 +53,22 @@ impl Workspace {
             about,
             wires,
         });
+    }
+
+    /// What is new and still with the pointer, and the schematic it is on.
+    pub(crate) fn new_in_hand(&self) -> Option<(&Schematic, &[SheetItem])> {
+        let carried = self.drafting.carried.as_ref().filter(|carried| carried.is_new)?;
+        Some((carried.schematic(self.drafting.history.schematic()), &carried.items))
+    }
+
+    /// Does something to it, such as giving it another size.
+    pub(crate) fn do_in_hand(&mut self, command: Command, cx: &mut Context<Self>) -> Result<(), Error> {
+        let base = self.drafting.history.schematic();
+        if let Some(carried) = &mut self.drafting.carried {
+            carried.change(base, command)?;
+        }
+        self.show_draft(cx);
+        Ok(())
     }
 
     fn change_in_hand(

@@ -126,6 +126,19 @@ fn net_colours_are_only_in_a_pdf_in_colour() {
 }
 
 #[test]
+fn pictures_are_in_the_pdf_also_in_black_and_white() {
+    let file = concat!(env!("CARGO_MANIFEST_DIR"), "/../kicad/tests/files/picture.kicad_sch");
+    let sheets = ecad_kicad::load_schematic(file.as_ref()).unwrap().schematic;
+    let nets = Arc::new(Nets::build(&sheets));
+    for theme in [None, Some(SheetTheme::light())] {
+        let look = SheetLook { theme, ..look() };
+        let pdf = schematic(&sheets, &nets, &look, &about(), &Progress::default());
+        let pdf = pdf.expect("not stopped").expect("a PDF");
+        assert_eq!(String::from_utf8_lossy(&pdf).matches("/Subtype/Image").count(), 1);
+    }
+}
+
+#[test]
 fn stopped_work_gives_nothing() {
     let progress = Progress::default();
     progress.stop();

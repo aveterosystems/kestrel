@@ -104,6 +104,7 @@ pub(crate) fn thing_name(design: &Design, at: usize, item: Item) -> Option<(Stri
             let is_boxed = sheet.texts.get(n as usize)?.boxed.is_some();
             (if is_boxed { "Text box" } else { "Text" }.into(), String::new())
         }
+        Item::Picture(_) => ("Picture".into(), String::new()),
         Item::NoConnect(_) => ("Not connected".into(), "Marked no-connect".into()),
         _ => {
             let carries = design.nets.net(at, item).map_or(0, |n| design.nets.members(n).len());

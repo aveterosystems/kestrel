@@ -59,6 +59,7 @@ pub fn listed(sheet: &Sheet) -> BTreeMap<String, usize> {
     all.extend(sheet.children.iter().map(|x| format!("{x:?}")));
     all.extend(sheet.shapes.iter().map(|x| format!("{x:?}")));
     all.extend(sheet.texts.iter().map(|x| format!("{x:?}")));
+    all.extend(sheet.pictures.iter().map(|x| format!("{x:?}")));
     let mut counted = BTreeMap::new();
     for text in all {
         *counted.entry(without_sources(&text)).or_default() += 1;

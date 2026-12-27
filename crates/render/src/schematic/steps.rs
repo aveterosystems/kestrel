@@ -30,6 +30,8 @@ pub struct Drawing {
     pub vertices: Vec<Vertex>,
     pub indices: Vec<u32>,
     pub steps: Vec<Step>,
+    /// How many of the steps lie under the pictures on the sheet.
+    pub under: usize,
     /// What belongs to which thing on the sheet, in the order it is drawn.
     pieces: Vec<Piece>,
 }
@@ -99,6 +101,7 @@ impl Drawing {
         let mut steps: Vec<Step> = vec![];
         let mut pieces = Vec::with_capacity(self.steps.len());
         let mut last = None;
+        let mut under = 0;
         for (level, _, i) in order {
             let step = &self.steps[i];
             let first = inks.len() as u32;
@@ -119,10 +122,14 @@ impl Drawing {
                 }),
             }
             last = Some(level);
+            if level < Level::Picture {
+                under = steps.len();
+            }
         }
         Self {
             inks,
             steps,
+            under,
             pieces,
             ..self
         }

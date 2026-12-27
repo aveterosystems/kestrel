@@ -209,6 +209,7 @@ pub fn place(schematic: &Schematic, (instance, item): Spot) -> Option<Point> {
         Item::Sheet(i) => sheet.children.get(i as usize)?.at,
         Item::SheetPin(i, n) => sheet.children.get(i as usize)?.pins.get(n as usize)?.at,
         Item::Text(i) => sheet.texts.get(i as usize)?.at,
+        Item::Picture(i) => sheet.pictures.get(i as usize)?.at,
         Item::Pin(i, n) => {
             let symbol = sheet.symbols.get(i as usize)?;
             let pin = ecad_nets::pins(sheet, symbol, page.unit(symbol)).nth(n as usize)?;

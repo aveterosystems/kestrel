@@ -8,11 +8,13 @@
 //! - `schematic`: every use of a sheet on a page, with bookmarks and links between the pages.
 //! - `board`: layers of a board on one page or several.
 //! - `letters`: texts as real text in IBM Plex Sans Condensed.
+//! - `pictures`: pictures from files.
 //! - `shapes` and `ink`: lines and areas as paths of the PDF, and their colours.
 
 mod board;
 mod ink;
 mod letters;
+mod pictures;
 mod schematic;
 mod shapes;
 

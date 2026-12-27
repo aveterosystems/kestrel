@@ -137,6 +137,11 @@ impl Workspace {
         self.carry_new_on_sheet(&command, FAR, Some(template), cx);
     }
 
+    /// Lets one new thing follow the pointer, with nothing after it. `new` makes it at a place.
+    pub(crate) fn carry_once(&mut self, new: impl FnOnce(Point) -> New, cx: &mut Context<Self>) {
+        self.carry_new_on_sheet(&self.adding(new(FAR)), FAR, None, cx);
+    }
+
     /// The command that puts something on the sheet on show.
     pub(crate) fn adding(&self, new: New) -> Command {
         Command::Add {

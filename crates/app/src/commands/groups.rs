@@ -47,7 +47,7 @@ pub(crate) const SHEET_TOOLS: &[Tools] = &[
     Tools::new("Power", &["power"]),
     Tools::new("No-connect", &["nc"]),
     Tools::new("Sheet", &["sheet"]),
-    Tools::new("Draw", &["note", "textbox", "sheetshape"]),
+    Tools::new("Draw", &["note", "textbox", "sheetshape", "picture"]),
 ];
 
 pub(crate) const ROUTE: Ids = &[
@@ -79,6 +79,7 @@ pub(crate) const PLACE_ON_SHEET: Ids = &[
     "note",
     "textbox",
     "sheetshape",
+    "picture",
 ];
 
 pub(crate) const SELECT: Ids = &["similar", "copper", "wholenet", "onlayer", "all"];
@@ -141,6 +142,7 @@ pub(crate) fn short_name(id: &str) -> Option<&'static str> {
         "note" => "Text",
         "textbox" => "Text box",
         "sheetshape" => "Line or shape",
+        "picture" => "Picture",
         "placeblock" => "Block",
         "similar" => "Similar objects",
         "copper" => "Connected copper",

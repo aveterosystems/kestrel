@@ -8,7 +8,7 @@ use std::{collections::HashSet, sync::Arc};
 use ecad_model::*;
 use ecad_nets::{Item, Page};
 
-use super::{SheetScene, draw, painter::Painter, symbol_style::follow};
+use super::{SheetScene, draw, painter::Painter, scene::pictures, symbol_style::follow};
 
 impl SheetScene {
     /// The scene that was drawn as a whole: this one, or the one it is a patch of.
@@ -60,6 +60,7 @@ impl SheetScene {
             over,
             hits,
             colours,
+            pictures: pictures(&drawn, instance),
             whole: Some(whole.clone()),
             drawn,
         })

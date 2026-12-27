@@ -7,18 +7,19 @@ Read [docs/PLAN.md](docs/PLAN.md) first. It holds the architecture, the phases a
 | Crate | Holds | May depend on |
 |---|---|---|
 | `crates/model` | Board, sheets, geometry. The shape every other crate agrees on. | nothing here |
-| `crates/kicad` | Reading and writing KiCad files without losing anything | model, text, dimension |
+| `crates/kicad` | Reading and writing KiCad files without losing anything | model, text, dimension, picture |
 | `crates/nets` | What joins what in a schematic, and what its texts say | model, text |
 | `crates/text` | What the texts of a board say, breaking them into lines, and the strokes and outlines of their letters | model |
 | `crates/dimension` | What the dimensions on a board measure, and the lines and texts they are drawn with | model, text |
 | `crates/dxf` | Reading DXF drawings into shapes on a board layer | model |
 | `crates/step` | Turning the solids in STEP files into coloured triangles, and writing STEP files | nothing here |
-| `crates/render` | Drawing on the GPU with wgpu, 2D and 3D | model, nets, text, step |
+| `crates/picture` | Pictures on a sheet, such as logos and photographs: reading their files as KiCad does, their pixels, and turning them | model |
+| `crates/render` | Drawing on the GPU with wgpu, 2D and 3D | model, nets, text, step, picture |
 | `crates/connect` | Which copper is joined, and the ratsnest of what is not | model |
 | `crates/rules` | What the design rules ask for between two things, and what single nets ask for themselves. The one place that answers it. | model |
 | `crates/check` | Design rule checks (`drc`) and electrical rule checks (`erc`) | model, nets, connect, rules, sim |
 | `crates/fill` | Filling copper areas | model, rules |
-| `crates/edit` | Every change to a board or a schematic as a command, with undo | model, rules, nets, dimension |
+| `crates/edit` | Every change to a board or a schematic as a command, with undo | model, rules, nets, dimension, picture |
 | `crates/update` | Turning accepted differences from the schematic into one step on the board, and from the board into one step on the schematic | model, nets, check, connect, edit |
 | `crates/arrange` | Drawing a readable schematic from parts and what joins them, and arranging a sheet that is drawn already | model, nets, text, edit |
 | `crates/compare` | What changed between an earlier version of a board or schematic and the one now, by uuid. Saving versions of a project in git, and bringing one back | model, kicad, nets, check, edit |
@@ -27,7 +28,7 @@ Read [docs/PLAN.md](docs/PLAN.md) first. It holds the architecture, the phases a
 | `crates/blocks` | Pieces of circuits with their layouts, saved in KiCad's design block format to use again | model, kicad, nets, edit |
 | `crates/actions` | The one list of what can be done to a design in one go, such as making a part, drawing a circuit, setting its layers, placing parts or routing nets. The window and the assistant both run it from here. Also drafts: a copy of a schematic and its board with steps of its own | model, kicad, nets, text, rules, connect, edit, fill, route, parts, arrange, check, sim, update, needs, place, make |
 | `crates/fab` | Gerber, drill, position and parts list files | model, text |
-| `crates/pdf` | PDF drawings of schematics and boards, for sharing and printing | model, nets, text, render, fab |
+| `crates/pdf` | PDF drawings of schematics and boards, for sharing and printing | model, nets, text, render, fab, picture |
 | `crates/solids` | The board and its parts as a STEP file | model, fab, render, step |
 | `crates/panel` | Manufacturing panels of several copies of a board, as a KiCad board | model, kicad, fab |
 | `crates/parts` | All symbols and footprints a project can use: the index, the search, whether a part fits together, importing parts, and the library of a project's own that made parts go to | model, kicad, nets |

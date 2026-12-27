@@ -164,6 +164,9 @@ pub(crate) const COMMANDS: &[Command] = &[
     cmd("textbox", "Text box on the sheet", "")
         .sch()
         .also("frame note paragraph"),
+    cmd("picture", "Picture on the sheet", "")
+        .sch()
+        .also("image logo photo bitmap graphic"),
     cmd("sheetshape", "Line or shape on the sheet", "P D")
         .sch()
         .also("graphics rectangle circle arc polygon box frame"),

@@ -75,7 +75,9 @@ impl Workspace {
         let p = self.settled(window, cx);
         let built = self.assembly_properties(window, cx);
         let routing = self.routing_properties(window, cx);
-        let drawing = (self.outline_properties(window, cx)).or_else(|| self.next_text_properties(window, cx));
+        let drawing = (self.outline_properties(window, cx))
+            .or_else(|| self.next_text_properties(window, cx))
+            .or_else(|| self.next_picture_properties(window, cx));
         let dimension = self.dimension_properties(window, cx);
         let list = match (&self.selection, self.view) {
             _ if self.in_footprint() => self.footprint_properties(window, cx),

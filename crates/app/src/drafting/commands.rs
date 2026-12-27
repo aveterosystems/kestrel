@@ -8,7 +8,7 @@ use ecad_edit::{
 };
 use ecad_model::Point;
 use ecad_nets::Item;
-use gpui::{Context, SharedString};
+use gpui::{ClipboardItem, Context, SharedString};
 
 use crate::{
     commands::{COMMANDS, index},
@@ -66,7 +66,6 @@ impl Workspace {
             "redo" if history.to_redo().is_none() => Some("Nothing to redo in the schematic.".into()),
             "arrange" => self.why_not_act(),
             "repeat" if self.drafting.last.is_none() => Some("Nothing drawn yet to repeat.".into()),
-            "paste" if self.drafting.clipboard.is_none() => Some("Nothing copied from a schematic yet.".into()),
             "side" | "names" | "lock" | "group" | "ungroup" | "refill" | "refillchosen" => {
                 Some("Switch to the board first.".into())
             }
@@ -177,6 +176,7 @@ impl Workspace {
                 self.drafting.clipboard = Some(Arc::new(copied));
                 let (name, paste) = (self.call_all(items), self.keys.text("paste"));
                 self.flash(format!("Copied {name}. {paste} to paste."), cx);
+                cx.write_to_clipboard(ClipboardItem::new_string(name));
                 true
             }
             Err(why) => {
@@ -187,8 +187,13 @@ impl Workspace {
     }
 
     fn paste_on_sheet(&mut self, cx: &mut Context<Self>) {
-        if let Some(clipboard) = self.drafting.clipboard.clone() {
-            self.paste_from(clipboard, cx);
+        // Copying here takes the place of a picture that was copied elsewhere, so one that is there is newer.
+        if self.paste_picture(cx) {
+            return;
+        }
+        match self.drafting.clipboard.clone() {
+            Some(clipboard) => self.paste_from(clipboard, cx),
+            None => self.flash("Nothing copied from a schematic yet.", cx),
         }
     }
 

@@ -15,6 +15,7 @@ mod moving;
 mod netlists;
 mod numbering;
 mod old_files;
+mod pictures;
 mod placing;
 mod properties;
 mod saved;

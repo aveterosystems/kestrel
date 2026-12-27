@@ -213,6 +213,7 @@ fn check_places(sheet: &Sheet) -> Result<(), Error> {
         .iter()
         .flat_map(|c| [c.at, c.at + Point::new(c.size.0, c.size.1)]);
     let all = wires.chain(marks).chain(entries).chain(parts).chain(children);
+    let all = all.chain(sheet.pictures.iter().map(|p| p.at));
     let around = Rect::around(all.chain(sheet.texts.iter().map(|t| t.at)));
     if around.is_empty() {
         return Ok(());

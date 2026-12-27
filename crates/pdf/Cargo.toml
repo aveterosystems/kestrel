@@ -9,9 +9,10 @@ publish.workspace = true
 ecad-fab = { path = "../fab" }
 ecad-model = { path = "../model" }
 ecad-nets = { path = "../nets" }
+ecad-picture = { path = "../picture" }
 ecad-render = { path = "../render" }
 ecad-text = { path = "../text" }
-krilla = { version = "0.8", default-features = false }
+krilla = { version = "0.8", default-features = false, features = ["raster-images"] }
 rayon = "1.12"
 
 [dev-dependencies]
