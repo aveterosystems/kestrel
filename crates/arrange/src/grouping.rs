@@ -14,6 +14,9 @@ use crate::symbols::extent;
 use crate::ties;
 use crate::writing::title;
 
+/// How far a note keeps from everything.
+const AIR: i32 = 1;
+
 /// Patches that go wherever there is room, each with where that has to be. `page` is the sheet without what is drawn
 /// again.
 pub(crate) fn by_group(reading: &Reading, page: &Page, mut patches: Vec<Patch>) -> Vec<(Patch, Spot)> {
@@ -89,16 +92,17 @@ fn old_place(reading: &Reading, page: &Page, patch: &Patch) -> Option<Area> {
     (!room.is_empty()).then(|| Area::under(room))
 }
 
-/// Puts texts above or below the patches that their parts are on.
+/// Puts texts above or below their parts, as near as there is room on the patch.
 fn add_notes(reading: &Reading, page: &Page, patches: &mut [Patch]) {
     let sheet = page.sheet();
-    let is_of = |note: &Note, patch: &Patch| {
+    // Where the part of a note is now, and where it was.
+    let part_of = |note: &Note, patch: &Patch| {
         patch
             .symbols
             .iter()
-            .any(|s| match reading.circuit.pieces[s.piece].origin {
-                Origin::Again(n) => sheet.symbols[n].uuid == note.part,
-                Origin::New(_) => false,
+            .find_map(|s| match reading.circuit.pieces[s.piece].origin {
+                Origin::Again(n) if sheet.symbols[n].uuid == note.part => Some((s.at, sheet.symbols[n].place.at)),
+                _ => None,
             })
     };
     let rooms = reading.notes.iter().map(|note| {
@@ -110,21 +114,26 @@ fn add_notes(reading: &Reading, page: &Page, patches: &mut [Patch]) {
     // From the parts outwards, so that they keep their order.
     notes.sort_by_key(|(note, room)| if note.is_above { -room.max.y } else { room.min.y });
     for (note, room) in notes {
-        let Some(patch) = patches.iter_mut().find(|patch| is_of(note, patch)) else {
+        let found = patches
+            .iter_mut()
+            .find_map(|patch| part_of(note, patch).map(|part| (patch, part)));
+        let Some((patch, (now, was))) = found else { continue };
+        let there = |rows: i32| {
+            let edge = if note.is_above { room.max.y } else { room.min.y };
+            let by = Point::new(now.point().x - was.x, Cell::new(0, rows).point().y - edge);
+            let moved = Rect {
+                min: room.min + by,
+                max: room.max + by,
+            };
+            (Area::under(moved), by)
+        };
+        let taken: Vec<Area> = patch.rooms().map(|room| room.grown(AIR)).collect();
+        let is_free = |at: &(Area, Point)| !taken.iter().any(|room| room.meets(&at.0));
+        let way = if note.is_above { -1 } else { 1 };
+        let Some((area, by)) = (0..).map(|n| there(now.y + way * n)).find(is_free) else {
             continue;
         };
-        let area = patch.area();
-        let to = if note.is_above {
-            let bottom = Cell::new(area.min.x, area.min.y - 2).point();
-            Point::new(bottom.x, bottom.y - (room.max.y - room.min.y))
-        } else {
-            Cell::new(area.min.x, area.max.y + 2).point()
-        };
-        let by = to - room.min;
-        patch.solid.push(Area::under(Rect {
-            min: room.min + by,
-            max: room.max + by,
-        }));
+        patch.solid.push(area);
         let texts = note.texts.iter().map(|&n| (Words::Old(n), sheet.texts[n].at + by));
         patch.texts.extend(texts);
     }

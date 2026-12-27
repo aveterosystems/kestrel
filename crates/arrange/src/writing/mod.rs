@@ -51,7 +51,7 @@ pub(crate) fn write(sheet: u32, reading: &Reading, drawing: &Patch) -> Result<Wr
         schematic: reading.loose.schematic.clone(),
         who: HashMap::new(),
     };
-    if let Some((command, outcome)) = &reading.loose.step {
+    for (command, outcome) in &reading.loose.steps {
         if !outcome.locked.is_empty() {
             return unfit("What's to be drawn again is locked. Unlock it first.");
         }

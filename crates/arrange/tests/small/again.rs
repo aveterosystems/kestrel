@@ -3,10 +3,10 @@
 use std::collections::BTreeMap;
 use std::sync::Arc;
 
-use ecad_arrange::{Drawing, Watch, rearrange};
+use ecad_arrange::{Drawing, Join, NewPart, Request, Watch, rearrange};
 use ecad_edit::schematic::History;
 use ecad_model::*;
-use ecad_nets::{Nets, Page, pins};
+use ecad_nets::{Nets, Page, pins, touches};
 
 use crate::{draw, in_groups, parts::*};
 
@@ -168,4 +168,74 @@ fn parts_stay_between_the_lines_that_divide_the_sheet() {
     let after = again(&before, &[]).schematic;
     assert_eq!(after.sheets[0].shapes[0].kind, before.sheets[0].shapes[0].kind);
     assert!(after.sheets[0].symbols.iter().all(|s| s.place.at.x < right));
+}
+
+/// Two resistors, one below the other, with a wire between them that has a name in its middle.
+fn named_in_the_middle() -> Schematic {
+    let request = Request {
+        parts: vec![NewPart::new(resistor(), "R1"), NewPart::new(resistor(), "R2")],
+        nets: vec![Join::of(Some("SENSE"), &["R1.2", "R2.1"])],
+        ..Request::default()
+    };
+    let mut schematic = draw(&empty(), &request).schematic;
+    let mut sheet = Sheet::clone(&schematic.sheets[0]);
+    let step = |n: i64| n * mm(1.27);
+    let at = |y: i64| Point::new(step(80), step(y));
+    for (symbol, y) in Arc::make_mut(&mut sheet.symbols).iter_mut().zip([60, 100]) {
+        symbol.place = Placement { at: at(y), angle: 0.0 };
+        symbol.mirror = Default::default();
+    }
+    let ends = |sheet: &Sheet, symbol: usize| -> Vec<Point> {
+        let symbol = &sheet.symbols[symbol];
+        pins(sheet, symbol, 1).map(|pin| symbol.apply(pin.at)).collect()
+    };
+    let mut wire = by_hand().sheets[0].wires[0].clone();
+    (wire.start, wire.end, wire.src) = (ends(&sheet, 0)[1], ends(&sheet, 1)[0], None);
+    sheet.wires = vec![wire].into();
+    let mut label = by_hand().sheets[0].labels.first().unwrap().clone();
+    (label.text, label.at, label.src) = ("SENSE".into(), at(80), None);
+    sheet.labels = vec![label].into();
+    sheet.junctions = Vec::new().into();
+    schematic.sheets = vec![Arc::new(sheet)].into();
+    schematic
+}
+
+#[test]
+fn no_end_of_a_wire_is_left_where_a_part_was() {
+    let before = named_in_the_middle();
+    assert_eq!(names(&before)["R2.1"], "/SENSE");
+    let after = again(&before, &["R2"]).schematic;
+    assert_eq!(names(&after), names(&before));
+    let sheet = &after.sheets[0];
+    let mut ends: Vec<Point> = sheet.labels.iter().map(|label| label.at).collect();
+    for symbol in sheet.symbols.iter() {
+        ends.extend(pins(sheet, symbol, 1).map(|pin| symbol.apply(pin.at)));
+    }
+    for (n, wire) in sheet.wires.iter().enumerate() {
+        let others = sheet.wires.iter().enumerate().filter(|(k, _)| *k != n);
+        for end in [wire.start, wire.end] {
+            let mut joined = others.clone().map(|(_, other)| other);
+            assert!(
+                ends.contains(&end) || joined.any(|other| touches(other.start, other.end, end, 0)),
+                "{end:?} {:?}",
+                sheet.wires
+            );
+        }
+    }
+}
+
+#[test]
+fn a_bold_note_below_a_part_goes_with_it() {
+    let mut before = named_in_the_middle();
+    let mut sheet = Sheet::clone(&before.sheets[0]);
+    let mut note = by_hand().sheets[0].texts[0].clone();
+    assert!(note.style.bold);
+    (note.text, note.src) = ("1 % or better".into(), None);
+    note.at = symbol(&before, "R2").place.at + Point::mm(-3.0, 9.0);
+    sheet.texts = vec![note].into();
+    before.sheets = vec![Arc::new(sheet)].into();
+    let after = again(&before, &[]).schematic;
+    let note = after.sheets[0].texts[0].at;
+    let part = symbol(&after, "R2").place.at;
+    assert!(part.y < note.y && part.distance(note) < 15e6, "{part:?} {note:?}");
 }

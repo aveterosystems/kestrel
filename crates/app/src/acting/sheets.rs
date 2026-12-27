@@ -59,6 +59,10 @@ impl Workspace {
         arranging_name(&self.symbols_to_arrange())
     }
 
+    pub(crate) fn has_symbols_to_arrange(&self) -> bool {
+        !self.symbols_to_arrange().is_empty()
+    }
+
     /// The uuids of the symbols that are selected on the sheet on show.
     fn symbols_to_arrange(&self) -> Vec<Arc<str>> {
         let schematic = self.drafting.history().schematic();
@@ -79,7 +83,7 @@ impl Workspace {
 fn arranging_name(only: &[Arc<str>]) -> &'static str {
     match only.is_empty() {
         true => "Arrange sheet",
-        false => "Arrange selected parts",
+        false => "Arrange the selected parts",
     }
 }
 

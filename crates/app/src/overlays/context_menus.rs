@@ -138,12 +138,14 @@ impl Workspace {
             "delete",
         ];
         let mut list: Vec<_> = ids.iter().map(|id| self.command_item(id)).collect();
+        if self.has_symbols_to_arrange() {
+            list.insert(4, self.command_item("arrange"));
+        }
         if self.selected_wire().is_some() {
             list.push(self.command_item("breakwire"));
         }
         list.extend(self.placing_lines());
         if self.has_mark(Mark::DoNotPlace) != Marked::Nothing {
-            list.push(self.command_item("arrange"));
             list.push(None);
             list.extend(Mark::ALL.map(|mark| self.command_item(mark.command())));
         }

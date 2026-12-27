@@ -6,8 +6,9 @@ use std::sync::Arc;
 use ecad_model::*;
 use ecad_nets::Page;
 
+use super::titles::is_supply;
 use crate::layout::body_rooms;
-use crate::sections::{Sections, is_title, middle};
+use crate::sections::{Sections, middle};
 use crate::squares::Area;
 use crate::symbols::extent;
 
@@ -26,13 +27,15 @@ pub(crate) struct Note {
     pub is_above: bool,
 }
 
-/// The texts nearest to a part that is drawn again, in the same section of the sheet. Titles are seen to elsewhere.
+/// The texts nearest to a part that is drawn again, in the same section of the sheet. Titles are seen to elsewhere, and
+/// the symbols of supplies are drawn anew, so nothing can go with those.
 pub(super) fn notes(page: &Page, again: &BTreeSet<usize>, sections: &Sections) -> Vec<Note> {
     let sheet = page.sheet();
     let bodies: Vec<(usize, Area)> = sheet
         .symbols
         .iter()
         .enumerate()
+        .filter(|(_, symbol)| symbol.def.is_some_and(|def| !is_supply(&sheet.library[def])))
         .flat_map(|(n, symbol)| {
             body_rooms(page, symbol)
                 .into_iter()
@@ -52,15 +55,17 @@ pub(super) fn notes(page: &Page, again: &BTreeSet<usize>, sections: &Sections) -
             is_above: area.max.y <= body.min.y,
         })
     };
-    together(sheet).into_iter().filter_map(note).collect()
+    together(sheet, sections).into_iter().filter_map(note).collect()
 }
 
 /// Texts that may move, those beside each other in one set.
-fn together(sheet: &Sheet) -> Vec<Vec<usize>> {
+fn together(sheet: &Sheet, sections: &Sections) -> Vec<Vec<usize>> {
     let is_locked = |text: &SchText| text.src.is_some_and(|src| sheet.locked.contains(&src));
-    let may_move = |text: &SchText| text.visible && text.boxed.is_none() && !is_locked(text) && !is_title(text);
+    let may_move = |n: usize, text: &SchText| {
+        text.visible && text.boxed.is_none() && !is_locked(text) && !sections.is_title(sheet, n)
+    };
     let mut sets: Vec<Vec<usize>> = Vec::new();
-    for (n, text) in sheet.texts.iter().enumerate().filter(|(_, text)| may_move(text)) {
+    for (n, text) in sheet.texts.iter().enumerate().filter(|(n, text)| may_move(*n, text)) {
         let area = Area::under(room(text));
         let is_beside = |set: &mut Vec<usize>| {
             let mut others = set.iter().map(|&other| Area::under(room(&sheet.texts[other])));

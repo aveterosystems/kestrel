@@ -56,7 +56,7 @@ fn only_what_is_selected_is_arranged(cx: &mut TestAppContext) {
     click(&view, cx, (152.4, 101.6));
     let before = places(&view, cx);
     view.read_with(cx, |this, _| {
-        assert_eq!(this.command_title("arrange"), "Arrange selected parts")
+        assert_eq!(this.command_title("arrange"), "Arrange the selected parts")
     });
     run(&view, cx, "arrange");
     let after = places(&view, cx);

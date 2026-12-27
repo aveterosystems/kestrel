@@ -13,6 +13,8 @@ use crate::symbols::{SIZE, extent};
 
 /// How far from the middle of a part its section is looked for, if a line runs right there.
 const NEAR: i32 = 10;
+/// How far below a part a text is still about it, 10 mm.
+const CAPTION: i32 = 8;
 
 /// The sections of a sheet with parts in them that are drawn again.
 #[derive(Clone, Debug, Default)]
@@ -26,6 +28,8 @@ pub(crate) struct Sections {
     tops: Vec<i32>,
     /// Titles of groups inside sections, by their places among the texts of the sheet.
     titles: Vec<usize>,
+    /// Texts that look like titles but stand right below a part, as a word on it.
+    captions: Vec<usize>,
     /// Which section each part is in, by its uuid.
     of: HashMap<Arc<str>, usize>,
 }
@@ -45,6 +49,7 @@ impl Sections {
         let sheet = page.sheet();
         let mut own = Self {
             walls: walls(sheet),
+            captions: captions(page),
             ..Self::default()
         };
         let size = ecad_nets::paper(&sheet.title.paper);
@@ -72,7 +77,7 @@ impl Sections {
 
     /// The only title of a section that stands above all of its parts is its own. Others belong to groups in it.
     fn sort_titles(&mut self, sheet: &Sheet, parts: &[Rect]) {
-        let titles = sheet.texts.iter().enumerate().filter(|(_, text)| is_title(text));
+        let titles = sheet.texts.iter().enumerate().filter(|(n, _)| self.is_title(sheet, *n));
         let titles: Vec<(usize, Rect)> = titles
             .map(|(n, t)| (n, extent(&t.text, t.at, t.angle, &t.style)))
             .collect();
@@ -89,6 +94,11 @@ impl Sections {
                 }
             }
         }
+    }
+
+    /// Whether a text of the sheet stands above parts to name them.
+    pub fn is_title(&self, sheet: &Sheet, text: usize) -> bool {
+        looks_like_title(&sheet.texts[text]) && !self.captions.contains(&text)
     }
 
     pub fn titles(&self) -> &[usize] {
@@ -248,9 +258,38 @@ pub(crate) fn middle(r: Rect) -> Point {
     Point::new(r.min.x.midpoint(r.max.x), r.min.y.midpoint(r.max.y))
 }
 
-/// Whether a text is set to stand above others.
-pub(crate) fn is_title(text: &SchText) -> bool {
+fn looks_like_title(text: &SchText) -> bool {
     text.visible && text.boxed.is_none() && (text.style.bold || text.style.size.1 > SIZE * 5 / 4)
+}
+
+/// Texts set like titles that stand right below a part, with whatever they could be the title of much further away.
+/// How far that is, is our own choice.
+fn captions(page: &Page) -> Vec<usize> {
+    let sheet = page.sheet();
+    let looks = sheet
+        .texts
+        .iter()
+        .enumerate()
+        .filter(|(_, text)| looks_like_title(text));
+    let titles: Vec<(usize, Area)> = looks
+        .map(|(n, t)| (n, Area::under(extent(&t.text, t.at, t.angle, &t.style))))
+        .collect();
+    if titles.is_empty() {
+        return Vec::new();
+    }
+    let rooms = sheet.symbols.iter().flat_map(|symbol| body_rooms(page, symbol));
+    let bodies: Vec<Area> = rooms.map(Area::under).collect();
+    let is_caption = |text: &Area| {
+        let is_over = |body: &&Area| body.max.y <= text.min.y;
+        let (over, others): (Vec<&Area>, Vec<&Area>) = bodies.iter().partition(is_over);
+        let right_over = over
+            .into_iter()
+            .filter(|body| body.min.x <= text.max.x && body.max.x >= text.min.x);
+        let nearest = right_over.map(|body| body.gap(text)).min();
+        nearest.is_some_and(|gap| gap <= CAPTION && others.iter().all(|body| body.gap(text) > 2 * gap))
+    };
+    let all = titles.into_iter().filter(|(_, room)| is_caption(room));
+    all.map(|(n, _)| n).collect()
 }
 
 /// The lines of all shapes and boxes on a sheet, with a little room to both sides, which also closes the gaps that

@@ -87,7 +87,7 @@ impl Groups {
 }
 
 /// Whether a symbol only names a net. A flag for a supply is drawn like a part.
-fn is_supply(def: &SymbolDef) -> bool {
+pub(super) fn is_supply(def: &SymbolDef) -> bool {
     let mut pins = def.units.iter().flat_map(|unit| &unit.pins);
     def.power && pins.all(|pin| pin.kind == PinKind::PowerIn)
 }
