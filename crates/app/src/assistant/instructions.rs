@@ -74,9 +74,11 @@ pub(super) fn instructions() -> String {
          be cut up by tracks: ground on In1.Cu, the main supply on In2.Cu, signals outside. Six or more only for several \
          such buses. Name the stackup you took, so that the user can order it.\n\
          - update_board brings the parts over, set_outline draws the edge. Put what has to be at a certain place there with \
-         move_parts, such as connectors, by their edge, and mounting holes, then place_parts for the rest. read_layout_needs \
-         says what the circuit asks of it and what isn't met. Where the layout guidelines of a datasheet ask for something \
-         else, the datasheet is right: move those few parts after place_parts.\n\
+         move_parts, such as connectors, by their edge, and mounting holes. read_layout_needs says what the circuit asks of the \
+         layout, as far as that is found in the schematic.\n\
+         - Before place_parts, hold that list against the layout guidelines of each datasheet, and give what is missing or \
+         otherwise there to set_layout_needs, with the page. The datasheet is right. Do the same with what the user asks. \
+         Then place_parts for the rest goes by all of it, and says what it couldn't meet: mend that with move_parts.\n\
          - Where a part of fine pitch has pads closer than the clearance of the default class, set that to what the maker \
          builds, with set_net_class, and say so.\n\
          - Give supplies and other nets with much current a net class with wide enough tracks before you route. Work the \
