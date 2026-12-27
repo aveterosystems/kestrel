@@ -7,15 +7,15 @@ use ecad_check::{
     parity::{Change, Difference, Match, compare},
 };
 use ecad_kicad::FootprintFiles;
-use ecad_model::{Board, DesignSettings, Footprint, NetId, Nm, Severity, Text};
-use ecad_rules::{Item, ItemId, Reason, Rules, shape::Strokes};
+use ecad_model::{Board, DesignSettings, NetId, Nm, Severity};
+use ecad_rules::{Item, ItemId, Reason, Rules};
 
 use super::{
     finding::{Amount, Finding, Findings, Kind, Place, Wanted},
     libraries, names,
     standing::capital,
 };
-use crate::{board_setup::SetupPage, design::Design};
+use crate::{board_setup::SetupPage, checks::strokes_of, design::Design};
 
 /// What came of checking a board. Both are missing when it was stopped before there was anything.
 pub(super) struct Outcome {
@@ -131,16 +131,6 @@ fn empty_areas(board: &Board) -> Option<String> {
             format!("{count} copper areas aren't filled on every layer. Unfilled layers weren't checked.")
         }
     })
-}
-
-/// The strokes of a text, with what it stands for filled in.
-pub(crate) fn strokes_of(board: &Board, text: &Text, footprint: Option<&Footprint>) -> Strokes {
-    let words = ecad_text::says(text, footprint, board).text;
-    let place = |line: &Vec<[f64; 2]>| line.iter().map(|&at| ecad_text::place(text, at)).collect();
-    Strokes {
-        lines: ecad_text::strokes(&words, &text.style).iter().map(place).collect(),
-        width: ecad_text::pen(&text.style),
-    }
 }
 
 fn from_engine(found: &drc::Finding, design: &Design, rules: &Rules) -> Finding {

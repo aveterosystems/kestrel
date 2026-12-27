@@ -81,7 +81,6 @@ impl History {
 
     /// Keeps what several commands led to as one step, which is what a drag that also turned things is.
     /// `outcomes` are theirs, each worked out from the board of the one before and the first from this one.
-    /// Commands that delete cannot be among others.
     pub fn apply_as_one(&mut self, outcomes: &[Outcome], name: &'static str) -> Change {
         let Some(last) = outcomes.last() else {
             return Change::joined(&self.board, &self.board, &[]);

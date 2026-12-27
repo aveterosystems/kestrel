@@ -21,6 +21,7 @@ How the code is laid out, and where to find each part of the app. What is planne
 | `parts` | Every symbol and footprint of the libraries: an index kept between starts, the search, whether a part fits together, and parts out of the zips of part sites. |
 | `update` | Turns accepted differences between a board and its schematic into one step of `edit`. |
 | `route` | Laying tracks and vias by hand. It gives previews while the pointer moves, and one `edit` command at the end. |
+| `actions` | The one list of what can be done to a board in one go, for the window and the assistant alike. Each entry has a name, its choices, and what it gives back: commands for `edit`, and a sentence about them. |
 | `assist` | Runs the Claude Code installed on this computer for the assistant, and passes on what it asks of our tools. It knows nothing about boards. |
 
 A design goes through them in one direction:
@@ -40,6 +41,7 @@ KiCad files → kicad → model → nets ─→ render → canvas → app
 - `parts` reads the libraries by way of `kicad` in the background. What it knows is kept in the system's cache folder and compared with the files at each start, so only what has changed is read again. A part in the browser is a small sheet and a small board of its own, with stacked pins as one net, so the drawings are those of `render`.
 - `fab` makes a whole set of files in memory from the board as it was when they were asked for, and only then writes them. The app keeps the sums of what it wrote, so that it asks before it replaces a file that is not from an export.
 - `route` works on a **world**, which is the board found by place, made from the same `rules`. The app makes one in the background as soon as a tool that lays copper is in hand, asks it for a preview on every move of the pointer, and gives the command that comes of it to `edit`.
+- `actions` takes a **world** as well, and gives commands and a sentence. In the window `acting/` runs any of them in the background, shows its progress with Stop, and lands the result as one step to undo. A `Draft` runs them on a copy of the board instead.
 - The parts list is made in one place, `parts/` in `crates/fab/src`. The table on screen and the exported file are both that list, so they cannot disagree.
 - `assist` starts the program without any tool of its own, so all it can do is ask ours. Those are in `assistant/tools/` of the app, read the design as it was at the question, and ask the same engines as the panels do.
 - Engine crates know nothing of the window, so each can be tested without one. Only `app` and `canvas` import GPUI.
@@ -190,7 +192,9 @@ All paths are below `crates/app/src`.
 | Figures typed in the panel, with units and sums | `editing/boxes.rs`, `editing/amount.rs` |
 | Laying tracks: following the pointer, clicks, going back | `routing/way.rs`, with the start in `start.rs` and the end in `end.rs` |
 | Placing a via, dragging with the router, finishing by itself | `routing/vias.rs`, `routing/drag.rs`, `routing/by_itself.rs` |
-| Routing the selected nets or all open ones: the choices, the progress, landing it | `autorouting/`, with the engine in `many/` in `crates/route` |
+| Fan out, routing whole nets, stitching, shielding, teardrops, tidying: running it, the progress, landing it | `acting/`, with each one in `kinds/` in `crates/actions` |
+| The choices of these | `fanout/`, `autorouting/`, `copper_jobs/` |
+| How whole nets are routed | `many/` in `crates/route` |
 | The note at the pointer and the panel while routing | `routing/readout.rs`, `routing/properties.rs` |
 | Drawing copper areas, rule areas, keep-outs and the board outline; closing them | `outlines/clicks.rs`, with the geometry in `ecad_edit::outline` |
 | Dragging, adding and removing corners of what is selected | `outlines/grips.rs` |

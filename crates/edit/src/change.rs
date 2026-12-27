@@ -150,10 +150,13 @@ impl Change {
         Some(kind(number))
     }
 
-    /// Several changes, one after the other, as one. Numbers that a board has now must not have been those of
-    /// something else before, so nothing may be deleted when other things are changed.
+    /// Several changes, one after the other, as one. Where some of them delete, what changed counts as gone and back
+    /// again, as a change that has any changed items keeps all numbers.
     pub(crate) fn joined(old: &Board, new: &Board, changes: &[Change]) -> Self {
         let Touched { before, after } = Touched::by(changes);
+        if changes.iter().any(|change| !change.removed.is_empty()) {
+            return Self::between(old, new, Vec::new(), before, after);
+        }
         let was = |item: Item| changes.iter().rev().try_fold(item, |i, c| c.reversed().follow(i));
         let is = |item: Item| changes.iter().try_fold(item, |i, c| c.follow(i));
         let (changed, added) = after.into_iter().partition(|&i| was(i).is_some());
@@ -328,5 +331,27 @@ mod tests {
         // What was added and is gone again leaves no trace.
         let gone = [change(&[], &[], &[t4]), change(&[], &[t4], &[])];
         assert_eq!(Touched::by(&gone), Touched::default());
+    }
+    #[test]
+    fn what_changed_goes_and_comes_back_where_something_is_deleted_as_well() {
+        let board = Board {
+            vias: Arc::new(vec![ecad_model::Via::default(); 3]),
+            ..Board::default()
+        };
+        let [v0, v1, v2] = [0, 1, 2].map(Item::Via);
+        let moved = Change {
+            changed: vec![v2],
+            ..Change::default()
+        };
+        let deleted = Change {
+            removed: vec![v0],
+            ..Change::default()
+        };
+        let joined = Change::joined(&board, &board, &[moved.clone(), deleted]);
+        assert_eq!(
+            (joined.changed, joined.removed, joined.added),
+            (vec![], vec![v0, v2], vec![v1])
+        );
+        assert_eq!(Change::joined(&board, &board, &[moved]).changed, [v2]);
     }
 }

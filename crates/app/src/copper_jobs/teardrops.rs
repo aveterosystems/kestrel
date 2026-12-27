@@ -1,10 +1,9 @@
 //! Adding teardrops to pads and vias, or removing them, on the selection or on the whole board.
 
+use ecad_actions::Action;
 use ecad_model::TeardropSetup;
-use ecad_route::{add_teardrops, remove_teardrops};
 use gpui::{AnyElement, Context, IntoElement, ParentElement, Styled, Window, div, prelude::*, px};
 
-use super::counted;
 use crate::{
     editing::boxes::Figure,
     widgets::{button, heading, main_button, tick},
@@ -74,32 +73,12 @@ impl Workspace {
     }
 
     fn change_teardrops(&mut self, adding: bool, cx: &mut Context<Self>) {
-        let chosen = self.selected_on_board();
+        let on = Some(self.selected_on_board()).filter(|chosen| !chosen.is_empty());
         let setup = self.teardrop_setup();
-        self.copper_job(
-            move |board, _| {
-                let chosen = (!chosen.is_empty()).then_some(chosen.as_slice());
-                let done = if adding {
-                    add_teardrops(board, chosen, &setup)
-                } else {
-                    remove_teardrops(board, chosen)
-                };
-                if done.added == 0 && done.removed == 0 {
-                    return Err(if adding {
-                        "No pads or vias here need teardrops."
-                    } else {
-                        "No teardrops here."
-                    }
-                    .into());
-                }
-                let said = if adding {
-                    format!("Added {}.", counted(done.added, "teardrop", "teardrops"))
-                } else {
-                    format!("Removed {}.", counted(done.removed, "teardrop", "teardrops"))
-                };
-                Ok((Some(done.command), said))
-            },
-            cx,
-        );
+        let action = match adding {
+            true => Action::AddTeardrops { on, setup },
+            false => Action::RemoveTeardrops { on },
+        };
+        self.act(action, cx);
     }
 }

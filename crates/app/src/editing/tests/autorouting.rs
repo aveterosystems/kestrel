@@ -35,13 +35,17 @@ fn stopping_leaves_the_board_as_it_was(cx: &mut TestAppContext) {
     let before = tracks(&view, cx);
     view.update(cx, |this, cx| {
         this.autoroute(cx);
-        assert_eq!(this.autoroute_status().as_deref(), Some("Routing…"));
-        this.stop_autoroute(cx);
-        assert_eq!(this.autoroute_status(), None);
+        let why = this.why_not_act();
+        assert_eq!(
+            why.as_deref(),
+            Some("Already routing nets. Click the status bar to stop.")
+        );
+        this.stop_action(cx);
+        assert_eq!(this.why_not_act(), None);
     });
     cx.run_until_parked();
     assert_eq!(tracks(&view, cx), before);
-    assert_eq!(said(&view, cx), "Stopped. Nothing was routed.");
+    assert_eq!(said(&view, cx), "Stopped. Nothing was changed.");
 }
 
 #[gpui::test]

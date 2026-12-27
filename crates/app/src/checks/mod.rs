@@ -29,7 +29,8 @@ mod table;
 mod tests;
 
 pub(crate) use before::{Before, Found};
-pub(crate) use board::{count_on_board, strokes_of};
+pub(crate) use board::count_on_board;
+pub(crate) use ecad_actions::strokes_of;
 pub(crate) use finding::{Finding, Findings, Place};
 
 use std::sync::{Arc, Mutex};

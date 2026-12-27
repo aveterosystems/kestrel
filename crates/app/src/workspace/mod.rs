@@ -28,6 +28,7 @@ use gpui::{Entity, FocusHandle, KeyBinding, ScrollHandle, Subscription, Task};
 use gpui_base::input::{InputState, TextareaState};
 
 use crate::{
+    acting::Acting,
     assembly::Assembly,
     autorouting::Autorouting,
     board_setup::{ClassesPage, SetupPage, SignalsPage, StackPage, TestingPage},
@@ -102,6 +103,8 @@ pub(crate) struct Workspace {
     pub copper_jobs: CopperJobs,
     /// Fans out a part.
     pub fanning: Fanning,
+    /// The action that is running.
+    pub acting: Option<Acting>,
     pub autorouting: Autorouting,
     pub board_update: BoardUpdate,
     /// The comparison with an earlier version.
