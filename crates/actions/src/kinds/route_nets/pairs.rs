@@ -10,7 +10,7 @@ use ecad_rules::{Constraint, Origin};
 
 use super::{Length, RouteOptions};
 use crate::{
-    Run,
+    Place, Run,
     names::net_name,
     pairs::{Halves, impedance},
     words::counted,
@@ -112,9 +112,9 @@ impl LaidPairs {
         self.given_up = Some(more);
     }
 
-    /// A sentence for each pair, with what it is like once everything is laid and the areas are filled. The other lines
-    /// say where the two couldn't be kept together.
-    pub fn said(&self, command: Option<&Command>, run: &Run) -> (Vec<String>, Vec<String>) {
+    /// A sentence for each pair, with what it is like once everything is laid and the areas are filled. The places are
+    /// where the two couldn't be kept together.
+    pub fn said(&self, command: Option<&Command>, run: &Run) -> (Vec<String>, Vec<Place>) {
         if self.all.is_empty() {
             return Default::default();
         }
@@ -123,11 +123,11 @@ impl LaidPairs {
             let one = |pair: &LaidPair| {
                 let more = counted(more, "connection");
                 format!(
-                    "{} are laid as single nets: as a pair they leave {more} more open",
+                    "{} are laid as single nets: as a pair they leave {more} more open.",
                     pair.name(board)
                 )
             };
-            return (Vec::new(), self.all.iter().map(one).collect());
+            return (self.all.iter().map(one).collect(), Vec::new());
         }
         let laid = command.and_then(|command| Some(command.on(board).ok()?.board));
         let filled = laid.and_then(|laid| run.world.filled(&laid, run.watch.stop));
@@ -172,14 +172,16 @@ impl LaidPair {
         said + "."
     }
 
-    fn left(&self, board: &Board) -> Vec<String> {
+    fn left(&self, board: &Board) -> Vec<Place> {
         let name = |part: u32| board.footprints.get(part as usize).map_or("", |part| part.reference());
         let one = |[a, b]: &[u32; 2]| {
-            let (a, b) = (name(*a), name(*b));
-            format!(
-                "{} aren't laid as a pair from {a} to {b}: no way for both together",
-                self.name(board)
-            )
+            let at = board
+                .footprints
+                .get(*a as usize)
+                .map_or(Default::default(), |part| part.place.at);
+            let (a, b, pair) = (name(*a), name(*b), self.name(board));
+            let text = format!("{pair} aren't laid as a pair from {a} to {b}: no way for both together");
+            Place::new(text, at, None)
         };
         self.apart.iter().map(one).collect()
     }

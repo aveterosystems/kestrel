@@ -96,7 +96,8 @@ pub(crate) fn run(options: &RouteOptions, run: &Run) -> Result<Done, String> {
         .take(MOST_PAIRS)
         .for_each(|pair| said += &format!(" {pair}"));
     let mut told = telling::of(&many, starved, run);
-    told.left.extend(apart);
+    told.left.extend(apart.iter().map(|place| place.text.clone()));
+    told.places.extend(apart);
     told.left.extend(as_pairs.into_iter().skip(MOST_PAIRS));
     Ok(Done {
         commands: many.command().into_iter().collect(),
