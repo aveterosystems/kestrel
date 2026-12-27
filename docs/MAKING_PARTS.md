@@ -4,6 +4,8 @@ When no library has a part, Kestrel makes its symbol from the list of pins in th
 
 In the app it's **New footprint from package** and **New symbol from pins**, in the File menu, in the search and in the two editors. The drawing follows each letter that is typed. What is made opens in the editor, not saved yet, to be corrected by hand.
 
+The [assistant](ASSISTANT.md) makes parts with the same engine when no library has one. They go to the library `Project_parts` in the project's folder once the user accepts, with a line in the project's own tables, so that KiCad finds them too. The description of a footprint names the document and page of its figures.
+
 ## Footprints
 
 There are two ways in:
