@@ -96,6 +96,7 @@ pub(crate) const ARRANGE: Ids = &[
     "layoutblock",
     "gather",
     "placeparts",
+    "autoplace",
 ];
 pub(crate) const ASSEMBLY: Ids = &["dnp", "nobom", "nopos", "noboard"];
 pub(crate) const IN_LIBRARY: Ids = &["editfp", "editsym"];

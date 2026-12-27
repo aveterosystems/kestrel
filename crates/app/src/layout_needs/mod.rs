@@ -4,7 +4,7 @@
 //! board makes of each, worked out away from the interface.
 //!
 //! - `choosing`: looking at one of them, and saying that it isn't needed
-//! - `adding`: the popover for a part that belongs close to a pin
+//! - `adding`: the popover for adding one by hand, and `sorts`: which boxes it has for each sort
 //! - `section`: those of a part in Properties
 //!
 //! The table of all of them is in `panels::tables`.
@@ -12,6 +12,7 @@
 mod adding;
 mod choosing;
 mod section;
+mod sorts;
 #[cfg(test)]
 mod tests;
 
@@ -97,6 +98,12 @@ impl Workspace {
     /// Whether the first list is still being worked out.
     pub(crate) fn awaits_layout_needs(&self) -> bool {
         self.layout_needs.list.is_none() && self.layout_needs.working.is_some()
+    }
+
+    /// How many there are without those that are said to be wrong.
+    pub(crate) fn layout_needs_in_use(&self) -> Option<usize> {
+        let list = self.layout_needs.list.as_ref()?;
+        Some(list.iter().filter(|one| !one.is_wrong).count())
     }
 
     /// How many of them the board doesn't meet.

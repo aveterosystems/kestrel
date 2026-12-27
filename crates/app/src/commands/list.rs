@@ -258,6 +258,9 @@ pub(crate) const COMMANDS: &[Command] = &[
         .board()
         .also("bus multi-routing"),
     cmd("fanout", "Fan out a part", "").board(),
+    cmd("autoplace", "Place parts automatically", "")
+        .board()
+        .also("autoplacer auto place arrange components placement"),
     cmd("auto", "Route nets", "")
         .board()
         .also("autorouter autoroute route all selected nets"),

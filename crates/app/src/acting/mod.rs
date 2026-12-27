@@ -19,6 +19,7 @@ use gpui::{Context, Task};
 
 use crate::{
     background::in_background,
+    layout::TableTab,
     workspace::{Selection, Workspace},
 };
 
@@ -77,8 +78,9 @@ impl Workspace {
         };
         let (board, schematic) = (self.editing.history().board().clone(), self.design.schematic.clone());
         let doing = action.doing(&board);
+        let is_placing = matches!(action, Action::PlaceParts(_));
         let selects = match action {
-            Action::RouteNets(_) => Selects::AsBefore,
+            Action::RouteNets(_) | Action::PlaceParts(_) => Selects::AsBefore,
             Action::MatchLengths(_) => Selects::SameNets,
             Action::RoundCorners { .. } => Selects::Arcs,
             _ => Selects::New,
@@ -99,6 +101,10 @@ impl Workspace {
                 return this.flash("The board changed in the meantime. Try again.", cx);
             }
             this.land_action(&done, selects, cx);
+            // The list says which needs the new places miss.
+            if is_placing && !done.left.is_empty() && !this.is_trying() {
+                this.keep_table(Some(TableTab::Needs), cx);
+            }
         };
         self.carry_out(doing, work, land, cx);
     }

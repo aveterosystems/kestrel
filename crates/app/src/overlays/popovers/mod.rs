@@ -10,7 +10,8 @@
 //! `layout_needs`, the one for comparing with an earlier version in `compare`, the one for saving a version in
 //! `versions`, those for
 //! teardrops, stitching, shielding and tidying in `copper_jobs`, the one for fanning out a part in `fanout`,
-//! the one for routing nets in `autorouting`, the one for the grid in `grids`, and those for blocks in `blocks`.
+//! those for placing parts and routing nets in `autoplacing` and `autorouting`, the one for the grid in `grids`, and
+//! those for blocks in `blocks`.
 
 mod appearance;
 mod board_view;
@@ -62,10 +63,12 @@ pub(crate) enum Popover {
     Shield,
     Tidy,
     MatchLengths,
-    /// A part that belongs close to a pin, which `layout_needs` holds.
+    /// Something the layout needs, which `layout_needs` holds.
     LayoutNeed,
     /// How to fan out the selected part, which `fanout` holds.
     Fanout,
+    /// Which parts to place and how close, which `autoplacing` holds.
+    Autoplace,
     /// Which nets to route and on which layers, which `autorouting` holds.
     Autoroute,
     /// The grid and the origins of the board, which `grids` holds.
@@ -115,6 +118,7 @@ impl Workspace {
             Popover::MatchLengths => self.match_lengths_popover(window, cx),
             Popover::LayoutNeed => self.layout_need_popover(window, cx),
             Popover::Fanout => self.fanout_popover(window, cx),
+            Popover::Autoplace => self.autoplace_popover(window, cx),
             Popover::Autoroute => self.autoroute_popover(cx),
             Popover::Grid => self.grid_popover(window, cx),
             Popover::SaveBlock => self.save_block_popover(window, cx),
@@ -139,6 +143,7 @@ impl Workspace {
             Popover::MatchLengths => "Match lengths",
             Popover::LayoutNeed => "Add a layout need",
             Popover::Fanout => "Fan out a part",
+            Popover::Autoplace => "Place parts automatically",
             Popover::Autoroute => "Route nets",
             Popover::Grid => "Grid and origins",
             Popover::SaveBlock => "Save as a block",

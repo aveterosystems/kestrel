@@ -49,6 +49,7 @@ mod acting;
 mod arguments;
 mod assembly;
 mod assistant;
+mod autoplacing;
 mod autorouting;
 mod background;
 mod blocks;

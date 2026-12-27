@@ -280,6 +280,7 @@ impl Workspace {
             "compare" => self.ask_what_to_compare(window, cx),
             "version" => self.ask_for_version(None, window, cx),
             "ask" => self.open_assistant(window, cx),
+            "autoplace" => self.ask_to_autoplace(window, cx),
             "auto" => self.ask_to_autoroute(window, cx),
             "replicate" => self.ask_to_repeat(window, cx),
             "layoutblock" | "placeblock" => self.list_the_blocks(id == "layoutblock", window, cx),

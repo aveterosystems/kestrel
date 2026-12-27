@@ -36,7 +36,8 @@ impl Workspace {
         Some(why.into())
     }
 
-    fn parts_to_place(&self) -> Vec<u32> {
+    /// The parts among what is selected.
+    pub(crate) fn parts_to_place(&self) -> Vec<u32> {
         let part = |item| match item {
             Item::Footprint(n) => Some(n),
             _ => None,

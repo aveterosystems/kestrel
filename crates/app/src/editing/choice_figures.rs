@@ -56,6 +56,7 @@ impl Figure {
                     | Self::DrillY
                     | Self::MatchLength
                     | Self::MatchWithin
+                    | Self::PartRoom
             )
     }
 }
@@ -85,6 +86,7 @@ impl Workspace {
             Figure::Pitch => self.copper_jobs.pitch as f64,
             Figure::MatchLength => return self.copper_jobs.matching.0.map(|length| length as f64),
             Figure::MatchWithin => self.copper_jobs.matching.1 as f64,
+            Figure::PartRoom => self.autoplacing.room as f64,
             _ => return self.laying_figure(figure).or_else(|| self.grid_figure(figure)),
         })
     }
@@ -164,6 +166,7 @@ impl Workspace {
                 width if width > 0 => self.dxf.width = width,
                 _ => return Err("The line width must be greater than 0."),
             },
+            Figure::PartRoom => self.autoplacing.set_room(length()?)?,
             Figure::DxfX => self.dxf.offset.x = length()?,
             Figure::DxfY => self.dxf.offset.y = length()?,
             _ => {}
