@@ -223,6 +223,7 @@ impl Workspace {
         self.fill_browser(cx);
         self.get_ready_to_route(cx);
         self.keep_recovery(cx);
+        self.library_follows(cx);
     }
 
     /// Takes the simulation setup along, which names some layers.

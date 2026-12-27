@@ -4,12 +4,16 @@
 //! - `showing`: having a look at them on the board and the sheets, as a step that is taken back again
 //! - `marks`: what is drawn round the changes; `differs`: which those are when the whole board is another one
 //! - `deciding`: accepting and rejecting them
+//! - `library`: the symbols and footprints among them, which go into the project's library with the rest and out of it
+//!   when that is undone; `new_parts`: the window to look at them
 //! - `card`: the card in the Assistant panel, and the switch over the drawings
 
 mod card;
 mod deciding;
 mod differs;
+mod library;
 mod marks;
+mod new_parts;
 mod showing;
 mod work;
 
@@ -17,8 +21,11 @@ use std::{collections::BTreeMap, sync::Arc};
 
 use ecad_edit::{Command, History, schematic};
 use ecad_model::Schematic;
+use ecad_parts::MadeParts;
 use ecad_render::Mark;
 
+use library::Kept;
+use new_parts::LookedAt;
 pub(crate) use showing::{STEP, TRYING};
 pub(crate) use work::{Count, Offer, State};
 use work::{Figures, Working};
@@ -29,6 +36,10 @@ use crate::{design::Design, drawings::shows::BoardShows, workspace::Selection};
 #[derive(Default)]
 pub(crate) struct Proposals {
     open: Option<Proposal>,
+    /// The parts of those that were accepted, to follow undo and redo.
+    kept: Vec<Kept>,
+    /// The parts of `open` in their window.
+    pub(crate) looked_at: LookedAt,
     /// The checks of one that is on its way.
     _working: Option<Working>,
 }
@@ -40,6 +51,8 @@ struct Proposal {
     commands: Vec<Command>,
     /// In place of the commands, where the board gets other copper layers.
     whole: Option<Whole>,
+    /// Symbols and footprints for the project's library.
+    made: MadeParts,
     /// The schematic with the changes, if any are to it.
     sheets: Option<Schematic>,
     /// The states of the board and the schematic they are for, as the histories count them. `None` if those were gone

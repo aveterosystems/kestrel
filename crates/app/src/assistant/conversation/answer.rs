@@ -22,6 +22,19 @@ impl Workspace {
             .children(blocks.map(|(i, block)| self.block(SharedString::from(format!("text {id} {i}")), block, cx)))
     }
 
+    /// A text in which each page of a document that it names opens that page. `id` tells it from others in the window.
+    pub(crate) fn with_pages(&self, id: usize, text: &str, cx: &mut Context<Self>) -> Div {
+        let sources = self.assistant.documents.sources();
+        let sources: Vec<&str> = sources.iter().map(|source| &*source.name).collect();
+        let mut words = Words {
+            text: text.to_owned(),
+            ..Words::default()
+        };
+        words.read(|_, _| false, &sources);
+        let blocks = words.blocks.iter().enumerate();
+        div().children(blocks.map(|(i, block)| self.block(SharedString::from(format!("pages {id} {i}")), block, cx)))
+    }
+
     fn block(&self, id: SharedString, block: &Block, cx: &mut Context<Self>) -> Div {
         let theme = &self.theme;
         let bold = HighlightStyle {

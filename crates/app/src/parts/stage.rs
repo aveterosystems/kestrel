@@ -25,6 +25,8 @@ pub(crate) enum StageOf {
     Browser,
     /// The window of `making`.
     Making,
+    /// The window of `proposals::new_parts`.
+    Proposed,
 }
 
 /// One of the three drawings.
@@ -88,6 +90,7 @@ impl Workspace {
         match of {
             StageOf::Browser => Some(&self.parts.stage),
             StageOf::Making => self.making.stage.as_ref(),
+            StageOf::Proposed => self.proposals.looked_at.stage.as_ref(),
         }
     }
 
@@ -95,6 +98,7 @@ impl Workspace {
         match of {
             StageOf::Browser => Some(&mut self.parts.stage),
             StageOf::Making => self.making.stage.as_mut(),
+            StageOf::Proposed => self.proposals.looked_at.stage.as_mut(),
         }
     }
 

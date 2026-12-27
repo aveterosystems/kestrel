@@ -37,6 +37,7 @@ use std::{path::PathBuf, sync::Arc};
 use ecad_edit::{Change, schematic};
 use ecad_model::{Board, CheckSettings, Footprint, LayerId, NetId, PartVariant, Schematic};
 use ecad_nets::Nets;
+use ecad_parts::MadeParts;
 use ecad_render::{Scene, SheetScene, SheetStyle, three::Library};
 use ecad_sim::Setup;
 use rayon::prelude::*;
@@ -84,6 +85,8 @@ pub(crate) struct Design {
     /// Where the board's 3D models are.
     pub library: Library,
     pub demands: Arc<Demands>,
+    /// Symbols and footprints that are in no file yet, while those that the assistant proposes are on show.
+    pub made: MadeParts,
     /// Something to tell the user once it is open, such as that a file was damaged.
     pub note: Option<String>,
 }
@@ -144,6 +147,7 @@ impl Design {
             setup_file: None,
             library: Library::default(),
             demands: Arc::default(),
+            made: MadeParts::default(),
             note: None,
         }
     }

@@ -60,6 +60,8 @@ pub(crate) enum OverlayContent {
     Parts,
     /// The windows of `making`.
     Making,
+    /// The window of `proposals::new_parts`.
+    NewParts,
     /// A page of a datasheet, of `assistant::documents`.
     Page,
     /// The list of footprints for symbols, also of `parts`.
@@ -79,14 +81,19 @@ pub(crate) struct Overlay {
     found: Vec<Found>,
     scroll: UniformListScrollHandle,
     paint: Option<ColourOf>,
-    /// The window a menu was opened from, which is there again once the menu shuts.
+    /// The window a menu was opened from, which is there again once the menu shuts. The same goes for a page of a datasheet.
     under: Option<Box<Overlay>>,
 }
 
 impl Workspace {
     pub(crate) fn open_overlay(&mut self, what: OverlayContent, at: Rect, window: &mut Window, cx: &mut Context<Self>) {
         let menu = matches!(what, OverlayContent::Menu(..));
+        let is_page = matches!(what, OverlayContent::Page);
         let stays = |o: &mut Overlay| {
+            if is_page {
+                // Its figures are held against the page and back.
+                return matches!(o.what, OverlayContent::NewParts) && o.closing.is_none();
+            }
             let keeps = matches!(
                 o.what,
                 OverlayContent::Setup | OverlayContent::Making | OverlayContent::Popover(Popover::Dxf)

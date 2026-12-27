@@ -20,7 +20,8 @@ pub(super) fn libraries(design: &Design) -> (Option<Libraries>, Vec<String>) {
     let Some(folders) = KicadFolders::installed() else {
         return (None, vec![NO_KICAD.to_owned()]);
     };
-    let libraries = load_libraries(top, &design.schematic, &folders);
+    let mut libraries = load_libraries(top, &design.schematic, &folders);
+    design.made.add_libraries(&mut libraries);
     let symbols = libraries
         .symbols
         .iter()

@@ -130,5 +130,7 @@ pub(crate) fn library_footprints(
     // Whatever went wrong while someone else had it, the files in it are sound.
     let mut files = files.lock().unwrap_or_else(PoisonError::into_inner);
     let found = files.find(path, layers, names, &folders, &|| false);
-    found.unwrap_or_default()
+    let mut found = found.unwrap_or_default();
+    design.made.add_footprints(&mut found, layers, names);
+    found
 }

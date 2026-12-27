@@ -215,6 +215,11 @@ impl Editing {
         !self.since.is_empty()
     }
 
+    /// The state that was saved last, as the history counts them.
+    pub(crate) fn saved(&self) -> u64 {
+        self.saved
+    }
+
     /// Whether the board has changes that are not in its file.
     pub(crate) fn is_unsaved(&self) -> bool {
         self.history.version() != self.saved
