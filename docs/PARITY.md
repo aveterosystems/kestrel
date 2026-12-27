@@ -163,7 +163,7 @@ Kestrel was checked against its code on 2026-12-26. "Yes" and "Partly" count onl
 | Creepage | Yes | Yes, by custom rule | Yes. By KiCad's custom rule | Setting the rule in the window |
 | Return path check | Yes | Unconfirmed | Yes. Gaps, layer changes and crosstalk; off by default | – |
 | 3D part spacing rule | Yes | Unconfirmed | No | All of it |
-| Edit the stackup | Yes, materials library | Yes, in Board Setup | Yes. Thickness, materials, layers in pairs | Materials library |
+| Edit the stackup | Yes, materials library | Yes, in Board Setup | Yes. Thickness, materials, layers in pairs, standard stackups of board makers | Materials library |
 | Impedance to width and gap | Simbeor solver | Calculated in tuning profiles | Yes. A table for every layer, single and pair | – |
 | Back-drilling | Yes | Yes | Yes. Set, checked and exported | – |
 | Rigid-flex stacks | Yes | Unconfirmed; even layer counts only | No | All of it |
