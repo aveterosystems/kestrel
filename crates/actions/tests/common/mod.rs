@@ -6,7 +6,7 @@ pub mod sketch;
 
 use std::sync::Arc;
 
-use ecad_actions::{Done, Draft, find};
+use ecad_actions::{Done, Draft, Start, find};
 use ecad_model::*;
 use ecad_route::Watch;
 use serde_json::Value;
@@ -55,8 +55,16 @@ fn part(reference: &str, place: sketch::At, pads: Vec<Pad>) -> Arc<Footprint> {
     })
 }
 
+/// A design that is only a board.
+pub fn of(board: Board) -> Start {
+    Start {
+        board,
+        ..Start::default()
+    }
+}
+
 pub fn draft() -> Draft {
-    Draft::new(board(), DesignSettings::default()).unwrap()
+    Draft::new(of(board())).unwrap()
 }
 
 /// The same with the names of both parts on the silkscreen, over their middle pads.
@@ -77,7 +85,7 @@ pub fn draft_with_names() -> Draft {
             .for_each(|pad| pad.layers.insert(LayerId(silk.0 + 1)));
         part.properties[0].text = Some(name_on(silk, part.reference()));
     }
-    Draft::new(board, DesignSettings::default()).unwrap()
+    Draft::new(of(board)).unwrap()
 }
 
 fn name_on(layer: LayerId, says: &str) -> Text {

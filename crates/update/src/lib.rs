@@ -20,4 +20,4 @@ mod proposal;
 mod sentences;
 
 pub use plan::plan;
-pub use proposal::{Kind, Proposal};
+pub use proposal::{Kind, Proposal, new_footprints};

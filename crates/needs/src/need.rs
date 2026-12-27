@@ -165,6 +165,17 @@ pub enum Key {
 }
 
 impl Ask {
+    /// The ids of the parts it is about.
+    pub fn parts(&self) -> Vec<&Arc<str>> {
+        match self {
+            Self::Near { what, to, .. } => vec![what.part(), &to.part],
+            Self::Loop { pads } | Self::Order { pads } => pads.iter().map(|pad| &pad.part).collect(),
+            Self::Together { parts } | Self::SameSide { parts } => parts.iter().collect(),
+            Self::Edge { part } => vec![part],
+            Self::Apart { part, from, .. } => from.iter().chain([part]).collect(),
+        }
+    }
+
     /// What it is known by, or nothing when it names no part.
     pub fn key(&self) -> Option<Key> {
         Some(match self {

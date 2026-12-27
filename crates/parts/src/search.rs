@@ -1,6 +1,6 @@
 //! The parts that some words find, best first.
 
-use std::sync::Arc;
+use std::{cmp::Reverse, sync::Arc};
 
 use crate::{Index, Kind, SymbolPlace, kind_of};
 
@@ -76,6 +76,24 @@ impl Search {
         ranked.sort_unstable();
         found.places = ranked.into_iter().map(|(_, _, place)| place).collect();
         found
+    }
+
+    /// The parts that have the most of the words, best first, for when none has all of them. With each goes how many it
+    /// has.
+    pub fn nearest(&self, words: &str) -> Vec<(SymbolPlace, usize)> {
+        let whole = words.trim().to_lowercase();
+        let words: Vec<_> = whole.split_whitespace().collect();
+        let mut ranked = Vec::new();
+        for (n, line) in self.lines.iter().enumerate() {
+            let has: Vec<&str> = words.iter().copied().filter(|word| line.text.contains(word)).collect();
+            if !has.is_empty() {
+                ranked.push((Reverse(has.len()), line.rank(&whole, &has), n, line.place));
+            }
+        }
+        ranked.sort_unstable();
+        let most = ranked.first().map(|first| first.0);
+        let nearest = ranked.into_iter().take_while(|found| Some(found.0) == most);
+        nearest.map(|(has, _, _, place)| (place, has.0)).collect()
     }
 
     fn line(&self, place: SymbolPlace) -> Option<&Line> {
@@ -173,6 +191,11 @@ mod tests {
         assert_eq!(find("resistor small"), "R_Small");
         assert_eq!(find("amplifier two"), "LM358");
         assert_eq!(find("nothing like it"), "");
+        let nearest = search.nearest("small capacitor resistor");
+        assert_eq!(nearest.len(), 1);
+        assert_eq!(nearest[0].1, 2);
+        assert_eq!(&*search.index.symbol(nearest[0].0).unwrap().1.name, "R_Small");
+        assert_eq!(search.nearest("nought"), []);
         // Without words the plain parts are at hand, and what names a supply is out of the way.
         assert!(find("").starts_with("R C R_Small ") && find("").ends_with(" GND"));
     }

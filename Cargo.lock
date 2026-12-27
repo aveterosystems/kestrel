@@ -1441,15 +1441,21 @@ checksum = "d0881ea181b1df73ff77ffaaf9c7544ecc11e82fba9b5f27b262a3c73a332555"
 name = "ecad-actions"
 version = "0.1.0-alpha.1"
 dependencies = [
+ "ecad-arrange",
+ "ecad-check",
  "ecad-connect",
  "ecad-edit",
  "ecad-fill",
+ "ecad-kicad",
  "ecad-model",
+ "ecad-needs",
  "ecad-nets",
+ "ecad-parts",
  "ecad-place",
  "ecad-route",
  "ecad-rules",
  "ecad-text",
+ "ecad-update",
  "serde_json",
 ]
 

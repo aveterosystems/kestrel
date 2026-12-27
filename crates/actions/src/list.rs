@@ -1,12 +1,14 @@
 //! All actions, by the names the assistant uses.
 
-use ecad_model::{Board, DesignSettings};
 use serde_json::Value;
 
 use crate::{
     Action,
     given::Given,
-    kinds::{areas, fan_out, moving, place_names, round_corners, route_nets, rows, teardrops, tidy, unroute},
+    kinds::{
+        areas, circuit, fan_out, fields, moving, net_class, outline, place_names, placing, removal, round_corners,
+        route_nets, rows, teardrops, tidy, unroute, update,
+    },
 };
 
 /// A kind of action: what the assistant is told of it, and how what it gives becomes an action.
@@ -22,13 +24,22 @@ pub struct Kind {
     pub verbs: (&'static str, &'static str, &'static str),
     /// What it is about when nothing it was given says so.
     pub object: &'static str,
+    /// It works on what is on the board already.
+    pub needs_board: bool,
     pub(crate) read: fn(&Given) -> Result<Action, String>,
 }
 
-/// Every kind, in the order a layout is made.
-pub static ALL: [Kind; 12] = [
+/// Every kind, in the order a design is made.
+pub static ALL: [Kind; 19] = [
+    circuit::KIND,
+    fields::KIND,
+    removal::KIND,
+    update::KIND,
+    outline::KIND,
+    placing::KIND,
     moving::KIND,
     place_names::KIND,
+    net_class::KIND,
     areas::KIND,
     fan_out::KIND,
     route_nets::KIND,
@@ -47,10 +58,9 @@ pub fn find(name: &str) -> Option<&'static Kind> {
 }
 
 impl Kind {
-    /// The action that `given` asks for on this board. An error says what can't be used and what can.
-    pub fn read(&self, board: &Board, settings: &DesignSettings, given: &Value) -> Result<Action, String> {
-        let given = Given { board, settings, given };
+    /// The action that was asked for. An error says what can't be used and what can.
+    pub(crate) fn read(&self, given: &Given) -> Result<Action, String> {
         given.check(self)?;
-        (self.read)(&given)
+        (self.read)(given)
     }
 }

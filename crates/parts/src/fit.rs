@@ -11,6 +11,8 @@ use crate::{Index, SymbolEntry};
 const USUAL_SIZE: &str = "_0603_1608Metric";
 /// How far apart the rows of most sockets are.
 const USUAL_WIDTH: &str = "_W7.62mm";
+/// The end of the names of plain headers, which most connectors without a maker are.
+const USUAL_PITCH: &str = "_P2.54mm_Vertical";
 
 /// The footprints that suit a symbol as library and name, the likeliest first: the one it names, then those that
 /// `used` says the project has already, then those that fit its patterns and have a pad for each pin, with those that
@@ -47,7 +49,7 @@ pub fn footprints_for(index: &Index, symbol: &SymbolEntry, used: &[&str]) -> Vec
         (
             !used.contains(&&**id),
             *more,
-            !id.ends_with(USUAL_SIZE),
+            !(id.ends_with(USUAL_SIZE) || (id.contains(":PinHeader_") && id.ends_with(USUAL_PITCH))),
             *pattern,
             !id.ends_with(USUAL_WIDTH),
         )

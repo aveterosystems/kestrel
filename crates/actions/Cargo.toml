@@ -6,16 +6,24 @@ license.workspace = true
 publish.workspace = true
 
 [dependencies]
+ecad-arrange = { path = "../arrange" }
+ecad-check = { path = "../check" }
 ecad-connect = { path = "../connect" }
 ecad-edit = { path = "../edit" }
 ecad-fill = { path = "../fill" }
 ecad-model = { path = "../model" }
+ecad-needs = { path = "../needs" }
 ecad-nets = { path = "../nets" }
+ecad-parts = { path = "../parts" }
 ecad-place = { path = "../place" }
 ecad-route = { path = "../route" }
 ecad-rules = { path = "../rules" }
 ecad-text = { path = "../text" }
+ecad-update = { path = "../update" }
 serde_json = "1"
+
+[dev-dependencies]
+ecad-kicad = { path = "../kicad" }
 
 [lints]
 workspace = true

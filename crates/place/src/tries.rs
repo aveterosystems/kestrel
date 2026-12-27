@@ -27,7 +27,7 @@ pub(crate) struct Found {
 
 /// What stops the work before its end.
 pub(crate) struct Limit<'a> {
-    pub progress: &'a Progress,
+    pub progress: &'a Progress<'a>,
     pub until: Option<Instant>,
 }
 

@@ -2,13 +2,16 @@
 
 use std::sync::Arc;
 
-use ecad_edit::{Command, Item};
-use ecad_model::{Board, NetId, Nm, TeardropSetup};
+use ecad_edit::{Command, Item, schematic};
+use ecad_model::{Board, NetId, Nm, Schematic, TeardropSetup};
 use ecad_route::{FanoutOptions, ManyOptions, Tidying, ViaRows, Watch, World};
 
 use crate::{
     Kind,
-    kinds::{areas, fan_out, moving, place_names, round_corners, route_nets, rows, teardrops, tidy, unroute},
+    kinds::{
+        areas, circuit, fan_out, fields, moving, net_class, outline, place_names, placing, removal, round_corners,
+        route_nets, rows, teardrops, tidy, unroute, update,
+    },
 };
 
 /// A job with all it needs to know. The numbers in it are those of the board it was made for.
@@ -46,21 +49,36 @@ pub enum Action {
         tracks: Vec<u32>,
         radius: Option<Nm>,
     },
+    /// Draws the outline of the board, in place of the one it has.
+    SetOutline(outline::Outline),
+    /// Works out places for parts.
+    PlaceParts(placing::Placing),
     /// Puts parts at places, turned and on a side as asked.
     MoveParts(Vec<moving::Spot>),
     /// Puts the names of some parts, or of all that aren't locked, where they can be read.
     PlaceNames(Option<Vec<u32>>),
+    /// Makes a net class or changes it, and puts nets in it.
+    SetNetClass(net_class::ClassChange),
     /// Takes away the tracks and vias of nets.
     Unroute {
         nets: Vec<NetId>,
     },
     /// Adds a copper area over the whole board.
     AddArea(areas::AreaOptions),
+    /// Adds parts and joins pins on a sheet.
+    DrawCircuit(Box<circuit::Circuit>),
+    /// Takes parts out of the schematic, by their references.
+    RemoveFromSheet(Vec<Arc<str>>),
+    /// Changes what fields of parts say on their sheets.
+    SetFields(Vec<fields::NewField>),
+    /// Brings to the board what differs on the schematic.
+    UpdateBoard(update::Updating),
 }
 
 /// What an action runs on, and how it is followed.
 pub struct Run<'a> {
     pub world: &'a Arc<World>,
+    pub schematic: &'a Schematic,
     pub watch: Watch<'a>,
     /// Writes a length in the unit of whoever reads it.
     pub length: &'a dyn Fn(Nm) -> String,
@@ -71,6 +89,8 @@ pub struct Run<'a> {
 pub struct Done {
     /// The changes in their order, each for the board after the one before.
     pub commands: Vec<Command>,
+    /// The same for the schematic.
+    pub on_sheets: Vec<schematic::Command>,
     /// What came of it, in a sentence or two.
     pub said: String,
     /// What it couldn't do, one line for each.
@@ -82,7 +102,15 @@ impl Done {
         Self {
             commands: command.into_iter().collect(),
             said,
-            left: Vec::new(),
+            ..Self::default()
+        }
+    }
+
+    pub(crate) fn on_sheets(commands: Vec<schematic::Command>, said: String) -> Self {
+        Self {
+            on_sheets: commands,
+            said,
+            ..Self::default()
         }
     }
 }
@@ -98,10 +126,17 @@ impl Action {
             Self::RemoveTeardrops { .. } => &teardrops::REMOVE,
             Self::Tidy(_) => &tidy::KIND,
             Self::RoundCorners { .. } => &round_corners::KIND,
+            Self::SetOutline(_) => &outline::KIND,
+            Self::PlaceParts(_) => &placing::KIND,
             Self::MoveParts(_) => &moving::KIND,
             Self::PlaceNames(_) => &place_names::KIND,
+            Self::SetNetClass(_) => &net_class::KIND,
             Self::Unroute { .. } => &unroute::KIND,
             Self::AddArea(_) => &areas::KIND,
+            Self::DrawCircuit(_) => &circuit::KIND,
+            Self::RemoveFromSheet(_) => &removal::KIND,
+            Self::SetFields(_) => &fields::KIND,
+            Self::UpdateBoard(_) => &update::KIND,
         }
     }
 
@@ -126,10 +161,17 @@ impl Action {
             Self::RemoveTeardrops { on } => teardrops::remove(on.as_deref(), run),
             Self::Tidy(what) => tidy::run(*what, run),
             Self::RoundCorners { tracks, radius } => round_corners::run(tracks, *radius, run),
+            Self::SetOutline(outline) => outline::run(outline, run),
+            Self::PlaceParts(placing) => placing::run(placing, run),
             Self::MoveParts(spots) => moving::run(spots, run),
             Self::PlaceNames(parts) => place_names::run(parts.as_deref(), run),
+            Self::SetNetClass(change) => net_class::run(change, run),
             Self::Unroute { nets } => unroute::run(nets, run),
             Self::AddArea(options) => areas::run(options, run),
+            Self::DrawCircuit(circuit) => circuit::run(circuit, run),
+            Self::RemoveFromSheet(parts) => removal::run(parts, run),
+            Self::SetFields(all) => fields::run(all, run),
+            Self::UpdateBoard(updating) => update::run(updating, run),
         }
     }
 }

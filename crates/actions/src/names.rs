@@ -1,26 +1,60 @@
 //! Parts, nets and layers by what people call them. What isn't there gets an answer that says what is.
 
-use std::cmp::Ordering;
+use std::{cmp::Ordering, collections::BTreeSet};
 
-use ecad_model::{Board, LayerId, NetId};
-use ecad_nets::net_short;
+use ecad_edit::schematic::SheetItem;
+use ecad_model::{Board, LayerId, NetId, Schematic};
+use ecad_nets::{Page, net_short};
 
 use crate::words::listed;
 
 /// A part by its reference.
 pub fn part(board: &Board, name: &str) -> Result<usize, String> {
     let parts = &board.footprints;
-    if let Some(part) = parts.iter().position(|part| part.reference() == name) {
-        return Ok(part);
+    let found = parts.iter().position(|part| part.reference() == name);
+    found.ok_or_else(|| no_part(name, parts.iter().map(|part| part.reference())))
+}
+
+/// Every symbol of a part, by its reference. Units can be on several sheets.
+pub fn symbols(schematic: &Schematic, name: &str) -> Result<Vec<SheetItem>, String> {
+    let its = all_symbols(schematic).filter(|(reference, _)| *reference == name);
+    let its: BTreeSet<SheetItem> = its.map(|(_, item)| item).collect();
+    match its.is_empty() {
+        true => Err(no_part(name, references(schematic).into_iter())),
+        false => Ok(its.into_iter().collect()),
     }
+}
+
+/// The references of all parts in the schematic.
+pub(crate) fn references(schematic: &Schematic) -> BTreeSet<&str> {
+    all_symbols(schematic).map(|(reference, _)| reference).collect()
+}
+
+/// Each use of each symbol, with its reference there.
+fn all_symbols(schematic: &Schematic) -> impl Iterator<Item = (&str, SheetItem)> {
+    let pages = (0..schematic.instances.len()).filter_map(|at| Page::new(schematic, at));
+    pages.flat_map(|page| {
+        let sheet = schematic.instances[page.instance].sheet as u32;
+        let symbols = (0..).zip(page.sheet().symbols.iter());
+        symbols.map(move |(at, symbol)| {
+            let item = ecad_nets::Item::Symbol(at);
+            (page.reference(symbol), SheetItem { sheet, item })
+        })
+    })
+}
+
+/// Names those with the same letters, as C99 on a board with C1 to C12.
+fn no_part<'a>(name: &str, all: impl Iterator<Item = &'a str>) -> String {
     let letters = |name: &str| name.trim_end_matches(|c: char| c.is_ascii_digit()).to_uppercase();
-    let mut near: Vec<&str> = parts.iter().map(|part| part.reference()).collect();
-    near.retain(|near| !near.is_empty() && letters(near) == letters(name));
+    let mut near: Vec<&str> = all
+        .filter(|near| !near.is_empty() && letters(near) == letters(name))
+        .collect();
     near.sort_by(|a, b| by_name(a, b));
-    Err(match near.len() {
+    near.dedup();
+    match near.len() {
         0 => format!("There is no part {name}. Use find to look for it."),
         _ => format!("There is no part {name}. There are {}.", listed(near, 30)),
-    })
+    }
 }
 
 /// A net by its short name or its whole one. Sheets can each have one of the same short name.

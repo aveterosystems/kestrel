@@ -30,6 +30,7 @@ pub(crate) const KIND: Kind = Kind {
     needs: &["part"],
     verbs: ("Fanning out", "Fanned out", "Couldn't fan out"),
     object: "a part",
+    needs_board: true,
     read,
 };
 

@@ -60,6 +60,16 @@ fn figures_out_of_bounds_are_refused() {
     let given = json!({ "parts": [{ "part": "U1", "rotate": 90 }] });
     assert_eq!(
         refused("move_parts", given),
-        "A part to move has no rotate. It takes part, x_mm, y_mm, angle, side."
+        "A part to move has no rotate. It takes part, x_mm, y_mm, angle, side, edge."
+    );
+    let given = json!({ "parts": [{ "part": "U1", "edge": "left", "x_mm": 3 }] });
+    assert_eq!(
+        refused("move_parts", given),
+        "U1 at the left edge gets its x_mm from that. Leave it out."
+    );
+    let given = json!({ "parts": [{ "part": "U1", "edge": "front" }] });
+    assert_eq!(
+        refused("move_parts", given),
+        "edge of U1 has to be one of right, top, left, bottom, and is \"front\"."
     );
 }

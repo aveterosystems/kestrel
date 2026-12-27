@@ -86,7 +86,7 @@ pub(super) fn listed(all: &[String]) -> String {
 }
 
 /// What a pin does, for the middle of a sentence.
-pub(super) fn kind_name(kind: PinKind) -> &'static str {
+pub fn kind_name(kind: PinKind) -> &'static str {
     match kind {
         PinKind::Input => "input",
         PinKind::Output => "output",

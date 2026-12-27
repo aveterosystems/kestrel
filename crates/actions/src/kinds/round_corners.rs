@@ -21,6 +21,7 @@ pub(crate) const KIND: Kind = Kind {
     needs: &["nets"],
     verbs: ("Rounding", "Rounded", "Couldn't round"),
     object: "corners",
+    needs_board: true,
     read,
 };
 

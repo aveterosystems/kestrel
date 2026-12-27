@@ -15,6 +15,7 @@ pub(crate) const ADD: Kind = Kind {
     needs: &[],
     verbs: ("Adding", "Added", "Couldn't add"),
     object: "teardrops",
+    needs_board: true,
     read: |given: &Given| {
         Ok(Action::AddTeardrops {
             on: None,
@@ -30,6 +31,7 @@ pub(crate) const REMOVE: Kind = Kind {
     needs: &[],
     verbs: ("Removing", "Removed", "Couldn't remove"),
     object: "teardrops",
+    needs_board: true,
     read: |_| Ok(Action::RemoveTeardrops { on: None }),
 };
 

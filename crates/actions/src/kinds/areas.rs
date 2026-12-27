@@ -2,10 +2,11 @@
 
 use std::sync::Arc;
 
-use ecad_edit::{Command, Item, New, around, body};
-use ecad_model::{Board, LayerId, LayerKind, LayerSet, MM, NetId, Nm, Point, Rect};
+use ecad_edit::{Command, New};
+use ecad_model::{LayerId, LayerSet, MM, NetId, Nm, Point, Rect};
 use serde_json::json;
 
+use super::outline::edge;
 use crate::{Action, Done, Kind, Run, given::Given, names::net_name, words::listed};
 
 /// What area to add.
@@ -31,6 +32,7 @@ pub(crate) const KIND: Kind = Kind {
     needs: &["net", "layers"],
     verbs: ("Adding", "Added", "Couldn't add"),
     object: "a copper area",
+    needs_board: true,
     read,
 };
 
@@ -56,7 +58,7 @@ pub(crate) fn run(options: &AreaOptions, run: &Run) -> Result<Done, String> {
     if let Some(layer) = options.layers.iter().find(has) {
         return Err(format!("{net} has an area on {} already.", name(layer)));
     }
-    let edge = outline(board).ok_or("No outline. Draw one on Edge.Cuts.")?;
+    let edge = edge(board).ok_or("No outline. Draw one on Edge.Cuts.")?;
     let layers: LayerSet = options.layers.iter().copied().collect();
     let mut area = New::area(layers, options.net, corners(edge), None);
     if let New::Zone(zone) = &mut area {
@@ -67,14 +69,6 @@ pub(crate) fn run(options: &AreaOptions, run: &Run) -> Result<Done, String> {
         [Command::Add(vec![area])],
         format!("Added an area of {net} on {on}."),
     ))
-}
-
-/// The box round the board's outline.
-fn outline(board: &Board) -> Option<Rect> {
-    let is_edge = |layer: LayerId| board.layers[layer.0 as usize].kind == LayerKind::Edge;
-    let shapes = board.shapes.iter().zip(0..).filter(|(shape, _)| is_edge(shape.layer));
-    let edge = around(shapes.map(|(_, n)| body(board, Item::Shape(n))));
-    (!edge.is_empty()).then_some(edge)
 }
 
 fn corners(edge: Rect) -> Vec<Point> {

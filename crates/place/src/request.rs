@@ -67,21 +67,31 @@ impl<'a> Request<'a> {
 
 /// How far the work is, the best layout so far, and the way to stop it. Share it with the thread that shows it.
 #[derive(Default)]
-pub struct Progress {
+pub struct Progress<'a> {
     stopped: AtomicBool,
+    also_stopped: Option<&'a AtomicBool>,
     done: AtomicUsize,
     all: AtomicUsize,
     best: Mutex<Option<Layout>>,
 }
 
-impl Progress {
+impl<'a> Progress<'a> {
+    /// Stops when someone else says so as well.
+    pub fn stopped_by(stop: Option<&'a AtomicBool>) -> Self {
+        Self {
+            also_stopped: stop,
+            ..Self::default()
+        }
+    }
+
     /// Makes the work end soon, with the best there is by then.
     pub fn stop(&self) {
         self.stopped.store(true, Ordering::Relaxed);
     }
 
     pub fn is_stopped(&self) -> bool {
-        self.stopped.load(Ordering::Relaxed)
+        let is_set = |stop: &AtomicBool| stop.load(Ordering::Relaxed);
+        is_set(&self.stopped) || self.also_stopped.is_some_and(is_set)
     }
 
     /// From 0 to 1.
