@@ -1,25 +1,18 @@
 //! Sending a question with what is selected, stopping, and starting again.
 
-use std::{fmt::Write, sync::Arc};
+use std::sync::Arc;
 
-use ecad_assist::{Agent, Event, Failure, Phase, Start, new_id};
-use gpui::{Context, Task, Window};
+use ecad_assist::{Agent, Choice, Event, Failure, Phase, Start, new_id};
+use gpui::{Context, Window};
 
 use super::{
-    Assistant,
+    Assistant, Running,
     conversation::{Item, State, What},
     instructions::instructions,
+    telling::is_same_design,
     tools::{Reader, Step},
 };
-use crate::{
-    checks::is_same,
-    design::Design,
-    layout::Panel,
-    workspace::{Selection, View, Workspace},
-};
-
-/// How many parts are named when many are selected.
-const NAMED: usize = 40;
+use crate::{design::Design, layout::Panel, workspace::Workspace};
 
 /// Something that comes from Claude Code or from a tool it uses.
 pub(super) enum Heard {
@@ -28,15 +21,29 @@ pub(super) enum Heard {
 }
 
 impl Workspace {
-    /// Opens the panel with the keyboard in its box.
+    /// Opens the panel with the keyboard in its box, or with the page that says what the assistant is while it is off.
     pub(crate) fn open_assistant(&mut self, window: &mut Window, cx: &mut Context<Self>) {
-        self.change_layout(cx, |layout| layout.show(Panel::Assistant, true));
-        self.inputs.ask.update(cx, |input, cx| input.focus(window, cx));
+        if !self.settings.assistant {
+            self.look_in_on_assistant(cx);
+        } else {
+            self.change_layout(cx, |layout| layout.show(Panel::Assistant, true));
+        }
+        self.focus_assistant(window, cx);
+    }
+
+    /// Gives the keyboard to the box. Without one the panel takes it, so that what is typed doesn't work the drawing.
+    pub(super) fn focus_assistant(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        match self.has_ask_box() {
+            true => self.inputs.ask.update(cx, |input, cx| input.focus(window, cx)),
+            false => self.assistant_focus.focus(window, cx),
+        }
     }
 
     /// Asks what is in the box.
     pub(crate) fn ask_assistant(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         let words = self.inputs.ask.read(cx).value().trim().to_owned();
+        // Whoever is quick doesn't have to wait until it is known that all is well.
+        self.assistant.asks_when_ready = !words.is_empty() && self.assistant.account.is_being_looked_for();
         if words.is_empty() || !self.can_ask() {
             return;
         }
@@ -44,9 +51,14 @@ impl Workspace {
         self.ask_words(words, cx);
     }
 
+    /// Whether there is a box to ask in. It is there before it is known whether Claude Code can answer.
+    pub(super) fn has_ask_box(&self) -> bool {
+        self.settings.assistant && self.file.is_some() && !self.assistant.is_private
+    }
+
     /// Whether a question could be sent now.
     pub(super) fn can_ask(&self) -> bool {
-        self.assistant.account.program().is_some() && self.file.is_some() && !self.assistant.is_private
+        self.has_ask_box() && self.assistant.account.program().is_some()
     }
 
     /// Asks something. While there is work under way it waits until Claude Code reads it.
@@ -60,6 +72,10 @@ impl Workspace {
         let now = cx.background_executor().now();
         self.renew_known();
         self.assistant.asked_about = Some(self.design.clone());
+        if !self.assistant.talk.is_busy() {
+            self.assistant
+                .let_go_of_old_choice(&self.settings.assistant_choice.told());
+        }
         self.assistant.talk.say(words, about, id.clone(), now);
         if let Err(why) = self.send_to_agent(&id, &sent, cx) {
             self.assistant.lose_agent(why, now);
@@ -67,7 +83,16 @@ impl Workspace {
         let scroll = self.scroll("assistant");
         self.assistant.following.begin(&scroll);
         self.keep_time(cx);
+        self.keep_conversation(cx);
         cx.notify();
+    }
+
+    /// Claude Code has nothing of the conversation any more, so it is told what was said, and asked again.
+    pub(super) fn ask_anew(&mut self, cx: &mut Context<Self>) {
+        self.assistant.kept.lose_session();
+        self.assistant.agent = None;
+        self.assistant.talk.end(State::Failed, cx.background_executor().now());
+        self.ask_the_last_again(cx);
     }
 
     /// Asks something again that has no answer.
@@ -87,20 +112,23 @@ impl Workspace {
     }
 
     fn send_to_agent(&mut self, id: &str, words: &str, cx: &mut Context<Self>) -> Result<(), Failure> {
-        if let Some((agent, _)) = &self.assistant.agent {
-            return agent.say(id, words);
+        if let Some(running) = &self.assistant.agent {
+            return running.agent.say(id, words);
         }
-        let words = format!("{}{words}", self.assistant.so_far());
-        let agent = self.start_agent(cx)?;
+        let words = match self.assistant.kept.has_session() {
+            true => words.to_owned(),
+            false => format!("{}{words}", self.assistant.so_far()),
+        };
+        let running = self.start_agent(cx)?;
         self.assistant.talk.enter(Phase::Starting);
-        let said = agent.0.say(id, &words);
-        self.assistant.agent = Some(agent);
+        let said = running.agent.say(id, &words);
+        self.assistant.agent = Some(running);
         said
     }
 
     /// Has the tools read the design as it is now. What is being worked out for a question on its way holds for one that
     /// adds to it.
-    fn renew_known(&self) {
+    pub(super) fn renew_known(&self) {
         let is_same = |before: &Arc<Design>| is_same_design(before, &self.design);
         let Ok(mut known) = self.assistant.known.lock() else {
             return;
@@ -111,8 +139,8 @@ impl Workspace {
         }
     }
 
-    fn start_agent(&self, cx: &mut Context<Self>) -> Result<(Agent, Task<()>), Failure> {
-        let program = self.assistant.account.program().ok_or(Failure::SignedOut)?;
+    fn start_agent(&mut self, cx: &mut Context<Self>) -> Result<Running, Failure> {
+        let program = self.assistant.account.program().cloned().ok_or(Failure::SignedOut)?;
         let (send, heard) = async_channel::unbounded();
         let from_tools = send.clone();
         let reader = Reader {
@@ -121,20 +149,42 @@ impl Workspace {
             // Nobody listens any more once the conversation is over.
             tell: Box::new(move |step, state| drop(from_tools.try_send(Heard::Step(step, state)))),
         };
+        let choice = self.settings.assistant_choice.told();
         let start = Start {
-            program: program.clone(),
+            program,
             instructions: instructions(),
             tools: Arc::new(reader),
+            session: self.assistant.kept.session(),
+            choice: choice.clone(),
         };
         let agent = Agent::start(start, move |event| drop(send.try_send(Heard::Agent(event))))?;
-        let listen = cx.spawn(async move |this, cx| {
+        let name = new_id();
+        let own_name = name.clone();
+        let _listens = cx.spawn(async move |this, cx| {
             while let Ok(heard) = heard.recv().await {
-                if this.update(cx, |this, cx| this.hear_from_agent(heard, cx)).is_err() {
+                let is_over = this.update(cx, |this, cx| {
+                    // What it said may have led to another one taking its place, and the rest is of no use then.
+                    let is_ours = this
+                        .assistant
+                        .agent
+                        .as_ref()
+                        .is_some_and(|running| running.name == own_name);
+                    if is_ours {
+                        this.hear_from_agent(heard, cx);
+                    }
+                    !is_ours
+                });
+                if is_over.unwrap_or(true) {
                     return;
                 }
             }
         });
-        Ok((agent, listen))
+        Ok(Running {
+            name,
+            agent,
+            _listens,
+            choice,
+        })
     }
 
     /// Ends the work that is under way. The conversation can go on. Asking twice does nothing more.
@@ -145,8 +195,8 @@ impl Workspace {
         };
         run.stopping = Some(now);
         self.assistant.stop_working();
-        if let Some((agent, _)) = &self.assistant.agent
-            && let Err(why) = agent.stop()
+        if let Some(running) = &self.assistant.agent
+            && let Err(why) = running.agent.stop()
         {
             self.assistant.hear(Heard::Agent(Event::Ended(why)), now);
         }
@@ -159,59 +209,6 @@ impl Workspace {
         self.inputs.ask.update(cx, |input, cx| input.focus(window, cx));
         cx.notify();
     }
-
-    /// What is selected, as the box and the question show it. `None` when it is nothing, or was left out.
-    pub(super) fn asked_with(&self) -> Option<String> {
-        let is_out = self.assistant.left_out.as_ref() == Some(&self.selection);
-        let is_some = self.selection != Selection::Nothing && !self.in_library_editor();
-        (is_some && !is_out).then(|| self.selection_in_short())
-    }
-
-    /// What the agent is told of the window with a question.
-    pub(super) fn now_in_words(&self) -> String {
-        let mut all = vec![];
-        if self.asked_with().is_some() {
-            all.push(format!("Selected: {}.", self.selected_in_words()));
-        }
-        all.push(format!("On show: {}.", self.view_in_words()));
-        all.extend(self.assistant.decided.map(str::to_owned));
-        let is_new = |before: &Arc<Design>| !is_same_design(before, &self.design);
-        if self.assistant.asked_about.as_ref().is_some_and(is_new) {
-            all.push("The design has changed since the last question, so read again what matters.".to_owned());
-        }
-        format!("[{}]\n\n", all.join(" "))
-    }
-
-    fn view_in_words(&self) -> &'static str {
-        match self.view {
-            View::Schematic => "the schematic",
-            View::Split => "the schematic and the board",
-            View::Simulate => "simulation results",
-            _ => "the board",
-        }
-    }
-
-    fn selected_in_words(&self) -> String {
-        let parts = self.selected_parts();
-        if !parts.is_empty() {
-            let names: Vec<String> = parts
-                .iter()
-                .take(NAMED)
-                .map(|part| self.part_reference(*part))
-                .collect();
-            let more = parts.len().saturating_sub(NAMED);
-            let more = if more > 0 {
-                format!(" and {more} more")
-            } else {
-                String::new()
-            };
-            return format!("{}{more}", names.join(", "));
-        }
-        match self.selected_net() {
-            Some(net) => format!("net {}", self.design.net_name(net)),
-            None => self.selection_in_short(),
-        }
-    }
 }
 
 impl Assistant {
@@ -222,25 +219,8 @@ impl Assistant {
         }
     }
 
-    /// The conversation so far, for a program that wasn't there for it.
-    fn so_far(&self) -> String {
-        let mut out = String::new();
-        // The last one is the question that is about to be asked.
-        for item in self.talk.items.iter().rev().skip(1).rev() {
-            let _ = match &item.what {
-                What::Message(message) => writeln!(out, "User: {}", message.words),
-                What::Answer(answer) => writeln!(out, "You: {}", answer.text),
-                What::Thought(_) | What::Step(_) | What::Notice(_) | What::Failure(_) => Ok(()),
-            };
-        }
-        match out.is_empty() {
-            true => out,
-            false => format!("[This is how the conversation went so far.]\n{out}\n"),
-        }
+    /// The program answers as it was started. If the user has chosen another model or effort since, it starts anew.
+    fn let_go_of_old_choice(&mut self, choice: &Choice) {
+        self.agent.take_if(|running| running.choice != *choice);
     }
-}
-
-/// Whether what the tools read of both is the same.
-fn is_same_design(a: &Design, b: &Design) -> bool {
-    is_same(&a.board, &b.board) && Arc::ptr_eq(&a.schematic, &b.schematic) && Arc::ptr_eq(&a.demands, &b.demands)
 }

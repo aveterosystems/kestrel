@@ -51,6 +51,8 @@ pub(in crate::assistant) fn in_words(why: &Failure, now: SystemTime) -> SharedSt
         Failure::Missing => "Claude Code isn't installed.".into(),
         Failure::TooOld => "Claude Code is too old for the assistant. Update it and try again.".into(),
         Failure::SignedOut => "You weren't signed in to Claude Code.".into(),
+        Failure::Forgotten => "Claude Code doesn't have this conversation any more. Try again to go on.".into(),
+        Failure::NoModel => "This model isn't available to your account. Choose another below and try again.".into(),
         Failure::Limit { ends: None } => "You've reached the limit of your Claude account. Try again later.".into(),
         Failure::Limit { ends: Some(ends) } => {
             let verb = if *ends > now { "ends" } else { "ended" };

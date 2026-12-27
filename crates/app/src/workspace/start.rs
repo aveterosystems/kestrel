@@ -137,6 +137,7 @@ impl Workspace {
             focus: cx.focus_handle(),
             panes_focus: [cx.focus_handle(), cx.focus_handle()],
             tables_focus: cx.focus_handle(),
+            assistant_focus: cx.focus_handle(),
             own_menus,
             menu_stamp: Default::default(),
             title: Default::default(),
@@ -289,7 +290,7 @@ impl Inputs {
             let mut s = TextareaState::new(window, cx)
                 .auto_grow(1, 8)
                 .submit_on_enter(true)
-                .placeholder("Ask about this design");
+                .placeholder("Ask, or say what you want done");
             s.set_accessibility(
                 InputAccessibility::new(Some(Role::MultilineTextInput)).with_label(Some("Question".into())),
             );

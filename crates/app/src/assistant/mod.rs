@@ -2,28 +2,32 @@
 //! tools ask the same engines as the rest of the window. What it changed in the draft is handed to `crate::proposals`.
 //!
 //! - `account`: whether Claude Code is installed, new enough and signed in, and mending it
-//! - `asking`: sending a question with what is selected, stopping, and starting again; `instructions`: who the agent is
-//!   and how it answers
+//! - `asking`: sending a question with what is selected, stopping, and starting again; `telling`: what the agent
+//!   is told with it; `instructions`: who the agent is and how it answers
 //! - `hearing`: what comes back
 //! - `drafting`: handing its draft over for the user to decide on, and what comes of that
 //! - `conversation`: what is said, looked up and answered, as a list of items, and how it is drawn
 //! - `privacy`: switching the assistant off, and keeping one project from it
-//! - `panel`: the Assistant panel; `start_page`: before the first question; `ask_box`: where questions are typed
+//! - `panel`: the Assistant panel; `start`: before the first question; `ask_box`: where questions are typed
 //! - `tools`: what it can ask of the design, and do to its draft
+//! - `keeping`: conversations on this computer, to go on with another day; `choosing`: which model answers
 //! - `dates`: points in time in words
 //! - `trial`: asking real questions and holding the figures of the answers against what the tools said, by hand
 
 mod account;
 mod ask_box;
 mod asking;
+mod choosing;
 mod conversation;
 mod dates;
 mod drafting;
 mod hearing;
 mod instructions;
+mod keeping;
 mod panel;
 mod privacy;
-mod start_page;
+mod start;
+mod telling;
 #[cfg(test)]
 mod tests;
 mod tools;
@@ -35,13 +39,24 @@ use std::{
     sync::{Arc, Mutex},
 };
 
-use ecad_assist::Agent;
+use ecad_assist::{Agent, Choice, Model};
 use gpui::Task;
 
-use crate::{design::Design, workspace::Selection};
+use crate::{design::Design, layout::Layout, workspace::Selection};
 use account::Account;
+pub(crate) use choosing::AssistantChoice;
 use conversation::{Following, Talk};
+use keeping::Keeping;
 use tools::{Known, Workbench};
+
+/// Claude Code, what listens to it, and what it was started with.
+struct Running {
+    /// Tells it from the one before.
+    name: String,
+    agent: Agent,
+    _listens: Task<()>,
+    choice: Choice,
+}
 
 /// The conversation about the open design.
 #[derive(Default)]
@@ -50,8 +65,14 @@ pub(crate) struct Assistant {
     /// Why signing in or updating didn't work the last time.
     not_mended: Option<String>,
     talk: Talk,
-    /// Claude Code while it runs, from the first question on, and what listens to it.
-    agent: Option<(Agent, Task<()>)>,
+    /// Claude Code while it runs, from the first question on.
+    agent: Option<Running>,
+    kept: Keeping,
+    /// The models there are, once they were asked for.
+    models: Option<Vec<Model>>,
+    finding_models: Option<Task<()>>,
+    /// What is in the box is asked as soon as it can be.
+    asks_when_ready: bool,
     /// Looks after the time while there is work.
     clock: Option<Task<()>>,
     /// What its tools read: the design as it was at the last question.
@@ -69,6 +90,8 @@ pub(crate) struct Assistant {
     following: Following,
     /// What is selected stays out of the next question, until something else is selected.
     left_out: Option<Selection>,
+    /// The start page is only looked at, and the assistant is still off. The layout without it, and that with it.
+    looked_in: Option<Box<(Layout, Layout)>>,
     /// The user wants nothing of this project sent.
     is_private: bool,
 }

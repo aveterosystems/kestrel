@@ -2,7 +2,7 @@
 
 use gpui::{AnyElement, Context, Div, FontWeight, IntoElement, ParentElement, Styled, Window, div, prelude::*, px};
 
-use super::{Account, conversation::What};
+use super::Account;
 use crate::{
     panels::section::scroller,
     widgets::{icon_button, icons, tip},
@@ -14,6 +14,12 @@ impl Workspace {
         if matches!(self.assistant.account, Account::Unknown) {
             self.look_for_account(false, cx);
         }
+        if self.assistant.asks_when_ready && self.can_ask() {
+            self.ask_assistant(window, cx);
+        }
+        if self.has_ask_box() {
+            self.list_conversations(cx);
+        }
         let is_new = self.assistant.talk.items.is_empty();
         let body = match is_new {
             true => {
@@ -24,22 +30,20 @@ impl Workspace {
             false => self.conversation(window, cx),
         };
         div()
+            .track_focus(&self.assistant_focus)
             .flex()
             .flex_col()
             .flex_1()
             .min_h_0()
             .when(!is_new, |s| s.child(self.talk_title(cx)))
             .child(body)
-            .when(self.can_ask(), |s| s.child(self.ask_box(window, cx)))
+            .when(self.has_ask_box(), |s| s.child(self.ask_box(window, cx)))
+            .when(!self.settings.assistant, |s| s.child(self.switch_on_part(cx)))
             .into_any_element()
     }
 
     /// The first question, as the name of the conversation, and a way to a new one.
     fn talk_title(&self, cx: &mut Context<Self>) -> Div {
-        let first = self.assistant.talk.items.iter().find_map(|item| match &item.what {
-            What::Message(message) => Some(message.words.clone()),
-            _ => None,
-        });
         let new = icon_button("newtalk", "New conversation", icons::PLUS, true, &self.theme)
             .tooltip(tip(&self.theme, "New conversation", String::new()))
             .on_click(cx.listener(|this, _, window, cx| this.start_over(window, cx)));
@@ -57,7 +61,7 @@ impl Workspace {
                     .min_w_0()
                     .truncate()
                     .font_weight(FontWeight::SEMIBOLD)
-                    .child(first.unwrap_or_default().replace('\n', " ")),
+                    .child(self.assistant.talk.title().unwrap_or_default()),
             )
             .child(new)
     }

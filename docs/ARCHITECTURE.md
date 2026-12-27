@@ -177,7 +177,11 @@ Two limits come with KiCad's rules. A limit for via holes also counts for the ho
 - **Nothing in the panel is redrawn all the time.** While there is work, `keep_time` looks ten times a second whether text is due, and redraws when it is, or once a second for the clock.
 - **Scrolling**: the last message and its work are at least as high as the panel. So the end of the conversation has the new message at the top, and following the end is all there is to do.
 
-When there is no answer, `crates/assist` gives it a class, a `Failure`, from the lines that Claude Code wrote about it, and the panel says what to do about each. Before the first question it asks the program for its version and whether it is signed in, each with a time limit. What couldn't be told is `Standing::Unsure`, which is not the same as signed out: a question can be tried. The oldest version that works is `OLDEST` in `crates/assist/src/account.rs`.
+When there is no answer, `crates/assist` gives it a class, a `Failure`, from the lines that Claude Code wrote about it, and the panel says what to do about each. Before the first question it asks the program for its version and whether it is signed in, each with a time limit. What couldn't be told is `Standing::Unsure`, which is not the same as signed out: a question can be tried. The oldest version that works is `OLDEST` in `crates/assist/src/account/mod.rs`.
+
+Each conversation has a folder of its own beside the app's settings, with a `conversation.json` that `assistant/keeping/file.rs` writes as the conversation grows. Claude Code runs in that folder and goes on with its own session, whose id is in the file. It keeps its transcript by the folder's name, so deleting a conversation deletes both. If Claude Code has lost the session, it's told what was said and asked again. A private project keeps none. A new kind of item needs a place in `KeptWhat`.
+
+While the assistant is off, its page can be looked at (`look_in_on_assistant`). That asks Claude Code for its version and whether it's signed in, and nothing else. Closing the page puts the layout back.
 
 ## Where do I find…
 
@@ -233,10 +237,14 @@ All paths are below `crates/app/src`.
 | Saving a version, bringing one back | `versions/asking.rs`, `versions/keeping.rs`, with git in `versions/` in `crates/compare` |
 | What each version did to the board | `versions/look.rs`, `versions/panel.rs`, `versions/chart.rs` |
 | **The assistant** | |
-| Whether Claude Code is there, new enough and signed in; switching the assistant off, and keeping a project private | `assistant/account/` with `crates/assist/src/account.rs`, `assistant/privacy.rs` |
+| Whether Claude Code is there, new enough and signed in; signing in | `assistant/account/` with `crates/assist/src/account/` |
+| The page before the first question, and what it offers to begin with | `assistant/start/mod.rs`, `assistant/start/questions.rs` |
+| Switching the assistant off, and keeping a project private | `assistant/privacy.rs` |
+| Conversations on this computer: writing, listing, going on with one, deleting | `assistant/keeping/` |
+| Which model answers, and how much effort it takes | `assistant/choosing.rs`, `crates/assist/src/agent/models.rs` |
 | Sending a question, and what comes back | `assistant/asking.rs`, `assistant/hearing.rs`, with the program in `crates/assist` |
 | Why there is no answer, and what helps | `crates/assist/src/agent/failure.rs`, `assistant/conversation/failure.rs` |
-| What the assistant is told about how to answer | `assistant/instructions.rs` |
+| What the assistant is told about how to answer; what it is told with each question | `assistant/instructions.rs`, `assistant/telling.rs` |
 | What it can look up; its draft of the board | `assistant/tools/`, `assistant/tools/workbench.rs` |
 | A proposal: its card, its figures, showing it on the board, accepting and rejecting | `proposals/`, handed over by `assistant/drafting.rs` |
 | The conversation as a list of items; which rows are drawn of it | `assistant/conversation/turns.rs`, `assistant/conversation/rows.rs` |

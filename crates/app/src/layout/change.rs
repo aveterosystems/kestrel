@@ -14,6 +14,7 @@ impl Workspace {
         // Read off the last frame. Before the first there is no height, and nothing is folded.
         let high = self.frame.bar.h + self.frame.stage.h;
         let layout = &mut self.settings.layout;
+        let was = layout.clone();
         let before = layout.open_at_the_sides();
         change(layout);
         for opened in layout.open_at_the_sides() {
@@ -21,6 +22,7 @@ impl Workspace {
                 layout.make_room_for(opened, high);
             }
         }
+        self.leave_start_page(&was);
         self.slide_to_layout(cx);
     }
 

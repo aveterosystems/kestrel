@@ -197,6 +197,8 @@ pub(crate) struct Workspace {
     pub focus: FocusHandle,
     pub panes_focus: [FocusHandle; 2],
     pub tables_focus: FocusHandle,
+    /// The Assistant panel, while it has no box to type in.
+    pub assistant_focus: FocusHandle,
 
     /// Draws the menu bar in the window, as on Windows and Linux.
     pub own_menus: bool,

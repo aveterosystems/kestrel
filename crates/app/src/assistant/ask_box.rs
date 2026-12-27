@@ -1,9 +1,9 @@
 //! The box at the foot of the panel: what is selected, the question, and the button that sends it or stops the answer.
 
-use gpui::{Context, Div, Focusable, ParentElement, Styled, Window, div, prelude::*, px};
+use gpui::{AnyElement, Context, Div, Focusable, ParentElement, Styled, Window, div, prelude::*, px};
 use gpui_base::input::Textarea;
 
-use super::start_page::grey;
+use super::start::grey;
 use crate::{
     widgets::{filter_chip, icon, icons, press, tip},
     workspace::Workspace,
@@ -47,15 +47,23 @@ impl Workspace {
                     .flex()
                     .items_center()
                     .justify_between()
-                    .child(grey("Claude", theme).text_size(px(12.)))
+                    .child(self.under_the_box(cx))
                     .child(self.send_button(cx)),
             )
+    }
+
+    /// Which model answers, or what is to be done before one can.
+    fn under_the_box(&self, cx: &mut Context<Self>) -> AnyElement {
+        match self.assistant.account.before_asking() {
+            Some(words) => grey(words, &self.theme).text_size(px(12.)).into_any_element(),
+            None => self.model_chooser(cx).into_any_element(),
+        }
     }
 
     /// Sends the question. While there is nothing to send and work is under way, it stops that.
     fn send_button(&self, cx: &mut Context<Self>) -> impl IntoElement + use<> {
         let theme = &self.theme;
-        let is_empty = self.inputs.ask.read(cx).value().trim().is_empty();
+        let is_empty = self.inputs.ask.read(cx).value().trim().is_empty() || !self.can_ask();
         let talk = &self.assistant.talk;
         let stops = talk.is_busy() && is_empty;
         let (name, picture, keys) = match stops {

@@ -6,7 +6,7 @@ use gpui::{
 
 use super::words::{Block, Words};
 use crate::{
-    assistant::start_page::grey,
+    assistant::start::grey,
     workspace::{Selection, Workspace},
 };
 

@@ -25,6 +25,7 @@ use serde_json::Value;
 
 use crate::{
     NAME,
+    assistant::AssistantChoice,
     bom::BomSettings,
     drawings::net_colours::NetColourMode,
     drawings::shows::OtherLayers,
@@ -71,6 +72,7 @@ pub(crate) struct Settings {
     pub look_for_releases: bool,
     /// The assistant is there. Off, nothing of it shows or runs.
     pub assistant: bool,
+    pub assistant_choice: AssistantChoice,
     /// How tracks and vias are laid.
     pub routing: RoutingChoices,
     /// How copper areas, rule areas and the board's outline are drawn.
@@ -124,6 +126,7 @@ impl Default for Settings {
             refill: true,
             look_for_releases: true,
             assistant: false,
+            assistant_choice: AssistantChoice::default(),
             routing: RoutingChoices::default(),
             outlines: OutlineChoices::default(),
             wire_corners: AreaCorners::Ninety,
@@ -169,6 +172,7 @@ impl Settings {
         take(value, "look_for_releases", &mut s.look_for_releases);
         take(value, "assistant", &mut s.assistant);
         s.layout.assistant = s.assistant;
+        take(value, "assistant_choice", &mut s.assistant_choice);
         take(value, "routing", &mut s.routing);
         take(value, "outlines", &mut s.outlines);
         take(value, "wire_corners", &mut s.wire_corners);
@@ -273,6 +277,11 @@ pub(crate) fn portraits() -> Option<PathBuf> {
 /// The folder that the example project is put in.
 pub(crate) fn examples() -> Option<PathBuf> {
     beside_settings("examples")
+}
+
+/// The folder for conversations with the assistant.
+pub(crate) fn conversations() -> Option<PathBuf> {
+    beside_settings("conversations")
 }
 
 /// The folder for reports of faults in the program.

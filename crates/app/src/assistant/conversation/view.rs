@@ -11,7 +11,7 @@ use super::{
     rows::{Live, Row, lasted, rows},
 };
 use crate::{
-    assistant::{start_page::grey, tools::Step},
+    assistant::start::grey,
     checks::Set,
     panels::section::{caret, scroller},
     widgets::{floating, icon, icons, link, press, turned, wash},
@@ -109,7 +109,12 @@ impl Workspace {
                 .py(px(2.))
                 .text_color(theme.ink3)
                 .into_any_element(),
-            What::Step(step) => self.told_step(step, item.state, cx).into_any_element(),
+            What::Step(step) => {
+                let table = step.checked.filter(|_| item.state == State::Done);
+                self.told_step(item, step.told(item.state), &step.figure, table, cx)
+            }
+            What::PastStep { words, figure } => self.told_step(item, words.clone(), figure, None, cx),
+            What::PastFailure(words) => div().text_color(theme.err).child(words.clone()).into_any_element(),
             What::Notice(words) => grey(words.clone(), theme).into_any_element(),
             What::Failure(why) => self.failure(item, why, cx).into_any_element(),
             What::Message(message) => self.message(item, message, cx).into_any_element(),
@@ -233,16 +238,21 @@ impl Workspace {
     }
 
     /// One line for what was looked up. That of the checks opens their table.
-    fn told_step(&self, step: &Step, state: State, cx: &mut Context<Self>) -> AnyElement {
+    fn told_step(
+        &self,
+        item: &Item,
+        words: String,
+        figure: &str,
+        table: Option<Set>,
+        cx: &mut Context<Self>,
+    ) -> AnyElement {
         let theme = &self.theme;
-        let words = step.told(state);
-        let (picture, end) = match state {
+        let (picture, end) = match item.state {
             State::Failed => (icons::CLOSE, String::new()),
             State::Stopped => (icons::STOP, "Stopped".to_owned()),
-            _ => (icons::TICK, step.figure.clone()),
+            _ => (icons::TICK, figure.to_owned()),
         };
-        let table = step.checked.filter(|_| state == State::Done);
-        let line = press(("step", step.id), words.clone(), theme)
+        let line = press(("step", item.id), words.clone(), theme)
             .w_full()
             .min_h(px(LINE))
             .gap(px(7.))

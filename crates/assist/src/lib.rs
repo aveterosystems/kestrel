@@ -9,6 +9,6 @@ mod account;
 mod agent;
 mod tool;
 
-pub use account::{Standing, look, sign_in, update};
-pub use agent::{Agent, Event, Failure, Phase, Start, new_id};
+pub use account::{Standing, forget, look, sign_in, update};
+pub use agent::{Agent, Choice, Event, Failure, Model, Phase, Session, Start, models, new_id};
 pub use tool::{Answer, StepWords, Tool, Tools};

@@ -1,0 +1,229 @@
+//! Keeping conversations on this computer, outside the project's folder, so that they can be gone on with another day.
+//! Nothing is kept of a project that is private.
+//!
+//! - `file`: one conversation on disk, and which there are
+//! - `view`: the list of them on the start page
+
+mod file;
+#[cfg(test)]
+mod tests;
+mod view;
+
+use std::path::PathBuf;
+
+use ecad_assist::{Session, forget, new_id};
+use gpui::{AppContext, Context, Task, Window};
+
+use crate::{design::project_file, settings, workspace::Workspace};
+use file::{Entry, Kept};
+
+/// Where the conversation on show is kept, and which others there are.
+pub(super) struct Keeping {
+    /// The folder with all of them. Without one none are kept.
+    pub root: Option<PathBuf>,
+    /// The folder of the one on show.
+    folder: Option<PathBuf>,
+    /// What Claude Code knows it by, once it has been started for it.
+    session: Option<String>,
+    /// The stamp it had when it was written last.
+    written: (u64, usize, bool),
+    writing: Option<Task<()>>,
+    /// The others about the open project, the newest first. `None` until they are read.
+    list: Option<Vec<Entry>>,
+    listing: Option<Task<()>>,
+    lists_all: bool,
+    /// The one that is about to be deleted, if the user agrees.
+    deleting: Option<PathBuf>,
+}
+
+impl Keeping {
+    pub(super) fn new(root: Option<PathBuf>) -> Self {
+        Self {
+            root,
+            folder: None,
+            session: None,
+            written: (0, 0, false),
+            writing: None,
+            list: None,
+            listing: None,
+            lists_all: false,
+            deleting: None,
+        }
+    }
+
+    /// For another conversation in the same place. What is being written still is.
+    pub(super) fn next(self) -> Self {
+        Self {
+            writing: self.writing,
+            ..Self::new(self.root)
+        }
+    }
+
+    /// Claude Code is started with this. It goes on with what it has of the conversation, if it was there for it.
+    pub(super) fn session(&mut self) -> Option<Session> {
+        let root = self.root.as_ref()?;
+        let folder = self.folder.get_or_insert_with(|| root.join(new_id())).clone();
+        // Without the folder it can still answer, and only forgets.
+        std::fs::create_dir_all(&folder).ok()?;
+        let is_old = self.session.is_some();
+        let id = self.session.get_or_insert_with(new_id).clone();
+        Some(Session { folder, id, is_old })
+    }
+
+    /// Whether Claude Code was there for what has been said, so that it needn't be told again.
+    pub(super) fn has_session(&self) -> bool {
+        self.session.is_some()
+    }
+
+    /// Claude Code has nothing of it any more. The next start is a new one.
+    pub(super) fn lose_session(&mut self) {
+        self.session = None;
+    }
+}
+
+impl Default for Keeping {
+    fn default() -> Self {
+        // Tests keep nothing among the user's own, unless they are told where.
+        let may_keep = !cfg!(test) || std::env::var_os("ECAD_SETTINGS").is_some();
+        Self::new(settings::conversations().filter(|_| may_keep))
+    }
+}
+
+impl Workspace {
+    /// Writes the conversation as it is now, if something has come or ended since. An answer that is still being given
+    /// is kept as far as it goes, for when the program ends in the middle of it.
+    pub(super) fn keep_conversation(&mut self, cx: &mut Context<Self>) {
+        let (Some(project), talk) = (self.known_as(), &self.assistant.talk) else {
+            return;
+        };
+        let kept = &mut self.assistant.kept;
+        let stamp = talk.stamp();
+        if stamp == kept.written || self.assistant.is_private {
+            return;
+        }
+        let Some(root) = &kept.root else { return };
+        let folder = kept.folder.get_or_insert_with(|| root.join(new_id())).clone();
+        let Some(file) = Kept::of(talk, project, kept.session.clone(), cx.background_executor().now()) else {
+            return;
+        };
+        kept.written = stamp;
+        let before = kept.writing.take();
+        kept.writing = Some(cx.spawn(async move |this, cx| {
+            // One after the other, as they write the same file.
+            if let Some(before) = before {
+                before.await;
+            }
+            let done = cx.background_spawn(async move { file.write(&folder) }).await;
+            if let Err(why) = done {
+                let words = format!("Couldn't keep the conversation: {why}");
+                let _ = this.update(cx, |this, cx| this.flash(words, cx));
+            }
+        }));
+    }
+
+    /// Finds out which conversations there are about the open project.
+    pub(super) fn list_conversations(&mut self, cx: &mut Context<Self>) {
+        let kept = &mut self.assistant.kept;
+        let is_known = kept.list.is_some() || kept.listing.is_some();
+        let (false, Some(root)) = (is_known, kept.root.clone()) else {
+            return;
+        };
+        let Some(project) = self.known_as() else { return };
+        // What is being written belongs to the list as well.
+        let written = self.assistant.kept.writing.take();
+        self.assistant.kept.listing = Some(cx.spawn(async move |this, cx| {
+            if let Some(written) = written {
+                written.await;
+            }
+            let found = cx.background_spawn(async move { file::list(&root, &project) }).await;
+            let _ = this.update(cx, |this, cx| {
+                let kept = &mut this.assistant.kept;
+                (kept.list, kept.listing) = (Some(found), None);
+                cx.notify();
+            });
+        }));
+    }
+
+    /// Shows one that was kept, to go on with it.
+    fn open_conversation(&mut self, folder: PathBuf, window: &mut Window, cx: &mut Context<Self>) {
+        let Some(kept) = Kept::read(&folder) else {
+            return self.flash("Couldn't read this conversation.", cx);
+        };
+        let now = cx.background_executor().now();
+        self.forget_assistant(false);
+        self.renew_known();
+        let assistant = &mut self.assistant;
+        assistant.kept.session.clone_from(&kept.session);
+        assistant.kept.folder = Some(folder);
+        assistant.talk = kept.into_talk(now);
+        assistant.read_names();
+        assistant.kept.written = assistant.talk.stamp();
+        let scroll = self.scroll("assistant");
+        self.assistant.following.begin(&scroll);
+        self.focus_assistant(window, cx);
+        cx.notify();
+    }
+
+    /// Deletes one, here and at Claude Code.
+    fn delete_conversation(&mut self, folder: PathBuf, cx: &mut Context<Self>) {
+        if let Some(list) = &mut self.assistant.kept.list {
+            list.retain(|entry| entry.folder != folder);
+        }
+        self.assistant.kept.deleting = None;
+        self.delete_folders(move || vec![folder], cx);
+        cx.notify();
+    }
+
+    /// Deletes all that is kept about the open project.
+    pub(super) fn delete_conversations(&mut self, cx: &mut Context<Self>) {
+        let (Some(root), Some(project)) = (self.assistant.kept.root.clone(), self.known_as()) else {
+            return;
+        };
+        self.assistant.agent = None;
+        let all = move || {
+            file::list(&root, &project)
+                .into_iter()
+                .map(|entry| entry.folder)
+                .collect()
+        };
+        self.delete_folders(all, cx);
+    }
+
+    fn delete_folders(&mut self, which: impl FnOnce() -> Vec<PathBuf> + Send + 'static, cx: &mut Context<Self>) {
+        let program = self.assistant.account.program().cloned();
+        let written = self.assistant.kept.writing.take();
+        let delete = async move {
+            let mut trouble = None;
+            for folder in which() {
+                // Its copy goes by the name of the folder, so it goes first.
+                if let Some(Err(why)) = program.as_ref().map(|program| forget(program, &folder)) {
+                    trouble = Some(why);
+                }
+                if let Err(why) = file::delete(&folder) {
+                    trouble = Some(format!("Couldn't delete the conversation: {why}"));
+                }
+            }
+            trouble
+        };
+        cx.spawn(async move |this, cx| {
+            // What is still being written would be back afterwards.
+            if let Some(written) = written {
+                written.await;
+            }
+            if let Some(why) = cx.background_spawn(delete).await {
+                let _ = this.update(cx, |this, cx| this.flash(why, cx));
+            }
+        })
+        .detach();
+    }
+
+    /// Whether some are kept about the open project.
+    pub(super) fn has_conversations(&self) -> bool {
+        self.assistant.kept.list.as_ref().is_some_and(|list| !list.is_empty())
+    }
+
+    /// What the open project is known by here, whichever of its files was opened.
+    fn known_as(&self) -> Option<PathBuf> {
+        self.file.as_deref().map(project_file::beside)
+    }
+}

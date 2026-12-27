@@ -23,6 +23,9 @@ const PATIENCE: Duration = Duration::from_secs(10);
 
 impl Workspace {
     pub(super) fn hear_from_agent(&mut self, heard: Heard, cx: &mut Context<Self>) {
+        if matches!(heard, Heard::Agent(Event::Failed(Failure::Forgotten))) {
+            return self.ask_anew(cx);
+        }
         let now = cx.background_executor().now();
         // A tool may still be ending after the user stopped the answer.
         let may_end =
@@ -73,6 +76,7 @@ impl Workspace {
         self.assistant.talk.release(now);
         self.assistant.read_names();
         self.assistant.following.grown(&scroll);
+        self.keep_conversation(cx);
         cx.notify();
     }
 
@@ -160,7 +164,7 @@ impl Assistant {
         }
     }
 
-    fn read_names(&mut self) {
+    pub(super) fn read_names(&mut self) {
         let known = self.known();
         self.talk
             .read(|name, is_marked| known.as_ref().is_some_and(|known| known.is_name(name, is_marked)));

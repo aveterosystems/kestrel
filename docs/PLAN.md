@@ -165,7 +165,7 @@ Rules for every screen:
 - **Every change of state moves**: panels slide, menus grow from their button, nets light up along the copper. Nothing takes longer than about 300 ms, and the system's reduced-motion setting turns it off.
 - **Colours belong to the user**: built-in schemes, or their own tint, accent and layer colours.
 - **One inspector instead of property dialogs.** It edits the selection live, including many items at once, and accepts expressions such as `2.54*3`.
-- **Whole features can be switched off.** The assistant, simulation and each checking tool have a switch in settings. Off means gone: no panel, button, menu item, shortcut or background work. Everything else works the same without them.
+- **Whole features can be switched off.** The assistant, simulation and each checking tool have a switch in settings. Off means gone: no panel, button, menu item, shortcut or background work. The one exception is "Ask the assistant" in the Help menu and the command palette, which leads to the page that says what the assistant does and switches it on. Everything else works the same without them.
 - **A setup can be shared.** Layout, toolbar, shortcuts, colours and switches are saved together under a name, and can be exported as one file for a colleague or another computer.
 - **Everything is in the command palette**, with its shortcut shown. Altium Designer shortcuts are the default, with OrCAD and KiCad sets to choose from, and any of them can be changed. After the first key of a pair, such as P, Kestrel lists what can follow, so the keys teach themselves.
 - **Errors appear as you work**, on the canvas, with the rule that caused them and a suggested fix.

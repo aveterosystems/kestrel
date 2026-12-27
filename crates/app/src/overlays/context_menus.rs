@@ -66,7 +66,7 @@ impl Workspace {
     /// Asking the assistant about what is selected, if there is one.
     fn ask_line(&self) -> Option<Option<MenuLine>> {
         let line = || MenuLine::new("Ask about this", |this, window, cx| this.open_assistant(window, cx));
-        self.has_command("ask").then(|| Some(line()))
+        self.settings.assistant.then(|| Some(line()))
     }
 
     /// Placing what is selected on the board, if there are parts among it.

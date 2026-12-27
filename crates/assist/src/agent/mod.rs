@@ -2,12 +2,14 @@
 //! or keeps a login.
 //!
 //! - `lines`: what is written to it; `heard`: what it says; `failure`: why there is no answer
+//! - `models`: which models it offers
 //! - `answers`: what it asks of our tools, and what it gets back
 
 mod answers;
 mod failure;
 mod heard;
 mod lines;
+mod models;
 #[cfg(test)]
 mod tests;
 
@@ -25,6 +27,7 @@ use crate::Tools;
 use heard::{Line, Listener};
 
 pub use failure::Failure;
+pub use models::{Model, models};
 
 /// Something that happened in the conversation.
 #[derive(Clone, Debug, PartialEq)]
@@ -69,6 +72,27 @@ pub struct Start {
     /// Who it is and how it should answer.
     pub instructions: String,
     pub tools: Arc<dyn Tools>,
+    /// Without one the program keeps nothing of the conversation.
+    pub session: Option<Session>,
+    pub choice: Choice,
+}
+
+/// Where the program keeps the conversation, to go on with it another time.
+#[derive(Clone, Debug)]
+pub struct Session {
+    /// It runs in this folder, and keeps the conversation under the folder's name.
+    pub folder: PathBuf,
+    /// From `new_id`.
+    pub id: String,
+    /// It goes on with one that it has kept. If it doesn't have it any more, that is `Failure::Forgotten`.
+    pub is_old: bool,
+}
+
+/// Which model answers, and how much effort it takes. What isn't chosen is left to the program.
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct Choice {
+    pub model: Option<String>,
+    pub effort: Option<String>,
 }
 
 /// An id for something that is said.
@@ -88,9 +112,10 @@ impl Agent {
     /// Starts the program. `hear` is told what happens, from a thread of its own.
     pub fn start(start: Start, hear: impl Fn(Event) + Send + 'static) -> Result<Self, Failure> {
         let mut command = Command::new(&start.program);
-        command.args(lines::arguments(&start.instructions));
+        command.args(lines::arguments(&start));
         // Away from the project, so that nothing lying there is read as an instruction.
-        command.current_dir(std::env::temp_dir());
+        let kept = start.session.map(|session| session.folder);
+        command.current_dir(kept.unwrap_or_else(std::env::temp_dir));
         quiet(&mut command);
         let piped = command
             .stdin(Stdio::piped())

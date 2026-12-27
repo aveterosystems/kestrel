@@ -1,0 +1,210 @@
+//! One conversation on disk: a folder of its own with a JSON file in it. Claude Code runs in the same folder, as it keeps
+//! its part of a conversation by the folder's name, and that way both can be deleted together.
+
+use std::{
+    fs, io,
+    path::{Path, PathBuf},
+    time::{Duration, Instant, SystemTime},
+};
+
+use serde::{Deserialize, Serialize};
+
+use crate::assistant::conversation::{Item, Message, Paced, State, Talk, What, in_words};
+
+const NAME: &str = "conversation.json";
+/// Goes up when an older program couldn't read it any more.
+const VERSION: u32 = 1;
+
+/// A conversation as it is kept.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+pub(super) struct Kept {
+    version: u32,
+    /// The project it is about, by the file that stands beside KiCad's.
+    pub project: PathBuf,
+    pub title: String,
+    /// When something was last said, in seconds since 1970.
+    changed: u64,
+    /// What Claude Code knows it by.
+    pub session: Option<String>,
+    items: Vec<KeptItem>,
+}
+
+/// A line of the list of conversations.
+#[derive(Clone, Debug, PartialEq)]
+pub(in crate::assistant) struct Entry {
+    pub folder: PathBuf,
+    pub title: String,
+    pub changed: SystemTime,
+}
+
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+struct KeptItem {
+    state: State,
+    #[serde(flatten)]
+    what: KeptWhat,
+}
+
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[serde(tag = "kind", rename_all = "snake_case")]
+enum KeptWhat {
+    Message {
+        words: String,
+        about: Option<String>,
+        /// How long the work on it took. `None` if it was never read.
+        seconds: Option<f64>,
+        is_steer: bool,
+    },
+    Answer {
+        text: String,
+    },
+    Thought {
+        text: String,
+    },
+    Step {
+        words: String,
+        figure: String,
+    },
+    Notice {
+        words: String,
+    },
+    /// Why there was no answer. What could be done about it then is of no use later.
+    Failure {
+        words: String,
+    },
+}
+
+impl Kept {
+    /// `None` if nothing has been said.
+    pub fn of(talk: &Talk, project: PathBuf, session: Option<String>, now: Instant) -> Option<Self> {
+        let title = talk.title()?;
+        let since = SystemTime::now().duration_since(SystemTime::UNIX_EPOCH);
+        Some(Self {
+            version: VERSION,
+            project,
+            title,
+            changed: since.unwrap_or_default().as_secs(),
+            session,
+            items: talk.items.iter().map(|item| keep(item, now)).collect(),
+        })
+    }
+
+    /// Writes beside the old file first, so that there is a whole one at any time.
+    pub fn write(&self, folder: &Path) -> io::Result<()> {
+        fs::create_dir_all(folder)?;
+        let part = folder.join("conversation.part");
+        fs::write(&part, serde_json::to_vec(self)?)?;
+        fs::rename(part, folder.join(NAME))
+    }
+
+    pub fn read(folder: &Path) -> Option<Self> {
+        let kept: Self = serde_json::from_slice(&fs::read(folder.join(NAME)).ok()?).ok()?;
+        (kept.version <= VERSION).then_some(kept)
+    }
+
+    pub fn into_talk(self, now: Instant) -> Talk {
+        Talk::of(
+            self.items
+                .into_iter()
+                .map(|item| (item.state, bring_back(item.what, now))),
+        )
+    }
+}
+
+/// The conversations about a project, the newest first. What can't be read is left out, and left alone.
+pub(super) fn list(root: &Path, project: &Path) -> Vec<Entry> {
+    let folders = fs::read_dir(root)
+        .into_iter()
+        .flatten()
+        .flatten()
+        .map(|entry| entry.path());
+    let read = |folder: PathBuf| {
+        let kept = Kept::read(&folder).filter(|kept| kept.project == project)?;
+        Some(Entry {
+            folder,
+            title: kept.title,
+            changed: SystemTime::UNIX_EPOCH.checked_add(Duration::from_secs(kept.changed))?,
+        })
+    };
+    let mut all: Vec<Entry> = folders.filter_map(read).collect();
+    all.sort_by(|a, b| b.changed.cmp(&a.changed).then_with(|| a.folder.cmp(&b.folder)));
+    all
+}
+
+/// Deletes what is kept of one here. One that is gone already is fine.
+pub(super) fn delete(folder: &Path) -> io::Result<()> {
+    match fs::remove_dir_all(folder) {
+        Err(why) if why.kind() != io::ErrorKind::NotFound => Err(why),
+        _ => Ok(()),
+    }
+}
+
+fn keep(item: &Item, now: Instant) -> KeptItem {
+    let what = match &item.what {
+        What::Message(message) => KeptWhat::Message {
+            words: message.words.clone(),
+            about: message.about.clone(),
+            seconds: message
+                .began
+                .map(|began| message.took.unwrap_or_else(|| now.duration_since(began)).as_secs_f64()),
+            is_steer: message.is_steer,
+        },
+        What::Answer(text) => KeptWhat::Answer {
+            text: text.text.clone(),
+        },
+        What::Thought(text) => KeptWhat::Thought {
+            text: text.text.clone(),
+        },
+        What::Step(step) => KeptWhat::Step {
+            words: step.told(item.state),
+            figure: step.figure.clone(),
+        },
+        What::PastStep { words, figure } => KeptWhat::Step {
+            words: words.clone(),
+            figure: figure.clone(),
+        },
+        What::Notice(words) => KeptWhat::Notice { words: words.clone() },
+        What::PastFailure(words) => KeptWhat::Failure { words: words.clone() },
+        What::Failure(why) => KeptWhat::Failure {
+            words: in_words(why, SystemTime::now()).to_string(),
+        },
+    };
+    let state = match item.state {
+        // Nobody will go on with it when it is read again.
+        State::Waiting | State::Running => State::Stopped,
+        over => over,
+    };
+    KeptItem { state, what }
+}
+
+fn bring_back(what: KeptWhat, now: Instant) -> What {
+    let whole = |text: String| {
+        let mut all = Paced::default();
+        all.add(&text, now);
+        all.finish();
+        all
+    };
+    match what {
+        KeptWhat::Message {
+            words,
+            about,
+            seconds,
+            is_steer,
+        } => {
+            // Written by hand it could be anything.
+            let took = seconds.map(|seconds| Duration::try_from_secs_f64(seconds).unwrap_or_default());
+            What::Message(Message {
+                words,
+                about,
+                sent: String::new(),
+                began: took.map(|_| now),
+                took,
+                is_steer,
+            })
+        }
+        KeptWhat::Answer { text } => What::Answer(whole(text)),
+        KeptWhat::Thought { text } => What::Thought(whole(text)),
+        KeptWhat::Step { words, figure } => What::PastStep { words, figure },
+        KeptWhat::Notice { words } => What::Notice(words),
+        KeptWhat::Failure { words } => What::PastFailure(words),
+    }
+}

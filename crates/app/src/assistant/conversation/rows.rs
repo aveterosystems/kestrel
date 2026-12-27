@@ -67,7 +67,11 @@ fn turn_rows<'a>(turn: &[&'a Item], talk: &'a Talk, open: &HashSet<u64>, now: In
     let mut rows: Vec<Row> = said.into_iter().collect();
     let last_answer = work.iter().rposition(|item| is_shown_answer(item));
     let stays = |at: usize, item: &Item| {
-        Some(at) == last_answer || matches!(item.what, What::Notice(_) | What::Failure(_) | What::Message(_))
+        Some(at) == last_answer
+            || matches!(
+                item.what,
+                What::Notice(_) | What::Failure(_) | What::PastFailure(_) | What::Message(_)
+            )
     };
     let staying = work.iter().enumerate().filter(|(at, item)| stays(*at, item));
     let staying = staying.map(|(_, item)| message(item).unwrap_or(Row::Item(item)));
@@ -85,7 +89,7 @@ fn turn_rows<'a>(turn: &[&'a Item], talk: &'a Talk, open: &HashSet<u64>, now: In
     {
         let is_open = (!folded.is_empty()).then(|| open.contains(&id));
         let words = match state {
-            State::Stopped => format!("You stopped after {}", lasted(took)),
+            State::Stopped => format!("Stopped after {}", lasted(took)),
             _ => format!("Worked for {}", lasted(took)),
         };
         let work = folded
