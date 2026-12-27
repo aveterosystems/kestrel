@@ -9,9 +9,10 @@ use ecad_check::{
     drc::{self, Limit},
     erc,
 };
-use ecad_model::{Exclusion, LayerId, NetId, Nm, Point, Severity};
+use ecad_model::{CheckSettings, Exclusion, LayerId, NetId, Nm, Point, Severity};
 use ecad_rules::ItemId;
 
+use super::Set;
 use crate::{board_setup::SetupPage, settings::Unit};
 
 /// What kind of thing is wrong.
@@ -27,6 +28,38 @@ impl Kind {
         match self {
             Self::Board(kind) => kind.title(),
             Self::Schematic(kind) => kind.title(),
+        }
+    }
+
+    /// Its name in KiCad's files.
+    pub(crate) fn key(self) -> &'static str {
+        match self {
+            Self::Board(kind) => kind.key(),
+            Self::Schematic(kind) => kind.key(),
+        }
+    }
+
+    /// How bad it is when the project does not say.
+    pub(crate) fn usual_severity(self) -> Severity {
+        match self {
+            Self::Board(kind) => kind.usual_severity(),
+            Self::Schematic(kind) => kind.usual(),
+        }
+    }
+
+    /// How bad it is in a project.
+    pub(crate) fn severity_in(self, checks: &CheckSettings) -> Severity {
+        match self {
+            Self::Board(kind) => kind.severity_in(checks),
+            Self::Schematic(kind) => kind.severity_in(checks),
+        }
+    }
+
+    /// The checks that find it.
+    pub(crate) fn set(self) -> Set {
+        match self {
+            Self::Board(_) => Set::Board,
+            Self::Schematic(_) => Set::Schematic,
         }
     }
 
@@ -78,6 +111,8 @@ pub(crate) struct Finding {
     pub severity: Severity,
     /// What the project has it as, if it is accepted.
     pub accepted: Option<Exclusion>,
+    /// What it would have, for one of the schematic.
+    pub on_sheet: Option<Exclusion>,
     /// What is wrong, in a sentence, with KiCad's marks in the names.
     pub text: String,
     /// The things it is about, in words, with KiCad's marks in their names.

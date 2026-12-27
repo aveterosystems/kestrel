@@ -7,6 +7,7 @@ use gpui::Context;
 
 use crate::{
     checks::standing::capital,
+    design::Design,
     workspace::{Selection, Workspace},
 };
 
@@ -126,6 +127,9 @@ impl Workspace {
         if change.is_empty() {
             return;
         }
+        if change.is_checks_alone() {
+            return self.checks_judged(cx);
+        }
         let was = self.design.clone();
         self.design = Arc::new(was.drafted(self.drafting.history.schematic()));
         let instances = &self.design.schematic.instances;
@@ -149,6 +153,23 @@ impl Workspace {
         self.show_draft(cx);
         self.keep_recovery(cx);
         self.catch_up_draft(cx);
+        cx.notify();
+    }
+
+    /// After a step that changed what the project makes of the findings, and nothing on the sheets.
+    fn checks_judged(&mut self, cx: &mut Context<Self>) {
+        self.design = Arc::new(Design {
+            schematic: Arc::new(self.drafting.history.schematic().clone()),
+            ..(*self.design).clone()
+        });
+        let is_behind = self.drafting.is_behind();
+        self.drafting.revision += 1;
+        if !is_behind {
+            // The nets are as they were.
+            self.drafting.known = self.drafting.revision;
+            self.check_draft(cx);
+        }
+        self.keep_recovery(cx);
         cx.notify();
     }
 

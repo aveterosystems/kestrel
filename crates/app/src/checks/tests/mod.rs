@@ -1,9 +1,11 @@
 //! - `accepting`: accepting findings, and how bad each kind is
+//! - `accepting_sheets`: the same on the schematic
 //! - `choosing`: going to a finding, and marks
 //! - `counting`: the findings of the window against those of the engine
 //! - `following`: the checks after an edit
 
 mod accepting;
+mod accepting_sheets;
 mod choosing;
 mod counting;
 mod following;
@@ -42,6 +44,7 @@ const SHEET: &str = r##"(kicad_sch (version 20250114) (generator "eeschema") (uu
         (pin passive line (at 2.54 0 180) (length 1.27) (name "~") (number "2")))))
     (symbol (lib_id "R") (at 50.8 50.8 0) (unit 1) (on_board yes) (uuid "r1")
         (property "Reference" "R1" (at 0 0 0)) (property "Value" "10k" (at 0 0 0))
+        (pin "1" (uuid "11111111-0000-4000-8000-000000000000")) (pin "2" (uuid "22222222-0000-4000-8000-000000000000"))
         (instances (project "faulty" (path "/top" (reference "R1") (unit 1))))))"##;
 
 fn track(net: u32, name: &str, from: (f64, f64), to: (f64, f64)) -> String {
@@ -317,6 +320,7 @@ fn a_change_of_plane_with_no_return_near_says_how_far_none_was_found() {
         wanted: wanted.map(|limit| super::finding::Wanted::new(limit, Amount::Length)),
         rule: None,
         accepted: None,
+        on_sheet: None,
     };
     assert_eq!(finding.figures(crate::settings::Unit::Mm), ["> 20.3 mm", "≤ 5.080 mm"]);
     assert_eq!(

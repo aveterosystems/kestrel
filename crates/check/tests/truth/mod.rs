@@ -89,6 +89,20 @@ pub fn electrical(path: &Path, all_on: bool) -> Option<Value> {
     report(kind, path, &["sch", "erc"], prepare)
 }
 
+/// What they find with this list of accepted findings in the project file.
+pub fn electrical_accepting(path: &Path, accepted: &[&str]) -> Option<Value> {
+    let copy = COPY.0.join(path.strip_prefix(corpus()).unwrap());
+    let project = copy.with_extension("kicad_pro");
+    let before = std::fs::read(&project).ok()?;
+    let mut said: Value = serde_json::from_slice(&before).ok()?;
+    said["erc"]["erc_exclusions"] = accepted.iter().map(|text| json!([text, ""])).collect();
+    std::fs::write(&project, said.to_string()).unwrap();
+    let answer = copy.with_extension("answer.json");
+    ask(&copy, &answer, &["sch", "erc"]);
+    std::fs::write(project, before).unwrap();
+    serde_json::from_slice(&std::fs::read(answer).ok()?).ok()
+}
+
 /// What KiCad finds on a board, with everything that differs from its schematic, whatever the
 /// project ignores.
 pub fn parity(board: &Path) -> Option<Value> {

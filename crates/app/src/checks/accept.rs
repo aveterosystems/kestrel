@@ -2,9 +2,9 @@
 
 use std::sync::Arc;
 
-use ecad_check::{TOLD_BY, drc};
-use ecad_edit::{CheckEdit, Command, Violation};
-use ecad_model::{Exclusion, Severity};
+use ecad_check::TOLD_BY;
+use ecad_edit::{CheckEdit, Command, Violation, schematic::Command as SheetCommand};
+use ecad_model::{CheckSettings, Exclusion, Severity};
 use gpui::{AnyElement, Context, Div, IntoElement, ParentElement, Pixels, Point, Styled, Window, div, prelude::*, px};
 
 use super::{
@@ -12,7 +12,7 @@ use super::{
     finding::{Finding, Kind, Place},
 };
 use crate::{
-    board_setup::SetupPage,
+    board_setup::{SetupPage, severities},
     editing::typed::new_box,
     overlays::MenuLine,
     widgets::{button, rows::named},
@@ -20,12 +20,39 @@ use crate::{
 };
 
 impl Workspace {
+    /// Which findings of a set are accepted, and how bad each kind is.
+    pub(crate) fn check_settings(&self, set: Set) -> Arc<CheckSettings> {
+        match set {
+            Set::Board => self.design.check_settings(),
+            Set::Schematic => self.design.schematic.check_settings.clone(),
+        }
+    }
+
+    fn edit_checks(&mut self, set: Set, edit: CheckEdit, cx: &mut Context<Self>) {
+        match set {
+            Set::Board => {
+                self.edit(&Command::Checks(edit), cx);
+            }
+            Set::Schematic => {
+                self.draft(&SheetCommand::Checks(edit), cx);
+            }
+        }
+    }
+
     /// Why a finding cannot be accepted, if it cannot.
     fn why_not_accepted(&self, set: Set, finding: &Finding) -> Option<&'static str> {
-        match finding.place {
+        let no_uuid = |can: bool| (!can).then_some("Can't be accepted: no UUID in the file. Save it in KiCad first.");
+        match (set, finding.place) {
             _ if self.is_out_of_date(set) => Some("Can't accept while the checks run"),
-            Place::Sheet { .. } => Some("Can't be accepted: it isn't on the board"),
-            Place::Board { .. } => None,
+            (Set::Schematic, _) => {
+                let (file, of) = (self.design.schematic_file.as_ref()?, finding.on_sheet.as_ref()?);
+                no_uuid(file.can_accept(&self.design.schematic, of))
+            }
+            (_, Place::Sheet { .. }) => Some("Can't be accepted: it isn't on the board"),
+            (_, Place::Board { .. }) => {
+                let told_by = &finding.items[..finding.items.len().min(TOLD_BY)];
+                no_uuid(self.design.file.as_ref()?.can_accept(&self.design.board, told_by))
+            }
         }
     }
 
@@ -35,9 +62,13 @@ impl Workspace {
         };
         let open = which.iter().filter_map(|at| found.all.get(*at));
         let open = open.filter(|f| !f.is_accepted() && self.why_not_accepted(set, f).is_none());
+        if set == Set::Schematic {
+            let new: Vec<Exclusion> = open.filter_map(|finding| finding.on_sheet.clone()).collect();
+            return self.edit_checks(set, CheckEdit::Accept(new), cx);
+        }
         let violations: Vec<Violation> = open.filter_map(violation).collect();
         if !violations.is_empty() {
-            self.edit(&Command::Checks(CheckEdit::Accept(violations)), cx);
+            self.edit(&Command::Accept(violations), cx);
         }
     }
 
@@ -52,14 +83,14 @@ impl Workspace {
             }
         }
         if !gone.is_empty() {
-            self.edit(&Command::Checks(CheckEdit::Reopen(gone)), cx);
+            self.edit_checks(set, CheckEdit::Reopen(gone), cx);
         }
     }
 
     /// Sets how bad all findings of a kind are.
-    pub(crate) fn set_severity(&mut self, kind: drc::Kind, severity: Severity, cx: &mut Context<Self>) {
+    pub(crate) fn set_severity(&mut self, kind: Kind, severity: Severity, cx: &mut Context<Self>) {
         let other = (severity != kind.usual_severity()).then_some(severity);
-        self.edit(&Command::Checks(CheckEdit::Severity(kind.key().into(), other)), cx);
+        self.edit_checks(kind.set(), CheckEdit::Severity(kind.key().into(), other), cx);
         cx.notify();
     }
 
@@ -97,7 +128,7 @@ impl Workspace {
 
     fn finding_menu(&self, set: Set, at: usize) -> Vec<Option<MenuLine>> {
         let found = self.checks.of(set).findings.as_ref();
-        let Some(finding) = found.and_then(|found| found.all.get(at)).filter(|_| set == Set::Board) else {
+        let Some(finding) = found.and_then(|found| found.all.get(at)) else {
             return vec![];
         };
         let mut list = match (self.why_not_accepted(set, finding), &finding.accepted) {
@@ -127,7 +158,7 @@ impl Workspace {
 
     /// What there is to do with all of a kind.
     fn kind_menu(&self, set: Set, kind: Kind, accepted: bool) -> Vec<Option<MenuLine>> {
-        let (Kind::Board(board_kind), Some(found)) = (kind, &self.checks.of(set).findings) else {
+        let Some(found) = &self.checks.of(set).findings else {
             return vec![];
         };
         let alike = found.all.iter().enumerate().filter(|(_, f)| {
@@ -148,15 +179,15 @@ impl Workspace {
         if !list.is_empty() {
             list.push(None);
         }
-        let now = board_kind.severity_in(&self.design.check_settings());
+        let now = kind.severity_in(&self.check_settings(set));
         for (severity, name) in [
             (Severity::Error, format!("Show “{title}” as errors")),
             (Severity::Warning, format!("Show “{title}” as warnings")),
             (Severity::Ignore, format!("Turn off “{title}”")),
         ] {
-            if severity != now {
+            if severity != now && severities(kind).iter().any(|(other, _)| *other == severity) {
                 let act = move |this: &mut Self, _: &mut Window, cx: &mut Context<Self>| {
-                    this.set_severity(board_kind, severity, cx);
+                    this.set_severity(kind, severity, cx);
                     if severity == Severity::Ignore {
                         this.flash(format!("{title} is off. Turn it on again in Check severity."), cx);
                     }
@@ -164,7 +195,12 @@ impl Workspace {
                 list.push(Some(MenuLine::new(name, act)));
             }
         }
-        list.push(Some(MenuLine::new("Check severity", |this, window, cx| {
+        if severities(kind).is_empty() {
+            list.pop();
+            return list;
+        }
+        list.push(Some(MenuLine::new("Check severity", move |this, window, cx| {
+            this.checks.severities_of = set;
             this.open_setup(Some(SetupPage::Severity), window, cx);
         })));
         list
@@ -182,7 +218,7 @@ impl Workspace {
         let can_accept = !finding.is_accepted() && self.why_not_accepted(set, finding).is_none();
         let id = match &finding.accepted {
             Some(_) => "Reopen",
-            None if can_accept && set == Set::Board => "Accept",
+            None if can_accept => "Accept",
             None => return vec![],
         };
         let act = button(id, id, &self.theme).debug_selector(move || id.into());
@@ -190,21 +226,21 @@ impl Workspace {
             "Accept" => this.accept(set, &[at], cx),
             _ => this.reopen(set, &[at], cx),
         }));
-        let reason = finding.accepted.as_ref().map(|of| self.reason_box(of, window, cx));
+        let reason = finding.accepted.as_ref().map(|of| self.reason_box(set, of, window, cx));
         let reason = reason.map(|body| named(&self.theme, "Reason", body).into_any_element());
         let act = div().flex().pt(px(6.)).child(act).into_any_element();
         reason.into_iter().chain([act]).collect()
     }
 
-    fn reason_box(&mut self, exclusion: &Exclusion, window: &mut Window, cx: &mut Context<Self>) -> Div {
+    fn reason_box(&mut self, set: Set, exclusion: &Exclusion, window: &mut Window, cx: &mut Context<Self>) -> Div {
         let entered = |this: &mut Self, _, window: &mut Window, cx: &mut Context<Self>| this.reason_entered(window, cx);
         let make = |window: &mut Window, cx: &mut Context<Self>| new_box("Reason".into(), entered, window, cx);
         let theme = self.theme.clone();
         // The checks may still be on their way to tell of a new reason.
-        let checks = self.design.check_settings();
+        let checks = self.check_settings(set);
         let now = checks.exclusions.iter().find(|e| e.accepts_same(exclusion));
         let now = now.unwrap_or(exclusion).clone();
-        let shows = (now.comment.to_string(), ("None", ""), now);
+        let shows = (now.comment.to_string(), ("None", ""), (set, now));
         let body = self.checks.reason.show_in_row(&(), shows, make, &theme, window, cx);
         if std::mem::take(&mut self.checks.wants_reason) {
             self.checks.reason.focus(&(), window, cx);
@@ -215,15 +251,15 @@ impl Workspace {
 
     fn reason_entered(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         // The one it was typed for, also when another finding has been chosen since.
-        let Some((words, shown, mut of)) = self.checks.reason.typed(&(), cx) else {
+        let Some((words, shown, (set, mut of))) = self.checks.reason.typed(&(), cx) else {
             return;
         };
         if words != shown {
             let why: Arc<str> = words.as_str().into();
-            self.edit(&Command::Checks(CheckEdit::Explain(of.clone(), why.clone())), cx);
+            self.edit_checks(set, CheckEdit::Explain(of.clone(), why.clone()), cx);
             of.comment = why;
         }
-        self.checks.reason.fill(&(), words, of, window, cx);
+        self.checks.reason.fill(&(), words, (set, of), window, cx);
         cx.notify();
     }
 }

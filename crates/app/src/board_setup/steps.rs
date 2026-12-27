@@ -1,10 +1,11 @@
 //! Undo and redo without leaving a page.
 
-use ecad_edit::{Command, NetEdit, StackEdit};
+use ecad_edit::{CheckEdit, Command, NetEdit, StackEdit};
 use gpui::{Context, Window};
 
 use super::SetupPage;
 use crate::{
+    checks::Set,
     editing::relayer::{ADD_LAYERS, REMOVE_LAYERS, SET_STACKUP},
     overlays::OverlayContent,
     workspace::Workspace,
@@ -20,6 +21,7 @@ impl Workspace {
         let Some((what, own)) = own_steps(self.setup_page) else {
             return false;
         };
+        let is_on_sheets = self.setup_page == SetupPage::Severity && self.severities_shown() == Set::Schematic;
         // A menu that is open over the page was opened for the board as it is.
         while self
             .overlay
@@ -28,16 +30,21 @@ impl Workspace {
         {
             self.close_overlay(window, cx);
         }
-        let history = self.editing.history();
-        let next = if id == "undo" {
-            history.to_undo()
-        } else {
-            history.to_redo()
+        let (board, sheets) = (self.editing.history(), self.drafting.history());
+        let next = match (id, is_on_sheets) {
+            ("undo", false) => board.to_undo(),
+            ("undo", true) => sheets.to_undo(),
+            (_, false) => board.to_redo(),
+            (_, true) => sheets.to_redo(),
         };
-        if next.is_some_and(|next| own.contains(&next)) {
-            self.run_step(id == "undo", cx);
-        } else {
+        if !next.is_some_and(|next| own.contains(&next)) {
             self.flash(format!("No {what} change to {id}."), cx);
+        } else if !is_on_sheets {
+            self.run_step(id == "undo", cx);
+        } else if id == "undo" {
+            self.undo_draft(cx);
+        } else {
+            self.redo_draft(cx);
         }
         true
     }
@@ -64,6 +71,10 @@ fn own_steps(page: SetupPage) -> Option<(&'static str, Vec<&'static str>)> {
                 net(NetEdit::Class(Box::default())),
             ],
         )),
+        SetupPage::Severity => {
+            let set = Command::Checks(CheckEdit::Severity("".into(), None));
+            Some(("check severity", vec![set.name()]))
+        }
         _ => None,
     }
 }

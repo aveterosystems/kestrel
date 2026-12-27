@@ -33,6 +33,10 @@ pub struct Exclusion {
     pub layer: Option<LayerId>,
     /// The one or two items it is about.
     pub items: Vec<Whose>,
+    /// On a schematic, what else tells it from others: the paths of the uses of the sheets as KiCad has them, and
+    /// before those the text it is about, if that is a part of the item. Nothing on a board, or where an older project
+    /// does not say.
+    pub told: Arc<str>,
     /// Why it is accepted.
     pub comment: Arc<str>,
     /// How the project file says it, if it is from there.
@@ -42,16 +46,21 @@ pub struct Exclusion {
 impl Exclusion {
     /// Whether it accepts the same as another, whatever the reasons.
     pub fn accepts_same(&self, other: &Self) -> bool {
-        (&self.kind, self.at, &self.items) == (&other.kind, other.at, &other.items)
+        let what = |e: &Self| (e.kind.clone(), e.at, e.told.clone());
+        what(self) == what(other) && self.items == other.items
     }
 }
 
-/// Something on a board by where it is from. Copies of a part share the numbers of their pads, so the part counts too.
+/// Something on a board or a sheet by where it is from. Copies of a part share the numbers of their pads, so the part
+/// counts too.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash, PartialOrd, Ord)]
 pub struct Whose {
-    /// The part it is in.
+    /// The place of its sheet in [`Schematic::sheets`](crate::Schematic::sheets).
+    pub sheet: u32,
+    /// The part it is in, for a pad or a pin.
     pub part: Source,
-    /// `None` for something that the board does not have.
+    /// For a pin its place among those of its [`SymbolDef`](crate::SymbolDef) or its sheet. `None` for something that is
+    /// not there.
     pub src: Source,
 }
 

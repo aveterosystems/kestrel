@@ -43,5 +43,6 @@ pub fn load_sheet(loaded: &mut LoadedSchematic, path: &Path) -> Result<Schematic
         sheets: Arc::new(sheets),
         instances: read.schematic.instances,
         variables: read.schematic.variables,
+        check_settings: Arc::default(),
     })
 }

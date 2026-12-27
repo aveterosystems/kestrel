@@ -151,6 +151,7 @@ fn mark_accepted(rules: &Rules, all: &mut [Finding]) {
             kind: finding.kind.key(),
             at: finding.at,
             items,
+            told: "",
         }
     };
     let marks: Vec<Mark> = all.iter().map(mark).collect();

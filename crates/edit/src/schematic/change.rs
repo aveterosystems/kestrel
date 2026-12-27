@@ -19,6 +19,8 @@ pub struct Change {
     pub added: Vec<SheetItem>,
     /// Whether sheets were added, removed, renamed or given another page.
     pub sheets: bool,
+    /// Whether other findings are accepted, or a kind of them is as bad as before no longer.
+    pub checks: bool,
     /// Every sheet that is not as it was.
     pub touched: Vec<u32>,
     /// Items that are gone or have another number now.
@@ -30,6 +32,7 @@ impl Change {
     pub fn between(old: &Schematic, new: &Schematic) -> Self {
         let mut change = Self {
             sheets: !Arc::ptr_eq(&old.instances, &new.instances) && old.instances != new.instances,
+            checks: !Arc::ptr_eq(&old.check_settings, &new.check_settings) && old.check_settings != new.check_settings,
             ..Self::default()
         };
         let empty = Arc::new(Sheet::default());
@@ -45,6 +48,11 @@ impl Change {
     }
 
     pub fn is_empty(&self) -> bool {
+        self.is_checks_alone() && !self.checks
+    }
+
+    /// Whether all is as it was but what the project makes of the findings.
+    pub fn is_checks_alone(&self) -> bool {
         self.touched.is_empty() && !self.sheets
     }
 

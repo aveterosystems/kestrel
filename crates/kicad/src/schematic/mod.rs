@@ -79,6 +79,7 @@ pub fn load_schematic(path: &Path) -> Result<LoadedSchematic, Error> {
 pub fn load_schematic_copy(path: &Path, copies: &[(PathBuf, PathBuf)]) -> Result<LoadedSchematic, Error> {
     let project = Project::read(&path.with_extension("kicad_pro"));
     let mut loaded = with_sheets_below(path, project.as_ref().ok().and_then(Option::as_ref), copies)?;
+    loaded.schematic.check_settings = Arc::new(loaded.check_settings_in(&path.with_extension("kicad_pro")));
     if project.is_err() {
         loaded.notes.insert(0, Note::of_project());
     }
@@ -111,6 +112,7 @@ fn with_sheets_below(
         sheets: Arc::new(sheets.collect()),
         instances: Arc::new(instances),
         variables,
+        check_settings: Arc::default(),
     };
     Ok(LoadedSchematic {
         schematic,

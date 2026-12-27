@@ -4,7 +4,7 @@ mod common;
 
 use common::*;
 use ecad_edit::*;
-use ecad_kicad::{check_settings_text, load_board, name_exclusions, write_board};
+use ecad_kicad::{ChecksOf, check_settings_text, load_board, name_exclusions, write_board};
 use ecad_model::*;
 use ecad_rules::ItemId;
 
@@ -18,7 +18,7 @@ fn violation(items: &[ItemId]) -> Violation {
 }
 
 fn accept(items: &[ItemId]) -> Command {
-    Command::Checks(CheckEdit::Accept(vec![violation(items)]))
+    Command::Accept(vec![violation(items)])
 }
 
 fn checks(board: &Board) -> CheckSettings {
@@ -86,7 +86,13 @@ fn what_is_accepted_is_found_again_in_the_saved_file() {
     let path = folder.0.join("a.kicad_pcb");
     let project = path.with_extension("kicad_pro");
     std::fs::write(&path, made.to_bytes()).unwrap();
-    let text = check_settings_text(&project, Some("{}".into()), &CheckSettings::default(), &named);
+    let text = check_settings_text(
+        &project,
+        ChecksOf::Board,
+        Some("{}".into()),
+        &CheckSettings::default(),
+        &named,
+    );
     std::fs::write(&project, text.unwrap().unwrap()).unwrap();
     let again = load_board(&path).unwrap();
     let read = again.check_settings_in(&project).exclusions;

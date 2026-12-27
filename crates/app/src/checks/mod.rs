@@ -50,8 +50,9 @@ use crate::{
 };
 
 /// Checks that run together and fill one table.
-#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, PartialOrd, Ord)]
 pub(crate) enum Set {
+    #[default]
     Board,
     Schematic,
 }
@@ -100,8 +101,10 @@ pub(crate) struct Checks {
     /// All that was not checked is listed over a table, and not only the first.
     all_missed: bool,
     /// The box for why a finding is accepted. The keyboard goes there as soon as it is on show, if it is wanted.
-    pub reason: TypedBoxes<(), Exclusion>,
+    pub reason: TypedBoxes<(), (Set, Exclusion)>,
     wants_reason: bool,
+    /// The set whose severities are on show in the board setup.
+    pub severities_of: Set,
 }
 
 /// How one set of checks stands.

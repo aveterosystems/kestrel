@@ -4,6 +4,7 @@
 //! eeschema/erc/erc_settings.cpp.
 //! Copyright The KiCad Developers, see AUTHORS.txt for contributors.
 
+use ecad_model::CheckSettings;
 use ecad_model::Severity::{self, Error, Ignore, Warning};
 
 macro_rules! kinds {
@@ -90,5 +91,11 @@ impl Kind {
     /// Whether the project may say how much it matters.
     pub fn adjustable(self) -> bool {
         !matches!(self, Self::DuplicatePins | Self::TextWarning | Self::TextError)
+    }
+
+    /// How much it matters in a project.
+    pub fn severity_in(self, checks: &CheckSettings) -> Severity {
+        let own = checks.severities.get(self.key()).filter(|_| self.adjustable());
+        own.copied().unwrap_or(self.usual())
     }
 }

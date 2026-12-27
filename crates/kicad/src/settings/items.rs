@@ -143,7 +143,7 @@ fn find_uuid(item: Node, part: Option<u32>, wanted: &HashSet<String>, by_uuid: &
         .and_then(|u| u.arg(0));
     if let Some(uuid) = uuid.map(|u| u.text()).filter(|u| wanted.contains(&**u)) {
         let src = Some(item.id());
-        by_uuid.insert(uuid.into_owned(), Whose { part, src });
+        by_uuid.insert(uuid.into_owned(), Whose { sheet: 0, part, src });
     }
 }
 

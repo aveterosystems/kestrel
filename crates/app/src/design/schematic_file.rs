@@ -1,9 +1,14 @@
 //! The files a schematic is from, and saving the schematic there.
 
-use std::{collections::BTreeSet, fs, path::PathBuf};
+use std::{
+    collections::BTreeSet,
+    fs,
+    path::{Path, PathBuf},
+    sync::{Mutex, PoisonError},
+};
 
-use ecad_kicad::{LoadedSchematic, SCHEMATIC_VERSION, SheetFile, Tree};
-use ecad_model::Schematic;
+use ecad_kicad::{ChecksOf, LoadedSchematic, SCHEMATIC_VERSION, SheetFile, Tree};
+use ecad_model::{CheckSettings, Exclusion, Schematic};
 
 use crate::design::{
     board_file::{Saving, Stamp},
@@ -17,12 +22,15 @@ pub(crate) struct SchematicFile {
     pub restored: BTreeSet<PathBuf>,
     /// How many places were damaged and put right to read them.
     pub repairs: usize,
+    /// What the project file beside it says of the checks, as it was last read or written.
+    checks: Mutex<CheckSettings>,
 }
 
 impl SchematicFile {
     pub(crate) fn new(loaded: LoadedSchematic, restored: BTreeSet<PathBuf>) -> Self {
         Self {
             repairs: loaded.files.iter().map(|file| file.tree.repairs().len()).sum(),
+            checks: Mutex::new((*loaded.schematic.check_settings).clone()),
             loaded,
             restored,
         }
@@ -31,6 +39,12 @@ impl SchematicFile {
     /// Whether a new sheet can have a file with this name, relative to the project.
     pub(crate) fn has_room_for(&self, file: &str) -> bool {
         ecad_kicad::new_sheet_path(&self.loaded, file).is_ok()
+    }
+
+    /// Whether the project file can say that a finding is accepted, which goes by uuids.
+    pub(crate) fn can_accept(&self, schematic: &Schematic, finding: &Exclusion) -> bool {
+        let mut items = finding.items.iter();
+        items.all(|item| self.loaded.has_uuid(schematic, item))
     }
 
     /// The name of the top sheet's file, which stands for all of them.
@@ -73,6 +87,59 @@ impl SchematicFile {
         ecad_kicad::write_schematic(&self.loaded, schematic).map_err(|e| e.to_string())
     }
 
+    /// The project file, and what it is to say of the checks. `None` for a schematic that has no file.
+    fn project_checks(&self, schematic: &Schematic) -> Result<Option<(PathBuf, CheckSettings)>, String> {
+        let Some(top) = self.loaded.files.first() else {
+            return Ok(None);
+        };
+        let checks = match schematic.check_settings.exclusions.iter().all(|e| e.written.is_some()) {
+            true => (*schematic.check_settings).clone(),
+            false => ecad_kicad::name_sheet_exclusions(&self.loaded, schematic, &self.differs(schematic)?)
+                .map_err(|e| e.to_string())?,
+        };
+        Ok(Some((top.path.with_extension("kicad_pro"), checks)))
+    }
+
+    fn checks_in_file(&self) -> CheckSettings {
+        self.checks.lock().unwrap_or_else(PoisonError::into_inner).clone()
+    }
+
+    /// The project file and its text with the accepted findings of the schematic as it is now. `text` is what it is to
+    /// hold already, if that is not what is on disk. `None` when it has them.
+    pub(crate) fn project_text(
+        &self,
+        schematic: &Schematic,
+        text: impl FnOnce(&Path) -> Option<String>,
+    ) -> Result<Option<(PathBuf, String)>, String> {
+        let Some((path, checks)) = self.project_checks(schematic)? else {
+            return Ok(None);
+        };
+        self.project_with(&path, text(&path), &checks)
+    }
+
+    fn project_with(
+        &self,
+        path: &Path,
+        text: Option<String>,
+        checks: &CheckSettings,
+    ) -> Result<Option<(PathBuf, String)>, String> {
+        let old = self.checks_in_file();
+        let text = ecad_kicad::check_settings_text(path, ChecksOf::Schematic, text, &old, checks);
+        Ok(text.map_err(|e| e.to_string())?.map(|text| (path.to_owned(), text)))
+    }
+
+    /// Writes the accepted findings and the severities to the project file.
+    fn save_project(&self, schematic: &Schematic) -> Result<(), String> {
+        let Some((path, checks)) = self.project_checks(schematic)? else {
+            return Ok(());
+        };
+        if let Some((path, text)) = self.project_with(&path, None, &checks)? {
+            ecad_kicad::write_project_text(&path, &text).map_err(|e| e.to_string())?;
+        }
+        *self.checks.lock().unwrap_or_else(PoisonError::into_inner) = checks;
+        Ok(())
+    }
+
     /// Writes the schematic to its files, and only those that change. `known` is what they were last known by, and
     /// without it whatever is there now is written over.
     pub(crate) fn save(
@@ -113,6 +180,8 @@ impl SchematicFile {
         if let Some((path, _)) = texts.iter().find(|(path, _)| is_changed(path)) {
             return Err(Saving::ChangedOnDisk(name_of(path)));
         }
+        let failed = |why: String| Saving::Failed(format!("Couldn't save the project settings. {why}"));
+        self.save_project(schematic).map_err(failed)?;
         let mut is_elsewhere = false;
         for (path, text) in texts {
             let failed = |e: ecad_kicad::Error| Saving::Failed(e.to_string());

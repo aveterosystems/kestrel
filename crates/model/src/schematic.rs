@@ -3,7 +3,7 @@
 use std::collections::{HashMap, HashSet};
 use std::sync::Arc;
 
-use crate::{Fill, LineStyle, Nm, Placement, Point, ShapeKind, Source, TextStyle, Title};
+use crate::{CheckSettings, Fill, LineStyle, Nm, Placement, Point, ShapeKind, Source, TextStyle, Title};
 
 /// Cloning shares the lists, as with [`crate::Board`].
 #[derive(Clone, Debug, Default)]
@@ -14,6 +14,8 @@ pub struct Schematic {
     pub instances: Arc<Vec<SheetInstance>>,
     /// What `${NAME}` stands for in this project, in texts.
     pub variables: Arc<HashMap<Arc<str>, Arc<str>>>,
+    /// How bad each kind of finding on it is, and which are accepted.
+    pub check_settings: Arc<CheckSettings>,
 }
 
 /// One use of a sheet.

@@ -26,7 +26,7 @@ use super::change::Change;
 use super::draft::Draft;
 use super::item::SheetItem;
 use super::wiring::{Corners, tidy_all};
-use crate::{Axis, Edge};
+use crate::{Axis, CheckEdit, Edge};
 
 pub use copy::{Clipboard, References};
 pub use counting::{Count, Order};
@@ -136,6 +136,8 @@ pub enum Command {
         instance: usize,
         page: Arc<str>,
     },
+    /// Accepts findings, or says how bad a kind of them is.
+    Checks(CheckEdit),
     /// Another command, with fields of symbols that begin so far from their places, as on a sheet that draws them
     /// there. Those that it leaves alone stay at their places.
     Displaced {
@@ -244,6 +246,7 @@ impl Command {
             Self::UseSheet { child, to: source } => sheets::use_sheet(to, *child, source)?,
             Self::RenameFile { sheet, file } => sheets::rename_file(to, *sheet, file)?,
             Self::SetPage { instance, page } => sheets::set_page(to, *instance, page)?,
+            Self::Checks(edit) => edit.change(Arc::make_mut(&mut to.checks)),
             Self::Displaced { fields, command } => displaced::carry_out(to, fields, command)?,
         }
         Ok(())
@@ -273,6 +276,7 @@ impl Command {
             Self::UseSheet { .. } => "Change sheet file",
             Self::RenameFile { .. } => "Rename sheet file",
             Self::SetPage { .. } => "Change page number",
+            Self::Checks(edit) => edit.name(),
             Self::Displaced { command, .. } => command.name(),
         }
     }

@@ -4,6 +4,7 @@
 
 use std::collections::{BTreeMap, HashSet};
 use std::path::{Path, PathBuf};
+use std::sync::Arc;
 use std::time::{Duration, Instant};
 
 use ecad_check::erc::{Finding, Kind, check, place};
@@ -232,11 +233,12 @@ fn compare(switched_off: bool) {
             comparison.unasked.push(name);
             continue;
         };
-        let loaded = load_schematic(&path).unwrap().schematic;
-        let mut settings = load_erc_settings(&path).unwrap();
-        let own = settings.severities.clone();
+        let mut loaded = load_schematic(&path).unwrap().schematic;
+        let settings = load_erc_settings(&path).unwrap();
+        let own = loaded.check_settings.severities.clone();
         if switched_off {
-            settings.severities = Kind::ALL.iter().map(|k| (k.key().into(), Severity::Error)).collect();
+            Arc::make_mut(&mut loaded.check_settings).severities =
+                Kind::ALL.iter().map(|k| (k.key().into(), Severity::Error)).collect();
         }
         let nets = Nets::build(&loaded);
         let libraries = load_libraries(&path, &loaded, &folders());

@@ -6,7 +6,7 @@ use ecad_model::*;
 use ecad_nets::{Group, Item, Nets, Page, property};
 
 use super::ends::Ends;
-use super::{Finding, Kind, Spot};
+use super::{Finding, Kind, Spot, accepted};
 
 /// A pin on one use of a sheet.
 #[derive(Clone, Copy)]
@@ -128,8 +128,7 @@ impl<'a> Checker<'a> {
     }
 
     pub fn severity(&self, kind: Kind) -> Severity {
-        let own = self.settings.severities.get(kind.key()).filter(|_| kind.adjustable());
-        own.copied().unwrap_or(kind.usual())
+        kind.severity_in(&self.schematic.check_settings)
     }
 
     pub fn wants(&self, kind: Kind) -> bool {
@@ -156,6 +155,7 @@ impl<'a> Checker<'a> {
         self.found.push(Finding {
             kind,
             severity,
+            accepted: None,
             instance,
             items,
             at,
@@ -166,20 +166,7 @@ impl<'a> Checker<'a> {
     /// The findings, with those the project accepts marked.
     pub fn finish(self) -> Vec<Finding> {
         let mut found = self.found;
-        for f in &mut found {
-            let path = &self.schematic.instances[f.instance as usize].path;
-            // shortcut: goes by kind and place but not by the uuids of the items, which the model
-            // has only for symbols and sheets. Look at them once two findings of one kind can meet
-            // at a point.
-            let accepted = self
-                .settings
-                .exclusions
-                .iter()
-                .any(|e| *e.kind == *f.kind.key() && e.at == f.at && (e.sheet.is_empty() || e.sheet == *path));
-            if accepted {
-                f.severity = Severity::Excluded;
-            }
-        }
+        accepted::mark(self.schematic, &mut found);
         found.sort_by_key(|f| (f.instance, f.kind));
         found.dedup();
         found

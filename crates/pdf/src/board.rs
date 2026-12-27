@@ -230,6 +230,7 @@ fn title_sheet(board: &Board, file: &str) -> SheetPrint {
             page: "1".into(),
         }]),
         variables: board.variables.clone(),
+        ..Default::default()
     };
     let nets = Arc::new(Nets::build(&schematic));
     let empty = SheetPrint {

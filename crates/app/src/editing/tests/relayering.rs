@@ -58,7 +58,7 @@ fn layers_are_added_and_removed_from_the_page(cx: &mut TestAppContext) {
             layer: None,
             items: vec![ecad_rules::ItemId::Track(0)],
         };
-        this.edit(&Command::Checks(ecad_edit::CheckEdit::Accept(vec![dangling])), cx);
+        this.edit(&Command::Accept(vec![dangling]), cx);
     });
     assert!(is_accepted(&view, cx));
     press(cx, "Add layers");

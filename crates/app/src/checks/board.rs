@@ -153,6 +153,7 @@ fn from_engine(found: &drc::Finding, design: &Design, rules: &Rules) -> Finding 
     Finding {
         kind: Kind::Board(found.kind),
         severity: found.severity,
+        on_sheet: None,
         accepted: found
             .accepted
             .and_then(|at| rules.check_settings().exclusions.get(at).cloned()),
@@ -229,7 +230,15 @@ fn from_differences(all: &[Difference], design: &Design, checks: &CheckSettings)
             };
             let items = things.clone();
             let kind = kind.key();
-            Some((finding, Mark { kind, at, items }))
+            Some((
+                finding,
+                Mark {
+                    kind,
+                    at,
+                    items,
+                    told: "",
+                },
+            ))
         })
         .unzip();
     let covered = accepted(&checks.exclusions, &marks);
@@ -251,7 +260,10 @@ fn things_of(found: &Difference, design: &Design) -> Vec<Whose> {
         .collect();
     if let Change::RemoveRepeated(other) = found.change {
         let other = design.board.footprints.get(other);
-        things.extend(other.map(|f| Whose { part: None, src: f.src }));
+        things.extend(other.map(|f| Whose {
+            src: f.src,
+            ..Whose::default()
+        }));
     }
     things.sort();
     things
@@ -272,6 +284,7 @@ fn from_difference(found: &Difference, design: &Design, checks: &CheckSettings) 
         kind: Kind::Board(kind),
         severity,
         accepted: None,
+        on_sheet: None,
         text: found.text.clone(),
         between: match &items[..] {
             [] => vec![found.reference.clone()],

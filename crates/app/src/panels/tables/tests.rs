@@ -220,6 +220,7 @@ fn finding(n: usize) -> Finding {
         wanted: None,
         rule: None,
         accepted: None,
+        on_sheet: None,
     }
 }
 

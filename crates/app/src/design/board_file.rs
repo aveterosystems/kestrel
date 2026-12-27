@@ -10,6 +10,7 @@ use std::{
 use ecad_edit::Relayered;
 use ecad_kicad::{BOARD_VERSION, LoadedBoard, Note, Tree};
 use ecad_model::{Board, CheckSettings, DesignSettings, NetSettings};
+use ecad_rules::ItemId;
 use serde::{Deserialize, Serialize};
 
 use crate::design::{demands::Demands, project_file, rules_file::RulesFile};
@@ -153,6 +154,12 @@ impl BoardFile {
         Ok(named.unwrap_or_else(|| self.checks_in_file()))
     }
 
+    /// Whether the project file can say that a finding about these is accepted, which goes by uuids.
+    pub(crate) fn can_accept(&self, board: &Board, items: &[ItemId]) -> bool {
+        let mut found = items.iter().filter_map(|item| item.find(board));
+        found.all(|item| self.loaded.has_uuid(item.whose()))
+    }
+
     /// What a board that belongs to another file says of its checks, for the numbers that things have in this one.
     pub(super) fn checks_from(&self, old: &Self, board: &Board) -> Result<Option<Arc<CheckSettings>>, String> {
         self.loaded
@@ -170,7 +177,13 @@ impl BoardFile {
         let project = self.path.with_extension("kicad_pro");
         let nets = ecad_kicad::net_settings_text(&project, &self.nets_in_file(), &board.net_settings);
         let nets = nets.map_err(|e| e.to_string())?;
-        let whole = ecad_kicad::check_settings_text(&project, nets.clone(), &self.checks_in_file(), checks);
+        let whole = ecad_kicad::check_settings_text(
+            &project,
+            ecad_kicad::ChecksOf::Board,
+            nets.clone(),
+            &self.checks_in_file(),
+            checks,
+        );
         let whole = whole.map_err(|e| e.to_string())?;
         Ok(whole.or(nets).map(|text| (project, text)))
     }

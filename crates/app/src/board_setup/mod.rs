@@ -26,6 +26,7 @@ use crate::{
 };
 pub(crate) use classes::ClassesPage;
 use grid::Page;
+pub(crate) use severity::severities;
 pub(crate) use signals::SignalsPage;
 pub(crate) use stack::{StackPage, ratio_in_words};
 pub(crate) use testing::TestingPage;

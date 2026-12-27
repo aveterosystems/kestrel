@@ -49,13 +49,13 @@ pub use schematic::{
     LoadedSchematic, LoadedSymbols, SheetFile, load_schematic, load_schematic_copy, load_sheet, load_symbols,
     parse_symbols,
 };
-pub use settings::{check_settings_text, load_erc_settings, load_settings};
+pub use settings::{ChecksOf, check_settings_text, load_erc_settings, load_settings};
 pub use tree::{Children, Node, Repair, RepairKind, Tree};
 pub use variants::write_project_variants;
 pub use versions::{
     BOARD_VERSION, RULES_VERSION, SCHEMATIC_VERSION, SYMBOLS_VERSION, TABLE_VERSION, WORKSHEET_VERSION,
 };
 pub use write::{
-    library_symbol_text, name_exclusions, new_footprint, new_project, new_sheet_path, new_symbol_library, relayer,
-    write_board, write_footprint, write_library_symbol, write_schematic,
+    library_symbol_text, name_exclusions, name_sheet_exclusions, new_footprint, new_project, new_sheet_path,
+    new_symbol_library, relayer, write_board, write_footprint, write_library_symbol, write_schematic,
 };

@@ -2,7 +2,7 @@
 
 use ecad_check::erc;
 use ecad_kicad::{KicadFolders, load_libraries};
-use ecad_model::{ErcSettings, Libraries, Library, NetId, Severity};
+use ecad_model::{CheckSettings, ErcSettings, Libraries, Library, NetId, Severity};
 
 use super::{
     finding::{Finding, Findings, Kind, Place},
@@ -38,9 +38,9 @@ pub(super) fn libraries(design: &Design) -> (Option<Libraries>, Vec<String>) {
 }
 
 /// Says so when the project asks for the one check that is not built.
-pub(super) fn not_built(settings: &ErcSettings) -> Option<String> {
+pub(super) fn not_built(checks: &CheckSettings) -> Option<String> {
     let kind = erc::Kind::SimulationModelIssue;
-    let severity = settings.severities.get(kind.key()).copied().unwrap_or(kind.usual());
+    let severity = kind.severity_in(checks);
     (severity != Severity::Ignore).then(|| "Simulation models aren't checked yet.".to_owned())
 }
 
@@ -50,10 +50,14 @@ pub(super) fn check(design: &Design, settings: &ErcSettings, libraries: Option<&
 }
 
 fn from_engine(found: erc::Finding, design: &Design) -> Finding {
+    let accepted = found
+        .accepted
+        .and_then(|at| design.schematic.check_settings.exclusions.get(at));
     Finding {
         kind: Kind::Schematic(found.kind),
         severity: found.severity,
-        accepted: None,
+        accepted: accepted.cloned(),
+        on_sheet: Some(found.exclusion(&design.schematic)),
         between: names::on_sheets(design, &found.items),
         nets: nets_of(design, &found.items),
         text: found.text,
