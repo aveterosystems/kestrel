@@ -18,7 +18,7 @@ How the code is laid out, and where to find each part of the app. What is planne
 | `connect`, `rules`, `check` | Which copper is joined, what the design rules ask for, and the checks built on both. |
 | `pdf` | PDF drawings of the schematic and of chosen layers of the board, drawn by `render` and `fab` as the screen and the Gerber files have them. |
 | `fill`, `edit`, `fab` | Filling copper areas, changes of boards and schematics with undo, and the files a maker needs with the list of parts to buy. |
-| `parts` | Every symbol and footprint of the libraries: an index kept between starts, the search, whether a part fits together, and parts out of the zips of part sites. |
+| `parts` | Every symbol and footprint of the libraries: an index kept between starts, the search, whether a part fits together, parts out of the zips of part sites, and the project's own library that made parts go to. |
 | `make` | Makes a footprint from the sizes of a package or from its land pattern, and a symbol from a list of pins: [MAKING_PARTS.md](MAKING_PARTS.md). |
 | `update` | Turns accepted differences between a board and its schematic into one step of `edit`. |
 | `route` | Laying tracks and vias by hand. It gives previews while the pointer moves, and one `edit` command at the end. |
@@ -47,7 +47,7 @@ KiCad files → kicad → model → nets ─→ render → canvas → app
 - `route` works on a **world**, which is the board found by place, made from the same `rules`. The app makes one in the background as soon as a tool that lays copper is in hand, asks it for a preview on every move of the pointer, and gives the command that comes of it to `edit`.
 - `actions` takes a **world** as well, and gives commands and a sentence. In the window `acting/` runs any of them in the background, shows its progress with Stop, and lands the result as one step to undo. A `Draft` runs them on a copy of the schematic and the board instead.
 - The parts list is made in one place, `parts/` in `crates/fab/src`. The table on screen and the exported file are both that list, so they cannot disagree.
-- `assist` starts the program without any tool of its own, so all it can do is ask ours. Those are in `assistant/tools/` of the app, read the design as it was at the question, and ask the same engines as the panels do. The actions among them work on a `Draft`, and from then on all tools read that. When the answer ends, `proposals/` puts the draft before the user. **While it's on show it is on the board as a real step**, so that every drawing and table shows it, with the history from before kept beside it to go back to. Everything that edits, saves or exports goes back first or says why it can't.
+- `assist` starts the program without any tool of its own, so all it can do is ask ours. Those are in `assistant/tools/` of the app, read the design as it was at the question, and ask the same engines as the panels do. The actions among them work on a `Draft`, and from then on all tools read that. When the answer ends, `proposals/` puts the draft before the user. **While it's on show it is on the board as a real step**, so that every drawing and table shows it, with the history from before kept beside it to go back to. Everything that edits, saves or exports goes back first or says why it can't. **Made parts** are in memory until then: a draft has them laid over its `Libraries`, and the design on show has them in `made`, so that the search, the board and the checks find them. `proposals/library.rs` writes them once the proposal is accepted, and follows undo and redo.
 - `documents` marks all text of a document as a quotation, so that whoever reads it takes it for data. It asks public addresses only and stops at limits on size and time, as files and servers can be hostile. The tool that reads one runs on a thread of its own. When it needs the user, it leaves word in `Documents` (`assistant/documents/`) and waits there, the panel draws a card of it, and what the user does lets it go on.
 - Engine crates know nothing of the window, so each can be tested without one. Only `app` and `canvas` import GPUI.
 - Long work (opening, building a scene, solving, painting results, sorting long tables, finding what is joined, filling areas, checking, exporting) runs away from the interface thread, and the window takes in the answer when it comes.
@@ -322,6 +322,9 @@ All paths are below `crates/app/src`.
 | New footprint from package: what is asked for each kind | `making/package_form.rs`, `making/package_view.rs`, with `footprint/` in `crates/make/src` |
 | New symbol from pins | `making/pins_form.rs`, `making/pins_view.rs`, with `symbol/` in `crates/make/src` |
 | Making it again with each letter, and going on in the editor | `making/opening.rs` |
+| What the assistant is told of making parts, and what is checked before one is taken | `kinds/making/` in `crates/actions/src` |
+| Made parts among those of the libraries, and in the files of the project | `project_parts/` in `crates/parts/src`, with `proposals/library.rs` for accepting and undo |
+| The window that shows the new parts of a proposal | `proposals/new_parts.rs` |
 | **Bill of materials** | |
 | Grouping parts into lines, columns, names such as MPN, reading values | `parts/` in `crates/fab/src`: `list.rs`, `column.rs`, `names.rs`, `value.rs` |
 | Which lines are in doubt, and the sentence for each | `parts/review/` in `crates/fab/src`, shown by `bom/doubts.rs` |

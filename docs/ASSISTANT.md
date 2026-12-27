@@ -103,7 +103,7 @@ About forty-five in the end, not hundreds. Each does a whole piece of work, take
 | **Route** | `route_nets`, `unroute`, `fan_out`, `stitch`, `shield`, `add_teardrops`, `remove_teardrops`, `tidy_tracks`, `round_corners`, `add_thermal_spokes`; `route_pair`, `tune_length` | Built; step 4 |
 | **Board** | `set_layers`, `update_board`, `set_outline`, `move_parts`, `place_parts`, `place_names`, `set_net_class`, `add_area`; keepouts, slots, `remove_from_board` | Built; step 4 |
 | **Schematic** | `draw_circuit`, `set_fields`, `remove_from_sheet` | Built |
-| **Parts** | `find_parts`, `read_symbols`; `make_symbol`, `make_footprint`, `make_model` | Built; step 3 |
+| **Parts** | `find_parts`, `read_symbols`; `make_symbol`, `make_footprint`; `make_model` | Built; step 3 |
 | **Documents** | `read_document`; `read_guide` | Built; step 3 |
 | **Window** | `ask_user`, `set_plan`, `finish_stage`; `show` | Built; step 2 |
 
@@ -111,6 +111,9 @@ About forty-five in the end, not hundreds. Each does a whole piece of work, take
 - **`set_layers`** takes how many copper layers there are to be, and if need be the thickness, the copper and what each inner layer is for. It gives the board the closest of the [standard stackups](#standard-stackups) and names it, so that the user can order the same. What is on a layer that would go is named, and nothing is deleted. The [limits of the board maker](#limits-of-board-makers) come with it: those of `maker`, or of whoever makes the stackup where the user has set none.
 - **The assistant can't loosen a limit by itself.** It takes a maker's published figures as they are, or stricter ones, and the proposal says whose they are and which limits are less than before. Anything looser is left to the user, so that no error goes away because its limit did.
 - **A new footprint is held to the limits alone**, in the answer of `draw_circuit` and `update_board`: its own pads, holes and lines on the edge. So another one can be chosen before anything is laid out. What a maker needs between pads counts there too, though KiCad has no limit for it.
+- **`make_footprint`** takes the land pattern of a datasheet, pad by pad or by its sizes, or else the sizes of the package with their tolerances. It gives the place of each pad back, for the assistant to hold against the drawing. It refuses a footprint without a courtyard, or with pads, holes and rings that the limits of the board don't allow. How the pads are worked out is in [MAKING_PARTS.md](MAKING_PARTS.md).
+- **`make_symbol`** takes the table of pins, or the id of a symbol to copy with a pin more or with pins on other pads. It is for one footprint, and is refused if a pin has no pad or a pad no pin.
+- **A made part goes to the project's own library**, `Project_parts`, and is part of the draft like all else. Both tools want the document and page of the figures, and the proposal has a window that shows each part with them. No file is written before the user accepts. Undoing the changes takes the files back, unless the project was saved meanwhile or something else has changed them.
 - **`draw_circuit`** takes a block at a time: parts, and which pins are joined under which net name. It never takes a place on a sheet, as `crates/arrange` works those out, and proves that every net is as asked. It leaves out names that tell the reader nothing, such as that of a wire between a resistor and its light, and says which. A later request goes by a pin of such a net. Pins can be cut and joined again later. With `redraw` it draws parts somewhere better, and `["all"]` arranges the whole sheet, as **Arrange sheet** in the Design menu does.
 - **`route_nets`** takes nets and layers, never coordinates. What stays open comes back with its two ends. The engine is described in [AUTOROUTER.md](AUTOROUTER.md).
 - **`read_document`** takes a part, a symbol or the address of a PDF. In one call it finds the page that fits each of several questions, gives the text of pages, and shows a page or a part of it as a picture. Layout examples and land patterns are read off the picture. It's one tool rather than several, so that a question takes one round trip.
@@ -182,7 +185,7 @@ Nobody should need a terminal or a manual to get the first useful answer.
 |---|---|---|
 | 1. Ask | Signing in, the panel, tools that read | Built |
 | 2. Propose | The list of actions, drafts, proof, accept and reject, routing and tidying by request | Built. `picture` and accepting single changes are next |
-| 3. Make parts | Symbol, footprint and 3D model from a datasheet, read twice by agents that don't see each other's work | |
+| 3. Make parts | Symbol, footprint and 3D model from a datasheet, read twice by agents that don't see each other's work | Symbol and footprint built, read once. The 3D body is one of our general ones, where the package has one |
 | 4. Lay out | Placement by what the circuit needs, then routing, several ways side by side | Built, one way at a time |
 | 5. From words to a board | A plan to agree on, then parts, schematic, board and files, with a stop after each | Built for an empty project: questions, a plan, then layers, circuit, placement with outline, and routing with areas and checks. Files are next |
 | 6. Work on its own | Reviews when asked to keep watch, within a limit the user sets | |
