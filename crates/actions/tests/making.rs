@@ -128,7 +128,12 @@ fn a_copy_gets_the_pin_of_an_exposed_pad() {
                 "sides": [4, 0, 4, 0], "pitch": 0.65, "lead_length": "0.3-0.5", "lead_width": "0.25-0.35",
                 "exposed": exposed })
     };
-    take(&mut draft, "make_footprint", package(json!({ "size": [1.5, 1.5] }))).unwrap();
+    let made = take(
+        &mut draft,
+        "make_footprint",
+        package(json!({ "size": [1.5, 1.5], "vias": [2, 2] })),
+    );
+    assert_eq!(made.unwrap().said, "Made footprint Project_parts:DFN-8, 9 pads.");
     let pins = (1..=8).map(|n| format!("{n}, P{n}, passive\n")).collect::<String>();
     let symbol = |more: Value| {
         let mut given = json!({ "name": "CHARGER", "footprint": "Project_parts:DFN-8", "source": "Datasheet, page 3" });
