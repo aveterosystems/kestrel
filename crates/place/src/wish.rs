@@ -2,6 +2,9 @@
 
 use ecad_model::Nm;
 
+/// Parts are put on a grid, so one that is this far from the edge is at it.
+pub const AT_EDGE: Nm = 300_000;
+
 /// A pad, by the place of its part in the board's list and its own in the part's.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, PartialOrd, Ord)]
 pub struct PadRef {

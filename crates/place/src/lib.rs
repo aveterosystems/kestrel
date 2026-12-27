@@ -36,4 +36,4 @@ pub use measure::{Measures, Met, measure};
 pub use names::{Names, place_names};
 pub use place::place;
 pub use request::{Error, Progress, Request, Which};
-pub use wish::{Need, PadRef, Run, Thing, Wish};
+pub use wish::{AT_EDGE, Need, PadRef, Run, Thing, Wish};

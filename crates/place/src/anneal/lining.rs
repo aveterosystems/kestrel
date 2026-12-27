@@ -3,13 +3,15 @@
 use ecad_model::{Nm, Point};
 
 use super::Anneal;
-use crate::scene::{Kind, Spot, middle, reach, way};
+use super::moves::Moves;
+use crate::scene::{Kind, Spot, middle, overlap, reach, way};
 
 impl Anneal<'_> {
     /// Against another body with their middles or edges in line, or against the edge it is to be at.
-    pub(super) fn lined_up(&mut self, body: usize) -> Option<Spot> {
+    pub(super) fn lined_up(&mut self, body: usize) -> Option<Moves> {
         if let Some((faces, overhang)) = self.edge_of(body).filter(|_| self.dice.below(3) > 0) {
-            return self.at_the_edge(body, faces, overhang);
+            let spot = self.at_the_edge(body, faces, overhang)?;
+            return Some(self.making_way(body, spot));
         }
         let other = if self.dice.below(2) == 0 {
             self.pin_pair(body)?.1.0 as usize
@@ -19,7 +21,7 @@ impl Anneal<'_> {
         };
         let like = if self.dice.below(2) == 0 { body } else { other };
         let turn = self.spots[like].turn.min(self.scene.bodies[body].poses.len() as u8 - 1);
-        self.beside(body, turn, other)
+        Some(([(body, self.beside(body, turn, other)); 2], 1))
     }
 
     /// The way it faces and how far it hangs over, for one that is wished to be at the edge.
@@ -39,7 +41,7 @@ impl Anneal<'_> {
     }
 
     /// On one of the four sides of another body, touching it or with room for tracks.
-    fn beside(&mut self, body: usize, turn: u8, other: usize) -> Option<Spot> {
+    fn beside(&mut self, body: usize, turn: u8, other: usize) -> Spot {
         let scene = self.scene;
         let own = scene.around(body, Spot { at: Point::ZERO, turn });
         let next = scene.around(other, self.spots[other]);
@@ -73,7 +75,7 @@ impl Anneal<'_> {
                 after(down.0, down.1),
             ),
         };
-        Some(Spot { at, turn })
+        Spot { at, turn }
     }
 
     /// The closest of a few others, `there` among them.
@@ -110,5 +112,38 @@ impl Anneal<'_> {
             at: scene.on_grid(to - middle(&own)),
             turn,
         })
+    }
+
+    /// With another connector that is in the way there pushed along the edge. On an edge with little to spare no two
+    /// find their places one after the other.
+    fn making_way(&mut self, body: usize, spot: Spot) -> Moves {
+        let scene = self.scene;
+        let own = scene.around(body, spot);
+        let is_after = self.dice.below(2) == 0;
+        let pushed = scene.movable.iter().find_map(|&other| {
+            let (faces, _) = self.edge_of(other).filter(|_| other != body)?;
+            let there = self.spots[other];
+            let next = scene.around(other, there);
+            if !overlap(&own, &next) {
+                return None;
+            }
+            // Rounding is away from the first.
+            let up = |v: Nm| -(-v).div_euclid(scene.grid) * scene.grid;
+            let gap = scene.gap(body, other);
+            let by = |own: (Nm, Nm), next: (Nm, Nm)| match is_after {
+                true => up(own.1 + gap - next.0),
+                false => -up(next.1 + gap - own.0),
+            };
+            let by = match way(faces + 90.0 * f64::from(there.turn)) {
+                (x, y) if x.abs() < y.abs() => Point::new(by((own.min.x, own.max.x), (next.min.x, next.max.x)), 0),
+                _ => Point::new(0, by((own.min.y, own.max.y), (next.min.y, next.max.y))),
+            };
+            let at = there.at + by;
+            Some((other, Spot { at, ..there }))
+        });
+        match pushed {
+            Some(pushed) => ([(body, spot), pushed], 2),
+            None => ([(body, spot); 2], 1),
+        }
     }
 }

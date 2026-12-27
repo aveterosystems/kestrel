@@ -9,7 +9,7 @@ mod overlaps;
 use ecad_model::{Nm, mm};
 use ecad_rules::{BoardEdge, Rules};
 
-use crate::anneal::{Anneal, Line, Weights, crossings};
+use crate::anneal::{Anneal, Line, MISSED, Weights, crossings, price_of_missing};
 use crate::dice::Dice;
 use crate::request::{Error, Request, Which};
 use crate::scene::{Scene, Spot, Unit, Wire, half_round, units};
@@ -56,9 +56,6 @@ pub(crate) const USUAL: Weights = Weights {
     wish: 1.0,
 };
 
-/// What a missed limit counts for when layouts are compared, in millimetres for each unit of its weight. On boards of
-/// 80 to 200 parts this met more of the needs than none did, for wires 2 % longer; see `docs/PLACEMENT.md`.
-const MISSED: f64 = 30.0;
 /// Boards that need less of their room than this are routed without trouble.
 const ROOMY: f64 = 0.4;
 
@@ -107,7 +104,7 @@ pub(crate) fn score(scene: &Scene, spots: &[Spot]) -> f64 {
     let weights = Weights { over: 0.0, ..USUAL };
     let cost = Anneal::new(scene, spots.to_vec(), weights, 1.0, Dice::new(0, 0)).cost();
     let missed = scene.wants.iter().filter(|want| want.is_missed(scene, spots));
-    let missed: f64 = missed.map(|want| MISSED * want.weight).sum();
+    let missed: f64 = missed.map(|want| (MISSED - price_of_missing(want)) * want.weight).sum();
     cost + missed + (crowding::crowding(scene, spots, &lines) - ROOMY).max(0.0) * length(scene, spots) * 1e-6
 }
 

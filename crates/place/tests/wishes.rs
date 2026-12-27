@@ -2,6 +2,8 @@
 
 mod made;
 
+use std::sync::Arc;
+
 use ecad_model::*;
 use ecad_place::*;
 use made::*;
@@ -217,4 +219,46 @@ fn a_wish_about_nothing_is_refused() {
         Need::Alike(vec![vec![], vec![]]),
     ];
     placed(&board, empty.map(wish).to_vec());
+}
+
+/// Two terminal blocks with 4 mm to spare on the only edge that is free, whose wires pull the first too far along it.
+/// If it stays there, the other is off its edge for good.
+#[test]
+fn two_connectors_share_an_edge() {
+    let row = |name: &str, size: (f64, f64), net: u32| {
+        part(
+            name,
+            size,
+            &[(-5.0, 0.0, net), (0.0, 0.0, net + 1), (5.0, 0.0, net + 2)],
+        )
+    };
+    let block = (16.0, 10.0);
+    let (first, other) = (row("K1", (12.0, 2.0), 1), row("K2", (12.0, 2.0), 4));
+    let mut board = board(
+        (42.0, 34.0),
+        vec![row("J1", block, 1), row("J2", block, 4), first, other],
+    );
+    put(&mut board, 2, 21.0, 5.0);
+    put(&mut board, 3, 21.0, 10.0);
+    let strips = [
+        ((0.0, 0.0), (42.0, 3.0)),
+        ((0.0, 0.0), (3.0, 34.0)),
+        ((39.0, 0.0), (42.0, 34.0)),
+    ];
+    board.zones = Arc::new(strips.map(|(from, to)| Arc::new(keepout(from, to))).to_vec());
+    let rules = rules(&board);
+    let at_the_edge = |part: u32| {
+        wish(Need::Edge {
+            part,
+            faces: 270.0,
+            overhang: 0,
+        })
+    };
+    let request = Request {
+        which: Which::Outside,
+        wishes: vec![at_the_edge(0), at_the_edge(1)],
+        ..Request::new(&rules)
+    };
+    let layout = place(&request, &Progress::default()).unwrap().remove(0);
+    assert!(layout.measures.wishes.iter().all(|met| met.off <= AT_EDGE));
 }
