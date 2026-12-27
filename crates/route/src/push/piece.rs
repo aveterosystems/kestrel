@@ -106,7 +106,7 @@ pub(crate) fn drill_of(via: &Via) -> Drill {
 
 /// How far apart the middles of two pieces have to stay, by what the rules ask between their copper and their holes.
 /// Of one net, only the holes of two vias keep apart. 0 on no common layer.
-pub(super) fn apart(world: &World, a: &Piece, b: &Piece) -> f64 {
+pub(crate) fn apart(world: &World, a: &Piece, b: &Piece) -> f64 {
     let common = LayerSet(a.layers(world).0 & b.layers(world).0);
     if common.0 == 0 {
         return 0.0;

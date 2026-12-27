@@ -38,7 +38,7 @@ use crate::shape::Corners;
 use crate::tool::Tool;
 use crate::world::World;
 use line::Line;
-pub(crate) use piece::{Piece, drill_of};
+pub(crate) use piece::{Piece, apart, drill_of};
 
 /// What has been pushed aside, as it is now.
 #[derive(Clone, Debug, Default, PartialEq)]
@@ -143,13 +143,13 @@ impl Pusher {
         };
         // In places that the project's own rules look into, the answer depends on the place.
         if watched(a) || watched(b) {
-            return piece::apart(&self.world, a, b);
+            return apart(&self.world, a, b);
         }
         let key = (a.kind(), b.kind());
         if let Some(&known) = self.apart.get(&key) {
             return known;
         }
-        let need = piece::apart(&self.world, a, b);
+        let need = apart(&self.world, a, b);
         self.apart.insert(key, need);
         need
     }

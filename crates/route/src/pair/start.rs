@@ -215,7 +215,7 @@ fn wide_room(world: &Arc<World>, nets: [NetId; 2], width: Nm, gap: Nm, layer: La
         width: 2 * width + gap,
         layer,
     };
-    Room::new(world.clone(), Tool::Track(pen), corners).with_mate(nets[1])
+    Room::new(world.clone(), Tool::Track(pen), corners).with_mates([nets[1]])
 }
 
 fn half_rooms(world: &Arc<World>, nets: [NetId; 2], width: Nm, layer: LayerId, corners: Corners) -> [Room; 2] {

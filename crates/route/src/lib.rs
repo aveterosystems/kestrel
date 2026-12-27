@@ -30,6 +30,7 @@
 //! - `test_point`: places a test point
 //! - [`fanout`]: a track and a via for each pad of a part, and the ways out from under it
 //! - [`pair`]: lays both tracks of a differential pair at once
+//! - [`bus`]: lays the tracks of several nets at once, side by side
 //! - [`many`]: routes several nets together
 //! - `drag`: drags a corner, a leg, an arc or a via of what is laid, and breaks tracks
 //! - `rounding`: turns the corners of laid tracks into arcs, and gives arcs another radius
@@ -50,6 +51,7 @@
 //! - `clash`: what is too close, for the user
 
 mod attached;
+pub mod bus;
 mod clash;
 mod cleanup;
 mod drag;
@@ -74,6 +76,7 @@ pub mod tune;
 mod world;
 
 pub use attached::{Attached, Brought};
+pub use bus::{BusEnd, BusRoute, NoBus, bus_end_at, bus_ends_in};
 pub use clash::{Clash, ClashKind};
 pub use cleanup::{Tidied, Tidy, TidyKind, Tidying, tidy_tracks};
 pub use drag::{Drag, DragOptions, Dragged, NoDrag};

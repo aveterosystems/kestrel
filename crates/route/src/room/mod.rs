@@ -49,8 +49,9 @@ pub(crate) struct Room {
     without: HashSet<ItemId>,
     /// When it is given, nothing else is in the way.
     only: Option<HashSet<ItemId>>,
-    /// Another net whose copper is not in the way either: the other half of a pair, laid together.
-    mate: Option<NetId>,
+    /// Other nets whose copper is not in the way either, as they are laid together: the other half of a pair, or the
+    /// rest of a bus.
+    mates: Vec<NetId>,
     has_bans: bool,
     needs: Vec<Option<Need>>,
     legs: HashMap<(Point, Point), Option<Obstacle>>,
@@ -80,7 +81,7 @@ impl Room {
             reach: tool.half() + farthest,
             without: HashSet::new(),
             only: None,
-            mate: None,
+            mates: Vec::new(),
             has_bans: world.rules().has_custom(Constraint::Disallow),
             needs: vec![None; world.len()],
             legs: HashMap::new(),
@@ -108,10 +109,10 @@ impl Room {
         }
     }
 
-    /// The room there is for both halves of a pair at once, which a wide track stands for.
-    pub fn with_mate(self, mate: NetId) -> Self {
+    /// The room there is for several nets at once, which a wide track stands for.
+    pub fn with_mates(self, mates: impl IntoIterator<Item = NetId>) -> Self {
         Self {
-            mate: Some(mate),
+            mates: mates.into_iter().collect(),
             ..self
         }
     }
