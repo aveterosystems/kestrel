@@ -23,6 +23,8 @@ mod solid;
 mod standard;
 #[cfg(test)]
 mod tests;
+#[cfg(test)]
+mod tests_libraries;
 mod through_hole;
 
 use std::sync::Arc;

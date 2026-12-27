@@ -4,7 +4,7 @@ use glam::DVec3;
 use super::{standard::standard, *};
 use crate::three::parts::place;
 
-fn layers() -> Vec<Layer> {
+pub(super) fn layers() -> Vec<Layer> {
     let layer = |name: &str, kind, side| Layer {
         name: name.into(),
         title: None,
@@ -16,6 +16,8 @@ fn layers() -> Vec<Layer> {
         layer("B.Cu", LayerKind::Copper(CopperUse::Signal), Side::Bottom),
         layer("F.CrtYd", LayerKind::Courtyard, Side::Top),
         layer("B.CrtYd", LayerKind::Courtyard, Side::Bottom),
+        layer("F.Fab", LayerKind::Fab, Side::Top),
+        layer("B.Fab", LayerKind::Fab, Side::Bottom),
     ]
 }
 
