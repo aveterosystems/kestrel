@@ -3,7 +3,7 @@
 //! `mod` holds the commands and carries out the plain ones. `draft` keeps track of what a command touches,
 //! `units` finds what belongs together and what is locked, `group` makes and breaks up groups, `arrange` aligns
 //! and spaces, `setting` changes one property, `area` one of a copper area, `cover` how the hole of a via is closed and `lettering` one of a text, `add` checks and adds new items, `drawn` makes drawings and texts as KiCad sizes them, `hole` makes mounting holes,
-//! `places` puts many parts where they were found a place, `update` brings parts and nets up to date, `copy` duplicates and pastes, and `foreign` makes what comes from
+//! `places` puts many parts where they were found a place and `names` their names, `update` brings parts and nets up to date, `copy` duplicates and pastes, and `foreign` makes what comes from
 //! another board fit. `reshape` gives areas and drawings other corners, and `stack` changes what the board itself is
 //! made of, `nets` the net classes and the colours of nets, `signal_checks` what the checks of return paths and crosstalk ask for, `test_point_checks` what those of test
 //! points ask for, and `drilling` the back drills of holes and which pads are test points. `teardrops` changes
@@ -22,6 +22,7 @@ mod group;
 mod hole;
 mod laying;
 mod lettering;
+mod names;
 mod nets;
 mod places;
 mod references;
@@ -54,6 +55,7 @@ pub use drilling::is_plated_hole;
 pub use hole::{HoleKind, MountingHole};
 pub use laying::Laying;
 pub use lettering::{TextSetting, is_read_from_below};
+pub use names::{NamePlace, name_of_part};
 pub(crate) use nets::has_same_classes;
 pub use nets::{NetEdit, class_fits};
 pub use places::PartPlace;
@@ -69,8 +71,8 @@ pub use update::{PadUpdate, PartUpdate, Update};
 /// The name of [`Command::Update`].
 pub(crate) const UPDATE: &str = "Update from schematic";
 
-/// What KiCad calls a group of tuned tracks.
-const TUNED: &str = "Tuning Pattern";
+/// The name of [`Command::PlaceNames`].
+pub(crate) const PLACE_NAMES: &str = "Place names";
 
 /// One change to a board. Places are on the board, in nanometres, and angles in degrees, anticlockwise.
 ///
@@ -93,6 +95,8 @@ pub enum Command {
     },
     /// Parts at places of their own, each with the group it is in.
     Place(Vec<PartPlace>),
+    /// The names of parts at places of their own. The parts stay, and may be locked.
+    PlaceNames(Vec<NamePlace>),
     Delete {
         items: Vec<Item>,
     },
@@ -273,6 +277,7 @@ impl Command {
             }
             Self::TurnOver { items, about } => turn(&mut draft, &units(items)?, *about, Motion::Over)?,
             Self::Place(places) => locked = places::put(&mut draft, places)?,
+            Self::PlaceNames(places) => locked = names::put(&mut draft, places)?,
             Self::Delete { items } => {
                 let units = Units::of(board, items)?;
                 locked = units.locked.concat();
@@ -330,15 +335,7 @@ impl Command {
                 let removed = units(remove)?.concat();
                 draft.remove(removed.clone());
                 let members = add::add_in_place_of(&mut draft, add, &removed)?;
-                let src = Some(draft.number(None));
-                Arc::make_mut(&mut draft.board.groups).push(Group {
-                    name: TUNED.into(),
-                    members,
-                    has_more: false,
-                    locked: false,
-                    src,
-                    generated: Some(pattern.clone()),
-                });
+                group::tuned(&mut draft, members, pattern);
             }
             Self::Update(to) => update::update(&mut draft, to)?,
             Self::Stack(edit) => stack::change(&mut draft.board, edit)?,
@@ -369,6 +366,7 @@ impl Command {
             Self::Rotate { .. } => "Rotate",
             Self::TurnOver { .. } => "Flip",
             Self::Place(_) => "Place",
+            Self::PlaceNames(_) => PLACE_NAMES,
             Self::Delete { .. } => "Delete",
             Self::Duplicate { .. } => "Duplicate",
             Self::Paste { .. } => "Paste",

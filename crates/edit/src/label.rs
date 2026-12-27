@@ -3,7 +3,7 @@
 use ecad_model::Board;
 
 use crate::change::Change;
-use crate::command::{Laying, UPDATE};
+use crate::command::{Laying, PLACE_NAMES, UPDATE};
 use crate::item::Item;
 
 /// The step of filling areas because someone asked for it.
@@ -14,7 +14,7 @@ pub(crate) const REFILL: &str = "Refill areas";
 /// `name` is that of the command, and the change led from the first board to the second.
 pub(crate) fn label(name: &str, change: &Change, old: &Board, new: &Board) -> String {
     // Such a step is known by what was done, and not by all the pieces that came and went.
-    if name == UPDATE || Laying::is_name(name) {
+    if name == UPDATE || name == PLACE_NAMES || Laying::is_name(name) {
         return name.to_owned();
     }
     let gone: Vec<Item> = change.changed.iter().chain(&change.removed).copied().collect();
