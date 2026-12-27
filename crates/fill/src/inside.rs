@@ -1,7 +1,7 @@
 //! How much filled copper lies inside an outline, for saying whether an area is kept clear, and how much of an outline
 //! lies on the board.
 
-use ecad_model::{Board, LayerId, Point, Polygon};
+use ecad_model::{Board, LayerId, Point, Polygon, Rect};
 
 use crate::{
     edge::board_edge,
@@ -15,7 +15,9 @@ pub fn copper_inside(board: &Board, outline: &Polygon, layer: LayerId) -> f64 {
     let turned = |rings: &[Vec<_>]| turned_out(rings.iter().cloned());
     let within = Region::union(&turned(outside)).without(&turned(holes));
     let fills = board.zones.iter().flat_map(|zone| &zone.fills);
-    let fills = fills.filter(|fill| fill.layer == layer);
+    let extent = Rect::around(outline.iter().flatten().copied());
+    let is_near = |ring: &[Point]| Rect::around(ring.iter().copied()).intersects(&extent);
+    let fills = fills.filter(|fill| fill.layer == layer && is_near(&fill.outline));
     let copper = Region::union(&turned_out(fills.map(|fill| fill.outline.clone())));
     copper.within(&within).area()
 }

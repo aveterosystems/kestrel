@@ -3,7 +3,8 @@
 //! - `track`: one track or via; `limits`: what the rules allow beneath the box for a size; `current`: what it can carry
 //!   and has to; `layer`: the row for the layer of tracks, drawings and texts
 //! - `cover`: what closes the holes of the selected vias; `drilling`: their back drills, and those of a part's holes
-//! - `area`: a copper area and how it is filled; `rule_area`: a rule area and what it keeps out
+//! - `area`: a copper area and how it is filled; `rule_area`: a rule area and what it keeps out, with the switches
+//!   of both in `area_switches`; `keeps_clear`: what is in rule areas, also those that parts bring
 //! - `board`, `sheet`: a design with nothing selected; `part`, `net`, `drawn`, `many`: what is selected;
 //!   `several`: parts alone, several of them
 //! - `partners`: the nets that go with one: the other half of a pair, and those through parts in series
@@ -21,6 +22,7 @@
 
 mod adding;
 mod area;
+mod area_switches;
 mod board;
 mod cover;
 mod current;
@@ -33,6 +35,7 @@ mod footprint;
 mod heading;
 mod heat;
 mod included;
+mod keeps_clear;
 mod labels;
 mod layer;
 mod lettering;
@@ -58,6 +61,7 @@ use gpui::{
     AnyElement, Context, Div, ElementId, IntoElement, ParentElement, Stateful, Styled, Window, div, prelude::*, px,
     relative,
 };
+pub(crate) use keeps_clear::Kept;
 
 use crate::{
     panels::section::scroller,

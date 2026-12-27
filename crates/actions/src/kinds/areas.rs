@@ -194,7 +194,7 @@ fn is_covered(board: &Board, net: NetId, layer: LayerId, edge: Rect) -> bool {
 fn in_the_way(command: &Command, run: &Run) -> Result<Option<KeptClear>, String> {
     let with = command.on(run.world.board()).map_err(|why| why.to_string())?.board;
     let drawn = with.zones.len().saturating_sub(1) as u32;
-    Ok(kept_clear::of_area(&run.world.rules().after(&with), drawn))
+    Ok(kept_clear::of_area(&with, drawn))
 }
 
 fn name(board: &Board, layer: LayerId) -> &str {

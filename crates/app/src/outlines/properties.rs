@@ -2,7 +2,7 @@
 //! the size of a hole, and the keys worth knowing.
 
 use ecad_edit::{Command, Item, Setting};
-use ecad_model::{LayerId, NetId};
+use ecad_model::{LayerId, LayerSet, NetId};
 use gpui::{AnyElement, Context, IntoElement, ParentElement, Window, div, prelude::*};
 
 use super::choices::NEXT;
@@ -37,10 +37,7 @@ impl Workspace {
         if !self.draws_by_clicks() || self.selection != Selection::Nothing {
             return None;
         }
-        let layer = self
-            .active_copper()
-            .map_or("", |l| self.design.layer_name(l))
-            .to_owned();
+        let layer = self.layer_names(self.layers_for_area().unwrap_or_default());
         let drawn_on = self
             .drawing_layer()
             .map_or("", |l| self.design.layer_name(l))
@@ -63,7 +60,14 @@ impl Workspace {
         };
         let mut out = vec![self.heading(title, about, vec![])];
         match self.tool {
-            "zone" => out.push(self.next_area_net(window, cx)),
+            "zone" => {
+                out.push(self.next_area_net(window, cx));
+                out.push(self.next_area_layers(window, cx));
+            }
+            "rulearea" => {
+                out.push(self.next_area_layers(window, cx));
+                out.push(self.next_forbidden(window, cx));
+            }
             "shape" | "text" => out.push(self.next_layer(window, cx)),
             SHEET_SHAPE => out.extend(self.looks_section(window, cx)),
             "dim" => {
@@ -98,6 +102,30 @@ impl Workspace {
         });
         let row = named(&self.theme, "Net", div().child(button));
         self.section("Copper", "", vec![row.into_any_element()], window, cx)
+    }
+
+    fn next_area_layers(&mut self, window: &mut Window, cx: &mut Context<Self>) -> AnyElement {
+        let choose = |this: &mut Self, layers, cx: &mut Context<Self>| {
+            this.outlines.area_layers = this.active_copper().map(|active| (active, layers));
+            cx.notify();
+        };
+        let switches = self.layer_switches(self.layers_for_area().unwrap_or_default(), choose, cx);
+        self.section("Layers", "", vec![switches], window, cx)
+    }
+
+    fn next_forbidden(&mut self, window: &mut Window, cx: &mut Context<Self>) -> AnyElement {
+        let choose = |this: &mut Self, forbids, cx: &mut Context<Self>| {
+            this.outlines.forbids = Some(forbids);
+            cx.notify();
+        };
+        let switches = self.forbidden_switches(self.next_forbids(), choose, cx);
+        self.section("Keeps out", "", vec![switches], window, cx)
+    }
+
+    /// The names of layers, one after the other.
+    pub(super) fn layer_names(&self, layers: LayerSet) -> String {
+        let names: Vec<&str> = layers.iter().map(|layer| self.design.layer_name(layer)).collect();
+        names.join(", ")
     }
 
     /// The layer of the next drawing or text, and whether a drawing is filled.

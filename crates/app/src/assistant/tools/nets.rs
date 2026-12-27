@@ -3,7 +3,7 @@
 use std::collections::BTreeSet;
 
 use ecad_assist::{StepWords, Tool};
-use ecad_model::{NetId, Nm, Track, TrackShape, to_mm};
+use ecad_model::{NetId, Nm, Rect, Track, TrackShape, Zone, to_mm};
 use ecad_nets::{Item, Page, pins, stacked};
 use ecad_rules::{Constraint, Rules};
 use serde_json::{Value, json};
@@ -181,14 +181,27 @@ fn narrowest(known: &Known, net: NetId, width: Nm) -> String {
     )
 }
 
+fn area(known: &Known, zone: &Zone) -> String {
+    let round = Rect::around(zone.outline.iter().flatten().copied());
+    let layers = zone.layers.iter().map(|layer| known.design.layer_name(layer));
+    let state = if zone.fills.is_empty() { ", without copper" } else { "" };
+    format!(
+        "Area on {} from {} to {}, clearance {}, priority {}{state}",
+        listed(layers, 32),
+        known.at(round.min),
+        known.at(round.max),
+        mm(zone.clearance),
+        zone.priority
+    )
+}
+
 fn copper(known: &Known, net: NetId) -> Vec<String> {
     let (design, facts) = (&known.design, known.design.net(net));
-    let areas = design
-        .board
-        .zones
-        .iter()
+    let areas = design.board.zones.iter();
+    let areas: Vec<&Zone> = areas
+        .map(|zone| &**zone)
         .filter(|zone| zone.net == net && zone.keepout.is_none())
-        .count();
+        .collect();
     let mut out = vec![];
     if facts.tracks > 0 {
         let (least, most) = facts.width;
@@ -217,8 +230,9 @@ fn copper(known: &Known, net: NetId) -> Vec<String> {
     out.push(format!(
         "{}, {}",
         counted(facts.vias, "via"),
-        counted(areas, "copper area")
+        counted(areas.len(), "copper area")
     ));
+    out.extend(areas.iter().take(8).map(|zone| area(known, zone)));
     if let Some(connections) = &known.connections {
         let long = connections.length_of(net);
         out.push(format!(

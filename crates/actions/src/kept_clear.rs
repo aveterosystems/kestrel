@@ -2,12 +2,8 @@
 //! antenna brings such an area in its footprint, which nobody drew and which is easily overlooked.
 
 use ecad_fill::copper_inside;
-use ecad_model::{Board, Keepout, LayerId, LayerSet, Nm, Rect, to_mm};
-use ecad_rules::{
-    Item, ItemId, Rules,
-    shape::{Area, Core, Outline, Part},
-};
-use std::sync::Arc;
+use ecad_model::{Board, Keepout, LayerId, LayerSet, Nm, Rect, Zone, to_mm};
+use ecad_rules::shape::{self, Outline, Part};
 
 use crate::words::{counted, listed, trimmed};
 
@@ -33,52 +29,46 @@ const HAIR: f64 = 1e8;
 const TOUCH: Nm = 1000;
 
 /// Every rule area of the board and of the parts on it that keeps anything out.
-pub fn kept_clear(rules: &Rules) -> Vec<KeptClear> {
-    let board = rules.board();
-    let own = (0..board.zones.len() as u32).map(ItemId::Zone);
-    let brought = (0..).zip(board.footprints.iter());
-    let brought = brought.flat_map(|(part, footprint)| {
-        (0..footprint.zones.len() as u32).map(move |zone| ItemId::FootprintZone(part, zone))
-    });
-    own.chain(brought).filter_map(|id| one(rules, id)).collect()
+pub fn kept_clear(board: &Board) -> Vec<KeptClear> {
+    let own = (0..board.zones.len() as u32).filter_map(|area| of_area(board, area));
+    let brought = (0..board.footprints.len() as u32).flat_map(|part| of_part(board, part));
+    own.chain(brought).collect()
 }
 
-/// The same for one area drawn on the board.
-pub fn of_area(rules: &Rules, area: u32) -> Option<KeptClear> {
-    one(rules, ItemId::Zone(area))
+/// The same for one area drawn on the board. `None` for one that is copper or keeps nothing out.
+pub fn of_area(board: &Board, area: u32) -> Option<KeptClear> {
+    one(board, board.zones.get(area as usize)?, None)
 }
 
-fn one(rules: &Rules, id: ItemId) -> Option<KeptClear> {
-    let board = rules.board();
-    let Some(Item::Zone(zone, _)) = id.find(board) else {
-        return None;
-    };
+/// Those that a part brings in its footprint.
+pub fn of_part(board: &Board, part: u32) -> Vec<KeptClear> {
+    let zones = board
+        .footprints
+        .get(part as usize)
+        .into_iter()
+        .flat_map(|part| part.zones.iter());
+    zones.filter_map(|zone| one(board, zone, Some(part))).collect()
+}
+
+fn one(board: &Board, zone: &Zone, part: Option<u32>) -> Option<KeptClear> {
     let forbids = zone.keepout.filter(|keepout| *keepout != Keepout::default())?;
-    let area = Core::Area(Arc::new(Area::new(zone.outline.clone())));
-    let area = Outline::new(vec![Part::new(area, 0.0)]);
+    let area = Outline::new(vec![Part::area(zone.outline.clone(), 0.0)]);
     let layers: LayerSet = board.copper().filter(|layer| zone.layers.contains(*layer)).collect();
-    let is_in = |item: Item, layer| rules.outline(item, layer).grown(-TOUCH).touches(&area);
-    let tracks = board.tracks.iter().filter(|track| layers.contains(track.layer));
-    let tracks = tracks.filter(|track| is_in(Item::Track(track), track.layer)).count();
-    let vias = board.vias.iter().filter(|via| {
-        let mut on = layers.iter().filter(|layer| via.pads.contains(*layer));
-        on.any(|layer| is_in(Item::Via(via), layer))
-    });
-    let vias = vias.count();
-    let copper = layers
-        .iter()
-        .map(|layer| (layer, copper_inside(board, &zone.outline, layer)));
+    let is_in = |copper: Outline| copper.grown(-TOUCH).touches(&area);
+    let tracks = board.tracks.iter().filter(|_| forbids.tracks);
+    let tracks = tracks.filter(|track| layers.contains(track.layer) && is_in(shape::track(track)));
+    let vias = board.vias.iter().filter(|_| forbids.vias);
+    let vias = vias.filter(|via| layers.iter().any(|layer| is_in(shape::via(via, layer))));
+    let on = layers.iter().filter(|_| forbids.copper);
+    let copper = on.map(|layer| (layer, copper_inside(board, &zone.outline, layer)));
     Some(KeptClear {
-        part: id.footprint(),
+        part,
         forbids,
         layers,
         extent: Rect::around(zone.outline.iter().flatten().copied()),
-        tracks: if forbids.tracks { tracks } else { 0 },
-        vias: if forbids.vias { vias } else { 0 },
-        copper: match forbids.copper {
-            true => copper.filter(|(_, size)| *size > HAIR).collect(),
-            false => Vec::new(),
-        },
+        tracks: tracks.count(),
+        vias: vias.count(),
+        copper: copper.filter(|(_, size)| *size > HAIR).collect(),
     })
 }
 

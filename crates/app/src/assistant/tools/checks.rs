@@ -1,5 +1,6 @@
 //! `run_checks`: what is wrong with the board or the schematic.
 
+use ecad_actions::kept_clear::kept_clear;
 use ecad_assist::{StepWords, Tool};
 use ecad_model::Severity;
 use ecad_rules::ItemId;
@@ -44,7 +45,7 @@ pub(super) fn answer(known: &Known, given: &Value) -> Result<Answer, String> {
     let about = given::names(given, "about").pop();
     if kind.is_none() && about.is_none() {
         return Ok(Answer {
-            text: summary(found, missed),
+            text: summary(found, missed) + &clear_areas(known, given),
             figure: figure(found.errors, found.warnings),
             ..Answer::default()
         });
@@ -118,6 +119,20 @@ fn summary(found: &Findings, missed: &[String]) -> String {
         out.extend(missed.iter().map(|words| format!("- {words}")));
     }
     out.join("\n")
+}
+
+/// The rule areas of the board, which a part may have brought, and what is in them all the same.
+fn clear_areas(known: &Known, given: &Value) -> String {
+    let board = &known.design.board;
+    let areas = match set(given) {
+        Set::Board => kept_clear(board),
+        Set::Schematic => Vec::new(),
+    };
+    let lines = areas.iter().map(|area| format!("\n- {}", area.in_words(board)));
+    match areas.is_empty() {
+        true => String::new(),
+        false => format!("\nAreas that have to stay clear:{}", lines.collect::<String>()),
+    }
 }
 
 fn list(known: &Known, all: &[&Finding], skip: usize, found: &Findings) -> String {

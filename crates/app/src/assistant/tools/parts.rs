@@ -1,5 +1,6 @@
 //! `read_parts`: all that is known of some parts, with their pins.
 
+use ecad_actions::kept_clear::of_part;
 use ecad_assist::{StepWords, Tool};
 use ecad_model::{Footprint, NetId, Pad, PadKind, Side, Symbol};
 use ecad_nets::property;
@@ -146,6 +147,13 @@ fn about(known: &Known, name: &str, words: &Words, part: Option<&Footprint>) -> 
             known.at(part.place.at),
             part.place.angle
         ));
+        let at = design
+            .board
+            .footprints
+            .iter()
+            .position(|other| std::ptr::eq(&**other, part));
+        let areas = at.map_or(Vec::new(), |at| of_part(&design.board, at as u32));
+        out.extend(areas.iter().map(|area| area.in_words(&design.board)));
     }
     let flags = [
         (part.flags.do_not_fit, "not fitted"),

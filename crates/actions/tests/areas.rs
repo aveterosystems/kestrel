@@ -7,7 +7,6 @@ use std::sync::Arc;
 use common::{draft, of, sketch, take};
 use ecad_actions::{Draft, Size, kept_clear::kept_clear};
 use ecad_model::*;
-use ecad_rules::Rules;
 use serde_json::{Value, json};
 
 /// The box between two corners.
@@ -17,12 +16,8 @@ fn square((left, top): (f64, f64), (right, bottom): (f64, f64)) -> Value {
 
 /// Rule areas of the board of a draft, with what is in them.
 fn kept(draft: &Draft) -> Vec<String> {
-    let settings = DesignSettings::default();
-    let rules = Rules::new(draft.board(), &settings, ecad_actions::strokes_of);
-    kept_clear(&rules)
-        .iter()
-        .map(|area| area.in_words(draft.board()))
-        .collect()
+    let kept = kept_clear(draft.board());
+    kept.iter().map(|area| area.in_words(draft.board())).collect()
 }
 
 #[test]
