@@ -5,7 +5,7 @@ use std::ops::Range;
 use std::sync::Mutex;
 use std::sync::atomic::{AtomicU64, AtomicUsize, Ordering};
 
-use ecad_model::{CopperUse, LayerKind};
+use ecad_model::{CopperUse, LayerKind, Nm};
 
 use super::ground::Ground;
 use super::known::Known;
@@ -30,8 +30,9 @@ const PRICES: [(f32, f32); 12] = [
     (14.0, 1.0),
     (8.0, 1.0),
 ];
-/// What a via is worth in track when results are compared, in steps.
-const VIA_WORTH: f32 = 40.0;
+/// What a via is worth in track when results are compared and made shorter. With so much there are about as many vias
+/// as designers put on the same boards, and less track.
+const VIA_WORTH: Nm = 8_000_000;
 /// So many are tried at once with other prices, and more only while something is still open.
 const AT_ONCE: usize = 4;
 /// Once one has joined everything, those beside it may look at so many times as many places as it did.
@@ -104,7 +105,7 @@ impl Goes<'_> {
         done.truncate(FINALISTS);
         self.watch.tell(Progress::Shortening);
         let mut finals = each(ground, 0..done.len(), |n| {
-            let prices = prices_of(self.world, ground, (VIA_WORTH, 1.5));
+            let prices = prices_of(self.world, ground, (via_worth(ground), 1.5));
             let mut one = Try::new(ground, prices, self.at_most(SHORTER));
             one.go_back_to(done[n].nets.clone());
             let is_new = |n: &usize| known.of(ground, *n) != Some(&one.nets[*n].ways);
@@ -161,12 +162,16 @@ impl Goes<'_> {
     }
 }
 fn outcome(mut one: Try, world: &World) -> Outcome {
-    one.prices = prices_of(world, one.ground, (VIA_WORTH, 1.0));
+    one.prices = prices_of(world, one.ground, (via_worth(one.ground), 1.0));
     Outcome {
         open: one.open(),
         price: one.price(),
         nets: one.nets,
     }
+}
+
+fn via_worth(ground: &Ground) -> f32 {
+    VIA_WORTH as f32 / ground.grid.step as f32
 }
 
 fn by_worth(a: &Outcome, b: &Outcome) -> std::cmp::Ordering {
