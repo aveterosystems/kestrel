@@ -3,7 +3,7 @@
 use std::collections::{BTreeSet, HashMap};
 
 use ecad_model::{Board, Nm, Pad};
-use ecad_needs::{Ask, Need, PinName, Spot, Sure, part_id};
+use ecad_needs::{Ask, Kind, Need, PinName, Spot, Sure, part_id};
 use ecad_place::{Need as Wanted, PadRef, Run, Thing, Wish};
 
 use super::facing::facing;
@@ -32,7 +32,7 @@ pub(super) fn wishes(board: &Board, needs: &[Need]) -> Vec<Wish> {
     };
     let wishes = needs.iter().flat_map(|need| {
         let share = if need.sure == Sure::Unsure { 0.5 } else { 1.0 };
-        let wanted = parts.wanted(&need.ask).unwrap_or_default();
+        let wanted = parts.wanted(need).unwrap_or_default();
         wanted.into_iter().map(move |(need, weight)| Wish {
             need,
             weight: weight * share,
@@ -42,8 +42,8 @@ pub(super) fn wishes(board: &Board, needs: &[Need]) -> Vec<Wish> {
 }
 
 impl Parts<'_> {
-    fn wanted(&self, ask: &Ask) -> Option<Vec<(Wanted, f64)>> {
-        Some(match ask {
+    fn wanted(&self, need: &Need) -> Option<Vec<(Wanted, f64)>> {
+        Some(match &need.ask {
             Ask::Near {
                 what,
                 to,
@@ -53,7 +53,7 @@ impl Parts<'_> {
             Ask::Loop { pads } => vec![(Wanted::Loop(self.pads(pads)?), LOOP)],
             Ask::Order { pads } => vec![(self.line(pads)?, ORDER)],
             Ask::Together { parts } => vec![(Wanted::Together(self.all(parts)?), TOGETHER)],
-            Ask::Edge { part } => vec![(self.edge(self.part(part)?), EDGE)],
+            Ask::Edge { part } => vec![(self.edge(self.part(part)?, need.kind == Kind::Antenna), EDGE)],
             Ask::Apart { part, from, least } => self.apart(self.part(part)?, from.as_deref(), *least)?,
             Ask::SameSide { parts } => vec![(Wanted::SameSide(self.all(parts)?), 1.0)],
         })
@@ -114,12 +114,14 @@ impl Parts<'_> {
         (parts.len() > 2 && different.len() == parts.len()).then_some(Wanted::Line { parts, run: Run::Any })
     }
 
-    fn edge(&self, part: u32) -> Wanted {
+    /// The placer puts the courtyard at the edge. An antenna is to be there itself, or a part by its line for the edge.
+    fn edge(&self, part: u32, is_antenna: bool) -> Wanted {
         let facing = facing(self.board, &self.board.footprints[part as usize]);
+        let goes_over = is_antenna || facing.edge.is_some();
         Wanted::Edge {
             part,
             faces: facing.angle,
-            overhang: facing.overhang,
+            overhang: facing.overhang + if goes_over { facing.courtyard } else { 0 },
         }
     }
 

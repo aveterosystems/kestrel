@@ -37,6 +37,6 @@ mod solid;
 pub use connectivity::{Connectivity, End, Line};
 pub use item::ItemId;
 pub use length::Length;
-pub use pad_gap::{edge_gap, pad_gap};
+pub use pad_gap::{antenna_gap, edge_gap, pad_gap};
 pub use shorts::Short;
 pub use signals::{Signal, signals};

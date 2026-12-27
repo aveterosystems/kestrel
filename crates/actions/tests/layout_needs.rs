@@ -392,3 +392,38 @@ fn a_part_that_finds_no_room_at_the_edge_is_named() {
     full.tracks = Arc::new(corners.windows(2).map(&mut wall).collect());
     assert!(is_named(&placed(full)));
 }
+
+/// Its courtyard keeps 2.5 mm in front of the antenna clear. That is at the edge when the antenna is not.
+#[test]
+fn placing_has_the_antenna_of_a_module_at_the_edge() {
+    let mut board = board();
+    let fab = board.layers.len() as u8;
+    Arc::make_mut(&mut board.layers).push(Layer {
+        name: "F.Fab".into(),
+        title: None,
+        kind: LayerKind::Fab,
+        side: Side::Top,
+    });
+    let outline = |layer, (left, top): sketch::At, (right, bottom): sketch::At| {
+        let corners = [(left, top), (right, top), (right, bottom), (left, bottom), (left, top)];
+        let lines: Vec<Shape> = corners
+            .windows(2)
+            .map(|ends| sketch::line(layer, 0, ends[0], ends[1]))
+            .collect();
+        lines
+    };
+    let parts = Arc::make_mut(&mut board.footprints);
+    let module = Arc::make_mut(&mut parts[0]);
+    module.library = "RF_Module:ESP32-WROOM-32".into();
+    module.shapes = outline(fab, (-3., -5.), (3., 5.));
+    module.shapes.extend(outline(YARD, (-3.5, -7.5), (3.5, 5.5)));
+    let mut draft = Draft::new(of(board)).unwrap();
+    take(&mut draft, "place_parts", json!({ "parts": ["*"] })).unwrap();
+    let needs = needs(draft.board());
+    let judged = ecad_needs::judge(draft.board(), &needs);
+    let at = needs
+        .iter()
+        .position(|need| need.kind == ecad_needs::Kind::Antenna)
+        .unwrap();
+    assert_eq!(judged[at].met, Some(true), "{:?}", judged[at]);
+}

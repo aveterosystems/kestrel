@@ -23,6 +23,8 @@ pub(crate) struct Facing {
     pub edge: Option<Nm>,
     /// How far its body goes over the edge.
     pub overhang: Nm,
+    /// How far its courtyard goes past its body, or past the line of a card.
+    pub courtyard: Nm,
     /// How far its body with the drawing of it, and its pads, reach that way from its place.
     pub front: Nm,
     pub pads: Nm,
@@ -66,6 +68,7 @@ pub(crate) fn facing(board: &Board, part: &Footprint) -> Facing {
         },
         edge,
         overhang: overhang.max(0),
+        courtyard: past(board, part, angle, side(outside, angle)),
         front: side(outside, angle).max(side(silk, angle) + SILK_GAP),
         pads: side(pads, angle),
     }
@@ -129,10 +132,21 @@ fn card_edge(board: &Board, part: &Footprint) -> Option<Facing> {
             opens: true,
             edge: Some(front),
             overhang: 0,
+            courtyard: past(board, part, angle, front),
             front: front.max(pads),
             pads,
         })
     })
+}
+
+/// How far the courtyard of a part, pads included, goes past something that is `front` from its place.
+fn past(board: &Board, part: &Footprint, angle: f64, front: Nm) -> Nm {
+    let is_yard = |shape: &&Shape| board.layers[shape.layer.0 as usize].kind == LayerKind::Courtyard;
+    let yard = drawn(part.shapes.iter().filter(is_yard), |_| 0);
+    if yard.is_empty() {
+        return 0;
+    }
+    (side(yard.union(box_of_pads(part)), angle) - front).max(0)
 }
 
 /// How far a box reaches from the origin in one of the four ways.
