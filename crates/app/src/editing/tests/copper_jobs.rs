@@ -1,5 +1,9 @@
 //! Teardrops, stitching, shielding and tidying, chosen in their popovers and done as one step to undo.
 
+use ecad_edit::{Command, New};
+use ecad_model::{NetId, Track, TrackShape};
+use gpui::Context;
+
 use super::*;
 
 pub(super) fn press(cx: &mut VisualTestContext, name: &'static str) {
@@ -119,4 +123,75 @@ fn stitching_asks_for_an_area_and_places_nothing_that_would_join_one_layer(cx: &
     press(cx, "placerows");
     assert!(said(&view, cx).starts_with("No vias fit"), "{}", said(&view, cx));
     assert_eq!(count(&view, cx), before);
+}
+
+/// Lays tracks of another net across three of the four spokes of the connector's pad.
+fn starve(this: &mut Workspace, cx: &mut Context<Workspace>) {
+    let board = this.editing.history().board().clone();
+    let part = &board.footprints[1];
+    let (at, own) = (part.place.apply(part.pads[0].at), part.pads[0].net);
+    let layer = board.copper().last().unwrap();
+    let track = |from: (f64, f64), to: (f64, f64)| {
+        let place = |(x, y): (f64, f64)| at + Point::mm(x, y);
+        New::Track(Track {
+            shape: TrackShape::Line {
+                start: place(from),
+                end: place(to),
+            },
+            width: mm(0.2),
+            layer,
+            net: NetId(if own == NetId(1) { 2 } else { 1 }),
+            locked: false,
+            src: None,
+        })
+    };
+    let across = vec![track((1.3, -3.), (1.3, 3.)), track((-2., 1.3), (1.3, 1.3))];
+    this.edit(&Command::Add(across), cx);
+}
+
+#[gpui::test]
+fn missing_thermal_spokes_are_added_as_one_step(cx: &mut TestAppContext) {
+    // The connector is joined to the area.
+    let file = super::refilling::with_area();
+    let area = |net: &str| format!("(net \"{net}\")\n\t\t(layer \"B.Cu\")");
+    fs::write(file.path(), file.text().replacen(&area("GND"), &area("OUT"), 1)).unwrap();
+    let (view, cx) = window(&file, cx);
+    run(&view, cx, "spokes");
+    assert_eq!(said(&view, cx), "No pads lack thermal spokes.");
+    view.update(cx, starve);
+    cx.run_until_parked();
+    let before = count(&view, cx);
+    run(&view, cx, "spokes");
+    assert_eq!(said(&view, cx), "Added 1 thermal spoke.");
+    assert_eq!(count(&view, cx), (before.0 + 1, before.1));
+    view.read_with(cx, |this, _| {
+        assert_eq!(&*this.command_title("undo"), "Undo add missing thermal spokes");
+    });
+    // Searching for it again has to find it, not the undoing of it.
+    cx.update(|window, cx| view.update(cx, |this, cx| this.open_palette(None, window, cx)));
+    cx.simulate_input("thermal spokes");
+    cx.simulate_keystrokes("enter");
+    cx.run_until_parked();
+    assert_eq!(said(&view, cx), "No pads lack thermal spokes.");
+    run(&view, cx, "undo");
+    assert_eq!(count(&view, cx), before);
+}
+
+#[gpui::test]
+fn a_board_without_areas_can_t_lack_thermal_spokes(cx: &mut TestAppContext) {
+    let file = Copy::new();
+    let (view, cx) = window(&file, cx);
+    view.update(cx, |this, cx| {
+        this.edit(
+            &Command::Delete {
+                items: vec![Item::Zone(0)],
+            },
+            cx,
+        );
+        assert_eq!(
+            this.why_not("spokes").as_deref(),
+            Some("No copper areas on this board.")
+        );
+        assert!(!this.is_available("spokes"));
+    });
 }

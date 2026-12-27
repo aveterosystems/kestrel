@@ -68,6 +68,7 @@ pub(super) fn instructions() -> String {
          are laid by themselves first only stand in the way of the rest. An area for the side of the parts comes after that, so \
          that each ground pin has a via of its own. Many crossings or open ends mean that the placement has to change, not \
          that routing has to be tried again.\n\
+         - Once tracks and areas are all there, add_thermal_spokes mends pads that too few spokes join to their area.\n\
          - place_names once the board is routed, then run_checks on it. What lies within one footprint came with it from the library: say so, and \
          don't try to mend it.\n\
          \n\
