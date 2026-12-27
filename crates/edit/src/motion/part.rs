@@ -13,6 +13,17 @@ use super::looks::{swap_looks, turn_machining_over};
 use super::text::{move_outlines, turn_over, turn_reading};
 use super::{Motion, Sides, half_turn, move_shape, move_zone, tidy};
 
+/// A part of a board as it is with its middle at another place, on the side it is on.
+pub fn part_at(board: &Board, part: &Footprint, place: Placement) -> Footprint {
+    let (mut part, sides) = (part.clone(), Sides::of(board));
+    let (about, angle) = (part.place.at, place.angle - part.place.angle);
+    if angle != 0. {
+        move_part(&mut part, &board.free_texts, Motion::Turn { about, angle }, &sides);
+    }
+    move_part(&mut part, &board.free_texts, Motion::Shift(place.at - about), &sides);
+    part
+}
+
 /// Moves a part with everything in it. `free` are the texts that need not stay readable.
 pub(crate) fn move_part(f: &mut Footprint, free: &HashSet<u32>, motion: Motion, sides: &Sides) {
     f.place.at = motion.point(f.place.at);
