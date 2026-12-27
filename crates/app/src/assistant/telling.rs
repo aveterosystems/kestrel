@@ -3,6 +3,7 @@
 use std::{fmt::Write, sync::Arc};
 
 use ecad_edit::schematic::Change;
+use ecad_model::{Point, to_mm};
 
 use super::{
     Assistant,
@@ -32,6 +33,7 @@ impl Workspace {
             all.push(format!("Selected: {}.", self.selected_in_words()));
         }
         all.push(format!("On show: {}.", self.view_in_words()));
+        all.extend(self.origin_in_words());
         all.extend(self.assistant.decided.map(str::to_owned));
         let is_new = |before: &Arc<Design>| !is_same_design(before, &self.design);
         if self.assistant.asked_about.as_ref().is_some_and(is_new) {
@@ -51,6 +53,18 @@ impl Workspace {
             );
         }
         format!("[{}]\n\n", all.join(" "))
+    }
+
+    /// Where the window measures from, unless that is where the tools do.
+    fn origin_in_words(&self) -> Option<String> {
+        let from = self.measured_from();
+        let (x, y) = (to_mm(from.x), to_mm(from.y));
+        (from != Point::ZERO).then(|| {
+            format!(
+                "The user's window measures the board from x {x}, y {y} mm of what the tools take and give. Add that to a \
+                 place the user names, and take it off one you tell them."
+            )
+        })
     }
 
     fn view_in_words(&self) -> &'static str {
