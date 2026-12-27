@@ -70,6 +70,36 @@ fn layers_are_added_and_removed_from_the_page(cx: &mut TestAppContext) {
 }
 
 #[gpui::test]
+fn a_board_without_a_stack_takes_one_of_a_maker(cx: &mut TestAppContext) {
+    let file = Copy::new();
+    let (view, cx) = window(&file, cx);
+    cx.simulate_resize(gpui::size(gpui::px(1480.), gpui::px(872.)));
+    view.update_in(cx, |this, window, cx| {
+        this.open_setup(Some(SetupPage::Stack), window, cx)
+    });
+    cx.run_until_parked();
+    let before = layers(&view, cx);
+    let stack = |view: &Entity<Workspace>, cx: &VisualTestContext| {
+        view.read_with(cx, |this, _| this.design.board.stackup.clone())
+    };
+    assert!(stack(&view, cx).is_empty());
+    press(cx, "standards");
+    // Two layers can't be had, as a via ends on an inner one. This is the second of four.
+    cx.simulate_keystrokes("down down enter");
+    cx.run_until_parked();
+    assert_eq!(layers(&view, cx), 4);
+    let taken = stack(&view, cx);
+    assert!(taken.iter().any(|sheet| sheet.thickness == 99_400), "{taken:?}");
+    view.read_with(cx, |this, _| assert_eq!(this.command_title("undo"), "Undo set stackup"));
+    // Taking the same again is no step.
+    press(cx, "standards");
+    cx.simulate_keystrokes("down down enter");
+    cx.run_until_parked();
+    run(&view, cx, "undo");
+    assert_eq!((layers(&view, cx), stack(&view, cx).len()), (before, 0));
+}
+
+#[gpui::test]
 fn steps_go_on_over_other_layers_and_each_can_be_saved(cx: &mut TestAppContext) {
     let file = Copy::new();
     let (view, cx) = page(&file, cx);

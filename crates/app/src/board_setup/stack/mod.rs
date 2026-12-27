@@ -5,6 +5,7 @@
 //! - `spans`: the table of the layers that vias may run between; `new_span`: adding one; `bars`: the same beside the drawing
 //! - `via_rules`: what vias of each kind get and may be, and whether vias may be in pads
 //! - `pairs`: adding and removing copper layers, two at a time
+//! - `standards`: taking the standard stackup of a board maker
 //! - `figures`: the boxes that figures are typed in; `materials`: what insulation can be made of
 //! - `steps`: making a change to the stack
 
@@ -17,6 +18,7 @@ mod new_span;
 mod pairs;
 mod section;
 mod spans;
+mod standards;
 mod steps;
 #[cfg(test)]
 mod tests;
@@ -162,10 +164,10 @@ impl Workspace {
             .debug_selector(|| "start stack".into())
             .on_click(cx.listener(|this, _, _, cx| this.change_stack(StackEdit::Start, cx)));
         page.child(div().max_w(px(460.)).text_color(self.theme.ink2).child(
-            "This board has no layer stack. Create one with evenly spaced layers at the current board \
-                    thickness.",
+            "This board has no layer stack. Take a board maker's standard stackup, or start one with evenly spaced \
+             layers at the current board thickness.",
         ))
-        .child(start)
+        .child(div().flex().gap(px(8.)).child(self.standards_button(cx)).child(start))
     }
 
     fn stack_tools(&self, cx: &mut Context<Self>) -> Div {
@@ -188,7 +190,7 @@ impl Workspace {
         let is_table = page.tab == Tab::Layers;
         let symmetric = is_table.then(|| div().flex().child(symmetric.flex_none()));
         let limit = (page.tab == Tab::Spans).then(|| div().flex().child(self.limit_tick(cx)));
-        let pairs = is_table.then(|| self.pair_buttons(cx));
+        let pairs = is_table.then(|| self.pair_buttons(cx).child(self.standards_button(cx)));
         div()
             .flex()
             .flex_none()
