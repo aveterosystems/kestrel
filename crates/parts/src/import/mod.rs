@@ -97,6 +97,14 @@ impl Supplied {
     }
 }
 
+/// All files in a zip, each with its name, which has `/` between its folders and leads to nowhere outside of them.
+pub fn unzip(bytes: Vec<u8>) -> Result<Vec<(String, Vec<u8>)>, String> {
+    let mut zip = zip::Archive::new(bytes)?;
+    let names: Vec<_> = zip.entries.iter().map(|entry| entry.name.clone()).collect();
+    let files = names.into_iter().enumerate();
+    files.map(|(n, name)| Ok((name, zip.read(n)?))).collect()
+}
+
 /// A name that can be that of a file on every system and of a part in KiCad, whatever a zip says.
 fn plain(name: &str) -> String {
     let is_odd = |c: char| c.is_control() || "%$<>\"\\/:*?|{}".contains(c);

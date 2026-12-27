@@ -6,7 +6,11 @@
 //! The script has one step on each line, in points from the top left of the window:
 //! `click x y`, `add x y` (a click with Shift), `double x y`, `right x y`, `move x y`, `down x y`, `up x y`,
 //! `wheel x y dy` (`wheel x y dy cmd` zooms), `key cmd-z`, `text words`, `wait <ms>`, `size width height` and
-//! `picture <file.png>`. What is after a `#` is not read.
+//! `picture <file.png>`. `portrait <file.png>` takes the picture of the board that the opening screen would show, with the
+//! results that are on show over it. What is after a `#` is not read.
+//! Without `TRY_FILE` it starts at the opening screen. `open <file>` opens another project, as if it were dropped on
+//! the window. What is kept between runs is kept at the end, as when the program is quit.
+//!
 //! `dxf <file>` and `compare <file>` stand for the answer of the file dialogue of importing a drawing and of comparing
 //! with a file, and `bringback <n>` for agreeing to bring back the n-th version from the top.
 //!
@@ -19,7 +23,10 @@ use gpui::{
     MouseDownEvent, MouseMoveEvent, MouseUpEvent, Pixels, Point, ScrollDelta, ScrollEvent, point, px, size,
 };
 
-use crate::{design::Design, editing::Then, fonts::FONTS, settings, settings::Settings, workspace::Workspace};
+use crate::{
+    design::Design, drawings::board_3d::portrait::load_whole, editing::Then, fonts::FONTS, settings,
+    settings::Settings, workspace::Workspace,
+};
 
 /// How long each step of the clock is, in milliseconds.
 const TICK: u64 = 16;
@@ -38,11 +45,13 @@ struct Trial {
 #[ignore = "needs a board and a script"]
 fn by_hand() {
     let given = |name: &str| std::env::var(name).unwrap_or_else(|_| panic!("{name} is not set"));
-    let (file, steps) = (given("TRY_FILE"), std::fs::read_to_string(given("TRY_STEPS")).unwrap());
+    let steps = std::fs::read_to_string(given("TRY_STEPS")).unwrap();
     given("ECAD_SETTINGS");
     let mut trial = Trial::new();
-    trial.update(|w, window, cx| w.open_file(file.into(), window, cx));
-    trial.wait(1000);
+    if let Some(file) = std::env::var_os("TRY_FILE") {
+        trial.update(|w, window, cx| w.open_file(file.into(), window, cx));
+        trial.wait(1000);
+    }
     for step in steps.lines().map(|l| l.split('#').next().unwrap_or_default().trim()) {
         if !step.is_empty() {
             trial.step(step);
@@ -129,6 +138,8 @@ impl Trial {
                 // The unseen window keeps its new size to itself; this is what tells the app.
                 self.cx.simulate_window_scale_factor_change(window, 2.);
             }
+            "open" => self.update(|w, window, cx| w.open_file(rest.into(), window, cx)),
+            "portrait" => self.portrait(Path::new(rest)),
             "picture" => self.picture(Path::new(rest)),
             // What the file dialogue would answer, which this cannot open.
             "dxf" => self.update(|w, window, cx| w.read_dxf(rest.into(), window, cx)),
@@ -211,6 +222,17 @@ impl Trial {
             next.unwrap();
             self.cx.run_until_parked();
         }
+    }
+
+    fn portrait(&mut self, file: &Path) {
+        self.update(|w, window, cx| {
+            let (device, queue) = ecad_canvas::device(window, cx).unwrap();
+            let (scene, library) = (w.design.scene.clone(), w.design.library.clone());
+            let made = load_whole(&device, &queue, scene, library).unwrap();
+            let results = w.board_3d.canvas.read(cx).drawer().painting.clone();
+            let shot = w.draw_portrait(&made, results, cx).expect("3D is ready");
+            std::fs::write(file, shot.png().unwrap()).unwrap();
+        });
     }
 
     fn picture(&mut self, file: &Path) {

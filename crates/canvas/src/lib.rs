@@ -13,8 +13,8 @@ use std::{
 use anyhow::{Context as _, Result, ensure};
 use gpu::{Gpu, Shared};
 use gpui::{
-    AppContext as _, Bounds, Context, Corners, IntoElement, ParentElement as _, Pixels, Render, Styled as _, Window,
-    canvas, div,
+    App, AppContext as _, Bounds, Context, Corners, IntoElement, ParentElement as _, Pixels, Render, Styled as _,
+    Window, canvas, div,
 };
 
 pub use wgpu;
@@ -31,6 +31,13 @@ const FADING: Duration = Duration::from_millis(180);
 
 /// How long one picture may take before the GPU counts as lost.
 const STUCK: Duration = Duration::from_secs(5);
+
+/// The device that the canvases of a window draw with, for work that is not on show. `None` until it is open, and when
+/// the window has none to share.
+pub fn device(window: &Window, cx: &mut App) -> Option<(wgpu::Device, wgpu::Queue)> {
+    let gpu = Gpu::of(window, cx).ok()??;
+    Some((gpu.device.clone(), gpu.queue.clone()))
+}
 
 /// Something that draws on a canvas. Both methods run on the interface thread, so they should only record GPU work.
 pub trait Draw: 'static {

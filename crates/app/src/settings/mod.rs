@@ -14,6 +14,7 @@ use std::{
     collections::BTreeMap,
     fs, io,
     path::{Path, PathBuf},
+    time::SystemTime,
 };
 
 use ecad_fab::Placed;
@@ -33,6 +34,7 @@ use crate::{
     panels::browse::Kept,
     parts::KeptParts,
     routing::RoutingChoices,
+    start::Glance,
     theme::Looks,
 };
 
@@ -82,6 +84,8 @@ pub(crate) struct Settings {
     pub bom: BomSettings,
     /// What has been placed on boards that are built by hand, by the path of the board.
     pub placed: BTreeMap<String, Placed>,
+    /// What the opening screen says of the projects opened lately.
+    pub glances: BTreeMap<PathBuf, Glance>,
     /// How the lists of parts and nets were left, by the file of the project.
     pub browse: BTreeMap<PathBuf, Kept>,
     /// Left, top, width and height of the window.
@@ -124,6 +128,7 @@ impl Default for Settings {
             parts: KeptParts::default(),
             bom: BomSettings::default(),
             placed: BTreeMap::new(),
+            glances: BTreeMap::new(),
             browse: BTreeMap::new(),
             window: None,
         }
@@ -175,6 +180,10 @@ impl Settings {
                 .filter(|(_, placed)| !placed.is_empty())
                 .collect();
         }
+        if let Some(all) = value.get("glances").and_then(Value::as_object) {
+            let good = |(file, glance): (&String, &Value)| Some((file.into(), Glance::deserialize(glance).ok()?));
+            s.glances = all.iter().filter_map(good).collect();
+        }
         if let Some(all) = value.get("browse").and_then(Value::as_object) {
             let good = |(file, kept): (&String, &Value)| Some((file.into(), Kept::deserialize(kept).ok()?));
             s.browse = all.iter().filter_map(good).collect();
@@ -223,6 +232,8 @@ impl Settings {
         self.recent.retain(|p| p != path);
         self.recent.insert(0, path.to_owned());
         self.recent.truncate(RECENT);
+        self.glances.entry(path.to_owned()).or_default().opened = Some(SystemTime::now());
+        self.glances.retain(|path, _| self.recent.contains(path));
     }
 }
 
@@ -245,6 +256,16 @@ pub(crate) fn path() -> Option<PathBuf> {
 /// The folder for copies of boards that are not saved yet.
 pub(crate) fn recovery() -> Option<PathBuf> {
     beside_settings("recovery")
+}
+
+/// The folder for pictures of the boards opened lately.
+pub(crate) fn portraits() -> Option<PathBuf> {
+    beside_settings("portraits")
+}
+
+/// The folder that the example project is put in.
+pub(crate) fn examples() -> Option<PathBuf> {
+    beside_settings("examples")
 }
 
 /// The folder for reports of faults in the program.

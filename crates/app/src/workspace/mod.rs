@@ -64,6 +64,7 @@ use crate::{
     sheet_tools::SheetTools,
     shell::messages::Toast,
     simulate::{ResultKind, Simulation},
+    start::Start,
     symbol_editor::SymbolEditing,
     theme::Theme,
     workspace::motion::Sliding,
@@ -132,6 +133,7 @@ pub(crate) struct Workspace {
     pub theme: Theme,
     /// Whether a newer release of the program is out.
     pub release: Release,
+    pub start: Start,
 
     pub view: View,
     pub split_in_3d: bool,

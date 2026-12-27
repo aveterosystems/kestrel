@@ -27,7 +27,7 @@ impl Workspace {
         let on = self.status_drawing();
         let layout = self.settings.layout.clone();
         let has = |name: &str| layout.has(Part::Foot, name);
-        let grid = wide > 760. && has("grid") && (!self.has_nothing_open() || self.in_library_editor());
+        let grid = wide > 760. && has("grid");
         div()
             .id("status")
             .absolute()

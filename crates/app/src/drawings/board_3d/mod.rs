@@ -8,7 +8,7 @@
 //! - `view`: keeping it up to date with the design and what is selected
 //! - `controls`: the bar, the cutting slider and the names of parts that float over it
 //! - `cube`: the cube in the corner that shows and changes the direction
-//! - `alone`: a part by itself, for the part browser
+//! - `alone`: a part by itself, for the part browser; `portrait`: a board by itself, for the opening screen
 
 mod alone;
 mod controls;
@@ -18,6 +18,7 @@ mod eye;
 mod follow;
 mod picture;
 mod pointer;
+pub(crate) mod portrait;
 #[cfg(test)]
 mod tests;
 mod view;

@@ -90,14 +90,20 @@ fn without_a_project_there_is_only_the_start(cx: &mut TestAppContext) {
     view.update(cx, |this, _| {
         assert!(this.has_nothing_open() && this.frame.panels.is_empty())
     });
-    let last = cx.debug_bounds("lately 5").expect("six files are listed");
-    assert!(last.bottom() < px(530.), "{last:?}");
-    assert!(cx.debug_bounds("lately 6").is_none());
-    cx.simulate_click(last.center(), Modifiers::default());
+    // Nothing around it stands there without a use.
+    assert!(cx.debug_bounds("find").is_some() && cx.debug_bounds("views").is_none());
+    // None of them is there any more, so all they offer is to go.
+    assert!(cx.debug_bounds("open last").is_none() && cx.debug_bounds("recent 1").is_none());
+    let remove = cx.debug_bounds("remove 1").expect("the first row fits");
+    assert!(remove.bottom() < px(560.), "{remove:?}");
+    cx.simulate_click(remove.center(), Modifiers::default());
     cx.run_until_parked();
     view.update(cx, |this, cx| {
-        let said = this.toast.as_ref().map(|toast| toast.text.to_string());
-        assert_eq!(said.as_deref(), Some("5.kicad_pro no longer exists."));
+        let left: Vec<_> = this.settings.recent.iter().map(|path| path.to_string_lossy()).collect();
+        assert_eq!(
+            (left.len(), &*left[0], &*left[1]),
+            (9, "/gone/0.kicad_pro", "/gone/2.kicad_pro")
+        );
         assert!(this.has_nothing_open());
         this.set_design(crate::example::design(), None, cx);
     });

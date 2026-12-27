@@ -34,7 +34,7 @@ pub use bench::{BOARD_MARGIN, Bench, Joined, body_size};
 pub use checks::{Check, Legs, Triangle, Weight, check_model, check_pins, legs, turned};
 pub use families::Family;
 pub use fit::footprints_for;
-pub use import::{INSIDE, NewFootprint, NewPart, Supplied, SuppliedFootprint, SuppliedModel};
+pub use import::{INSIDE, NewFootprint, NewPart, Supplied, SuppliedFootprint, SuppliedModel, unzip};
 pub use index::{FootprintEntry, FootprintLibrary, Index, SymbolEntry, SymbolLibrary, SymbolPlace, read_index};
 pub use kinds::{Kind, kind_of};
 pub use layers::{OUTLINE, TOP_COPPER, plain_layers};

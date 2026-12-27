@@ -66,6 +66,10 @@ impl SheetFiles {
         Self(now.collect())
     }
 
+    pub(crate) fn list(&self) -> &[(PathBuf, Option<Stamp>)] {
+        &self.0
+    }
+
     pub(crate) fn is_empty(&self) -> bool {
         self.0.is_empty()
     }

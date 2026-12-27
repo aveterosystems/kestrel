@@ -18,7 +18,8 @@ use crate::{
     settings::home::home,
     sheet_tools::SheetTools,
     simulate::Simulation,
-    workspace::{Workspace, selection::Selection, views::View},
+    start::Start,
+    workspace::{Workspace, motion::Sliding, selection::Selection, views::View},
 };
 
 impl Workspace {
@@ -125,13 +126,17 @@ impl Workspace {
                     }
                     this.set_design(d, Some(path), cx);
                     this.recovery_opened(copy, window, cx);
+                    this.picture_soon(window, cx);
                     let name = this.select_when_open.take();
                     this.select_named(name, cx);
                     for id in std::mem::take(&mut this.run_when_open) {
                         this.run(id, window, cx);
                     }
                 }
-                Err(e) => this.flash(e, cx),
+                Err(e) => {
+                    this.run_when_open.clear();
+                    this.flash(e, cx);
+                }
             });
         })
         .detach();
@@ -142,6 +147,12 @@ impl Workspace {
         self.assembly = None;
         if let Err(e) = self.save_setup() {
             self.flash(format!("Couldn't save the previous simulation setup: {e}"), cx);
+        }
+        self.keep_glance();
+        self.start = Start::default();
+        if self.has_nothing_open() {
+            // The design appears in its place, and doesn't slide there from the opening screen.
+            self.sliding = Sliding::default();
         }
         self.forget_checks(cx);
         self.forget_refilling(cx);

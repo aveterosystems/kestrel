@@ -131,6 +131,15 @@ impl Made {
         }
         self.whole
     }
+
+    pub(super) fn is_whole(&self) -> bool {
+        self.whole
+    }
+
+    /// The board it is of.
+    pub(crate) fn scene(&self) -> &Arc<Scene> {
+        &self.solid.scene.flat
+    }
 }
 
 impl Board3dDraw {

@@ -15,7 +15,7 @@ use serde::{Deserialize, Serialize};
 use crate::design::{demands::Demands, project_file, rules_file::RulesFile};
 
 /// What a file is known by: when it was last written, and its length.
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, Serialize, Deserialize)]
 pub(crate) struct Stamp {
     written: SystemTime,
     pub length: u64,
