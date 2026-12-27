@@ -115,6 +115,7 @@ impl Workspace {
     /// Puts changes before the user, in place of any that were there.
     pub(crate) fn propose(&mut self, offer: Offer, cx: &mut Context<Self>) {
         self.withdraw_proposal(cx);
+        let own = self.snapshot();
         let Offer {
             said,
             commands,
@@ -156,6 +157,7 @@ impl Workspace {
         if !self.in_hand() && !self.holds_board() {
             self.show_proposal(true, cx);
         }
+        self.end_watching(&own, cx);
         cx.notify();
     }
 

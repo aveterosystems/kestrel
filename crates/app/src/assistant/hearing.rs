@@ -33,6 +33,9 @@ impl Workspace {
             self.assistant.talk.is_busy() || matches!(&heard, Heard::Step(_, state) if *state != State::Running);
         match heard {
             Heard::Request(request, reply) => self.hear_request(request, reply, cx),
+            // One that comes after the work was stopped is part of what was offered then.
+            Heard::Draft(draft) if self.assistant.talk.is_busy() => self.draft_moved(draft, cx),
+            Heard::Draft(_) => {}
             heard => self.assistant.hear(heard, now),
         }
         if may_end && !self.assistant.talk.is_busy() && !self.has_proposal() {
@@ -108,7 +111,7 @@ impl Assistant {
             Heard::Step(step, state) => self.talk.step(step, state),
             Heard::Agent(event) => self.hear_event(event, now),
             // Only the window answers these.
-            Heard::Request(..) => {}
+            Heard::Request(..) | Heard::Draft(_) => {}
         }
     }
 

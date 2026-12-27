@@ -49,8 +49,10 @@ impl Reel for SheetReel {
     }
 
     fn joined(first: SheetStep, second: SheetStep) -> SheetStep {
+        // The user may have gone to another sheet in between.
+        let is_same = first.before.uuid == second.before.uuid;
         SheetStep {
-            before: first.before,
+            before: if is_same { first.before } else { second.before },
             ..second
         }
     }

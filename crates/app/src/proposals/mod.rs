@@ -1,6 +1,7 @@
 //! Changes that the assistant made in a draft, for the user to accept or reject. The design stays as it is until then.
 //!
 //! - `work`: what the changes come to: connections, checks and copper, before and after
+//! - `live`: watching them being made
 //! - `showing`: having a look at them on the board and the sheets, as a step that is taken back again
 //! - `marks`: what is drawn round the changes; `differs`: which those are when the whole board is another one
 //! - `deciding`: accepting and rejecting them
@@ -12,6 +13,7 @@ mod card;
 mod deciding;
 mod differs;
 mod library;
+mod live;
 mod marks;
 mod new_parts;
 mod showing;
@@ -25,8 +27,11 @@ use ecad_parts::MadeParts;
 use ecad_render::Mark;
 
 use library::Kept;
+use live::Live;
 use new_parts::LookedAt;
-pub(crate) use showing::{STEP, TRYING};
+pub(crate) use showing::STEP;
+#[cfg(test)]
+pub(crate) use showing::TRYING;
 pub(crate) use work::{Count, Offer, State};
 use work::{Figures, Working};
 
@@ -36,6 +41,8 @@ use crate::{design::Design, drawings::shows::BoardShows, workspace::Selection};
 #[derive(Default)]
 pub(crate) struct Proposals {
     open: Option<Proposal>,
+    /// What the assistant is working on, before it is one.
+    live: Live,
     /// The parts of those that were accepted, to follow undo and redo.
     kept: Vec<Kept>,
     /// The parts of `open` in their window.

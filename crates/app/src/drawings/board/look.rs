@@ -7,6 +7,7 @@ use ecad_render::{Grid, Item, LayerMode, Mark, Strengths, Theme};
 use gpui::{AnyElement, App, Context, Hsla, IntoElement};
 
 use crate::{
+    design::Design,
     drawings::{
         DrawingId, Thing,
         board::BoardLook,
@@ -45,9 +46,14 @@ impl Workspace {
         self.drawing_view(on, list, failed, cx)
     }
 
+    /// The design whose board is drawn: the assistant's draft while that is watched.
+    fn drawn_design(&self) -> &Design {
+        self.watched().map_or(&self.design, |draft| &draft.design)
+    }
+
     /// The layers of the board that show.
     pub(crate) fn visible_layers(&self) -> impl Iterator<Item = LayerId> {
-        let (shows, design) = (&self.board_shows, &self.design);
+        let (shows, design) = (&self.board_shows, self.drawn_design());
         let near = if shows.flipped { Side::Bottom } else { Side::Top };
         let layers = design.board.layers.iter().take(128).enumerate();
         let visible = layers.filter_map(move |(i, l)| {
@@ -71,7 +77,7 @@ impl Workspace {
 
     pub(super) fn board_look(&self, cx: &App) -> BoardLook {
         let shows = &self.board_shows;
-        let design = &self.design;
+        let design = self.drawn_design();
         let on = |id| shows.extras.contains(id);
         let [tracks, pads, vias, areas, dim] = shows.strength;
         let grid = self.grid();
@@ -106,7 +112,7 @@ impl Workspace {
                 areas: areas * usual.areas,
                 outlines: usual.outlines,
             },
-            theme: Arc::new(self.board_theme()),
+            theme: Arc::new(self.theme_of_board(&design.board, &design.facts.copper)),
             net_colours: self.net_colours(),
             grid: Some(Grid {
                 step: grid.step,

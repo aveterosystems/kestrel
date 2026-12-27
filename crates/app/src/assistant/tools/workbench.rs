@@ -11,7 +11,10 @@ use ecad_assist::{StepWords, Tool};
 use serde_json::{Value, json};
 
 use super::{Answer, Known, steps::named};
-use crate::proposals::{Offer, Whole};
+use crate::{
+    drawings::film::Snapshot,
+    proposals::{Offer, Whole},
+};
 
 /// The draft, once there is one.
 #[derive(Default)]
@@ -165,6 +168,11 @@ impl Workbench {
     /// A draft without steps is none.
     fn keep(&mut self, open: Open) {
         self.0 = Some(open).filter(|open| !open.draft.steps().is_empty());
+    }
+
+    /// The draft as it stands, to be watched.
+    pub(crate) fn snapshot(&self) -> Option<Snapshot> {
+        self.0.as_ref().map(|open| open.known.snapshot())
     }
 
     /// What there is for the user to decide on.

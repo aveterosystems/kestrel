@@ -9,7 +9,6 @@ use gpui::{Context, Modifiers};
 
 use crate::{
     drawings::DrawingId,
-    proposals::TRYING,
     workspace::{Selection, Workspace},
 };
 
@@ -24,9 +23,11 @@ pub(super) enum ToPlace {
 impl Workspace {
     /// Why the parts that are selected can't be placed now.
     pub(super) fn why_not_place_parts(&self, id: &str) -> Option<String> {
+        if let Some(why) = self.why_locked().filter(|_| self.design.has_board) {
+            return Some(why.into());
+        }
         let why = match self.parts_to_place().len() {
             _ if !self.design.has_board => "No board open.",
-            _ if self.is_trying() => TRYING,
             0 if matches!(self.selection, Selection::Drawn(_)) => "Not on the board yet. Update the board first.",
             0 => "Select parts first.",
             1 if id == "gather" => "Select at least two parts first.",

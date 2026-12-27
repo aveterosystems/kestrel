@@ -28,8 +28,9 @@ impl Workspace {
         if what == PaneContent::Board && self.in_symbol() {
             return self.symbol_view(cx);
         }
+        let has_board = self.design.has_board || self.watched().is_some_and(|draft| draft.design.has_board);
         let text = match what {
-            PaneContent::Board if self.design.has_board => return self.board_view(cx),
+            PaneContent::Board if has_board => return self.board_view(cx),
             PaneContent::Board => "No board in this design.",
             PaneContent::Schematic if !self.design.sheets.is_empty() => return self.sheet_view(cx),
             PaneContent::Schematic => "No schematic in this design.",

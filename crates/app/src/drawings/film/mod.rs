@@ -3,17 +3,21 @@
 //!
 //! - this file: going from one step to the next, in time with the drawing's clock
 //! - `board`, `sheet`: a step on either, ready to draw at any moment of it
+//! - `playing`: asking for steps, from one state of the design to another
 //! - `joins`: the connections still to route while parts move and nets are laid
 
 mod board;
 mod joins;
+mod playing;
 mod sheet;
 
 use ecad_canvas::wgpu::{Device, Queue};
 
-pub(crate) use board::{BoardReel, BoardStep};
-pub(crate) use joins::Join;
-pub(crate) use sheet::{SheetReel, SheetStep};
+pub(crate) use board::BoardReel;
+use board::BoardStep;
+pub(crate) use playing::Snapshot;
+pub(crate) use sheet::SheetReel;
+use sheet::SheetStep;
 
 use crate::drawings::card::Card;
 

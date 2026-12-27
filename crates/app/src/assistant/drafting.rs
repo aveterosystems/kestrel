@@ -21,7 +21,10 @@ impl Workspace {
         match offer {
             Some(offer) => self.propose(offer, cx),
             // A stage that changes nothing, such as the checks, has nothing to be accepted.
-            None => self.assistant.decide_stages(true),
+            None => {
+                self.stop_watching(cx);
+                self.assistant.decide_stages(true);
+            }
         }
     }
 

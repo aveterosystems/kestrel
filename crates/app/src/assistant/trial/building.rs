@@ -163,37 +163,57 @@ fn followed(known: Known, bench: &Arc<Mutex<Workbench>>, answer: Option<String>)
     }
 }
 
-/// Puts before the user what the tools make of the design when they are asked what they were in an earlier run, by what
-/// that printed. Only trying by hand uses it, which there is for a Mac only.
+/// Has the tools do again what they did in an earlier run, by what that printed, as if the assistant did it now, with a
+/// pause before each step. Only trying by hand uses it, which there is for a Mac only.
 #[cfg(target_os = "macos")]
-pub(crate) fn propose_again(
+pub(crate) fn watch_again(
     workspace: &mut crate::workspace::Workspace,
     earlier: &Path,
+    pause: Duration,
     cx: &mut gpui::Context<crate::workspace::Workspace>,
 ) {
-    use crate::assistant::conversation::State;
+    use ecad_assist::Event;
 
-    let bench = Arc::default();
-    let followed = followed(workspace.known(), &bench, None);
-    let offer = replay(&std::fs::read_to_string(earlier).unwrap(), &followed, &bench);
-    // The card of a proposal stands under a message.
+    use crate::assistant::asking::Heard;
+
+    let earlier = std::fs::read_to_string(earlier).unwrap();
+    let (send, heard) = async_channel::unbounded();
+    let reader = Reader {
+        hand_over: user_with(None),
+        ..workspace.reader(&send)
+    };
+    let brief = earlier.lines().find_map(|line| line.strip_prefix(">>> "));
     let (talk, now) = (&mut workspace.assistant.talk, Instant::now());
-    talk.say("Do it again".to_owned(), None, "again".to_owned(), now);
+    talk.say(brief.unwrap_or("Do it again").to_owned(), None, "again".to_owned(), now);
     talk.taken("again", now);
-    talk.end(State::Done, now);
-    workspace.propose(offer.expect("it changes something"), cx);
+    workspace.renew_known();
+    std::thread::spawn(move || {
+        for (name, given) in asked(&earlier) {
+            std::thread::sleep(pause);
+            let _ = reader.answer(name, &given);
+        }
+        let _ = send.try_send(Heard::Agent(Event::Done { is_stopped: false }));
+    });
+    cx.spawn(async move |this, cx| {
+        while let Ok(heard) = heard.recv().await {
+            let _ = this.update(cx, |this, cx| this.hear_from_agent(heard, cx));
+        }
+    })
+    .detach();
 }
 
 /// Asks the tools what they were asked in an earlier run.
 fn replay(earlier: &str, followed: &Followed, bench: &Mutex<Workbench>) -> Option<Offer> {
-    for line in earlier.lines().filter(|line| line.starts_with('[')) {
-        let asked = line.split_once("] ").and_then(|(_, asked)| {
-            let (name, given) = asked.split_once(' ')?;
-            Some((name, serde_json::from_str(given.trim_start_matches("FAILED ")).ok()?))
-        });
-        if let Some((name, given)) = asked {
-            let _ = followed.call(name, &given);
-        }
+    for (name, given) in asked(earlier) {
+        let _ = followed.call(name, &given);
     }
     bench.lock().unwrap().offer()
+}
+
+/// What the tools were asked in a run, by what that printed.
+fn asked(earlier: &str) -> impl Iterator<Item = (&str, Value)> {
+    earlier.lines().filter(|line| line.starts_with('[')).filter_map(|line| {
+        let (name, given) = line.split_once("] ")?.1.split_once(' ')?;
+        Some((name, serde_json::from_str(given.trim_start_matches("FAILED ")).ok()?))
+    })
 }

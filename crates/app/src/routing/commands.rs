@@ -33,8 +33,8 @@ impl Workspace {
             id,
             "route" | "via" | "testpoint" | "drag" | "breaktrack" | "pair" | "multi" | "tune"
         );
-        if is_tool && self.is_trying() {
-            return Some(crate::proposals::TRYING.into());
+        if let Some(why) = self.why_locked().filter(|_| is_tool) {
+            return Some(why.into());
         }
         if is_tool && !self.design.has_board {
             return Some("No board open.".into());

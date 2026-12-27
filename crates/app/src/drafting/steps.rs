@@ -130,6 +130,7 @@ impl Workspace {
         if change.is_checks_alone() {
             return self.checks_judged(cx);
         }
+        self.skip_films(cx);
         let was = self.design.clone();
         self.design = Arc::new(was.drafted(self.drafting.history.schematic()));
         let instances = &self.design.schematic.instances;

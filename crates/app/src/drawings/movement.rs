@@ -81,6 +81,7 @@ impl Workspace {
         cx: &mut Context<Self>,
     ) {
         self.pointer.over = None;
+        self.skip_films(cx);
         if (self.in_hand() || self.drags_until_click()) && button != MouseButton::Middle {
             self.drop_carried(drawing, button, e, cx);
             return;

@@ -26,6 +26,7 @@ impl Workspace {
         self.menu_stamp = Default::default();
         self.save_settings_soon(cx);
         self.withdraw_proposal(cx);
+        self.stop_watching(cx);
         self.forget_assistant(false);
         self.change_layout(cx, |layout| {
             if is_on {
@@ -109,6 +110,7 @@ impl Workspace {
         if private {
             self.delete_conversations(cx);
         }
+        self.stop_watching(cx);
         self.forget_assistant(false);
         cx.notify();
     }
