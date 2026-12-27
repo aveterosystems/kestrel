@@ -7,7 +7,6 @@ use ecad_render::{Grid, Item, LayerMode, Mark, Strengths, Theme};
 use gpui::{AnyElement, App, Context, Hsla, IntoElement};
 
 use crate::{
-    design::Design,
     drawings::{
         DrawingId, Thing,
         board::BoardLook,
@@ -44,11 +43,6 @@ impl Workspace {
         list.extend(solid.map(|s| s.0));
         list.extend(self.signal_marks(on, cx));
         self.drawing_view(on, list, failed, cx)
-    }
-
-    /// The design whose board is drawn: the assistant's draft while that is watched.
-    fn drawn_design(&self) -> &Design {
-        self.watched().map_or(&self.design, |draft| &draft.design)
     }
 
     /// The layers of the board that show.

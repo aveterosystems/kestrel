@@ -323,7 +323,8 @@ impl Draw for BoardDraw {
         let flying = self.next(size, frame.scale.into());
         let filming = self.film_goes_on(frame);
         let waiting = filming || self.shown.settle(frame, &self.loaded);
-        if self.film.hand_over(!waiting && self.shown.is_whole()) {
+        // Copper areas flood in softly.
+        if self.film.hand_over(!waiting && self.shown.is_whole()) || self.film.has_arrived() {
             frame.fade = Fade::Begin;
         }
         let from = Some(self.eye.camera());

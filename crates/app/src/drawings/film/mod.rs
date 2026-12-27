@@ -47,6 +47,8 @@ pub(crate) struct Film<R: Reel> {
     asked: Option<R::Step>,
     /// The design is as far as the last step, so its own drawing takes over from there.
     is_last: bool,
+    /// Whether the picture on show has just become the end of a step.
+    has_arrived: bool,
 }
 
 impl<R: Reel> Default for Film<R> {
@@ -56,6 +58,7 @@ impl<R: Reel> Default for Film<R> {
             coming: None,
             asked: None,
             is_last: false,
+            has_arrived: false,
         }
     }
 }
@@ -101,20 +104,34 @@ impl<R: Reel> Film<R> {
             let (device, queue) = (device.clone(), queue.clone());
             self.coming = Some(Card::make(move || R::make(step, &device, &queue)));
         }
+        let was_moving = self.is_moving();
         if let Some((reel, began)) = &mut self.on {
             reel.go_to(clock.map_or(f64::INFINITY, |now| now - *began), device, queue);
         }
-        if self.on.as_ref().is_none_or(|(reel, _)| reel.is_over()) {
+        self.has_arrived = was_moving && !self.is_moving();
+        if !self.is_moving() {
             self.change_reel(clock.unwrap_or_default());
         }
-        self.is_waiting() || self.on.as_ref().is_some_and(|(reel, _)| !reel.is_over())
+        self.is_waiting() || self.is_moving()
+    }
+
+    /// Whether the picture on show has just become the end of a step, with the copper areas as they are by then.
+    pub(crate) fn has_arrived(&self) -> bool {
+        self.has_arrived
+    }
+
+    fn is_moving(&self) -> bool {
+        self.on.as_ref().is_some_and(|(reel, _)| !reel.is_over())
     }
 
     fn change_reel(&mut self, clock: f64) {
         let Some(mut coming) = self.coming.take() else { return };
         coming.poll();
         match coming {
-            Card::Here(reel) => self.on = Some((reel, clock)),
+            Card::Here(reel) => {
+                self.has_arrived |= reel.is_over();
+                self.on = Some((reel, clock));
+            }
             Card::Waiting(_) => self.coming = Some(coming),
             // Then the step before it stays on show until there is another.
             Card::Failed(_) => {}

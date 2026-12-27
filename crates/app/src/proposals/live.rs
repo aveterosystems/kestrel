@@ -1,10 +1,13 @@
 //! Watching the assistant at work. Its draft is shown on the drawings as it grows, in place of the design, which stays
 //! as it is until the user accepts what came of the draft.
 
+use std::sync::Arc;
+
 use gpui::Context;
 
 use super::showing::TRYING;
 use crate::{
+    design::Design,
     drawings::film::Snapshot,
     workspace::{View, Workspace},
 };
@@ -30,6 +33,18 @@ impl Workspace {
             .snapshot
             .as_ref()
             .filter(|_| !self.proposals.live.is_left)
+    }
+
+    /// The design that is drawn: the assistant's draft while that is watched.
+    pub(crate) fn drawn_design(&self) -> &Arc<Design> {
+        self.watched().map_or(&self.design, |draft| &draft.design)
+    }
+
+    /// The place of the sheet on show among those of the design that is drawn.
+    pub(crate) fn drawn_sheet(&self) -> usize {
+        self.watched()
+            .and_then(|draft| self.sheet_in(draft))
+            .unwrap_or(self.sheet)
     }
 
     /// Whether the assistant has a draft that could be watched.
