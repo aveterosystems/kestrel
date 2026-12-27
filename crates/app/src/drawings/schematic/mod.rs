@@ -1,6 +1,7 @@
 //! The schematic, one sheet at a time.
 //!
 //! - `look`: what is drawn, in which colours, and what is lit
+//! - `filming`: a sheet being drawn, in place of the sheet
 //! - `style`: the letters and the symbols that the user wants on every sheet
 //! - `sheets`: going from sheet to sheet, and bringing things into view
 //! - `pointer`: what a click, a box or the pointer means here
@@ -11,6 +12,7 @@
 mod alone;
 mod describe;
 mod edited;
+mod filming;
 mod look;
 mod pointer;
 mod sheets;
@@ -20,7 +22,7 @@ mod tests;
 
 use std::sync::Arc;
 
-use ecad_canvas::{Canvas, Draw, FORMAT, Frame, wgpu};
+use ecad_canvas::{Canvas, Draw, FORMAT, Fade, Frame, wgpu};
 use ecad_model::{Nm, Point, Rect};
 use ecad_nets::Item;
 use ecad_render::{Flags, GpuSheet, Grid, Mark, SheetLight, SheetRenderer, SheetScene, SheetTheme, SheetView};
@@ -32,6 +34,7 @@ pub(crate) use edited::EditedSheetLook;
 use crate::drawings::{
     card::{Card, Loaded, clear},
     eye::Eye,
+    film::{Film, SheetReel},
 };
 
 /// The grid schematics are drawn on: 50 mil.
@@ -56,6 +59,8 @@ pub(crate) struct SheetDraw {
     look: SheetLook,
     pub(crate) light: Option<Arc<SheetLight>>,
     pub eye: Eye,
+    /// The sheet being drawn, while that is shown in place of the sheet.
+    pub film: Film<SheetReel>,
     /// The step of the dots behind it, which the symbol editor may change.
     grid: Nm,
     renderer: Option<SheetRenderer>,
@@ -130,9 +135,19 @@ impl Draw for SheetDraw {
     fn draw(&mut self, frame: &mut Frame) -> bool {
         let size = [frame.width, frame.height];
         let flying = self.eye.next(size, frame.scale.into());
-        let coming = self.settle(frame.device);
-        let view = self.view();
-        let (Some(renderer), Some(sheet)) = (&mut self.renderer, &self.on_card) else {
+        let filming = self.film_goes_on(frame);
+        let coming = filming || self.settle(frame.device);
+        if self.film.hand_over(!coming && self.is_whole()) {
+            frame.fade = Fade::Begin;
+        }
+        let reel = self.film.reel();
+        let view = if reel.is_some() {
+            self.view_of_film()
+        } else {
+            self.view()
+        };
+        let sheet = reel.map(SheetReel::sheet).or(self.on_card.as_ref());
+        let (Some(renderer), Some(sheet)) = (&mut self.renderer, sheet) else {
             clear(frame, view.theme.ground);
             return coming;
         };
@@ -162,6 +177,7 @@ pub(crate) fn canvas(scene: Option<Arc<SheetScene>>, cx: &mut App) -> Entity<Can
                 marks: vec![],
             },
             light: None,
+            film: Film::default(),
             grid: GRID,
             renderer: None,
             loaded: Loaded::default(),

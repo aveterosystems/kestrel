@@ -76,6 +76,8 @@ impl Workspace {
         let [tracks, pads, vias, areas, dim] = shows.strength;
         let grid = self.grid();
         let usual = Strengths::default();
+        // Results are about the copper that is there.
+        let shows_ratsnest = on("ratsnest") && self.view != View::Simulate;
         let mut marks = self.chosen_marks(DrawingId::Board);
         marks.extend(self.first_pad_marks());
         if let Some((a, b, _)) = self.measured_span().filter(|_| self.tool == "measure") {
@@ -122,10 +124,10 @@ impl Workspace {
             version: self.editing.version,
             pulled: self.editing.pulled,
             ratsnest: match &self.connections {
-                // Results are about the copper that is there.
-                Some(c) if on("ratsnest") && self.view != View::Simulate => c.ratsnest.clone(),
+                Some(c) if shows_ratsnest => c.ratsnest.clone(),
                 _ => Arc::default(),
             },
+            shows_ratsnest,
             flags: match self.view {
                 View::Simulate => Arc::default(),
                 _ => self.flags_on(DrawingId::Board),

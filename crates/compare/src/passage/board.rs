@@ -4,7 +4,7 @@ use std::collections::{BTreeMap, HashMap};
 use std::hash::Hash;
 use std::sync::Arc;
 
-use ecad_edit::{Item, around, body, part_at};
+use ecad_edit::{Item, part_at};
 use ecad_model::*;
 
 use super::growing::{Growth, Piece, grow};
@@ -75,21 +75,9 @@ impl BoardPassage {
         parts.chain(tracks).chain(vias).chain(zones).collect()
     }
 
-    /// The box round everything that moves or is new, in both states.
-    pub fn area(&self) -> Rect {
-        let ends = around(self.changed().into_iter().map(|item| body(&self.after, item)));
-        let (begun, items) = self.at(0.);
-        ends.union(around(items.into_iter().map(|item| body(&begun, item))))
-    }
-
-    /// Whether all copper of a net is there after so many seconds, if it gets any.
-    pub fn is_laid(&self, net: NetId, at: f64) -> bool {
-        self.nets.get(&net).is_some_and(|end| *end <= at)
-    }
-
-    /// Whether parts move or are new, so that what joins them isn't where it was.
-    pub fn moves_parts(&self) -> bool {
-        !self.parts.is_empty()
+    /// After how many seconds a net has all its copper, if it gets any.
+    pub fn laid(&self, net: NetId) -> Option<f64> {
+        self.nets.get(&net).copied()
     }
 
     /// The board after so many seconds, and which of what changes is there by then.

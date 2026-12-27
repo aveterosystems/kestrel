@@ -96,7 +96,8 @@ fn tracks_grow_on_from_each_other_until_they_are_there() {
     assert!(corner);
     let (end, there) = passage.at(passage.seconds());
     assert_eq!((&end.tracks, there.len()), (&after.tracks, 3));
-    assert!(passage.is_laid(NetId(1), passage.seconds()) && !passage.is_laid(NetId(1), 0.));
+    let laid = passage.laid(NetId(1)).unwrap();
+    assert!(laid > 0. && laid <= passage.seconds() && passage.laid(NetId(0)).is_none());
 }
 
 #[test]

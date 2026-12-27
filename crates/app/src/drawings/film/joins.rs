@@ -1,0 +1,103 @@
+//! The connections still to route on the way from one state of a board to another. They follow the parts they end on,
+//! and those of a net go once its copper is there.
+
+use std::collections::HashMap;
+use std::sync::Arc;
+
+use ecad_compare::passage::BoardPassage;
+use ecad_edit::Item;
+use ecad_model::{Board, NetId, Point};
+use ecad_render::Ratsnest;
+
+/// A net, and two places on it that no copper joins.
+pub(crate) type Join = (NetId, Point, Point);
+
+/// Those of both states.
+pub(super) struct Joins {
+    /// Of nets that get copper, as before that, with when they have it.
+    before: Vec<(Join, f64)>,
+    after: Vec<After>,
+    end: Arc<Ratsnest>,
+}
+
+struct After {
+    net: NetId,
+    ends: [End; 2],
+    /// When its net has its copper, if it gets any.
+    from: f64,
+}
+
+#[derive(Clone, Copy)]
+enum End {
+    At(Point),
+    /// On a pad of a part that moves or is new.
+    On {
+        part: usize,
+        pad: usize,
+    },
+}
+
+impl Joins {
+    /// `before` has the nets by the numbers of the board before.
+    pub(super) fn new(passage: &BoardPassage, boards: [&Board; 2], before: &[Join], after: &[Join]) -> Self {
+        let pads = moving_pads(passage, boards[1]);
+        let end = |net: NetId, at: Point| match pads.get(&(net, at)) {
+            Some(&(part, pad)) => End::On { part, pad },
+            None => End::At(at),
+        };
+        let after_of = |&(net, from, to): &Join| After {
+            net,
+            ends: [end(net, from), end(net, to)],
+            from: passage.laid(net).unwrap_or(0.),
+        };
+        let before = before.iter().filter_map(|(net, from, to)| {
+            let net = boards[1].net(&boards[0].nets.get(net.0 as usize)?.name)?;
+            // Parts that move take their old connections nowhere.
+            let laid = passage.laid(net).filter(|_| pads.is_empty())?;
+            Some(((net, *from, *to), laid))
+        });
+        Self {
+            before: before.collect(),
+            after: after.iter().map(after_of).collect(),
+            end: Arc::new(Ratsnest::new(after.iter().copied())),
+        }
+    }
+
+    pub(super) fn end(&self) -> Arc<Ratsnest> {
+        self.end.clone()
+    }
+
+    /// After so many seconds, with the board as it is then and what of it is there.
+    pub(super) fn at(&self, seconds: f64, board: &Board, there: &[Item]) -> Arc<Ratsnest> {
+        let place = |end: End| match end {
+            End::At(at) => Some(at),
+            End::On { part, pad } => {
+                let whole = board.footprints.get(part)?;
+                let is_there = there.contains(&Item::Footprint(part as u32));
+                is_there.then(|| whole.place.apply(whole.pads[pad].at))
+            }
+        };
+        let before = self
+            .before
+            .iter()
+            .filter(|(_, laid)| seconds < *laid)
+            .map(|(join, _)| *join);
+        let after = self.after.iter().filter(|join| seconds >= join.from);
+        let after = after.filter_map(|join| Some((join.net, place(join.ends[0])?, place(join.ends[1])?)));
+        Arc::new(Ratsnest::new(before.chain(after)))
+    }
+}
+
+/// The pads of the parts that move or are new, by their net and where they are in the end.
+fn moving_pads(passage: &BoardPassage, board: &Board) -> HashMap<(NetId, Point), (usize, usize)> {
+    let parts = passage.changed().into_iter().filter_map(|item| match item {
+        Item::Footprint(part) => Some(part as usize),
+        _ => None,
+    });
+    let pads = parts.flat_map(|part| {
+        let whole = &board.footprints[part];
+        let pads = whole.pads.iter().enumerate();
+        pads.map(move |(pad, one)| ((one.net, whole.place.apply(one.at)), (part, pad)))
+    });
+    pads.collect()
+}

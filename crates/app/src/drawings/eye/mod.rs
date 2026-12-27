@@ -204,6 +204,16 @@ impl Eye {
         self.all = all;
     }
 
+    /// The same for a drawing that is being made: whoever looks at all of it goes on doing so.
+    pub(super) fn grows_to(&mut self, all: Rect) {
+        if self.all != all {
+            self.all = all;
+            if self.held == Held::All {
+                self.fly(self.whole(), FLY);
+            }
+        }
+    }
+
     /// The same, but arriving from a little further away.
     pub(super) fn arrive(&mut self, all: Rect) {
         self.show(all);

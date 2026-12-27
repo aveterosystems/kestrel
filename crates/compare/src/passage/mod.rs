@@ -69,6 +69,5 @@ fn glide(from: Placement, to: Placement, done: f64) -> Placement {
     Placement {
         at: part_way(from.at, to.at, done),
         angle: if done >= 1. { to.angle } else { from.angle + turn * done },
-        ..to
     }
 }

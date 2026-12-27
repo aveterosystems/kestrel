@@ -4,6 +4,7 @@
 //! - `bar`: the bar along the top of each drawing, with its name and its own buttons
 //! - `strips`: the strip under each drawing, with a tab for each layer or sheet
 //! - `eye`: the camera of a flat drawing and how it moves
+//! - `film`: showing a design being made, step by step
 //! - `movement`: moving a drawing with the wheel, a pinch, a drag or the keys
 //! - `pointer`: following the pointer over a drawing, clicks and boxes
 //! - `shows`: what the user asked the drawings to show
@@ -18,6 +19,7 @@ pub(crate) mod board;
 pub(crate) mod board_3d;
 mod card;
 pub(crate) mod eye;
+pub(crate) mod film;
 mod movement;
 pub(crate) mod net_colours;
 mod panes;
