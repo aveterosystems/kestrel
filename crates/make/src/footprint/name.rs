@@ -62,6 +62,15 @@ pub(super) fn of(package: &Package, body: [f64; 2], pads: &[Pad]) -> String {
     name
 }
 
+/// Whether the 3D view can draw a body by this name.
+pub(super) fn has_body(style: Style, name: &str) -> bool {
+    match style {
+        Style::Melf | Style::Lands | Style::Drawn => false,
+        Style::Holes => name.starts_with("PinHeader"),
+        _ => true,
+    }
+}
+
 /// Without zeros at the end.
 fn short(length: f64) -> String {
     ((length * 100.).round() / 100.).to_string()

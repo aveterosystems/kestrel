@@ -80,8 +80,9 @@ pub fn make(package: &Package, limits: &Limits) -> Result<Made, String> {
     if let Some(exposed) = &package.exposed {
         pads.extend(exposed::pads(exposed, package, limits, &pads, &mut notes)?);
     }
+    let usual_name = name::of(package, body, &pads);
     let name = match package.name.trim() {
-        "" => name::of(package, body, &pads),
+        "" => usual_name.clone(),
         name => name.to_owned(),
     };
     if name.contains(['/', '\\', ':', '"']) {
@@ -109,7 +110,13 @@ pub fn make(package: &Package, limits: &Limits) -> Result<Made, String> {
     );
     let text = write_footprint(&empty, &layers, &footprint).map_err(failed)?;
     let text = with_tags(&text, package);
+    let text = match name::has_body(package.style, &usual_name) {
+        true => with_model(&text, &usual_name),
+        false => text,
+    };
     let read = parse_footprint(text.clone().into_bytes(), name.as_ref(), &layers).map_err(failed)?;
+    // Both ways across a square package ask for the same.
+    notes.dedup();
     Ok(Made {
         name,
         text,
@@ -122,6 +129,15 @@ pub fn make(package: &Package, limits: &Limits) -> Result<Made, String> {
 fn with_tags(text: &str, package: &Package) -> String {
     let tags = format!("(tags {})", ecad_kicad::quote(package.style.tags()));
     text.replacen("\n\t(property ", &format!("\n\t{tags}\n\t(property "), 1)
+}
+
+/// The file of a 3D body, which KLC F9.3 wants named even where there is none yet. Its name holds the sizes, by which
+/// the 3D view draws a body of its own.
+fn with_model(text: &str, name: &str) -> String {
+    let path = ecad_kicad::quote(&format!("{name}.step"));
+    let place = "\t\t(offset\n\t\t\t(xyz 0 0 0)\n\t\t)\n\t\t(scale\n\t\t\t(xyz 1 1 1)\n\t\t)\n\t\t(rotate\n\t\t\t(xyz 0 0 0)\n\t\t)\n";
+    let end = text.trim_end().strip_suffix(')').unwrap_or(text);
+    format!("{end}\t(model {path}\n{place}\t)\n)\n")
 }
 
 fn move_origin(footprint: &mut ecad_model::Footprint, to: ecad_model::Point) {

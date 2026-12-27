@@ -66,6 +66,12 @@ fn a_sensor_is_drawn_as_the_convention_has_it() {
 }
 
 #[test]
+fn a_ground_goes_down_by_its_kind_too() {
+    let made = made("A", "Pin\tName\tType\n1\tVDD\tPower\n2\tCOM\tGround\n3\tEP\tPower");
+    assert_eq!(side(&made.symbol, 90.), ["COM", "EP"]);
+}
+
+#[test]
 fn a_regulator_has_its_input_across_from_its_output() {
     let made = made("LDO", "1 VIN\n2 GND\n3 EN\n4 NC\n5 VOUT");
     assert_eq!(side(&made.symbol, 0.), ["VIN", "EN"]);
@@ -139,6 +145,7 @@ fn what_is_wrong_with_a_list_is_said() {
     assert!(error("").unwrap_err().contains("empty"));
     assert!(error("A\tB\nC\tD").unwrap_err().contains("No column has a number"));
     assert_eq!(error("Pin\tName\n1\tA\n1\tB").unwrap_err(), "Pin 1 is there twice.");
+    assert_eq!(error("1\tIN\n1\tOUT").unwrap_err(), "Pin 1 is there twice.");
     assert!(
         error("Pin\tName\n1-\tA")
             .unwrap_err()

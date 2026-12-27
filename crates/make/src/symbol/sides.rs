@@ -31,12 +31,12 @@ impl Sides {
         let (mut left, mut right, mut either) = (vec![], vec![], vec![]);
         for pin in pins {
             let own = pin.side.or_else(|| match pin.kind {
-                PinKind::PowerIn | PinKind::Passive if is_ground(&pin.name) => Some(Side::Bottom),
+                PinKind::PowerIn | PinKind::Passive if is_ground(&pin.name) || is_under_body(&pin.name) => {
+                    Some(Side::Bottom)
+                }
                 PinKind::PowerIn if gives_power => Some(Side::Left),
                 PinKind::PowerIn => Some(Side::Top),
                 PinKind::PowerOut => Some(Side::Right),
-                // The pad under the body.
-                PinKind::Passive if matches!(&*pin.name, "EP" | "PAD" | "EPAD") => Some(Side::Bottom),
                 kind => match groups.iter().find(|(group, _)| *group == pin.group) {
                     Some((_, side)) => *side,
                     None => by_kind(kind).or_else(|| by_kind(by_name(&pin.name)?)),
@@ -55,6 +55,11 @@ impl Sides {
         (sides.left, sides.right) = (roomy(in_order(left)), roomy(in_order(right)));
         sides
     }
+}
+
+/// Whether a name is that of the pad under the body.
+fn is_under_body(name: &str) -> bool {
+    matches!(name, "EP" | "PAD" | "EPAD")
 }
 
 fn by_kind(kind: PinKind) -> Option<Side> {

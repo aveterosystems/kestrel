@@ -92,7 +92,7 @@ pub fn from_table(text: &str) -> Result<Vec<Pin>, String> {
             kind: by_words(of(Column::Kind)),
             group: of(Column::Group).to_owned(),
             unit: of(Column::Unit).to_owned(),
-            side: side(of(Column::Side)),
+            side: side(of(Column::Side)).or_else(|| says_ground(of(Column::Kind)).then_some(Side::Bottom)),
         });
     }
     match pins.is_empty() {
@@ -136,11 +136,14 @@ fn guessed(rows: &[Vec<String>]) -> Result<Vec<Column>, String> {
             .filter(|cell| !cell.is_empty())
     };
     let mut columns = vec![Column::Other; count];
-    let is_numbers = |n: &usize| {
+    let is_numbers = |n: &usize| column(*n).count() * 2 > rows.len() && column(*n).all(|cell| looks_like_number(cell));
+    let differ = |n: &usize| {
         let mut seen = HashSet::new();
-        column(*n).count() * 2 > rows.len() && column(*n).all(|cell| looks_like_number(cell) && seen.insert(cell))
+        column(*n).all(|cell| seen.insert(cell))
     };
-    let number = (0..count).find(is_numbers);
+    // A number that is there twice by mistake is for the one who reads the pins to say.
+    let number = (0..count).filter(is_numbers).find(differ);
+    let number = number.or_else(|| (0..count).find(is_numbers));
     let number = number.ok_or("No column has a number for every pin. Add a line of titles: Number, Name, Type.")?;
     columns[number] = Column::Number;
     let is_kinds =
@@ -169,6 +172,11 @@ fn looks_like_number(cell: &str) -> bool {
         .filter(|part| !part.is_empty())
         .peekable();
     parts.peek().is_some() && parts.all(one)
+}
+
+/// The kind of a ground pin is that of a supply, but its side isn't.
+fn says_ground(kind: &str) -> bool {
+    matches!(&*kind.trim().to_lowercase(), "ground" | "gnd" | "g")
 }
 
 fn side(text: &str) -> Option<Side> {

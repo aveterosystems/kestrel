@@ -195,7 +195,12 @@ fn leads_keep_off_a_large_exposed_pad() {
     };
     let (small, large) = (made(qfn(1.4)), made(qfn(1.9)));
     assert!(
-        large.notes.iter().any(|note| note.contains("shorter at the heel")),
+        large
+            .notes
+            .iter()
+            .filter(|note| note.contains("shorter at the heel"))
+            .count()
+            == 1,
         "{:?}",
         large.notes
     );
