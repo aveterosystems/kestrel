@@ -36,9 +36,10 @@ impl Workspace {
         let theme = &self.theme;
         let page = div().flex().flex_col().gap(px(14.));
         if !self.settings.assistant {
+            let company = self.agent_kind().company();
             let sent = format!(
-                "{} Nothing is sent before your first message.",
-                goes_to(self.agent_kind())
+                "Your questions and what it reads of the design go to {company}, under your own account. Nothing is sent \
+                 before your first message."
             );
             return page
                 .child(stages(theme))
@@ -65,13 +66,13 @@ impl Workspace {
         let privacy = link("privacy", "Privacy", theme).on_click(cx.listener(|this, _, window, cx| {
             this.open_settings(Some(SettingsPage::Project), window, cx);
         }));
-        div()
+        let words = format!("Design data goes to {}", self.agent_kind().company());
+        line()
             .flex_none()
             .px(px(14.))
-            .pb(px(10.))
             .text_size(px(12.))
-            .child(grey(goes_to(self.agent_kind()), theme))
-            .child(div().flex().child(privacy))
+            .child(grey(words, theme).flex_1().min_w_0())
+            .child(privacy)
     }
 
     /// Below the page while the assistant is off. Nothing is asked, sent or kept before this is pressed.
@@ -153,12 +154,6 @@ impl Workspace {
             input.focus(window, cx);
         });
     }
-}
-
-/// The same in short.
-fn goes_to(kind: Kind) -> String {
-    let company = kind.company();
-    format!("Your questions and what it reads of the design go to {company}, under your own account.")
 }
 
 /// What is sent, and who gets it.
