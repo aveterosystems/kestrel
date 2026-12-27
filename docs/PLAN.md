@@ -392,13 +392,13 @@ Where each stands on 2026-12-26. [PARITY.md](PARITY.md) says what is still missi
 | 1. A board from nothing, dense routing | Copper areas, rule areas, keep-outs and the outline. Push and shove. Footprint editor. PDF and printing. Via protection, vias in pads, microvia rules | |
 | 2 | Lines, shapes, text, mounting holes, paste as an array, lasso. Differential pairs. Length tuning. Symbol editor. Output sets, IPC-2581, ODB++ and IPC-D-356. The assistant answers questions, and proposes work to accept or reject, up to a whole board from a written brief. Dimensions | Tuning a signal through series parts, and by delay in the window. The assistant reads datasheets, then makes parts from them |
 | 3 | Fan out and BGA escape. Routing the selected nets, or all open ones, by themselves ([AUTOROUTER.md](AUTOROUTER.md)). Teardrops, stitching, shielding, tidying. Variants, and updating the schematic from the board. Return path and crosstalk checks | Routing several nets together by hand |
-| 4 | Marking pads as test points, with checks and a list. Back drilling. STEP export and panels. DXF import. Comparing with an earlier version | Repeating a layout. A test point tool. Circuit simulation with ngspice, emissions, power network analysis, eye diagrams |
+| 4 | Placing test points and marking pads as such, with checks and a list. Back drilling. STEP export and panels. DXF import. Comparing with an earlier version | Repeating a layout. Circuit simulation with ngspice, emissions, power network analysis, eye diagrams |
 
 **Next: edit as Altium and KiCad do.** Decided on 2026-12-26: schematic and layout editing has to match both. Read what both do before building a gesture, and take Altium's way where they differ. In this order:
 
 1. Schematic: built. Wires at 45° and any angle, breaking a wire, repeating the last item, and find and replace.
 2. Board: built. Parts keep their tracks when moved, and are placed from the selection in the schematic.
-3. Tracks: built. Breaking a track, dragging arcs, rounding corners and typing their radius, and dimensions. Next: test points.
+3. Tracks: built. Breaking a track, dragging arcs, rounding corners and typing their radius, dimensions, and placing test points.
 4. Checks: accept a violation with a reason, and set how serious each check is.
 5. Repeating a layout, routing several nets together, free grids and origins.
 6. Sheets: title block and page size, shapes, blocks to reuse.

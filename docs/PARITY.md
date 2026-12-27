@@ -166,7 +166,7 @@ Kestrel was checked against its code on 2026-12-26. "Yes" and "Partly" count onl
 | Impedance to width and gap | Simbeor solver | Calculated in tuning profiles | Yes. A table for every layer, single and pair | – |
 | Back-drilling | Yes | Yes | Yes. Set, checked and exported | – |
 | Rigid-flex stacks | Yes | Unconfirmed; even layer counts only | No | All of it |
-| Test points | Assign, check, report | Test point pad property | Partly. Mark parts as test points, check every net, list them | A tool to place one; automatic assignment |
+| Test points | Assign, check, report | Test point pad property | Partly. A tool places one on the net that is clicked, as a pad on either side or with a hole, where the rules leave room. Mark parts as test points, check every net, list them | Automatic assignment; marking vias, which KiCad's files have no place for |
 
 ## 8. Schematic, variants, libraries
 
