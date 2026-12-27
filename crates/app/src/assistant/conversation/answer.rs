@@ -35,6 +35,11 @@ impl Workspace {
         div().children(blocks.map(|(i, block)| self.block(SharedString::from(format!("pages {id} {i}")), block, cx)))
     }
 
+    /// Whether a text names a page of a document that was read.
+    pub(crate) fn names_a_page(&self, text: &str) -> bool {
+        self.assistant.documents.has_page(text)
+    }
+
     fn block(&self, id: SharedString, block: &Block, cx: &mut Context<Self>) -> Div {
         let theme = &self.theme;
         let bold = HighlightStyle {

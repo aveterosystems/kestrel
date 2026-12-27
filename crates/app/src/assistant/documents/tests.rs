@@ -130,6 +130,11 @@ fn what_a_document_says_comes_with_its_pages(cx: &mut TestAppContext) {
     assert!(first.starts_with("AMP4 datasheet, 3 pages."), "{first}");
     assert!(first.contains("AMP4 datasheet, page 3."), "{first}");
     assert!(first.contains("“absolute maximum ratings”: page 3."), "{first}");
+    view.read_with(cx, |this, _| {
+        let has_page = |text: &str| this.assistant.documents.has_page(text);
+        assert!(has_page("AMP4 datasheet, page 3 (table 2)"));
+        assert!(!has_page("From memory") && !has_page("Other datasheet, page 3"));
+    });
     let quoted = &first[first.find("[Quoted from a document").unwrap()..];
     assert!(
         quoted.contains("Page 3:\nAbsolute Maximum Ratings\nVIN -0.3 V to 30 V"),
