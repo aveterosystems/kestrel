@@ -112,6 +112,22 @@ fn a_click_on_the_edge_of_an_area_inside_a_part_finds_the_area() {
 }
 
 #[test]
+fn a_click_on_the_edge_of_the_board_finds_the_outline_before_a_plane_that_ends_on_it() {
+    let b = board(
+        r#"(gr_rect (start 0 0) (end 40 25) (stroke (width 0.05) (type solid)) (fill no) (layer "Edge.Cuts"))
+           (zone (net 1) (net_name "GND") (layer "F.Cu") (hatch edge 0.5) (fill yes)
+             (polygon (pts (xy 0 0) (xy 40 0) (xy 40 25) (xy 0 25)))
+             (filled_polygon (layer "F.Cu") (pts (xy 0.5 0.5) (xy 39.5 0.5) (xy 39.5 24.5) (xy 0.5 24.5))))"#,
+    );
+    let scene = Scene::build(&b);
+    let v = view(&scene);
+    let first = |x, y| scene.pick(&v, Point::mm(x, y), 3.0).first().copied();
+    assert_eq!(first(20.0, 25.0), Some(Item::Shape(0)));
+    assert_eq!(first(20.0, 25.1), Some(Item::Shape(0)));
+    assert_eq!(first(20.0, 12.0), Some(Item::Zone(0)));
+}
+
+#[test]
 fn a_box_takes_what_is_inside_or_what_it_touches() {
     let b = board(
         r#"(segment (start 0 0) (end 10 0) (width 0.2) (layer "F.Cu") (net 1))

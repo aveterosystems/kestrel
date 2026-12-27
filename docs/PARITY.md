@@ -132,7 +132,7 @@ Kestrel was checked against its code on 2026-12-26. "Yes" and "Partly" count onl
 | Snap to objects, guides | Yes | Pads, tracks, shapes | Partly. Tracks snap to pads and tracks; moved parts go by the grid | Snapping of moved parts and drawings; guides |
 | Edit many at once | Properties, list panel | Properties, bulk tools | Yes. Position, width, layer, vias, areas, text, values, net rules | Editing in a list |
 | Groups | Unions | Yes | Yes. On the board | – |
-| Board outline and cutouts | Board planning mode | Drawn on Edge Cuts | Yes. Rectangle, lines and arcs; corners can be dragged, added and removed | Outline from a 3D body |
+| Board outline and cutouts | Board planning mode | Drawn on Edge Cuts | Yes. Rectangle, lines and arcs; corners can be dragged, added and removed, and copper areas that end at the edge go along | Outline from a 3D body, and typing its size |
 | DXF import | Yes | Yes | Yes. Layer, units, scale, line width and position | – |
 | Geometric constraints | Unconfirmed | v11 | No | All of it |
 | Copy layout to repeated circuits | Rooms; also in flat designs | Repeat Layout | Yes. The selected parts and tracks, for every other set of the same footprints joined in the same way, on repeated sheets, or on one sheet when each circuit is numbered in the same order. In place, or one set after the other with the pointer | Choosing the main part, and which of several equal parts stands for which |
