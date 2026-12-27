@@ -148,10 +148,6 @@ impl Traffic {
     fn mark(&mut self, own: &Own, ways: &[Way], change: impl Fn(&mut u16)) {
         let (grid, reaches) = (self.grid.clone(), self.reaches.clone());
         let sheet = grid.sheet() as u32;
-        let brush = |step: Step| match own.narrow {
-            Some((narrow, _)) if step.is_narrow() => narrow,
-            _ => own.wide,
-        };
         for other in 0..self.tracks.len() + self.vias.len() {
             let on_via = other.checked_sub(self.tracks.len());
             self.round += 1;
@@ -188,14 +184,14 @@ impl Traffic {
                         continue;
                     }
                     let layer = (place / sheet) as usize;
-                    let reach = &reaches.tracks[brush(step)];
+                    let reach = &reaches.tracks[own.track(step.is_narrow())];
                     match on_via {
                         Some(via) => paint(place, &reach.vias[via][layer], 0),
                         None => paint(place, &reach.tracks[other][layer], layer),
                     }
                 }
-                for spot in way.vias(&grid) {
-                    let reach = &reaches.vias[own.via];
+                for (spot, is_small) in way.vias(&grid) {
+                    let reach = &reaches.vias[own.via(is_small)];
                     match on_via {
                         Some(via) => reach.vias[via].iter().for_each(|disc| paint(spot, disc, 0)),
                         None => {
@@ -212,18 +208,15 @@ impl Traffic {
     /// there: once while it is on the grid and not at all otherwise.
     pub fn clashes<'a>(&'a self, own: &'a Own, way: &'a Way, own_marks: u16) -> impl Iterator<Item = Place> + 'a {
         let sheet = self.grid.sheet() as u32;
-        let of_tracks = way.0.iter().filter(move |step| {
-            let brush = own
-                .narrow
-                .filter(|_| step.is_narrow())
-                .map_or(own.wide, |(narrow, _)| narrow);
-            self.tracks[brush][step.place() as usize] > own_marks
-        });
+        let of_tracks = way
+            .0
+            .iter()
+            .filter(move |step| self.tracks[own.track(step.is_narrow())][step.place() as usize] > own_marks);
         let of_vias = way
             .vias(&self.grid)
-            .filter(move |&spot| self.vias[own.via][spot as usize] > own_marks);
+            .filter(move |&(spot, is_small)| self.vias[own.via(is_small)][spot as usize] > own_marks);
         let layers = self.grid.layers.len() as u32;
-        let of_vias = of_vias.flat_map(move |spot| (0..layers).map(move |layer| layer * sheet + spot));
+        let of_vias = of_vias.flat_map(move |(spot, _)| (0..layers).map(move |layer| layer * sheet + spot));
         of_tracks.map(|step| step.place()).chain(of_vias)
     }
 }

@@ -114,8 +114,10 @@ impl Workspace {
         let up = if self.held.is_some() { 54. } else { 0. };
         let text = floating(theme, NOTE)
             .id("toast")
+            .debug_selector(|| "toast".into())
             .role(Role::Status)
             .aria_label(toast.text.clone())
+            .max_w(px(760.))
             .px(px(16.))
             .py(px(9.))
             .child(toast.text.clone());

@@ -10,6 +10,7 @@ use std::collections::BTreeSet;
 use super::grid::Place;
 use super::ground::Ground;
 use super::join::Limits;
+use super::known::Known;
 use super::prices::Prices;
 use super::seek::Seeker;
 use super::spacing::{Spacing, Stays};
@@ -26,6 +27,8 @@ pub(super) struct Try<'a> {
     pub nets: Vec<Net>,
     /// Round the places of its own vias, for each via brush.
     pub beside: Vec<Vec<(i32, i32)>>,
+    /// How many places it may look at.
+    most_work: u64,
 }
 
 /// How far a net has come.
@@ -42,13 +45,14 @@ const PRESSURE: (f32, f32, f32) = (0.5, 1.6, 1000.0);
 const HISTORY: f32 = 0.3;
 const MOST_ROUNDS: usize = 150;
 /// After so many rounds without a clearly calmer one there will hardly be one.
-const PATIENCE: usize = 60;
+const PATIENCE: usize = 15;
 /// How much calmer is clearly calmer.
 const CALMER: f64 = 0.8;
 /// Nets this near to where others meet are laid again as well.
 const NEIGHBOUR: i64 = 1_500_000;
+
 impl<'a> Try<'a> {
-    pub fn new(ground: &'a Ground, prices: Prices) -> Self {
+    pub fn new(ground: &'a Ground, prices: Prices, most_work: u64) -> Self {
         let grid = &ground.grid;
         let has_narrow = ground.lines.iter().any(|line| line.own.narrow.is_some());
         let mut spacing = Spacing::default();
@@ -65,6 +69,7 @@ impl<'a> Try<'a> {
             beside: beside.collect(),
             prices,
             ground,
+            most_work,
         }
     }
 
@@ -72,14 +77,55 @@ impl<'a> Try<'a> {
         self.seeker.work
     }
 
-    /// Goes on until no net is in the way of another, or it stops getting better. `false` when it was stopped.
-    pub fn run(&mut self, watch: &Watch, most_work: &dyn Fn() -> u64) -> bool {
+    /// Whether it has looked at as many places as it may. What it has then is what counts.
+    pub fn is_spent(&self) -> bool {
+        self.work() >= self.most_work
+    }
+
+    /// The first round: each net as if it had the board nearly to itself, but for those with ways that are known.
+    /// `false` when it was stopped.
+    pub fn start(&mut self, known: &Known, watch: &Watch) -> bool {
+        for n in 0..self.nets.len() {
+            if let Some(ways) = known.of(self.ground, n).cloned() {
+                self.set(n, Net { ways, open: Vec::new() });
+            }
+        }
+        for n in self.order() {
+            if known.of(self.ground, n).is_some() {
+                continue;
+            }
+            if watch.is_stopped() {
+                return false;
+            }
+            // Beside what is known as long as there is a way, as that has been made short already.
+            let is_beside = !known.is_empty() && {
+                self.lay_again(n, None);
+                self.nets[n].open.is_empty()
+            };
+            if !is_beside {
+                self.lay_again(n, Some(PRESSURE.0));
+            }
+        }
+        true
+    }
+
+    /// The nets that ask to be first, and then the shortest.
+    fn order(&self) -> Vec<usize> {
         let mut order: Vec<usize> = (0..self.nets.len()).collect();
         order.sort_by_key(|&n| {
             let line = &self.ground.lines[n];
             (Reverse(line.priority), line.spread, n)
         });
-        let mut todo = order.clone();
+        order
+    }
+
+    /// Goes on from the first round until no net is in the way of another, it stops getting better or it has looked at
+    /// enough. `false` when it was stopped, also by having looked at more than `most_work`.
+    pub fn run(&mut self, watch: &Watch, most_work: &dyn Fn() -> u64) -> bool {
+        let order = self.order();
+        // What was left out of a line may have been all that its ways were laid for.
+        let is_bare = |n: &usize| self.nets[*n].ways.is_empty() && self.ground.lines[*n].pieces.len() > 1;
+        let mut todo: Vec<usize> = order.iter().copied().filter(is_bare).collect();
         let mut pressure = PRESSURE.0;
         let mut calmest: Option<(usize, Vec<Net>)> = None;
         let mut waits = (usize::MAX, 0);
@@ -88,7 +134,9 @@ impl<'a> Try<'a> {
                 if watch.is_stopped() || self.work() > most_work() {
                     return false;
                 }
-                self.lay_again(n, Some(pressure));
+                if !self.is_spent() {
+                    self.lay_again(n, Some(pressure));
+                }
             }
             let met: Vec<(usize, Vec<Place>)> = self.meetings();
             watch.tell(Progress::Meeting(met.len()));
@@ -101,7 +149,7 @@ impl<'a> Try<'a> {
             }
             if (count as f64) < waits.0 as f64 * CALMER {
                 waits = (count, round);
-            } else if round - waits.1 >= PATIENCE {
+            } else if round - waits.1 >= PATIENCE || self.is_spent() {
                 break;
             }
             for place in met.iter().flat_map(|(_, places)| places) {

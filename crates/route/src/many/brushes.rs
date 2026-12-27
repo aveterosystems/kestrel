@@ -1,15 +1,18 @@
 //! What is laid for each net: how wide its tracks are on each layer, how narrow they may get at a pad, and its via.
 //! Nets that the rules treat alike share one brush, as what is in the way is worked out for each brush.
 
+use std::collections::BTreeSet;
+
 use ecad_model::{LayerId, NetId, Nm, ViaKind};
 use ecad_rules::{Constraint, Item};
 
+use super::neck;
 use crate::room::{BESIDE, NOWHERE};
 use crate::route::{drill, widths};
 use crate::tool::{Drill, Pen, Tool, half_up};
 use crate::world::World;
 
-/// How far from its pads a track may be narrower, for nets that do not say it themselves.
+/// How far from its pads a track may be narrower, for nets that do not say it themselves and that need no more.
 const USUAL_NECK: Nm = 1_000_000;
 
 /// A track of nets that the rules treat alike.
@@ -37,6 +40,20 @@ pub(super) struct Own {
     /// The narrower track, and how far from the pads of the net it may go.
     pub narrow: Option<(usize, Nm)>,
     pub via: usize,
+    /// The smaller via that it may have where its track may be narrow.
+    pub small_via: Option<usize>,
+}
+
+impl Own {
+    pub fn track(&self, is_narrow: bool) -> usize {
+        self.narrow
+            .filter(|_| is_narrow)
+            .map_or(self.wide, |(narrow, _)| narrow)
+    }
+
+    pub fn via(&self, is_small: bool) -> usize {
+        self.small_via.filter(|_| is_small).unwrap_or(self.via)
+    }
 }
 
 #[derive(Clone, Debug, Default)]
@@ -51,9 +68,11 @@ pub(super) struct Brushes {
 type Likeness = Vec<Nm>;
 
 impl Brushes {
-    pub fn new(world: &World, nets: &[NetId], layers: &[LayerId]) -> Self {
+    /// Those that are `cramped` may be narrow for longer, and have a smaller via there.
+    pub fn new(world: &World, nets: &[NetId], layers: &[LayerId], cramped: &BTreeSet<NetId>) -> Self {
         let mut all = Self::default();
         let mut alike: (Vec<Likeness>, Vec<Likeness>) = Default::default();
+        let (copper, smallest) = (neck::copper(world.board()), smallest_via(world));
         for &net in nets {
             let like = likeness(world, net, nets, layers);
             let sizes: Vec<_> = layers.iter().map(|&layer| widths(world, net, layer, NOWHERE)).collect();
@@ -62,13 +81,59 @@ impl Brushes {
             let least =
                 |(n, size): (usize, &crate::route::Widths)| neck.map_or(size.least, |neck| neck.width).min(full[n]);
             let thin: Vec<Nm> = sizes.iter().enumerate().map(least).collect();
-            let far = neck.map_or(USUAL_NECK, |neck| neck.longest);
-            let narrow = (thin != full).then(|| (all.track(&thin, net, &like, &mut alike.0), far));
+            let is_cramped = cramped.contains(&net);
+            let warmest = || {
+                let layers = thin.iter().zip(&full);
+                layers
+                    .map(|(&thin, &full)| neck::longest(thin, full, copper))
+                    .min()
+                    .unwrap_or(0)
+            };
+            let usual = || {
+                if is_cramped {
+                    warmest().max(USUAL_NECK)
+                } else {
+                    USUAL_NECK
+                }
+            };
+            let far = neck.map_or_else(usual, |neck| neck.longest);
+            let narrow = (thin != full || is_cramped).then(|| (all.track(&thin, net, &like, &mut alike.0), far));
             let wide = all.track(&full, net, &like, &mut alike.0);
-            let via = all.via(world, through(world, net), &like, &mut alike.1);
-            all.of.push(Own { net, wide, narrow, via });
+            let drill = through(world, net, None);
+            let via = all.via(world, drill, &like, &mut alike.1);
+            let small = smallest
+                .filter(|_| is_cramped)
+                .map(|size| through(world, net, Some(size)))
+                .filter(|small| small.size < drill.size);
+            let small_via = small.map(|small| all.via(world, small, &like, &mut alike.1));
+            all.of.push(Own {
+                net,
+                wide,
+                narrow,
+                via,
+                small_via,
+            });
         }
         all
+    }
+
+    /// How near the middles of two tracks of different nets may come anywhere.
+    pub fn closest(&self, world: &World, layers: &[LayerId]) -> Nm {
+        let pair = |a: &Track, b: &Track| {
+            let nets = a
+                .nets
+                .iter()
+                .find_map(|&one| Some((one, *b.nets.iter().find(|&&other| other != one)?)));
+            let (one, other) = nets?;
+            let on = |(n, &layer): (usize, &LayerId)| {
+                let (a, b) = (Tool::Track(a.pen(n, layers, one)), Tool::Track(b.pen(n, layers, other)));
+                apart(world, &a, &b, layer)
+            };
+            layers.iter().enumerate().map(on).min()
+        };
+        let all = self.tracks.iter().enumerate();
+        let pairs = all.flat_map(|(n, a)| self.tracks[n..].iter().filter_map(move |b| pair(a, b)));
+        pairs.min().unwrap_or(0)
     }
 
     fn track(&mut self, widths: &[Nm], net: NetId, like: &Likeness, alike: &mut Vec<Likeness>) -> usize {
@@ -129,13 +194,23 @@ impl Via {
 
 // shortcut: only vias through the whole board, use the other spans of the stack once boards with buried or micro
 // vias are to be routed this way
-fn through(world: &World, net: NetId) -> Drill {
+fn through(world: &World, net: NetId, size: Option<(Nm, Nm)>) -> Drill {
     let copper: Vec<LayerId> = world.copper().iter().collect();
     let whole = (
         copper.first().copied().unwrap_or_default(),
         copper.last().copied().unwrap_or_default(),
     );
-    drill(world, net, NOWHERE, ViaKind::Through, whole, None)
+    drill(world, net, NOWHERE, ViaKind::Through, whole, size)
+}
+
+/// The smallest via that a net class of the board has, and its hole. One that no class has may be more than its maker
+/// was asked for.
+fn smallest_via(world: &World) -> Option<(Nm, Nm)> {
+    let mut classes = BTreeSet::new();
+    let nets = world.board().nets.iter().enumerate().skip(1);
+    let one_of_each = nets.filter(|(_, net)| classes.insert(net.class));
+    let sizes = one_of_each.map(|(n, _)| through(world, NetId(n as u32), None));
+    sizes.map(|drill| (drill.size, drill.hole)).min()
 }
 
 /// Two vias of one net keep their holes apart, and their rings so that no thin neck joins them.

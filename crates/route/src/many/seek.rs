@@ -56,19 +56,33 @@ pub(super) struct Errand<'a> {
 /// How each place was reached.
 const START: u8 = 255;
 pub(super) const CHANGED: u8 = 254;
+/// From this on it was through a via, with the layer it came from added, and with what is special about it.
 pub(super) const FROM_LAYER: u8 = 8;
+/// The width changed there as well.
+pub(super) const AND_WIDTH: u8 = 64;
+/// The via is a small one.
+pub(super) const SMALL_VIA: u8 = 128;
+
+/// How a state was reached last, and for how much.
+#[derive(Clone, Copy, Debug, Default)]
+struct State {
+    cost: f32,
+    round: u32,
+    came: u8,
+}
 
 /// The memory of a search, used again by the next.
 pub(super) struct Seeker {
-    cost: Vec<f32>,
-    seen: Vec<u32>,
-    came: Vec<u8>,
+    /// What is known of each state. One that no search of this round came to is as good as empty.
+    states: Vec<State>,
     round: u32,
     /// The most that a way may cost.
     most: f32,
     goals: Vec<u32>,
     narrow: Vec<u32>,
     no_vias: Vec<u32>,
+    /// Whether the last search would have gone on past its window. If not, a larger one finds nothing more.
+    pub is_cut: bool,
     /// By rank, the lowest first.
     open: BinaryHeap<Reverse<u64>>,
     /// How many places were looked at in all, which is the same on every machine.
@@ -90,14 +104,13 @@ impl Seeker {
     pub fn new(grid: &Grid, has_narrow: bool) -> Self {
         let states = grid.len() * if has_narrow { 2 } else { 1 };
         Self {
-            cost: vec![0.0; states],
-            seen: vec![0; states],
-            came: vec![0; states],
+            states: vec![State::default(); states],
             round: 0,
             most: 0.0,
             goals: vec![0; grid.len()],
             narrow: vec![0; if has_narrow { grid.len() } else { 0 }],
             no_vias: vec![0; grid.sheet()],
+            is_cut: false,
             open: BinaryHeap::new(),
             work: 0,
         }
@@ -108,6 +121,7 @@ impl Seeker {
         self.round += 1;
         self.open.clear();
         self.most = errand.most;
+        self.is_cut = false;
         let round = self.round;
         errand
             .to
@@ -128,18 +142,24 @@ impl Seeker {
         let look = Look::new(on, errand);
         let all = on.grid.len() as u32;
         for &place in errand.from {
+            let spot = on.grid.split(place);
+            if !errand.window.has(spot.1, spot.2) {
+                self.cut(look.left(spot));
+                continue;
+            }
             for state in 0..=u32::from(has_narrow) {
                 if let Some(price) = look.start(place, state, self) {
-                    self.reach(state * all + place, price, START, look.left(place));
+                    self.reach(state * all + place, price, START, look.left(spot));
                 }
             }
         }
         while let Some(Reverse(next)) = self.open.pop() {
             let at = (next & (AT - 1)) as u32;
             let place = at % all;
-            let cost = self.cost[at as usize];
+            let spot = on.grid.split(place);
+            let cost = self.states[at as usize].cost;
             // It was reached for less since it was put there.
-            if next > rank(cost, look.left(place), at) {
+            if next > rank(cost, look.left(spot), at) {
                 continue;
             }
             let pour = on.pours.at(place);
@@ -147,18 +167,24 @@ impl Seeker {
                 return Some(self.way_to(on.grid, at));
             }
             self.work += 1;
-            look.go_on(self, at / all, place, cost, has_narrow);
+            look.go_on(self, at / all, spot, cost, has_narrow);
         }
         None
     }
 
+    /// Notes that a place outside the window was left out, from which a way would cost so much at least.
+    pub fn cut(&mut self, least: f32) {
+        self.is_cut |= least <= self.most;
+    }
+
     /// Notes that a state can be reached for so much, unless it was for less.
     pub fn reach(&mut self, at: u32, cost: f32, came: u8, left: f32) {
-        let n = at as usize;
-        if cost + left > self.most || self.seen[n] == self.round && self.cost[n] <= cost {
+        let state = &mut self.states[at as usize];
+        if cost + left > self.most || state.round == self.round && state.cost <= cost {
             return;
         }
-        (self.seen[n], self.cost[n], self.came[n]) = (self.round, cost, came);
+        let round = self.round;
+        *state = State { cost, round, came };
         self.open.push(Reverse(rank(cost, left, at)));
     }
 
@@ -172,28 +198,42 @@ impl Seeker {
         self.no_vias[spot as usize] != self.round
     }
 
+    /// Whether the last search came to a place, wide or narrow.
+    pub fn was_reached(&self, grid: &Grid, place: Place) -> bool {
+        let states = (place as usize..self.states.len()).step_by(grid.len());
+        states.into_iter().any(|at| self.states[at].round == self.round)
+    }
+
     /// How a state was reached.
     pub fn came(&self, at: u32) -> u8 {
-        self.came[at as usize]
+        self.states[at as usize].came
     }
 
     fn way_to(&self, grid: &Grid, end: u32) -> Way {
         let all = grid.len() as u32;
         let states = std::iter::successors(Some(end), |&at| self.before(grid, at));
-        let mut steps: Vec<Step> = states.map(|at| Step::new(at % all, at >= all)).collect();
+        let mut steps: Vec<Step> = states.map(|at| self.step(at, all)).collect();
         steps.reverse();
         Way(steps)
+    }
+
+    fn step(&self, at: u32, all: u32) -> Step {
+        let step = Step::new(at % all, at >= all);
+        let came = self.came(at);
+        let is_small = came < CHANGED && came & SMALL_VIA != 0;
+        if is_small { step.through_small() } else { step }
     }
 
     /// Where a state was reached from.
     fn before(&self, grid: &Grid, at: u32) -> Option<u32> {
         let (all, sheet) = (grid.len() as u32, grid.sheet() as u32);
-        match self.came[at as usize] {
+        match self.came(at) {
             START => None,
             CHANGED => Some((at + all) % (2 * all)),
-            layer if layer >= FROM_LAYER => {
-                let (state, spot) = (at / all, at % all % sheet);
-                Some(state * all + u32::from(layer - FROM_LAYER) * sheet + spot)
+            via if via >= FROM_LAYER => {
+                let layer = u32::from((via & !(SMALL_VIA | AND_WIDTH)) - FROM_LAYER);
+                let state = (at / all) ^ u32::from(via & AND_WIDTH != 0);
+                Some(state * all + layer * sheet + at % all % sheet)
             }
             way => {
                 let (dx, dy) = WAYS[way as usize];

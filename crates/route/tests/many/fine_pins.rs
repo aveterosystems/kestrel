@@ -1,0 +1,130 @@
+//! A track of 1 mm that has to reach the middle one of five pins at 0.65 mm, with another part close in front of them.
+
+use std::sync::Arc;
+
+use ecad_model::*;
+use ecad_route::Neck;
+use ecad_rules::ItemId;
+
+use crate::common::sketch::{self, At};
+use crate::common::{self, TOP};
+use crate::{after, faults, few, routed};
+
+/// The middle one of the pins, on the wide net.
+const PIN: ItemId = ItemId::Pad(0, 2);
+const POWER: NetId = NetId(1);
+
+/// Its pads have numbers of their own, as those with the same are one.
+fn part(mut pads: Vec<Pad>) -> Arc<Footprint> {
+    let numbers = pads.iter_mut().zip(1..);
+    numbers.for_each(|(pad, n)| pad.number = n.to_string().into());
+    Arc::new(sketch::part((0.0, 0.0), pads))
+}
+
+/// The pins of the first part are on the nets 2, 3, 1, 4 and 5. The wide net keeps `clearance` from all others.
+fn board(clearance: f64) -> Board {
+    let mut board = common::with_edge();
+    let sized = |net, place, size: At| Pad {
+        shape: PadShape::Rect,
+        size: (mm(size.0), mm(size.1)),
+        ..sketch::pad(net, place)
+    };
+    let pins = [2, 3, 1, 4, 5].into_iter().zip(-2..);
+    let pins = pins.map(|(net, n)| sized(net, (1.0, 0.65 * f64::from(n)), (1.575, 0.4)));
+    let opposite = (-2..=2).map(|n| sized(0, (-1.8875, 1.27 * f64::from(n)), (2.05, 0.6)));
+    let heat = sized(0, (3.1625, 0.0), (2.0, 3.0));
+    let far = [
+        (1, (-3.8, -3.8)),
+        (2, (0.0, -3.8)),
+        (3, (3.8, -3.8)),
+        (4, (0.0, 3.8)),
+        (5, (3.8, 3.8)),
+    ];
+    let far = far.map(|(net, place)| sketch::pad(net, place));
+    let parts = [pins.collect(), opposite.chain([heat]).collect(), far.to_vec()];
+    board.footprints = Arc::new(parts.map(part).to_vec());
+    let power = NetClass {
+        name: "Power".into(),
+        clearance: Some(mm(clearance)),
+        track_width: Some(mm(1.0)),
+        via_size: Some(mm(0.8)),
+        via_drill: Some(mm(0.4)),
+        ..NetClass::default()
+    };
+    Arc::make_mut(&mut board.classes).push(power);
+    Arc::make_mut(&mut board.nets)[POWER.0 as usize].class = 1;
+    board
+}
+
+#[test]
+fn a_wide_track_reaches_a_fine_pin_and_says_where_it_is_narrow() {
+    let board = board(0.25);
+    let many = routed(&board, &few());
+    assert_eq!((many.wanted, many.open.len()), (5, 0));
+    assert_eq!(faults(&after(&board, &many)), []);
+    let of_power = |neck: &&Neck| neck.net == POWER;
+    let necks: Vec<&Neck> = many.necks.iter().filter(of_power).collect();
+    let track = necks.iter().find(|neck| neck.length.is_some()).unwrap();
+    assert_eq!((track.pad, track.usual), (PIN, mm(1.0)));
+    assert!(track.length < Some(mm(2.5)), "{track:?}");
+    // The usual via has no room between the two parts.
+    let via = necks.iter().find(|neck| neck.length.is_none()).unwrap();
+    assert_eq!((via.pad, via.width, via.usual), (PIN, mm(0.6), mm(0.8)));
+}
+
+#[test]
+fn a_narrow_part_is_as_wide_as_there_is_room_for() {
+    let mut board = board(0.25);
+    // Without the part in front of the pins the usual via has room, and only the pins hold the track in.
+    Arc::make_mut(&mut board.footprints).remove(1);
+    let many = routed(&board, &few());
+    assert_eq!(many.open, []);
+    assert_eq!(faults(&after(&board, &many)), []);
+    let necks: Vec<_> = many.necks.iter().filter(|neck| neck.net == POWER).collect();
+    let [neck] = necks[..] else { panic!("{necks:?}") };
+    // 0.25 mm from both neighbours leaves 0.4 mm.
+    assert_eq!((neck.pad, neck.width), (PIN, mm(0.4)));
+}
+
+#[test]
+fn a_pad_that_nothing_can_leave_is_told_with_what_shuts_it_in() {
+    let board = board(0.4);
+    let many = routed(&board, &few());
+    assert_eq!((many.wanted, many.open.len()), (5, 1));
+    let shut_in = many.open[0].shut_in.as_ref().unwrap();
+    assert_eq!(shut_in.pad, PIN);
+    assert_eq!(shut_in.by[..2], [ItemId::Pad(0, 1), ItemId::Pad(0, 3)]);
+    assert_eq!((shut_in.width, shut_in.clearance), (mm(0.2), mm(0.4)));
+    // The others are laid as if it weren't there, at once. The pin is too close to its neighbours itself.
+    assert_eq!(faults(&after(&board, &many)), faults(&board));
+    assert!(many.work < 2_000_000, "{}", many.work);
+}
+
+#[test]
+fn a_track_that_shuts_a_pad_off_from_its_area_makes_room_again() {
+    let mut board = common::with_edge();
+    let wall = |place, size: At| Pad {
+        shape: PadShape::Rect,
+        size: (mm(size.0), mm(size.1)),
+        ..sketch::pad(0, place)
+    };
+    // The pad of the area is open to the right only, and there the shortest way of the other net passes.
+    let pads = vec![
+        sketch::pad(1, (0.0, 0.0)),
+        wall((0.0, -1.5), (3.0, 0.4)),
+        wall((0.0, 1.5), (3.0, 0.4)),
+        wall((-1.5, 0.0), (0.4, 2.2)),
+        sketch::pad(2, (1.0, -2.6)),
+        sketch::pad(2, (1.0, 2.6)),
+        sketch::pad(1, (3.8, 0.0)),
+    ];
+    board.footprints = Arc::new(vec![part(pads)]);
+    board.zones = Arc::new(vec![Arc::new(crate::crossing::area(TOP))]);
+    let options = ecad_route::ManyOptions {
+        layers: vec![TOP],
+        ..few()
+    };
+    let many = routed(&board, &options);
+    assert_eq!(many.open, []);
+    assert_eq!(faults(&after(&board, &many)), []);
+}

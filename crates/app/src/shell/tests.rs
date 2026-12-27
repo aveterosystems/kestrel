@@ -75,3 +75,18 @@ fn what_is_said_stays_above_the_foot_of_the_drawing(cx: &mut TestAppContext) {
         cx.simulate_keystrokes("escape");
     }
 }
+
+/// A long message goes over several lines, all of them in the window.
+#[gpui::test]
+fn a_long_message_stays_in_the_window(cx: &mut TestAppContext) {
+    let (view, cx) = open(example::design(), cx);
+    cx.update(|_, cx| cx.set_reduce_motion(true));
+    view.update(cx, |this, cx| {
+        this.flash("Routed 64 connections: 464.8 mm, 29 vias. ".repeat(8), cx)
+    });
+    cx.run_until_parked();
+    let toast = cx.debug_bounds("toast").unwrap();
+    let window = cx.update(|window, _| window.viewport_size());
+    assert!(toast.left() > gpui::px(0.) && toast.right() < window.width, "{toast:?}");
+    assert!(toast.size.height > gpui::px(60.), "{toast:?}");
+}

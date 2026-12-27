@@ -2,8 +2,10 @@
 
 use ecad_model::{Board, LayerId, Nm, Point, Rect};
 
-/// How far neighbouring places are apart.
+/// How far neighbouring places are apart where tracks are thin and close.
 const STEP: Nm = 50_000;
+/// The same at most, where they are wide and far apart.
+const WIDEST_STEP: Nm = 200_000;
 /// More places than this take too much memory at the usual step.
 const MOST_PLACES: i64 = 60_000_000;
 
@@ -13,7 +15,7 @@ pub(super) const WAYS: [(i32, i32); 8] = [(1, 0), (-1, 0), (0, 1), (0, -1), (1, 
 /// A place on a layer: the layers one after the other, each row by row.
 pub(super) type Place = u32;
 
-#[derive(Clone, Debug)]
+#[derive(Clone, Debug, PartialEq)]
 pub(super) struct Grid {
     pub step: Nm,
     origin: Point,
@@ -24,9 +26,12 @@ pub(super) struct Grid {
 }
 
 impl Grid {
-    /// Covers `bounds`, with as many of the pads as can be in the middle of a place.
-    pub fn new(bounds: Rect, pads: &[Point], layers: Vec<LayerId>) -> Self {
+    /// Covers `bounds` in steps of `finest` or less, with as many of the pads as can be in the middle of a place.
+    pub fn new(bounds: Rect, finest: Nm, pads: &[Point], layers: Vec<LayerId>) -> Self {
         let mut step = STEP;
+        while 2 * step <= finest.min(WIDEST_STEP) {
+            step *= 2;
+        }
         let count = |step: Nm| {
             let across = |least: Nm, most: Nm| (most - least) / step + 3;
             across(bounds.min.x, bounds.max.x) * across(bounds.min.y, bounds.max.y) * layers.len() as i64
@@ -193,6 +198,7 @@ mod tests {
         let pads = [Point::new(1_020_000, 510_000), Point::new(2_020_000, 760_000)];
         Grid::new(
             Rect::around([Point::new(0, 0), Point::new(3_000_000, 1_000_000)]),
+            STEP,
             &pads,
             vec![LayerId(0), LayerId(3)],
         )
@@ -229,6 +235,16 @@ mod tests {
     fn a_large_board_gets_a_wider_step() {
         let large = Rect::around([Point::new(0, 0), Point::mm(400.0, 400.0)]);
         let layers = vec![LayerId(0), LayerId(1), LayerId(2)];
-        assert!(Grid::new(large, &[], layers).step > STEP);
+        assert!(Grid::new(large, STEP, &[], layers).step > STEP);
+    }
+
+    #[test]
+    fn wide_tracks_get_a_wider_step() {
+        let bounds = Rect::around([Point::new(0, 0), Point::mm(10.0, 10.0)]);
+        let step = |finest| Grid::new(bounds, finest, &[], vec![LayerId(0)]).step;
+        assert_eq!(
+            [50_000, 99_999, 100_000, 5_000_000].map(step),
+            [STEP, STEP, 2 * STEP, WIDEST_STEP]
+        );
     }
 }
