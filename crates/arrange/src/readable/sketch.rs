@@ -41,6 +41,14 @@ pub(super) struct Raised {
     pub cost: i32,
 }
 
+/// A drawing as it was before something was tried on it.
+pub(super) struct Before {
+    canvas: usize,
+    spots: Vec<Option<Spot>>,
+    routes: Vec<Route>,
+    flags: Vec<Raised>,
+}
+
 /// What is joined of a net.
 #[derive(Clone, Debug)]
 pub(super) struct Part {
@@ -178,7 +186,7 @@ impl Sketch {
     }
 
     fn paint(&mut self, scene: &Scene) {
-        self.canvas = Canvas::new(self.canvas.size);
+        self.canvas.wipe();
         for block in 0..self.spots.len() {
             self.paint_block(scene, block);
         }
@@ -188,6 +196,21 @@ impl Sketch {
         for flag in self.flags.clone() {
             self.paint_flag(scene, &flag);
         }
+    }
+
+    /// This drawing now, to come back to by [`back_to`](Self::back_to).
+    pub fn now(&self) -> Before {
+        Before {
+            canvas: self.canvas.now(),
+            spots: self.spots.clone(),
+            routes: self.routes.clone(),
+            flags: self.flags.clone(),
+        }
+    }
+
+    pub fn back_to(&mut self, before: Before) {
+        self.canvas.back_to(before.canvas);
+        (self.spots, self.routes, self.flags) = (before.spots, before.routes, before.flags);
     }
 
     /// Around everything that has a place.

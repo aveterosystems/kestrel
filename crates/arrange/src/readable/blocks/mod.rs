@@ -11,6 +11,7 @@ mod rows;
 mod single;
 
 use std::collections::BTreeSet;
+use std::ops::Range;
 use std::sync::Arc;
 
 use crate::circuit::{Circuit, NetKind, Piece};
@@ -102,6 +103,19 @@ impl Block {
             variants: variants.into_iter().map(Variant::finished).collect(),
             pieces,
         }
+    }
+
+    /// Runs of variants with their joints in the same places, which differ in their texts alone.
+    pub fn alike(&self) -> impl Iterator<Item = Range<usize>> {
+        let is_alike = |a: &Variant, b: &Variant| {
+            let places = |v: &Variant| v.joints.iter().flat_map(|j| j.places.clone()).collect::<Vec<_>>();
+            places(a) == places(b)
+        };
+        let runs = self.variants.chunk_by(is_alike);
+        runs.scan(0, |start, run| {
+            *start += run.len();
+            Some(*start - run.len()..*start)
+        })
     }
 }
 

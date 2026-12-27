@@ -5,50 +5,49 @@
 //! - `blocks`: parts that are always drawn the same way together, and every way to turn the others.
 //! - `clusters`: which blocks are drawn as one connected piece.
 //! - `scene`: one cluster, and what its nets need.
-//! - `canvas`: the squared paper with what is on it, and `flood` the best way for a wire on it.
-//! - `sketch`: a drawing on its way, `joining` its wires and names, and `placing` the place for one block.
-//! - `search`: the best drawing of many.
+//! - `canvas`: the squared paper with what is on it, `sums` of that, and `flood` the best way for a wire on it.
+//! - `sketch`: a drawing on its way, and `joining` its wires and names.
+//! - `placing`: the best place for one block, out of the `candidates` by an `estimate`.
+//! - `search`: the best drawing of many, and `progress` how far that is.
 
 mod blocks;
+mod candidates;
 mod canvas;
 mod clusters;
 mod costs;
+mod estimate;
 mod flood;
 mod joining;
 mod placing;
+mod progress;
 mod scene;
 mod search;
 mod sketch;
+mod sums;
 
-use std::sync::atomic::AtomicUsize;
+use rayon::prelude::*;
 
 use crate::circuit::Circuit;
 use crate::patch::{Patch, Placed};
 use crate::squares::Cell;
 use crate::symbols::Mark;
 use crate::{Error, Watch, plain};
+use progress::Steps;
 use scene::Scene;
-use search::Steps;
 use sketch::Sketch;
 
 /// One patch for each piece of the drawing that hangs together. `None` if it can't be drawn like this.
 pub(crate) fn patches(circuit: &Circuit, watch: Watch) -> Result<Option<Vec<Patch>>, Error> {
     let blocks = blocks::blocks(circuit);
-    let steps = Steps {
-        watch,
-        done: AtomicUsize::new(0),
-        of: Steps::count(blocks.len()),
-    };
-    let mut patches = Vec::new();
-    for cluster in clusters::clusters(circuit, &blocks) {
-        let scene = Scene::new(circuit, &blocks, &cluster);
-        let Some(sketch) = search::draw(&scene, &steps)? else {
-            return Ok(None);
-        };
-        patches.push(patch(&scene, &sketch));
-    }
+    let steps = Steps::new(watch, search::steps(blocks.len()));
+    let clusters = clusters::clusters(circuit, &blocks);
+    let patches = clusters.par_iter().map(|cluster| {
+        let scene = Scene::new(circuit, &blocks, cluster);
+        Ok(search::draw(&scene, &steps)?.map(|sketch| patch(&scene, &sketch)))
+    });
+    let patches: Vec<Option<Patch>> = patches.collect::<Result<_, Error>>()?;
     steps.finish();
-    Ok(Some(patches))
+    Ok(patches.into_iter().collect())
 }
 
 fn patch(scene: &Scene, sketch: &Sketch) -> Patch {

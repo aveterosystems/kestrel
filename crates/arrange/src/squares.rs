@@ -178,6 +178,9 @@ impl Area {
 
     /// How many crossings it is wide and high.
     pub fn size(&self) -> Cell {
+        if self.is_empty() {
+            return Cell::default();
+        }
         self.max - self.min + Cell::new(1, 1)
     }
 
@@ -203,6 +206,7 @@ mod tests {
         // A line of text is never so low that it slips between two rows.
         let between = Rect::around([Point::mm(0.0, 0.1), Point::mm(1.0, 1.2)]);
         assert!(!Area::under(between).is_empty());
+        assert_eq!(Area::EMPTY.size(), Cell::default());
         assert_eq!(Cell::near(Point::mm(-1.0, 2.0)), Cell::new(-1, 2));
         assert_eq!(Cell::at(Point::mm(-1.0, 2.54)), None);
     }

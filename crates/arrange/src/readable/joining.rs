@@ -207,10 +207,13 @@ impl Flags<'_> {
             return;
         }
         for (n, shape) in self.shapes.iter().enumerate() {
-            let Some((at, cost)) = self.fit(from, is_start, shape) else {
+            let Some(cost) = self.cost(from, is_start, shape) else {
                 continue;
             };
-            if best.is_none_or(|best| cost < best.cost) {
+            if best.is_some_and(|best| cost >= best.cost) {
+                continue;
+            }
+            if let Some(at) = self.fit(from, shape) {
                 *best = Some(Found {
                     cost,
                     arrival: *from,
@@ -220,32 +223,25 @@ impl Flags<'_> {
         }
     }
 
-    /// Where a flag of this shape stands at the end of a wire that has come this far, and what it costs in all.
-    fn fit(&self, from: &Arrival, is_start: bool, shape: &FlagShape) -> Option<(Cell, i32)> {
-        let (at, mut cost) = (from.cell.step(from.way, shape.run), from.cost);
-        if shape.run > 0 {
+    /// What it costs in all to end a wire that has come this far in a flag of this shape, if it points a fitting way.
+    fn cost(&self, from: &Arrival, is_start: bool, shape: &FlagShape) -> Option<i32> {
+        let is_back = shape.way == from.way.back();
+        let turn = match shape.run {
             // The text runs back along the wire from its end.
-            let is_clear =
-                shape.way == from.way.back() && (1..=shape.run).all(|n| self.is_free(from.cell.step(from.way, n)));
-            if !is_clear {
-                return None;
-            }
-        } else if shape.way == from.way.back() || (is_start || shape.is_label) && shape.way != from.way {
-            return None;
-        } else if shape.way != from.way {
-            cost += BEND;
-        }
-        let is_free = |area: &Area| area.moved(at).cells().all(|cell| self.is_free(cell));
-        if !shape.rooms.iter().all(is_free) {
-            return None;
-        }
-        cost += self.cost + if shape.is_label { SUPPLY_LABEL } else { 0 };
-        cost += if shape.run > 0 && !shape.way.is_level() {
-            UPRIGHT
-        } else {
-            0
+            1.. => is_back.then_some(if shape.way.is_level() { 0 } else { UPRIGHT })?,
+            _ if shape.way == from.way => 0,
+            _ if is_back || is_start || shape.is_label => return None,
+            _ => BEND,
         };
-        Some((at, cost))
+        Some(from.cost + self.cost + turn + if shape.is_label { SUPPLY_LABEL } else { 0 })
+    }
+
+    /// Where a flag of this shape stands at the end of a wire that has come this far, if it has room there.
+    fn fit(&self, from: &Arrival, shape: &FlagShape) -> Option<Cell> {
+        let at = from.cell.step(from.way, shape.run);
+        let is_clear = (1..=shape.run).all(|n| self.is_free(from.cell.step(from.way, n)));
+        let is_free = |area: &Area| area.moved(at).cells().all(|cell| self.is_free(cell));
+        (is_clear && shape.rooms.iter().all(is_free)).then_some(at)
     }
 
     fn is_free(&self, cell: Cell) -> bool {
