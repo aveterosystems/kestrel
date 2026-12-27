@@ -181,6 +181,8 @@ fn keys_go_to_commands_or_to_what_is_being_typed(cx: &mut TestAppContext) {
 #[gpui::test]
 fn a_click_on_a_button_leaves_the_keyboard_to_the_drawing(cx: &mut TestAppContext) {
     let (view, cx) = open(crate::example::design(), cx);
+    // The buttons below a drawing are there once it has its place.
+    cx.update(|_, cx| cx.set_reduce_motion(true));
     cx.simulate_resize(size(px(1480.), px(872.)));
     let click = |cx: &mut VisualTestContext, name: &'static str| {
         let at = cx.debug_bounds(name).expect(name).center();
