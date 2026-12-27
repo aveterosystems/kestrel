@@ -23,6 +23,7 @@
 //! - `autoplacing`: parts placed by what the circuit needs
 //! - `autorouting`: whole nets routed at once
 //! - `proposing`: changes of the assistant, looked at, accepted and rejected
+//! - `loads`: supplies and loads, typed or proposed, as steps that are saved with the board
 //! - `test_points`: placing test points
 //! - `track_shapes`: breaking tracks, rounding corners and the radius of arcs
 //! - `menus`: what a right click offers
@@ -41,6 +42,7 @@ mod hints;
 mod keeping;
 mod laying;
 mod laying_sizes;
+mod loads;
 mod marking;
 mod menus;
 mod moving;

@@ -1,16 +1,23 @@
 //! What a proposal comes to: the design as it is beside the design as it would be. The checks are ours, and not what the
 //! assistant says of them.
 
-use std::sync::Arc;
+use std::sync::{
+    Arc,
+    atomic::{AtomicBool, Ordering},
+};
 
 use ecad_actions::Size;
 use ecad_check::drc::Progress;
 use ecad_edit::{Command, schematic::Change};
 use ecad_model::Schematic;
 use ecad_parts::MadeParts;
+use ecad_sim::Setup;
 use gpui::Context;
 
-use super::{Proposal, Whole};
+use super::{
+    Proposal, Whole,
+    loaded::{Loaded, Loading},
+};
 use crate::{
     background::{in_background, on_few_cores},
     checks::{Before, Came, Findings, is_same_layout},
@@ -29,6 +36,8 @@ pub(crate) struct Count {
 pub(crate) struct State {
     pub checks: Before,
     pub found: [Option<Count>; 2],
+    /// What the solver works with.
+    pub setup: Setup,
 }
 
 /// Changes to decide on, as whoever made them hands them over.
@@ -46,6 +55,8 @@ pub(crate) struct Offer {
     pub sheets: Option<Schematic>,
     pub now: State,
     pub after: State,
+    /// What the board may reach, in °C.
+    pub limit: f64,
 }
 
 /// What a design is measured by. A half that isn't changed isn't measured.
@@ -68,15 +79,19 @@ impl Figures {
     }
 }
 
-/// The checks of both boards on their way. They stop when this goes.
+/// The checks and the simulation of both boards on their way. They stop when this goes.
 pub(super) struct Working {
     progress: [Arc<Progress>; 2],
+    stop: Option<Arc<AtomicBool>>,
     _task: gpui::Task<()>,
 }
 
 impl Drop for Working {
     fn drop(&mut self) {
         self.progress.iter().for_each(|progress| progress.stop());
+        if let Some(stop) = &self.stop {
+            stop.store(true, Ordering::Relaxed);
+        }
     }
 }
 
@@ -127,10 +142,14 @@ impl Workspace {
             sheets,
             now,
             after,
+            limit,
         } = offer;
         let state = self.is_design_of(&now).then(|| self.state_of_design());
         let (on_board, on_sheets) = (!commands.is_empty() || whole.is_some(), sheets.is_some());
         let progress = [now.checks.progress.clone(), after.checks.progress.clone()];
+        let loading = on_board.then(|| Loading::new(&now, &after, limit)).flatten();
+        let stop = loading.as_ref().map(|loading| loading.stop.clone());
+        let loaded = on_board.then(|| Loaded::new(loading.as_ref()));
         let work =
             move || on_few_cores(|| Ok([now.figures(on_board, on_sheets)?, after.figures(on_board, on_sheets)?]));
         let figures = in_background(work, cx);
@@ -143,6 +162,19 @@ impl Workspace {
                 }
                 this.show_what_is_new(cx.background_executor().now(), cx);
             });
+            // The checks are what the user waits for, so this takes its turn after them.
+            let Some(loading) = loading else { return };
+            let Ok(found) = this.update(cx, |_, cx| in_background(move || on_few_cores(|| loading.run()), cx)) else {
+                return;
+            };
+            let found = found.await;
+            let _ = this.update(cx, |this, cx| {
+                let open = this.proposals.open.as_mut();
+                if let Some(loaded) = open.and_then(|open| open.loaded.as_mut()) {
+                    loaded.came(found);
+                }
+                cx.notify();
+            });
         });
         self.proposals.open = Some(Proposal {
             said,
@@ -153,9 +185,14 @@ impl Workspace {
             sheets,
             state,
             figures: None,
+            loaded,
             shown: None,
         });
-        self.proposals._working = Some(Working { progress, _task: task });
+        self.proposals._working = Some(Working {
+            progress,
+            stop,
+            _task: task,
+        });
         if !self.in_hand() && !self.holds_board() {
             self.show_proposal(true, cx);
         }
@@ -193,7 +230,9 @@ mod tests {
         let (view, cx) = open(design, cx);
         let checks = view.read_with(cx, |this, _| this.before());
         let found = [Some(Count::default()), None];
-        let figures = State { checks, found }.figures(true, false).unwrap();
+        let setup = Setup::default();
+        let state = State { checks, found, setup };
+        let figures = state.figures(true, false).unwrap();
         assert_eq!(figures.board, Some(Default::default()));
     }
 }

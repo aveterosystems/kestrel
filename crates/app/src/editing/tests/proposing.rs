@@ -2,12 +2,14 @@
 
 use std::sync::Arc;
 
-use ecad_actions::{Draft, Start, Watch, find};
+use ecad_actions::{Draft, Start, Watch, find, loads::loads_of};
 use ecad_needs::Corrections;
+use ecad_sim::Setup;
 use serde_json::{Value, json};
 
 use super::*;
 use crate::{
+    checks::Before,
     design::Design,
     proposals::{Offer, State, TRYING},
 };
@@ -17,7 +19,7 @@ fn propose(view: &Entity<Workspace>, cx: &mut VisualTestContext) {
     propose_after(&[("route_nets", json!({}))], view, cx);
 }
 
-fn propose_after(actions: &[(&str, Value)], view: &Entity<Workspace>, cx: &mut VisualTestContext) {
+pub(super) fn propose_after(actions: &[(&str, Value)], view: &Entity<Workspace>, cx: &mut VisualTestContext) {
     view.update(cx, |this, cx| {
         let start = Start {
             board: this.design.board.clone(),
@@ -34,9 +36,11 @@ fn propose_after(actions: &[(&str, Value)], view: &Entity<Workspace>, cx: &mut V
             ..Design::clone(&this.design)
         });
         let after = checks.of_design(after).afresh();
-        let state = |checks| State {
-            checks,
-            found: [None, None],
+        let state = |checks: Before| {
+            let mut setup = Setup::default();
+            setup.set_loads(loads_of(&checks.design().board));
+            let found = [None, None];
+            State { checks, found, setup }
         };
         let offer = Offer {
             said: draft.steps().iter().map(|step| step.said.clone()).collect(),
@@ -47,6 +51,7 @@ fn propose_after(actions: &[(&str, Value)], view: &Entity<Workspace>, cx: &mut V
             sheets: None,
             now: state(checks),
             after: state(after),
+            limit: 85.,
         };
         this.propose(offer, cx);
     });
@@ -75,7 +80,7 @@ fn nudge(view: &Entity<Workspace>, cx: &mut VisualTestContext) {
     });
 }
 
-fn show(view: &Entity<Workspace>, cx: &mut VisualTestContext, on: bool) {
+pub(super) fn show(view: &Entity<Workspace>, cx: &mut VisualTestContext, on: bool) {
     view.update(cx, |this, cx| this.show_proposal(on, cx));
     cx.run_until_parked();
 }

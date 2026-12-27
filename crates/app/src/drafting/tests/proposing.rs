@@ -47,6 +47,7 @@ fn propose_steps(view: &Entity<Workspace>, steps: &[(&str, Value)], cx: &mut Vis
         let state = |checks| State {
             checks,
             found: [None, None],
+            setup: Default::default(),
         };
         let offer = Offer {
             said: draft.steps().iter().map(|step| step.said.clone()).collect(),
@@ -57,6 +58,7 @@ fn propose_steps(view: &Entity<Workspace>, steps: &[(&str, Value)], cx: &mut Vis
             sheets: Some(draft.schematic().clone()),
             now: state(now),
             after: state(after),
+            limit: 85.,
         };
         this.propose(offer, cx);
     });

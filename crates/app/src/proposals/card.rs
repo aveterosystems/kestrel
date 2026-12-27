@@ -13,6 +13,7 @@ use crate::{
 
 /// How high the list of changes gets before it scrolls.
 const LIST: f32 = 190.;
+const TITLES: [&str; 2] = ["Now", "After"];
 
 impl Workspace {
     /// The card, if there is anything to decide on.
@@ -30,9 +31,13 @@ impl Workspace {
                 vec![grey("The design has changed since. Do these again on it as it is now.".into()).into_any_element()]
             }
             None => vec![grey("Checking…".into()).into_any_element()],
-            Some(Err(why)) => vec![grey(format!("Not checked. {why}")).into_any_element()],
+            Some(Err(why)) => {
+                let mut rows = compared(TITLES, self.loaded_rows(), theme);
+                rows.push(grey(format!("Not checked. {why}")).into_any_element());
+                rows
+            }
             Some(Ok(figures)) => {
-                let mut rows = table(figures, theme);
+                let mut rows = table(figures, self.loaded_rows(), theme);
                 let missed = figures[1].missed();
                 if !missed.is_empty() {
                     rows.push(
@@ -70,6 +75,7 @@ impl Workspace {
             .children(self.unchecked_parts())
             .children(self.unread_parts())
             .child(div().children(below))
+            .children(self.loaded_notes().filter(|_| fits))
             .child(div().flex().gap(px(6.)).mt(px(2.)).child(accept).child(reject));
         Some(card)
     }
@@ -123,13 +129,14 @@ impl Workspace {
 }
 
 /// The figures side by side. Only with both halves does a row have to say which it is about.
-fn table([now, after]: &[Figures; 2], theme: &Theme) -> Vec<AnyElement> {
+fn table([now, after]: &[Figures; 2], loaded: Vec<Compared>, theme: &Theme) -> Vec<AnyElement> {
     let row = |name: &'static str, before: usize, after: usize, is_fault: bool| Compared {
         name: name.into(),
         before: Some(before as f64),
         after: Some(after as f64),
         digits: 0,
         is_fault,
+        limit: None,
     };
     let has_both = now.sheets.is_some() && now.board.is_some();
     let named = |alone: &'static str, beside: &'static str| if has_both { beside } else { alone };
@@ -151,8 +158,6 @@ fn table([now, after]: &[Figures; 2], theme: &Theme) -> Vec<AnyElement> {
             row("Vias", size.vias, size_after.vias, false),
         ]);
     }
-    match rows.is_empty() {
-        true => vec![],
-        false => compared(["Now", "After"], rows, theme),
-    }
+    rows.extend(loaded);
+    compared(TITLES, rows, theme)
 }

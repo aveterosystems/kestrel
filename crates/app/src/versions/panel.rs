@@ -176,6 +176,7 @@ pub(super) fn figures(
             after: after(what).map(times),
             digits,
             is_fault: true,
+            limit: None,
         }
     });
     compared(["Before", "After"], rows.collect(), theme)

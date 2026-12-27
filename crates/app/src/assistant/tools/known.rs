@@ -275,6 +275,7 @@ impl Known {
         proposals::State {
             checks: self.before.afresh(),
             found: Set::ALL.map(count),
+            setup: self.setup.clone(),
         }
     }
 

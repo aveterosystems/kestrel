@@ -1,6 +1,7 @@
 //! Changes that the assistant made in a draft, for the user to accept or reject. The design stays as it is until then.
 //!
 //! - `work`: what the changes come to: connections, checks and copper, before and after
+//! - `loaded`: what voltage they lose and how warm they get with their loads
 //! - `live`: watching them being made
 //! - `showing`: having a look at them on the board and the sheets, as a step that is taken back again
 //! - `marks`: what is drawn round the changes; `differs`: which those are when the whole board is another one
@@ -14,6 +15,7 @@ mod deciding;
 mod differs;
 mod library;
 mod live;
+mod loaded;
 mod marks;
 mod new_parts;
 mod showing;
@@ -28,6 +30,7 @@ use ecad_render::Mark;
 
 use library::Kept;
 use live::Live;
+use loaded::Loaded;
 use new_parts::LookedAt;
 pub(crate) use showing::STEP;
 #[cfg(test)]
@@ -69,6 +72,8 @@ struct Proposal {
     state: Option<(u64, u64)>,
     /// The design as it is and with the changes, or why that can't be said. `None` until it is worked out.
     figures: Option<Result<[Figures; 2], String>>,
+    /// The same of voltage drop and heat, which come after those.
+    loaded: Option<Loaded>,
     /// The changes while they are on show.
     shown: Option<Shown>,
 }

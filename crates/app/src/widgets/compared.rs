@@ -16,9 +16,12 @@ pub(crate) struct Compared {
     pub digits: usize,
     /// Less is better. Otherwise it is neither good nor bad.
     pub is_fault: bool,
+    /// More than this fails, however it was before.
+    pub limit: Option<f64>,
 }
 
-/// One line for each figure, under two titles. A fault that got less is green, and one that got more is red.
+/// One line for each figure, under two titles. A fault that got less is green, and one that got more is red,
+/// as is one over its limit.
 pub(crate) fn compared(titles: [&'static str; 2], rows: Vec<Compared>, theme: &Theme) -> Vec<AnyElement> {
     let rows: Vec<AnyElement> = rows
         .into_iter()
@@ -41,6 +44,7 @@ fn line(row: Compared, theme: &Theme) -> AnyElement {
     let (before, after) = (row.before.map(show), row.after.map(show));
     // By what is shown, so that no figure is coloured for a change nobody can read.
     let ink = match (row.before, row.after) {
+        (_, Some(is)) if row.limit.is_some_and(|limit| is > limit) => theme.err,
         (Some(was), Some(is)) if row.is_fault && before != after && is < was => theme.ok,
         (Some(was), Some(is)) if row.is_fault && before != after && is > was => theme.err,
         _ => theme.ink,
