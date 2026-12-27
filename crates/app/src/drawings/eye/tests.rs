@@ -120,3 +120,18 @@ fn turning_over_can_be_taken_back_on_the_way() {
     eye.still = true;
     assert!(!eye.turn_over());
 }
+
+#[test]
+fn only_what_lies_under_a_covered_corner_is_brought_to_the_middle() {
+    let mut eye = Eye::new(Rect::around([Point::ZERO, Point::mm(100., 50.)]));
+    eye.still = true;
+    eye.next([1000, 600], 2.);
+    let whole = eye.camera;
+    let around = |x: f64, y: f64| Rect::around([Point::mm(x - 1., y - 1.), Point::mm(x + 1., y + 1.)]);
+    for (x, y) in [(50., 3.), (95., 45.)] {
+        eye.bring_out_of_corner(around(x, y), [100., 100.]);
+        assert_eq!(eye.camera, whole);
+    }
+    eye.bring_out_of_corner(around(95., 3.), [100., 100.]);
+    assert_eq!((eye.camera.centre, eye.camera.scale), ([95e6, 3e6], whole.scale));
+}

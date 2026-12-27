@@ -38,7 +38,7 @@ impl Workspace {
         });
     }
 
-    pub(super) fn sheet_scene(&self) -> Option<&Arc<SheetScene>> {
+    pub(crate) fn sheet_scene(&self) -> Option<&Arc<SheetScene>> {
         self.design.sheets.get(self.sheet)?.as_ref()
     }
 
@@ -47,7 +47,11 @@ impl Workspace {
         if i != self.sheet {
             self.put_back_on_sheet(cx);
         }
+        let is_other = i != self.sheet;
         self.sheet = i;
+        if is_other {
+            self.search_texts(cx);
+        }
         let scene = self.sheet_scene().cloned();
         let now = self.sheet_canvas.read(cx).drawer().scene.as_ref();
         if now.map(Arc::as_ptr) == scene.as_ref().map(Arc::as_ptr) {

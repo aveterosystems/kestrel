@@ -161,6 +161,7 @@ impl Workspace {
         self.editing.open(&design);
         self.drafting.open(&design);
         self.sheet_tools = SheetTools::default();
+        self.find_text.forget_design();
         self.outlines = Outlines::default();
         self.export.open(&design);
         self.stack_page = StackPage::default();

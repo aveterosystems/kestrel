@@ -8,7 +8,10 @@ const REPEAT: &str = if cfg!(target_os = "macos") { "F1" } else { "Insert" };
 pub(crate) const COMMANDS: &[Command] = &[
     // Where both halves of a pair with the same keys apply, as beside each other, the schematic's comes first.
     cmd("wire", "Wire", "P W|Ctrl+W").sch(),
-    cmd("findsch", "Find on the schematic", "Ctrl+F").sch().quiet(),
+    cmd("findsch", "Find text in the schematic", "Ctrl+F").sch(),
+    cmd("replace", "Replace text in the schematic", "Ctrl+H").sch(),
+    cmd("findnext", "Next match", "F3").sch(),
+    cmd("findprev", "Previous match", "Shift+F3").sch(),
     cmd("route", "Route a track", "P T|Ctrl+W").board(),
     // These come before others with the same keys, as they count first while a track is on its way.
     cmd("turn", "Flip the track corner", "Space").routing(),
@@ -46,6 +49,8 @@ pub(crate) const COMMANDS: &[Command] = &[
     cmd("select", "Select", ""),
     cmd("measure", "Measure", "Ctrl+M|R M").board(),
     cmd("find", "Search or run a command", "Ctrl+K").quiet(),
+    // The same on the board alone, for sets whose key for it finds texts on the schematic.
+    cmd("findboard", "Search the board", "").board().quiet(),
     cmd("jumppart", "Jump to a part", "J C"),
     cmd("jumpnet", "Jump to a net", "J N"),
     cmd("vsch", "Schematic", ""),

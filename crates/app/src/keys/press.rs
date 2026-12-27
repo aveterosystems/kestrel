@@ -3,7 +3,8 @@
 use std::{rc::Rc, time::Instant};
 
 use gpui::{
-    Action, Context, Focusable, KeyBinding, KeyBindingContextPredicate, KeyContext, KeystrokeEvent, Task, Window,
+    Action, Context, Focusable, KeyBinding, KeyBindingContextPredicate, KeyContext, Keystroke, KeystrokeEvent, Task,
+    Window,
 };
 use gpui_base::input;
 
@@ -58,7 +59,7 @@ impl Workspace {
         if typing(&e.context_stack) {
             // Escape and Tab leave the box; the box and the system's own shortcuts get the rest.
             if keystroke.key == "escape" && plain {
-                if self.close_name_box(window, cx) {
+                if self.close_name_box(window, cx) || self.leave_find_text(window, cx) {
                     return true;
                 }
                 if self.inputs.browse.read(cx).focus_handle(cx).is_focused(window) {
@@ -69,7 +70,7 @@ impl Workspace {
                 self.focus.focus(window, cx);
                 return true;
             }
-            return false;
+            return self.find_text_key(keystroke, window, cx);
         }
         let Some(chord) = chord(keystroke) else { return false };
         let is_for_wires = self.held.is_none() && self.wire_corners_key(&chord, cx);
@@ -138,6 +139,24 @@ impl Workspace {
         }
         cx.notify();
         true
+    }
+
+    /// The shortcuts of the bar that finds texts, which work while someone types in it. From any other box only the one
+    /// that opens it does.
+    fn find_text_key(&mut self, keystroke: &Keystroke, window: &mut Window, cx: &mut Context<Self>) -> bool {
+        let held = keystroke.modifiers;
+        if keystroke.key == "tab" && !held.modified() && self.tab_in_find_text(window, cx) {
+            return true;
+        }
+        let is_letter = keystroke.key.chars().count() == 1 && !(held.control || held.platform || held.alt);
+        let Some(chord) = chord(keystroke).filter(|_| !is_letter) else {
+            return false;
+        };
+        let Press::Run(id) = self.keys.press(None, &chord, |c| self.applies_here(c)) else {
+            return false;
+        };
+        let is_ours = id == "findsch" || self.types_in_find_text(window, cx);
+        is_ours && self.run_find_text(id, window, cx)
     }
 
     /// A command from one of the system's own shortcuts or menus. While someone types, one that

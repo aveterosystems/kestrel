@@ -137,6 +137,8 @@ fn a_mac_shows_command_only_where_mac_apps_use_it() {
     assert_eq!(show("P T"), "P T");
     let name = |k| chord(&Keystroke::parse(k).expect("a good test key")).unwrap_or_default();
     assert_eq!((name("cmd-k"), name("ctrl-k")), ("Ctrl+K".into(), "Ctrl+K".into()));
+    // Full screen, never "find".
+    assert_eq!((name("cmd-f"), name("ctrl-cmd-f")), ("Ctrl+F".into(), "Cmd+F".into()));
     // The system's close, never "route a track".
     assert_eq!(name("cmd-w"), "Cmd+W");
     use crate::keys::names::stroke;
@@ -170,7 +172,7 @@ fn the_altium_set_is_what_altium_lists() {
         [ dimmore, Shift+C none, X_A none, S_Y onlayer, Ctrl+A all, Ctrl+H copper, F12 filter, + down, - up, \
         * down, G grid, Ctrl+G grid, Ctrl+Shift+G grid, Ctrl+W route, P_T route, Ctrl+M measure, M_M move, D_R rules, \
         T_D_R drc, T_G_A refill";
-    let on_sheets = "Ctrl+W wire, P_W wire, P_P symbol, Ctrl+F findsch";
+    let on_sheets = "Ctrl+W wire, P_W wire, P_P symbol, Ctrl+F findsch, Ctrl+H replace, F3 findnext, Shift+F3 findprev";
     let in_3d = "0 see-top, 9 see-turned, 8 see-iso, Ctrl+1 see-bottom, Shift+Z bodies";
     type Here<'a> = &'a dyn Fn(&Command) -> bool;
     let lists: [(&str, Here); 5] = [

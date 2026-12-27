@@ -1,5 +1,6 @@
 //! Looking for words in the texts of a schematic, and what to set so that others stand in their place.
 
+use std::collections::HashSet;
 use std::sync::Arc;
 
 use ecad_model::*;
@@ -43,8 +44,15 @@ pub struct Found {
     /// What it says, as people read it.
     pub says: Arc<str>,
     text: Text,
-    /// Cells of tables can only be read.
+    /// What is locked and the cells of tables can only be read.
     pub is_fixed: bool,
+}
+
+impl Found {
+    /// Whether the other one is the same text, whatever it says by now.
+    pub fn is_where(&self, other: &Self) -> bool {
+        (self.instance, self.item, &self.text) == (other.instance, other.item, &other.text)
+    }
 }
 
 #[derive(Clone, Debug, PartialEq)]
@@ -94,6 +102,8 @@ impl Search {
                     search: self,
                     instance: n,
                     sheet: of.sheet as u32,
+                    locked: &sheet.locked,
+                    is_fixed: false,
                     found: vec![],
                 };
                 found.look_through(sheet, &of.path);
@@ -129,20 +139,30 @@ struct OnSheet<'s> {
     search: &'s Search,
     instance: usize,
     sheet: u32,
+    locked: &'s HashSet<u32>,
+    /// Of what is looked at now.
+    is_fixed: bool,
     found: Vec<(Point, Found)>,
 }
 
 impl OnSheet<'_> {
+    fn is_locked(&self, src: Source) -> bool {
+        src.is_some_and(|src| self.locked.contains(&src))
+    }
+
     fn look_through(&mut self, sheet: &Sheet, path: &Arc<str>) {
         let within = self.search.within;
         for (n, symbol) in (0..).zip(sheet.symbols.iter()) {
+            self.is_fixed = self.is_locked(symbol.src);
             self.look_at_symbol(n, symbol, sheet, path);
         }
         if within != Searched::References {
             for (n, label) in (0..).zip(sheet.labels.iter()) {
+                self.is_fixed = self.is_locked(label.src);
                 self.look_at_label(Item::Label(n), label);
             }
             for (n, child) in (0..).zip(sheet.children.iter()) {
+                self.is_fixed = self.is_locked(child.src);
                 for (p, pin) in (0..).zip(&child.pins) {
                     self.look_at_label(Item::SheetPin(n, p), pin);
                 }
@@ -150,13 +170,15 @@ impl OnSheet<'_> {
         }
         if within == Searched::All {
             for (n, child) in (0..).zip(sheet.children.iter()) {
+                self.is_fixed = self.is_locked(child.src);
                 // The file is no text of the drawing: another name would be another sheet.
                 let fields = child.properties.iter().filter(|f| &*f.name != "Sheetfile");
                 fields.for_each(|f| self.look_at_field(Item::Sheet(n), f));
             }
             for (n, text) in (0..).zip(sheet.texts.iter()) {
-                let is_fixed = text.src.is_some_and(|src| is_table(&sheet.texts, &sheet.shapes, src));
-                self.look_at(Item::Text(n), text.at, &text.text, Text::Whole, is_fixed);
+                let is_cell = text.src.is_some_and(|src| is_table(&sheet.texts, &sheet.shapes, src));
+                self.is_fixed = is_cell || self.is_locked(text.src);
+                self.look_at(Item::Text(n), text.at, &text.text, Text::Whole);
             }
         }
     }
@@ -172,7 +194,7 @@ impl OnSheet<'_> {
                 // Those of power symbols are only for the program.
                 let is_read = field.text.visible || self.search.hidden;
                 if within != Searched::NetNames && is_read && !says.starts_with('#') {
-                    self.look_at(item, field.text.at, says, Text::Reference, false);
+                    self.look_at(item, field.text.at, says, Text::Reference);
                 }
             } else if within == Searched::All || within == Searched::NetNames && is_power && &*field.name == "Value" {
                 self.look_at_field(item, field);
@@ -183,7 +205,7 @@ impl OnSheet<'_> {
     fn look_at_label(&mut self, item: Item, label: &Label) {
         // A directive has no name, but fields.
         if label.kind != LabelKind::Directive {
-            self.look_at(item, label.at, &unescape(&label.text).into(), Text::Whole, false);
+            self.look_at(item, label.at, &unescape(&label.text).into(), Text::Whole);
         }
         if self.search.within == Searched::All && matches!(item, Item::Label(_)) {
             label.properties.iter().for_each(|f| self.look_at_field(item, f));
@@ -193,11 +215,11 @@ impl OnSheet<'_> {
     fn look_at_field(&mut self, item: Item, field: &SchProperty) {
         if field.text.visible || self.search.hidden {
             let text = Text::Field(field.name.clone());
-            self.look_at(item, field.text.at, &field.text.text, text, false);
+            self.look_at(item, field.text.at, &field.text.text, text);
         }
     }
 
-    fn look_at(&mut self, item: Item, at: Point, says: &Arc<str>, text: Text, is_fixed: bool) {
+    fn look_at(&mut self, item: Item, at: Point, says: &Arc<str>, text: Text) {
         if self.search.pattern.is_match(says) {
             let found = Found {
                 instance: self.instance,
@@ -207,7 +229,7 @@ impl OnSheet<'_> {
                 },
                 says: says.clone(),
                 text,
-                is_fixed,
+                is_fixed: self.is_fixed,
             };
             self.found.push((at, found));
         }

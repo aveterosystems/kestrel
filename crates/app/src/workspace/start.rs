@@ -110,6 +110,7 @@ impl Workspace {
             split_in_3d: false,
             tool: "select",
             sheet_tools: SheetTools::default(),
+            find_text: Default::default(),
             outlines: Outlines::default(),
             selection: Selection::Nothing,
             selected_at: Instant::now(),
@@ -220,6 +221,16 @@ impl Workspace {
                     this.save_version(window, cx);
                 }
             }),
+            cx.subscribe_in(&inputs.find, window, |this, _, e: &InputEvent, window, cx| match e {
+                InputEvent::Change => this.search_texts(cx),
+                InputEvent::PressEnter { shift, .. } => this.step_to_text(!shift, window, cx),
+                _ => {}
+            }),
+            cx.subscribe_in(&inputs.replace, window, |this, _, e: &InputEvent, window, cx| {
+                if matches!(e, InputEvent::PressEnter { .. }) {
+                    this.replace_text(window, cx);
+                }
+            }),
             cx.subscribe_in(&inputs.ask, window, |this, _, e: &InputEvent, window, cx| match e {
                 InputEvent::PressEnter { shift: false, .. } => this.ask_assistant(window, cx),
                 InputEvent::Change => cx.notify(),
@@ -307,6 +318,8 @@ impl Inputs {
             preset: input("Name these columns"),
             output_set: input("Name this set"),
             version: input("What changed"),
+            find: input("Find"),
+            replace: input("Replace with"),
             ask,
         }
     }

@@ -186,7 +186,7 @@ impl Workspace {
         let sim = |this: &mut Self, s, cx: &mut Context<Self>| {
             this.simulate(s, cx);
         };
-        if self.run_copper_job(id, window, cx) {
+        if self.run_find_text(id, window, cx) || self.run_copper_job(id, window, cx) {
             return cx.notify();
         }
         match id {
@@ -255,7 +255,7 @@ impl Workspace {
                 None => self.flash("Select something on one net first.", cx),
             },
             "props" => self.change_layout(cx, |l| l.show(Panel::Props, true)),
-            "find" | "findsch" => self.open_palette(None, window, cx),
+            "find" | "findboard" => self.open_palette(None, window, cx),
             "jumppart" => self.open_palette(Some(FoundKind::Part), window, cx),
             "jumpnet" => self.open_palette(Some(FoundKind::Net), window, cx),
             "viewopts" => self.open_popover(Popover::View, None, window, cx),
