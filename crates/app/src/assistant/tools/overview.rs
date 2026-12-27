@@ -1,21 +1,22 @@
 //! `overview`: what the design is, in one page.
 
+use ecad_actions::loads::{Subject, loads_of};
 use ecad_assist::{StepWords, Tool};
 use ecad_model::{StackKind, StackLayer};
 use ecad_needs::Rail;
-use ecad_sim::Demand;
+use ecad_sim::Setup;
 use serde_json::{Value, json};
 
 use super::{
     Answer, Known,
     writing::{counted, listed, mm, trimmed},
 };
-use crate::{checks::Set, design::names::net_short};
+use crate::checks::Set;
 
 pub(super) fn tool() -> Tool {
     Tool {
         name: "overview",
-        about: "What the open design is: its board and layers, sheets, supplies, what is set up for simulating, what is \
+        about: "What the open design is: its board and layers, sheets, supplies, loads, what is \
                 left to route, and how many errors are known. Use it first when the question is about the design as a \
                 whole.",
         takes: json!({}),
@@ -117,30 +118,21 @@ fn supply(known: &Known, rail: &Rail) -> String {
     )
 }
 
-/// What the user has said about supplies and loads.
+/// What feeds the nets and what the parts take, each with where that is from.
 fn simulated(known: &Known) -> String {
-    let setup = &known.setup;
-    if setup.sources.is_empty() && setup.loads.is_empty() && setup.parts.is_empty() {
-        return "Simulation: nothing is set up, no part has a current or a power yet".to_owned();
+    let mut setup = Setup::default();
+    setup.set_loads(loads_of(&known.design.board));
+    let all = Subject::all(&setup);
+    if all.is_empty() {
+        return "Loads: none are set, no part has a current or a power yet".to_owned();
     }
-    let sources = setup.sources.iter();
-    let sources = sources.map(|s| format!("{} {} V from {}", net_short(&s.from.net), s.volts, s.from.part));
-    let loads = setup.loads.iter().map(|load| {
-        let takes = match load.draws {
-            Demand::Amps(amps) => format!("{amps} A"),
-            Demand::Watts(watts) => format!("{watts} W"),
-        };
-        format!("{} takes {takes} from {}", load.from.part, net_short(&load.from.net))
-    });
-    let warm = setup
-        .parts
-        .iter()
-        .map(|p| format!("{} gives off {} W", p.part, p.watts));
+    let one = |one: Subject| {
+        let (figure, basis) = (one.figure(&setup)?, one.basis(&setup)?);
+        Some(format!("{} {figure} ({})", one.in_words(), basis.in_words()))
+    };
     format!(
-        "Simulation, as the user has set it up. Supplies: {}. Loads: {}. Heat: {}. Air: {} °C",
-        listed(sources, 30),
-        listed(loads, 60),
-        listed(warm, 60),
-        setup.air.ambient_c
+        "Loads: {}. Air: {} °C",
+        listed(all.into_iter().filter_map(one), 100),
+        known.setup.air.ambient_c
     )
 }

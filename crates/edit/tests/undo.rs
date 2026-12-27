@@ -348,6 +348,18 @@ fn settings_of_nets_are_one_step_and_only_rules_make_areas_old() {
 }
 
 #[test]
+fn loads_are_a_step_that_leaves_the_board_as_it_is() {
+    let mut h = history();
+    let change = h.apply(&Command::Loads(Some("{}".into()))).unwrap().change;
+    assert!(change.reloaded && change.keeps_results() && !change.is_empty());
+    assert!(h.is_filled());
+    assert!(h.undo().unwrap().reloaded);
+    assert_eq!(h.board().loads, None);
+    h.redo().unwrap();
+    assert_eq!(h.board().loads.as_deref(), Some("{}"));
+}
+
+#[test]
 fn layout_needs_are_a_step_that_leaves_the_board_as_it_is() {
     let mut h = history();
     let said = Command::LayoutNeeds(Some("{}".into()));

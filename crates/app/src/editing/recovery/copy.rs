@@ -124,7 +124,11 @@ impl RecoveryCopy {
 
     /// The files that have a copy with this ending, and where that is.
     pub(crate) fn copies(&self, ending: &str) -> Vec<(PathBuf, PathBuf)> {
-        let is_one = |file: &&Kept| file.path.extension().is_some_and(|e| e == ending);
+        let ending = format!(".{ending}");
+        let is_one = |file: &&Kept| {
+            let name = file.path.file_name().unwrap_or_default();
+            name.to_string_lossy().ends_with(&ending)
+        };
         let files = self.about.files.iter().filter(is_one);
         files
             .map(|file| (file.path.clone(), self.folder.join(&file.copy)))

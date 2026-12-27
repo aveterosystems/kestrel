@@ -73,9 +73,9 @@ fn part_with_208_leads() {
             junction_to_board: Some(TO_BOARD),
             junction_to_case: Some(TO_TOP),
             metal_mm2: Some(SLUG),
-            case_mm2: None,
             height_mm: Some(3.75),
             stand_off_mm: Some(0.35),
+            ..Default::default()
         }];
     });
     t.row(

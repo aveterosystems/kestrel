@@ -53,6 +53,6 @@ fn a_data_sheet_figure_gives_the_chip_its_temperature(cx: &mut TestAppContext) {
         assert_eq!(w.body_figure(part, BodyFigure::ToTop), Some(15.));
         w.figure_typed(to_board, "", cx);
         assert_eq!(w.body_figure(part, BodyFigure::ToTop), None);
-        assert!(w.simulation.unsaved);
+        assert!(w.editing.history().depth() > 1, "each is a step");
     });
 }

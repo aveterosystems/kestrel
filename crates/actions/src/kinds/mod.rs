@@ -8,6 +8,7 @@ pub(crate) mod fan_out;
 pub(crate) mod fields;
 pub(crate) mod layers;
 pub(crate) mod layout_needs;
+pub(crate) mod loads;
 pub(crate) mod making;
 pub(crate) mod match_lengths;
 pub(crate) mod moving;

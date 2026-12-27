@@ -193,6 +193,7 @@ impl Workbench {
             sheets: open.draft.is_on_sheets().then(|| open.draft.schematic().clone()),
             now: open.asked.state(),
             after: open.known.state(),
+            limit: open.known.limit,
         })
     }
 }

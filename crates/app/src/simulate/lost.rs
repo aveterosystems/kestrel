@@ -61,7 +61,7 @@ mod tests {
     #[test]
     fn a_design_without_loads_has_nothing_to_lose() {
         let mut design = example::design();
-        design.setup.loads.clear();
+        design.board.loads = None;
         assert!(Simulation::new(&design).loaded(&design).is_none());
     }
 }

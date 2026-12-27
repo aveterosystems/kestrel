@@ -7,7 +7,7 @@
 //! - `parts`, `nets`, `distances`, `board_setup`: what is known of it
 //! - `layout_needs`: what the circuit needs of its layout, and whether the board gives it
 //! - `checks`: asking for the checks
-//! - `simulate`: asking the solver; `loads`: what with, `results`: its answers in words
+//! - `simulate`: asking the solver; `results`: its answers in words
 //! - `find_parts`, `symbols`: the parts there are in the libraries, to build with, `alike` for short lists of them;
 //!   `datasheets`: what documents say of them, `passages`: what a maker's server says in place of one
 //! - `window`: questions for the user and the plan, which the window answers
@@ -24,7 +24,6 @@ mod find_parts;
 mod given;
 mod known;
 mod layout_needs;
-mod loads;
 mod nets;
 mod overview;
 mod parts;

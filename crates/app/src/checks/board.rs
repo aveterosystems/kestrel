@@ -335,7 +335,7 @@ fn nets_of(design: &Design, items: &[ItemId]) -> Vec<NetId> {
 
 /// Whether two boards are the same for whoever lays them out, for whom what the layout needs counts as well.
 pub(crate) fn is_same_layout(a: &Board, b: &Board) -> bool {
-    is_same(a, b) && a.layout_needs == b.layout_needs
+    is_same(a, b) && a.layout_needs == b.layout_needs && a.loads == b.loads
 }
 
 /// Whether two boards are one and the same to the checks. Lists that nobody changed are shared, so this costs nothing.

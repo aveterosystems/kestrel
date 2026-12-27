@@ -2,6 +2,7 @@
 
 use std::collections::HashMap;
 
+use ecad_actions::loads::Subject;
 use ecad_model::NetId;
 use ecad_needs::Rail;
 use ecad_nets::is_ground;
@@ -90,6 +91,8 @@ impl Workspace {
             ),
             ("Volts".into(), volts.w(px(76.)).into_any_element()),
         ];
+        let from = self.where_from(Subject::Supply(full.clone()), cx);
+        facts.extend(from.map(|from| ("From".into(), from)));
         let answer = self.simulation.power.as_ref();
         let answer = answer.and_then(|a| Some((a, a.results.power.as_ref()?)));
         let mut lost = Lost::default();
@@ -185,6 +188,11 @@ impl Workspace {
             let drop = drop.map_or("–".to_owned(), |v| figure_of(v * 1e3));
             let drop = div().when(lost.stale, |s| s.opacity(0.5)).child(drop);
             table.push(self.result_part_line(part, drop.into_any_element(), typed, cx));
+            let subject = Subject::Load {
+                part: name,
+                net: full.clone(),
+            };
+            table.extend(self.where_from(subject, cx));
         }
         table.extend(more);
         table.push(remark("Click a part on the board to add it.", &theme));

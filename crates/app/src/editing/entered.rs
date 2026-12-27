@@ -10,7 +10,7 @@ pub(crate) struct Entered(FocusHandle, SharedString);
 
 impl Workspace {
     /// Enter was pressed in a box. `versions` are those of the design before that.
-    pub(super) fn entered_in(&mut self, state: &Entity<InputState>, versions: [Option<u64>; 4], cx: &Context<Self>) {
+    pub(crate) fn entered_in(&mut self, state: &Entity<InputState>, versions: [Option<u64>; 4], cx: &Context<Self>) {
         let focus = state.focus_handle(cx);
         // Enter once more changes nothing, and it is still straight after the change.
         let again = self.entered.as_ref().is_some_and(|entered| entered.0 == focus);
@@ -20,12 +20,12 @@ impl Workspace {
     }
 
     /// Something was put in a box. Enter itself can be told of as that, with the words as they were.
-    pub(super) fn typed_in(&mut self, state: &Entity<InputState>, cx: &Context<Self>) {
+    pub(crate) fn typed_in(&mut self, state: &Entity<InputState>, cx: &Context<Self>) {
         self.entered.take_if(|entered| entered.1 != state.read(cx).value());
     }
 
     /// Changes with every step made in the design, or in the symbol or footprint that is open.
-    pub(super) fn versions(&self) -> [Option<u64>; 4] {
+    pub(crate) fn versions(&self) -> [Option<u64>; 4] {
         [
             Some(self.editing.history().version()),
             Some(self.drafting.history().version()),

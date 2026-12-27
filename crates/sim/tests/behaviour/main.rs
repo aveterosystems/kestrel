@@ -56,7 +56,7 @@ pub(crate) fn pair() -> (Board, Setup) {
         draws: Demand::Amps(2.0),
         from: pins("U1", "1", "A"),
         to: Some(pins("U1", "2", "GND")),
-        pin_ohms: None,
+        ..Default::default()
     }];
     (b, s)
 }

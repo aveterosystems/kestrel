@@ -20,7 +20,7 @@ impl Workspace {
         self.supplies_follow();
     }
 
-    /// Goes through the parts and nets of the board again, which have other numbers after an edit.
+    /// Goes through the loads, parts and nets of the board again, which have other numbers after an edit.
     pub(crate) fn supplies_follow(&mut self) {
         let simulation = &mut self.simulation;
         let design = Design {
@@ -31,7 +31,8 @@ impl Workspace {
         if !now.rails.iter().any(|r| Some(r.net) == simulation.net) {
             simulation.net = now.net;
         }
-        (simulation.rails, simulation.warm, simulation.cabled) = (now.rails, now.warm, now.cabled);
+        (simulation.setup, simulation.rails) = (now.setup, now.rails);
+        (simulation.warm, simulation.cabled) = (now.warm, now.cabled);
         simulation.measured = now.measured;
         simulation.lines.all = None;
         simulation.fields.clear();

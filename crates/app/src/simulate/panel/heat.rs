@@ -1,5 +1,6 @@
 //! Temperatures: the parts that give off heat.
 
+use ecad_actions::loads::Subject;
 use gpui::{AnyElement, Context, IntoElement, ParentElement, Styled, Window, div, prelude::*};
 
 use crate::{
@@ -34,6 +35,7 @@ impl Workspace {
             let warm = known.map_or("–".to_owned(), |r| give_or_take(r.hottest, r.within));
             let warm = div().when(stale, |s| s.opacity(0.5)).child(warm);
             table.push(self.result_part_line(p, warm.into_any_element(), typed, cx));
+            table.extend(self.where_from(Subject::Heat(name), cx));
         }
         table.extend(more);
         table.push(remark("Click a part on the board to add it.", &theme));

@@ -34,6 +34,8 @@ pub struct Change {
     pub reruled: bool,
     /// What documents and the user say of the needs of the layout is other.
     pub asks_other: bool,
+    /// What feeds the board, what its parts take or the heat they give off is other.
+    pub reloaded: bool,
     /// The design variants are others, or parts differ in them in other ways.
     pub revaried: bool,
     /// The grid or the files for making the board start somewhere else.
@@ -66,6 +68,7 @@ impl Default for Change {
             rechecked: false,
             reruled: false,
             asks_other: false,
+            reloaded: false,
             revaried: false,
             reoriginated: false,
             retitled: false,
@@ -93,6 +96,7 @@ impl Change {
                 || old.check_settings != new.check_settings,
             reruled: old.custom_rules != new.custom_rules || routing_rules(old) != routing_rules(new),
             asks_other: old.layout_needs != new.layout_needs,
+            reloaded: old.loads != new.loads,
             revaried: is_revaried(old, new),
             reoriginated: (old.grid_origin, old.drill_origin) != (new.grid_origin, new.drill_origin),
             retitled: old.title != new.title,
@@ -119,18 +123,20 @@ impl Change {
             && !self.rechecked
             && !self.reruled
             && !self.asks_other
+            && !self.reloaded
             && !self.relayered
             && !self.revaried
             && !self.reoriginated
             && !self.retitled
     }
 
-    /// Whether nothing is different but how nets are shown, what the layout is said to need, where the board is
-    /// measured from and its title block, which no rule or picture depends on.
+    /// Whether nothing is different but how nets are shown, what the layout is said to need, the loads, where the board
+    /// is measured from and its title block, which no rule or picture depends on.
     pub fn keeps_results(&self) -> bool {
         let others = Self {
             recoloured: false,
             asks_other: false,
+            reloaded: false,
             reoriginated: false,
             retitled: false,
             ..self.clone()
@@ -214,6 +220,7 @@ impl Change {
             rechecked: self.rechecked,
             reruled: self.reruled,
             asks_other: self.asks_other,
+            reloaded: self.reloaded,
             revaried: self.revaried,
             reoriginated: self.reoriginated,
             retitled: self.retitled,

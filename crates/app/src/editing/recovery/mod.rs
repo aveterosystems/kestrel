@@ -20,7 +20,7 @@ use std::{
 use gpui::{AppContext, Context, PromptButton, PromptLevel, Task, Window};
 
 use crate::{
-    design::{board_file::Stamp, project_file},
+    design::{board_file::Stamp, project_file, setup_file},
     editing::{documents::Document, leaving::Question},
     settings,
     workspace::Workspace,
@@ -161,6 +161,15 @@ impl Workspace {
                     stamp: Stamp::of(&file.rules.path),
                     text: text.as_bytes().into(),
                 }));
+                let setup = setup_file::beside(&file.path);
+                if let Some(text) = setup_file::text(&on_board, &setup) {
+                    let (stamp, text) = (Stamp::of(&setup), text.into_bytes());
+                    all.push(Unsaved {
+                        path: setup,
+                        stamp,
+                        text,
+                    });
+                }
                 if let Some(text) = project_file::text(&on_board, &beside)? {
                     let stamp = Stamp::of(&beside);
                     all.push(Unsaved {

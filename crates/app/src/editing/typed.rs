@@ -196,7 +196,7 @@ impl<K: Ord + Clone + 'static, A: Clone + PartialEq> TypedBoxes<K, A> {
 }
 
 /// Fills a box in. Where the keyboard is in it, what is typed next takes the place of that.
-fn put_in(state: &Entity<InputState>, words: &str, window: &mut Window, cx: &mut Context<Workspace>) {
+pub(crate) fn put_in(state: &Entity<InputState>, words: &str, window: &mut Window, cx: &mut Context<Workspace>) {
     state.update(cx, |state, cx| {
         state.set_value(words.to_owned(), window, cx);
         if state.focus_handle(cx).is_focused(window) {

@@ -99,3 +99,64 @@ fn files_that_would_be_misread_are_refused() {
     }
     assert_eq!(Setup::from_json(r#"{"version": 1}"#), Ok(Setup::default()));
 }
+
+#[test]
+fn a_figure_keeps_where_it_is_from() {
+    let part = |name: &str, basis| PartHeat {
+        part: name.into(),
+        watts: 1.0,
+        basis,
+        ..Default::default()
+    };
+    let document = Basis::Document {
+        title: "TPS54202 datasheet".into(),
+        page: "5".into(),
+        note: "a third of its peak".into(),
+    };
+    let mut setup = Setup {
+        parts: vec![
+            part("U1", Basis::default()),
+            part("U2", document),
+            part("U3", Basis::Assumed("half of its peak".into())),
+            part("U4", Basis::Design),
+            part("U5", Basis::User("measured".into())),
+        ],
+        ..Default::default()
+    };
+    let words: Vec<String> = setup.parts.iter().map(|p| p.basis.in_words()).collect();
+    let expected = [
+        "User",
+        "TPS54202 datasheet, page 5: a third of its peak",
+        "Assumed: half of its peak",
+        "From the design",
+        "User: measured",
+    ];
+    assert_eq!(words, expected);
+    let text = setup.to_json();
+    assert_eq!(Setup::from_json(&text), Ok(setup.clone()));
+    // An older program opens a setup whose figures the user has only typed.
+    setup.parts.truncate(1);
+    assert!(!setup.to_json().contains("basis"));
+}
+
+#[test]
+fn loads_go_to_a_board_and_back() {
+    let mut setup = Setup::default();
+    assert_eq!(setup.loads().text(), None);
+    setup.air.ambient_c = 40.0;
+    setup.loads.push(Load {
+        name: "U1".into(),
+        draws: Demand::Amps(0.5),
+        basis: Basis::Assumed("typical".into()),
+        ..Default::default()
+    });
+    let text = setup.loads().text();
+    let mut other = Setup {
+        air: setup.air.clone(),
+        ..Default::default()
+    };
+    other.set_loads(Loads::read(text.as_deref()));
+    assert_eq!(other, setup);
+    assert_eq!(Loads::read(None), Loads::default());
+    assert_eq!(Loads::read(Some("{")), Loads::default());
+}

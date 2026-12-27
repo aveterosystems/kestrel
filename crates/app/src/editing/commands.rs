@@ -12,7 +12,7 @@ use crate::{
     drafting::{Mark, Marked},
     drawings::DrawingId,
     refilling::Wanted,
-    workspace::{Selection, Workspace},
+    workspace::{Selection, View, Workspace},
 };
 
 /// The commands that change something about what is selected.
@@ -124,7 +124,9 @@ impl Workspace {
         if !self.design.has_board {
             return Some("No board open.".into());
         }
-        if !self.can_edit() {
+        // The loads typed in the Simulate view are steps of the board.
+        let steps_here = self.view == View::Simulate && matches!(id, "undo" | "redo");
+        if !steps_here && !self.can_edit() {
             return Some("Switch to the board first.".into());
         }
         if matches!(id, "move" | "duplicate" | "paste" | "pastemany") && self.drawing_in_pane(1) != DrawingId::Board {

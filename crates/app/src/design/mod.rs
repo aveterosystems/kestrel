@@ -10,6 +10,7 @@
 //! - `demands`: what the project asks of the design, for the checks
 //! - `connections`: what is joined on the board and what is still to route, worked out after it is opened
 //! - `join`: the nets of the schematic on the board, and a board made up for a schematic that has none
+//! - `setup_file`: the simulation setup beside the project, and saving it there
 //! - `schematic_file`: the files the schematic is from, and saving it there
 //! - `sheet_files`: the files of the schematic, and reading them again when they have changed
 //! - `electrical`: how much current copper carries, its resistance and its impedance
@@ -28,6 +29,7 @@ pub(crate) mod project_file;
 pub(crate) mod relayered;
 pub(crate) mod rules_file;
 pub(crate) mod schematic_file;
+pub(crate) mod setup_file;
 pub(crate) mod sheet_files;
 #[cfg(test)]
 mod tests;
@@ -150,6 +152,12 @@ impl Design {
             made: MadeParts::default(),
             note: None,
         }
+    }
+
+    /// Takes over what the user has said about power and heat. The loads among it belong to the board.
+    pub(crate) fn set_up(&mut self, setup: Setup) {
+        self.board.loads = setup.loads().text().map(Into::into);
+        self.setup = setup;
     }
 
     /// Which findings on its board are accepted, and how bad each kind is.

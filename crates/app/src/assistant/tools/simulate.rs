@@ -1,52 +1,25 @@
-//! `simulate`: voltage drop and heat over the board, with what the user has set up or with currents given for the
+//! `simulate`: voltage drop and heat over the board, with the loads that are set or others given for the
 //! question.
 
+use ecad_actions::loads::tried;
 use ecad_assist::{StepWords, Tool};
 use ecad_sim::{Aim, Control, Failure, Setup, Solver, Study};
 use serde_json::{Value, json};
 
-use super::{Answer, Known, loads, results};
+use super::{Answer, Known, results};
 use crate::background::on_few_cores;
 
 pub(super) fn tool() -> Tool {
     Tool {
         name: "simulate",
-        about: "Solves the board's copper for voltage drop and current, or for temperature, with the supplies and \
-                loads the user has set up. More can be given for this question only. Take them from the user, or name \
-                where they are from.",
+        about: "Solves the board's copper for voltage drop and current, or for temperature, with the loads that are \
+                set.",
         takes: json!({
             "what": { "type": "string", "enum": ["drop", "heat"] },
             "loads": {
                 "type": "array",
-                "description": "What parts take from a supply net.",
-                "items": {
-                    "type": "object",
-                    "properties": {
-                        "part": { "type": "string" }, "net": { "type": "string" },
-                        "amps": { "type": "number" }, "watts": { "type": "number" },
-                    },
-                    "required": ["part", "net"],
-                },
-            },
-            "supplies": {
-                "type": "array",
-                "description": "What feeds a net, where overview doesn't know it.",
-                "items": {
-                    "type": "object",
-                    "properties": {
-                        "net": { "type": "string" }, "part": { "type": "string" }, "volts": { "type": "number" },
-                    },
-                    "required": ["net", "part", "volts"],
-                },
-            },
-            "heat": {
-                "type": "array",
-                "description": "Watts that parts give off, for heat.",
-                "items": {
-                    "type": "object",
-                    "properties": { "part": { "type": "string" }, "watts": { "type": "number" } },
-                    "required": ["part", "watts"],
-                },
+                "items": { "type": "object" },
+                "description": "Others to try this once, as for set_loads, without a source.",
             },
         }),
         needs: &["what"],
@@ -72,7 +45,14 @@ pub(super) fn answer(known: &Known, given: &Value) -> Result<Answer, String> {
         return Err("There is no board to simulate yet.".to_owned());
     }
     let is_heat = given["what"] == "heat";
-    let setup = loads::with(known, given)?;
+    let mut setup = known.setup.clone();
+    tried(
+        &given["loads"],
+        &known.design.board,
+        &known.design.schematic,
+        &mut setup,
+    )?;
+    setup.forget_bases();
     let study = study(&setup, is_heat)?;
     let control = Control {
         stop: Some(&known.stop),
@@ -85,7 +65,7 @@ pub(super) fn answer(known: &Known, given: &Value) -> Result<Answer, String> {
         true => results::heat(known, &found, &setup),
         false => results::drop(known, &found, &setup),
     };
-    answer.text += &results::notes(&found, is_tried);
+    answer.text += &results::notes(known, &found, &setup, is_tried);
     Ok(answer)
 }
 
@@ -93,19 +73,12 @@ pub(super) fn answer(known: &Known, given: &Value) -> Result<Answer, String> {
 fn study(setup: &Setup, is_heat: bool) -> Result<Study, String> {
     let is_powered = !setup.sources.is_empty() && !setup.loads.is_empty();
     match (is_heat, is_powered, setup.parts.is_empty()) {
-        (false, true, _) => Ok(Study::Power),
-        (false, false, _) => Err(
-            "Nothing takes current yet. Give loads, with the amps of each part. If nobody has said \
-                                  them, ask the user."
-                .to_owned(),
-        ),
-        (true, true, _) => Ok(Study::Both),
+        (false, true, true) => Ok(Study::Power),
+        (false, false, _) => Err("Nothing takes current yet. Use set_loads first.".to_owned()),
+        // Warm copper loses more, and the card of the proposal counts that too.
+        (_, true, _) => Ok(Study::Both),
         (true, false, false) => Ok(Study::Heat),
-        (true, false, true) => Err(
-            "No part gives off heat yet. Give heat, with the watts of each part, or loads. If \
-                                    nobody has said them, ask the user."
-                .to_owned(),
-        ),
+        (true, false, true) => Err("No part gives off heat yet. Use set_loads first.".to_owned()),
     }
 }
 

@@ -8,7 +8,7 @@ use super::{
 };
 
 /// Lets enough time go by for a copy to be written, once more after new copper has come to the areas.
-fn wait(cx: &mut VisualTestContext) {
+pub(super) fn wait(cx: &mut VisualTestContext) {
     for _ in 0..2 {
         cx.executor().advance_clock(Duration::from_secs(3));
         cx.run_until_parked();
@@ -16,7 +16,7 @@ fn wait(cx: &mut VisualTestContext) {
 }
 
 /// How many whole copies there are.
-fn copies(file: &Copy) -> usize {
+pub(super) fn copies(file: &Copy) -> usize {
     let folders = fs::read_dir(file.recovery()).into_iter().flatten();
     let whole = |e: &fs::DirEntry| e.path().join("about.json").exists();
     folders.filter(|e| whole(e.as_ref().unwrap())).count()
@@ -44,7 +44,7 @@ fn stop_in_the_middle(file: &Copy, cx: &mut TestAppContext) {
 }
 
 /// Opens a file in a new window, as a new start of the program does.
-fn opened<'a>(file: &Copy, path: PathBuf, cx: &'a mut TestAppContext) -> Window<'a> {
+pub(super) fn opened<'a>(file: &Copy, path: PathBuf, cx: &'a mut TestAppContext) -> Window<'a> {
     let (view, cx) = open(crate::example::design(), cx);
     view.update_in(cx, |this, window, cx| {
         this.editing.recovery = Recovery::new(Some(file.recovery()));

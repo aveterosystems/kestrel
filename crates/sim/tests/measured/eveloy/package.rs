@@ -51,9 +51,9 @@ impl Design {
             junction_to_board: Some(self.to_board),
             junction_to_case: Some(self.to_top),
             metal_mm2: Some(std::f64::consts::PI * self.slug.powi(2)),
-            case_mm2: None,
             height_mm: Some(3.775),
             stand_off_mm: Some(0.375),
+            ..Default::default()
         }
     }
 }

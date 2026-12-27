@@ -9,6 +9,7 @@
 //! - `list`: [all of them](ALL), by the names the assistant uses
 //! - [`names`]: parts, nets and layers by what people call them
 //! - [`needs`]: what the circuit needs of its layout, in words
+//! - [`loads`]: what feeds the nets, what parts take and the heat they give off
 //! - `given`: reading what an action was given by name
 //! - [`words`]: lengths, counts and lists in what is said
 //! - `following`: copper areas that go along when the edge of the board moves
@@ -30,6 +31,7 @@ pub mod kept_clear;
 mod kinds;
 mod layered;
 mod list;
+pub mod loads;
 pub mod names;
 pub mod needs;
 mod own_faults;
@@ -47,6 +49,7 @@ pub use ground::{strokes_of, world_of};
 pub use kinds::{
     arranging::Arranging,
     layout_needs::Saying,
+    loads::{LoadFigure, LoadSaying},
     match_lengths::Matching,
     net_class::ClassChange,
     placing::Placing,
