@@ -9,6 +9,7 @@
 //! - `ratings`: voltages and currents at connectors, and warnings of dangerous ones
 //! - `marks`: pin 1 and polarity, where the footprint doesn't show them
 //! - `title`: the name of the board, its revision and its date
+//! - `telling`: leaving out what is written already, and what several lights would share
 //! - `identity`: telling a marking that is on the board from others, and one that somebody corrected
 
 mod functions;
@@ -16,6 +17,7 @@ mod identity;
 mod marks;
 mod pins;
 mod ratings;
+mod telling;
 #[cfg(test)]
 mod tests;
 mod title;
@@ -134,5 +136,7 @@ pub fn markings(board: &Board, schematic: &Schematic, loads: &Loads) -> Markings
         }));
     }
     all.extend(title::title(board, schematic));
-    Markings { all, unknown }
+    let mut found = Markings { all, unknown };
+    found.keep_telling(&circuit);
+    found
 }

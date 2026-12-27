@@ -65,7 +65,13 @@ pub(super) fn of_value(value: &str, footprint: &str) -> Option<String> {
 fn says_purpose(word: &str, footprint: &str) -> bool {
     let upper = word.to_uppercase();
     let is_size = upper.ends_with("MM") && upper.starts_with(|c: char| c.is_ascii_digit());
-    let is_known = [ABOUT_THE_BODY, COLOURS].concat().contains(&&*upper);
+    let is_dsub = |part: &str| {
+        part.strip_prefix("DB")
+            .is_some_and(|rest| rest.starts_with(|c: char| c.is_ascii_digit()))
+    };
+    let is_known = |part: &str| ABOUT_THE_BODY.contains(&part) || COLOURS.contains(&part) || is_dsub(part);
+    // As in RED-LED and DB9-FEMALE.
+    let is_known = is_known(&upper) || upper.split('-').any(is_dsub) || upper.split('-').all(is_known);
     !is_size && !is_known && !is_part_number(word, footprint)
 }
 
@@ -105,6 +111,9 @@ mod tests {
             ("SPI/INT 1.27mm", "", Some("SPI/INT")),
             ("Red CHG", "", Some("CHG")),
             ("green", "", None),
+            ("YELLOW-LED", "", None),
+            ("DB9-FEMALE", "", None),
+            ("DB25FEMELLE", "", None),
             ("USB4105-GF-A", usb, None),
             ("TYPE-C-31-M-12", "USB_C_Receptacle_HRO_TYPE-C-31-M-12", None),
             ("S2B-PH-SM4-TB", "", None),

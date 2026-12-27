@@ -1,14 +1,15 @@
 //! Voltages and currents at connectors, by the loads that the user or a document gives, and warnings of voltages that
 //! are dangerous. An assumed figure isn't printed, as nobody could tell it from a rating.
 
-use std::sync::Arc;
-
+use ecad_model::NetId;
 use ecad_sim::{Demand, Loads};
 
 use crate::circuit::{Circuit, Sort};
 
 /// The most direct voltage that is safe to touch: ES1 of IEC 62368-1, 5.2.2.
 const SAFE_VOLTS: f64 = 60.0;
+/// The same for mains and other alternating voltages, as the effective value.
+const SAFE_VOLTS_AC: f64 = 30.0;
 
 /// What a connector is meant for.
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -82,19 +83,26 @@ impl Circuit<'_> {
         if self.sort(part) != Sort::Connector {
             return None;
         }
-        let volts = |name: &Arc<str>, short: &str| {
-            let is_it = |net: &str| *net == **name || net == short;
-            let fed = loads
+        let dangers = |net: NetId| {
+            let name = self.board.nets.get(net.0 as usize).map_or("", |net| &net.name);
+            let short = &self.net(net).short;
+            let sources = loads
                 .sources
                 .iter()
-                .filter(|s| is_it(&s.from.net))
-                .map(|s| s.volts.abs());
-            fed.chain(volts_in(short)).reduce(f64::max)
+                .filter(|s| s.from.net == name || s.from.net == *short);
+            let named = volts_in(short).map(|volts| (volts, short.ends_with("AC")));
+            let all: Vec<(f64, bool)> = sources.map(|s| (s.volts.abs(), false)).chain(named).collect();
+            all.into_iter()
+                .filter(|(volts, is_ac)| *volts > if *is_ac { SAFE_VOLTS_AC } else { SAFE_VOLTS })
+                .map(|(volts, _)| volts)
         };
-        let nets = self.part(part).pins.iter().map(|pin| pin.net);
-        let named = nets.filter_map(|net| Some((&self.board.nets.get(net.0 as usize)?.name, &self.net(net).short)));
-        let most = named.filter_map(|(name, short)| volts(name, short)).reduce(f64::max)?;
-        (most > SAFE_VOLTS).then(|| format!("DANGER {}V", short(most)))
+        let most = self
+            .part(part)
+            .pins
+            .iter()
+            .flat_map(|pin| dangers(pin.net))
+            .reduce(f64::max)?;
+        Some(format!("DANGER {}V", short(most)))
     }
 }
 

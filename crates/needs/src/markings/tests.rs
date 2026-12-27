@@ -1,6 +1,6 @@
 //! The markings of small circuits, each written as `name: words`.
 
-use ecad_model::{Board, Schematic};
+use ecad_model::*;
 use ecad_sim::{Basis, Demand, Load, Loads, Pins, Supply};
 
 use super::{MarkingKind, markings};
@@ -34,6 +34,15 @@ fn a_relay_board_says_what_its_terminals_buttons_and_lights_are() {
         ["J2: RELAY1", "J1: USB-C", "D2: K1 ON", "SW1: BOOT"]
     );
     assert!(of(RELAY, MarkingKind::Warning).is_empty());
+}
+
+#[test]
+fn a_light_is_not_for_what_else_is_on_its_ground() {
+    let lines = "
+        D2 Device:LED green | K=GND A=Net-(D2-A)
+        R3 Device:R 1k | 1=/STATUS 2=Net-(D2-A)
+        R1 Device:R 5k1 | 1=/CC1 2=GND";
+    assert_eq!(of(lines, MarkingKind::Function), ["D2: STATUS"]);
 }
 
 #[test]
@@ -75,6 +84,7 @@ fn a_connector_without_a_telling_value_is_named_for_its_nets() {
         ),
         ("J1 Conn:Conn_01x02 Conn_01x02 | Pin_1=+12V Pin_2=GND", "J1: 12V IN"),
         ("TP1 Connector:TestPoint TestPoint | 1=/VREF", "TP1: VREF"),
+        ("J4 Connector:Conn_01x01 Conn_01x01 | Pin_1=/CLKOUT", "J4: CLKOUT"),
     ] {
         assert_eq!(of(line, MarkingKind::Function), [function], "{line}");
     }
@@ -144,13 +154,81 @@ fn a_rating_is_printed_where_somebody_gave_it() {
 }
 
 #[test]
-fn a_warning_needs_more_than_60_volts() {
+fn a_warning_needs_more_than_60_volts_or_30_that_alternate() {
     let board = board(RELAY);
     let warnings = |volts| all_of(&board, &relay_loads(volts, Basis::default()), MarkingKind::Warning);
     assert!(warnings(60.0).is_empty());
     assert_eq!(warnings(61.0), ["J2 warning: DANGER 61V"]);
     let named = "J1 Conn:Conn_ MAINS | Pin_1=/230VAC Pin_2=/N";
     assert_eq!(of(named, MarkingKind::Warning), ["J1 warning: DANGER 230V"]);
+    let bell = "J1 Conn:Conn_ BELL | Pin_1=/30VAC Pin_2=/N";
+    assert!(of(bell, MarkingKind::Warning).is_empty());
+    let supply = bell.replace("30VAC", "48VAC");
+    assert_eq!(of(&supply, MarkingKind::Warning), ["J1 warning: DANGER 48V"]);
+}
+
+#[test]
+fn what_several_lights_would_share_is_left_to_somebody() {
+    let two = board(
+        "D1 Device:LED red | A=+5V K=GND
+         D2 Device:LED red | A=+3V3 K=GND
+         D3 Device:LED red | A=/ERR K=GND",
+    );
+    assert_eq!(all_of(&two, &Loads::default(), MarkingKind::Function), ["D3: ERR"]);
+    let found = markings(&two, &Schematic::default(), &Loads::default());
+    assert_eq!(found.unknown, [0, 1]);
+}
+
+#[test]
+fn what_somebody_wrote_beside_a_part_or_as_title_is_not_written_twice() {
+    let mut board = board("J1 Conn:Conn_ RS-485 | Pin_1=/A Pin_2=/B");
+    board.title.title = "Relay board".into();
+    board.layers = silkscreen();
+    let functions = |board: &Board| all_of(board, &Loads::default(), MarkingKind::Function);
+    let titles = |board: &Board| all_of(board, &Loads::default(), MarkingKind::Title);
+    let far = Point::mm(12.1, 0.0);
+    std::sync::Arc::make_mut(&mut board.texts).extend([text("Rs485", far), text("RELAY BOARD", far)]);
+    assert_eq!((functions(&board).len(), titles(&board).len()), (1, 0));
+    std::sync::Arc::make_mut(&mut board.texts)[0].at = Point::mm(11.9, 0.0);
+    assert!(functions(&board).is_empty());
+    // Our own doesn't stand in its own way.
+    std::sync::Arc::make_mut(&mut board.texts)[0].src = Some(7);
+    std::sync::Arc::make_mut(&mut board.markings).insert(7, 1);
+    assert_eq!(functions(&board).len(), 1);
+}
+
+fn silkscreen() -> std::sync::Arc<Vec<Layer>> {
+    std::sync::Arc::new(vec![Layer {
+        name: "F.SilkS".into(),
+        title: None,
+        kind: LayerKind::Silk,
+        side: Side::Top,
+    }])
+}
+
+fn text(words: &str, at: Point) -> Text {
+    let style = TextStyle {
+        size: (mm(1.0), mm(1.0)),
+        thickness: None,
+        bold: false,
+        italic: false,
+        mirrored: false,
+        h: HAlign::Centre,
+        v: VAlign::Middle,
+        face: None,
+    };
+    Text {
+        text: words.into(),
+        at,
+        angle: 0.0,
+        style,
+        room: None,
+        layer: LayerId(0),
+        knockout: false,
+        outlines: None,
+        visible: true,
+        src: None,
+    }
 }
 
 #[test]
@@ -167,17 +245,11 @@ fn the_title_follows_the_title_block_and_else_the_project() {
 
 #[test]
 fn a_part_that_looks_the_same_upside_down_gets_a_mark() {
-    use ecad_model::*;
     let mut board = board("D1 Device:D 1N4148 | K=A A=B\n U1 Lib:X X | 1=A 2=B 3=C 4=D\n R1 Device:R 1k | 1=A 2=B");
     let marks = |board: &Board| all_of(board, &Loads::default(), MarkingKind::Mark);
     // The drawings of the sketch stand in a row, so U1 fits both ways round.
     assert_eq!(marks(&board), ["D1 mark: K", "U1 mark: 1"]);
-    board.layers = std::sync::Arc::new(vec![Layer {
-        name: "F.SilkS".into(),
-        title: None,
-        kind: LayerKind::Silk,
-        side: Side::Top,
-    }]);
+    board.layers = silkscreen();
     let line = Shape {
         kind: ShapeKind::Line {
             start: Point::mm(-1.0, -1.0),

@@ -68,10 +68,11 @@ impl Circuit<'_> {
             .any(|word| part.about.contains(word))
     }
 
+    /// Or a header with a single pin, which is for a probe or a wire.
     fn is_test_point(&self, part: usize) -> bool {
         let part = self.part(part);
         let letters = part.reference.trim_end_matches(|c: char| c.is_ascii_digit());
-        letters == "TP" || part.about.contains(":testpoint")
+        letters == "TP" || part.about.contains(":testpoint") || part.about.contains("1x01") && part.pins.len() == 1
     }
 
     fn connector_function(&self, part: usize) -> Option<String> {
@@ -121,8 +122,10 @@ impl Circuit<'_> {
     fn light_function(&self, part: usize) -> Option<String> {
         let ends = self.ends(part)?;
         let behind = |net: NetId| {
+            // Everything is behind some resistor on a supply.
             let resistors = self
                 .of_sort(net, Sort::Resistor)
+                .filter(move |_| !self.is_power(net))
                 .filter_map(move |at| self.across(at.0, net));
             std::iter::once(net).chain(resistors)
         };
