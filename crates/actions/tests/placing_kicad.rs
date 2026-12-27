@@ -85,7 +85,12 @@ fn place(demo: &Demo, bare: &Board, schematic: &Schematic) -> (Board, f64) {
         let done = draft.take(find("place_parts").unwrap(), &json!({}), Watch::default());
         let seconds = started.elapsed().as_secs_f64();
         let why = match done {
-            Ok(_) => return (draft.board().clone(), seconds),
+            Ok(done) => {
+                done.left
+                    .iter()
+                    .for_each(|need| println!("{}: missed: {need}", demo.name));
+                return (draft.board().clone(), seconds);
+            }
             Err(why) => why,
         };
         let name = why
