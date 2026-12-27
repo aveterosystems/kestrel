@@ -32,15 +32,12 @@ use crate::{
     },
     drawings::film::Snapshot,
     editing::relayer::under_new_names,
-    grids::MeasuredFrom,
     proposals::{self, Count},
     workspace::Workspace,
 };
 
 pub(crate) struct Known {
     pub(super) design: Arc<Design>,
-    /// What the window measures places from.
-    measured_from: MeasuredFrom,
     /// The design as the user has it, when `design` is a draft.
     pub(in crate::assistant) asked: Arc<Design>,
     pub(super) rails: Vec<Rail>,
@@ -76,7 +73,6 @@ impl Workspace {
         });
         Known {
             design: self.design.clone(),
-            measured_from: self.settings.grids.measured_from,
             asked: self.design.clone(),
             rails: self.simulation.rails.clone(),
             setup: self.simulation.completed(&self.design),
@@ -116,9 +112,9 @@ fn net_names(design: &Design) -> HashSet<String> {
 }
 
 impl Known {
-    /// A place on the board as the window says it.
+    /// A place on the board, from the corner of the page as in all that the tools take. The window may measure from
+    /// elsewhere, which the assistant is told with each question.
     pub(super) fn at(&self, place: Point) -> String {
-        let place = place - self.measured_from.on(&self.design.board);
         format!("x {:.2}, y {:.2} mm", to_mm(place.x), to_mm(place.y))
     }
 
@@ -185,7 +181,6 @@ impl Known {
     pub(in crate::assistant) fn again(&self) -> Self {
         Self {
             design: self.design.clone(),
-            measured_from: self.measured_from,
             asked: self.asked.clone(),
             rails: self.rails.clone(),
             setup: self.setup.clone(),
@@ -246,7 +241,6 @@ impl Known {
             kicad: self.kicad.clone(),
             documents: self.documents.clone(),
             stop: self.stop.clone(),
-            measured_from: self.measured_from,
             net_names: net_names(&design),
             design,
         }

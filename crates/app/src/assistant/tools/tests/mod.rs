@@ -12,6 +12,7 @@ mod making;
 use std::sync::{Arc, Mutex};
 
 use ecad_assist::Tools;
+use ecad_model::{Point, to_mm};
 use gpui::{Entity, TestAppContext, VisualTestContext};
 use serde_json::{Value, json};
 
@@ -21,6 +22,7 @@ use crate::{
     checks::count_on_board,
     design::Design,
     example,
+    grids::MeasuredFrom,
     simulate::{Simulation, lost},
     workspace::{Workspace, tests::open},
 };
@@ -139,6 +141,32 @@ fn the_pins_of_a_part_are_those_on_the_board(cx: &mut TestAppContext) {
         .call("read_parts", &json!({ "parts": "U1", "pins": [&**one] }))
         .unwrap();
     assert_eq!(some.lines().filter(|line| line.starts_with("- ")).count(), 1, "{some}");
+}
+
+#[gpui::test]
+fn places_are_given_as_they_are_read_wherever_the_window_measures_from(cx: &mut TestAppContext) {
+    let (view, cx) = open(example::design(), cx);
+    let words = view.update(cx, |this, _| {
+        assert!(!this.now_in_words().contains("measures"));
+        this.settings.grids.measured_from = MeasuredFrom::Grid;
+        Arc::make_mut(&mut this.design).board.grid_origin = Some(Point::mm(30., 20.));
+        this.now_in_words()
+    });
+    assert!(words.contains("measures the board from x 30, y 20 mm"), "{words}");
+    let (reader, known, _) = reader_of(&view, cx);
+    let at = |text: &str| -> Vec<f64> {
+        let line = text.lines().find(|line| line.starts_with("On the")).unwrap();
+        let place = line.split(", turned").next().unwrap();
+        [", y ", " mm"].map(|words| figure_before(place, words)).to_vec()
+    };
+    let read = || at(&reader.call("read_parts", &json!({ "parts": ["U1"] })).unwrap());
+    let first = read();
+    let place = known.design.board.footprints[known.design.facts.part_of["U1"]].place.at;
+    assert!((first[0] - to_mm(place.x)).abs() < 0.01, "{first:?}");
+    let part = json!({ "part": "U1", "x_mm": first[0] + 5., "y_mm": first[1] });
+    reader.call("move_parts", &json!({ "parts": [part] })).unwrap();
+    let moved = read();
+    assert!((moved[0] - first[0] - 5.).abs() < 0.02 && (moved[1] - first[1]).abs() < 0.02);
 }
 
 #[gpui::test]
