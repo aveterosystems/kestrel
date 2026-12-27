@@ -37,7 +37,9 @@ fn read(line: &Value) -> Option<Vec<Model>> {
         levels.is_some_and(|levels| levels.iter().any(|one| one["value"] == **level))
     };
     let model = |one: &Value| {
-        let value = one["value"].as_str().filter(|value| value.starts_with("gemini-"))?;
+        // An orchestrator hands its work to others, which is a tool of its own that it doesn't get here.
+        let is_offered = |value: &&str| value.starts_with("gemini-") && !value.contains("orchestrator");
+        let value = one["value"].as_str().filter(is_offered)?;
         let takes = |level: &&&str| each.contains(&format!("{value}-{level}").as_str());
         let efforts = EFFORTS.iter().filter(named).filter(takes);
         Some(Model {
@@ -69,6 +71,7 @@ mod tests {
             choice("claude-x", "X"),
             choice("gemini-a", "Gemini A"),
             choice("gemini-b", "Gemini B"),
+            choice("gemini-pro-orchestrator", "Orchestrator"),
         ];
         let levels = ["high", "low", "medium"].map(|level| choice(level, level));
         let each = ["gemini-a-high", "gemini-a-low", "gemini-b-medium", "claude-x-low"];

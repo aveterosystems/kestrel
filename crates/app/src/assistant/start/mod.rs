@@ -158,16 +158,20 @@ impl Workspace {
 
 /// What is sent, and who gets it.
 pub(super) fn sent_to(kind: Kind) -> String {
-    let use_of_it = match kind {
-        // Its terms say so.
-        Kind::Gemini => " Google may use it to improve its products, and its staff may read it.",
-        Kind::Claude | Kind::Codex => "",
-    };
     format!(
-        "What the assistant reads of this design and of datasheets goes to {}, under your own account.{use_of_it} \
+        "What the assistant reads of this design and of datasheets goes to {}, under your own account.{} \
          Nothing is sent before your first message. Conversations are kept on this computer, outside the project.",
-        kind.company()
+        kind.company(),
+        use_of_it(kind)
     )
+}
+
+/// What its maker does with what is sent, where the terms for everyone's own account say more than that it answers.
+pub(super) fn use_of_it(kind: Kind) -> &'static str {
+    match kind {
+        Kind::Gemini => " Google may use what is sent to improve its products, and its staff may read it.",
+        Kind::Claude | Kind::Codex => "",
+    }
 }
 
 fn stages(theme: &Theme) -> Div {

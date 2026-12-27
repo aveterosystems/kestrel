@@ -41,11 +41,19 @@ pub(super) fn sign_in(program: &Path, home: Option<&Path>, given_up: &AtomicBool
         conversation(program, &home),
         &[lines::hello(), request],
         |_| !given_up.load(Ordering::Relaxed),
-        |line| (line["id"] == LOGIN).then(|| line.get("error").is_none()),
+        |line| (line["id"] == LOGIN).then(|| line.get("error").cloned()),
     );
     match is_in {
-        Some(true) => Ok(()),
-        _ => Err("Signing in didn't finish. Try again.".to_owned()),
+        Some(None) => Ok(()),
+        // It says what stood in the way, such as that there is no browser.
+        Some(Some(why)) => {
+            let why = why["message"]
+                .as_str()
+                .and_then(|why| why.lines().next())
+                .unwrap_or_default();
+            Err(format!("Signing in didn't finish. Antigravity said: {why}"))
+        }
+        None => Err("Signing in didn't finish. Try again.".to_owned()),
     }
 }
 
