@@ -48,23 +48,9 @@ If none gives it, the assistant takes another part whose datasheet can be read, 
 
 **What a search finds can be anyone's copy**, such as that of a university or a shop. We ask its `robots.txt`, but nobody has read the terms of each. The address stays with the document, and Properties names the server if it isn't the maker's.
 
-## How well it works
+## Who refuses programs
 
-Measured on 27 December 2026 with 75 parts of about 35 makers: 29 that the eight trial briefs use, and 46 more. The list was fixed before. Each address was asked once or twice.
-
-| | 75 parts | 29 of the briefs |
-|---|---|---|
-| Before, by the address the part names | 30 | 19 |
-| Now, by the address or where it went | 32 | 17 |
-| Now, with the assistant's search | 59 | 24 |
-| And from Microchip's server | 3 | 2 |
-| And of the same part from another maker | 5 | 3 |
-| Not read | 8 | 0 |
-
-- **Before** includes eight that aren't fetched any more, as `robots.txt` closes them or doesn't answer: MCP73831, three of Diodes and four of ST. Five of the parts weren't asked with the old code.
-- **Not read**: STM32F103C8, nRF52840, TMC2209, CP2102N, FT232R, RV-3028-C7, a card socket from Würth and the SG-210SCD. The last gave the sheet of another version.
-- **A search differs from day to day.** The figures with it are from one run.
-- The rest of the way to 95 % are makers that refuse every program: ST, Silicon Labs, FTDI, Nordic, Micro Crystal, Würth and Analog Devices. There the user adds the PDF.
+ST, Silicon Labs, FTDI, Nordic, Micro Crystal, Würth and Analog Devices give programs nothing, so for their parts a search or the user has to help. A search differs from day to day.
 
 To measure the addresses again: `cargo run --release -p ecad-documents --example getting -- <list> <folder>`.
 
