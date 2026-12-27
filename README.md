@@ -14,7 +14,7 @@
   <a href="LICENSE"><img src="https://img.shields.io/badge/licence-GPL--3.0--or--later-f0b93a" alt="Licence: GPL-3.0-or-later"></a>
 </p>
 
-![The assistant builds a small USB-C supply from one sentence. It reads the regulator's datasheet, draws the schematic, places 13 parts and routes them, and each stage is accepted before the next. The board ends with no errors and nothing left to route](docs/images/assistant.webp)
+![The assistant builds a Wi-Fi relay board from one paragraph. It draws the schematic a block at a time, places the parts, routes them and fills the ground areas. The proposal is accepted with no errors and nothing left to route, and the finished board turns in 3D](docs/images/assistant.webp)
 
 Kestrel opens your KiCad project, lets you edit the schematic and the board, and saves back to the same files. You can draw and route by hand, or describe what you want and have the assistant do it. Give a part a power or a current and you see what that does to the copper, without exporting anything to another program.
 
@@ -22,11 +22,11 @@ It covers the whole job, from schematic to Gerbers. It's still early, so keep yo
 
 ## Assistant
 
-The board above began as one sentence asking for a 3.3 V supply from USB-C. The assistant read the regulator's datasheet, drew the schematic, placed the 13 parts and routed them. The recording is shortened. KiCad's own checks find no errors on the finished board either, though the inductor still has to be picked.
+The board above began as a paragraph: an ESP32-C3 module that switches two relays, powered and programmed over USB-C, on no more than 80 × 60 mm. The assistant read the datasheets, drew the schematic, placed the 37 parts and routed them. Then it simulated the voltage drop and the heat. That took it 3 minutes and 41 seconds, and the recording leaves out the waiting. KiCad's own checks find no errors or warnings on the result. It still said what to look at before ordering: the relays are only good for 2.5 A if the load is inductive, and it hadn't checked the current rating of the terminals.
 
 It also works on a board you already have. Ask where a net loses its voltage, or have it reroute a net, stitch an area or move a capacitor closer to its pin. It uses the same placement, routing, checks and simulations as you do.
 
-Everything it does happens on a copy. You see the changes on the schematic and the board, with the errors before and after, and accept or reject them. Larger jobs come in stages, so you can look over the circuit before anything is placed. Values it takes from a datasheet link to the page they came from. Look over its work as you would anyone else's, above all the choice of parts.
+Everything it does happens on a copy. You can watch it being drawn, and at the end you see the errors, the voltage drop and the hottest place before and after, and accept or reject it. Larger jobs come in stages, so you can look over the circuit before anything is placed. Values it takes from a datasheet link to the page they came from. Look over its work as you would anyone else's, above all the choice of parts.
 
 It runs on your own Claude account through [Claude Code](https://code.claude.com/docs/en/setup), so what it reads of your design goes to Anthropic. Nothing is sent until you switch the assistant on, and you can mark a project as private to keep it out. [ASSISTANT.md](docs/ASSISTANT.md) has the details.
 
@@ -52,7 +52,9 @@ Tracks walk around obstacles or push them aside. While you route, the panel show
 
 ![Routing a track round a chip to the pad it belongs to, with its length, clearance and current in the panel](docs/images/routing.webp)
 
-**Route nets** does the rest for you: the nets of whatever you've selected, or every open one, on the layers you tick. It goes by the same rules as the design rule check. Connections it can't find a way for stay open, and one undo takes it all back. It doesn't route differential pairs as pairs yet, so do those by hand first. [AUTOROUTER.md](docs/AUTOROUTER.md) explains how it works.
+**Route nets** does the rest for you: the nets of whatever you've selected, or every open one, on the layers you tick. It goes by the same rules as the design rule check. Connections it can't find a way for stay open, and one undo takes it all back. Differential pairs with a gap of their own are laid first, side by side, and **Match lengths** evens them out afterwards. [AUTOROUTER.md](docs/AUTOROUTER.md) explains how it works.
+
+**Place parts automatically** does the same for placement. It starts from what the circuit needs, such as a decoupling capacitor right at its pin or a connector at the edge. You can see that list, correct it and add to it.
 
 ## Your KiCad files
 
@@ -74,7 +76,7 @@ It also has the things you'd expect from a PCB editor: copper areas, differentia
 
 Download the alpha for macOS, Windows or Linux from the [releases page](https://github.com/aveterosystems/kestrel/releases). It isn't signed yet, so macOS and Windows warn you the first time you open it. The release says how to get past that.
 
-Some of what's described here is newer than 0.1.0-alpha.1: the [assistant](#assistant), **Route nets**, tracks that follow a part, and the example project. Until the next release, build Kestrel with [Rust](https://rustup.rs) to get them:
+Some of what's described here is newer than 0.1.0-alpha.1: the [assistant](#assistant), **Route nets**, **Place parts automatically**, tracks that follow a part, and the example project. Until the next release, build Kestrel with [Rust](https://rustup.rs) to get them:
 
 ```sh
 git clone https://github.com/aveterosystems/kestrel.git
