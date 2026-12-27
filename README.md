@@ -74,7 +74,7 @@ sudo apt-get install libfontconfig-dev libxkbcommon-x11-dev libwayland-dev libx1
 You also need a Vulkan driver.
 </details>
 
-Install KiCad 10 too if you want its 3D models. If you don't have a board to open, `scripts/corpus.sh` downloads KiCad's demo projects (about 1.5 GB) to `~/.cache/ecad-corpus`.
+Install KiCad 10 too if you want its 3D models. If you don't have a board to open, choose **Open the example** on the opening screen. For more boards, `scripts/corpus.sh` downloads KiCad's demo projects (about 1.5 GB) to `~/.cache/ecad-corpus`.
 
 Press <kbd>⌘</kbd> <kbd>K</kbd> (<kbd>Ctrl</kbd> <kbd>K</kbd> on Windows and Linux) to find any command, net or part, <kbd>3</kbd> for 3D and <kbd>?</kbd> for the shortcuts. You can switch those to Altium's, OrCAD's or KiCad's.
 
@@ -88,6 +88,6 @@ The most useful bug report is a board that Kestrel shows, checks or saves wrongl
 
 About a fifth of the code is ported from [KiCad](https://www.kicad.org), so that both programs read and check a board the same way. Each of those files says which KiCad file it came from. Kestrel is a separate project and isn't endorsed by KiCad.
 
-The boards in the pictures are [RoyalBlue54L Feather](https://www.crowdsupply.com/lords-boards/royalblue54l-feather) by Lord's Boards (CERN-OHL-P v2) and the Tiny Tapeout demo board by Psychogenic Technologies (Apache 2.0). The currents, powers and rise times on them are made up.
+The boards in the pictures are [RoyalBlue54L Feather](https://www.crowdsupply.com/lords-boards/royalblue54l-feather) by Lord's Boards (CERN-OHL-P v2), which is also the example project, and the Tiny Tapeout demo board by Psychogenic Technologies (Apache 2.0). The currents, powers and rise times on them are made up.
 
 Kestrel is under the [GNU GPL, version 3 or later](LICENSE). The crates in `vendor` are under Apache 2.0.
