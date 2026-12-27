@@ -37,6 +37,8 @@ pub use spent::Spent;
 pub enum Event {
     /// What it is doing now, as far as it says so itself.
     Phase(Phase),
+    /// The model that answers from now on, by its name: "Opus 5.5".
+    Model(String),
     /// It has read what was said to it under this id, and works on it from now on.
     Taken(String),
     /// It won't read what was said to it under this id any more.

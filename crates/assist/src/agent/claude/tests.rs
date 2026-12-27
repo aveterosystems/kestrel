@@ -65,6 +65,8 @@ fn lines_become_what_happened() {
     };
     let part =
         |delta: Value| json!({ "type": "stream_event", "event": { "type": "content_block_delta", "delta": delta } });
+    let begins = json!({ "type": "system", "subtype": "init", "model": "claude-opus-5-5" });
+    assert_eq!(heard(begins), Some(Event::Model("Opus 5.5".to_owned())));
     let words = heard(part(json!({ "type": "text_delta", "text": "Two " })));
     assert_eq!(words, Some(Event::Words("Two ".to_owned())));
     assert_eq!(

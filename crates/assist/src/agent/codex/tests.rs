@@ -118,6 +118,14 @@ fn it_is_started_with_our_tools_and_nothing_else() {
     assert_eq!(turn["params"]["clientUserMessageId"], "1");
 }
 
+#[test]
+fn it_says_which_model_answers() {
+    let mut codex = codex();
+    let mut begun = begun();
+    begun["result"]["model"] = json!("gpt-5.5");
+    assert_eq!(read(&mut codex, &begun).0, [Event::Model("GPT-5.5".to_owned())]);
+}
+
 /// An older one doesn't know what it was asked to leave out, and would run commands.
 #[test]
 fn one_with_tools_of_its_own_is_not_asked_anything() {

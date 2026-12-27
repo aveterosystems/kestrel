@@ -3,7 +3,7 @@
 use serde_json::Value;
 
 use super::{answers::Asked, lines::SEARCH, spent, trouble::Trouble};
-use crate::agent::{Event, Phase, Spent};
+use crate::agent::{Event, Phase, Spent, models::name_of};
 
 /// What a line from it comes to.
 pub(super) enum Line {
@@ -33,7 +33,7 @@ impl Listener {
             Some("control_request") => return Asked::read(&line).map_or(Line::Other, Line::Asked),
             Some("stream_event") => streamed(&line["event"]),
             Some("command_lifecycle") => message(&line),
-            Some("system") => phase(&line),
+            Some("system") => system(&line),
             Some("assistant") => self.search(&line),
             Some("user") => self.found(&line),
             Some("result") => {
@@ -127,8 +127,10 @@ fn message(line: &Value) -> Option<Event> {
     }
 }
 
-fn phase(line: &Value) -> Option<Event> {
+/// What it says of itself: which model it runs, and how it gets on with it.
+fn system(line: &Value) -> Option<Event> {
     match line["subtype"].as_str()? {
+        "init" => Some(Event::Model(name_of(line["model"].as_str()?))),
         "status" if line["status"] == "requesting" => Some(Event::Phase(Phase::Asked)),
         // Without a status there was no answer at all, so it never got there.
         "api_retry" if line["error_status"].is_null() => Some(Event::Phase(Phase::Offline)),

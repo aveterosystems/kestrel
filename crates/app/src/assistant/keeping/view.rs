@@ -1,10 +1,12 @@
 //! The list of conversations on the start page.
 
+use ecad_assist::Kind;
 use gpui::{Context, Div, ParentElement, Styled, div, prelude::*, px};
 
 use super::file::Entry;
 use crate::{
     assistant::{
+        conversation::{Answerer, logo},
         dates::listed,
         start::{grey, line, title},
     },
@@ -39,6 +41,30 @@ impl Workspace {
         Some(part.children(more))
     }
 
+    /// The logo of the last one that answered, after those of other makers before it. Nothing in one that doesn't say.
+    fn answered_by(&self, at: usize, entry: &Entry) -> Option<impl IntoElement + use<>> {
+        let theme = &self.theme;
+        let (last, before) = entry.by.split_last()?;
+        let others = Kind::ALL.into_iter().filter(|kind| {
+            let is_it = |by: &Answerer| by.kind == *kind;
+            *kind != last.kind && before.iter().any(is_it)
+        });
+        let mut words = last.in_full();
+        if !before.is_empty() {
+            // One can come again with another effort.
+            let mut before: Vec<&str> = before.iter().rev().map(Answerer::name).collect();
+            before.dedup();
+            words = format!("{words}\nBefore: {}", before.join(", "));
+        }
+        let marks = div().id(("answeredby", at)).relative().flex().flex_none().gap(px(3.));
+        let marks = marks.children(others.map(|kind| div().opacity(0.45).child(logo(kind, theme))));
+        Some(
+            marks
+                .child(logo(last.kind, theme))
+                .tooltip(tip(theme, words, String::new())),
+        )
+    }
+
     fn conversation_line(&self, at: usize, entry: &Entry, cx: &mut Context<Self>) -> Div {
         let theme = &self.theme;
         let when = listed(entry.changed);
@@ -62,7 +88,8 @@ impl Workspace {
                 this.assistant.kept.deleting = Some(deleted.clone());
                 cx.notify();
             }));
-        div().flex().items_center().gap(px(4.)).child(open).child(delete)
+        let line = div().flex().items_center().gap(px(4.)).child(open);
+        line.children(self.answered_by(at, entry)).child(delete)
     }
 
     /// It can't be brought back, so this asks first.

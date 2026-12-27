@@ -47,7 +47,7 @@ use std::{
     sync::{Arc, Mutex, atomic::AtomicBool},
 };
 
-use ecad_assist::{Agent, Choice, Kind, Model};
+use ecad_assist::{Agent, Choice, Model};
 use gpui::Task;
 
 use crate::{design::Design, layout::Layout, workspace::Selection};
@@ -76,8 +76,6 @@ pub(crate) struct Assistant {
     /// Why signing in or updating didn't work the last time.
     not_mended: Option<String>,
     talk: Talk,
-    /// Which agent the last question went to.
-    asked: Kind,
     /// The agent while it runs, from the first question on.
     agent: Option<Running>,
     kept: Keeping,

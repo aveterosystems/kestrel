@@ -54,6 +54,7 @@ impl Talk {
             began: is_first.then_some(now),
             took: None,
             is_steer: false,
+            by: Some(self.asked.clone()),
         };
         let state = if is_first { State::Running } else { State::Waiting };
         self.push(state, What::Message(message));
@@ -61,6 +62,18 @@ impl Talk {
             self.run = Some(Run::new(Phase::Asked));
             self.bring_plan(self.items.len(), now);
         }
+    }
+
+    /// The agent says which model it is that works on what isn't over yet.
+    pub(in crate::assistant) fn answered_by(&mut self, model: String) {
+        for item in self.items.iter_mut() {
+            if let (State::Waiting | State::Running, What::Message(message)) = (item.state, &mut item.what)
+                && let Some(by) = &mut message.by
+            {
+                by.model = Some(model.clone());
+            }
+        }
+        self.asked.model = Some(model);
     }
 
     /// The program has read a message and works on it. In the middle of other work that goes on from here.

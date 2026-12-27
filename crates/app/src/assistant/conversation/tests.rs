@@ -8,11 +8,11 @@ use std::{
 use serde_json::json;
 
 use super::{
-    Item, Plan, Question, Questions, Stage, State, Talk, What,
+    Answerer, Item, Plan, Question, Questions, Stage, State, Talk, What,
     rows::{Live, Row, lasted, rows},
 };
 use crate::assistant::tools::{Step, tool};
-use ecad_assist::{Failure, Phase};
+use ecad_assist::{Failure, Kind, Phase};
 
 struct Try {
     talk: Talk,
@@ -69,7 +69,8 @@ fn in_words(row: &Row) -> Vec<String> {
             };
             format!("> {}{note}", message.words)
         }
-        Row::Working(time) => format!("Working for {}", lasted(*time)),
+        Row::Handover { from, to, .. } => format!("- {} to {}", from.name(), to.name()),
+        Row::Working { time, .. } => format!("Working for {}", lasted(*time)),
         Row::Live(live) => match live {
             Live::Stopping => "* stopping".to_owned(),
             Live::Step(step, state) => format!("* {}", step.told(*state)),
@@ -177,7 +178,8 @@ fn a_message_read_at_work_starts_a_part_of_its_own() {
     all.answer("Fine.");
     all.talk.end(State::Done, all.now());
     assert!(!all.talk.is_busy());
-    assert_eq!(all.seen()[2..], ["> Only the top (read at work)", "Fine."]);
+    let read = ["> Only the top (read at work)", "Worked for 2s", "Fine."];
+    assert_eq!(all.seen()[2..], read);
 }
 
 #[test]
@@ -189,7 +191,8 @@ fn a_message_not_read_in_time_is_the_next_question() {
     all.talk.end(State::Done, all.now());
     assert!(all.talk.is_busy(), "the second one is still to come");
     all.talk.taken("Two", all.now());
-    assert_eq!(all.seen(), ["> One", "1", "> Two", "Working for 0s", "* Asked"]);
+    let seen = ["> One", "Worked for 0s", "1", "> Two", "Working for 0s", "* Asked"];
+    assert_eq!(all.seen(), seen);
 }
 
 #[test]
@@ -344,4 +347,36 @@ fn a_datasheet_that_is_waited_for_stops_the_clock_too() {
     all.talk.answer_question("50 mm".to_owned(), now);
     all.seconds = 61;
     assert_eq!(all.seen()[2], "Working for 5s");
+}
+
+#[test]
+fn each_answer_is_signed_and_a_handover_is_marked() {
+    let mut all = Try::new();
+    let ask = |all: &mut Try, kind: Kind, model: &str| {
+        all.talk.asked = Answerer {
+            kind,
+            ..Answerer::default()
+        };
+        all.say("Why?");
+        all.talk.answered_by(model.to_owned());
+        all.answer("So.");
+        all.talk.end(State::Done, all.now());
+    };
+    ask(&mut all, Kind::Claude, "Opus 5.5");
+    assert_eq!(all.seen(), ["> Why?", "Worked for 0s", "So."], "also without any steps");
+    ask(&mut all, Kind::Claude, "Haiku 5.5");
+    ask(&mut all, Kind::Codex, "GPT-5.5");
+    let seen = all.seen();
+    assert_eq!(seen[3], "> Why?", "another model of the same agent is no handover");
+    assert_eq!(seen[6..8], ["- Haiku 5.5 to GPT-5.5", "> Why?"]);
+    let all_rows = rows(&all.talk, &all.open, all.now());
+    let signed = all_rows.iter().flatten().filter_map(|row| match row {
+        Row::Fold { by, .. } => by.map(Answerer::in_full),
+        _ => None,
+    });
+    let signed: Vec<_> = signed.collect();
+    assert_eq!(
+        signed,
+        ["Claude Code: Opus 5.5", "Claude Code: Haiku 5.5", "Codex: GPT-5.5"]
+    );
 }

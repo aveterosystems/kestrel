@@ -87,9 +87,12 @@ impl Workspace {
         self.renew_known();
         self.assistant.asked_about = Some(self.design.clone());
         if !self.assistant.talk.is_busy() {
-            self.assistant.asked = self.agent_kind();
-            self.assistant
-                .let_go_of_old_choice(&self.settings.assistant_choice.told());
+            let choice = &self.settings.assistant_choice;
+            self.assistant.let_go_of_old_choice(&choice.told());
+            // One that goes on has said already which model it is.
+            if self.assistant.agent.is_none() {
+                self.assistant.talk.asked = choice.answerer();
+            }
             self.assistant.let_go_of_old_leave();
         }
         self.assistant.talk.say(words, about, id.clone(), now);
@@ -267,7 +270,7 @@ impl Assistant {
 
     /// The same goes for whether it may search the web.
     fn let_go_of_old_leave(&mut self) {
-        let may_search = self.asked.can_search() && self.documents.is_web_allowed();
+        let may_search = self.talk.asked.kind.can_search() && self.documents.is_web_allowed();
         self.agent.take_if(|running| running.may_search != may_search);
     }
 }
