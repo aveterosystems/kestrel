@@ -27,6 +27,8 @@ pub struct NewSymbol {
     pub body: u32,
     /// `None` takes the letters of the library with a question mark. The other units of a part have its name.
     pub reference: Option<Arc<str>>,
+    /// Its fields as they are drawn on the sheet. `None` takes those of the library.
+    pub fields: Option<Vec<SchProperty>>,
     /// The footprint that was chosen for it. `None` keeps what the library says.
     pub footprint: Option<Arc<str>>,
     /// Whether it gets the next free number at once.
@@ -45,6 +47,7 @@ impl NewSymbol {
             unit: 1,
             body: 1,
             reference: None,
+            fields: None,
             footprint: None,
             numbered: true,
         }
@@ -96,7 +99,10 @@ pub(super) fn place(work: &mut Work, new: &NewSymbol, paths: &[Arc<str>]) -> Res
     };
     // What starts with `ki_` says something of the symbol in its library, and is no field of a part.
     let fields = new.def.properties.iter().filter(|p| !p.name.starts_with("ki_"));
-    symbol.properties = fields.map(|p| on_sheet(&symbol, p)).collect();
+    symbol.properties = new
+        .fields
+        .clone()
+        .unwrap_or_else(|| fields.map(|p| on_sheet(&symbol, p)).collect());
     if let Some(footprint) = &new.footprint
         && let Some(field) = symbol.properties.iter_mut().find(|p| &*p.name == "Footprint")
     {
