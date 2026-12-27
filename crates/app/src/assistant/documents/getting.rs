@@ -155,7 +155,7 @@ impl Documents {
         inside.searched.push(asked.of.clone());
         Some(format!(
             "No {} yet. {why} Now search the web for it, then call this again with the same `of` and the `address` that \
-             you found: the maker's own first, then a distributor's copy. {ANOTHER}",
+             you found: the maker's own first, then a distributor's copy, but not farnell.com, whose terms forbid programs. {ANOTHER}",
             asked.name
         ))
     }
