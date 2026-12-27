@@ -1,13 +1,9 @@
 //! Names, figures and lists as the answers of the tools have them.
 
 pub(super) use ecad_actions::words::{counted, listed, mm, trimmed};
-use ecad_model::{NetId, Point, to_mm};
+use ecad_model::NetId;
 
 use super::Known;
-
-pub(super) fn at(place: Point) -> String {
-    format!("x {:.2}, y {:.2} mm", to_mm(place.x), to_mm(place.y))
-}
 
 impl Known {
     /// The short name of a net, or its whole one if another net has the same short name.

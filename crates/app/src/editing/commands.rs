@@ -4,7 +4,7 @@ use std::sync::Arc;
 
 use ecad_actions::Action;
 use ecad_edit::{Axis, Clipboard, Command, Edge, Groups, Item, Pivot, grip};
-use ecad_model::{Point, Rect, mm};
+use ecad_model::{Point, Rect};
 use gpui::{Context, SharedString};
 
 use crate::{
@@ -12,7 +12,6 @@ use crate::{
     dimensions::count_of,
     drafting::{Mark, Marked},
     drawings::DrawingId,
-    editing::places::snapped,
     proposals::TRYING,
     refilling::Wanted,
     workspace::{Selection, Workspace},
@@ -67,6 +66,8 @@ impl Workspace {
             "names",
             "spokes",
             "arrange",
+            "resetgrid",
+            "resetdrill",
         ];
         ON_SELECTION.contains(&id) || others.contains(&id)
     }
@@ -146,6 +147,7 @@ impl Workspace {
             "fanout" => self.why_not_fan_out(),
             "roundcorners" => self.why_not_round_corners(),
             "auto" => self.why_not_autoroute().map(Into::into),
+            "resetgrid" | "resetdrill" => self.why_not_reset(id),
             _ => None,
         }
     }
@@ -240,7 +242,7 @@ impl Workspace {
 
     /// Moves the selection by some steps of the grid, to the right and down as it is seen.
     fn nudge(&mut self, [right, down]: [i64; 2], cx: &mut Context<Self>) {
-        let grid = mm(f64::from(self.board_shows.grid));
+        let grid = self.grid().step;
         let right = if self.board_shows.flipped { -right } else { right };
         let by = Point::new(right * grid, down * grid);
         let items = self.selection.things();
@@ -262,10 +264,7 @@ impl Workspace {
             return Pivot::Each;
         }
         let places = items.iter().map(|&i| grip(&self.design.board, i));
-        Pivot::Point(snapped(
-            middle(Rect::around(places)),
-            mm(f64::from(self.board_shows.grid)),
-        ))
+        Pivot::Point(self.on_grid(middle(Rect::around(places))))
     }
 
     fn copy_things(&mut self, cx: &mut Context<Self>) {

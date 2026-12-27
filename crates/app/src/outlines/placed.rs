@@ -29,6 +29,7 @@ impl Workspace {
         match (self.tool, &points[..]) {
             ("outline", &[a, b]) => self.edge_box(a, b, cx),
             ("hole", &[at]) => self.place_hole(at, cx),
+            ("gridorigin" | "drillorigin", &[at]) => self.origin_clicked(at, cx),
             ("text", &[at]) => self.ask_for_board_text(at, window, cx),
             ("dim", points) => self.dimension_clicked(points, window, cx),
             _ => match self.settings.outlines.shape.shape(&points) {

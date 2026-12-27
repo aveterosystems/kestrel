@@ -11,7 +11,7 @@ use serde_json::{Value, json};
 use super::{
     Answer, Known, given,
     steps::named,
-    writing::{at, counted, listed, mm, trimmed},
+    writing::{counted, listed, mm, trimmed},
 };
 use crate::{
     checks::strokes_of,
@@ -171,7 +171,7 @@ fn narrowest(known: &Known, net: NetId, width: Nm) -> String {
             TrackShape::Arc(arc) => (arc.start, arc.end),
         };
         let layer = known.design.layer_name(track.layer);
-        format!(". The longest from {} to {} on {layer}", at(a), at(b))
+        format!(". The longest from {} to {} on {layer}", known.at(a), known.at(b))
     });
     format!(
         "{} mm of it is {} wide{}",

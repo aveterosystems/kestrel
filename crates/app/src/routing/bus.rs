@@ -18,9 +18,6 @@ use crate::{
     workspace::{Selection, Workspace},
 };
 
-/// How much one press of a key changes the gap where the board has no grid.
-const STEP: Nm = 50_000;
-
 /// Several nets that are being laid, and what the router said of them last.
 pub(super) struct BusTrack {
     pub route: BusRoute,
@@ -197,7 +194,7 @@ impl Workspace {
     /// Brings the tracks a step of the grid closer together or further apart, but no closer than the rules allow.
     pub(super) fn step_gap(&mut self, wider: bool, cx: &mut Context<Self>) {
         let Some(bus) = self.routing.bus() else { return };
-        let step = Some(self.aim(cx).1).filter(|&grid| grid > 0).unwrap_or(STEP);
+        let step = self.grid().step;
         let now = bus.route.gap();
         let gap = if wider { now + step } else { now - step };
         self.choose_gap((gap > 0).then_some(gap), cx);

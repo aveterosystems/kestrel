@@ -30,6 +30,7 @@ use crate::{
     drawings::net_colours::NetColourMode,
     drawings::shows::OtherLayers,
     export::Choices,
+    grids::Grids,
     keys::KeySet,
     layout::Layout,
     outlines::{AreaCorners, OutlineChoices},
@@ -60,6 +61,8 @@ pub(crate) struct Settings {
     /// Shortcuts the user changed, by command. Several are split by `|`.
     pub keys: BTreeMap<String, String>,
     pub unit: Unit,
+    /// The grid of the board, and what coordinates are measured from.
+    pub grids: Grids,
     /// Schematics are drawn with KiCad's strokes in place of the program's own letters.
     pub kicad_letters: bool,
     /// How resistors and the like are drawn in schematics. It has no part in any design or its files.
@@ -124,6 +127,7 @@ impl Default for Settings {
             key_set: KeySet::default(),
             keys: BTreeMap::new(),
             unit: Unit::default(),
+            grids: Grids::default(),
             kicad_letters: false,
             symbol_style: SymbolStyle::default(),
             net_colours: NetColourMode::default(),
@@ -171,6 +175,8 @@ impl Settings {
         take(value, "key_set", &mut s.key_set);
         take(value, "keys", &mut s.keys);
         take(value, "unit", &mut s.unit);
+        take(value, "grids", &mut s.grids);
+        s.grids = s.grids.checked();
         take(value, "kicad_letters", &mut s.kicad_letters);
         take(value, "symbol_style", &mut s.symbol_style);
         take(value, "net_colours", &mut s.net_colours);

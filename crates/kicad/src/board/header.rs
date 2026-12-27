@@ -23,6 +23,7 @@ pub(super) struct Header {
     pub special: SpecialWork,
     pub cover: Cover,
     pub drill_origin: Option<Point>,
+    pub grid_origin: Option<Point>,
 }
 
 impl Header {
@@ -89,6 +90,7 @@ impl Header {
                 b"pad_to_paste_clearance" => limits.paste_margin = first_length(word).unwrap_or(0),
                 b"pad_to_paste_clearance_ratio" => limits.paste_ratio = first_number(word).unwrap_or(0.0),
                 b"aux_axis_origin" => self.drill_origin = point(word).filter(|at| *at != Point::ZERO),
+                b"grid_origin" => self.grid_origin = point(word).filter(|at| *at != Point::ZERO),
                 // Until KiCad 8 it was a choice for the plot, about vias that are open.
                 b"pcbplotparams" => {
                     if let Some(open) = word.get("viasonmask") {
@@ -97,7 +99,7 @@ impl Header {
                 }
                 // The settings that go with a board have it.
                 b"zone_defaults" => {}
-                b"allow_soldermask_bridges_in_footprints" | b"grid_origin" => notes.left_out(word),
+                b"allow_soldermask_bridges_in_footprints" => notes.left_out(word),
                 name if is_for_new_items(name) || read_usual_cover(word, &mut self.cover) => {}
                 _ => notes.unknown(word),
             }

@@ -61,6 +61,7 @@ impl Workspace {
                     Mark::Ring(at, pad, Tone::Gold),
                 ]
             }
+            ("gridorigin" | "drillorigin", _) => return vec![Mark::Origin(at)],
             ("dim", points) => self.dimension_marks(points, cx),
             ("shape", _) => match self.settings.outlines.shape.shape(&points) {
                 Ok(kind) => gold(pieces(&kind)),

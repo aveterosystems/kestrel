@@ -41,7 +41,6 @@ pub(crate) const PRINTED_LAYERS: [(&str, &str); 5] = [
 
 pub(crate) const SELECTABLE: [&str; 5] = ["Parts", "Pads", "Tracks", "Vias", "Copper areas"];
 pub(crate) const STRENGTHS: [&str; 5] = ["Tracks", "Pads", "Vias", "Areas", "Dimmed"];
-pub(crate) const GRIDS: [f32; 6] = [0.025, 0.05, 0.1, 0.25, 0.5, 1.27];
 
 /// What the drawings are asked to show. The canvas reads this and nothing else of ours.
 #[derive(Clone, Debug)]
@@ -55,7 +54,6 @@ pub(crate) struct BoardShows {
     pub strength: [f32; 5],
     pub filter: [bool; 5],
     pub flipped: bool,
-    pub grid: f32,
 }
 
 impl BoardShows {
@@ -73,7 +71,6 @@ impl BoardShows {
             strength: [1., 1., 1., 1., 0.26],
             filter: [true; 5],
             flipped: false,
-            grid: 0.1,
         }
     }
 

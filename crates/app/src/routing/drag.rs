@@ -12,7 +12,7 @@ use super::{
 };
 use crate::{
     drawings::{DrawingId, Thing},
-    editing::places::{distance, snapped},
+    editing::places::distance,
     workspace::{Selection, Workspace, editable},
 };
 
@@ -133,7 +133,7 @@ impl Workspace {
     }
 
     pub(super) fn drag_on(&mut self, at: Point, cx: &mut Context<Self>) {
-        let at = snapped(at, self.aim(cx).1);
+        let at = self.on_grid(at);
         let Some(UnderWay::Drag(dragging)) = &mut self.routing.now else {
             return;
         };

@@ -146,7 +146,7 @@ impl Workspace {
 
     /// The step of the grid things keep to.
     pub(super) fn grid_step(&self) -> i64 {
-        mm(f64::from(self.board_shows.grid)).max(1)
+        self.grid().step
     }
 
     /// The marks over the footprint: what is being drawn, a measurement, the box and the places of findings.

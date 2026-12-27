@@ -12,7 +12,7 @@ use super::{
     amount,
     typed::{TypedBoxes, new_box},
 };
-use crate::{settings::Unit, workspace::Workspace};
+use crate::{grids::step_in_words, settings::Unit, workspace::Workspace};
 
 /// What a box is for.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
@@ -71,6 +71,12 @@ pub(crate) enum Figure {
     TeardropWidest,
     /// From one stitching or shielding via to the next.
     Pitch,
+    /// The grid, and where it and the drill files start.
+    GridStep,
+    GridX,
+    GridY,
+    DrillX,
+    DrillY,
 }
 
 /// The boxes that have been on show, each with what is in it.
@@ -120,6 +126,9 @@ impl Figure {
             Self::TeardropWidth => "Width (%)",
             Self::TeardropWidest => "Max",
             Self::Pitch => "Pitch",
+            Self::GridStep => "Spacing",
+            Self::GridX | Self::DrillX => "X",
+            Self::GridY | Self::DrillY => "Y",
         }
     }
 
@@ -175,7 +184,8 @@ impl Figure {
             Self::Priority | Self::Rows | Self::Columns | Self::Count | Self::DxfScale => format!("{value}"),
             Self::TeardropLength | Self::TeardropWidth => format!("{}", (value * 1000.).round() / 10.),
             Self::Angle | Self::Step => format!("{}", (value * 100.).round() / 100.),
-            Self::X | Self::Y => unit.show(value, 3),
+            Self::X | Self::Y | Self::GridX | Self::GridY | Self::DrillX | Self::DrillY => unit.show(value, 3),
+            Self::GridStep => step_in_words(value, unit),
             _ => unit.short(value),
         }
     }
@@ -196,7 +206,8 @@ impl Figure {
         )
     }
 
-    fn read(self, typed: &str, unit: Unit) -> Result<Setting, &'static str> {
+    /// What was typed, where places are measured from `start`.
+    fn read(self, typed: &str, unit: Unit, start: Nm) -> Result<Setting, &'static str> {
         match self {
             Self::Angle => Ok(Setting::Angle(amount::angle(typed)?)),
             Self::Priority => {
@@ -206,7 +217,7 @@ impl Figure {
                 Ok(Setting::Area(AreaSetting::Priority(number)))
             }
             _ => self
-                .of_length(amount::length(typed, unit)?)
+                .of_length(amount::length(typed, unit)? + start)
                 .ok_or("This applies to the tool, not the selection."),
         }
     }
@@ -323,8 +334,17 @@ impl Workspace {
             Figure::X => by.x,
             Figure::Y => by.y,
             _ => 0,
-        };
+        } - self.start_of(figure);
         Some(all.all(|v| v == first).then_some(first + by as f64))
+    }
+
+    /// Where a place in a box is measured from on the board. 0 for all that is no place.
+    fn start_of(&self, figure: Figure) -> Nm {
+        match figure {
+            Figure::X => self.measured_from().x,
+            Figure::Y => self.measured_from().y,
+            _ => 0,
+        }
     }
 
     /// Makes the change that was typed.
@@ -346,13 +366,16 @@ impl Workspace {
             _ if self.is_of_dimension(figure, &about.things()) => {
                 self.dimension_figure_typed(figure, &words, &about.things(), cx)
             }
-            _ => figure.read(&words, unit).map_err(str::to_owned).and_then(|to| {
-                let items = about.things();
-                let command = Command::Set { items, to };
-                command.on(self.editing.history.board()).map_err(|e| e.to_string())?;
-                self.edit(&command, cx);
-                Ok(())
-            }),
+            _ => figure
+                .read(&words, unit, self.start_of(figure))
+                .map_err(str::to_owned)
+                .and_then(|to| {
+                    let items = about.things();
+                    let command = Command::Set { items, to };
+                    command.on(self.editing.history.board()).map_err(|e| e.to_string())?;
+                    self.edit(&command, cx);
+                    Ok(())
+                }),
         };
         match done {
             Ok(()) => {

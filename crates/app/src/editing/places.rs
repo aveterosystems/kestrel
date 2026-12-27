@@ -1,7 +1,7 @@
 //! Where things may go while they are carried: on the grid, along one way, and by which edge an area is held.
 
 use ecad_edit::Axis;
-use ecad_model::Point;
+use ecad_model::{Grid, Point};
 
 /// The way something has gone the furthest.
 pub(super) fn way(by: Point) -> Option<Axis> {
@@ -17,10 +17,9 @@ pub(super) fn kept(along: Option<Axis>, by: Point) -> Point {
     }
 }
 
-/// The nearest point of the grid, which starts at the corner of the page.
+/// The nearest point of a grid that starts at the corner of the page.
 pub(crate) fn snapped(p: Point, grid: i64) -> Point {
-    let near = |v: i64| (v + grid / 2).div_euclid(grid.max(1)) * grid;
-    Point::new(near(p.x), near(p.y))
+    Grid::from(grid).nearest(p)
 }
 
 /// How far a place is from a straight line between two others.
@@ -42,14 +41,6 @@ pub(super) fn is_on_edge(outline: &[Vec<Point>], at: Point, near: f64) -> bool {
 #[cfg(test)]
 mod tests {
     use super::*;
-
-    #[test]
-    fn places_go_to_the_nearest_point_of_the_grid() {
-        let at = |x, y| snapped(Point::new(x, y), 100);
-        assert_eq!(at(149, 151), Point::new(100, 200));
-        assert_eq!(at(-149, -151), Point::new(-100, -200));
-        assert_eq!(at(0, -30), Point::ZERO);
-    }
 
     #[test]
     fn an_area_is_held_by_its_edge() {

@@ -70,6 +70,7 @@ mod faults;
 mod find_text;
 mod fonts;
 mod footprint_editor;
+mod grids;
 mod keys;
 mod layout;
 mod layout_needs;

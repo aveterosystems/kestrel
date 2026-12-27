@@ -153,7 +153,7 @@ fn escape_puts_the_picked_pads_back_before_the_tool(cx: &mut TestAppContext) {
 fn keys_change_the_gap_within_the_rules(cx: &mut TestAppContext) {
     let file = with_rows();
     let (view, cx) = ready(&file, cx);
-    view.update(cx, |this, _| this.board_shows.grid = 0.1);
+    view.update(cx, |this, _| this.set_grid_for_test(100_000));
     let why = |cx: &VisualTestContext| view.read_with(cx, |this, _| this.why_not_route("gapmore").is_some());
     assert!(why(cx), "only while nets are on their way");
     box_over_first(&view, cx);

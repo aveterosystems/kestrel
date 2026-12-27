@@ -49,6 +49,11 @@ impl Figure {
                     | Self::TeardropWidth
                     | Self::TeardropWidest
                     | Self::Pitch
+                    | Self::GridStep
+                    | Self::GridX
+                    | Self::GridY
+                    | Self::DrillX
+                    | Self::DrillY
             )
     }
 }
@@ -76,7 +81,7 @@ impl Workspace {
             Figure::TeardropWidth => self.teardrop_setup().round.width_ratio,
             Figure::TeardropWidest => self.teardrop_setup().round.max_width as f64,
             Figure::Pitch => self.copper_jobs.pitch as f64,
-            _ => return self.laying_figure(figure),
+            _ => return self.laying_figure(figure).or_else(|| self.grid_figure(figure)),
         })
     }
 
@@ -98,7 +103,9 @@ impl Workspace {
             }
             return;
         }
-        let set = self.set_laying_figure(figure, words, cx);
+        let set = self
+            .set_laying_figure(figure, words, cx)
+            .or_else(|| self.set_grid_figure(figure, words, cx));
         match set.unwrap_or_else(|| self.set_choice(figure, words)) {
             Ok(()) => {
                 let now = self

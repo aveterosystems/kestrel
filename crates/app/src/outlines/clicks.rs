@@ -3,13 +3,10 @@
 
 use ecad_edit::outline::{Drawing, Leg, leg_shape};
 use ecad_edit::{Command, New};
-use ecad_model::{Keepout, LayerSet, NetId, Point, ShapeKind, mm};
+use ecad_model::{Keepout, LayerSet, NetId, Point, ShapeKind};
 use gpui::{Context, Window};
 
-use crate::{
-    editing::places::snapped,
-    workspace::{Selection, Workspace},
-};
+use crate::workspace::{Selection, Workspace};
 
 /// How near the start a click closes the outline, in pixels.
 const CLOSE_BY: f64 = 8.;
@@ -43,16 +40,14 @@ impl Workspace {
         if self.tool == "dim" {
             return self.dimension_landing(at, cx);
         }
+        if self.sets_origin() {
+            return self.origin_landing(at, cx);
+        }
         let start = self.outlines.drawing.as_ref().map(Drawing::start);
         if let Some(start) = start.filter(|s| s.distance(at) <= self.pixels_on_board(CLOSE_BY, cx)) {
             return start;
         }
         self.on_grid(at)
-    }
-
-    /// The nearest place on the grid.
-    pub(crate) fn on_grid(&self, at: Point) -> Point {
-        snapped(at, mm(f64::from(self.board_shows.grid)))
     }
 
     /// Closes the outline and puts it on the board, or says why it cannot be.

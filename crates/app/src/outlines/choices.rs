@@ -154,7 +154,7 @@ impl OutlineChoices {
                 EdgeShape::Arcs => Some(Bend::Arc),
             },
             "shape" => self.shape.clicks().is_none().then_some(areas),
-            "text" | "hole" | "dim" => None,
+            "text" | "hole" | "dim" | "gridorigin" | "drillorigin" => None,
             _ => Some(areas),
         }
     }
@@ -163,7 +163,7 @@ impl OutlineChoices {
     pub(super) fn clicks(&self, tool: &str) -> usize {
         match tool {
             "shape" => self.shape.clicks().unwrap_or(2),
-            "text" | "hole" => 1,
+            "text" | "hole" | "gridorigin" | "drillorigin" => 1,
             "dim" => self.dimension.kind.clicks(),
             _ => 2,
         }
@@ -205,7 +205,7 @@ impl OutlineChoices {
             "shape" if self.shape.clicks().is_none() => vec![Chooser::Shape, Chooser::Corners],
             "shape" => vec![Chooser::Shape],
             "hole" => vec![Chooser::HoleSize, Chooser::HoleKind],
-            "text" => vec![],
+            "text" | "gridorigin" | "drillorigin" => vec![],
             "dim" => vec![Chooser::Dimension],
             _ => vec![Chooser::Corners],
         }

@@ -25,7 +25,7 @@ mod vias;
 
 use std::sync::Arc;
 
-use ecad_model::{LayerId, NetId, Nm, Point, Via, ViaSpan};
+use ecad_model::{Grid, LayerId, NetId, Nm, Point, Via, ViaSpan};
 
 use crate::push::{Pushed, Pusher};
 use crate::room::Room;
@@ -248,7 +248,7 @@ impl PairRoute {
     }
 
     /// How far from a thing the pointer may be and still mean it, and the grid for where there is nothing.
-    pub fn set_aim(&mut self, reach: Nm, grid: Nm) {
+    pub fn set_aim(&mut self, reach: Nm, grid: Grid) {
         (self.options.reach, self.options.grid) = (reach, grid);
     }
 }
