@@ -14,6 +14,7 @@
 //! - `following`: copper areas that go along when the edge of the board moves
 //! - [`kept_clear`]: rule areas, also those that footprints bring, and what is in them all the same
 //! - [`pairs`]: how alike the halves of a differential pair are, and their impedance
+//! - [`standing`]: how far a part reaches, and which way a connector opens
 //! - [`widths`]: the width and gap that give an impedance
 //! - `own_faults`: what a new footprint breaks by itself
 //! - `ground`: the board and its rules as the router needs them
@@ -33,6 +34,7 @@ pub mod names;
 pub mod needs;
 mod own_faults;
 pub mod pairs;
+pub mod standing;
 mod watch;
 pub mod widths;
 pub mod words;

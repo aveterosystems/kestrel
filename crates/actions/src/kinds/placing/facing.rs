@@ -10,8 +10,12 @@ const SILK_GAP: Nm = MM / 10;
 
 /// The way out of the board in the part's own drawing, in degrees anticlockwise from its right.
 #[derive(Clone, Copy, Debug, PartialEq)]
-pub(in crate::kinds) struct Facing {
+pub(crate) struct Facing {
     pub angle: f64,
+    /// Whether the drawing shows it to open that way, rather than up as a pin header does.
+    pub opens: bool,
+    /// How far out the line is that its footprint marks as the edge of the board.
+    pub edge: Option<Nm>,
     /// How far its body goes over the edge.
     pub overhang: Nm,
     /// How far its body with the drawing of it, and its pads, reach that way from its place.
@@ -21,7 +25,7 @@ pub(in crate::kinds) struct Facing {
 
 /// A connector for a plug from the side has its body reach out over its pads on that side. Where it reaches out on
 /// none, it stands with its long side to the edge.
-pub(in crate::kinds) fn facing(board: &Board, part: &Footprint) -> Facing {
+pub(crate) fn facing(board: &Board, part: &Footprint) -> Facing {
     let is_on = |kind: LayerKind| move |shape: &&Shape| board.layers[shape.layer.0 as usize].kind == kind;
     // The middle of a line is where its body ends.
     let fab = drawn(part.shapes.iter().filter(is_on(LayerKind::Fab)), |_| 0);
@@ -42,9 +46,12 @@ pub(in crate::kinds) fn facing(board: &Board, part: &Footprint) -> Facing {
         .any(|text| text.text.to_lowercase().contains("pcb edge"));
     let lines = part.shapes.iter().filter(is_on(LayerKind::User));
     let edges = lines.filter_map(|shape| edge_line(shape, angle)).filter(|_| is_marked);
-    let overhang = edges.max().map_or(0, |edge| side(outside, angle) - edge);
+    let edge = edges.max();
+    let overhang = edge.map_or(0, |edge| side(outside, angle) - edge);
     Facing {
         angle,
+        opens: edge.is_some() || over(angle) > over(angle + 180.0),
+        edge,
         overhang: overhang.max(0),
         front: side(outside, angle).max(side(silk, angle) + SILK_GAP),
         pads: side(pads, angle),

@@ -22,7 +22,7 @@ use crate::{
     needs::{is_missed, needs_of, short},
     words::{counted, mm},
 };
-pub(super) use facing::facing;
+pub(crate) use facing::facing;
 use wishes::wishes;
 
 /// Which parts to place, and how close.
