@@ -22,7 +22,9 @@ impl Spread {
     pub fn of(rules: &Rules) -> Self {
         let sides = [Side::Top, Side::Bottom].map(|side| {
             let parts = rules.board().footprints.iter();
-            parts.filter_map(|f| rules.courtyards(f).on(side).cloned()).collect::<Vec<Outline>>()
+            parts
+                .filter_map(|f| rules.courtyards(f).on(side).cloned())
+                .collect::<Vec<Outline>>()
         });
         let mut gaps: Vec<Nm> = Vec::new();
         for own in &sides {
@@ -37,7 +39,10 @@ impl Spread {
         let at = |share: usize| gaps.get(gaps.len() * share / 100).copied().unwrap_or(0);
         Self {
             gaps: [at(10), at(50)],
-            uneven: uneven(rules, &sides.concat().iter().map(|outline| outline.bounds).collect::<Vec<_>>()),
+            uneven: uneven(
+                rules,
+                &sides.concat().iter().map(|outline| outline.bounds).collect::<Vec<_>>(),
+            ),
         }
     }
 }
@@ -59,7 +64,9 @@ fn uneven(rules: &Rules, courtyards: &[Rect]) -> f64 {
         if places.len() as Nm * 2 < PLACES * PLACES {
             continue;
         }
-        let covered = places.iter().map(|&at| courtyards.iter().filter(|r| r.contains(at)).count());
+        let covered = places
+            .iter()
+            .map(|&at| courtyards.iter().filter(|r| r.contains(at)).count());
         shares.push(covered.sum::<usize>() as f64 / places.len() as f64);
     }
     let mean = shares.iter().sum::<f64>() / shares.len().max(1) as f64;
@@ -69,6 +76,12 @@ fn uneven(rules: &Rules, courtyards: &[Rect]) -> f64 {
 
 impl fmt::Display for Spread {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        write!(f, "{:.2}\t{:.2}\t{:.2}", to_mm(self.gaps[0]), to_mm(self.gaps[1]), self.uneven)
+        write!(
+            f,
+            "{:.2}\t{:.2}\t{:.2}",
+            to_mm(self.gaps[0]),
+            to_mm(self.gaps[1]),
+            self.uneven
+        )
     }
 }

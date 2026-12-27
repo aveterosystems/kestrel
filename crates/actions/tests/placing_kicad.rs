@@ -50,10 +50,8 @@ fn large_boards_against_their_designers() {
             continue;
         }
         let demo = Demo::read(demos::boards::corpus().join("kicad").join(format!("{name}.kicad_pcb")));
-        let schematic = load_schematic(&demo.path.with_extension("kicad_sch")).map_or_else(
-            |_| Schematic::default(),
-            |loaded| loaded.schematic,
-        );
+        let schematic = load_schematic(&demo.path.with_extension("kicad_sch"))
+            .map_or_else(|_| Schematic::default(), |loaded| loaded.schematic);
         let bare = only_large_areas(&demo.bare());
         for (own, placed) in [("designer", Ok((bare.clone(), 0.0))), ("ours", Err(()))] {
             if !who.is_empty() && who != own {
@@ -62,7 +60,10 @@ fn large_boards_against_their_designers() {
             let (board, seconds) = placed.unwrap_or_else(|()| place(&demo, &bare, &schematic));
             let figures = Figures::of(&demo, &board, &schematic, own, seconds);
             println!("{figures}");
-            let file = std::fs::OpenOptions::new().create(true).append(true).open(out().join("figures.tsv"));
+            let file = std::fs::OpenOptions::new()
+                .create(true)
+                .append(true)
+                .open(out().join("figures.tsv"));
             writeln!(file.unwrap(), "{figures}").unwrap();
         }
     }
@@ -87,7 +88,9 @@ fn place(demo: &Demo, bare: &Board, schematic: &Schematic) -> (Board, f64) {
             Ok(_) => return (draft.board().clone(), seconds),
             Err(why) => why,
         };
-        let name = why.strip_prefix("No room for ").and_then(|rest| rest.split(". ").next());
+        let name = why
+            .strip_prefix("No room for ")
+            .and_then(|rest| rest.split(". ").next());
         let part = name.and_then(|name| bare.footprints.iter().position(|f| f.reference() == name));
         let part = part.unwrap_or_else(|| panic!("{}: {why}", demo.name)) as u32;
         assert!(!stays.contains(&part), "{why}");

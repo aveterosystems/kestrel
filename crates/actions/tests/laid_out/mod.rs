@@ -114,11 +114,28 @@ impl Needs {
 
 impl fmt::Display for Figures {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        let Self { name, who, parts, layers, seconds, spread, needs, .. } = self;
+        let Self {
+            name,
+            who,
+            parts,
+            layers,
+            seconds,
+            spread,
+            needs,
+            ..
+        } = self;
         write!(f, "{name}\t{who}\t{parts}\t{layers}\t{seconds:.0}\t{spread}")?;
-        write!(f, "\t{}/{}\t{:.1}\t{:.1}", needs.met, needs.with_limit, needs.near, needs.loops)?;
+        write!(
+            f,
+            "\t{}/{}\t{:.1}\t{:.1}",
+            needs.met, needs.with_limit, needs.near, needs.loops
+        )?;
         let (length, crossings, crowding) = self.estimated;
-        write!(f, "\t{length:.0}\t{crossings}\t{crowding:.2}\t{}\t{}", self.overlaps, self.errors)?;
+        write!(
+            f,
+            "\t{length:.0}\t{crossings}\t{crowding:.2}\t{}\t{}",
+            self.overlaps, self.errors
+        )?;
         self.routed.iter().try_for_each(|routed| write!(f, "\t{routed}"))
     }
 }
@@ -129,7 +146,11 @@ pub fn only_large_areas(board: &Board) -> Board {
     let whole = Rect::around(BoardEdge::new(&board).sides().map(|side| side.0));
     let least = (whole.max.x - whole.min.x) as f64 * (whole.max.y - whole.min.y) as f64 / 3.0;
     Arc::make_mut(&mut board.zones).retain(|zone| {
-        zone.keepout.is_some() || zone.outline.first().is_some_and(|ring| twice_area(ring).abs() / 2.0 >= least)
+        zone.keepout.is_some()
+            || zone
+                .outline
+                .first()
+                .is_some_and(|ring| twice_area(ring).abs() / 2.0 >= least)
     });
     board
 }

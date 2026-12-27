@@ -17,7 +17,9 @@ fn layers() -> Vec<Layer> {
     vec![
         layer("F.Cu", LayerKind::Copper(CopperUse::Signal)),
         layer("B.Cu", LayerKind::Copper(CopperUse::Signal)),
+        layer("F.Paste", LayerKind::Paste),
         layer("F.Fab", LayerKind::Fab),
+        layer("Edge.Cuts", LayerKind::Edge),
         layer("Dwgs.User", LayerKind::User),
         layer("Cmts.User", LayerKind::User),
     ]
@@ -80,7 +82,7 @@ fn terminal_blocks_look_where_their_wires_go_in() {
         width: 0,
         style: LineStyle::Solid,
         fill: Fill::None,
-        layer: LayerId(2),
+        layer: LayerId(3),
         net: NetId(0),
         src: None,
     };
@@ -100,4 +102,86 @@ fn terminal_blocks_look_where_their_wires_go_in() {
     assert_eq!((up.angle, up.opens), (270.0, false));
     // Any other part goes by where its body reaches furthest.
     assert_eq!(facing(&board, &block("Connector:Other", Side::Top)).angle, 0.0);
+}
+
+/// Every card of KiCad's library is drawn with its contacts down.
+#[test]
+#[ignore = "needs KiCad"]
+fn cards_look_where_their_contacts_go() {
+    let folder = "/Applications/KiCad/KiCad.app/Contents/SharedSupport/footprints/Connector_PCBEdge.pretty";
+    let board = Board {
+        layers: Arc::new(layers()),
+        ..Board::default()
+    };
+    let (mut right, mut wrong) = (0, vec![]);
+    for file in std::fs::read_dir(folder).unwrap().flatten() {
+        let name = file.file_name().into_string().unwrap();
+        // What a card goes into, and not a card.
+        if ["Socket", "Holder", "BUS_PCI_Express_Mini"]
+            .iter()
+            .any(|word| name.contains(word))
+        {
+            continue;
+        }
+        let found = facing(&board, &load_footprint(&file.path(), &board.layers).unwrap().footprint);
+        if found.angle == 270.0 && found.front >= found.pads {
+            right += 1;
+        } else {
+            wrong.push(format!("{name}: {found:?}"));
+        }
+    }
+    assert!(right > 20 && wrong.is_empty(), "{right} right\n{}", wrong.join("\n"));
+}
+
+/// Five contacts of 1 × 4 mm whose ends are 1 mm from the line below them. Above them the card goes on.
+#[test]
+fn a_card_looks_out_over_the_ends_of_its_contacts() {
+    let board = Board {
+        layers: Arc::new(layers()),
+        ..Board::default()
+    };
+    let paste = LayerId(2);
+    let card = |angle: f64, pasted: bool| {
+        let pad = |n: i64| Pad {
+            at: Point::mm(n as f64 * 2.0, 0.0),
+            angle,
+            size: (MM, 4 * MM),
+            layers: [LayerId(0)].into_iter().chain(pasted.then_some(paste)).collect(),
+            ..Pad::default()
+        };
+        let line = |from: (f64, f64), to: (f64, f64)| Shape {
+            layer: LayerId(4),
+            kind: ShapeKind::Line {
+                start: Point::mm(from.0, from.1),
+                end: Point::mm(to.0, to.1),
+            },
+            width: 0,
+            style: LineStyle::default(),
+            fill: Fill::None,
+            net: NetId::NONE,
+            src: Source::default(),
+        };
+        Footprint {
+            place: Placement {
+                at: Point::mm(50.0, 50.0),
+                angle,
+            },
+            pads: (0..5).map(pad).collect(),
+            // The shoulders beside it are as close, but short.
+            shapes: vec![
+                line((-1.0, 3.0), (9.0, 3.0)),
+                line((-3.0, -2.5), (-1.0, -2.5)),
+                line((-1.0, -2.5), (-1.0, 3.0)),
+                line((9.0, 3.0), (9.0, -2.5)),
+            ],
+            ..Footprint::default()
+        }
+    };
+    for angle in [0.0, 90.0] {
+        let found = facing(&board, &card(angle, false));
+        assert_eq!(found.angle, 270.0, "in its own drawing, however it is turned");
+        assert_eq!((found.front, found.pads, found.overhang), (3 * MM, 2 * MM, 0));
+    }
+    // With paste it is a part that is soldered on, which looks out where its body reaches furthest.
+    assert_eq!(facing(&board, &card(0.0, true)).front, 2 * MM);
 }

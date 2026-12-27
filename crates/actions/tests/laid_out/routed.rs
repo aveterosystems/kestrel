@@ -56,7 +56,13 @@ impl Routed {
 
 impl fmt::Display for Routed {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        let Self { nets, open, length, vias, seconds } = self;
+        let Self {
+            nets,
+            open,
+            length,
+            vias,
+            seconds,
+        } = self;
         write!(f, "{}\t{}\t{open}\t{length:.0}\t{vias}\t{seconds:.0}", nets.0, nets.1)
     }
 }
