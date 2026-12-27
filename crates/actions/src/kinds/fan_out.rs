@@ -14,17 +14,16 @@ use crate::{Action, Done, Kind, Run, given::Given, names};
 pub(crate) const KIND: Kind = Kind {
     name: "fan_out",
     about: "Gives each pad of a part a short track and a via, as a BGA or a dense connector needs before its nets are \
-            routed. With escape layers it also carries the nets out from under the part. route_nets doesn't need it \
-            for ordinary parts.",
+            routed. Ordinary parts don't need it.",
     takes: || {
         json!({
             "part": { "type": "string", "description": "Its reference, such as U3." },
             "pads": { "type": "array", "items": { "type": "string" },
-                "description": "Pad numbers. Leave out for all that have a net." },
+                "description": "Usual: all with a net." },
             "escape": { "type": "array", "items": { "type": "string" },
-                "description": "Copper layers to carry the nets out on, the first tried first." },
-            "in_pad": { "type": "boolean", "description": "Vias in the pads where the board's rules allow it." },
-            "inward": { "type": "boolean", "description": "Vias towards the middle of the part, not away from it." },
+                "description": "Copper layers to carry the nets out from under the part, the first tried first." },
+            "in_pad": { "type": "boolean", "description": "Vias in the pads, where the rules allow it." },
+            "inward": { "type": "boolean", "description": "Vias towards the middle of the part." },
         })
     },
     needs: &["part"],
