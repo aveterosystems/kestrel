@@ -25,6 +25,10 @@ pub(super) mod colour {
     pub const BAND: Colour = [0.604, 0.627, 0.651, 1.0];
     pub const HOLE: Colour = [0.047, 0.047, 0.055, 1.0];
     pub const SUBSTRATE: Colour = [0.227, 0.29, 0.2, 1.0];
+    /// The solder resist of a module's board.
+    pub const BOARD: Colour = [0.07, 0.16, 0.24, 1.0];
+    /// The glass under a liquid crystal, with no board.
+    pub const GLASS_EDGE: Colour = [0.55, 0.62, 0.6, 1.0];
     pub const SLEEVE: Colour = [0.173, 0.188, 0.212, 1.0];
     /// The tape around a winding, and the coating of a resettable fuse.
     pub const TAPE: Colour = [0.82, 0.62, 0.14, 1.0];
@@ -272,7 +276,7 @@ impl Solid {
         }
     }
 
-    fn piece(&mut self, colour: Colour) -> &mut Piece {
+    pub fn piece(&mut self, colour: Colour) -> &mut Piece {
         let at = match self.pieces.iter().position(|p| p.colour == colour) {
             Some(at) => at,
             None => {
@@ -306,7 +310,7 @@ pub(super) fn circle(centre: [f64; 2], radius: f64) -> Vec<[f64; 2]> {
 }
 
 /// The sides between two rings.
-fn band(piece: &mut Piece, low: &(f64, Vec<[f64; 2]>), high: &(f64, Vec<[f64; 2]>), smooth: bool) {
+pub(super) fn band(piece: &mut Piece, low: &(f64, Vec<[f64; 2]>), high: &(f64, Vec<[f64; 2]>), smooth: bool) {
     let n = low.1.len().min(high.1.len());
     let point = |ring: &(f64, Vec<[f64; 2]>), i: usize| {
         let [x, y] = ring.1[i % n];
@@ -349,15 +353,16 @@ fn band(piece: &mut Piece, low: &(f64, Vec<[f64; 2]>), high: &(f64, Vec<[f64; 2]
 /// A flat end, facing down when `way` is below zero.
 fn cap(piece: &mut Piece, ring: &(f64, Vec<[f64; 2]>), way: f64) {
     let first = piece.vertices.len() as u32;
-    for &[x, y] in &ring.1 {
-        piece
-            .vertices
-            .push(vertex(DVec3::new(x, y, ring.0), DVec3::new(0.0, 0.0, way)));
-    }
+    piece.vertices.extend(ring.1.iter().map(|p| cap_point(*p, ring.0, way)));
     for i in 1..ring.1.len().saturating_sub(1) as u32 {
         let (b, c) = if way > 0.0 { (i, i + 1) } else { (i + 1, i) };
         piece.indices.extend([first, first + b, first + c]);
     }
+}
+
+/// A corner of a flat end at a height, which faces up or down.
+pub(super) fn cap_point([x, y]: [f64; 2], z: f64, way: f64) -> Vertex {
+    vertex(DVec3::new(x, y, z), DVec3::new(0.0, 0.0, way))
 }
 
 fn vertex(p: DVec3, normal: DVec3) -> Vertex {

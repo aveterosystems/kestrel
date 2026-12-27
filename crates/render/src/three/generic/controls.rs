@@ -147,7 +147,8 @@ fn lying(generic: &Generic, solid: &mut Solid) {
     for step in steps {
         let z = [-step.y[1], -step.y[0]];
         let middle = (step.x[0] + step.x[1]) / 2.0;
-        if step.wide() > widest * 0.7 {
+        let round = matches!(generic.family, Family::VibrationMotor | Family::AudioPlug);
+        if step.wide() > widest * 0.7 && !round {
             let y = height / 2.0;
             part.cuboid(generic.housing, [step.x[0], -y, z[0]], [step.x[1], y, z[1]]);
             continue;

@@ -89,6 +89,33 @@ pub enum Family {
     SlideSwitch,
     RockerSwitch,
     ReedSwitch,
+    CoinCell,
+    Supercapacitor,
+    BatteryHolder,
+    FilmCapacitor,
+    Varistor,
+    Choke,
+    Filter,
+    RfComponent,
+    Shunt,
+    ChipArray,
+    RadioModule,
+    BoardModule,
+    Shield,
+    Antenna,
+    Display,
+    SegmentDisplay,
+    Sensor,
+    PressureSensor,
+    CurrentSensor,
+    Heatsink,
+    Valve,
+    RelaySocket,
+    CardLatch,
+    VibrationMotor,
+    AudioPlug,
+    FlexTail,
+    PottedModule,
 }
 
 impl Family {
@@ -181,13 +208,40 @@ impl Family {
             Self::SlideSwitch => "Slide switch",
             Self::RockerSwitch => "Rocker switch",
             Self::ReedSwitch => "Reed switch",
+            Self::CoinCell => "Coin cell",
+            Self::Supercapacitor => "Supercapacitor",
+            Self::BatteryHolder => "Battery holder",
+            Self::FilmCapacitor => "Film capacitor",
+            Self::Varistor => "Varistor",
+            Self::Choke => "Common mode choke",
+            Self::Filter => "Filter",
+            Self::RfComponent => "RF component",
+            Self::Shunt => "Shunt",
+            Self::ChipArray => "Chip array",
+            Self::RadioModule => "Radio module",
+            Self::BoardModule => "Board on headers",
+            Self::Shield => "Shield",
+            Self::Antenna => "Antenna",
+            Self::Display => "Display",
+            Self::SegmentDisplay => "Seven-segment display",
+            Self::Sensor => "Sensor",
+            Self::PressureSensor => "Pressure sensor",
+            Self::CurrentSensor => "Current transducer",
+            Self::Heatsink => "Heatsink",
+            Self::Valve => "Valve",
+            Self::RelaySocket => "Relay socket",
+            Self::CardLatch => "Card latch",
+            Self::VibrationMotor => "Vibration motor",
+            Self::AudioPlug => "Audio plug",
+            Self::FlexTail => "Flat cable",
+            Self::PottedModule => "Potted module",
         }
     }
 
     /// Whether it has a front, away from the pads of its contacts: the side a connector's mate comes from, or a tab.
     pub(super) fn has_front(self) -> bool {
         self.at_the_edge()
-            || self.worked_by_hand()
+            || self.has_nose()
             || matches!(
                 self,
                 Self::WireHeader
@@ -206,8 +260,8 @@ impl Family {
             )
     }
 
-    /// Whether it has a shaft, a screw or a lever, which points up unless its name says that it lies.
-    pub(super) fn worked_by_hand(self) -> bool {
+    /// Whether a shaft, a lever or a port comes out of its body: upwards, unless its name says that it lies.
+    pub(super) fn has_nose(self) -> bool {
         matches!(
             self,
             Self::Potentiometer
@@ -217,6 +271,9 @@ impl Family {
                 | Self::RotarySwitch
                 | Self::SlideSwitch
                 | Self::RockerSwitch
+                | Self::PressureSensor
+                | Self::VibrationMotor
+                | Self::AudioPlug
         )
     }
 
@@ -241,6 +298,7 @@ impl Family {
                 | Self::Dip
                 | Self::IcSocket
                 | Self::JLeaded
+                | Self::SegmentDisplay
         )
     }
 

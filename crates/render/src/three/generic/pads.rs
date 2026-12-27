@@ -137,6 +137,10 @@ pub(super) fn points(footprint: &Footprint, shape: &Shape) -> Vec<[f64; 2]> {
         points = arc.flatten(mm(0.01));
     } else {
         shape.clone().kind.each_point(|p| points.push(*p));
+        if let (ShapeKind::Rect { .. }, [a, b]) = (&shape.kind, &points[..]) {
+            let (a, b) = (*a, *b);
+            points = vec![a, Point { x: b.x, y: a.y }, b, Point { x: a.x, y: b.y }];
+        }
     }
     points.into_iter().map(|p| seen(footprint, p)).collect()
 }

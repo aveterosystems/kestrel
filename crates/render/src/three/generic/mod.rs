@@ -1,5 +1,5 @@
 //! Kestrel's own 3D models, built from a package's sizes for a part whose model file cannot be found or read.
-//! They are plain on purpose: one look for every part, clearly a stand-in, and nobody's library copied.
+//! Each has the shape its kind is known by, one look for every part, and nobody's library copied.
 //!
 //! - `names`: what a footprint's name or a model's file name says about the package, in KiCad's and EasyEDA's styles
 //! - `standard`: the sizes a family has when no name gives them
@@ -7,11 +7,12 @@
 //! - `layout`: which family, which sizes, and where the package sits over its pads
 //! - `turn`: which way a package lies on its footprint
 //! - `outlined`: the same for parts whose names give no sizes, from the body drawn in the footprint
-//! - `heights`, `series`, `series_connectors`, `series_controls`: how high those parts stand, by their names and their makers' datasheets
+//! - `heights`, `series`, `series_connectors`, `series_controls`, `series_modules`: how high those parts stand, by their names and their makers' datasheets
 //! - `usual`: how high they usually are, where neither says it
 //! - `drawing`: what the footprint draws beside the outline, such as a shaft or a window
 //! - `build`: which builder makes which family
 //! - `solid`: boxes, cylinders and balls as coloured triangles
+//! - `prism`: solids over an outline of any shape
 //! - `small`: chip parts, inductors, diodes and crystals
 //! - `leaded`: SOT, SOIC, SSOP and QFP with gull-wing leads, QFN and DFN, and BGA
 //! - `lights`: LEDs for surface mounting, optical sensors and light pipes
@@ -36,17 +37,26 @@
 //! - `posts`: pins, test points, spring contacts and terminals for a bolt
 //! - `controls`: potentiometers, trimmers and encoders
 //! - `switches`: keys, tactile, slide and rocker switches
+//! - `cells`: batteries and what holds them
+//! - `boards`: radio modules, development boards and shields
+//! - `displays`: LCD and OLED displays, and digits of seven segments
+//! - `sensors`: sensors, antennas and chips with several terminals
+//! - `cooling`: heatsinks and valves
 //! - `tails`: how the contacts of connectors reach the board
 //! - `kinds`: which kinds begin with which maker's or series' name, and their colours
 //! - `fit`: whether the leads land on the pads and the model stays inside the courtyard
 
 mod axial;
+mod boards;
 mod build;
 mod cans;
 mod cases;
+mod cells;
 mod coaxial;
 mod connectors;
 mod controls;
+mod cooling;
+mod displays;
 mod drawing;
 mod family;
 mod fit;
@@ -63,9 +73,12 @@ mod outlined;
 mod pads;
 mod posts;
 mod power_plugs;
+mod prism;
+mod sensors;
 mod series;
 mod series_connectors;
 mod series_controls;
+mod series_modules;
 mod shells;
 mod shroud;
 mod small;
@@ -87,6 +100,8 @@ mod tests_controls;
 mod tests_families;
 #[cfg(test)]
 mod tests_libraries;
+#[cfg(test)]
+mod tests_modules;
 #[cfg(test)]
 mod tests_outlined;
 #[cfg(test)]

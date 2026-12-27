@@ -85,6 +85,7 @@ pub(super) fn usual(generic: &Generic) -> f64 {
         Family::Trimmer => length.min(wide * 2.0).max(wide),
         Family::RotarySwitch => 9.0,
         Family::KeySwitch => 15.2,
+        Family::SlideSwitch if generic.name.contains("MSK12C02") => 1.4,
         Family::SlideSwitch if wide < 3.0 => 2.5,
         Family::SlideSwitch if through => 7.0,
         Family::SlideSwitch => 3.5,
@@ -92,6 +93,72 @@ pub(super) fn usual(generic: &Generic) -> f64 {
         Family::ReedSwitch => wide,
         Family::TactileSwitch if through => 5.0,
         Family::TactileSwitch => 3.0,
+        // A cell stands on the ends of its tabs, a little over the board.
+        Family::CoinCell | Family::Supercapacitor if wide < long * 0.7 => long + 0.5,
+        Family::CoinCell => cell(&generic.name) + 0.8,
+        Family::Supercapacitor => 6.0,
+        // A holder is about as high as the cell in it is thick: 3.2 mm for a CR2032, 14.5 mm for an AA.
+        Family::BatteryHolder if ["2032", "2450", "2998"].iter().any(|n| generic.name.contains(n)) => 5.5,
+        Family::BatteryHolder if generic.name.contains("590") => 12.0,
+        Family::BatteryHolder if generic.name.contains("AAA") => 12.0,
+        Family::BatteryHolder if generic.name.contains("PP3") => 19.0,
+        Family::BatteryHolder => 16.0,
+        // Film capacitors are near twice as high as they are wide.
+        Family::FilmCapacitor => (wide * 1.6).max(6.5),
+        Family::Varistor => long,
+        Family::Choke => long * 0.8,
+        Family::Filter if through => wide * 1.0,
+        Family::Filter if wide > 5.0 => 3.5,
+        Family::Filter => 1.2,
+        Family::RfComponent => (wide * 0.45).clamp(0.9, 6.0),
+        Family::PottedModule if wide < 15.0 => 39.0,
+        Family::PottedModule if generic.name.contains("SENSEAIR") => 8.5,
+        Family::PottedModule => 15.0,
+        Family::Shunt => (wide * 0.25).max(0.6),
+        Family::ChipArray => (wide * 0.45).clamp(0.35, 0.8),
+        Family::RadioModule if through => 6.4,
+        Family::RadioModule => 2.8,
+        // With the plastic of its pin headers, 2.54 mm, and connectors such as USB type B on it.
+        Family::BoardModule if long > 60.0 => 15.0,
+        Family::BoardModule if through => 7.5,
+        Family::BoardModule => 4.0,
+        Family::Shield if long > 40.0 => 5.0,
+        Family::Shield => 3.0,
+        Family::Antenna if generic.name.contains("SW868") => wide,
+        Family::Antenna if long > 60.0 => 6.0,
+        Family::Antenna if long > 10.0 => 4.0,
+        Family::Antenna => 1.2,
+        Family::Display if generic.name.contains("DE1") => 2.8,
+        Family::Display if long > 100.0 => 14.0,
+        Family::Display if through && long > 60.0 => 9.0,
+        Family::Display if through => 4.0,
+        Family::Display => 1.6,
+        Family::SegmentDisplay => 8.0,
+        Family::Sensor if generic.form == Form::Round => long * 0.85,
+        Family::Sensor if generic.name.contains("AM2302") => {
+            if long > 20.0 {
+                7.7
+            } else {
+                25.1
+            }
+        }
+        Family::Sensor if wide > 8.0 => 6.5,
+        Family::Sensor => (wide * 0.35).clamp(0.5, 2.5),
+        Family::PressureSensor if wide > 9.0 => 7.0,
+        Family::PressureSensor => wide * 0.7,
+        // Transducers with the conductor inside stand near 12 mm over the board.
+        Family::CurrentSensor if long > 40.0 && wide > 30.0 => 22.0,
+        Family::CurrentSensor => 12.0,
+        // The shortest length most profiles are cut to.
+        Family::Heatsink if generic.name.contains("HORIZONTAL") => 10.0,
+        Family::Heatsink => 25.4,
+        Family::Valve if generic.name.contains("GLIMM") => 13.0,
+        Family::Valve => 55.0,
+        Family::RelaySocket if generic.name.contains("WELLS") => 13.0,
+        Family::RelaySocket => 20.0,
+        Family::CardLatch => 4.0,
+        Family::VibrationMotor | Family::AudioPlug => long.min(wide),
+        Family::FlexTail => 0.2,
         // JEDEC's MS-001 and MS-018, MS-027, and Infineon's drawings of its DirectFETs.
         Family::Dip => 4.6,
         Family::JLeaded if generic.name.contains("PLCC") => 4.4,
@@ -100,6 +167,7 @@ pub(super) fn usual(generic: &Generic) -> f64 {
         // A PLCC-2 of 3.5 by 2.8 mm is 1.9 mm high, a 5 by 5 mm LED 1.6 mm, and chips with a clear top half their width.
         Family::TopLed if wide < 1.9 => (wide * 0.7).max(0.35),
         Family::TopLed => 1.7,
+        Family::ThroughHoleLed => 7.0,
         // Cree's XP is 3.45 mm wide and 2 mm high.
         Family::PowerLed => wide * 0.58,
         Family::OpticalSensor => (wide * 0.4).clamp(0.6, 4.0),
@@ -165,6 +233,14 @@ pub(super) fn usual(generic: &Generic) -> f64 {
         // Screw terminals with 5 mm pitch are 10 mm high most often.
         _ => 10.0,
     }
+}
+
+/// The thickness of a coin cell from its size, such as 3.2 mm for a `CR2032`: after its diameter in millimetres.
+fn cell(name: &str) -> f64 {
+    let after = name
+        .split_once("CR")
+        .and_then(|(_, after)| after.get(2..4)?.parse::<f64>().ok());
+    after.map_or(3.2, |tenths| tenths / 10.0)
 }
 
 /// How far a pin stands above the board: what is left of its length, `L11.0mm`, under the board and in it.

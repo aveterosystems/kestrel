@@ -1,9 +1,9 @@
 //! Which builder makes which family.
 
 use super::{
-    Family, Generic, axial, cans, cases, coaxial, connectors, controls, flex, fuses, jacks, leaded, lights, posts,
-    power_plugs, shells, shroud, small, sockets, solid::Solid, strips, switches, tabbed, terminal_block, through_hole,
-    windings, wires,
+    Family, Generic, axial, boards, cans, cases, cells, coaxial, connectors, controls, cooling, displays, flex, fuses,
+    jacks, leaded, lights, posts, power_plugs, sensors, shells, shroud, small, sockets, solid::Solid, strips, switches,
+    tabbed, terminal_block, through_hole, windings, wires,
 };
 
 impl Generic {
@@ -79,6 +79,30 @@ impl Generic {
             Family::KeySwitch | Family::TactileSwitch | Family::SlideSwitch | Family::RockerSwitch => {
                 switches::switch(self, &mut solid)
             }
+            Family::CoinCell | Family::Supercapacitor => cells::cell(self, &mut solid),
+            Family::BatteryHolder => cells::holder(self, &mut solid),
+            Family::FilmCapacitor
+            | Family::Varistor
+            | Family::Choke
+            | Family::Filter
+            | Family::RfComponent
+            | Family::PottedModule => cases::block(self, &mut solid),
+            Family::CurrentSensor => sensors::transducer(self, &mut solid),
+            Family::CardLatch => cases::card_latch(self, &mut solid),
+            Family::RelaySocket => cases::relay_socket(self, &mut solid),
+            Family::Shunt => small::shunt(self, &mut solid),
+            Family::ChipArray => sensors::chip_array(self, &mut solid),
+            Family::RadioModule => boards::module(self, &mut solid),
+            Family::BoardModule => boards::board(self, &mut solid),
+            Family::Shield => boards::shield(self, &mut solid),
+            Family::Antenna => sensors::antenna(self, &mut solid),
+            Family::Display => displays::display(self, &mut solid),
+            Family::SegmentDisplay => displays::digits(self, &mut solid),
+            Family::Sensor | Family::PressureSensor => sensors::sensor(self, &mut solid),
+            Family::Heatsink => cooling::heatsink(self, &mut solid),
+            Family::Valve => cooling::valve(self, &mut solid),
+            Family::VibrationMotor | Family::AudioPlug => controls::control(self, &mut solid),
+            Family::FlexTail => cases::flat(self, &mut solid),
             Family::DirectFet => small::metal_lid(self, &mut solid),
         }
         solid

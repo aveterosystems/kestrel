@@ -128,3 +128,21 @@ fn terminals_beneath(generic: &Generic, solid: &mut Solid, size: [f64; 2], high:
         }
     }
 }
+
+/// A shunt: a strip of metal with a dark coat between its ends, which stand on the pads.
+pub(super) fn shunt(generic: &Generic, solid: &mut Solid) {
+    let [length, width, height] = generic.mm();
+    let (x, y) = (length / 2.0, width / 2.0);
+    let inner = x * 0.5;
+    let foot = height * 0.25;
+    solid.cuboid(colour::BAND, [-x, -y, foot], [x, y, height * 0.9]);
+    solid.cuboid(colour::BODY, [-inner, -y, foot * 0.8], [inner, y, height]);
+    for t in &generic.terminals {
+        let axis = |i: usize, edge: f64| {
+            let (low, high) = (t.at[i] - t.half[i] * 0.9, t.at[i] + t.half[i] * 0.9);
+            [low.max(-edge), high.min(edge)]
+        };
+        let (a, b) = (axis(0, x), axis(1, y));
+        solid.cuboid(colour::TIN, [a[0], b[0], 0.0], [a[1], b[1], foot]);
+    }
+}

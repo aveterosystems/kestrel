@@ -10,10 +10,10 @@ use super::{
 };
 
 /// A pad: its number, where, how large, and whether a pin goes through.
-type Land = (&'static str, [f64; 2], [f64; 2], bool);
+pub(super) type Land = (&'static str, [f64; 2], [f64; 2], bool);
 
 /// Builds a part with `body` as its outline, left, top, right and bottom, and checks how it stands.
-fn stands(name: &str, body: [f64; 4], lands: &[Land], family: Family, height: f64) -> Generic {
+pub(super) fn stands(name: &str, body: [f64; 4], lands: &[Land], family: Family, height: f64) -> Generic {
     let around = lands.iter().fold(body, |[l, t, r, b], (_, [x, y], [w, h], _)| {
         let (w, h) = (w / 2.0, h / 2.0);
         [l.min(x - w), t.min(y - h), r.max(x + w), b.max(y + h)]
@@ -37,7 +37,7 @@ fn stands(name: &str, body: [f64; 4], lands: &[Land], family: Family, height: f6
 }
 
 /// Two rows of two pads each, `across` apart.
-fn two_rows(across: f64, pitch: f64, size: [f64; 2], hole: bool) -> Vec<Land> {
+pub(super) fn two_rows(across: f64, pitch: f64, size: [f64; 2], hole: bool) -> Vec<Land> {
     let (x, y) = (across / 2.0, pitch / 2.0);
     let at = [("1", [-x, -y]), ("2", [-x, y]), ("3", [x, y]), ("4", [x, -y])];
     at.map(|(n, at)| (n, at, size, hole)).to_vec()

@@ -25,7 +25,10 @@ pub(super) fn lay_out(footprint: &Footprint, layers: &[Layer], names: &[&str]) -
     let (family, housing) = known.or_else(|| names.iter().find_map(|name| kind(name)))?;
     let mut pads = pads(footprint);
     drop_vias(&mut pads);
-    let (body, named) = match outline(footprint, layers, family == Family::TabPackage) {
+    // A shaft is a second rectangle beside the body, but of one that stands only the leads are drawn there.
+    let stands = names.iter().any(|n| n.to_uppercase().contains("VERTICAL"));
+    let whole = family == Family::TabPackage || (family.has_nose() && !stands);
+    let (body, named) = match outline(footprint, layers, whole) {
         Some(body) => (body, None),
         None => named_body(names, &pads)?,
     };
@@ -37,30 +40,32 @@ pub(super) fn lay_out(footprint: &Footprint, layers: &[Layer], names: &[&str]) -
     let stems: Vec<String> = names.iter().map(|n| stem(n).to_uppercase()).collect();
     let centre = [0, 1].map(|i| (body.min[i] + body.max[i]) / 2.0);
     let name = stems.join(" ");
+    let nose = (family == Family::AudioJack || family.has_nose())
+        .then(|| nose(footprint, layers, &body))
+        .flatten();
     let upright = match family {
+        // Their names do not say it, but a nose is only drawn where it lies.
+        Family::PressureSensor => nose.is_none(),
+        Family::VibrationMotor | Family::AudioPlug => false,
         // These stand unless they are said to lie, or are soldered to pads.
         Family::TabPackage | Family::SmallTransistor => !name.contains("HORIZONTAL") && !flat(&name, &pads),
         // These have no other form, whatever a name calls it.
         Family::SocketStrip | Family::BoardToBoard | Family::SpringContacts => true,
         Family::BananaSocket if name.contains("BANANA_JACK") => true,
-        family if family.worked_by_hand() => {
+        family if family.has_nose() => {
             let sideways = ["HORIZONTAL", "ANGLED", "GW12LXH", "SAQN", "MSK12C02"];
             !sideways.iter().any(|word| name.contains(word))
         }
         Family::EdgeSocket if name.contains("-DV") => true,
         _ => name.contains("VERTICAL") || name.contains("STRAIGHT"),
     };
-    let over = match family {
-        family if family == Family::AudioJack || family.worked_by_hand() => nose(footprint, layers, &body),
-        _ => None,
-    };
-    let over = over.or_else(|| overhang(footprint, layers, &body));
+    let over = nose.or_else(|| overhang(footprint, layers, &body));
     let turn = match family {
         // KiCad draws terminal blocks with the wires coming from below, so those are never turned.
         Family::TerminalBlock | Family::SolderWire => Turn(0),
         // One that stands has its back at the top as drawn, and its leads can be too near its middle to tell.
         Family::TabPackage if upright && size[0] > size[1] => Turn(2),
-        _ if (family.at_the_edge() || family.worked_by_hand()) && !upright && over.is_some() => {
+        _ if (family.at_the_edge() || family.has_nose()) && !upright && over.is_some() => {
             Turn::facing(over.unwrap_or([0, -1]))
         }
         _ if family.has_front() => way(family, &pads, centre, size, upright),
@@ -202,7 +207,7 @@ fn kind(name: &str) -> Option<(Family, ecad_step::Colour)> {
         }
     };
     let rows = KINDS.iter().filter(|(key, ..)| starts(key));
-    let (_, family, colour) = rows.max_by_key(|(key, ..)| key.len())?;
+    let (_, family, colour) = rows.max_by_key(|(key, ..)| (!key.contains(':'), key.len()))?;
     Some((*family, *colour))
 }
 
