@@ -5,6 +5,7 @@ use gpui::{Context, Div, Entity, SharedString, Styled, Window, prelude::*, px};
 use gpui_base::input::{InputEvent, InputState};
 
 use crate::{
+    editing::typed::put_in,
     simulate::{
         Figure,
         figures::{demand, figure},
@@ -20,6 +21,8 @@ pub(super) struct Field {
     taken: String,
     /// What was entered cannot be used.
     pub wrong: bool,
+    /// The figure may be another one by now, so the box is filled in again when it is next shown.
+    pub is_old: bool,
 }
 
 impl Workspace {
@@ -59,10 +62,13 @@ impl Workspace {
                         this.add_typed_protocol(cx)
                     }
                     InputEvent::PressEnter { .. } => {
+                        let before = this.versions();
                         this.setup_figure_entered(what, &words, false, cx);
+                        this.entered_in(input, before, cx);
                         // What is typed next goes in its place.
                         input.update(cx, |input, cx| input.select_all(window, cx));
                     }
+                    InputEvent::Change => this.typed_in(input, cx),
                     InputEvent::Blur => this.setup_figure_entered(what, &words, true, cx),
                     _ => {}
                 }
@@ -72,8 +78,12 @@ impl Workspace {
                 input: made,
                 taken: value,
                 wrong: false,
+                is_old: false,
             };
             self.simulation.fields.insert(what, made);
+        } else if self.simulation.fields[&what].is_old {
+            let value = value(self);
+            self.refill_figure(what, value, window, cx);
         }
         let Field { input, wrong, .. } = &self.simulation.fields[&what];
         let err = self.theme.err;
@@ -84,9 +94,18 @@ impl Workspace {
             .when(*wrong, |s| s.border_color(err))
     }
 
+    /// Keeps the keyboard in the box, so that one step back can follow another.
+    fn refill_figure(&mut self, what: Figure, value: String, window: &mut Window, cx: &mut Context<Self>) {
+        let Some(field) = self.simulation.fields.get_mut(&what) else {
+            return;
+        };
+        put_in(&field.input, &value, window, cx);
+        (field.taken, field.wrong, field.is_old) = (value, false, false);
+    }
+
     fn setup_figure_entered(&mut self, what: Figure, words: &str, leaving: bool, cx: &mut Context<Self>) {
         // A box that is gone was about something that is no longer on show.
-        let Some(field) = self.simulation.fields.get_mut(&what) else {
+        let Some(field) = self.simulation.fields.get_mut(&what).filter(|field| !field.is_old) else {
             return;
         };
         if field.taken == words {

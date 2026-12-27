@@ -74,6 +74,13 @@ fn a_load_is_a_step_and_is_saved_with_the_board(cx: &mut TestAppContext) {
     assert!(drawn(&view, cx).is_empty());
     run(&view, cx, "redo");
     assert_eq!(drawn(&view, cx), [1.]);
+    // Where the loads are typed, too. Nothing else of the board can be changed there.
+    view.update(cx, |this, cx| this.set_view(View::Simulate, cx));
+    run(&view, cx, "undo");
+    assert!(drawn(&view, cx).is_empty());
+    view.read_with(cx, |this, _| assert!(this.why_not("rotate").is_some()));
+    run(&view, cx, "redo");
+    assert_eq!(drawn(&view, cx), [1.]);
     // The air is no part of the board, and is written by itself.
     view.update(cx, |this, cx| {
         this.change_setup(cx, |s| s.setup.air.ambient_c = 40.);

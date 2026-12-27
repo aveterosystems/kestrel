@@ -49,6 +49,8 @@ mod tests_net_properties;
 mod tests_readings;
 #[cfg(test)]
 mod tests_surroundings;
+#[cfg(test)]
+mod tests_undo;
 mod trial;
 mod where_from;
 mod worst;

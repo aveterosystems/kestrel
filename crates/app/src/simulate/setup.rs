@@ -59,7 +59,11 @@ impl Workspace {
         if loads_of(&self.design.board) == self.simulation.setup.loads() {
             return;
         }
+        // The parts and nets are the same, so the boxes can stay, and with them the keyboard.
+        let mut fields = std::mem::take(&mut self.simulation.fields);
+        fields.values_mut().for_each(|field| field.is_old = true);
         self.supplies_follow();
+        self.simulation.fields = fields;
         if self.view == View::Simulate {
             self.ask_solver(cx);
             self.paint_results(cx);
