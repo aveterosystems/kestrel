@@ -1,9 +1,9 @@
-//! What is said of findings that nothing on the board can change.
+//! What is said of findings that nothing on the board can change, and of checks that are off.
 
 use std::sync::Arc;
 
 use ecad_assist::Tools;
-use ecad_model::Point;
+use ecad_model::{Point, SignalChecks};
 use gpui::TestAppContext;
 use serde_json::json;
 
@@ -33,4 +33,24 @@ fn pads_too_close_in_their_own_footprint_are_said_to_be(cx: &mut TestAppContext)
         .collect();
     assert_eq!(own.len(), 1, "{text}");
     assert!(own[0].contains("0.05"), "{text}");
+}
+
+#[gpui::test]
+fn return_paths_are_said_to_be_unchecked_until_they_are_switched_on(cx: &mut TestAppContext) {
+    let mut design = example::design();
+    let mut text = |checks: SignalChecks| {
+        design.board.signal_checks = Arc::new(checks);
+        let (reader, ..) = tools_for(design.clone(), cx);
+        reader.call("run_checks", &json!({ "of": "board" })).unwrap()
+    };
+    let off = text(SignalChecks::default());
+    assert!(off.contains("not checked") && off.contains("- return paths"), "{off}");
+    let on = SignalChecks {
+        gaps: true,
+        changes: true,
+        classes: vec!["Default".into()],
+        ..SignalChecks::default()
+    };
+    let on = text(on);
+    assert!(!on.contains("- return paths"), "{on}");
 }
