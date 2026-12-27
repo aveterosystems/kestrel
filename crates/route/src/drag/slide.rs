@@ -2,13 +2,13 @@
 
 use ecad_model::{Nm, Point};
 
-use super::Drag;
+use super::tracks::TrackDrag;
 use crate::shape::{Path, unit};
 
 /// A direction as a step in each axis.
 type Step = (f64, f64);
 
-impl Drag {
+impl TrackDrag {
     /// Whether the leg got to the pointer.
     pub(super) fn slide_to(&mut self, pointer: Point) -> bool {
         let Some(along) = self.direction() else { return false };

@@ -14,7 +14,7 @@ use crate::{
         places::{is_on_edge, kept, snapped, way},
     },
     keys::{KeySet, Press},
-    routing::follow::without_room,
+    routing::{drag::Taking, follow::without_room},
     workspace::{Selection, View, Workspace, drawn, editable},
 };
 
@@ -29,7 +29,7 @@ impl Workspace {
             return false;
         };
         if self.is_for_router(thing) {
-            self.drag_with_router(thing, at, true, cx);
+            self.drag_with_router(thing, at, Taking::Held, cx);
             return true;
         }
         let selected = self.selection.things().contains(&thing);

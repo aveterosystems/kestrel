@@ -8,6 +8,7 @@ use gpui::{Context, Window};
 use super::{
     UnderWay,
     choices::{CORNERS, MODES, RoutingChoices, STYLES, THROUGH, TUNED, after},
+    drag::Taking,
 };
 use crate::{layout::Panel, workspace::Workspace};
 
@@ -26,7 +27,7 @@ impl Workspace {
 
     /// Why nothing can be laid now, or nothing can be done to the track on its way. `None` for every other command.
     pub(crate) fn why_not_route(&self, id: &str) -> Option<String> {
-        let is_tool = matches!(id, "route" | "via" | "drag" | "pair" | "tune");
+        let is_tool = matches!(id, "route" | "via" | "drag" | "breaktrack" | "pair" | "tune");
         if is_tool && self.is_trying() {
             return Some(crate::proposals::TRYING.into());
         }
@@ -39,6 +40,9 @@ impl Workspace {
         let has_any = || self.thing_to_drag().is_some() || self.part_to_drag().is_some();
         if id == "drag" && (!self.can_edit() || !has_any()) {
             return Some("Point at or select a part, or a track or via that isn't in a group.".into());
+        }
+        if id == "breaktrack" && (!self.can_edit() || self.track_to_break().is_none()) {
+            return Some("Point at or select a straight track that isn't in a group.".into());
         }
         let is_pair = self.routing.pair().is_some() && FOR_PAIRS.contains(&id);
         if ON_THE_WAY.contains(&id) && self.routing.track().is_none() && !is_pair {
@@ -127,9 +131,14 @@ impl Workspace {
             }
             "drag" => {
                 if let Some((thing, at)) = self.thing_to_drag() {
-                    self.drag_with_router(thing, at, false, cx);
+                    self.drag_with_router(thing, at, Taking::Carried, cx);
                 } else if let Some(part) = self.part_to_drag() {
                     self.carry_with_tracks(part, cx);
+                }
+            }
+            "breaktrack" => {
+                if let Some((track, at)) = self.track_to_break() {
+                    self.break_track(track, at, cx);
                 }
             }
             _ => return false,

@@ -7,7 +7,7 @@ use ecad_model::{NetId, Point, Rect, TrackShape, mm};
 use gpui::{AsyncWindowContext, Context, Entity};
 
 use super::{frames, report};
-use crate::{drawings::DrawingId, widgets::ms, workspace::Workspace};
+use crate::{drawings::DrawingId, routing::drag::Taking, widgets::ms, workspace::Workspace};
 
 /// How many tracks are laid and dragged.
 const TIMES: usize = 4;
@@ -37,7 +37,7 @@ pub(super) async fn laying(view: &Entity<Workspace>, cx: &mut AsyncWindowContext
     for (at, item) in spread(tracks) {
         let is_started = view.update(cx, |this, cx| {
             show(this, at, cx);
-            this.drag_with_router(item, at, false, cx);
+            this.drag_with_router(item, at, Taking::Carried, cx);
             this.routing.is_under_way()
         });
         if is_started {

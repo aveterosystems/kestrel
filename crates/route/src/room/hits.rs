@@ -68,6 +68,9 @@ impl Room {
         let near = world.near(arc.start, arc.end, reach, self.layers);
         let mut near = near.collect::<Vec<_>>().into_iter();
         near.all(|thing| {
+            if self.without.contains(&world.thing(thing).id) {
+                return true;
+            }
             let need = self.need(thing, arc.start, arc.end, is_watched);
             let body = world.thing(thing).body(world.board());
             let is_far = |outline: &Outline, need: f64| need <= 0.0 || bow.nearest(outline, need - ROUNDING).is_none();

@@ -4,7 +4,8 @@
 use ecad_model::{Point, TrackShape};
 use ecad_rules::ItemId;
 
-use super::{Drag, DragOptions};
+use super::DragOptions;
+use super::tracks::TrackDrag;
 use crate::pair::{halves_nearest, sizes};
 use crate::route::{Mode, Options, ends};
 use crate::shape::{Path, on_leg};
@@ -16,12 +17,12 @@ pub(super) type Spot = (Point, Vec<(Pen, Path)>, Option<(Point, Vec<(Pen, Path)>
 
 /// The other half of a pair that goes along with a dragged leg.
 pub(super) struct Mate {
-    pub drag: Box<Drag>,
+    pub drag: Box<TrackDrag>,
     /// The nearest the middles of the two tracks may come: the pitch, or nearer where they were nearer already.
     pub least_apart: f64,
 }
 
-impl Drag {
+impl TrackDrag {
     /// Takes the leg of the other half of a pair along, where the held leg is a half and the other runs beside it.
     pub(super) fn take_mate(&mut self, options: &DragOptions) {
         let Some(track) = self.held_track() else { return };
@@ -46,7 +47,7 @@ impl Drag {
             reach: 1,
             ..*options
         };
-        let Ok(mut drag) = Drag::start_alone(self.world.clone(), on_leg(self.held.at, start, end), options) else {
+        let Ok(mut drag) = TrackDrag::start_alone(self.world.clone(), on_leg(self.held.at, start, end), options) else {
             return;
         };
         if !drag.held.is_leg {

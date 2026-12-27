@@ -16,13 +16,23 @@ use crate::{
     workspace::{Selection, Workspace, editable},
 };
 
+/// What a drag begins with, and what ends it.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) enum Taking {
+    /// The button that is down, until it is let go.
+    Held,
+    /// Taken up as it is, until the next click.
+    Carried,
+    /// The corner that a break makes in a track, until the next click.
+    Broken,
+}
+
 /// What is being dragged, and what the router said of it last.
 pub(super) struct Dragging {
     pub drag: Drag,
     pub now: Dragged,
     pub in_the_way: Vec<Clash>,
-    /// Only for as long as the button is down.
-    pub held: bool,
+    pub taking: Taking,
     /// The board without what goes.
     pub hidden: Option<Outcome>,
     at: Point,
@@ -44,24 +54,24 @@ impl Workspace {
         Groups::on(&self.design.board).outermost(thing, None).is_none()
     }
 
-    /// Drags a track or via from a place on it, as long as the button is down or until the next click.
-    pub(crate) fn drag_with_router(&mut self, thing: Item, at: Point, held: bool, cx: &mut Context<Self>) {
+    /// Drags a track or via from a place on it.
+    pub(crate) fn drag_with_router(&mut self, thing: Item, at: Point, taking: Taking, cx: &mut Context<Self>) {
         self.pointer.clicked = Some((DrawingId::Board, at));
         self.select(Selection::of([thing]), false, cx);
         if self.ready_world(cx).is_some() {
-            self.begin_drag(at, held, cx);
+            self.begin_drag(at, taking, cx);
         } else {
             let (from, to) = (at, at);
             self.routing.wish = Some(Wish::Drag {
                 from,
                 to,
-                held,
+                taking,
                 let_go: false,
             });
         }
     }
 
-    pub(super) fn begin_drag(&mut self, at: Point, held: bool, cx: &mut Context<Self>) {
+    pub(super) fn begin_drag(&mut self, at: Point, taking: Taking, cx: &mut Context<Self>) {
         let Some(world) = self.ready_world(cx) else { return };
         let layer = match self.selection.things()[..] {
             [Item::Track(n)] => self.design.board.tracks.get(n as usize).map(|track| track.layer),
@@ -72,14 +82,18 @@ impl Workspace {
             mode: self.settings.routing.mode,
             reach: self.aim(cx).0,
         };
-        match Drag::start(world, at, options) {
+        let begun = match taking {
+            Taking::Broken => Drag::broken(world, at, options),
+            Taking::Held | Taking::Carried => Drag::start(world, at, options),
+        };
+        match begun {
             Ok(drag) => {
                 self.pointer.over = None;
                 let dragging = Dragging {
                     drag,
                     now: Dragged::default(),
                     in_the_way: vec![],
-                    held,
+                    taking,
                     hidden: None,
                     at,
                 };
@@ -87,7 +101,7 @@ impl Workspace {
             }
             Err(why) => {
                 // The button may still be down, and drags nothing any more.
-                self.drag = self.drag.take().filter(|_| !held);
+                self.drag = self.drag.take().filter(|_| taking != Taking::Held);
                 self.flash(why.to_string(), cx);
             }
         }
@@ -95,24 +109,19 @@ impl Workspace {
 
     /// Whether the button that is down drags something with the router.
     pub(crate) fn router_is_held(&self) -> bool {
-        let held = self.routing.dragging().map(|dragging| dragging.held);
-        held.unwrap_or(matches!(
-            self.routing.wish,
-            Some(Wish::Drag {
-                held: true,
-                let_go: false,
-                ..
-            })
-        ))
+        match (self.routing.dragging(), &self.routing.wish) {
+            (Some(dragging), _) => dragging.taking == Taking::Held,
+            (None, Some(Wish::Drag { taking, let_go, .. })) => *taking == Taking::Held && !let_go,
+            _ => false,
+        }
     }
 
     /// Whether something goes with the pointer until the next click.
     pub(crate) fn drags_until_click(&self) -> bool {
-        let held = self.routing.dragging().map(|dragging| dragging.held);
-        held.map_or(
-            matches!(self.routing.wish, Some(Wish::Drag { held: false, .. })),
-            |held| !held,
-        )
+        match (self.routing.dragging(), &self.routing.wish) {
+            (Some(Dragging { taking, .. }), _) | (None, Some(Wish::Drag { taking, .. })) => *taking != Taking::Held,
+            _ => false,
+        }
     }
 
     /// Takes what is dragged to a place. What it was before stays hidden.
@@ -166,7 +175,7 @@ impl Workspace {
             Item::Via(_) => Some(-1.),
             Item::Track(n) => match board.tracks.get(n as usize)?.shape {
                 TrackShape::Line { start, end } => Some(distance(dragging.at, start, end)),
-                TrackShape::Arc(_) => None,
+                TrackShape::Arc(_) => dragging.drag.is_arc().then_some(-1.),
             },
             _ => None,
         };
@@ -175,6 +184,22 @@ impl Workspace {
             self.pointer.clicked = Some((DrawingId::Board, dragging.at));
             self.select(Selection::of([nearest]), false, cx);
         }
+    }
+
+    /// Breaks a track at a place on it. The corner goes with the pointer until the next click.
+    pub(crate) fn break_track(&mut self, track: Item, at: Point, cx: &mut Context<Self>) {
+        self.drag_with_router(track, at, Taking::Broken, cx);
+    }
+
+    /// The straight track to break for the command, and where.
+    pub(super) fn track_to_break(&self) -> Option<(Item, Point)> {
+        self.thing_to_drag().filter(|(item, _)| self.is_straight_track(*item))
+    }
+
+    pub(crate) fn is_straight_track(&self, item: Item) -> bool {
+        let Item::Track(n) = item else { return false };
+        let track = self.design.board.tracks.get(n as usize);
+        track.is_some_and(|track| matches!(track.shape, TrackShape::Line { .. }))
     }
 
     /// The track or via to drag for the command: the one under the pointer, or else the one that is selected.

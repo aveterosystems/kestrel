@@ -3,13 +3,13 @@
 use ecad_edit::Item;
 use ecad_rules::ItemId;
 
-use super::Drag;
+use super::tracks::TrackDrag;
 use crate::push::{Piece, Pushed, Pusher};
 
 /// How much one move may look at while it pushes.
 const WORK: u64 = 40_000;
 
-impl Drag {
+impl TrackDrag {
     /// Pushes aside what the new tracks and via are too close to. False when that cannot be done.
     pub(super) fn push_aside(&mut self) -> bool {
         if !self.is_moved() {

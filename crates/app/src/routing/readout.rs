@@ -1,7 +1,7 @@
 //! The note at the pointer while copper is laid: how wide, where, how long, how much is left, and what is wrong.
 
 use ecad_model::{LayerId, Nm, Via, ViaKind};
-use ecad_route::Clash;
+use ecad_route::{Clash, radius_of};
 use gpui::{AnyElement, Div, FontWeight, IntoElement, ParentElement, Styled, anchored, div, point, px};
 
 use super::{UnderWay, drag::Dragging, pair::PairTrack, tune::Tuning, way::Track};
@@ -160,6 +160,12 @@ impl Workspace {
             (None, Some(track)) => vec![self.width_on(track.width, track.layer)],
             _ => vec![],
         };
+        if dragging.drag.is_arc()
+            && let Some(radius) = laid.tracks.iter().find_map(radius_of)
+        {
+            let words = format!("Radius {}", self.unit().full(radius as f64, 3));
+            lines.push(div().text_color(self.theme.ink2).child(words));
+        }
         if !dragging.now.arrives {
             lines.push(self.wrong("Can't route there."));
         }

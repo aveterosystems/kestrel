@@ -2,13 +2,13 @@
 
 use std::fmt;
 
-use ecad_model::{Nm, Point, Via};
+use ecad_model::{Nm, Point, Track, TrackShape, Via};
 use ecad_rules::ItemId;
 
 use super::DragOptions;
 use super::arm::{Arm, is_movable};
 use crate::own::OwnCopper;
-use crate::route::{Look, ends, find, only};
+use crate::route::{Look, Spot, ends, find, only};
 use crate::shape::{Path, on_leg};
 use crate::tool::Drill;
 use crate::world::World;
@@ -19,8 +19,11 @@ pub enum NoDrag {
     /// There is no track or via.
     Nothing,
     Locked,
-    /// Arcs keep their shape.
+    /// An arc that turns too far to round a corner between two tracks.
     Arc,
+    /// Only straight tracks are broken.
+    NotStraight,
+    NoTrack,
     /// It joins a pad or other copper that would be left behind.
     Held,
 }
@@ -30,7 +33,9 @@ impl fmt::Display for NoDrag {
         f.write_str(match self {
             Self::Nothing => "No track or via to drag here.",
             Self::Locked => "This is locked.",
-            Self::Arc => "Arcs can't be dragged.",
+            Self::Arc => "This arc turns too far to be dragged.",
+            Self::NotStraight => "Arcs can't be broken.",
+            Self::NoTrack => "No track to break here.",
             Self::Held => "This is connected to copper that can't move with it.",
         })
     }
@@ -48,18 +53,25 @@ pub(super) struct Held {
     pub via: Option<(u32, Via)>,
     /// Whether it is a leg between two corners, which keeps its direction.
     pub is_leg: bool,
+    /// The track that was whole before the corner was put into it.
+    pub broken: Option<u32>,
+}
+
+/// The track or via at a place, one on the layer in hand before others.
+pub(super) fn spot_at(world: &World, pointer: Point, options: &DragOptions) -> Result<Spot, NoDrag> {
+    let look = |layers| Look {
+        at: pointer,
+        reach: options.reach,
+        layers,
+        net: None,
+    };
+    let spot = find(world, look(only(options.layer))).or_else(|| find(world, look(world.copper())));
+    spot.ok_or(NoDrag::Nothing)
 }
 
 impl Held {
     pub fn pick(world: &World, pointer: Point, options: &DragOptions) -> Result<Self, NoDrag> {
-        let look = |layers| Look {
-            at: pointer,
-            reach: options.reach,
-            layers,
-            net: None,
-        };
-        let spot = find(world, look(only(options.layer))).or_else(|| find(world, look(world.copper())));
-        let spot = spot.ok_or(NoDrag::Nothing)?;
+        let spot = spot_at(world, pointer, options)?;
         let own = OwnCopper { world, net: spot.net };
         match spot.item {
             ItemId::Via(n) => Self::via(own, n),
@@ -67,6 +79,22 @@ impl Held {
             ItemId::Track(n) if !is_movable(own.track(n)) => Err(NoDrag::Arc),
             ItemId::Track(n) => Ok(Self::corner(own, n, spot.at).unwrap_or_else(|| Self::leg(own, n, pointer))),
             _ => Err(NoDrag::Nothing),
+        }
+    }
+
+    /// A new corner in the track at a place. In the middle of it when the place is one of its ends.
+    pub fn broken(world: &World, pointer: Point, options: &DragOptions) -> Result<Self, NoDrag> {
+        let spot = spot_at(world, pointer, options)?;
+        let own = OwnCopper { world, net: spot.net };
+        match spot.item {
+            ItemId::Track(n) if own.track(n).locked => Err(NoDrag::Locked),
+            ItemId::Track(n) if is_movable(own.track(n)) => Ok(Self {
+                is_leg: false,
+                broken: Some(n),
+                ..Self::leg(own, n, pointer)
+            }),
+            ItemId::Track(_) => Err(NoDrag::NotStraight),
+            _ => Err(NoDrag::NoTrack),
         }
     }
 
@@ -90,6 +118,7 @@ impl Held {
             stubs,
             via: Some((n, via)),
             is_leg: false,
+            broken: None,
         })
     }
 
@@ -114,6 +143,7 @@ impl Held {
             stubs,
             via: None,
             is_leg: false,
+            broken: None,
         })
     }
 
@@ -131,7 +161,21 @@ impl Held {
             via: None,
             stubs: Vec::new(),
             is_leg: true,
+            broken: None,
         }
+    }
+
+    /// The track that was broken and its two halves, where the corner is on it.
+    pub fn halves(&self, world: &World, at: Point) -> Option<(u32, [Track; 2])> {
+        let n = self.broken?;
+        let track = world.board().tracks[n as usize];
+        let (start, end) = ends(&track);
+        let half = |start, end| Track {
+            shape: TrackShape::Line { start, end },
+            src: None,
+            ..track
+        };
+        Some((n, [half(start, at), half(at, end)]))
     }
 
     /// Whether two arms that are alike make one track with a corner.

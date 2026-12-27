@@ -86,7 +86,7 @@ About forty-five in the end, not hundreds. Each does a whole piece of work, take
 | **Checks** | `run_checks`; `explain_rule` | Built; step 2 |
 | **Simulate** | `simulate`; `review_signals` | Built; step 2 |
 | **Draft** | `undo_action`, `discard_draft` | Built |
-| **Route** | `route_nets`, `unroute`, `fan_out`, `stitch`, `shield`, `add_teardrops`, `remove_teardrops`, `tidy_tracks`; `route_pair`, `tune_length` | Built; step 4 |
+| **Route** | `route_nets`, `unroute`, `fan_out`, `stitch`, `shield`, `add_teardrops`, `remove_teardrops`, `tidy_tracks`, `round_corners`; `route_pair`, `tune_length` | Built; step 4 |
 | **Board** | `move_parts`, `add_area`; `place_parts`, `update_board`, `set_rules`, `remove_from_board` | Built; steps 2 and 4 |
 | **Schematic** | `place_symbols`, `connect`, `set_fields`, `arrange_sheet`, `remove_from_sheet` | Step 5 |
 | **Parts** | `find_parts`, `check_part`, `make_symbol`, `make_footprint`, `make_model` | Step 3 |

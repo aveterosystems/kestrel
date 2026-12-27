@@ -11,6 +11,7 @@ use ecad_route::World;
 use ecad_rules::Rules;
 use gpui::{AppContext, Context};
 
+use super::drag::Taking;
 use crate::{checks::strokes_of, workspace::Workspace};
 
 /// What the pointer asked for before the board was ready for it.
@@ -20,11 +21,11 @@ pub(super) enum Wish {
     Pair(Point),
     Tune(Point),
     Via(Point),
-    /// From where to where so far, and whether the button is still down for it.
+    /// From where to where so far, and whether it was let go by then.
     Drag {
         from: Point,
         to: Point,
-        held: bool,
+        taking: Taking,
         let_go: bool,
     },
 }
@@ -117,8 +118,13 @@ impl Workspace {
             Some(Wish::Pair(at)) => self.start_pair(at, cx),
             Some(Wish::Tune(at)) => self.start_tune(at, cx),
             Some(Wish::Via(at)) => self.place_via(at, cx),
-            Some(Wish::Drag { from, to, held, let_go }) => {
-                self.begin_drag(from, held, cx);
+            Some(Wish::Drag {
+                from,
+                to,
+                taking,
+                let_go,
+            }) => {
+                self.begin_drag(from, taking, cx);
                 self.follow_pointer(to, cx);
                 if let_go {
                     self.land_drag(cx);

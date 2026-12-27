@@ -36,6 +36,14 @@ impl Drop for Acting {
     }
 }
 
+/// What is selected once an action has landed.
+enum Selects {
+    New,
+    Arcs,
+    /// Hundreds of selected tracks would hide what was laid.
+    AsBefore,
+}
+
 /// How often the status bar follows the work.
 const LOOK: Duration = Duration::from_millis(200);
 
@@ -57,8 +65,11 @@ impl Workspace {
         };
         let board = self.editing.history().board().clone();
         let doing = action.doing(&board);
-        // Hundreds of selected tracks would hide what was laid.
-        let keeps_selection = matches!(action, Action::RouteNets(_));
+        let selects = match action {
+            Action::RouteNets(_) => Selects::AsBefore,
+            Action::RoundCorners { .. } => Selects::Arcs,
+            _ => Selects::New,
+        };
         let (revision, ready) = (self.editing.revision, self.ready_world(cx));
         let (along, unit) = (Arc::<Along>::default(), self.unit());
         let theirs = along.clone();
@@ -81,7 +92,7 @@ impl Workspace {
                     _ if this.editing.revision != revision => {
                         this.flash("The board changed in the meantime. Try again.", cx)
                     }
-                    Some(Ok(done)) => this.land_action(&done, keeps_selection, cx),
+                    Some(Ok(done)) => this.land_action(&done, selects, cx),
                     Some(Err(why)) => this.flash(why, cx),
                     None => this.flash("Internal error. Nothing was changed.", cx),
                 }
@@ -118,13 +129,16 @@ impl Workspace {
         })
     }
 
-    fn land_action(&mut self, done: &Done, keeps_selection: bool, cx: &mut Context<Self>) {
+    fn land_action(&mut self, done: &Done, selects: Selects, cx: &mut Context<Self>) {
         let selection = self.selection.clone();
         if let Some(change) = self.edit_all(&done.commands, cx)
             && !change.is_empty()
-            && keeps_selection
         {
-            self.select(selection, false, cx);
+            match selects {
+                Selects::New => {}
+                Selects::Arcs => self.select_new_arcs(&change, cx),
+                Selects::AsBefore => self.select(selection, false, cx),
+            }
         }
         self.flash(done.said.clone(), cx);
     }

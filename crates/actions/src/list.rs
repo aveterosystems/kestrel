@@ -6,7 +6,7 @@ use serde_json::Value;
 use crate::{
     Action,
     given::Given,
-    kinds::{areas, fan_out, moving, route_nets, rows, teardrops, tidy, unroute},
+    kinds::{areas, fan_out, moving, round_corners, route_nets, rows, teardrops, tidy, unroute},
 };
 
 /// A kind of action: what the assistant is told of it, and how what it gives becomes an action.
@@ -26,7 +26,7 @@ pub struct Kind {
 }
 
 /// Every kind, in the order a layout is made.
-pub static ALL: [Kind; 10] = [
+pub static ALL: [Kind; 11] = [
     moving::KIND,
     areas::KIND,
     fan_out::KIND,
@@ -35,6 +35,7 @@ pub static ALL: [Kind; 10] = [
     rows::STITCH,
     rows::SHIELD,
     tidy::KIND,
+    round_corners::KIND,
     teardrops::ADD,
     teardrops::REMOVE,
 ];

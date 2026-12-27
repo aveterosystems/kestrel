@@ -30,7 +30,8 @@
 //! - [`fanout`]: a track and a via for each pad of a part, and the ways out from under it
 //! - [`pair`]: lays both tracks of a differential pair at once
 //! - [`many`]: routes several nets together
-//! - `drag`: drags a corner, a leg or a via of what is laid
+//! - `drag`: drags a corner, a leg, an arc or a via of what is laid, and breaks tracks
+//! - `rounding`: turns the corners of laid tracks into arcs, and gives arcs another radius
 //! - `attached`: tracks that stay joined to parts that are moved
 //! - [`tune`]: makes tracks longer with bends, to a length or a delay
 //! - `teardrops`: teardrops where tracks run out of pads and vias
@@ -57,6 +58,7 @@ pub mod pair;
 mod place;
 mod push;
 mod room;
+mod rounding;
 pub mod route;
 mod search;
 mod shape;
@@ -75,6 +77,7 @@ pub use fanout::{Direction, Fanout, FanoutOptions, NoFanout, Pattern, fan_out};
 pub use many::{Many, ManyOptions, OpenConnection, Progress, Watch, route_nets};
 pub use pair::{NoPair, PairRoute};
 pub use place::{NoVia, PlacedVia, ViaOptions, place_via};
+pub use rounding::{Reshaped, radius_of, round_corners};
 pub use route::{
     Fixed, Laid, Mode, Options, Preview, Refusal, Route, Through, USUAL_VIA, USUAL_WIDTH, Unfinished, Widths,
 };

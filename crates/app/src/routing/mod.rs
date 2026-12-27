@@ -18,7 +18,7 @@ mod choices;
 pub(crate) mod choosers;
 mod chosen;
 mod commands;
-mod drag;
+pub(crate) mod drag;
 mod end;
 pub(crate) mod follow;
 mod layers;

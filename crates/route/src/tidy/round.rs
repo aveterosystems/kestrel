@@ -1,15 +1,20 @@
 //! Turns corners into arcs.
 
+use std::ops::RangeInclusive;
+
 use ecad_model::{Arc3, Nm, Point, TrackShape};
 
 use crate::room::Room;
-use crate::shape::{Heading, Path};
+use crate::shape::{Path, unit};
 
 /// An arc uses up to this much of the legs on both sides of it.
-const LONGEST: f64 = 1_500_000.0;
+pub(crate) const LONGEST: f64 = 1_500_000.0;
 
 /// How often a smaller arc is tried where one does not fit.
-const TRIES: usize = 5;
+pub(crate) const TRIES: usize = 5;
+
+/// How far a track turns at a corner that is rounded, in degrees.
+pub(crate) const SHARP: RangeInclusive<f64> = 1.0..=136.0;
 
 /// The lines and arcs of a path. Corners without room for an arc stay sharp.
 pub(crate) fn rounded(room: &mut Room, path: &Path) -> Vec<TrackShape> {
@@ -42,14 +47,12 @@ pub(crate) fn rounded(room: &mut Room, path: &Path) -> Vec<TrackShape> {
 }
 
 fn arc(room: &mut Room, before: Point, at: Point, after: Point) -> Option<Arc3> {
-    let (back, on) = (Heading::of(at, before), Heading::of(at, after));
-    let turn = 180.0 - back.turn(on);
-    if !(1.0..=136.0).contains(&turn) {
+    if !SHARP.contains(&turn_at(at, before, after).to_degrees()) {
         return None;
     }
     let mut length = (at.distance(before).min(at.distance(after)) / 2.0).min(LONGEST);
     for _ in 0..TRIES {
-        let arc = tangent(at, back, on, length, turn);
+        let arc = tangent(at, before, after, length);
         if room.is_arc_clear(&arc) {
             return Some(arc);
         }
@@ -58,19 +61,17 @@ fn arc(room: &mut Room, before: Point, at: Point, after: Point) -> Option<Arc3> 
     None
 }
 
-/// The arc that leaves both legs `length` from the corner, in the direction they have there.
-fn tangent(at: Point, back: Heading, on: Heading, length: f64, turn: f64) -> Arc3 {
-    let along = |heading: Heading| {
-        let share = if heading.is_diagonal() {
-            std::f64::consts::FRAC_1_SQRT_2
-        } else {
-            1.0
-        };
-        at + heading.step((length * share).round() as Nm)
+/// The arc that leaves both legs `length` from their corner. The legs go to `before` and `after`.
+pub(crate) fn tangent(at: Point, before: Point, after: Point, length: f64) -> Arc3 {
+    let along = |to: Point| {
+        let (x, y) = unit(at, to);
+        // Whole steps in each axis keep the legs exactly level or slanted.
+        let steps = (length / x.hypot(y).max(f64::EPSILON)).round();
+        at + Point::new((x * steps).round() as Nm, (y * steps).round() as Nm)
     };
-    let (start, end) = (along(back), along(on));
+    let (start, end) = (along(before), along(after));
     // From the corner towards the middle of the circle lies the nearest place of the arc.
-    let half = (turn / 2.0).to_radians();
+    let half = turn_at(at, before, after) / 2.0;
     let radius = length / half.tan();
     let to_arc = radius / half.cos() - radius;
     let middle = Point::new((start.x + end.x) / 2, (start.y + end.y) / 2);
@@ -81,4 +82,11 @@ fn tangent(at: Point, back: Heading, on: Heading, length: f64, turn: f64) -> Arc
         mid: Point::new(go(at.x, middle.x), go(at.y, middle.y)),
         end,
     }
+}
+
+/// How far a track turns at a corner, in radians.
+pub(crate) fn turn_at(at: Point, before: Point, after: Point) -> f64 {
+    let (back, on) = (before - at, after - at);
+    let (bx, by, ox, oy) = (back.x as f64, back.y as f64, on.x as f64, on.y as f64);
+    std::f64::consts::PI - (bx * oy - by * ox).atan2(bx * ox + by * oy).abs()
 }

@@ -1,7 +1,7 @@
 //! One track or one via: its size against what the rules allow, and the current it can carry against what it has to.
 
 use ecad_model::{NetId, Track, Via};
-use ecad_route::Widths;
+use ecad_route::{Widths, radius_of};
 use gpui::{AnyElement, Context, Hsla, IntoElement, ParentElement, Styled, Window, div};
 
 use crate::{
@@ -34,6 +34,9 @@ impl Workspace {
             .latest_world(cx)
             .map(|world| Widths::of_track(world.rules(), track));
         let mut body = self.limited_row(Figure::Width, allowed, window, cx);
+        if radius_of(track).is_some() {
+            body.push(self.figure_row(Figure::Radius, window, cx));
+        }
         body.push(self.layer_row(true, cx));
         let long = format!("{} long", self.unit().full(length(track), 2));
         let colour = self.colour_of(track.layer);

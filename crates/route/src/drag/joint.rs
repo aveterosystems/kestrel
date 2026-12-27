@@ -2,8 +2,8 @@
 
 use ecad_model::Point;
 
-use super::Drag;
 use super::arm::Arm;
+use super::tracks::TrackDrag;
 use crate::room::{Room, nearest_where};
 use crate::route::{Mode, clearance};
 use crate::search::{self, Ask, Cost, Found};
@@ -18,7 +18,7 @@ const WORK: u64 = 4_000;
 /// Stopping ends as near to things as this.
 const NEAR: f64 = 1_000.0;
 
-impl Drag {
+impl TrackDrag {
     /// Whether it got there, or as near to it as there is room.
     pub(super) fn joint_to(&mut self, pointer: Point) -> bool {
         match self.mode {
