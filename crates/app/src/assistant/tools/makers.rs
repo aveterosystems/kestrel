@@ -14,7 +14,7 @@ use std::{
     time::{Duration, Instant},
 };
 
-use ecad_assist::{Agent, Choice, Event, Failure, Spent, Start, StepWords, Tool, Tools, new_id};
+use ecad_assist::{Agent, Choice, Event, Failure, Kind, Spent, Start, StepWords, Tool, Tools, new_id};
 use serde_json::{Value, json};
 
 use super::{Answer, Known, Reader, datasheets, steps::Step};
@@ -31,23 +31,21 @@ const PATIENCE: Duration = Duration::from_secs(900);
 const MOST: usize = 30;
 
 pub(super) fn tool() -> Tool {
-    let text = |about: &str| json!({ "type": "string", "description": about });
     Tool {
         name: NAME,
         about: "Has the 3D models of footprints made from their drawings, beside your own work, which goes on. They \
                 join the draft.",
-        takes: json!({ "models": { "type": "array", "items": { "type": "object", "properties": {
-            "footprint": text("Library and name."),
-            "of": text("The document, as in read_document."),
-            "note": text("Page of the drawing, and what to know."),
-        }, "required": ["footprint", "of"] } } }),
+        takes: json!({ "models": {
+            "type": "string",
+            "description": "A line each: \"library:name | document, as in read_document | page, and what to know\".",
+        } }),
         needs: &["models"],
         changes: true,
         words: StepWords {
             running: "Ordering",
             done: "Ordered",
             failed: "Couldn't order",
-            what: |given| match given["models"].as_array().map_or(0, Vec::len) {
+            what: |given| match lines(given).count() {
                 1 => "a 3D model".to_owned(),
                 count => format!("{count} 3D models"),
             },
@@ -55,20 +53,27 @@ pub(super) fn tool() -> Tool {
     }
 }
 
+/// What is ordered, a line for each model.
+fn lines(given: &Value) -> impl Iterator<Item = &str> {
+    let all = given["models"].as_str().unwrap_or_default().lines().map(str::trim);
+    all.filter(|line| !line.is_empty())
+}
+
 const WORDS: StepWords = StepWords {
     running: "Making the 3D model of",
     done: "Made the 3D model of",
     failed: "Couldn't make the 3D model of",
-    what: |given| given["footprint"].as_str().map(plain).unwrap_or_default(),
+    what: |_| String::new(),
 };
 
 /// The name of a footprint without its library.
-fn plain(footprint: &str) -> String {
+pub(super) fn plain(footprint: &str) -> String {
     footprint.rsplit(':').next().unwrap_or(footprint).to_owned()
 }
 
 /// Makes models while there are any to make. Dropping it stops the work.
 pub(in crate::assistant) struct Makers {
+    kind: Kind,
     program: PathBuf,
     choice: Choice,
     /// What the second agent works with.
@@ -104,8 +109,9 @@ impl Shared {
 
 impl Makers {
     /// `reader` is one of its own, without makers.
-    pub fn new(program: PathBuf, choice: Choice, reader: Reader) -> Self {
+    pub fn new(kind: Kind, program: PathBuf, choice: Choice, reader: Reader) -> Self {
         Self {
+            kind,
             program,
             choice,
             reader: Arc::new(reader),
@@ -130,6 +136,11 @@ impl Makers {
         std::mem::take(&mut self.shared.lock().notes)
     }
 
+    #[cfg(test)]
+    pub fn hold(&self, is_held: bool) {
+        self.reader.held.store(is_held, Ordering::Relaxed);
+    }
+
     /// What they took so far, one list for each agent.
     #[cfg(test)]
     pub fn spent(&self) -> Vec<Vec<Spent>> {
@@ -138,23 +149,29 @@ impl Makers {
 
     /// Takes orders, and begins if nothing is being made. An error names a footprint that isn't there.
     pub(super) fn order(&self, given: &Value, known: &Arc<Known>) -> Result<Answer, String> {
-        let wanted = given["models"].as_array().map_or(&[][..], Vec::as_slice);
-        if !(1..=MOST).contains(&wanted.len()) {
-            return Err(format!("Give one to {MOST} models, each with its footprint and document."));
+        if !(1..=MOST).contains(&lines(given).count()) {
+            return Err(format!(
+                "Give one to {MOST} models, each on a line with its footprint and document."
+            ));
         }
-        let orders: Vec<Order> = wanted.iter().map(|one| self.read(one, known)).collect::<Result<_, _>>()?;
+        let orders: Vec<Order> = lines(given)
+            .map(|line| self.read(line, known))
+            .collect::<Result<_, _>>()?;
         let count = orders.len();
         let mut all = self.shared.lock();
         all.is_stopped = false;
         all.waiting.extend(orders);
         if !std::mem::replace(&mut all.is_working, true) {
             let maker = Maker {
+                kind: self.kind,
                 program: self.program.clone(),
                 choice: self.choice.clone(),
                 reader: self.reader.clone(),
                 shared: self.shared.clone(),
             };
-            let started = thread::Builder::new().name("3D model maker".into()).spawn(move || maker.work());
+            let started = thread::Builder::new()
+                .name("3D model maker".into())
+                .spawn(move || maker.work());
             if let Err(why) = started {
                 (all.is_working, all.waiting) = (false, VecDeque::new());
                 return Err(format!("Couldn't start making models: {why}"));
@@ -167,14 +184,18 @@ impl Makers {
         )))
     }
 
-    fn read(&self, given: &Value, known: &Arc<Known>) -> Result<Order, String> {
-        let text = |key: &str| given[key].as_str().map(str::trim).unwrap_or_default();
-        let (footprint, of) = (text("footprint"), text("of"));
+    fn read(&self, line: &str, known: &Arc<Known>) -> Result<Order, String> {
+        let mut fields = line.splitn(3, '|').map(str::trim);
+        let mut next = || fields.next().unwrap_or_default();
+        let (footprint, of, note) = (next(), next(), next());
         if of.is_empty() {
-            return Err(format!("Say which document has the drawing of {footprint}. Ask the user if there's none."));
+            return Err(format!(
+                "Say which document has the drawing of {footprint}. Ask the user if there's none."
+            ));
         }
-        let facts = self.reader.ask(MODEL, &json!({ "footprint": footprint }), known, &|_| ())?;
-        let note = text("note");
+        let facts = self
+            .reader
+            .ask(MODEL, &json!({ "footprint": footprint }), known, &|_| ())?;
         Ok(Order {
             footprint: footprint.to_owned(),
             brief: format!(
@@ -193,6 +214,7 @@ impl Drop for Makers {
 
 /// The thread that makes one model after the other.
 struct Maker {
+    kind: Kind,
     program: PathBuf,
     choice: Choice,
     reader: Arc<Reader>,
@@ -217,7 +239,7 @@ impl Maker {
                 next
             };
             let Some(order) = next else { return };
-            let step = Step::of_words(WORDS, &json!({ "footprint": order.footprint }));
+            let step = Step::of(WORDS, plain(&order.footprint));
             (self.reader.tell)(step.clone(), State::Running);
             let state = match self.made(&order) {
                 End::Made => State::Done,
@@ -244,6 +266,7 @@ impl Maker {
         });
         let (tell, heard) = mpsc::channel();
         let start = Start {
+            kind: self.kind,
             program: self.program.clone(),
             instructions: maker_instructions(),
             tools: tools.clone(),
@@ -253,7 +276,7 @@ impl Maker {
         };
         let agent = match Agent::start(start, move |event| drop(tell.send(event))) {
             Ok(agent) => agent,
-            Err(why) => return End::NotMade(in_words(why)),
+            Err(why) => return End::NotMade(in_words(self.kind, why)),
         };
         agent.say(&new_id(), &order.brief);
         let place = {
@@ -261,19 +284,24 @@ impl Maker {
             orders.spent.push(vec![]);
             orders.spent.len() - 1
         };
-        let (began, mut words) = (Instant::now(), String::new());
+        let (mut began, mut words) = (Instant::now(), String::new());
         let why = loop {
             if self.is_stopped() {
                 return End::Stopped;
+            }
+            if self.reader.held.load(Ordering::Relaxed) {
+                began = Instant::now();
             }
             match heard.recv_timeout(LOOK) {
                 Ok(Event::Words(more)) => words += &more,
                 Ok(Event::Paragraph) => words.clear(),
                 Ok(Event::Spent(spent)) => self.shared.lock().spent[place] = spent,
                 Ok(Event::Done { .. }) => break words,
-                Ok(Event::Failed(why) | Event::Ended(why)) => break in_words(why),
-                Err(mpsc::RecvTimeoutError::Disconnected) => break "Claude Code ended.".to_owned(),
-                Err(mpsc::RecvTimeoutError::Timeout) if began.elapsed() > PATIENCE => break "It took too long.".to_owned(),
+                Ok(Event::Failed(why) | Event::Ended(why)) => break in_words(self.kind, why),
+                Err(mpsc::RecvTimeoutError::Disconnected) => break format!("{} ended.", self.kind.name()),
+                Err(mpsc::RecvTimeoutError::Timeout) if began.elapsed() > PATIENCE => {
+                    break "It took too long.".to_owned();
+                }
                 Ok(_) | Err(mpsc::RecvTimeoutError::Timeout) => {}
             }
         };
@@ -285,11 +313,11 @@ impl Maker {
     }
 }
 
-fn in_words(why: Failure) -> String {
+fn in_words(kind: Kind, why: Failure) -> String {
     match why {
-        Failure::Limit { .. } => "The limit of your Claude account is reached.".to_owned(),
+        Failure::Limit { .. } => format!("The limit of your {} is reached.", kind.account()),
         Failure::Ended(why) | Failure::Other(why) if !why.is_empty() => why,
-        _ => "Claude Code couldn't be asked.".to_owned(),
+        _ => format!("{} couldn't be asked.", kind.name()),
     }
 }
 
@@ -297,6 +325,22 @@ fn in_words(why: Failure) -> String {
 struct Few {
     reader: Arc<Reader>,
     has_made: AtomicBool,
+}
+
+impl Few {
+    /// The design to work on. While the user looks at a stage the draft stays as they see it, so that is waited for.
+    fn known(&self) -> Result<Arc<Known>, String> {
+        loop {
+            let known = self.reader.known().ok_or("No project is open.")?;
+            if known.is_stopped() {
+                return Err("Stopped.".to_owned());
+            }
+            if !self.reader.held.load(Ordering::Relaxed) {
+                return Ok(known);
+            }
+            thread::sleep(LOOK);
+        }
+    }
 }
 
 impl Tools for Few {
@@ -314,11 +358,19 @@ impl Tools for Few {
         if ![datasheets::NAME, MODEL].contains(&name) {
             return Err(super::no_tool(name));
         }
-        let answer = self.reader.answer(name, given)?;
+        if name == datasheets::NAME {
+            return self.reader.answer(name, given);
+        }
+        // It tries until the model is right, so the panel shows the work as one step and not each of the calls.
+        let known = self.known()?;
+        let answer = self.reader.ask(name, given, &known, &|_| ())?;
         // Without lines it only asked what the footprint is like.
-        if name == MODEL && !answer.pictures.is_empty() {
+        if !answer.pictures.is_empty() {
             self.has_made.store(true, Ordering::Relaxed);
         }
-        Ok(answer)
+        Ok(ecad_assist::Answer {
+            text: answer.text,
+            pictures: answer.pictures,
+        })
     }
 }

@@ -72,7 +72,7 @@ pub(crate) const KIND: Kind = Kind {
             } },
             "cut": pins("Pins to take off their nets first."),
             "unused": pins("Pins that stay open on purpose."),
-            "redraw": { "type": "array", "items": { "type": "string" }, "description": "Parts on the sheet to draw somewhere better. [\"all\"] arranges the whole sheet." },
+            "redraw": { "type": "array", "items": { "type": "string" }, "description": "Parts to draw somewhere better, or [\"all\"]." },
         })
     },
     needs: &[],

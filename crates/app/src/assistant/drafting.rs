@@ -1,6 +1,9 @@
 //! Handing the assistant's draft over for the user to decide on, and what comes of that.
 
-use std::sync::{Arc, PoisonError};
+use std::{
+    sync::{Arc, PoisonError},
+    time::Duration,
+};
 
 use gpui::Context;
 
@@ -11,12 +14,14 @@ use crate::{background::in_background, workspace::Workspace};
 const ACCEPTED: &str = "The user accepted your draft. It is part of the design now.";
 pub(super) const REJECTED: &str = "The user rejected your draft. The design is as it was before it.";
 
+/// How often is looked whether the draft is free.
+const LOOK: Duration = Duration::from_millis(100);
+
 impl Workspace {
     /// Puts what was done in the draft before the user, once the assistant is done.
     pub(super) fn offer_draft(&mut self, cx: &mut Context<Self>) {
-        // A tool that nobody waits for any more may still have it.
         let Ok(offer) = self.assistant.bench.try_lock().map(|bench| bench.offer()) else {
-            return;
+            return self.offer_soon(cx);
         };
         match offer {
             Some(offer) => self.propose(offer, cx),
@@ -26,6 +31,18 @@ impl Workspace {
                 self.assistant.decide_stages(true);
             }
         }
+    }
+
+    /// A tool that nobody waits for any more still has the draft, so it is offered once that has ended.
+    fn offer_soon(&mut self, cx: &mut Context<Self>) {
+        self.assistant.offering = Some(cx.spawn(async move |this, cx| {
+            cx.background_executor().timer(LOOK).await;
+            let _ = this.update(cx, |this, cx| {
+                if !this.assistant.talk.is_busy() && !this.has_proposal() {
+                    this.offer_draft(cx);
+                }
+            });
+        }));
     }
 
     /// Notes what the user made of the draft, which is over with that.

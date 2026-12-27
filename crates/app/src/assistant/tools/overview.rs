@@ -17,8 +17,7 @@ pub(super) fn tool() -> Tool {
     Tool {
         name: "overview",
         about: "What the open design is: its board and layers, sheets, supplies, loads, what is \
-                left to route, and how many errors are known. Use it first when the question is about the design as a \
-                whole.",
+                left to route, and how many errors are known. Use it first for questions about the whole design.",
         takes: json!({}),
         needs: &[],
         changes: false,

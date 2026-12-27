@@ -23,12 +23,12 @@ pub(crate) const KIND: Kind = Kind {
     takes: || {
         let text = |about: &str| json!({ "type": "string", "description": about });
         json!({
-            "name": text("The part, such as BMP390."),
+            "name": text("Such as BMP390."),
             "footprint": text("Library and name."),
             "source": text("Document and page of the pins."),
             "pins": text("A line a pin under the titles \"number, name, type, group, unit\". type: input, output, bidirectional, \
                           power, ground, passive, nc. Pads of one pin: 3 8 9. ~{CS} has a bar."),
-            "copy_of": text("Id of the symbol to copy."),
+            "copy_of": text("Its id."),
             "numbers": { "type": "object", "description": "For a copy: {\"2\": \"3\"} puts pin 2 on pad 3." },
             "reference": text("Its letters. Default U."),
             "description": { "type": "string" },

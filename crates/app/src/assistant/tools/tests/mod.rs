@@ -1,7 +1,7 @@
 //! What each tool answers, held against the engine it asks and the design itself.
 //!
 //! - `checks`: what the checks found; `libraries`: finding parts to build with; `circuits`: building with them;
-//!   `layers`: giving the board other copper layers; `making`: parts that no library has;
+//!   `layers`: giving the board other copper layers; `making`: parts that no library has, `modelling`: their 3D models;
 //!   `pictures`: what the agent looks at
 
 mod checks;
@@ -9,6 +9,7 @@ mod circuits;
 mod layers;
 mod libraries;
 mod making;
+mod modelling;
 mod pictures;
 
 use std::sync::{Arc, Mutex, atomic::AtomicBool};
@@ -19,7 +20,7 @@ use ecad_model::{Point, to_mm};
 use gpui::{Entity, TestAppContext, VisualTestContext};
 use serde_json::{Value, json};
 
-use super::{ALL, Known, Reader, Step, shortened, writing::trimmed};
+use super::{ALL, Known, Makers, Reader, Step, shortened, writing::trimmed};
 use crate::{
     assistant::conversation::State,
     checks::count_on_board,
@@ -386,7 +387,9 @@ fn a_draft_can_be_of_the_schematic(cx: &mut TestAppContext) {
 #[gpui::test]
 fn the_list_of_tools_is_short(cx: &mut TestAppContext) {
     let (reader, ..) = tools(cx);
-    let list = reader.list();
+    let its = Reader::alone(reader.known.clone(), reader.bench.clone());
+    let makers = Some(Arc::new(Makers::new(Default::default(), "claude".into(), Default::default(), its)));
+    let list = Reader { makers, ..reader }.list();
     let letters = |tool: &ecad_assist::Tool| tool.name.len() + tool.about.len() + tool.takes.to_string().len();
     let all: usize = list.iter().map(letters).sum();
     assert!(all < 22_000, "{all} letters in {} tools", list.len());

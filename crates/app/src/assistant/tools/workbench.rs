@@ -10,7 +10,11 @@ use ecad_actions::{
 use ecad_assist::{StepWords, Tool};
 use serde_json::{Value, json};
 
-use super::{Answer, Known, steps::named};
+use super::{
+    Answer, Known,
+    makers::{self, MODEL},
+    steps::named,
+};
 use crate::{
     drawings::film::Snapshot,
     proposals::{Offer, Whole},
@@ -77,6 +81,9 @@ pub(super) fn tool(kind: &Kind) -> Tool {
 
 /// The part or the nets that an action is given, and nothing if it is for all.
 fn names(given: &Value) -> String {
+    if let Some(footprint) = given["footprint"].as_str().filter(|_| given["lines"].is_string()) {
+        return makers::plain(footprint);
+    }
     let key = if given["part"].is_string() { "part" } else { "nets" };
     named(given, key, "")
 }
@@ -148,15 +155,16 @@ impl Workbench {
         })
     }
 
-    /// `None` when it is no tool of the draft.
-    pub(super) fn use_tool(&mut self, name: &str) -> Option<Result<Answer, String>> {
+    /// `None` when it is no tool of the draft. Where `keeps_models`, 3D models are made by another agent, whose work the
+    /// one that asks can't take back.
+    pub(super) fn use_tool(&mut self, name: &str, keeps_models: bool) -> Option<Result<Answer, String>> {
         if !matches!(name, "undo_action" | "discard_draft") {
             return None;
         }
         let Some(mut open) = self.0.take() else {
             return Some(Err("There is no draft. Nothing has been changed.".to_owned()));
         };
-        let undone = (name == "undo_action").then(|| open.draft.undo()).flatten();
+        let undone = (name == "undo_action").then(|| open.undo(keeps_models)).flatten();
         let Some(Taken { kind, said, .. }) = undone else {
             return Some(Ok(Answer::new(
                 "The draft is gone. The design is as it was.".to_owned(),
@@ -182,7 +190,7 @@ impl Workbench {
     pub(crate) fn offer(&self) -> Option<Offer> {
         let open = self.0.as_ref()?;
         Some(Offer {
-            said: open.draft.steps().iter().map(|step| step.said.clone()).collect(),
+            said: said(open.draft.steps()),
             commands: match open.draft.layered() {
                 Some(_) => vec![],
                 None => open.draft.commands(),
@@ -210,6 +218,19 @@ impl Open {
         })
     }
 
+    /// Takes the last action back. Models that were made since stay, but those of a footprint that is gone with it.
+    fn undo(&mut self, keeps_models: bool) -> Option<Taken> {
+        let mut models = Vec::new();
+        while keeps_models && self.draft.steps().last().is_some_and(is_model) {
+            models.extend(self.draft.undo());
+        }
+        let undone = self.draft.undo();
+        for model in models.iter().rev() {
+            let _ = self.draft.take(model.kind, &model.given, watch(&self.asked, None));
+        }
+        undone
+    }
+
     fn read_again(&mut self) {
         self.known = Arc::new(self.asked.with_draft(&self.draft));
     }
@@ -229,6 +250,21 @@ impl Open {
             size.vias
         )
     }
+}
+
+fn is_model(step: &Taken) -> bool {
+    step.kind.name == MODEL
+}
+
+/// What was done, for the user. Of a model that was corrected only the last is worth telling.
+fn said(steps: &[Taken]) -> Vec<String> {
+    let of = |step: &Taken| makers::plain(step.given["footprint"].as_str().unwrap_or_default());
+    let is_corrected = |at: usize| {
+        let is_again = |later: &Taken| is_model(later) && of(later) == of(&steps[at]);
+        is_model(&steps[at]) && steps[at + 1..].iter().any(is_again)
+    };
+    let last = (0..steps.len()).filter(|at| !is_corrected(*at));
+    last.map(|at| steps[at].said.clone()).collect()
 }
 
 fn watch<'a>(asked: &'a Known, so_far: Option<&'a (dyn Fn(String) + Sync)>) -> Watch<'a> {

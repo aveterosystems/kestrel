@@ -44,6 +44,12 @@ impl Talk {
         self.run.as_ref().is_some_and(|run| run.stopping.is_some())
     }
 
+    /// Whether a tool is still at work.
+    pub(in crate::assistant) fn is_using_tools(&self) -> bool {
+        let is_at_work = |item: &Item| item.state == State::Running && matches!(item.what, What::Step(_));
+        self.items.iter().any(is_at_work)
+    }
+
     /// The user says something. It waits if there is work under way.
     pub(in crate::assistant) fn say(&mut self, words: String, about: Option<String>, sent: String, now: Instant) {
         let is_first = !self.is_busy();

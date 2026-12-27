@@ -13,6 +13,7 @@
 //! - `picture`: how the board or a sheet looks
 //! - `window`: questions for the user and the plan, which the window answers
 //! - `workbench`: the draft, with every action of `ecad_actions` as a tool
+//! - `makers`: 3D models made by a second agent beside the work of the first
 //! - `steps`: one use of a tool, as the panel shows it
 
 mod alike;
@@ -25,6 +26,7 @@ mod find_parts;
 mod given;
 mod known;
 mod layout_needs;
+mod makers;
 mod nets;
 mod overview;
 mod parts;
@@ -54,6 +56,7 @@ use serde_json::Value;
 use super::conversation::{Reply, State};
 use crate::drawings::film::Snapshot;
 pub(super) use known::Known;
+pub(super) use makers::Makers;
 pub(super) use steps::Step;
 pub(super) use window::Request;
 pub(super) use workbench::Workbench;
@@ -119,6 +122,8 @@ pub(super) struct Reader {
     pub hand_over: Box<dyn Fn(Request, Reply) + Send + Sync>,
     /// The user is to look at a stage first, so nothing more is done in the draft.
     pub held: Arc<AtomicBool>,
+    /// Makes 3D models beside the work. Without them the agent makes one itself.
+    pub makers: Option<Arc<Makers>>,
 }
 
 #[cfg(test)]
@@ -132,6 +137,7 @@ impl Reader {
             show: Box::new(|_| ()),
             hand_over: Box::new(|_, _| ()),
             held: Arc::default(),
+            makers: None,
         }
     }
 }
@@ -139,9 +145,14 @@ impl Reader {
 impl Tools for Reader {
     fn list(&self) -> Vec<Tool> {
         let reading = ALL.iter().map(|(tool, _)| tool());
-        let changing = ecad_actions::ALL.iter().map(workbench::tool);
+        let makes_models_itself = |kind: &&ecad_actions::Kind| self.makers.is_none() || kind.name != makers::MODEL;
+        let changing = ecad_actions::ALL
+            .iter()
+            .filter(makes_models_itself)
+            .map(workbench::tool);
         reading
             .chain(changing)
+            .chain(self.makers.iter().map(|_| makers::tool()))
             .chain(workbench::TOOLS.map(|tool| tool()))
             .chain(window::TOOLS.map(|tool| tool()))
             .collect()
@@ -152,8 +163,7 @@ impl Tools for Reader {
     }
 
     fn answer(&self, name: &str, given: &Value) -> Result<ecad_assist::Answer, String> {
-        let known = self.known.lock().ok().and_then(|known| known.clone());
-        let known = known.ok_or("No project is open.")?;
+        let known = self.known().ok_or("No project is open.")?;
         let tool = self.list().into_iter().find(|tool| tool.name == name);
         let tool = tool.ok_or_else(|| no_tool(name))?;
         if let Some(request) = window::request(name, given) {
@@ -181,6 +191,10 @@ impl Tools for Reader {
 }
 
 impl Reader {
+    fn known(&self) -> Option<Arc<Known>> {
+        self.known.lock().ok().and_then(|known| known.clone())
+    }
+
     /// Tells the panel how far a step is.
     fn followed<'a>(&'a self, step: &'a Step) -> impl Fn(String) + Sync + 'a {
         let last = Mutex::new(None::<Instant>);
@@ -202,11 +216,14 @@ impl Reader {
         asked: &Arc<Known>,
         so_far: &(dyn Fn(String) + Sync),
     ) -> Result<Answer, String> {
+        if let Some(makers) = self.makers.as_ref().filter(|_| name == makers::NAME) {
+            return makers.order(given, asked);
+        }
         // One that failed has left no half of a draft.
         let mut bench = self.bench.lock().unwrap_or_else(PoisonError::into_inner);
         let changed = match ecad_actions::find(name) {
             Some(kind) => Some(bench.take(kind, given, asked, so_far)),
-            None => bench.use_tool(name),
+            None => bench.use_tool(name, self.makers.is_some()),
         };
         if let Some(answer) = changed {
             let mut answer = answer?;

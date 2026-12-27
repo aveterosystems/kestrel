@@ -55,7 +55,7 @@ pub(crate) const KIND: Kind = Kind {
             "layers": { "type": "array", "items": { "type": "string" }, "description": "Such as B.Cu, or all." },
             "corners_mm": { "type": "array", "items": { "type": "array", "items": { "type": "number" } },
                             "description": "[x, y] of each, in order." },
-            "forbids": { "type": "array", "items": { "type": "string", "enum": FORBIDDEN.map(|(name, _)| name) } },
+            "forbids": { "type": "array", "items": { "enum": FORBIDDEN.map(|(name, _)| name) } },
             "clearance_mm": { "type": "number", "description": "Default 0.2." },
             "priority": { "type": "integer", "description": "Leave it out." },
         })
