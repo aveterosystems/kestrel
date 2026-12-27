@@ -72,10 +72,16 @@ fn is_connector(circuit: &Circuit, block: &Block) -> bool {
 
 fn is_upside_down(circuit: &Circuit, variant: &Variant) -> bool {
     ways(variant).any(|(net, way)| match circuit.nets[net].kind {
+        NetKind::Supply if is_low(&circuit.nets[net].name) => way == Way::Up,
         NetKind::Supply => way == Way::Down,
         NetKind::Ground => way == Way::Up,
         NetKind::Signal => false,
     })
+}
+
+/// Whether a supply is below ground, as the negative one of an amplifier is.
+fn is_low(name: &str) -> bool {
+    name.starts_with('-') || name.to_uppercase().starts_with("VEE")
 }
 
 /// Whether a part with two ends should lie: what a supply runs through does, and what hangs between a signal and a
