@@ -132,6 +132,39 @@ fn an_area_that_other_nets_cut_through_is_joined_again() {
 }
 
 #[test]
+fn a_track_goes_over_a_plane_only_where_there_is_no_other_way() {
+    const PLANE: LayerId = LayerId(1);
+    let on_plane = |wall: f64| {
+        let mut board = common::with_edge();
+        Arc::make_mut(&mut board.layers)[PLANE.0 as usize].kind = LayerKind::Copper(CopperUse::Power);
+        // Both have holes, so that the plane is reached without a via.
+        let pad = |x| Pad {
+            kind: PadKind::Through,
+            drill: Some((mm(0.5), mm(0.5))),
+            layers: [TOP, PLANE].into_iter().collect(),
+            ..sketch::pad(1, (x, 0.0))
+        };
+        let wall = Pad {
+            shape: PadShape::Rect,
+            size: (mm(0.4), mm(wall)),
+            ..sketch::pad(0, (0.0, 0.0))
+        };
+        let parts = [pad(-1.0), pad(1.0), wall].map(|pad| Arc::new(sketch::part((0.0, 0.0), vec![pad])));
+        board.footprints = Arc::new(parts.to_vec());
+        let options = ManyOptions {
+            layers: vec![TOP, PLANE],
+            ..few()
+        };
+        let many = routed(&board, &options);
+        assert_eq!(many.open, []);
+        assert_eq!(faults(&after(&board, &many)), []);
+        many.laid.tracks.iter().any(|track| track.layer == PLANE)
+    };
+    assert!(!on_plane(7.0));
+    assert!(on_plane(8.8));
+}
+
+#[test]
 fn once_stopped_there_is_no_answer() {
     let stop = AtomicBool::new(true);
     let watch = Watch {

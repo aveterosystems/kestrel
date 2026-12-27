@@ -33,6 +33,9 @@ const PRICES: [(f32, f32); 12] = [
 /// What a via is worth in track when results are compared and made shorter. With so much there are about as many vias
 /// as designers put on the same boards, and less track.
 const VIA_WORTH: Nm = 8_000_000;
+/// How many times more a step on a plane costs. A track there cuts the way back of every signal beside the plane, so it
+/// is the last resort.
+const ON_PLANE: f32 = 10.0;
 /// So many are tried at once with other prices, and more only while something is still open.
 const AT_ONCE: usize = 4;
 /// Once one has joined everything, those beside it may look at so many times as many places as it did.
@@ -220,6 +223,11 @@ fn prices_of(world: &World, ground: &Ground, (via, on_area): (f32, f32)) -> Pric
     let price = |&layer: &ecad_model::LayerId| {
         let layer_use = board.layers.get(layer.0 as usize).map(|layer| layer.kind);
         let is_power = layer_use == Some(LayerKind::Copper(CopperUse::Power));
+        // On the outside there are pads and tracks in any case, whatever the layer is marked as.
+        let is_outside = board.copper().next() == Some(layer) || board.copper().last() == Some(layer);
+        if is_power && !is_outside {
+            return ON_PLANE;
+        }
         let mut zones = board.zones.iter();
         let has_area = zones.any(|zone| zone.keepout.is_none() && !zone.teardrop && zone.layers.contains(layer));
         if is_power || has_area { on_area } else { 1.0 }
