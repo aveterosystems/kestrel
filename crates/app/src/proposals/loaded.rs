@@ -34,7 +34,7 @@ enum Figures {
     Unset,
     Working,
     /// The board as it is, and with the changes.
-    Known([Worst; 2]),
+    Known(Box<[Worst; 2]>),
     Failed,
 }
 
@@ -96,14 +96,15 @@ impl Loaded {
     }
 
     pub(super) fn came(&mut self, found: Option<[Worst; 2]>) {
-        self.figures = found.map_or(Figures::Failed, Figures::Known);
+        self.figures = found.map_or(Figures::Failed, |found| Figures::Known(found.into()));
     }
 
     /// What is over its limit.
     fn faults(&self) -> Vec<String> {
-        let Figures::Known([_, after]) = &self.figures else {
+        let Figures::Known(found) = &self.figures else {
             return vec![];
         };
+        let [_, after] = &**found;
         let drop = after.drop.as_ref().filter(|drop| drop.is_over()).map(|drop| {
             let (part, net, most) = (&drop.part, net_short(&drop.net), MOST_LOST * 100.);
             format!("{part} on {net} loses more than {most} % of its voltage.")
@@ -129,7 +130,8 @@ impl Loaded {
             Figures::Unset => out.push("Voltage drop and heat not checked. No loads are set.".to_owned()),
             Figures::Working => out.push("Simulating voltage drop and heat…".to_owned()),
             Figures::Failed => out.push("Voltage drop and heat not checked (internal error).".to_owned()),
-            Figures::Known([_, after]) => {
+            Figures::Known(found) => {
+                let [_, after] = &**found;
                 let place = after.hottest.as_ref().filter(|place| place.celsius <= self.limit);
                 out.extend(place.and_then(|place| self.heat(place)));
                 let problem = after.problem.as_deref();
@@ -160,9 +162,10 @@ impl Loaded {
 
     /// Beside the board as it is.
     fn rows(&self) -> Vec<Compared> {
-        let Figures::Known([now, after]) = &self.figures else {
+        let Figures::Known(found) = &self.figures else {
             return vec![];
         };
+        let [now, after] = &**found;
         let share = |worst: &Worst| worst.drop.as_ref().map(|drop| drop.share() * 100.);
         let celsius = |worst: &Worst| worst.hottest.as_ref().map(|place| place.celsius);
         let drop = after.drop.as_ref().map(|Loss { net, .. }| Compared {
@@ -299,7 +302,7 @@ mod tests {
                 assumed: vec![],
                 gaps: vec![],
                 limit: 85.,
-                figures: Figures::Known([Worst::default(), after]),
+                figures: Figures::Known([Worst::default(), after].into()),
             }
         };
         assert!(hot(70.).faults().is_empty());

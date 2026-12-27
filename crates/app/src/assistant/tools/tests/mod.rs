@@ -11,6 +11,7 @@ mod making;
 
 use std::sync::{Arc, Mutex, atomic::AtomicBool};
 
+use ecad_actions::names;
 use ecad_assist::Tools;
 use ecad_model::{Point, to_mm};
 use gpui::{Entity, TestAppContext, VisualTestContext};
@@ -96,7 +97,7 @@ fn the_overview_counts_what_the_design_holds(cx: &mut TestAppContext) {
 #[gpui::test]
 fn a_distance_is_the_one_between_the_pads(cx: &mut TestAppContext) {
     let (reader, known, steps) = tools(cx);
-    let pins = &known.design.net(known.net("VDD").unwrap()).pins;
+    let pins = &known.design.net(names::net(&known.design.board, "VDD").unwrap()).pins;
     let pad = |(part, pad): (usize, usize)| {
         let part = &known.design.board.footprints[part];
         let pad = &part.pads[pad];
@@ -172,7 +173,7 @@ fn places_are_given_as_they_are_read_wherever_the_window_measures_from(cx: &mut 
 #[gpui::test]
 fn a_net_has_the_pins_and_the_length_the_tables_give(cx: &mut TestAppContext) {
     let (reader, known, _) = tools(cx);
-    let net = known.net("USB.D+").unwrap();
+    let net = names::net(&known.design.board, "USB.D+").unwrap();
     let text = reader.call("read_nets", &json!({ "nets": ["USB.D+"] })).unwrap();
     assert_eq!(
         figure_before(&text, " pin") as usize,

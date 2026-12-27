@@ -34,9 +34,4 @@ impl Known {
     pub(super) fn nets(&self, name: &str) -> Result<Vec<NetId>, String> {
         names::nets(&self.design.board, name)
     }
-
-    /// The one net of a name.
-    pub(super) fn net(&self, name: &str) -> Result<NetId, String> {
-        names::net(&self.design.board, name)
-    }
 }
