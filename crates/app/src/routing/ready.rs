@@ -95,6 +95,7 @@ impl Workspace {
                 let Ok(world) = made else {
                     this.routing.wish = None;
                     this.routing.fault = Some(revision);
+                    this.tracks_can_follow(cx);
                     return this.flash("Internal error. Routing isn't available on this board.", cx);
                 };
                 let old = this.routing.world.replace((revision, world));
@@ -110,6 +111,7 @@ impl Workspace {
         if self.ready_world(cx).is_none() {
             return;
         }
+        self.tracks_can_follow(cx);
         match self.routing.wish.take() {
             Some(Wish::Track(at)) => self.start_track(at, cx),
             Some(Wish::Pair(at)) => self.start_pair(at, cx),

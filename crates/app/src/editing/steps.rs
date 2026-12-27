@@ -7,6 +7,7 @@ use std::{
 
 use ecad_edit::{Change, Command, Error, History, Item, Outcome};
 use ecad_model::Board;
+use ecad_route::renew_teardrops;
 use gpui::{Context, ScrollStrategy};
 
 use crate::{
@@ -25,8 +26,17 @@ impl Workspace {
         if self.refuses_to_edit(cx) {
             return None;
         }
-        let outcome = self.editing.history.apply(command);
-        self.edited(outcome, cx)
+        match command.on(self.editing.history.board()) {
+            Ok(outcome) => {
+                self.say_locked(&outcome.locked, !outcome.change.is_empty(), cx);
+                let change = self.keep(&[outcome], command.name(), cx);
+                (!change.is_empty()).then_some(change)
+            }
+            Err(why) => {
+                self.flash(why.to_string(), cx);
+                None
+            }
+        }
     }
 
     /// Carries out several commands as one step, each on the board after the one before.
@@ -58,9 +68,7 @@ impl Workspace {
                 }
             }
         }
-        let change = self.editing.history.apply_as_one(&outcomes, name);
-        self.changed(&change, cx);
-        Some(change)
+        Some(self.keep(&outcomes, name, cx))
     }
 
     /// Carries out a command as one step called `name`, so that it can be told apart in the history.
@@ -77,12 +85,61 @@ impl Workspace {
         is_trying
     }
 
+    /// Makes one step of what commands have led to, with the teardrops of what they changed. Gives what they changed
+    /// without those.
+    fn keep(&mut self, outcomes: &[Outcome], name: &'static str, cx: &mut Context<Self>) -> Change {
+        let Some(main) = Outcome::joined(self.editing.history.board(), outcomes) else {
+            return Change::default();
+        };
+        let selected = self.selected_after(&main.change, &main.board);
+        self.keep_selecting(outcomes, vec![], name, selected, cx);
+        main.change
+    }
+
+    /// The same with other things selected after it, by their numbers after those commands. The step isn't called
+    /// after what is in `following`.
+    pub(super) fn keep_selecting(
+        &mut self,
+        outcomes: &[Outcome],
+        mut following: Vec<Outcome>,
+        name: &'static str,
+        selected: Selection,
+        cx: &mut Context<Self>,
+    ) -> Change {
+        let before = self.editing.history.board();
+        let step = Outcome::joined(before, &[outcomes, &following].concat());
+        let renewed = step.and_then(|step| renew_teardrops(before, &step)?.on(&step.board).ok());
+        following.extend(renewed.clone());
+        let change = self.editing.history.apply_with(outcomes, &following, name);
+        if !change.is_empty() {
+            self.changed(&change, cx);
+            self.selection = match &renewed {
+                Some(renewed) => selected.follow(&renewed.change),
+                None => selected,
+            };
+            self.find_groups();
+        }
+        change
+    }
+
+    /// What is selected after a change: the same things, or what is new or back again, as that is what it was about.
+    fn selected_after(&self, change: &Change, board: &Board) -> Selection {
+        let has_moved = |item: &Item| matches!(item, Item::Footprint(_));
+        if change.added.is_empty() || change.changed.iter().any(has_moved) {
+            self.selection.follow(change)
+        } else {
+            Selection::of(what_it_was_about(change, board))
+        }
+    }
+
     /// Has the next change begin a step of its own, however soon it comes.
     pub(crate) fn end_nudging(&mut self) {
         self.editing.nudged = None;
     }
 
     /// The same for one press of an arrow key, or a slider on its way. Several, one soon after the other, are one step.
+    // shortcut: teardrops stay where they were, as a step that adds or removes things can't be gone on with. Renew them
+    // once a step can.
     pub(crate) fn edit_by_key(&mut self, command: &Command, cx: &mut Context<Self>) {
         if self.refuses_to_edit(cx) {
             return;
@@ -181,12 +238,7 @@ impl Workspace {
         for change in changes {
             let design = self.design.edited(self.editing.history.board().clone(), change);
             self.design = Arc::new(design);
-            // What is new or back again is what the change was about.
-            self.selection = if change.added.is_empty() {
-                self.selection.follow(change)
-            } else {
-                Selection::of(change.added.iter().copied())
-            };
+            self.selection = self.selected_after(change, &self.design.board);
         }
         self.find_groups();
         if changes.iter().any(|change| change.restacked) {
@@ -281,6 +333,26 @@ impl Workspace {
             many => format!("All {} are locked.", many.len()),
         };
         self.flash(note, cx);
+    }
+}
+
+/// Of what is new or back again on a board, the parts alone where parts were moved with their tracks. Teardrops only
+/// count where there is nothing else.
+fn what_it_was_about(change: &Change, board: &Board) -> Vec<Item> {
+    let parts = |items: &[Item]| -> Vec<Item> {
+        let parts = items.iter().filter(|item| matches!(item, Item::Footprint(_)));
+        parts.copied().collect()
+    };
+    let (gone, back) = (parts(&change.removed), parts(&change.added));
+    if !back.is_empty() && gone == back {
+        return back;
+    }
+    let is_teardrop = |item: &Item| matches!(item, Item::Zone(n) if board.zones[*n as usize].teardrop);
+    let others: Vec<Item> = change.added.iter().filter(|item| !is_teardrop(item)).copied().collect();
+    if others.is_empty() {
+        change.added.clone()
+    } else {
+        others
     }
 }
 

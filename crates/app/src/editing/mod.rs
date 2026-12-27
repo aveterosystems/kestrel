@@ -47,9 +47,13 @@ use std::{sync::Arc, time::Instant};
 
 use ecad_edit::{Change, Clipboard, History};
 use ecad_model::{Board, NetClass, Point};
+use ecad_route::Brought;
 use gpui::{Task, UniformListScrollHandle};
 
-use crate::design::{Design, board_file::Stamp};
+use crate::{
+    design::{Design, board_file::Stamp},
+    routing::follow::taken_away,
+};
 use boxes::Boxes;
 use carried::Carried;
 pub(crate) use commands::arrow;
@@ -174,6 +178,19 @@ impl Editing {
 
     pub(crate) fn history(&self) -> &History {
         &self.history
+    }
+
+    /// Takes over the tracks for where the parts are that are carried. True when others go than before.
+    pub(crate) fn bring(&mut self, brought: Brought) -> bool {
+        let Some(carried) = &mut self.carried else { return false };
+        let is_other = brought.replaced != carried.brought.replaced;
+        if is_other {
+            let gone = &brought.replaced;
+            let without = (!gone.is_empty()).then(|| taken_away(gone).on(self.history.board()).ok());
+            carried.hidden = without.flatten().map(|without| without.change);
+        }
+        carried.brought = brought;
+        is_other
     }
 
     /// Whether the drawing and the figures still have to catch up with the board.

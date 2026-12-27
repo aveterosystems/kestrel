@@ -23,6 +23,8 @@ pub(crate) struct RoutingChoices {
     pub spacing: Option<Nm>,
     /// Whether tuning on a pair lengthens one half to match the other, rather than both together.
     pub skew: bool,
+    /// Whether parts leave their tracks behind when they are moved.
+    pub leave_tracks: bool,
 }
 
 /// Every way to deal with what is in the way, in the order that a key steps through them.

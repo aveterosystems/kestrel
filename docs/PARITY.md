@@ -108,9 +108,9 @@ Kestrel was checked against its code on 2026-12-26. "Yes" and "Partly" count onl
 | Follow an outline | Follow mode | Unconfirmed | No | All of it |
 | Neck down between pads | Automatic, in open beta | By custom rule; automatic unconfirmed | Partly. At pads, with width and length set per net | Between pads along the way |
 | Drag tracks | Yes, with the obstacle modes | Yes, with the router modes | Yes. Tracks, corners and vias, with the router modes | Rounded corners (arcs), and tracks in a group |
-| Drag parts with tracks attached | Yes, as a preference | Yes, highlight mode only | No. Shown, not built; tracks stay where they are | All of it |
+| Drag parts with tracks attached | Yes, as a preference | Yes, highlight mode only | Yes. Laid again at 45°, clear of everything else; fan-outs go along whole. Shift+R leaves the tracks | Tracks when nudged or placed by typed figures; routing again what had no room |
 | Via stitching and shielding | Both | v11, with exclusions; free vias before | Yes. A grid over an area or shape, or rows beside tracks | Exclusions; updating them after changes |
-| Teardrops | Yes | Yes | Yes. Add and remove, whole board or selection | – |
+| Teardrops | Yes | Yes | Yes. Add and remove, whole board or selection. Made again when their pad, via or track changes | When nudged with the arrow keys |
 | Blind, buried, micro vias | Via types in the stackup | Yes, without a list of spans | Yes. Spans in the stackup, kept to while routing and checked | – |
 | Pin and gate swap | Yes, also pairs | Yes (v10) | Partly. Swapped units on a board are taken back to the schematic | A swap tool on the board; pins and pairs |
 

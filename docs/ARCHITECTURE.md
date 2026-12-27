@@ -211,6 +211,8 @@ All paths are below `crates/app/src`.
 | The list of steps to go back and forward to | `panels/history.rs` |
 | Selecting a group as one, going inside, grouping | `editing/groups.rs`, and `groups.rs` in `crates/edit` |
 | Dragging, pasting, the grid | `editing/carry.rs`, `editing/places.rs` |
+| Tracks of a part that is moved | `routing/follow.rs`; which ones and their new ways: `crates/route/src/attached` |
+| Teardrops kept up with every step | `editing/steps.rs`; which ones: `crates/route/src/teardrops/renew.rs` |
 | When a command that edits can run, and what it does | `editing/commands.rs` |
 | Figures typed in the panel, with units and sums | `editing/boxes.rs`, `editing/amount.rs` |
 | Laying tracks: following the pointer, clicks, going back | `routing/way.rs`, with the start in `start.rs` and the end in `end.rs` |

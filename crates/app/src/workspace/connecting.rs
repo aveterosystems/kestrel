@@ -45,8 +45,7 @@ impl Workspace {
         let is_carried = carried.is_some();
         let work = move || {
             let by = carried.as_ref().map_or(Point::ZERO, |c| c.by);
-            let moving: HashSet<Item> = carried.iter().flat_map(|c| c.items()).copied().collect();
-            let board = carried.map_or(board.clone(), |c| c.landed(&board));
+            let (board, moving) = carried.map_or((board.clone(), HashSet::new()), |c| c.landed(&board));
             let mut state = from.state.clone();
             state.update(&board);
             let mut now = Connections::new(state, &board);

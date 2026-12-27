@@ -1,16 +1,30 @@
 //! What goes with the pointer, and the board with that on it.
 
-use ecad_edit::{Axis, Change, Command, Item, Outcome};
+use std::collections::HashSet;
+
+use ecad_edit::{Axis, Change, Command, Item, Outcome, Pivot};
 use ecad_model::{Board, Point};
+use ecad_route::Brought;
 use gpui::Modifiers;
+
+use crate::routing::follow::taken_away;
 
 /// What goes with the pointer.
 #[derive(Clone)]
 pub(crate) struct Carried {
     /// By the numbers of the board they are on now, which has whatever was pasted.
     pub(super) items: Vec<Item>,
+    /// How many of them were taken hold of. The rest are tracks and vias that go along with parts.
+    pub(super) taken: usize,
     /// What has already happened to them, each from the board of the one before.
     pub(super) outcomes: Vec<Outcome>,
+    pub(super) turns: Vec<Turn>,
+    /// Whether parts take their tracks along.
+    pub follows: bool,
+    /// The tracks that are laid again to where the parts are.
+    pub brought: Brought,
+    /// The board without those that they replace.
+    pub(super) hidden: Option<Change>,
     /// What the step will be called.
     pub(super) name: &'static str,
     /// Where the pointer took hold of them. `None` until it is over the board.
@@ -27,6 +41,23 @@ pub(crate) struct Carried {
     pub(super) locked: Vec<Item>,
 }
 
+/// A turn of what is carried about a place, or to the other side of the board without an angle.
+#[derive(Clone, Copy)]
+pub(super) struct Turn {
+    pub angle: Option<f64>,
+    pub about: Point,
+}
+
+impl Turn {
+    pub(super) fn command(self, items: Vec<Item>) -> Command {
+        let about = Pivot::Point(self.about);
+        match self.angle {
+            Some(angle) => Command::Rotate { items, angle, about },
+            None => Command::TurnOver { items, about },
+        }
+    }
+}
+
 /// The board with what is carried, as far as it is drawn from the board.
 pub(super) struct Now {
     pub board: Board,
@@ -36,7 +67,7 @@ pub(super) struct Now {
 }
 
 impl Carried {
-    pub(super) fn board<'a>(&'a self, base: &'a Board) -> &'a Board {
+    pub(crate) fn board<'a>(&'a self, base: &'a Board) -> &'a Board {
         self.outcomes.last().map_or(base, |o| &o.board)
     }
 
@@ -64,13 +95,69 @@ impl Carried {
             now.board = moved.board;
             now.changes.push(moved.change);
         }
+        if !self.brought.replaced.is_empty()
+            && let Ok(left) = taken_away(&self.brought.replaced).on(&now.board)
+        {
+            now.moving = now.moving.iter().filter_map(|&item| left.change.follow(item)).collect();
+            now.board = left.board;
+            now.changes.push(left.change);
+        }
         now
     }
 
-    /// The whole board as it would be if they landed here, for what is worked out from it.
-    pub(crate) fn landed(&self, base: &Board) -> Board {
-        let board = self.board(base);
-        self.shift().on(board).map_or_else(|_| board.clone(), |o| o.board)
+    /// The whole board as it would be if they landed here, for what is worked out from it, and what they are there.
+    pub(crate) fn landed(&self, base: &Board) -> (Board, HashSet<Item>) {
+        let mut landed = self.landing(base).unwrap_or_default();
+        let last = landed.pop();
+        let is_there = |item: &Item| match &last {
+            Some(last) => last.change.follow(*item),
+            None => Some(*item),
+        };
+        let items = self.items.iter().filter_map(is_there).collect();
+        (last.map_or_else(|| self.board(base).clone(), |last| last.board), items)
+    }
+
+    /// The steps that leave them where they are now, with their tracks.
+    pub(super) fn landing(&self, base: &Board) -> Result<Vec<Outcome>, ecad_edit::Error> {
+        let mut steps = vec![self.shift().on(self.board(base))?];
+        if let Some(command) = self.brought.command() {
+            steps.push(command.on(&steps[0].board)?);
+        }
+        Ok(steps)
+    }
+
+    /// Whether there are parts among them that are to take their tracks along.
+    pub(crate) fn wants_tracks(&self) -> bool {
+        self.follows && !self.is_new() && self.own().iter().any(|item| matches!(item, Item::Footprint(_)))
+    }
+
+    /// Those that were taken hold of.
+    pub(crate) fn own(&self) -> &[Item] {
+        &self.items[..self.taken]
+    }
+
+    /// Other tracks and vias go along, as if they had from the start.
+    pub(crate) fn take_along(&mut self, base: &Board, whole: Vec<Item>) {
+        if whole.is_empty() && self.taken == self.items.len() {
+            return;
+        }
+        let mut items = self.own().to_vec();
+        items.extend(whole);
+        let mut outcomes: Vec<Outcome> = Vec::new();
+        for turn in &self.turns {
+            let board = outcomes.last().map_or(base, |outcome| &outcome.board);
+            // What has turned once turns again.
+            let Ok(turned) = turn.command(items.clone()).on(board) else {
+                return;
+            };
+            outcomes.push(turned);
+        }
+        (self.items, self.outcomes) = (items, outcomes);
+    }
+
+    /// What one of them is on the drawing, which is without the tracks that are laid again.
+    pub(super) fn drawn(&self, item: Item) -> Option<Item> {
+        self.hidden.as_ref().map_or(Some(item), |change| change.follow(item))
     }
 
     pub(super) fn shift(&self) -> Command {
@@ -78,9 +165,5 @@ impl Carried {
             items: self.items.clone(),
             by: self.by,
         }
-    }
-
-    pub(crate) fn items(&self) -> &[Item] {
-        &self.items
     }
 }

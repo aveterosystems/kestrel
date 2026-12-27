@@ -101,6 +101,7 @@ impl Workspace {
             "ortho" => !self.board_3d.options.flat,
             "bodies" => self.board_3d.options.parts,
             "autorefill" => self.settings.refill,
+            "follow" => !self.settings.routing.leave_tracks,
             "walk" | "push" | "stopat" | "mark" => self.is_routing_choice(id),
             "letters" => self.settings.kicad_letters,
             "assemble" => self.assembly.is_some(),
@@ -303,6 +304,7 @@ impl Workspace {
             "prevfound" => self.step_finding(false, cx),
             "stopchecks" => self.stop_checks(cx),
             "autorefill" => self.switch_refilling(cx),
+            "follow" => self.switch_following(cx),
             "stoprefill" => self.stop_refilling(cx),
             "nets" => {
                 self.tables.only = None;
