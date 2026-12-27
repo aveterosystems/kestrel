@@ -5,7 +5,7 @@
 //! return paths, crosstalk, back drills that do not fit, test points or how long a neck-down is, so those are our own.
 //! Copyright The KiCad Developers, see AUTHORS.txt for contributors. GPL-3.0-or-later.
 
-use ecad_model::Severity;
+use ecad_model::{CheckSettings, Severity};
 
 macro_rules! kinds {
     ($($name:ident $key:literal $severity:ident $title:literal),* $(,)?) => {
@@ -43,6 +43,11 @@ macro_rules! kinds {
                 match self {
                     $(Self::$name => Severity::$severity),*
                 }
+            }
+
+            /// How bad it is in a project.
+            pub fn severity_in(self, checks: &CheckSettings) -> Severity {
+                checks.severities.get(self.key()).copied().unwrap_or(self.usual_severity())
             }
         }
     };

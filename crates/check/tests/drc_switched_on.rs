@@ -158,7 +158,7 @@ fn ours(path: &Path) -> BTreeMap<Key, String> {
     let wanted = board.footprints.iter().map(|f| &f.library);
     let read = FootprintFiles::default().find(path, &board.layers, wanted, &truth::folders(), &|| false);
     settings.library_footprints = Some(Arc::new(read.expect("not stopped")));
-    settings.severities = Kind::ALL
+    settings.checks.severities = Kind::ALL
         .iter()
         .map(|kind| (kind.key().into(), severity(kind)))
         .collect();

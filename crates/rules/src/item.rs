@@ -4,7 +4,8 @@
 //! yet. An [`ItemId`] says where an item is in a board, for keeping.
 
 use ecad_model::{
-    Board, Footprint, LayerId, LayerKind, LayerSet, NetId, Pad, Placement, Shape, Side, Source, Text, Track, Via, Zone,
+    Board, Footprint, LayerId, LayerKind, LayerSet, NetId, Pad, Placement, Shape, Side, Source, Text, Track, Via,
+    Whose, Zone,
 };
 
 /// Parts of a footprint come with the footprint they are in.
@@ -55,6 +56,14 @@ impl<'a> Item<'a> {
             Self::Shape(s, _) => s.src,
             Self::Text(t, _) => t.src,
             Self::Footprint(f) => f.src,
+        }
+    }
+
+    /// Where it is from, with the part it is in.
+    pub fn whose(self) -> Whose {
+        Whose {
+            part: self.footprint().and_then(|f| f.src),
+            src: self.source(),
         }
     }
 

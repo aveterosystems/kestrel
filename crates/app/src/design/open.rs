@@ -69,15 +69,15 @@ pub(crate) fn open_with(path: &Path, copy: Option<&RecoveryCopy>, sheet_style: S
     note_repairs(board.as_ref(), schematic.as_ref(), &mut notes);
 
     let demands = Demands::read(path, board.as_ref(), schematic.as_ref(), &notes);
-    let rules = demands
-        .board
-        .as_ref()
-        .ok()
-        .and_then(|settings| settings.custom_rules.clone());
+    let settings = demands.board.clone().unwrap_or_default();
     if let Some(loaded) = &mut board {
         let copy = copies(rules_file::ENDING).pop();
         let copy = copy.and_then(|(_, copy)| rules_file::text_of(&copy).ok().flatten());
-        loaded.board.custom_rules = copy.or(rules.clone());
+        loaded.board.custom_rules = copy.or(settings.custom_rules.clone());
+        loaded.board.check_settings = Some(Arc::new(match copies("kicad_pro").pop() {
+            Some((_, copy)) => loaded.check_settings_in(&copy),
+            None => settings.checks.clone(),
+        }));
     }
     let models = board.as_ref().map(LoadedBoard::models).unwrap_or_default();
     let restored: BTreeSet<PathBuf> = sheet_copies.into_iter().map(|(path, _)| path).collect();
@@ -111,7 +111,7 @@ pub(crate) fn open_with(path: &Path, copy: Option<&RecoveryCopy>, sheet_style: S
         Arc::new(file)
     });
     design.file = board.zip(stamp).map(|(board, stamp)| {
-        let mut file = BoardFile::new(board_path, board, stamp, rules);
+        let mut file = BoardFile::new(board_path, board, stamp, &settings);
         if board_copy.is_some() {
             (file.is_restored, file.repairs) = (true, repairs);
             file.has_old_areas = copy.is_some_and(|copy| copy.about.has_old_areas);

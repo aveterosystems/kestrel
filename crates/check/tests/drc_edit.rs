@@ -73,12 +73,15 @@ fn edit(board: &mut Board, what: usize, dice: &mut Dice) {
 }
 
 fn switch_on(settings: &mut DesignSettings, board: &Board, path: &Path) {
-    settings.severities.retain(|_, severity| *severity != Severity::Ignore);
+    settings
+        .checks
+        .severities
+        .retain(|_, severity| *severity != Severity::Ignore);
     let error = |kind: &Kind| (kind.key().into(), Severity::Error);
     let ignored = Kind::ALL
         .iter()
         .filter(|kind| kind.usual_severity() == Severity::Ignore);
-    settings.severities.extend(ignored.map(error));
+    settings.checks.severities.extend(ignored.map(error));
     let shared = PathBuf::from("/Applications/KiCad/KiCad.app/Contents/SharedSupport");
     let folders = KicadFolders {
         settings: shared.join("template"),

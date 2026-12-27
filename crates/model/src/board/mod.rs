@@ -71,6 +71,9 @@ pub struct Board {
     /// The text of the project's rule file, as some of it is about single nets. Where it is `None` the one in the
     /// project's settings counts.
     pub custom_rules: Option<Arc<str>>,
+    /// How bad each kind of finding is and which are accepted. Where it is `None` what the project's settings say
+    /// counts.
+    pub check_settings: Option<Arc<crate::CheckSettings>>,
     /// What covers bare copper, such as "ENIG", as the maker is told.
     pub finish: Option<Arc<str>>,
     pub special: SpecialWork,

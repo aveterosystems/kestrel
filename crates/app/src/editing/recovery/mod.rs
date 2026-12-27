@@ -155,12 +155,13 @@ impl Workspace {
                 }));
             }
             if let Some(file) = board {
-                let (path, text) = (file.path.clone(), file.text(&on_board)?);
+                let (path, made) = (file.path.clone(), file.written(&on_board)?);
                 let beside = project_file::beside(&path);
-                if let Some((path, text)) = file.project_text(&on_board)? {
+                if let Some((path, text)) = file.project_text(&on_board, &made)? {
                     let (stamp, text) = (Stamp::of(&path), text.into_bytes());
                     all.push(Unsaved { path, stamp, text });
                 }
+                let text = made.to_bytes().into_owned();
                 all.push(Unsaved { path, stamp, text });
                 all.extend(file.rules.unsaved(&on_board).map(|text| Unsaved {
                     path: file.rules.path.clone(),

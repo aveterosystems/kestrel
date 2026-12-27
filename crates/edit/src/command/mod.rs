@@ -5,13 +5,14 @@
 //! and spaces, `setting` changes one property, `area` one of a copper area, `cover` how the hole of a via is closed and `lettering` one of a text, `add` checks and adds new items, `drawn` makes drawings and texts as KiCad sizes them, `hole` makes mounting holes, `test_point` test points,
 //! `places` puts many parts where they were found a place and `names` their names, `update` brings parts and nets up to date, `copy` duplicates and pastes, and `foreign` makes what comes from
 //! another board fit. `reshape` gives areas and drawings other corners, and `stack` changes what the board itself is
-//! made of, `nets` the net classes and the colours of nets, `signal_checks` what the checks of return paths and crosstalk ask for, `test_point_checks` what those of test
+//! made of, `nets` the net classes and the colours of nets, `check_settings` which findings are accepted and how bad each kind is, `signal_checks` what the checks of return paths and crosstalk ask for, `test_point_checks` what those of test
 //! points ask for, and `drilling` the back drills of holes and which pads are test points. `teardrops` changes
 //! teardrops and what pads and vias ask of them.
 
 mod add;
 mod area;
 mod arrange;
+mod check_settings;
 mod copy;
 mod cover;
 mod dimension;
@@ -51,6 +52,7 @@ use units::Units;
 
 pub use add::New;
 pub use area::AreaSetting;
+pub use check_settings::{CheckEdit, Violation};
 pub use copy::{Array, Clipboard};
 pub use cover::CoverPart;
 pub use dimension::number as dimension_number;
@@ -181,6 +183,8 @@ pub enum Command {
     SignalChecks(SignalChecks),
     /// What the checks of test points ask for.
     TestPoints(TestPointChecks),
+    /// Which findings are accepted, and how bad each kind is.
+    Checks(CheckEdit),
     /// What single nets ask for, as [`Rules::change_nets`](ecad_rules::Rules::change_nets) gives it.
     NetRules(ecad_rules::NetChange),
     /// Other corners for areas and drawings. An area takes a [`ShapeKind::Polygon`]. What is removed and added goes
@@ -355,6 +359,7 @@ impl Command {
             Self::Nets(edit) => nets::change(&mut draft.board, edit)?,
             Self::SignalChecks(to) => signal_checks::change(&mut draft.board, to)?,
             Self::TestPoints(to) => test_point_checks::change(&mut draft.board, to)?,
+            Self::Checks(edit) => check_settings::change(&mut draft, edit),
             Self::NetRules(to) => {
                 draft.board.custom_rules.clone_from(&to.custom_rules);
                 draft.board.net_routing = to.net_routing.clone();
@@ -401,6 +406,7 @@ impl Command {
             Self::Nets(edit) => edit.name(),
             Self::SignalChecks(_) => "Change signal checks",
             Self::TestPoints(_) => "Change test point checks",
+            Self::Checks(edit) => edit.name(),
             Self::NetRules(_) => "Change net settings",
             Self::Reshape { .. } => "Change shape",
             Self::Variants(_) => "Change variants",

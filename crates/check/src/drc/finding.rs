@@ -22,6 +22,8 @@ pub struct Finding {
     pub reason: Reason,
     /// More in words, where numbers do not tell it.
     pub note: Option<Box<str>>,
+    /// The exclusion that covers it, a place in [`CheckSettings::exclusions`](ecad_model::CheckSettings).
+    pub accepted: Option<usize>,
     /// What a custom rule says about how bad it is, which goes before the project's own list.
     pub(super) from_rule: Option<Severity>,
 }
@@ -46,6 +48,7 @@ impl Finding {
             in_time: false,
             reason: Reason::Nothing,
             note: None,
+            accepted: None,
             from_rule: None,
         }
     }

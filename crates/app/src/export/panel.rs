@@ -67,8 +67,8 @@ pub(crate) struct PanelFiles {
 impl PanelFiles {
     /// The panel's board and project files, and what to know about them, or why there are none.
     pub(crate) fn make(&self) -> Result<(Vec<File>, Vec<Finding>), String> {
-        let text = self.file.text(&self.board)?;
-        let made = ecad_panel::panel(&text, &self.board, &self.layout).map_err(|why| {
+        let board = self.file.written(&self.board)?.to_bytes().into_owned();
+        let made = ecad_panel::panel(&board, &self.board, &self.layout).map_err(|why| {
             format!(
                 "Couldn't create the \
                 panel. {why}"

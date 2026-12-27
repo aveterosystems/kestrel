@@ -27,7 +27,8 @@ use std::borrow::Cow;
 use std::sync::{Arc, OnceLock};
 
 use ecad_model::{
-    Board, DesignSettings, Footprint, LayerId, NetId, Nm, Pad, PadJoin, PadKind, SignalChecks, Text, Zone,
+    Board, CheckSettings, DesignSettings, Footprint, LayerId, NetId, Nm, Pad, PadJoin, PadKind, SignalChecks, Text,
+    Zone,
 };
 
 use crate::custom::{self, CustomRule, Demand, Problem};
@@ -102,6 +103,11 @@ impl Rules {
 
     pub fn settings(&self) -> &DesignSettings {
         &self.facts.settings
+    }
+
+    /// How bad each kind of finding is, and which are accepted.
+    pub fn check_settings(&self) -> &CheckSettings {
+        self.facts.check_settings()
     }
 
     /// What is asked of `a`, or between `a` and `b`. Without a layer, a rule for any layer counts.

@@ -40,10 +40,32 @@ fn layers_are_added_and_removed_from_the_page(cx: &mut TestAppContext) {
     let file = Copy::new();
     let (view, cx) = page(&file, cx);
     let before = layers(&view, cx);
+    // An accepted finding is still about the same track in the file with more layers, where that has another number.
+    let is_accepted = |view: &Entity<Workspace>, cx: &VisualTestContext| {
+        view.read_with(cx, |this, _| {
+            let track = this.design.board.tracks[0].src;
+            let settings = this.design.check_settings();
+            settings
+                .exclusions
+                .iter()
+                .any(|e| e.items.iter().any(|item| item.src == track && track.is_some()))
+        })
+    };
+    view.update(cx, |this, cx| {
+        let dangling = ecad_edit::Violation {
+            kind: "track_dangling".into(),
+            at: ecad_model::Point::ZERO,
+            layer: None,
+            items: vec![ecad_rules::ItemId::Track(0)],
+        };
+        this.edit(&Command::Checks(ecad_edit::CheckEdit::Accept(vec![dangling])), cx);
+    });
+    assert!(is_accepted(&view, cx));
     press(cx, "Add layers");
     cx.simulate_keystrokes("down enter");
     cx.run_until_parked();
     assert_eq!(layers(&view, cx), before + 2);
+    assert!(is_accepted(&view, cx));
     view.read_with(cx, |this, _| {
         assert!(this.shows_setup(), "the page stays open");
         assert_eq!(this.command_title("undo"), "Undo add copper layers");

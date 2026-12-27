@@ -23,14 +23,16 @@ impl Design {
         plan: &Relayered,
         name: &'static str,
     ) -> Result<OtherLayers, String> {
-        let file = self
+        let old = self
             .file
             .as_ref()
             .ok_or("The example project can't be changed this way.")?;
-        let file = file.relayered(history.board(), plan)?;
+        let before = history.board();
+        let file = old.relayered(before, plan)?;
         // Nets that are only on the schematic aren't among those of the board.
-        let board = plan.completed(history.board(), file.board().clone());
-        let board = with_nets(board, &self.schematic, &self.nets);
+        let board = plan.completed(before, file.board().clone());
+        let mut board = with_nets(board, &self.schematic, &self.nets);
+        board.check_settings = file.checks_from(old, before)?;
         // No layer has got other copper.
         let is_filled = history.is_filled();
         history.replace(board, is_filled, name);

@@ -384,6 +384,7 @@ impl Workspace {
     pub(crate) fn forget_typed(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         self.editing.boxes.forget(window, cx);
         self.editing.words.forget(window, cx);
+        self.checks.reason.forget(window, cx);
         self.drafting.boxes.forget(window, cx);
         self.net_rules.boxes.forget(window, cx);
     }

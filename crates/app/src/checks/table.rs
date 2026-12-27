@@ -1,7 +1,10 @@
 //! What stands over and between the rows of the two tables of findings: which are listed, running the checks, what
 //! was not checked, and the heading of each kind.
 
-use gpui::{AnyElement, Context, FontWeight, IntoElement, ParentElement, Role, Styled, Window, div, prelude::*, px};
+use gpui::{
+    AnyElement, Context, FontWeight, IntoElement, MouseButton, MouseDownEvent, ParentElement, Role, Styled, Window,
+    div, prelude::*, px,
+};
 
 use super::{Set, finding::Kind, marks::severity_mark};
 use crate::{
@@ -184,7 +187,7 @@ impl Workspace {
         let set = Set::of(tab)?;
         let findings = self.checks.of(set).findings.as_ref()?;
         let finding = findings.all.get(finding_of(row))?;
-        let kind = finding.kind;
+        let (kind, is_accepted) = (finding.kind, finding.is_accepted());
         let is_open = self.is_kind_open(set, kind);
         let count = self.tables.folding.count(kind);
         Some(
@@ -220,6 +223,12 @@ impl Workspace {
                 )
                 .child(div().relative().text_color(theme.ink3).child(count.to_string()))
                 .on_click(cx.listener(move |this, _, _, cx| this.fold_kind(set, kind, cx)))
+                .on_mouse_down(
+                    MouseButton::Right,
+                    cx.listener(move |this, e: &MouseDownEvent, window, cx| {
+                        this.open_kind_menu(set, kind, is_accepted, e.position, window, cx);
+                    }),
+                )
                 .into_any_element(),
         )
     }

@@ -47,7 +47,7 @@ impl Workspace {
         }
         match set {
             // Only what has changed since is checked, if something has and the last run is there to go on from.
-            Set::Board if self.is_out_of_date(set) || self.compares_with_another() => {
+            Set::Board if self.has_changed_since() => {
                 let last = self.checks.checked.take();
                 self.check_board(last, cx);
             }
@@ -63,6 +63,13 @@ impl Workspace {
         board.is_some_and(|board| !board::is_same(board, &self.design.board))
     }
 
+    /// Whether the last check of the board would find or accept other things now.
+    fn has_changed_since(&self) -> bool {
+        let checked = self.checks.board.as_ref();
+        let judges_otherwise = checked.is_some_and(|board| board.check_settings != self.design.board.check_settings);
+        judges_otherwise || self.is_out_of_date(Set::Board) || self.compares_with_another()
+    }
+
     /// Whether the nets of the schematic were worked out again since the board was compared with it.
     fn compares_with_another(&self) -> bool {
         let compared = self.checks.compared.as_ref();
@@ -73,7 +80,7 @@ impl Workspace {
     /// failed stays so until someone asks for it.
     pub(crate) fn check_changes(&mut self, cx: &mut Context<Self>) {
         let is_done = matches!(self.checks.of(Set::Board).state, State::Done) && !self.will_refill();
-        if is_done && (self.is_out_of_date(Set::Board) || self.compares_with_another()) {
+        if is_done && self.has_changed_since() {
             self.run_checks(Set::Board, cx);
         }
     }

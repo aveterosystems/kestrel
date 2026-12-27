@@ -399,7 +399,7 @@ Where each stands on 2026-12-26. [PARITY.md](PARITY.md) says what is still missi
 1. Schematic: built. Wires at 45° and any angle, breaking a wire, repeating the last item, and find and replace.
 2. Board: built. Parts keep their tracks when moved, and are placed from the selection in the schematic.
 3. Tracks: built. Breaking a track, dragging arcs, rounding corners and typing their radius, dimensions, and placing test points.
-4. Checks: accept a violation with a reason, and set how serious each check is.
+4. Checks: accept a violation with a reason, and set how serious each check is. Built for the board, and the schematic is next.
 5. Repeating a layout, routing several nets together, free grids and origins.
 6. Sheets: title block and page size, shapes, blocks to reuse.
 

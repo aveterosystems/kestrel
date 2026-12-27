@@ -8,10 +8,12 @@
 //! - `board`, `schematic`: one set of checks each, away from the interface; `libraries`: what the board is compared with
 //! - `finding`: one thing that is wrong, and lists of them; `names`: what the things it is about are called
 //! - `choose`: looking at one finding, and going from one to the next; `gap`: where the distance is that is wrong
+//! - `accept`: accepting findings, and how bad each kind is
 //! - `marks`: the marks in lists and on the drawings
 //! - `standing`: how the checks stand, in the tables and the status bar
 //! - `table`: what stands over the rows of the two tables; `properties`: the finding that is looked at
 
+mod accept;
 mod before;
 mod board;
 mod choose;
@@ -37,12 +39,13 @@ use std::sync::{Arc, Mutex};
 
 use ecad_check::drc::{Checked, Progress};
 use ecad_kicad::FootprintFiles;
-use ecad_model::Board;
+use ecad_model::{Board, Exclusion};
 use ecad_nets::Nets;
 use gpui::Task;
 
 use crate::{
     checks::{choose::Chosen, marks::Marked},
+    editing::typed::TypedBoxes,
     layout::TableTab,
 };
 
@@ -96,6 +99,9 @@ pub(crate) struct Checks {
     marked: Marked,
     /// All that was not checked is listed over a table, and not only the first.
     all_missed: bool,
+    /// The box for why a finding is accepted. The keyboard goes there as soon as it is on show, if it is wanted.
+    pub reason: TypedBoxes<(), Exclusion>,
+    wants_reason: bool,
 }
 
 /// How one set of checks stands.

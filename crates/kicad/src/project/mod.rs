@@ -18,6 +18,7 @@ use serde_json::Value;
 use crate::Error;
 use crate::format::clamp_mm;
 use crate::json_text::JsonText;
+use crate::save::write_over;
 
 pub use net_settings::read_net_settings;
 pub use write::{net_settings_text, write_net_settings};
@@ -96,6 +97,12 @@ impl Project {
         }
         project
     }
+}
+
+/// Writes the text of a project file, as [`net_settings_text`] and [`check_settings_text`](crate::check_settings_text)
+/// give it.
+pub fn write_project_text(path: &Path, text: &str) -> Result<(), Error> {
+    write_over(path, text.as_bytes())
 }
 
 /// The text of a project file, to be changed in place. `None` when there is no such file.

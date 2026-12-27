@@ -4,7 +4,7 @@ use std::collections::HashMap;
 use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
 
 use ecad_connect::Connectivity;
-use ecad_model::{Board, Nm, Severity};
+use ecad_model::{Board, Nm, Severity, Whose};
 use ecad_rules::{Change, Rules};
 use rayon::prelude::*;
 
@@ -13,6 +13,7 @@ use super::scene::ZoneOutlines;
 use super::severities::Severities;
 use super::stale::{self, Stale};
 use super::{Finding, Kind, Scene};
+use crate::{Mark, TOLD_BY, accepted};
 
 /// How far a run is, and the way to stop it. Share it with the thread that shows it.
 #[derive(Debug, Default)]
@@ -110,6 +111,7 @@ impl Checked {
     /// Everything that is wrong, the worst first. Accepted findings are there too, marked as such.
     pub fn findings(&self) -> Vec<Finding> {
         let mut all: Vec<Finding> = self.findings.values().flatten().cloned().collect();
+        mark_accepted(&self.rules, &mut all);
         all.sort_by(in_order);
         all
     }
@@ -130,8 +132,34 @@ pub fn find(rules: &Rules, kind: Kind, progress: &Progress) -> Option<Vec<Findin
     let scene = Scene::new(rules, &connected, &zones);
     let findings = run(&scene, |check| check.kinds.contains(&kind), |_| true, progress)?;
     let mut findings: Vec<Finding> = findings.into_values().flatten().filter(|f| f.kind == kind).collect();
+    mark_accepted(rules, &mut findings);
     findings.sort_by(in_order);
     Some(findings)
+}
+
+/// Done last and for all, so that accepting something needs no other run.
+fn mark_accepted(rules: &Rules, all: &mut [Finding]) {
+    let exclusions = &rules.check_settings().exclusions;
+    if exclusions.is_empty() {
+        return;
+    }
+    let mark = |finding: &Finding| {
+        let told_by = finding.items.iter().take(TOLD_BY);
+        let mut items: Vec<Whose> = told_by.filter_map(|id| Some(id.find(rules.board())?.whose())).collect();
+        items.sort();
+        Mark {
+            kind: finding.kind.key(),
+            at: finding.at,
+            items,
+        }
+    };
+    let marks: Vec<Mark> = all.iter().map(mark).collect();
+    let covered = accepted(exclusions, &marks);
+    for (finding, covered) in all.iter_mut().zip(covered) {
+        if covered.is_some() {
+            (finding.severity, finding.accepted) = (Severity::Excluded, covered);
+        }
+    }
 }
 
 fn reach(scene: &Scene) -> Nm {
@@ -164,7 +192,7 @@ fn run(
             }
             let mut findings = Vec::new();
             (checks::ALL[check].run)(scene, subject, &mut findings);
-            findings.retain_mut(|f| severities.judge(f, scene));
+            findings.retain_mut(|f| severities.judge(f));
             if !findings.is_empty() {
                 found.push(((check, subject), findings));
             }

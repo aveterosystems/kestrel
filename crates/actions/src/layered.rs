@@ -39,7 +39,8 @@ impl BoardFile {
             library_footprints: settings.library_footprints.clone(),
             ..load_settings(&self.path, &loaded).map_err(why)?
         };
-        let new = plan.completed(board, loaded.board.clone());
+        let mut new = plan.completed(board, loaded.board.clone());
+        new.check_settings = loaded.check_settings_from(&self.loaded, board).map_err(why)?;
         let file = Self {
             path: self.path.clone(),
             loaded: Arc::new(loaded),

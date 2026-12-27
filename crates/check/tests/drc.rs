@@ -242,6 +242,12 @@ fn the_project_says_how_bad_a_finding_is() {
     let severity = |name: &str, severities: &str, exclusions: &str, rules: &str| {
         let (board, settings) = Files::new(name, &body, rules, severities, exclusions).load();
         let found = full(&board, &settings).findings();
+        // Looking for that kind alone judges it the same.
+        let rules = Rules::new(&board, &settings, no_text);
+        assert_eq!(
+            ecad_check::drc::find(&rules, Kind::Clearance, &Progress::default()),
+            Some(found.clone())
+        );
         found.first().map(|f| f.severity)
     };
     assert_eq!(severity("usual", "", "[]", ""), Some(Severity::Error));

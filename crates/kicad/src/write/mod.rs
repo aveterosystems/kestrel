@@ -11,10 +11,11 @@
 //! layers, `machining` what is drilled out of it again, `teardrops` what a pad or via asks of its teardrops, and `carried` moves the ones the model has only as lines
 //! and texts. `fresh` and `fresh_part` write new items, `template` writes parts from their library's file, `place`
 //! puts them in, `stackup` changes what the board is made of, `uuid` names them, `groups` says who is with whom,
-//! `marks` reads what the model keeps by number, and `variants` writes how parts differ in each design variant.
+//! `marks` reads what the model keeps by number, `accepted` names what accepted findings are about, and `variants` writes how parts differ in each design variant.
 //! `new_project` makes the files of an empty one, and `relayer` gives a board more or fewer copper layers.
 //! `footprint` writes a footprint's own file in the same way, as a board that holds only that part.
 
+mod accepted;
 mod carried;
 mod copper;
 mod dimension;
@@ -61,6 +62,7 @@ use part::Moved;
 use thing::{Thing, Things};
 use uuid::Uuids;
 
+pub use accepted::name_exclusions;
 pub use footprint::{new_footprint, write_footprint};
 pub(crate) use marks::read_marks;
 pub use new_project::new_project;

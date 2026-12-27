@@ -123,6 +123,7 @@ mod tests {
             found: None,
             wanted: None,
             rule: None,
+            accepted: None,
         };
         let all = [
             found(drc::Kind::LibraryMissing, Severity::Warning),

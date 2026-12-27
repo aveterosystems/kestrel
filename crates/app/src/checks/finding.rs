@@ -9,7 +9,7 @@ use ecad_check::{
     drc::{self, Limit},
     erc,
 };
-use ecad_model::{LayerId, NetId, Nm, Point, Severity};
+use ecad_model::{Exclusion, LayerId, NetId, Nm, Point, Severity};
 use ecad_rules::ItemId;
 
 use crate::{board_setup::SetupPage, settings::Unit};
@@ -76,6 +76,8 @@ pub(crate) enum Amount {
 pub(crate) struct Finding {
     pub kind: Kind,
     pub severity: Severity,
+    /// What the project has it as, if it is accepted.
+    pub accepted: Option<Exclusion>,
     /// What is wrong, in a sentence, with KiCad's marks in the names.
     pub text: String,
     /// The things it is about, in words, with KiCad's marks in their names.

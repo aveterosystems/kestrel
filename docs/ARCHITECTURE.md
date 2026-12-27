@@ -325,6 +325,7 @@ All paths are below `crates/app/src`.
 | Running the checks, stopping them, and what a finding holds | `checks/run.rs`, `checks/finding.rs` |
 | What the project asks of a design, and what could not be read of it | `design/demands.rs` |
 | Going to a finding, next and previous, the gap that is drawn | `checks/choose.rs`, `checks/gap.rs` |
+| Accepting findings with a reason, and how serious each check is | `checks/accept.rs`, `board_setup/severity.rs`; `command/check_settings.rs` in `crates/edit/src`, `accepted.rs` in `crates/check/src`, `settings/accepted.rs` and `write/accepted.rs` in `crates/kicad/src` |
 | Marks on the drawings | `checks/marks.rs`, drawn by `flat/flags.rs` in `crates/render/src` |
 | The two tables: rows, headings and what stands over them | `panels/tables/found.rs`, `checks/table.rs` |
 | How the checks stand, in the health panel and the status bar | `checks/standing.rs` |

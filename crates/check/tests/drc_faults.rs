@@ -36,8 +36,8 @@ fn each_board(mut look: impl FnMut(&str, &Board, &DesignSettings)) {
             continue;
         };
         let mut settings = ecad_kicad::load_settings(&path, &loaded).expect("settings");
-        settings.severities.clear();
-        settings.exclusions.clear();
+        settings.checks.severities.clear();
+        settings.checks.exclusions.clear();
         if !loaded.board.tracks.is_empty() {
             look(&name, &loaded.board, &settings);
         }

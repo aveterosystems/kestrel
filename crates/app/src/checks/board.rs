@@ -3,11 +3,12 @@
 use std::sync::{Arc, Mutex};
 
 use ecad_check::{
+    Mark, accepted,
     drc::{self, Checked, Progress},
     parity::{Change, Difference, Match, compare},
 };
 use ecad_kicad::FootprintFiles;
-use ecad_model::{Board, DesignSettings, NetId, Nm, Severity};
+use ecad_model::{Board, CheckSettings, DesignSettings, NetId, Nm, Severity, Whose};
 use ecad_rules::{Item, ItemId, Reason, Rules};
 
 use super::{
@@ -34,14 +35,17 @@ pub(super) fn check(
     files: &Mutex<FootprintFiles>,
     progress: &Progress,
 ) -> Outcome {
-    let (checked, is_done) = match last {
+    let checks = design.check_settings();
+    // Kinds that were off were never looked for, nor the files that some of them need.
+    let is_as_strict = |last: &Checked| last.rules().check_settings().severities == checks.severities;
+    let (checked, is_done) = match last.filter(is_as_strict) {
         Some(mut checked) => {
             let is_done = checked.update(&design.board, progress);
             (Some(checked), is_done)
         }
         None => {
             let mut settings = settings.clone();
-            settings.library_footprints = libraries::read(design, &settings, files, progress);
+            settings.library_footprints = libraries::read(design, files, progress);
             let checked = Checked::new(Rules::new(&design.board, &settings, strokes_of), progress);
             let is_done = checked.is_some();
             (checked, is_done)
@@ -55,7 +59,7 @@ pub(super) fn check(
             .collect();
         if !design.schematic.instances.is_empty() {
             let differences = compare(&design.schematic, &design.nets, &design.board, Match::References);
-            all.extend(differences.iter().filter_map(|d| from_difference(d, design, settings)));
+            all.extend(from_differences(&differences, design, &checks));
         }
         let mut missed = unread_rules(checked.rules());
         missed.extend(libraries::unread(design, checked.rules().settings()));
@@ -149,6 +153,9 @@ fn from_engine(found: &drc::Finding, design: &Design, rules: &Rules) -> Finding 
     Finding {
         kind: Kind::Board(found.kind),
         severity: found.severity,
+        accepted: found
+            .accepted
+            .and_then(|at| rules.check_settings().exclusions.get(at).cloned()),
         text: found
             .note
             .as_deref()
@@ -207,25 +214,64 @@ fn page_of(reason: Reason) -> SetupPage {
     }
 }
 
+/// Those that the project wants to hear of, with those it accepts marked.
+fn from_differences(all: &[Difference], design: &Design, checks: &CheckSettings) -> Vec<Finding> {
+    let mut found: Vec<(Finding, Vec<Whose>)> = all
+        .iter()
+        .filter_map(|d| Some((from_difference(d, design, checks)?, things_of(d, design))))
+        .collect();
+    // What is only on the schematic cannot be told from the board's file.
+    let known = found.iter_mut().filter(|(_, things)| !things.is_empty());
+    let (mut findings, marks): (Vec<&mut Finding>, Vec<Mark>) = known
+        .filter_map(|(finding, things)| {
+            let (Kind::Board(kind), Place::Board { at, .. }) = (finding.kind, finding.place) else {
+                return None;
+            };
+            let items = things.clone();
+            let kind = kind.key();
+            Some((finding, Mark { kind, at, items }))
+        })
+        .unzip();
+    let covered = accepted(&checks.exclusions, &marks);
+    for (finding, covered) in findings.iter_mut().zip(covered) {
+        if let Some(exclusion) = covered {
+            finding.severity = Severity::Excluded;
+            finding.accepted = Some(checks.exclusions[exclusion].clone());
+        }
+    }
+    found.into_iter().map(|(finding, _)| finding).collect()
+}
+
+/// The things on the board that a difference is about, in order.
+fn things_of(found: &Difference, design: &Design) -> Vec<Whose> {
+    let item = found.footprint.map(|f| item_of(f as u32, &found.change));
+    let mut things: Vec<Whose> = item
+        .and_then(|id| Some(id.find(&design.board)?.whose()))
+        .into_iter()
+        .collect();
+    if let Change::RemoveRepeated(other) = found.change {
+        let other = design.board.footprints.get(other);
+        things.extend(other.map(|f| Whose { part: None, src: f.src }));
+    }
+    things.sort();
+    things
+}
+
 /// `None` for what the project does not want to hear of.
-fn from_difference(found: &Difference, design: &Design, settings: &DesignSettings) -> Option<Finding> {
+fn from_difference(found: &Difference, design: &Design, checks: &CheckSettings) -> Option<Finding> {
     let key = found.change.key()?;
     let kind = *drc::Kind::ALL.iter().find(|kind| kind.key() == key)?;
-    let severity = settings.severities.get(key).copied().unwrap_or(kind.usual_severity());
+    let severity = kind.severity_in(checks);
     let items: Vec<ItemId> = found
         .footprint
         .map(|f| item_of(f as u32, &found.change))
         .into_iter()
         .collect();
     let place = place_of(found, design)?;
-    let severity = if is_accepted(key, &items, &found.change, design, settings) {
-        Severity::Excluded
-    } else {
-        severity
-    };
     (severity != Severity::Ignore).then(|| Finding {
         kind: Kind::Board(kind),
         severity,
+        accepted: None,
         text: found.text.clone(),
         between: match &items[..] {
             [] => vec![found.reference.clone()],
@@ -263,24 +309,6 @@ fn place_of(found: &Difference, design: &Design) -> Option<Place> {
         sheet: spot.0 as usize,
         at,
     })
-}
-
-/// Whether the project accepts it. What is only on the schematic cannot be told from the board's file.
-fn is_accepted(key: &str, items: &[ItemId], change: &Change, design: &Design, settings: &DesignSettings) -> bool {
-    let mut own: Vec<_> = items
-        .iter()
-        .filter_map(|id| Some(id.find(&design.board)?.source()))
-        .collect();
-    if let Change::RemoveRepeated(other) = change {
-        own.extend(design.board.footprints.get(*other).map(|f| f.src));
-    }
-    own.sort();
-    let same = |accepted: &ecad_model::Exclusion| {
-        let mut wanted = accepted.items.clone();
-        wanted.sort();
-        *accepted.kind == *key && wanted == own && !wanted.contains(&None)
-    };
-    !own.is_empty() && settings.exclusions.iter().any(same)
 }
 
 fn nets_of(design: &Design, items: &[ItemId]) -> Vec<NetId> {

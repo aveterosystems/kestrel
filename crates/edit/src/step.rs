@@ -54,6 +54,7 @@ pub(crate) struct Step {
     via_rules: Arc<ViaRules>,
     net_routing: Arc<BTreeMap<Arc<str>, NetRouting>>,
     custom_rules: Option<Arc<str>>,
+    check_settings: Option<Arc<CheckSettings>>,
     variants: Variants,
 }
 
@@ -131,6 +132,7 @@ impl Step {
             via_rules: before.via_rules.clone(),
             net_routing: before.net_routing.clone(),
             custom_rules: before.custom_rules.clone(),
+            check_settings: before.check_settings.clone(),
             variants: before.variants.clone(),
         }
     }
@@ -175,6 +177,7 @@ impl Step {
         std::mem::swap(&mut self.via_rules, &mut board.via_rules);
         std::mem::swap(&mut self.net_routing, &mut board.net_routing);
         std::mem::swap(&mut self.custom_rules, &mut board.custom_rules);
+        std::mem::swap(&mut self.check_settings, &mut board.check_settings);
         std::mem::swap(&mut self.variants, &mut board.variants);
         self.change = self.change.reversed();
         self.change.clone()

@@ -7,9 +7,9 @@
 use std::collections::{HashMap, HashSet};
 use std::sync::Arc;
 
-use ecad_model::{DesignSettings, FootprintDetails, Nm, PadDetails, UnusedRings};
+use ecad_model::{DesignSettings, Exclusion, FootprintDetails, Nm, PadDetails, UnusedRings, Whose};
 
-use super::Accepted;
+use super::accepted::Accepted;
 use crate::board::hatch_offsets;
 use crate::values::{first_length, first_text, pair, shared_text};
 use crate::{LoadedBoard, Node};
@@ -81,28 +81,40 @@ struct GroupNode<'a> {
     is_tuning: bool,
 }
 
-/// Finds the items that groups and accepted findings name by uuid. Most boards have neither, and
-/// then nothing is searched.
+/// Finds the items that groups and accepted findings name by uuid.
 fn read_uuids(root: Node, settings: &mut DesignSettings, accepted: &[Accepted]) {
     let groups: Vec<GroupNode> = root.args().filter_map(group).collect();
     let members = groups.iter().flat_map(|g| &g.members).map(|m| m.text().into_owned());
-    let wanted: HashSet<String> = members.chain(accepted.iter().flat_map(|a| a.items.clone())).collect();
-    let mut by_uuid = HashMap::new();
-    let search: Vec<Node> = if wanted.is_empty() {
-        Vec::new()
-    } else {
-        root.args().collect()
-    };
-    for item in search {
-        find_uuids(item, &wanted, &mut by_uuid);
-        if matches!(item.head(), b"footprint" | b"module") {
-            item.args().for_each(|part| find_uuids(part, &wanted, &mut by_uuid));
-        }
-    }
-    settings.exclusions = accepted.iter().map(|a| a.found(&by_uuid)).collect();
+    let by_uuid = by_uuid(
+        root,
+        members.chain(accepted.iter().flat_map(|a| a.items.clone())).collect(),
+    );
+    settings.checks.exclusions = accepted.iter().map(|a| a.found(&by_uuid)).collect();
     settings.groups = group_names(&groups, &by_uuid);
     let tuned = groups.iter().filter(|g| g.is_tuning).flat_map(|g| &g.members);
-    settings.tuned = tuned.filter_map(|m| by_uuid.get(&*m.text()).copied()).collect();
+    settings.tuned = tuned.filter_map(|m| by_uuid.get(&*m.text())?.src).collect();
+}
+
+/// The accepted findings with the numbers that their items have in a file.
+pub(super) fn find_accepted(root: Node, accepted: &[Accepted]) -> Vec<Exclusion> {
+    let by_uuid = by_uuid(root, accepted.iter().flat_map(|a| a.items.clone()).collect());
+    accepted.iter().map(|a| a.found(&by_uuid)).collect()
+}
+
+/// Where the items with these uuids are. Most boards want none, and then nothing is searched.
+fn by_uuid(root: Node, wanted: HashSet<String>) -> HashMap<String, Whose> {
+    let mut found = HashMap::new();
+    if wanted.is_empty() {
+        return found;
+    }
+    for item in root.args() {
+        find_uuid(item, None, &wanted, &mut found);
+        if matches!(item.head(), b"footprint" | b"module") {
+            item.args()
+                .for_each(|inside| find_uuid(inside, Some(item.id()), &wanted, &mut found));
+        }
+    }
+    found
 }
 
 fn group(node: Node) -> Option<GroupNode> {
@@ -124,21 +136,25 @@ fn group(node: Node) -> Option<GroupNode> {
     })
 }
 
-fn find_uuids(item: Node, wanted: &HashSet<String>, by_uuid: &mut HashMap<String, u32>) {
+fn find_uuid(item: Node, part: Option<u32>, wanted: &HashSet<String>, by_uuid: &mut HashMap<String, Whose>) {
     let uuid = item
         .args()
         .find(|c| matches!(c.head(), b"uuid" | b"tstamp" | b"id"))
         .and_then(|u| u.arg(0));
     if let Some(uuid) = uuid.map(|u| u.text()).filter(|u| wanted.contains(&**u)) {
-        by_uuid.insert(uuid.into_owned(), item.id());
+        let src = Some(item.id());
+        by_uuid.insert(uuid.into_owned(), Whose { part, src });
     }
 }
 
 /// Every item's groups, from the one it is in to the outermost.
-fn group_names(groups: &[GroupNode], by_uuid: &HashMap<String, u32>) -> HashMap<u32, Vec<Arc<str>>> {
+fn group_names(groups: &[GroupNode], by_uuid: &HashMap<String, Whose>) -> HashMap<u32, Vec<Arc<str>>> {
     let mut parent: HashMap<u32, &GroupNode> = HashMap::new();
     for group in groups {
-        let members = group.members.iter().filter_map(|m| by_uuid.get(&*m.text()));
+        let members = group
+            .members
+            .iter()
+            .filter_map(|m| by_uuid.get(&*m.text())?.src.as_ref());
         parent.extend(members.map(|&member| (member, group)));
     }
     let names = |&item: &u32| {

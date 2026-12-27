@@ -2,8 +2,8 @@
 
 use ecad_edit::Item;
 use gpui::{
-    AnyElement, ClickEvent, Context, Div, IntoElement, KeyDownEvent, ParentElement, Role, ScrollStrategy, Stateful,
-    Styled, div, prelude::*, px, relative, uniform_list,
+    AnyElement, ClickEvent, Context, Div, IntoElement, KeyDownEvent, MouseButton, MouseDownEvent, ParentElement, Role,
+    ScrollStrategy, Stateful, Styled, div, prelude::*, px, relative, uniform_list,
 };
 use gpui_base::Scrollbar;
 
@@ -239,6 +239,14 @@ impl Workspace {
                     let modifiers = e.modifiers();
                     this.choose_table_row(tab, row, modifiers.shift || modifiers.platform || modifiers.control, cx);
                 }))
+                .on_mouse_down(
+                    MouseButton::Right,
+                    cx.listener(move |this, e: &MouseDownEvent, window, cx| {
+                        if let Some(set) = Set::of(tab) {
+                            this.open_finding_menu(set, row, e.position, window, cx);
+                        }
+                    }),
+                )
                 .into_any_element(),
         )
     }

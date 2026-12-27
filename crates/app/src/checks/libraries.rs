@@ -14,11 +14,10 @@ const NO_KICAD: &str = "KiCad isn't installed, so footprints weren't compared wi
 /// when the project does not want them compared, when there is no KiCad, and when it was stopped.
 pub(super) fn read(
     design: &Design,
-    settings: &DesignSettings,
     files: &Mutex<FootprintFiles>,
     progress: &Progress,
 ) -> Option<Arc<LibraryFootprints>> {
-    let board = design.demands.board_file.as_ref().filter(|_| is_wanted(settings))?;
+    let board = design.demands.board_file.as_ref().filter(|_| is_wanted(design))?;
     let folders = KicadFolders::installed()?;
     // Whatever went wrong while someone else had it, the files in it are sound.
     let mut files = files.lock().unwrap_or_else(PoisonError::into_inner);
@@ -31,7 +30,7 @@ pub(super) fn read(
 pub(super) fn unread(design: &Design, settings: &DesignSettings) -> Vec<String> {
     let is_from_library = |id: &str| id.split_once(':').is_some_and(|(library, _)| !library.is_empty());
     let mut footprints = design.board.footprints.iter();
-    if design.demands.board_file.is_none() || !is_wanted(settings) || !footprints.any(|f| is_from_library(&f.library)) {
+    if design.demands.board_file.is_none() || !is_wanted(design) || !footprints.any(|f| is_from_library(&f.library)) {
         return vec![];
     }
     let Some(found) = &settings.library_footprints else {
@@ -41,9 +40,8 @@ pub(super) fn unread(design: &Design, settings: &DesignSettings) -> Vec<String> 
     found.unread.iter().map(note).collect()
 }
 
-fn is_wanted(settings: &DesignSettings) -> bool {
-    [Kind::LibraryMissing, Kind::LibraryMismatch].iter().any(|kind| {
-        let own = settings.severities.get(kind.key()).copied();
-        own.unwrap_or(kind.usual_severity()) != Severity::Ignore
-    })
+fn is_wanted(design: &Design) -> bool {
+    let checks = design.check_settings();
+    let kinds = [Kind::LibraryMissing, Kind::LibraryMismatch];
+    kinds.iter().any(|kind| kind.severity_in(&checks) != Severity::Ignore)
 }

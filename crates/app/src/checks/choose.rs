@@ -24,6 +24,8 @@ pub(crate) struct Chosen {
     pub set: Set,
     /// Its place among the findings.
     pub at: usize,
+    /// Its place in the list when it was chosen, from where to go on once it is accepted and leaves that.
+    listed: usize,
     /// The distance that is wrong, once it is known where it is.
     pub gap: Option<Gap>,
     _measuring: Option<Task<()>>,
@@ -46,9 +48,15 @@ impl Workspace {
             return;
         };
         self.select(Selection::Nothing, true, cx);
+        self.checks.wants_reason = false;
         self.checks.chosen = Some(Chosen {
             set,
             at,
+            listed: self
+                .findings_in_order(set)
+                .iter()
+                .position(|other| *other == at)
+                .unwrap_or(0),
             gap: None,
             _measuring: self.measure_gap(finding, cx),
         });
@@ -88,13 +96,20 @@ impl Workspace {
             return;
         };
         let list = self.findings_in_order(set);
-        let now = self.checks.chosen.as_ref().filter(|c| c.set == set).map(|c| c.at);
-        let place = now.and_then(|now| list.iter().position(|at| *at == now));
-        let next = match place {
-            Some(place) if forward => (place + 1) % list.len(),
-            Some(place) => (place + list.len() - 1) % list.len(),
+        let last = list.len() - 1;
+        let next = match self.checks.chosen.as_ref().filter(|c| c.set == set) {
             None if forward => 0,
-            None => list.len() - 1,
+            None => last,
+            Some(chosen) => {
+                let place = list.iter().position(|at| *at == chosen.at);
+                // What followed one that has left the list is now in its place.
+                let (before, after) = place.map_or((chosen.listed, chosen.listed), |place| (place, place + 1));
+                match forward {
+                    true if after > last => 0,
+                    true => after,
+                    false => before.checked_sub(1).unwrap_or(last).min(last),
+                }
+            }
         };
         self.choose_finding(set, list[next], cx);
     }
@@ -121,9 +136,12 @@ impl Workspace {
         let was = old.as_ref().and_then(|old| old.all.get(chosen.at));
         let same =
             |f: &Finding| was.is_some_and(|was| (f.kind, &f.between, f.place) == (was.kind, &was.between, was.place));
-        let now = new
-            .as_ref()
-            .and_then(|new| new.all.iter().enumerate().find(|(_, f)| same(f)));
+        let alike = new
+            .iter()
+            .flat_map(|new| new.all.iter().enumerate())
+            .filter(|(_, f)| same(f));
+        // Two pads at one place can both be wrong. Their numbers tell them apart, unless something has come or gone.
+        let now = alike.min_by_key(|(_, f)| was.is_some_and(|was| f.items != was.items));
         let Some((at, finding)) = now else {
             return self.leave_finding(cx);
         };
