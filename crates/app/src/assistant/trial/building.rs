@@ -13,6 +13,7 @@
 //! a_board_from_a_brief -- --ignored --nocapture`
 
 use std::{
+    collections::BTreeMap,
     path::{Path, PathBuf},
     sync::{Arc, Mutex},
     time::{Duration, Instant},
@@ -20,7 +21,7 @@ use std::{
 
 use ecad_assist::{Answer, Tool, Tools};
 use ecad_documents::Shelf;
-use gpui::TestAppContext;
+use gpui::{Entity, TestAppContext, VisualTestContext};
 use serde_json::Value;
 
 use super::Talk;
@@ -35,13 +36,15 @@ use crate::{
     editing::Then,
     parts::places::Places,
     proposals::Offer,
-    workspace::tests::open,
+    workspace::{Workspace, tests::open},
 };
 
-/// Prints all that the tools are asked and say, with the time.
-struct Followed {
+/// Prints all that the tools are asked and say, with the time, and counts it.
+pub(super) struct Followed {
     reader: Reader,
-    began: Instant,
+    pub began: Instant,
+    /// How often each tool was used, how often it failed, and the seconds it took.
+    pub calls: Mutex<BTreeMap<String, (usize, usize, f64)>>,
 }
 
 impl Tools for Followed {
@@ -62,6 +65,12 @@ impl Tools for Followed {
             Err(why) => (" FAILED", why),
         };
         println!("\n[{began:.0} s, took {took:.1} s] {name}{mark} {given}\n{text}");
+        let mut calls = self.calls.lock().unwrap();
+        let (used, failed, seconds) = calls.entry(name.to_owned()).or_default();
+        *used += 1;
+        *failed += usize::from(answer.is_err());
+        *seconds += took;
+        drop(calls);
         answer
     }
 }
@@ -72,16 +81,7 @@ fn a_board_from_a_brief(cx: &mut TestAppContext) {
     let given = |name: &str| std::env::var(name).unwrap_or_else(|_| panic!("{name} is not set"));
     let project = ecad_kicad::new_project(Path::new(&given("TRY_FOLDER"))).unwrap();
     let (view, cx) = open(open_design(&project).unwrap(), cx);
-    let known = view.update(cx, |this, _| {
-        this.file = Some(project.clone());
-        this.parts.places = Places::usual();
-        let shelf = std::env::var_os("TRY_DOCUMENTS").map(|folder| Shelf::new(PathBuf::from(folder)));
-        let mut documents = Documents::new(shelf, true);
-        // Nobody is there to give any.
-        documents.patience = Duration::ZERO;
-        this.assistant.documents = Arc::new(documents);
-        this.known()
-    });
+    let known = known(&view, cx, &project);
     let bench = Arc::default();
     let answer = std::env::var("TRY_BRIEF").ok().and_then(|brief| {
         let brief = std::fs::read_to_string(brief).unwrap();
@@ -95,6 +95,25 @@ fn a_board_from_a_brief(cx: &mut TestAppContext) {
     let Some(offer) = offer else {
         return println!("--- no proposal");
     };
+    accept(&view, cx, offer);
+    println!("--- saved {}", project.display());
+}
+
+/// What the assistant is told of a project, with the libraries of this computer. Nobody is there to give it documents.
+pub(super) fn known(view: &Entity<Workspace>, cx: &mut VisualTestContext, project: &Path) -> Known {
+    view.update(cx, |this, _| {
+        this.file = Some(project.to_owned());
+        this.parts.places = Places::usual();
+        let shelf = std::env::var_os("TRY_DOCUMENTS").map(|folder| Shelf::new(PathBuf::from(folder)));
+        let mut documents = Documents::new(shelf, true);
+        documents.patience = Duration::ZERO;
+        this.assistant.documents = Arc::new(documents);
+        this.known()
+    })
+}
+
+/// Accepts a proposal as the user would, and saves the project.
+pub(super) fn accept(view: &Entity<Workspace>, cx: &mut VisualTestContext, offer: Offer) {
     view.update(cx, |this, cx| this.propose(offer, cx));
     cx.run_until_parked();
     let why = view.read_with(cx, |this, _| this.toast.as_ref().map(|toast| toast.text.clone()));
@@ -108,7 +127,6 @@ fn a_board_from_a_brief(cx: &mut TestAppContext) {
     });
     cx.run_until_parked();
     assert!(view.read_with(cx, |this, _| !this.has_changes()), "It wasn't saved.");
-    println!("--- saved {}", project.display());
 }
 
 /// Answers questions with these words, and has the plan done in one go.
@@ -151,13 +169,14 @@ fn build(brief: &str, followed: Followed, bench: &Mutex<Workbench>) -> Option<Of
 }
 
 /// The tools, with a user who answers any question with these words, or takes what is recommended.
-fn followed(known: Known, bench: &Arc<Mutex<Workbench>>, answer: Option<String>) -> Followed {
+pub(super) fn followed(known: Known, bench: &Arc<Mutex<Workbench>>, answer: Option<String>) -> Followed {
     Followed {
         reader: Reader {
             hand_over: user_with(answer),
             ..Reader::alone(Arc::new(Mutex::new(Some(Arc::new(known)))), Arc::clone(bench))
         },
         began: Instant::now(),
+        calls: Mutex::default(),
     }
 }
 

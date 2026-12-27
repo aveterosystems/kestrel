@@ -201,6 +201,8 @@ Nobody should need a terminal or a manual to get the first useful answer.
 
 Whole boards from a written brief are tried with `a_board_from_a_brief` in `assistant/trial/building.rs`: an empty project, a brief and the answer to all questions go in, it goes through its plan without stops, and KiCad's checks judge what comes out.
 
+The layout alone is tried with `a_layout_from_a_circuit` in `assistant/trial/laying.rs`: a project with its circuit drawn, an outline and nothing placed goes in, with the text of the task and no hints. It ends with a line that has the model, the tokens, the cost as Claude Code counts it, the time, and how often each tool was used.
+
 A real mistake becomes a case before it's mended. The cases run by hand before a release, on the maintainer's own subscription. The automatic checks run the tools without a model.
 
 ## Decisions

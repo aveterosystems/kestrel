@@ -4,17 +4,19 @@
 //! `TRY_FILE=<board> TRY_QUESTIONS=<file with a question on each line> cargo test --release -p ecad-app
 //! assistant::trial -- --ignored --nocapture`
 //!
-//! `building` gives it a brief instead, to make a board from nothing.
+//! `building` gives it a brief instead, to make a board from nothing, and `laying` a circuit whose board has to be laid
+//! out.
 
 pub(crate) mod building;
+mod laying;
 
 use std::{
     path::Path,
     sync::{Arc, Mutex, mpsc},
-    time::Duration,
+    time::{Duration, Instant},
 };
 
-use ecad_assist::{Agent, Answer, Event, Session, Standing, Start, Tool, Tools, look, new_id};
+use ecad_assist::{Agent, Answer, Event, Session, Standing, Start, Tool, Tools, Usage, look, new_id};
 use gpui::TestAppContext;
 use serde_json::Value;
 
@@ -23,6 +25,8 @@ use crate::{design::open::open_design, workspace::tests::open};
 
 /// Longer than any answer should take.
 const PATIENCE: Duration = Duration::from_secs(900);
+/// For as long it may take to stop.
+const TO_STOP: Duration = Duration::from_secs(60);
 
 /// Keeps all that the tools say.
 struct Overheard {
@@ -105,14 +109,55 @@ impl Talk {
     /// Says something and waits for the whole answer.
     fn say(&self, words: &str) -> String {
         self.agent.say(&new_id(), words);
-        let mut answer = String::new();
-        loop {
-            match self.heard.recv_timeout(PATIENCE).expect("an answer in time") {
-                Event::Words(words) => answer += &words,
-                Event::Paragraph => answer += "\n\n",
-                Event::Done { .. } => return answer,
-                Event::Phase(_) | Event::Thought(_) | Event::Taken(_) => {}
-                other => panic!("{other:?}"),
+        let mut heard = Heard::default();
+        while !heard.is_over {
+            heard.take(self.heard.recv_timeout(PATIENCE).expect("an answer in time"));
+        }
+        assert_eq!(heard.trouble, None);
+        heard.answer
+    }
+
+    /// The same for long work, which may fail or run out of time and still leave something behind.
+    fn say_until(&self, words: &str, mut end: Instant) -> Heard {
+        self.agent.say(&new_id(), words);
+        let mut heard = Heard::default();
+        while !heard.is_over {
+            match self.heard.recv_timeout(end.saturating_duration_since(Instant::now())) {
+                Ok(event) => heard.take(event),
+                Err(_) if heard.trouble.is_some() => break,
+                Err(why) => {
+                    heard.trouble = Some(why.to_string());
+                    let _ = self.agent.stop();
+                    // What was used until then still comes.
+                    end = Instant::now() + TO_STOP;
+                }
+            }
+        }
+        heard
+    }
+}
+
+/// What an answer has come to so far.
+#[derive(Default)]
+struct Heard {
+    answer: String,
+    used: Vec<Usage>,
+    /// Why it isn't whole.
+    trouble: Option<String>,
+    is_over: bool,
+}
+
+impl Heard {
+    fn take(&mut self, event: Event) {
+        match event {
+            Event::Words(words) => self.answer += &words,
+            Event::Paragraph => self.answer += "\n\n",
+            Event::Used(used) => self.used = used,
+            Event::Done { .. } => self.is_over = true,
+            Event::Phase(_) | Event::Thought(_) | Event::Taken(_) => {}
+            other => {
+                self.trouble = Some(format!("{other:?}"));
+                self.is_over = true;
             }
         }
     }
