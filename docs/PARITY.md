@@ -158,8 +158,8 @@ Kestrel was checked against its code on 2026-12-26. "Yes" and "Partly" count onl
 | Form-based rule editor | Yes | Yes (v10) | Partly. Forms for classes, single nets, stackup, test points and signal checks | Forms for board limits, lengths by group and other rules |
 | Rules by area | Rooms | Rule areas | Partly. Draw areas and choose what is kept out; KiCad's rules by area are kept to | Own widths and clearance for an area |
 | Live checks | Yes | On demand; router stops violations | Yes. After each edit | – |
-| Full check and list | Yes | Yes | Yes. Board and schematic | Choosing which checks are errors, warnings or off |
-| Accept a violation | Waive | Exclude | Partly. Those accepted in KiCad are shown as accepted | Accepting one in the window |
+| Full check and list | Yes | Yes | Yes. Board and schematic, with each board check as an error, a warning or off | Setting that for the electrical checks |
+| Accept a violation | Waive | Exclude | Partly. On the board, one or all of a kind, with a reason, kept in KiCad's project file | Accepting schematic findings; KiCad shows some again, where it measures the place differently |
 | Creepage | Yes | Yes, by custom rule | Yes. By KiCad's custom rule | Setting the rule in the window |
 | Return path check | Yes | Unconfirmed | Yes. Gaps, layer changes and crosstalk; off by default | – |
 | 3D part spacing rule | Yes | Unconfirmed | No | All of it |
