@@ -124,6 +124,27 @@ fn a_new_project_gets_a_circuit_and_a_board(cx: &mut TestAppContext) {
     assert_eq!(stand(cx), (Some(2), 2, 2));
 }
 
+/// Asking for a name that isn't on the sheet would make a second net of it.
+#[gpui::test]
+fn a_name_that_is_left_out_comes_with_a_pin_to_go_by(cx: &mut TestAppContext) {
+    let folder = Project::new();
+    // A wire needs pins on the grid.
+    let library = std::fs::read_to_string(folder.path().join("Small.kicad_sym")).unwrap();
+    let library = library.replace("(at 0 5 270)", "(at 0 5.08 270)");
+    folder.write("Small.kicad_sym", &library.replace("(at 0 -5 90)", "(at 0 -5.08 90)"));
+    let (view, cx) = open(open_design(&empty(&folder)).unwrap(), cx);
+    view.update(cx, |this, _| this.parts.places = folder.places());
+    let (tools, ..) = reader_of(&view, cx);
+    let part = |name: &str| json!({ "reference": name, "symbol": "Small:R", "group": "Divider" });
+    let given = json!({ "parts": [part("R1"), part("R2")], "nets": [{ "name": "MID", "pins": ["R1.2", "R2.1"] }] });
+    let said = tools.call("draw_circuit", &given).unwrap();
+    assert!(said.contains("give a pin of it: MID (use R1.2)"), "{said}");
+    let more = json!({ "parts": [part("R3")], "nets": [{ "name": "MID", "pins": ["R1.2", "R3.1"] }] });
+    tools.call("draw_circuit", &more).unwrap();
+    let nets = tools.call("read_parts", &json!({ "parts": ["R3"] })).unwrap();
+    assert!(nets.contains("R1.2") || nets.contains("MID"), "{nets}");
+}
+
 #[gpui::test]
 #[ignore = "needs KiCad"]
 fn a_supply_is_drawn_on_an_empty_sheet(cx: &mut TestAppContext) {
