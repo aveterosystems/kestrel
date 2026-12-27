@@ -183,15 +183,12 @@ impl Work {
         Some(MADE + self.made.len() as u32 - 1)
     }
 
-    /// The number of an item as a whole.
-    /// Whether something is a table. A text box has one outline and one text, and a table many of either.
+    /// Whether something is a table.
     pub fn is_table(&self, src: u32) -> bool {
-        let texts = self.texts.iter().filter(|t| t.src == Some(src) && t.boxed.is_some());
-        let lines = self.shapes.iter().filter(|s| s.src == Some(src));
-        let texts = texts.take(2).count();
-        texts > 1 || (texts == 1 && lines.take(2).count() > 1)
+        is_table(&self.texts, &self.shapes, src)
     }
 
+    /// The number of an item as a whole.
     pub fn src(&self, item: Item) -> Source {
         match item {
             Item::Symbol(n) | Item::Pin(n, _) | Item::Field(n, _) => self.symbols.get(n as usize)?.src,
@@ -254,4 +251,12 @@ pub(super) fn origin_of(made: &[Option<(u32, u32)>], sheet: Option<u32>, src: So
         Some(n) => *made.get(n as usize)?,
         None => Some((sheet?, src?)),
     }
+}
+
+/// Whether something is a table. A text box has one outline and one text, and a table many of either.
+pub(super) fn is_table(texts: &[SchText], shapes: &[SchShape], src: u32) -> bool {
+    let texts = texts.iter().filter(|t| t.src == Some(src) && t.boxed.is_some());
+    let lines = shapes.iter().filter(|s| s.src == Some(src));
+    let texts = texts.take(2).count();
+    texts > 1 || (texts == 1 && lines.take(2).count() > 1)
 }

@@ -1532,6 +1532,7 @@ dependencies = [
  "ecad-model",
  "ecad-nets",
  "ecad-rules",
+ "regex",
 ]
 
 [[package]]
