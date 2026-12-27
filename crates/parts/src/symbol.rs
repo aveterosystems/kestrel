@@ -4,6 +4,7 @@ use std::fs::File;
 use std::io::{Read, Seek, SeekFrom};
 use std::ops::Range;
 use std::path::Path;
+use std::sync::Arc;
 
 use ecad_kicad::{Error, LoadedSymbols, load_symbols, parse_symbols};
 use ecad_model::SymbolDef;
@@ -12,6 +13,10 @@ use crate::{SymbolEntry, SymbolLibrary};
 
 /// Reads a symbol with its drawing and its text, named after its library and itself.
 pub fn read_symbol(library: &SymbolLibrary, symbol: &SymbolEntry) -> Result<SymbolDef, Error> {
+    let is_it = |made: &&Arc<SymbolDef>| made.id.split_once(':').is_some_and(|(_, name)| name == &*symbol.name);
+    if let Some(made) = library.made.iter().find(is_it) {
+        return Ok(SymbolDef::clone(made));
+    }
     // The file may have changed since the index was made, and then all of it is read.
     let mut read = match excerpt(&library.path, &symbol.spans).and_then(|text| parse_symbols(text, &library.path).ok())
     {

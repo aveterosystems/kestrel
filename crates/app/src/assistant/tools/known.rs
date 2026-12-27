@@ -209,6 +209,7 @@ impl Known {
                 false => joined(bare(&design.board), &design.schematic, &design.nets),
             };
         }
+        design.made = draft.made().clone();
         design.facts = Arc::new(Facts::new(&design.board, &design.schematic, &design.nets));
         if layered.is_some() {
             // The user is shown this board as it is. Any other goes on from the drawing there is.
@@ -229,7 +230,7 @@ impl Known {
             before: self.before.of_design(design.clone()),
             found: OnceLock::new(),
             asked: self.asked.clone(),
-            libraries: self.libraries.clone(),
+            libraries: draft.libraries().clone(),
             kicad: self.kicad.clone(),
             documents: self.documents.clone(),
             stop: self.stop.clone(),

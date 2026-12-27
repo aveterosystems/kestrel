@@ -40,7 +40,7 @@ pub(crate) const KIND: Kind = Kind {
     takes: || {
         json!({
             "parts": { "type": "array", "items": { "type": "string" }, "description": "References. \"*\" places all again but locked ones, holes and connectors on the board." },
-            "spacing_mm": { "type": "number", "description": "Room between parts beyond the rules. Default 0." },
+            "spacing_mm": { "type": "number", "description": "Extra room between parts." },
         })
     },
     needs: &[],

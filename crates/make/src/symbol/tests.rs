@@ -1,8 +1,13 @@
 //! Parts whose symbols can be told by hand, and tables as they come out of datasheets.
 
-use ecad_model::{Nm, PinDef, PinKind, SymbolDef};
+use ecad_model::{Nm, PinDef, PinKind, Point, Rect, SymbolDef};
 
-use super::{drawing::body, *};
+use super::{
+    drawing::{self, body},
+    pin::{Known, Side, by_unit},
+    room::Room,
+    *,
+};
 
 const STEP: Nm = 2_540_000;
 
@@ -216,6 +221,41 @@ fn a_copy_gets_the_pad_under_the_body() {
     assert_eq!(field("Footprint").as_deref(), Some("Package_DFN_QFN:DFN-8-1EP"));
     // The pins that were there haven't changed.
     assert_eq!(pin(&own, "VIN"), pin(&charger, "VIN"));
+}
+
+#[test]
+fn a_pin_more_goes_where_its_name_can_be_read() {
+    let known = |name: &str| {
+        let pin = Pin {
+            number: "9".into(),
+            name: name.into(),
+            ..Pin::default()
+        };
+        by_unit(&[pin], &mut vec![]).unwrap().remove(0).remove(0)
+    };
+    // As KiCad draws a charger: PROG and STAT come close to the ground pin.
+    let all = [
+        ("VDD", (0, -3), 270.),
+        ("VBAT", (4, -1), 180.),
+        ("STAT", (4, 1), 180.),
+        ("PROG", (-4, 1), 0.),
+        ("VSS", (0, 3), 90.),
+    ];
+    let all = all.map(|(name, (x, y), angle)| drawing::pin(&known(name), Point::new(x * STEP, y * STEP), angle, STEP));
+    let room = Room {
+        body: Rect::around([Point::new(-3 * STEP, -2 * STEP), Point::new(3 * STEP, 2 * STEP)]),
+        all: &all,
+        offset: Some(508_000),
+    };
+    let place = |side| {
+        let pad = known("EP");
+        room.place(&Known { side, ..pad }, STEP).unwrap().at
+    };
+    assert_eq!(place(None), Point::new(-4 * STEP, 0));
+    // A table that says it is a ground pin asks for the bottom, which it would have anyway.
+    assert_eq!(place(Some(Side::Bottom)), Point::new(-4 * STEP, 0));
+    // It stays where it was asked for.
+    assert_eq!(place(Some(Side::Top)).y, -3 * STEP);
 }
 
 #[test]

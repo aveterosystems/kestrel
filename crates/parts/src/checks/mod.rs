@@ -14,6 +14,7 @@ mod tests;
 use ecad_model::{Footprint, Model3d, SymbolDef};
 
 pub use legs::{Legs, Triangle, legs, turned};
+pub use pins::without_pin;
 
 /// How bad it is.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]

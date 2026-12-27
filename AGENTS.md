@@ -24,12 +24,12 @@ Read [docs/PLAN.md](docs/PLAN.md) first. It holds the architecture, the phases a
 | `crates/compare` | What changed between an earlier version of a board or schematic and the one now, by uuid. Saving versions of a project in git, and bringing one back | model, kicad, nets, check, edit |
 | `crates/route` | Laying tracks and vias, by hand or for many nets at once, with every rule kept | model, rules, connect, edit, fill |
 | `crates/place` | Placing the parts of a board by itself, by its rules and by wishes that say what the circuit needs. Placing their names on the silkscreen | model, text, rules, connect, check, edit |
-| `crates/actions` | The one list of what can be done to a design in one go, such as drawing a circuit, setting its layers, placing parts or routing nets. The window and the assistant both run it from here. Also drafts: a copy of a schematic and its board with steps of its own | model, kicad, nets, text, rules, connect, edit, fill, route, parts, arrange, check, update, needs, place |
+| `crates/actions` | The one list of what can be done to a design in one go, such as making a part, drawing a circuit, setting its layers, placing parts or routing nets. The window and the assistant both run it from here. Also drafts: a copy of a schematic and its board with steps of its own | model, kicad, nets, text, rules, connect, edit, fill, route, parts, arrange, check, update, needs, place, make |
 | `crates/fab` | Gerber, drill, position and parts list files | model, text |
 | `crates/pdf` | PDF drawings of schematics and boards, for sharing and printing | model, nets, text, render, fab |
 | `crates/solids` | The board and its parts as a STEP file | model, fab, render, step |
 | `crates/panel` | Manufacturing panels of several copies of a board, as a KiCad board | model, kicad, fab |
-| `crates/parts` | All symbols and footprints a project can use: the index, the search, whether a part fits together, and importing parts | model, kicad, nets |
+| `crates/parts` | All symbols and footprints a project can use: the index, the search, whether a part fits together, importing parts, and the library of a project's own that made parts go to | model, kicad, nets |
 | `crates/make` | Making footprints from the sizes of a package and symbols from a list of pins, by IPC-7351 and KiCad's library convention | model, kicad, text, nets, edit, parts |
 | `crates/sim` | Power, heat and later signals | model |
 | `crates/needs` | What a circuit needs of its layout, each need with its source, what the user corrects of that, and how well a placed board meets it | model, nets, text, connect, sim |

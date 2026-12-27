@@ -52,6 +52,7 @@ fn propose_steps(view: &Entity<Workspace>, steps: &[(&str, Value)], cx: &mut Vis
             said: draft.steps().iter().map(|step| step.said.clone()).collect(),
             commands: draft.commands(),
             whole: None,
+            made: draft.made().clone(),
             sheets: Some(draft.schematic().clone()),
             now: state(now),
             after: state(after),

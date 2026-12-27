@@ -6,7 +6,7 @@ use std::sync::Arc;
 use ecad_connect::Connectivity;
 use ecad_edit::{Command, History, Relayered, schematic};
 use ecad_model::{Board, DesignSettings, NetId, Nm, Schematic};
-use ecad_parts::Libraries;
+use ecad_parts::{Libraries, MadeParts};
 use ecad_route::World;
 use serde_json::Value;
 
@@ -34,6 +34,8 @@ pub struct Draft {
     world: Arc<World>,
     /// Once the board has other copper layers than it began with.
     layered: Option<Arc<Layered>>,
+    /// Those it began with, and the parts that were made since.
+    libraries: Arc<Libraries>,
     steps: Vec<Taken>,
 }
 
@@ -50,6 +52,7 @@ pub struct Taken {
     /// What there was before it.
     world: Arc<World>,
     layered: Option<Arc<Layered>>,
+    libraries: Arc<Libraries>,
 }
 
 /// How much is laid on a board, and what is left to do.
@@ -83,6 +86,7 @@ impl Draft {
         Ok(Self {
             sheets: schematic::History::new(from.schematic.clone()),
             history: History::new(from.board.clone()),
+            libraries: from.libraries.clone(),
             from,
             world,
             layered: None,
@@ -103,6 +107,16 @@ impl Draft {
     /// Whether anything was done on the sheets.
     pub fn is_on_sheets(&self) -> bool {
         self.sheets.depth() > 0
+    }
+
+    /// The libraries, with the parts that were made for this copy.
+    pub fn libraries(&self) -> &Arc<Libraries> {
+        &self.libraries
+    }
+
+    /// Symbols and footprints that were made. They are in no file yet.
+    pub fn made(&self) -> &MadeParts {
+        self.libraries.made()
     }
 
     /// The copy as it is now, with its areas filled.
@@ -140,7 +154,7 @@ impl Draft {
         let action = kind.read(&Given {
             board: self.board(),
             schematic: self.schematic(),
-            libraries: &self.from.libraries,
+            libraries: &self.libraries,
             settings: self.settings(),
             given,
         })?;
@@ -156,7 +170,7 @@ impl Draft {
             self.go_back_to(depth, layered);
             return Err(why);
         }
-        if self.depth() == depth {
+        if self.depth() == depth && done.made.is_empty() {
             return Ok(done);
         }
         let world = match self.history.depth() == depth.0 {
@@ -167,6 +181,12 @@ impl Draft {
             self.go_back_to(depth, layered);
             return Err("Stopped. Nothing was changed.".into());
         };
+        let libraries = self.libraries.clone();
+        if !done.made.is_empty() {
+            let mut made = libraries.made().clone();
+            done.made.iter().for_each(|part| made.put(part.clone()));
+            self.libraries = Arc::new(self.from.libraries.with(made));
+        }
         self.steps.push(Taken {
             kind,
             given: given.clone(),
@@ -175,6 +195,7 @@ impl Draft {
             depth,
             world: std::mem::replace(&mut self.world, world),
             layered,
+            libraries,
         });
         Ok(done)
     }
@@ -231,6 +252,7 @@ impl Draft {
         let step = self.steps.pop()?;
         self.go_back_to(step.depth, step.layered.clone());
         self.world = step.world.clone();
+        self.libraries = step.libraries.clone();
         Some(step)
     }
 

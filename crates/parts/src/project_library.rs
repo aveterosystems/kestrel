@@ -1,4 +1,4 @@
-//! Telling a project about a symbol library it cannot find yet, by a line in its own `sym-lib-table`.
+//! Telling a project about a library it cannot find yet, by a line in its own `sym-lib-table` or `fp-lib-table`.
 //!
 //! The project's table is the project's own file, so unlike KiCad's settings it is written without asking. A table
 //! that is not there is made; every line already in one stays as it is written.
@@ -7,27 +7,31 @@ use std::path::Path;
 
 use ecad_kicad::{KicadFolders, LibraryKind, Tree, listed_libraries, quote, save};
 
-/// The table a project starts with when it has none.
-const EMPTY_TABLE: &str = "(sym_lib_table\n\t(version 7)\n)\n";
-
-/// Adds the symbol library at `library` to the table of the project in `project`, unless the project finds it already.
+/// Adds the library at `library` to the table of the project in `project`, unless the project finds it already.
 /// Gives the name it is listed by, or `None` when nothing had to be added.
-pub fn list_in_project(project: &Path, library: &Path, folders: &KicadFolders) -> Result<Option<String>, String> {
-    let listed = listed_libraries(project, folders, LibraryKind::Symbols);
+pub fn list_in_project(
+    project: &Path,
+    kind: LibraryKind,
+    library: &Path,
+    folders: &KicadFolders,
+) -> Result<Option<String>, String> {
+    let listed = listed_libraries(project, folders, kind);
     let real = library.canonicalize().ok();
     let same = |path: &Path| path == library || real.is_some() && path.canonicalize().ok() == real;
     if listed.iter().any(|known| same(&known.path)) {
         return Ok(None);
     }
-    let file = project.join(LibraryKind::Symbols.table());
+    let file = project.join(kind.table());
+    let head = kind.table().replace('-', "_");
     let mut tree = match std::fs::read(&file) {
         Ok(text) => Tree::parse(text),
-        Err(_) => Tree::parse(EMPTY_TABLE.into()),
+        // The table a project starts with when it has none.
+        Err(_) => Tree::parse(format!("({head}\n\t(version 7)\n)\n").into()),
     }
     .map_err(|why| why.to_string())?;
     let root = tree.root();
-    if !tree.repairs().is_empty() || root.head() != b"sym_lib_table" {
-        return Err("The project’s symbol library table is damaged. Open it in KiCad first.".into());
+    if !tree.repairs().is_empty() || root.head() != head.as_bytes() {
+        return Err("The project’s library table is damaged. Open it in KiCad first.".into());
     }
     let stem = library.file_stem().unwrap_or_default().to_string_lossy();
     let name = free_name(&stem, |name| listed.iter().any(|known| &*known.name == name));
@@ -98,8 +102,14 @@ mod tests {
         let table = project.join("sym-lib-table");
         let _ = std::fs::remove_file(&table);
         let mine = project.join("Mine.kicad_sym");
-        assert_eq!(list_in_project(&project, &mine, &folders), Ok(Some("Mine".into())));
-        assert_eq!(list_in_project(&project, &mine, &folders), Ok(None));
+        assert_eq!(
+            list_in_project(&project, LibraryKind::Symbols, &mine, &folders),
+            Ok(Some("Mine".into()))
+        );
+        assert_eq!(
+            list_in_project(&project, LibraryKind::Symbols, &mine, &folders),
+            Ok(None)
+        );
         // Reached through a link to the project's folder, it is still inside it.
         #[cfg(unix)]
         {
@@ -114,7 +124,10 @@ mod tests {
             std::fs::remove_file(&link).unwrap();
         }
         let other = project.join("sub").join("Mine.kicad_sym");
-        assert_eq!(list_in_project(&project, &other, &folders), Ok(Some("Mine_2".into())));
+        assert_eq!(
+            list_in_project(&project, LibraryKind::Symbols, &other, &folders),
+            Ok(Some("Mine_2".into()))
+        );
         let text = std::fs::read_to_string(&table).unwrap();
         assert!(text.contains("(uri \"${KIPRJMOD}/Mine.kicad_sym\")"), "{text}");
         assert!(text.contains("(uri \"${KIPRJMOD}/sub/Mine.kicad_sym\")"), "{text}");

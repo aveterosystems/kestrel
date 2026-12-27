@@ -12,11 +12,11 @@ const MOST: usize = 25;
 pub(super) fn tool() -> Tool {
     Tool {
         name: "find_parts",
-        about: "Searches the symbol libraries of the project and of KiCad for parts to build with. Gives the id, the \
-                description, how many pins there are and the usual footprint. Use the words of a library: “LDO 3.3V”, \
-                “USB_C_Receptacle”, “AP2112K”, “Device:R”.",
+        about: "Searches the symbol libraries of the project and of KiCad for parts to build with. Gives the id, \
+                description, number of pins and usual footprint. Use the words of a library: “LDO 3.3V”, \
+                “USB_C_Receptacle”, “Device:R”.",
         takes: json!({
-            "words": { "type": "string", "description": "Part of the name, description or keywords. Two or three words work best." },
+            "words": { "type": "string", "description": "Two or three work best." },
         }),
         needs: &["words"],
         changes: false,

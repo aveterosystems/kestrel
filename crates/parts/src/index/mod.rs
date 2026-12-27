@@ -7,9 +7,9 @@
 //! - [`keep`]: the file in which the index is kept from one start to the next
 
 mod build;
-mod footprints;
+pub(crate) mod footprints;
 mod keep;
-mod symbols;
+pub(crate) mod symbols;
 #[cfg(test)]
 mod tests;
 
@@ -17,6 +17,7 @@ use std::ops::Range;
 use std::path::PathBuf;
 use std::sync::Arc;
 
+use ecad_model::SymbolDef;
 use serde::{Deserialize, Serialize};
 
 pub use build::read_index;
@@ -37,6 +38,8 @@ pub struct SymbolLibrary {
     pub name: Arc<str>,
     pub path: PathBuf,
     pub symbols: Arc<Vec<SymbolEntry>>,
+    /// Those of them that are in no file yet.
+    pub made: Vec<Arc<SymbolDef>>,
 }
 
 /// A folder of footprints.

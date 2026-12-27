@@ -42,6 +42,7 @@ fn propose_after(actions: &[(&str, Value)], view: &Entity<Workspace>, cx: &mut V
             said: draft.steps().iter().map(|step| step.said.clone()).collect(),
             commands: draft.commands(),
             whole: None,
+            made: draft.made().clone(),
             sheets: None,
             now: state(checks),
             after: state(after),

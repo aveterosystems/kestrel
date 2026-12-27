@@ -5,7 +5,7 @@
 //! - `parts`: the new parts, out of the libraries
 //! - `pins`: pins by their numbers or their names
 
-mod parts;
+pub(super) mod parts;
 mod pins;
 
 use std::sync::Arc;
@@ -39,39 +39,38 @@ pub struct Circuit {
 pub(crate) const KIND: Kind = Kind {
     name: "draw_circuit",
     about: "Builds in the schematic: adds parts, joins pins, or takes pins off their nets first. You say what is \
-        joined, and the program draws it. Give a whole block at once, such as a supply with its capacitors, and each \
-        part its group. Nets named like supplies (GND, +3V3, VBUS) get power symbols. A pin is its part and its \
-        number or name: U1.4 or U1.VIN. A name that several pins have, such as U1.GND, means all of them. Put \
-        power:PWR_FLAG on a supply that only a connector feeds.",
+            joined, and the program draws it. Give a whole piece at once, such as a supply with its capacitors, and \
+            give each part its group. Nets named like supplies (GND, +3V3, VBUS) get power symbols. A pin is U1.4 or \
+            U1.VIN. A name that several pins have means all of them. Put power:PWR_FLAG on a supply that only a \
+            connector feeds.",
     takes: || {
         let pins = |about: &str| json!({ "type": "array", "items": { "type": "string" }, "description": about });
         json!({
-            "sheet": { "type": "string", "description": "Its name. Leave it out for the only one, or the one of the parts named." },
+            "sheet": { "type": "string", "description": "If there are several." },
             "parts": { "type": "array", "description": "New parts.", "items": {
                 "type": "object",
                 "properties": {
-                    "reference": { "type": "string", "description": "Such as U1. It has to be free." },
-                    "symbol": { "type": "string", "description": "The id that find_parts gives, such as Device:C." },
+                    "reference": { "type": "string", "description": "Such as U1." },
+                    "symbol": { "type": "string", "description": "Its id, such as Device:C." },
                     "value": { "type": "string" },
                     "footprint": { "type": "string", "description": "Leave it out for the usual one." },
                     "fields": { "type": "object", "additionalProperties": { "type": "string" }, "description": "Such as MPN." },
                     "group": { "type": "string", "description": "What it is a part of, such as “3.3 V supply”." },
                 },
                 "required": ["reference", "symbol"],
-                "additionalProperties": false,
             } },
-            "nets": { "type": "array", "description": "What to join. A net that is there already gets these pins as well.", "items": {
+            "nets": { "type": "array", "description": "What to join. A net that is there gets these pins too.", "items": {
                 "type": "object",
                 "properties": {
-                    "name": { "type": "string", "description": "Leave it out for a net that needs none." },
+                    "name": { "type": "string", "description": "If it needs one." },
                     "pins": pins("Such as U1.4 and C1.1."),
                 },
                 "required": ["pins"],
                 "additionalProperties": false,
             } },
-            "cut": pins("Pins to take off their nets before anything is joined."),
-            "unused": pins("Pins that stay open on purpose. They get a no-connect mark."),
-            "redraw": { "type": "array", "items": { "type": "string" }, "description": "Parts on the sheet to draw somewhere better. [\"all\"] by itself arranges the whole sheet." },
+            "cut": pins("Pins to take off their nets first."),
+            "unused": pins("Pins that stay open on purpose."),
+            "redraw": { "type": "array", "items": { "type": "string" }, "description": "Parts on the sheet to draw somewhere better. [\"all\"] arranges the whole sheet." },
         })
     },
     needs: &[],

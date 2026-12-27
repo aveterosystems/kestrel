@@ -15,6 +15,7 @@
 //! - [`layers`]: the layers that a footprint is looked at on
 //! - [`own`]: the library for the user's own parts, and KiCad's list of libraries
 //! - [`project_library`]: adding a symbol library to a project's own list
+//! - [`project_parts`]: parts made for a project, before and after they are in a library of its own
 //! - [`import`]: parts out of the zips of part sites
 
 mod bench;
@@ -29,11 +30,12 @@ mod libraries;
 mod own;
 mod plain_names;
 mod project_library;
+mod project_parts;
 mod search;
 mod symbol;
 
 pub use bench::{BOARD_MARGIN, Bench, Joined, body_size};
-pub use checks::{Check, Legs, Triangle, Weight, check_model, check_pins, legs, turned};
+pub use checks::{Check, Legs, Triangle, Weight, check_model, check_pins, legs, turned, without_pin};
 pub use families::Family;
 pub use fit::footprints_for;
 pub use import::{INSIDE, NewFootprint, NewPart, Supplied, SuppliedFootprint, SuppliedModel, unzip};
@@ -44,5 +46,6 @@ pub use libraries::Libraries;
 pub use own::{Listing, NotAdded, OwnLibrary};
 pub use plain_names::{package, what_it_is};
 pub use project_library::list_in_project;
+pub use project_parts::{MadeBody, MadePart, MadeParts, Written};
 pub use search::{Found, Search};
 pub use symbol::read_symbol;

@@ -7,9 +7,10 @@ use ecad_actions::Size;
 use ecad_check::drc::Progress;
 use ecad_edit::{Command, schematic::Change};
 use ecad_model::Schematic;
+use ecad_parts::MadeParts;
 use gpui::Context;
 
-use super::{Proposal, Proposals, Whole};
+use super::{Proposal, Whole};
 use crate::{
     background::{in_background, on_few_cores},
     checks::{Before, Came, Findings, is_same_layout},
@@ -37,6 +38,8 @@ pub(crate) struct Offer {
     pub commands: Vec<Command>,
     /// In place of the commands, where the board gets other copper layers.
     pub whole: Option<Whole>,
+    /// Symbols and footprints for the project's library.
+    pub made: MadeParts,
     /// The schematic with the changes, if any are to it.
     pub sheets: Option<Schematic>,
     pub now: State,
@@ -114,6 +117,7 @@ impl Workspace {
             said,
             commands,
             whole,
+            made,
             sheets,
             now,
             after,
@@ -134,18 +138,17 @@ impl Workspace {
                 this.show_what_is_new(cx.background_executor().now(), cx);
             });
         });
-        self.proposals = Proposals {
-            open: Some(Proposal {
-                said,
-                commands,
-                whole,
-                sheets,
-                state,
-                figures: None,
-                shown: None,
-            }),
-            _working: Some(Working { progress, _task: task }),
-        };
+        self.proposals.open = Some(Proposal {
+            said,
+            commands,
+            whole,
+            made,
+            sheets,
+            state,
+            figures: None,
+            shown: None,
+        });
+        self.proposals._working = Some(Working { progress, _task: task });
         if !self.in_hand() && !self.holds_board() {
             self.show_proposal(true, cx);
         }
@@ -161,7 +164,7 @@ impl Workspace {
     /// Takes the proposal away. The design is as it was before it.
     pub(crate) fn withdraw_proposal(&mut self, cx: &mut Context<Self>) {
         self.show_proposal(false, cx);
-        self.proposals = Proposals::default();
+        self.proposals.close();
         cx.notify();
     }
 }

@@ -19,13 +19,13 @@ pub struct AreaOptions {
 
 pub(crate) const KIND: Kind = Kind {
     name: "add_area",
-    about: "Adds a copper area of a net over the whole board, such as a ground plane. Add ground planes before routing: route_nets then \
-        joins the net's pads to them with vias and lays fewer tracks.",
+    about: "Adds a copper area of a net over the whole board, such as a ground plane. It keeps every clearance by \
+            itself. Add ground planes before routing: route_nets then joins pads to them with vias.",
     takes: || {
         json!({
             "net": { "type": "string", "description": "Such as GND." },
-            "layers": { "type": "array", "items": { "type": "string" }, "description": "Copper layers, such as B.Cu." },
-            "clearance_mm": { "type": "number", "description": "To copper of other nets. 0.2 if left out." },
+            "layers": { "type": "array", "items": { "type": "string" }, "description": "Such as B.Cu." },
+            "clearance_mm": { "type": "number", "description": "Default 0.2." },
         })
     },
     needs: &["net", "layers"],

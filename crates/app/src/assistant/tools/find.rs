@@ -22,7 +22,7 @@ pub(super) fn tool() -> Tool {
         takes: json!({
             "words": {
                 "type": "string",
-                "description": "Part of a name or value, such as “100n”, “USB” or “STM32”. All words have to be there.",
+                "description": "Such as “100n” or “USB”. All have to be there.",
             },
         }),
         needs: &["words"],

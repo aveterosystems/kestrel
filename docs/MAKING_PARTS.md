@@ -4,6 +4,8 @@ When no library has a part, Kestrel makes its symbol from the list of pins in th
 
 In the app it's **New footprint from package** and **New symbol from pins**, in the File menu, in the search and in the two editors. The drawing follows each letter that is typed. What is made opens in the editor, not saved yet, to be corrected by hand.
 
+The [assistant](ASSISTANT.md) makes parts with the same engine when no library has one. They go to the library `Project_parts` in the project's folder once the user accepts, with a line in the project's own tables, so that KiCad finds them too. The description of a footprint names the document and page of its figures.
+
 ## Footprints
 
 There are two ways in:
@@ -71,6 +73,6 @@ A symbol that nearly fits can be **copied with changes**: a pin more, such as th
 
 ### Checked against KiCad's library
 
-`crates/make/tests/kicad_symbols.rs` takes the pins of every symbol of KiCad 10.0.0 with three or more, and draws 21,519 symbols from them. All have the same pins, all on the grid, none over another. Another 63 are refused, as one number is there twice. A pin for the pad under the body could be added to a copy of 20,121 of them, with every other pin unchanged.
+`crates/make/tests/kicad_symbols.rs` takes the pins of every symbol of KiCad 10.0.0 with three or more, and draws 21,519 symbols from them. All have the same pins, all on the grid, none over another. Another 63 are refused, as one number is there twice. A pin for the pad under the body could be added to a copy of 21,211 of them, with every other pin unchanged. It goes to another side if its name would run into others at the bottom.
 
 The checker of KiCad's convention was run on every 15th of these, 1,434 in all. It finds fault with kinds of pins (100), which are those of the library, and with what this test leaves out: datasheet, keywords and footprint. Two have a ground pin at the side, as the library doesn't say it is one.

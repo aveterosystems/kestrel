@@ -95,7 +95,7 @@ fn pin_length(sides: &Sides) -> Nm {
 
 /// Half the width of the body: room for the names at both sides, and between them for those from above and below.
 fn half_width(sides: &Sides, length: Nm) -> Nm {
-    let widest = |slots: &[Option<Known>]| slots.iter().flatten().map(name_width).max().unwrap_or(0);
+    let widest = |slots: &[Option<Known>]| slots.iter().flatten().map(known_width).max().unwrap_or(0);
     let names = widest(&sides.left).max(widest(&sides.right));
     let columns = [&sides.top, &sides.bottom].map(|all| reach(all) + LETTERS);
     let between = columns[0].max(columns[1]).max(APART / 2);
@@ -104,7 +104,7 @@ fn half_width(sides: &Sides, length: Nm) -> Nm {
 
 /// The top and bottom of the body, for rows between two heights. Names from above and below need room too.
 fn ends(sides: &Sides, length: Nm, (first, last): (Nm, Nm)) -> (Nm, Nm) {
-    let longest = |all: &[Known]| all.iter().map(name_width).max().unwrap_or(0);
+    let longest = |all: &[Known]| all.iter().map(known_width).max().unwrap_or(0);
     let names = longest(&sides.top) + longest(&sides.bottom) + 2 * OFFSET + APART;
     let (mut up, mut down) = (on_grid(STEP - first, length), on_grid(last + STEP, length));
     while up + down < names {
@@ -159,9 +159,13 @@ fn reach(pins: &[Known]) -> Nm {
     left.max(places.last().copied().unwrap_or(0))
 }
 
-fn name_width(pin: &Known) -> Nm {
+fn known_width(pin: &Known) -> Nm {
+    name_width(&pin.name, LETTERS)
+}
+
+pub(super) fn name_width(name: &str, size: Nm) -> Nm {
     let style = TextStyle {
-        size: (LETTERS, LETTERS),
+        size: (size, size),
         thickness: None,
         bold: false,
         italic: false,
@@ -170,7 +174,7 @@ fn name_width(pin: &Known) -> Nm {
         v: VAlign::Middle,
         face: None,
     };
-    match &*pin.name {
+    match name {
         "~" => 0,
         name => ecad_text::width(name, &style).max(0.) as Nm,
     }

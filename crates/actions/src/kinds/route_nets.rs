@@ -28,7 +28,7 @@ pub(crate) const KIND: Kind = Kind {
         json!({
             "nets": { "type": "array", "items": { "type": "string" } },
             "layers": { "type": "array", "items": { "type": "string" },
-                "description": "Copper layers to use, such as F.Cu. Leave out for all." },
+                "description": "Copper layers. Usual: all." },
         })
     },
     needs: &[],

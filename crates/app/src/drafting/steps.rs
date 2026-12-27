@@ -152,6 +152,7 @@ impl Workspace {
         self.search_texts(cx);
         self.show_draft(cx);
         self.keep_recovery(cx);
+        self.library_follows(cx);
         self.catch_up_draft(cx);
         cx.notify();
     }

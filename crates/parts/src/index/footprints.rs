@@ -8,7 +8,11 @@ use super::{FootprintEntry, each_once};
 
 /// Reads the file of a footprint.
 pub(super) fn read_footprint(path: &Path) -> Result<FootprintEntry, Error> {
-    let tree = Tree::read(path)?;
+    footprint_in(&Tree::read(path)?, path)
+}
+
+/// The same for the text of such a file, which would be at `path`.
+pub(crate) fn footprint_in(tree: &Tree, path: &Path) -> Result<FootprintEntry, Error> {
     let root = tree.root();
     if !matches!(root.head(), b"footprint" | b"module") {
         return Err(Error::WrongKind {

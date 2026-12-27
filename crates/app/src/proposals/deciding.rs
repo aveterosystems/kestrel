@@ -2,7 +2,6 @@
 
 use gpui::Context;
 
-use super::Proposals;
 use crate::workspace::Workspace;
 
 impl Workspace {
@@ -12,9 +11,13 @@ impl Workspace {
         if !self.is_trying() {
             return;
         }
+        if let Err(why) = self.keep_made_parts(cx) {
+            return self.flash(format!("Nothing was accepted. {why}"), cx);
+        }
         // The step that shows them is on the board already, and now stays.
         let count = self.proposals.open.as_ref().map_or(0, |open| open.said.len());
-        self.proposals = Proposals::default();
+        self.proposals.close();
+        self.use_made(Default::default());
         self.keep_recovery(cx);
         let changes = if count == 1 { "change" } else { "changes" };
         self.draft_decided(true, format!("{count} {changes} accepted"), cx);

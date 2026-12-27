@@ -17,8 +17,8 @@ use crate::{
 
 pub(crate) const KIND: Kind = Kind {
     name: "add_thermal_spokes",
-    about: "Adds the thermal spokes that pads in copper areas lack, as short tracks, over the whole board. It mends the finding \"Not enough thermal relief spokes\" (starved thermal). Do it once the \
-            areas and tracks are there. The answer names pads with no room: move or unroute what is beside those.",
+    about: "Adds the thermal spokes that pads in copper areas lack, over the whole board, which mends \"Not enough \
+            thermal relief spokes\". Do it once areas and tracks are there. It names each pad with no room for them.",
     takes: || json!({}),
     needs: &[],
     verbs: ("Adding", "Added", "Couldn't add"),

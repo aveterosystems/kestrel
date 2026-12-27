@@ -57,8 +57,8 @@ pub(super) const TOOLS: [fn() -> Tool; 3] = [
     },
     || Tool {
         name: "set_plan",
-        about: "Shows the user your plan for work of several stages, such as circuit, placement, routing. Call it before \
-                the first change, and again when the plan changes, with the stages still to do. Those that are done stay.",
+        about: "Shows the user your plan for work of several stages, such as circuit, placement, routing. Call it \
+                before the first change, and again when the plan changes, with the stages still to do.",
         takes: json!({
             "stages": {
                 "type": "array",
@@ -83,7 +83,7 @@ pub(super) const TOOLS: [fn() -> Tool; 3] = [
         name: "finish_stage",
         about: "Says that a stage of the plan is done and checked. The answer says whether to go on.",
         takes: json!({
-            "stage": { "type": "string", "description": "Its title. Leave out for the current one." },
+            "stage": { "type": "string", "description": "Usual: the current one." },
             "settled": {
                 "type": "array", "items": { "type": "string" },
                 "description": "What the plan doesn't say yet.",
