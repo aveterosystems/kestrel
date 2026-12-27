@@ -2,7 +2,7 @@
 
 use gpui::{AnyElement, Context, Div, FontWeight, IntoElement, ParentElement, Styled, Window, div, prelude::*, px};
 
-use super::{Account, Said};
+use super::{Account, conversation::What};
 use crate::{
     panels::section::scroller,
     widgets::{icon_button, icons, tip},
@@ -14,10 +14,13 @@ impl Workspace {
         if matches!(self.assistant.account, Account::Unknown) {
             self.look_for_account(cx);
         }
-        let scroll = self.scroll("assistant");
-        let is_new = self.assistant.talk.is_empty();
+        let is_new = self.assistant.talk.items.is_empty();
         let body = match is_new {
-            true => self.assistant_start(cx),
+            true => {
+                let scroll = self.scroll("assistant start");
+                let page = self.assistant_start(cx).px(px(14.)).pb(px(14.));
+                scroller("assistant start", &scroll, page)
+            }
             false => self.conversation(window, cx),
         };
         div()
@@ -26,15 +29,15 @@ impl Workspace {
             .flex_1()
             .min_h_0()
             .when(!is_new, |s| s.child(self.talk_title(cx)))
-            .child(scroller("assistant", &scroll, body.px(px(14.)).pb(px(14.))))
+            .child(body)
             .when(self.can_ask(), |s| s.child(self.ask_box(window, cx)))
             .into_any_element()
     }
 
     /// The first question, as the name of the conversation, and a way to a new one.
     fn talk_title(&self, cx: &mut Context<Self>) -> Div {
-        let first = self.assistant.talk.iter().find_map(|said| match said {
-            Said::You { words, .. } => Some(words.clone()),
+        let first = self.assistant.talk.items.iter().find_map(|item| match &item.what {
+            What::Message(message) => Some(message.words.clone()),
             _ => None,
         });
         let new = icon_button("newtalk", "New conversation", icons::PLUS, true, &self.theme)
@@ -61,7 +64,7 @@ impl Workspace {
 
     /// What the folded panel says beside its name.
     pub(crate) fn assistant_in_short(&self) -> String {
-        match self.assistant.is_busy {
+        match self.assistant.talk.is_busy() {
             true => "Working".to_owned(),
             false => String::new(),
         }

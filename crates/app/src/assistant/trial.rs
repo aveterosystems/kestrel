@@ -10,11 +10,11 @@ use std::{
     time::Duration,
 };
 
-use ecad_assist::{Agent, Event, Start, Tool, Tools, find};
+use ecad_assist::{Agent, Event, Start, Tool, Tools, find, new_id};
 use gpui::TestAppContext;
 use serde_json::Value;
 
-use super::{asking::instructions, tools::Reader};
+use super::{instructions::instructions, tools::Reader};
 use crate::{design::open::open_design, workspace::tests::open};
 
 /// Longer than any answer should take.
@@ -50,7 +50,7 @@ fn real_questions(cx: &mut TestAppContext) {
         let overheard = Arc::new(Overheard {
             reader: Reader {
                 known: Arc::new(Mutex::new(Some(Arc::new(known)))),
-                tell: Box::new(|_| ()),
+                tell: Box::new(|_, _| ()),
             },
             said: Mutex::default(),
         });
@@ -75,13 +75,14 @@ fn answer(question: &str, tools: Arc<dyn Tools>) -> String {
         tools,
     };
     let agent = Agent::start(start, move |event| drop(tell.send(event))).unwrap();
-    agent.say(question).unwrap();
+    agent.say(&new_id(), question).unwrap();
     let mut answer = String::new();
     loop {
         match heard.recv_timeout(PATIENCE).expect("an answer in time") {
             Event::Words(words) => answer += &words,
             Event::Paragraph => answer += "\n\n",
-            Event::Done => return answer,
+            Event::Done { .. } => return answer,
+            Event::Phase(_) | Event::Thought(_) | Event::Taken(_) => {}
             other => panic!("{other:?}"),
         }
     }

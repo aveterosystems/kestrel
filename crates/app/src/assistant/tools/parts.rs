@@ -1,11 +1,12 @@
 //! `read_parts`: all that is known of some parts, with their pins.
 
-use ecad_assist::Tool;
+use ecad_assist::{StepWords, Tool};
 use ecad_model::{Footprint, PadKind, Side};
 use serde_json::{Value, json};
 
 use super::{
     Answer, Known, given,
+    steps::named,
     writing::{at, listed},
 };
 use crate::design::names::{by_name, footprint_name};
@@ -23,6 +24,12 @@ pub(super) fn tool() -> Tool {
             },
         }),
         needs: &["parts"],
+        words: StepWords {
+            running: "Reading",
+            done: "Read",
+            failed: "Couldn't read",
+            what: |given| named(given, "parts", "parts"),
+        },
     }
 }
 

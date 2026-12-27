@@ -1,12 +1,13 @@
 //! `read_nets`: all that is known of some nets, with what is on them.
 
-use ecad_assist::Tool;
+use ecad_assist::{StepWords, Tool};
 use ecad_model::{NetId, to_mm};
 use ecad_rules::{Constraint, Rules};
 use serde_json::{Value, json};
 
 use super::{
     Answer, Known, given,
+    steps::named,
     writing::{counted, listed, mm, trimmed},
 };
 use crate::{checks::strokes_of, net_rules::in_sentence};
@@ -20,6 +21,12 @@ pub(super) fn tool() -> Tool {
             "nets": { "type": "array", "items": { "type": "string" }, "description": "Names, such as +3V3 or SDA." },
         }),
         needs: &["nets"],
+        words: StepWords {
+            running: "Reading",
+            done: "Read",
+            failed: "Couldn't read",
+            what: |given| named(given, "nets", "nets"),
+        },
     }
 }
 

@@ -2,11 +2,12 @@
 //! or keeps a login.
 //!
 //! - `find`: where it is installed, and whether it is signed in
-//! - `lines`: what is written to it and read from it, a line of JSON at a time
+//! - `lines`: what is written to it; `heard`: what it says
 //! - `answers`: what it asks of our tools, and what it gets back
 
 mod answers;
 mod find;
+mod heard;
 mod lines;
 #[cfg(test)]
 mod tests;
@@ -22,19 +23,27 @@ use std::{
 use serde_json::Value;
 
 use crate::Tools;
-use lines::Line;
+use heard::Line;
 
 pub use find::{find, is_signed_in, sign_in};
 
 /// Something that happened in the conversation.
 #[derive(Clone, Debug, PartialEq)]
 pub enum Event {
+    /// What it is doing now, as far as it says so itself.
+    Phase(Phase),
+    /// It has read what was said to it under this id, and works on it from now on.
+    Taken(String),
+    /// It won't read what was said to it under this id any more.
+    Dropped(String),
+    /// More of what it is thinking, in its own summary.
+    Thought(String),
     /// More words of the answer.
     Words(String),
     /// The words after this begin a new paragraph.
     Paragraph,
     /// The answer is complete, or was stopped.
-    Done,
+    Done { is_stopped: bool },
     /// Its user has to sign in to it before it can answer.
     SignedOut,
     /// There is no answer, and why.
@@ -43,12 +52,31 @@ pub enum Event {
     Ended(String),
 }
 
+/// What it is doing between the pieces of an answer.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Phase {
+    /// The program is starting. It says nothing before it has read the first question.
+    Starting,
+    /// The question is on its way to the model.
+    Asked,
+    Thinking,
+    /// The model couldn't be reached, and it tries again.
+    Offline,
+    /// The model turned it away for now, and it tries again.
+    Busy,
+}
+
 /// What an agent is started with.
 pub struct Start {
     pub program: PathBuf,
     /// Who it is and how it should answer.
     pub instructions: String,
     pub tools: Arc<dyn Tools>,
+}
+
+/// An id for something that is said.
+pub fn new_id() -> String {
+    uuid::Uuid::new_v4().to_string()
 }
 
 type Pipe = Arc<Mutex<Option<ChildStdin>>>;
@@ -83,7 +111,7 @@ impl Agent {
         let (answering, tools) = (pipe.clone(), start.tools);
         thread::spawn(move || {
             for line in BufReader::new(output).lines().map_while(Result::ok) {
-                match lines::read(&line) {
+                match heard::read(&line) {
                     Line::Heard(event) => hear(event),
                     Line::Asked(asked) => answer(asked, tools.clone(), answering.clone()),
                     Line::Other => {}
@@ -94,12 +122,13 @@ impl Agent {
         Ok(Self { child, pipe })
     }
 
-    /// Says something to it. What is said while it answers is taken in as it goes on.
-    pub fn say(&self, words: &str) -> Result<(), String> {
-        write(&self.pipe, &lines::said(words))
+    /// Says something to it under an id of its own, from `new_id`. `Event::Taken` tells when it was read: at once, or
+    /// between two steps while it works, or after its answer if no step follows.
+    pub fn say(&self, id: &str, words: &str) -> Result<(), String> {
+        write(&self.pipe, &lines::said(id, words))
     }
 
-    /// Stops the answer it is working on. The conversation can go on.
+    /// Stops the answer it is working on, and drops what it hasn't read yet. The conversation can go on.
     pub fn stop(&self) -> Result<(), String> {
         write(&self.pipe, &lines::stop())
     }

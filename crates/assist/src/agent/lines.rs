@@ -1,21 +1,11 @@
-//! What is written to Claude Code and read from it, a line of JSON at a time.
+//! What is written to Claude Code, a line of JSON at a time.
 //!
 //! This is how its own SDKs talk to it. Tools go through the same pipe, so no port is opened for them.
 
 use serde_json::{Value, json};
 
-use super::{Event, answers::Asked};
-
 /// What our tools are known by together.
 const SERVER: &str = "ecad";
-
-/// What a line from it comes to.
-pub(super) enum Line {
-    Heard(Event),
-    Asked(Asked),
-    /// Nothing for us.
-    Other,
-}
 
 /// Starts it with our tools and no others: not its own, not those the user has set up, and no settings of a project.
 pub(super) fn arguments(instructions: &str) -> Vec<String> {
@@ -27,6 +17,7 @@ pub(super) fn arguments(instructions: &str) -> Vec<String> {
         "--input-format=stream-json",
         "--output-format=stream-json",
         "--include-partial-messages",
+        "--thinking-display=summarized",
         "--no-session-persistence",
         "--no-chrome",
         "--strict-mcp-config",
@@ -52,50 +43,23 @@ pub(super) fn hello() -> Value {
     })
 }
 
-pub(super) fn said(words: &str) -> Value {
+/// While it works, it reads this after the step it is at. When no step follows, it answers it as the next question.
+pub(super) fn said(id: &str, words: &str) -> Value {
     json!({
         "type": "user",
+        "uuid": id,
+        "priority": "next",
         "message": { "role": "user", "content": words },
         "parent_tool_use_id": null,
         "session_id": "",
     })
 }
 
+/// Without `cancel_queued` it would go straight on to what is still waiting to be read.
 pub(super) fn stop() -> Value {
-    json!({ "type": "control_request", "request_id": "stop", "request": { "subtype": "interrupt" } })
-}
-
-/// Reads a line. What it doesn't know it leaves out, as each version of the program says more.
-pub(super) fn read(line: &str) -> Line {
-    let Ok(line) = serde_json::from_str::<Value>(line) else {
-        return Line::Other;
-    };
-    match line["type"].as_str() {
-        Some("control_request") => Asked::read(&line).map_or(Line::Other, Line::Asked),
-        Some("stream_event") => words(&line["event"]).map_or(Line::Other, Line::Heard),
-        Some("assistant") if line["error"] == "authentication_failed" => Line::Heard(Event::SignedOut),
-        Some("result") => Line::Heard(end(&line)),
-        _ => Line::Other,
-    }
-}
-
-fn words(event: &Value) -> Option<Event> {
-    match event["type"].as_str()? {
-        "content_block_start" if event["content_block"]["type"] == "text" => Some(Event::Paragraph),
-        "content_block_delta" => Some(Event::Words(event["delta"]["text"].as_str()?.to_owned())),
-        _ => None,
-    }
-}
-
-/// How an answer ended. One that was stopped counts as an error there, but not here.
-fn end(line: &Value) -> Event {
-    let is_stopped = line["terminal_reason"]
-        .as_str()
-        .is_some_and(|why| why.starts_with("aborted"));
-    if line["is_error"] != true || is_stopped {
-        return Event::Done;
-    }
-    let listed = line["errors"].as_array().and_then(|all| all.first());
-    let why = line["result"].as_str().or(listed.and_then(Value::as_str));
-    Event::Failed(why.unwrap_or("Claude Code couldn't answer.").to_owned())
+    json!({
+        "type": "control_request",
+        "request_id": "stop",
+        "request": { "subtype": "interrupt", "cancel_queued": true },
+    })
 }

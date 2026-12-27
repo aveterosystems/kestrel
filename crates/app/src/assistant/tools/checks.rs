@@ -1,6 +1,6 @@
 //! `run_checks`: what is wrong with the board or the schematic.
 
-use ecad_assist::Tool;
+use ecad_assist::{StepWords, Tool};
 use ecad_model::Severity;
 use ecad_text::plain;
 use serde_json::{Value, json};
@@ -30,6 +30,12 @@ pub(super) fn tool() -> Tool {
             "skip": { "type": "integer", "description": "Leaves out this many of the list, to see those after them." },
         }),
         needs: &["of"],
+        words: StepWords {
+            running: "Checking",
+            done: "Checked",
+            failed: "Couldn't check",
+            what: in_words,
+        },
     }
 }
 
@@ -64,6 +70,17 @@ pub(super) fn set(given: &Value) -> Set {
     match given["of"].as_str() {
         Some("schematic") => Set::Schematic,
         _ => Set::Board,
+    }
+}
+
+/// What the checks were asked about, in words.
+fn in_words(given: &Value) -> String {
+    let of = given["of"].as_str().unwrap_or("board");
+    let one = |key: &str| given::names(given, key).pop();
+    match (one("kind"), one("about")) {
+        (None, None) => format!("the {of}"),
+        (Some(kind), None) => format!("the {of}, {}", kind.to_lowercase()),
+        (_, Some(about)) => format!("the {of}, {about}"),
     }
 }
 

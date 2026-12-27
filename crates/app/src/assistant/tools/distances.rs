@@ -1,11 +1,11 @@
 //! `measure`: how far parts and pins are from each other.
 
-use ecad_assist::Tool;
+use ecad_assist::{StepWords, Tool};
 use ecad_model::{NetId, PadKind, Point};
 use ecad_nets::is_ground;
 use serde_json::{Value, json};
 
-use super::{Answer, Known, given, writing::trimmed};
+use super::{Answer, Known, given, steps::named, writing::trimmed};
 
 pub(super) fn tool() -> Tool {
     Tool {
@@ -21,6 +21,12 @@ pub(super) fn tool() -> Tool {
             "to": { "type": "string", "description": "A part or a pin, such as U2 or U2.32." },
         }),
         needs: &["from", "to"],
+        words: StepWords {
+            running: "Measuring",
+            done: "Measured",
+            failed: "Couldn't measure",
+            what: |given| format!("{} to {}", named(given, "from", "parts"), named(given, "to", "a part")),
+        },
     }
 }
 

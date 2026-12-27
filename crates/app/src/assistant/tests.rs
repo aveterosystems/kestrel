@@ -1,11 +1,16 @@
 //! Tests of the conversation, of keeping a project private, and of switching the assistant off.
 
-use std::path::PathBuf;
+use std::{path::PathBuf, time::Duration};
 
 use ecad_assist::Event;
-use gpui::{Entity, TestAppContext, VisualTestContext};
+use gpui::{Context, Entity, TestAppContext, VisualTestContext};
 
-use super::{Account, Said, asking::Heard, tools::Step};
+use super::{
+    Account,
+    asking::Heard,
+    conversation::{State, What},
+    tools::{Step, tool},
+};
 use crate::{
     commands::COMMANDS,
     example,
@@ -24,51 +29,86 @@ fn talk(cx: &mut TestAppContext) -> (Entity<Workspace>, &mut VisualTestContext) 
 }
 
 fn said(this: &Workspace) -> Vec<String> {
-    let one = |said: &Said| match said {
-        Said::You { words, about } => format!("You: {words}{}", about.as_ref().map_or("", |_| " +")),
-        Said::Answer(words) => format!("Answer: {}", words.text),
-        Said::Step(step) => format!("Step: {}", step.words),
-        Said::Stopped => "Stopped".to_owned(),
-        Said::Note(words) => format!("Note: {words}"),
+    let one = |what: &What| match what {
+        What::Message(message) => format!("You: {}{}", message.words, message.about.as_ref().map_or("", |_| " +")),
+        What::Answer(text) => format!("Answer: {}", text.text),
+        What::Thought(text) => format!("Thought: {}", text.text),
+        What::Step(step) => format!("Step: {}", step.told(State::Done)),
+        What::Notice(words) => format!("Notice: {words}"),
+        What::Failure(words) => format!("Failure: {words}"),
     };
-    this.assistant.talk.iter().map(one).collect()
+    this.assistant.talk.items.iter().map(|item| one(&item.what)).collect()
 }
 
-fn words(text: &str) -> Heard {
-    Heard::Agent(Event::Words(text.to_owned()))
+/// Something is asked, as far as the panel goes. Nobody is there to answer.
+fn ask(this: &mut Workspace, words: &str, cx: &mut Context<Workspace>) {
+    let now = cx.background_executor().now();
+    this.assistant.talk.say(words.to_owned(), None, words.to_owned(), now);
+    this.keep_time(cx);
+}
+
+fn hear(view: &Entity<Workspace>, cx: &mut VisualTestContext, event: Event) {
+    view.update(cx, |this, cx| this.hear_from_agent(Heard::Agent(event), cx));
 }
 
 #[gpui::test]
-fn an_answer_is_put_together_as_it_comes(cx: &mut TestAppContext) {
+fn an_answer_is_shown_a_paragraph_at_a_time(cx: &mut TestAppContext) {
     let (view, cx) = talk(cx);
+    view.update(cx, |this, cx| ask(this, "Why?", cx));
+    let words = |text: &str| Event::Words(text.to_owned());
+    let shown = |cx: &mut VisualTestContext| {
+        view.update(cx, |this, _| match &this.assistant.talk.items[1].what {
+            What::Answer(text) => text.words.text.clone(),
+            _ => panic!("no answer"),
+        })
+    };
+    hear(&view, cx, words("U1 is far off."));
+    assert_eq!(shown(cx), "");
+    hear(&view, cx, Event::Paragraph);
+    assert_eq!(shown(cx), "U1 is far off.\n\n");
+    hear(&view, cx, words("So move"));
+    cx.executor().advance_clock(Duration::from_millis(500));
+    assert_eq!(shown(cx), "U1 is far off.\n\n");
+    cx.executor().advance_clock(Duration::from_millis(500));
+    assert_eq!(shown(cx), "U1 is far off.\n\nSo move", "after a silence");
+    hear(&view, cx, words(" it."));
+    hear(&view, cx, Event::Done { is_stopped: false });
     view.update(cx, |this, _| {
-        let talk = &mut this.assistant;
-        for heard in [
-            words("U1 is "),
-            words("far off."),
-            Heard::Agent(Event::Paragraph),
-            words("So move it."),
-        ] {
-            talk.hear(heard);
-        }
-        assert!(talk.is_busy);
-        talk.hear(Heard::Agent(Event::Done));
-        assert!(!talk.is_busy);
-        assert_eq!(said(this), ["Answer: U1 is far off.\n\nSo move it."]);
+        assert_eq!(said(this), ["You: Why?", "Answer: U1 is far off.\n\nSo move it."]);
+        assert!(!this.assistant.talk.is_busy());
     });
 }
 
 #[gpui::test]
-fn a_step_that_was_stopped_goes(cx: &mut TestAppContext) {
+fn one_that_does_not_stop_is_ended_after_ten_seconds(cx: &mut TestAppContext) {
     let (view, cx) = talk(cx);
+    view.update(cx, |this, cx| {
+        ask(this, "Why?", cx);
+        this.stop_assistant(cx);
+        this.stop_assistant(cx);
+        assert!(this.assistant.talk.is_stopping());
+    });
+    cx.executor().advance_clock(Duration::from_secs(9));
+    view.update(cx, |this, _| assert!(this.assistant.talk.is_busy()));
+    cx.executor().advance_clock(Duration::from_secs(2));
     view.update(cx, |this, _| {
-        let step = Step::begun("overview", &serde_json::json!({}));
-        this.assistant.hear(Heard::Step(step.clone()));
-        assert_eq!(said(this), ["Step: Reading the design"]);
-        this.assistant.hear(Heard::Agent(Event::Done));
-        // Its end comes only after the answer was stopped.
-        this.assistant.hear(Heard::Step(step.ended(None)));
-        assert!(said(this).is_empty() && !this.assistant.is_busy);
+        assert!(!this.assistant.talk.is_busy());
+        assert_eq!(this.assistant.talk.items[0].state, State::Stopped);
+        assert!(said(this)[1].starts_with("Notice: Claude Code didn't stop"));
+    });
+}
+
+#[gpui::test]
+fn a_step_that_ends_after_all_was_stopped_is_left_out(cx: &mut TestAppContext) {
+    let (view, cx) = talk(cx);
+    view.update(cx, |this, cx| ask(this, "Why?", cx));
+    let step = Step::begun(&tool("overview"), &serde_json::json!({}));
+    view.update(cx, |this, cx| {
+        this.hear_from_agent(Heard::Step(step.clone(), State::Running), cx);
+        this.stop_assistant(cx);
+        this.hear_from_agent(Heard::Agent(Event::Done { is_stopped: true }), cx);
+        this.hear_from_agent(Heard::Step(step, State::Done), cx);
+        assert_eq!(this.assistant.talk.items[1].state, State::Stopped);
     });
 }
 
@@ -81,8 +121,8 @@ fn a_question_without_claude_code_says_so(cx: &mut TestAppContext) {
         this.ask_words("Why?".to_owned(), cx);
         let said = said(this);
         assert_eq!(said[0], "You: Why? +");
-        assert!(said[1].starts_with("Note: Couldn't start Claude Code"), "{said:?}");
-        assert!(!this.assistant.is_busy);
+        assert!(said[1].starts_with("Failure: Couldn't start Claude Code"), "{said:?}");
+        assert!(!this.assistant.talk.is_busy());
         // What is selected can be left out, until something else is.
         this.assistant.left_out = Some(this.selection.clone());
         assert_eq!(this.asked_with(), None);
@@ -95,13 +135,13 @@ fn a_question_without_claude_code_says_so(cx: &mut TestAppContext) {
 #[gpui::test]
 fn signing_out_keeps_the_question(cx: &mut TestAppContext) {
     let (view, cx) = talk(cx);
-    view.update(cx, |this, _| {
-        let words = "Why?".to_owned();
-        this.assistant.talk.push(Said::You { words, about: None });
-        this.assistant.hear(Heard::Agent(Event::SignedOut));
+    view.update(cx, |this, cx| {
+        ask(this, "Why?", cx);
+        this.hear_from_agent(Heard::Agent(Event::SignedOut), cx);
         assert!(matches!(this.assistant.account, Account::SignedOut(_)));
         assert!(!this.can_ask());
         assert_eq!(said(this), ["You: Why?"]);
+        assert_eq!(this.assistant.talk.items[0].state, State::Failed);
     });
 }
 

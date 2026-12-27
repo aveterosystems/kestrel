@@ -7,7 +7,7 @@
 //! - `parts`, `nets`, `distances`, `board_setup`: what is known of it
 //! - `checks`: asking for the checks
 //! - `simulate`: asking the solver; `loads`: what with, `results`: its answers in words
-//! - `steps`: what each use of a tool is called in the panel
+//! - `steps`: one use of a tool, as the panel shows it
 
 mod board_setup;
 mod checks;
@@ -31,6 +31,7 @@ use std::sync::{Arc, Mutex};
 use ecad_assist::{Tool, Tools};
 use serde_json::Value;
 
+use super::conversation::State;
 pub(super) use known::Known;
 pub(super) use steps::Step;
 
@@ -64,11 +65,18 @@ const ALL: [(fn() -> Tool, Asking); 8] = [
     (simulate::tool, simulate::answer),
 ];
 
+/// One tool by its name.
+#[cfg(test)]
+pub(super) fn tool(name: &str) -> Tool {
+    let mut all = ALL.iter().map(|(tool, _)| tool());
+    all.find(|tool| tool.name == name).unwrap()
+}
+
 /// Answers the agent from the design as it was at the last question.
 pub(super) struct Reader {
     pub known: Arc<Mutex<Option<Arc<Known>>>>,
-    /// Told when a tool is used, and again when it is done.
-    pub tell: Box<dyn Fn(Step) + Send + Sync>,
+    /// Told when a tool is used, and again when it is done or has failed.
+    pub tell: Box<dyn Fn(Step, State) + Send + Sync>,
 }
 
 impl Tools for Reader {
@@ -79,15 +87,17 @@ impl Tools for Reader {
     fn call(&self, name: &str, given: &Value) -> Result<String, String> {
         let known = self.known.lock().ok().and_then(|known| known.clone());
         let known = known.ok_or("No project is open.")?;
-        let (_, ask) = ALL
-            .iter()
-            .find(|(tool, _)| tool().name == name)
+        let mut all = ALL.iter().map(|(tool, ask)| (tool(), ask));
+        let (tool, ask) = all
+            .find(|(tool, _)| tool.name == name)
             .ok_or_else(|| format!("There is no tool called {name}."))?;
-        let step = Step::begun(name, given);
-        (self.tell)(step.clone());
+        let mut step = Step::begun(&tool, given);
+        (self.tell)(step.clone(), State::Running);
         let answer = ask(&known, given);
-        let figure = answer.as_ref().map(|answer| answer.figure.clone());
-        (self.tell)(step.ended(figure.ok()));
+        if let Ok(answer) = &answer {
+            step.figure.clone_from(&answer.figure);
+        }
+        (self.tell)(step, if answer.is_ok() { State::Done } else { State::Failed });
         answer.map(|answer| shortened(answer.text))
     }
 }

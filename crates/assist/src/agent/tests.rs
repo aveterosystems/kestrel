@@ -3,7 +3,7 @@ use std::{sync::mpsc, time::Duration};
 use serde_json::json;
 
 use super::*;
-use crate::Tool;
+use crate::{StepWords, Tool};
 
 struct Counter;
 
@@ -14,6 +14,12 @@ impl Tools for Counter {
             about: "How many of something the open board has.",
             takes: json!({ "what": { "type": "string" } }),
             needs: &["what"],
+            words: StepWords {
+                running: "Counting",
+                done: "Counted",
+                failed: "Couldn't count",
+                what: |given| given["what"].to_string(),
+            },
         }]
     }
 
@@ -32,7 +38,7 @@ fn asked(message: Value) -> answers::Asked {
         "request_id": "7",
         "request": { "subtype": "mcp_message", "server_name": "ecad", "message": message },
     });
-    match lines::read(&line.to_string()) {
+    match heard::read(&line.to_string()) {
         Line::Asked(asked) => asked,
         _ => panic!("not taken as a question"),
     }
@@ -65,7 +71,7 @@ fn tools_are_listed_and_used() {
 
 #[test]
 fn lines_become_what_happened() {
-    let heard = |line: Value| match lines::read(&line.to_string()) {
+    let heard = |line: Value| match heard::read(&line.to_string()) {
         Line::Heard(event) => Some(event),
         _ => None,
     };
@@ -79,18 +85,53 @@ fn lines_become_what_happened() {
     );
     assert_eq!(
         heard(json!({ "type": "result", "is_error": false, "result": "Two" })),
-        Some(Event::Done)
+        Some(Event::Done { is_stopped: false })
     );
     let stopped =
         json!({ "type": "result", "is_error": true, "terminal_reason": "aborted_streaming", "errors": ["x"] });
-    assert_eq!(heard(stopped), Some(Event::Done));
+    assert_eq!(heard(stopped), Some(Event::Done { is_stopped: true }));
     let limit = json!({ "type": "result", "is_error": true, "result": "You've hit your limit" });
     assert_eq!(heard(limit), Some(Event::Failed("You've hit your limit".to_owned())));
     let out = json!({ "type": "assistant", "error": "authentication_failed", "message": {} });
     assert_eq!(heard(out), Some(Event::SignedOut));
+    let status = |error: Value| json!({ "type": "system", "subtype": "api_retry", "error_status": error });
+    assert_eq!(heard(status(json!(null))), Some(Event::Phase(Phase::Offline)));
+    assert_eq!(heard(status(json!(529))), Some(Event::Phase(Phase::Busy)));
     // Something a later version says, and something that is no JSON.
     assert_eq!(heard(json!({ "type": "weather", "is": "fine" })), None);
-    assert!(matches!(lines::read("Warning: old"), Line::Other));
+    assert!(matches!(heard::read("Warning: old"), Line::Other));
+}
+
+/// As version 2.1.353 said it, without what isn't read here.
+#[test]
+fn a_message_sent_while_it_works_is_read_between_two_steps() {
+    let recorded = include_str!("steered.jsonl");
+    let heard: Vec<Event> = recorded
+        .lines()
+        .filter_map(|line| match heard::read(line) {
+            Line::Heard(event) => Some(event),
+            _ => None,
+        })
+        .collect();
+    let id = |n: u8| {
+        format!(
+            "{n}{n}{n}{n}{n}{n}{n}{n}-{n}{n}{n}{n}-4{n}{n}{n}-8{n}{n}{n}-{}",
+            n.to_string().repeat(12)
+        )
+    };
+    let wanted = [
+        Event::Taken(id(1)),
+        Event::Phase(Phase::Asked),
+        Event::Phase(Phase::Thinking),
+        Event::Taken(id(2)),
+        Event::Phase(Phase::Asked),
+        Event::Phase(Phase::Thinking),
+        Event::Paragraph,
+        Event::Words("B".to_owned()),
+        Event::Words("ANANA".to_owned()),
+        Event::Done { is_stopped: false },
+    ];
+    assert_eq!(heard, wanted);
 }
 
 #[test]
@@ -116,13 +157,13 @@ fn the_real_program_uses_our_tool_and_nothing_else() {
     };
     let agent = Agent::start(start, move |event| drop(send.send(event))).unwrap();
     let answer = |words: &str| {
-        agent.say(words).unwrap();
+        agent.say(&new_id(), words).unwrap();
         let mut said = String::new();
         loop {
             match heard.recv_timeout(Duration::from_secs(60)).unwrap() {
                 Event::Words(more) => said += &more,
-                Event::Done => return said,
-                Event::Paragraph => {}
+                Event::Done { .. } => return said,
+                Event::Paragraph | Event::Phase(_) | Event::Thought(_) | Event::Taken(_) => {}
                 other => panic!("{other:?}"),
             }
         }

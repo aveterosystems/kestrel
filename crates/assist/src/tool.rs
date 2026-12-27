@@ -3,7 +3,7 @@
 use serde_json::{Value, json};
 
 /// One thing the agent can ask for. All of them only read.
-#[derive(Clone, Debug, PartialEq)]
+#[derive(Clone, Debug)]
 pub struct Tool {
     pub name: &'static str,
     /// What it gives and when to use it, for the agent to read.
@@ -12,6 +12,18 @@ pub struct Tool {
     pub takes: Value,
     /// Which of those it can't do without.
     pub needs: &'static [&'static str],
+    /// What the user reads while it is used, and afterwards.
+    pub words: StepWords,
+}
+
+/// How a use of a tool reads: "Reading U3", "Read U3", "Couldn't read U3".
+#[derive(Clone, Copy, Debug)]
+pub struct StepWords {
+    pub running: &'static str,
+    pub done: &'static str,
+    pub failed: &'static str,
+    /// What it is about, from what the tool was given.
+    pub what: fn(&Value) -> String,
 }
 
 /// The tools, and who answers when one is used.

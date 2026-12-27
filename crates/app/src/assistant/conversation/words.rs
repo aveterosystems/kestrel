@@ -5,14 +5,14 @@ use std::ops::Range;
 
 /// An answer as it was written, and what it comes to.
 #[derive(Default)]
-pub(super) struct Words {
+pub(in crate::assistant) struct Words {
     pub text: String,
     pub blocks: Vec<Block>,
 }
 
 /// A paragraph, or one point of a list.
 #[derive(Debug, Default, PartialEq)]
-pub(super) struct Block {
+pub(in crate::assistant) struct Block {
     /// What stands before a point: a dot, or its number. Nothing for a paragraph.
     pub mark: Option<String>,
     pub text: String,

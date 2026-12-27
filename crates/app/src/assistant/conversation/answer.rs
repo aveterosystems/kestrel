@@ -1,0 +1,76 @@
+//! The text of an answer or a thought as it is drawn, with the names in it that can be clicked.
+
+use gpui::{
+    Context, Div, FontWeight, HighlightStyle, InteractiveText, ParentElement, SharedString, Styled, StyledText, div, px,
+};
+
+use super::words::{Block, Words};
+use crate::{
+    assistant::start_page::grey,
+    workspace::{Selection, Workspace},
+};
+
+impl Workspace {
+    /// The text of the item `id`.
+    pub(super) fn text(&self, id: u64, words: &Words, cx: &mut Context<Self>) -> Div {
+        let blocks = words.blocks.iter().enumerate();
+        div()
+            .flex()
+            .flex_col()
+            .gap(px(8.))
+            .children(blocks.map(|(i, block)| self.block(SharedString::from(format!("text {id} {i}")), block, cx)))
+    }
+
+    fn block(&self, id: SharedString, block: &Block, cx: &mut Context<Self>) -> Div {
+        let theme = &self.theme;
+        let bold = HighlightStyle {
+            font_weight: Some(FontWeight::SEMIBOLD),
+            ..Default::default()
+        };
+        let name = HighlightStyle {
+            color: Some(theme.link),
+            ..Default::default()
+        };
+        let bold = block.bold.iter().map(|place| (place.clone(), bold));
+        let names = block.names.iter().map(|place| (place.clone(), name));
+        let styles = gpui::combine_highlights(bold, names);
+        let text = StyledText::new(block.text.clone()).with_highlights(styles);
+        let said: Vec<String> = block
+            .names
+            .iter()
+            .map(|place| block.text[place.clone()].to_owned())
+            .collect();
+        let window_of = cx.weak_entity();
+        let text = InteractiveText::new(id, text).on_click(block.names.clone(), move |at, _, cx| {
+            // Fails only once the window has gone.
+            let _ = window_of.update(cx, |this, cx| this.show_named(&said[at], cx));
+        });
+        let words = div().flex_1().min_w_0().child(text);
+        match &block.mark {
+            None => words,
+            Some(mark) => div()
+                .flex()
+                .gap(px(6.))
+                .child(grey(mark.clone(), theme).flex_none())
+                .child(words),
+        }
+    }
+
+    /// Selects what a name in an answer stands for, and brings it into view.
+    fn show_named(&mut self, name: &str, cx: &mut Context<Self>) {
+        let (facts, board) = (&self.design.facts, &self.design.board);
+        let part = |name: &str| facts.part_of.get(name).copied();
+        let net = || {
+            let is_it = |net: &&ecad_model::NetId| *board.nets[net.0 as usize].name == *name;
+            let is_short = |net: &&ecad_model::NetId| self.design.net_name(**net) == name;
+            let all = &facts.net_list;
+            all.iter().find(is_it).or(all.iter().find(is_short)).copied()
+        };
+        let part = part(name).or_else(|| part(name.rsplit_once('.')?.0));
+        match (part, net()) {
+            (Some(part), _) => self.select(Selection::Parts(vec![part]), false, cx),
+            (None, Some(net)) => self.select(Selection::Net(net), false, cx),
+            (None, None) => self.flash(format!("{name} isn't in the design any more."), cx),
+        }
+    }
+}
