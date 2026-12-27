@@ -197,10 +197,12 @@ pub enum Laying {
     Tidy,
     /// A short track and a via for each pad of a part, with the ways that carry them out from under it.
     FanOut,
+    /// Tracks and vias for several nets at once.
+    Nets,
 }
 
 impl Laying {
-    const ALL: [Self; 9] = [
+    const ALL: [Self; 10] = [
         Self::Route,
         Self::Pair,
         Self::Via,
@@ -210,6 +212,7 @@ impl Laying {
         Self::Shield,
         Self::Tidy,
         Self::FanOut,
+        Self::Nets,
     ];
 
     const fn name(self) -> &'static str {
@@ -223,6 +226,7 @@ impl Laying {
             Self::Shield => "Shield with vias",
             Self::Tidy => "Tidy tracks",
             Self::FanOut => "Fan out",
+            Self::Nets => "Route nets",
         }
     }
 

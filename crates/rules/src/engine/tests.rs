@@ -96,7 +96,13 @@ fn pads_and_zones_ask_for_their_own() {
         clearance(&rules, Item::Track(&hv), pad(1)),
         (0.1, "board setup".to_owned())
     );
+    // Less than nothing is no wish.
+    let mut without = (*f).clone();
+    without.clearance = Some(mm(-0.1));
+    without.pads[0].clearance = Some(mm(-0.1));
     let rules = self::rules("", |_| {});
+    let asked = clearance(&rules, Item::Pad(&without, &without.pads[0]), Item::Track(&hv));
+    assert_eq!(asked, (2.0, "net class 'HV'".to_owned()));
     let ground = wire(GND);
     assert_eq!(
         clearance(&rules, Item::Zone(&fill, None), Item::Track(&ground)),

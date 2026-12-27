@@ -122,7 +122,7 @@ The copper of areas follows from the rest of the board, so it is not part of wha
 - **What KiCad knows** (widths, vias, clearance, layers, length, count of vias, how pads join areas) stands in the project's `.kicad_dru` as rules. A rule there that names one net and asks for nothing else is that net's setting, whoever wrote it. All other text stays as it is. A file with mistakes isn't written.
 - **The last rule that fits decides**, figure by figure, so a net's own rules go after the others. A rule for a place, such as inside a courtyard, stays behind them, as it is meant to be the exception.
 - **The rest** is in `<name>.kestrel` under `net_routing`, by the net's name: whether loops stay, the order of the pads, the priority and the neck-down.
-- **Priority only sorts** the nets that are left to route (`Connectivity::nets_to_route`), which is their order under "To route" in the Nets tab. There is no autorouter yet, so it does nothing else.
+- **Priority sorts** the nets that are left to route (`Connectivity::nets_to_route`), which is their order under "To route" in the Nets tab, and the order in which the autorouter lays them.
 - **A daisy chain or a star** changes the lines still to route, and which pad a route finishes at. Copper that is there counts as joined, whatever the order.
 - **A neck-down** is a narrower start or end of a track, laid only where the full width doesn't fit. Its length counts from the pad's edge, and the check complains when it is longer than the net allows.
 - **Loops are only removed by single tracks**. A pair can't cross its own old copper while it is routed, so it leaves that alone.
@@ -190,6 +190,7 @@ All paths are below `crates/app/src`.
 | Figures typed in the panel, with units and sums | `editing/boxes.rs`, `editing/amount.rs` |
 | Laying tracks: following the pointer, clicks, going back | `routing/way.rs`, with the start in `start.rs` and the end in `end.rs` |
 | Placing a via, dragging with the router, finishing by itself | `routing/vias.rs`, `routing/drag.rs`, `routing/by_itself.rs` |
+| Routing the selected nets or all open ones: the choices, the progress, landing it | `autorouting/`, with the engine in `many/` in `crates/route` |
 | The note at the pointer and the panel while routing | `routing/readout.rs`, `routing/properties.rs` |
 | Drawing copper areas, rule areas, keep-outs and the board outline; closing them | `outlines/clicks.rs`, with the geometry in `ecad_edit::outline` |
 | Dragging, adding and removing corners of what is selected | `outlines/grips.rs` |

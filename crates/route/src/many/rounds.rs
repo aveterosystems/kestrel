@@ -1,0 +1,185 @@
+//! Lays all nets again and again until none is in the way of another.
+//!
+//! In the first round each net goes the cheapest way as if it had the board nearly to itself. In every next one the
+//! nets that meet others are laid again, and being where another net is costs more each time. The shape of the
+//! rounds follows Trouting (<https://github.com/TommyHolt/trouting>), Copyright (c) 2026 Tommy Holt, MIT licence.
+
+use std::cmp::Reverse;
+use std::collections::BTreeSet;
+
+use super::grid::Place;
+use super::ground::Ground;
+use super::join::Limits;
+use super::prices::Prices;
+use super::seek::Seeker;
+use super::spacing::{Spacing, Stays};
+use super::traffic::Traffic;
+use super::way::Way;
+use super::{Progress, Watch};
+
+/// One go at all nets, with prices of its own.
+pub(super) struct Try<'a> {
+    pub ground: &'a Ground,
+    pub prices: Prices,
+    pub traffic: Traffic,
+    pub seeker: Seeker,
+    pub nets: Vec<Net>,
+    /// Round the places of its own vias, for each via brush.
+    pub beside: Vec<Vec<(i32, i32)>>,
+}
+
+/// How far a net has come.
+#[derive(Clone, Debug, Default)]
+pub(super) struct Net {
+    pub ways: Vec<Way>,
+    /// The pieces that nothing joins to the first, by their places in its [`Line`].
+    pub open: Vec<usize>,
+}
+
+/// What being where another net is costs at first, how many times more each round, and at most.
+const PRESSURE: (f32, f32, f32) = (0.5, 1.6, 1000.0);
+/// What a place costs more after each round in which nets met there.
+const HISTORY: f32 = 0.3;
+const MOST_ROUNDS: usize = 150;
+/// After so many rounds without a clearly calmer one there will hardly be one.
+const PATIENCE: usize = 60;
+/// How much calmer is clearly calmer.
+const CALMER: f64 = 0.8;
+/// Nets this near to where others meet are laid again as well.
+const NEIGHBOUR: i64 = 1_500_000;
+impl<'a> Try<'a> {
+    pub fn new(ground: &'a Ground, prices: Prices) -> Self {
+        let grid = &ground.grid;
+        let has_narrow = ground.lines.iter().any(|line| line.own.narrow.is_some());
+        let mut spacing = Spacing::default();
+        let beside = ground.brushes.vias.iter().map(|via| {
+            let squares = spacing.squares(via.beside, grid.step, Stays::Yes, Stays::Yes);
+            let most = f64::from(squares).sqrt().ceil() as i32;
+            let all = (-most..=most).flat_map(|y| (-most..=most).map(move |x| (x, y)));
+            all.filter(|(x, y)| x * x + y * y < squares).collect()
+        });
+        Self {
+            traffic: Traffic::new(grid.clone(), ground.reaches.clone()),
+            seeker: Seeker::new(grid, has_narrow),
+            nets: vec![Net::default(); ground.lines.len()],
+            beside: beside.collect(),
+            prices,
+            ground,
+        }
+    }
+
+    pub fn work(&self) -> u64 {
+        self.seeker.work
+    }
+
+    /// Goes on until no net is in the way of another, or it stops getting better. `false` when it was stopped.
+    pub fn run(&mut self, watch: &Watch, most_work: &dyn Fn() -> u64) -> bool {
+        let mut order: Vec<usize> = (0..self.nets.len()).collect();
+        order.sort_by_key(|&n| {
+            let line = &self.ground.lines[n];
+            (Reverse(line.priority), line.spread, n)
+        });
+        let mut todo = order.clone();
+        let mut pressure = PRESSURE.0;
+        let mut calmest: Option<(usize, Vec<Net>)> = None;
+        let mut waits = (usize::MAX, 0);
+        for round in 0..MOST_ROUNDS {
+            for &n in &todo {
+                if watch.is_stopped() || self.work() > most_work() {
+                    return false;
+                }
+                self.lay_again(n, Some(pressure));
+            }
+            let met: Vec<(usize, Vec<Place>)> = self.meetings();
+            watch.tell(Progress::Meeting(met.len()));
+            let count: usize = met.iter().map(|(_, places)| places.len()).sum();
+            if calmest.as_ref().is_none_or(|(least, _)| count < *least) {
+                calmest = Some((count, self.nets.clone()));
+            }
+            if count == 0 {
+                return true;
+            }
+            if (count as f64) < waits.0 as f64 * CALMER {
+                waits = (count, round);
+            } else if round - waits.1 >= PATIENCE {
+                break;
+            }
+            for place in met.iter().flat_map(|(_, places)| places) {
+                self.traffic.history[*place as usize] += HISTORY;
+            }
+            pressure = (pressure * PRESSURE.1).min(PRESSURE.2);
+            let near = self.nets_near(met.iter().flat_map(|(_, places)| places.iter().copied()));
+            let again: BTreeSet<usize> = met.iter().map(|(n, _)| *n).chain(near).collect();
+            todo.clear();
+            todo.extend(order.iter().copied().filter(|n| again.contains(n)));
+        }
+        if let Some((_, nets)) = calmest {
+            self.go_back_to(nets);
+        }
+        true
+    }
+
+    /// Puts all nets as they were at some time before.
+    pub fn go_back_to(&mut self, nets: Vec<Net>) {
+        for (n, net) in nets.into_iter().enumerate() {
+            if self.nets[n].ways != net.ways {
+                self.set(n, net);
+            } else {
+                self.nets[n] = net;
+            }
+        }
+    }
+
+    /// Takes a net off the grid and puts it there in another way.
+    pub fn set(&mut self, n: usize, net: Net) {
+        let own = &self.ground.lines[n].own;
+        self.traffic.remove(own, &self.nets[n].ways);
+        self.traffic.add(own, &net.ways);
+        self.nets[n] = net;
+    }
+
+    /// Lays a whole net again.
+    fn lay_again(&mut self, n: usize, pressure: Option<f32>) {
+        let own = &self.ground.lines[n].own;
+        self.traffic.remove(own, &self.nets[n].ways);
+        let limits = Limits {
+            pressure,
+            ..Limits::default()
+        };
+        self.nets[n] = self.whole(n, limits);
+        self.traffic.add(own, &self.nets[n].ways);
+    }
+
+    /// For each net that is too close to others, the places where.
+    pub fn meetings(&self) -> Vec<(usize, Vec<Place>)> {
+        let all = self.nets.iter().enumerate().filter_map(|(n, net)| {
+            let own = &self.ground.lines[n].own;
+            let places: Vec<Place> = net
+                .ways
+                .iter()
+                .flat_map(|way| self.traffic.clashes(own, way, 1))
+                .collect();
+            (!places.is_empty()).then_some((n, places))
+        });
+        all.collect()
+    }
+
+    /// The nets with a track near some places, on any layer.
+    pub fn nets_near(&self, places: impl Iterator<Item = Place>) -> Vec<usize> {
+        // Rough squares do, as this only says who else to try again.
+        let grid = &self.ground.grid;
+        let side = ((NEIGHBOUR / grid.step) as i32).max(1);
+        let square = |place: Place| {
+            let (_, x, y) = grid.split(place);
+            (x / side, y / side)
+        };
+        let hot: BTreeSet<(i32, i32)> = places.map(square).collect();
+        let near = |place: Place| {
+            let (x, y) = square(place);
+            (x - 1..=x + 1).any(|x| (y - 1..=y + 1).any(|y| hot.contains(&(x, y))))
+        };
+        let is_near = |net: &Net| net.ways.iter().any(|way| way.places().step_by(4).any(near));
+        let nets = self.nets.iter().enumerate();
+        nets.filter(|(_, net)| is_near(net)).map(|(n, _)| n).collect()
+    }
+}

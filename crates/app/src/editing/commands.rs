@@ -55,6 +55,7 @@ impl Workspace {
             "refill",
             "refillchosen",
             "fanout",
+            "auto",
         ];
         ON_SELECTION.contains(&id) || others.contains(&id)
     }
@@ -123,6 +124,7 @@ impl Workspace {
             "refill" | "refillchosen" => self.why_not_refill(id).map(Into::into),
             "paste" if self.editing.clipboard.is_none() => Some("Nothing copied yet.".into()),
             "fanout" => self.why_not_fan_out(),
+            "auto" => self.why_not_autoroute().map(Into::into),
             _ => None,
         }
     }

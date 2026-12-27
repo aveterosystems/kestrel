@@ -20,7 +20,7 @@ Read [docs/PLAN.md](docs/PLAN.md) first. It holds the architecture, the phases a
 | `crates/edit` | Every change to a board or a schematic as a command, with undo | model, rules, nets |
 | `crates/update` | Turning accepted differences from the schematic into one step on the board, and from the board into one step on the schematic | model, nets, check, connect, edit |
 | `crates/compare` | What changed between an earlier version of a board or schematic and the one now, by uuid. Saving versions of a project in git, and bringing one back | model, kicad, nets, check, edit |
-| `crates/route` | Laying tracks and vias by hand, with every rule kept | model, rules, connect, edit |
+| `crates/route` | Laying tracks and vias, by hand or for many nets at once, with every rule kept | model, rules, connect, edit, fill |
 | `crates/fab` | Gerber, drill, position and parts list files | model, text |
 | `crates/pdf` | PDF drawings of schematics and boards, for sharing and printing | model, nets, text, render, fab |
 | `crates/solids` | The board and its parts as a STEP file | model, fab, render, step |

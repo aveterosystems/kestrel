@@ -78,6 +78,13 @@ impl Workspace {
                 },
             )
             .children(self.update_offer(cx))
+            .children(self.autoroute_status().map(|words| {
+                status_item("autorouting", "Stop routing", false, &theme)
+                    .child(state_ring(theme.ink3))
+                    .child(div().relative().child(words))
+                    .tooltip(tip(&theme, "Stop routing", String::new()))
+                    .on_click(cx.listener(|this, _, _, cx| this.stop_autoroute(cx)))
+            }))
             .children(self.areas_status().map(|words| {
                 let is_filling = self.will_refill();
                 let name = if is_filling {

@@ -2,7 +2,7 @@
 
 use super::*;
 
-fn press(cx: &mut VisualTestContext, name: &'static str) {
+pub(super) fn press(cx: &mut VisualTestContext, name: &'static str) {
     let at = cx.debug_bounds(name).unwrap_or_else(|| panic!("{name} is on show"));
     cx.simulate_click(at.center(), Modifiers::default());
     cx.run_until_parked();

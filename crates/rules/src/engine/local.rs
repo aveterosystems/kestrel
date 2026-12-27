@@ -74,7 +74,8 @@ fn is_net_tie(question: &Question) -> bool {
     a.has_copper(board) && b.has_copper(board) && (tied(a, net_b) || tied(b, net_a))
 }
 
-/// The larger of what the two pads ask for, but no less than the board does.
+/// The larger of what the two pads ask for, but no less than the board does. Less than nothing, as old boards have it,
+/// counts for KiCad only when the pad is the first of the two. Then the board's least does, and otherwise the class.
 fn own_clearance(question: &Question, least: Nm) -> Option<Answer> {
     let own = |item: Item| match item.whole() {
         Item::Pad(f, p) => match (p.clearance, f.clearance) {
@@ -91,7 +92,7 @@ fn own_clearance(question: &Question, least: Nm) -> Option<Answer> {
         (a, b) => a.or(b)?,
     };
     match own {
-        0 => None,
+        ..=0 => None,
         own if own < least => Some(Answer::at_least(least, Reason::Board)),
         own => Some(Answer::at_least(own, reason)),
     }
