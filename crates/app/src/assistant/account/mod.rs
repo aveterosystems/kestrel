@@ -190,10 +190,9 @@ impl Workspace {
         cx.notify();
     }
 
-    /// Goes back from waiting for the browser.
+    /// Goes back from waiting for the browser, and looks how the account stands now.
     fn give_up_signing_in(&mut self, cx: &mut Context<Self>) {
-        self.assistant.account = Account::Unknown;
-        cx.notify();
+        self.look_for_account(false, cx);
     }
 }
 
@@ -208,6 +207,23 @@ mod tests {
     fn only_an_agent_with_its_own_login_gets_a_folder() {
         let has = |kind: Kind| home(kind).is_some();
         assert!(!has(Kind::Claude) && !has(Kind::Codex) && has(Kind::Gemini));
+    }
+
+    #[gpui::test]
+    fn giving_up_signing_in_looks_again(cx: &mut gpui::TestAppContext) {
+        let (view, cx) = talk(cx);
+        view.update(cx, |this, cx| {
+            this.assistant.account = Account::SigningIn(SigningIn {
+                link: None,
+                given_up: Arc::default(),
+                _task: Task::ready(()),
+            });
+            this.give_up_signing_in(cx);
+            // Settings only shows it, so nothing else would look.
+            assert!(matches!(this.assistant.account, Account::Looking { .. }));
+            // Here nothing should ask the real program.
+            this.assistant_is_signed_in();
+        });
     }
 
     #[gpui::test]
