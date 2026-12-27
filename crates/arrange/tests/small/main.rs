@@ -6,7 +6,7 @@ use std::sync::atomic::{AtomicBool, Ordering};
 
 use ecad_arrange::{Drawing, Error, Join, NewPart, Pin, Progress, Request, Watch, arrange};
 use ecad_edit::schematic::History;
-use ecad_model::Schematic;
+use ecad_model::{Mirror, Schematic, Symbol};
 use parts::*;
 
 fn draw(schematic: &Schematic, request: &Request) -> Drawing {
@@ -57,7 +57,7 @@ fn supplies_point_up_and_grounds_down_with_only_their_names() {
 fn a_pin_is_cut_and_joined_to_another_net() {
     let before = draw(&empty(), &amplifier()).schematic;
     let request = Request {
-        nets: vec![Join::of(Some("IN"), &["R1.2"])],
+        nets: vec![Join::of(None, &["R1.2", "U1.3"])],
         ..cut("R1", &["R1.2"])
     };
     let after = draw(&before, &request).schematic;
@@ -84,13 +84,138 @@ fn a_new_part_gets_the_next_number_and_joins_what_is_there() {
     let before = draw(&empty(), &amplifier()).schematic;
     let request = Request {
         parts: vec![NewPart::new(resistor(), "R?")],
-        nets: vec![Join::of(None, &["R?.1", "U1.2"]), Join::of(Some("OUT"), &["R?.2"])],
+        nets: vec![Join::of(None, &["R?.1", "U1.2"]), Join::of(None, &["R?.2", "U1.1"])],
         ..Request::default()
     };
     let after = draw(&before, &request);
     assert_eq!(after.references, [("R?".into(), "R3".into())]);
     assert_eq!(joined_to(&after.schematic, "R3.1"), ["R1.2", "R2.1", "R3.1", "U1.2"]);
     assert_eq!(joined_to(&after.schematic, "R3.2"), ["R1.1", "R3.2", "U1.1"]);
+}
+
+#[test]
+fn a_name_that_tells_nothing_is_left_out_and_reported() {
+    let drawing = draw(&empty(), &amplifier());
+    let labels: Vec<_> = drawing.schematic.sheets[0].labels.iter().map(|l| &*l.text).collect();
+    assert_eq!(drawing.unnamed.iter().map(|n| &**n).collect::<Vec<_>>(), ["OUT"]);
+    assert_eq!(labels, ["IN"]);
+}
+
+#[test]
+fn a_part_goes_beside_the_pin_it_belongs_to() {
+    let before = draw(&empty(), &amplifier()).schematic;
+    let request = Request {
+        parts: vec![NewPart::new(resistor(), "R3")],
+        nets: vec![Join::of(None, &["R3.1", "U1.1"])],
+        ..Request::default()
+    };
+    let after = draw(&before, &request).schematic;
+    assert_eq!(joined_to(&after, "R3.1"), ["R1.1", "R3.1", "U1.1"]);
+    let labels = |schematic: &Schematic| schematic.sheets[0].labels.len();
+    assert_eq!(labels(&after), labels(&before));
+}
+
+#[test]
+fn two_pins_on_the_sheet_are_joined_by_a_wire() {
+    let parts = ["R1", "R2"].map(|name| NewPart::new(resistor(), name)).to_vec();
+    let before = Request {
+        parts,
+        ..Request::default()
+    };
+    let before = draw(&empty(), &before).schematic;
+    let request = Request {
+        nets: vec![Join::of(None, &["R1.1", "R2.1"])],
+        ..Request::default()
+    };
+    let after = draw(&before, &request).schematic;
+    assert_eq!(joined_to(&after, "R1.1"), ["R1.1", "R2.1"]);
+    assert!(after.sheets[0].labels.is_empty() && !after.sheets[0].wires.is_empty());
+}
+
+/// The amplifier in two groups.
+fn in_groups() -> Request {
+    let mut request = amplifier();
+    let group = |part: &NewPart| {
+        if part.reference.starts_with('U') {
+            "Amplifier"
+        } else {
+            "Feedback"
+        }
+    };
+    request
+        .parts
+        .iter_mut()
+        .for_each(|part| part.group = Some(group(part).into()));
+    request
+}
+
+#[test]
+fn a_group_that_is_drawn_again_keeps_its_title() {
+    let before = draw(&empty(), &in_groups()).schematic;
+    let again = |names: &[&str]| Request {
+        again: names.iter().map(|&name| name.into()).collect(),
+        ..Request::default()
+    };
+    let titles = |s: &Schematic| -> Vec<_> { s.sheets[0].texts.iter().map(|t| (t.text.clone(), t.at)).collect() };
+    let after = draw(&before, &again(&["U1", "R1", "R2"])).schematic;
+    assert_eq!(titles(&after), titles(&before));
+    // One part alone goes elsewhere, and the title stays with the others.
+    let after = draw(&before, &again(&["R1"])).schematic;
+    assert_eq!(titles(&after), titles(&before));
+}
+
+#[test]
+fn what_feeds_stands_left_with_titles_in_line() {
+    let part = |reference: &str, group: &str| NewPart {
+        group: Some(group.into()),
+        ..NewPart::new(amplifiers(), reference)
+    };
+    let request = Request {
+        parts: vec![part("U1", "Output"), part("U2", "Input")],
+        nets: vec![
+            Join::of(Some("SENSE"), &["U2.3"]),
+            Join::of(Some("GAINED"), &["U2.1", "U1.3"]),
+            Join::of(Some("DRIVE"), &["U1.1"]),
+        ],
+        ..Request::default()
+    };
+    let drawing = draw(&empty(), &request);
+    let texts = &drawing.schematic.sheets[0].texts;
+    let title = |name: &str| texts.iter().find(|text| &*text.text == name).unwrap().at;
+    assert!(title("Input").x < title("Output").x);
+    assert_eq!(title("Input").y, title("Output").y);
+}
+
+#[test]
+fn signs_and_capacitors_hang_on_the_wire_of_their_pin() {
+    let mut request = amplifier();
+    request.parts.push(NewPart::new(capacitor(), "C1"));
+    request.parts.push(NewPart::new(power_flag(), "#FLG1"));
+    request.nets.push(Join::of(Some("VCC"), &["U1.8", "C1.1", "#FLG1.1"]));
+    request.nets.push(Join::of(Some("GND"), &["C1.2"]));
+    let drawing = draw(&empty(), &request);
+    assert_eq!(joined_to(&drawing.schematic, "U1.8"), ["C1.1", "U1.8"]);
+    let symbols = drawing.schematic.sheets[0].symbols.iter();
+    assert_eq!(symbols.filter(|symbol| &*symbol.id == "power:VCC").count(), 1);
+    assert!(
+        drawing.schematic.sheets[0]
+            .labels
+            .iter()
+            .all(|label| &*label.text != "VCC")
+    );
+}
+
+#[test]
+fn an_amplifier_with_two_supplies_stands_upright() {
+    let mut request = amplifier();
+    request.nets[5] = Join::of(Some("GND"), &["R2.2", "U1.5"]);
+    request.nets.push(Join::of(Some("-12V"), &["U1.4"]));
+    request.power.push(supply("-12V", true));
+    let drawing = draw(&empty(), &request);
+    let symbols = drawing.schematic.sheets[0].symbols.iter();
+    let is_upright = |symbol: &Symbol| symbol.place.angle == 0.0 && symbol.mirror == Mirror::None;
+    let mut supplies = symbols.filter(|symbol| symbol.unit == 3 || &*symbol.id == "power:-12V");
+    assert!(supplies.all(is_upright));
 }
 
 #[test]

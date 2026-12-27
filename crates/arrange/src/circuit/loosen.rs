@@ -22,17 +22,20 @@ pub(crate) struct Loose {
     pub stuck: BTreeSet<usize>,
 }
 
-/// Takes the `chosen` symbols and the `cut` pins, both by their places on the sheet, off their wires.
+/// Takes the `chosen` symbols and the `cut` pins, both by their places on the sheet, off their wires, and `titles` off
+/// the sheet.
 pub(crate) fn loosen(
     page: &Page,
     nets: &Nets,
     chosen: &BTreeSet<usize>,
     cut: &BTreeSet<(usize, usize)>,
+    titles: &[usize],
 ) -> Result<Loose, Error> {
     let mut sheet = Loosening::new(page, nets, chosen, cut);
     let free: Vec<Point> = sheet.free.iter().copied().collect();
     free.iter().for_each(|&at| sheet.follow(at));
     sheet.drop_empty_groups();
+    sheet.gone.extend(titles.iter().map(|&title| Item::Text(title as u32)));
     let is_stuck = |&(symbol, pin): &(usize, usize)| {
         let at = pin_places(page, symbol).nth(pin);
         (!chosen.contains(&symbol) && at.is_some_and(|at| sheet.is_held(at))).then_some(symbol)

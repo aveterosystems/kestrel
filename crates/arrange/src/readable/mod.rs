@@ -5,55 +5,77 @@
 //! - `blocks`: parts that are always drawn the same way together, and every way to turn the others.
 //! - `clusters`: which blocks are drawn as one connected piece.
 //! - `scene`: one cluster, and what its nets need.
-//! - `canvas`: the squared paper with what is on it, and `flood` the best way for a wire on it.
-//! - `sketch`: a drawing on its way, `joining` its wires and names, and `placing` the place for one block.
-//! - `search`: the best drawing of many.
+//! - `canvas`: the squared paper with what is on it, `sums` of that, and `flood` the best way for a wire on it.
+//! - `sketch`: a drawing on its way, and `joining` its wires and names.
+//! - `placing`: the best place for one block, out of the `candidates` by an `estimate`.
+//! - `beside`: small things that are joined to what is on the sheet, which is a block of its own (`standing`).
+//! - `search`: the best drawing of many, with an `effort` that goes by its size, and `progress` how far
+//!   that is.
 
+mod beside;
 mod blocks;
+mod candidates;
 mod canvas;
 mod clusters;
 mod costs;
+mod effort;
+mod estimate;
 mod flood;
 mod joining;
 mod placing;
+mod progress;
 mod scene;
 mod search;
 mod sketch;
+mod standing;
+mod sums;
 
-use std::sync::atomic::AtomicUsize;
+use rayon::prelude::*;
 
-use crate::circuit::Circuit;
+use crate::circuit::{Circuit, Reading};
 use crate::patch::{Patch, Placed};
 use crate::squares::Cell;
 use crate::symbols::Mark;
 use crate::{Error, Watch, plain};
+pub(crate) use beside::Beside;
+use effort::Effort;
+use progress::Steps;
 use scene::Scene;
-use search::Steps;
 use sketch::Sketch;
 
-/// One patch for each piece of the drawing that hangs together. `None` if it can't be drawn like this.
-pub(crate) fn patches(circuit: &Circuit, watch: Watch) -> Result<Option<Vec<Patch>>, Error> {
+/// A drawing in pieces.
+pub(crate) struct Readable {
+    /// What has its place on the sheet.
+    pub beside: Beside,
+    /// One patch for each piece that hangs together, to put wherever there is room.
+    pub patches: Vec<Patch>,
+}
+
+/// Draws a circuit, with small things beside what they belong to on the sheet if `may_join` says so. `None` if it can't be
+/// drawn like this.
+pub(crate) fn draw(reading: &Reading, may_join: bool, watch: Watch) -> Result<Option<Readable>, Error> {
+    let circuit = &reading.circuit;
     let blocks = blocks::blocks(circuit);
-    let steps = Steps {
-        watch,
-        done: AtomicUsize::new(0),
-        of: Steps::count(blocks.len()),
+    let mut clusters = clusters::clusters(circuit, &blocks);
+    let beside = if may_join {
+        beside::beside(reading, &blocks, &mut clusters)
+    } else {
+        Beside::default()
     };
-    let mut patches = Vec::new();
-    for cluster in clusters::clusters(circuit, &blocks) {
-        let scene = Scene::new(circuit, &blocks, &cluster);
-        let Some(sketch) = search::draw(&scene, &steps)? else {
-            return Ok(None);
-        };
-        patches.push(patch(&scene, &sketch));
-    }
+    let scenes: Vec<Scene> = clusters.iter().map(|one| Scene::new(circuit, &blocks, one)).collect();
+    let steps = Steps::new(watch, scenes.iter().map(|scene| Effort::on(scene).steps(scene)).sum());
+    let patches = scenes
+        .par_iter()
+        .map(|scene| Ok(search::draw(scene, &steps)?.map(|sketch| patch(scene, &sketch))));
+    let patches: Vec<Option<Patch>> = patches.collect::<Result<_, Error>>()?;
     steps.finish();
-    Ok(Some(patches))
+    let patches: Option<Vec<Patch>> = patches.into_iter().collect();
+    Ok(patches.map(|patches| Readable { beside, patches }))
 }
 
 fn patch(scene: &Scene, sketch: &Sketch) -> Patch {
     let mut patch = Patch::default();
-    for block in 0..scene.blocks.len() {
+    for block in (0..scene.blocks.len()).filter(|&block| !scene.blocks[block].is_standing()) {
         let Some((variant, spot)) = sketch.variant(scene, block) else {
             continue;
         };

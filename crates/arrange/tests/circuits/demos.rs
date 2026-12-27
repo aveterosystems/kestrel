@@ -1,4 +1,5 @@
-//! KiCad's demo schematics, taken apart into parts and nets and drawn anew, against what their designers drew.
+//! KiCad's demo schematics, taken apart into parts and nets and drawn anew, against what their designers drew. `ONLY` picks
+//! sheets by parts of their names, and with `QUICK` there are figures alone, without the check against KiCad.
 
 use std::collections::{BTreeSet, HashMap};
 use std::path::{Path, PathBuf};
@@ -126,7 +127,7 @@ fn demos_are_drawn_anew() {
             let Some(request) = taken_apart(&loaded.schematic, &nets, n) else {
                 continue;
             };
-            if request.parts.len() < 5 || !name.contains(&only) {
+            if request.parts.len() < 5 || !only.split(',').any(|only| name.contains(only)) {
                 continue;
             }
             if let Err(why) = draw_anew(&name, &request, &figures(&loaded.schematic, &nets, n)) {
@@ -155,6 +156,9 @@ fn draw_anew(name: &str, request: &Request, theirs_were: &Figures) -> Result<(),
         row(&format!("{name}, {} parts", request.parts.len()), theirs_were)
     );
     println!("{} {time:.1?}", row("drawn anew", &drawing.figures));
+    if std::env::var_os("QUICK").is_some() {
+        return Ok(());
+    }
     let path = save(&loaded, &drawing);
     picture(name, &path);
     let wanted = asked(request);

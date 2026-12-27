@@ -10,7 +10,7 @@ use ecad_model::*;
 use ecad_nets::{Item, Nets, Page, pins, touches};
 
 use crate::drawing::Figures;
-use crate::paper::{body_rooms, field_rooms};
+use crate::layout::{body_rooms, field_rooms};
 use crate::symbols::{extent, label_room};
 
 /// How far a text or a label may reach into something else before anybody sees it.

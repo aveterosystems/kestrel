@@ -3,12 +3,12 @@
 use ecad_model::*;
 use ecad_nets::{Page, bodies};
 
-use crate::squares::{Area, Cell, STEP};
+use crate::squares::{Area, Cell};
 use crate::symbols::{Body, SIZE, extent, label_room};
 
 /// The room between two things that do not belong together, about a tenth of the width of an A4 sheet apart in all.
 /// It is our own choice: IEC 61082-1 only asks that groups can be told apart.
-const APART: i32 = 6;
+pub(super) const APART: i32 = 6;
 /// The frame that KiCad draws around a sheet, 12 mm from the edge, and a little air.
 const FRAME: Nm = 14_000_000;
 /// The title block from the lower right corner of the paper.
@@ -16,70 +16,54 @@ const TITLE: (Nm, Nm) = (122_000_000, 46_000_000);
 
 /// The room on one sheet of paper.
 #[derive(Clone, Debug)]
-pub(crate) struct Paper {
-    size: (Nm, Nm),
-    taken: Vec<Area>,
+pub(super) struct Paper {
+    /// What lies inside the frame.
+    pub inside: Area,
+    /// What is there already, with the room around it that everything keeps, and the title block.
+    pub taken: Vec<Area>,
+    /// Around what is there already, if anything is.
+    pub standing: Option<Area>,
 }
 
-/// A place for each patch, or the size of paper that would do.
-pub(crate) type Places = Result<Vec<Cell>, (Nm, Nm)>;
-
 impl Paper {
-    /// The paper of a sheet with all that is on it but the symbols in `without`.
-    pub fn of(page: &Page, without: &[usize]) -> Self {
+    /// The paper of a sheet, or a larger one, with everything on it that takes room.
+    pub fn new(size: (Nm, Nm), standing: &[Area]) -> Self {
+        let (inside, title) = frame(size);
         Self {
-            size: ecad_nets::paper(&page.sheet().title.paper),
-            taken: standing(page, without).into_iter().map(Area::under).collect(),
+            inside,
+            taken: standing.iter().map(|a| a.grown(APART)).chain([title]).collect(),
+            standing: standing.iter().copied().reduce(Area::union),
         }
     }
 
-    /// Puts areas on the paper, from the upper left on, as it is read.
-    pub fn place(&self, areas: &[Area]) -> Places {
-        if let Some(places) = self.fit(areas, self.size) {
-            return Ok(places);
-        }
-        let larger = ["A3", "A2", "A1", "A0"].map(ecad_nets::paper);
-        let mut larger = larger.into_iter().filter(|s| s.0 > self.size.0 || s.1 > self.size.1);
-        Err(larger.find(|&size| self.fit(areas, size).is_some()).unwrap_or_else(|| {
-            let all: Nm = areas
-                .iter()
-                .map(|a| Nm::from((a.size().x + APART) * (a.size().y + APART)))
-                .sum();
-            let side = (all as f64 * 1.5).sqrt() * STEP as f64;
-            ((side * 2f64.sqrt()) as Nm, side as Nm)
-        }))
+    pub fn is_free(&self, area: &Area) -> bool {
+        !self.taken.iter().any(|taken| taken.meets(area))
     }
 
-    fn fit(&self, areas: &[Area], size: (Nm, Nm)) -> Option<Vec<Cell>> {
-        let mut by_height: Vec<usize> = (0..areas.len()).collect();
-        let in_order = by_height.clone();
-        by_height.sort_by_key(|&n| std::cmp::Reverse(areas[n].size().y));
-        [in_order, by_height]
-            .iter()
-            .find_map(|order| self.fit_in_order(areas, order, size))
-    }
-
-    fn fit_in_order(&self, areas: &[Area], order: &[usize], (w, h): (Nm, Nm)) -> Option<Vec<Cell>> {
-        let inside = Area {
-            min: Cell::near(Point::new(FRAME, FRAME)),
-            max: Cell::near(Point::new(w - FRAME, h - FRAME)),
-        };
-        let title = Area::under(Rect {
-            min: Point::new(w - TITLE.0, h - TITLE.1),
-            max: Point::new(w, h),
-        });
-        let mut taken: Vec<Area> = self.taken.iter().map(|a| a.grown(APART)).collect();
-        taken.push(title);
+    /// Puts things wherever there is room for one after another, from the upper left on.
+    pub fn first_fit(&self, areas: &[Area], order: &[usize]) -> Option<Vec<Cell>> {
+        let mut taken = self.taken.clone();
         let mut places = vec![Cell::default(); areas.len()];
         for &n in order {
-            let size = areas[n].size();
-            let corner = first_free(&inside, &taken, size)?;
-            let there = areas[n].moved(corner - areas[n].min);
-            places[n] = corner - areas[n].min;
-            taken.push(there.grown(APART));
+            let by = first_free(&self.inside, &taken, areas[n].size())? - areas[n].min;
+            places[n] = by;
+            taken.push(areas[n].moved(by).grown(APART));
         }
         Some(places)
     }
+}
+
+/// What lies inside the frame of a sheet, and its title block.
+pub(crate) fn frame((w, h): (Nm, Nm)) -> (Area, Area) {
+    let inside = Area {
+        min: Cell::near(Point::new(FRAME, FRAME)),
+        max: Cell::near(Point::new(w - FRAME, h - FRAME)),
+    };
+    let title = Area::under(Rect {
+        min: Point::new(w - TITLE.0, h - TITLE.1),
+        max: Point::new(w, h),
+    });
+    (inside, title)
 }
 
 /// The first place, row by row, where something of a size lies free. Only places beside or below something else
@@ -106,15 +90,14 @@ fn first_free(inside: &Area, taken: &[Area], size: Cell) -> Option<Cell> {
         .find(is_free)
 }
 
-/// The room that everything on a sheet takes.
-pub(crate) fn standing(page: &Page, without: &[usize]) -> Vec<Rect> {
+/// The room that everything on a sheet takes but its wires.
+pub(crate) fn solid(page: &Page, without: &[usize]) -> Vec<Rect> {
     let sheet = page.sheet();
     let mut all = Vec::new();
     for (_, symbol) in sheet.symbols.iter().enumerate().filter(|(n, _)| !without.contains(n)) {
         all.extend(body_rooms(page, symbol));
         all.extend(field_rooms(symbol));
     }
-    all.extend(sheet.wires.iter().map(|w| Rect::around([w.start, w.end])));
     all.extend(sheet.bus_entries.iter().map(|e| Rect::around([e.0, e.1])));
     all.extend(sheet.no_connects.iter().map(|&p| Rect::around([p])));
     all.extend(sheet.labels.iter().map(label_room));

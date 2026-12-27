@@ -1,9 +1,11 @@
 //! Squared paper with what is drawn on it so far.
 
+use super::costs::{BESIDE, BRANCH, CROSSING, HELD};
+use super::sums::Sums;
 use crate::squares::{Area, Cell, Way};
 
 /// One crossing of the grid. Nets are by their places, from one on, and zero is none.
-#[derive(Clone, Copy, Debug, Default)]
+#[derive(Clone, Copy, Debug, Default, PartialEq)]
 struct Square {
     /// The nets of the wires that leave here, in the order of [`Way::ALL`]. A wire is noted at both its ends.
     wires: [u16; 4],
@@ -21,13 +23,28 @@ struct Square {
 pub(super) struct Canvas {
     pub size: Cell,
     squares: Vec<Square>,
+    /// Around all that was ever drawn on.
+    used: Area,
+    /// What was in each square before it was drawn on, so that it can be taken back.
+    before: Vec<(u32, Square)>,
 }
 
 impl Canvas {
     pub fn new(size: Cell) -> Self {
+        let mut squares = vec![Square::default(); (size.x * size.y) as usize];
+        // Nothing comes to the margin, so that nobody has to look for the edge on the way.
+        let all = Area {
+            min: Cell::default(),
+            max: size - Cell::new(1, 1),
+        };
+        for (square, cell) in std::iter::zip(&mut squares, all.cells()) {
+            square.is_covered = !is_inside(size, cell);
+        }
         Self {
             size,
-            squares: vec![Square::default(); (size.x * size.y) as usize],
+            squares,
+            used: Area::EMPTY,
+            before: Vec::new(),
         }
     }
 
@@ -37,7 +54,7 @@ impl Canvas {
 
     /// Everything but a margin at the edge, so that the neighbours of what is inside are always there.
     pub fn is_inside(&self, cell: Cell) -> bool {
-        cell.x > 1 && cell.y > 1 && cell.x < self.size.x - 2 && cell.y < self.size.y - 2
+        is_inside(self.size, cell)
     }
 
     fn at(&self, cell: Cell) -> &Square {
@@ -45,11 +62,40 @@ impl Canvas {
     }
 
     fn at_mut(&mut self, cell: Cell) -> Option<&mut Square> {
+        if !self.is_inside(cell) {
+            return None;
+        }
         let index = self.index(cell);
-        if self.is_inside(cell) {
-            self.squares.get_mut(index)
-        } else {
-            None
+        let square = self.squares.get_mut(index)?;
+        self.before.push((index as u32, *square));
+        self.used = self.used.with(cell);
+        Some(square)
+    }
+
+    /// Now, to come back to by [`back_to`](Self::back_to).
+    pub fn now(&self) -> usize {
+        self.before.len()
+    }
+
+    pub fn back_to(&mut self, then: usize) {
+        for (index, square) in self.before.drain(then..).rev() {
+            self.squares[index as usize] = square;
+        }
+    }
+
+    /// Forgets how it was before.
+    pub fn settle(&mut self) {
+        self.before.clear();
+    }
+
+    /// Takes everything off.
+    pub fn wipe(&mut self) {
+        for cell in self.used.cells() {
+            if *self.at(cell) != Square::default()
+                && let Some(square) = self.at_mut(cell)
+            {
+                *square = Square::default();
+            }
         }
     }
 
@@ -101,18 +147,50 @@ impl Canvas {
         self.at(cell).wires.contains(&number(net))
     }
 
-    /// Whether wires run past here on either side.
-    pub fn beside(&self, cell: Cell, way: Way, net: usize) -> i32 {
-        let sides = if way.is_level() {
+    /// The place next to another one, both as [`index`](Self::index) gives them.
+    pub fn next(&self, from: usize, way: Way) -> usize {
+        match way {
+            Way::Right => from + 1,
+            Way::Down => from + self.size.x as usize,
+            Way::Left => from - 1,
+            Way::Up => from - self.size.x as usize,
+        }
+    }
+
+    /// Whether any wire comes to a place.
+    pub fn has_wires(&self, index: usize) -> bool {
+        self.squares[index].wires != [0; 4]
+    }
+
+    /// What it costs more to come to the next place one way, or `None` if no wire of this net may.
+    pub fn entry(&self, from: usize, way: Way, net: usize) -> Option<i32> {
+        if self.squares[from].wires[way as usize] != 0 {
+            return None;
+        }
+        let (to, net) = (self.next(from, way), number(net));
+        let square = &self.squares[to];
+        if square.is_covered {
+            return (square.pin == net && square.way == Some(way.back())).then_some(0);
+        }
+        let [one, other] = if way.is_level() {
             [Way::Up, Way::Down]
         } else {
             [Way::Left, Way::Right]
         };
-        let other = |side: &&Way| {
-            let wire = self.at(cell.step(**side, 1)).wires[way as usize];
-            wire != 0 && wire != number(net)
-        };
-        sides.iter().filter(other).count() as i32
+        if square.wires == [0; 4] {
+            let is_beside = |side: Way| {
+                let wire = self.squares[self.next(to, side)].wires[way as usize];
+                i32::from(wire != 0 && wire != net)
+            };
+            let held = i32::from(square.held != 0 && square.held != net);
+            return Some((is_beside(one) + is_beside(other)) * BESIDE + held * HELD);
+        }
+        let count = square.wires.iter().filter(|&&net| net != 0).count();
+        if square.wires.contains(&net) {
+            return (count < 3).then_some(BRANCH);
+        }
+        let across = square.wires[one as usize];
+        (count == 2 && across != 0 && across == square.wires[other as usize]).then_some(CROSSING)
     }
 
     /// How many wires meet at a crossing.
@@ -133,12 +211,6 @@ impl Canvas {
     /// Whether nothing at all is here.
     pub fn is_free(&self, cell: Cell) -> bool {
         self.is_inside(cell) && !self.is_covered(cell) && self.count(cell) == 0
-    }
-
-    /// Whether another net wants to leave its pin across here.
-    pub fn is_held(&self, cell: Cell, net: usize) -> bool {
-        let held = self.at(cell).held;
-        held != 0 && held != number(net)
     }
 
     /// Whether a wire of a net may begin here and lead one way, so that no more than three meet.
@@ -165,12 +237,16 @@ impl Canvas {
         all
     }
 
-    /// Two sums over all crossings above and to the left: of what is taken, and of what is held for a pin.
-    pub fn sums(&self) -> [Sums; 2] {
+    /// Two sums over a part of the paper: of what is taken, and of what is held for a pin.
+    pub fn sums(&self, known: Area) -> [Sums; 2] {
         let taken = |cell| i32::from(!self.is_free(cell));
         let held = |cell| i32::from(self.at(cell).held != 0);
-        [Sums::of(self.size, taken), Sums::of(self.size, held)]
+        [Sums::of(self.size, known, taken), Sums::of(self.size, known, held)]
     }
+}
+
+fn is_inside(size: Cell, cell: Cell) -> bool {
+    cell.x > 1 && cell.y > 1 && cell.x < size.x - 2 && cell.y < size.y - 2
 }
 
 fn number(net: usize) -> u16 {
@@ -200,48 +276,6 @@ pub(super) fn way_to(from: Cell, to: Cell) -> Way {
     }
 }
 
-/// A table that tells how much there is in any area in one step.
-pub(super) struct Sums {
-    size: Cell,
-    sums: Vec<i32>,
-}
-
-impl Sums {
-    fn of(size: Cell, value: impl Fn(Cell) -> i32) -> Self {
-        let wide = size.x as usize + 1;
-        let mut sums = vec![0; wide * (size.y as usize + 1)];
-        for y in 0..size.y as usize {
-            let mut row = 0;
-            for x in 0..size.x as usize {
-                let cell = Cell::new(x as i32, y as i32);
-                row += if cell.x > 1 && cell.y > 1 && cell.x < size.x - 2 && cell.y < size.y - 2 {
-                    value(cell)
-                } else {
-                    0
-                };
-                sums[(y + 1) * wide + x + 1] = sums[y * wide + x + 1] + row;
-            }
-        }
-        Self { size, sums }
-    }
-
-    /// Whether an area is on the paper, with a little room around it.
-    pub fn holds(&self, area: Area) -> bool {
-        let last = self.size - Cell::new(4, 4);
-        area.min.x > 3 && area.min.y > 3 && area.max.x < last.x && area.max.y < last.y
-    }
-
-    /// The sum over an area. What sticks out over the edge is left out.
-    pub fn over(&self, area: Area) -> i32 {
-        let clip = |v: i32, most: i32| v.clamp(0, most) as usize;
-        let (left, right) = (clip(area.min.x, self.size.x), clip(area.max.x + 1, self.size.x));
-        let (top, bottom) = (clip(area.min.y, self.size.y), clip(area.max.y + 1, self.size.y));
-        let wide = self.size.x as usize + 1;
-        let at = |x: usize, y: usize| self.sums[y * wide + x];
-        at(right, bottom) + at(left, top) - at(left, bottom) - at(right, top)
-    }
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -255,6 +289,6 @@ mod tests {
         assert_eq!(canvas.wire(Cell::new(8, 5), Way::Left), Some(0));
         assert_eq!((canvas.count(path[0]), canvas.count(path[1])), (1, 2));
         assert_eq!(canvas.joined(path[2], 0).len(), 6);
-        assert_eq!(canvas.sums()[0].over(Area::around(path)), 6);
+        assert_eq!(canvas.sums(Area::around(path).grown(9))[0].over(Area::around(path)), 6);
     }
 }

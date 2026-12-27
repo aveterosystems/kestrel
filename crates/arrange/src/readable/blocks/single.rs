@@ -2,7 +2,7 @@
 
 use std::sync::Arc;
 
-use super::{Joint, Variant, letters};
+use super::{Joint, Variant};
 use crate::circuit::{Circuit, NetKind, Piece};
 use crate::readable::costs::UPRIGHT;
 use crate::squares::{Cell, Way};
@@ -52,10 +52,9 @@ fn turns(piece: &Piece) -> Vec<(Turn, i32)> {
     let plain = (Turn::default(), 0);
     let mirrored = turn(0, true);
     let upside_down = turn(2, true);
-    let is_connector = piece.id.starts_with("Connector") || matches!(letters(piece), "J" | "P" | "CN" | "X");
-    let is_free = piece.pins.len() <= 2 || matches!(letters(piece), "RV" | "FB" | "Y" | "SW");
-    match letters(piece) {
-        _ if is_connector => vec![plain, (mirrored, 0)],
+    let is_free = piece.pins.len() <= 2 || matches!(piece.letters(), "RV" | "FB" | "Y" | "SW");
+    match piece.letters() {
+        _ if piece.is_connector() => vec![plain, (mirrored, 0)],
         _ if is_free => Turn::ALL.map(|turn| (turn, 0)).to_vec(),
         "Q" | "T" => {
             let cost = |turn: Turn| i32::from(turn.quarters % 2 == 1) * 2 * UPRIGHT + i32::from(leads_back(turn)) * 6;

@@ -37,6 +37,14 @@ impl Patch {
         self.solid.iter().fold(covered, |all, area| all.union(*area))
     }
 
+    /// Each piece of what it covers, with its wires.
+    pub fn rooms(&self) -> impl Iterator<Item = Area> {
+        let wires = self.wires.iter().flat_map(|path| path.windows(2));
+        wires
+            .map(|two| Area::around(two.iter().copied()))
+            .chain(self.solid.iter().copied())
+    }
+
     pub fn moved(mut self, by: Cell) -> Self {
         let far: Point = by.point();
         self.symbols.iter_mut().for_each(|s| s.at = s.at + by);

@@ -50,6 +50,7 @@ pub(super) struct FlagShape {
 impl<'a> Scene<'a> {
     pub fn new(circuit: &'a Circuit, all: &'a [Block], cluster: &[usize]) -> Self {
         let blocks: Vec<&Block> = cluster.iter().map(|&n| &all[n]).collect();
+        let has_sheet = blocks.iter().any(|block| block.is_standing());
         let nets = (0..circuit.nets.len()).map(|net| {
             let one = &circuit.nets[net];
             let here: Vec<usize> = (0..blocks.len()).filter(|&n| blocks[n].nets.contains(&net)).collect();
@@ -57,7 +58,10 @@ impl<'a> Scene<'a> {
             let has_loose_pins = blocks.iter().any(|block| is_off_the_grid(circuit, block, net));
             SceneNet {
                 kind: one.kind,
-                is_named: one.is_named || goes_on || !one.islands.is_empty() || has_loose_pins,
+                is_named: one.is_named && one.is_telling
+                    || goes_on
+                    || !one.islands.is_empty() && !has_sheet
+                    || has_loose_pins,
                 flags: if here.is_empty() {
                     Vec::new()
                 } else {

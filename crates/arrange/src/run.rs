@@ -1,6 +1,6 @@
 //! From the request to the finished drawing.
 
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 use std::sync::Arc;
 
 use ecad_model::Schematic;
@@ -10,8 +10,9 @@ use crate::anchors;
 use crate::circuit::{Circuit, Reading, read};
 use crate::drawing::unfit;
 use crate::figures::figures;
-use crate::paper::Paper;
+use crate::layout;
 use crate::patch::Patch;
+use crate::readable::Beside;
 use crate::squares::{Area, Cell, STEP};
 use crate::writing::{TITLE, Written, write};
 use crate::{Drawing, Error, Request, Watch};
@@ -32,36 +33,51 @@ pub fn arrange(schematic: &Schematic, request: &Request, watch: Watch) -> Result
             .map(|(part, name)| (part.reference.clone(), name.clone()))
             .collect(),
         moved: reading.moved,
+        unnamed: unnamed(request, &nets, reading.instance),
         commands: written.commands,
         outcomes: written.outcomes,
         schematic: written.schematic,
     })
 }
 
+/// The names of a request that nothing on the sheet has.
+fn unnamed(request: &Request, nets: &Nets, instance: usize) -> Vec<Arc<str>> {
+    let here = nets.groups().iter().filter(|group| group.instance as usize == instance);
+    let names: BTreeSet<String> = here.map(|group| ecad_nets::unescape(&group.local)).collect();
+    let asked = request.nets.iter().filter_map(|net| net.name.clone());
+    asked.filter(|name| !names.contains(&**name)).collect()
+}
+
 /// The readable drawing, or the plain one if that doesn't hold.
 fn draw(request: &Request, reading: &Reading, watch: Watch) -> Result<(Written, Nets), Error> {
-    let patches = readable::patches(&reading.circuit, watch)?;
-    match patches.map(|patches| finish(request, reading, patches)) {
-        Some(Err(Error::Unfit(_))) | None => finish(request, reading, plain::patches(&reading.circuit)),
-        Some(done) => done,
+    for may_join in [true, false] {
+        let Some(readable) = readable::draw(reading, may_join, watch)? else {
+            break;
+        };
+        match finish(request, reading, readable.beside, readable.patches) {
+            Err(Error::Unfit(_)) => {}
+            done => return done,
+        }
     }
+    finish(request, reading, Beside::default(), plain::patches(&reading.circuit))
 }
 
 /// Puts patches on the sheet, and proves that they join what they should.
-fn finish(request: &Request, reading: &Reading, patches: Vec<Patch>) -> Result<(Written, Nets), Error> {
+fn finish(request: &Request, reading: &Reading, beside: Beside, patches: Vec<Patch>) -> Result<(Written, Nets), Error> {
     let page = Page {
         schematic: &reading.loose.schematic,
         instance: reading.instance,
         nets: None,
     };
     let patches = by_group(&reading.circuit, patches);
-    let areas: Vec<Area> = patches.iter().map(Patch::area).collect();
-    let paper = Paper::of(&page, &reading.loose.chosen);
-    let places = paper.place(&areas).map_err(|needed| Error::NoRoom { needed })?;
-    let mut drawing = Patch {
-        marks: anchors::flags(&reading.circuit, &page, &reading.nets, &reading.loose.chosen),
-        ..Patch::default()
-    };
+    let again = &reading.loose.chosen;
+    let mut standing = layout::standing(&page, again);
+    standing.extend(beside.patch.rooms());
+    let places = layout::places(&reading.circuit, &patches, &page, &standing);
+    let places = places.map_err(|needed| Error::NoRoom { needed })?;
+    let mut drawing = beside.patch;
+    let flags = anchors::flags(&reading.circuit, &page, &reading.nets, again, &beside.nets);
+    drawing.marks.extend(flags);
     for (patch, by) in std::iter::zip(patches, places) {
         drawing.add(patch.moved(by));
     }

@@ -170,11 +170,25 @@ pub(crate) fn run(circuit: &Circuit, run: &Run) -> Result<Done, String> {
     })?;
     let mut done = Done::on_sheets(drawing.commands.clone(), said(circuit, &drawing, run.schematic));
     done.left = circuit.notes.clone();
+    done.left.extend(without_names(&circuit.request, &drawing));
     if !drawing.moved.is_empty() {
         done.left
             .push(format!("Drawn again to do so: {}", listed(&drawing.moved, 20)));
     }
     Ok(done)
+}
+
+/// Names that aren't on the sheet, each with a pin to go by, as asking for such a name again would make another net.
+fn without_names(request: &Request, drawing: &Drawing) -> Option<String> {
+    let is_left_out = |net: &&Join| net.name.as_ref().is_some_and(|name| drawing.unnamed.contains(name));
+    // Flags have no number to be called by.
+    let pin = |net: &Join| net.pins.iter().find(|pin| !pin.part.starts_with('#')).cloned();
+    let nets = request.nets.iter().filter(is_left_out);
+    let all: Vec<String> = nets
+        .filter_map(|net| Some(format!("{} (use {})", net.name.as_ref()?, pin(net)?)))
+        .collect();
+    let what = "Names left off the sheet, as a wire shows the net. To join more to one, give a pin of it";
+    (!all.is_empty()).then(|| format!("{what}: {}", listed(all, 30)))
 }
 
 /// Such as "Added U1 and C1 to C3 on Supply, and joined 9 pins in 3 nets."

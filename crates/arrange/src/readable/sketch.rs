@@ -41,17 +41,29 @@ pub(super) struct Raised {
     pub cost: i32,
 }
 
+/// A drawing as it was before something was tried on it.
+pub(super) struct Before {
+    canvas: usize,
+    spots: Vec<Option<Spot>>,
+    routes: Vec<Route>,
+    flags: Vec<Raised>,
+}
+
 /// What is joined of a net.
 #[derive(Clone, Debug)]
 pub(super) struct Part {
     pub cells: Vec<Cell>,
     pub is_named: bool,
+    /// How much more its name costs, as nothing is on it but what should hang on something else.
+    pub hangs: i32,
+    /// Whether it was on the sheet before.
+    pub is_standing: bool,
 }
 
 impl Sketch {
-    pub fn new(scene: &Scene) -> Self {
+    pub fn new(scene: &Scene, size: Cell) -> Self {
         Self {
-            canvas: Canvas::new(scene.paper()),
+            canvas: Canvas::new(size),
             spots: vec![None; scene.blocks.len()],
             routes: Vec::new(),
             flags: Vec::new(),
@@ -83,6 +95,9 @@ impl Sketch {
                 self.canvas
                     .put_pin(cell, place.way, pin.net.filter(|_| place.cell.is_some()));
             }
+        }
+        for &(cell, way, net) in &variant.pins {
+            self.canvas.put_pin(cell, way, Some(net));
         }
         for (net, path) in &variant.wires {
             let path: Vec<Cell> = path.iter().map(|&cell| cell + spot.at).collect();
@@ -126,17 +141,26 @@ impl Sketch {
             let Some((variant, spot)) = self.variant(scene, block) else {
                 continue;
             };
+            let hangs = scene.blocks[block]
+                .hangs
+                .filter(|hangs| hangs.net == net)
+                .map_or(0, |hangs| hangs.cost);
             for joint in variant.joints.iter().filter(|joint| joint.net == net) {
                 let start = joint.places[0].0 + spot.at;
-                if parts.iter().any(|part| part.cells.contains(&start)) {
+                if let Some(part) = parts.iter_mut().find(|part| part.cells.contains(&start)) {
+                    part.hangs = part.hangs.min(hangs);
                     continue;
                 }
                 let cells = self.canvas.joined(start, net);
-                let is_named = self
-                    .flags
-                    .iter()
-                    .any(|flag| flag.net == net && cells.contains(&flag.at));
-                parts.push(Part { cells, is_named });
+                let mut flags = self.flags.iter();
+                let is_named = flags.any(|flag| flag.net == net && cells.contains(&flag.at))
+                    || variant.names.iter().any(|cell| cells.contains(cell));
+                parts.push(Part {
+                    cells,
+                    is_named,
+                    hangs,
+                    is_standing: scene.blocks[block].is_standing(),
+                });
             }
         }
         parts
@@ -163,6 +187,25 @@ impl Sketch {
         nets
     }
 
+    /// Takes the names off a net where one block is on it, so that something else can be joined there.
+    pub fn open(&mut self, scene: &Scene, net: usize, block: usize) {
+        let own = self.own_cells(scene, block);
+        let parts = self.parts(scene, net).into_iter();
+        let cells: Vec<Cell> = parts
+            .filter(|part| own.iter().any(|cell| part.cells.contains(cell)))
+            .flat_map(|part| part.cells)
+            .collect();
+        let taken = self
+            .flags
+            .extract_if(.., |flag| flag.net == net && cells.contains(&flag.at));
+        let ends: Vec<Cell> = taken.map(|flag| flag.at).collect();
+        if !ends.is_empty() {
+            let is_open = |route: &Route| route.net == net && route.path.last().is_some_and(|end| ends.contains(end));
+            self.routes.retain(|route| !is_open(route));
+            self.paint(scene);
+        }
+    }
+
     fn own_cells(&self, scene: &Scene, block: usize) -> Vec<Cell> {
         let Some((variant, spot)) = self.variant(scene, block) else {
             return Vec::new();
@@ -178,7 +221,7 @@ impl Sketch {
     }
 
     fn paint(&mut self, scene: &Scene) {
-        self.canvas = Canvas::new(self.canvas.size);
+        self.canvas.wipe();
         for block in 0..self.spots.len() {
             self.paint_block(scene, block);
         }
@@ -188,6 +231,21 @@ impl Sketch {
         for flag in self.flags.clone() {
             self.paint_flag(scene, &flag);
         }
+    }
+
+    /// This drawing now, to come back to by [`back_to`](Self::back_to).
+    pub fn now(&self) -> Before {
+        Before {
+            canvas: self.canvas.now(),
+            spots: self.spots.clone(),
+            routes: self.routes.clone(),
+            flags: self.flags.clone(),
+        }
+    }
+
+    pub fn back_to(&mut self, before: Before) {
+        self.canvas.back_to(before.canvas);
+        (self.spots, self.routes, self.flags) = (before.spots, before.routes, before.flags);
     }
 
     /// Around everything that has a place.

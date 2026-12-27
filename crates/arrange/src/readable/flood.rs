@@ -5,7 +5,7 @@
 //! No more than three ends of one net meet in a place, so that every join can be told from a crossing.
 
 use super::canvas::Canvas;
-use super::costs::{BEND, BESIDE, BRANCH, CROSSING, HELD};
+use super::costs::{BEND, BRANCH};
 use crate::squares::{Area, Cell, Way};
 
 /// Where a wire comes to.
@@ -129,9 +129,9 @@ impl Flood {
     }
 
     fn spread(&mut self, canvas: &Canvas, net: usize, state: u32, cost: i32) {
-        let (cell, way) = self.cell(state);
+        let way = Way::ALL[state as usize % 4];
         // On another wire there is only straight on.
-        let crosses = canvas.count(cell) > 0;
+        let crosses = canvas.has_wires(state as usize / 4);
         for next in Way::ALL.into_iter().filter(|&next| next != way.back()) {
             if next == way {
                 self.step(canvas, net, state, next, cost);
@@ -143,31 +143,30 @@ impl Flood {
 
     /// Goes one step on, if there is a way.
     fn step(&mut self, canvas: &Canvas, net: usize, from: u32, way: Way, cost: i32) {
-        let cell = self.cell(from).0;
-        let next = cell.step(way, 1);
-        if !canvas.is_inside(next) || canvas.wire(cell, way).is_some() || self.own[canvas.index(next)] {
+        let next = canvas.next(from as usize / 4, way);
+        if self.own[next] {
             return;
         }
-        let Some(extra) = entry(canvas, net, next, way) else {
+        let Some(extra) = canvas.entry(from as usize / 4, way, net) else {
             return;
         };
         let cost = cost + 1 + extra;
-        let state = self.state(next, way);
-        let least = (cost + self.left(next)) as usize;
-        if cost < self.costs[state as usize] && least < self.open.len() {
-            self.costs[state as usize] = cost;
-            self.before[state as usize] = from;
-            self.touched.push(state);
-            self.open[least].push(state);
+        let state = next * 4 + way as usize;
+        if cost < self.costs[state] {
+            let least = (cost + self.goal.map_or(0, |_| self.left(self.cell(state as u32).0))) as usize;
+            if least < self.open.len() {
+                self.costs[state] = cost;
+                self.before[state] = from;
+                self.touched.push(state as u32);
+                self.open[least].push(state as u32);
+            }
         }
     }
 
-    /// What it costs to arrive somewhere, once it has spread.
-    pub fn cost(&self, cell: Cell, way: Way) -> Option<i32> {
-        if cell.x < 0 || cell.y < 0 || cell.x >= self.size.x || cell.y >= self.size.y {
-            return None;
-        }
-        Some(self.costs[self.state(cell, way) as usize]).filter(|&cost| cost < FAR)
+    /// Where it has come running one way, and at what cost. A place may come up more than once.
+    pub fn reached(&self, way: Way) -> impl Iterator<Item = (Cell, i32)> {
+        let this_way = self.touched.iter().filter(move |&&state| state % 4 == way as u32);
+        this_way.map(|&state| (self.cell(state).0, self.costs[state as usize]))
     }
 
     /// The corners of the way to an arrival, from its beginning.
@@ -197,32 +196,9 @@ impl Flood {
     }
 }
 
-/// What it costs more to come to a place, or `None` if no wire of this net may.
-fn entry(canvas: &Canvas, net: usize, to: Cell, way: Way) -> Option<i32> {
-    if canvas.is_covered(to) {
-        let is_own = canvas.pin(to).is_some_and(|(pin, out)| pin == net && out == way.back());
-        return is_own.then_some(0);
-    }
-    let count = canvas.count(to);
-    if count == 0 {
-        let held = if canvas.is_held(to, net) { HELD } else { 0 };
-        return Some(canvas.beside(to, way, net) * BESIDE + held);
-    }
-    if canvas.has(to, net) {
-        return (count < 3).then_some(BRANCH);
-    }
-    let (one, other) = if way.is_level() {
-        (Way::Up, Way::Down)
-    } else {
-        (Way::Left, Way::Right)
-    };
-    let across = canvas.wire(to, one);
-    let is_straight = count == 2 && across.is_some() && across == canvas.wire(to, other);
-    is_straight.then_some(CROSSING)
-}
-
 #[cfg(test)]
 mod tests {
+    use super::super::costs::CROSSING;
     use super::*;
 
     fn way_between(canvas: &Canvas, from: Cell) -> Option<(Vec<Cell>, i32)> {
