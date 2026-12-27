@@ -124,6 +124,8 @@ fn what_is_missing_is_said() {
         !said.contains("Nothing takes") && !said.contains("is missing"),
         "{said}"
     );
+    let said = set(&mut draft, json!([sheet("U1", "+5V", 0.2)])).unwrap();
+    assert!(said.contains("U1 gives 1.65 W and takes only 1 W."), "{said}");
 }
 
 #[test]

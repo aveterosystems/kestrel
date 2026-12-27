@@ -12,12 +12,15 @@ use crate::words::{listed, trimmed};
 /// Less than this, in watts, warms no part that anyone would look at.
 const LITTLE: f64 = 0.01;
 
+/// What a part seems to give too much because its figures are rounded.
+const ROUNDED: f64 = 0.02;
+
 /// One line for each thing that is missing.
 pub fn gaps(board: &Board, schematic: &Schematic, setup: &Setup) -> Vec<String> {
     let circuit = Circuit::read(board, schematic);
     let mut out: Vec<String> = unloaded(&circuit, board, setup).into_iter().collect();
     out.extend(unfed(&circuit, board, setup));
-    out.extend(cold(&circuit, board, setup));
+    out.extend(unbalanced(&circuit, board, setup));
     out
 }
 
@@ -63,8 +66,8 @@ fn unfed(circuit: &Circuit, board: &Board, setup: &Setup) -> Vec<String> {
     .collect()
 }
 
-/// Parts that take more than they pass on, and give off no heat.
-fn cold(circuit: &Circuit, board: &Board, setup: &Setup) -> Vec<String> {
+/// Parts that take more than they pass on and give off no heat, and parts that give more than they take.
+fn unbalanced(circuit: &Circuit, board: &Board, setup: &Setup) -> Vec<String> {
     let volts = |net: &str| {
         setup
             .sources
@@ -76,28 +79,37 @@ fn cold(circuit: &Circuit, board: &Board, setup: &Setup) -> Vec<String> {
         Demand::Amps(amps) => amps * volts(net),
         Demand::Watts(watts) => watts,
     };
-    let mut left: BTreeMap<String, f64> = BTreeMap::new();
+    // What each part takes, and what it gives.
+    let mut passed: BTreeMap<String, [f64; 2]> = BTreeMap::new();
     for load in &setup.loads {
-        *left.entry(load.from.part.clone()).or_default() += watts(&load.from.net, load.draws);
+        passed.entry(load.from.part.clone()).or_default()[0] += watts(&load.from.net, load.draws);
     }
     for source in setup.sources.iter().filter(|source| !is_connector(&source.from.part)) {
         let loads = setup.loads.iter().filter(|load| load.from.net == source.from.net);
         let given: f64 = loads.map(|load| watts(&load.from.net, load.draws)).sum();
-        let part = match left.contains_key(&source.from.part) {
+        let part = match passed.contains_key(&source.from.part) {
             true => source.from.part.clone(),
             false => taker(circuit, board, &source.from.part, &source.from.net),
         };
-        *left.entry(part).or_default() -= given;
+        // Several of them on one net share it.
+        let sharing = setup.sources.iter().filter(|other| other.from.net == source.from.net);
+        passed.entry(part).or_default()[1] += given / sharing.count() as f64;
     }
-    let is_cold = |part: &str| !setup.parts.iter().any(|warm| warm.part == part);
     // What a connector takes is given off elsewhere.
-    let left = left
-        .into_iter()
-        .filter(|(part, _)| !is_connector(part) && is_cold(part));
-    left.filter(|(_, watts)| *watts > LITTLE)
-        .map(|(part, watts)| {
-            let watts = trimmed(watts, 2);
-            format!("{part} takes {watts} W that it doesn't pass on, and has no heat set.")
-        })
-        .collect()
+    let passed = passed.into_iter().filter(|(part, _)| !is_connector(part));
+    let is_warm = |part: &str| setup.parts.iter().any(|warm| warm.part == part);
+    let one = passed.filter_map(|(part, [taken, given])| match taken - given {
+        left if left > LITTLE && !is_warm(&part) => Some(format!(
+            "{part} takes {} W that it doesn't pass on, and has no heat set.",
+            trimmed(left, 2)
+        )),
+        // One that takes nothing at all is told of as unfed.
+        left if left < -LITTLE.max(given * ROUNDED) && taken > 0. => Some(format!(
+            "{part} gives {} W and takes only {} W.",
+            trimmed(given, 2),
+            trimmed(taken, 2)
+        )),
+        _ => None,
+    });
+    one.collect()
 }
