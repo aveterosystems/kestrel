@@ -6,7 +6,7 @@ use ecad_render::three::pads;
 use super::feet::{feet, holes};
 use super::pins::{Plan, named};
 use super::touching::{Copy, copies};
-use super::{Body, Built, Edge, Piece};
+use super::{Body, Built, Edge, Piece, PinKind};
 use crate::footprint::Size;
 
 /// How far the body can be from what the fabrication layer draws, in millimetres.
@@ -33,6 +33,7 @@ pub fn check(body: &Body, built: &Built, footprint: &Footprint, layers: &[Layer]
     }
     totals(body, built, &mut wrong, &mut checked);
     wrong.extend(without_pins(body, footprint));
+    wrong.extend(not_metal(body));
     wrong.extend(built.pieces.iter().flat_map(|piece| off_pads(piece, footprint)));
     wrong.extend(under_board(body, built, footprint));
     outline(body, built, footprint, layers, &mut wrong, &mut checked);
@@ -95,6 +96,16 @@ fn without_pins(body: &Body, footprint: &Footprint) -> Option<String> {
             left.join(", ")
         )
     })
+}
+
+/// Pins in the colour of a plastic.
+fn not_metal(body: &Body) -> Option<String> {
+    let mut there = body.pins.iter().filter(|pins| pins.kind != PinKind::Without);
+    let pins = there.find(|pins| !pins.material.is_metal())?;
+    Some(format!(
+        "Pins can't be {}. Make them metal, gold or copper.",
+        pins.material.name()
+    ))
 }
 
 /// Feet that lie beside their pads.

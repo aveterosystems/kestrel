@@ -137,7 +137,9 @@ impl Workspace {
             })
             .on(now == Some(material))
         };
-        Material::ALL.into_iter().map(line).collect()
+        let is_pin = matches!(part, Part::Pins(_));
+        let fits = |material: &Material| !is_pin || material.is_metal();
+        Material::ALL.into_iter().filter(fits).map(line).collect()
     }
 
     pub(super) fn body_kind_lines(&self) -> Vec<MenuLine> {

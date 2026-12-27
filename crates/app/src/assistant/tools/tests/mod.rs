@@ -388,7 +388,12 @@ fn a_draft_can_be_of_the_schematic(cx: &mut TestAppContext) {
 fn the_list_of_tools_is_short(cx: &mut TestAppContext) {
     let (reader, ..) = tools(cx);
     let its = Reader::alone(reader.known.clone(), reader.bench.clone());
-    let makers = Some(Arc::new(Makers::new(Default::default(), "claude".into(), Default::default(), its)));
+    let makers = Some(Arc::new(Makers::new(
+        Default::default(),
+        "claude".into(),
+        Default::default(),
+        its,
+    )));
     let list = Reader { makers, ..reader }.list();
     let letters = |tool: &ecad_assist::Tool| tool.name.len() + tool.about.len() + tool.takes.to_string().len();
     let all: usize = list.iter().map(letters).sum();

@@ -159,9 +159,11 @@ pub(super) fn maker_instructions() -> String {
          whose figures are small. Read every size you use there, never from memory.\n\
          - Find out how the drawing lies against the footprint: where pin 1 is, and which side is which. The places of \
          the pads you are given decide it.\n\
-         - Build what the drawing shows, and no bare box where it shows more: steps, slopes, openings, slots, posts, \
-         levers, windings, the shield, standoffs, the mark of pin 1. Leave out lettering, and what is under 0.2 mm. \
-         Usually 5 to 25 lines.\n\
+         - Build it in its real sizes, with the detail that says what the part is, whether it fits and which way round it \
+         goes: steps, openings, slots, notches, posts, levers, windings, the shield, standoffs, polarity and the mark of \
+         pin 1. Never a bare box where the drawing shows more. Leave out logos, lettering, marks of the mould, what is \
+         under 0.2 mm, and rounding that the drawing doesn't show. Leads are metal, gold or copper. Usually 5 to 25 \
+         lines.\n\
          - Give each size its source. One that you measured in the picture against a printed size is assumed, and so is one \
          of common practice: say so in its source. Take the middle where only limits are given.\n\
          - Call make_model. If it's refused, find what is wrong in your reading, and don't bend sizes of the drawing \

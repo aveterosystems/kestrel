@@ -251,6 +251,7 @@ fn a_body_that_fits_passes_and_each_fault_is_named() {
         changed("0.1,6,8", "0.1,6,9")
             .contains("The total height is 8.00 mm above the board, and the drawing gives 9 mm")
     );
+    assert!(changed("pins metal", "pins black").contains("Pins can't be black"));
     assert!(changed("size 0.6,0.6", "size 0.8,0.8").contains("0.8 mm doesn't fit the hole of 1 mm in pad 1"));
     assert!(
         changed(
