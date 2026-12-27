@@ -1,4 +1,11 @@
 //! The limits of the whole board: the least that any copper, hole or edge may have.
+//!
+//! - this file: changing them
+//! - `makers`: those that board makers publish, and whose a board has
+//! - `published`: the figures themselves
+
+mod makers;
+mod published;
 
 use std::sync::Arc;
 
@@ -6,7 +13,10 @@ use ecad_model::{Board, Limit, Limits, MM, Nm};
 
 use super::Error;
 
-/// KiCad goes back to its own value for one that is much larger.
+pub use makers::MakerLimits;
+pub use published::{MAKER_LIMITS, MAKER_LIMITS_READ};
+
+/// KiCad takes this much. For 26 mm it goes back to its own value, or has none.
 const LARGEST: Nm = 10 * MM;
 
 /// Takes new limits, if a board can have them. Those of solder mask and paste stay.

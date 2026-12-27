@@ -5,7 +5,7 @@
 //! and spaces, `setting` changes one property, `area` one of a copper area, `cover` how the hole of a via is closed and `lettering` one of a text, `add` checks and adds new items, `drawn` makes drawings and texts as KiCad sizes them, `hole` makes mounting holes, `test_point` test points,
 //! `places` puts many parts where they were found a place and `names` their names, `update` brings parts and nets up to date, `copy` duplicates and pastes, and `foreign` makes what comes from
 //! another board fit. `reshape` gives areas and drawings other corners, and `stack` changes what the board itself is
-//! made of, `nets` the net classes and the colours of nets, `limits` the limits of the board, `check_settings` which findings are accepted and how bad each kind is, `signal_checks` what the checks of return paths and crosstalk ask for, `test_point_checks` what those of test
+//! made of, `nets` the net classes and the colours of nets, `limits` the limits of the board and those of board makers, `check_settings` which findings are accepted and how bad each kind is, `signal_checks` what the checks of return paths and crosstalk ask for, `test_point_checks` what those of test
 //! points ask for, and `drilling` the back drills of holes and which pads are test points. `teardrops` changes
 //! teardrops and what pads and vias ask of them.
 
@@ -63,6 +63,7 @@ pub use drilling::is_plated_hole;
 pub use hole::{HoleKind, MountingHole};
 pub use laying::Laying;
 pub use lettering::{TextSetting, is_read_from_below};
+pub use limits::{MAKER_LIMITS, MAKER_LIMITS_READ, MakerLimits};
 pub use names::{NamePlace, name_of_part};
 pub(crate) use nets::has_same_classes;
 pub use nets::{NetEdit, class_fits};
