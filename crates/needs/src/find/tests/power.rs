@@ -29,6 +29,27 @@ fn a_buck_converter_has_its_parts_around_it() {
     assert_eq!(needs(BUCK, Kind::Group), ["U1 C1 C2 C3 C4 L1 R1 R2 R3"]);
 }
 
+/// As in the data sheet of the LM5166, page 19.
+#[test]
+fn a_resistor_in_series_leaves_a_capacitor_at_its_supply() {
+    let damped = BUCK.replace(
+        "C2 Device:C 22u | 1=+5V 2=GND",
+        "C2 Device:C 47u | 1=ESR 2=GND\n    R4 Device:R 0.2 | 1=+5V 2=ESR",
+    );
+    assert_eq!(needs(&damped, Kind::Output), ["C2 L1.2"]);
+    assert_eq!(needs(&damped, Kind::Series), ["R4 C2.1"]);
+    assert_eq!(needs(&damped, Kind::HotLoop), needs(BUCK, Kind::HotLoop));
+    let input = format!("{BUCK}\n    C5 Device:C 100u | 1=DAMP 2=GND\n    R5 Device:R 1 | 1=+12V 2=DAMP");
+    assert_eq!(needs(&input, Kind::Series), ["R5 C5.1"]);
+    assert_eq!(needs(&input, Kind::Input), ["C1 U1.VIN", "C5 U1.VIN"]);
+    // A pin between the two is what the filter is for.
+    let filter = "
+        U1 Lib:Chip | VDD=+3V3! EN=EN GND=GND
+        R1 Device:R 10k | 1=+3V3 2=EN
+        C1 Device:C 100n | 1=EN 2=GND";
+    assert_eq!(needs(filter, Kind::Setting), ["C1 U1.EN"]);
+}
+
 #[test]
 fn a_diode_and_a_transistor_are_part_of_the_loop() {
     let diode = "

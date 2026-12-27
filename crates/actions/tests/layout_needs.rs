@@ -168,7 +168,10 @@ fn what_is_wrong_stays_on_the_list_and_can_be_taken_back() {
     );
     let again = set(&mut draft, wrong("wrong")).unwrap_err();
     assert_eq!(again, "That is marked as wrong already.");
-    assert_eq!(set(&mut draft, wrong("taken_back")).unwrap().said, "Took 1 back.");
+    assert_eq!(
+        set(&mut draft, wrong("taken_back")).unwrap().said,
+        "Took back 1 correction."
+    );
     assert_eq!(listed(draft.board()), before);
     assert!(Corrections::on(draft.board()).is_empty() && draft.board().layout_needs.is_none());
     let nothing = set(&mut draft, wrong("taken_back")).unwrap_err();
@@ -289,7 +292,7 @@ fn a_need_that_is_there_is_said_once_and_the_users_word_stands() {
     let edge = from_the_sheet("edge", &["U2"]);
     set(&mut draft, json!([edge])).unwrap();
     let again = set(&mut draft, json!([edge])).unwrap_err();
-    assert_eq!(again, "They are all on the list already. See read_layout_needs.");
+    assert_eq!(again, "All of that is on the list already.");
     let done = set(&mut draft, json!([edge, from_the_sheet("together", &["U1", "R1"])])).unwrap();
     assert_eq!(
         (done.said.as_str(), &done.left[..]),

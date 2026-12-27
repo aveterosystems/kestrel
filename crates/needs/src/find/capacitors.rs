@@ -58,9 +58,17 @@ impl Finder<'_> {
     pub(super) fn capacitors(&mut self) {
         let mut by_net: BTreeMap<NetId, Vec<usize>> = BTreeMap::new();
         let mut between = vec![];
-        for part in self.circuit.all(Sort::Capacitor).filter(|&c| self.is_free(c)) {
+        let free: Vec<usize> = self.circuit.all(Sort::Capacitor).filter(|&c| self.is_free(c)).collect();
+        for part in free {
             match self.circuit.above_ground(part) {
-                Some(net) => by_net.entry(net).or_default().push(part),
+                Some(net) => {
+                    let damper = self.damper(part, net);
+                    if let Some((resistor, _)) = damper {
+                        self.at_damped(resistor, part, net);
+                    }
+                    let net = damper.map_or(net, |(_, supply)| supply);
+                    by_net.entry(net).or_default().push(part);
+                }
                 None => between.push(part),
             }
         }
