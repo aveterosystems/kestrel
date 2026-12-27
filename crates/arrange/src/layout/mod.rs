@@ -50,13 +50,14 @@ impl Places<'_> {
         let links = flow::links(self.circuit, self.patches);
         let ranks = flow::ranks(self.patches.len(), &links);
         let wanted = Wanted::new(&areas, &links, &ranks);
-        let full = match self.on_paper(&wanted, own) {
+        let mut full = match self.on_paper(&wanted, own) {
             Ok(places) => return Ok(places),
             Err(section) => section,
         };
         let larger = ["A3", "A2", "A1", "A0"].map(ecad_nets::paper);
         let mut larger = larger.into_iter().filter(|size| size.0 > own.0 || size.1 > own.1);
-        let would_do = larger.find(|&size| self.on_paper(&wanted, size).is_ok());
+        // The section that has no room on the largest paper either is the one between lines.
+        let would_do = larger.find(|&size| self.on_paper(&wanted, size).map_err(|section| full = section).is_ok());
         if would_do.is_none() && self.sections.is_some_and(|sections| sections.count() > 1) {
             return Err(self.too_small(full));
         }
