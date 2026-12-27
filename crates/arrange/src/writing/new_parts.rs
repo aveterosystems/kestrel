@@ -48,6 +48,11 @@ pub(super) fn part(piece: &Piece, placed: &Placed) -> NewSymbol {
 /// The symbol of a supply, which its value names.
 pub(super) fn supply(def: &Arc<SymbolDef>, name: &Arc<str>, at: Point) -> NewSymbol {
     let mut fields = fields_of(def, &stand_in(at, 0.0, Mirror::None, 1));
+    // The number of a supply means nothing to a reader, but some libraries show it.
+    fields
+        .iter_mut()
+        .filter(|f| &*f.name != "Value")
+        .for_each(|f| f.text.visible = false);
     if let Some(value) = fields.iter_mut().find(|f| &*f.name == "Value") {
         if let Some(text) = value_of(def) {
             value.text = SchText {

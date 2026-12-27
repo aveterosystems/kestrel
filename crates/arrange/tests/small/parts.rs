@@ -120,10 +120,14 @@ pub fn amplifiers() -> Arc<SymbolDef> {
     def("Amplifier:Two", "U", units)
 }
 
+/// Drawn like those of a careless library: the pin says nothing of where the symbol reaches, the number shows, and both
+/// texts lie on the pin.
 pub fn supply(name: &str, is_ground: bool) -> Arc<SymbolDef> {
-    let way = if is_ground { 270.0 } else { 90.0 };
-    let pins = [Pinned("1", "~", 0, 0, way, PinKind::PowerIn)];
-    def(&format!("power:{name}"), "#PWR", vec![unit(1, (1, 1), &pins)])
+    let mut pins = unit(1, (1, 1), &[Pinned("1", "~", 0, 0, 0.0, PinKind::PowerIn)]);
+    pins.pins[0].length = 0;
+    let beyond = Point::new(0, if is_ground { STEP } else { -STEP });
+    pins.shapes[0].kind.each_point(|p| *p = *p + beyond);
+    def(&format!("power:{name}"), "#PWR", vec![pins])
 }
 
 /// An amplifier that makes ten times as much of its input, with its other half at rest.

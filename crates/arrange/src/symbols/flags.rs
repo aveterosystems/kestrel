@@ -37,7 +37,7 @@ impl Flag {
     /// supplies point up and grounds down, as their symbols do in the library.
     pub fn ways(&self) -> Vec<Way> {
         match self {
-            Self::Supply(def) => vec![supply_pin(def).map_or(Way::Up, |(_, way)| way.back())],
+            Self::Supply(def) => vec![supply_pin(def).map_or(Way::Up, |(_, way)| way)],
             Self::Label(_) => Way::ALL.to_vec(),
         }
     }
@@ -81,8 +81,8 @@ impl Flag {
     }
 }
 
-/// The value of a supply's symbol. Some libraries leave it far away for the user to move, and then it's centred right
-/// beyond the symbol.
+/// The value of a supply's symbol. Some libraries leave it far away or over the wire for the user to move, and then
+/// it's centred right beyond the symbol.
 pub(crate) fn value_of(def: &SymbolDef) -> Option<SchText> {
     let mut text = def
         .properties
@@ -90,11 +90,16 @@ pub(crate) fn value_of(def: &SymbolDef) -> Option<SchText> {
         .find(|p| &*p.name == "Value" && p.text.visible)?
         .text
         .clone();
-    let body = Body::of(&stand_in(Point::ZERO, 0.0, Mirror::None, 1), def, 1);
-    let (room, whole) = (extent("GND", text.at, text.angle, &text.style), body.whole());
-    if !room.intersects(&whole.grown(2 * SIZE)) {
-        let is_below = supply_pin(def).is_some_and(|(_, way)| way == Way::Up);
-        let y = if is_below {
+    let (pin, way) = supply_pin(def).unwrap_or((Point::ZERO, Way::Up));
+    let whole = Body::of(&stand_in(Point::ZERO, 0.0, Mirror::None, 1), def, 1).whole();
+    let room = extent("GND", text.at, text.angle, &text.style);
+    let is_over_the_wire = match way {
+        Way::Up => room.max.y > pin.y,
+        Way::Down => room.min.y < pin.y,
+        Way::Left | Way::Right => false,
+    };
+    if is_over_the_wire || !room.intersects(&whole.grown(2 * SIZE)) {
+        let y = if way == Way::Down {
             whole.max.y + SIZE
         } else {
             whole.min.y - SIZE
@@ -105,10 +110,19 @@ pub(crate) fn value_of(def: &SymbolDef) -> Option<SchText> {
     Some(text)
 }
 
-/// The place of the only pin that a supply has, and which way a wire leads from it.
+/// The place of the only pin that a supply has, and which way the symbol reaches from there. Its pin mostly has no
+/// length, and some libraries turn such a pin any way.
 fn supply_pin(def: &SymbolDef) -> Option<(Point, Way)> {
     let body = Body::of(&stand_in(Point::ZERO, 0.0, Mirror::None, 1), def, 1);
-    body.pins.first().map(|pin| (pin.at, pin.way))
+    let pin = body.pins.first()?;
+    let shapes = body.shapes;
+    let centre = Point::new(shapes.min.x.midpoint(shapes.max.x), shapes.min.y.midpoint(shapes.max.y));
+    let way = if shapes.is_empty() || centre == pin.at {
+        pin.way.back()
+    } else {
+        Way::towards(centre - pin.at)
+    };
+    Some((pin.at, way))
 }
 
 /// A label that reaches from a place, away from the wire or pin that it is on.

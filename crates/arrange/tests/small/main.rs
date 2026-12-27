@@ -24,6 +24,7 @@ fn pins_are_joined_as_asked_and_undone_in_one_step() {
     assert_eq!(joined_to(&drawing.schematic, "U1.1"), ["R1.1", "U1.1"]);
     assert_eq!(joined_to(&drawing.schematic, "U1.4"), ["R2.2", "U1.4", "U1.5"]);
     assert_eq!(joined_to(&drawing.schematic, "U1.6"), ["U1.6", "U1.7"]);
+    assert_eq!(drawing.figures.overlaps, 0);
 
     let mut history = History::new(empty());
     history.apply_as_one(&drawing.outcomes, "Draw circuit");
@@ -36,6 +37,20 @@ fn pins_are_joined_as_asked_and_undone_in_one_step() {
 fn the_same_request_gives_the_same_drawing() {
     let first = look(&draw(&empty(), &amplifier()));
     assert!((0..3).all(|_| look(&draw(&empty(), &amplifier())) == first));
+}
+
+#[test]
+fn supplies_point_up_and_grounds_down_with_only_their_names() {
+    let drawing = draw(&empty(), &amplifier());
+    let symbols = drawing.schematic.sheets[0].symbols.iter();
+    let supplies: Vec<_> = symbols.filter(|s| s.id.starts_with("power:")).collect();
+    assert!(!supplies.is_empty());
+    for supply in supplies {
+        let shown: Vec<_> = supply.properties.iter().filter(|p| p.text.visible).collect();
+        assert!(matches!(shown[..], [name] if &*name.name == "Value"));
+        let is_below = shown[0].text.at.y > supply.place.at.y;
+        assert_eq!(is_below, &*supply.id == "power:GND");
+    }
 }
 
 #[test]
