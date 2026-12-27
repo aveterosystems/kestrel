@@ -51,6 +51,7 @@ Courtyards keep parts apart, but by less than a clearance of several millimetres
 
 - Areas that relax a rule, and rules for one layer, only count in the check afterwards.
 - Copper that is already on the board stays, and parts keep off it.
+- It estimates tracks and doesn't lay them. A chip with many pins can end up right next to the connector its bus goes to, with too little room for the bus. Place such a chip yourself, then place the rest with **Off the board**.
 - Placing never changes the outline or adds layers. If the parts don't fit, it says how much room they need.
 
 ## The measure
