@@ -81,6 +81,8 @@ pub(super) struct Seeker {
     goals: Vec<u32>,
     narrow: Vec<u32>,
     no_vias: Vec<u32>,
+    /// Whether the last search would have gone on past its window. If not, a larger one finds nothing more.
+    pub is_cut: bool,
     /// By rank, the lowest first.
     open: BinaryHeap<Reverse<u64>>,
     /// How many places were looked at in all, which is the same on every machine.
@@ -108,6 +110,7 @@ impl Seeker {
             goals: vec![0; grid.len()],
             narrow: vec![0; if has_narrow { grid.len() } else { 0 }],
             no_vias: vec![0; grid.sheet()],
+            is_cut: false,
             open: BinaryHeap::new(),
             work: 0,
         }
@@ -118,6 +121,7 @@ impl Seeker {
         self.round += 1;
         self.open.clear();
         self.most = errand.most;
+        self.is_cut = false;
         let round = self.round;
         errand
             .to
@@ -138,9 +142,14 @@ impl Seeker {
         let look = Look::new(on, errand);
         let all = on.grid.len() as u32;
         for &place in errand.from {
+            let spot = on.grid.split(place);
+            if !errand.window.has(spot.1, spot.2) {
+                self.cut(look.left(spot));
+                continue;
+            }
             for state in 0..=u32::from(has_narrow) {
                 if let Some(price) = look.start(place, state, self) {
-                    self.reach(state * all + place, price, START, look.left(on.grid.split(place)));
+                    self.reach(state * all + place, price, START, look.left(spot));
                 }
             }
         }
@@ -161,6 +170,11 @@ impl Seeker {
             look.go_on(self, at / all, spot, cost, has_narrow);
         }
         None
+    }
+
+    /// Notes that a place outside the window was left out, from which a way would cost so much at least.
+    pub fn cut(&mut self, least: f32) {
+        self.is_cut |= least <= self.most;
     }
 
     /// Notes that a state can be reached for so much, unless it was for less.

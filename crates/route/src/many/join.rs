@@ -95,6 +95,9 @@ impl Try<'_> {
         let mut best = None;
         for window in [ends.grown(near, &grid), ends.grown(4 * near, &grid), grid.all()] {
             let Some(way) = self.within(n, &from.places, to, window, limits, with) else {
+                if best.is_none() && !self.may_go_further(n, from, to, window, limits) {
+                    break;
+                }
                 continue;
             };
             let own = &self.ground.lines[n].own;
@@ -106,6 +109,16 @@ impl Try<'_> {
             }
         }
         best
+    }
+
+    /// Whether a larger window may have a way where this one had none. It has none if either end is shut in within it.
+    fn may_go_further(&mut self, n: usize, from: &Spots, to: &Spots, window: Window, limits: Limits) -> bool {
+        let is_cut = self.seeker.is_cut;
+        // With a limit it is what a way costs that ends most searches, and that is quicker to find out as it is.
+        if !is_cut || limits.most < f32::MAX || !to.pours.is_empty() || window == self.ground.grid.all() {
+            return is_cut;
+        }
+        self.within(n, &to.places, from, window, limits, &[]).is_some() || self.seeker.is_cut
     }
 
     fn within(

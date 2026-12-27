@@ -105,10 +105,9 @@ impl<'a> Look<'a> {
     }
 
     pub fn start(&self, place: Place, state: u32, memory: &Seeker) -> Option<f32> {
-        let (_, x, y) = self.on.grid.split(place);
         let lane = &self.lanes[state as usize];
         let n = place as usize;
-        if !self.window.has(x, y) || !self.is_open(lane.owner[n]) || !memory.may_be(state, place) {
+        if !self.is_open(lane.owner[n]) || !memory.may_be(state, place) {
             return None;
         }
         Some(self.on.traffic.history[n] + self.crowd(lane.others[n])? - 1.0)
@@ -124,7 +123,11 @@ impl<'a> Look<'a> {
         let ways = lane.ways[place as usize];
         for (n, (dx, dy)) in WAYS.into_iter().enumerate() {
             let (to_x, to_y) = (x + dx, y + dy);
-            if ways & (1 << n) == 0 || !self.window.has(to_x, to_y) {
+            if ways & (1 << n) == 0 {
+                continue;
+            }
+            if !self.window.has(to_x, to_y) {
+                memory.cut(cost + self.left((layer, to_x, to_y)));
                 continue;
             }
             let to = grid.place(layer, to_x, to_y);
