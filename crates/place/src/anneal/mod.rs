@@ -34,6 +34,8 @@ pub(crate) struct Weights {
     pub halo: f64,
     /// Nothing left between two bodies of the most room they could have. It falls with the square of what is there.
     pub room: f64,
+    /// A millimetre into a body that is drawn past its courtyard.
+    pub drawn: f64,
     /// A millimetre on a text of the silkscreen.
     pub text: f64,
     /// Two small or alike parts next to each other that are not in line.

@@ -56,6 +56,8 @@ pub(crate) struct Scene {
     gap: Nm,
     /// Pairs of bodies that keep another distance.
     gaps: HashMap<(u32, u32), Nm>,
+    /// The bodies that are drawn past their courtyards.
+    pub drawn_past: Vec<usize>,
     pub strict: Strict,
     pub spare: Spare,
 }
@@ -108,6 +110,9 @@ impl Scene {
             gap: request.spacing.max(1),
             gaps: HashMap::new(),
             spare: Spare::default(),
+            drawn_past: (0..bodies.len())
+                .filter(|&b| bodies[b].poses[0].drawn.iter().any(|drawn| !drawn.is_empty()))
+                .collect(),
             strict: Strict::of(rules),
             bodies,
             wires,
@@ -168,10 +173,9 @@ impl Scene {
         self.pose(body as usize, spot).pins[pin as usize] + spot.at
     }
 
-    /// The box round a body on both sides.
+    /// The box round the courtyards and pads of a body on both sides.
     pub fn around(&self, body: usize, spot: Spot) -> Rect {
-        let whole = &self.pose(body, spot).whole;
-        moved(&whole[0].union(whole[1]), spot.at)
+        moved(&self.pose(body, spot).yard, spot.at)
     }
 
     /// The closest place on the grid.

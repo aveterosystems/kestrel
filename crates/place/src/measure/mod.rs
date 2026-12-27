@@ -49,6 +49,7 @@ pub(crate) const USUAL: Weights = Weights {
     crossing: 1.5,
     halo: 0.5,
     room: 4.0,
+    drawn: 20.0,
     text: 5.0,
     tidy: 0.5,
     row: 0.5,

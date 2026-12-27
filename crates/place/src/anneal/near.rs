@@ -32,6 +32,16 @@ impl Anneal<'_> {
                 }
             });
         }
+        for &other in &self.scene.drawn_past {
+            if other != body && other != except {
+                cost += self.weights.drawn * (self.inside(body, other) + self.inside(other, body));
+            }
+        }
+        if !self.scene.pose(body, self.spots[body]).drawn.iter().all(Vec::is_empty) {
+            let others = (0..self.spots.len()).filter(|other| *other != body && *other != except);
+            let others = others.filter(|other| !self.scene.drawn_past.contains(other));
+            cost += self.weights.drawn * others.map(|other| self.inside(other, body)).sum::<f64>();
+        }
         let on_text = self.on(body, &self.scene.ground.texts).min(1.0);
         cost + self.weights.over * self.off_board(body) + self.weights.text * on_text
     }
@@ -54,6 +64,16 @@ impl Anneal<'_> {
         let short = self.scene.spare.between(a, b, side) - (apart - gap);
         let short = to_mm(short.max(0)) / to_mm(ROOM_FOR_NAMES);
         crowded + self.weights.room * short * short + self.out_of_row(a, b, side, (across, down))
+    }
+
+    /// How far a body is in one that is drawn past its courtyard, in millimetres.
+    fn inside(&self, body: usize, drawn: usize) -> f64 {
+        let spot = self.spots[drawn];
+        let taken = &self.scene.pose(drawn, spot).drawn;
+        self.on(
+            body,
+            &[0, 1].map(|side| taken[side].iter().map(|r| moved(r, spot.at)).collect()),
+        )
     }
 
     /// People look for order: small parts next to each other are to be in line, and those that are alike side by side.

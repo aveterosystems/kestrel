@@ -36,7 +36,7 @@ pub(super) fn add_part(pose: &mut Pose, nets: &mut [Vec<NetId>; 2], rules: &Rule
             }
             pose.on_board.extend(&boxes);
         }
-        boxes.extend(beyond_courtyard(rules, f, side, &boxes));
+        boxes.extend(gripped(rules, f, side, &boxes));
         for pad in pads() {
             // Half of the way between two pads is for each.
             let grown = pad.around.grown(pad.gap);
@@ -44,6 +44,8 @@ pub(super) fn add_part(pose: &mut Pose, nets: &mut [Vec<NetId>; 2], rules: &Rule
                 boxes.push(grown);
             }
         }
+        pose.yard = boxes.iter().fold(pose.yard, |all, r| all.union(*r));
+        pose.drawn[side].extend(drawn_past(rules, f, side, pose.yard));
         for mark in super::printed::marks(rules, f, side) {
             if !boxes.iter().any(|b| b.contains(mark.min) && b.contains(mark.max)) {
                 boxes.push(mark);
@@ -88,25 +90,26 @@ fn courtyard(rules: &Rules, f: &Footprint, side: usize) -> Vec<Rect> {
     areas.flatten().collect()
 }
 
-/// What the courtyard leaves out of the part: a body that is drawn larger, and that on the other side of a part that
-/// holds the board between its contacts.
-fn beyond_courtyard(rules: &Rules, f: &Footprint, side: usize, courtyard: &[Rect]) -> Option<Rect> {
-    let round = |boxes: &[Rect]| boxes.iter().fold(Rect::EMPTY, |all, r| all.union(*r));
+/// The courtyard of a part that holds the board between its contacts, for the side that it is not drawn on.
+fn gripped(rules: &Rules, f: &Footprint, side: usize, courtyard: &[Rect]) -> Vec<Rect> {
     let has_contacts = |side: usize| {
         let mut pads = f.pads.iter().filter(|pad| pad.drill.is_none());
         pads.any(|pad| on_sides(rules.board(), pad.layers).any(|s| s == side))
     };
-    let own = usize::from(SIDES[1] == f.side);
-    if side != own {
-        let is_gripping = courtyard.is_empty() && has_contacts(0) && has_contacts(1);
-        return is_gripping.then(|| round(&self::courtyard(rules, f, own)));
+    if SIDES[side] == f.side || !courtyard.is_empty() || !has_contacts(0) || !has_contacts(1) {
+        return Vec::new();
     }
+    self::courtyard(rules, f, 1 - side)
+}
+
+/// The body of a part where it is drawn larger than its courtyard. That is no fault to a rule, and a part may well be
+/// under a module that stands on its connectors, so it does not count as taken.
+fn drawn_past(rules: &Rules, f: &Footprint, side: usize, yard: Rect) -> Option<Rect> {
     let is_body = |shape: &&Shape| rules.board().layers[shape.layer.0 as usize].kind == LayerKind::Fab;
-    let shapes = f.shapes.iter().filter(is_body);
+    let shapes = f.shapes.iter().filter(|_| SIDES[side] == f.side).filter(is_body);
     let parts = shapes.flat_map(|shape| rules.outline(Item::Shape(shape, Some(f)), shape.layer).parts);
     let body = parts.fold(Rect::EMPTY, |all, part| all.union(part.bounds()));
-    let whole = round(courtyard);
-    (!body.is_empty() && !(whole.contains(body.min) && whole.contains(body.max))).then_some(body)
+    (!body.is_empty() && !(yard.contains(body.min) && yard.contains(body.max))).then_some(body)
 }
 
 /// Where the part itself lets nothing else be.
