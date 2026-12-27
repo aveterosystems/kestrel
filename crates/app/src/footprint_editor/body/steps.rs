@@ -34,7 +34,8 @@ impl FootprintEditor {
     /// The body to begin with that is like the generic model, if there is one for this footprint.
     pub(super) fn generic_body(&self) -> Option<Body> {
         let footprint = self.history.footprint();
-        Some(from_generic(&generic(footprint, self.history.layers())?, footprint))
+        let layers = self.history.layers();
+        Some(from_generic(&generic(footprint, layers)?, footprint, layers))
     }
 }
 

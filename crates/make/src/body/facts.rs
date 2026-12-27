@@ -30,7 +30,7 @@ pub fn facts(footprint: &Footprint, layers: &[Layer]) -> String {
         text += &format!("\nCourtyard: {}.", room(min, max));
     }
     if let Some(generic) = generic(footprint, layers) {
-        let body = from_generic(&generic, footprint);
+        let body = from_generic(&generic, footprint, layers);
         text += &format!("\nA generic model, whose sizes are not from the drawing:\n{body}");
     }
     text

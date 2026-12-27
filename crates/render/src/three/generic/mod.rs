@@ -245,12 +245,13 @@ impl Generic {
         mesh
     }
 
-    /// The boxes and cylinders it is built of, where [`Generic::mesh`] has them, but for its leads: whoever goes on from
-    /// it by hand shapes those from the pads.
+    /// The boxes and cylinders it is built of, where [`Generic::mesh`] has them, but for its leads through the board and
+    /// its gull wings: whoever goes on from it by hand shapes those from the pads.
     pub fn plain(&self) -> Vec<solid::Plain> {
         let solid = self.solid();
+        let has_wings = self.has_wings();
         let is_lead = |plain: &&solid::Plain| {
-            plain.min[2] <= 0.02 && [solid::colour::TIN, solid::colour::GOLD].contains(&plain.colour)
+            (has_wings || plain.min[2] < -0.02) && [solid::colour::TIN, solid::colour::GOLD].contains(&plain.colour)
         };
         let [x, y] = self.centre;
         let place = |plain: &solid::Plain| {
@@ -272,6 +273,11 @@ impl Generic {
             .filter(|plain| !is_lead(plain))
             .map(place)
             .collect()
+    }
+
+    /// Whether its leads are gull wings, from the side of the body down to the pads.
+    pub fn has_wings(&self) -> bool {
+        matches!(self.family, Family::Sot | Family::Soic | Family::Ssop | Family::Qfp)
     }
 
     /// The sizes in millimetres, as the builders take them.

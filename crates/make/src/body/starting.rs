@@ -1,14 +1,18 @@
 //! Going on from one of the program's own generic models: its boxes and cylinders, and pins by its family.
 
-use ecad_model::{Footprint, Nm, mm, to_mm};
-use ecad_render::three::{Family, Generic};
+use ecad_model::{Footprint, Layer, Nm, mm, to_mm};
+use ecad_render::three::{
+    Generic, Sizes,
+    pads::{self, Outline},
+};
 
 use super::feet::{Foot, feet};
 use super::{Axis, Body, Built, Figure, Form, Material, Origin, PinKind, Pins, Shape, Solid};
 use crate::footprint::Size;
 
-/// A body like a generic model. All of its sizes are assumed until somebody gives their source.
-pub fn from_generic(generic: &Generic, footprint: &Footprint) -> Body {
+/// A body like a generic model. All of its sizes are assumed until somebody gives their source. Where the main part of the
+/// model is neither a box nor a cylinder, one solid as big as the body that the footprint draws stands for it.
+pub fn from_generic(generic: &Generic, footprint: &Footprint, layers: &[Layer]) -> Body {
     let why = format!("from the generic model, {}", generic.family.name());
     let mut body = Body {
         sources: vec![Origin::Assumed(why)],
@@ -33,7 +37,10 @@ pub fn from_generic(generic: &Generic, footprint: &Footprint) -> Body {
             ..Default::default()
         });
     }
-    body.pins = pins(generic, &feet(footprint));
+    if let Some(drawn) = pads::outline(footprint, layers).filter(|drawn| !covers(&body.solids, drawn)) {
+        body.solids = vec![on_drawn(&drawn, generic.sizes.height)];
+    }
+    body.pins = pins(generic, &body.solids, &feet(footprint));
     if let Ok(built) = Built::of(&body, footprint) {
         let [low, high] = built.reach(|_| true);
         let sizes =
@@ -43,18 +50,36 @@ pub fn from_generic(generic: &Generic, footprint: &Footprint) -> Body {
     body
 }
 
+/// Whether one of the solids takes at least half of what the footprint draws.
+fn covers(solids: &[Solid], drawn: &Outline) -> bool {
+    let area = |size: [f64; 2]| size[0] * size[1];
+    let whole = area([0, 1].map(|i| drawn.max[i] - drawn.min[i]));
+    solids
+        .iter()
+        .any(|solid| area([0, 1].map(|i| to_mm(solid.shape.size[i].is))) >= whole / 2.0)
+}
+
+fn on_drawn(drawn: &Outline, height: Nm) -> Solid {
+    let middle = |i: usize| (drawn.min[i] + drawn.max[i]) / 2.0;
+    let size = |i: usize| figure(mm(drawn.max[i] - drawn.min[i]));
+    Solid {
+        shape: Shape {
+            form: if drawn.round { Form::Cylinder } else { Form::Box },
+            at: [figure(mm(middle(0))), figure(mm(-middle(1))), figure(0)],
+            size: [size(0), size(1), figure(height)],
+            ..Default::default()
+        },
+        ..Default::default()
+    }
+}
+
 fn figure(is: Nm) -> Figure {
     Figure::new(is, 0)
 }
 
 /// Straight pins through the holes, and what the family has on its other pads.
-fn pins(generic: &Generic, feet: &[Foot]) -> Vec<Pins> {
+fn pins(generic: &Generic, solids: &[Solid], feet: &[Foot]) -> Vec<Pins> {
     let sizes = &generic.sizes;
-    let figures = |all: &[f64]| {
-        all.iter()
-            .map(|size| figure(mm((size * 100.0).round() / 100.0)))
-            .collect::<Vec<_>>()
-    };
     let mut all = vec![];
     // One line for each size of hole.
     let mut widths: Vec<(Nm, Vec<String>)> = vec![];
@@ -78,29 +103,98 @@ fn pins(generic: &Generic, feet: &[Foot]) -> Vec<Pins> {
         });
     }
     let flat: Vec<&Foot> = feet.iter().filter(|foot| foot.hole.is_none()).collect();
-    let Some(first) = flat.first() else { return all };
-    let long = first.half[0].max(first.half[1]) * 2.0;
-    let wide = first.half[0].min(first.half[1]) * 2.0;
-    let span = sizes.span.map(to_mm);
-    let is_gull = matches!(generic.family, Family::Sot | Family::Soic | Family::Ssop | Family::Qfp);
-    let mut rest = Pins {
-        kind: if is_gull { PinKind::Gull } else { PinKind::Flat },
-        material: Material::Metal,
-        pads: if all.is_empty() {
-            vec![]
-        } else {
-            flat.iter().map(|foot| foot.number.clone()).collect()
-        },
-        size: figures(&[wide * 0.7, long * 0.8, 0.1]),
-        ..Default::default()
-    };
-    if is_gull {
-        let height = to_mm(sizes.height);
-        rest.size = figures(&[wide * 0.7, 0.15]);
-        rest.out = figure(mm((height * 40.0).round() / 100.0));
-        rest.foot = figures(&[long * 0.4])[0];
-        rest.span = span.map(|span| figures(&[span])).unwrap_or_default();
+    let wings = generic.has_wings().then(|| wings(sizes, solids, &flat)).flatten();
+    match (wings, flat.first()) {
+        (Some(wings), _) => all.extend(wings),
+        (None, Some(first)) => {
+            let pads = if all.is_empty() { vec![] } else { numbers_of(&flat) };
+            all.push(ends(solids, first, pads));
+        }
+        (None, None) => {}
     }
-    all.push(rest);
     all
+}
+
+fn numbers_of(feet: &[&Foot]) -> Vec<String> {
+    feet.iter().map(|foot| foot.number.clone()).collect()
+}
+
+/// What is on the pads of a part without leads: its own ends, which are among the solids, or contacts below it.
+fn ends(solids: &[Solid], first: &Foot, pads: Vec<String>) -> Pins {
+    let has_ends = solids
+        .iter()
+        .any(|solid| solid.material.is_metal() && solid.shape.at[2].is <= mm(0.02));
+    let under = solids.iter().map(|solid| to_mm(solid.shape.at[2].is)).reduce(f64::min);
+    let [long, wide] = long_and_wide(first);
+    Pins {
+        kind: if has_ends { PinKind::Without } else { PinKind::Flat },
+        material: Material::Metal,
+        pads,
+        size: match has_ends {
+            true => vec![],
+            false => figures(&[wide * 0.7, long * 0.8, under.unwrap_or_default().max(0.1)]),
+        },
+        ..Default::default()
+    }
+}
+
+/// Gull wings with their feet in the middle of the pads beside the body, if there is room for them. Pads below it have
+/// none.
+fn wings(sizes: &Sizes, solids: &[Solid], flat: &[&Foot]) -> Option<Vec<Pins>> {
+    let area = |solid: &&Solid| to_mm(solid.shape.size[0].is) * to_mm(solid.shape.size[1].is);
+    let body = solids.iter().max_by(|a, b| area(a).total_cmp(&area(b)))?;
+    let half = [0, 1].map(|axis| to_mm(body.shape.size[axis].is) / 2.0);
+    let out = |foot: &Foot, axis: usize| (foot.at[axis] - to_mm(body.shape.at[axis].is)).abs();
+    let beyond = |foot: &Foot| [0, 1].map(|axis| out(foot, axis) - half[axis]);
+    let (beside, below): (Vec<&Foot>, Vec<&Foot>) =
+        flat.iter().partition(|foot| beyond(foot).iter().any(|by| *by > 0.0));
+    let [long, wide] = long_and_wide(beside.first()?);
+    // How far the middle of the feet is from that of the body, for each side that has some.
+    let reach = [0, 1].map(|axis| {
+        let of_axis = beside
+            .iter()
+            .filter(|foot| beyond(foot)[axis] >= beyond(foot)[1 - axis]);
+        of_axis.map(|foot| out(foot, axis)).reduce(f64::min)
+    });
+    let room = (0..2).filter_map(|axis| Some((reach[axis]? - half[axis] - 0.1) * 2.0));
+    let foot = Some(room.fold(long * 0.4, f64::min)).filter(|foot| *foot >= 0.1)?;
+    let known = sizes.span.map(to_mm);
+    let tips = [0, 1].map(|axis| {
+        let on_pads = reach[axis]? * 2.0 + foot;
+        let is_fit = |span: &f64| span / 2.0 - foot >= half[axis] + 0.1 && (span - on_pads).abs() < foot;
+        Some(known.filter(is_fit).unwrap_or(on_pads))
+    });
+    let mut all = vec![Pins {
+        kind: PinKind::Gull,
+        material: Material::Metal,
+        pads: if below.is_empty() { vec![] } else { numbers_of(&beside) },
+        size: figures(&[wide * 0.7, 0.15]),
+        out: figure(mm((to_mm(sizes.height) * 40.0).round() / 100.0)),
+        foot: figures(&[foot])[0],
+        span: figures(&[
+            tips[0].or(tips[1]).unwrap_or_default(),
+            tips[1].or(tips[0]).unwrap_or_default(),
+        ]),
+        ..Default::default()
+    }];
+    if !below.is_empty() {
+        all.push(Pins {
+            kind: PinKind::Without,
+            material: Material::Metal,
+            ..Default::default()
+        });
+    }
+    Some(all)
+}
+
+fn long_and_wide(foot: &Foot) -> [f64; 2] {
+    let [x, y] = foot.half;
+    [x.max(y) * 2.0, x.min(y) * 2.0]
+}
+
+/// In whole hundredths of a millimetre.
+fn figures(all: &[f64]) -> Vec<Figure> {
+    all.iter()
+        .map(|size| figure(mm((size * 100.0).round() / 100.0)))
+        .collect()
 }
