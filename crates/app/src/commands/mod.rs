@@ -1,10 +1,12 @@
 //! The one list of commands. Menus, the toolbar, the palette, right-click menus and shortcuts all read it.
 //!
 //! - `list`: every command, with its title and keys
+//! - `groups`: the commands that belong together on the toolbar and in right-click menus
 //! - `menus`: what each menu holds
 //! - `run`: whether a command can be used now, and what it does
 //! - `system_menus`: the menu bar the system draws
 
+pub(crate) mod groups;
 mod list;
 pub(crate) mod menus;
 mod run;

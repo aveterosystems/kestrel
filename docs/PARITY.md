@@ -13,7 +13,7 @@ Kestrel was checked against its code on 2026-12-26. "Yes" and "Partly" count onl
 | Collapse or hide panels | F4 hides floating panels | Toggled from View, Panels | Yes. Fold, hide, hide a side; F4 hides both sides | – |
 | See-through floating panels | While editing, or as the cursor nears | Unconfirmed | No | All of it |
 | Saved layouts | Save, load, reset; stored as a file | Unconfirmed | Yes. Five built in, your own by name, one per view if you like | Layouts as a file |
-| Edit toolbars | Add, remove, copy, create, restore | Edited in Preferences (v10) | Partly. Choose the tools, show their names | New toolbars, order of the tools |
+| Edit toolbars | Add, remove, copy, create, restore | Edited in Preferences (v10) | Partly. Choose the buttons, show their names. Like tools share a button | New toolbars, order of the tools |
 | Edit menus | Yes, with custom commands | Unconfirmed | No | Own menus and commands |
 | Remap shortcuts | Primary and alternative key per command | Hotkey editor, import from file | Yes. Any command, over Altium, OrCAD or KiCad keys | Import from a file |
 | Command search | Unconfirmed | Unconfirmed | Yes. Commands, parts, nets and sheets | – |

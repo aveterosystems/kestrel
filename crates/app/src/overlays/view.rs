@@ -142,13 +142,14 @@ impl Workspace {
             } else {
                 (Anchor::TopLeft, at.bottom() + gap, shift)
             };
-            layer.child(deferred(
-                anchored()
-                    .anchor(corner)
-                    .position(point(px(at.x), px(y + shift)))
-                    .snap_to_window_with_margin(px(8.))
-                    .child(body),
-            ))
+            let place = anchored()
+                .anchor(corner)
+                .position(point(px(at.x), px(y + shift)))
+                .snap_to_window_with_margin(px(8.))
+                .child(body);
+            layer
+                .child(deferred(place))
+                .children(self.branch_view(seen, window, cx))
         };
         Some(layer.into_any_element())
     }

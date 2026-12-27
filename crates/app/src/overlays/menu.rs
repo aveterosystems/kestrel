@@ -1,14 +1,13 @@
-//! A menu: its lines, opening it and drawing it.
+//! A menu: its lines, what they lead to, opening it and choosing from it.
 
-use std::rc::Rc;
+use std::{cell::Cell, rc::Rc};
 
-use gpui::{AnyElement, Context, Div, MouseButton, Role, SharedString, Styled, Window, div, prelude::*, px};
+use gpui::{Context, Pixels, Point, SharedString, Window};
 
 use crate::{
     commands::{index, menus::menu_items},
     layout::Rect,
     overlays::{Overlay, OverlayContent},
-    widgets::{MENU, floating, icon, icons},
     workspace::Workspace,
 };
 
@@ -19,10 +18,26 @@ type MenuAction = Rc<dyn Fn(&mut Workspace, &mut Window, &mut Context<Workspace>
 pub(crate) struct MenuLine {
     pub(super) name: SharedString,
     pub(super) keys: String,
-    on: bool,
+    pub(super) on: bool,
     /// `None` for one that cannot be used now.
     pub(super) act: Option<MenuAction>,
-    head: bool,
+    pub(super) head: bool,
+    pub(super) picture: Option<&'static str>,
+    pub(super) under: Option<Rc<Under>>,
+}
+
+/// The lines beside a line that leads to more of them.
+pub(super) struct Under {
+    pub lines: Vec<Option<MenuLine>>,
+    /// Where the line that leads to them was last drawn.
+    pub at: Cell<Rect>,
+}
+
+/// The line whose own lines are open beside it, and the one of those that is pointed at.
+#[derive(Clone, Copy)]
+pub(super) struct Branch {
+    pub row: usize,
+    pub at_row: Option<usize>,
 }
 
 impl MenuLine {
@@ -36,7 +51,39 @@ impl MenuLine {
             on: false,
             act: Some(Rc::new(act)),
             head: false,
+            picture: None,
+            under: None,
         }
+    }
+
+    /// A line that opens more of them beside it. It cannot be used when none of them can.
+    pub(crate) fn leading_to(name: impl Into<SharedString>, lines: Vec<Option<MenuLine>>) -> Self {
+        let mut line = Self::new(name, |_, _, _| {});
+        if !lines.iter().flatten().any(Self::can_be_used) {
+            line.act = None;
+        }
+        let at = Cell::default();
+        line.under = Some(Rc::new(Under { lines, at }));
+        line
+    }
+
+    /// With a picture where others have their tick.
+    pub(crate) fn picture(self, picture: &'static str) -> Self {
+        Self {
+            picture: Some(picture),
+            ..self
+        }
+    }
+
+    pub(crate) fn named(self, name: impl Into<SharedString>) -> Self {
+        Self {
+            name: name.into(),
+            ..self
+        }
+    }
+
+    pub(crate) fn can_be_used(&self) -> bool {
+        self.act.is_some()
     }
 
     pub(crate) fn on(self, on: bool) -> Self {
@@ -133,107 +180,79 @@ impl Workspace {
         Some(item)
     }
 
-    pub(super) fn run_menu_line(&mut self, row: usize, window: &mut Window, cx: &mut Context<Self>) {
+    /// Chooses a line of the menu, or `beside` it one of those that are open beside a line.
+    pub(super) fn run_menu_line(&mut self, row: usize, beside: bool, window: &mut Window, cx: &mut Context<Self>) {
         // A menu that is fading out has been answered already: a click on it is meant for what is under it.
-        let Some(Overlay {
-            what: OverlayContent::Menu(list, _),
-            closing: None,
-            ..
-        }) = &self.overlay
+        let Some(overlay) = self.overlay.as_mut().filter(|o| o.closing.is_none()) else {
+            return;
+        };
+        let Some(line) = overlay
+            .menu_lines(beside)
+            .and_then(|list| list.get(row).cloned().flatten())
         else {
             return;
         };
-        let act = list.get(row).cloned().flatten().and_then(|i| i.act);
-        if let Some(act) = act {
+        if line.under.is_some() {
+            overlay.branch = Some(Branch { row, at_row: None });
+            return cx.notify();
+        }
+        if let Some(act) = line.act {
             self.close_overlay(window, cx);
             act(self, window, cx);
             cx.notify();
         }
     }
+}
 
-    pub(super) fn menu_view(&self, window: &Window, cx: &mut Context<Self>) -> Div {
-        let theme = &self.theme;
-        let Some(Overlay {
-            what: OverlayContent::Menu(list, bar),
-            at_row,
-            at,
-            ..
-        }) = &self.overlay
-        else {
-            return div();
+impl Overlay {
+    /// The lines of the menu, or those that are open `beside` one of them.
+    pub(super) fn menu_lines(&self, beside: bool) -> Option<&[Option<MenuLine>]> {
+        let OverlayContent::Menu(list, _) = &self.what else {
+            return None;
         };
-        let commands = bar.is_some() || at.w == 0. || list.len() > 6;
-        let mut body = floating(theme, MENU)
-            .id("menu")
-            .role(Role::Menu)
-            .aria_label("Actions")
-            .min_w(px(if commands { 224. } else { at.w.max(116.) }))
-            .max_h(px(f32::from(window.viewport_size().height) - 60.))
-            .overflow_y_scroll()
-            .p(px(6.));
-        for (i, item) in list.iter().enumerate() {
-            let Some(item) = item else {
-                body = body.child(div().h(px(1.)).my(px(6.)).mx(px(10.)).bg(theme.line));
-                continue;
-            };
-            body = body.child(self.menu_line(i, item, *at_row == Some(i), cx));
+        if !beside {
+            return Some(list);
         }
-        div().child(body)
+        Some(&self.branch_line()?.lines)
     }
 
-    fn menu_line(&self, i: usize, item: &MenuLine, chosen: bool, cx: &mut Context<Self>) -> AnyElement {
-        let theme = &self.theme;
-        if item.head {
-            return div()
-                .px(px(10.))
-                .py(px(4.))
-                .text_color(theme.ink3)
-                .child(item.name.clone())
-                .into_any_element();
+    /// What the line that is open leads to.
+    pub(super) fn branch_line(&self) -> Option<&Under> {
+        let line = self.menu_lines(false)?.get(self.branch?.row)?.as_ref()?;
+        line.under.as_deref()
+    }
+
+    /// Whether the keyboard is on the lines beside the menu.
+    pub(super) fn is_beside(&self) -> bool {
+        self.branch.is_some_and(|branch| branch.at_row.is_some())
+    }
+
+    /// The line that is pointed at, in the menu or `beside` it.
+    pub(super) fn row_mut(&mut self, beside: bool) -> &mut Option<usize> {
+        match &mut self.branch {
+            Some(branch) if beside => &mut branch.at_row,
+            _ => &mut self.at_row,
         }
-        let can = item.act.is_some();
-        let on = can && chosen;
-        let selector = item.name.clone();
-        div()
-            .id(i)
-            .debug_selector(move || format!("line {selector}"))
-            .role(Role::MenuItem)
-            .aria_label(item.name.clone())
-            .when(!can, |s| s.aria_description("Not available"))
-            .aria_keyshortcuts(item.keys.clone())
-            .flex()
-            .flex_none()
-            .items_center()
-            .h(px(28.))
-            .pl(px(12.))
-            .pr(px(10.))
-            .rounded(px(7.))
-            .whitespace_nowrap()
-            .when(!can, |s| s.text_color(theme.ink3))
-            .when(can, |s| s.cursor_pointer())
-            .when(on, |s| s.bg(theme.pick).text_color(theme.pick_ink))
-            .child(
-                div()
-                    .w(px(18.))
-                    .flex_none()
-                    .text_color(theme.act)
-                    .when(item.on, |s| s.child(icon(icons::TICK).size(px(14.)))),
-            )
-            .child(div().flex_1().child(item.name.clone()))
-            .child(div().pl(px(24.)).text_color(theme.ink3).child(item.keys.clone()))
-            .on_mouse_move(cx.listener(move |this, _, _, cx| {
-                if let Some(o) = &mut this.overlay
-                    && o.at_row != Some(i)
-                {
-                    o.at_row = Some(i);
-                    cx.notify();
-                }
-            }))
-            // On release, so one press can open the menu, slide down it and let go.
-            .on_mouse_up(
-                MouseButton::Left,
-                cx.listener(move |this, _, window, cx| this.run_menu_line(i, window, cx)),
-            )
-            .into_any_element()
+    }
+
+    /// The pointer is on a line. One that leads to more opens them at once.
+    pub(super) fn point_at(&mut self, row: usize, beside: bool, at: Point<Pixels>) {
+        let before = std::mem::replace(&mut self.pointer, at);
+        if beside {
+            *self.row_mut(true) = Some(row);
+            return;
+        }
+        // On its way to the lines that are open the pointer crosses others, which are not meant.
+        let (along, down) = (f32::from(at.x - before.x), f32::from(at.y - before.y));
+        let along = if self.opens_left { -along } else { along };
+        if self.branch.is_some_and(|branch| branch.row != row) && along > 0. && down.abs() < 3. * along {
+            return;
+        }
+        self.at_row = Some(row);
+        let lines = self.menu_lines(false);
+        let leads = lines
+            .and_then(|list| list.get(row)?.as_ref())
+            .is_some_and(|line| line.under.is_some());
+        self.branch = leads.then_some(Branch { row, at_row: None });
     }
 }

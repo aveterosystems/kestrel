@@ -1,4 +1,6 @@
-use gpui::TestAppContext;
+use std::time::Duration;
+
+use gpui::{Modifiers, MouseButton, TestAppContext, VisualTestContext};
 
 use crate::{example, layout::Panel, workspace::tests::open};
 
@@ -89,4 +91,46 @@ fn a_long_message_stays_in_the_window(cx: &mut TestAppContext) {
     let window = cx.update(|window, _| window.viewport_size());
     assert!(toast.left() > gpui::px(0.) && toast.right() < window.width, "{toast:?}");
     assert!(toast.size.height > gpui::px(60.), "{toast:?}");
+}
+
+/// Tools of a kind share a button. It holds the one used last, and its arrow or holding it down opens the rest.
+#[gpui::test]
+fn a_button_holds_the_tool_used_last(cx: &mut TestAppContext) {
+    let (view, cx) = open(example::design(), cx);
+    cx.update(|_, cx| cx.set_reduce_motion(true));
+    view.update_in(cx, |this, window, cx| this.run("vboard", window, cx));
+    cx.run_until_parked();
+    let press = |cx: &mut VisualTestContext, what: &'static str, held: u64| {
+        let at = cx.debug_bounds(what).unwrap_or_else(|| panic!("no {what}")).center();
+        cx.simulate_mouse_move(at, None, Modifiers::none());
+        cx.simulate_mouse_down(at, MouseButton::Left, Modifiers::none());
+        cx.executor().advance_clock(Duration::from_millis(held));
+        cx.run_until_parked();
+        cx.simulate_mouse_up(at, MouseButton::Left, Modifiers::none());
+        cx.run_until_parked();
+    };
+    let tool = |cx: &VisualTestContext| view.read_with(cx, |this, _| this.tool);
+    press(cx, "tool route", 0);
+    assert_eq!(tool(cx), "route");
+    press(cx, "more route", 0);
+    press(cx, "line Differential pair", 0);
+    assert_eq!(tool(cx), "pair");
+    press(cx, "tool select", 0);
+    assert_eq!(tool(cx), "select");
+    press(cx, "tool route", 0);
+    assert_eq!(tool(cx), "pair");
+    // Holding it opens the rest, and letting go then chooses nothing.
+    press(cx, "tool zone", 400);
+    assert_eq!(tool(cx), "pair");
+    press(cx, "line Keep-out", 0);
+    assert_eq!(tool(cx), "keepout");
+    press(cx, "more route", 0);
+    press(cx, "line Track", 0);
+    press(cx, "tool select", 0);
+    press(cx, "tool route", 0);
+    assert_eq!(tool(cx), "route");
+    // A click that ends soon never opens it later.
+    cx.executor().advance_clock(Duration::from_millis(400));
+    cx.run_until_parked();
+    assert!(cx.debug_bounds("line Track").is_none());
 }

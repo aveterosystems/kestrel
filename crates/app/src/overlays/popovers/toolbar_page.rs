@@ -3,6 +3,7 @@
 use gpui::{AnyElement, Context, IntoElement, prelude::*};
 
 use crate::{
+    commands::groups::{BOARD_TOOLS, SHEET_TOOLS},
     widgets::{heading, tick},
     workspace::{View, Workspace},
 };
@@ -12,27 +13,23 @@ impl Workspace {
         let theme = &self.theme;
         let layout = &self.settings.layout;
         let set = if self.view == View::Schematic {
-            crate::shell::toolbar::SHEET_TOOLS
+            SHEET_TOOLS
         } else {
-            crate::shell::toolbar::BOARD_TOOLS
+            BOARD_TOOLS
         };
         let mut out = vec![];
-        out.extend(set.into_iter().filter(|id| *id != "select").map(|id| {
-            tick(
-                id,
-                crate::shell::toolbar::tool_name(id),
-                !layout.hidden_tools.contains(id),
-                theme,
-            )
-            .on_click(cx.listener(move |this, _, _, cx| {
-                let hidden = &mut this.settings.layout.hidden_tools;
-                if !hidden.remove(id) {
-                    hidden.insert(id.to_owned());
-                }
-                this.save_settings_soon(cx);
-                cx.notify();
-            }))
-            .into_any_element()
+        out.extend(set.iter().filter(|tools| tools.key() != "select").map(|tools| {
+            let id = tools.key();
+            tick(id, tools.name, !layout.hidden_tools.contains(id), theme)
+                .on_click(cx.listener(move |this, _, _, cx| {
+                    let hidden = &mut this.settings.layout.hidden_tools;
+                    if !hidden.remove(id) {
+                        hidden.insert(id.to_owned());
+                    }
+                    this.save_settings_soon(cx);
+                    cx.notify();
+                }))
+                .into_any_element()
         }));
         out.push(heading("Look").into_any_element());
         out.push(

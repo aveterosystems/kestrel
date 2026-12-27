@@ -220,10 +220,11 @@ All paths are below `crates/app/src`.
 | **Commands** | |
 | Every command, its title and keys | `commands/list.rs` |
 | What a command does, and when it is grey | `commands/run.rs` |
-| What the menus hold | `commands/menus.rs`, `overlays/context_menus.rs` for a right click |
+| What the menus hold | `commands/menus.rs`, `overlays/context_menus/` for a right click |
+| Which tools share a button of the toolbar, and the groups in a right-click menu | `commands/groups.rs` |
 | Shortcuts of Altium, OrCAD and KiCad; pairs of keys | `keys/sets.rs`, `keys/press.rs` |
 | **The window** | |
-| Title bar, toolbar, status bar, messages | `shell/`, a file for each |
+| Title bar, toolbar, status bar, messages | `shell/`, a file for each; the tools on the toolbar in `shell/tools.rs` |
 | Moving, joining, folding and resizing panels | `layout/`, with the gaps in `shell/gaps.rs` |
 | The panel or drawing under the pointer while it is dragged | `workspace/drag.rs`, `shell/carried.rs` |
 | The slide to a new layout | `workspace/motion.rs` |

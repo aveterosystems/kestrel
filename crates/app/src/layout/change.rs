@@ -58,6 +58,7 @@ impl Workspace {
         l.compact = old.compact;
         l.crowded = old.crowded;
         l.tool_names = old.tool_names;
+        l.last_tools = old.last_tools;
         if l.hidden_tools.is_empty() {
             l.hidden_tools = old.hidden_tools;
         }
