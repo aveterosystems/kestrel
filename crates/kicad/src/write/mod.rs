@@ -115,10 +115,10 @@ impl<'a> Writer<'a> {
         let same = old.title == new.title
             && old.layers.len() == new.layers.len()
             && (&old.finish, old.special) == (&new.finish, new.special)
-            && old.limits == new.limits
+            // The other limits are in the project's file, as are the classes that nets are in.
+            && old.limits.with(&new.limits) == *new.limits
             && (old.cover, old.drill_origin) == (new.cover, new.drill_origin)
             && old.variables == new.variables
-            // Which classes they are in is in the project's file and not in this one.
             && old.nets.len() <= new.nets.len()
             && old.nets.iter().zip(&*new.nets).all(|(old, new)| old.name == new.name);
         if same { Ok(()) } else { Err(UNSAVED) }

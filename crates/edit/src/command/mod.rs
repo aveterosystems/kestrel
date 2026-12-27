@@ -5,7 +5,7 @@
 //! and spaces, `setting` changes one property, `area` one of a copper area, `cover` how the hole of a via is closed and `lettering` one of a text, `add` checks and adds new items, `drawn` makes drawings and texts as KiCad sizes them, `hole` makes mounting holes, `test_point` test points,
 //! `places` puts many parts where they were found a place and `names` their names, `update` brings parts and nets up to date, `copy` duplicates and pastes, and `foreign` makes what comes from
 //! another board fit. `reshape` gives areas and drawings other corners, and `stack` changes what the board itself is
-//! made of, `nets` the net classes and the colours of nets, `check_settings` which findings are accepted and how bad each kind is, `signal_checks` what the checks of return paths and crosstalk ask for, `test_point_checks` what those of test
+//! made of, `nets` the net classes and the colours of nets, `limits` the limits of the board, `check_settings` which findings are accepted and how bad each kind is, `signal_checks` what the checks of return paths and crosstalk ask for, `test_point_checks` what those of test
 //! points ask for, and `drilling` the back drills of holes and which pads are test points. `teardrops` changes
 //! teardrops and what pads and vias ask of them.
 
@@ -24,6 +24,7 @@ mod group;
 mod hole;
 mod laying;
 mod lettering;
+mod limits;
 mod names;
 mod nets;
 mod places;
@@ -181,6 +182,8 @@ pub enum Command {
     Stack(StackEdit),
     /// Changes net classes, who is in them, or the colours of nets.
     Nets(NetEdit),
+    /// The limits of the whole board. Those of solder mask and paste stay as they are.
+    Limits(Limits),
     /// What the checks of return paths and crosstalk look at, and their limits.
     SignalChecks(SignalChecks),
     /// What the checks of test points ask for.
@@ -361,6 +364,7 @@ impl Command {
             Self::Update(to) => update::update(&mut draft, to)?,
             Self::Stack(edit) => stack::change(&mut draft.board, edit)?,
             Self::Nets(edit) => nets::change(&mut draft.board, edit)?,
+            Self::Limits(to) => limits::change(&mut draft.board, to)?,
             Self::SignalChecks(to) => signal_checks::change(&mut draft.board, to)?,
             Self::TestPoints(to) => test_point_checks::change(&mut draft.board, to)?,
             Self::Accept(found) => check_settings::accept(&mut draft, found),
@@ -409,6 +413,7 @@ impl Command {
             Self::Update(_) => UPDATE,
             Self::Stack(_) => "Change layer stack",
             Self::Nets(edit) => edit.name(),
+            Self::Limits(_) => "Change board limits",
             Self::SignalChecks(_) => "Change signal checks",
             Self::TestPoints(_) => "Change test point checks",
             Self::Accept(found) => name_of_accepting(found.len()),

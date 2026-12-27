@@ -40,6 +40,7 @@ pub(crate) struct Step {
     dimensions: Arc<BTreeMap<u32, Dimension>>,
     nets: Arc<Vec<Net>>,
     net_settings: Arc<NetSettings>,
+    limits: Arc<Limits>,
     classes: Arc<Vec<NetClass>>,
     groups: Arc<Vec<Group>>,
     made: Arc<Vec<Source>>,
@@ -118,6 +119,7 @@ impl Step {
             dimensions: before.dimensions.clone(),
             nets: before.nets.clone(),
             net_settings: before.net_settings.clone(),
+            limits: before.limits.clone(),
             classes: before.classes.clone(),
             groups: before.groups.clone(),
             made: before.made.clone(),
@@ -141,7 +143,7 @@ impl Step {
     pub fn goes_on(&self, more: &Change, name: &str) -> bool {
         let same = self.change.changed == more.changed && self.name == name;
         let only_changes = |c: &Change| {
-            let has_other_rules = c.restacked || c.reclassed || c.rechecked || c.reruled || c.relayered;
+            let has_other_rules = c.restacked || c.reclassed || c.relimited || c.rechecked || c.reruled || c.relayered;
             c.removed.is_empty() && c.added.is_empty() && !c.regrouped && !has_other_rules
         };
         same && only_changes(&self.change) && only_changes(more) && !more.is_empty()
@@ -163,6 +165,7 @@ impl Step {
         std::mem::swap(&mut self.dimensions, &mut board.dimensions);
         std::mem::swap(&mut self.nets, &mut board.nets);
         std::mem::swap(&mut self.net_settings, &mut board.net_settings);
+        std::mem::swap(&mut self.limits, &mut board.limits);
         std::mem::swap(&mut self.classes, &mut board.classes);
         std::mem::swap(&mut self.groups, &mut board.groups);
         std::mem::swap(&mut self.made, &mut board.made);

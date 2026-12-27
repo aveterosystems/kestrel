@@ -1,4 +1,4 @@
-//! Net classes and colours changed and written back to a project file, with nothing else in it touched.
+//! Net classes, colours and limits changed and written back to a project file, with nothing else in it touched.
 //!
 //! `scripts/corpus.sh` fetches the larger files. Run those with `cargo test --release -- --ignored`.
 
@@ -9,8 +9,20 @@ use std::path::Path;
 use std::sync::Arc;
 
 use common::*;
-use ecad_kicad::{read_net_settings, write_net_settings};
+use ecad_kicad::ProjectRules;
 use ecad_model::*;
+
+fn read_net_settings(path: &Path) -> NetSettings {
+    (*ProjectRules::read(path).nets).clone()
+}
+
+fn write_net_settings(path: &Path, old: &NetSettings, new: &NetSettings) -> Result<(), ecad_kicad::Error> {
+    let rules = |nets: &NetSettings| ProjectRules {
+        nets: Arc::new(nets.clone()),
+        ..ProjectRules::default()
+    };
+    rules(new).write(path, &rules(old))
+}
 
 /// As KiCad 10 writes it, but for a number with a zero it would leave out and a key it does not know.
 const FILE: &str = r#"{
@@ -145,6 +157,45 @@ fn a_new_class_stands_before_the_others_and_a_missing_file_is_made() {
     assert_eq!(read.classes[0].values.clearance, Some(150_000));
     assert_eq!(read.classes[0].values.via_drill, Some(300_000));
     assert_eq!(read.classes[1].values, wanted.classes[1].values);
+}
+
+#[test]
+fn only_the_limits_that_are_different_are_written() {
+    const RULES: &str = r#"{
+  "board": {
+    "design_settings": {
+      "rules": {
+        "min_clearance": 0.1,
+        "min_hole_clearance": 0.250,
+        "min_via_diameter": 0.4,
+        "own": 1
+      }
+    }
+  }
+}
+"#;
+    let folder = Folder::new("limits");
+    let path = folder.0.join("one.kicad_pro");
+    std::fs::write(&path, RULES).unwrap();
+    let before = ProjectRules::read(&path);
+    let mut after = before.clone();
+    let limits = Arc::make_mut(&mut after.limits);
+    limits.clearance = Some(127_000);
+    limits.hole = Some(200_000);
+    limits.via_size = None;
+    // It is in the board's file.
+    limits.mask_margin = 1;
+    after.write(&path, &before).unwrap();
+    let want = RULES
+        .replace("\"min_clearance\": 0.1", "\"min_clearance\": 0.127")
+        .replace("\"min_via_diameter\": 0.4", "\"min_through_hole_diameter\": 0.2");
+    assert_eq!(std::fs::read_to_string(&path).unwrap(), want);
+    let read = ProjectRules::read(&path).limits;
+    assert_eq!((read.hole, read.via_size), (Some(200_000), None));
+
+    let other = folder.0.join("other.kicad_pro");
+    after.write(&other, &ProjectRules::default()).unwrap();
+    assert_eq!(ProjectRules::read(&other).limits, read);
 }
 
 #[test]
