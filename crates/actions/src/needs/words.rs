@@ -47,6 +47,7 @@ pub fn source(origin: &Origin) -> String {
     match origin {
         Origin::Found(None) => "rule of thumb".to_owned(),
         Origin::Found(Some(rule)) => format!("{}, {}, page {}", rule.title, rule.number, rule.page),
+        Origin::Document(of) if of.page.is_empty() => of.title.clone(),
         Origin::Document(of) => format!("{}, page {}", of.title, of.page),
         Origin::User => "the user".to_owned(),
     }

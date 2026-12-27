@@ -7,7 +7,7 @@ use std::sync::Arc;
 use common::{of, sketch, take};
 use ecad_actions::{
     Draft,
-    needs::{Listed, all_of, heading, needs_of},
+    needs::{Listed, all_of, heading, needs_of, source},
 };
 use ecad_edit::History;
 use ecad_model::*;
@@ -152,6 +152,22 @@ fn a_document_says_otherwise_than_what_was_found_and_one_undo_takes_it_back() {
 }
 
 #[test]
+fn what_the_assistant_thinks_right_is_not_said_by_the_user() {
+    let mut draft = draft();
+    let own = json!({ "ask": "edge", "of": ["U2"], "why": "The cable", "source": "assistant" });
+    set(&mut draft, json!([own])).unwrap();
+    let said = Corrections::on(draft.board()).needs;
+    assert_eq!(
+        (&*said[0].reason, source(&said[0].origin)),
+        ("The cable.", "the assistant".to_owned())
+    );
+    assert!(
+        matches!(said[0].origin, Origin::Document(_)),
+        "the user's word stays above it"
+    );
+}
+
+#[test]
 fn what_is_wrong_stays_on_the_list_and_can_be_taken_back() {
     let mut draft = draft();
     let wrong = |is: &str| json!([{ "ask": "near", "of": ["C1"], "is": is }]);
@@ -226,7 +242,7 @@ fn a_need_that_can_not_be_is_refused_with_what_can() {
         ),
         (
             json!({ "ask": "edge", "of": ["U1"], "why": "The case." }),
-            "edge U1: source is missing: the title of the document, or user.",
+            "edge U1: source is missing: the title of the document, user, or assistant for what you think right yourself.",
         ),
         (
             json!({ "ask": "edge", "of": ["U1"], "source": "user" }),

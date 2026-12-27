@@ -38,7 +38,7 @@ pub(crate) const KIND: Kind = Kind {
                 },
                 "mm": { "type": "number", "description": "near: at most, if there is a figure. apart: at least." },
                 "why": { "type": "string" },
-                "source": { "type": "string", "description": "Title of the document, or user." },
+                "source": { "type": "string", "description": "Title of the document, user or assistant." },
                 "page": { "type": "string" },
                 "is": { "enum": ["needed", "wrong", "taken_back"], "description": "Default needed." },
             } },
@@ -53,6 +53,8 @@ pub(crate) const KIND: Kind = Kind {
 
 const FIELDS: [&str; 7] = ["ask", "of", "mm", "why", "source", "page", "is"];
 const LONGEST: f64 = 1000.0;
+/// Stands for a document where the assistant goes by what it knows. It counts as one, so the user's word stays above it.
+const ASSISTANT: &str = "the assistant";
 
 fn read(given: &Given) -> Result<Action, String> {
     let all = given.given["needs"].as_array().filter(|all| !all.is_empty());
@@ -94,7 +96,7 @@ fn saying(given: &Given, one: &Value) -> Result<Saying, String> {
         "needed" => Ok(Saying::Needed(Need {
             kind: Subject::Other,
             ask: needs::ask(given.board, *sort, &of, length(one)?)?,
-            reason: text(one, "why").ok_or("why is missing.")?,
+            reason: sentence(text(one, "why").ok_or("why is missing.")?),
             sure: Sure::Certain,
             origin: origin(one)?,
         })),
@@ -122,10 +124,24 @@ fn text(one: &Value, key: &str) -> Option<String> {
     (!text.is_empty()).then_some(text)
 }
 
+fn sentence(words: String) -> String {
+    match words.ends_with(['.', '!', '?']) {
+        true => words,
+        false => words + ".",
+    }
+}
+
 fn origin(one: &Value) -> Result<Origin, String> {
-    let title = text(one, "source").ok_or("source is missing: the title of the document, or user.")?;
+    let missing = "source is missing: the title of the document, user, or assistant for what you think right yourself.";
+    let title = text(one, "source").ok_or(missing)?;
     if title == "user" {
         return Ok(Origin::User);
+    }
+    if title == "assistant" {
+        return Ok(Origin::Document(Document {
+            title: ASSISTANT.to_owned(),
+            ..Document::default()
+        }));
     }
     let page = text(one, "page").ok_or_else(|| format!("page is missing: where {title} says so."))?;
     Ok(Origin::Document(Document {
