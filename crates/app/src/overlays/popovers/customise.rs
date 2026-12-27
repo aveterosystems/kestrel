@@ -33,7 +33,14 @@ const PAGES: [(Page, &str); 5] = [
 const SECTIONS: [(&str, &[&str]); 5] = [
     (
         "Board",
-        &["Routing", "Copper by layer", "Rules of missing nets", "Parts"],
+        &[
+            "Routing",
+            "Copper by layer",
+            "Rules of missing nets",
+            "Parts",
+            "Title block",
+            "Page",
+        ],
     ),
     (
         "Net",

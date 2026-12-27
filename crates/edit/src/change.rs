@@ -38,6 +38,8 @@ pub struct Change {
     pub revaried: bool,
     /// The grid or the files for making the board start somewhere else.
     pub reoriginated: bool,
+    /// The page has another size, or its title block says something else.
+    pub retitled: bool,
     /// The board has other copper layers, and was read again for that. No number holds, and nothing says what became of
     /// one thing or another.
     pub relayered: bool,
@@ -66,6 +68,7 @@ impl Default for Change {
             asks_other: false,
             revaried: false,
             reoriginated: false,
+            retitled: false,
             relayered: false,
             refilled: vec![],
             before: Rect::EMPTY,
@@ -92,6 +95,7 @@ impl Change {
             asks_other: old.layout_needs != new.layout_needs,
             revaried: is_revaried(old, new),
             reoriginated: (old.grid_origin, old.drill_origin) != (new.grid_origin, new.drill_origin),
+            retitled: old.title != new.title,
             relayered: false,
             changed,
             removed,
@@ -118,15 +122,17 @@ impl Change {
             && !self.relayered
             && !self.revaried
             && !self.reoriginated
+            && !self.retitled
     }
 
-    /// Whether nothing is different but how nets are shown, what the layout is said to need and where the board is
-    /// measured from, which no rule or picture depends on.
+    /// Whether nothing is different but how nets are shown, what the layout is said to need, where the board is
+    /// measured from and its title block, which no rule or picture depends on.
     pub fn keeps_results(&self) -> bool {
         let others = Self {
             recoloured: false,
             asks_other: false,
             reoriginated: false,
+            retitled: false,
             ..self.clone()
         };
         !self.is_empty() && others.is_empty()
@@ -210,6 +216,7 @@ impl Change {
             asks_other: self.asks_other,
             revaried: self.revaried,
             reoriginated: self.reoriginated,
+            retitled: self.retitled,
             relayered: self.relayered,
             refilled: self.refilled_before().collect(),
             before: self.after,

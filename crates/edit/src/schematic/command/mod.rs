@@ -26,6 +26,7 @@ use super::change::Change;
 use super::draft::Draft;
 use super::item::SheetItem;
 use super::wiring::{Corners, tidy_all};
+use crate::page::{self, PageSetting};
 use crate::{Axis, CheckEdit, Edge};
 
 pub use copy::{Clipboard, References};
@@ -135,6 +136,11 @@ pub enum Command {
     SetPage {
         instance: usize,
         page: Arc<str>,
+    },
+    /// Changes the size of the page of some sheets, or a line of their title blocks.
+    Page {
+        sheets: Vec<u32>,
+        to: PageSetting,
     },
     /// Accepts findings, or says how bad a kind of them is.
     Checks(CheckEdit),
@@ -246,6 +252,13 @@ impl Command {
             Self::UseSheet { child, to: source } => sheets::use_sheet(to, *child, source)?,
             Self::RenameFile { sheet, file } => sheets::rename_file(to, *sheet, file)?,
             Self::SetPage { instance, page } => sheets::set_page(to, *instance, page)?,
+            Self::Page { sheets, to: setting } => {
+                for &sheet in sheets {
+                    setting
+                        .put_on_sheet(&mut to.sheet(sheet)?.title)
+                        .map_err(Error::Unfit)?;
+                }
+            }
             Self::Checks(edit) => edit.change(Arc::make_mut(&mut to.checks)),
             Self::Displaced { fields, command } => displaced::carry_out(to, fields, command)?,
         }
@@ -276,6 +289,7 @@ impl Command {
             Self::UseSheet { .. } => "Change sheet file",
             Self::RenameFile { .. } => "Rename sheet file",
             Self::SetPage { .. } => "Change page number",
+            Self::Page { .. } => page::NAME,
             Self::Checks(edit) => edit.name(),
             Self::Displaced { command, .. } => command.name(),
         }

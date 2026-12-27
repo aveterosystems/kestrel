@@ -24,6 +24,7 @@ impl Workspace {
             format!("Sheet {} of {count}", self.sheet + 1),
             vec![],
         )];
+        out.extend(self.page_sections(window, cx));
         let parts = self.parts_here();
         let body = if parts.is_empty() {
             vec![

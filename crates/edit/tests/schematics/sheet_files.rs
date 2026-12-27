@@ -8,7 +8,7 @@ use ecad_nets::Item;
 
 use super::small::*;
 
-fn add(name: &str, x: Nm, source: SheetSource) -> Command {
+pub fn add(name: &str, x: Nm, source: SheetSource) -> Command {
     let sheet = NewSheet {
         on: 0,
         at: at(x, 0),

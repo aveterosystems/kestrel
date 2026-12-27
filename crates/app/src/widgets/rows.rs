@@ -1,8 +1,14 @@
 //! Rows of names with their figures, and rows in columns.
 
-use gpui::{AnyElement, Div, FontWeight, IntoElement, ParentElement, SharedString, Styled, div, prelude::*, px};
+use gpui::{
+    AnyElement, Div, ElementId, FontWeight, IntoElement, MouseButton, ParentElement, SharedString, Stateful, Styled,
+    div, prelude::*, px,
+};
 
-use crate::{theme::Theme, widgets::marked};
+use crate::{
+    theme::Theme,
+    widgets::{marked, press, tip},
+};
 
 pub(crate) type Rows = Vec<(SharedString, AnyElement)>;
 
@@ -33,6 +39,42 @@ pub(crate) fn named(theme: &Theme, name: impl Into<SharedString>, body: Div) -> 
         .mr(px(-INSET + 2.))
         .child(name)
         .child(body.flex_1().min_w_0())
+}
+
+/// What stands at the end of a row while it is pointed at, or while the keyboard goes from one thing to the next.
+pub(crate) fn row_end(always: bool, theme: &Theme) -> Div {
+    div()
+        .absolute()
+        .top(px(1.))
+        .right(px(1.))
+        .h(px(25.))
+        .pl(px(4.))
+        .pr(px(3.))
+        .flex()
+        .items_center()
+        .rounded(px(6.))
+        .bg(theme.field)
+        // It must not hide the row from the pointer, which would take it away again, but a press is not for the box.
+        .on_mouse_down(MouseButton::Left, |_, _, cx| cx.stop_propagation())
+        .when(!always, |s| s.opacity(0.).group_hover(ROW, |s| s.opacity(1.)))
+}
+
+/// A word to press at the end of a row.
+pub(crate) fn row_word(
+    id: impl Into<ElementId>,
+    word: &'static str,
+    about: &'static str,
+    theme: &Theme,
+) -> Stateful<Div> {
+    let over = theme.ink;
+    press(id, about, theme)
+        .px(px(5.))
+        .rounded(px(5.))
+        .text_size(px(12.))
+        .text_color(theme.ink3)
+        .hover(move |s| s.text_color(over))
+        .tooltip(tip(theme, about, String::new()))
+        .child(word)
 }
 
 pub(crate) fn text(s: impl Into<SharedString>) -> AnyElement {

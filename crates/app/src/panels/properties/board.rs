@@ -25,6 +25,7 @@ impl Workspace {
             }
         }
         let mut out = vec![self.heading("Board", about, vec![])];
+        out.extend(self.page_sections(window, cx));
         let routing = pairs_two(
             &theme,
             vec![

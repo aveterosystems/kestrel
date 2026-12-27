@@ -84,6 +84,7 @@ impl Workspace {
             proposals: Default::default(),
             dxf: Default::default(),
             export: Export::new(&design),
+            title_block: Default::default(),
             parts: PartBrowser::new(cx),
             making: Default::default(),
             footprint: Default::default(),

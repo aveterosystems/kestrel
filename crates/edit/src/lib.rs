@@ -21,7 +21,7 @@
 //! In reading order: `item`, `groups`, `command`, `motion`, `bounds`, `change`, `copper`, `label`, `step`,
 //! `history`, then `outline` and `schematic`. `footprint` does the same for a footprint of a library by itself, in
 //! the footprint editor, and `symbol` for a symbol of a library, in the symbol editor. `steps` is the history those
-//! two share.
+//! two share. `page` is the size and the title block of a board or a sheet.
 
 mod bounds;
 mod change;
@@ -36,6 +36,7 @@ mod label;
 mod motion;
 pub mod outline;
 mod packing;
+mod page;
 mod repeat;
 pub mod schematic;
 mod step;
@@ -57,4 +58,5 @@ pub use groups::Groups;
 pub use history::History;
 pub use item::{Axis, Item};
 pub use packing::{Packed, gather, pack};
+pub use page::{PageSetting, TitleLine};
 pub use repeat::{Block, Twin};

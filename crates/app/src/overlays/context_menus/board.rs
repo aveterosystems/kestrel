@@ -71,7 +71,7 @@ impl Workspace {
                 net.and_then(|net| leading(self.net_title(net), self.lines_of_net(net))),
                 area.and_then(|name| leading(name, self.lines(AREA))),
             ]),
-            self.lines(&["setup", "rules"]),
+            self.lines(&["setup", "rules", "titleblock"]),
         ])
     }
 

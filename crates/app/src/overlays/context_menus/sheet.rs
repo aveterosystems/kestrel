@@ -22,6 +22,7 @@ impl Workspace {
             only([net.and_then(|net| leading(self.net_title(net), self.lines_of_net(net)))]),
             self.lines(&["paste"]),
             self.lines(&["arrange", "annotate"]),
+            self.lines(&["titleblock"]),
         ])
     }
 
