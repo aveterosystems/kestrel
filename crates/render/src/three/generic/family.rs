@@ -41,6 +41,10 @@ pub enum Family {
     LockHeader,
     CellHeader,
     BoxHeader,
+    TabPackage,
+    MetalCan,
+    SmallTransistor,
+    AxialDiode,
 }
 
 impl Family {
@@ -85,14 +89,23 @@ impl Family {
             Self::LockHeader => "Header with friction lock",
             Self::CellHeader => "Power header",
             Self::BoxHeader => "Box header",
+            Self::TabPackage => "Package with a cooling tab",
+            Self::MetalCan => "Metal can",
+            Self::SmallTransistor => "TO-92",
+            Self::AxialDiode => "Axial diode",
         }
     }
 
-    /// Whether it is a connector whose mate comes from one side or from above.
-    pub(super) fn mates(self) -> bool {
+    /// Whether it has a front, away from the pads of its contacts: the side a connector's mate comes from, or a tab.
+    pub(super) fn has_front(self) -> bool {
         matches!(
             self,
-            Self::WireHeader | Self::LockHeader | Self::CellHeader | Self::BoxHeader
+            Self::WireHeader
+                | Self::LockHeader
+                | Self::CellHeader
+                | Self::BoxHeader
+                | Self::TabPackage
+                | Self::SmallTransistor
         )
     }
 }

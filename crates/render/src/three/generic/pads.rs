@@ -3,7 +3,7 @@
 
 use std::sync::Arc;
 
-use ecad_model::{Footprint, Layer, LayerKind, PadKind, Point, Shape, ShapeKind, Side, to_mm};
+use ecad_model::{Footprint, Layer, LayerKind, PadKind, Point, Shape, ShapeKind, Side, mm, to_mm};
 
 /// A pad's copper, as a box.
 #[derive(Clone, Debug, PartialEq)]
@@ -54,16 +54,17 @@ pub(super) struct Outline {
 
 /// The body drawn on the fabrication layer, if there is one: the rectangle or circle that covers most of what is
 /// drawn, as leads are drawn there too, or the box around everything. A smaller circle is only the head of a screw.
-pub(super) fn outline(footprint: &Footprint, layers: &[Layer]) -> Option<Outline> {
+/// `whole` always takes everything, for packages whose tab and leads are drawn beside their plastic.
+pub(super) fn outline(footprint: &Footprint, layers: &[Layer], whole: bool) -> Option<Outline> {
     let area = |[min, max]: [[f64; 2]; 2]| (max[0] - min[0]) * (max[1] - min[1]);
     let all = || drawn(footprint, layers, LayerKind::Fab);
-    let whole = all().map(|s| reach(footprint, s)).reduce(union)?;
+    let around = all().map(|s| reach(footprint, s)).reduce(union)?;
     let main = all()
-        .filter(|s| matches!(s.kind, ShapeKind::Circle { .. } | ShapeKind::Rect { .. }))
+        .filter(|s| !whole && matches!(s.kind, ShapeKind::Circle { .. } | ShapeKind::Rect { .. }))
         .map(|s| (reach(footprint, s), matches!(s.kind, ShapeKind::Circle { .. })))
-        .filter(|(shape, round)| area(*shape) > area(whole) * if *round { 0.75 } else { 0.5 })
+        .filter(|(shape, round)| area(*shape) > area(around) * if *round { 0.7 } else { 0.5 })
         .max_by(|(a, _), (b, _)| area(*a).total_cmp(&area(*b)));
-    let ([min, max], round) = main.unwrap_or((whole, false));
+    let ([min, max], round) = main.unwrap_or((around, false));
     Some(Outline { min, max, round })
 }
 
@@ -79,6 +80,8 @@ fn reach(footprint: &Footprint, shape: &Shape) -> [[f64; 2]; 2] {
     if let ShapeKind::Circle { centre, radius } = shape.kind {
         let r = Point { x: radius, y: radius };
         points.extend([centre - r, centre + r]);
+    } else if let ShapeKind::Arc(arc) = &shape.kind {
+        points = arc.flatten(mm(0.01));
     } else {
         shape.clone().kind.each_point(|p| points.push(*p));
     }

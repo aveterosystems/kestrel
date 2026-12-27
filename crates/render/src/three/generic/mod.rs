@@ -14,6 +14,9 @@
 //! - `through_hole`: electrolytics, LEDs and tactile switches
 //! - `connectors`: pin headers, sockets and USB-C sockets
 //! - `cases`: relays, power modules, transformers in a case, and buzzers
+//! - `tabbed`: transistor packages with a cooling tab
+//! - `cans`: metal cans and TO-92
+//! - `axial`: diodes with a lead at each end
 //! - `windings`: transformers with an open core, and toroids
 //! - `fuses`: fuses, gas discharge tubes, and what holds fuses
 //! - `terminal_block`: terminal blocks for wires
@@ -22,6 +25,8 @@
 //! - `kinds`: which kinds begin with which maker's or series' name, and their colours
 //! - `fit`: whether the leads land on the pads and the model stays inside the courtyard
 
+mod axial;
+mod cans;
 mod cases;
 mod connectors;
 mod family;
@@ -40,6 +45,7 @@ mod shroud;
 mod small;
 mod solid;
 mod standard;
+mod tabbed;
 mod tails;
 mod terminal_block;
 #[cfg(test)]
@@ -50,6 +56,8 @@ mod tests_connectors;
 mod tests_libraries;
 #[cfg(test)]
 mod tests_outlined;
+#[cfg(test)]
+mod tests_packages;
 mod through_hole;
 mod turn;
 mod windings;
@@ -130,6 +138,8 @@ pub struct Generic {
     /// The colour of a LED, from its name.
     light: Option<ecad_step::Colour>,
     form: Form,
+    /// Its names in upper case, for what they alone tell, such as which side a tab is on.
+    name: String,
     /// The colour of its plastic, for kinds that come in several.
     housing: ecad_step::Colour,
 }
@@ -213,6 +223,10 @@ impl Generic {
             Family::WireHeader | Family::LockHeader | Family::CellHeader | Family::BoxHeader => {
                 shroud::header(self, &mut solid)
             }
+            Family::TabPackage => tabbed::tabbed(self, &mut solid),
+            Family::MetalCan => cans::can(self, &mut solid),
+            Family::SmallTransistor => cans::small(self, &mut solid),
+            Family::AxialDiode => axial::axial(self, &mut solid),
         }
         solid
     }

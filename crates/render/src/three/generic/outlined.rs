@@ -24,7 +24,7 @@ pub(super) fn lay_out(footprint: &Footprint, layers: &[Layer], names: &[&str]) -
     let (family, housing) = known.or_else(|| names.iter().find_map(|name| kind(name)))?;
     let mut pads = pads(footprint);
     drop_vias(&mut pads);
-    let (body, named) = match outline(footprint, layers) {
+    let (body, named) = match outline(footprint, layers, family == Family::TabPackage) {
         Some(body) => (body, None),
         None => named_body(names, &pads)?,
     };
@@ -34,11 +34,18 @@ pub(super) fn lay_out(footprint: &Footprint, layers: &[Layer], names: &[&str]) -
     }
     let stems: Vec<String> = names.iter().map(|n| stem(n).to_uppercase()).collect();
     let centre = [0, 1].map(|i| (body.min[i] + body.max[i]) / 2.0);
-    let upright = stems.iter().any(|s| s.contains("VERTICAL"));
+    let name = stems.join(" ");
+    let upright = match family {
+        // These stand unless they are said to lie, or are soldered to pads.
+        Family::TabPackage | Family::SmallTransistor => !name.contains("HORIZONTAL") && !flat(&name, &pads),
+        _ => name.contains("VERTICAL"),
+    };
     let turn = match family {
         // KiCad draws terminal blocks with the wires coming from below, so those are never turned.
         Family::TerminalBlock => Turn(0),
-        _ if family.mates() => way(&pads, centre, size, upright),
+        // One that stands has its back at the top as drawn, and its leads can be too near its middle to tell.
+        Family::TabPackage if upright && size[0] > size[1] => Turn(2),
+        _ if family.has_front() => way(&pads, centre, size, upright),
         _ => Turn::quarter(size[1] > size[0] + 0.01),
     };
     let [length, width] = turn.back(size).map(f64::abs);
@@ -66,12 +73,18 @@ pub(super) fn lay_out(footprint: &Footprint, layers: &[Layer], names: &[&str]) -
             (_, true) => Form::Upright,
             _ => Form::Flat,
         },
+        name,
         housing,
     };
     let (high, from) = height(&generic, &stems, &description);
     generic.sizes.height = mm(high);
     generic.source = named.map_or(Source::Outline(from), Source::Name);
     Some(generic)
+}
+
+/// Whether a transistor package lies on its tab: with pads for surface mounting, or a name that says where its tab is.
+fn flat(name: &str, pads: &[Pad]) -> bool {
+    name.contains("_TAB") || !pads.iter().any(|p| p.hole)
 }
 
 /// Drops the vias that cool a part: small holes, and holes inside a larger pad of the same number.

@@ -127,28 +127,32 @@ impl Solid {
     /// Adds what was built upright laid down: its z runs along x, its x along y and its y up, or, when `across`, its z
     /// runs along y, its y along x and its x up.
     pub fn lay(&mut self, upright: Self, across: bool) {
-        self.add(upright, |[x, y, z]| if across { [y, z, x] } else { [z, x, y] });
+        let turn = |[x, y, z]: [f32; 3]| if across { [y, z, x] } else { [z, x, y] };
+        self.add(upright, turn, turn);
     }
 
     /// Adds what was built opening upwards laid on its back, `at` in y and z: it opens towards negative y, and its y
     /// points up.
     pub fn tip(&mut self, upright: Self, at: [f64; 2]) {
         let mut laid = Self::default();
-        laid.add(upright, |[x, y, z]| [x, -z, y]);
+        let turn = |[x, y, z]: [f32; 3]| [x, -z, y];
+        laid.add(upright, turn, turn);
         self.join(laid.moved([0.0, at[0], at[1]]));
     }
 
     /// Adds another shape as it is.
     pub fn join(&mut self, other: Self) {
-        self.add(other, |at| at);
+        self.add(other, |at| at, |normal| normal);
     }
 
-    fn add(&mut self, other: Self, turn: impl Fn([f32; 3]) -> [f32; 3]) {
+    /// Adds another shape with its corners put through `place`, which has to turn and move without mirroring, and its
+    /// normals through `turn`.
+    pub fn add(&mut self, other: Self, place: impl Fn([f32; 3]) -> [f32; 3], turn: impl Fn([f32; 3]) -> [f32; 3]) {
         for from in other.pieces {
             let piece = self.piece(from.colour);
             let first = piece.vertices.len() as u32;
             piece.vertices.extend(from.vertices.iter().map(|v| Vertex {
-                at: turn(v.at),
+                at: place(v.at),
                 normal: turn(v.normal),
             }));
             piece.indices.extend(from.indices.iter().map(|i| first + i));

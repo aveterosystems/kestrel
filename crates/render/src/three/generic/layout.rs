@@ -48,6 +48,7 @@ pub(super) fn lay_out(footprint: &Footprint, names: &[&str]) -> Option<Generic> 
         centre,
         light: merged.light.map(light),
         form: Form::Flat,
+        name: String::new(),
         housing: colour::BODY,
     };
     generic.sizes = sizes(&generic, &merged, &standard);

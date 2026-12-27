@@ -2,9 +2,10 @@
 //! comes first, then its maker's datasheet by series, then the usual height of its family.
 
 use super::{
-    Family, Form, Generic,
+    Family, Form, Generic, axial,
     series::{RND_205, SERIES},
     series_connectors::CONNECTORS,
+    tabbed::case,
     tails::Contacts,
 };
 
@@ -27,10 +28,28 @@ pub(super) fn height(generic: &Generic, stems: &[String], description: &str) -> 
     if let Some(height) = texts().find_map(|t| written(t, size)) {
         return (height, Height::Written);
     }
+    let upright = generic.form == Form::Upright;
+    if let Some(case) = case(&generic.name).filter(|_| generic.family == Family::TabPackage) {
+        return (
+            case.height(upright),
+            case.sheet.map_or(Height::Usual, Height::Datasheet),
+        );
+    }
+    if generic.family == Family::AxialDiode
+        && let Some(long) = long(description)
+    {
+        return (axial::height([long, width], upright), Height::Written);
+    }
     match stems.iter().find_map(|stem| series(stem)) {
         Some((height, sheet)) => (height, Height::Datasheet(sheet)),
         None => (usual(generic, size), Height::Usual),
     }
+}
+
+/// The length of an axial body, from `length*diameter=5.2*2.7mm^2`.
+fn long(description: &str) -> Option<f64> {
+    let (_, after) = description.split_once("LENGTH*DIAMETER=")?;
+    number(after).map(|(v, _)| v)
 }
 
 /// A height in a text: `D14mm_H7mm`, `L29.0-W12.7-H15.7`, `height 25mm`, or the third of three sizes whose first two
@@ -114,10 +133,23 @@ fn series(stem: &str) -> Option<(f64, &'static str)> {
 fn usual(generic: &Generic, size: [f64; 2]) -> f64 {
     let (long, wide) = (size[0].max(size[1]), size[0].min(size[1]));
     let through = generic.terminals.iter().any(|t| t.hole);
-    if generic.family.mates() {
-        return connector(generic);
-    }
     match generic.family {
+        Family::WireHeader | Family::LockHeader | Family::CellHeader | Family::BoxHeader => connector(generic),
+        // The cap of a TO-46 is low, that of a TO-99 for amplifiers half as high as it is wide, and others are higher.
+        Family::MetalCan if generic.name.contains("TO-46") => 2.6,
+        Family::MetalCan
+            if ["TO-75", "TO-78", "TO-99", "TO-100"]
+                .iter()
+                .any(|n| generic.name.contains(n)) =>
+        {
+            4.7
+        }
+        Family::MetalCan if wide > 7.0 => 6.6,
+        Family::MetalCan => 5.3,
+        Family::SmallTransistor if generic.form == Form::Upright => 4.5,
+        Family::SmallTransistor => 3.6,
+        // A bare diode in glass or plastic is near twice as long as thick.
+        Family::AxialDiode => axial::height([wide * 2.0, wide], generic.form == Form::Upright),
         // Signal relays, such as Axicom's IM, are near 5.7 mm high.
         Family::Relay if long < 15.5 => 5.65,
         // Low power relays, such as Omron's G2RL, are 15 to 16 mm high.

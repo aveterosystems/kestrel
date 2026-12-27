@@ -111,6 +111,9 @@ pub(super) const SERIES: &[(&str, f64, &str)] = &[
     ("TSR1.5", 14.87, "Traco TSR 1.5E"),
     ("TSR2", 10.1, "Traco TSR 2"),
     ("TSR2-24XXN", 10.2, "Traco TSR 2N"),
+    ("INFINEON_AG-ECONO3", 17.0, "Infineon FS300R12N3E7"),
+    ("INFINEON_EASYPACK-1B", 12.0, "Infineon FS30R06W1E3"),
+    ("INFINEON_EASYPIM-1B", 12.0, "Infineon FS30R06W1E3"),
     // Transformers
     ("ZMCT103C", 19.2, "Zeming ZMCT103C"),
     ("ZMPT101K", 18.5, "Zeming ZMPT101K"),
