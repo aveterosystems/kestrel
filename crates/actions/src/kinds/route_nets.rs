@@ -46,10 +46,14 @@ fn read(given: &Given) -> Result<Action, String> {
 pub(crate) fn run(options: &ManyOptions, run: &Run) -> Result<Done, String> {
     const STOPPED: &str = "Stopped. Nothing was routed.";
     let mut many = route_nets(run.world, options, run.watch).ok_or(STOPPED)?;
-    let said = said(&many, &of_nets(run.world.board(), &options.nets), run.length);
-    // What is laid last may have taken the place of a pad's spokes.
+    let mut said = said(&many, &of_nets(run.world.board(), &options.nets), run.length);
+    // The new tracks may have taken the place of spokes.
     if let Some(command) = many.command() {
-        many.laid.tracks.extend(spokes::after(&command, run).ok_or(STOPPED)?);
+        let spokes = spokes::after(&command, run).ok_or(STOPPED)?;
+        if !spokes.is_empty() {
+            said = format!("{said} Added {}.", counted(spokes.len(), "thermal spoke"));
+        }
+        many.laid.tracks.extend(spokes);
     }
     Ok(Done {
         commands: many.command().into_iter().collect(),

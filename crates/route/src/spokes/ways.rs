@@ -115,7 +115,7 @@ impl Site<'_> {
 }
 
 /// Whether what leads out of the pad meets copper of its own net other than the areas, where it would be no spoke of
-/// its own. A pad that is in the same place is no other.
+/// its own, or end off the middle of a via (KiCad's `track_not_centered_on_via`). A pad in the same place is no other.
 fn meets_own(site: &Site, way: &Way, outside: &Track) -> bool {
     let (outline, layers) = (shape::track(outside), std::iter::once(outside.layer).collect());
     let near = site.world.near(way.halfway, way.end, outside.width / 2 + 1, layers);

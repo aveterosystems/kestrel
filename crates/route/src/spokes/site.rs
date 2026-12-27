@@ -17,7 +17,6 @@ pub(super) const REACH: Nm = 2_000_000;
 
 pub(super) struct Site<'a> {
     pub world: &'a Arc<World>,
-    pub id: ItemId,
     pub net: NetId,
     pub layer: LayerId,
     /// The copper of the pad.
@@ -37,8 +36,7 @@ pub(super) struct Site<'a> {
 impl<'a> Site<'a> {
     pub fn new(world: &'a Arc<World>, starved: &Starved) -> Option<Self> {
         let (board, layer) = (world.board(), starved.layer);
-        let id = ItemId::Pad(starved.footprint, starved.pad);
-        let Some(Item::Pad(footprint, pad)) = id.find(board) else {
+        let Some(Item::Pad(footprint, pad)) = ItemId::Pad(starved.footprint, starved.pad).find(board) else {
             return None;
         };
         let zone = board.zones.get(starved.zone as usize)?;
@@ -60,7 +58,6 @@ impl<'a> Site<'a> {
             beyond: copper.grown(gap),
             filled: filled(zone, layer, &copper.bounds.grown(REACH)),
             world,
-            id,
             net: pad.net,
             layer,
             copper,
