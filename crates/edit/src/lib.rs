@@ -50,9 +50,9 @@ pub use command::{
     Anchor, AreaSetting, Array, Clipboard, Command, CoverPart, Edge, Error, HoleKind, Insulation, Laying, MAKER_LIMITS,
     MAKER_LIMITS_READ, MakerLimits, MountingHole, NamePlace, NetEdit, New, Origin, Outcome, PadUpdate, PartPlace,
     PartUpdate, Pivot, Relayered, STANDARDS, Setting, SheetSetting, StackEdit, StackWish, Standard, TestPoint,
-    TextSetting, Update, Uses, Violation, add_layers, class_fits, dimension_number, is_plated_hole, is_read_from_below,
-    is_symmetric, layers_that_go, movable, name_of_part, opposite, remove_layers, restack, signal_checks_fit,
-    spans_in_use, test_point_checks_fit, what_is_on,
+    TextSetting, Update, Uses, Violation, add_area, add_layers, class_fits, dimension_number, is_plated_hole,
+    is_read_from_below, is_symmetric, layers_that_go, movable, name_of_part, opposite, remove_layers, restack,
+    signal_checks_fit, spans_in_use, test_point_checks_fit, what_is_on,
 };
 pub use groups::Groups;
 pub use history::History;

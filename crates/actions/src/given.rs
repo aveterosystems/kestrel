@@ -2,7 +2,8 @@
 
 use std::{ops::RangeInclusive, sync::Arc};
 
-use ecad_model::{Board, DesignSettings, LayerId, NetId, Nm, Schematic, mm};
+use ecad_edit::outline::{Bend, Drawing};
+use ecad_model::{Board, DesignSettings, LayerId, NetId, Nm, Point, Schematic, mm};
 use ecad_parts::Libraries;
 use serde_json::Value;
 
@@ -85,6 +86,23 @@ impl Given<'_> {
         }
     }
 
+    /// The corners of a closed outline, as pairs of millimetres.
+    pub fn corners(&self, key: &str) -> Result<Option<Vec<Point>>, String> {
+        match &self.given[key] {
+            Value::Null => Ok(None),
+            value => corners(key, value).map(Some),
+        }
+    }
+
+    /// Several closed outlines.
+    pub fn outlines(&self, key: &str) -> Result<Vec<Vec<Point>>, String> {
+        match &self.given[key] {
+            Value::Null => Ok(Vec::new()),
+            Value::Array(all) => all.iter().map(|one| corners(key, one)).collect(),
+            _ => Err(format!("{key} has to be a list of outlines, each a list of corners.")),
+        }
+    }
+
     pub fn is_on(&self, key: &str, usual: bool) -> Result<bool, String> {
         match &self.given[key] {
             Value::Null => Ok(usual),
@@ -92,4 +110,23 @@ impl Given<'_> {
             value => Err(format!("{key} has to be true or false, and is {value}.")),
         }
     }
+}
+
+/// Corners such as `[[1, 2], [3, 2], [3, 4]]`, in order round an outline that doesn't cross itself.
+fn corners(key: &str, given: &Value) -> Result<Vec<Point>, String> {
+    let place = |value: &Value| match &value.as_array()?[..] {
+        [x, y] => Some((figure(x)?, figure(y)?)),
+        _ => None,
+    };
+    let all: Option<Vec<(f64, f64)>> = given.as_array().and_then(|all| all.iter().map(place).collect());
+    let all = all.ok_or_else(|| format!("{key} takes corners as [x, y] in mm, such as [[1, 2], [3, 2], [3, 4]]."))?;
+    let mut places = all.into_iter().map(|(x, y)| Point::mm(x, y));
+    let start = places.next().ok_or_else(|| format!("{key} has no corners."))?;
+    let mut drawing = Drawing::new(start, Bend::Free);
+    places.for_each(|at| drawing.add(at));
+    drawing.ring().map_err(|why| format!("{key}: {why}"))
+}
+
+fn figure(value: &Value) -> Option<f64> {
+    value.as_f64().filter(|figure| figure.abs() < 2000.)
 }

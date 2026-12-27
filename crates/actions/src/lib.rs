@@ -12,6 +12,7 @@
 //! - `given`: reading what an action was given by name
 //! - [`words`]: lengths, counts and lists in what is said
 //! - `following`: copper areas that go along when the edge of the board moves
+//! - [`kept_clear`]: rule areas, also those that footprints bring, and what is in them all the same
 //! - `own_faults`: what a new footprint breaks by itself
 //! - `ground`: the board and its rules as the router needs them
 //! - `draft`: a copy of the design that actions are tried on
@@ -22,6 +23,7 @@ mod draft;
 mod following;
 mod given;
 mod ground;
+pub mod kept_clear;
 mod kinds;
 mod layered;
 mod list;

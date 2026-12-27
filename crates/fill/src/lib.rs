@@ -9,6 +9,7 @@
 //! - `areas`: which area goes first, and how far each may reach
 //! - `pour`: one area on one layer
 //! - `filling`: all of them, and what is left after islands are removed
+//! - `inside`: how much copper there is in an outline, and how much of an outline is on the board
 //! - `outline`: the closed lines round lines, arcs, circles and boxes
 //! - `region`: joining, cutting, growing and shrinking copper
 
@@ -16,6 +17,7 @@ mod areas;
 mod control;
 mod edge;
 mod filling;
+mod inside;
 mod items;
 mod outline;
 mod pour;
@@ -23,3 +25,4 @@ mod region;
 
 pub use control::Control;
 pub use filling::{Filled, fill, refill};
+pub use inside::{copper_inside, share_on_board};
