@@ -9,7 +9,9 @@ publish.workspace = true
 ecad-edit = { path = "../edit" }
 ecad-kicad = { path = "../kicad" }
 ecad-model = { path = "../model" }
+ecad-nets = { path = "../nets" }
 ecad-parts = { path = "../parts" }
+ecad-text = { path = "../text" }
 serde = { version = "1", features = ["derive"] }
 
 [dev-dependencies]

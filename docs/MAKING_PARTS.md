@@ -1,6 +1,6 @@
 # Making parts
 
-When no library has a part, Kestrel makes its footprint from the drawing in the datasheet. `crates/make` does it, and knows nothing of the window.
+When no library has a part, Kestrel makes its symbol from the list of pins in the datasheet, and its footprint from the drawing. `crates/make` does it, and knows nothing of the window.
 
 ## Footprints
 
@@ -52,3 +52,23 @@ KiCad opens all 1,191 files. The checker of KiCad's library convention has nothi
 - Grids with two pitches or shifted rows.
 - Pins that keep their number when another is absent. Correct those in the editor, or give the land pattern.
 - The courtyard is a rectangle, where KiCad follows body and pads.
+
+## Symbols
+
+A symbol is made from a list of pins: number, name, kind, and if wanted group, unit and side. The list can be typed or pasted, from a datasheet or a spreadsheet, with a line of titles or without.
+
+- Inputs go left and outputs right. Pins that go either way fill the shorter side. Supplies go up and grounds down. In a part that gives power, its input is at the left.
+- Pins of a group stay together, and buses count up.
+- The pads of one supply are one pin with several numbers, as KiCad 10 has them. Pins that join nothing are hidden on the edge of the body, and never stacked.
+- Without a kind the name decides, as `VDD` or `SCK` do. What can't be told is left unspecified and said.
+- Each unit has a drawing of its own. What belongs to no unit, such as the supplies, is the last.
+
+These are the rules S3.1 to S3.3, S3.6, S4.1 to S4.4, S4.6, S5.2 and S6.2 of KiCad's library convention.
+
+A symbol that nearly fits can be **copied with changes**: a pin more, such as that of the pad under the body, or pins on other pads. Everything else in the copy is as it was.
+
+### Checked against KiCad's library
+
+`crates/make/tests/kicad_symbols.rs` takes the pins of every symbol of KiCad 10.0.0 with three or more, and draws 21,519 symbols from them. All have the same pins, all on the grid, none over another. Another 63 are refused, as one number is there twice. A pin for the pad under the body could be added to a copy of 20,121 of them, with every other pin unchanged.
+
+The checker of KiCad's convention was run on every 15th of these, 1,434 in all. It finds fault with kinds of pins (100), which are those of the library, and with what this test leaves out: datasheet, keywords and footprint. Two have a ground pin at the side, as the library doesn't say it is one.

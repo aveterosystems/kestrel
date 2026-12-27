@@ -1688,7 +1688,9 @@ dependencies = [
  "ecad-edit",
  "ecad-kicad",
  "ecad-model",
+ "ecad-nets",
  "ecad-parts",
+ "ecad-text",
  "serde",
  "serde_json",
 ]
