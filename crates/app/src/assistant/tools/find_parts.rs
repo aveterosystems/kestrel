@@ -52,6 +52,7 @@ pub(super) fn answer(known: &Known, given: &Value) -> Result<Answer, String> {
         return Ok(Answer {
             text: format!("{head}\n{}", list(&all)),
             figure: counted(all.len(), "part"),
+            ..Answer::default()
         });
     }
     let (near, has): (Vec<_>, Vec<_>) = search.nearest(&words).into_iter().unzip();
@@ -66,6 +67,7 @@ pub(super) fn answer(known: &Known, given: &Value) -> Result<Answer, String> {
     Ok(Answer {
         text,
         figure: "none".to_owned(),
+        ..Answer::default()
     })
 }
 

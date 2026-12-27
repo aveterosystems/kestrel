@@ -10,6 +10,7 @@
 //! - `privacy`: switching the assistant off, and keeping one project from it
 //! - `panel`: the Assistant panel; `start`: before the first question; `ask_box`: where questions are typed
 //! - `tools`: what it can ask of the design, and do to its draft
+//! - `documents`: datasheets: which one is meant, getting it, asking the user for it, and showing a page
 //! - `keeping`: conversations on this computer, to go on with another day; `choosing`: which model answers
 //! - `dates`: points in time in words
 //! - `trial`: asking real questions and holding the figures of the answers against what the tools said, by hand
@@ -20,6 +21,7 @@ mod asking;
 mod choosing;
 mod conversation;
 mod dates;
+mod documents;
 mod drafting;
 mod hearing;
 mod instructions;
@@ -46,6 +48,7 @@ use crate::{design::Design, layout::Layout, workspace::Selection};
 use account::Account;
 pub(crate) use choosing::AssistantChoice;
 use conversation::{Following, Talk};
+use documents::{Documents, PageShown};
 use keeping::Keeping;
 use tools::{Known, Workbench};
 
@@ -79,6 +82,12 @@ pub(crate) struct Assistant {
     known: Arc<Mutex<Option<Arc<Known>>>>,
     /// The draft it works on.
     bench: Arc<Mutex<Workbench>>,
+    /// The datasheets it reads.
+    documents: Arc<Documents>,
+    /// How far what the tools wait for has changed, as it was drawn.
+    documents_drawn: u64,
+    /// The page of a datasheet that its window shows.
+    page_shown: Option<PageShown>,
     /// What became of the last draft, in words for the agent, until it has been told.
     decided: Option<&'static str>,
     /// The draft is being made again on a board that has changed.

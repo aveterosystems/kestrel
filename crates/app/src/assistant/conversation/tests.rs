@@ -52,7 +52,7 @@ impl Try {
     /// Each row in a word or two, with a line between messages.
     fn seen(&mut self) -> Vec<String> {
         self.talk.release(self.now() + Duration::from_secs(1));
-        self.talk.read(|_, _| false);
+        self.talk.read(|_, _| false, &[]);
         let all = rows(&self.talk, &self.open, self.now());
         all.iter().flatten().flat_map(in_words).collect()
     }

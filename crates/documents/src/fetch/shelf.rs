@@ -1,4 +1,4 @@
-//! What was fetched is kept, so that a document is asked for once.
+//! What was fetched or given is kept, so that a document is asked for once.
 //!
 //! A document is a file named after its content, so that two links to the same one share it. Beside it is a note for
 //! each address: where it came from, and when.
@@ -11,17 +11,17 @@ use std::{
 
 use serde::{Deserialize, Serialize};
 
-use super::answer::Came;
 use crate::quoted::hash;
 
-/// A document that was fetched.
+/// A document that is kept.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Kept {
     /// The file, to be opened with [`crate::Document::open`].
     pub path: PathBuf,
-    /// The address it came from in the end, which can differ from the one that was asked.
+    /// The address it came from in the end, which can differ from the one that was asked. For one from the user, what it
+    /// was given for.
     pub address: String,
-    /// When it was fetched, in seconds since 1970.
+    /// When it came, in seconds since 1970.
     pub fetched: u64,
 }
 
@@ -47,19 +47,19 @@ pub(super) fn kept(folder: &Path, asked: &str) -> Option<Kept> {
     })
 }
 
-pub(super) fn keep(folder: &Path, asked: &str, came: Came) -> Result<Kept, String> {
+pub(super) fn keep(folder: &Path, asked: &str, from: &str, bytes: &[u8]) -> Result<Kept, String> {
     let note = Note {
         asked: asked.to_owned(),
-        address: came.from.into(),
+        address: from.to_owned(),
         fetched: SystemTime::now()
             .duration_since(UNIX_EPOCH)
             .unwrap_or_default()
             .as_secs(),
-        content: hash(&came.bytes),
+        content: hash(bytes),
     };
     let path = folder.join(format!("{}.pdf", note.content));
     let written = fs::create_dir_all(folder)
-        .and_then(|()| write(&path, &came.bytes))
+        .and_then(|()| write(&path, bytes))
         .and_then(|()| {
             write(
                 &note_path(folder, asked),

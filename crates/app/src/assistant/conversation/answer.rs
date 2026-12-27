@@ -1,7 +1,8 @@
 //! The text of an answer or a thought as it is drawn, with the names in it that can be clicked.
 
 use gpui::{
-    Context, Div, FontWeight, HighlightStyle, InteractiveText, ParentElement, SharedString, Styled, StyledText, div, px,
+    Context, Div, FontWeight, HighlightStyle, InteractiveText, ParentElement, SharedString, Styled, StyledText, Window,
+    div, px,
 };
 
 use super::words::{Block, Words};
@@ -41,9 +42,9 @@ impl Workspace {
             .map(|place| block.text[place.clone()].to_owned())
             .collect();
         let window_of = cx.weak_entity();
-        let text = InteractiveText::new(id, text).on_click(block.names.clone(), move |at, _, cx| {
+        let text = InteractiveText::new(id, text).on_click(block.names.clone(), move |at, window, cx| {
             // Fails only once the window has gone.
-            let _ = window_of.update(cx, |this, cx| this.show_named(&said[at], cx));
+            let _ = window_of.update(cx, |this, cx| this.show_named(&said[at], window, cx));
         });
         let words = div().flex_1().min_w_0().child(text);
         match &block.mark {
@@ -56,8 +57,11 @@ impl Workspace {
         }
     }
 
-    /// Selects what a name in an answer stands for, and brings it into view.
-    fn show_named(&mut self, name: &str, cx: &mut Context<Self>) {
+    /// Selects what a name in an answer stands for, and brings it into view. For a page of a document, shows that.
+    fn show_named(&mut self, name: &str, window: &mut Window, cx: &mut Context<Self>) {
+        if let Some((source, page)) = self.assistant.documents.named(name) {
+            return self.show_page(source, page, window, cx);
+        }
         let (facts, board) = (&self.design.facts, &self.design.board);
         let part = |name: &str| facts.part_of.get(name).copied();
         let net = || {

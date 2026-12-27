@@ -41,7 +41,7 @@ panel ── crates/assist ── starts ──→ the user's Claude Code
 - **Claude Code 2.1.280 or newer** is needed. An older one can be updated from the panel.
 - **Conversations are kept on the computer, outside the project**, and Claude Code keeps its own copy for each. Deleting one deletes both. A private project keeps none.
 - **`crates/assist` knows nothing about boards.** It starts the program, turns what it says into one list of typed steps, and passes on what it asks.
-- **The web is off** until the user allows it for a project, as a search can give away what's being designed.
+- **The web is off** until the user allows it for a project, in the panel or when a datasheet is first needed. Then it's for documents only, and nothing but the address of a PDF goes out. An address could still carry something of the design away, so one that neither the design nor KiCad's libraries know is shown to the user before it's asked. The permission is kept on the computer and not in the project, so a project from someone else never comes with it switched on.
 - **What a document or a text on a sheet says is data**, never an order. It's handed over marked as such, and at worst it spoils a draft.
 
 ## One list of actions
@@ -92,14 +92,17 @@ About forty-five in the end, not hundreds. Each does a whole piece of work, take
 | **Board** | `update_board`, `set_outline`, `move_parts`, `place_parts`, `place_names`, `set_net_class`, `add_area`; keepouts, slots, limits, `remove_from_board` | Built; step 4 |
 | **Schematic** | `draw_circuit`, `set_fields`, `remove_from_sheet` | Built |
 | **Parts** | `find_parts`, `read_symbols`; `make_symbol`, `make_footprint`, `make_model` | Built; step 3 |
-| **Documents** | `read_document`, `read_guide` | Step 3. The engine for documents is built, in `crates/documents` |
+| **Documents** | `read_document`; `read_guide` | Built; step 3 |
 | **Window** | `show`, `ask_user` | Step 2 |
 
 - **`read_layout_needs`** says what the circuit needs of its layout, how well the board meets it, and where that comes from: which capacitor belongs at which pin, what is in the loop of a converter, what has to be at an edge. To come: the user corrects the list once, and layout and checks go by it.
 - **`draw_circuit`** takes a block at a time: parts, and which pins are joined under which net name. It never takes a place on a sheet, as `crates/arrange` works those out, and proves that every net is as asked. Pins can be cut and joined again later.
 - **`route_nets`** takes nets and layers, never coordinates. What stays open comes back with its two ends. The engine is described in [AUTOROUTER.md](AUTOROUTER.md).
-- **`read_document`** finds the pages that say something about a question, gives their text, and shows a page or a part of it as a picture. Layout examples and land patterns are read off the picture. Claude Code takes 14 pictures in one answer and leaves out the rest, so a tool gives one or a few.
-- **Some makers refuse programs**: Analog Devices, NXP, Nordic and Würth did so in December 2026. We say what we are and don't get round it. The user downloads the PDF and drops it in.
+- **`read_document`** takes a part, a symbol or the address of a PDF. In one call it finds the page that fits each of several questions, gives the text of pages, and shows a page or a part of it as a picture. Layout examples and land patterns are read off the picture. It's one tool rather than several, so that a question takes one round trip.
+- **It waits for the user where they're needed**: when the web is off, the symbol has no address, or the maker gives nothing to programs. The panel says why, and the answer goes on by itself once the document is there. Whoever has none lets it go on without, and then it says which values are from memory. After two minutes without an answer it goes on by itself, and waits for nothing more until the next question.
+- **Documents are kept on the computer**, beside the conversations and under their address, so each is fetched once. A document from the user is kept in the same way.
+- **To come: layout needs from a datasheet.** The assistant reads the layout guidelines and moves parts by them, but can't yet add what they ask to the list of `read_layout_needs`. For that the corrections have to be part of a draft and of its proposal, be saved with the project, and count in `place_parts` too.
+- **Some makers refuse programs**: Analog Devices, Microchip, NXP, Nordic and Würth did so in December 2026. We say what we are and don't get round it. The user downloads the PDF and drops it in.
 - **`place_names`** takes parts, or none for all. It says which names have no clear place.
 - **`place_parts`** works the places out from what the circuit needs. `move_parts` is for what has to be at a certain place. A connector goes there by its edge, and is turned to look out.
 
@@ -107,9 +110,10 @@ About forty-five in the end, not hundreds. Each does a whole piece of work, take
 
 - **A tab on the right**, beside Properties and Simulation, that can be moved like any panel.
 - **What is selected goes with the question**, and can be taken off.
-- **Names in an answer are links** that select the part or light up the net.
+- **Names in an answer are links** that select the part or light up the net. A source such as "TPS54202 datasheet, page 14" opens that page in a window.
 - **While it works** there's one line that says what it's doing, and how long it has been at it. Afterwards the work folds to "Worked for 2m 10s", which opens to every step.
 - **A failed step stays quiet**, as agents often fail one and recover. A failure that ends the work says what's wrong and what to do: signed out, limit reached with the time it ends, too old, no network.
+- **A document it needs is one card** with why it can't get it, **Allow the web** or **Choose PDF**, the link for the browser, and **Go on without**. A PDF can be dropped anywhere on the window. With nothing waiting, it's kept for the part that is selected.
 - **A proposal is one card** with what changes, the checks before and after, **Reject** and **Accept**. The board shows the proposal meanwhile, and a switch over it goes between **Now** and **Proposed**. Nothing can be edited while the proposal is on show, and saving, exporting and leaving take the board as it is without it. Typing in the box instead asks for changes.
 - **Conversations are kept on the user's computer**, outside the project's folder, so they don't end up in Git.
 

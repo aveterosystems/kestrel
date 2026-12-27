@@ -72,12 +72,8 @@ fn a_document_is_asked_for_once() {
     assert_eq!(off, "The web is off for this project. Allow it, or drop the PDF in.");
     assert!(!folder.path().join("documents").exists());
 
-    let from = address::read("https://www.ti.com/b.pdf").unwrap();
-    let came = Came {
-        bytes: PDF.into(),
-        from,
-    };
-    let kept = shelf::keep(&shelf.folder, "https://ti.com/a.pdf", came).unwrap();
+    let (asked, from) = ("https://ti.com/a.pdf", "https://www.ti.com/b.pdf");
+    let kept = shelf::keep(&shelf.folder, asked, from, PDF.as_bytes()).unwrap();
     assert_eq!(
         (kept.address.as_str(), fs::read(&kept.path).unwrap()),
         ("https://www.ti.com/b.pdf", PDF.into())
@@ -88,6 +84,34 @@ fn a_document_is_asked_for_once() {
     // A copy that was changed is no longer what came.
     fs::write(&kept.path, "%PDF-1.7 something else").unwrap();
     assert!(shelf.get(address, Web::Off, &GO_ON).is_err());
+}
+
+#[test]
+fn a_document_from_the_user_is_kept_for_what_it_is_given_for() {
+    let folder = tempfile::tempdir().unwrap();
+    let shelf = Shelf::new(folder.path().join("documents"));
+    let file = folder.path().join("download.pdf");
+    fs::write(&file, "<html>Sign in").unwrap();
+    let why = shelf.keep("TPS54202", &file, &GO_ON).unwrap_err();
+    assert_eq!(why, "This is a web page and not a PDF.");
+    assert_eq!(shelf.kept("TPS54202"), None);
+
+    fs::write(&file, crate::made::Made::new(&[""]).bytes()).unwrap();
+    for of in ["TPS54202", "http://ti.com/a.pdf"] {
+        let kept = shelf.keep(of, &file, &GO_ON).unwrap();
+        assert_eq!(shelf.kept(of), Some(kept));
+    }
+    // The same address, as it is fetched.
+    assert!(shelf.get("https://ti.com/a.pdf", Web::Off, &GO_ON).is_ok());
+    assert_eq!(shelf.kept("TPS54202D"), None);
+}
+
+#[test]
+fn only_a_web_address_has_a_host() {
+    assert_eq!(host("http://www.ti.com/a.pdf").as_deref(), Some("www.ti.com"));
+    for other in ["TPS54202", "~", "", "file:///etc/passwd", "Device:R"] {
+        assert_eq!(host(other), None, "{other}");
+    }
 }
 
 #[test]

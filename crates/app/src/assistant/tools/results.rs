@@ -50,6 +50,7 @@ pub(super) fn drop(known: &Known, found: &Results, setup: &Setup) -> Answer {
     Answer {
         text: out.join("\n"),
         figure,
+        ..Answer::default()
     }
 }
 
@@ -105,6 +106,7 @@ pub(super) fn heat(known: &Known, found: &Results, setup: &Setup) -> Answer {
     Answer {
         text: out.join("\n"),
         figure: hottest.map_or(String::new(), |place| format!("{:.0} °C", place.celsius)),
+        ..Answer::default()
     }
 }
 

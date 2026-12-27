@@ -9,7 +9,10 @@ use std::{
 
 use serde::{Deserialize, Serialize};
 
-use crate::assistant::conversation::{Item, Message, Paced, State, Talk, What, in_words};
+use crate::assistant::{
+    conversation::{Item, Message, Paced, State, Talk, What, in_words},
+    documents::Source,
+};
 
 const NAME: &str = "conversation.json";
 /// Goes up when an older program couldn't read it any more.
@@ -27,6 +30,9 @@ pub(super) struct Kept {
     /// What Claude Code knows it by.
     pub session: Option<String>,
     items: Vec<KeptItem>,
+    /// The documents that were read, for the pages that answers name.
+    #[serde(default)]
+    pub sources: Vec<Source>,
 }
 
 /// A line of the list of conversations.
@@ -85,6 +91,7 @@ impl Kept {
             changed: since.unwrap_or_default().as_secs(),
             session,
             items: talk.items.iter().map(|item| keep(item, now)).collect(),
+            sources: vec![],
         })
     }
 

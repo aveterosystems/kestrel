@@ -62,7 +62,9 @@ impl Workspace {
         if self.assistant.is_deaf(now) {
             self.end_agent_by_force(cx);
         }
-        if self.assistant.talk.release(now) {
+        let changes = self.assistant.documents.changes();
+        let is_asked = std::mem::replace(&mut self.assistant.documents_drawn, changes) != changes;
+        if self.assistant.talk.release(now) || is_asked {
             self.show_what_is_new(now, cx);
         } else if beats.is_multiple_of(10) && self.settings.layout.is_seen(Panel::Assistant) {
             cx.notify();
@@ -166,8 +168,10 @@ impl Assistant {
 
     pub(super) fn read_names(&mut self) {
         let known = self.known();
-        self.talk
-            .read(|name, is_marked| known.as_ref().is_some_and(|known| known.is_name(name, is_marked)));
+        let is_name = |name: &str, is_marked| known.as_ref().is_some_and(|known| known.is_name(name, is_marked));
+        let sources = self.documents.sources();
+        let sources: Vec<&str> = sources.iter().map(|source| &*source.name).collect();
+        self.talk.read(is_name, &sources);
     }
 
     /// What the tools read for the question on its way.

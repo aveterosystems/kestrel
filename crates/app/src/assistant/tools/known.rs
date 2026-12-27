@@ -3,6 +3,7 @@
 
 use std::{
     collections::HashSet,
+    path::PathBuf,
     sync::{
         Arc, OnceLock,
         atomic::{AtomicBool, Ordering},
@@ -19,6 +20,7 @@ use ecad_parts::Libraries;
 use ecad_sim::Setup;
 
 use crate::{
+    assistant::documents::Documents,
     background::on_few_cores,
     checks::{Before, Findings, Found, Set, State, is_same},
     design::{
@@ -33,6 +35,8 @@ use crate::{
 
 pub(crate) struct Known {
     pub(super) design: Arc<Design>,
+    /// The design as the user has it, when `design` is a draft.
+    pub(in crate::assistant) asked: Arc<Design>,
     pub(super) rails: Vec<Rail>,
     /// What the user has set up for simulating.
     pub(super) setup: Setup,
@@ -43,7 +47,11 @@ pub(crate) struct Known {
     before: Before,
     found: OnceLock<Option<Found>>,
     /// The parts there are to build with.
-    pub(super) libraries: Arc<Libraries>,
+    pub(in crate::assistant) libraries: Arc<Libraries>,
+    /// Where KiCad has its own.
+    pub(in crate::assistant) kicad: PathBuf,
+    /// The datasheets.
+    pub(super) documents: Arc<Documents>,
     /// The user doesn't want the answer any more.
     pub(super) stop: Arc<AtomicBool>,
     /// Every net by its short name and its whole one.
@@ -62,6 +70,7 @@ impl Workspace {
         });
         Known {
             design: self.design.clone(),
+            asked: self.design.clone(),
             rails: self.simulation.rails.clone(),
             setup: self.simulation.completed(&self.design),
             connections: self.connections.clone(),
@@ -69,6 +78,8 @@ impl Workspace {
             before: self.before(),
             found: OnceLock::new(),
             libraries: Arc::new(self.libraries()),
+            kicad: self.parts.places.folders.shared.clone(),
+            documents: self.assistant.documents.clone(),
             stop: Arc::default(),
             net_names: net_names(&self.design),
         }
@@ -171,7 +182,10 @@ impl Known {
             ],
             before: self.before.of_design(design.clone()),
             found: OnceLock::new(),
+            asked: self.asked.clone(),
             libraries: self.libraries.clone(),
+            kicad: self.kicad.clone(),
+            documents: self.documents.clone(),
             stop: self.stop.clone(),
             net_names: net_names(&design),
             design,

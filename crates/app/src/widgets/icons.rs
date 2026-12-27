@@ -27,6 +27,8 @@ pub(crate) const TRACK: &str = r#"<path d="M2.3 12h4l4.6-7.6h2.8" stroke-width="
 pub(crate) const VIA: &str = r#"<circle cx="8" cy="8" r="4.1" stroke-width="3"/>"#;
 
 /// The kestrel of the logo, from `design/logo/mark.svg`.
+pub(crate) const PREVIOUS: &str = r#"<path d="M9.6 4 5.6 8l4 4" stroke-width="1.5"/>"#;
+pub(crate) const NEXT: &str = r#"<path d="m6.4 4 4 4-4 4" stroke-width="1.5"/>"#;
 pub(crate) const MARK: &str = r##"<path fill="#000" stroke="none" transform="translate(8.4 7.7) scale(.03125) rotate(40)" d="M-4 -136C9 -143 22 -139 28 -130C36 -129 42 -123 42 -113C37 -117 32 -116 29 -112C27 -99 28 -84 38 -86C52 -90 58 -114 82 -117C138 -122 203 -72 246 8C205 -26 169 -38 131 -36C92 -33 50 -20 32 8C24 22 21 44 20 70L40 168Q0 184 -40 168L-20 70C-21 44 -25 22 -35 8C-54 -18 -100 -34 -152 -36C-196 -38 -238 -26 -286 8C-236 -72 -160 -122 -90 -118C-58 -115 -48 -89 -35 -86C-24 -84 -26 -124 -4 -136ZM-42.4 180Q0 197 42.4 180L46.5 200Q0 220 -46.5 200Z"/>"##;
 /// Drawn pointing down, and turned for a closed section.
 pub(crate) const CARET: &str = r#"<path d="M5.2 6.6 8 9.4l2.8-2.8" stroke-width="1.5"/>"#;

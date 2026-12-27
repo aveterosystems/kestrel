@@ -54,10 +54,10 @@ impl Paced {
         self.shown = self.text.len();
     }
 
-    pub(super) fn read(&mut self, is_name: &impl Fn(&str, bool) -> bool) {
+    pub(super) fn read(&mut self, is_name: &impl Fn(&str, bool) -> bool, sources: &[&str]) {
         if self.words.text.len() != self.shown {
             self.text[..self.shown].clone_into(&mut self.words.text);
-            self.words.read(is_name);
+            self.words.read(is_name, sources);
         }
     }
 }

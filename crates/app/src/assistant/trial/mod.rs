@@ -14,7 +14,7 @@ use std::{
     time::Duration,
 };
 
-use ecad_assist::{Agent, Event, Standing, Start, Tool, Tools, look, new_id};
+use ecad_assist::{Agent, Answer, Event, Session, Standing, Start, Tool, Tools, look, new_id};
 use gpui::TestAppContext;
 use serde_json::Value;
 
@@ -36,8 +36,12 @@ impl Tools for Overheard {
     }
 
     fn call(&self, name: &str, given: &Value) -> Result<String, String> {
-        let answer = self.reader.call(name, given);
-        let text = answer.as_ref().unwrap_or_else(|why| why);
+        self.answer(name, given).map(|answer| answer.text)
+    }
+
+    fn answer(&self, name: &str, given: &Value) -> Result<Answer, String> {
+        let answer = self.reader.answer(name, given);
+        let text = answer.as_ref().map_or_else(|why| why, |answer| &answer.text);
         *self.said.lock().unwrap() += &format!("\n\n{name} {given}\n{text}");
         answer
     }
@@ -72,6 +76,13 @@ fn real_questions(cx: &mut TestAppContext) {
     }
 }
 
+/// Claude Code keeps its own record of the conversation, with the tokens it took, if there is a folder for it.
+fn session() -> Option<Session> {
+    let folder = std::env::var_os("TRY_SESSION")?.into();
+    let (id, is_old) = (new_id(), false);
+    Some(Session { folder, id, is_old })
+}
+
 /// An agent, and what is heard from it.
 struct Talk {
     agent: Agent,
@@ -88,7 +99,7 @@ impl Talk {
             program,
             instructions: instructions(),
             tools,
-            session: None,
+            session: session(),
             choice: Default::default(),
         };
         let agent = Agent::start(start, move |event| drop(tell.send(event))).unwrap();

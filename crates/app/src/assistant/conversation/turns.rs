@@ -189,11 +189,12 @@ impl Talk {
         }
     }
 
-    /// Finds the names in what is new. `is_name` is told whether a word was marked as one.
-    pub(in crate::assistant) fn read(&mut self, is_name: impl Fn(&str, bool) -> bool) {
+    /// Finds the names in what is new. `is_name` is told whether a word was marked as one. `sources` are the documents
+    /// that have been read.
+    pub(in crate::assistant) fn read(&mut self, is_name: impl Fn(&str, bool) -> bool, sources: &[&str]) {
         for item in &mut self.items {
             if let What::Answer(text) | What::Thought(text) = &mut item.what {
-                text.read(&is_name);
+                text.read(&is_name, sources);
             }
         }
     }

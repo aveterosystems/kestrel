@@ -26,6 +26,10 @@ impl Workspace {
             OverlayContent::Palette(_) => self.palette_key(keystroke, window, cx),
             OverlayContent::Footprints => self.footprints_key(keystroke, cx),
             OverlayContent::Update => self.update_key(&keystroke.key, window, cx),
+            OverlayContent::Page if matches!(&*keystroke.key, "left" | "right") => {
+                self.turn_page(keystroke.key == "right", cx);
+                true
+            }
             // With the keyboard on a button, that is what Enter presses.
             OverlayContent::Export if keystroke.key == "enter" && overlay.focus.is_focused(window) => {
                 self.export_main(window, cx);

@@ -24,7 +24,7 @@ mod text;
 mod watch;
 
 pub use document::{Chapter, Document};
-pub use fetch::{Kept, Shelf, Web};
+pub use fetch::{Kept, LINKS, Shelf, Web, host};
 pub use find::Found;
 pub use picture::{Part, Picture};
 pub use quoted::Quoted;

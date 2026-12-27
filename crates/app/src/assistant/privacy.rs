@@ -1,10 +1,10 @@
-//! Switching the assistant off, and keeping one project from it.
+//! Switching the assistant off, keeping one project from it, and letting it use the web for one.
 
-use std::path::Path;
+use std::{path::Path, sync::Arc};
 
 use gpui::Context;
 
-use super::Assistant;
+use super::{Assistant, documents::Documents};
 use crate::{
     design::project_file,
     layout::{Layout, Panel},
@@ -72,6 +72,11 @@ impl Workspace {
         }
         self.assistant.stop_working();
         let old = std::mem::take(&mut self.assistant);
+        let documents = Documents::default();
+        documents.allow_web(self.file.as_deref().is_some_and(|file| {
+            let project = project_file::beside(file);
+            self.settings.web_for.contains(&project)
+        }));
         self.assistant = Assistant {
             account: match self.settings.layout.assistant {
                 true => old.account,
@@ -80,6 +85,7 @@ impl Workspace {
             looked_in: old.looked_in,
             kept: old.kept.next(),
             models: old.models,
+            documents: Arc::new(documents),
             is_private: self.file.as_deref().is_some_and(is_private),
             ..Default::default()
         };
@@ -103,6 +109,20 @@ impl Workspace {
             self.delete_conversations(cx);
         }
         self.forget_assistant(false);
+        cx.notify();
+    }
+
+    /// Lets the assistant fetch datasheets for this project, or no more. What is under way goes on with it. It is kept
+    /// on this computer, as a project from someone else mustn't come with it switched on.
+    pub(super) fn set_web(&mut self, is_allowed: bool, cx: &mut Context<Self>) {
+        let Some(file) = &self.file else { return };
+        let project = project_file::beside(file);
+        match is_allowed {
+            true => self.settings.web_for.insert(project),
+            false => self.settings.web_for.remove(&project),
+        };
+        self.save_settings_soon(cx);
+        self.assistant.documents.allow_web(is_allowed);
         cx.notify();
     }
 }

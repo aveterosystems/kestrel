@@ -1,5 +1,5 @@
-//! The words of an answer: its paragraphs and points, what is bold in them, and the names of parts and nets that can be
-//! clicked.
+//! The words of an answer: its paragraphs and points, what is bold in them, and the names of parts and nets and the pages
+//! of documents that can be clicked.
 
 use std::ops::Range;
 
@@ -22,8 +22,8 @@ pub(in crate::assistant) struct Block {
 
 impl Words {
     /// Reads the text again. `is_name` says whether something is a part, a pin or a net, and is told whether it was
-    /// marked as one.
-    pub(super) fn read(&mut self, is_name: impl Fn(&str, bool) -> bool) {
+    /// marked as one. `sources` are the documents that can be named with a page.
+    pub(super) fn read(&mut self, is_name: impl Fn(&str, bool) -> bool, sources: &[&str]) {
         self.blocks.clear();
         let mut is_open = false;
         for line in self.text.lines().map(str::trim) {
@@ -49,6 +49,9 @@ impl Words {
                     block.bold.push(start..block.text.len());
                 }
             }
+        }
+        for block in &mut self.blocks {
+            block.find_pages(sources);
         }
     }
 }
@@ -102,6 +105,35 @@ impl Block {
         self.bold.extend(bold_from.map(|from| from..self.text.len()));
     }
 
+    /// Finds where a page of a document is named, such as "TPS54202 datasheet, page 14".
+    fn find_pages(&mut self, sources: &[&str]) {
+        let mut pages: Vec<Range<usize>> = vec![];
+        for source in sources.iter().filter(|source| !source.is_empty()) {
+            for (from, _) in self.text.match_indices(source) {
+                let end = from + source.len();
+                let Some(number) = self.text[end..].strip_prefix(", page ") else {
+                    continue;
+                };
+                let digits = number.len() - number.trim_start_matches(|c: char| c.is_ascii_digit()).len();
+                let place = from..end + ", page ".len() + digits;
+                // The name of one can end as that of another does, and then the longer is meant.
+                pages.retain(|other| !(place.start <= other.start && other.end <= place.end));
+                if digits > 0
+                    && !pages
+                        .iter()
+                        .any(|other| other.start <= place.start && place.end <= other.end)
+                {
+                    pages.push(place);
+                }
+            }
+        }
+        // What is named within is part of it.
+        self.names
+            .retain(|name| !pages.iter().any(|page| page.start < name.end && name.start < page.end));
+        self.names.extend(pages);
+        self.names.sort_by_key(|name| name.start);
+    }
+
     /// Adds words without marks, and finds the names among them.
     fn add_plain(&mut self, words: &str, is_name: &impl Fn(&str, bool) -> bool) {
         let start = self.text.len();
@@ -129,7 +161,8 @@ mod tests {
             text: text.to_owned(),
             ..Default::default()
         };
-        words.read(|name, is_marked| ["U3", "U3.14"].contains(&name) || (is_marked && name == "GND"));
+        let is_name = |name: &str, is_marked| ["U3", "U3.14"].contains(&name) || (is_marked && name == "GND");
+        words.read(is_name, &["U3 datasheet", "TPS54202 datasheet", "a.pdf"]);
         words
     }
 
@@ -164,6 +197,21 @@ mod tests {
         );
         assert_eq!(cut(block, &block.bold), ["U3 is hot"]);
         assert_eq!(cut(block, &block.names), ["U3", "U3.14", "GND", "U3", "U3", "U3.14"]);
+    }
+
+    #[test]
+    fn a_page_of_a_document_can_be_clicked() {
+        let text =
+            "**5 V** (`TPS54202 datasheet, page 14`), U3 datasheet, page 2. See a.pdf, page x, U3, data.pdf, page 3.";
+        let words = read(text);
+        let block = &words.blocks[0];
+        let wanted = [
+            "TPS54202 datasheet, page 14",
+            "U3 datasheet, page 2",
+            "U3",
+            "a.pdf, page 3",
+        ];
+        assert_eq!(cut(block, &block.names), wanted);
     }
 
     #[test]

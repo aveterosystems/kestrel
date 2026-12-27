@@ -13,7 +13,13 @@ mod shelf;
 #[cfg(test)]
 mod tests;
 
-use std::{path::PathBuf, sync::Arc, sync::atomic::AtomicBool, time::Duration};
+use std::{
+    fs,
+    path::{Path, PathBuf},
+    sync::Arc,
+    sync::atomic::AtomicBool,
+    time::Duration,
+};
 
 use ureq::{
     Agent, Error,
@@ -23,10 +29,14 @@ use ureq::{
 };
 use url::Url;
 
-use crate::watch::{Unfinished, watched};
+use crate::{
+    Document,
+    watch::{Unfinished, watched},
+};
 use address::PublicOnly;
 use answer::{Answer, Came};
 
+pub use answer::LINKS;
 pub use shelf::Kept;
 
 /// Neither the name of this program nor anything of its user.
@@ -44,7 +54,12 @@ pub enum Web {
     Allowed,
 }
 
-/// The folder that fetched documents are kept in.
+/// The server that a web address names. `None` if it isn't a web address.
+pub fn host(address: &str) -> Option<String> {
+    address::read(address).ok()?.host_str().map(str::to_owned)
+}
+
+/// The folder that documents are kept in, those that were fetched and those that the user gave.
 #[derive(Clone, Debug)]
 pub struct Shelf {
     folder: PathBuf,
@@ -53,6 +68,20 @@ pub struct Shelf {
 impl Shelf {
     pub fn new(folder: impl Into<PathBuf>) -> Self {
         Self { folder: folder.into() }
+    }
+
+    /// The document that is kept for a web address, or for the name it was given under.
+    pub fn kept(&self, of: &str) -> Option<Kept> {
+        shelf::kept(&self.folder, &asked(of))
+    }
+
+    /// Keeps a copy of a PDF from the user for a web address, or for the name of a part that has none. It takes the
+    /// place of what was kept for it. The error says what the file is instead.
+    pub fn keep(&self, of: &str, file: &Path, stop: &AtomicBool) -> Result<Kept, String> {
+        Document::open(file, stop)?;
+        let bytes = fs::read(file).map_err(|e| format!("Couldn't read the file: {e}"))?;
+        let from = asked(of);
+        shelf::keep(&self.folder, &from, &from, &bytes)
     }
 
     /// Gives the PDF at a web address: the one that is kept, or else a new one if the web may be used. The error says
@@ -71,8 +100,13 @@ impl Shelf {
             Unfinished::TooLong => "The server took too long. Try again, or drop the PDF in.",
             Unfinished::Failed => "Fetching failed. Drop the PDF in.",
         })??;
-        shelf::keep(&self.folder, &asked, came)
+        shelf::keep(&self.folder, &asked, came.from.as_str(), &came.bytes)
     }
+}
+
+/// What something is kept under. One address can be written in several ways.
+fn asked(of: &str) -> String {
+    address::read(of).map_or_else(|_| of.to_owned(), String::from)
 }
 
 fn fetch(url: Url) -> Result<Came, String> {

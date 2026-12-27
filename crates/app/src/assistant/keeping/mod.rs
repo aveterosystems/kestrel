@@ -103,9 +103,10 @@ impl Workspace {
         }
         let Some(root) = &kept.root else { return };
         let folder = kept.folder.get_or_insert_with(|| root.join(new_id())).clone();
-        let Some(file) = Kept::of(talk, project, kept.session.clone(), cx.background_executor().now()) else {
+        let Some(mut file) = Kept::of(talk, project, kept.session.clone(), cx.background_executor().now()) else {
             return;
         };
+        file.sources = self.assistant.documents.sources();
         kept.written = stamp;
         let before = kept.writing.take();
         kept.writing = Some(cx.spawn(async move |this, cx| {
@@ -155,6 +156,7 @@ impl Workspace {
         let assistant = &mut self.assistant;
         assistant.kept.session.clone_from(&kept.session);
         assistant.kept.folder = Some(folder);
+        assistant.documents.bring_back(kept.sources.clone());
         assistant.talk = kept.into_talk(now);
         assistant.read_names();
         assistant.kept.written = assistant.talk.stamp();

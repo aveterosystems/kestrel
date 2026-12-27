@@ -8,12 +8,14 @@
 //! - `layout_needs`: what the circuit needs of its layout, and whether the board gives it
 //! - `checks`: asking for the checks
 //! - `simulate`: asking the solver; `loads`: what with, `results`: its answers in words
-//! - `find_parts`, `symbols`: the parts there are in the libraries, to build with
+//! - `find_parts`, `symbols`: the parts there are in the libraries, to build with; `datasheets`: what documents say of
+//!   them
 //! - `workbench`: the draft, with every action of `ecad_actions` as a tool
 //! - `steps`: one use of a tool, as the panel shows it
 
 mod board_setup;
 mod checks;
+mod datasheets;
 mod distances;
 mod find;
 mod find_parts;
@@ -47,22 +49,27 @@ pub(super) use workbench::Workbench;
 const MOST: usize = 24_000;
 
 /// What a tool says, and the one figure of it that is worth showing in the panel. That is empty if there is none.
+#[derive(Default)]
 struct Answer {
     text: String,
     figure: String,
+    /// As PNG, for the agent to look at.
+    pictures: Vec<Vec<u8>>,
 }
 
 impl Answer {
     fn new(text: String) -> Self {
-        let figure = String::new();
-        Self { text, figure }
+        Self {
+            text,
+            ..Self::default()
+        }
     }
 }
 
 type Asking = fn(&Known, &Value) -> Result<Answer, String>;
 
 /// Every tool that only reads, with who answers it.
-const ALL: [(fn() -> Tool, Asking); 11] = [
+const ALL: [(fn() -> Tool, Asking); 12] = [
     (overview::tool, overview::answer),
     (find::tool, find::answer),
     (parts::tool, parts::answer),
@@ -74,6 +81,7 @@ const ALL: [(fn() -> Tool, Asking); 11] = [
     (simulate::tool, simulate::answer),
     (find_parts::tool, find_parts::answer),
     (symbols::tool, symbols::answer),
+    (datasheets::tool, datasheets::answer),
 ];
 
 /// One tool by its name.
@@ -102,23 +110,34 @@ impl Tools for Reader {
     }
 
     fn call(&self, name: &str, given: &Value) -> Result<String, String> {
+        self.answer(name, given).map(|answer| answer.text)
+    }
+
+    fn answer(&self, name: &str, given: &Value) -> Result<ecad_assist::Answer, String> {
         let known = self.known.lock().ok().and_then(|known| known.clone());
         let known = known.ok_or("No project is open.")?;
         let tool = self.list().into_iter().find(|tool| tool.name == name);
         let tool = tool.ok_or_else(|| no_tool(name))?;
         let mut step = Step::begun(&tool, given);
         (self.tell)(step.clone(), State::Running);
-        let answer = self.answer(name, given, &known);
+        let answer = self.ask(name, given, &known);
         if let Ok(answer) = &answer {
             step.figure.clone_from(&answer.figure);
         }
         (self.tell)(step, if answer.is_ok() { State::Done } else { State::Failed });
-        answer.map(|answer| shortened(answer.text))
+        answer.map(|answer| ecad_assist::Answer {
+            // This one says itself which pages it left out.
+            text: match name == datasheets::NAME {
+                true => answer.text,
+                false => shortened(answer.text),
+            },
+            pictures: answer.pictures,
+        })
     }
 }
 
 impl Reader {
-    fn answer(&self, name: &str, given: &Value, asked: &Arc<Known>) -> Result<Answer, String> {
+    fn ask(&self, name: &str, given: &Value, asked: &Arc<Known>) -> Result<Answer, String> {
         // One that failed has left no half of a draft.
         let mut bench = self.bench.lock().unwrap_or_else(PoisonError::into_inner);
         if let Some(kind) = ecad_actions::find(name) {
