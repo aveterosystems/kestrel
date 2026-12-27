@@ -1,7 +1,7 @@
 //! Making a footprint from the sizes of a package, or from the land pattern in its datasheet.
 
 use ecad_make::footprint::{Limits, Made, Package, Style, make, pads_from_table};
-use ecad_model::to_mm;
+use ecad_model::{Pad, to_mm};
 use ecad_parts::{MadeBody, MadePart, MadeParts};
 use serde_json::{Value, json};
 
@@ -101,11 +101,17 @@ fn package(given: &Value) -> Result<Package, String> {
     Ok(package)
 }
 
-/// Where each pad is and how large.
+/// Where each pad is and how large, without the thermal vias in others.
 fn pads(made: &Made) -> Vec<String> {
     let figure = |length| trimmed(to_mm(length), 4);
-    let pads = made.read.footprint.pads.iter().filter(|pad| !pad.number.is_empty());
-    let one = pads.map(|pad| {
+    let all = &made.read.footprint.pads;
+    let is_within = |pad: &Pad, other: &Pad| {
+        let away = pad.at - other.at;
+        pad.number == other.number && 2 * away.x.abs() < other.size.0 && 2 * away.y.abs() < other.size.1
+    };
+    let is_own =
+        |&(at, pad): &(usize, &Pad)| !pad.number.is_empty() && !all[..at].iter().any(|other| is_within(pad, other));
+    let one = all.iter().enumerate().filter(is_own).map(|(_, pad)| {
         let (width, height) = pad.size;
         let [x, y, width, height] = [pad.at.x, pad.at.y, width, height].map(figure);
         format!("{} at {x}, {y} of {width} × {height}", pad.number)

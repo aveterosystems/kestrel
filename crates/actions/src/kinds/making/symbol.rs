@@ -52,7 +52,8 @@ fn read(given: &Given) -> Result<Action, String> {
     checks::pins(&made.symbol, &footprint.footprint)?;
     let pins = made.symbol.units.iter().map(|unit| unit.pins.len()).sum();
     let mut said = format!("Made symbol {} for {id}, {}", MadeParts::id(name), counted(pins, "pin"));
-    match made.symbol.units.len() {
+    let units = made.symbol.units.iter().filter(|unit| !unit.pins.is_empty());
+    match units.count() {
         0 | 1 => said.push('.'),
         units => said += &format!(" in {units} units."),
     }
