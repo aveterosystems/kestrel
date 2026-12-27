@@ -2,7 +2,7 @@
 //! or keeps a login.
 //!
 //! - `lines`: what is written to it; `heard`: what it says; `failure`: why there is no answer
-//! - `models`: which models it offers
+//! - `models`: which models it offers; `spent`: the tokens it took of them
 //! - `answers`: what it asks of our tools, and what it gets back
 
 mod answers;
@@ -10,6 +10,7 @@ mod failure;
 mod heard;
 mod lines;
 mod models;
+mod spent;
 #[cfg(test)]
 mod tests;
 
@@ -28,6 +29,7 @@ use heard::{Line, Listener};
 
 pub use failure::Failure;
 pub use models::{Model, models};
+pub use spent::Spent;
 
 /// Something that happened in the conversation.
 #[derive(Clone, Debug, PartialEq)]
@@ -48,6 +50,8 @@ pub enum Event {
     Searches { id: String, words: String },
     /// The addresses that a search gave, as they stand in its answer.
     Found { id: String, addresses: Vec<String> },
+    /// What the conversation has taken of each model so far. It comes before the end of an answer.
+    Spent(Vec<Spent>),
     /// The answer is complete, or was stopped.
     Done { is_stopped: bool },
     /// There is no answer, and why.
@@ -142,7 +146,10 @@ impl Agent {
             let mut listener = Listener::default();
             for line in BufReader::new(output).lines().map_while(Result::ok) {
                 match listener.read(&line) {
-                    Line::Heard(event) => hear(event),
+                    Line::Heard(event) => {
+                        listener.spent().map(&hear);
+                        hear(event);
+                    }
                     Line::Asked(asked) => answer(asked, tools.clone(), answering.clone()),
                     Line::Other => {}
                 }

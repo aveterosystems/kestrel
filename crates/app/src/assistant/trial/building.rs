@@ -7,7 +7,7 @@
 //! With `TRY_REPLAY=<what an earlier run printed>` the tools are asked the same again, and nobody else is asked.
 //!
 //! With `TRY_DOCUMENTS=<folder>` it may fetch datasheets, which are kept there. Without it the user has none to give.
-//! With `TRY_SESSION=<folder>` Claude Code keeps its record, by which the tokens can be counted.
+//! With `TRY_SESSION=<folder>` Claude Code keeps its record of each step.
 //!
 //! `TRY_BRIEF=<text file> TRY_FOLDER=<a new folder> cargo test --release -p ecad-app
 //! a_board_from_a_brief -- --ignored --nocapture`
