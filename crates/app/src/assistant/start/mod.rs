@@ -91,8 +91,8 @@ impl Workspace {
         let words = if is_private { PRIVATE } else { SENT };
         sent(words, theme)
             .child(line().child(div().flex_1().child(name)).child(switch))
-            .children((!is_private).then(|| self.web_part(cx)))
             .when(self.has_conversations(), |s| s.child(grey(DELETES, theme)))
+            .children((!is_private).then(|| self.web_part(cx)))
     }
 
     fn web_part(&self, cx: &mut Context<Self>) -> Div {
