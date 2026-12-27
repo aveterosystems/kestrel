@@ -33,7 +33,7 @@ fn read(codex: &mut Codex, line: &Value) -> (Vec<Event>, Vec<String>) {
         match heard {
             Heard::Event(event) => events.push(event),
             Heard::Reply(line) => written.extend(in_short(&[line])),
-            Heard::Over(why) => panic!("{why:?}"),
+            Heard::Over(why) => events.push(Event::Ended(why)),
             Heard::Use(answer) => written.push(answer(&Counter).to_string()),
         }
     }
@@ -285,4 +285,16 @@ fn a_failure_has_its_class() {
         json!({ "willRetry": true, "error": { "codexErrorInfo": way(json!(null)) } }),
     );
     assert_eq!(read(&mut codex, &again).0, [Event::Phase(Phase::Offline)]);
+}
+
+/// Another question would wait for a thread that never comes.
+#[test]
+fn a_thread_that_could_not_begin_ends_the_conversation() {
+    for id in ["hello", "thread"] {
+        let mut codex = codex();
+        codex.say("1", "Hi");
+        let refused = json!({ "id": id, "error": { "message": "Something odd" } });
+        let heard = read(&mut codex, &refused).0;
+        assert_eq!(heard, [Event::Ended(Failure::Other("Something odd".to_owned()))]);
+    }
 }
