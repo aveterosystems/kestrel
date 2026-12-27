@@ -1,0 +1,234 @@
+//! A board as the placer sees it: bodies, what joins them, what is wished of them, and where they may be.
+//!
+//! - `staying`: which parts move, and which move together
+//! - `body`: what a part takes on each side, for each way it can be turned
+//! - `taken`: what one part keeps for itself on each side
+//! - `cover`: areas of any shape as a few boxes
+//! - `ground`: where bodies may be
+//! - `wires`: which pins have to be joined, and the lines that join them
+//! - `wants`: how far off each wish is
+//!
+//! Lengths are whole nanometres here too, so two bodies touch or they do not.
+
+mod body;
+mod cover;
+mod ground;
+mod staying;
+mod taken;
+mod wants;
+mod wires;
+
+use std::collections::HashMap;
+
+use ecad_model::*;
+use ecad_rules::{BoardEdge, Constraint, Item, Rules};
+
+use crate::measure::Tracks;
+use crate::request::Request;
+use crate::wish::{Need, Wish};
+pub(crate) use body::{Body, Pose, Spot, area, moved};
+pub(crate) use ground::{Ground, SIDES, overlap};
+pub(crate) use staying::{Unit, units};
+use wants::Places;
+pub(crate) use wants::{Kind, Want, middle, reach, way};
+pub(crate) use wires::{Link, PinAt, Wire, half_round};
+
+pub(crate) struct Scene {
+    pub bodies: Vec<Body>,
+    pub movable: Vec<usize>,
+    pub wires: Vec<Wire>,
+    /// By body, the wires and the wants it is in.
+    pub wires_of: Vec<Vec<u32>>,
+    pub wants: Vec<Want>,
+    pub wants_of: Vec<Vec<u32>>,
+    pub ground: Ground,
+    pub grid: Nm,
+    pub tracks: Tracks,
+    /// How far bodies keep apart. Courtyards that touch are a fault too, so it is never 0.
+    gap: Nm,
+    /// Pairs of bodies that keep another distance.
+    gaps: HashMap<(u32, u32), Nm>,
+}
+
+impl Scene {
+    /// The units of a board where they are now. `ground` is `None` when they are laid out by themselves.
+    pub fn new(request: &Request, rules: &Rules, units: &[Unit], edge: Option<BoardEdge>) -> Self {
+        let board = rules.board();
+        let is_fixed_turn = |part: &u32| {
+            let turned = |wish: &Wish| matches!(wish.need, Need::Turned { part: p, .. } if p == *part);
+            request.wishes.iter().any(turned)
+        };
+        let body = |unit: &Unit| {
+            Body::new(
+                rules,
+                &unit.parts,
+                unit.moves,
+                unit.turns && !unit.parts.iter().any(is_fixed_turn),
+            )
+        };
+        let mut bodies: Vec<Body> = units.iter().map(body).collect();
+        let places = Places::of(&bodies);
+        let wishes = request.wishes.iter().enumerate();
+        let wants: Vec<Want> = wishes.filter_map(|(n, wish)| places.want(n, wish, &bodies)).collect();
+        for want in &wants {
+            if let Kind::Edge { body, faces, overhang } = want.kind {
+                bodies[body as usize].hang_over(faces, overhang);
+            }
+        }
+        let poured = wires::poured(board);
+        let wires = wires::wires(&bodies, board.nets.len(), |net| poured.contains(&net));
+        let moving = units
+            .iter()
+            .filter(|u| u.moves)
+            .flat_map(|u| u.parts.iter().copied())
+            .collect();
+        let mut scene = Self {
+            movable: (0..bodies.len()).filter(|&b| bodies[b].moves).collect(),
+            wires_of: lists(
+                bodies.len(),
+                wires.iter().map(|w| w.pins.iter().map(|pin| pin.0).collect()),
+            ),
+            wants_of: lists(bodies.len(), wants.iter().map(Want::bodies)),
+            ground: match edge {
+                Some(edge) => Ground::new(rules, edge, &moving),
+                None => Ground::open(room_for(&bodies)),
+            },
+            grid: request.grid.max(1),
+            tracks: Tracks::on(board),
+            gap: request.spacing.max(1),
+            gaps: HashMap::new(),
+            bodies,
+            wires,
+            wants,
+        };
+        scene.ask_for_gaps(rules, request.spacing.max(0));
+        scene
+    }
+
+    /// Only the project's own rules have parts keep apart.
+    fn ask_for_gaps(&mut self, rules: &Rules, spacing: Nm) {
+        if !rules.has_custom(Constraint::CourtyardClearance) {
+            return;
+        }
+        let board = rules.board();
+        let layer = board.copper().next();
+        let first = |b: usize| Item::Footprint(&board.footprints[self.bodies[b].parts[0].0 as usize]);
+        for &a in &self.movable {
+            for b in (0..self.bodies.len()).filter(|&b| b != a) {
+                let asked = rules
+                    .ask(Constraint::CourtyardClearance, first(a), Some(first(b)), layer)
+                    .least();
+                if asked != 0 {
+                    // Below zero they may overlap by so much.
+                    let gap = (asked + spacing).max(if asked < 0 { Nm::MIN } else { 1 });
+                    self.gaps.insert((a as u32, b as u32), gap);
+                    self.gaps.insert((b as u32, a as u32), gap);
+                }
+            }
+        }
+    }
+
+    /// How far two bodies keep apart.
+    pub fn gap(&self, a: usize, b: usize) -> Nm {
+        if self.gaps.is_empty() {
+            return self.gap;
+        }
+        self.gaps.get(&(a as u32, b as u32)).copied().unwrap_or(self.gap)
+    }
+
+    pub fn largest_gap(&self) -> Nm {
+        self.gaps.values().copied().fold(self.gap, Nm::max)
+    }
+
+    /// Where the bodies are at first.
+    pub fn starts(&self) -> Vec<Spot> {
+        self.bodies.iter().map(|body| body.start).collect()
+    }
+
+    pub fn pose(&self, body: usize, spot: Spot) -> &Pose {
+        &self.bodies[body].poses[spot.turn as usize]
+    }
+
+    /// Where a pin is.
+    pub fn pin(&self, (body, pin): PinAt, spots: &[Spot]) -> Point {
+        let spot = spots[body as usize];
+        self.pose(body as usize, spot).pins[pin as usize] + spot.at
+    }
+
+    /// The box round a body on both sides.
+    pub fn around(&self, body: usize, spot: Spot) -> Rect {
+        let whole = &self.pose(body, spot).whole;
+        moved(&whole[0].union(whole[1]), spot.at)
+    }
+
+    /// The closest place on the grid.
+    pub fn on_grid(&self, p: Point) -> Point {
+        let snap = |v: Nm| (v + self.grid / 2).div_euclid(self.grid) * self.grid;
+        Point::new(snap(p.x), snap(p.y))
+    }
+
+    /// Whether a body may be somewhere, whatever else is there.
+    pub fn is_on_board(&self, body: usize, spot: Spot) -> bool {
+        let pose = self.pose(body, spot);
+        pose.on_board.iter().all(|r| self.ground.holds(&moved(r, spot.at)))
+            && (0..2).all(|side| {
+                let walls = &self.ground.walls[side];
+                !pose.boxes[side]
+                    .iter()
+                    .any(|r| walls.iter().any(|wall| overlap(wall, &moved(r, spot.at))))
+                    && !pose.pads[side]
+                        .iter()
+                        .any(|r| self.ground.has_copper_under(side, &moved(r, spot.at)))
+            })
+    }
+
+    /// Whether two bodies are too close to each other.
+    pub fn collide(&self, a: usize, spot_a: Spot, b: usize, spot_b: Spot) -> bool {
+        let gap = self.gap(a, b);
+        let (one, other) = (self.pose(a, spot_a), self.pose(b, spot_b));
+        (0..2).any(|side| {
+            let near = |x: &Rect, y: &Rect| overlap(&moved(x, spot_a.at).grown(gap), &moved(y, spot_b.at));
+            !one.whole[side].is_empty()
+                && !other.whole[side].is_empty()
+                && near(&one.whole[side], &other.whole[side])
+                && one.boxes[side]
+                    .iter()
+                    .any(|x| other.boxes[side].iter().any(|y| near(x, y)))
+        })
+    }
+
+    /// Whether a body can be at a spot with the others in `among` where they are.
+    pub fn fits(&self, body: usize, spot: Spot, spots: &[Spot], among: impl Iterator<Item = usize>) -> bool {
+        self.is_on_board(body, spot)
+            && !among
+                .into_iter()
+                .any(|other| other != body && self.collide(body, spot, other, spots[other]))
+    }
+}
+
+/// A square with twice the room that some bodies need.
+fn room_for(bodies: &[Body]) -> Rect {
+    let side = (2.0 * bodies.iter().map(|body| body.area).sum::<f64>()).sqrt() as Nm;
+    let longest = bodies
+        .iter()
+        .map(|body| body.poses[0].whole[0].union(body.poses[0].whole[1]));
+    let longest = longest
+        .map(|r| (r.max.x - r.min.x).max(r.max.y - r.min.y))
+        .max()
+        .unwrap_or(0);
+    Rect::around([Point::ZERO]).grown(side.max(longest * 2) / 2)
+}
+
+/// For each body the places of the lists it is in.
+fn lists(count: usize, of: impl Iterator<Item = Vec<u32>>) -> Vec<Vec<u32>> {
+    let mut lists = vec![Vec::new(); count];
+    for (n, bodies) in (0..).zip(of) {
+        for body in bodies {
+            let list: &mut Vec<u32> = &mut lists[body as usize];
+            if list.last() != Some(&n) {
+                list.push(n);
+            }
+        }
+    }
+    lists
+}

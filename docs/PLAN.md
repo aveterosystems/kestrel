@@ -129,6 +129,7 @@ These are cheap now and painful to retrofit:
 | Circuit simulation | ngspice | Mostly BSD, with some LGPL and GPL files |
 | Full-wave EM | NGSolve (LGPL-2.1, with GPL parts) | Run as a separate program |
 | Autorouting | Our own, in `crates/route` | See [AUTOROUTER.md](AUTOROUTER.md) |
+| Placement | Our own, in `crates/place` | Annealing on the exact measures, started as in Cypress (ISPD 2025, Apache-2.0) |
 | Router | Our own | Topola (Rust, MIT) is worth watching but is work in progress |
 
 KiCad's libraries are CC-BY-SA. Kestrel starts by reading the user's installed copy. If we ship them, it must be as a separate package with the same licence and attribution.
