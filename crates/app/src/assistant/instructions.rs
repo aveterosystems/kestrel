@@ -136,7 +136,10 @@ pub(super) fn instructions() -> String {
          - Then simulate drop and heat, and mend what is over or probably over a limit: wider tracks, more vias, an area, more copper round \
          a hot part, more room between two, or another part for the job. Leave it only if nothing of that helps, and say so. \
          Name the assumed loads when you are done.\n\
-         - place_names once the board is routed, then run_checks on it. An error within one footprint came with it from \
+         - place_names once the board is routed. It works out what each connector, pin, button and light gets on the \
+         silkscreen. Name what it couldn't work out with texts, and correct what somebody who holds the board wouldn't \
+         understand. A title such as amp9 needs a real name as well. Something that simulate has over 60 °C and that \
+         people touch gets a warning with HOT. Then run_checks on it. An error within one footprint came with it from \
          the library. If the board can't be made that way, as with holes that are too small, make a footprint from the \
          datasheet, give it to the part with set_fields and run update_board. Else say so and leave it.\n\
          \n\

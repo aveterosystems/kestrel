@@ -5,6 +5,8 @@ use ecad_rules::shape::{Core, Outline, Part, drawing, pad};
 
 pub(super) struct Body {
     pub side: Side,
+    /// Whether something is to be said of it.
+    pub has_caption: bool,
     /// A box that is turned as the part is.
     pub outline: Outline,
 }
@@ -30,6 +32,7 @@ impl Body {
         };
         Self {
             side: f.side,
+            has_caption: false,
             outline: Outline::new(vec![outline]),
         }
     }

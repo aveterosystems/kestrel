@@ -105,6 +105,7 @@ pub(crate) const ARRANGE: Ids = &[
     "",
     "arrange",
     "names",
+    "silkscreen",
     "replicate",
     "layoutblock",
     "gather",

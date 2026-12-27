@@ -28,7 +28,7 @@ How the code is laid out, and where to find each part of the app. What is planne
 | `assist` | Runs the Claude Code or Codex installed on this computer for the assistant, and passes on what it asks of our tools, which answer in words and pictures. It knows nothing about boards. |
 | `documents` | Gets a datasheet from a file or over https and keeps it. Gives its text by page with the tables kept, finds words in it, and draws pages as pictures. The window shows them and the assistant reads them: [DATASHEETS.md](DATASHEETS.md). |
 | `needs` | Finds what a circuit needs of its layout, each need with its source, takes in what documents and the user say of that, and judges a board by it. |
-| `place` | Places the parts of a board by itself. It gives a few layouts that differ, each with its figures and one `edit` command. It also finds places for the names of parts. |
+| `place` | Places the parts of a board by itself. It gives a few layouts that differ, each with its figures and one `edit` command. It also finds places for the texts of the silkscreen. |
 
 A design goes through them in one direction:
 
@@ -143,13 +143,15 @@ The copper of areas follows from the rest of the board, so it is not part of wha
 - **A part goes by the id of its symbol**, so an entry stays with it when its reference or footprint changes. An entry that can't be read is skipped, said so and kept in the file.
 - **The list** is worked out in the background for each revision of the board, once it is on show or a part is selected.
 
-### How part names are placed
+### How the silkscreen is written
 
-`ecad_place::place_names` takes the `Rules` of a board and which parts, and gives one `edit` command. The action `place_names` runs it for the window and the assistant.
+What it says and why is in [SILKSCREEN.md](SILKSCREEN.md). The action `place_names` runs all of it for the window and the assistant, as one step.
 
-- **What is in the way** is asked of `check` through `Silkscreen`, so a name that is put where nothing is in the way has no findings there.
-- **Each name has a set of places** along the four sides of its part, each with a cost: over a part, nearer to another part than to its own, further away. Annealing picks one for each name, so that as few as possible are in conflict. Names without a clear place get smaller letters, down to the limits of the board, and places over their own part.
-- **There are never more findings than before**, and the same board gives the same places. A name that is clear, near its part and apart from others stays.
+- **`ecad_needs::markings` works out the texts** from the board, its schematic and its loads: what each connector, pin, button and light is for, polarity, warnings and the title.
+- **`ecad_place::place_names` finds the places**, for these texts and the references against each other. It takes the `Rules` of a board. What is in the way is asked of `check` through `Silkscreen`, so a text that is put where nothing is in the way has no findings there.
+- **Each text has a set of places**, each with a cost: over a part, nearer to another part than to its own, further away. Annealing picks one for each, so that as few as possible are in conflict. References without a clear place get smaller letters, down to the limits of the board.
+- **The same board gives the same places.** A text that is clear, near its part and apart from others stays.
+- **Our own texts are known by their uuid**, which holds what the text is about and the words the design gave. So the next run replaces them, keeps the words that somebody corrected, and leaves all other texts alone. To KiCad they are plain texts. `Board::markings` has them, and `Command::Mark` changes them.
 
 ### What a net asks for itself
 

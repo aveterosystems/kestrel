@@ -20,6 +20,12 @@ const COOLING: f64 = 0.9;
 const APART: Nm = 300_000;
 /// What it costs when they aren't, as a share of a conflict.
 const TOGETHER: f64 = 0.1;
+/// What a conflict of two names costs, as each is a finding.
+const CONFLICT: f64 = 1.0;
+/// With a caption it costs more than to leave that out, so none is ever in conflict.
+const WITH_CAPTION: f64 = 12.0;
+/// How much better it has to get before texts that are all right where they are get moved: half a finding.
+const WORTH_IT: f64 = 0.5;
 
 pub(super) struct Chooser<'a> {
     silkscreen: &'a Silkscreen<'a>,
@@ -38,8 +44,8 @@ impl<'a> Chooser<'a> {
             })
             .collect();
         let near = |a: usize| {
-            let others = (0..labels.len()).filter(|&b| a != b && labels[a].layer == labels[b].layer);
-            others.filter(|&b| reaches[a].intersects(&reaches[b])).collect()
+            let others = (0..labels.len()).filter(|&b| a != b && reaches[a].intersects(&reaches[b]));
+            others.collect()
         };
         Self {
             near: (0..labels.len()).map(near).collect(),
@@ -79,16 +85,35 @@ impl<'a> Chooser<'a> {
             }
             heat *= COOLING;
         }
-        self.settle(&mut chosen);
-        Some(chosen)
+        self.settle(&mut chosen, |_| true);
+        // Chance swaps texts that are as good either way round, so what little has to move from where all is now can
+        // come out as well.
+        let before: Vec<usize> = self.labels.iter().map(|label| label.now).collect();
+        let mut now = before.clone();
+        self.settle(&mut now, |_| true);
+        let worth = if now == before { WORTH_IT } else { 0.0 };
+        Some(if self.cost_of_all(&now) <= self.cost_of_all(&chosen) + worth {
+            now
+        } else {
+            chosen
+        })
     }
 
-    /// Gives each name the best place there is with the others as they are, until none has a better one.
-    fn settle(&self, chosen: &mut [usize]) {
+    fn cost_of_all(&self, chosen: &[usize]) -> f64 {
+        let each = (0..chosen.len()).map(|name| {
+            let alone = self.labels[name].spots[chosen[name]].cost;
+            // What two cost each other is in the cost of both.
+            (alone + self.cost(chosen, name, chosen[name], Self::meet)) / 2.0
+        });
+        each.sum()
+    }
+
+    /// Gives each that `can_move` the best place there is with the others as they are, until none has a better one.
+    pub fn settle(&self, chosen: &mut [usize], can_move: impl Fn(usize) -> bool) {
         // Each move makes the whole better, so this ends. The bound is for rounding alone.
         for _ in 0..100 {
             let mut has_moved = false;
-            for name in 0..chosen.len() {
+            for name in (0..chosen.len()).filter(|&name| can_move(name)) {
                 let spots = &self.labels[name].spots;
                 let now = self.cost(chosen, name, chosen[name], Self::meet) - 1e-9;
                 // The others only add to what a spot costs by itself.
@@ -119,7 +144,8 @@ impl<'a> Chooser<'a> {
             .map(|&other| match meet(self, (name, spot), (other, chosen[other])) {
                 Meeting::Apart => 0.0,
                 Meeting::Together => TOGETHER,
-                Meeting::Conflict => 1.0,
+                Meeting::Conflict if self.labels[name].is_name() && self.labels[other].is_name() => CONFLICT,
+                Meeting::Conflict => WITH_CAPTION,
             });
         self.labels[name].spots[spot].cost + others.sum::<f64>()
     }
@@ -150,10 +176,12 @@ impl<'a> Chooser<'a> {
         }
         let (a, b) = (&self.labels[first.0], &self.labels[second.0]);
         let (one, other) = (&a.spots[first.1], &b.spots[second.1]);
-        let texts = (a.text(one), b.text(other));
-        let first = (Item::Text(&texts.0, Some(a.footprint)), &a.outline(one));
-        let second = (Item::Text(&texts.1, Some(b.footprint)), &b.outline(other));
-        if self.silkscreen.is_too_near(a.layer, first, second) {
+        let (Some(text), Some(with)) = (a.text(one), b.text(other)) else {
+            return Meeting::Apart;
+        };
+        let first = (Item::Text(&text, a.footprint), &a.outline(one));
+        let second = (Item::Text(&with, b.footprint), &b.outline(other));
+        if self.silkscreen.is_too_near(text.layer, first, second) {
             Meeting::Conflict
         } else {
             Meeting::Together
@@ -162,8 +190,12 @@ impl<'a> Chooser<'a> {
 
     /// How they meet by the boxes round them, which is far quicker and hardly differs for names that are upright.
     fn boxes_meet(&self, (a, spot): Chosen, (b, other): Chosen) -> Meeting {
-        let (one, other) = (&self.labels[a].spots[spot].bounds, &self.labels[b].spots[other].bounds);
-        if one.grown(self.silkscreen.reach()).intersects(other) {
+        let (a, b) = (&self.labels[a], &self.labels[b]);
+        let (first, second) = (&a.spots[spot], &b.spots[other]);
+        let (one, other) = (&first.bounds, &second.bounds);
+        if a.looks[first.look].layer != b.looks[second.look].layer {
+            Meeting::Apart
+        } else if one.grown(self.silkscreen.reach()).intersects(other) {
             Meeting::Conflict
         } else if one.grown(APART).intersects(other) {
             Meeting::Together

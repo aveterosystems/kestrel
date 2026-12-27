@@ -71,8 +71,8 @@ pub enum Action {
     PlaceParts(placing::Placing),
     /// Puts parts at places, turned and on a side as asked.
     MoveParts(Vec<moving::Spot>),
-    /// Puts the names of some parts, or of all that aren't locked, where they can be read.
-    PlaceNames(Option<Vec<u32>>),
+    /// Writes what the silkscreen has to say, with the references of the parts, where it can be read.
+    PlaceNames(Box<place_names::Lettering>),
     /// Makes a net class or changes it, and puts nets in it.
     SetNetClass(net_class::ClassChange),
     /// Takes away the tracks and vias of nets.
@@ -219,7 +219,7 @@ impl Action {
             Self::SetLoads(all) => loads::run(all, run),
             Self::PlaceParts(placing) => placing::run(placing, run),
             Self::MoveParts(spots) => moving::run(spots, run),
-            Self::PlaceNames(parts) => place_names::run(parts.as_deref(), run),
+            Self::PlaceNames(asked) => place_names::run(asked, run),
             Self::SetNetClass(change) => net_class::run(change, run),
             Self::Unroute { nets } => unroute::run(nets, run),
             Self::AddArea(options) => areas::run(options, run),

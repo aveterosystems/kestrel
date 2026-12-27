@@ -286,6 +286,7 @@ impl Workspace {
             "version" => self.ask_for_version(None, window, cx),
             "ask" => self.open_assistant(window, cx),
             "autoplace" => self.ask_to_autoplace(window, cx),
+            "silkscreen" => self.ask_to_mark_up(window, cx),
             "auto" => self.ask_to_autoroute(window, cx),
             "unroute" => self.ask_to_unroute(window, cx),
             "replicate" => self.ask_to_repeat(window, cx),
