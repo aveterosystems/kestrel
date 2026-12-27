@@ -30,7 +30,7 @@ pub(super) fn find(circuit: &Circuit) -> Vec<Vec<usize>> {
         let at = |net: usize| {
             let on = |piece: &Piece| to_ground(circuit, piece).is_some_and(|nets| nets.0 == net);
             let pieces = circuit.pieces.iter().enumerate();
-            let mut found = pieces.filter(|(_, piece)| on(piece) && piece.group == crystal.group);
+            let mut found = pieces.filter(|(_, piece)| on(piece) && piece.is_with(crystal));
             found.next().filter(|_| found.next().is_none()).map(|found| found.0)
         };
         Some(vec![n, at(a)?, at(b)?])

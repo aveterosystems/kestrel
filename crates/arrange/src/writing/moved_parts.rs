@@ -1,4 +1,4 @@
-//! Putting a symbol that is on the sheet somewhere else, turned another way.
+//! Putting a symbol that is on the sheet somewhere else, turned another way, and texts.
 
 use ecad_edit::Axis;
 use ecad_edit::schematic::{Command, FieldSetting, Pivot, Setting, SheetItem, Wires};
@@ -7,11 +7,18 @@ use ecad_nets::Item;
 
 use super::Written;
 use crate::Error;
+use crate::circuit::Piece;
 use crate::patch::Placed;
 use crate::symbols::stand_in;
 
 /// Moves a symbol, which nothing is joined to, and puts its fields in their places.
-pub(super) fn put(written: &mut Written, sheet: u32, symbol: usize, placed: &Placed) -> Result<(), Error> {
+pub(super) fn put(
+    written: &mut Written,
+    sheet: u32,
+    symbol: usize,
+    piece: &Piece,
+    placed: &Placed,
+) -> Result<(), Error> {
     let items = vec![SheetItem {
         sheet,
         item: Item::Symbol(symbol as u32),
@@ -48,16 +55,17 @@ pub(super) fn put(written: &mut Written, sheet: u32, symbol: usize, placed: &Pla
             wires: Wires::Leave,
         })?;
     }
-    for (name, spot) in std::iter::zip(["Reference", "Value"], placed.outline.fields) {
-        let Some(spot) = spot.map(|spot| spot.moved(placed.at.point())) else {
-            continue;
-        };
+    for (shown, spot) in std::iter::zip(&piece.texts, &placed.outline.fields) {
+        let Some(spot) = spot else { continue };
         let look = FieldSetting::Look {
             angle: 0.0,
-            style: spot.style(),
+            style: spot.style(&shown.style),
         };
-        for to in [FieldSetting::Place(spot.at), look] {
-            let to = Setting::Field { name: name.into(), to };
+        for to in [FieldSetting::Place(spot.at + placed.at.point()), look] {
+            let to = Setting::Field {
+                name: shown.name.clone(),
+                to,
+            };
             written.run(Command::Set {
                 items: items.clone(),
                 to,
@@ -65,6 +73,20 @@ pub(super) fn put(written: &mut Written, sheet: u32, symbol: usize, placed: &Pla
         }
     }
     Ok(())
+}
+
+/// Moves a text to a place.
+pub(super) fn put_text(written: &mut Written, sheet: u32, text: usize, to: Point) -> Result<(), Error> {
+    let by = to - written.schematic.sheets[sheet as usize].texts[text].at;
+    let items = vec![SheetItem {
+        sheet,
+        item: Item::Text(text as u32),
+    }];
+    written.run(Command::Move {
+        items,
+        by,
+        wires: Wires::Leave,
+    })
 }
 
 /// Where the two axes of a symbol run on the sheet.

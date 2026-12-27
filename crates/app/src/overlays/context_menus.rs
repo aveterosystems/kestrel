@@ -138,6 +138,9 @@ impl Workspace {
             "delete",
         ];
         let mut list: Vec<_> = ids.iter().map(|id| self.command_item(id)).collect();
+        if self.has_symbols_to_arrange() {
+            list.insert(4, self.command_item("arrange"));
+        }
         if self.selected_wire().is_some() {
             list.push(self.command_item("breakwire"));
         }

@@ -36,8 +36,7 @@ fn places(variant: &Variant) -> Vec<(usize, Cell)> {
 pub(super) fn drawings(piece: &Piece) -> Vec<(Arc<Outline>, i32)> {
     let turns = turns(piece);
     let only: Vec<Turn> = turns.iter().map(|turn| turn.0).collect();
-    let texts = [&*piece.texts[0], &*piece.texts[1]];
-    let all = outlines(&piece.def, piece.unit, piece.body, texts, &only);
+    let all = outlines(&piece.def, piece.unit, piece.body, &piece.texts, &only);
     let cost = |turn: Turn| turns.iter().find(|t| t.0 == turn).map_or(0, |t| t.1);
     all.into_iter()
         .map(|o| (cost(o.turn) + o.rank as i32, o))

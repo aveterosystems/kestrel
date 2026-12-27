@@ -130,7 +130,7 @@ impl Joins {
 }
 
 /// Goes over the pins of all parts on every use of every sheet. The pins that name supplies are not among them.
-fn each_pin(schematic: &Schematic, mut take: impl FnMut(PinKey, Item)) {
+pub(super) fn each_pin(schematic: &Schematic, mut take: impl FnMut(PinKey, Item)) {
     for instance in 0..schematic.instances.len() {
         let Some(page) = Page::new(schematic, instance) else {
             continue;

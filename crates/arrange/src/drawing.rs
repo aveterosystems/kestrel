@@ -51,6 +51,8 @@ pub enum Error {
     NoRoom {
         needed: (Nm, Nm),
     },
+    /// The lines or frames on the sheet leave too little room around this part.
+    Hemmed(Arc<str>),
     Stopped,
 }
 
@@ -70,6 +72,10 @@ impl fmt::Display for Error {
                     None => write!(f, "No room on this sheet. It needs {w} × {h} mm: use more sheets."),
                 }
             }
+            Self::Hemmed(part) => write!(
+                f,
+                "No room between the lines around {part}. Move them further apart first."
+            ),
             Self::Stopped => f.write_str("Stopped."),
         }
     }

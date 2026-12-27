@@ -14,8 +14,8 @@ use crate::Error;
 /// The schematic with some pins loose.
 pub(crate) struct Loose {
     pub schematic: Schematic,
-    /// What led there, if anything had to go.
-    pub step: Option<(Command, Outcome)>,
+    /// What led there.
+    pub steps: Vec<(Command, Outcome)>,
     /// The places of the chosen symbols on the sheet as it is now.
     pub chosen: Vec<usize>,
     /// Symbols that have to be drawn again since others are joined where a pin of theirs was cut.
@@ -47,30 +47,46 @@ pub(crate) fn loosen(
         .iter()
         .map(|&item| SheetItem { sheet: number, item })
         .collect();
-    if gone.is_empty() {
-        return Ok(Loose {
-            schematic: page.schematic.clone(),
-            step: None,
-            chosen: chosen.iter().copied().collect(),
-            stuck,
-        });
-    }
-    let command = Command::Delete { items: gone };
-    let outcome = command.on(page.schematic)?;
-    let now = chosen.iter().filter_map(|&n| {
-        let item = outcome.change.follow(SheetItem {
-            sheet: number,
-            item: Item::Symbol(n as u32),
-        })?;
-        let Item::Symbol(n) = item.item else { return None };
-        Some(n as usize)
-    });
-    Ok(Loose {
-        chosen: now.collect(),
-        schematic: outcome.schematic.clone(),
-        step: Some((command, outcome)),
+    let mut loose = Loose {
+        schematic: page.schematic.clone(),
+        steps: Vec::new(),
+        chosen: chosen.iter().copied().collect(),
         stuck,
-    })
+    };
+    let ends = sheet.ends;
+    if !gone.is_empty() {
+        loose.take(number, Command::Delete { items: gone })?;
+    }
+    for (from, to) in ends {
+        let wires = &loose.schematic.sheets[number as usize].wires;
+        let is_it = |wire: &Wire| [from, to].iter().all(|&at| touches(wire.start, wire.end, at, 0));
+        // It may be gone as a whole by now.
+        if let Some(n) = wires.iter().position(is_it) {
+            let wire = SheetItem {
+                sheet: number,
+                item: Item::Wire(n as u32),
+            };
+            loose.take(number, Command::BreakWire { wire, from, to })?;
+        }
+    }
+    Ok(loose)
+}
+
+impl Loose {
+    fn take(&mut self, sheet: u32, command: Command) -> Result<(), Error> {
+        let outcome = command.on(&self.schematic)?;
+        let now = |&n: &usize| {
+            let item = Item::Symbol(n as u32);
+            match outcome.change.follow(SheetItem { sheet, item })?.item {
+                Item::Symbol(n) => Some(n as usize),
+                _ => None,
+            }
+        };
+        self.chosen = self.chosen.iter().filter_map(now).collect();
+        self.schematic = outcome.schematic.clone();
+        self.steps.push((command, outcome));
+        Ok(())
+    }
 }
 
 fn pin_places<'a>(page: &'a Page, symbol: usize) -> impl Iterator<Item = Point> + 'a {
@@ -91,6 +107,8 @@ struct Loosening<'a> {
     /// The nets that chosen parts stay on, so that a label for the sheet above is drawn again.
     drawn: HashSet<Net>,
     gone: BTreeSet<Item>,
+    /// Ends of wires that stay, from where a pin comes loose to the first place where others are joined.
+    ends: Vec<(Point, Point)>,
 }
 
 impl<'a> Loosening<'a> {
@@ -104,6 +122,7 @@ impl<'a> Loosening<'a> {
             names: HashMap::new(),
             drawn: HashSet::new(),
             gone: BTreeSet::new(),
+            ends: Vec::new(),
         };
         for (n, symbol) in sheet.symbols.iter().enumerate() {
             let is_name = symbol.def.and_then(|d| sheet.library.get(d)).is_some_and(|d| d.power);
@@ -162,8 +181,13 @@ impl<'a> Loosening<'a> {
                     self.gone.extend(here);
                     return;
                 }
-                // shortcut: a wire that others join in its middle stays whole, cut it there once such stubs are seen.
-                [(n, wire)] if (wire.start == at || wire.end == at) && names.is_empty() && !self.is_joined(wire) => {
+                // shortcut: what is left between two places where only loose pins were joined stays, follow those too
+                // once such stubs are seen.
+                [(n, wire)] if (wire.start == at || wire.end == at) && names.is_empty() => {
+                    if let Some(first) = self.first_joined(wire, at) {
+                        self.ends.push((at, first));
+                        return;
+                    }
                     self.gone.insert(Item::Wire(n as u32));
                     at = if wire.start == at { wire.end } else { wire.start };
                 }
@@ -172,11 +196,13 @@ impl<'a> Loosening<'a> {
         }
     }
 
-    /// Whether something is joined between the ends of a wire.
-    fn is_joined(&self, wire: &Wire) -> bool {
-        let inside = |p: Point| p != wire.start && p != wire.end && touches(wire.start, wire.end, p, 0);
+    /// The first place after an end of a wire where something is joined to it, but for its other end.
+    fn first_joined(&self, wire: &Wire, end: Point) -> Option<Point> {
+        let inside = |p: &Point| *p != wire.start && *p != wire.end && touches(wire.start, wire.end, *p, 0);
         let dots = self.page.sheet().junctions.iter().map(|j| j.at);
-        dots.chain(self.names.keys().copied()).any(inside)
+        let all = dots.chain(self.names.keys().copied()).chain(self.held.iter().copied());
+        all.filter(inside)
+            .min_by(|a, b| a.distance(end).total_cmp(&b.distance(end)))
     }
 
     /// A label that joins the sheet above stays unless its net is drawn again.

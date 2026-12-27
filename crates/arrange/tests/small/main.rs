@@ -1,5 +1,6 @@
 //! What a drawing promises, on circuits small enough to say it of each pin.
 
+mod again;
 mod parts;
 
 use std::sync::atomic::{AtomicBool, Ordering};
@@ -102,6 +103,39 @@ fn a_name_that_tells_nothing_is_left_out_and_reported() {
 }
 
 #[test]
+fn a_name_stays_at_a_connector_even_if_a_pin_says_it() {
+    let mut terminal = ecad_model::SymbolDef::clone(&resistor());
+    terminal.id = "Connector:Terminal".into();
+    let mut driver = terminal.clone();
+    driver.units[0].pins[0].name = "A".into();
+    let request = Request {
+        parts: vec![
+            NewPart::new(terminal.into(), "J1"),
+            NewPart::new(driver.into(), "D1"),
+            NewPart::new(resistor(), "R1"),
+        ],
+        nets: vec![Join::of(Some("RS485_A"), &["J1.1", "D1.1", "R1.1"])],
+        ..Request::default()
+    };
+    let drawing = draw(&empty(), &request);
+    assert!(drawing.unnamed.is_empty());
+    assert_eq!(&*drawing.schematic.sheets[0].labels[0].text, "RS485_A");
+}
+
+#[test]
+fn parts_that_nothing_is_joined_to_stand_together() {
+    let names = ["H1", "H2", "H3", "H4"];
+    let request = Request {
+        parts: names.map(|name| NewPart::new(resistor(), name)).into(),
+        ..Request::default()
+    };
+    let drawn = draw(&empty(), &request).schematic;
+    let places: Vec<_> = drawn.sheets[0].symbols.iter().map(|symbol| symbol.place.at).collect();
+    let far = places.iter().map(|place| place.distance(places[0])).fold(0.0, f64::max);
+    assert!(places.len() == 4 && far < 40e6, "{places:?}");
+}
+
+#[test]
 fn a_part_goes_beside_the_pin_it_belongs_to() {
     let before = draw(&empty(), &amplifier()).schematic;
     let request = Request {
@@ -162,6 +196,57 @@ fn a_group_that_is_drawn_again_keeps_its_title() {
     // One part alone goes elsewhere, and the title stays with the others.
     let after = draw(&before, &again(&["R1"])).schematic;
     assert_eq!(titles(&after), titles(&before));
+}
+
+#[test]
+fn a_flag_added_later_hangs_on_its_net() {
+    let before = draw(&empty(), &in_groups()).schematic;
+    let flag = NewPart {
+        group: Some("Amplifier".into()),
+        ..NewPart::new(power_flag(), "#FLG1")
+    };
+    let request = Request {
+        parts: vec![flag],
+        nets: vec![Join::of(Some("GND"), &["#FLG1.1"])],
+        ..Request::default()
+    };
+    let after = draw(&before, &request).schematic;
+    assert_eq!(after.sheets[0].texts, before.sheets[0].texts);
+    let supplies = |s: &Schematic| {
+        let symbols = s.sheets[0].symbols.iter();
+        let is_supply = |id: &str| id.starts_with("power:") && id != "power:PWR_FLAG";
+        symbols.filter(|symbol| is_supply(&symbol.id)).count() + s.sheets[0].labels.len()
+    };
+    assert_eq!(supplies(&after), supplies(&before), "the flag has a name of its own");
+}
+
+#[test]
+fn a_part_added_to_a_group_later_stands_near_it_without_another_title() {
+    let before = draw(&empty(), &in_groups()).schematic;
+    let part = NewPart {
+        group: Some("Feedback".into()),
+        ..NewPart::new(resistor(), "R9")
+    };
+    let request = Request {
+        parts: vec![part],
+        nets: vec![Join::of(Some("OTHER"), &["R9.1"]), Join::of(Some("GND"), &["R9.2"])],
+        ..Request::default()
+    };
+    let after = draw(&before, &request).schematic;
+    assert_eq!(after.sheets[0].texts, before.sheets[0].texts);
+    let symbols = &after.sheets[0].symbols;
+    let far = |of: &str| {
+        let place = |name: &str| {
+            symbols
+                .iter()
+                .find(|s| &*s.instances[0].reference == name)
+                .unwrap()
+                .place
+                .at
+        };
+        place("R9").distance(place(of))
+    };
+    assert!(far("R1").min(far("R2")) < 40e6, "{} mm", far("R1").min(far("R2")) / 1e6);
 }
 
 #[test]

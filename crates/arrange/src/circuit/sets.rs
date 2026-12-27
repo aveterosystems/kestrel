@@ -7,7 +7,7 @@ use ecad_model::*;
 use ecad_nets::{Item, Net as OldNet, Nets, Page, pins};
 
 use super::asking::Asking;
-use super::names::{Given, Namesake, Taken, given, has_name};
+use super::names::{Given, Namesake, Taken, given, has_name, others};
 use super::{Circuit, Island, Net, NetKind, Origin, Piece, PinKey, Who};
 use crate::Error;
 use crate::drawing::unfit;
@@ -21,6 +21,9 @@ impl Asking<'_> {
         for (n, piece) in pieces.iter().enumerate() {
             let defs = piece.pin_defs();
             for (k, def) in defs.iter().enumerate() {
+                if self.hidden_name(piece, def).is_some() {
+                    continue;
+                }
                 if let Some(root) = self.joins.pin(&self.key(page, piece, k)) {
                     let set = sets.entry(root).or_default();
                     set.pins.push((n, k));
@@ -29,6 +32,7 @@ impl Asking<'_> {
             }
         }
         self.add_islands(page, now, &mut sets);
+        self.add_hidden_names(&mut sets);
         for net in self.old.nets.all() {
             if let Some(set) = sets.get_mut(&self.joins.net(net)) {
                 set.old.push(net);
@@ -62,6 +66,25 @@ impl Asking<'_> {
                 Origin::Again(n) => Who::Old(page.sheet().symbols[n].uuid.clone()),
             },
             pin: pin as u32,
+        }
+    }
+
+    /// The name that a hidden pin of a supply joins by itself. Nothing has to be drawn for one that stays on that net.
+    fn hidden_name(&self, piece: &Piece, pin: &PinDef) -> Option<Arc<str>> {
+        let is_hidden = self.keeps && pin.kind == PinKind::PowerIn && !pin.visible && !piece.def.power;
+        let name = is_hidden.then(|| ecad_text::unescape(&pin.name))?;
+        self.old.nets.named(&ecad_nets::escape(&name)).map(|_| name.into())
+    }
+
+    /// Notes which nets have such a name.
+    fn add_hidden_names(&self, sets: &mut BTreeMap<usize, Set>) {
+        for piece in &self.pieces {
+            for name in piece.pin_defs().iter().filter_map(|pin| self.hidden_name(piece, pin)) {
+                let net = self.old.nets.named(&ecad_nets::escape(&name));
+                if let Some(set) = net.and_then(|net| sets.get_mut(&self.joins.net(net))) {
+                    set.hidden = Some(name);
+                }
+            }
         }
     }
 
@@ -150,16 +173,23 @@ impl Asking<'_> {
                 "There's no net {name} on the sheet. Say which pin the flag belongs to."
             ));
         }
-        let best = names.into_iter().find(|n| n.flag.is_some());
+        let best = names.iter().find(|n| n.flag.is_some()).cloned();
+        let is_wired = self.keeps && best.is_none() && set.hidden.is_none();
         // It has a name on another sheet that holds here too, and has to be said here to join it.
         let elsewhere = self.old_names(set).find(|name| !name.starts_with('/'));
         let (name, flag, is_named) = match (best, fresh.first(), elsewhere) {
             (Some(Given { name, flag }), ..) => (name, flag, true),
+            _ if is_wired => (taken.make_up(&set.namesakes), None, false),
+            _ if let Some(name) = &set.hidden => (name.clone(), None, true),
             (None, Some(name), _) => (name.clone(), None, true),
             (None, None, Some(name)) if set.islands.is_empty() => (ecad_text::unescape(name).into(), None, true),
             _ => (taken.make_up(&set.namesakes), None, false),
         };
-        let kind = self.supplies.kind(&name);
+        let kind = if is_wired {
+            NetKind::Signal
+        } else {
+            self.supplies.kind(&name)
+        };
         let flag = flag.unwrap_or_else(|| match kind {
             NetKind::Signal if elsewhere.is_some() => Flag::Label(LabelKind::Global(PortShape::Passive)),
             NetKind::Signal => Flag::Label(LabelKind::Local),
@@ -169,7 +199,20 @@ impl Asking<'_> {
             has_name: given(page, now, net).iter().any(|g| g.name == name && g.flag.is_some()),
             groups: groups.clone(),
         });
+        let left: Vec<Given> = set.islands.keys().flat_map(|&net| given(page, now, net)).collect();
+        let is_left = |one: &(Arc<str>, Flag)| {
+            let mut left = left.iter().filter(|left| left.name == one.0);
+            left.any(|left| left.flag.as_ref().is_some_and(|flag| flag.reach() == one.1.reach()))
+        };
+        let mut others = if self.keeps {
+            others(names, (&name, &flag))
+        } else {
+            Vec::new()
+        };
+        others.retain(|one| !is_left(one));
         Ok(Net {
+            is_wired,
+            others,
             islands: islands.collect(),
             name,
             kind,
@@ -233,7 +276,7 @@ impl Asking<'_> {
                     ));
                 }
                 let had = was.is_some_and(|s| before.no_connects.contains(&s.apply(def.at)));
-                pin.unused = pin.net.is_none() && (asked || had) && def.kind != PinKind::NoConnect;
+                pin.unused = pin.net.is_none() && (had || asked && def.kind != PinKind::NoConnect);
             }
         }
         Ok(())
@@ -250,6 +293,8 @@ struct Set {
     islands: BTreeMap<OldNet, Vec<usize>>,
     /// The nets it was.
     old: Vec<OldNet>,
+    /// The name that a hidden pin of a supply gives it.
+    hidden: Option<Arc<str>>,
 }
 
 fn one_piece(set: &Set) -> bool {

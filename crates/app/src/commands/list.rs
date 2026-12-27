@@ -247,6 +247,9 @@ pub(crate) const COMMANDS: &[Command] = &[
     cmd("nopos", "Exclude from position files", "").also("exclude from positions"),
     cmd("noboard", "Not on the board", "").sch().also("exclude from board"),
     cmd("annotate", "Number the parts", "T A").sch(),
+    cmd("arrange", "Arrange sheet", "")
+        .sch()
+        .also("tidy clean up redraw schematic layout selected parts symbols"),
     cmd("library", "Parts library", ""),
     cmd("circuit", "Circuit simulation", "").later(),
     cmd("crosstalk", "Signal checks", "")

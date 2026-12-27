@@ -14,9 +14,18 @@ pub(crate) struct Patch {
     pub marks: Vec<Mark>,
     /// The corners of each wire.
     pub wires: Vec<Vec<Cell>>,
-    pub titles: Vec<(Arc<str>, Cell)>,
+    pub texts: Vec<(Words, Point)>,
     /// All that it covers.
     pub solid: Vec<Area>,
+}
+
+/// A text of a drawing.
+#[derive(Clone, Debug)]
+pub(crate) enum Words {
+    /// The title of a group.
+    Title(Arc<str>),
+    /// One of the sheet that has to move, by its place there.
+    Old(usize),
 }
 
 /// A symbol on squared paper.
@@ -50,7 +59,7 @@ impl Patch {
         self.symbols.iter_mut().for_each(|s| s.at = s.at + by);
         self.marks.iter_mut().for_each(|m| m.at = m.at + far);
         self.wires.iter_mut().flatten().for_each(|c| *c = *c + by);
-        self.titles.iter_mut().for_each(|t| t.1 = t.1 + by);
+        self.texts.iter_mut().for_each(|t| t.1 = t.1 + far);
         self.solid.iter_mut().for_each(|a| *a = a.moved(by));
         self
     }
@@ -59,7 +68,7 @@ impl Patch {
         self.symbols.extend(other.symbols);
         self.marks.extend(other.marks);
         self.wires.extend(other.wires);
-        self.titles.extend(other.titles);
+        self.texts.extend(other.texts);
         self.solid.extend(other.solid);
     }
 }

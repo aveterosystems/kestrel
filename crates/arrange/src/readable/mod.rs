@@ -35,7 +35,7 @@ use rayon::prelude::*;
 use crate::circuit::{Circuit, Reading};
 use crate::patch::{Patch, Placed};
 use crate::squares::Cell;
-use crate::symbols::Mark;
+use crate::symbols::{Mark, Says};
 use crate::{Error, Watch, plain};
 pub(crate) use beside::Beside;
 use effort::Effort;
@@ -51,12 +51,12 @@ pub(crate) struct Readable {
     pub patches: Vec<Patch>,
 }
 
-/// Draws a circuit, with small things beside what they belong to on the sheet if `may_join` says so. `None` if it can't be
-/// drawn like this.
-pub(crate) fn draw(reading: &Reading, may_join: bool, watch: Watch) -> Result<Option<Readable>, Error> {
+/// Draws a circuit in pieces of at most so many parts, with small things beside what they belong to on the sheet if
+/// `may_join` says so. `None` if it can't be drawn like this.
+pub(crate) fn draw(reading: &Reading, may_join: bool, most: usize, watch: Watch) -> Result<Option<Readable>, Error> {
     let circuit = &reading.circuit;
     let blocks = blocks::blocks(circuit);
-    let mut clusters = clusters::clusters(circuit, &blocks);
+    let mut clusters = clusters::clusters(circuit, &blocks, most);
     let beside = if may_join {
         beside::beside(reading, &blocks, &mut clusters)
     } else {
@@ -103,7 +103,7 @@ fn patch(scene: &Scene, sketch: &Sketch) -> Patch {
             net: flag.net,
             at: flag.at.point(),
             way: shape.way,
-            is_label: shape.is_label,
+            says: Says::name(shape.is_label),
         });
     }
     patch
@@ -119,7 +119,7 @@ fn loose_pins(circuit: &Circuit, placed: &Placed) -> Vec<Mark> {
             net,
             at: place.at + placed.at.point(),
             way: plain::best_way(&circuit.nets[net].flag, place.way),
-            is_label: false,
+            says: Says::Name,
         })
     });
     marks.collect()

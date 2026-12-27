@@ -18,6 +18,7 @@ use serde_json::{Value, json};
 use crate::{
     Action, Done, Kind, Run,
     given::Given,
+    kinds::arranging::Arranging,
     names,
     words::{counted, listed},
 };
@@ -67,7 +68,7 @@ pub(crate) const KIND: Kind = Kind {
             } },
             "cut": pins("Pins to take off their nets before anything is joined."),
             "unused": pins("Pins that stay open on purpose. They get a no-connect mark."),
-            "redraw": { "type": "array", "items": { "type": "string" }, "description": "Parts on the sheet to draw somewhere better." },
+            "redraw": { "type": "array", "items": { "type": "string" }, "description": "Parts on the sheet to draw somewhere better. [\"all\"] by itself arranges the whole sheet." },
         })
     },
     needs: &[],
@@ -77,16 +78,27 @@ pub(crate) const KIND: Kind = Kind {
     read,
 };
 
+/// Stands for every part of a sheet.
+const ALL: &str = "all";
+
 fn read(given: &Given) -> Result<Action, String> {
     let (parts, notes) = parts::read(given)?;
     let pins = Pins::new(given.schematic, &parts);
     let nets = joins(given, &pins)?;
     let (cut, unused) = (pins.all(given, "cut")?, pins.unused(given)?);
     let again: Vec<Arc<str>> = given.names("redraw")?.into_iter().map(Into::into).collect();
+    let is_only_again = parts.is_empty() && nets.is_empty() && cut.is_empty() && unused.is_empty();
+    if again.iter().any(|name| &**name == ALL) {
+        if !is_only_again || again.len() > 1 {
+            return Err("redraw \"all\" arranges the whole sheet and goes by itself. Send the rest first.".into());
+        }
+        let sheet = given.schematic.instances[sheet(given, std::iter::empty())?].sheet as u32;
+        return Ok(Action::ArrangeSheet(Arranging { sheet, only: vec![] }));
+    }
     for part in &again {
         names::symbols(given.schematic, part)?;
     }
-    if parts.is_empty() && nets.is_empty() && cut.is_empty() && unused.is_empty() && again.is_empty() {
+    if is_only_again && again.is_empty() {
         return Err("Say what to draw: parts, nets, cut, unused or redraw.".into());
     }
     let named = nets.iter().flat_map(|net| &net.pins).chain(&cut).chain(&unused);

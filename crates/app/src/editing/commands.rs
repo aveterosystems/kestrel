@@ -65,6 +65,7 @@ impl Workspace {
             "roundcorners",
             "names",
             "spokes",
+            "arrange",
         ];
         ON_SELECTION.contains(&id) || others.contains(&id)
     }

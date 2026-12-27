@@ -1,22 +1,27 @@
 //! From the request to the finished drawing.
 
-use std::collections::{BTreeMap, BTreeSet};
+use std::collections::BTreeSet;
 use std::sync::Arc;
 
 use ecad_model::Schematic;
 use ecad_nets::{Nets, Page};
 
 use crate::anchors;
-use crate::circuit::{Circuit, Reading, read};
+use crate::circuit::{Reading, read};
 use crate::drawing::unfit;
 use crate::figures::figures;
-use crate::layout;
+use crate::grouping::by_group;
+use crate::layout::{self, Places, Spot};
 use crate::patch::Patch;
 use crate::readable::Beside;
-use crate::squares::{Area, Cell, STEP};
-use crate::writing::{TITLE, Written, write};
+use crate::writing::{Written, write};
 use crate::{Drawing, Error, Request, Watch};
 use crate::{plain, readable};
+
+/// The most parts that are drawn as one piece, about what fits on a page beside others.
+const LARGE: usize = 36;
+/// The same where there is little room.
+const SMALL: usize = 12;
 
 /// Draws what the request asks for. The schematic itself stays as it is.
 ///
@@ -24,7 +29,11 @@ use crate::{plain, readable};
 /// The same request on the same schematic always gives the same drawing.
 pub fn arrange(schematic: &Schematic, request: &Request, watch: Watch) -> Result<Drawing, Error> {
     watch.check()?;
-    let reading = read(schematic, request)?;
+    finished(request, read(schematic, request, None)?, watch)
+}
+
+/// Draws what was read.
+pub(crate) fn finished(request: &Request, reading: Reading, watch: Watch) -> Result<Drawing, Error> {
     let (written, nets) = draw(request, &reading, watch)?;
     let references = std::iter::zip(&request.parts, &reading.names);
     Ok(Drawing {
@@ -49,17 +58,34 @@ fn unnamed(request: &Request, nets: &Nets, instance: usize) -> Vec<Arc<str>> {
 }
 
 /// The readable drawing, or the plain one if that doesn't hold.
+///
+/// What was on the sheet has to fit in the room that it has, so it's also tried in smaller pieces.
 fn draw(request: &Request, reading: &Reading, watch: Watch) -> Result<(Written, Nets), Error> {
-    for may_join in [true, false] {
-        let Some(readable) = readable::draw(reading, may_join, watch)? else {
+    let mut first = None;
+    let mut way = Some((true, LARGE));
+    while let Some((may_join, most)) = way {
+        let Some(readable) = readable::draw(reading, may_join, most, watch)? else {
             break;
         };
-        match finish(request, reading, readable.beside, readable.patches) {
-            Err(Error::Unfit(_)) => {}
+        let why = match finish(request, reading, readable.beside, readable.patches) {
+            Err(why) => why,
             done => return done,
-        }
+        };
+        way = match why {
+            Error::Unfit(_) => may_join.then_some((false, most)),
+            Error::NoRoom { .. } | Error::Hemmed(_) if reading.kept.is_some() && most == LARGE => {
+                Some((may_join, SMALL))
+            }
+            _ => return Err(first.unwrap_or(why)),
+        };
+        first = first.or(Some(why));
     }
-    finish(request, reading, Beside::default(), plain::patches(&reading.circuit))
+    if let Some(why) = first.take_if(|_| reading.kept.is_some()) {
+        return Err(why);
+    }
+    let plain = finish(request, reading, Beside::default(), plain::patches(&reading.circuit));
+    // What kept the better drawing from holding says more.
+    plain.map_err(|why| first.unwrap_or(why))
 }
 
 /// Puts patches on the sheet, and proves that they join what they should.
@@ -69,77 +95,45 @@ fn finish(request: &Request, reading: &Reading, beside: Beside, patches: Vec<Pat
         instance: reading.instance,
         nets: None,
     };
-    let patches = by_group(&reading.circuit, patches);
-    let again = &reading.loose.chosen;
-    let mut standing = layout::standing(&page, again);
+    let (patches, spots): (Vec<Patch>, Vec<Spot>) = by_group(reading, &page, patches).into_iter().unzip();
+    let mut standing = layout::standing(&page, reading);
     standing.extend(beside.patch.rooms());
-    let places = layout::places(&reading.circuit, &patches, &page, &standing);
-    let places = places.map_err(|needed| Error::NoRoom { needed })?;
+    let places = Places {
+        circuit: &reading.circuit,
+        patches: &patches,
+        spots: &spots,
+        standing: &standing,
+        sections: reading.sections.as_ref(),
+    };
+    let places = places.on(ecad_nets::paper(&page.sheet().title.paper))?;
+    let again = &reading.loose.chosen;
     let mut drawing = beside.patch;
     let flags = anchors::flags(&reading.circuit, &page, &reading.nets, again, &beside.nets);
     drawing.marks.extend(flags);
     for (patch, by) in std::iter::zip(patches, places) {
         drawing.add(patch.moved(by));
     }
-    let written = write(request.sheet, reading, &drawing)?;
+    let mut written = write(request.sheet, reading, &drawing)?;
     let nets = Nets::build(&written.schematic);
+    if let Some(kept) = &reading.kept {
+        let page = Page {
+            schematic: &written.schematic,
+            ..page
+        };
+        kept.check(&page, &nets)?;
+    }
+    if let Some(looks) = &reading.looks {
+        let now = Page {
+            schematic: &written.schematic,
+            ..page
+        };
+        for command in looks.commands(&now, &nets, request.sheet, &page.sheet().wires) {
+            written.run(command)?;
+        }
+    }
     if reading.joins.hold_in(&written.schematic, &nets, &written.who) {
         Ok((written, nets))
     } else {
         unfit("Couldn't draw these connections without changing others.")
     }
-}
-
-/// Puts the patches of each group together under its name. The others stay by themselves.
-fn by_group(circuit: &Circuit, patches: Vec<Patch>) -> Vec<Patch> {
-    let mut order: Vec<Option<Arc<str>>> = Vec::new();
-    let mut groups: BTreeMap<Option<Arc<str>>, Vec<Patch>> = BTreeMap::new();
-    for patch in patches {
-        let group = patch
-            .symbols
-            .first()
-            .and_then(|s| circuit.pieces[s.piece].group.clone());
-        if !order.contains(&group) {
-            order.push(group.clone());
-        }
-        groups.entry(group).or_default().push(patch);
-    }
-    let mut all = Vec::new();
-    for name in order {
-        let patches = groups.remove(&name).unwrap_or_default();
-        match name {
-            Some(name) => all.push(under_title(&name, patches)),
-            None => all.extend(patches),
-        }
-    }
-    all
-}
-
-/// Sets patches in rows that make a shape a little wider than high, with a name above them.
-fn under_title(name: &Arc<str>, patches: Vec<Patch>) -> Patch {
-    const APART: i32 = 4;
-    let areas: Vec<Area> = patches.iter().map(Patch::area).collect();
-    let room: i32 = areas.iter().map(|a| (a.size().x + APART) * (a.size().y + APART)).sum();
-    let widest = areas.iter().map(|a| a.size().x).max().unwrap_or(0);
-    let width = widest.max((f64::from(room) * 1.6).sqrt() as i32);
-    let mut whole = Patch::default();
-    let (mut corner, mut high) = (Cell::default(), 0);
-    for (patch, area) in std::iter::zip(patches, areas) {
-        let size = area.size();
-        if corner.x > 0 && corner.x + size.x > width {
-            corner = Cell::new(0, corner.y + high + APART);
-            high = 0;
-        }
-        whole.add(patch.moved(corner - area.min));
-        corner.x += size.x + APART;
-        high = high.max(size.y);
-    }
-    let at = Cell::new(0, -3);
-    let letters = name.chars().count() as i64 * TITLE;
-    whole.titles.push((name.clone(), at));
-    whole.solid.push(Area {
-        min: at - Cell::new(0, 2),
-        max: at + Cell::new((letters / STEP) as i32, 0),
-    });
-    whole
 }

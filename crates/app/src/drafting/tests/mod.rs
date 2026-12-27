@@ -13,8 +13,9 @@
 //! - `saving`: the files, asking before anything is lost, and what other programs do meanwhile
 //! - `styles`: symbols and their texts in another style than the files have them in
 //! - `undoing`: steps back and forth, next to those of the board; `selecting`: clicks, boxes and Tab
-//! - `proposing`: what the assistant proposes
+//! - `proposing`: what the assistant proposes; `arranging`: a whole sheet, or some of its parts, put in better places
 
+mod arranging;
 mod changing;
 mod circuit;
 mod demos;

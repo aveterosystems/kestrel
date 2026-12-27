@@ -19,7 +19,7 @@ pub(super) fn beginnings(
     supplies: &Supplies,
 ) -> HashMap<OldNet, (usize, usize)> {
     let all: Vec<usize> = (0..page.sheet().symbols.len()).filter(|n| !again.contains(n)).collect();
-    let mut pieces = pieces_of(&[], &[], page, &all, &HashMap::new());
+    let mut pieces = pieces_of(&[], &[], page, &all, &HashMap::new(), None);
     let mut known: Vec<OldNet> = Vec::new();
     let mut places: HashMap<OldNet, usize> = HashMap::new();
     for piece in &mut pieces {
@@ -41,6 +41,8 @@ pub(super) fn beginnings(
             flag: Flag::Label(LabelKind::Local),
             is_named: true,
             is_telling: true,
+            is_wired: false,
+            others: Vec::new(),
             islands: Vec::new(),
         }
     };

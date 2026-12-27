@@ -9,7 +9,7 @@ use ecad_route::{FanoutOptions, ManyOptions, Tidying, ViaRows, World};
 use crate::{
     Kind, Watch,
     kinds::{
-        areas, circuit, fan_out, fields, layers, moving, net_class, outline, place_names, placing, removal,
+        areas, arranging, circuit, fan_out, fields, layers, moving, net_class, outline, place_names, placing, removal,
         round_corners, route_nets, rows, spokes, teardrops, tidy, unroute, update,
     },
 };
@@ -71,6 +71,8 @@ pub enum Action {
     AddArea(areas::AreaOptions),
     /// Adds parts and joins pins on a sheet.
     DrawCircuit(Box<circuit::Circuit>),
+    /// Puts what is on a sheet in better places, and changes nothing else.
+    ArrangeSheet(arranging::Arranging),
     /// Takes parts out of the schematic, by their references.
     RemoveFromSheet(Vec<Arc<str>>),
     /// Changes what fields of parts say on their sheets.
@@ -141,7 +143,7 @@ impl Action {
             Self::SetNetClass(_) => &net_class::KIND,
             Self::Unroute { .. } => &unroute::KIND,
             Self::AddArea(_) => &areas::KIND,
-            Self::DrawCircuit(_) => &circuit::KIND,
+            Self::DrawCircuit(_) | Self::ArrangeSheet(_) => &circuit::KIND,
             Self::RemoveFromSheet(_) => &removal::KIND,
             Self::SetFields(_) => &fields::KIND,
             Self::UpdateBoard(_) => &update::KIND,
@@ -150,6 +152,9 @@ impl Action {
 
     /// What it is called while it runs, such as "Routing nets" or "Fanning out U3".
     pub fn doing(&self, board: &Board) -> String {
+        if let Self::ArrangeSheet(what) = self {
+            return what.doing().to_owned();
+        }
         let kind = self.kind();
         let object = match self {
             Self::FanOut { part, .. } => board.footprints.get(*part).map(|part| part.reference()),
@@ -179,6 +184,7 @@ impl Action {
             Self::Unroute { nets } => unroute::run(nets, run),
             Self::AddArea(options) => areas::run(options, run),
             Self::DrawCircuit(circuit) => circuit::run(circuit, run),
+            Self::ArrangeSheet(what) => arranging::run(what, run),
             Self::RemoveFromSheet(parts) => removal::run(parts, run),
             Self::SetFields(all) => fields::run(all, run),
             Self::UpdateBoard(updating) => update::run(updating, run),

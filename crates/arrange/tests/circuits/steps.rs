@@ -59,6 +59,9 @@ fn boards_are_joined_as_asked_step_by_step_and_at_once() {
             let kicads = theirs(&path).into_values().filter(|pins| pins.len() > 1).collect();
             assert_eq!(wanted(&all), kicads, "{name} in KiCad");
             assert_eq!(drawing.figures.overlaps, 0, "{name}");
+            let texts = &drawing.schematic.sheets[0].texts;
+            let titles: BTreeSet<_> = texts.iter().map(|title| &title.text).collect();
+            assert_eq!(titles.len(), texts.len(), "{name} has a title twice");
             println!("    {:?}", erc(&path));
         }
     }
@@ -135,10 +138,15 @@ SCL = U3.11 J5.4 R5.2
 x = U3.17 U3.18 U3.9 U3.8 U3.7 U3.12 U3.13 U3.14 U3.15
 ---
 power GND VCC +5V
+[5 V buck]
 #FLG03 power:PWR_FLAG PWR_FLAG
+[Motor driver]
 #FLG04 power:PWR_FLAG PWR_FLAG
+R6 Device:R 100k
 +5V = #FLG03.1
 VINT = U2.14 #FLG04.1
+DRV_SLEEP = U2.1 R6.1
+GND = R6.2
 ";
 
 const HUMIDITY: &str = "

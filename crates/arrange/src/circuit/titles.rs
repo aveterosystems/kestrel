@@ -9,44 +9,85 @@ use std::sync::Arc;
 use ecad_model::*;
 use ecad_nets::{Item, Nets, Page};
 
+use super::Group;
+use super::notes::{Note, notes};
+use crate::layout::body_rooms;
+use crate::sections::Sections;
+use crate::squares::Area;
+use crate::symbols::extent;
 use crate::writing::TITLE;
 
-/// Groups of which every part is drawn again.
+/// The groups of a sheet.
 #[derive(Clone, Debug, Default)]
 pub(super) struct Groups {
-    /// The name of the group of each symbol, by its uuid.
-    pub names: HashMap<Arc<str>, Arc<str>>,
-    /// The titles, by their places among the texts of the sheet. They are written anew.
+    /// The name of the group of each symbol that is drawn again, by its uuid.
+    pub names: HashMap<Arc<str>, Group>,
+    /// The titles of groups of which every part is drawn again, by their places among the texts of the sheet. They
+    /// are written anew.
     pub titles: Vec<usize>,
+    /// Texts that go with parts.
+    pub notes: Vec<Note>,
+    /// The other groups, which stay under their titles, and what they cover.
+    pub standing: BTreeMap<Arc<str>, Area>,
 }
 
 impl Groups {
-    pub fn of(page: &Page, nets: &Nets, again: &BTreeSet<usize>) -> Self {
+    /// The groups of the parts in `again`. With `sections` everything on the sheet has to be kept, so titles that
+    /// others wrote count too, and texts beside parts go with them.
+    pub fn of(page: &Page, nets: &Nets, again: &BTreeSet<usize>, sections: Option<&Sections>) -> Self {
         let sheet = page.sheet();
-        let is_title = |text: &SchText| text.style.bold && text.style.size.1 == TITLE && text.boxed.is_none();
-        let titles: Vec<usize> = (0..sheet.texts.len()).filter(|&n| is_title(&sheet.texts[n])).collect();
+        let is_ours = |text: &SchText| text.style.bold && text.style.size.1 == TITLE && text.boxed.is_none();
+        let ours = || (0..sheet.texts.len()).filter(|&n| is_ours(&sheet.texts[n])).collect();
+        let titles: Vec<usize> = sections.map_or_else(ours, |sections| sections.titles().to_vec());
+        let notes = sections.map_or_else(Vec::new, |sections| notes(page, again, sections));
         if titles.is_empty() {
-            return Self::default();
+            return Self {
+                notes,
+                ..Self::default()
+            };
         }
         let is_part = |n: &usize| sheet.symbols[*n].def.is_some_and(|def| !is_supply(&sheet.library[def]));
         let parts: Vec<usize> = (0..sheet.symbols.len()).filter(is_part).collect();
         let under = assign(page, nets, &titles, &parts);
         let is_whole = |title: &usize| {
+            let part = |part: &usize| &*sheet.symbols[*part].uuid;
+            let mut sections = under
+                .iter()
+                .filter(|(_, of)| *of == title)
+                .filter_map(|(n, _)| Some(sections?.section(part(n))));
+            let is_apart = sections
+                .next()
+                .is_some_and(|first| sections.any(|other| other != first));
             let mut here = parts.iter().filter(|part| under.get(part) == Some(title)).peekable();
-            here.peek().is_some() && here.all(|part| again.contains(part))
+            !is_apart && here.peek().is_some() && here.all(|part| again.contains(part))
         };
-        let titles: Vec<usize> = titles.into_iter().filter(is_whole).collect();
-        let named = under.iter().filter(|(_, title)| titles.contains(title));
-        let names = named.map(|(&part, &title)| (sheet.symbols[part].uuid.clone(), sheet.texts[title].text.clone()));
+        let (titles, others): (Vec<usize>, Vec<usize>) = titles.into_iter().partition(is_whole);
+        let named = under.iter().filter(|(part, _)| again.contains(part));
+        let group = |title: usize| {
+            let name = sheet.texts[title].text.clone();
+            let title = (sections.is_some() && titles.contains(&title)).then_some(title);
+            Group { name, title }
+        };
+        let names = named.map(|(&part, &title)| (sheet.symbols[part].uuid.clone(), group(title)));
+        let covered = |title: usize| {
+            let text = &sheet.texts[title];
+            let stays = under.iter().filter(|&(part, of)| *of == title && !again.contains(part));
+            let bodies = stays.flat_map(|(&part, _)| body_rooms(page, &sheet.symbols[part]));
+            let title = extent(&text.text, text.at, text.angle, &text.style);
+            Area::under(bodies.fold(title, |all, room| all.union(room)))
+        };
+        let standing = others.into_iter().map(|n| (sheet.texts[n].text.clone(), covered(n)));
         Self {
             names: names.collect(),
+            standing: standing.collect(),
             titles,
+            notes,
         }
     }
 }
 
 /// Whether a symbol only names a net. A flag for a supply is drawn like a part.
-fn is_supply(def: &SymbolDef) -> bool {
+pub(super) fn is_supply(def: &SymbolDef) -> bool {
     let mut pins = def.units.iter().flat_map(|unit| &unit.pins);
     def.power && pins.all(|pin| pin.kind == PinKind::PowerIn)
 }

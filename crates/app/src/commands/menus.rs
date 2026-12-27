@@ -168,6 +168,7 @@ pub(crate) const MENUS: [(&str, &[&str]); 10] = [
             "update",
             "back",
             "annotate",
+            "arrange",
             "dnp",
             "nobom",
             "nopos",

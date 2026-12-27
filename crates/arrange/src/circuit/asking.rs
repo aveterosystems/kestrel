@@ -18,6 +18,8 @@ pub(super) struct Asking<'a> {
     pub pieces: Vec<Piece>,
     pub joins: Joins,
     pub supplies: Supplies,
+    /// Whether every net has to stay as it is, with all its names.
+    pub keeps: bool,
 }
 
 impl Asking<'_> {

@@ -17,6 +17,15 @@ pub(crate) enum Flag {
     Label(LabelKind),
 }
 
+/// How far a name reaches.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, PartialOrd, Ord)]
+pub(crate) enum Reach {
+    Sheet,
+    /// To the sheet above.
+    Up,
+    Everywhere,
+}
+
 /// What stands for a supply whose symbol has no room. Both name the net on every sheet.
 pub(crate) const SUPPLY_LABEL: Flag = Flag::Label(LabelKind::Global(PortShape::Passive));
 
@@ -28,8 +37,23 @@ pub(crate) struct Mark {
     pub at: Point,
     /// Where it reaches from there.
     pub way: Way,
-    /// Whether a supply gets a label for all sheets, as its symbol has no room.
-    pub is_label: bool,
+    pub says: Says,
+}
+
+/// What a flag says of its net.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) enum Says {
+    Name,
+    /// The name of a supply on a label for all sheets, as its symbol has no room.
+    NameOnLabel,
+    /// Another name, a place in [`Net::others`](crate::circuit::Net::others).
+    Other(usize),
+}
+
+impl Says {
+    pub fn name(is_on_label: bool) -> Self {
+        if is_on_label { Self::NameOnLabel } else { Self::Name }
+    }
 }
 
 impl Flag {
@@ -39,6 +63,15 @@ impl Flag {
         match self {
             Self::Supply(def) => vec![supply_pin(def).map_or(Way::Up, |(_, way)| way)],
             Self::Label(_) => Way::ALL.to_vec(),
+        }
+    }
+
+    pub fn reach(&self) -> Reach {
+        match self {
+            Self::Supply(def) if def.local => Reach::Sheet,
+            Self::Supply(_) | Self::Label(LabelKind::Global(_)) => Reach::Everywhere,
+            Self::Label(LabelKind::Hierarchical(_)) => Reach::Up,
+            Self::Label(_) => Reach::Sheet,
         }
     }
 

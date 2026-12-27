@@ -1,19 +1,29 @@
-//! Places for the reference and the value of a part.
+//! Places for the fields of a part that are shown.
 //!
 //! They follow the habits of KiCad's own "Autoplace fields" (`eeschema/autoplace_fields.cpp`): beside what stands
 //! upright, above and below what lies, and on a side of an IC that has no pins. All of them read from the left, as
 //! IEC 61082-1 asks of texts in a document.
 
+use std::sync::Arc;
+
 use ecad_model::*;
 
 use super::body::Body;
-use super::texts::{SIZE, extent, letters};
+use super::texts::{SIZE, extent};
 use crate::squares::Way;
 
 /// The room between a body and a text beside it.
 const BESIDE: Nm = 800_000;
-/// From the middle of one line of text to the next.
-const LINE: Nm = 2 * SIZE;
+
+/// What a field of a symbol says.
+#[derive(Clone, Debug)]
+pub(crate) struct Shown {
+    pub name: Arc<str>,
+    /// Empty where nothing is to be shown.
+    pub text: String,
+    /// It keeps its letters, wherever it goes.
+    pub style: TextStyle,
+}
 
 /// Where a field stands, with its middle at this height.
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -23,33 +33,31 @@ pub(crate) struct FieldSpot {
 }
 
 impl FieldSpot {
-    pub fn style(&self) -> TextStyle {
-        letters(SIZE, self.h, VAlign::Middle)
-    }
-
-    pub fn room(&self, text: &str) -> Rect {
-        extent(text, self.at, 0.0, &self.style())
-    }
-
-    pub fn moved(self, by: Point) -> Self {
-        Self {
-            at: self.at + by,
-            ..self
+    pub fn style(&self, letters: &TextStyle) -> TextStyle {
+        TextStyle {
+            h: self.h,
+            v: VAlign::Middle,
+            ..letters.clone()
         }
+    }
+
+    pub fn room(&self, shown: &Shown) -> Rect {
+        extent(&shown.text, self.at, 0.0, &self.style(&shown.style))
     }
 }
 
-/// The reference and the value, as far as they are shown.
-pub(crate) type Looks = [Option<FieldSpot>; 2];
+/// A place for each field that is shown.
+pub(crate) type Looks = Vec<Option<FieldSpot>>;
 
-/// The ways to place the fields of a symbol, the usual one first. `texts` is empty where nothing is to be shown.
-pub(crate) fn looks(body: &Body, texts: [&str; 2]) -> Vec<Looks> {
-    if texts.iter().all(|t| t.is_empty()) {
-        return vec![[None; 2]];
+/// The ways to place the fields of a symbol one below the other, the usual one first. The first of `texts` is the
+/// reference.
+pub(crate) fn looks(body: &Body, texts: &[Shown]) -> Vec<Looks> {
+    if texts.iter().all(|t| t.text.is_empty()) {
+        return vec![vec![None; texts.len()]];
     }
     let ways = body.ways();
     let has = |way: Way| ways.contains(&way);
-    let room = Sides::of(body);
+    let room = Sides::of(body, texts);
     let is_small = body.pins.len() <= 2;
     let mut all = Vec::new();
     if !has(Way::Right) {
@@ -75,15 +83,10 @@ pub(crate) fn looks(body: &Body, texts: [&str; 2]) -> Vec<Looks> {
             all.push(room.below(HAlign::Left));
         }
     }
-    all.into_iter().map(|spots| shown(spots, texts)).collect()
-}
-
-/// Leaves out the fields that say nothing, and closes the gap they leave.
-fn shown([reference, value]: [FieldSpot; 2], texts: [&str; 2]) -> Looks {
-    [
-        (!texts[0].is_empty()).then_some(reference),
-        (!texts[1].is_empty()).then_some(value),
-    ]
+    let is_shown = |(spot, shown): (FieldSpot, &Shown)| (!shown.text.is_empty()).then_some(spot);
+    let all = all.into_iter();
+    all.map(|spots| std::iter::zip(spots, texts).map(is_shown).collect())
+        .collect()
 }
 
 /// The edges of a symbol, by which texts are placed.
@@ -92,10 +95,13 @@ struct Sides {
     middle: Point,
     /// The last upright pin at the top and at the bottom.
     last: [Nm; 2],
+    /// How many lines of text there are, and from the middle of one to the next.
+    lines: Nm,
+    line: Nm,
 }
 
 impl Sides {
-    fn of(body: &Body) -> Self {
+    fn of(body: &Body, texts: &[Shown]) -> Self {
         let shapes = if body.shapes.is_empty() {
             body.whole()
         } else {
@@ -111,32 +117,31 @@ impl Sides {
             shapes,
             middle: Point::new(shapes.min.x.midpoint(shapes.max.x), shapes.min.y.midpoint(shapes.max.y)),
             last,
+            lines: texts.len() as Nm,
+            line: texts.iter().map(|t| 2 * t.style.size.1).max().unwrap_or(2 * SIZE),
         }
     }
 
-    fn pair(h: HAlign, x: Nm, first: Nm) -> [FieldSpot; 2] {
-        [first, first + LINE].map(|y| FieldSpot {
-            at: Point::new(x, y),
-            h,
-        })
+    fn column(&self, h: HAlign, x: Nm, first: Nm) -> Vec<FieldSpot> {
+        let at = |n: Nm| Point::new(x, first + n * self.line);
+        (0..self.lines).map(|n| FieldSpot { at: at(n), h }).collect()
     }
 
     /// One line above the other beside the middle.
-    fn beside(&self, h: HAlign) -> [FieldSpot; 2] {
+    fn beside(&self, h: HAlign) -> Vec<FieldSpot> {
         let x = match h {
             HAlign::Right => self.shapes.min.x - BESIDE,
             _ => self.shapes.max.x + BESIDE,
         };
-        Self::pair(h, x, self.middle.y - LINE / 2)
+        self.column(h, x, self.middle.y - self.up() / 2)
     }
 
-    /// The reference above and the value below.
-    fn around(&self) -> [FieldSpot; 2] {
-        let y = [self.shapes.min.y - SIZE, self.shapes.max.y + SIZE];
-        y.map(|y| FieldSpot {
-            at: Point::new(self.middle.x, y),
-            h: HAlign::Centre,
-        })
+    /// The reference above and all others below.
+    fn around(&self) -> Vec<FieldSpot> {
+        let below = self.shapes.max.y + self.line / 2;
+        let mut all = self.column(HAlign::Centre, self.middle.x, below - self.line);
+        all[0].at.y = self.shapes.min.y - self.line / 2;
+        all
     }
 
     fn at(&self, h: HAlign) -> Nm {
@@ -147,19 +152,25 @@ impl Sides {
         }
     }
 
-    fn above(&self, h: HAlign) -> [FieldSpot; 2] {
-        Self::pair(h, self.at(h), self.shapes.min.y - SIZE - LINE)
+    /// From the first line to the last.
+    fn up(&self) -> Nm {
+        (self.lines - 1) * self.line
     }
 
-    fn below(&self, h: HAlign) -> [FieldSpot; 2] {
-        Self::pair(h, self.at(h), self.shapes.max.y + SIZE)
+    fn above(&self, h: HAlign) -> Vec<FieldSpot> {
+        self.column(h, self.at(h), self.shapes.min.y - self.line / 2 - self.up())
     }
 
-    fn above_right(&self) -> [FieldSpot; 2] {
-        Self::pair(HAlign::Left, self.last[0] + BESIDE, self.shapes.min.y - SIZE - LINE)
+    fn below(&self, h: HAlign) -> Vec<FieldSpot> {
+        self.column(h, self.at(h), self.shapes.max.y + self.line / 2)
     }
 
-    fn below_right(&self) -> [FieldSpot; 2] {
-        Self::pair(HAlign::Left, self.last[1] + BESIDE, self.shapes.max.y + SIZE)
+    fn above_right(&self) -> Vec<FieldSpot> {
+        let first = self.shapes.min.y - self.line / 2 - self.up();
+        self.column(HAlign::Left, self.last[0] + BESIDE, first)
+    }
+
+    fn below_right(&self) -> Vec<FieldSpot> {
+        self.column(HAlign::Left, self.last[1] + BESIDE, self.shapes.max.y + self.line / 2)
     }
 }

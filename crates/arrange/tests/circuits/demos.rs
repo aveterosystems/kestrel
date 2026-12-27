@@ -76,7 +76,7 @@ fn taken_apart(schematic: &Schematic, nets: &Nets, instance: usize) -> Option<Re
     Some(request)
 }
 
-fn row(name: &str, figures: &Figures) -> String {
+pub fn row(name: &str, figures: &Figures) -> String {
     let named = figures.by_label + figures.joins;
     let share = 100.0 * figures.by_label as f64 / named.max(1) as f64;
     format!(
@@ -88,7 +88,7 @@ fn row(name: &str, figures: &Figures) -> String {
     )
 }
 
-fn sheets() -> Vec<PathBuf> {
+pub fn sheets() -> Vec<PathBuf> {
     let mut all = Vec::new();
     let mut open = vec![corpus().join("demos")];
     while let Some(folder) = open.pop() {
@@ -142,7 +142,7 @@ fn demos_are_drawn_anew() {
     assert!(wrong.is_empty(), "{wrong:?}");
 }
 
-fn stem(path: &Path) -> String {
+pub fn stem(path: &Path) -> String {
     path.file_stem().unwrap().to_string_lossy().into_owned()
 }
 

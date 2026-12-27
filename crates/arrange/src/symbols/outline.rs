@@ -3,7 +3,7 @@
 use ecad_model::*;
 
 use super::body::{Body, stand_in};
-use super::fields::{Looks, looks};
+use super::fields::{Looks, Shown, looks};
 use crate::squares::{Area, Cell, STEP, Way};
 
 /// The room around texts, besides what everything has. Two texts that cover neighbouring crossings are twice as far
@@ -74,8 +74,8 @@ impl Outline {
     }
 }
 
-/// A symbol in each of these turns with its fields in each of their places. `texts` are what the fields say.
-pub(crate) fn outlines(def: &SymbolDef, unit: u32, body: u32, texts: [&str; 2], turns: &[Turn]) -> Vec<Outline> {
+/// A symbol in each of these turns with its fields in each of their places. `texts` are the fields.
+pub(crate) fn outlines(def: &SymbolDef, unit: u32, body: u32, texts: &[Shown], turns: &[Turn]) -> Vec<Outline> {
     let mut all = Vec::new();
     for &turn in turns {
         let at = |place: Point| Body::of(&stand_in(place, turn.angle(), turn.mirror(), body), def, unit);
@@ -85,8 +85,8 @@ pub(crate) fn outlines(def: &SymbolDef, unit: u32, body: u32, texts: [&str; 2], 
         let looks = looks(&body, texts);
         let last = looks.len() - 1;
         for (rank, fields) in looks.into_iter().enumerate() {
-            let rooms: Vec<Rect> = std::iter::zip(fields, texts)
-                .filter_map(|(spot, text)| Some(spot?.room(text)))
+            let rooms: Vec<Rect> = std::iter::zip(&fields, texts)
+                .filter_map(|(spot, text)| Some(spot.as_ref()?.room(text)))
                 .collect();
             let is_only = rank == last && all.len() == first;
             if !is_only && rooms.iter().any(|room| is_covered(&body, room)) {

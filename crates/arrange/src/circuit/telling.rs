@@ -14,7 +14,7 @@ const SMALL: usize = 3;
 const BUS: usize = 3;
 
 /// Whether the name of a net tells more than what is drawn: that it leaves the board or runs between two ICs, its
-/// voltage, or its place in a bus. What a pin on the net says already tells nothing.
+/// voltage, or its place in a bus. A voltage that a pin on the net says already tells nothing.
 pub(super) fn tells(circuit: &Circuit, net: usize) -> bool {
     let name = &*circuit.nets[net].name;
     if is_in_bus(circuit, name) {
@@ -38,7 +38,7 @@ pub(super) fn tells(circuit: &Circuit, net: usize) -> bool {
     let leaves = pieces.iter().any(|piece| piece.is_connector());
     let ics = pieces.iter().filter(|piece| piece.pins.len() > SMALL).count();
     let is_voltage = name.starts_with(['V', 'v', '+', '-']) || volts(name).is_some();
-    !is_said && (leaves || ics > 1 || is_voltage)
+    leaves || ics > 1 || is_voltage && !is_said
 }
 
 fn is_in_bus(circuit: &Circuit, name: &str) -> bool {
