@@ -1,5 +1,6 @@
 //! Teardrops, stitching, shielding and tidying, chosen in their popovers and done as one step to undo.
 
+use ecad_actions::Place;
 use ecad_edit::{Command, New};
 use ecad_model::{NetId, Track, TrackShape};
 use gpui::Context;
@@ -93,7 +94,19 @@ fn an_area_on_both_sides_is_stitched_and_a_track_shielded(cx: &mut TestAppContex
     });
     run(&view, cx, "undo");
     assert_eq!(count(&view, cx), before);
-    view.update(cx, |this, cx| this.select(Selection::of([Item::Track(0)]), false, cx));
+    // Its net stands for the area.
+    view.update(cx, |this, cx| {
+        let ground = this.design.board.zones[0].net;
+        this.select(Selection::Net(ground), false, cx);
+    });
+    run(&view, cx, "stitch");
+    press(cx, "placerows");
+    assert_eq!(count(&view, cx).1 - before.1, stitched, "{}", said(&view, cx));
+    run(&view, cx, "undo");
+    view.update(cx, |this, cx| {
+        let net = this.design.board.tracks[0].net;
+        this.select(Selection::Net(net), false, cx);
+    });
     run(&view, cx, "shield");
     // The net is chosen in the palette, which then opens the popover again.
     view.update_in(cx, |this, window, cx| {
@@ -117,7 +130,7 @@ fn stitching_asks_for_an_area_and_places_nothing_that_would_join_one_layer(cx: &
     let before = count(&view, cx);
     run(&view, cx, "stitch");
     press(cx, "placerows");
-    assert_eq!(said(&view, cx), "Select one copper area or closed shape first.");
+    assert_eq!(said(&view, cx), "Select a copper area, closed shape or net first.");
     view.update(cx, |this, cx| this.select(Selection::of([Item::Zone(0)]), false, cx));
     run(&view, cx, "stitch");
     press(cx, "placerows");
@@ -125,8 +138,13 @@ fn stitching_asks_for_an_area_and_places_nothing_that_would_join_one_layer(cx: &
     assert_eq!(count(&view, cx), before);
 }
 
-/// Lays tracks of another net across three of the four spokes of the connector's pad.
-fn starve(this: &mut Workspace, cx: &mut Context<Workspace>) {
+/// From one place to another, in millimetres from the middle of the connector's pad.
+type Wall = ((f64, f64), (f64, f64));
+/// Across three of its four spokes.
+const WALLS: [Wall; 2] = [((1.3, -3.), (1.3, 3.)), ((-2., 1.3), (1.3, 1.3))];
+
+/// Lays tracks of another net beside that pad.
+fn starve(this: &mut Workspace, walls: &[Wall], locked: bool, cx: &mut Context<Workspace>) {
     let board = this.editing.history().board().clone();
     let part = &board.footprints[1];
     let (at, own) = (part.place.apply(part.pads[0].at), part.pads[0].net);
@@ -141,12 +159,12 @@ fn starve(this: &mut Workspace, cx: &mut Context<Workspace>) {
             width: mm(0.2),
             layer,
             net: NetId(if own == NetId(1) { 2 } else { 1 }),
-            locked: false,
+            locked,
             src: None,
         })
     };
-    let across = vec![track((1.3, -3.), (1.3, 3.)), track((-2., 1.3), (1.3, 1.3))];
-    this.edit(&Command::Add(across), cx);
+    let walls = walls.iter().map(|&(from, to)| track(from, to)).collect();
+    this.edit(&Command::Add(walls), cx);
 }
 
 #[gpui::test]
@@ -157,12 +175,14 @@ fn missing_thermal_spokes_are_added_as_one_step(cx: &mut TestAppContext) {
     fs::write(file.path(), file.text().replacen(&area("GND"), &area("OUT"), 1)).unwrap();
     let (view, cx) = window(&file, cx);
     run(&view, cx, "spokes");
+    press(cx, "addspokes");
     assert_eq!(said(&view, cx), "No pads lack thermal spokes.");
-    view.update(cx, starve);
+    view.update(cx, |this, cx| starve(this, &WALLS, false, cx));
     cx.run_until_parked();
     let before = count(&view, cx);
     run(&view, cx, "spokes");
-    assert_eq!(said(&view, cx), "Added 1 thermal spoke.");
+    press(cx, "addspokes");
+    assert_eq!(said(&view, cx), "Mended 1 pad.");
     assert_eq!(count(&view, cx), (before.0 + 1, before.1));
     view.read_with(cx, |this, _| {
         assert_eq!(&*this.command_title("undo"), "Undo add missing thermal spokes");
@@ -172,9 +192,67 @@ fn missing_thermal_spokes_are_added_as_one_step(cx: &mut TestAppContext) {
     cx.simulate_input("thermal spokes");
     cx.simulate_keystrokes("enter");
     cx.run_until_parked();
+    press(cx, "addspokes");
     assert_eq!(said(&view, cx), "No pads lack thermal spokes.");
     run(&view, cx, "undo");
     assert_eq!(count(&view, cx), before);
+}
+
+#[gpui::test]
+fn a_pad_without_room_is_listed_until_that_is_closed_and_a_click_goes_to_it(cx: &mut TestAppContext) {
+    let file = super::refilling::with_area();
+    let area = |net: &str| format!("(net \"{net}\")\n\t\t(layer \"B.Cu\")");
+    fs::write(file.path(), file.text().replacen(&area("GND"), &area("OUT"), 1)).unwrap();
+    let (view, cx) = window(&file, cx);
+    // One spoke stays, and nothing fits beside it.
+    let walls = [
+        ((-1.25, -0.35), (-1.6, 0.)),
+        ((-0.35, -1.25), (0., -1.6)),
+        ((-1.6, 0.), (0., 1.6)),
+        ((0., 1.6), (1.6, 0.)),
+        ((1.6, 0.), (0., -1.6)),
+    ];
+    view.update(cx, |this, cx| starve(this, &walls, true, cx));
+    cx.run_until_parked();
+    let before = count(&view, cx);
+    run(&view, cx, "spokes");
+    press(cx, "addspokes");
+    assert_eq!(count(&view, cx), before);
+    let report = view.read_with(cx, |this, _| {
+        this.report.as_ref().map(|report| report.places[0].clone())
+    });
+    let place = report.unwrap_or_else(|| panic!("{}", said(&view, cx)));
+    assert!(place.text.ends_with("no room for more spokes"), "{}", place.text);
+    view.update(cx, |this, cx| {
+        this.move_view(DrawingId::Board, cx, |eye| eye.still = true)
+    });
+    press(cx, "reportline0");
+    view.read_with(cx, |this, cx| {
+        let middle = this.board_canvas.read(cx).drawer().eye.middle();
+        assert!(middle.distance(place.at) < mm(1.) as f64, "{middle:?} {:?}", place.at);
+    });
+    press(cx, "closereport");
+    assert!(view.read_with(cx, |this, _| this.report.is_none()));
+    assert!(cx.debug_bounds("report").is_none());
+}
+
+#[gpui::test]
+fn what_an_action_reports_goes_once_it_is_undone(cx: &mut TestAppContext) {
+    let file = Copy::new();
+    let (view, cx) = window(&file, cx);
+    view.update(cx, |this, cx| {
+        starve(this, &WALLS, false, cx);
+        let place = Place {
+            text: "Neck".into(),
+            at: Point::ZERO,
+            layer: None,
+        };
+        this.report("Routed.".into(), vec![place], cx);
+    });
+    cx.run_until_parked();
+    assert!(cx.debug_bounds("report").is_some());
+    run(&view, cx, "undo");
+    assert!(cx.debug_bounds("report").is_none());
 }
 
 #[gpui::test]

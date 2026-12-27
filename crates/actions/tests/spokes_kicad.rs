@@ -14,11 +14,11 @@ use serde_json::json;
 /// Boards with pads that too few spokes join, and how many of those KiCad may still find afterwards: they're walled in.
 const BOARDS: [(&str, usize); 6] = [
     ("demos/interf_u/interf_u.kicad_pcb", 0),
-    ("qa/data/pcbnew/issue832.kicad_pcb", 1),
-    ("qa/data/pcbnew/issue3812.kicad_pcb", 2),
+    ("qa/data/pcbnew/issue832.kicad_pcb", 0),
+    ("qa/data/pcbnew/issue3812.kicad_pcb", 0),
     ("qa/data/pcbnew/issue5093.kicad_pcb", 0),
-    ("qa/data/pcbnew/issue6039.kicad_pcb", 2),
-    ("qa/data/pcbnew/issue6284.kicad_pcb", 3),
+    ("qa/data/pcbnew/issue6039.kicad_pcb", 0),
+    ("qa/data/pcbnew/issue6284.kicad_pcb", 2),
 ];
 
 #[test]

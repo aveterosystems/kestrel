@@ -33,11 +33,11 @@ pub(super) fn read(name: &str) -> Option<Named> {
     named.light = ["RED", "GREEN", "BLUE", "YELLOW", "WHITE", "ORANGE", "AMBER"]
         .into_iter()
         .find(|c| stem.split(['_', '-']).any(|w| w == *c));
-    (named.family.is_some() || named.length.is_some()).then_some(named)
+    (named.family.is_some() || named.length.or(named.diameter).is_some()).then_some(named)
 }
 
 /// The name without its library, folders and file ending.
-fn stem(name: &str) -> &str {
+pub(super) fn stem(name: &str) -> &str {
     let name = name.rsplit(['/', '\\']).next().unwrap_or(name);
     let name = name.rsplit_once(':').map_or(name, |(_, n)| n);
     let lower = name.to_ascii_lowercase();
@@ -79,7 +79,10 @@ fn family(up: &str) -> Option<Named> {
             (Family::Ssop, head.to_owned(), number(1))
         }
         "LQFP" | "TQFP" | "QFP" | "PQFP" | "VQFP" | "HTQFP" => (Family::Qfp, head.to_owned(), number(1)),
-        h if h.contains("QFN") || h.ends_with("DFN") || h.ends_with("SON") => (Family::Qfn, h.to_owned(), number(1)),
+        // `WSON` and `HVSON`, but not a maker such as Degson.
+        h if h.contains("QFN") || h.ends_with("DFN") || (h.ends_with("SON") && h.len() < 6) => {
+            (Family::Qfn, h.to_owned(), number(1))
+        }
         h if h.contains("BGA") => (Family::Bga, "BGA".into(), number(1)),
         "CRYSTAL" | "OSC" | "XTAL" | "OSCILLATOR" => (Family::Crystal, crystal_kind(&tokens), None),
         "IND" | "L" => (Family::PowerInductor, "IND".into(), Some(2)),

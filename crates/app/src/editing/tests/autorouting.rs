@@ -1,4 +1,7 @@
-//! Whole nets routed at once, chosen in the popover and laid as one step to undo.
+//! Whole nets routed at once, chosen in the popover and laid as one step to undo, and unrouted the same way.
+
+use ecad_edit::{Command, New};
+use ecad_model::{NetId, Track};
 
 use super::{copper_jobs::press, refilling::nudge, *};
 
@@ -58,4 +61,51 @@ fn nothing_is_laid_on_a_board_that_changed_meanwhile(cx: &mut TestAppContext) {
     cx.run_until_parked();
     assert_eq!(tracks(&view, cx), before);
     assert_eq!(said(&view, cx), "The board changed in the meantime. Try again.");
+}
+
+#[gpui::test]
+fn the_selected_nets_are_unrouted_as_one_step_and_locked_tracks_stay(cx: &mut TestAppContext) {
+    let file = Copy::new();
+    let (view, cx) = window(&file, cx);
+    let of = |net: NetId, view: &Entity<Workspace>, cx: &VisualTestContext| {
+        view.read_with(cx, |this, _| {
+            let tracks = this.design.board.tracks.iter();
+            tracks.filter(|track| track.net == net && !track.locked).count()
+        })
+    };
+    let net = view.read_with(cx, |this, _| this.design.board.tracks[0].net);
+    view.update(cx, |this, cx| {
+        let other = NetId(if net == NetId(1) { 2 } else { 1 });
+        let track = this.design.board.tracks[0];
+        this.edit(&Command::Add(vec![New::Track(Track { net: other, ..track })]), cx);
+    });
+    let (before, on_net) = (tracks(&view, cx), of(net, &view, cx));
+    assert!(on_net < before);
+    view.update(cx, |this, cx| this.select(Selection::Net(net), false, cx));
+    run(&view, cx, "unroute");
+    press(cx, "unroutenow");
+    assert!(said(&view, cx).starts_with("Removed "), "{}", said(&view, cx));
+    assert_eq!((of(net, &view, cx), tracks(&view, cx)), (0, before - on_net));
+    run(&view, cx, "undo");
+    assert_eq!(tracks(&view, cx), before);
+
+    // With nothing selected it is for all.
+    view.update(cx, |this, cx| this.select(Selection::Nothing, false, cx));
+    run(&view, cx, "unroute");
+    press(cx, "unroutenow");
+    let left = view.read_with(cx, |this, _| this.design.board.tracks.clone());
+    assert!(!left.is_empty() && left.iter().all(|track| track.locked), "{left:?}");
+}
+
+#[gpui::test]
+fn the_time_limit_is_typed_in_the_popover(cx: &mut TestAppContext) {
+    let file = Copy::new();
+    let (view, cx) = window(&file, cx);
+    view.update(cx, |this, _| {
+        assert_eq!(this.autorouting.minutes, 5.);
+        assert!(this.set_route_minutes("0.1").is_err() && this.set_route_minutes("soon").is_err());
+        assert_eq!(this.autorouting.minutes, 5.);
+        this.set_route_minutes("12").unwrap();
+        assert_eq!(this.autorouting.minutes, 12.);
+    });
 }

@@ -1,5 +1,5 @@
-//! Stitching a copper area or a closed shape with vias on a grid, and shielding tracks with a row of vias either
-//! side. The net and the pitch are chosen in the popover.
+//! Stitching copper areas or a closed shape with vias on a grid, and shielding tracks with a row of vias either side.
+//! A selected net stands for all its areas or tracks. The net and the pitch are chosen in the popover.
 
 use ecad_actions::Action;
 use ecad_edit::Item;
@@ -11,7 +11,7 @@ use crate::{
     editing::boxes::Figure,
     overlays::{FoundKind, Popover},
     widgets::{boxed_chooser, heading, main_button, opens},
-    workspace::Workspace,
+    workspace::{Selection, Workspace},
 };
 
 impl Workspace {
@@ -26,13 +26,13 @@ impl Workspace {
         let (title, about, go) = if shielding {
             (
                 "Shield with vias",
-                "Adds a row of vias on both sides of the selected tracks.",
+                "Adds a row of vias on both sides of the selected tracks or net.",
                 "Shield",
             )
         } else {
             (
                 "Stitch with vias",
-                "Adds a grid of vias over the selected copper area or closed shape.",
+                "Adds a grid of vias over the selected copper areas, closed shape or net.",
                 "Stitch",
             )
         };
@@ -82,18 +82,34 @@ impl Workspace {
     }
 
     fn place_via_rows(&mut self, shielding: bool, cx: &mut Context<Self>) {
-        let chosen = self.selected_on_board();
         let rows = ViaRows {
             net: self.copper_jobs.net,
             pitch: self.copper_jobs.pitch,
             size: None,
         };
         if shielding {
-            return self.act(Action::Shield { tracks: chosen, rows }, cx);
+            let tracks = match self.selection {
+                Selection::Net(_) => self.chosen_tracks().into_iter().map(Item::Track).collect(),
+                _ => self.selected_on_board(),
+            };
+            return self.act(Action::Shield { tracks, rows }, cx);
         }
-        match chosen[..] {
-            [Item::Zone(_) | Item::Shape(_)] => self.act(Action::Stitch { areas: chosen, rows }, cx),
-            _ => self.flash("Select one copper area or closed shape first.", cx),
+        let areas = self.areas_to_stitch();
+        match areas.is_empty() {
+            true => self.flash("Select a copper area, closed shape or net first.", cx),
+            false => self.act(Action::Stitch { areas, rows }, cx),
         }
+    }
+
+    /// The selected areas and shapes, or all areas of the selected net. Nothing if anything else is selected as well.
+    fn areas_to_stitch(&self) -> Vec<Item> {
+        if let Selection::Net(net) = self.selection {
+            let zones = self.design.board.zones.iter().zip(0..);
+            let areas = zones.filter(|(zone, _)| zone.net == net && zone.keepout.is_none() && !zone.teardrop);
+            return areas.map(|(_, n)| Item::Zone(n)).collect();
+        }
+        let chosen = self.selected_on_board();
+        let is_area = |item: &Item| matches!(item, Item::Zone(_) | Item::Shape(_));
+        if chosen.iter().all(is_area) { chosen } else { Vec::new() }
     }
 }

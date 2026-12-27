@@ -41,7 +41,7 @@ pub(super) const TOOLS: [fn() -> Tool; 3] = [
                                 "type": "object",
                                 "properties": {
                                     "name": { "type": "string", "description": "One to five words." },
-                                    "why": { "type": "string", "description": "What speaks for it, in a few words." },
+                                    "why": { "type": "string", "description": "In a few words." },
                                 },
                                 "required": ["name"],
                             },

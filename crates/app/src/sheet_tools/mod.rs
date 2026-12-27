@@ -3,8 +3,9 @@
 //! - `snap`: where a click lands, and what it joins there
 //! - `line`: a wire while it is drawn; `wiring`: drawing wires and buses, and marking pins that are left open;
 //!   `corners`: how they bend; `breaking`: taking a stretch out of one
-//! - `naming`: the small box that asks for a name in the drawing, also for the words of a text on the board
-//! - `labels`: naming nets, and renaming them; `frames`: child sheets and their pins
+//! - `naming`: the small box that asks for a name in the drawing, also for the words of a text
+//! - `labels`: naming nets, and renaming them; `frames`: child sheets and their pins, and the
+//!   corners of text boxes
 //! - `power`: the menu of power symbols, and `usual_power`: those that are there without KiCad
 //! - `marks`: what is drawn over the sheet meanwhile
 //!
@@ -25,14 +26,15 @@ mod wiring;
 use ecad_model::Point;
 use gpui::{App, Context, Window};
 
-use crate::{drafting::Template, drawings::schematic::GRID, workspace::Workspace};
+use crate::{drafting::Template, drawings::schematic::GRID, sheet_shapes::TEXT_BOX, workspace::Workspace};
 pub(crate) use breaking::{LENGTHS, USUAL_GAP};
+pub(crate) use labels::usual_style;
 use line::Line;
 use naming::NameBox;
 pub(crate) use naming::Naming;
 
 /// The tools that work by clicks on a sheet.
-const TOOLS: [&str; 9] = [
+const TOOLS: [&str; 10] = [
     "wire",
     "bus",
     "breakwire",
@@ -42,6 +44,7 @@ const TOOLS: [&str; 9] = [
     "nc",
     "sheet",
     "note",
+    TEXT_BOX,
 ];
 
 /// What the tool in hand has begun.
@@ -50,7 +53,7 @@ pub(crate) struct SheetTools {
     line: Option<Line>,
     /// What the line began on, if that has a name.
     began_on: Option<String>,
-    /// The first corner of a new sheet.
+    /// The first corner of a new sheet or text box.
     corner: Option<Point>,
     naming: Option<NameBox>,
 }
@@ -74,7 +77,7 @@ impl Workspace {
 
     /// The left button went down with a tool in hand. `twice` says that it is the second time in the same place.
     pub(crate) fn tool_pressed(&mut self, at: Point, twice: bool, window: &mut Window, cx: &mut Context<Self>) {
-        if self.close_name_box(window, cx) {
+        if self.leave_name_box(window, cx) {
             return;
         }
         match self.tool {
@@ -82,6 +85,7 @@ impl Workspace {
             "breakwire" => self.break_pressed(at, twice, cx),
             "nc" => self.left_open(at, cx),
             "sheet" => self.frame_pressed(at, window, cx),
+            TEXT_BOX => self.box_pressed(at, window, cx),
             "note" => self.ask_for_text(at, window, cx),
             _ => self.label_pressed(at, window, cx),
         }
@@ -96,7 +100,7 @@ impl Workspace {
             return;
         }
         let is_open = self.sheet_tools.naming.is_some();
-        let can_join = !is_open && !matches!(self.tool, "sheet" | "note");
+        let can_join = !is_open && !matches!(self.tool, "sheet" | "note" | TEXT_BOX);
         let landing = can_join.then(|| self.click_lands(at, cx));
         self.pointer.over = landing.and_then(|l| l.joins).map(crate::drawings::Thing::Sheet);
     }

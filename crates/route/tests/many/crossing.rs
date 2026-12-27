@@ -2,6 +2,7 @@
 
 use std::sync::Arc;
 use std::sync::atomic::AtomicBool;
+use std::time::Duration;
 
 use ecad_check::drc::Kind;
 use ecad_connect::Connectivity;
@@ -91,6 +92,20 @@ fn what_one_layer_has_no_room_for_is_told_with_both_ends() {
     }
     // It gives up after a while, on every computer after the same work.
     assert!(many.work < 100_000_000, "{}", many.work);
+}
+
+#[test]
+fn once_the_time_is_up_the_best_so_far_is_laid_with_every_rule_kept() {
+    let board = crossing();
+    let within = |time, layers| routed(&board, &ManyOptions { time, layers, ..few() });
+    let none = within(Some(Duration::ZERO), vec![TOP]);
+    let (open, wanted) = (none.open.len(), none.wanted);
+    assert!(none.is_out_of_time && open > 0 && open < wanted, "{open} of {wanted}");
+    let faults = faults(&after(&board, &none));
+    assert!(faults.iter().all(|kind| *kind == Kind::Unconnected), "{faults:?}");
+    // With enough of it, it changes nothing.
+    let hour = Duration::from_secs(3600);
+    assert_eq!(within(Some(hour), Vec::new()), within(None, Vec::new()));
 }
 
 #[test]

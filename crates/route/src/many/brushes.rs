@@ -1,7 +1,7 @@
 //! What is laid for each net: how wide its tracks are on each layer, how narrow they may get at a pad, and its via.
 //! Nets that the rules treat alike share one brush, as what is in the way is worked out for each brush.
 
-use std::collections::BTreeSet;
+use std::collections::{BTreeMap, BTreeSet};
 
 use ecad_model::{LayerId, NetId, Nm, ViaKind};
 use ecad_rules::{Constraint, Item};
@@ -14,6 +14,27 @@ use crate::world::World;
 
 /// How far from its pads a track may be narrower, for nets that do not say it themselves and that need no more.
 const USUAL_NECK: Nm = 1_000_000;
+
+/// How freely a net may be narrow. It gets more only where it has no way otherwise.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, PartialOrd, Ord)]
+pub(super) enum Freedom {
+    /// Near its pads, and nowhere for longer than its heat allows.
+    #[default]
+    Near,
+    /// As far from its pads as its heat allows, and with a smaller via there.
+    Far,
+    /// However long that gets along the copper. Such necks are told.
+    AnyLength,
+}
+
+impl Freedom {
+    pub fn next(self) -> Self {
+        match self {
+            Self::Near => Self::Far,
+            Self::Far | Self::AnyLength => Self::AnyLength,
+        }
+    }
+}
 
 /// A track of nets that the rules treat alike.
 #[derive(Clone, Debug)]
@@ -39,6 +60,8 @@ pub(super) struct Own {
     pub wide: usize,
     /// The narrower track, and how far from the pads of the net it may go.
     pub narrow: Option<(usize, Nm)>,
+    /// How long a neck may be along the copper, if that counts.
+    pub longest: Option<Nm>,
     pub via: usize,
     /// The smaller via that it may have where its track may be narrow.
     pub small_via: Option<usize>,
@@ -68,8 +91,8 @@ pub(super) struct Brushes {
 type Likeness = Vec<Nm>;
 
 impl Brushes {
-    /// Those that are `cramped` may be narrow for longer, and have a smaller via there.
-    pub fn new(world: &World, nets: &[NetId], layers: &[LayerId], cramped: &BTreeSet<NetId>) -> Self {
+    /// Nets that `freedom` says nothing of have the least.
+    pub fn new(world: &World, nets: &[NetId], layers: &[LayerId], freedom: &BTreeMap<NetId, Freedom>) -> Self {
         let mut all = Self::default();
         let mut alike: (Vec<Likeness>, Vec<Likeness>) = Default::default();
         let (copper, smallest) = (neck::copper(world.board()), smallest_via(world));
@@ -81,22 +104,16 @@ impl Brushes {
             let least =
                 |(n, size): (usize, &crate::route::Widths)| neck.map_or(size.least, |neck| neck.width).min(full[n]);
             let thin: Vec<Nm> = sizes.iter().enumerate().map(least).collect();
-            let is_cramped = cramped.contains(&net);
-            let warmest = || {
-                let layers = thin.iter().zip(&full);
-                layers
-                    .map(|(&thin, &full)| neck::longest(thin, full, copper))
-                    .min()
-                    .unwrap_or(0)
+            let freedom = freedom.get(&net).copied().unwrap_or_default();
+            let is_cramped = freedom > Freedom::Near;
+            let on_layers = thin.iter().zip(&full);
+            let warm = on_layers.map(|(&thin, &full)| neck::longest(thin, full, copper)).min();
+            let longest = neck.map_or(warm.unwrap_or(0), |neck| neck.longest);
+            let far = match neck {
+                Some(neck) => neck.longest,
+                None if is_cramped => longest.max(USUAL_NECK),
+                None => USUAL_NECK,
             };
-            let usual = || {
-                if is_cramped {
-                    warmest().max(USUAL_NECK)
-                } else {
-                    USUAL_NECK
-                }
-            };
-            let far = neck.map_or_else(usual, |neck| neck.longest);
             let narrow = (thin != full || is_cramped).then(|| (all.track(&thin, net, &like, &mut alike.0), far));
             let wide = all.track(&full, net, &like, &mut alike.0);
             let drill = through(world, net, None);
@@ -110,6 +127,7 @@ impl Brushes {
                 net,
                 wide,
                 narrow,
+                longest: (thin != full && freedom < Freedom::AnyLength).then_some(longest),
                 via,
                 small_via,
             });
@@ -214,7 +232,7 @@ fn smallest_via(world: &World) -> Option<(Nm, Nm)> {
 }
 
 /// Two vias of one net keep their holes apart, and their rings so that no thin neck joins them.
-fn beside(world: &World, drill: &Drill) -> Nm {
+pub(super) fn beside(world: &World, drill: &Drill) -> Nm {
     let via = drill.via(NOWHERE);
     let asked = world
         .rules()

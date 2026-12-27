@@ -31,7 +31,7 @@ pub(crate) struct Chosen {
 }
 
 /// The most interface pixels a millimetre takes when the view goes to a finding.
-const CLOSEST: f64 = 400.;
+pub(crate) const CLOSEST: f64 = 400.;
 
 impl Workspace {
     pub(crate) fn chosen_finding(&self) -> Option<(&Chosen, &Finding)> {

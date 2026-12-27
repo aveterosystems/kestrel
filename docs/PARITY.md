@@ -77,7 +77,7 @@ Kestrel was checked against its code on 2026-12-26. "Yes" and "Partly" count onl
 | 3D clearance check | Live, as a rule, with vertical gap | Unconfirmed; courtyard check is 2D | No | All of it |
 | Import an enclosure | STEP, Parasolid, SolidWorks | As a footprint model; dedicated import unconfirmed | No. Shown, not built | STEP enclosure around the board |
 | Edit parts in 3D | Yes | Unconfirmed; viewer only | No. View and select only | Moving parts, and placing their models |
-| Simple bodies for parts with no model | Extruded, cylinder, sphere | Extruded bodies (v11) | Yes. Kestrel's own models by package, else a block | Bodies drawn by hand |
+| Simple bodies for parts with no model | Extruded, cylinder, sphere | Extruded bodies (v11) | Yes. Kestrel's own models for common packages, relays, power modules, transformers, buzzers, fuses and terminal blocks, else a block | Bodies drawn by hand; models for most connectors |
 | Image export | Chosen resolution, clipboard | Chosen size, clipboard | Partly. PNG, up to 3840 pixels wide | Chosen size; clipboard |
 | Ray tracing | Unconfirmed | Yes, also from the command line | No | All of it |
 | 3D PDF | Yes | Yes (v10) | No | All of it |
@@ -101,9 +101,9 @@ Kestrel was checked against its code on 2026-12-26. "Yes" and "Partly" count onl
 | Live length target | Gauge while tuning | Pop-up by the cursor | Yes. Length now and target, and the bends stop there | – |
 | Delay (time) rules | Yes, with pin-package delay | Yes, tuning profiles (v10) | Partly. Tuning and checks follow a delay rule from KiCad's custom rules | Setting one in the window; pin-package delay |
 | Signal paths through series parts | xSignals | Net groups for totals; more unconfirmed | Partly. Shows the nets, the parts between and the length of all | Rules and tuning for the whole path |
-| Fanout | Automatic, by rule | Unconfirmed | Yes. One part at a time: dog bone or in pad, and escape on inner layers | By rule, for several parts at once |
+| Fanout | Automatic, by rule | Unconfirmed | Yes. One part at a time: dog bone or in pad, and escape on inner layers. Says when vias have to be filled and capped | By rule, for several parts at once |
 | Finish or route selected | ActiveRoute | Finish track (F), finish selected | Yes. Finishes the track in hand, Ctrl+Enter; routes the nets of the selected tracks, vias and parts, on the layers you tick | – |
-| Full autorouter | Situs, or ActiveRoute for chosen nets | External, through DSN and SES | Yes. All open nets as one step to undo; pairs side by side on the outer layers | Pairs on inner layers; blind and buried vias |
+| Full autorouter | Situs, or ActiveRoute for chosen nets | External, through DSN and SES | Yes. All open nets, or the selected ones, as one step to undo; pairs side by side on the outer layers. Unroute nets takes their tracks away again | Pairs on inner layers; blind and buried vias |
 | Tidy existing tracks | Gloss selected | Cleanup; optimise selected v11 | Partly. Removes spare tracks and vias and joins straight ones, with a preview | Smoothing and shortening what is laid (gloss) |
 | Follow an outline | Follow mode | Unconfirmed | No | All of it |
 | Neck down between pads | Automatic, in open beta | By custom rule; automatic unconfirmed | Partly. At pads, with width and length set per net | Between pads along the way |
@@ -111,7 +111,7 @@ Kestrel was checked against its code on 2026-12-26. "Yes" and "Partly" count onl
 | Drag parts with tracks attached | Yes, as a preference | Yes, highlight mode only | Yes. Laid again at 45°, clear of everything else; fan-outs go along whole. Shift+R leaves the tracks | Tracks when nudged or placed by typed figures; routing again what had no room |
 | Via stitching and shielding | Both | v11, with exclusions; free vias before | Yes. A grid over an area or shape, or rows beside tracks | Exclusions; updating them after changes |
 | Teardrops | Yes | Yes | Yes. Add and remove, whole board or selection. Made again when their pad, via or track changes | When nudged with the arrow keys |
-| Pads with too few thermal spokes | Unconfirmed | Found by the check; a track drawn by hand counts as a spoke | Yes. Found by the check, and Add missing thermal spokes lays short tracks for them. Routing nets makes up for those it takes | Moving what is in the way where there is no room |
+| Pads with too few thermal spokes | Unconfirmed | Found by the check; a track drawn by hand counts as a spoke | Yes. Found by the check, and Add missing thermal spokes lays short tracks for them and moves other tracks out of the way. Routing nets makes up for those it takes | – |
 | Blind, buried, micro vias | Via types in the stackup | Yes, without a list of spans | Yes. Spans in the stackup, kept to while routing and checked | – |
 | Pin and gate swap | Yes, also pairs | Yes (v10) | Partly. Swapped units on a board are taken back to the schematic | A swap tool on the board; pins and pairs |
 
@@ -239,7 +239,8 @@ Found missing while checking the list above. The Altium and KiCad columns here a
 | Break a wire or a track | Yes | Yes | Partly. A click takes 2.54, 5.08 or 10.16 mm, or the whole segment, out of a wire or bus. M B puts a corner in a track, which follows the pointer | Cutting several tracks along a line |
 | Wires at 45° or any angle | Yes | Yes | Yes. Shift+Space steps through 90°, 45° and any angle, Space turns the corner | – |
 | Lines and shapes on a sheet | Yes | Yes | Yes. Lines, arcs, circles, rectangles and polygons, with width, style, colour and fill set before or after. Corners are dragged, added and removed | Béziers and ellipses; the radius of a rectangle's corners |
-| Text boxes, tables and pictures on a sheet | Yes | Yes | No. Those in a file are shown | Tools for them |
+| Texts and text boxes on a sheet | Yes | Yes | Yes. Several lines, typed where they stand. Height, bold, italic and alignment, also of labels; the line and fill of a box. Set before or after placing. Corners of a box are dragged | Fonts, colour and links of texts; the margins of a box |
+| Tables and pictures on a sheet | Yes | Yes | Partly. Tables in a file are shown, moved and copied; pictures are kept but not shown | Drawing and editing tables; placing pictures |
 | Page size and title block | Yes | Yes | Yes, for the board and each sheet: KiCad's sizes or one of your own, both ways round, title, revision, date, company and nine comments. A line can be put on all sheets at once | Drawing sheets of your own (`.kicad_wks`); the frame around the board in the window, which only the PDF has |
 | Text variables of the project | Yes | Yes | No. Those in a project are filled in | Editing them |
 | Net class directives on a sheet | Yes | Yes | No | Placing them |

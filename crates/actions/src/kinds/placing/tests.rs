@@ -63,3 +63,41 @@ fn connectors_look_where_their_drawing_has_the_edge() {
     }
     assert!(right > 100 && wrong.len() < 2, "{right} right\n{}", wrong.join("\n"));
 }
+
+/// Its body reaches out furthest elsewhere, which had it placed with its wires over the board.
+#[test]
+fn terminal_blocks_look_where_their_wires_go_in() {
+    let board = Board {
+        layers: Arc::new(layers()),
+        ..Board::default()
+    };
+    let body = Shape {
+        kind: ShapeKind::Rect {
+            a: Point::new(-2_500_000, -5_200_000),
+            b: Point::new(7_500_000, 4_600_000),
+            radius: 0,
+        },
+        width: 0,
+        style: LineStyle::Solid,
+        fill: Fill::None,
+        layer: LayerId(2),
+        net: NetId(0),
+        src: None,
+    };
+    let block = |library: &str, side| Footprint {
+        library: library.into(),
+        side,
+        shapes: vec![body.clone()],
+        ..Footprint::default()
+    };
+    let lying = "TerminalBlock_Phoenix:TerminalBlock_Phoenix_MKDS-1,5-2_1x02_P5.00mm_Horizontal";
+    let found = facing(&board, &block(lying, Side::Top));
+    assert_eq!((found.angle, found.opens, found.front), (270.0, true, 4_600_000));
+    let below = facing(&board, &block(lying, Side::Bottom));
+    assert_eq!((below.angle, below.opens), (90.0, true));
+    let standing = "TerminalBlock_Phoenix:TerminalBlock_Phoenix_PTSM-0,5-2-2.5-V-THR_1x02_P2.50mm_Vertical";
+    let up = facing(&board, &block(standing, Side::Top));
+    assert_eq!((up.angle, up.opens), (270.0, false));
+    // Any other part goes by where its body reaches furthest.
+    assert_eq!(facing(&board, &block("Connector:Other", Side::Top)).angle, 0.0);
+}

@@ -11,12 +11,13 @@ The method is known: nets bargain for places until no two want the same one ([Pa
 3. **First round.** Every net takes its cheapest way, even through others. Length, vias, turns, narrow tracks and layers with large areas each have a price. A track over an inner layer marked for power costs ten times as much, so it's the last resort. A net with no way at all, even through others, may be narrower for longer and take a smaller via (see [Necks](#necks)). If that doesn't help either, the pad is shut in: it's left out, and the answer says what is round it.
 4. **Bargaining.** Where nets meet, the place gets dearer, and the nets there are laid again. The price of meeting rises by 60 % each round. It ends when nets no longer meet, or after 15 rounds that weren't clearly calmer.
 5. **Settling.** What still meets is taken out and joined again round everything else. If need be it goes through what is in the way, which is then laid again, and so on for up to 30 nets in a row. That only counts if fewer connections are open at the end.
-6. **More goes.** Where something is still open, the router goes on from what it has, with narrower tracks and smaller vias allowed for the nets that are open. Then up to eleven goes with other prices follow, four at a time, until one joins everything.
+6. **More goes.** Where something is still open, the router goes on from what it has, with narrower tracks and smaller vias allowed for the nets that are open. Then up to eleven goes with other prices follow, four at a time, for as long as they leave less open.
 7. **Shortening.** In the best three, each net is laid again beside all others as long as that makes it at least 1 % cheaper. Only nets near a change are tried again. A via counts as much as 8 mm of track here, and that's what keeps vias few.
 8. **Exact check.** The tracks are measured by the exact shapes and rules, not by the grid. A net with something too close is left out and tried again round the rest.
 9. **Necks.** Each narrow part gets as wide as it has room for.
 10. **Areas.** Areas are filled again round the new tracks. If that cut one apart or left a pad without its area, the router goes on from there. Its own tracks may move for that, except those of nets with areas.
-11. **Thermal spokes.** Pads that the new tracks took spokes from get them back as short tracks into the area, on another side.
+11. **Vias for the current.** Where one via is too few for its tracks, more go beside it (see [Vias by current](#vias-by-current)).
+12. **Thermal spokes.** Pads that the new tracks took spokes from get them back as short tracks into the area, on another side. Where there's no room, its own new tracks are moved for that.
 
 A net with an area is joined to it by a track and a via beside the pad. Holes stay out of a net's own solder pads, unless the board has its vias filled and capped. Pads that carry heat away are left out of that rule.
 
@@ -29,11 +30,16 @@ Where that isn't enough, the neck may be longer, but no longer than its heat all
 - A neck makes more heat than it can give off, and passes it on to the copper at both ends. How warm it gets follows from the equation of the fin (Incropera and DeWitt, *Fundamentals of Heat and Mass Transfer*, chapter 3).
 - The current is what the wide track may carry by IPC-2221B, 6.2, on an outer layer, at a rise of 10 K.
 - The longest neck is the one whose hottest place is twice as far above the board's temperature as the wide track. In 35 µm copper, 0.2 mm in a track of 1 mm may be 2 mm long.
-- The router measures this straight from the edge of the pad. A neck with bends, or one from pad to pad, can be longer than that. The answer gives the real length.
+- The length is measured along the copper, with every bend. A neck that goes on from a narrow pad to the next, through a via or over a branch, counts as one. It ends where the track has had its full width for as long as it's wide, in a pad as wide as the track, and in an area of the net.
+- In a neck of several widths each piece takes its own share of the longest one there may be, and together they may take all of it. That's exact for copper that gives off heat at its ends alone: how warm it gets depends only on the voltage along it (F. Kohlrausch, *Annalen der Physik* 306, 1900).
 
 Such a net may also take a smaller via near its pads: the smallest that any net class of the board has.
 
-The answer names the narrowest track and the smallest via of each net, with the width, the length outside the pad, and the pad. Judge the current there, above all on inner layers, where a track gives off less heat.
+A connection that has no way even then may have a longer neck near its pads. The answer names each of these as too long for the heat.
+
+The answer names each neck with its narrowest width, its length outside pads and vias, how long it may be, and the nearest pad. The one that uses most of what its heat allows comes first. Judge the current there, above all on inner layers, where a track gives off less heat.
+
+In the window the same list stands at the foot of the board once the nets are routed: connections that are still open, pads without room for their spokes, necks too long for their heat, places with too few vias, and then the other necks. A click on a line goes there. It stays until it's closed, the routing is undone or the next job starts.
 
 ## Pairs
 
@@ -49,19 +55,31 @@ With **Lay side by side** on, the two nets of a differential pair are laid first
 
 **Match lengths** in the Route menu bends the tracks of routed nets until they are as long as the longest, or as a length you type, within a tolerance. `match_lengths` is the same for the assistant. The two halves of one pair are matched to each other, and in a group with other nets they get longer together. A bend that breaks a rule or cuts an area apart is taken back. Nets with no room for bends are named with what they lack.
 
+## Vias by current
+
+A via carries what its plating lets it, whatever the width of the track that comes to it. So a wide track into a plane may need several:
+
+- **What a via may carry** is IPC-2221B, 6.2, on an outer layer, at a rise of 10 K. The copper across it is that of the plating, as in KiCad's calculator (`panel_via_size.cpp`). The plating is taken as 20 µm thick, the average that IPC-6012 asks for in class 2. A hole of 0.3 mm carries 1.6 A.
+- **What it has to carry** is what the track may carry at its usual width, by the same formula and rise, with the copper of its layer. From layer to layer that's the second largest of what comes to the via. An area brings as much as anything takes.
+- **More vias** go right beside the first, each with its own stub of track, or in the same piece of the area. They keep every rule that a routed via keeps, and stay out of the net's solder pads.
+
+The answer names each place without room for all of them, with how many there are and how many it needs. Vias that were there before are left as they are.
+
 ## How much work it may do
 
-Limits count the places looked at, never the time, so the same board gives the same tracks on every computer. The measure is the first round of the board:
+Two things end a run that can't join everything: its work and its time. Work counts the places looked at, so without a time limit the same board gives the same tracks on every computer. The measure is the first round of the board:
 
 | What | At most |
 |---|---|
 | The first go | 300 first rounds |
 | Each go with other prices | 100 first rounds, and three times the work of the first that joins everything |
 | Shortening | 100 first rounds |
-| Any of these | 500 million places, some minutes |
+| Any of these | 250 million places, a minute or more. The longest go that joined everything on the boards below took 180 million |
 | All of them | 1,000 million places, then only shortening is left. A board with hundreds of connections and no way for some can take over ten minutes |
 
 At a limit, the best so far counts. A pad that is shut in costs no more than the first round.
+
+**Time** is 5 minutes unless something else is asked for: under **Time limit** in the popover, or `minutes` for the assistant. The router then finishes the round that it is in, keeps the best so far with every rule kept, and names what is open. Routing again goes on from there.
 
 ## Missing thermal spokes
 
@@ -71,25 +89,28 @@ It lays a short straight track from the pad into the filled copper. KiCad's chec
 
 - Its whole width leaves the pad, and halfway across the gap it touches neither another spoke nor other copper of its net.
 - It ends in the area past the gap, at most 2 mm from the pad.
+- It goes straight out, at an eighth of a turn, or where none of these has room at an angle between them.
+- It starts in the pad and may pass a via of its net that the pad lies on.
 - It's as wide as the area's own spokes, or else narrower in steps of 0.05 mm, down to the least width of the area and of its tracks.
 - It keeps every rule that a routed track keeps.
 
 A pad gets all the spokes it lacks or none. The areas are then filled again and the check has to agree. Pads with no room are named.
 
+Where tracks of other nets leave no room, they're moved. What is in the way is taken out up to the next branch or pad, and laid again round the new spokes. That only counts if the pad has its spokes, no other pad lost one, nothing more is open, and no neck is too long for its heat. Locked tracks, pairs and arcs stay. **Move tracks to make room** in the popover, or `move_tracks`, switches it off.
+
 What it doesn't do, and why:
 
 - **Turning the spokes of a pad** changes the part, and KiCad's check then finds that it differs from its library.
 - **A via beside the pad** joins it to other layers, but the check still finds too few spokes on this one.
-- **Pushing tracks aside** helps in few cases: most pads left over are walled in on that layer.
 - **A solid join** draws the heat away in soldering. It stays the designer's choice, in the settings of the pad.
 
 | Boards | Starved pads before | After, by KiCad's check | Anything else worse |
 |---|---|---|---|
-| Six demo and test boards of KiCad, tracks as they came | 48 | 8 | No |
+| Six demo and test boards of KiCad, tracks as they came | 48 | 2 | No |
 | Three boards laid out by the assistant, as they came | 5 | 0 | No |
 | Ten boards by the assistant and three demos of KiCad, routed anew | 34 | 9 by routing alone, 1 with the command | No |
 
-On the third row, connections, vias and the routed tracks are the same as without it. The spokes add 0 to 6.4 mm of track. `cargo test --release -p ecad-actions --test spokes_kicad -- --ignored` repeats the first row.
+The third row was measured before tracks were moved to make room. There, connections, vias and the routed tracks are the same as without it. The spokes add 0 to 6.4 mm of track. `cargo test --release -p ecad-actions --test spokes_kicad -- --ignored` repeats the first row.
 
 ## What it doesn't do yet
 
@@ -97,7 +118,6 @@ On the third row, connections, vias and the routed tracks are the same as withou
 - Blind, buried and microvias. Only vias through the whole board.
 - The order that a net's own setting asks for (daisy chain, star).
 - Copper that joins two nets on purpose (net ties).
-- More than one via where the current asks for it. A wide track joins its plane through a single via.
 - Lengths, return paths and voltage loss. **Match lengths** in the Route menu evens out lengths afterwards, and the checks and simulations find the rest.
 - Moving tracks that were there before it started.
 

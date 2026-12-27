@@ -37,18 +37,15 @@ impl Workspace {
         if let Some(shapes) = kinds.iter().map(|kind| shape_of(*kind)).collect::<Option<Vec<_>>>() {
             rows.push(self.shape_choice(&labels, &kinds, &shapes, cx));
         }
+        rows.extend(self.letter_rows(window, cx));
         self.section("Label", "", rows, window, cx)
     }
 
     pub(super) fn text_section(&mut self, window: &mut Window, cx: &mut Context<Self>) -> AnyElement {
-        let body = self.word_box(Word::Text, window, cx);
-        self.section(
-            "Says",
-            "",
-            vec![div().flex().child(body).into_any_element()],
-            window,
-            cx,
-        )
+        let body = self.word_row(Word::Text, window, cx);
+        let mut rows = vec![named(&self.theme, "Text", body).into_any_element()];
+        rows.extend(self.letter_rows(window, cx));
+        self.section("Text", "", rows, window, cx)
     }
 
     fn kind_of(&self, item: SheetItem) -> Option<LabelKind> {

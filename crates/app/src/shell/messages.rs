@@ -3,8 +3,8 @@
 use std::time::Instant;
 
 use gpui::{
-    AnyElement, ClipboardItem, Context, Div, FontWeight, IntoElement, ParentElement, Role, SharedString, Styled, Task,
-    Window, div, prelude::*, px,
+    AnyElement, ClipboardItem, Context, Div, FontWeight, IntoElement, ParentElement, Role, SharedString, Stateful,
+    Styled, Task, Window, div, prelude::*, px,
 };
 use gpui_base::motion::Easing;
 
@@ -99,7 +99,26 @@ impl Workspace {
         Some(self.foot(0., p, bar, window).into_any_element())
     }
 
-    pub(crate) fn toast_view(&mut self, window: &mut Window, cx: &mut Context<Self>) -> Option<AnyElement> {
+    /// The message, over the list of what the last action asks to be looked at.
+    pub(crate) fn foot_view(&mut self, window: &mut Window, cx: &mut Context<Self>) -> Option<AnyElement> {
+        let toast = self.toast_view(window, cx);
+        let up = if self.held.is_some() { 54. } else { 0. };
+        let Some(card) = self.report_card(window, cx) else {
+            let (p, text) = toast?;
+            return Some(self.foot(up, p, text, window).into_any_element());
+        };
+        let since = self.report.as_ref()?.since;
+        let toast = toast.map(|(p, text)| text.opacity(Easing::EaseOut.sample(p)));
+        let both = div().flex().flex_col().items_center().gap(px(8.));
+        let p = progress(since, 280, window, cx);
+        Some(
+            self.foot(up, p, both.children(toast).child(card), window)
+                .into_any_element(),
+        )
+    }
+
+    /// The message and how far it has come up.
+    fn toast_view(&mut self, window: &mut Window, cx: &mut Context<Self>) -> Option<(f32, Stateful<Div>)> {
         let toast = self.toast.as_ref()?;
         let mut p = progress(toast.at, 280, window, cx);
         if let Some(gone) = toast.gone {
@@ -111,7 +130,6 @@ impl Workspace {
             p = 1. - out;
         }
         let theme = &self.theme;
-        let up = if self.held.is_some() { 54. } else { 0. };
         let text = floating(theme, NOTE)
             .id("toast")
             .debug_selector(|| "toast".into())
@@ -121,7 +139,7 @@ impl Workspace {
             .px(px(16.))
             .py(px(9.))
             .child(toast.text.clone());
-        Some(self.foot(up, p, text, window).into_any_element())
+        Some((p, text))
     }
 
     /// Puts something in the middle of the drawings, just above what is under them, rising as it comes.

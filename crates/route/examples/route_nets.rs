@@ -3,7 +3,8 @@
 //! `cargo run --release -p ecad-route --example route_nets -- <folder to save in> <board>...`
 //!
 //! Each board gives a line with its name, the connections wanted and left open, the length, the vias and the
-//! seconds, with tabs between them. `ROUTE_TRIES` says how many goes there are at each.
+//! seconds, with tabs between them. `ROUTE_TRIES` says how many goes there are at each, and `ROUTE_LAYERS` which copper
+//! layers tracks may be laid on, such as "F.Cu B.Cu". `ROUTE_MINUTES` is the time limit, and usually there is none.
 
 #[path = "../../check/tests/boards/mod.rs"]
 mod boards;
@@ -11,10 +12,11 @@ mod boards;
 use std::error::Error;
 use std::path::Path;
 use std::sync::Arc;
-use std::time::Instant;
+use std::time::{Duration, Instant};
 
 use ecad_edit::History;
 use ecad_kicad::{load_board, load_settings, write_board};
+use ecad_model::LayerId;
 use ecad_route::{ManyOptions, Watch, World, route_nets};
 use ecad_rules::{ItemId, Rules};
 
@@ -36,6 +38,20 @@ fn route(path: &Path, folder: &Path) -> Result<(), Box<dyn Error>> {
     let mut options = ManyOptions::default();
     if let Some(tries) = std::env::var("ROUTE_TRIES").ok().and_then(|tries| tries.parse().ok()) {
         options.tries = tries;
+    }
+    if let Some(minutes) = std::env::var("ROUTE_MINUTES")
+        .ok()
+        .and_then(|minutes| minutes.parse::<f64>().ok())
+    {
+        options.time = Duration::try_from_secs_f64(60.0 * minutes).ok();
+    }
+    if let Ok(names) = std::env::var("ROUTE_LAYERS") {
+        let is_named = |layer: &LayerId| {
+            names
+                .split_whitespace()
+                .any(|name| name == &*loaded.board.layers[layer.0 as usize].name)
+        };
+        options.layers = loaded.board.copper().filter(is_named).collect();
     }
     let many = route_nets(&world, &options, Watch::default()).ok_or("stopped")?;
     let seconds = started.elapsed().as_secs_f64();

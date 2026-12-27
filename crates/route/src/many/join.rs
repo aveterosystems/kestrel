@@ -1,5 +1,6 @@
 //! Joins the pieces of one net, with vias that keep away from each other.
 
+use super::chain::Necks;
 use super::grid::{Grid, Place, Window};
 use super::look::Field;
 use super::rounds::{Net, Try};
@@ -23,6 +24,9 @@ impl Default for Limits {
     }
 }
 
+/// The ways that a net has already, and the necks in them.
+pub(super) type Has<'a> = (&'a [Way], &'a Necks);
+
 /// How far round the two ends the search looks at first, in nanometres.
 const NEAR: i64 = 3_000_000;
 /// So often a way is looked for again when its own vias are too close to each other.
@@ -35,7 +39,7 @@ impl Try<'_> {
     pub fn whole(&mut self, n: usize, mut limits: Limits) -> Net {
         let line = &self.ground.lines[n];
         let grid = self.ground.grid.clone();
-        let mut net = Net::default();
+        let (mut net, mut necks) = (Net::default(), Necks::default());
         let mut left: Vec<usize> = (1..line.pieces.len()).collect();
         let Some(first) = line.pieces.first() else { return net };
         let mut tree = Spots::default();
@@ -52,7 +56,7 @@ impl Try<'_> {
         while let Some(next) = (0..left.len()).min_by(|&a, &b| far[left[a]].total_cmp(&far[left[b]])) {
             let piece = left.remove(next);
             let to = &line.pieces[piece];
-            let Some(way) = self.join(n, &tree, &to.spots(), limits, &net.ways) else {
+            let Some(way) = self.join(n, &tree, &to.spots(), limits, (&net.ways, &necks)) else {
                 net.open.push(piece);
                 if limits.most < f32::MAX {
                     net.open.append(&mut left);
@@ -68,13 +72,14 @@ impl Try<'_> {
                 .for_each(|&piece| far[piece] = far[piece].min(near(piece, &added)));
             tree.places.extend(way.places());
             tree.add(to);
+            necks.add(line, &grid, &way);
             net.ways.push(way);
         }
         net
     }
 
     /// A way between two groups of places, looked for near them first.
-    pub fn join(&mut self, n: usize, a: &Spots, b: &Spots, limits: Limits, with: &[Way]) -> Option<Way> {
+    pub fn join(&mut self, n: usize, a: &Spots, b: &Spots, limits: Limits, has: Has) -> Option<Way> {
         // An area is only looked for, as starting from every place in it would take too long.
         let (from, to) = if b.pours.is_empty() && !a.pours.is_empty() {
             (b, a)
@@ -94,8 +99,8 @@ impl Try<'_> {
         };
         let mut best = None;
         for window in [ends.grown(near, &grid), ends.grown(4 * near, &grid), grid.all()] {
-            let Some(way) = self.within(n, &from.places, to, window, limits, with) else {
-                if best.is_none() && !self.may_go_further(n, from, to, window, limits) {
+            let Some(way) = self.within(n, &from.places, to, window, limits, has) else {
+                if best.is_none() && !self.may_go_further(n, (from, to), window, limits, has.1) {
                     break;
                 }
                 continue;
@@ -112,13 +117,20 @@ impl Try<'_> {
     }
 
     /// Whether a larger window may have a way where this one had none. It has none if either end is shut in within it.
-    fn may_go_further(&mut self, n: usize, from: &Spots, to: &Spots, window: Window, limits: Limits) -> bool {
+    fn may_go_further(
+        &mut self,
+        n: usize,
+        (from, to): (&Spots, &Spots),
+        window: Window,
+        limits: Limits,
+        necks: &Necks,
+    ) -> bool {
         let is_cut = self.seeker.is_cut;
         // With a limit it is what a way costs that ends most searches, and that is quicker to find out as it is.
         if !is_cut || limits.most < f32::MAX || !to.pours.is_empty() || window == self.ground.grid.all() {
             return is_cut;
         }
-        self.within(n, &to.places, from, window, limits, &[]).is_some() || self.seeker.is_cut
+        self.within(n, &to.places, from, window, limits, (&[], necks)).is_some() || self.seeker.is_cut
     }
 
     fn within(
@@ -128,13 +140,13 @@ impl Try<'_> {
         to: &Spots,
         window: Window,
         limits: Limits,
-        with: &[Way],
+        (ways, necks): Has,
     ) -> Option<Way> {
         let ground = self.ground;
         let line = &ground.lines[n];
         let mut no_vias = ground.walls.own_vias[n].clone();
         let grid = &ground.grid;
-        with.iter()
+        ways.iter()
             .flat_map(|way| way.vias(grid))
             .for_each(|(spot, _)| self.round_via(n, spot, &mut no_vias));
         for _ in 0..VIA_TRIES {
@@ -146,13 +158,13 @@ impl Try<'_> {
                 prices: &self.prices,
             };
             let errand = Errand {
-                own: &line.own,
+                line,
+                necks,
                 from,
                 to,
                 window,
                 pressure: limits.pressure,
                 most: limits.most,
-                narrow: &line.narrow,
                 no_vias: &no_vias,
             };
             let way = self.seeker.find(&field, &errand)?;

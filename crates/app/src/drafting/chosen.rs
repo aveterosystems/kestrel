@@ -2,7 +2,7 @@
 
 use std::sync::Arc;
 
-use ecad_edit::schematic::{SheetItem, drawing_of};
+use ecad_edit::schematic::{SheetItem, drawing_of, text_in_box};
 use ecad_model::{Point, Rect, Schematic, Sheet, WireKind};
 use ecad_nets::{Item, Page, whole_wire};
 use ecad_text::plain;
@@ -16,21 +16,29 @@ impl Workspace {
     /// What is selected on the sheets, by its numbers there. For a part that was selected elsewhere that is its
     /// symbols, and for a drawing the first of its lines, as commands work on it as a whole.
     pub(crate) fn chosen_on_sheets(&self) -> Vec<SheetItem> {
-        let mut chosen = self.things_of(&self.selection);
+        self.each_once(self.things_of(&self.selection))
+    }
+
+    /// These things with each drawing once, by the first of its lines, and each text box without its outline.
+    pub(super) fn each_once(&self, mut things: Vec<SheetItem>) -> Vec<SheetItem> {
         let sheets = &self.design.schematic.sheets;
-        chosen.retain(|thing| lines_with(sheets, *thing).first().is_none_or(|first| first == thing));
-        chosen
+        let is_other_text = |thing: &SheetItem| self.or_boxed_text(thing.sheet, thing.item) != thing.item;
+        things.retain(|thing| {
+            let is_first = lines_with(sheets, *thing).first().is_none_or(|first| first == thing);
+            is_first && !is_other_text(thing)
+        });
+        things
     }
 
     /// The same of any selection.
-    pub(super) fn things_of(&self, selection: &Selection) -> Vec<SheetItem> {
+    pub(crate) fn things_of(&self, selection: &Selection) -> Vec<SheetItem> {
         let on = |&(at, item): &(u32, Item)| {
             let sheet = self.design.schematic.instances.get(at as usize)?.sheet as u32;
             // Sheets hold their symbols whole.
             let item = if let Item::Pin(n, _) = item {
                 Item::Symbol(n)
             } else {
-                item
+                self.or_boxed_text(sheet, item)
             };
             Some(SheetItem { sheet, item })
         };
@@ -101,10 +109,22 @@ impl Workspace {
             Some((at.into_iter().find(|&at| is_on(at, item.sheet))? as u32, item.item))
         };
         let whole = |item: &SheetItem| match lines_with(&self.design.schematic.sheets, *item) {
-            lines if lines.is_empty() => vec![*item],
+            lines if lines.is_empty() => vec![SheetItem {
+                sheet: item.sheet,
+                item: self.or_boxed_text(item.sheet, item.item),
+            }],
             lines => lines,
         };
         Selection::on_sheets(items.iter().flat_map(whole).filter_map(|item| place(&item)).collect())
+    }
+
+    /// The text of the box that a shape draws, which stands for both. Anything else is itself.
+    pub(crate) fn or_boxed_text(&self, sheet: u32, item: Item) -> Item {
+        let sheet = self.design.schematic.sheets.get(sheet as usize);
+        match (item, sheet) {
+            (Item::Shape(n), Some(sheet)) => text_in_box(sheet, n).map_or(item, Item::Text),
+            _ => item,
+        }
     }
 
     /// Whether a symbol goes by a reference. After an edit another may be in its place until the rest has caught up.

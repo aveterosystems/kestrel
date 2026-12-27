@@ -161,6 +161,9 @@ pub(crate) const COMMANDS: &[Command] = &[
     cmd("port", "Hierarchical label", "").sch(),
     cmd("nc", "No-connect mark", "").sch(),
     cmd("note", "Text on the sheet", "").sch(),
+    cmd("textbox", "Text box on the sheet", "")
+        .sch()
+        .also("frame note paragraph"),
     cmd("sheetshape", "Line or shape on the sheet", "P D")
         .sch()
         .also("graphics rectangle circle arc polygon box frame"),
@@ -266,6 +269,9 @@ pub(crate) const COMMANDS: &[Command] = &[
     cmd("auto", "Route nets", "")
         .board()
         .also("autorouter autoroute route all selected nets"),
+    cmd("unroute", "Unroute nets", "")
+        .board()
+        .also("rip up delete remove tracks vias of nets"),
     cmd("tidy", "Tidy tracks", "").board().also("cleanup tracks and vias"),
     cmd("roundcorners", "Round corners", "")
         .board()

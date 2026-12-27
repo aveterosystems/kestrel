@@ -9,7 +9,7 @@
 //! - `draft` holds the schematic while a command works on it, `uses` where its sheets are used, and `work` one
 //!   sheet, with `library` for its drawings of symbols and `names` for new uuids.
 //! - `finding` looks for words in all texts of a schematic, and works out what replaces them.
-//! - `drawn` has the corners of drawn lines and shapes.
+//! - `drawn` has the corners of drawn lines and shapes, and of text boxes.
 //! - `motion` moves and turns single things. `contacts` finds where things join, and `wiring` keeps the wires on
 //!   them in order.
 
@@ -33,7 +33,7 @@ pub use command::{
     Clipboard, Command, Count, Error, FieldSetting, New, NewSheet, NewSymbol, Numbering, Order, Outcome, Parts, Pivot,
     References, Setting, SheetSource, Wires,
 };
-pub use drawn::{drag_drawing, drawing_grips, drawing_of, row, without_corner};
+pub use drawn::{drag_drawing, drawing_grips, drawing_of, row, text_box, text_in_box, without_corner};
 pub use finding::{Found, Search, Searched, Wanted};
 pub use history::History;
 pub use item::SheetItem;

@@ -104,7 +104,7 @@ impl Render for Workspace {
             .children(self.carried_view(window, cx))
             .children(self.hint_bar(window, cx))
             .children(self.overlay_view(window, cx))
-            .children(self.toast_view(window, cx))
+            .children(self.foot_view(window, cx))
             .children(self.drag_layer(cx))
             .child(
                 div()

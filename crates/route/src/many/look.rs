@@ -2,6 +2,7 @@
 
 use std::f32::consts::SQRT_2;
 
+use super::chain::Longest;
 use super::grid::{Grid, Place, WAYS, Window};
 use super::pours::Pours;
 use super::prices::Prices;
@@ -45,11 +46,13 @@ pub(super) struct Look<'a> {
     /// Whether a layer has none of the goals, so that at least one via is still to come.
     is_off: Vec<bool>,
     least: f32,
+    /// How long the necks of the net may be, if that counts.
+    longest: Option<Longest>,
 }
 
 impl<'a> Look<'a> {
     pub fn new(on: &'a Field<'a>, errand: &Errand) -> Self {
-        let own = errand.own;
+        let own = &errand.line.own;
         let lane = |brush: usize, times: f32| Lane {
             owner: &on.walls.tracks[brush].owner,
             ways: &on.walls.tracks[brush].ways,
@@ -78,6 +81,7 @@ impl<'a> Look<'a> {
             goal: errand.to.window(on.grid, on.pours),
             is_off,
             least: on.prices.layers.iter().copied().fold(f32::MAX, f32::min),
+            longest: Longest::of(errand.line, on.grid),
             on,
         }
     }
@@ -119,7 +123,8 @@ impl<'a> Look<'a> {
         let (layer, x, y) = at;
         let place = grid.place(layer, x, y);
         let lane = &self.lanes[state as usize];
-        let came = memory.came(state * all + place);
+        let (came, since) = (memory.came(state * all + place), memory.since(state * all + place));
+        let near = memory.near(place);
         let ways = lane.ways[place as usize];
         for (n, (dx, dy)) in WAYS.into_iter().enumerate() {
             let (to_x, to_y) = (x + dx, y + dy);
@@ -138,6 +143,10 @@ impl<'a> Look<'a> {
             let Some(crowd) = self.crowd(lane.others[at]) else {
                 continue;
             };
+            let along = |longest: Longest| longest.after(since, state == 1, n >= 4, (near, memory.near(to)));
+            let Some(since) = self.longest.map_or(Some(since), along) else {
+                continue;
+            };
             let length = if n < 4 { 1.0 } else { SQRT_2 };
             let turn = if came < 8 && came != n as u8 {
                 self.on.prices.turn
@@ -147,14 +156,14 @@ impl<'a> Look<'a> {
             let price =
                 length * lane.times * self.on.prices.layers[layer] * (1.0 + self.on.traffic.history[at]) * crowd;
             let cost = cost + price + turn;
-            memory.reach(state * all + to, cost, n as u8, self.left((layer, to_x, to_y)));
+            memory.reach(state * all + to, cost, (n as u8, since), self.left((layer, to_x, to_y)));
         }
         if has_narrow
             && came != CHANGED
             && let Some(crowd) = self.room_for_track(memory, 1 - state, place)
         {
             let cost = cost + self.on.prices.change * crowd;
-            memory.reach((1 - state) * all + place, cost, CHANGED, self.left(at));
+            memory.reach((1 - state) * all + place, cost, (CHANGED, since), self.left(at));
         }
         self.change_layer(memory, state, at, cost, has_narrow);
     }
@@ -173,6 +182,7 @@ impl<'a> Look<'a> {
         if layers < 2 || !memory.may_drill(spot) {
             return;
         }
+        let since = memory.since(state * grid.len() as u32 + place);
         let usual = self.room_for(&self.via, spot);
         let small = self.small_via.as_ref().and_then(|via| self.room_for(via, spot));
         if usual.is_none() && small.is_none() {
@@ -205,7 +215,7 @@ impl<'a> Look<'a> {
                 memory.reach(
                     to_state * grid.len() as u32 + to,
                     cost,
-                    came,
+                    (came, since),
                     self.left((layer as usize, x, y)),
                 );
             }

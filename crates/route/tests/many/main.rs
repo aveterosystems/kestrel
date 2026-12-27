@@ -1,8 +1,10 @@
 //! Routing several nets together.
 //!
+//! - `barrels`: as many vias as the current asks for
 //! - `crossing`: nets that cross, chosen nets and layers, areas, what cannot be joined, and stopping
 //! - `fine_pins`: wide tracks to fine pins, what they leave narrow, and pads that are shut in
 
+mod barrels;
 #[path = "../common/mod.rs"]
 mod common;
 mod crossing;

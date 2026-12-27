@@ -119,7 +119,7 @@ impl Workspace {
     }
 
     /// A tool works as soon as the button goes down, and so does a double-click: it goes into a child sheet, asks
-    /// for another name for a label, or goes to the title block in the properties. A press on a corner of
+    /// for another name for a label or other words for a text, or goes to the title block in the properties. A press on a corner of
     /// a shape that is selected takes it. False when the press may still become a click, a box or a drag.
     fn sheet_pressed(&mut self, e: &MouseDownEvent, window: &mut Window, cx: &mut Context<Self>) -> bool {
         let Some(at) = self.drawing_position(DrawingId::Sheet, e.position, cx) else {
@@ -130,7 +130,7 @@ impl Workspace {
             self.tool_pressed(at, twice, window, cx);
             return true;
         }
-        if self.close_name_box(window, cx) {
+        if self.leave_name_box(window, cx) {
             return true;
         }
         if self.draws_sheet_shape() {
@@ -141,7 +141,7 @@ impl Workspace {
             self.sheet_grip_pressed(at, cx);
             return false;
         }
-        if self.enter_child_sheet(e, cx) || self.rename_at(at, window, cx) {
+        if self.enter_child_sheet(e, cx) || self.rename_at(at, window, cx) || self.reword_at(at, window, cx) {
             return true;
         }
         let on_block = self.sheet_thing(at, cx).is_none() && self.is_on_title_block(at);

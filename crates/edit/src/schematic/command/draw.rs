@@ -11,7 +11,7 @@ use super::number::number_new;
 use super::place::{NewSymbol, place};
 use crate::schematic::contacts;
 use crate::schematic::draft::{Draft, check_place};
-use crate::schematic::drawn::check_shapes;
+use crate::schematic::drawn::{box_of, check_shapes, set_box};
 use crate::schematic::motion::put_on_edge;
 use crate::schematic::wiring::{break_at, plain_wire, tidy, trim};
 use crate::schematic::work::{Cross, Entry, Work};
@@ -39,6 +39,11 @@ pub enum New {
     /// A drawn shape, or lines one after another that are one drawing.
     Drawing(Vec<SchShape>),
     Text(SchText),
+    /// A text in a box, which is as large as the text says, with the line and fill of the box.
+    TextBox {
+        text: SchText,
+        outline: SchShape,
+    },
 }
 
 pub(super) fn add(draft: &mut Draft, sheet: u32, new: &[New]) -> Result<(), Error> {
@@ -153,6 +158,12 @@ fn add_one(work: &mut Work, new: &New) -> Result<Option<u32>, Error> {
             work.shapes.extend(of_one);
         }
         New::Text(text) => work.texts.push(SchText { src, ..text.clone() }),
+        New::TextBox { text, outline } => {
+            let area = box_of(text).ok_or(Error::Unfit("A box needs a size."))?;
+            work.texts.push(SchText { src, ..text.clone() });
+            work.shapes.push(SchShape { src, ..outline.clone() });
+            set_box(work, src, area)?;
+        }
         // These are added by the caller.
         New::Wire { .. } | New::Symbol(_) => {}
     }

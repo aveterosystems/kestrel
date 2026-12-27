@@ -25,6 +25,8 @@ pub(super) struct Site<'a> {
     pub halfway: Outline,
     pub beyond: Outline,
     pub middle: Point,
+    /// The net's own vias that the pad lies on, by their numbers on the board, with their copper.
+    pub vias: Vec<(u32, Outline)>,
     /// The way its sides are turned on the board.
     pub angle: f64,
     /// How wide a spoke may be, the widest first.
@@ -53,8 +55,10 @@ impl<'a> Site<'a> {
         let steps = (0..).map(|n| widest - n * NARROWER).take_while(|&width| width > least);
         let copper = Outline::new(shape::pad(&pad, &footprint.place, 0));
         let gap = ask(Constraint::SpokeGap).least();
+        let halfway = copper.grown(gap / 2);
         Some(Self {
-            halfway: copper.grown(gap / 2),
+            vias: vias(world, pad.net, layer, &copper),
+            halfway,
             beyond: copper.grown(gap),
             filled: filled(zone, layer, &copper.bounds.grown(REACH)),
             world,
@@ -73,10 +77,29 @@ impl<'a> Site<'a> {
         track.net == self.net && track.layer == self.layer && self.copper.contains(start)
     }
 
+    /// Whether a track of the board ends before the gap at both ends, so that it joins the pad to no area.
+    pub fn is_within(&self, track: u32) -> bool {
+        let track = self.world.board().tracks.get(track as usize);
+        track.is_some_and(|track| {
+            let (a, b) = ends(track);
+            [a, b].iter().all(|&end| self.halfway.contains(end))
+        })
+    }
+
     /// Whether the area has copper at a place.
     pub fn is_filled(&self, at: Point) -> bool {
         self.filled.iter().any(|piece| piece.contains(at))
     }
+}
+
+fn vias(world: &World, net: NetId, layer: LayerId, pad: &Outline) -> Vec<(u32, Outline)> {
+    let near = world.near(pad.bounds.min, pad.bounds.max, 0, std::iter::once(layer).collect());
+    let own = near.map(|n| world.thing(n)).filter(|thing| thing.is_copper_of(net));
+    let vias = own.filter_map(|thing| match thing.id {
+        ItemId::Via(n) => Some((n, thing.body(world.board()).copper.clone())),
+        _ => None,
+    });
+    vias.filter(|(_, via)| via.touches(pad)).collect()
 }
 
 /// The filled pieces near a place that are joined to anything, with little of what lies further away.

@@ -4,7 +4,7 @@ use glam::DVec3;
 use super::{standard::standard, *};
 use crate::three::parts::place;
 
-fn layers() -> Vec<Layer> {
+pub(super) fn layers() -> Vec<Layer> {
     let layer = |name: &str, kind, side| Layer {
         name: name.into(),
         title: None,
@@ -16,14 +16,16 @@ fn layers() -> Vec<Layer> {
         layer("B.Cu", LayerKind::Copper(CopperUse::Signal), Side::Bottom),
         layer("F.CrtYd", LayerKind::Courtyard, Side::Top),
         layer("B.CrtYd", LayerKind::Courtyard, Side::Bottom),
+        layer("F.Fab", LayerKind::Fab, Side::Top),
+        layer("B.Fab", LayerKind::Fab, Side::Bottom),
     ]
 }
 
 /// A pad: number, place, size and whether it has a hole.
-type PadAt<'a> = (&'a str, [f64; 2], [f64; 2], bool);
+pub(super) type PadAt<'a> = (&'a str, [f64; 2], [f64; 2], bool);
 
 /// A footprint as KiCad writes it, named `name`, with a model named `model` and a courtyard from corner to corner.
-fn footprint(name: &str, model: &str, pads: &[PadAt], courtyard: [f64; 4]) -> Footprint {
+pub(super) fn footprint(name: &str, model: &str, pads: &[PadAt], courtyard: [f64; 4]) -> Footprint {
     let pads: String = pads
         .iter()
         .map(|(n, [x, y], [w, h], hole)| {
@@ -46,7 +48,7 @@ fn footprint(name: &str, model: &str, pads: &[PadAt], courtyard: [f64; 4]) -> Fo
 }
 
 /// The same footprint turned and moved, and on the bottom when `below`, as a board stores it.
-fn placed(mut footprint: Footprint, angle: f64, below: bool) -> Footprint {
+pub(super) fn placed(mut footprint: Footprint, angle: f64, below: bool) -> Footprint {
     footprint.place.angle = angle;
     footprint.place.at = ecad_model::Point::mm(12.0, 7.0);
     if below {
@@ -57,7 +59,8 @@ fn placed(mut footprint: Footprint, angle: f64, below: bool) -> Footprint {
         }
         for shape in &mut footprint.shapes {
             shape.kind.each_point(|p| p.y = -p.y);
-            shape.layer = ecad_model::LayerId(3);
+            // Each bottom layer follows its top one.
+            shape.layer = ecad_model::LayerId(shape.layer.0 + 1);
         }
     }
     for pad in &mut footprint.pads {

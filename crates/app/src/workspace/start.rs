@@ -76,6 +76,7 @@ impl Workspace {
             layout_needs: Default::default(),
             acting: None,
             autoplacing: Default::default(),
+            report: None,
             autorouting: Default::default(),
             board_update: BoardUpdate::default(),
             compare: Default::default(),

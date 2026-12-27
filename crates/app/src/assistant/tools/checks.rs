@@ -40,12 +40,14 @@ pub(super) fn tool() -> Tool {
 }
 
 pub(super) fn answer(known: &Known, given: &Value) -> Result<Answer, String> {
-    let (found, missed) = known.checked(set(given))?;
+    let of = set(given);
+    let (found, missed) = known.checked(of)?;
     let kind = given::names(given, "kind").pop().map(|kind| kind.to_lowercase());
     let about = given::names(given, "about").pop();
     if kind.is_none() && about.is_none() {
+        let missed: Vec<String> = missed.iter().cloned().chain(no_return_paths(known, of)).collect();
         return Ok(Answer {
-            text: summary(found, missed) + &clear_areas(known, given),
+            text: summary(found, &missed) + &clear_areas(known, given),
             figure: figure(found.errors, found.warnings),
             ..Answer::default()
         });
@@ -62,6 +64,17 @@ pub(super) fn answer(known: &Known, given: &Value) -> Result<Answer, String> {
         text: list(known, &listed, skip, found),
         ..Answer::default()
     })
+}
+
+/// Says that the checks of return paths are off, on a board with inner layers. A signal over a plane of another net than
+/// before would go unseen otherwise, and nobody would know that.
+fn no_return_paths(known: &Known, of: Set) -> Option<String> {
+    const OFF: &str = "return paths, such as signals that change between a ground and a power plane. The user can switch \
+                       that on in Board setup, Signal checks";
+    let board = &known.design.board;
+    let checks = &board.signal_checks;
+    let is_on = checks.is_on() && checks.gaps && checks.changes;
+    (of == Set::Board && board.copper().count() > 2 && !is_on).then(|| OFF.to_owned())
 }
 
 fn is_of(finding: &Finding, kind: &str) -> bool {

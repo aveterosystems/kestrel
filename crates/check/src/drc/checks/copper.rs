@@ -227,6 +227,8 @@ fn kind_of_contact(pair: &Pair, nets: [Option<NetId>; 2], near: &Near) -> Kind {
     }
 }
 
+/// Whichever of the two has the hole. KiCad 10.0.0 takes each pair of pads only one way round, so it can miss a hole in
+/// the one that comes first in the file.
 fn check_holes(scene: &Scene, pair: &Pair, nets: [Option<NetId>; 2], out: &mut Vec<Finding>) {
     for (copper, drilled) in [(0, 1), (1, 0)] {
         let Some(hole) = hole_on(scene, pair.items[drilled], pair.layer) else {

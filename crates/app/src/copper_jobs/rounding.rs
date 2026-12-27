@@ -15,7 +15,7 @@ impl Workspace {
     /// Why the command for it can't run now.
     pub(crate) fn why_not_round_corners(&self) -> Option<String> {
         let least = "Select the tracks on both sides of a corner, or a net.";
-        (self.tracks_to_round().len() < 2)
+        (self.chosen_tracks().len() < 2)
             .then(|| least.to_owned())
             .or_else(|| self.why_not_act())
     }
@@ -24,12 +24,12 @@ impl Workspace {
         if let Some(why) = self.why_not_round_corners() {
             return self.flash(why, cx);
         }
-        let tracks = self.tracks_to_round();
+        let tracks = self.chosen_tracks();
         self.act(Action::RoundCorners { tracks, radius: None }, cx);
     }
 
     /// The selected tracks, or all of the selected net.
-    fn tracks_to_round(&self) -> Vec<u32> {
+    pub(super) fn chosen_tracks(&self) -> Vec<u32> {
         if let Selection::Net(net) = self.selection {
             let tracks = self.design.board.tracks.iter().zip(0..);
             return tracks.filter(|(track, _)| track.net == net).map(|(_, n)| n).collect();

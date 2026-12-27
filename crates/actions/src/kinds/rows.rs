@@ -16,8 +16,8 @@ const PITCHES: RangeInclusive<f64> = 0.2..=50.0;
 
 pub(crate) const STITCH: Kind = Kind {
     name: "stitch",
-    about: "Adds a grid of vias over the copper areas of a net, where it is filled on two layers or more, as a return \
-            path for signals that change layers. Do it after routing.",
+    about: "Adds a grid of vias over the copper areas of a net, as a return path for signals that change layers. Do \
+            it after routing.",
     takes: || {
         json!({
             "net": { "type": "string", "description": "Such as GND." },
@@ -38,7 +38,7 @@ pub(crate) const SHIELD: Kind = Kind {
     takes: || {
         json!({
             "nets": { "type": "array", "items": { "type": "string" } },
-            "with": { "type": "string", "description": "The net of the vias, such as GND." },
+            "with": { "type": "string", "description": "Such as GND." },
             "pitch_mm": { "type": "number", "description": "Default 1." },
         })
     },

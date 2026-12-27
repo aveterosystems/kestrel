@@ -8,6 +8,7 @@ use gpui::App;
 use crate::{
     drawings::schematic::GRID,
     editing::places::snapped,
+    sheet_shapes::TEXT_BOX,
     sheet_tools::{Line, naming::Naming},
     workspace::Workspace,
 };
@@ -20,7 +21,8 @@ impl Workspace {
         let tools = &self.sheet_tools;
         if let Some(name_box) = &tools.naming {
             return match name_box.what {
-                Naming::Sheet(area) => vec![boxed(area)],
+                Naming::Sheet(area) | Naming::Text(Some(area)) => vec![boxed(area)],
+                Naming::Words(_) => vec![],
                 _ => vec![Mark::Dot(name_box.at, Tone::Gold)],
             };
         }
@@ -32,6 +34,10 @@ impl Workspace {
                 (Some(corner), _) => vec![boxed(Rect::around([corner, snapped(at, GRID)]))],
                 (None, Some((_, place))) => vec![self.ring(place, cx)],
                 (None, None) => vec![Mark::Dot(snapped(at, GRID), Tone::Gold)],
+            },
+            TEXT_BOX => match tools.corner {
+                Some(corner) => vec![boxed(Rect::around([corner, snapped(at, GRID)]))],
+                None => vec![Mark::Dot(snapped(at, GRID), Tone::Gold)],
             },
             "breakwire" => self.wire_gap_at(at, cx).map_or(vec![], |gap| {
                 // The dots show how far it goes on a wire that is red itself.

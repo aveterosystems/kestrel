@@ -1,46 +1,28 @@
-//! The choices for routing nets, in the popover that the command opens.
+//! The choices for routing nets, in the popover that the command opens, and which nets it is for.
 
 use gpui::{AnyElement, Context, IntoElement, ParentElement, Styled, Window, div, prelude::*, px};
 
 use crate::{
+    editing::boxes::Figure,
     widgets::{Seg, choice, heading, main_button, seg, tick, tip},
     workspace::Workspace,
 };
 
 impl Workspace {
-    pub(crate) fn autoroute_popover(&mut self, cx: &mut Context<Self>) -> Vec<AnyElement> {
+    pub(crate) fn autoroute_popover(&mut self, window: &mut Window, cx: &mut Context<Self>) -> Vec<AnyElement> {
         let theme = self.theme.clone();
         let selected = self.open_nets_selected();
         let board = self.editing.history().board().clone();
         let layers: Vec<_> = board.copper().collect();
-        let mut rows = vec![heading("Route nets").into_any_element()];
-        if selected.is_empty() {
-            let small = div().text_size(px(12.)).text_color(theme.ink3);
-            rows.push(
-                small
-                    .child("All open nets. Select some to route only those.")
-                    .into_any_element(),
-            );
-        } else {
-            let names = [format!("Selected, {}", selected.len()), "All open".to_owned()];
-            let chosen = Some(usize::from(self.autorouting.all));
-            let pick = |this: &mut Self, n, _: &mut Window, cx: &mut Context<Self>| {
-                this.autorouting.all = n == 1;
-                cx.notify();
-            };
-            rows.push(
-                seg(
-                    "autonets",
-                    Seg::Wide,
-                    names.map(choice).into(),
-                    chosen,
-                    &theme,
-                    cx,
-                    pick,
-                )
-                .into_any_element(),
-            );
-        }
+        let mut rows = vec![
+            heading("Route nets").into_any_element(),
+            self.which_nets(
+                selected.len(),
+                "All open",
+                "All open nets. Select some to route only those.",
+                cx,
+            ),
+        ];
         rows.push(heading("Layers").into_any_element());
         rows.extend(layers.iter().filter_map(|&layer| {
             let name = board.layers.get(layer.0 as usize)?.name.to_string();
@@ -66,6 +48,8 @@ impl Workspace {
                 cx.notify();
             }));
         rows.push(div().mt(px(4.)).flex().child(pairs).into_any_element());
+        let limit = self.figure_boxes(&[Figure::RouteMinutes], window, cx);
+        rows.push(div().mt(px(8.)).child(limit).into_any_element());
         let has_layer = layers.iter().any(|&layer| !self.autorouting.without.contains(layer));
         let go = main_button("autoroutenow", "Route", &theme)
             .debug_selector(|| "autoroutenow".into())
@@ -80,5 +64,27 @@ impl Workspace {
             });
         rows.push(go.into_any_element());
         rows
+    }
+
+    /// Whether it is for the nets that are selected or for all. With none selected it only says so.
+    pub(super) fn which_nets(
+        &self,
+        selected: usize,
+        all: &'static str,
+        none_selected: &'static str,
+        cx: &mut Context<Self>,
+    ) -> AnyElement {
+        let theme = &self.theme;
+        if selected == 0 {
+            let small = div().text_size(px(12.)).text_color(theme.ink3);
+            return small.child(none_selected).into_any_element();
+        }
+        let names = [format!("Selected, {selected}"), all.to_owned()];
+        let chosen = Some(usize::from(self.autorouting.all));
+        let pick = |this: &mut Self, n, _: &mut Window, cx: &mut Context<Self>| {
+            this.autorouting.all = n == 1;
+            cx.notify();
+        };
+        seg("autonets", Seg::Wide, names.map(choice).into(), chosen, theme, cx, pick).into_any_element()
     }
 }

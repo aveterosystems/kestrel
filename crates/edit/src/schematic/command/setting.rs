@@ -8,8 +8,9 @@ use super::arrange::each;
 use super::draw::label_text;
 use super::fields::{FieldSetting, Mates, change};
 use super::{Error, number};
+use crate::command::{LETTER_HEIGHTS, NO_SUCH_HEIGHT};
 use crate::schematic::draft::Draft;
-use crate::schematic::drawn::reshape;
+use crate::schematic::drawn::{reshape, set_box};
 use crate::schematic::item::{Picked, SheetItem};
 use crate::schematic::uses::follow_first_use;
 use crate::schematic::work::Work;
@@ -248,6 +249,9 @@ fn chosen_pins<'w>(work: &'w mut Work, picked: &'w Picked) -> impl Iterator<Item
 }
 
 fn set_plain(work: &mut Work, picked: &Picked, to: &Setting) -> Result<(), Error> {
+    if matches!(to, Setting::Style(style) if !LETTER_HEIGHTS.contains(&style.size.1)) {
+        return Err(Error::Unfit(NO_SUCH_HEIGHT));
+    }
     for symbol in work.symbols.iter_mut().filter(|s| picked.has(s.src)) {
         match to {
             Setting::Body(body) => symbol.body = *body,
@@ -317,18 +321,23 @@ fn set_drawings(work: &mut Work, picked: &Picked, to: &Setting) -> Result<(), Er
             shape.fill = *fill;
         }
     }
-    for text in work.texts.iter_mut().filter(|t| picked.has(t.src)) {
-        match to {
-            Setting::Style(style) => text.style = style.clone(),
-            Setting::Size(wide, high) if text.boxed.is_some() => {
-                text.boxed = Some((*wide, *high));
-                for outline in work.shapes.iter_mut().filter(|s| s.src == text.src) {
-                    if let ShapeKind::Rect { a, b, .. } = &mut outline.kind {
-                        (*a, *b) = (text.at, text.at + Point::new(*wide, *high));
-                    }
-                }
-            }
-            _ => {}
+    if let Setting::Style(style) = to {
+        for text in work.texts.iter_mut().filter(|t| picked.has(t.src)) {
+            text.style = style.clone();
+        }
+    }
+    if let Setting::Size(wide, high) = to {
+        let texts = work.texts.iter().filter(|t| picked.has(t.src) && t.boxed.is_some());
+        let boxes: Vec<_> = texts.map(|t| (t.src, t.at)).collect();
+        for (src, at) in boxes {
+            set_box(
+                work,
+                src,
+                Rect {
+                    min: at,
+                    max: at + Point::new(*wide, *high),
+                },
+            )?;
         }
     }
     if let Setting::Diameter(diameter) = to {

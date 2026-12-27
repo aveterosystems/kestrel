@@ -3,7 +3,7 @@
 use std::sync::Arc;
 
 use ecad_edit::{Item, around, body};
-use ecad_model::{Board, Footprint, LayerKind, MM, Nm, Pad, Placement, Rect, Shape, ShapeKind};
+use ecad_model::{Board, Footprint, LayerKind, MM, Nm, Pad, Placement, Rect, Shape, ShapeKind, Side};
 
 /// Keeps what is printed off the line that the board is cut along.
 const SILK_GAP: Nm = MM / 10;
@@ -24,7 +24,7 @@ pub(crate) struct Facing {
 }
 
 /// A connector for a plug from the side has its body reach out over its pads on that side. Where it reaches out on
-/// none, it stands with its long side to the edge.
+/// none, it stands with its long side to the edge. A terminal block has most of its body behind the pads instead.
 pub(crate) fn facing(board: &Board, part: &Footprint) -> Facing {
     let is_on = |kind: LayerKind| move |shape: &&Shape| board.layers[shape.layer.0 as usize].kind == kind;
     // The middle of a line is where its body ends.
@@ -36,10 +36,9 @@ pub(crate) fn facing(board: &Board, part: &Footprint) -> Facing {
     let over = |angle: f64| side(outside, angle) - side(pads, angle);
     let flat = |angle: f64| -side(outside, angle) - side(outside, angle + 180.0);
     // The first of equals would be the right, and most drawings have the edge below.
-    let angle = ways
-        .into_iter()
-        .max_by_key(|&angle| (over(angle), flat(angle)))
-        .unwrap_or(270.0);
+    let widest = ways.into_iter().max_by_key(|&angle| (over(angle), flat(angle)));
+    let wires = wire_side(part);
+    let angle = wires.or(widest).unwrap_or(270.0);
     let is_marked = part
         .texts
         .iter()
@@ -50,12 +49,21 @@ pub(crate) fn facing(board: &Board, part: &Footprint) -> Facing {
     let overhang = edge.map_or(0, |edge| side(outside, angle) - edge);
     Facing {
         angle,
-        opens: edge.is_some() || over(angle) > over(angle + 180.0),
+        opens: match wires {
+            Some(_) => !part.library.contains("Vertical"),
+            None => edge.is_some() || over(angle) > over(angle + 180.0),
+        },
         edge,
         overhang: overhang.max(0),
         front: side(outside, angle).max(side(silk, angle) + SILK_GAP),
         pads: side(pads, angle),
     }
+}
+
+/// Where the wires go into a terminal block. KiCad draws all of them with that side below the pads.
+fn wire_side(part: &Footprint) -> Option<f64> {
+    let is_terminal_block = part.library.contains("TerminalBlock");
+    is_terminal_block.then_some(if part.side == Side::Bottom { 90.0 } else { 270.0 })
 }
 
 /// How far a box reaches from the origin in one of the four ways.

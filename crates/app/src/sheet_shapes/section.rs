@@ -1,15 +1,17 @@
-//! The width, style, colour and fill of lines and shapes on a sheet, in the properties.
+//! The width, style, colour and fill of lines and shapes on a sheet, and of the boxes round texts, in the properties.
 
 use ecad_model::{Fill, LineStyle, SchFill};
 use gpui::{AnyElement, Context, IntoElement, ParentElement, Styled, Window, div, prelude::*, px};
 
-use super::looks::{Look, Looks, plain};
+use super::{
+    lengths::Length,
+    looks::{Look, Looks, plain},
+};
 use crate::{
     colouring::Coloured,
-    editing::{amount, typed::new_box},
     overlays::{MenuLine, OverlayContent},
     widgets::{
-        opens, refusal, row_chooser,
+        opens, row_chooser,
         rows::{INSET, named},
     },
     workspace::Workspace,
@@ -43,7 +45,11 @@ impl Workspace {
     pub(crate) fn looks_section(&mut self, window: &mut Window, cx: &mut Context<Self>) -> Option<AnyElement> {
         let looks = self.looks_on_show(false);
         looks.first()?;
-        let mut rows = vec![self.width_row(&looks, window, cx), self.style_row(&looks, cx)];
+        let width = same(&looks, |look| look.width);
+        let mut rows = vec![
+            self.length_row(Length::LineWidth, width, window, cx),
+            self.style_row(&looks, cx),
+        ];
         let colour = same(&looks, |look| look.colour);
         rows.push(self.colour_row("Colour", Coloured::SheetLine, colour, cx));
         if self.can_fill() {
@@ -60,8 +66,8 @@ impl Workspace {
     /// The looks that the section is about, or only those of what can be filled.
     fn looks_on_show(&self, with_inside: bool) -> Vec<Looks> {
         let chosen = self.chosen_shapes();
-        if chosen.is_empty() && self.draws_sheet_shape() {
-            return vec![self.sheet_shapes.next];
+        if let (true, Some(next)) = (chosen.is_empty(), self.next_looks()) {
+            return vec![next];
         }
         let shown = chosen.iter().filter(|one| one.has_inside || !with_inside);
         shown.map(|one| one.looks).collect()
@@ -70,7 +76,7 @@ impl Workspace {
     fn can_fill(&self) -> bool {
         let chosen = self.chosen_shapes();
         match chosen.is_empty() {
-            true => self.settings.outlines.makes_inside(),
+            true => self.places_text() || self.settings.outlines.makes_inside(),
             false => chosen.iter().any(|one| one.has_inside),
         }
     }
@@ -86,62 +92,6 @@ impl Workspace {
             },
         };
         colour.map(plain)
-    }
-
-    fn width_row(&mut self, looks: &[Looks], window: &mut Window, cx: &mut Context<Self>) -> AnyElement {
-        let (shown, empty) = match same(looks, |look| look.width) {
-            None => (String::new(), "Mixed"),
-            Some(0) => (String::new(), "Default"),
-            Some(..0) => (String::new(), "None"),
-            Some(width) => (self.unit().show(width as f64, 3), ""),
-        };
-        let about = (self.drafting.revision, self.selection.clone());
-        let entered = |this: &mut Self, leaving, window: &mut Window, cx: &mut Context<Self>| {
-            this.width_entered(leaving, window, cx)
-        };
-        let make = |window: &mut Window, cx: &mut Context<Self>| new_box("Line width".into(), entered, window, cx);
-        let (theme, unit) = (self.theme.clone(), self.unit().name());
-        let width = &mut self.sheet_shapes.width;
-        let body = width.show_in_row(&(), (shown, (empty, unit), about), make, &theme, window, cx);
-        let refusal = refusal(width.wrong(&()), &theme);
-        let body = div()
-            .relative()
-            .debug_selector(|| "box Line width".into())
-            .child(body)
-            .children(refusal);
-        named(&theme, "Width", body).into_any_element()
-    }
-
-    /// What was typed for the width. Nothing, or 0, is the usual one.
-    fn width_entered(&mut self, leaving: bool, window: &mut Window, cx: &mut Context<Self>) {
-        let Some((words, shown, about)) = self.sheet_shapes.width.typed(&(), cx) else {
-            return;
-        };
-        if words == shown || about != (self.drafting.revision, self.selection.clone()) {
-            return self.sheet_shapes.width.fill(&(), shown, about, window, cx);
-        }
-        let width = match words.is_empty() {
-            true => Ok(0),
-            false => amount::length(&words, self.unit()).map_err(str::to_owned),
-        };
-        let width = width.and_then(|width| match width {
-            0..=25_400_000 => Ok(width),
-            _ => Err("A line is up to 25.4 mm wide.".to_owned()),
-        });
-        match width {
-            Ok(width) => {
-                self.give_look(Look::Width(width), false, cx);
-                let words = if width == 0 { String::new() } else { words };
-                let now = (self.drafting.revision, self.selection.clone());
-                self.sheet_shapes.width.fill(&(), words, now, window, cx);
-            }
-            Err(why) if leaving => {
-                self.flash(format!("{why} The width wasn't changed."), cx);
-                self.sheet_shapes.width.fill(&(), shown, about, window, cx);
-            }
-            Err(why) => self.sheet_shapes.width.refuse(&(), why),
-        }
-        cx.notify();
     }
 
     fn style_row(&self, looks: &[Looks], cx: &mut Context<Self>) -> AnyElement {
@@ -229,7 +179,7 @@ impl Workspace {
 }
 
 /// What all of them have. `None` if they differ.
-fn same<T: PartialEq>(looks: &[Looks], of: impl Fn(&Looks) -> T) -> Option<T> {
-    let first = of(looks.first()?);
-    looks.iter().all(|look| of(look) == first).then_some(first)
+pub(super) fn same<L, T: PartialEq>(list: &[L], of: impl Fn(&L) -> T) -> Option<T> {
+    let first = of(list.first()?);
+    list.iter().all(|one| of(one) == first).then_some(first)
 }

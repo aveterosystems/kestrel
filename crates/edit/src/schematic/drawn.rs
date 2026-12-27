@@ -4,10 +4,11 @@
 //! `src`. A row that ends where it began is an outline, whose first corner is there again as its last.
 
 use ecad_model::*;
+use ecad_nets::Item;
 
 use super::command::Error;
 use super::draft::check_place;
-use super::work::Work;
+use super::work::{Work, is_table};
 use crate::outline::{Grip, box_corners, corner_moved};
 
 const NONE: Error = Error::Unfit("Only lines and shapes have corners to move.");
@@ -36,9 +37,9 @@ pub fn row(corners: Vec<Point>) -> Vec<ShapeKind> {
     corners.windows(2).map(line).collect()
 }
 
-/// The places a drawing can be taken by: its corners, and the middles of its lines, which become corners.
-pub fn drawing_grips(sheet: &Sheet, shape: u32) -> Vec<Grip> {
-    match Form::of(sheet, shape) {
+/// The places a drawing or a text box can be taken by: its corners, and the middles of its lines, which become corners.
+pub fn drawing_grips(sheet: &Sheet, drawing: Item) -> Vec<Grip> {
+    match Form::of(sheet, drawing) {
         Some(Form::Row { corners, .. }) => {
             let own = &corners[..corners.len() - usize::from(is_closed(&corners))];
             let middles = corners.windows(2).map(|w| Grip::Middle(w[0], w[1]));
@@ -56,8 +57,8 @@ pub fn drawing_grips(sheet: &Sheet, shape: u32) -> Vec<Grip> {
 }
 
 /// What a drawing is with a corner moved, or with a new one at a place.
-pub fn drag_drawing(sheet: &Sheet, shape: u32, grip: Grip, to: Point) -> Result<Vec<ShapeKind>, Error> {
-    match (Form::of(sheet, shape).ok_or(NONE)?, grip) {
+pub fn drag_drawing(sheet: &Sheet, drawing: Item, grip: Grip, to: Point) -> Result<Vec<ShapeKind>, Error> {
+    match (Form::of(sheet, drawing).ok_or(NONE)?, grip) {
         (Form::Row { mut corners, outline }, grip) => {
             match grip {
                 Grip::Corner(from) => corners.iter_mut().filter(|at| **at == from).for_each(|at| *at = to),
@@ -80,8 +81,8 @@ pub fn drag_drawing(sheet: &Sheet, shape: u32, grip: Grip, to: Point) -> Result<
 }
 
 /// What a row of lines or an outline is without one of its corners.
-pub fn without_corner(sheet: &Sheet, shape: u32, at: Point) -> Result<Vec<ShapeKind>, Error> {
-    let Some(Form::Row { mut corners, outline }) = Form::of(sheet, shape) else {
+pub fn without_corner(sheet: &Sheet, drawing: Item, at: Point) -> Result<Vec<ShapeKind>, Error> {
+    let Some(Form::Row { mut corners, outline }) = Form::of(sheet, drawing) else {
         return Err(Error::Unfit("Only corners of lines and polygons can be removed."));
     };
     let was_closed = is_closed(&corners);
@@ -95,8 +96,54 @@ pub fn without_corner(sheet: &Sheet, shape: u32, at: Point) -> Result<Vec<ShapeK
     remade(corners, outline)
 }
 
+/// The area of a text box. `None` for a text without a box, and for a cell of a table.
+pub fn text_box(sheet: &Sheet, text: u32) -> Option<Rect> {
+    let text = sheet.texts.get(text as usize)?;
+    let is_cell = text.src.is_some_and(|src| is_table(&sheet.texts, &sheet.shapes, src));
+    box_of(text).filter(|_| !is_cell)
+}
+
+/// The text whose box a shape draws. `None` for a line of a table and for a drawing of its own.
+pub fn text_in_box(sheet: &Sheet, shape: u32) -> Option<u32> {
+    let src = sheet.shapes.get(shape as usize)?.src?;
+    let text = (0..).zip(sheet.texts.iter()).find(|(_, text)| text.src == Some(src))?.0;
+    text_box(sheet, text).map(|_| text)
+}
+
+/// The area of the box a text is in.
+pub(super) fn box_of(text: &SchText) -> Option<Rect> {
+    let (wide, high) = text.boxed?;
+    Some(Rect::around([text.at, text.at + Point::new(wide, high)]))
+}
+
+/// Makes a text box fill an area, with the outline that is drawn round it.
+pub(super) fn set_box(work: &mut Work, src: Source, area: Rect) -> Result<(), Error> {
+    let size = area.max - area.min;
+    if size.x <= 0 || size.y <= 0 {
+        return Err(Error::Unfit("A box needs a size."));
+    }
+    check_place(area.min)?;
+    check_place(area.max)?;
+    for text in work.texts.iter_mut().filter(|t| t.src == src && t.boxed.is_some()) {
+        (text.at, text.boxed) = (area.min, Some((size.x, size.y)));
+    }
+    for outline in work.shapes.iter_mut().filter(|s| s.src == src) {
+        outline.kind = ShapeKind::Rect {
+            a: area.min,
+            b: area.max,
+            radius: 0,
+        };
+    }
+    Ok(())
+}
+
 /// Puts other shapes in the place of those of a drawing. It keeps its width, colours and place among the others.
+/// A text box takes one rectangle, as its size and place.
 pub(super) fn reshape(work: &mut Work, src: Source, kinds: &[ShapeKind]) -> Result<(), Error> {
+    let is_boxed = work.texts.iter().any(|text| text.src == src);
+    if let (true, [ShapeKind::Rect { a, b, .. }]) = (is_boxed, kinds) {
+        return set_box(work, src, Rect::around([*a, *b]));
+    }
     let Some(first) = work.shapes.iter().position(|s| s.src == src) else {
         return Err(NONE);
     };
@@ -109,7 +156,6 @@ pub(super) fn reshape(work: &mut Work, src: Source, kinds: &[ShapeKind]) -> Resu
         }),
         kind => std::mem::discriminant(kind),
     };
-    let is_boxed = work.texts.iter().any(|text| text.src == src);
     check_shapes(kinds.iter())?;
     if is_boxed || kinds.is_empty() || kinds.iter().any(|kind| word(kind) != word(&like.kind)) {
         return Err(Error::Unfit("Shapes can't change type."));
@@ -147,7 +193,15 @@ enum Form {
 }
 
 impl Form {
-    fn of(sheet: &Sheet, shape: u32) -> Option<Self> {
+    fn of(sheet: &Sheet, drawing: Item) -> Option<Self> {
+        let shape = match drawing {
+            Item::Shape(shape) => shape,
+            Item::Text(text) => {
+                let Rect { min: a, max: b } = text_box(sheet, text)?;
+                return Some(Self::Other(ShapeKind::Rect { a, b, radius: 0 }));
+            }
+            _ => return None,
+        };
         let pieces = drawing_of(sheet, shape);
         let kinds: Vec<_> = pieces.iter().map(|&n| &sheet.shapes[n as usize].kind).collect();
         match kinds[..] {

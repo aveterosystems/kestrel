@@ -26,6 +26,14 @@ pub(super) mod colour {
     pub const HOLE: Colour = [0.047, 0.047, 0.055, 1.0];
     pub const SUBSTRATE: Colour = [0.227, 0.29, 0.2, 1.0];
     pub const SLEEVE: Colour = [0.173, 0.188, 0.212, 1.0];
+    /// The tape around a winding, and the coating of a resettable fuse.
+    pub const TAPE: Colour = [0.82, 0.62, 0.14, 1.0];
+    /// The plastic of a blade fuse.
+    pub const ORANGE: Colour = [0.84, 0.42, 0.12, 1.0];
+    pub const COPPER: Colour = [0.704, 0.27, 0.083, 1.0];
+    /// The housing of a terminal block.
+    pub const GREEN: Colour = [0.18, 0.42, 0.27, 1.0];
+    pub const GLASS: Colour = [0.85, 0.9, 0.92, 0.4];
 }
 
 /// A shape being built, one piece for each colour.
@@ -88,6 +96,47 @@ impl Solid {
     pub fn cylinder(&mut self, colour: Colour, centre: [f64; 2], radius: [f64; 2], z: [f64; 2]) {
         let rings = [(z[0], circle(centre, radius[0])), (z[1], circle(centre, radius[1]))];
         self.loft(colour, &rings, true);
+    }
+
+    /// An upright tube between an inner and an outer radius.
+    pub fn tube(&mut self, colour: Colour, [inner, outer]: [f64; 2], z: [f64; 2]) {
+        let ring = |radius: f64, z: f64| (z, circle([0.0, 0.0], radius));
+        let rings = [
+            ring(outer, z[0]),
+            ring(outer, z[1]),
+            ring(inner, z[1]),
+            ring(inner, z[0]),
+            ring(outer, z[0]),
+        ];
+        let piece = self.piece(colour);
+        for pair in rings.windows(2) {
+            band(piece, &pair[0], &pair[1], true);
+        }
+    }
+
+    /// The same shape moved by `by`.
+    pub fn moved(mut self, by: [f64; 3]) -> Self {
+        for vertex in self.pieces.iter_mut().flat_map(|p| &mut p.vertices) {
+            for (at, by) in vertex.at.iter_mut().zip(by) {
+                *at += by as f32;
+            }
+        }
+        self
+    }
+
+    /// Adds what was built upright laid down: its z runs along x, its x along y and its y up, or, when `across`, its z
+    /// runs along y, its y along x and its x up.
+    pub fn lay(&mut self, upright: Self, across: bool) {
+        let turn = |[x, y, z]: [f32; 3]| if across { [y, z, x] } else { [z, x, y] };
+        for from in upright.pieces {
+            let piece = self.piece(from.colour);
+            let first = piece.vertices.len() as u32;
+            piece.vertices.extend(from.vertices.iter().map(|v| Vertex {
+                at: turn(v.at),
+                normal: turn(v.normal),
+            }));
+            piece.indices.extend(from.indices.iter().map(|i| first + i));
+        }
     }
 
     /// A ball, or the top half of one when `half`.
