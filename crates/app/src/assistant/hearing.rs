@@ -120,6 +120,8 @@ impl Assistant {
             Event::Thought(more) => talk.think(&more, now),
             Event::Words(more) => talk.answer(&more, now),
             Event::Paragraph => talk.paragraph(now),
+            // What it costs is between the user and their plan.
+            Event::Used(_) => {}
             Event::Done { is_stopped } => talk.end(if is_stopped { State::Stopped } else { State::Done }, now),
             Event::Failed(why) => {
                 talk.end(State::Failed, now);

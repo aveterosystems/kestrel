@@ -10,5 +10,5 @@ mod agent;
 mod tool;
 
 pub use account::{Standing, forget, look, sign_in, update};
-pub use agent::{Agent, Choice, Event, Failure, Model, Phase, Session, Start, models, new_id};
+pub use agent::{Agent, Choice, Event, Failure, Model, Phase, Session, Start, Usage, models, new_id};
 pub use tool::{Answer, StepWords, Tool, Tools};

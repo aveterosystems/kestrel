@@ -274,7 +274,7 @@ fn the_real_program_uses_our_tool_and_nothing_else() {
             match heard.recv_timeout(Duration::from_secs(60)).unwrap() {
                 Event::Words(more) => said += &more,
                 Event::Done { .. } => return said,
-                Event::Paragraph | Event::Phase(_) | Event::Thought(_) | Event::Taken(_) => {}
+                Event::Paragraph | Event::Phase(_) | Event::Thought(_) | Event::Taken(_) | Event::Used(_) => {}
                 other => panic!("{other:?}"),
             }
         }

@@ -2,6 +2,7 @@
 //! or keeps a login.
 //!
 //! - `lines`: what is written to it; `heard`: what it says; `failure`: why there is no answer
+//! - `usage`: the tokens and the cost of a conversation
 //! - `models`: which models it offers
 //! - `answers`: what it asks of our tools, and what it gets back
 
@@ -12,6 +13,7 @@ mod lines;
 mod models;
 #[cfg(test)]
 mod tests;
+mod usage;
 
 use std::{
     io::{BufRead, BufReader, Read, Write},
@@ -28,6 +30,7 @@ use heard::{Line, Listener};
 
 pub use failure::Failure;
 pub use models::{Model, models};
+pub use usage::Usage;
 
 /// Something that happened in the conversation.
 #[derive(Clone, Debug, PartialEq)]
@@ -44,6 +47,8 @@ pub enum Event {
     Words(String),
     /// The words after this begin a new paragraph.
     Paragraph,
+    /// What each model has used in the conversation so far. It comes just before an answer ends or fails.
+    Used(Vec<Usage>),
     /// The answer is complete, or was stopped.
     Done { is_stopped: bool },
     /// There is no answer, and why.
@@ -135,6 +140,9 @@ impl Agent {
         thread::spawn(move || {
             let mut listener = Listener::default();
             for line in BufReader::new(output).lines().map_while(Result::ok) {
+                if let Some(used) = usage::read(&line) {
+                    hear(Event::Used(used));
+                }
                 match listener.read(&line) {
                     Line::Heard(event) => hear(event),
                     Line::Asked(asked) => answer(asked, tools.clone(), answering.clone()),
