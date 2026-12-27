@@ -31,6 +31,7 @@ pub(crate) fn mixed_tick(
         .role(Role::Switch)
         .aria_toggled(toggled(on))
         .flex_1()
+        .min_w_0()
         .min_h(px(26.))
         // The ring that shows the keyboard is here then clears the text.
         .mx(px(-6.))

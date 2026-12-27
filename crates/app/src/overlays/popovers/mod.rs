@@ -10,7 +10,8 @@
 //! `layout_needs`, the one for comparing with an earlier version in `compare`, the one for saving a version in
 //! `versions`, those for
 //! teardrops, stitching, shielding and tidying in `copper_jobs`, the one for fanning out a part in `fanout`,
-//! the one for routing nets in `autorouting`, and the one for the grid in `grids`.
+//! those for placing parts and routing nets in `autoplacing` and `autorouting`, the one for the grid in `grids`, and
+//! those for blocks in `blocks`.
 
 mod appearance;
 mod board_view;
@@ -62,14 +63,27 @@ pub(crate) enum Popover {
     Shield,
     Tidy,
     MatchLengths,
-    /// A part that belongs close to a pin, which `layout_needs` holds.
+    /// Something the layout needs, which `layout_needs` holds.
     LayoutNeed,
     /// How to fan out the selected part, which `fanout` holds.
     Fanout,
+    /// Which parts to place and how close, which `autoplacing` holds.
+    Autoplace,
     /// Which nets to route and on which layers, which `autorouting` holds.
     Autoroute,
     /// The grid and the origins of the board, which `grids` holds.
     Grid,
+    /// What to call the block that is saved, and which one to place or lay out from. `blocks` holds both.
+    SaveBlock,
+    Blocks,
+}
+
+/// Wide enough for the five pages of Customise as tabs, and for what is written in words.
+fn width(pop: Popover) -> f32 {
+    match pop {
+        Popover::Customise(_) | Popover::Version | Popover::Repeat | Popover::SaveBlock | Popover::Blocks => 368.,
+        _ => 252.,
+    }
 }
 
 impl Workspace {
@@ -105,8 +119,11 @@ impl Workspace {
             Popover::MatchLengths => self.match_lengths_popover(window, cx),
             Popover::LayoutNeed => self.layout_need_popover(window, cx),
             Popover::Fanout => self.fanout_popover(window, cx),
+            Popover::Autoplace => self.autoplace_popover(window, cx),
             Popover::Autoroute => self.autoroute_popover(cx),
             Popover::Grid => self.grid_popover(window, cx),
+            Popover::SaveBlock => self.save_block_popover(window, cx),
+            Popover::Blocks => self.blocks_popover(window, cx),
         };
         let name = match pop {
             Popover::View => "Board display options",
@@ -128,8 +145,11 @@ impl Workspace {
             Popover::MatchLengths => "Match lengths",
             Popover::LayoutNeed => "Add a layout need",
             Popover::Fanout => "Fan out a part",
+            Popover::Autoplace => "Place parts automatically",
             Popover::Autoroute => "Route nets",
             Popover::Grid => "Grid and origins",
+            Popover::SaveBlock => "Save as a block",
+            Popover::Blocks => "Blocks",
         };
         // It can be open over another, which keeps its place.
         let scroll = if pop == Popover::Colour { "colour" } else { "pop" };
@@ -141,12 +161,7 @@ impl Workspace {
                 .debug_selector(|| "pop".into())
                 .role(Role::Dialog)
                 .aria_label(name)
-                // Wide enough for the five pages of Customise as tabs, and for the words of a version.
-                .w(px(if matches!(pop, Popover::Customise(_) | Popover::Version) {
-                    368.
-                } else {
-                    252.
-                }))
+                .w(px(width(pop)))
                 .max_h(px(high))
                 .overflow_y_scroll()
                 .px(px(14.))

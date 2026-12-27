@@ -1,3 +1,4 @@
+use ecad_actions::needs::Sort;
 use ecad_model::{Board, Schematic, mm};
 use ecad_needs::{Ask, Corrections, Document, Origin, Spot};
 use gpui::{Entity, TestAppContext, VisualTestContext};
@@ -44,7 +45,7 @@ fn type_need(view: &Entity<Workspace>, words: [&str; 3], cx: &mut VisualTestCont
     run(view, "addneed", cx);
     view.update_in(cx, |this, window, cx| {
         let adding = this.layout_needs.adding.as_ref().unwrap();
-        let boxes = [&adding.part, &adding.pin, &adding.most].map(Clone::clone);
+        let boxes = adding.typed.clone();
         for (input, words) in boxes.into_iter().zip(words) {
             input.update(cx, |input, cx| input.set_value(words.to_owned(), window, cx));
         }
@@ -125,6 +126,37 @@ fn a_part_is_asked_to_be_close_to_a_pin(cx: &mut TestAppContext) {
     });
     run(&view, "undo", cx);
     assert!(said(cx).is_empty());
+}
+
+#[gpui::test]
+fn every_sort_of_need_can_be_added(cx: &mut TestAppContext) {
+    let (view, cx) = window(cx);
+    let (_, part, pin) = first_near(&view, cx);
+    let chip = pin.split('.').next().unwrap().to_owned();
+    let both = format!("{part} {chip}");
+    let said = |cx: &VisualTestContext| view.read_with(cx, |this, _| Corrections::on(&this.design.board).needs);
+    let cases = [
+        (Sort::Together, [&*both, "", "", ""]),
+        (Sort::SameSide, [&*both, "", "", "Heatsink"]),
+        (Sort::Edge, [&*part, "", "", ""]),
+        (Sort::Apart, [&*part, &*chip, "3", ""]),
+    ];
+    for (n, (sort, words)) in cases.into_iter().enumerate() {
+        let add = |words: [&str; 4], cx: &mut VisualTestContext| {
+            run(&view, "addneed", cx);
+            view.update_in(cx, |this, window, cx| {
+                this.choose_need_sort(sort, words.map(str::to_owned), window, cx);
+                this.add_layout_need(window, cx);
+            });
+            cx.run_until_parked();
+        };
+        add(["X99", "", "3", ""], cx);
+        assert!(refused(&view, cx).is_some(), "{sort:?}");
+        add(words, cx);
+        let needs = said(cx);
+        assert_eq!(needs.len(), n + 1, "{sort:?}");
+        assert_eq!(needs[n].reason, words[3]);
+    }
 }
 
 #[gpui::test]

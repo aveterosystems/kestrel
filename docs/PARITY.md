@@ -125,8 +125,9 @@ Kestrel was checked against its code on 2026-12-26. "Yes" and "Partly" count onl
 | Push other parts away | Yes, also avoid mode | Unconfirmed | No | Pushing and avoiding other parts |
 | Place from the schematic selection | Yes, by cross-select | Yes, pack and move | Yes. One by one in the order they were selected, or gathered into a block. Tab skips a part | – |
 | Arrange in an area or room | Yes | Pack and move; auto-place | Partly. Chosen parts are gathered side by side; new parts are set down packed beside the board | Arranging parts inside a drawn area or by sheet |
+| Place parts automatically | Unconfirmed | Yes, selected or off the board | Yes. The selected parts, those off the board, or all but locked ones, with extra room between them, by the list of layout needs. One step to undo | Placing inside a drawn area; a side to keep to |
 | Place part names clear of pads and each other | Partly. A chosen position at each part, not checked for what is there | With plugins | Yes. For chosen parts or all, clear of pads, holes, the board edge, other silkscreen and each other | – |
-| List of what the circuit needs of the placement, met or not | Unconfirmed | Unconfirmed | Yes. Found in the schematic, or from a datasheet or the user, each with its source. Any can be marked as not needed | Adding by hand anything but a part close to a pin |
+| List of what the circuit needs of the placement, met or not | Unconfirmed | Unconfirmed | Yes. Found in the schematic, or from a datasheet or the user, each with its source. Any can be marked as not needed, and every sort added by hand | – |
 | Arrays and paste array | Yes | Grid and circular | Yes. Grid or circle, with new numbers | – |
 | Grids and polar grids | Several, by area | Per object type; local grids v11 | Partly. One grid of any size, from an origin, remembered between runs | Polar grids, grids by area or object type |
 | Snap to objects, guides | Yes | Pads, tracks, shapes | Partly. Tracks snap to pads and tracks; moved parts go by the grid | Snapping of moved parts and drawings; guides |
@@ -180,7 +181,7 @@ Kestrel was checked against its code on 2026-12-26. "Yes" and "Partly" count onl
 | Electrical checks | Yes | Yes | Yes. KiCad's list of checks, each an error, a warning or off; once run, again after each edit | Editing the pin conflict table |
 | Annotate parts | Schematic, board, positional | Yes, also by board position | Partly. All, sheet or selection; across or down | By position on the board |
 | Repeated channels | Yes, one sheet many times | Repeated sheets | Partly. A sheet can be used again by its file name | One sheet many times from one symbol |
-| Reuse blocks | Yes | Design blocks | No. Copy and paste only | Saved blocks with their layout |
+| Reuse blocks | Yes | Design blocks | Yes, in KiCad's format. Part of a sheet is saved with the layout of its parts, placed on any other sheet, and laid out on the board after the update, for several copies at once | Pictures of blocks; deleting and renaming them in the window; blocks with child sheets, or placed as a sheet |
 | Variants | Fit, value, alternate part | Fit, fields, footprint | Partly. Fitted or not, and value | Other fields, footprint, alternate part |
 | Schematic to board changes | Change order, reviewed line by line | Update dialog with choices | Yes. A list to tick before anything happens | – |
 | Board to schematic changes | Yes | Yes | Partly. References, values, footprints, swapped units | Swapped pins, which are listed to do by hand |

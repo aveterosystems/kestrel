@@ -22,6 +22,7 @@ How the code is laid out, and where to find each part of the app. What is planne
 | `make` | Makes a footprint from the sizes of a package or from its land pattern, and a symbol from a list of pins: [MAKING_PARTS.md](MAKING_PARTS.md). |
 | `update` | Turns accepted differences between a board and its schematic into one step of `edit`. |
 | `route` | Laying tracks and vias by hand. It gives previews while the pointer moves, and one `edit` command at the end. |
+| `blocks` | Saves a piece of a circuit with the layout of its parts as one of KiCad's design blocks, lists those in the libraries, and reads one for `edit` to paste and to lay parts out by. |
 | `actions` | The one list of what can be done to a design in one go, for the window and the assistant alike. Each entry has a name, its choices, and what it gives back: commands for `edit`, and a sentence about them. |
 | `assist` | Runs the Claude Code or Codex installed on this computer for the assistant, and passes on what it asks of our tools, which answer in words and pictures. It knows nothing about boards. |
 | `documents` | Gets a datasheet from a file or over https and keeps it. Gives its text by page with the tables kept, finds words in it, and draws pages as pictures. The window shows them and the assistant reads them: [DATASHEETS.md](DATASHEETS.md). |
@@ -245,6 +246,8 @@ All paths are below `crates/app/src`.
 | The title block and the size of the page, of the board and of a sheet | `title_block/`, with the change in `page.rs` in `crates/edit/src` and the file in `write/page.rs` in `crates/kicad/src` |
 | Tracks of a part that is moved | `routing/follow.rs`; which ones and their new ways: `crates/route/src/attached` |
 | Placing selected parts one by one, and gathering them | `editing/placing.rs`; where gathered parts go: `packing.rs` in `crates/edit` |
+| Placing parts automatically: which parts, and the room between them | `autoplacing/`; the work is `kinds/placing/` in `crates/actions` |
+| Adding a layout need, with the boxes of each sort | `layout_needs/adding.rs`, `layout_needs/sorts.rs` |
 | Repeating a layout | `editing/repeating.rs`; finding the matching parts: `repeat/` in `crates/edit`, and laying them out: `command/repeat.rs` there |
 | Teardrops kept up with every step | `editing/steps.rs`; which ones: `crates/route/src/teardrops/renew.rs` |
 | When a command that edits can run, and what it does | `editing/commands.rs` |
@@ -258,6 +261,7 @@ All paths are below `crates/app/src`.
 | Where a track can stand for a missing thermal spoke | `spokes/` in `crates/route`, and which pads lack one in `drc/checks/spokes.rs` in `crates/check` |
 | The note at the pointer and the panel while routing | `routing/readout.rs`, `routing/properties.rs` |
 | Placing test points | `routing/test_points.rs`; where they go is `test_point.rs` in `crates/route` |
+| Saving a block, and placing one or laying parts out like it | `blocks/`, with the files in `crates/blocks` and finding matching parts in `repeat/` in `crates/edit/src` |
 | Lines and shapes on a sheet: their look, and dragging their corners | `sheet_shapes/`, clicked with `outlines/`, with the geometry in `schematic/drawn.rs` in `crates/edit/src` |
 | Drawing copper areas, rule areas, keep-outs and the board outline; closing them | `outlines/clicks.rs`, with the geometry in `ecad_edit::outline` |
 | Dragging, adding and removing corners of what is selected | `outlines/grips.rs` |

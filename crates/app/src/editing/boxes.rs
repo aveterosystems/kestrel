@@ -80,6 +80,8 @@ pub(crate) enum Figure {
     /// How long nets are to be, and how near that.
     MatchLength,
     MatchWithin,
+    /// Between parts that are placed automatically.
+    PartRoom,
 }
 
 /// The boxes that have been on show, each with what is in it.
@@ -134,6 +136,7 @@ impl Figure {
             Self::GridY | Self::DrillY => "Y",
             Self::MatchLength => "Length",
             Self::MatchWithin => "Tolerance",
+            Self::PartRoom => "Extra room between parts",
         }
     }
 

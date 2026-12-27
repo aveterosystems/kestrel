@@ -44,7 +44,7 @@ fn parts_that_are_joined_alike_are_found() {
     let twins = block.twins().unwrap();
     let all: Vec<_> = twins.iter().map(|twin| names(&board, twin)).collect();
     assert_eq!(all, [["U2", "R2", "C2"], ["U3", "R3", "C3"]]);
-    assert!(twins.iter().all(|twin| !block.is_routed(twin)));
+    assert!(twins.iter().all(|twin| !block.is_routed(&board, twin)));
 }
 
 #[test]
@@ -116,10 +116,58 @@ fn twins_get_the_places_and_tracks_of_the_block() {
     let block = Arc::new(first(&board));
     let again = block.twins().unwrap();
     assert_eq!(again, twins);
-    assert!(again.iter().all(|twin| block.is_routed(twin)));
+    assert!(again.iter().all(|twin| block.is_routed(&board, twin)));
     step(&mut history, Command::RepeatLayout { block, twins });
     let board = history.board();
     assert_eq!((board.tracks.len(), board.vias.len(), board.shapes.len()), (6, 3, 3));
+}
+
+/// The first amplifier is taken from a board of its own to one with four copper layers, other names for the nets and no
+/// tracks.
+#[test]
+fn a_layout_goes_onto_another_board() {
+    let block = Arc::new(first(&amplifiers()));
+    let folder = std::env::temp_dir().join(format!("ecad-other-board-{}", std::process::id()));
+    std::fs::create_dir_all(&folder).unwrap();
+    let text = std::fs::read_to_string(Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/files/amplifiers.kicad_pcb"));
+    let inner = "\"F.Cu\" signal)\n(4 \"In1.Cu\" signal)\n(6 \"In2.Cu\" signal)";
+    let text = text
+        .unwrap()
+        .replacen("\"F.Cu\" signal)", inner, 1)
+        .replace("\"OUTB\"", "\"Left\"")
+        // Another project calls the library something else.
+        .replace("(footprint \"Small:", "(footprint \"Other:");
+    let path = folder.join("other.kicad_pcb");
+    std::fs::write(&path, text).unwrap();
+    let mut history = History::new(load(&path).board);
+    std::fs::remove_dir_all(&folder).unwrap();
+    let copper = (0..history.board().tracks.len() as u32).map(Item::Track);
+    let drawn = (0..history.board().shapes.len() as u32).map(Item::Shape);
+    let items = copper.chain(drawn).chain([Item::Via(0)]).collect();
+    step(&mut history, Command::Delete { items });
+    let before = history.board().clone();
+    assert_eq!(before.copper().count(), 4);
+
+    let twins = block.twins_on(&before).unwrap();
+    let all: Vec<_> = twins.iter().map(|twin| names(&before, twin)).collect();
+    assert_eq!(all, [["U1", "R1", "C1"], ["U2", "R2", "C2"], ["U3", "R3", "C3"]]);
+    assert!(twins.iter().all(|twin| !block.is_routed(&before, twin)));
+    let second = vec![twins[1].clone()];
+    step(&mut history, Command::RepeatLayout { block, twins: second });
+    let board = history.board();
+    assert_eq!((board.tracks.len(), board.vias.len(), board.shapes.len()), (2, 1, 1));
+    assert_eq!(board.nets.len(), before.nets.len(), "no net came with it");
+    let nets: BTreeSet<&str> = board.tracks.iter().map(|track| net(board, track.net)).collect();
+    assert_eq!(nets, BTreeSet::from(["GND", "Left"]));
+    assert_eq!(net(board, board.vias[0].net), "GND");
+    assert_eq!(part(board, "R2").place.at, Point::mm(30., 50.));
+    let named = |layer: LayerId| &*board.layers[layer.0 as usize].name;
+    assert_eq!(named(board.shapes[0].layer), "F.SilkS");
+    let texts = |name: &str| -> Vec<LayerId> {
+        let properties = part(board, name).properties.iter();
+        properties.filter_map(|p| Some(p.text.as_ref()?.layer)).collect()
+    };
+    assert_eq!(texts("R2"), texts("R3"), "on the layers of this board");
 }
 
 #[test]

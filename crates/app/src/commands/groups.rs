@@ -43,7 +43,7 @@ pub(crate) const SHEET_TOOLS: &[Tools] = &[
     Tools::new("Select", &["select", "", "similar", "wholenet", "all"]),
     Tools::new("Wire", WIRE),
     Tools::new("Label", LABEL),
-    Tools::new("Part", &["symbol"]),
+    Tools::new("Part", &["symbol", "placeblock"]),
     Tools::new("Power", &["power"]),
     Tools::new("No-connect", &["nc"]),
     Tools::new("Sheet", &["sheet"]),
@@ -68,7 +68,7 @@ pub(crate) const PLACE_ON_BOARD: Ids = &[
     "keepout",
     "outline",
 ];
-pub(crate) const PLACE_ON_SHEET: Ids = &["symbol", "power", "nc", "sheet", "note", "sheetshape"];
+pub(crate) const PLACE_ON_SHEET: Ids = &["symbol", "placeblock", "power", "nc", "sheet", "note", "sheetshape"];
 
 pub(crate) const SELECT: Ids = &["similar", "copper", "wholenet", "onlayer", "all"];
 
@@ -93,8 +93,10 @@ pub(crate) const ARRANGE: Ids = &[
     "arrange",
     "names",
     "replicate",
+    "layoutblock",
     "gather",
     "placeparts",
+    "autoplace",
 ];
 pub(crate) const ASSEMBLY: Ids = &["dnp", "nobom", "nopos", "noboard"];
 pub(crate) const IN_LIBRARY: Ids = &["editfp", "editsym"];
@@ -127,6 +129,7 @@ pub(crate) fn short_name(id: &str) -> Option<&'static str> {
         "nc" => "No-connect",
         "note" => "Text",
         "sheetshape" => "Line or shape",
+        "placeblock" => "Block",
         "similar" => "Similar objects",
         "copper" => "Connected copper",
         "wholenet" => "Whole net",

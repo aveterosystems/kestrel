@@ -7,7 +7,7 @@ use std::sync::Arc;
 use common::{of, sketch, take};
 use ecad_actions::{
     Draft,
-    needs::{Listed, all_of, heading, needs_of, source},
+    needs::{Listed, Sort, all_of, ask, heading, needs_of, source},
 };
 use ecad_edit::History;
 use ecad_model::*;
@@ -226,7 +226,7 @@ fn a_need_that_can_not_be_is_refused_with_what_can() {
         ),
         (
             from_the_sheet("loop", &["C1.1", "U1.1"]),
-            "loop C1.1, U1.1: loop takes three pins or more, in the order of the current.",
+            "loop C1.1, U1.1: A loop takes three pins or more, in the order of the current.",
         ),
         (
             from_the_sheet("together", &["C1", "C1"]),
@@ -347,7 +347,7 @@ fn placing_goes_by_what_was_said() {
     let gap = |draft: &mut Draft| {
         take(draft, "place_parts", json!({ "parts": ["*"] })).unwrap();
         let board = draft.board();
-        let need = ecad_actions::needs::near(board, "C1", "U2.2", Some(mm(1.5))).unwrap();
+        let need = ask(board, Sort::Near, &["C1", "U2.2"], Some(mm(1.5))).unwrap();
         let need = Need {
             ask: need,
             ..needs(board)[0].clone()

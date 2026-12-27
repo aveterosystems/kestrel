@@ -51,7 +51,7 @@ impl Workspace {
                 self.library_line(),
                 self.datasheet_line(),
             ]),
-            self.lines(&["copy", "duplicate", "delete"]),
+            self.lines(&["copy", "duplicate", "saveblock", "delete"]),
             self.last_lines(),
         ])
     }

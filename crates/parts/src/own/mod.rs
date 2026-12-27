@@ -1,5 +1,5 @@
-//! The user's own library, for the parts that came from elsewhere. It is in KiCad's format and in the folders where
-//! KiCad proposes to keep such libraries.
+//! The user's own library, for the parts that came from elsewhere and for blocks. It is in KiCad's format and in the
+//! folders where KiCad proposes to keep such libraries.
 //!
 //! - this file: where it is
 //! - [`add`]: putting a part in it
@@ -25,11 +25,15 @@ pub struct OwnLibrary {
     /// Folders.
     pub footprints: PathBuf,
     pub models: PathBuf,
+    /// Pieces of circuits with their layouts.
+    pub blocks: PathBuf,
 }
 
 impl OwnLibrary {
     /// What projects call it.
     pub const NAME: &str = "My_parts";
+    /// What they call its blocks.
+    pub const BLOCKS: &str = "My_blocks";
 
     /// The one for the version of KiCad that these folders belong to. `None` when the system gives no home folder.
     pub fn of(folders: &KicadFolders) -> Option<Self> {
@@ -49,6 +53,7 @@ impl OwnLibrary {
             symbols: place("symbols", "kicad_sym"),
             footprints: place("footprints", "pretty"),
             models: place("3dmodels", "3dshapes"),
+            blocks: folder.join("blocks").join(format!("{}.kicad_blocks", Self::BLOCKS)),
         }
     }
 
@@ -58,14 +63,20 @@ impl OwnLibrary {
             (LibraryKind::Symbols, &self.symbols),
             (LibraryKind::Footprints, &self.footprints),
         ];
-        kinds.map(|(kind, path)| {
-            let library = ListedLibrary {
-                name: Self::NAME.into(),
-                path: path.clone(),
-                is_kicads: true,
-            };
-            (kind, library)
-        })
+        kinds.map(|(kind, path)| (kind, line(Self::NAME, path)))
+    }
+
+    /// Its blocks as a line of KiCad's table of those.
+    pub fn listed_blocks(&self) -> ListedLibrary {
+        line(Self::BLOCKS, &self.blocks)
+    }
+}
+
+fn line(name: &str, path: &Path) -> ListedLibrary {
+    ListedLibrary {
+        name: name.into(),
+        path: path.to_owned(),
+        is_kicads: true,
     }
 }
 

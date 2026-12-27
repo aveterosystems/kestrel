@@ -100,7 +100,9 @@ impl Workspace {
                 OverlayContent::Setup
                     | OverlayContent::Settings
                     | OverlayContent::Making
-                    | OverlayContent::Popover(Popover::Dxf | Popover::Grid | Popover::LayerColours)
+                    | OverlayContent::Popover(
+                        Popover::Dxf | Popover::Grid | Popover::LayerColours | Popover::LayoutNeed
+                    )
             );
             (menu || is_colour) && o.closing.is_none() && keeps
         };

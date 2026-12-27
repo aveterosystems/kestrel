@@ -30,6 +30,7 @@ use gpui_base::input::{InputState, TextareaState};
 use crate::{
     acting::Acting,
     assembly::Assembly,
+    autoplacing::Autoplacing,
     autorouting::Autorouting,
     board_setup::{ClassesPage, LimitsPage, SetupPage, SignalsPage, StackPage, TestingPage},
     board_update::BoardUpdate,
@@ -111,6 +112,7 @@ pub(crate) struct Workspace {
     pub fanning: Fanning,
     /// The action that is running.
     pub acting: Option<Acting>,
+    pub autoplacing: Autoplacing,
     pub autorouting: Autorouting,
     pub board_update: BoardUpdate,
     /// What the circuit needs of its layout.
@@ -130,6 +132,7 @@ pub(crate) struct Workspace {
     pub export: Export,
     pub title_block: TitleBlock,
     pub sheet_shapes: SheetShapes,
+    pub blocks: crate::blocks::Blocks,
     pub parts: PartBrowser,
     /// The windows that make a footprint or a symbol.
     pub making: crate::making::Maker,
@@ -243,6 +246,9 @@ pub(crate) struct Inputs {
     pub preset: Entity<InputState>,
     pub output_set: Entity<InputState>,
     pub version: Entity<InputState>,
+    pub block_name: Entity<InputState>,
+    pub block_about: Entity<InputState>,
+    pub block_find: Entity<InputState>,
     /// What to look for in the schematic, and what to put in its place.
     pub find: Entity<InputState>,
     pub replace: Entity<InputState>,
