@@ -24,8 +24,9 @@ impl Workspace {
         let count = questions.all.len();
         let place = (count > 1).then(|| grey(format!("{} of {count}", at + 1), theme).flex_none());
         let back = (at > 0).then(|| {
-            link("questionback", "Back", theme).on_click(cx.listener(|this, _, _, cx| {
+            link("questionback", "Back", theme).on_click(cx.listener(|this, _, window, cx| {
                 this.assistant.talk.take_answer_back();
+                this.focus_assistant(window, cx);
                 cx.notify();
             }))
         });
@@ -66,27 +67,25 @@ impl Workspace {
     ) -> impl IntoElement + use<> {
         let theme = &self.theme;
         let answer = choice.name.clone();
-        let words = div()
-            .relative()
-            .flex_1()
-            .min_w_0()
-            .child(choice.name.clone())
-            .when(!choice.why.is_empty(), |s| {
-                s.child(grey(choice.why.clone(), theme).text_size(px(12.)))
-            });
-        let first = (row == 0).then(|| grey("Recommended", theme).relative().flex_none().text_size(px(12.)));
+        let first = (row == 0).then(|| grey("Recommended", theme).flex_none().text_size(px(12.)));
+        let name = div()
+            .flex()
+            .gap(px(8.))
+            .child(div().flex_1().min_w_0().child(choice.name.clone()));
+        let why = (!choice.why.is_empty()).then(|| grey(choice.why.clone(), theme).text_size(px(12.)));
         press(("choice", question * 10 + row), choice.name.clone(), theme)
             .w_full()
-            .items_start()
-            .gap(px(8.))
             .px(px(8.))
             .py(px(4.))
             .whitespace_normal()
             .rounded(px(7.))
             .child(wash(theme.raised, 7.))
-            .child(words)
-            .children(first)
-            .on_click(cx.listener(move |this, _, _, cx| this.answer_question(answer.clone(), cx)))
+            .child(div().relative().w_full().child(name.children(first)).children(why))
+            .on_click(cx.listener(move |this, _, window, cx| {
+                this.answer_question(answer.clone(), cx);
+                // The next answer may be typed.
+                this.focus_assistant(window, cx);
+            }))
     }
 
     /// Questions in the conversation, with what the user said to each.

@@ -183,9 +183,9 @@ fn a_plan_and_answers_are_kept_and_what_was_only_drafted_is_open_again() {
     let stages = stages.map(|title| Stage::new(title.to_owned(), vec!["12 V".to_owned()]));
     talk.begin_plan(Plan::of(stages.to_vec()), now);
     let plan = talk.plan_mut().unwrap();
-    plan.finish(None, vec![], now + Duration::from_secs(3)).unwrap();
+    plan.finish(None, vec![], true, now + Duration::from_secs(3)).unwrap();
     plan.decide(true);
-    plan.finish(None, vec![], now + Duration::from_secs(5)).unwrap();
+    plan.finish(None, vec![], true, now + Duration::from_secs(5)).unwrap();
     let question = |asks: &str| Question {
         asks: asks.to_owned(),
         choices: vec![],

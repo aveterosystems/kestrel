@@ -1,6 +1,6 @@
 //! Sending a question with what is selected, stopping, and starting again.
 
-use std::sync::Arc;
+use std::sync::{Arc, atomic::Ordering};
 
 use ecad_assist::{Agent, Choice, Event, Failure, Phase, Start, new_id};
 use gpui::{Context, Window};
@@ -12,7 +12,7 @@ use super::{
     telling::is_same_design,
     tools::{Reader, Request, Step},
 };
-use crate::{design::Design, layout::Panel, workspace::Workspace};
+use crate::{layout::Panel, workspace::Workspace};
 
 /// Something that comes from Claude Code or from a tool it uses.
 pub(super) enum Heard {
@@ -34,7 +34,7 @@ impl Workspace {
     }
 
     /// Gives the keyboard to the box. Without one the panel takes it, so that what is typed doesn't work the drawing.
-    pub(super) fn focus_assistant(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+    pub(crate) fn focus_assistant(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         match self.has_ask_box() {
             true => self.inputs.ask.update(cx, |input, cx| input.focus(window, cx)),
             false => self.assistant_focus.focus(window, cx),
@@ -68,7 +68,7 @@ impl Workspace {
 
     /// Asks something. While there is work under way it waits until Claude Code reads it.
     pub(super) fn ask_words(&mut self, words: String, cx: &mut Context<Self>) {
-        self.assistant.let_go_on(self.has_proposal());
+        self.assistant.held.store(false, Ordering::Relaxed);
         // It goes on with its draft, and hands it over again when it is done.
         self.withdraw_proposal(cx);
         let about = self.asked_with();
@@ -137,14 +137,20 @@ impl Workspace {
     /// Has the tools read the design as it is now. What is being worked out for a question on its way holds for one that
     /// adds to it.
     pub(super) fn renew_known(&self) {
-        let is_same = |before: &Arc<Design>| is_same_design(before, &self.design);
         let Ok(mut known) = self.assistant.known.lock() else {
             return;
         };
+        let is_same = known
+            .as_ref()
+            .is_some_and(|known| is_same_design(known.design(), &self.design));
         let is_at_work = self.assistant.talk.is_busy() && known.as_ref().is_some_and(|known| !known.is_stopped());
-        if !is_at_work || !self.assistant.asked_about.as_ref().is_some_and(is_same) {
-            *known = Some(Arc::new(self.known()));
+        if is_same && is_at_work {
+            return;
         }
+        // Right after a proposal was taken back, the nets and lists are still those with it.
+        let is_behind = self.drafting.is_behind() || self.editing.is_behind();
+        let before = known.as_ref().filter(|_| is_same && is_behind);
+        *known = Some(Arc::new(before.map_or_else(|| self.known(), |known| known.again())));
     }
 
     fn start_agent(&mut self, cx: &mut Context<Self>) -> Result<Running, Failure> {

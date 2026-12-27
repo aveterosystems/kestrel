@@ -58,6 +58,19 @@ impl Workspace {
         cx.notify();
     }
 
+    /// What the empty box to ask in says.
+    pub(super) fn box_hint(&self) -> &'static str {
+        if self.assistant.talk.open_questions().is_some() {
+            "Or type your own answer"
+        } else if self.has_proposal() {
+            "Or say what to change"
+        } else if self.assistant.is_rejected() {
+            "What should be different?"
+        } else {
+            HINT
+        }
+    }
+
     /// The stage that can be begun by a button. None while there is something to decide on, or to say, first.
     pub(super) fn stage_to_go_on_with(&self) -> Option<&Stage> {
         let assistant = &self.assistant;
@@ -102,17 +115,9 @@ impl Assistant {
             .talk
             .plan_mut()
             .ok_or("There is no plan, so nothing has to be finished.")?;
-        plan.finish(title, settled, now)?;
+        plan.finish(title, settled, stops, now)?;
         self.held.store(stops, Ordering::Relaxed);
         Ok(finished(plan, stops))
-    }
-
-    /// The user speaks, so the work can go on. If a stage is before them, that is what they speak of.
-    pub(super) fn let_go_on(&mut self, is_undecided: bool) {
-        self.held.store(false, Ordering::Relaxed);
-        if is_undecided && let Some(plan) = self.talk.plan_mut() {
-            plan.mend();
-        }
     }
 
     /// What was in the draft is part of the design now, or is gone.
@@ -125,17 +130,6 @@ impl Assistant {
     /// The user has rejected the last draft and hasn't said yet what should be different.
     pub(super) fn is_rejected(&self) -> bool {
         self.decided == Some(REJECTED)
-    }
-
-    /// The words for a box in which an answer is typed.
-    pub(super) fn hint(&self) -> &'static str {
-        if self.talk.open_questions().is_some() {
-            "Or type your own answer"
-        } else if self.is_rejected() {
-            "What should be different?"
-        } else {
-            HINT
-        }
     }
 }
 

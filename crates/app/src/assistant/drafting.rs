@@ -40,6 +40,10 @@ impl Workspace {
             true => ACCEPTED,
             false => REJECTED,
         });
+        if is_accepted {
+            // It knows what it did, so it needn't read all of it again.
+            self.assistant.asked_about = Some(self.design.clone());
+        }
         self.assistant.decide_stages(is_accepted);
         self.assistant.talk.note(What::Notice(words));
         self.show_what_is_new(cx.background_executor().now(), cx);

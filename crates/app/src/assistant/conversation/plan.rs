@@ -30,8 +30,8 @@ pub(in crate::assistant) struct Plan {
     pub stages: Vec<Stage>,
     /// Since when the current stage is worked on.
     began: Option<Instant>,
-    /// The user has something to say about the last stage in the draft, so that is worked on again.
-    mends: bool,
+    /// The last stage in the draft is before the user. Until they have decided on it, it is the one at hand.
+    is_shown: bool,
 }
 
 impl Stage {
@@ -61,7 +61,7 @@ impl Plan {
     /// The stage that is worked on, or that comes next. `None` when there is none left.
     pub fn current(&self) -> Option<usize> {
         let drafted = self.stages.iter().rposition(|stage| stage.stands == Stands::Drafted);
-        drafted.filter(|_| self.mends).or_else(|| self.next_open())
+        drafted.filter(|_| self.is_shown).or_else(|| self.next_open())
     }
 
     fn next_open(&self) -> Option<usize> {
@@ -105,8 +105,15 @@ impl Plan {
         self.stages = kept;
     }
 
-    /// The stage of this name is done in the draft, and with it all before it. Without a name it is the current one.
-    pub fn finish(&mut self, title: Option<&str>, settled: Vec<String>, now: Instant) -> Result<(), String> {
+    /// The stage of this name is done in the draft, and with it all before it. Without a name it is the current one. If
+    /// the work `stops`, it is before the user now.
+    pub fn finish(
+        &mut self,
+        title: Option<&str>,
+        settled: Vec<String>,
+        stops: bool,
+        now: Instant,
+    ) -> Result<(), String> {
         let at = match title {
             Some(title) => self.stages.iter().position(|stage| stage.is_called(title)),
             None => self.current(),
@@ -122,7 +129,7 @@ impl Plan {
         let known = &mut self.stages[at].settled;
         let new: Vec<_> = settled.into_iter().filter(|line| !known.contains(line)).collect();
         known.extend(new);
-        self.mends = false;
+        self.is_shown = stops;
         Ok(())
     }
 
@@ -143,18 +150,13 @@ impl Plan {
         self.began = self.began.map(|began| began + time);
     }
 
-    /// The user says something about the stage they look at.
-    pub fn mend(&mut self) {
-        self.mends = true;
-    }
-
     /// What was in the draft is part of the design, or is gone.
     pub fn decide(&mut self, is_accepted: bool) {
         let stands = if is_accepted { Stands::Accepted } else { Stands::Open };
         for stage in self.stages.iter_mut().filter(|stage| stage.stands == Stands::Drafted) {
             stage.stands = stands;
         }
-        self.mends = false;
+        self.is_shown = false;
     }
 
     pub fn titles(&self) -> String {
@@ -204,7 +206,7 @@ mod tests {
         plan.work(at(0));
         assert!(plan.is_begun(0) && !plan.is_begun(1));
         assert_eq!(plan.time_of(0, at(7)).as_secs(), 7);
-        plan.finish(None, vec!["12 V".to_owned()], at(10)).unwrap();
+        plan.finish(None, vec!["12 V".to_owned()], false, at(10)).unwrap();
         // Straight on with the next.
         assert_eq!(plan.time_of(1, at(12)).as_secs(), 2);
         plan.leave_out(Duration::from_secs(2));
@@ -222,22 +224,21 @@ mod tests {
     }
 
     #[test]
-    fn a_stage_that_is_talked_about_is_mended_and_no_other() {
+    fn a_stage_is_at_hand_until_the_user_has_decided_on_it() {
         let now = Instant::now();
         let mut plan = Plan::of(vec![stage("Circuit"), stage("Placement")]);
-        plan.finish(None, vec![], now).unwrap();
-        plan.mend();
+        plan.finish(None, vec![], true, now).unwrap();
         assert_eq!(plan.current(), Some(0));
-        plan.finish(None, vec![], now).unwrap();
-        assert_eq!(plan.current(), Some(1));
+        // It was mended.
+        plan.finish(None, vec![], true, now).unwrap();
+        assert_eq!((plan.current(), plan.stages[1].stands), (Some(0), Stands::Open));
         // The user may also just say to go on.
-        plan.mend();
-        plan.finish(Some("placement"), vec![], now).unwrap();
+        plan.finish(Some("placement"), vec![], false, now).unwrap();
         assert!(plan.current().is_none() && !plan.is_over());
         plan.decide(true);
         assert!(plan.is_over());
         assert!(
-            plan.finish(Some("Files"), vec![], now)
+            plan.finish(Some("Files"), vec![], true, now)
                 .unwrap_err()
                 .contains("Circuit, Placement")
         );
@@ -247,7 +248,7 @@ mod tests {
     fn a_change_leaves_what_is_done() {
         let start = Instant::now();
         let mut plan = Plan::of(vec![stage("Circuit"), stage("Placement"), stage("Routing")]);
-        plan.finish(None, vec![], start).unwrap();
+        plan.finish(None, vec![], true, start).unwrap();
         plan.decide(true);
         plan.work(start);
         let later = start + Duration::from_secs(5);
@@ -260,7 +261,7 @@ mod tests {
                 ("Checks", Stands::Open, 0)
             ]
         );
-        plan.finish(None, vec![], later).unwrap();
+        plan.finish(None, vec![], true, later).unwrap();
         plan.decide(false);
         assert_eq!(plan.current(), Some(1), "what was rejected is to be done again");
     }

@@ -137,7 +137,7 @@ fn user_with(answer: Option<String>) -> Box<dyn Fn(Request, Reply) + Send + Sync
                 Ok(begun(&plan, false))
             }
             Request::Finished(title, settled) => plan
-                .finish(title.as_deref(), settled, Instant::now())
+                .finish(title.as_deref(), settled, false, Instant::now())
                 .map(|()| finished(&plan, false)),
         };
         let _ = reply.send(answer);

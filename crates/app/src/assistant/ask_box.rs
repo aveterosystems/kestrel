@@ -12,7 +12,7 @@ use crate::{
 impl Workspace {
     /// Says in the empty box what it is for now.
     pub(super) fn show_hint(&mut self, window: &mut Window, cx: &mut Context<Self>) {
-        let hint = self.assistant.hint();
+        let hint = self.box_hint();
         if self.assistant.hinted != hint {
             self.assistant.hinted = hint;
             self.inputs

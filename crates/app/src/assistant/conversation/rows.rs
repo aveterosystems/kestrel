@@ -80,7 +80,12 @@ fn turn_rows<'a>(turn: &[&'a Item], talk: &'a Talk, open: &HashSet<u64>, now: In
             )
     };
     let staying = work.iter().enumerate().filter(|(at, item)| stays(*at, item));
-    let staying = staying.map(|(_, item)| message(item).unwrap_or(Row::Item(item)));
+    // Before the first answer there is only the question over the box.
+    let is_empty =
+        |item: &Item| matches!(&item.what, What::Questions(all) if all.reply.is_some() && all.answers.is_empty());
+    let staying = staying
+        .filter(move |(_, item)| !is_empty(item))
+        .map(|(_, item)| message(item).unwrap_or(Row::Item(item)));
     if state == State::Running && talk.run.is_some() {
         let began = clock.and_then(|message| message.began).unwrap_or(now);
         // While it waits for the user it doesn't work.

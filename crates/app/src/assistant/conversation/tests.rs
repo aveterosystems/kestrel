@@ -269,7 +269,7 @@ fn planned() -> Try {
     all.talk.begin_plan(Plan::of(stages.to_vec()), all.now());
     all.seconds = 4;
     let now = all.now();
-    all.talk.plan_mut().unwrap().finish(None, vec![], now).unwrap();
+    all.talk.plan_mut().unwrap().finish(None, vec![], false, now).unwrap();
     all
 }
 
@@ -293,7 +293,7 @@ fn the_plan_stands_above_the_work_and_goes_along() {
     let now = all.now();
     assert_eq!(all.talk.plan().unwrap().time_of(1, now).as_secs(), 5);
     // One that is over stays where it was.
-    all.talk.plan_mut().unwrap().finish(None, vec![], now).unwrap();
+    all.talk.plan_mut().unwrap().finish(None, vec![], false, now).unwrap();
     all.talk.plan_mut().unwrap().decide(true);
     all.talk.end(State::Done, now);
     all.say("Thanks");

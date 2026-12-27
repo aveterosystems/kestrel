@@ -2,6 +2,8 @@
 
 use std::{fmt::Write, sync::Arc};
 
+use ecad_edit::schematic::Change;
+
 use super::{
     Assistant,
     conversation::{Plan, What},
@@ -111,5 +113,8 @@ impl Assistant {
 
 /// Whether what the tools read of both is the same.
 pub(super) fn is_same_design(a: &Design, b: &Design) -> bool {
-    is_same(&a.board, &b.board) && Arc::ptr_eq(&a.schematic, &b.schematic) && Arc::ptr_eq(&a.demands, &b.demands)
+    // A proposal that was looked at leaves a copy of the same schematic.
+    is_same(&a.board, &b.board)
+        && Change::between(&a.schematic, &b.schematic).is_empty()
+        && Arc::ptr_eq(&a.demands, &b.demands)
 }

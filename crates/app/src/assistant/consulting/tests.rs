@@ -1,6 +1,11 @@
 //! Tests of the questions and the plan, from the tool to the window and back.
 
-use std::{path::PathBuf, sync::Arc, thread, time::Duration};
+use std::{
+    path::PathBuf,
+    sync::{Arc, atomic::Ordering},
+    thread,
+    time::Duration,
+};
 
 use ecad_assist::{Event, Standing, Tools};
 use gpui::{Context, Entity, TestAppContext, VisualTestContext};
@@ -91,7 +96,7 @@ impl<'a> Trial<'a> {
 /// The user says something, as far as the panel goes.
 fn say(this: &mut Workspace, words: &str, cx: &mut Context<Workspace>) {
     let now = cx.background_executor().now();
-    this.assistant.let_go_on(this.has_proposal());
+    this.assistant.held.store(false, Ordering::Relaxed);
     this.withdraw_proposal(cx);
     this.assistant.decided = None;
     this.assistant.talk.say(words.to_owned(), None, words.to_owned(), now);
@@ -210,6 +215,11 @@ fn it_stops_after_a_stage_until_the_user_goes_on(cx: &mut TestAppContext) {
     trial.end_turn();
     trial.update(|this, cx| this.accept_proposal(cx));
     assert_eq!(trial.stands(), [Stands::Accepted, Stands::Open, Stands::Open]);
+    trial.cx.run_until_parked();
+    trial.update(|this, _| {
+        let words = this.now_in_words();
+        assert!(words.contains("accepted your draft") && !words.contains("has changed"), "{words}");
+    });
     assert_eq!(trial.next().as_deref(), Some("Placement"));
 }
 
@@ -224,7 +234,7 @@ fn a_rejected_stage_is_done_again_once_the_user_has_said_how(cx: &mut TestAppCon
     assert_eq!(trial.stands(), [Stands::Open; 3]);
     assert_eq!(trial.next(), None);
     trial.update(|this, cx| {
-        assert_eq!(this.assistant.hint(), "What should be different?");
+        assert_eq!(this.box_hint(), "What should be different?");
         say(this, "Leave VDD", cx);
     });
     trial.end_turn();
@@ -267,4 +277,30 @@ fn a_stage_that_changes_nothing_needs_no_accepting(cx: &mut TestAppContext) {
     trial.end_turn();
     assert_eq!(trial.stands()[0], Stands::Accepted);
     assert_eq!(trial.next().as_deref(), Some("Placement"));
+}
+
+#[gpui::test]
+fn what_is_said_about_a_proposal_is_held_against_the_design_before_it(cx: &mut TestAppContext) {
+    let mut trial = Trial::new(cx);
+    let parts = trial.update(|this, _| {
+        this.assistant.asked_about = Some(this.design.clone());
+        this.design.facts.symbols.len()
+    });
+    trial
+        .reader
+        .call("remove_from_sheet", &json!({ "parts": ["R1"] }))
+        .unwrap();
+    trial.end_turn();
+    trial.update(|this, cx| {
+        assert_eq!(this.design.facts.symbols.len(), parts - 1);
+        assert!(this.is_trying() && this.update_offer(cx).is_none());
+        this.withdraw_proposal(cx);
+        // The lists haven't caught up yet.
+        assert_eq!(this.design.facts.symbols.len(), parts - 1);
+        assert!(!this.now_in_words().contains("has changed"));
+        this.renew_known();
+        let known = this.assistant.known().unwrap();
+        assert!(!known.is_stopped());
+        assert_eq!(known.state().checks.design().facts.symbols.len(), parts);
+    });
 }

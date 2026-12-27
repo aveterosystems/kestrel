@@ -152,6 +152,26 @@ impl Known {
         is_same_board && Change::between(&from.schematic, &design.schematic).is_empty()
     }
 
+    pub(in crate::assistant) fn design(&self) -> &Design {
+        &self.design
+    }
+
+    /// The same for another question.
+    pub(in crate::assistant) fn again(&self) -> Self {
+        Self {
+            design: self.design.clone(),
+            rails: self.rails.clone(),
+            setup: self.setup.clone(),
+            connections: self.connections.clone(),
+            shown: self.shown.clone(),
+            before: self.before.of_design(self.design.clone()),
+            found: OnceLock::new(),
+            libraries: self.libraries.clone(),
+            stop: Arc::default(),
+            net_names: self.net_names.clone(),
+        }
+    }
+
     /// The same design as a draft has it, of which nothing is known yet.
     pub(super) fn with_draft(&self, draft: &Draft) -> Self {
         let mut design = Design::clone(&self.design);
@@ -193,7 +213,7 @@ impl Known {
     }
 
     /// The design and what is known of its checks, for the user to compare with another.
-    pub(super) fn state(&self) -> proposals::State {
+    pub(in crate::assistant) fn state(&self) -> proposals::State {
         let count = |set: Set| {
             let ran = || self.found.get()?.as_ref()?.of(set)?.as_ref().ok();
             let shown = self.shown[set as usize].as_ref();
