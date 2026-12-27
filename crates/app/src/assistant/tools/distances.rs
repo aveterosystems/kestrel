@@ -10,8 +10,8 @@ use super::{Answer, Known, given, steps::named, writing::trimmed};
 pub(super) fn tool() -> Tool {
     Tool {
         name: "measure",
-        about: "How far parts or pins are from another part or pin, in a straight line between the middles of their \
-            pads. For parts it gives the closest pads on a net they share, and the closest pads of all.",
+        about: "How far parts or pins are from another part or pin, between the middles of their pads. \
+            For parts, the closest pads on a shared net and of all.",
         takes: json!({
             "from": {
                 "type": "array", "items": { "type": "string" },

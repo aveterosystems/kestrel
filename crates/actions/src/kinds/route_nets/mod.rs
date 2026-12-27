@@ -24,12 +24,11 @@ pub const ROUTE_MINUTES: RangeInclusive<f64> = 0.5..=120.0;
 
 pub(crate) const KIND: Kind = Kind {
     name: "route_nets",
-    about: "Routes nets with tracks and vias, keeping every design rule. Tracks already there stay. Give the nets to \
-            route, or none for all that are open. Where one via is too few for the current of a wide track it \
-            lays more. The answer names each neck (a track or via at a pad narrower than its net asks for), and \
-            those too long for their heat or places with too few vias: move parts there. It names each connection \
-            with no way, and what shuts a pad in: move parts, unroute what is in the way or lower the clearance, \
-            then route again. A pair, such as D+ and D-, runs side by side if its class has pair_ohm or a pair gap.",
+    about: "Routes nets with tracks and vias, keeping every design rule. Tracks already there stay. Give the nets, or \
+            none for all that are open. The answer names necks too long for their heat, places with too few vias \
+            for the current, and connections with no way and what shuts them in: move parts, unroute what is in \
+            the way or lower the clearance, then route again. A pair, such as D+ and D-, runs side by side if its \
+            class has pair_ohm or a pair gap.",
     takes: || {
         json!({
             "nets": { "type": "array", "items": { "type": "string" } },

@@ -24,10 +24,9 @@ use crate::{
 
 pub(crate) const KIND: Kind = Kind {
     name: "add_thermal_spokes",
-    about: "Adds the thermal spokes that pads in copper areas lack, over the whole board, which mends \"Not enough \
-            thermal relief spokes\". Do it once areas and tracks are there. Where tracks of other nets leave no room, \
-            these are laid again elsewhere, but for locked ones. It names each pad with no room for them.",
-    takes: || json!({ "move_tracks": { "type": "boolean", "description": "Move tracks to make room. Usual: true." } }),
+    about: "Adds the thermal spokes that pads in copper areas lack, which mends \"Not enough thermal relief spokes\". \
+            Do it once areas and tracks are there. It names pads with no room.",
+    takes: || json!({ "move_tracks": { "type": "boolean", "description": "Default true: lays tracks in the way anew." } }),
     needs: &[],
     verbs: ("Adding", "Added", "Couldn't add"),
     object: "thermal spokes",

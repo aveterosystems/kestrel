@@ -20,10 +20,10 @@ pub(crate) const KIND: Kind = Kind {
         json!({
             "part": { "type": "string" },
             "pads": { "type": "array", "items": { "type": "string" },
-                "description": "Usual: all that have a net." },
+                "description": "Default all with a net." },
             "escape": { "type": "array", "items": { "type": "string" },
                 "description": "Copper layers to carry the nets out on." },
-            "in_pad": { "type": "boolean", "description": "Vias in the pads, which have to be made filled and capped." },
+            "in_pad": { "type": "boolean", "description": "Vias in the pads, filled and capped at a cost." },
             "inward": { "type": "boolean", "description": "Vias towards the middle of the part." },
         })
     },
