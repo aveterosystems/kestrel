@@ -159,7 +159,7 @@ impl Renderer {
         heights + rows + room + self.results.as_ref().map_or(0, Results::bytes)
     }
 
-    /// Draws a view over the whole of `target`. Returns true while something moves and another frame is due.
+    /// Draws a view over the whole of `target`, or nothing at all where a board has nothing on it. Returns true while something moves and another frame is due.
     #[allow(clippy::too_many_arguments)]
     pub fn draw(
         &mut self,
@@ -171,7 +171,8 @@ impl Renderer {
         gpu: &GpuScene,
         view: &View,
     ) -> bool {
-        if size.contains(&0) {
+        let has_nothing = gpu.scene.flat.bounds.is_empty();
+        if size.contains(&0) || has_nothing {
             return false;
         }
         let busy = self.settle(device, queue, &gpu.scene, view);

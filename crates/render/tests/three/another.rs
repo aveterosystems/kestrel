@@ -55,3 +55,17 @@ fn what_fades_away_is_no_trouble_over_a_board_without_its_areas() {
         }
     });
 }
+
+#[test]
+fn a_board_with_nothing_on_it_shows_nothing() {
+    with_gpu(|gpu| {
+        let size = [300, 200];
+        let flat = Arc::new(ecad_render::Scene::build(&Board::default()));
+        let scene = Arc::new(Scene::build(flat.clone()));
+        let flat = Arc::new(ecad_render::GpuScene::new(&gpu.device, &gpu.queue, flat).unwrap());
+        let on_card = GpuScene::new(&gpu.device, scene.clone(), flat);
+        let view = View::new(&scene, Camera::fit(&scene.volume(), Face::Corner, size, 10., LENS));
+        let shown = gpu.draw_3d(&mut gpu.renderer_3d(), &on_card, &view, size);
+        assert!(shown.data.iter().all(|value| *value == 0));
+    });
+}
