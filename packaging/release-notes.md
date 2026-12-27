@@ -5,7 +5,7 @@
 - **Take temperatures as a guide only.** Against 178 published measurements, about three quarters of the rises came within 20 %.
 - **Windows and Linux are only tried by machine so far.** If you use Kestrel there, we would like to hear how it goes.
 
-There is no SPICE, autorouter for the whole board, eye diagram or plug-in yet.
+There is no SPICE, eye diagram or plug-in yet.
 
 If something goes wrong, choose **Report a problem** in the Help menu. After a crash it shows you the report, which stays on your computer unless you send it.
 
