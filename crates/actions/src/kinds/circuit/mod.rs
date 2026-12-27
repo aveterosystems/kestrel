@@ -239,7 +239,8 @@ fn without_names(request: &Request, drawing: &Drawing) -> Option<String> {
 
 /// A sentence with the pins it's about, if there are any.
 fn named_pins<'a>(what: &str, pins: impl IntoIterator<Item = &'a Pin>) -> Option<String> {
-    let pins: Vec<String> = pins.into_iter().map(Pin::to_string).collect();
+    let mut pins: Vec<String> = pins.into_iter().map(Pin::to_string).collect();
+    pins.sort_by(|a, b| names::by_name(a, b));
     (!pins.is_empty()).then(|| format!("{what}: {}", listed(pins, 30)))
 }
 
