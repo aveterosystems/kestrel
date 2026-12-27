@@ -15,7 +15,7 @@
 use std::{
     path::{Path, PathBuf},
     sync::{Arc, Mutex},
-    time::Instant,
+    time::{Duration, Instant},
 };
 
 use ecad_assist::{Answer, Tool, Tools};
@@ -74,7 +74,10 @@ fn a_board_from_a_brief(cx: &mut TestAppContext) {
         this.file = Some(project.clone());
         this.parts.places = Places::usual();
         let shelf = std::env::var_os("TRY_DOCUMENTS").map(|folder| Shelf::new(PathBuf::from(folder)));
-        this.assistant.documents = Arc::new(Documents::new(shelf, true));
+        let mut documents = Documents::new(shelf, true);
+        // Nobody is there to give any.
+        documents.patience = Duration::ZERO;
+        this.assistant.documents = Arc::new(documents);
         this.known()
     });
     let bench = Arc::default();

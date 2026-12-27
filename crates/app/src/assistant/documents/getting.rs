@@ -1,5 +1,5 @@
 //! Getting a document for the tool that reads it: the one that is kept, or from the web, or from the user. It waits for
-//! the user as long as it takes, or until the answer is stopped.
+//! the user, but not for ever.
 
 use std::{
     path::Path,
@@ -7,7 +7,7 @@ use std::{
         PoisonError,
         atomic::{AtomicBool, Ordering},
     },
-    time::Duration,
+    time::{Duration, Instant},
 };
 
 use ecad_documents::{Document, LINKS, Web};
@@ -58,7 +58,7 @@ impl Documents {
         let shelf = self.shelf.as_ref();
         let shelf = shelf.ok_or("There's no folder on this computer to keep documents in.")?;
         if self.inside().declined.contains(&asked.of) {
-            return Err(declined(asked));
+            return Err(without(asked, "The user has none to give."));
         }
         let (mut may_fetch, mut refused) = (asked.is_usual, None);
         loop {
@@ -84,7 +84,7 @@ impl Documents {
                 },
             };
             match self.ask_user(asked, why, stop)? {
-                Given::Nothing => return Err(declined(asked)),
+                Given::Nothing => return Err(without(asked, "The user has none to give.")),
                 Given::Fetch => may_fetch = true,
                 Given::WebAllowed | Given::Kept => {}
             }
@@ -102,13 +102,12 @@ impl Documents {
             why,
             given: None,
         });
+        let end = Instant::now() + self.patience;
         let given = loop {
-            let given = inside
-                .wanted
-                .iter()
-                .find(|wanted| wanted.id == id)
-                .and_then(|w| w.given);
-            if given.is_some() || stop.load(Ordering::Relaxed) {
+            let own = inside.wanted.iter().find(|wanted| wanted.id == id);
+            let given = own.and_then(|wanted| wanted.given);
+            inside.is_away |= given.is_none() && Instant::now() >= end;
+            if given.is_some() || inside.is_away || stop.load(Ordering::Relaxed) {
                 break given;
             }
             let waited = self.answered.wait_timeout(inside, BEAT);
@@ -116,7 +115,10 @@ impl Documents {
         };
         inside.wanted.retain(|wanted| wanted.id != id);
         inside.changes += 1;
-        given.ok_or_else(|| "Stopped.".to_owned())
+        given.ok_or_else(|| match stop.load(Ordering::Relaxed) {
+            true => "Stopped.".to_owned(),
+            false => without(asked, "The user was asked for it and hasn't answered."),
+        })
     }
 
     /// Opens a document that is kept.
@@ -134,9 +136,11 @@ impl Documents {
         Ok(document)
     }
 
-    /// What the user has none of may be asked for again with the next question.
+    /// The user is here, and what they have none of may be asked for again.
     pub(in crate::assistant) fn begin(&self) {
-        self.inside().declined.clear();
+        let mut inside = self.inside();
+        inside.declined.clear();
+        inside.is_away = false;
     }
 
     /// What is waited for, each document once.
@@ -185,9 +189,9 @@ impl Documents {
     }
 }
 
-fn declined(asked: &Asked) -> String {
+fn without(asked: &Asked, why: &str) -> String {
     format!(
-        "The user has no {} to give. Go on without it, and say which values are from memory.",
+        "No {}. {why} Go on without it, and say at the end that it is missing and which values are from memory.",
         asked.name
     )
 }

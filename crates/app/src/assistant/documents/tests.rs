@@ -5,7 +5,7 @@ use std::{
     fmt::Write,
     path::PathBuf,
     sync::{Arc, Mutex, atomic::Ordering},
-    time::Duration,
+    time::{Duration, Instant},
 };
 
 use ecad_assist::Tools;
@@ -266,7 +266,7 @@ fn without_a_document_or_an_answer_the_tool_ends() {
         documents.answer("TPS54202", Given::Nothing);
         let why = tool.join().unwrap().err().unwrap();
         assert!(
-            why.contains("no TPS54202 datasheet") && why.contains("from memory"),
+            why.contains("No TPS54202 datasheet") && why.contains("from memory"),
             "{why}"
         );
         // It isn't asked for twice, until there is another question.
@@ -277,6 +277,28 @@ fn without_a_document_or_an_answer_the_tool_ends() {
         stop.store(true, Ordering::Relaxed);
         assert_eq!(tool.join().unwrap().err().unwrap(), "Stopped.");
     });
+    assert!(!documents.is_waiting());
+}
+
+#[test]
+fn nobody_there_is_waited_for_once() {
+    let folder = Folder::new("away");
+    let patience = Duration::from_millis(300);
+    let documents = Documents {
+        patience,
+        ..Documents::new(Some(folder.shelf()), false)
+    };
+    let took = |of: &str| {
+        let (asked, start) = (local(of), Instant::now());
+        let why = documents.get(&asked, &false.into()).err().unwrap();
+        assert!(why.contains("hasn't answered") && why.contains("missing"), "{why}");
+        start.elapsed()
+    };
+    assert!(took("https://127.0.0.1/a.pdf") >= patience);
+    assert!(took("https://127.0.0.1/b.pdf") < patience);
+    // Whoever asks something else is there again.
+    documents.begin();
+    assert!(took("https://127.0.0.1/b.pdf") >= patience);
     assert!(!documents.is_waiting());
 }
 

@@ -56,6 +56,7 @@ impl Workspace {
             .border_color(theme.line)
             .child(div().font_weight(FontWeight::SEMIBOLD).child(wanted.asked.name.clone()))
             .child(grey(reason(wanted), theme))
+            .child(grey("Goes on without it after 2 minutes.", theme))
             .child(
                 div()
                     .flex()

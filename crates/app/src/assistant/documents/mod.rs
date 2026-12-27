@@ -19,6 +19,7 @@ pub(super) mod tests;
 use std::{
     path::PathBuf,
     sync::{Condvar, Mutex, MutexGuard, PoisonError},
+    time::Duration,
 };
 
 use ecad_documents::{Document, Shelf};
@@ -37,6 +38,9 @@ pub(super) struct Source {
     pub of: String,
 }
 
+/// So long the user is waited for, as an answer mustn't stand still for good when nobody is there.
+const PATIENCE: Duration = Duration::from_secs(120);
+
 /// The documents of one conversation.
 pub(super) struct Documents {
     /// `None` if there is no place for them.
@@ -44,6 +48,8 @@ pub(super) struct Documents {
     inside: Mutex<Inside>,
     /// The user has answered something.
     answered: Condvar,
+    /// How long the user is waited for.
+    pub(super) patience: Duration,
 }
 
 #[derive(Default)]
@@ -53,6 +59,8 @@ struct Inside {
     wanted: Vec<Wanted>,
     /// What the user has none of, until the next question.
     declined: Vec<String>,
+    /// The user left a question unanswered, so nothing more is waited for until the next one of theirs.
+    is_away: bool,
     sources: Vec<Source>,
     /// Those that were read last, as opening one takes a while.
     open: Vec<(PathBuf, Document)>,
@@ -69,6 +77,7 @@ impl Documents {
                 ..Default::default()
             }),
             answered: Condvar::new(),
+            patience: PATIENCE,
         }
     }
 
