@@ -196,7 +196,7 @@ fn said(lines: &[Line], (places, all_fit): (usize, bool), aim: Nm, board: &Board
         _ => format!("bends in {}", counted(places, "place")),
     };
     let apart = match lines.len() {
-        1 => (run.length)(lines[0].length),
+        1 => format!("now {}", (run.length)(lines[0].length)),
         _ => format!("{} apart", (run.length)(apart)),
     };
     format!("{verb} {names} to {}: {apart}, {bends}.", (run.length)(aim))

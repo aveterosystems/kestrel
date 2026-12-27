@@ -13,9 +13,14 @@ use std::sync::{
 use std::time::Duration;
 
 use ecad_actions::{Action, Done, Run, Watch, world_of};
+use ecad_edit::Item;
+use ecad_model::NetId;
 use gpui::{Context, Task};
 
-use crate::{background::in_background, workspace::Workspace};
+use crate::{
+    background::in_background,
+    workspace::{Selection, Workspace},
+};
 
 /// The action on its way. It stops when this goes.
 pub(crate) struct Acting {
@@ -47,6 +52,8 @@ enum Selects {
     Arcs,
     /// Hundreds of selected tracks would hide what was laid.
     AsBefore,
+    /// A track of each net that was selected, as the bends of one are in place of the selected track.
+    SameNets,
 }
 
 /// How often the status bar follows the work.
@@ -71,7 +78,8 @@ impl Workspace {
         let (board, schematic) = (self.editing.history().board().clone(), self.design.schematic.clone());
         let doing = action.doing(&board);
         let selects = match action {
-            Action::RouteNets(_) | Action::MatchLengths(_) => Selects::AsBefore,
+            Action::RouteNets(_) => Selects::AsBefore,
+            Action::MatchLengths(_) => Selects::SameNets,
             Action::RoundCorners { .. } => Selects::Arcs,
             _ => Selects::New,
         };
@@ -161,7 +169,8 @@ impl Workspace {
     }
 
     fn land_action(&mut self, done: &Done, selects: Selects, cx: &mut Context<Self>) {
-        let (selection, before) = (self.selection.clone(), self.snapshot());
+        let (selection, nets) = (self.selection.clone(), self.nets_selected());
+        let before = self.snapshot();
         if let Some(change) = self.edit_all(&done.commands, cx)
             && !change.is_empty()
         {
@@ -170,6 +179,15 @@ impl Workspace {
                 Selects::New => {}
                 Selects::Arcs => self.select_new_arcs(&change, cx),
                 Selects::AsBefore => self.select(selection, false, cx),
+                Selects::SameNets => {
+                    let tracks = &self.design.board.tracks;
+                    let on = |net: &NetId| tracks.iter().position(|track| track.net == *net);
+                    let on = nets.iter().filter_map(on).map(|at| Item::Track(at as u32));
+                    // Set here, as `select` would also move the view there.
+                    self.selection = Selection::of(on.collect::<Vec<_>>());
+                    self.find_groups();
+                    self.light_selected(None, cx);
+                }
             }
         }
         self.flash(done.said.clone(), cx);

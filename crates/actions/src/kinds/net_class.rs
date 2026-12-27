@@ -166,6 +166,13 @@ pub(crate) fn run(change: &ClassChange, run: &Run) -> Result<Done, String> {
     if change.pair_ohms.is_some() || change.values.pair_gap.is_some() {
         said += &without_mate(change, run);
     }
+    let has_area = board
+        .zones
+        .iter()
+        .any(|zone| zone.keepout.is_none() && zone.layers.contains(top));
+    if (change.track_ohms.is_some() || change.pair_ohms.is_some()) && !has_area {
+        said += &format!(" That's without a copper area beside it. One added on {on} later lowers the impedance.");
+    }
     Ok(Done::new(edits.into_iter().map(Command::Nets), said))
 }
 

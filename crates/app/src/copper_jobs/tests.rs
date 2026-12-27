@@ -31,6 +31,8 @@ fn nets_are_made_as_long_as_the_longest_or_as_typed(cx: &mut TestAppContext) {
         said(&view, cx)
     );
     assert_eq!(length(cx, GND), 25e6);
+    let nets = |cx: &VisualTestContext| view.read_with(cx, |this, _| this.nets_selected());
+    assert_eq!(nets(cx), [GND, DDR], "the same nets stay selected");
     run(&view, cx, "undo");
     assert_eq!(length(cx, DDR), 21e6, "one step");
 
