@@ -66,6 +66,19 @@ fn a_pin_is_cut_and_marked_in_one_go() {
     assert_eq!(joined_to(&drawing.schematic, "R1.1"), ["R1.1"]);
 }
 
+/// Else the mark stays behind, on a wire or, once the part is moved, on nothing.
+#[test]
+fn a_marked_pin_that_is_joined_loses_its_mark() {
+    let marked = draw(&half_used(), &unused(&["U1.5", "U1.6"])).schematic;
+    let request = Request {
+        nets: vec![Join::of(Some("SENSE"), &["U1.5", "R1.2"])],
+        ..Request::default()
+    };
+    let drawing = draw(&marked, &request);
+    assert_eq!(marks(&drawing.schematic), 1);
+    assert_eq!(joined_to(&drawing.schematic, "U1.5"), ["R1.2", "U1.5"]);
+}
+
 #[test]
 fn marks_stay_on_a_part_that_is_drawn_again() {
     let marked = draw(&half_used(), &unused(&["U1.5"])).schematic;

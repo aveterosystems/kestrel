@@ -13,6 +13,7 @@ use std::sync::Arc;
 use ecad_arrange::{Drawing, Error, Join, NewPart, Pin, Request, arrange};
 use ecad_model::{LibraryFootprints, Schematic};
 use ecad_nets::Page;
+use ecad_parts::Libraries;
 use serde_json::{Value, json};
 
 use crate::{
@@ -31,6 +32,7 @@ pub struct Circuit {
     request: Request,
     /// The footprints of the new parts, as their libraries have them.
     footprints: LibraryFootprints,
+    libraries: Arc<Libraries>,
     sheet: String,
     /// Such as a footprint that was chosen for a part.
     notes: Vec<String>,
@@ -75,7 +77,7 @@ pub(crate) const KIND: Kind = Kind {
     },
     needs: &[],
     verbs: ("Drawing", "Drew", "Couldn't draw"),
-    object: "circuit",
+    object: "the circuit",
     needs_board: false,
     read,
 };
@@ -126,6 +128,7 @@ fn read(given: &Given) -> Result<Action, String> {
     Ok(Action::DrawCircuit(Box::new(Circuit {
         request,
         footprints: given.libraries.footprints(&given.board.layers, &names),
+        libraries: given.libraries.clone(),
         sheet,
         notes,
     })))
@@ -209,8 +212,9 @@ pub(crate) fn run(circuit: &Circuit, run: &Run) -> Result<Done, String> {
     let new = circuit.request.parts.iter();
     let new = new.filter_map(|part| Some((&*part.reference, footprint_of(part)?)));
     let rules = run.world.rules();
+    let (board, found) = (run.world.board(), &circuit.footprints);
     done.left
-        .extend(of_libraries(rules, run.world.board(), &circuit.footprints, new));
+        .extend(of_libraries(rules, board, &circuit.libraries, found, new));
     Ok(done)
 }
 

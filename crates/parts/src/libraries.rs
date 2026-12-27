@@ -16,6 +16,12 @@ pub struct Libraries {
     made: MadeParts,
 }
 
+impl std::fmt::Debug for Libraries {
+    fn fmt(&self, f: &mut std::fmt::Formatter) -> std::fmt::Result {
+        f.debug_struct("Libraries").finish_non_exhaustive()
+    }
+}
+
 impl Libraries {
     pub fn new(
         read: impl FnOnce() -> Arc<Search> + Send + 'static,

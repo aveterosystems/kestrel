@@ -23,15 +23,20 @@ pub(crate) struct Loose {
 }
 
 /// Takes the `chosen` symbols and the `cut` pins, both by their places on the sheet, off their wires, and `titles` off
-/// the sheet.
+/// the sheet. The pins that are `joined` later lose their no-connect marks.
 pub(crate) fn loosen(
     page: &Page,
     nets: &Nets,
     chosen: &BTreeSet<usize>,
     cut: &BTreeSet<(usize, usize)>,
+    joined: &[(usize, usize)],
     titles: &[usize],
 ) -> Result<Loose, Error> {
     let mut sheet = Loosening::new(page, nets, chosen, cut);
+    let joined = joined
+        .iter()
+        .filter_map(|&(symbol, pin)| pin_places(page, symbol).nth(pin));
+    joined.for_each(|at| sheet.unmark(at));
     let free: Vec<Point> = sheet.free.iter().copied().collect();
     free.iter().for_each(|&at| sheet.follow(at));
     sheet.drop_empty_groups();
@@ -174,11 +179,7 @@ impl<'a> Loosening<'a> {
                 [] => {
                     let gone = names.into_iter().filter(|&name| self.may_go(name)).collect::<Vec<_>>();
                     self.gone.extend(gone);
-                    let crosses = self.page.sheet().no_connects.iter().enumerate();
-                    let here = crosses
-                        .filter(|(_, p)| **p == at)
-                        .map(|(n, _)| Item::NoConnect(n as u32));
-                    self.gone.extend(here);
+                    self.unmark(at);
                     return;
                 }
                 // shortcut: what is left between two places where only loose pins were joined stays, follow those too
@@ -194,6 +195,13 @@ impl<'a> Loosening<'a> {
                 _ => return,
             }
         }
+    }
+
+    /// Takes away the no-connect mark at a place.
+    fn unmark(&mut self, at: Point) {
+        let crosses = self.page.sheet().no_connects.iter().enumerate();
+        let here = crosses.filter(|(_, p)| **p == at);
+        self.gone.extend(here.map(|(n, _)| Item::NoConnect(n as u32)));
     }
 
     /// The first place after an end of a wire where something is joined to it, but for its other end.

@@ -74,6 +74,9 @@ pub(super) fn instructions() -> String {
          Ask read_document for all of them in one call, and for several chips at the same time. Passive parts and plain \
          connectors need none. Diodes, transistors and protection parts do: their ratings are figures as well. When you are \
          done, give the page for each value that a datasheet decides.\n\
+         - Work out the heat of each regulator, switch and driver before you draw it, and hold it against what its package \
+         sheds by its datasheet. A linear regulator turns the whole difference in voltage into heat. Where the board would \
+         get too warm, take a larger package or a switching regulator now.\n\
          - Give every chip all it needs: a decoupling capacitor at each supply pin, enable, reset and boot pins at a \
          level, pull-ups on open-drain lines, protection where a cable comes in. Set PWR_FLAG on a supply that comes from a \
          connector.\n\
@@ -98,7 +101,8 @@ pub(super) fn instructions() -> String {
          - Where a part of fine pitch has pads closer than the clearance of the default class, set that to what the maker \
          builds, with set_net_class, and say so.\n\
          - Then set_loads, on every board with a supply: what feeds each net, what each part takes from it at its most, \
-         and the watts it turns into heat, by its on resistance when hot. Take them from datasheets or the user, and else assume them and say why. Current \
+         and the watts it turns into heat over minutes, by its on resistance when hot. A peak of milliseconds counts for \
+         the drop and not for the heat. Take them from datasheets or the user, and else assume them and say why. Current \
          that only passes through counts as well: a connector feeds the net at its voltage, the relay takes 5 A from it and \
          feeds the next net, whose connector takes the 5 A. Add what the answer says is missing.\n\
          - Give nets with much current a net class with wide enough tracks before you route, by those loads.\n\
@@ -116,7 +120,8 @@ pub(super) fn instructions() -> String {
          - A supply or switch node with much current gets an area of its own, with corners_mm round its pads.\n\
          - Once tracks and areas are all there, add_thermal_spokes mends pads that too few spokes join to their area.\n\
          - Then simulate drop and heat, and mend what is over or probably over a limit: wider tracks, more vias, an area, more copper round \
-         a hot part. Name the assumed loads when you are done.\n\
+         a hot part, more room between two, or another part for the job. Leave it only if nothing of that helps, and say so. \
+         Name the assumed loads when you are done.\n\
          - place_names once the board is routed, then run_checks on it. An error within one footprint came with it from \
          the library. If the board can't be made that way, as with holes that are too small, make a footprint from the \
          datasheet, give it to the part with set_fields and run update_board. Else say so and leave it.\n\

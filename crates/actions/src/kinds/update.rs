@@ -19,19 +19,11 @@ use crate::{
 };
 
 /// What to bring over, and with which footprints.
-#[derive(Clone)]
+#[derive(Clone, Debug)]
 pub struct Updating {
     /// Takes away parts that the schematic doesn't have.
     pub removes: bool,
     pub libraries: Arc<Libraries>,
-}
-
-impl std::fmt::Debug for Updating {
-    fn fmt(&self, f: &mut std::fmt::Formatter) -> std::fmt::Result {
-        f.debug_struct("Updating")
-            .field("removes", &self.removes)
-            .finish_non_exhaustive()
-    }
 }
 
 pub(crate) const KIND: Kind = Kind {
@@ -78,12 +70,12 @@ pub(crate) fn run(updating: &Updating, run: &Run) -> Result<Done, String> {
     };
     done.said = said(&taken);
     done.left = left.iter().map(why_left).collect();
-    done.left.extend(faults_of_new(&done, run)?);
+    done.left.extend(faults_of_new(&done, &updating.libraries, run)?);
     Ok(done)
 }
 
 /// What the footprints that come to the board, or take the place of others, break by themselves.
-fn faults_of_new(done: &Done, run: &Run) -> Result<Vec<String>, String> {
+fn faults_of_new(done: &Done, libraries: &Libraries, run: &Run) -> Result<Vec<String>, String> {
     let Some(command) = done.commands.first() else {
         return Ok(Vec::new());
     };
@@ -95,7 +87,7 @@ fn faults_of_new(done: &Done, run: &Run) -> Result<Vec<String>, String> {
     };
     let new: Vec<_> = board.footprints.iter().filter(|part| !had(part)).collect();
     let new = new.into_iter().map(|part| (part.reference(), part.clone()));
-    Ok(own_faults(run.world.rules(), &board, new))
+    Ok(own_faults(run.world.rules(), &board, libraries, new))
 }
 
 fn plan(taken: &[Proposal], footprints: &LibraryFootprints, run: &Run) -> Command {
