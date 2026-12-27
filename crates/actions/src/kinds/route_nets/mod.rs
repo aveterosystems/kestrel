@@ -25,13 +25,13 @@ pub(crate) const KIND: Kind = Kind {
     about: "Routes nets with tracks and vias, keeping every design rule. Tracks already there stay. Give the nets to \
             route, or none for all that are open. The answer says where tracks and vias had to be narrower at \
             pads: judge the current there. It names each connection with no way, and what shuts a pad in: move parts, \
-            unroute what is in the way or lower the clearance, then route again. Two nets named as a pair, such as D+ and \
-            D-, run side by side if their class has pair_ohm or a pair gap.",
+            unroute what is in the way or lower the clearance, then route again. A pair, such as D+ and D-, runs \
+            side by side if its class has pair_ohm or a pair gap.",
     takes: || {
         json!({
             "nets": { "type": "array", "items": { "type": "string" } },
             "layers": { "type": "array", "items": { "type": "string" },
-                "description": "Copper layers. Usual: all." },
+                "description": "Default all." },
             "pairs": { "type": "boolean", "description": "False lays pairs as single nets." },
         })
     },

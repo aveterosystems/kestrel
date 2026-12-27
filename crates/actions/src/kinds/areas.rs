@@ -46,8 +46,7 @@ const FORBIDDEN: [(&str, Switch); 5] = [
 
 pub(crate) const KIND: Kind = Kind {
     name: "add_area",
-    about: "Adds a copper area over the whole board, or of the shape of corners_mm, such as for a supply or a switch \
-            node. It is filled before the areas it lies in. Add ground planes before routing: route_nets then joins pads \
+    about: "Adds a copper area over the whole board, or of the shape of corners_mm, such as for a supply. It is filled before the areas it lies in. Add ground planes before routing: route_nets then joins pads \
             to them with vias. With forbids in place of net it is a \
             rule area that keeps those out, such as below an antenna.",
     takes: || {
@@ -58,7 +57,7 @@ pub(crate) const KIND: Kind = Kind {
                             "description": "[x, y] of each, in order." },
             "forbids": { "type": "array", "items": { "type": "string", "enum": FORBIDDEN.map(|(name, _)| name) } },
             "clearance_mm": { "type": "number", "description": "Default 0.2." },
-            "priority": { "type": "integer", "description": "Higher is filled first. Leave it out." },
+            "priority": { "type": "integer", "description": "Leave it out." },
         })
     },
     needs: &["layers"],

@@ -45,12 +45,12 @@ pub(crate) const KIND: Kind = Kind {
             holes and slots to the outline there is.",
     takes: || {
         let corners = json!({ "type": "array", "items": { "type": "array", "items": { "type": "number" } } });
-        let mut cutouts = json!({ "type": "array", "description": "The corners of each. A slot is a thin one." });
+        let mut cutouts = json!({ "type": "array", "description": "The corners of each." });
         cutouts["items"] = corners.clone();
         json!({
             "width_mm": { "type": "number" },
             "height_mm": { "type": "number" },
-            "radius_mm": { "type": "number", "description": "Of the corners. Default 0." },
+            "radius_mm": { "type": "number", "description": "Default 0." },
             "corners_mm": corners,
             "cutouts_mm": cutouts,
         })
