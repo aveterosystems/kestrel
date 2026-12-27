@@ -97,7 +97,12 @@ impl Shelf {
 
     /// Whether something is kept for it, without reading it.
     pub fn has(&self, of: &str) -> bool {
-        shelf::has(&self.folder, &asked(of))
+        self.origin(of).is_some()
+    }
+
+    /// Where that came from in the end. The file isn't read, as many are asked for at once.
+    pub fn origin(&self, of: &str) -> Option<String> {
+        shelf::origin(&self.folder, &asked(of))
     }
 
     /// Keeps what is kept for an address for a part as well, whose own address gives nothing.

@@ -14,13 +14,12 @@ const FORBIDDEN: [&str; 1] = ["www.farnell.com"];
 
 /// Servers that gave nothing to a program. They are asked all the same, as they may change their minds. This is only for
 /// whoever chooses between parts and wants to read about the one they take.
-const REFUSING: [&str; 23] = [
+const REFUSING: [&str; 22] = [
     "abracon.com",
     "advanced-monolithic.com",
     "analog.com",
     "assets.nexperia.com",
     "datasheets.maximintegrated.com",
-    "diodes.com",
     "epson.biz",
     "ftdichip.com",
     "infocenter.nordicsemi.com",
@@ -77,6 +76,13 @@ pub(super) fn new_address(old: &Url) -> Option<Url> {
             "sht3x" => "https://sensirion.com/file/datasheet_sht3x_digital".to_owned(),
             family => format!("https://sensirion.com/resource/datasheet/{family}"),
         },
+        // Its `robots.txt` closes the folder that the libraries name, and leaves open the one its own pages link to.
+        "diodes.com" | "www.diodes.com" => match path.strip_suffix(file)? {
+            "/assets/Datasheets/" | "/datasheets/" | "/_files/datasheets/" => {
+                format!("https://www.diodes.com/datasheet/download/{file}")
+            }
+            _ => return None,
+        },
         "www.sitime.com" if path.starts_with("/support/resource-library/datasheets/") => {
             format!("https://www.sitime.com/datasheet/{}", file.strip_suffix("-datasheet")?)
         }
@@ -132,6 +138,10 @@ mod tests {
                 "https://sensirion.com/file/datasheet_sht3x_digital",
             ),
             (
+                "http://www.diodes.com/datasheets/AP2112.pdf",
+                "https://www.diodes.com/datasheet/download/AP2112.pdf",
+            ),
+            (
                 "https://www.sitime.com/support/resource-library/datasheets/sit8008-datasheet",
                 "https://www.sitime.com/datasheet/sit8008",
             ),
@@ -141,6 +151,7 @@ mod tests {
         for other in [
             "https://www.ti.com/lit/ds/symlink/tps54202.pdf",
             "https://www.st.com/resource/en/datasheet/l78.pdf",
+            "https://www.diodes.com/datasheet/download/AP2112.pdf",
             // The one for cars is another document.
             "https://www.sensirion.com/Sensirion_Humidity_Sensors_SHT3xA_Datasheet.pdf",
         ] {
@@ -150,8 +161,8 @@ mod tests {
 
     #[test]
     fn makers_that_refuse_are_known_by_the_end_of_their_name() {
-        assert!(refuses("http://www.diodes.com/datasheets/AP1117.pdf") && refuses("https://www.farnell.com/a.pdf"));
-        assert!(!refuses("https://www.ti.com/a.pdf") && !refuses("https://notdiodes.com/a.pdf") && !refuses("~"));
+        assert!(refuses("http://www.littelfuse.com/media/a.pdf") && refuses("https://www.farnell.com/a.pdf"));
+        assert!(!refuses("https://www.ti.com/a.pdf") && !refuses("https://notlittelfuse.com/a.pdf") && !refuses("~"));
         let farnell = address::read("https://www.farnell.com/datasheets/1.pdf").unwrap();
         assert!(
             forbids(&farnell)

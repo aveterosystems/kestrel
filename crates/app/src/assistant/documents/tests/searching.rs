@@ -76,6 +76,16 @@ fn a_document_from_elsewhere_is_kept_for_its_part() {
     folder.shelf().keep(ELSEWHERE, &right, &GO_ON).unwrap();
     documents.get(&asked, &GO_ON).unwrap();
     assert!(documents.has(&asked.of));
+
+    // It can name the part and be of another one all the same, so a third address takes its place.
+    let better = "https://127.0.0.1/better.pdf";
+    let file = folder.file("better.pdf", &[&["TPS54202"], &["Ratings"]]);
+    folder.shelf().keep(better, &file, &GO_ON).unwrap();
+    assert_eq!(documents.get(&from(better), &GO_ON).unwrap().page_count(), 2);
+    assert_eq!(documents.document(&asked.of).unwrap().page_count(), 2);
+    // Not that of the user's own choice.
+    folder.shelf().keep(&asked.of, &other, &GO_ON).unwrap();
+    assert_eq!(documents.get(&from(better), &GO_ON).unwrap().page_count(), 3);
 }
 
 #[test]

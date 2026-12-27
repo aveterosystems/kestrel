@@ -10,7 +10,7 @@ use std::{
     time::{Duration, Instant},
 };
 
-use ecad_documents::{Document, LINKS, Shelf, Web, host};
+use ecad_documents::{Document, Kept, LINKS, Shelf, Web, host};
 
 use super::{Asked, Documents};
 
@@ -64,7 +64,14 @@ impl Documents {
         let shelf = shelf.ok_or("There's no folder on this computer to keep documents in.")?;
         let (mut may_fetch, mut refused) = (asked.is_usual, None);
         loop {
-            if let Some(kept) = shelf.kept(&asked.of) {
+            // Another address takes the place of what the web gave before, which may have been the wrong document. One that
+            // the user gave stays.
+            let gives_way = |kept: &Kept| {
+                let address = asked.address.as_deref().filter(|_| asked.is_elsewhere());
+                let can_get = |address| shelf.has(address) || (self.is_web_allowed() && may_fetch);
+                kept.address != asked.of && address.is_some_and(can_get)
+            };
+            if let Some(kept) = shelf.kept(&asked.of).filter(|kept| !gives_way(kept)) {
                 match self.opened(&kept.path, stop) {
                     Ok(document) => return Ok(document),
                     Err(why) => refused = Some(why),

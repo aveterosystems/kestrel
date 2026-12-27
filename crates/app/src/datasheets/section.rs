@@ -35,7 +35,22 @@ impl Workspace {
         let theme = &self.theme;
         let server = asked.address.as_deref().and_then(host);
         match self.datasheets.getting.get(&asked.of) {
-            _ if is_here => grey("On this computer", theme),
+            _ if is_here => {
+                let origin = self
+                    .assistant
+                    .documents
+                    .shelf()
+                    .and_then(|shelf| shelf.origin(&asked.of));
+                // Another address may have given another document.
+                match origin
+                    .as_deref()
+                    .and_then(host)
+                    .filter(|from| Some(from) != server.as_ref())
+                {
+                    Some(from) => grey(format!("On this computer, from {from}"), theme),
+                    None => grey("On this computer", theme),
+                }
+            }
             Some(Getting::UnderWay) => grey(format!("Getting it from {}…", server.unwrap_or_default()), theme),
             Some(Getting::Failed { why, .. }) => div().text_color(theme.warn).child(why.clone()),
             None => match server {

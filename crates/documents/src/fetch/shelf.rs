@@ -41,9 +41,10 @@ fn noted(folder: &Path, asked: &str) -> Option<(Note, PathBuf)> {
     Some((note, path))
 }
 
-/// Whether there is something for an address. The file isn't read, as many are asked for at once.
-pub(super) fn has(folder: &Path, asked: &str) -> bool {
-    noted(folder, asked).is_some_and(|(_, path)| path.is_file())
+/// Where what is kept for an address came from.
+pub(super) fn origin(folder: &Path, asked: &str) -> Option<String> {
+    let (note, path) = noted(folder, asked)?;
+    path.is_file().then_some(note.address)
 }
 
 /// What is kept for an address.

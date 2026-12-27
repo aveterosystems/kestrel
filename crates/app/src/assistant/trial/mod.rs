@@ -21,7 +21,7 @@ use gpui::TestAppContext;
 use serde_json::Value;
 
 use super::{documents::Documents, instructions::instructions, tools::Reader};
-use crate::{design::open::open_design, workspace::tests::open};
+use crate::{design::open::open_design, parts::places::Places, workspace::tests::open};
 
 /// Longer than any answer should take.
 const PATIENCE: Duration = Duration::from_secs(900);
@@ -55,6 +55,7 @@ fn real_questions(cx: &mut TestAppContext) {
     let given = |name: &str| std::env::var(name).unwrap_or_else(|_| panic!("{name} is not set"));
     let questions = std::fs::read_to_string(given("TRY_QUESTIONS")).unwrap();
     let (view, cx) = open(open_design(Path::new(&given("TRY_FILE"))).unwrap(), cx);
+    view.update(cx, |this, _| this.parts.places = Places::usual());
     for question in questions.lines().filter(|line| !line.is_empty()) {
         let known = view.update(cx, |this, _| {
             if let Some(shelf) = std::env::var_os("TRY_DOCUMENTS") {
