@@ -279,6 +279,9 @@ impl Command {
             Self::Lock { locked: true, .. } => "Lock",
             Self::Lock { .. } => "Unlock",
             Self::Align { .. } => "Align",
+            Self::Set {
+                to: Setting::Shape(_), ..
+            } => "Reshape",
             Self::Set { .. } => "Change properties",
             Self::Replace(_) => "Replace",
             Self::Add { .. } => "Add",

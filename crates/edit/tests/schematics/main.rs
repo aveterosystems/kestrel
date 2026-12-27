@@ -18,6 +18,7 @@ mod old_files;
 mod placing;
 mod properties;
 mod saved;
+mod shapes;
 mod sheet_files;
 mod small;
 mod taken_in;

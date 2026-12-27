@@ -146,7 +146,7 @@ pub fn new_things(dice: &mut Dice, s: &Schematic, sheet: u32) -> Vec<New> {
         New::Label(global),
         New::NoConnect(b + at(3, 3)),
         New::BusEntry(a + at(5, 5), a + at(7, 7)),
-        New::Shape(line),
+        New::Drawing(vec![line]),
         New::Text(text("A \"new\" text", a)),
     ];
     let library = &s.sheets[sheet as usize].library;

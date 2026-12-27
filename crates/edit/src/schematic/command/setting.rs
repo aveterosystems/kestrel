@@ -9,6 +9,7 @@ use super::draw::label_text;
 use super::fields::{FieldSetting, Mates, change};
 use super::{Error, number};
 use crate::schematic::draft::Draft;
+use crate::schematic::drawn::reshape;
 use crate::schematic::item::{Picked, SheetItem};
 use crate::schematic::uses::follow_first_use;
 use crate::schematic::work::Work;
@@ -54,7 +55,8 @@ pub enum Setting {
         colour: Option<[u8; 4]>,
     },
     Fill(SchFill),
-    Shape(ShapeKind),
+    /// Of one drawing: what it is made of now. Lines and outlines can become each other, and nothing else can.
+    Shape(Vec<ShapeKind>),
     /// Of dots. Zero is the usual size.
     Diameter(Nm),
     /// Of child sheets, whose pins stay on their edges, and text boxes.
@@ -123,6 +125,11 @@ pub(super) fn set(draft: &mut Draft, items: &[SheetItem], to: &Setting) -> Resul
             }
             Setting::Function { pin, name } => set_function(work, &picked, pin, name.as_ref())?,
             Setting::Text(text) => set_text(work, &picked, text)?,
+            Setting::Shape(kinds) => {
+                for &src in &picked.whole {
+                    reshape(work, Some(src), kinds)?;
+                }
+            }
             mark if is_mark(mark) => {
                 mates.add(work, &picked);
                 set_plain(work, &picked, mark)?;
@@ -290,7 +297,9 @@ fn set_labels(work: &mut Work, picked: &Picked, to: &Setting) -> Result<(), Erro
 }
 
 fn set_drawings(work: &mut Work, picked: &Picked, to: &Setting) -> Result<(), Error> {
-    check_shapes(work, picked, to)?;
+    if matches!(to, Setting::Size(wide, high) if *wide <= 0 || *high <= 0) {
+        return Err(Error::Unfit("A box needs a size."));
+    }
     let line = match to {
         Setting::Line { width, style, colour } => Some((*width, *style, *colour)),
         _ => None,
@@ -304,10 +313,8 @@ fn set_drawings(work: &mut Work, picked: &Picked, to: &Setting) -> Result<(), Er
         if let Some(line) = line {
             (shape.width, shape.style, shape.colour) = line;
         }
-        match to {
-            Setting::Fill(fill) => shape.fill = *fill,
-            Setting::Shape(kind) => shape.kind = kind.clone(),
-            _ => {}
+        if let Setting::Fill(fill) = to {
+            shape.fill = *fill;
         }
     }
     for text in work.texts.iter_mut().filter(|t| picked.has(t.src)) {
@@ -327,21 +334,6 @@ fn set_drawings(work: &mut Work, picked: &Picked, to: &Setting) -> Result<(), Er
     if let Setting::Diameter(diameter) = to {
         let dots = work.junctions.iter_mut().filter(|j| picked.has(j.src));
         dots.for_each(|j| j.diameter = *diameter);
-    }
-    Ok(())
-}
-
-/// Refuses what a file has no words for.
-fn check_shapes(work: &Work, picked: &Picked, to: &Setting) -> Result<(), Error> {
-    if matches!(to, Setting::Size(wide, high) if *wide <= 0 || *high <= 0) {
-        return Err(Error::Unfit("A box needs a size."));
-    }
-    let Setting::Shape(kind) = to else { return Ok(()) };
-    let mut chosen = work.shapes.iter().filter(|s| picked.has(s.src));
-    let is_same = |s: &SchShape| std::mem::discriminant(&s.kind) == std::mem::discriminant(kind);
-    let is_box = |s: &SchShape| work.texts.iter().any(|t| t.src == s.src);
-    if chosen.any(|s| !is_same(s) || is_box(s)) {
-        return Err(Error::Unfit("Shapes can't change type."));
     }
     Ok(())
 }

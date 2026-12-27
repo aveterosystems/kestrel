@@ -5,6 +5,7 @@
 
 use ecad_model::*;
 
+use super::moved::{box_corners, corner_moved};
 use crate::command::{Command, Error, New};
 use crate::item::Item;
 
@@ -79,21 +80,10 @@ pub fn edges(board: &Board, item: Item) -> Vec<(Point, Point)> {
 pub fn drag_grip(board: &Board, item: Item, grip: Grip, to: Point) -> Result<Command, Error> {
     let form = Form::of(board, item).ok_or(NONE)?;
     match (grip, form) {
-        (Grip::Corner(from), Form::Rings(rings)) => {
-            let moved = rings
-                .iter()
-                .map(|r| r.iter().map(|&p| if p == from { to } else { p }).collect());
-            Ok(reshape(item, ShapeKind::Polygon(moved.collect())))
-        }
         (Grip::Middle(a, b), Form::Rings(mut rings)) => {
             let (ring, at) = find_edge(&rings, a, b).ok_or(NONE)?;
             rings[ring].insert(at, to);
             Ok(reshape(item, ShapeKind::Polygon(rings)))
-        }
-        (Grip::Corner(from), Form::Rect { corners, radius }) => {
-            let i = corners.iter().position(|&c| c == from).ok_or(NONE)?;
-            let (a, b) = (to, corners[(i + 2) % 4]);
-            Ok(reshape(item, ShapeKind::Rect { a, b, radius }))
         }
         (Grip::Middle(a, b), Form::Rect { corners, .. }) => {
             let mut ring = corners.to_vec();
@@ -116,13 +106,9 @@ pub fn drag_grip(board: &Board, item: Item, grip: Grip, to: Point) -> Result<Com
             })
         }
         (Grip::Middle(..), Form::Arc(_)) => Err(Error::Unfit("You can't add a corner to an arc.")),
-        // The centre moves the circle, and the point on it makes it larger or smaller.
-        (Grip::Corner(from), Form::Circle { centre, radius }) if from == centre => {
-            Ok(reshape(item, ShapeKind::Circle { centre: to, radius }))
-        }
-        (Grip::Corner(_), Form::Circle { centre, .. }) => {
-            let radius = centre.distance(to).round() as Nm;
-            Ok(reshape(item, ShapeKind::Circle { centre, radius }))
+        (Grip::Corner(from), form) => {
+            let moved = corner_moved(&form.kind(), from, to).ok_or(NONE)?;
+            Ok(reshape(item, moved))
         }
         (Grip::Middle(..), Form::Circle { .. }) => Err(NONE),
     }
@@ -165,13 +151,27 @@ enum Form {
 }
 
 impl Form {
+    fn kind(self) -> ShapeKind {
+        match self {
+            Self::Rings(rings) => ShapeKind::Polygon(rings),
+            Self::Rect { corners, radius } => ShapeKind::Rect {
+                a: corners[0],
+                b: corners[2],
+                radius,
+            },
+            Self::Line(start, end) => ShapeKind::Line { start, end },
+            Self::Arc(arc) => ShapeKind::Arc(arc),
+            Self::Circle { centre, radius } => ShapeKind::Circle { centre, radius },
+        }
+    }
+
     fn of(board: &Board, item: Item) -> Option<Self> {
         match item {
             Item::Zone(n) => Some(Self::Rings(board.zones.get(n as usize)?.outline.clone())),
             Item::Shape(n) => match &board.shapes.get(n as usize)?.kind {
                 ShapeKind::Polygon(rings) => Some(Self::Rings(rings.clone())),
                 &ShapeKind::Rect { a, b, radius } => Some(Self::Rect {
-                    corners: [a, Point::new(b.x, a.y), b, Point::new(a.x, b.y)],
+                    corners: box_corners(a, b),
                     radius,
                 }),
                 &ShapeKind::Line { start, end } => Some(Self::Line(start, end)),
@@ -227,17 +227,7 @@ fn move_ends(board: &Board, item: Item, from: Point, to: Point) -> Command {
     let change = meeting(board, item, from)
         .into_iter()
         .filter_map(|n| {
-            let kind = match board.shapes[n].kind {
-                ShapeKind::Line { start, end } => {
-                    let at = |p: Point| if p == from { to } else { p };
-                    ShapeKind::Line {
-                        start: at(start),
-                        end: at(end),
-                    }
-                }
-                ShapeKind::Arc(arc) => ShapeKind::Arc(stretched(arc, from, to)),
-                _ => return None,
-            };
+            let kind = corner_moved(&board.shapes[n].kind, from, to)?;
             Some((Item::Shape(n as u32), kind))
         })
         .collect();
@@ -264,34 +254,6 @@ fn meeting(board: &Board, item: Item, at: Point) -> Vec<usize> {
         .filter(|(n, s)| *n != own as usize && s.layer == layer);
     let others = others.filter(|(_, s)| ends(&s.kind)).map(|(n, _)| n);
     std::iter::once(own as usize).chain(others).collect()
-}
-
-/// The arc with one end somewhere else, the same shape, turned and grown to fit.
-fn stretched(arc: Arc3, from: Point, to: Point) -> Arc3 {
-    let (start, end) = match (arc.start == from, arc.end == from) {
-        (true, true) => (to, to),
-        (true, false) => (to, arc.end),
-        (false, true) => (arc.start, to),
-        (false, false) => return arc,
-    };
-    let chord = |a: Point, b: Point| [(b.x - a.x) as f64, (b.y - a.y) as f64];
-    let ([ux, uy], [vx, vy]) = (chord(arc.start, arc.end), chord(start, end));
-    let long = ux * ux + uy * uy;
-    if long == 0.0 {
-        return Arc3 {
-            start,
-            mid: arc.mid,
-            end,
-        };
-    }
-    // The middle in terms of the old chord, put back in terms of the new one.
-    let [mx, my] = chord(arc.start, arc.mid);
-    let (along, across) = ((mx * ux + my * uy) / long, (my * ux - mx * uy) / long);
-    let mid = Point::new(
-        start.x + (along * vx - across * vy).round() as Nm,
-        start.y + (along * vy + across * vx).round() as Nm,
-    );
-    Arc3 { start, mid, end }
 }
 
 /// Makes one line of two that meet at a corner.
