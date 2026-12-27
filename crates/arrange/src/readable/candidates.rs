@@ -55,6 +55,7 @@ pub(super) fn candidates(
         held,
         around,
         owner: owner(sketch, scene, block),
+        hangs: scene.blocks[block].hangs,
         air: if variants[0].joints.len() > 2 { limits.air } else { 0 },
     };
     let mut best = Best {
@@ -75,7 +76,11 @@ fn spread(sketch: &Sketch, scene: &Scene, floods: &mut Floods, block: usize, mos
         let parts = sketch.parts(scene, net).into_iter();
         let cells: Vec<Cell> = parts.flat_map(|part| part.cells).collect();
         if !cells.is_empty() {
-            let furthest = furthest(scene, net).min(most).clamp(0, WORTHWHILE);
+            let hangs = scene.blocks[block]
+                .hangs
+                .filter(|hangs| hangs.net == net)
+                .map_or(0, |hangs| hangs.cost);
+            let furthest = (furthest(scene, net) + hangs).min(most).clamp(0, WORTHWHILE);
             let flood = floods.at(known.len());
             flood.run(&sketch.canvas, net, &cells, furthest, None, |_| true);
             known.push(net);

@@ -27,7 +27,9 @@ fn circuits_are_joined_as_asked() {
         assert_eq!(wanted, joined, "{name} in KiCad");
         for net in request.nets.iter().filter_map(|n| n.name.as_deref()) {
             assert!(
-                kicads.contains_key(net) || kicads.contains_key(&format!("/{net}")),
+                drawing.unnamed.iter().any(|name| &**name == net)
+                    || kicads.contains_key(net)
+                    || kicads.contains_key(&format!("/{net}")),
                 "{name}: no {net}"
             );
         }

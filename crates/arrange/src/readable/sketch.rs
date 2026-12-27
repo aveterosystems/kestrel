@@ -54,6 +54,8 @@ pub(super) struct Before {
 pub(super) struct Part {
     pub cells: Vec<Cell>,
     pub is_named: bool,
+    /// How much more its name costs, as nothing is on it but what should hang on something else.
+    pub hangs: i32,
 }
 
 impl Sketch {
@@ -134,9 +136,14 @@ impl Sketch {
             let Some((variant, spot)) = self.variant(scene, block) else {
                 continue;
             };
+            let hangs = scene.blocks[block]
+                .hangs
+                .filter(|hangs| hangs.net == net)
+                .map_or(0, |hangs| hangs.cost);
             for joint in variant.joints.iter().filter(|joint| joint.net == net) {
                 let start = joint.places[0].0 + spot.at;
-                if parts.iter().any(|part| part.cells.contains(&start)) {
+                if let Some(part) = parts.iter_mut().find(|part| part.cells.contains(&start)) {
+                    part.hangs = part.hangs.min(hangs);
                     continue;
                 }
                 let cells = self.canvas.joined(start, net);
@@ -144,7 +151,7 @@ impl Sketch {
                     .flags
                     .iter()
                     .any(|flag| flag.net == net && cells.contains(&flag.at));
-                parts.push(Part { cells, is_named });
+                parts.push(Part { cells, is_named, hangs });
             }
         }
         parts
@@ -169,6 +176,25 @@ impl Sketch {
         self.spots[block] = None;
         self.paint(scene);
         nets
+    }
+
+    /// Takes the names off a net where one block is on it, so that something else can be joined there.
+    pub fn open(&mut self, scene: &Scene, net: usize, block: usize) {
+        let own = self.own_cells(scene, block);
+        let parts = self.parts(scene, net).into_iter();
+        let cells: Vec<Cell> = parts
+            .filter(|part| own.iter().any(|cell| part.cells.contains(cell)))
+            .flat_map(|part| part.cells)
+            .collect();
+        let taken = self
+            .flags
+            .extract_if(.., |flag| flag.net == net && cells.contains(&flag.at));
+        let ends: Vec<Cell> = taken.map(|flag| flag.at).collect();
+        if !ends.is_empty() {
+            let is_open = |route: &Route| route.net == net && route.path.last().is_some_and(|end| ends.contains(end));
+            self.routes.retain(|route| !is_open(route));
+            self.paint(scene);
+        }
     }
 
     fn own_cells(&self, scene: &Scene, block: usize) -> Vec<Cell> {

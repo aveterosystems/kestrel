@@ -8,13 +8,15 @@
 //! - `canvas`: the squared paper with what is on it, `sums` of that, and `flood` the best way for a wire on it.
 //! - `sketch`: a drawing on its way, and `joining` its wires and names.
 //! - `placing`: the best place for one block, out of the `candidates` by an `estimate`.
-//! - `search`: the best drawing of many, and `progress` how far that is.
+//! - `search`: the best drawing of many, with an `effort` that goes by its size, and `progress` how far
+//!   that is.
 
 mod blocks;
 mod candidates;
 mod canvas;
 mod clusters;
 mod costs;
+mod effort;
 mod estimate;
 mod flood;
 mod joining;
@@ -32,6 +34,7 @@ use crate::patch::{Patch, Placed};
 use crate::squares::Cell;
 use crate::symbols::Mark;
 use crate::{Error, Watch, plain};
+use effort::Effort;
 use progress::Steps;
 use scene::Scene;
 use sketch::Sketch;
@@ -39,12 +42,12 @@ use sketch::Sketch;
 /// One patch for each piece of the drawing that hangs together. `None` if it can't be drawn like this.
 pub(crate) fn patches(circuit: &Circuit, watch: Watch) -> Result<Option<Vec<Patch>>, Error> {
     let blocks = blocks::blocks(circuit);
-    let steps = Steps::new(watch, search::steps(blocks.len()));
     let clusters = clusters::clusters(circuit, &blocks);
-    let patches = clusters.par_iter().map(|cluster| {
-        let scene = Scene::new(circuit, &blocks, cluster);
-        Ok(search::draw(&scene, &steps)?.map(|sketch| patch(&scene, &sketch)))
-    });
+    let scenes: Vec<Scene> = clusters.iter().map(|one| Scene::new(circuit, &blocks, one)).collect();
+    let steps = Steps::new(watch, scenes.iter().map(|scene| Effort::on(scene).steps(scene)).sum());
+    let patches = scenes
+        .par_iter()
+        .map(|scene| Ok(search::draw(scene, &steps)?.map(|sketch| patch(scene, &sketch))));
     let patches: Vec<Option<Patch>> = patches.collect::<Result<_, Error>>()?;
     steps.finish();
     Ok(patches.into_iter().collect())

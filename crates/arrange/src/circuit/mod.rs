@@ -6,6 +6,7 @@
 //! - `joins`: which pins belong together in the end, whatever is drawn. The proof goes by it too.
 //! - `kinds`: which nets are supplies and which grounds, and the symbols they have.
 //! - `names`: what each net is called on the sheet.
+//! - `origins`: where each net begins, and `telling` whether its name is worth a label.
 //! - `before` finds pins and parts by the names a request uses, `asking` joins what it asks for, `sets` makes nets of
 //!   that, and `read` puts it together.
 
@@ -15,9 +16,11 @@ mod joins;
 mod kinds;
 mod loosen;
 mod names;
+mod origins;
 mod pieces;
 mod read;
 mod sets;
+mod telling;
 
 use std::sync::Arc;
 
@@ -26,6 +29,7 @@ use ecad_model::{PinDef, SymbolDef};
 use crate::symbols::Flag;
 
 pub(crate) use joins::{Joins, PinKey, Who};
+pub(crate) use origins::Origins;
 pub(crate) use read::{Reading, read};
 
 /// What is to be drawn on one use of a sheet.
@@ -33,6 +37,35 @@ pub(crate) use read::{Reading, read};
 pub(crate) struct Circuit {
     pub pieces: Vec<Piece>,
     pub nets: Vec<Net>,
+    pub origins: Origins,
+}
+
+impl Circuit {
+    /// Finds where each net begins, and puts KiCad's own signs to the group of that.
+    fn new(pieces: Vec<Piece>, nets: Vec<Net>) -> Self {
+        let mut circuit = Self {
+            pieces,
+            nets,
+            origins: Origins::default(),
+        };
+        circuit.origins = Origins::of(&circuit);
+        for n in 0..circuit.pieces.len() {
+            let net = circuit.pieces[n].pins.iter().find_map(|pin| pin.net);
+            let origin = net.and_then(|net| circuit.origins.of[net]);
+            if let Some(origin) = origin.filter(|_| circuit.pieces[n].is_sign()) {
+                circuit.pieces[n].group = circuit.pieces[origin].group.clone();
+            }
+        }
+        for net in 0..circuit.nets.len() {
+            circuit.nets[net].is_telling |= telling::tells(&circuit, net);
+        }
+        circuit
+    }
+
+    /// Whether parts take their supply from a net, whatever it's called. A ground is none.
+    pub fn is_supply(&self, net: usize) -> bool {
+        origins::is_supply(self, net)
+    }
 }
 
 /// One unit of a part that is to be drawn.
@@ -59,6 +92,21 @@ impl Piece {
         let here = self.def.units.iter();
         let here = here.filter(|u| [0, self.unit].contains(&u.unit) && [0, self.body].contains(&u.body));
         here.flat_map(|u| &u.pins).collect()
+    }
+
+    /// The letters of its reference, which say what it is (IEEE 315, clause 22, and ASME Y14.44).
+    pub fn letters(&self) -> &str {
+        let end = self.reference.find(|c: char| !c.is_ascii_alphabetic());
+        &self.reference[..end.unwrap_or(self.reference.len())]
+    }
+
+    /// Whether it's no part but one of KiCad's own signs, such as a flag that says that a net has a supply.
+    pub fn is_sign(&self) -> bool {
+        self.reference.starts_with('#')
+    }
+
+    pub fn is_connector(&self) -> bool {
+        self.id.starts_with("Connector") || matches!(self.letters(), "J" | "P" | "CN" | "X")
     }
 }
 
@@ -95,8 +143,11 @@ pub(crate) struct Net {
     pub name: Arc<str>,
     pub kind: NetKind,
     pub flag: Flag,
-    /// Whether the name has to be on the sheet even if one wire joins all of it.
+    /// Whether somebody gave it this name.
     pub is_named: bool,
+    /// Whether that name tells the reader more than the drawing does. One that doesn't is left out where a wire
+    /// joins the whole net.
+    pub is_telling: bool,
     /// What of it is on the sheet already.
     pub islands: Vec<Island>,
 }

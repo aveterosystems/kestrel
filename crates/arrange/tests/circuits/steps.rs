@@ -138,7 +138,7 @@ power GND VCC +5V
 #FLG03 power:PWR_FLAG PWR_FLAG
 #FLG04 power:PWR_FLAG PWR_FLAG
 +5V = #FLG03.1
-VINT = #FLG04.1
+VINT = U2.14 #FLG04.1
 ";
 
 const HUMIDITY: &str = "

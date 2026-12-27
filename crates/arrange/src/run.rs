@@ -1,6 +1,6 @@
 //! From the request to the finished drawing.
 
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 use std::sync::Arc;
 
 use ecad_model::Schematic;
@@ -10,7 +10,7 @@ use crate::anchors;
 use crate::circuit::{Circuit, Reading, read};
 use crate::drawing::unfit;
 use crate::figures::figures;
-use crate::paper::Paper;
+use crate::layout;
 use crate::patch::Patch;
 use crate::squares::{Area, Cell, STEP};
 use crate::writing::{TITLE, Written, write};
@@ -32,10 +32,19 @@ pub fn arrange(schematic: &Schematic, request: &Request, watch: Watch) -> Result
             .map(|(part, name)| (part.reference.clone(), name.clone()))
             .collect(),
         moved: reading.moved,
+        unnamed: unnamed(request, &nets, reading.instance),
         commands: written.commands,
         outcomes: written.outcomes,
         schematic: written.schematic,
     })
+}
+
+/// The names of a request that nothing on the sheet has.
+fn unnamed(request: &Request, nets: &Nets, instance: usize) -> Vec<Arc<str>> {
+    let here = nets.groups().iter().filter(|group| group.instance as usize == instance);
+    let names: BTreeSet<String> = here.map(|group| ecad_nets::unescape(&group.local)).collect();
+    let asked = request.nets.iter().filter_map(|net| net.name.clone());
+    asked.filter(|name| !names.contains(&**name)).collect()
 }
 
 /// The readable drawing, or the plain one if that doesn't hold.
@@ -55,9 +64,8 @@ fn finish(request: &Request, reading: &Reading, patches: Vec<Patch>) -> Result<(
         nets: None,
     };
     let patches = by_group(&reading.circuit, patches);
-    let areas: Vec<Area> = patches.iter().map(Patch::area).collect();
-    let paper = Paper::of(&page, &reading.loose.chosen);
-    let places = paper.place(&areas).map_err(|needed| Error::NoRoom { needed })?;
+    let places = layout::places(&reading.circuit, &patches, &page, &reading.loose.chosen);
+    let places = places.map_err(|needed| Error::NoRoom { needed })?;
     let mut drawing = Patch {
         marks: anchors::flags(&reading.circuit, &page, &reading.nets, &reading.loose.chosen),
         ..Patch::default()

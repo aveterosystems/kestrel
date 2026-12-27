@@ -20,6 +20,9 @@ pub struct Drawing {
     pub references: Vec<(Arc<str>, Arc<str>)>,
     /// Parts that were drawn again although only a pin of theirs was to be cut.
     pub moved: Vec<Arc<str>>,
+    /// Names from the request that aren't on the sheet, as a wire joins the whole net and the name told no more than
+    /// that. Whatever joins one of these nets later has to go by a pin of it.
+    pub unnamed: Vec<Arc<str>>,
     pub figures: Figures,
 }
 

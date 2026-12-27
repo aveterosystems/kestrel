@@ -27,3 +27,7 @@ pub const NAMELESS: i32 = 10;
 pub const UPRIGHT: i32 = 5;
 /// The longest way anything goes for a flag.
 pub const REACH: i32 = 48;
+/// How much more it costs to name the net of one of KiCad's own signs, instead of putting it where the net begins.
+pub const SIGN: i32 = 30;
+/// How much more it costs to name the supply of a part that steadies or protects a pin, instead of hanging it there.
+pub const SUPPORT: i32 = 20;

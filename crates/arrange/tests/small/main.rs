@@ -57,7 +57,7 @@ fn supplies_point_up_and_grounds_down_with_only_their_names() {
 fn a_pin_is_cut_and_joined_to_another_net() {
     let before = draw(&empty(), &amplifier()).schematic;
     let request = Request {
-        nets: vec![Join::of(Some("IN"), &["R1.2"])],
+        nets: vec![Join::of(None, &["R1.2", "U1.3"])],
         ..cut("R1", &["R1.2"])
     };
     let after = draw(&before, &request).schematic;
@@ -84,13 +84,21 @@ fn a_new_part_gets_the_next_number_and_joins_what_is_there() {
     let before = draw(&empty(), &amplifier()).schematic;
     let request = Request {
         parts: vec![NewPart::new(resistor(), "R?")],
-        nets: vec![Join::of(None, &["R?.1", "U1.2"]), Join::of(Some("OUT"), &["R?.2"])],
+        nets: vec![Join::of(None, &["R?.1", "U1.2"]), Join::of(None, &["R?.2", "U1.1"])],
         ..Request::default()
     };
     let after = draw(&before, &request);
     assert_eq!(after.references, [("R?".into(), "R3".into())]);
     assert_eq!(joined_to(&after.schematic, "R3.1"), ["R1.2", "R2.1", "R3.1", "U1.2"]);
     assert_eq!(joined_to(&after.schematic, "R3.2"), ["R1.1", "R3.2", "U1.1"]);
+}
+
+#[test]
+fn a_name_that_tells_nothing_is_left_out_and_reported() {
+    let drawing = draw(&empty(), &amplifier());
+    let labels: Vec<_> = drawing.schematic.sheets[0].labels.iter().map(|l| &*l.text).collect();
+    assert_eq!(drawing.unnamed.iter().map(|n| &**n).collect::<Vec<_>>(), ["OUT"]);
+    assert_eq!(labels, ["IN"]);
 }
 
 #[test]

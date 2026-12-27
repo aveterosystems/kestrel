@@ -37,6 +37,11 @@ pub(super) fn place(sketch: &mut Sketch, scene: &Scene, floods: &mut Floods, blo
         put(sketch, scene, floods.first(), block, spot);
         return true;
     }
+    if let Some(hangs) = scene.blocks[block].hangs
+        && let Some(owner) = scene.blocks.iter().position(|block| block.pieces.contains(&hangs.on))
+    {
+        sketch.open(scene, hangs.net, owner);
+    }
     let before = sketch.cost(scene);
     let (then, routes, flags) = (sketch.canvas.now(), sketch.routes.len(), sketch.flags.len());
     let mut best: Option<Tried> = None;

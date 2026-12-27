@@ -28,7 +28,8 @@
 //! - `circuit`: the parts and nets to draw, read from the request and the schematic.
 //! - `squares` and `symbols`: the grid, and how much room symbols, texts and labels take on it.
 //! - `patch`: pieces of the drawing. `readable` makes good ones, and `plain` what is left when that won't hold.
-//! - `anchors` and `paper`: where what is on the sheet can be joined, and where there is room beside it.
+//! - `anchors`: where what is on the sheet can be joined.
+//! - `layout`: where each piece goes on the sheet, by what feeds what and where there is room.
 //! - `writing`: the commands for the schematic.
 //! - `figures`: how easy a sheet is to read.
 
@@ -36,7 +37,7 @@ mod anchors;
 mod circuit;
 mod drawing;
 mod figures;
-mod paper;
+mod layout;
 mod patch;
 mod plain;
 mod readable;

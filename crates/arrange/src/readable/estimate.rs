@@ -1,6 +1,6 @@
 //! What a block would cost in every place on the paper, before any wire is drawn.
 
-use super::blocks::{Joint, Variant};
+use super::blocks::{Hanging, Joint, Variant};
 use super::costs::{BEND, HELD};
 use super::flood::Flood;
 use super::scene::{Scene, SceneNet};
@@ -18,6 +18,7 @@ pub(super) struct Estimate<'a> {
     /// Where the block belongs that has nothing but supplies.
     pub owner: Option<Area>,
     pub air: i32,
+    pub hangs: Option<Hanging>,
 }
 
 impl Estimate<'_> {
@@ -54,9 +55,13 @@ impl Estimate<'_> {
             let net = &self.scene.nets[joint.net];
             let known = self.nets.iter().find(|net| net.0 == joint.net);
             let is_supply = self.scene.is_supply(joint.net);
+            let hangs = self
+                .hangs
+                .filter(|hangs| hangs.net == joint.net)
+                .map_or(0, |hangs| hangs.cost);
             let by_name = match known {
-                _ if is_supply => net.flag_cost + turned(net, joint),
-                Some(_) => 2 * net.flag_cost,
+                _ if is_supply => net.flag_cost + turned(net, joint) + hangs,
+                Some(_) => 2 * net.flag_cost + hangs,
                 None => 0,
             };
             // A wire that is too short for the name of the net gets it in a worse place.

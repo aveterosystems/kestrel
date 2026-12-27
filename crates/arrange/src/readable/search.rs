@@ -7,6 +7,7 @@ use std::collections::BTreeSet;
 use rayon::prelude::*;
 
 use super::candidates::Floods;
+use super::effort::{Effort, ROUNDS};
 use super::joining::{FORCED, join};
 use super::placing::{Limits, place};
 use super::progress::Steps;
@@ -15,27 +16,16 @@ use super::sketch::{Before, Sketch};
 use crate::Error;
 use crate::squares::{Area, Cell};
 
-/// How many orders to place the blocks in are tried.
-const BEGINNINGS: usize = 8;
 /// How far apart large parts are at first, for one beginning after another, so that there is room for what goes
 /// between them.
 const AIR: [i32; 4] = [0, 12, 6, 18];
-/// How often every block is placed again at most.
-const ROUNDS: usize = 4;
-/// A drawing with more joints than this is made from half as many beginnings.
-const LARGE: usize = 150;
-/// How many of the drawings go on after the first round.
-const PROMISING: usize = 3;
-/// How many of the drawings are improved by pairs.
-const IMPROVED: usize = 2;
 /// Nets with more blocks than this make no pairs, as they would make too many.
 const NEIGHBOURS: usize = 5;
 /// Two blocks with more joints than this make no pair: the others go by them.
 const ANCHOR: usize = 8;
 
-/// How many places are tried for a block with all its wires, and for each of a pair.
+/// How many places are tried for a block with all its wires.
 const TRIES: usize = 8;
-const PAIR_TRIES: usize = 3;
 /// How much too dear a place may seem before its wires are drawn.
 const UNSURE: i32 = 12;
 /// How many steps from something that moved others may find a better place.
@@ -45,18 +35,14 @@ const IN_THE_WAY: i32 = 10;
 
 /// `None` if there was no room for a block, which only happens when paper is far too small.
 pub(super) fn draw(scene: &Scene, steps: &Steps) -> Result<Option<Sketch>, Error> {
-    let joints: usize = scene.blocks.iter().map(|block| block.variants[0].joints.len()).sum();
-    let share = if joints > LARGE { 2 } else { 1 };
-    let works = (0..BEGINNINGS / share)
-        .into_par_iter()
-        .map(|n| from_beginning(scene, steps, n));
-    let works = best(
-        works.collect::<Result<Vec<_>, Error>>()?.into_iter().flatten(),
-        PROMISING,
-    );
-    let works = works.into_par_iter().map(|work| by_rounds(work, ROUNDS - 1, steps));
-    let works = best(works.collect::<Result<Vec<_>, Error>>()?, IMPROVED);
-    let works = works.into_par_iter().map(|work| by_pairs(work, steps));
+    let effort = Effort::on(scene);
+    let works = (0..effort.beginnings).into_par_iter();
+    let works = works.map(|n| from_beginning(scene, steps, n));
+    let works = works.collect::<Result<Vec<_>, Error>>()?;
+    let works = best(works.into_iter().flatten(), effort.promising).into_par_iter();
+    let works = works.map(|work| by_rounds(work, ROUNDS - 1, steps));
+    let works = best(works.collect::<Result<Vec<_>, Error>>()?, effort.improved).into_par_iter();
+    let works = works.map(|work| by_pairs(work, steps));
     let works = best(works.collect::<Result<Vec<_>, Error>>()?, 1);
     Ok(works.into_iter().next().map(|work| work.sketch))
 }
@@ -68,11 +54,6 @@ fn best<'a>(works: impl IntoIterator<Item = Work<'a>>, count: usize) -> Vec<Work
     works.dedup_by_key(|work| work.cost);
     works.truncate(count);
     works
-}
-
-/// How often a block is placed, for following the work.
-pub(super) fn steps(blocks: usize) -> usize {
-    blocks * (2 * BEGINNINGS + (ROUNDS - 1) * PROMISING + (ROUNDS + 1) * IMPROVED)
 }
 
 /// A drawing that is being improved.
@@ -194,7 +175,11 @@ impl Work<'_> {
         let limits = Limits {
             air: 0,
             most: self.cost - self.sketch.cost(self.scene) + UNSURE,
-            tries: if blocks.len() > 1 { PAIR_TRIES } else { TRIES },
+            tries: if blocks.len() > 1 {
+                Effort::on(self.scene).pair_tries
+            } else {
+                TRIES
+            },
         };
         let mut place = |&block| place(&mut self.sketch, self.scene, &mut self.floods, block, limits);
         if !blocks.iter().all(&mut place) {

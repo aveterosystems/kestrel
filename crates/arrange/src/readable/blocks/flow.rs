@@ -6,7 +6,7 @@
 
 use ecad_model::PinKind;
 
-use super::{Block, Variant, letters};
+use super::{Block, Variant};
 use crate::circuit::{Circuit, NetKind};
 use crate::squares::Way;
 
@@ -33,7 +33,12 @@ pub(super) fn weigh(circuit: &Circuit, blocks: &mut [Block]) {
         }
         let nets: Vec<usize> = block.nets.iter().copied().collect();
         if is_connector(circuit, block) {
-            let wrong = flow.wrong_side(&nets);
+            let is_input = circuit.origins.inputs.contains(&block.pieces[0]);
+            let wrong = if is_input {
+                Some(Way::Left)
+            } else {
+                flow.wrong_side(&nets)
+            };
             for variant in block
                 .variants
                 .iter_mut()
@@ -42,7 +47,7 @@ pub(super) fn weigh(circuit: &Circuit, blocks: &mut [Block]) {
                 variant.cost += BACKWARDS;
             }
         } else if let [_, _] = nets[..] {
-            let lies = lies(circuit, letters(&circuit.pieces[block.pieces[0]]), &nets);
+            let lies = lies(circuit, circuit.pieces[block.pieces[0]].letters(), &nets);
             for variant in &mut block.variants {
                 let is_level = ways(variant).any(|way| way.1.is_level());
                 variant.cost += match lies {
@@ -62,7 +67,7 @@ fn ways(variant: &Variant) -> impl Iterator<Item = (usize, Way)> {
 }
 
 fn is_connector(circuit: &Circuit, block: &Block) -> bool {
-    circuit.pieces[block.pieces[0]].id.starts_with("Connector")
+    circuit.pieces[block.pieces[0]].is_connector()
 }
 
 fn is_upside_down(circuit: &Circuit, variant: &Variant) -> bool {

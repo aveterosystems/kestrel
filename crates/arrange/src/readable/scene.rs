@@ -57,7 +57,7 @@ impl<'a> Scene<'a> {
             let has_loose_pins = blocks.iter().any(|block| is_off_the_grid(circuit, block, net));
             SceneNet {
                 kind: one.kind,
-                is_named: one.is_named || goes_on || !one.islands.is_empty() || has_loose_pins,
+                is_named: one.is_named && one.is_telling || goes_on || !one.islands.is_empty() || has_loose_pins,
                 flags: if here.is_empty() {
                     Vec::new()
                 } else {

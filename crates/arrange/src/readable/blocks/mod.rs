@@ -14,6 +14,9 @@ use std::collections::BTreeSet;
 use std::ops::Range;
 use std::sync::Arc;
 
+use ecad_model::PinKind;
+
+use super::costs::{SIGN, SUPPORT};
 use crate::circuit::{Circuit, NetKind, Piece};
 use crate::squares::{Area, Cell, Way};
 use crate::symbols::Outline;
@@ -26,6 +29,18 @@ pub(super) struct Block {
     pub variants: Vec<Variant>,
     /// Every net that it joins.
     pub nets: BTreeSet<usize>,
+    /// Where it belongs, if it only serves something else.
+    pub hangs: Option<Hanging>,
+}
+
+/// What a block should hang on, on the wire of a pin there.
+#[derive(Clone, Copy, Debug)]
+pub(super) struct Hanging {
+    pub net: usize,
+    /// A place in [`Circuit::pieces`].
+    pub on: usize,
+    /// How much more it costs to go by the name of the net instead.
+    pub cost: i32,
 }
 
 /// One way to draw a block, around a crossing that stands for its place.
@@ -102,6 +117,7 @@ impl Block {
             nets: pins.filter_map(|pin| pin.net).collect(),
             variants: variants.into_iter().map(Variant::finished).collect(),
             pieces,
+            hangs: None,
         }
     }
 
@@ -135,12 +151,46 @@ pub(super) fn blocks(circuit: &Circuit) -> Vec<Block> {
     all.extend(rest.map(|n| Block::new(circuit, vec![n], single::variants(circuit, n))));
     all.sort_by_key(|block| block.pieces.iter().min().copied());
     flow::weigh(circuit, &mut all);
+    all.iter_mut().for_each(|block| block.hangs = hanging(circuit, block));
     all
+}
+
+/// What a block belongs to: a sign to the part where its net begins, capacitors to the pin that they steady, and diodes
+/// that protect a supply to where it comes in.
+fn hanging(circuit: &Circuit, block: &Block) -> Option<Hanging> {
+    let first = &circuit.pieces[block.pieces[0]];
+    if first.is_sign() {
+        let net = first.pins.iter().find_map(|pin| pin.net)?;
+        let on = circuit.origins.of[net]?;
+        return Some(Hanging { net, on, cost: SIGN });
+    }
+    let (net, _) = two_ends(circuit, first).filter(|_| matches!(first.letters(), "C" | "D"))?;
+    if first.letters() == "D" {
+        let on = circuit.origins.of[net].filter(|_| circuit.origins.known.contains(&net))?;
+        let is_near = circuit.pieces[on].group == first.group && !block.pieces.contains(&on);
+        return is_near.then_some(Hanging { net, on, cost: SUPPORT });
+    }
+    let is_supplied = |piece: &Piece| {
+        let mut pins = std::iter::zip(&piece.pins, piece.pin_defs());
+        let is_supply = |kind| matches!(kind, PinKind::PowerIn | PinKind::PowerOut | PinKind::Output);
+        !piece.is_sign()
+            && piece.group == first.group
+            && pins.any(|(pin, def)| pin.net == Some(net) && is_supply(def.kind))
+    };
+    // One that comes before it is nearer than one that comes after.
+    let before = (0..block.pieces[0]).rev().find(|&n| is_supplied(&circuit.pieces[n]));
+    let on = before.or_else(|| circuit.pieces.iter().position(is_supplied))?;
+    Some(Hanging { net, on, cost: SUPPORT })
 }
 
 /// The two nets of a capacitor from anything to ground, the ground last.
 fn to_ground(circuit: &Circuit, piece: &Piece) -> Option<(usize, usize)> {
-    if letters(piece) != "C" || piece.pins.len() != 2 {
+    two_ends(circuit, piece).filter(|_| piece.letters() == "C")
+}
+
+/// The two nets of a part with two pins, one of them on ground, the ground last.
+fn two_ends(circuit: &Circuit, piece: &Piece) -> Option<(usize, usize)> {
+    if piece.pins.len() != 2 {
         return None;
     }
     let (a, b) = (piece.pins[0].net?, piece.pins[1].net?);
@@ -150,10 +200,4 @@ fn to_ground(circuit: &Circuit, piece: &Piece) -> Option<(usize, usize)> {
         (true, false) => Some((b, a)),
         _ => None,
     }
-}
-
-/// The letters of a reference, which say what a part is (IEEE 315, clause 22, and ASME Y14.44).
-pub(super) fn letters(piece: &Piece) -> &str {
-    let end = piece.reference.find(|c: char| !c.is_ascii_alphabetic());
-    &piece.reference[..end.unwrap_or(piece.reference.len())]
 }

@@ -107,11 +107,11 @@ fn next(
 ) -> Option<Next> {
     let may_flag = goal.is_none();
     let canvas = &sketch.canvas;
-    let most = furthest(scene, net);
+    let most = furthest(scene, net) + part.hangs;
     let flags = Flags {
         canvas,
         shapes: &scene.nets[net].flags,
-        cost: scene.nets[net].flag_cost,
+        cost: scene.nets[net].flag_cost + part.hangs,
     };
     let mut best: Option<Found> = None;
     if may_flag {

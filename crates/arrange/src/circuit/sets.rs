@@ -51,7 +51,7 @@ impl Asking<'_> {
             nets.push(net);
         }
         self.mark_unused(page, &mut pieces)?;
-        Ok(Circuit { pieces, nets })
+        Ok(Circuit::new(pieces, nets))
     }
 
     fn key(&self, page: &Page, piece: &Piece, pin: usize) -> PinKey {
@@ -144,6 +144,12 @@ impl Asking<'_> {
         }
         let fresh = self.joins.new_names(root);
         self.check_names(set, &fresh)?;
+        let is_sign = |&(n, _): &(usize, usize)| self.pieces[n].is_sign();
+        if let (Some(name), true, true) = (fresh.first(), set.old.is_empty(), set.pins.iter().all(is_sign)) {
+            return unfit(format!(
+                "There's no net {name} on the sheet. Say which pin the flag belongs to."
+            ));
+        }
         let best = names.into_iter().find(|n| n.flag.is_some());
         // It has a name on another sheet that holds here too, and has to be said here to join it.
         let elsewhere = self.old_names(set).find(|name| !name.starts_with('/'));
@@ -169,6 +175,11 @@ impl Asking<'_> {
             kind,
             flag,
             is_named,
+            // A name that the sheet or the project has already is somebody's own choice.
+            is_telling: set
+                .old
+                .iter()
+                .any(|&net| has_name(self.old.page.schematic, self.old.nets, net)),
         })
     }
 
