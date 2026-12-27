@@ -60,6 +60,7 @@ impl Workspace {
         match id {
             "undo" if history.to_undo().is_none() => Some("Nothing to undo in the schematic.".into()),
             "redo" if history.to_redo().is_none() => Some("Nothing to redo in the schematic.".into()),
+            "repeat" if self.drafting.last.is_none() => Some("Nothing drawn yet to repeat.".into()),
             "paste" if self.drafting.clipboard.is_none() => Some("Nothing copied from a schematic yet.".into()),
             "side" | "lock" | "group" | "ungroup" | "refill" | "refillchosen" => {
                 Some("Switch to the board first.".into())
@@ -93,6 +94,7 @@ impl Workspace {
             }
             "paste" => self.paste_on_sheet(cx),
             "duplicate" => self.duplicate_on_sheet(items, cx),
+            "repeat" => self.repeat_last(cx),
             "delete" => self.delete_from_sheet(items, cx),
             "move" => self.carry_on_sheet(self.pointer_on_sheet(), false, cx),
             "rotate" | "rotateback" => {

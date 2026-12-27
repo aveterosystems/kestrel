@@ -133,7 +133,7 @@ impl Workspace {
     }
 
     /// Marks a pin that is left open on purpose.
-    pub(super) fn left_open(&mut self, at: Point, cx: &mut Context<Self>) {
+    pub(crate) fn left_open(&mut self, at: Point, cx: &mut Context<Self>) {
         let landing = self.click_lands(at, cx);
         let Some(pin @ (Item::Pin(..) | Item::SheetPin(..))) = landing.joins else {
             return self.flash("Click an unconnected pin to mark it as no-connect.", cx);

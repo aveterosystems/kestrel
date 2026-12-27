@@ -17,9 +17,10 @@ impl Workspace {
     /// Carries out a command on the schematic as one step. Says why if it cannot be done, and what stayed because it
     /// is locked. `None` when nothing came of it.
     pub(crate) fn draft(&mut self, command: &Command, cx: &mut Context<Self>) -> Option<Change> {
-        let command = self.as_seen(command);
-        let outcome = self.drafting.history.apply(&command);
-        self.drafted(outcome, cx)
+        let outcome = self.drafting.history.apply(&self.as_seen(command));
+        let change = self.drafted(outcome, cx)?;
+        self.remember_drawn(command);
+        Some(change)
     }
 
     /// Keeps what several commands led to as one step, each worked out from the schematic of the one before.

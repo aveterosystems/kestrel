@@ -2,6 +2,9 @@
 
 use crate::commands::{Command, Place};
 
+/// As in KiCad. The keyboards of Macs have no Insert key.
+const REPEAT: &str = if cfg!(target_os = "macos") { "F1" } else { "Insert" };
+
 pub(crate) const COMMANDS: &[Command] = &[
     // Where both halves of a pair with the same keys apply, as beside each other, the schematic's comes first.
     cmd("wire", "Wire", "P W|Ctrl+W").sch(),
@@ -121,6 +124,7 @@ pub(crate) const COMMANDS: &[Command] = &[
     cmd("port", "Hierarchical label", "").sch(),
     cmd("nc", "No-connect mark", "").sch(),
     cmd("note", "Text on the sheet", "").sch(),
+    cmd("repeat", "Repeat last item", REPEAT).sch(),
     cmd("parts", "Table of parts", ""),
     cmd("tracks", "Table of tracks", ""),
     cmd("vias", "Table of vias", ""),
