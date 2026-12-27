@@ -5,8 +5,10 @@ use ecad_model::{Board, Footprint, Pad, Point};
 
 use crate::{Ask, Kind, Need, PinName, Spot, part_with};
 
-/// An antenna this close to the edge is at it: parts are placed to a tenth of a millimetre.
-const AT_EDGE: f64 = 100_000.0;
+/// An antenna this close to the edge is at it. The line of the silkscreen round the module stays on the board: it is
+/// drawn 0.11 mm beside the body and 0.12 mm wide (KiCad Library Convention F5.1), and parts are placed to a tenth of a
+/// millimetre.
+const AT_EDGE: f64 = 300_000.0;
 
 /// What a board makes of one need.
 #[derive(Clone, Debug, PartialEq)]

@@ -127,11 +127,14 @@ impl Parts<'_> {
     /// The placer puts the courtyard at the edge. An antenna is to be there itself, or a part by its line for the edge.
     fn edge(&self, part: u32, is_antenna: bool) -> Wanted {
         let facing = facing(self.board, &self.board.footprints[part as usize]);
-        let goes_over = is_antenna || facing.edge.is_some();
+        let over = match is_antenna || facing.edge.is_some() {
+            true => facing.courtyard - facing.to_edge(self.board),
+            false => 0,
+        };
         Wanted::Edge {
             part,
             faces: facing.angle,
-            overhang: facing.overhang + if goes_over { facing.courtyard } else { 0 },
+            overhang: over.max(0),
         }
     }
 

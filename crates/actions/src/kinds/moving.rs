@@ -4,7 +4,6 @@ use std::collections::BTreeSet;
 
 use ecad_edit::{Command, History, Item, Pivot, body};
 use ecad_model::{Board, Nm, Point, Rect, Side, mm};
-use ecad_rules::limits_in_force;
 use serde_json::{Value, json};
 
 use super::{outline, placing::facing};
@@ -204,12 +203,7 @@ fn moved(board: &Board, spot: &Spot, outline: Rect) -> Option<Command> {
 fn place_at(board: &Board, spot: &Spot, edge: AtEdge, outline: Rect) -> Point {
     let part = &board.footprints[spot.part];
     let facing = facing(board, part);
-    // What reaches over the edge is drawn so on purpose. Otherwise the pads keep their distance from it.
-    let clearance = limits_in_force(&board.limits).edge_clearance.unwrap_or(0);
-    let front = match facing.overhang {
-        0 => facing.front.max(facing.pads + clearance),
-        over => facing.front - over,
-    };
+    let front = facing.to_edge(board);
     let middle = |area: Rect| Point::new((area.min.x + area.max.x) / 2, (area.min.y + area.max.y) / 2);
     let off = middle(body(board, item(spot))) - part.place.at;
     let along = |usual| edge.along.unwrap_or(usual);

@@ -6,6 +6,7 @@ use ecad_edit::{Item, around, body};
 use ecad_model::{
     Board, Footprint, LayerId, LayerKind, LayerSet, MM, Nm, Pad, Placement, Rect, Shape, ShapeKind, Side,
 };
+use ecad_rules::limits_in_force;
 
 /// Keeps what is printed off the line that the board is cut along.
 const SILK_GAP: Nm = MM / 10;
@@ -23,11 +24,22 @@ pub(crate) struct Facing {
     pub edge: Option<Nm>,
     /// How far its body goes over the edge.
     pub overhang: Nm,
-    /// How far its courtyard goes past its body, or past the line of a card.
-    pub courtyard: Nm,
-    /// How far its body with the drawing of it, and its pads, reach that way from its place.
+    /// How far its body with the drawing of it, its pads and its courtyard reach that way from its place.
     pub front: Nm,
     pub pads: Nm,
+    pub courtyard: Nm,
+}
+
+impl Facing {
+    /// How far the edge is from the place of the part when that is at it. What reaches over the edge is drawn so on
+    /// purpose. Otherwise the pads keep their distance from it.
+    pub fn to_edge(self, board: &Board) -> Nm {
+        let clearance = limits_in_force(&board.limits).edge_clearance.unwrap_or(0);
+        match self.overhang {
+            0 => self.front.max(self.pads + clearance),
+            over => self.front - over,
+        }
+    }
 }
 
 /// The contacts of a card go into a socket by their ends. Any other connector for a plug from the side has its body
@@ -68,9 +80,9 @@ pub(crate) fn facing(board: &Board, part: &Footprint) -> Facing {
         },
         edge,
         overhang: overhang.max(0),
-        courtyard: past(board, part, angle, side(outside, angle)),
         front: side(outside, angle).max(side(silk, angle) + SILK_GAP),
         pads: side(pads, angle),
+        courtyard: courtyard(board, part, angle),
     }
 }
 
@@ -132,21 +144,18 @@ fn card_edge(board: &Board, part: &Footprint) -> Option<Facing> {
             opens: true,
             edge: Some(front),
             overhang: 0,
-            courtyard: past(board, part, angle, front),
             front: front.max(pads),
             pads,
+            courtyard: courtyard(board, part, angle),
         })
     })
 }
 
-/// How far the courtyard of a part, pads included, goes past something that is `front` from its place.
-fn past(board: &Board, part: &Footprint, angle: f64, front: Nm) -> Nm {
+/// How far the courtyard of a part, pads included, reaches one way.
+fn courtyard(board: &Board, part: &Footprint, angle: f64) -> Nm {
     let is_yard = |shape: &&Shape| board.layers[shape.layer.0 as usize].kind == LayerKind::Courtyard;
     let yard = drawn(part.shapes.iter().filter(is_yard), |_| 0);
-    if yard.is_empty() {
-        return 0;
-    }
-    (side(yard.union(box_of_pads(part)), angle) - front).max(0)
+    side(yard.union(box_of_pads(part)), angle)
 }
 
 /// How far a box reaches from the origin in one of the four ways.
