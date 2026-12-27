@@ -103,6 +103,7 @@ impl Workspace {
             base_keys,
             capture: None,
             held: None,
+            tool_hold: None,
             theme: Theme::new(&settings.looks),
             settings,
             settings_file: SettingsFile::new(),

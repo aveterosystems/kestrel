@@ -116,12 +116,17 @@ impl Workspace {
     fn edit_chosen_symbol(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         match self.placed_symbol_id().or_else(|| self.symbol_in_browser()) {
             Some(id) => self.edit_symbol(id, window, cx),
-            None => self.flash("Select a symbol on the schematic first.", cx),
+            None => self.flash("Select a part or its symbol first.", cx),
         }
     }
 
-    /// The library and name of the one symbol selected on the schematic.
+    /// The library and name of the one symbol selected on the schematic, or of that of the one part on the board.
     pub(crate) fn placed_symbol_id(&self) -> Option<String> {
+        if let Selection::Parts(parts) = &self.selection {
+            let [part] = parts[..] else { return None };
+            let reference = self.design.board.footprints.get(part)?.reference();
+            return Some(self.design.symbol_of_part(reference)?.id.to_string());
+        }
         let Selection::Drawn(list) = &self.selection else {
             return None;
         };

@@ -176,6 +176,8 @@ pub(crate) struct Layout {
     /// The left drawing is the board in 3D, not its schematic.
     pub twin: bool,
     pub hidden_tools: BTreeSet<String>,
+    /// The tools used last of those that share a button, where that is not the first.
+    pub last_tools: BTreeSet<String>,
     pub tool_names: bool,
     /// What else the user has left out, by its place and name.
     pub left_out: BTreeSet<String>,

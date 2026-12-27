@@ -182,3 +182,39 @@ fn tab_goes_through_what_lies_beneath(cx: &mut TestAppContext) {
     seen.sort();
     assert_eq!(seen, [Item::Wire(0), Item::Wire(1), Item::Wire(2), Item::Junction(0)]);
 }
+
+/// The menu of a sheet has the same order as that of a board.
+#[gpui::test]
+fn the_menu_on_a_sheet_is_about_what_is_there(cx: &mut TestAppContext) {
+    let project = Project::new();
+    let (view, cx) = window(&project, cx);
+    let shown = |cx: &mut VisualTestContext, lines: &[&'static str]| -> Vec<&'static str> {
+        lines
+            .iter()
+            .copied()
+            .filter(|line| cx.debug_bounds(line).is_some())
+            .collect()
+    };
+    let on_part = [
+        "line Move",
+        "line Rotate",
+        "line Mirror left to right",
+        "line Assembly",
+        "line Duplicate",
+    ];
+    let on_sheet = [
+        "line Wire",
+        "line Label",
+        "line Place",
+        "line View",
+        "line Number the parts",
+    ];
+    right_click(&view, cx, (50.8, 50.8));
+    assert_eq!(shown(cx, &on_part), on_part);
+    assert!(shown(cx, &on_sheet).is_empty());
+    press(cx, "escape");
+    press(cx, "escape");
+    right_click(&view, cx, (66., 56.));
+    assert!(shown(cx, &on_part).is_empty());
+    assert_eq!(shown(cx, &on_sheet), on_sheet);
+}

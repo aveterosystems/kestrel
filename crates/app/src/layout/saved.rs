@@ -41,6 +41,7 @@ impl Default for Layout {
             dock: None,
             twin: false,
             hidden_tools: BTreeSet::new(),
+            last_tools: BTreeSet::new(),
             tool_names: true,
             left_out: BTreeSet::new(),
             sections: BTreeMap::new(),
@@ -164,6 +165,7 @@ impl Layout {
         take(value, "dock", &mut l.dock);
         take(value, "twin", &mut l.twin);
         take(value, "hidden_tools", &mut l.hidden_tools);
+        take(value, "last_tools", &mut l.last_tools);
         take(value, "tool_names", &mut l.tool_names);
         take(value, "left_out", &mut l.left_out);
         take(value, "sections", &mut l.sections);

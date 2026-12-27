@@ -97,7 +97,7 @@ fn the_menu_breaks_a_track_where_it_was_asked_for(cx: &mut TestAppContext) {
         view.read_with(cx, |this, _| {
             assert!(matches!(this.overlay.as_ref().unwrap().what, OverlayContent::Menu(..)));
         });
-        cx.debug_bounds("line Break this track")
+        cx.debug_bounds("line Break here")
     };
     // An arc can't be broken.
     assert!(line(&view, cx, 120.121, 100.879).is_none());

@@ -215,6 +215,7 @@ fn a_layout_survives_a_save_and_a_load() {
     l.join(History, Browse);
     l.size[0] = 300.;
     l.hidden_tools.insert("via".into());
+    l.last_tools.insert("pair".into());
     l.leave_out(Part::Foot, "grid", true);
     let v = serde_json::to_value(&l).expect("plain data");
     assert_eq!(Layout::read(&v), l);

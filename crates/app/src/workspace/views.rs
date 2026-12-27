@@ -84,6 +84,7 @@ impl Workspace {
         }
         self.put_back(cx);
         self.end_outline(cx);
+        self.remember_tool(id, cx);
         self.tool = id;
         self.pointer.measured = None;
         let sheet = place == Some(Place::Schematic);

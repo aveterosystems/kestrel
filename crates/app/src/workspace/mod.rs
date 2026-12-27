@@ -192,6 +192,8 @@ pub(crate) struct Workspace {
     /// The command being given new keys, and those pressed so far.
     pub capture: Option<ShortcutCapture>,
     pub held: Option<HeldKeys>,
+    /// Opens the button of the toolbar that is held down, once it was for long enough.
+    pub(crate) tool_hold: Option<Task<()>>,
 
     pub overlay: Option<Overlay>,
     pub toast: Option<Toast>,

@@ -153,7 +153,7 @@ The aim is simpler to approach than Altium and just as capable. Its users are pr
 Rules for every screen:
 
 - **What you need follows what you are doing.** Selecting, routing and simulating each fill the right side with their own facts and controls. Nothing else is permanently on screen.
-- **Two clicks at most** to any fact about the selection. Right-click offers its actions everywhere: canvas, lists and tables.
+- **Two clicks at most** to any fact about the selection. Right-click offers its actions everywhere: canvas, lists and tables. Every such menu has one order: what is done most with the thing, groups named as on the toolbar, copy and delete, and Properties.
 - **The health of the board is one list**: work left to route, checks, and simulated power, heat and signals against their limits.
 
 - **One window.** Schematic, board, simulation and library share a selection, and can be split side by side or moved to a second screen (phase 1).
@@ -161,7 +161,7 @@ Rules for every screen:
 - **The Design panel finds, the tables compare.** It has two tabs. Parts are grouped by sheet, with the main ones first and the many small ones folded away. Nets are grouped by what they are for: left to route, power, pairs, buses. Measurements are in the tables below the drawing, which a group of nets filters.
 - **The window is the user's to arrange.** Rounded panels sit apart with small gaps. Drag a panel to another side, drop it on another to make tabs, drag a gap to resize, fold or hide it. Layouts can be named and saved.
 - **The canvas comes first.** One key hides both sides.
-- **Commands live in the menu bar**: the system's own on macOS, the title bar on Windows and Linux. The toolbar holds only drawing tools, and the user picks which.
+- **Commands live in the menu bar**: the system's own on macOS, the title bar on Windows and Linux. The toolbar holds only drawing tools, and the user picks which. Tools that do a like job share a button, which takes the one used last and opens the rest.
 - **One layer at a time without unticking anything.** All, Dim and Only sit above the layer list, and holding a layer shows it alone until let go.
 - **Every change of state moves**: panels slide, menus grow from their button, nets light up along the copper. Nothing takes longer than about 300 ms, and the system's reduced-motion setting turns it off.
 - **Colours belong to the user**: built-in schemes, or their own tint, accent and layer colours.
@@ -400,7 +400,7 @@ Where each stands on 2026-12-26. [PARITY.md](PARITY.md) says what is still missi
 2. Board: built. Parts keep their tracks when moved, and are placed from the selection in the schematic.
 3. Tracks: built. Breaking a track, dragging arcs, rounding corners and typing their radius, dimensions, and placing test points.
 4. Checks: built. Accepting a violation with a reason, and setting how serious each check is.
-5. Repeating a layout and routing several nets together: built. Free grids and origins are next.
+5. Repeating a layout and routing several nets together: built, and so are the grouped toolbar and right-click menus. Free grids and origins are next.
 6. Sheets: title block and page size, shapes, blocks to reuse.
 
 After those, the list in "Where Kestrel goes beyond KiCad" from the top.

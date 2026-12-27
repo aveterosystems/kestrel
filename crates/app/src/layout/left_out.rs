@@ -55,6 +55,7 @@ impl Layout {
         self.tool_names = old.tool_names;
         self.assistant = old.assistant;
         self.hidden_tools = old.hidden_tools.clone();
+        self.last_tools = old.last_tools.clone();
         self.left_out = old.left_out.clone();
         self.sections = old.sections.clone();
         // What the left drawing shows is chosen with the view.

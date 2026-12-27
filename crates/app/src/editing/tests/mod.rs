@@ -24,6 +24,7 @@
 //! - `proposing`: changes of the assistant, looked at, accepted and rejected
 //! - `test_points`: placing test points
 //! - `track_shapes`: breaking tracks, rounding corners and the radius of arcs
+//! - `menus`: what a right click offers
 //! - `naming`: names of parts placed on the silkscreen
 //! - `copper_jobs`: teardrops, stitching, shielding and tidying
 
@@ -39,6 +40,7 @@ mod keeping;
 mod laying;
 mod laying_sizes;
 mod marking;
+mod menus;
 mod moving;
 mod naming;
 mod net_settings;
