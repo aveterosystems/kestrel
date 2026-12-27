@@ -65,7 +65,7 @@ impl SheetScene {
             nets: Some(nets),
             ..Page::new(&drawn, instance)?
         };
-        let (w, h) = draw::paper(&page.sheet().title.paper);
+        let (w, h) = ecad_nets::paper(&page.sheet().title.paper);
         let paper = Rect::around([Point::ZERO, Point::new(w, h)]);
         let mut p = Painter::new(Point::new(w / 2, h / 2), style.lettering);
         p.colours = style.wire_colours(&page);

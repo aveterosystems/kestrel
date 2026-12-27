@@ -55,7 +55,7 @@ impl SheetPrint {
             nets: Some(nets),
             ..Page::new(&drawn, instance)?
         };
-        let (w, h) = draw::paper(&page.sheet().title.paper);
+        let (w, h) = ecad_nets::paper(&page.sheet().title.paper);
         let mut p = Painter::new(Point::new(w / 2, h / 2), style.lettering);
         p.colours = style.wire_colours(&page);
         p.printed = Some(vec![]);

@@ -48,9 +48,9 @@ pub fn stacked(number: &str) -> Option<Vec<String>> {
     (!all.is_empty()).then_some(all)
 }
 
-/// 1 is A, 26 is Z and 27 is AA.
+/// The letters of a unit: 1 is A, 26 is Z and 27 is AA.
 // shortcut: always letters and no separator, take them from the project once the model has them.
-pub(crate) fn unit_letters(mut unit: u32) -> String {
+pub fn unit_letters(mut unit: u32) -> String {
     let mut out = vec![];
     while unit > 0 {
         out.push(b'A' + ((unit - 1) % 26) as u8);
