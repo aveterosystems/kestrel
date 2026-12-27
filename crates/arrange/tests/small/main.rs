@@ -165,6 +165,57 @@ fn a_group_that_is_drawn_again_keeps_its_title() {
 }
 
 #[test]
+fn a_flag_added_later_hangs_on_its_net() {
+    let before = draw(&empty(), &in_groups()).schematic;
+    let flag = NewPart {
+        group: Some("Amplifier".into()),
+        ..NewPart::new(power_flag(), "#FLG1")
+    };
+    let request = Request {
+        parts: vec![flag],
+        nets: vec![Join::of(Some("GND"), &["#FLG1.1"])],
+        ..Request::default()
+    };
+    let after = draw(&before, &request).schematic;
+    assert_eq!(after.sheets[0].texts, before.sheets[0].texts);
+    let supplies = |s: &Schematic| {
+        let symbols = s.sheets[0].symbols.iter();
+        let is_supply = |id: &str| id.starts_with("power:") && id != "power:PWR_FLAG";
+        symbols.filter(|symbol| is_supply(&symbol.id)).count() + s.sheets[0].labels.len()
+    };
+    assert_eq!(supplies(&after), supplies(&before), "the flag has a name of its own");
+}
+
+#[test]
+fn a_part_added_to_a_group_later_stands_near_it_without_another_title() {
+    let before = draw(&empty(), &in_groups()).schematic;
+    let part = NewPart {
+        group: Some("Feedback".into()),
+        ..NewPart::new(resistor(), "R9")
+    };
+    let request = Request {
+        parts: vec![part],
+        nets: vec![Join::of(Some("OTHER"), &["R9.1"]), Join::of(Some("GND"), &["R9.2"])],
+        ..Request::default()
+    };
+    let after = draw(&before, &request).schematic;
+    assert_eq!(after.sheets[0].texts, before.sheets[0].texts);
+    let symbols = &after.sheets[0].symbols;
+    let far = |of: &str| {
+        let place = |name: &str| {
+            symbols
+                .iter()
+                .find(|s| &*s.instances[0].reference == name)
+                .unwrap()
+                .place
+                .at
+        };
+        place("R9").distance(place(of))
+    };
+    assert!(far("R1").min(far("R2")) < 40e6, "{} mm", far("R1").min(far("R2")) / 1e6);
+}
+
+#[test]
 fn what_feeds_stands_left_with_titles_in_line() {
     let part = |reference: &str, group: &str| NewPart {
         group: Some(group.into()),

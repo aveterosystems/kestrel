@@ -1,6 +1,6 @@
 //! What is on the sheet already, as a block that is never moved, so that new wires can go to it and around it.
 
-use std::collections::HashMap;
+use std::collections::{BTreeSet, HashMap};
 
 use ecad_model::*;
 use ecad_nets::{Item, Page};
@@ -12,7 +12,8 @@ use crate::layout::{frame, solid};
 use crate::squares::{Area, Cell, Way};
 use crate::symbols::Body;
 
-pub(super) fn standing(reading: &Reading, page: &Page) -> Block {
+/// The supplies in `anywhere` can be joined wherever they are.
+pub(super) fn standing(reading: &Reading, page: &Page, anywhere: &BTreeSet<usize>) -> Block {
     let size = ecad_nets::paper(&page.sheet().title.paper);
     let (inside, title) = frame(size);
     // Wires may go right along the frame, so that they get out of a pin beside it.
@@ -28,7 +29,7 @@ pub(super) fn standing(reading: &Reading, page: &Page) -> Block {
     variant.solid.push(title);
     variant.solid.extend(around(inside, paper(size)));
     add_wires(&mut variant, reading, page);
-    add_joints(&mut variant, reading, page);
+    add_joints(&mut variant, reading, page, anywhere);
     Block::standing(variant)
 }
 
@@ -81,7 +82,7 @@ const AT_ITS_BEGINNING: i32 = 30;
 
 /// Where each net can be joined: a signal wherever it is, but a supply only near where it begins, as elsewhere its
 /// symbol is just as good.
-fn add_joints(variant: &mut Variant, reading: &Reading, page: &Page) {
+fn add_joints(variant: &mut Variant, reading: &Reading, page: &Page, anywhere: &BTreeSet<usize>) {
     let mut join = |net: usize, at: Point, way: Way, is_pin: bool, is_named: bool| {
         let Some(cell) = Cell::at(at) else { return };
         let places = vec![(cell, way)];
@@ -96,6 +97,7 @@ fn add_joints(variant: &mut Variant, reading: &Reading, page: &Page) {
             let beginning = beginning.and_then(|&(symbol, pin)| pin_at(page, symbol, pin));
             let is_near = |at: Point| {
                 one.kind == NetKind::Signal
+                    || anywhere.contains(&net)
                     || beginning.is_some_and(|from| Cell::near(from).steps_to(Cell::near(at)) <= AT_ITS_BEGINNING)
             };
             let anchors = Anchors::of(page, &reading.nets, island, &reading.loose.chosen);

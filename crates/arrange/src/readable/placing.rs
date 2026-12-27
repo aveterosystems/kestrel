@@ -38,7 +38,8 @@ pub(super) fn place(sketch: &mut Sketch, scene: &Scene, floods: &mut Floods, blo
         return true;
     }
     if let Some(hangs) = scene.blocks[block].hangs
-        && let Some(owner) = scene.blocks.iter().position(|block| block.pieces.contains(&hangs.on))
+        && let Some(on) = hangs.on
+        && let Some(owner) = scene.blocks.iter().position(|block| block.pieces.contains(&on))
     {
         sketch.open(scene, hangs.net, owner);
     }

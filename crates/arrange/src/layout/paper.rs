@@ -40,12 +40,18 @@ impl Paper {
         !self.taken.iter().any(|taken| taken.meets(area))
     }
 
+    /// How far to move something so that it lies free and as near as can be to another thing.
+    pub fn nearest(&self, to: &Area, area: Area) -> Option<Cell> {
+        let all = free(&self.inside, &self.taken, area.size()).map(|corner| corner - area.min);
+        all.min_by_key(|by| (area.moved(*by).gap(to), by.y, by.x))
+    }
+
     /// Puts things wherever there is room for one after another, from the upper left on.
     pub fn first_fit(&self, areas: &[Area], order: &[usize]) -> Option<Vec<Cell>> {
         let mut taken = self.taken.clone();
         let mut places = vec![Cell::default(); areas.len()];
         for &n in order {
-            let by = first_free(&self.inside, &taken, areas[n].size())? - areas[n].min;
+            let by = free(&self.inside, &taken, areas[n].size()).next()? - areas[n].min;
             places[n] = by;
             taken.push(areas[n].moved(by).grown(APART));
         }
@@ -66,9 +72,9 @@ pub(crate) fn frame((w, h): (Nm, Nm)) -> (Area, Area) {
     (inside, title)
 }
 
-/// The first place, row by row, where something of a size lies free. Only places beside or below something else
-/// come into question, which also lines things up.
-fn first_free(inside: &Area, taken: &[Area], size: Cell) -> Option<Cell> {
+/// The places, row by row, where something of a size lies free. Only those beside or below something else come into
+/// question, which also lines things up.
+fn free(inside: &Area, taken: &[Area], size: Cell) -> impl Iterator<Item = Cell> {
     let ends = |start: i32, end: i32, last: fn(&Area) -> i32| {
         let mut all: Vec<i32> = taken.iter().map(|a| last(a) + 1).chain([start]).collect();
         all.retain(|&v| v >= start && v <= end);
@@ -78,16 +84,17 @@ fn first_free(inside: &Area, taken: &[Area], size: Cell) -> Option<Cell> {
     };
     let columns = ends(inside.min.x, inside.max.x - size.x + 1, |a| a.max.x);
     let rows = ends(inside.min.y, inside.max.y - size.y + 1, |a| a.max.y);
-    let is_free = |at: &Cell| {
+    let is_free = move |at: &Cell| {
         let there = Area {
             min: *at,
             max: *at + size - Cell::new(1, 1),
         };
         !taken.iter().any(|area| area.meets(&there))
     };
-    rows.iter()
-        .flat_map(|&y| columns.iter().map(move |&x| Cell::new(x, y)))
-        .find(is_free)
+    let all = rows
+        .into_iter()
+        .flat_map(move |y| columns.clone().into_iter().map(move |x| Cell::new(x, y)));
+    all.filter(is_free)
 }
 
 /// The room that everything on a sheet takes but its wires.

@@ -1,6 +1,6 @@
 //! From the schematic and the request to the circuit.
 
-use std::collections::{BTreeSet, HashMap};
+use std::collections::{BTreeMap, BTreeSet, HashMap};
 use std::sync::Arc;
 
 use ecad_model::*;
@@ -14,6 +14,7 @@ use super::on_sheet::beginnings;
 use super::pieces::{number_parts, pieces_of};
 use super::titles::Groups;
 use super::{Circuit, Joins};
+use crate::squares::Area;
 use crate::{Error, Request};
 
 /// The circuit, and what is known of the schematic it goes on.
@@ -28,6 +29,8 @@ pub(crate) struct Reading {
     pub beginnings: HashMap<Net, (usize, usize)>,
     /// What each new part is called.
     pub names: Vec<Arc<str>>,
+    /// The groups that stay on the sheet under their titles, and what they cover.
+    pub standing: BTreeMap<Arc<str>, Area>,
     /// Parts that are drawn again although nobody asked for it.
     pub moved: Vec<Arc<str>>,
 }
@@ -84,6 +87,7 @@ pub(crate) fn read(schematic: &Schematic, request: &Request) -> Result<Reading, 
         beginnings: beginnings(&after, &now, &loose.chosen, &asking.supplies),
         nets: now,
         names,
+        standing: groups.standing,
         moved: moved.into_iter().collect(),
         loose,
     })

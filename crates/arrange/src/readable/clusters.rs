@@ -118,8 +118,8 @@ fn with_their_owners(circuit: &Circuit, blocks: &[Block], sets: Vec<BTreeSet<usi
 
 fn owner(circuit: &Circuit, blocks: &[Block], sets: &[BTreeSet<usize>], block: usize) -> Option<usize> {
     let first = &circuit.pieces[blocks[block].pieces[0]];
-    if let Some(hangs) = blocks[block].hangs {
-        let is_on = |&n: &usize| blocks[n].pieces.contains(&hangs.on);
+    if let Some(on) = blocks[block].hangs.and_then(|hangs| hangs.on) {
+        let is_on = |&n: &usize| blocks[n].pieces.contains(&on);
         if let Some(set) = sets.iter().position(|set| set.iter().any(is_on)) {
             return Some(set);
         }

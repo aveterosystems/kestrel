@@ -9,15 +9,21 @@ use std::sync::Arc;
 use ecad_model::*;
 use ecad_nets::{Item, Nets, Page};
 
+use crate::layout::body_rooms;
+use crate::squares::Area;
+use crate::symbols::extent;
 use crate::writing::TITLE;
 
-/// Groups of which every part is drawn again.
+/// The groups of a sheet.
 #[derive(Clone, Debug, Default)]
 pub(super) struct Groups {
-    /// The name of the group of each symbol, by its uuid.
+    /// The name of the group of each symbol that is drawn again, by its uuid.
     pub names: HashMap<Arc<str>, Arc<str>>,
-    /// The titles, by their places among the texts of the sheet. They are written anew.
+    /// The titles of groups of which every part is drawn again, by their places among the texts of the sheet. They
+    /// are written anew.
     pub titles: Vec<usize>,
+    /// The other groups, which stay under their titles, and what they cover.
+    pub standing: BTreeMap<Arc<str>, Area>,
 }
 
 impl Groups {
@@ -35,11 +41,20 @@ impl Groups {
             let mut here = parts.iter().filter(|part| under.get(part) == Some(title)).peekable();
             here.peek().is_some() && here.all(|part| again.contains(part))
         };
-        let titles: Vec<usize> = titles.into_iter().filter(is_whole).collect();
-        let named = under.iter().filter(|(_, title)| titles.contains(title));
+        let (titles, others): (Vec<usize>, Vec<usize>) = titles.into_iter().partition(is_whole);
+        let named = under.iter().filter(|(part, _)| again.contains(part));
         let names = named.map(|(&part, &title)| (sheet.symbols[part].uuid.clone(), sheet.texts[title].text.clone()));
+        let covered = |title: usize| {
+            let text = &sheet.texts[title];
+            let stays = under.iter().filter(|&(part, of)| *of == title && !again.contains(part));
+            let bodies = stays.flat_map(|(&part, _)| body_rooms(page, &sheet.symbols[part]));
+            let title = extent(&text.text, text.at, text.angle, &text.style);
+            Area::under(bodies.fold(title, |all, room| all.union(room)))
+        };
+        let standing = others.into_iter().map(|n| (sheet.texts[n].text.clone(), covered(n)));
         Self {
             names: names.collect(),
+            standing: standing.collect(),
             titles,
         }
     }

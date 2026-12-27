@@ -19,25 +19,38 @@ use paper::{APART, Paper};
 
 pub(crate) use paper::{body_rooms, field_rooms, frame, solid};
 
-/// How far to move each patch so that it stands in its place on the sheet, beside what is `standing` there. If there
-/// is no room, the size of paper that would do.
+/// How far to move each patch so that it stands in its place on the sheet, beside what is `standing` there, and as
+/// `near` as can be to what it belongs to. If there is no room, the size of paper that would do.
 pub(crate) fn places(
     circuit: &Circuit,
     patches: &[Patch],
+    near: &[Option<Area>],
     page: &Page,
     standing: &[Area],
 ) -> Result<Vec<Cell>, (Nm, Nm)> {
     let areas: Vec<Area> = patches.iter().map(Patch::area).collect();
     let links = flow::links(circuit, patches);
     let ranks = flow::ranks(patches.len(), &links);
-    let wanted = Wanted::new(&areas, &links, &ranks);
+    let mut wanted = Wanted::new(&areas, &links, &ranks);
+    wanted.order.retain(|&n| near[n].is_none());
+    let on = |size: (Nm, Nm)| {
+        let mut standing = standing.to_vec();
+        let mut places = vec![Cell::default(); areas.len()];
+        for (n, area) in near.iter().enumerate().filter_map(|(n, area)| Some((n, (*area)?))) {
+            places[n] = Paper::new(size, &standing).nearest(&area, areas[n])?;
+            standing.push(areas[n].moved(places[n]));
+        }
+        let others = on_paper(&wanted, &Paper::new(size, &standing))?;
+        wanted.order.iter().for_each(|&n| places[n] = others[n]);
+        Some(places)
+    };
     let own = ecad_nets::paper(&page.sheet().title.paper);
-    if let Some(places) = on_paper(&wanted, &Paper::new(own, standing)) {
+    if let Some(places) = on(own) {
         return Ok(places);
     }
     let larger = ["A3", "A2", "A1", "A0"].map(ecad_nets::paper);
     let mut larger = larger.into_iter().filter(|size| size.0 > own.0 || size.1 > own.1);
-    let would_do = larger.find(|&size| on_paper(&wanted, &Paper::new(size, standing)).is_some());
+    let would_do = larger.find(|&size| on(size).is_some());
     Err(would_do.unwrap_or_else(|| {
         let rooms = areas
             .iter()
@@ -55,6 +68,9 @@ pub(crate) fn standing(page: &Page, without: &[usize]) -> Vec<Area> {
 
 /// In columns on the empty paper, or else beside or below what is there, or else wherever there is room.
 fn on_paper(wanted: &Wanted, paper: &Paper) -> Option<Vec<Cell>> {
+    if wanted.order.is_empty() {
+        return Some(vec![Cell::default(); wanted.areas.len()]);
+    }
     let inside = paper.inside;
     let regions = match paper.standing {
         None => vec![inside],

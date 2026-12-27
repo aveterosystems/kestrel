@@ -7,7 +7,7 @@ use ecad_model::Schematic;
 use ecad_nets::{Nets, Page};
 
 use crate::anchors;
-use crate::circuit::{Circuit, Reading, read};
+use crate::circuit::{Reading, read};
 use crate::drawing::unfit;
 use crate::figures::figures;
 use crate::layout;
@@ -69,11 +69,11 @@ fn finish(request: &Request, reading: &Reading, beside: Beside, patches: Vec<Pat
         instance: reading.instance,
         nets: None,
     };
-    let patches = by_group(&reading.circuit, patches);
+    let (patches, near) = by_group(reading, patches);
     let again = &reading.loose.chosen;
     let mut standing = layout::standing(&page, again);
     standing.extend(beside.patch.rooms());
-    let places = layout::places(&reading.circuit, &patches, &page, &standing);
+    let places = layout::places(&reading.circuit, &patches, &near, &page, &standing);
     let places = places.map_err(|needed| Error::NoRoom { needed })?;
     let mut drawing = beside.patch;
     let flags = anchors::flags(&reading.circuit, &page, &reading.nets, again, &beside.nets);
@@ -90,8 +90,10 @@ fn finish(request: &Request, reading: &Reading, beside: Beside, patches: Vec<Pat
     }
 }
 
-/// Puts the patches of each group together under its name. The others stay by themselves.
-fn by_group(circuit: &Circuit, patches: Vec<Patch>) -> Vec<Patch> {
+/// Puts the patches of each group together under its name. The others stay by themselves, but those of a group that
+/// is on the sheet already go near it.
+fn by_group(reading: &Reading, patches: Vec<Patch>) -> (Vec<Patch>, Vec<Option<Area>>) {
+    let circuit = &reading.circuit;
     let mut order: Vec<Option<Arc<str>>> = Vec::new();
     let mut groups: BTreeMap<Option<Arc<str>>, Vec<Patch>> = BTreeMap::new();
     for patch in patches {
@@ -107,12 +109,13 @@ fn by_group(circuit: &Circuit, patches: Vec<Patch>) -> Vec<Patch> {
     let mut all = Vec::new();
     for name in order {
         let patches = groups.remove(&name).unwrap_or_default();
+        let there = name.as_ref().and_then(|name| reading.standing.get(name).copied());
         match name {
-            Some(name) => all.push(under_title(&name, patches)),
-            None => all.extend(patches),
+            Some(name) if there.is_none() => all.push((under_title(&name, patches), None)),
+            _ => all.extend(patches.into_iter().map(|patch| (patch, there))),
         }
     }
-    all
+    all.into_iter().unzip()
 }
 
 /// Sets patches in rows that make a shape a little wider than high, with a name above them.
