@@ -29,6 +29,7 @@ Where that isn't enough, the neck may be longer, but no longer than its heat all
 - A neck makes more heat than it can give off, and passes it on to the copper at both ends. How warm it gets follows from the equation of the fin (Incropera and DeWitt, *Fundamentals of Heat and Mass Transfer*, chapter 3).
 - The current is what the wide track may carry by IPC-2221B, 6.2, on an outer layer, at a rise of 10 K.
 - The longest neck is the one whose hottest place is twice as far above the board's temperature as the wide track. In 35 µm copper, 0.2 mm in a track of 1 mm may be 2 mm long.
+- The router measures this straight from the edge of the pad. A neck with bends, or one from pad to pad, can be longer than that. The answer gives the real length.
 
 Such a net may also take a smaller via near its pads: the smallest that any net class of the board has.
 

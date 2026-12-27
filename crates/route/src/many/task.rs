@@ -168,6 +168,8 @@ fn inside(grid: &Grid, layer: usize, outline: &Outline, places: &mut Vec<Place>)
 }
 
 /// The places near the pads of a net, on their layers.
+// shortcut: measured straight from the pad, so a neck with bends or from pad to pad gets longer than it may, count the
+// length in the search once necks have to keep to it exactly
 fn narrow(rules: &Rules, grid: &Grid, own: &Own, pieces: &[Piece]) -> Vec<Place> {
     let Some((_, far)) = own.narrow else { return Vec::new() };
     let board = rules.board();
