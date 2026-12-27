@@ -170,6 +170,11 @@ impl Area {
         self.min.x <= o.max.x && o.min.x <= self.max.x && self.min.y <= o.max.y && o.min.y <= self.max.y
     }
 
+    /// Whether all of another area lies in this one.
+    pub fn holds(&self, o: &Self) -> bool {
+        self.min.x <= o.min.x && self.min.y <= o.min.y && self.max.x >= o.max.x && self.max.y >= o.max.y
+    }
+
     /// How many steps it is from one to the other.
     pub fn gap(&self, o: &Self) -> i32 {
         let level = (o.min.x - self.max.x).max(self.min.x - o.max.x).max(0);

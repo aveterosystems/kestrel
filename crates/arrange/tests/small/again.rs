@@ -1,0 +1,171 @@
+//! Arranging a sheet that somebody has drawn: only places change.
+
+use std::collections::BTreeMap;
+use std::sync::Arc;
+
+use ecad_arrange::{Drawing, Watch, rearrange};
+use ecad_edit::schematic::History;
+use ecad_model::*;
+use ecad_nets::{Nets, Page, pins};
+
+use crate::{draw, in_groups, parts::*};
+
+/// The amplifier with a note beside a part, a red wire and the parts all over the place.
+fn by_hand() -> Schematic {
+    let mut schematic = draw(&empty(), &in_groups()).schematic;
+    let mut sheet = Sheet::clone(&schematic.sheets[0]);
+    let part = sheet.symbols.iter().find(|s| &*s.id == "Device:R").unwrap();
+    let mut note = sheet.texts[0].clone();
+    note.text = "1 % or better".into();
+    note.style.bold = false;
+    note.style.size = (mm(1.27), mm(1.27));
+    note.at = part.place.at + Point::mm(-3.0, 7.0);
+    note.src = None;
+    Arc::make_mut(&mut sheet.texts).push(note);
+    Arc::make_mut(&mut sheet.wires)
+        .iter_mut()
+        .for_each(|wire| wire.colour = Some(RED));
+    schematic.sheets = vec![Arc::new(sheet)].into();
+    schematic
+}
+
+const RED: [u8; 4] = [255, 0, 0, 255];
+
+fn again(schematic: &Schematic, only: &[&str]) -> Drawing {
+    let only: Vec<Arc<str>> = only.iter().map(|name| uuid(schematic, name)).collect();
+    rearrange(schematic, 0, &only, Watch::default()).unwrap()
+}
+
+fn symbol<'a>(schematic: &'a Schematic, reference: &str) -> &'a Symbol {
+    let mut symbols = schematic.sheets[0].symbols.iter();
+    symbols.find(|s| &*s.instances[0].reference == reference).unwrap()
+}
+
+fn uuid(schematic: &Schematic, reference: &str) -> Arc<str> {
+    symbol(schematic, reference).uuid.clone()
+}
+
+/// The name of the net of each pin.
+fn names(schematic: &Schematic) -> BTreeMap<String, String> {
+    let nets = Nets::build(schematic);
+    let page = Page::new(schematic, 0).unwrap();
+    let mut names = BTreeMap::new();
+    for (n, symbol) in page
+        .sheet()
+        .symbols
+        .iter()
+        .enumerate()
+        .filter(|(_, s)| !s.id.starts_with("power:"))
+    {
+        for (k, pin) in pins(page.sheet(), symbol, page.unit(symbol)).enumerate() {
+            let net = nets.net(0, ecad_nets::Item::Pin(n as u32, k as u32));
+            let name = net.map_or("", |net| nets.name(net));
+            names.insert(
+                format!("{}.{}", symbol.instances[0].reference, pin.number),
+                name.to_owned(),
+            );
+        }
+    }
+    names
+}
+
+/// What is on the sheet, without where each thing is kept in its file.
+fn drawn(schematic: &Schematic) -> String {
+    let sheet = &schematic.sheets[0];
+    let texts: Vec<_> = sheet.texts.iter().map(|text| (&text.text, text.at)).collect();
+    format!("{:?}\n{:?}\n{:?}\n{texts:?}", sheet.symbols, sheet.wires, sheet.labels)
+}
+
+fn texts(schematic: &Schematic) -> Vec<Arc<str>> {
+    let mut texts: Vec<_> = schematic.sheets[0].texts.iter().map(|t| t.text.clone()).collect();
+    texts.sort();
+    texts
+}
+
+#[test]
+fn a_sheet_is_arranged_with_all_that_is_on_it_and_undone_in_one_step() {
+    let before = by_hand();
+    let drawing = again(&before, &[]);
+    let after = &drawing.schematic;
+    assert_eq!(names(after), names(&before));
+    assert_eq!(texts(after), texts(&before));
+    assert!(after.sheets[0].wires.iter().all(|wire| wire.colour == Some(RED)));
+    let mut history = History::new(before.clone());
+    history.apply_as_one(&drawing.outcomes, "Arrange sheet");
+    assert_eq!(drawn(history.schematic()), drawn(after));
+    history.undo();
+    assert_eq!(drawn(history.schematic()), drawn(&before));
+}
+
+#[test]
+fn a_note_goes_with_its_part() {
+    let before = by_hand();
+    let after = again(&before, &[]).schematic;
+    let note = after.sheets[0]
+        .texts
+        .iter()
+        .find(|t| &*t.text == "1 % or better")
+        .unwrap();
+    let far = ["R1", "R2"].map(|name| symbol(&after, name).place.at.distance(note.at));
+    assert!(far[0].min(far[1]) < 40e6, "{far:?}");
+}
+
+#[test]
+fn only_the_selected_part_moves() {
+    let before = by_hand();
+    let after = again(&before, &["R2"]).schematic;
+    assert_eq!(names(&after), names(&before));
+    for name in ["U1", "R1"] {
+        assert_eq!(symbol(&after, name).place, symbol(&before, name).place, "{name}");
+    }
+}
+
+#[test]
+fn a_locked_part_stays() {
+    let mut before = by_hand();
+    let mut sheet = Sheet::clone(&before.sheets[0]);
+    let place = sheet
+        .symbols
+        .iter()
+        .position(|s| &*s.instances[0].reference == "R1")
+        .unwrap();
+    Arc::make_mut(&mut sheet.symbols)[place].src = Some(77);
+    Arc::make_mut(&mut sheet.locked).insert(77);
+    before.sheets = vec![Arc::new(sheet)].into();
+    let after = again(&before, &[]).schematic;
+    assert_eq!(names(&after), names(&before));
+    assert_eq!(symbol(&after, "R1").place, symbol(&before, "R1").place);
+    let only = [uuid(&before, "R1")];
+    let refused = rearrange(&before, 0, &only, Watch::default()).unwrap_err();
+    assert_eq!(refused.to_string(), "All the parts are locked. Unlock some first.");
+}
+
+#[test]
+fn a_sheet_that_is_too_small_is_refused() {
+    let mut before = by_hand();
+    let mut sheet = Sheet::clone(&before.sheets[0]);
+    sheet.title.paper = "User 70 70".into();
+    before.sheets = vec![Arc::new(sheet)].into();
+    let refused = rearrange(&before, 0, &[], Watch::default()).unwrap_err().to_string();
+    assert!(refused.starts_with("No room on this sheet."), "{refused}");
+}
+
+#[test]
+fn parts_stay_between_the_lines_that_divide_the_sheet() {
+    let mut before = by_hand();
+    let mut sheet = Sheet::clone(&before.sheets[0]);
+    let right = symbol(&before, "U1").place.at.x.max(symbol(&before, "R1").place.at.x) + mm(60.0);
+    let line = SchShape {
+        kind: ShapeKind::Polygon(vec![vec![Point::new(right, 0), Point::new(right, mm(210.0))]]),
+        width: 0,
+        style: LineStyle::Solid,
+        fill: SchFill::None,
+        colour: None,
+        src: None,
+    };
+    Arc::make_mut(&mut sheet.shapes).push(line);
+    before.sheets = vec![Arc::new(sheet)].into();
+    let after = again(&before, &[]).schematic;
+    assert_eq!(after.sheets[0].shapes[0].kind, before.sheets[0].shapes[0].kind);
+    assert!(after.sheets[0].symbols.iter().all(|s| s.place.at.x < right));
+}

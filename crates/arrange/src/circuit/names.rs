@@ -4,10 +4,10 @@ use std::collections::HashSet;
 use std::sync::Arc;
 
 use ecad_model::*;
-use ecad_nets::{Item, Net, Nets, Page, property};
+use ecad_nets::{Item, Net, Nets, Page, pins, property};
 use ecad_text::{plain, unescape};
 
-use crate::symbols::Flag;
+use crate::symbols::{Flag, Reach};
 
 /// A name that something on the sheet gives a net.
 #[derive(Clone, Debug)]
@@ -42,6 +42,21 @@ pub(super) fn given(page: &Page, nets: &Nets, net: Net) -> Vec<Given> {
     all
 }
 
+/// Names of a net apart from its first one, each as often as it says something of its own. A label that only holds on
+/// the sheet says nothing beside another one of the same name, and neither does a second one that holds everywhere.
+pub(super) fn others(all: Vec<Given>, first: (&str, &Flag)) -> Vec<(Arc<str>, Flag)> {
+    let mut others: Vec<(Arc<str>, Flag)> = Vec::new();
+    for Given { name, flag } in all {
+        let Some(flag) = flag else { continue };
+        let says = |other: &str, by: &Flag| *other == *name && [Reach::Sheet, by.reach()].contains(&flag.reach());
+        let is_said = says(first.0, first.1) || others.iter().any(|(other, by)| says(other, by));
+        if !is_said {
+            others.push((name, flag));
+        }
+    }
+    others
+}
+
 /// Whether anything but a pin names a net, on any sheet.
 pub(super) fn has_name(schematic: &Schematic, nets: &Nets, net: Net) -> bool {
     nets.groups_of(net).iter().any(|&g| {
@@ -61,10 +76,12 @@ fn name_of(page: &Page, item: Item) -> Option<Given> {
                 flag: Some(Flag::Label(label.kind)),
             })
         }
-        Item::Pin(n, _) => {
+        Item::Pin(n, k) => {
             let symbol = sheet.symbols.get(n as usize)?;
             let def = sheet.library.get(symbol.def?)?;
-            def.power.then(|| Given {
+            let pin = pins(sheet, symbol, page.unit(symbol)).nth(k as usize)?;
+            // A flag that says that a net has a supply doesn't name it.
+            (def.power && pin.kind == PinKind::PowerIn).then(|| Given {
                 name: unescape(property(&symbol.properties, "Value").unwrap_or("")).into(),
                 flag: Some(Flag::Supply(def.clone())),
             })

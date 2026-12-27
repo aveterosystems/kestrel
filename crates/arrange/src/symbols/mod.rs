@@ -11,7 +11,7 @@ mod outline;
 mod texts;
 
 pub(crate) use body::{Body, stand_in};
-pub(crate) use fields::FieldSpot;
-pub(crate) use flags::{Flag, Mark, SUPPLY_LABEL, label_of, label_room, value_of};
+pub(crate) use fields::Shown;
+pub(crate) use flags::{Flag, Mark, Reach, SUPPLY_LABEL, Says, label_of, label_room, value_of};
 pub(crate) use outline::{Outline, Turn, outlines};
 pub(crate) use texts::{SIZE, extent, letters};

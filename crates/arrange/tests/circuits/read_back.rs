@@ -110,8 +110,13 @@ pub fn save(loaded: &LoadedSchematic, drawing: &Drawing) -> PathBuf {
     files[0].path.clone()
 }
 
-/// A picture of each page beside the others, when they are wanted.
+/// A picture of the first page, when they are wanted.
 pub fn picture(name: &str, path: &Path) {
+    picture_of_page(name, path, "1");
+}
+
+/// The same of a page by its number.
+pub fn picture_of_page(name: &str, path: &Path, page: &str) {
     let Some(folder) = std::env::var_os("PICTURES").map(PathBuf::from) else {
         return;
     };
@@ -121,6 +126,8 @@ pub fn picture(name: &str, path: &Path) {
         "sch",
         "export",
         "pdf",
+        "--pages",
+        page,
         "-o",
         pdf.to_str().unwrap(),
         path.to_str().unwrap()

@@ -4,7 +4,7 @@
 //! Every way to cut the order into columns is looked at. What makes one better than another is our own choice.
 
 use super::flow::Link;
-use super::paper::{APART, Paper};
+use super::paper::Paper;
 use crate::squares::{Area, Cell};
 
 /// More than this many things have too many ways to cut them, and are filled in column after column.
@@ -60,6 +60,14 @@ impl<'a> Wanted<'a> {
         }
     }
 
+    /// Only some of them, in the same order.
+    pub fn of(&self, is_one: impl Fn(usize) -> bool) -> Self {
+        Self {
+            order: self.order.iter().copied().filter(|&n| is_one(n)).collect(),
+            ..*self
+        }
+    }
+
     fn size(&self, n: usize) -> Cell {
         self.areas[n].size()
     }
@@ -70,7 +78,7 @@ pub(super) fn columns(wanted: &Wanted, paper: &Paper, region: Area) -> Option<Ve
     let ways = if wanted.order.len() <= MOST_CUT {
         every_cut(&wanted.order)
     } else {
-        filled(wanted, region.size().y)
+        filled(wanted, region.size().y, paper.apart)
     };
     let mut best: Option<(f64, Grid)> = None;
     for way in ways {
@@ -78,6 +86,7 @@ pub(super) fn columns(wanted: &Wanted, paper: &Paper, region: Area) -> Option<Ve
             let grid = Grid {
                 columns: way.clone(),
                 in_line,
+                apart: paper.apart,
                 more: Cell::default(),
             };
             let Some(high) = grid.fits(wanted, paper, region) else {
@@ -124,15 +133,15 @@ fn every_cut(order: &[usize]) -> Vec<Vec<Vec<usize>>> {
 }
 
 /// Columns that are filled from top to bottom, up to one height after another.
-fn filled(wanted: &Wanted, most: i32) -> Vec<Vec<Vec<usize>>> {
+fn filled(wanted: &Wanted, most: i32, apart: i32) -> Vec<Vec<Vec<usize>>> {
     let highest = wanted.order.iter().map(|&n| wanted.size(n).y).max().unwrap_or(0);
     let fill = |height: i32| {
         let mut columns: Vec<Vec<usize>> = Vec::new();
         let mut used = i32::MAX;
         for &n in &wanted.order {
-            let high = wanted.size(n).y + APART;
+            let high = wanted.size(n).y + apart;
             match columns.last_mut() {
-                Some(column) if used + high <= height + APART => {
+                Some(column) if used + high <= height + apart => {
                     column.push(n);
                     used += high;
                 }
@@ -153,7 +162,8 @@ struct Grid {
     columns: Vec<Vec<usize>>,
     /// Whether all rows are in line, and not the first one alone.
     in_line: bool,
-    /// How much further apart they stand than they have to.
+    /// How far apart they have to stand, and how much further they do.
+    apart: i32,
     more: Cell,
 }
 
@@ -168,10 +178,10 @@ impl Grid {
             for (column, top) in std::iter::zip(&self.columns, &mut tops) {
                 if let Some(&n) = column.get(row) {
                     places[n] = Cell::new(x, *top) - wanted.areas[n].min;
-                    *top += wanted.size(n).y + APART + self.more.y;
+                    *top += wanted.size(n).y + self.apart + self.more.y;
                 }
                 let wide = column.iter().map(|&n| wanted.size(n).x).max().unwrap_or(0);
-                x += wide + APART + self.more.x;
+                x += wide + self.apart + self.more.x;
             }
             if self.in_line {
                 let goes_on = |column: &Vec<usize>| column.len() > row + 1;

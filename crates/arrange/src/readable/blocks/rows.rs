@@ -18,7 +18,9 @@ pub(super) fn find(circuit: &Circuit, is_taken: &[bool]) -> Vec<Vec<usize>> {
     let mut sets: BTreeMap<_, Vec<usize>> = BTreeMap::new();
     for (n, piece) in circuit.pieces.iter().enumerate().filter(|(n, _)| !is_taken[*n]) {
         if let Some(nets) = to_ground(circuit, piece) {
-            sets.entry((piece.group.clone(), nets)).or_default().push(n);
+            sets.entry((piece.group.clone(), piece.section, nets))
+                .or_default()
+                .push(n);
         }
     }
     let sets = sets.into_values().filter(|set| set.len() > 1);

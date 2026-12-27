@@ -1,7 +1,7 @@
 //! One cluster of blocks to draw, and what its nets need.
 
 use super::blocks::Block;
-use super::costs::{LABEL, NAMELESS, SUPPLY};
+use super::costs::{FORBIDDEN, LABEL, NAMELESS, SUPPLY};
 use crate::circuit::{Circuit, NetKind};
 use crate::squares::{Area, Cell, STEP, Way};
 use crate::symbols::{Flag, SUPPLY_LABEL};
@@ -68,6 +68,7 @@ impl<'a> Scene<'a> {
                     all_shapes(&one.flag, &one.name)
                 },
                 flag_cost: match one.kind {
+                    _ if one.is_wired => FORBIDDEN,
                     NetKind::Signal if one.is_named => LABEL,
                     NetKind::Signal => LABEL + NAMELESS,
                     _ => SUPPLY,

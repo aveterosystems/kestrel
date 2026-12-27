@@ -13,7 +13,9 @@ use super::loosen::{Loose, loosen};
 use super::on_sheet::beginnings;
 use super::pieces::{number_parts, pieces_of};
 use super::titles::Groups;
-use super::{Circuit, Joins};
+use super::wire_looks::WireLooks;
+use super::{Circuit, Joins, Kept, Note, Piece};
+use crate::sections::Sections;
 use crate::squares::Area;
 use crate::{Error, Request};
 
@@ -31,12 +33,32 @@ pub(crate) struct Reading {
     pub names: Vec<Arc<str>>,
     /// The groups that stay on the sheet under their titles, and what they cover.
     pub standing: BTreeMap<Arc<str>, Area>,
+    /// The sections of the sheet, if parts have to stay in them.
+    pub sections: Option<Sections>,
+    /// Texts that go with parts, and titles that go with their groups, by their places on the sheet.
+    pub notes: Vec<Note>,
+    pub carried: Vec<usize>,
+    /// What has to be the same, if nothing may change but places, and whether what is drawn again goes back to where
+    /// it was.
+    pub kept: Option<Kept>,
+    /// How its wires look, if it's kept.
+    pub looks: Option<WireLooks>,
+    pub goes_back: bool,
     /// Parts that are drawn again although nobody asked for it.
     pub moved: Vec<Arc<str>>,
 }
 
-/// Reads what a request means on a schematic.
-pub(crate) fn read(schematic: &Schematic, request: &Request) -> Result<Reading, Error> {
+impl Reading {
+    /// What the group of a piece covers, if that stays on the sheet.
+    pub fn stands_at(&self, piece: &Piece) -> Option<Area> {
+        let group = piece.group.as_ref().filter(|group| group.title.is_none())?;
+        self.standing.get(&group.name).copied()
+    }
+}
+
+/// Reads what a request means on a schematic. `only` are symbols that change their places and nothing else, for a request
+/// that asks for nothing.
+pub(crate) fn read(schematic: &Schematic, request: &Request, only: Option<&BTreeSet<usize>>) -> Result<Reading, Error> {
     let instance = schematic
         .instances
         .iter()
@@ -51,11 +73,14 @@ pub(crate) fn read(schematic: &Schematic, request: &Request) -> Result<Reading, 
         page: &page,
         nets: &nets,
     };
-    let (chosen, cut) = (old.chosen(&request.again)?, old.cut(&request.cut)?);
+    let chosen = only.map_or_else(|| old.chosen(&request.again), |only| Ok(only.clone()))?;
+    let cut = old.cut(&request.cut)?;
     let mut all = chosen.clone();
+    let sections = only.map(|only| Sections::of(&page, only));
     let (loose, groups) = loop {
-        let groups = Groups::of(&page, &nets, &all);
-        let loose = loosen(&page, &nets, &all, &cut, &groups.titles)?;
+        let groups = Groups::of(&page, &nets, &all, sections.as_ref());
+        let rewritten = if only.is_some() { &[][..] } else { &groups.titles };
+        let loose = loosen(&page, &nets, &all, &cut, rewritten)?;
         if loose.stuck.is_empty() {
             break (loose, groups);
         }
@@ -70,13 +95,21 @@ pub(crate) fn read(schematic: &Schematic, request: &Request) -> Result<Reading, 
         schematic: &loose.schematic,
         ..page
     };
-    let pieces = pieces_of(&request.parts, &names, &after, &loose.chosen, &groups.names);
+    let pieces = pieces_of(
+        &request.parts,
+        &names,
+        &after,
+        &loose.chosen,
+        &groups.names,
+        sections.as_ref(),
+    );
     let mut asking = Asking {
         old,
         request,
         pieces,
         joins: Joins::of(schematic, &nets, &old.keys(&cut)),
         supplies: Supplies::of(&request.power, page.sheet()),
+        keeps: only.is_some(),
     };
     asking.join_all()?;
     let circuit = asking.circuit(&after, &now)?;
@@ -88,6 +121,12 @@ pub(crate) fn read(schematic: &Schematic, request: &Request) -> Result<Reading, 
         nets: now,
         names,
         standing: groups.standing,
+        sections,
+        carried: if only.is_some() { groups.titles } else { Vec::new() },
+        notes: groups.notes,
+        kept: only.map(|_| Kept::of(&page, &nets)),
+        looks: only.map(|_| WireLooks::of(&page, &nets)),
+        goes_back: false,
         moved: moved.into_iter().collect(),
         loose,
     })

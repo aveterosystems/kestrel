@@ -14,9 +14,9 @@ use ecad_model::*;
 use crate::Error;
 use crate::circuit::{Circuit, Origin, Reading, Who};
 use crate::drawing::unfit;
-use crate::patch::Patch;
-use crate::squares::Cell;
-use crate::symbols::{Flag, SUPPLY_LABEL, label_of, letters};
+use crate::patch::{Patch, Words};
+use crate::symbols::{Flag, label_of, letters};
+use crate::ties::shown;
 
 /// The size of the name above a group, larger than all other texts.
 pub(crate) const TITLE: Nm = 2_000_000;
@@ -31,7 +31,7 @@ pub(crate) struct Written {
 }
 
 impl Written {
-    fn run(&mut self, command: Command) -> Result<(), Error> {
+    pub fn run(&mut self, command: Command) -> Result<(), Error> {
         let outcome = command.on(&self.schematic)?;
         if !outcome.locked.is_empty() {
             return unfit("What's to be drawn again is locked. Unlock it first.");
@@ -60,8 +60,14 @@ pub(crate) fn write(sheet: u32, reading: &Reading, drawing: &Patch) -> Result<Wr
     }
     let circuit = &reading.circuit;
     for placed in &drawing.symbols {
-        if let Origin::Again(symbol) = circuit.pieces[placed.piece].origin {
-            moved_parts::put(&mut written, sheet, symbol, placed)?;
+        let piece = &circuit.pieces[placed.piece];
+        if let Origin::Again(symbol) = piece.origin {
+            moved_parts::put(&mut written, sheet, symbol, piece, placed)?;
+        }
+    }
+    for (words, at) in &drawing.texts {
+        if let Words::Old(text) = words {
+            moved_parts::put_text(&mut written, sheet, *text, *at)?;
         }
     }
     let first = written.schematic.sheets[sheet as usize].symbols.len();
@@ -96,25 +102,27 @@ fn all_new(circuit: &Circuit, drawing: &Patch) -> Vec<New> {
         new.extend(unused.map(|(_, at)| New::NoConnect(at.at + placed.at.point())));
     }
     for mark in &drawing.marks {
-        let net = &circuit.nets[mark.net];
-        let flag = if mark.is_label { &SUPPLY_LABEL } else { &net.flag };
+        let (name, flag) = shown(circuit, mark);
         new.push(match flag {
-            Flag::Supply(def) => New::Symbol(Box::new(new_parts::supply(def, &net.name, flag.place(mark.at)))),
-            Flag::Label(kind) => New::Label(label_of(*kind, &net.name, mark.at, mark.way)),
+            Flag::Supply(def) => New::Symbol(Box::new(new_parts::supply(def, name, flag.place(mark.at)))),
+            Flag::Label(kind) => New::Label(label_of(*kind, name, mark.at, mark.way)),
         });
     }
     new.extend(drawing.wires.iter().map(|path| New::Wire {
         kind: WireKind::Wire,
         path: path.iter().map(|cell| cell.point()).collect(),
     }));
-    new.extend(drawing.titles.iter().map(|(text, at)| New::Text(title(text, *at))));
+    new.extend(drawing.texts.iter().filter_map(|(words, at)| match words {
+        Words::Title(text) => Some(New::Text(title(text, *at))),
+        Words::Old(_) => None,
+    }));
     new
 }
 
-fn title(text: &Arc<str>, at: Cell) -> SchText {
+pub(crate) fn title(text: &Arc<str>, at: Point) -> SchText {
     SchText {
         text: text.clone(),
-        at: at.point(),
+        at,
         angle: 0.0,
         style: TextStyle {
             bold: true,

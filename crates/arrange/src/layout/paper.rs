@@ -3,37 +3,77 @@
 use ecad_model::*;
 use ecad_nets::{Page, bodies};
 
-use crate::squares::{Area, Cell};
+use crate::circuit::Reading;
+use crate::squares::{Area, Cell, STEP, Way};
 use crate::symbols::{Body, SIZE, extent, label_room};
 
 /// The room between two things that do not belong together, about a tenth of the width of an A4 sheet apart in all.
 /// It is our own choice: IEC 61082-1 only asks that groups can be told apart.
 pub(super) const APART: i32 = 6;
+/// The same where there is little room.
+pub(super) const CLOSE: i32 = 3;
 /// The frame that KiCad draws around a sheet, 12 mm from the edge, and a little air.
 const FRAME: Nm = 14_000_000;
 /// The title block from the lower right corner of the paper.
 const TITLE: (Nm, Nm) = (122_000_000, 46_000_000);
 
-/// The room on one sheet of paper.
+/// The room on one sheet of paper, or in a section of it.
 #[derive(Clone, Debug)]
 pub(super) struct Paper {
-    /// What lies inside the frame.
+    /// The box that everything has to be in.
     pub inside: Area,
-    /// What is there already, with the room around it that everything keeps, and the title block.
+    /// What is there already, with the room around it that everything keeps, and what doesn't belong to the paper.
     pub taken: Vec<Area>,
-    /// Around what is there already, if anything is.
+    /// What is there already, as it is.
+    there: Vec<Area>,
+    /// What isn't paper to draw on.
+    outside: Vec<Area>,
+    /// Around what is there already, if anything is that others should stand beside.
     pub standing: Option<Area>,
+    /// The room between two things.
+    pub apart: i32,
 }
 
+/// The most corners where a drawing is tried to begin.
+const CORNERS: usize = 60;
+
 impl Paper {
-    /// The paper of a sheet, or a larger one, with everything on it that takes room.
-    pub fn new(size: (Nm, Nm), standing: &[Area]) -> Self {
-        let (inside, title) = frame(size);
-        Self {
+    /// Paper with everything on it that takes room. `is_beside` says whether others should stand beside all of that.
+    pub fn new(inside: Area, there: &[Area], outside: impl IntoIterator<Item = Area>, is_beside: bool) -> Self {
+        let around = there.iter().copied().reduce(Area::union);
+        let paper = Self {
             inside,
-            taken: standing.iter().map(|a| a.grown(APART)).chain([title]).collect(),
-            standing: standing.iter().copied().reduce(Area::union),
+            taken: Vec::new(),
+            there: there.iter().copied().filter(|area| area.meets(&inside)).collect(),
+            outside: outside.into_iter().filter(|area| area.meets(&inside)).collect(),
+            standing: around.filter(|_| is_beside),
+            apart: APART,
+        };
+        paper.apart(APART)
+    }
+
+    /// The same with another room between two things.
+    pub fn apart(&self, apart: i32) -> Self {
+        let there = self.there.iter().map(|area| area.grown(apart));
+        Self {
+            taken: there.chain(self.outside.iter().copied()).collect(),
+            apart,
+            ..self.clone()
         }
+    }
+
+    /// Notes that something has its place.
+    pub fn add(&mut self, area: Area) {
+        self.taken.push(area.grown(self.apart));
+        self.standing = self.standing.map(|there| there.union(area));
+    }
+
+    /// Where a whole drawing can begin, from the upper left on: beside and below what is there.
+    pub fn corners(&self) -> Vec<Cell> {
+        let mut all: Vec<Cell> = free(&self.inside, &self.taken, Cell::new(1, 1)).collect();
+        all.sort_by_key(|corner| (corner.x + corner.y, corner.y));
+        all.truncate(CORNERS);
+        all
     }
 
     pub fn is_free(&self, area: &Area) -> bool {
@@ -43,7 +83,15 @@ impl Paper {
     /// How far to move something so that it lies free and as near as can be to another thing.
     pub fn nearest(&self, to: &Area, area: Area) -> Option<Cell> {
         let all = free(&self.inside, &self.taken, area.size()).map(|corner| corner - area.min);
-        all.min_by_key(|by| (area.moved(*by).gap(to), by.y, by.x))
+        // Right where it was is best of all.
+        let middle = |area: Area| Cell::new(area.min.x.midpoint(area.max.x), area.min.y.midpoint(area.max.y));
+        let same = middle(*to) - middle(area);
+        let is_free = |by: &Cell| self.inside.holds(&area.moved(*by)) && self.is_free(&area.moved(*by));
+        let all = all.chain([same].into_iter().filter(is_free));
+        all.min_by_key(|by| {
+            let there = area.moved(*by);
+            (there.gap(to), middle(there).steps_to(middle(*to)), by.y, by.x)
+        })
     }
 
     /// Puts things wherever there is room for one after another, from the upper left on.
@@ -53,7 +101,7 @@ impl Paper {
         for &n in order {
             let by = free(&self.inside, &taken, areas[n].size()).next()? - areas[n].min;
             places[n] = by;
-            taken.push(areas[n].moved(by).grown(APART));
+            taken.push(areas[n].moved(by).grown(self.apart));
         }
         Some(places)
     }
@@ -97,11 +145,12 @@ fn free(inside: &Area, taken: &[Area], size: Cell) -> impl Iterator<Item = Cell>
     all.filter(is_free)
 }
 
-/// The room that everything on a sheet takes but its wires.
-pub(crate) fn solid(page: &Page, without: &[usize]) -> Vec<Rect> {
+/// The room that everything on a sheet takes but its wires, without what is drawn again and the texts that go with it.
+pub(crate) fn solid(page: &Page, reading: &Reading) -> Vec<Rect> {
     let sheet = page.sheet();
     let mut all = Vec::new();
-    for (_, symbol) in sheet.symbols.iter().enumerate().filter(|(n, _)| !without.contains(n)) {
+    let symbols = sheet.symbols.iter().enumerate();
+    for (_, symbol) in symbols.filter(|(n, _)| !reading.loose.chosen.contains(n)) {
         all.extend(body_rooms(page, symbol));
         all.extend(field_rooms(symbol));
     }
@@ -112,17 +161,37 @@ pub(crate) fn solid(page: &Page, without: &[usize]) -> Vec<Rect> {
         let corner = Point::new(child.size.0, child.size.1);
         all.push(Rect::around([child.at, child.at + corner]).grown(SIZE));
     }
-    for text in sheet.texts.iter().filter(|t| t.visible) {
-        let size = text.boxed.map_or(Point::ZERO, |(w, h)| Point::new(w, h));
+    let moves = |n: usize| reading.carried.contains(&n) || reading.notes.iter().any(|note| note.texts.contains(&n));
+    let texts = sheet.texts.iter().enumerate();
+    for (_, text) in texts.filter(|(n, text)| text.visible && !moves(*n)) {
         all.push(extent(&text.text, text.at, text.angle, &text.style));
-        all.push(Rect::around([text.at, text.at + size]));
-    }
-    for shape in sheet.shapes.iter() {
-        let mut around = Rect::EMPTY;
-        shape.kind.clone().each_point(|p| around.add(*p));
-        all.push(around);
     }
     all
+}
+
+/// The room of all shapes and boxes.
+pub(crate) fn shapes(page: &Page) -> Vec<Rect> {
+    let sheet = page.sheet();
+    let boxes = sheet.texts.iter().filter_map(|text| Some((text.at, text.boxed?)));
+    let boxes = boxes.map(|(at, (w, h))| Rect::around([at, at + Point::new(w, h)]));
+    let shapes = sheet.shapes.iter().flat_map(|shape| shape_rooms(&shape.kind));
+    shapes.chain(boxes).collect()
+}
+
+/// The room of a shape. An open line only takes that of its pieces.
+fn shape_rooms(shape: &ShapeKind) -> Vec<Rect> {
+    match shape {
+        ShapeKind::Polygon(rings) if rings.iter().all(|ring| ring.first() != ring.last()) => {
+            let pieces = rings.iter().flat_map(|ring| ring.windows(2));
+            pieces.map(|two| Rect::around(two.iter().copied())).collect()
+        }
+        ShapeKind::Circle { centre, radius } => vec![Rect::around([*centre]).grown(*radius)],
+        other => {
+            let mut around = Rect::EMPTY;
+            other.clone().each_point(|p| around.add(*p));
+            vec![around]
+        }
+    }
 }
 
 /// The body of a symbol and each of its pins.
@@ -134,9 +203,24 @@ pub(crate) fn body_rooms(page: &Page, symbol: &Symbol) -> Vec<Rect> {
     if bodies(sheet, symbol, page.unit(symbol)).next().is_none() {
         return Vec::new();
     }
-    let body = Body::of(symbol, def, page.unit(symbol));
+    let mut body = Body::of(symbol, def, page.unit(symbol));
+    if let ([pin], true) = (&body.pins[..], def.power) {
+        body.shapes = off_the_pin(body.shapes, pin.at);
+    }
     let all = [body.shapes].into_iter().chain(body.pins.iter().map(|p| p.room));
     all.filter(|r| !r.is_empty()).collect()
+}
+
+/// The symbol of a supply without the place of its pin, from where wires may go on.
+fn off_the_pin(mut r: Rect, pin: Point) -> Rect {
+    const AWAY: Nm = STEP / 2;
+    match Way::towards(Point::new(r.min.x.midpoint(r.max.x), r.min.y.midpoint(r.max.y)) - pin) {
+        Way::Up => r.max.y = r.max.y.min(pin.y - AWAY),
+        Way::Down => r.min.y = r.min.y.max(pin.y + AWAY),
+        Way::Left => r.max.x = r.max.x.min(pin.x - AWAY),
+        Way::Right => r.min.x = r.min.x.max(pin.x + AWAY),
+    }
+    r
 }
 
 /// Each field of a symbol that is shown.

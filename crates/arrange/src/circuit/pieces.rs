@@ -6,7 +6,9 @@ use std::sync::Arc;
 use ecad_model::*;
 use ecad_nets::Page;
 
-use super::{Origin, Piece, PiecePin};
+use super::{Group, Origin, Piece, PiecePin};
+use crate::sections::Sections;
+use crate::symbols::{SIZE, Shown, letters};
 use crate::{Error, NewPart};
 
 /// Gives every new part without a number the next free one, and says what each is called now.
@@ -51,7 +53,8 @@ pub(crate) fn pieces_of(
     names: &[Arc<str>],
     page: &Page,
     again: &[usize],
-    groups: &HashMap<Arc<str>, Arc<str>>,
+    groups: &HashMap<Arc<str>, Group>,
+    sections: Option<&Sections>,
 ) -> Vec<Piece> {
     let new = parts.iter().enumerate().flat_map(|(n, part)| {
         let units = units_of(&part.def, 1);
@@ -71,7 +74,8 @@ pub(crate) fn pieces_of(
                 texts: shown_texts(&part.def.properties, [shown, value.clone()]),
                 unit,
                 body: 1,
-                group: part.group.clone(),
+                group: part.group.clone().map(|name| Group { name, title: None }),
+                section: 0,
                 fields: fields_of(part),
                 pins: pins_of(&part.def, unit, 1),
             }
@@ -87,10 +91,11 @@ pub(crate) fn pieces_of(
             id: symbol.id.clone(),
             origin: Origin::Again(n),
             reference: page.reference(symbol).into(),
-            texts: shown_texts(&symbol.properties, [page.full_reference(symbol), value]),
+            texts: all_shown(symbol, [page.full_reference(symbol), value]),
             unit,
             body: symbol.body,
             group: groups.get(&symbol.uuid).cloned(),
+            section: sections.map_or(0, |sections| sections.section(&symbol.uuid)),
             fields: Vec::new(),
             pins: pins_of(def, unit, symbol.body),
         })
@@ -112,16 +117,38 @@ fn text_of<'a>(fields: &'a [SchProperty], name: &str) -> Option<&'a str> {
 }
 
 /// What the reference and the value show. References that begin with `#` are KiCad's own and never shown.
-fn shown_texts(fields: &[SchProperty], [reference, value]: [String; 2]) -> [String; 2] {
-    let is_shown = |name: &str| fields.iter().any(|p| *p.name == *name && p.text.visible);
-    let hidden = !is_shown("Reference") || reference.starts_with('#');
-    let reference = if hidden { String::new() } else { reference };
-    let value = if is_shown("Value") && value != "~" {
-        value
-    } else {
-        String::new()
+fn shown_texts(fields: &[SchProperty], [reference, value]: [String; 2]) -> Vec<Shown> {
+    let shown = |name: &str, text: String| {
+        let is_visible = fields.iter().any(|p| *p.name == *name && p.text.visible);
+        let is_shown = is_visible && text != "~" && !text.starts_with('#');
+        Shown {
+            name: name.into(),
+            text: if is_shown { text } else { String::new() },
+            style: letters(SIZE, HAlign::Left, VAlign::Middle),
+        }
     };
-    [reference, value]
+    vec![shown("Reference", reference), shown("Value", value)]
+}
+
+/// The same for a symbol of the sheet, with all else that somebody chose to show, and in the letters it has.
+fn all_shown(symbol: &Symbol, texts: [String; 2]) -> Vec<Shown> {
+    let more = symbol.properties.iter().filter(|p| {
+        let is_other = !matches!(&*p.name, "Reference" | "Value");
+        is_other && p.text.visible && !p.text.text.is_empty()
+    });
+    let more = more.map(|p| Shown {
+        name: p.name.clone(),
+        text: p.text.text.to_string(),
+        style: p.text.style.clone(),
+    });
+    let mut all = shown_texts(&symbol.properties, texts);
+    all.extend(more);
+    for shown in &mut all {
+        if let Some(field) = symbol.properties.iter().find(|p| p.name == shown.name) {
+            shown.style = field.text.style.clone();
+        }
+    }
+    all
 }
 
 fn pins_of(def: &SymbolDef, unit: u32, body: u32) -> Vec<PiecePin> {

@@ -7,7 +7,7 @@ use ecad_model::*;
 
 use crate::circuit::Piece;
 use crate::patch::Placed;
-use crate::symbols::{FieldSpot, stand_in, value_of};
+use crate::symbols::{SIZE, letters, stand_in, value_of};
 
 /// The symbol of a part.
 pub(super) fn part(piece: &Piece, placed: &Placed) -> NewSymbol {
@@ -27,9 +27,11 @@ pub(super) fn part(piece: &Piece, placed: &Placed) -> NewSymbol {
             None => fields.push(hidden(name, text, at)),
         }
     }
-    for (name, spot) in std::iter::zip(["Reference", "Value"], outline.fields) {
-        if let (Some(spot), Some(field)) = (spot, fields.iter_mut().find(|f| *f.name == *name)) {
-            put_at(&mut field.text, spot.moved(placed.at.point()));
+    for (shown, spot) in std::iter::zip(&piece.texts, &outline.fields) {
+        if let (Some(spot), Some(field)) = (spot, fields.iter_mut().find(|f| f.name == shown.name)) {
+            field.text.at = spot.at + placed.at.point();
+            field.text.angle = 0.0;
+            field.text.style = letters(SIZE, spot.h, VAlign::Middle);
         }
     }
     NewSymbol {
@@ -68,12 +70,6 @@ pub(super) fn supply(def: &Arc<SymbolDef>, name: &Arc<str>, at: Point) -> NewSym
     }
 }
 
-fn put_at(text: &mut SchText, spot: FieldSpot) {
-    text.at = spot.at;
-    text.angle = 0.0;
-    text.style = spot.style();
-}
-
 /// The fields of a library symbol, where they lie on the sheet. What starts with `ki_` is no field of a part.
 fn fields_of(def: &SymbolDef, symbol: &Symbol) -> Vec<SchProperty> {
     let fields = def.properties.iter().filter(|p| !p.name.starts_with("ki_"));
@@ -90,14 +86,13 @@ fn fields_of(def: &SymbolDef, symbol: &Symbol) -> Vec<SchProperty> {
 }
 
 fn hidden(name: &Arc<str>, value: &Arc<str>, at: Point) -> SchProperty {
-    let spot = FieldSpot { at, h: HAlign::Left };
     SchProperty {
         name: name.clone(),
         text: SchText {
             text: value.clone(),
             at,
             angle: 0.0,
-            style: spot.style(),
+            style: letters(SIZE, HAlign::Left, VAlign::Middle),
             visible: false,
             boxed: None,
             src: None,

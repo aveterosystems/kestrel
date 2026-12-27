@@ -8,15 +8,19 @@
 //! - `kinds`: which nets are supplies and which grounds, and the symbols they have.
 //! - `names`: what each net is called on the sheet.
 //! - `origins`: where each net begins, `on_sheet` where those do that are there already, and `telling` whether its name is worth a label.
+//! - `kept`: what has to be the same where only the places change, `wire_looks` how its wires look, and `notes` the texts
+//!   that go with its parts.
 //! - `before` finds pins and parts by the names a request uses, `asking` joins what it asks for, `sets` makes nets of
 //!   that, and `read` puts it together.
 
 mod asking;
 mod before;
 mod joins;
+mod kept;
 mod kinds;
 mod loosen;
 mod names;
+mod notes;
 mod on_sheet;
 mod origins;
 mod pieces;
@@ -24,14 +28,17 @@ mod read;
 mod sets;
 mod telling;
 mod titles;
+mod wire_looks;
 
 use std::sync::Arc;
 
 use ecad_model::{PinDef, SymbolDef};
 
-use crate::symbols::Flag;
+use crate::symbols::{Flag, Shown};
 
 pub(crate) use joins::{Joins, PinKey, Who};
+pub(crate) use kept::Kept;
+pub(crate) use notes::Note;
 pub(crate) use origins::Origins;
 pub(crate) use read::{Reading, read};
 
@@ -55,7 +62,8 @@ impl Circuit {
         for n in 0..circuit.pieces.len() {
             let net = circuit.pieces[n].pins.iter().find_map(|pin| pin.net);
             let origin = net.and_then(|net| circuit.origins.of[net]);
-            if let Some(origin) = origin.filter(|_| circuit.pieces[n].is_sign()) {
+            let is_near = |origin: usize| circuit.pieces[origin].section == circuit.pieces[n].section;
+            if let Some(origin) = origin.filter(|&origin| circuit.pieces[n].is_sign() && is_near(origin)) {
                 circuit.pieces[n].group = circuit.pieces[origin].group.clone();
             }
         }
@@ -79,10 +87,12 @@ pub(crate) struct Piece {
     pub origin: Origin,
     pub reference: Arc<str>,
     /// What its reference and its value show on the sheet. Empty when they are hidden.
-    pub texts: [String; 2],
+    pub texts: Vec<Shown>,
     pub unit: u32,
     pub body: u32,
-    pub group: Option<Arc<str>>,
+    pub group: Option<Group>,
+    /// The section of the sheet it has to stay in.
+    pub section: usize,
     /// Fields that the request sets, by name.
     pub fields: Vec<(Arc<str>, Arc<str>)>,
     /// In the order of [`ecad_nets::pins`].
@@ -95,6 +105,11 @@ impl Piece {
         let here = self.def.units.iter();
         let here = here.filter(|u| [0, self.unit].contains(&u.unit) && [0, self.body].contains(&u.body));
         here.flat_map(|u| &u.pins).collect()
+    }
+
+    /// Whether it's drawn together with another one if they share a net.
+    pub fn is_with(&self, other: &Self) -> bool {
+        self.group == other.group && self.section == other.section
     }
 
     /// The letters of its reference, which say what it is (IEEE 315, clause 22, and ASME Y14.44).
@@ -111,6 +126,14 @@ impl Piece {
     pub fn is_connector(&self) -> bool {
         self.id.starts_with("Connector") || matches!(self.letters(), "J" | "P" | "CN" | "X")
     }
+}
+
+/// What is drawn together under a title.
+#[derive(Clone, Debug, PartialEq, Eq, Hash, PartialOrd, Ord)]
+pub(crate) struct Group {
+    pub name: Arc<str>,
+    /// The title, by its place among the texts of the sheet. One without is written anew.
+    pub title: Option<usize>,
 }
 
 /// Where a piece is from.
@@ -151,6 +174,10 @@ pub(crate) struct Net {
     /// Whether that name tells the reader more than the drawing does. One that doesn't is left out where a wire
     /// joins the whole net.
     pub is_telling: bool,
+    /// Whether only wires may join it, as a label would give it another name on the board.
+    pub is_wired: bool,
+    /// Further names of it that would go with what is drawn again.
+    pub others: Vec<(Arc<str>, Flag)>,
     /// What of it is on the sheet already.
     pub islands: Vec<Island>,
 }

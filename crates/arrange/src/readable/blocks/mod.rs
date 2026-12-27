@@ -187,7 +187,7 @@ fn hanging(circuit: &Circuit, block: &Block) -> Option<Hanging> {
     let (net, _) = two_ends(circuit, first).filter(|_| matches!(first.letters(), "C" | "D"))?;
     if first.letters() == "D" {
         let on = circuit.origins.of[net].filter(|_| circuit.origins.known.contains(&net))?;
-        let is_near = circuit.pieces[on].group == first.group && !block.pieces.contains(&on);
+        let is_near = circuit.pieces[on].is_with(first) && !block.pieces.contains(&on);
         return is_near.then_some(Hanging {
             net,
             on: Some(on),
@@ -197,9 +197,7 @@ fn hanging(circuit: &Circuit, block: &Block) -> Option<Hanging> {
     let is_supplied = |piece: &Piece| {
         let mut pins = std::iter::zip(&piece.pins, piece.pin_defs());
         let is_supply = |kind| matches!(kind, PinKind::PowerIn | PinKind::PowerOut | PinKind::Output);
-        !piece.is_sign()
-            && piece.group == first.group
-            && pins.any(|(pin, def)| pin.net == Some(net) && is_supply(def.kind))
+        !piece.is_sign() && piece.is_with(first) && pins.any(|(pin, def)| pin.net == Some(net) && is_supply(def.kind))
     };
     // One that comes before it is nearer than one that comes after.
     let before = (0..block.pieces[0]).rev().find(|&n| is_supplied(&circuit.pieces[n]));

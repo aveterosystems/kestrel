@@ -9,7 +9,7 @@ use ecad_model::Point;
 use crate::circuit::{Circuit, Piece};
 use crate::patch::{Patch, Placed};
 use crate::squares::{Area, Cell, Way};
-use crate::symbols::{Flag, Mark, SUPPLY_LABEL, Turn, outlines};
+use crate::symbols::{Flag, Mark, SUPPLY_LABEL, Says, Turn, outlines};
 
 /// One patch for each part.
 pub(crate) fn patches(circuit: &Circuit) -> Vec<Patch> {
@@ -18,8 +18,7 @@ pub(crate) fn patches(circuit: &Circuit) -> Vec<Patch> {
 }
 
 fn patch(circuit: &Circuit, n: usize, piece: &Piece) -> Patch {
-    let texts = [&*piece.texts[0], &*piece.texts[1]];
-    let mut all = outlines(&piece.def, piece.unit, piece.body, texts, &[Turn::default()]);
+    let mut all = outlines(&piece.def, piece.unit, piece.body, &piece.texts, &[Turn::default()]);
     let outline = Arc::new(all.swap_remove(0));
     let mut marks: Vec<Mark> = Vec::new();
     let mut seen: Vec<Point> = Vec::new();
@@ -38,7 +37,7 @@ fn patch(circuit: &Circuit, n: usize, piece: &Piece) -> Patch {
             net,
             at: at.at,
             way,
-            is_label,
+            says: Says::name(is_label),
         };
         solid.extend(flag.rooms(name, mark.at, way).into_iter().map(Area::under));
         marks.push(mark);

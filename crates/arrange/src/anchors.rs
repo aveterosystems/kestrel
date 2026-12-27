@@ -8,7 +8,7 @@ use ecad_nets::{Item, Nets, Page};
 use crate::circuit::{Circuit, Island};
 use crate::plain::best_way;
 use crate::squares::Way;
-use crate::symbols::{Body, Mark};
+use crate::symbols::{Body, Mark, Says};
 
 /// What touches on the sheet, by its places.
 #[derive(Clone, Debug, Default)]
@@ -74,7 +74,7 @@ pub(crate) fn flags(circuit: &Circuit, page: &Page, nets: &Nets, again: &[usize]
                 net,
                 at,
                 way: best_way(&one.flag, way),
-                is_label: false,
+                says: Says::Name,
             }));
         }
     }

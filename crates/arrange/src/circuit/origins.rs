@@ -84,7 +84,7 @@ fn sign(circuit: &Circuit, n: usize, net: usize) -> Option<Sign> {
     let before = before(circuit, piece, net);
     let has_output = |net: &usize| circuit.pieces.iter().any(|piece| has(piece, *net, &OUTPUTS));
     let is_used = || {
-        let group = circuit.pieces.iter().filter(|other| other.group == piece.group);
+        let group = circuit.pieces.iter().filter(|other| other.is_with(piece));
         group.into_iter().any(|other| has(other, net, &[PinKind::PowerIn]))
     };
     Some(match () {

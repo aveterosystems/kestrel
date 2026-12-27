@@ -7,17 +7,14 @@
 use std::collections::{BTreeMap, BTreeSet};
 
 use super::blocks::Block;
-use crate::circuit::{Circuit, NetKind};
-
-/// The most parts that are drawn as one piece, about what fits on a page beside others.
-const MOST: usize = 36;
+use crate::circuit::{Circuit, NetKind, Piece};
 
 /// The most parts of something that only hangs on a supply, such as a light with its resistor, and goes to the part
 /// it is next to in the request. A whole row of capacitors is one block of these.
 const SMALL: usize = 8;
 
-/// Sets of blocks, each a place in `blocks`, in the order of their first parts.
-pub(super) fn clusters(circuit: &Circuit, blocks: &[Block]) -> Vec<Vec<usize>> {
+/// Sets of blocks with at most so many parts, each a place in `blocks`, in the order of their first parts.
+pub(super) fn clusters(circuit: &Circuit, blocks: &[Block], most: usize) -> Vec<Vec<usize>> {
     let weights = weights(circuit, blocks);
     let mut sets: Vec<BTreeSet<usize>> = (0..blocks.len()).map(|n| BTreeSet::from([n])).collect();
     let total: f64 = weights.values().sum::<f64>().max(1e-9);
@@ -27,12 +24,13 @@ pub(super) fn clusters(circuit: &Circuit, blocks: &[Block]) -> Vec<Vec<usize>> {
             .map(|(&(a, b), w)| w * f64::from(u8::from(set.contains(&a)) + u8::from(set.contains(&b))));
         ends.sum()
     };
-    let is_small = size(blocks, &(0..blocks.len()).collect()) <= MOST;
+    join_wired(circuit, blocks, &mut sets);
+    let is_small = size(blocks, &(0..blocks.len()).collect()) <= most;
     loop {
         let mut best: Option<(f64, usize, usize)> = None;
         let degrees: Vec<f64> = sets.iter().map(degree).collect();
         for (a, b, shared) in between(&weights, &sets) {
-            if size(blocks, &sets[a]) + size(blocks, &sets[b]) > MOST {
+            if size(blocks, &sets[a]) + size(blocks, &sets[b]) > most {
                 continue;
             }
             let chance = if is_small {
@@ -52,6 +50,16 @@ pub(super) fn clusters(circuit: &Circuit, blocks: &[Block]) -> Vec<Vec<usize>> {
     with_their_owners(circuit, blocks, sets)
 }
 
+/// Puts what only wires may join into one set each, however large that gets.
+fn join_wired(circuit: &Circuit, blocks: &[Block], sets: &mut Vec<BTreeSet<usize>>) {
+    for net in (0..circuit.nets.len()).filter(|&net| circuit.nets[net].is_wired) {
+        let is_on = |set: &mut BTreeSet<usize>| set.iter().any(|&n| blocks[n].nets.contains(&net));
+        let joined: BTreeSet<usize> = sets.extract_if(.., is_on).flatten().collect();
+        sets.extend((!joined.is_empty()).then_some(joined));
+    }
+    sets.sort_by_key(|set| set.first().copied());
+}
+
 fn size(blocks: &[Block], set: &BTreeSet<usize>) -> usize {
     set.iter().map(|&n| blocks[n].pieces.len()).sum()
 }
@@ -64,7 +72,7 @@ fn weights(circuit: &Circuit, blocks: &[Block]) -> BTreeMap<(usize, usize), f64>
         for (n, &a) in on.iter().enumerate() {
             for &b in on[n + 1..]
                 .iter()
-                .filter(|&&b| group(circuit, blocks, a) == group(circuit, blocks, b))
+                .filter(|&&b| first(circuit, blocks, a).is_with(first(circuit, blocks, b)))
             {
                 *weights.entry((a, b)).or_default() += 1.0 / (on.len() - 1) as f64;
             }
@@ -73,8 +81,8 @@ fn weights(circuit: &Circuit, blocks: &[Block]) -> BTreeMap<(usize, usize), f64>
     weights
 }
 
-fn group<'a>(circuit: &'a Circuit, blocks: &[Block], n: usize) -> Option<&'a str> {
-    circuit.pieces[blocks[n].pieces[0]].group.as_deref()
+fn first<'a>(circuit: &'a Circuit, blocks: &[Block], n: usize) -> &'a Piece {
+    &circuit.pieces[blocks[n].pieces[0]]
 }
 
 /// What each two sets share, where they share anything.
@@ -102,22 +110,27 @@ fn with_their_owners(circuit: &Circuit, blocks: &[Block], sets: Vec<BTreeSet<usi
         let has_two_ends = |&n: &usize| blocks[n].pieces.iter().all(|&n| circuit.pieces[n].pins.len() <= 2);
         is_free && size(blocks, set) <= SMALL && set.iter().all(has_two_ends)
     });
-    let mut left = Vec::new();
-    for small in alone {
-        let first = small.iter().next().copied().unwrap_or(0);
-        match owner(circuit, blocks, &sets, first) {
-            Some(set) => sets[set].extend(small),
-            None => left.push(small),
+    // Signs last, as they may hang on a part that stands alone itself.
+    let is_sign = |set: &BTreeSet<usize>| set.iter().all(|&n| first(circuit, blocks, n).is_sign());
+    let (signs, parts): (Vec<_>, Vec<_>) = alone.into_iter().partition(is_sign);
+    for alone in [parts, signs] {
+        let mut left = Vec::new();
+        for small in alone {
+            let first = small.iter().next().copied().unwrap_or(0);
+            match owner(circuit, blocks, &sets, first) {
+                Some(set) => sets[set].extend(small),
+                None => left.push(small),
+            }
         }
+        sets.extend(left);
     }
-    sets.extend(left);
     let mut sets: Vec<Vec<usize>> = sets.into_iter().map(|set| set.into_iter().collect()).collect();
     sets.sort_by_key(|set| set[0]);
     sets
 }
 
 fn owner(circuit: &Circuit, blocks: &[Block], sets: &[BTreeSet<usize>], block: usize) -> Option<usize> {
-    let first = &circuit.pieces[blocks[block].pieces[0]];
+    let own = first(circuit, blocks, block);
     if let Some(on) = blocks[block].hangs.and_then(|hangs| hangs.on) {
         let is_on = |&n: &usize| blocks[n].pieces.contains(&on);
         if let Some(set) = sets.iter().position(|set| set.iter().any(is_on)) {
@@ -126,7 +139,7 @@ fn owner(circuit: &Circuit, blocks: &[Block], sets: &[BTreeSet<usize>], block: u
     }
     let rank = |other: usize| {
         let pieces = blocks[other].pieces.iter().map(|&n| &circuit.pieces[n]);
-        let is_same = pieces.clone().any(|piece| piece.reference == first.reference);
+        let is_same = pieces.clone().any(|piece| piece.reference == own.reference);
         let mut shared = blocks[other].nets.intersection(&blocks[block].nets);
         let serves = shared.any(|&net| circuit.nets[net].kind == NetKind::Supply);
         let pins = pieces.map(|piece| piece.pins.len()).max().unwrap_or(0);
@@ -136,7 +149,7 @@ fn owner(circuit: &Circuit, blocks: &[Block], sets: &[BTreeSet<usize>], block: u
         } else {
             blocks.len() + other - block
         };
-        let fits = group(circuit, blocks, other) == group(circuit, blocks, block);
+        let fits = first(circuit, blocks, other).is_with(own);
         (fits && (is_same || serves)).then_some((!is_same, pins <= 2, far))
     };
     let all = sets

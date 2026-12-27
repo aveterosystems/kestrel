@@ -31,3 +31,5 @@ pub const REACH: i32 = 48;
 pub const SIGN: i32 = 30;
 /// How much more it costs to name the supply of a part that steadies or protects a pin, instead of hanging it there.
 pub const SUPPORT: i32 = 20;
+/// A name on a net that only wires may join. It's worth going round everything else instead.
+pub const FORBIDDEN: i32 = 400;

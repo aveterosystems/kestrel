@@ -116,8 +116,7 @@ fn belongs(reading: &Reading, blocks: &[Block], cluster: &[usize]) -> bool {
     let pieces = pieces_of(blocks, cluster);
     let may_go = |&n: &usize| {
         let piece = &circuit.pieces[n];
-        let group = piece.group.as_ref();
-        piece.is_sign() || group.is_none_or(|group| reading.standing.contains_key(group))
+        piece.is_sign() || piece.group.is_none() || reading.stands_at(piece).is_some()
     };
     let mut nets = cluster.iter().flat_map(|&n| &blocks[n].nets);
     pieces.len() <= SMALL && pieces.iter().all(may_go) && nets.any(|&net| !circuit.nets[net].islands.is_empty())
@@ -167,15 +166,17 @@ fn is_joined(scene: &Scene, sketch: &Sketch, blocks: std::ops::Range<usize>) -> 
     })
 }
 
-/// Whether some blocks stand by the group they belong to. One of KiCad's own signs goes wherever its net does.
+/// Whether some blocks stand by the group and in the section they belong to. One of KiCad's own signs goes wherever its net does.
 fn is_by_its_group(reading: &Reading, scene: &Scene, sketch: &Sketch, mut blocks: std::ops::Range<usize>) -> bool {
     blocks.all(|block| {
         let piece = &scene.circuit.pieces[scene.blocks[block].pieces[0]];
-        let group = piece.group.as_ref().filter(|_| !piece.is_sign());
-        let (Some(group), Some((variant, spot))) = (group, sketch.variant(scene, block)) else {
+        let Some((variant, spot)) = sketch.variant(scene, block) else {
             return true;
         };
-        let there = reading.standing.get(group);
-        there.is_some_and(|there| variant.area().moved(spot.at).gap(there) <= NEAR)
+        let area = variant.area().moved(spot.at);
+        let there = reading.stands_at(piece).filter(|_| !piece.is_sign());
+        let sections = reading.sections.as_ref();
+        there.is_none_or(|there| area.gap(&there) <= NEAR)
+            && sections.is_none_or(|sections| sections.holds(piece.section, area))
     })
 }

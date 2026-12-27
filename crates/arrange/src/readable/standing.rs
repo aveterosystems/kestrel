@@ -8,7 +8,7 @@ use ecad_nets::{Item, Page};
 use super::blocks::{Block, Joint, Variant};
 use crate::anchors::Anchors;
 use crate::circuit::{NetKind, Reading};
-use crate::layout::{frame, solid};
+use crate::layout::{frame, shapes, solid};
 use crate::squares::{Area, Cell, Way};
 use crate::symbols::Body;
 
@@ -19,8 +19,9 @@ pub(super) fn standing(reading: &Reading, page: &Page, anywhere: &BTreeSet<usize
     // Wires may go right along the frame, so that they get out of a pin beside it.
     let inside = inside.grown(1);
     let mut variant = Variant {
-        solid: solid(page, &reading.loose.chosen)
+        solid: solid(page, reading)
             .into_iter()
+            .chain(shapes(page))
             .map(Area::under)
             .collect(),
         area: Some(inside),
