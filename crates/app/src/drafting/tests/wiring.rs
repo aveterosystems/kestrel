@@ -261,7 +261,7 @@ fn a_click_breaks_a_wire_and_the_tool_stays(cx: &mut TestAppContext) {
         (said(&view, cx).as_str(), steps(&view, cx)),
         ("Click a wire or bus.", before)
     );
-    press(cx, "cmd-z cmd-z cmd-z");
+    press(cx, "ctrl-z ctrl-z ctrl-z");
     assert_eq!(wires_at(&view, cx, 68.58), [(63.5, 101.6)]);
     press(cx, "escape");
     view.read_with(cx, |this, _| assert_eq!(this.tool, "select"));
