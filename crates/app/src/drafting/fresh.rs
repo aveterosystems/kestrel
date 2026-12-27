@@ -90,8 +90,14 @@ impl Template {
     }
 }
 
+/// What was placed of what is new. The pieces of a wire that it opened are new as well, but nobody placed those.
+pub(super) fn without_wires(added: &[SheetItem]) -> Vec<SheetItem> {
+    let is_wire = |item: &SheetItem| matches!(item.item, Item::Wire(_) | Item::Junction(_));
+    added.iter().copied().filter(|item| !is_wire(item)).collect()
+}
+
 /// The same name with the number at its end one higher, as D1 after D0. Without a number it is the same.
-fn next_name(name: &str) -> String {
+pub(super) fn next_name(name: &str) -> String {
     let start = name.trim_end_matches(|c: char| c.is_ascii_digit()).len();
     let (stem, number) = name.split_at(start);
     match number.parse::<u64>().ok().and_then(|n| n.checked_add(1)) {
@@ -153,9 +159,7 @@ impl Workspace {
             self.drafting.carried = Some(carried);
             return;
         };
-        // The pieces of a wire that it opened are new as well, but nobody placed those.
-        let is_wire = |item: &SheetItem| matches!(item.item, Item::Wire(_) | Item::Junction(_));
-        let put: Vec<SheetItem> = change.added.iter().copied().filter(|item| !is_wire(item)).collect();
+        let put = without_wires(&change.added);
         self.selection = self.selection_of(&put);
         self.say_placed(&put, cx);
         let reference = change.added.iter().find_map(|item| self.reference_of(*item));

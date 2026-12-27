@@ -29,6 +29,11 @@ impl Workspace {
         } else {
             WireKind::Wire
         };
+        self.lands_on(at, kind, cx)
+    }
+
+    /// The same for something that joins wires or buses, whatever tool is in hand.
+    pub(crate) fn lands_on(&self, at: Point, kind: WireKind, cx: &App) -> Landing {
         let page = Page::new(&self.design.schematic, self.sheet);
         page.map_or(on_grid(at), |page| landing(&page, at, kind, self.pin_reach(cx)))
     }

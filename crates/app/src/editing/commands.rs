@@ -50,6 +50,7 @@ impl Workspace {
             "redo",
             "paste",
             "pastemany",
+            "repeat",
             "save",
             "mirror",
             "mirrorup",
@@ -91,6 +92,9 @@ impl Workspace {
         }
         if self.sheet_active() {
             return self.why_not_drafted(id);
+        }
+        if id == "repeat" {
+            return Some("Switch to the schematic first.".into());
         }
         if !self.design.has_board {
             return Some("No board open.".into());

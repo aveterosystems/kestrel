@@ -232,7 +232,8 @@ const PLACE_BOARD: &[&str] = &[
 ];
 
 const PLACE_SCHEMATIC: &[&str] = &[
-    "symbol", "power", "", "wire", "bus", "entry", "", "label", "global", "port", "nc", "", "sheet", "note",
+    "symbol", "power", "", "wire", "bus", "entry", "", "label", "global", "port", "nc", "", "sheet", "note", "",
+    "repeat",
 ];
 
 /// The Place menu in the symbol editor.
