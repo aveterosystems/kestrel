@@ -248,7 +248,6 @@ pub(crate) const COMMANDS: &[Command] = &[
     cmd("autorefill", "Refill after each edit", ""),
     cmd("stoprefill", "Stop filling areas", ""),
     cmd("variants", "Variants", ""),
-    cmd("rooms", "Repeat a layout", "").later(),
     cmd("back", "Update schematic from board", ""),
     cmd("dnp", "Do not place", "").also("dnp do not populate not fitted do not fit"),
     cmd("nobom", "Exclude from bill of materials", "").also("exclude from bom"),
