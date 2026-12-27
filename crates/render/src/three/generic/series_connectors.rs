@@ -37,6 +37,7 @@ pub(super) const CONNECTORS: &[(&str, f64, &str)] = &[
     ("CUI_SJ1-3514N", 6.0, "CUI SJ1-351xN"),
     ("CUI_SJ1-3515N", 6.0, "CUI SJ1-351xN"),
     ("CUI_SJ2-3593D", 5.0, "CUI SJ2-359x-SMT"),
+    ("USB_A_CONNFLY_DS1095", 7.1, "Connfly DS1095"),
     ("KYCON_KLDX", 10.9, "Kycon KLDX-0202"),
     ("CUI_PJ-102AH", 11.0, "CUI PJ-102AH"),
     ("CLIFF_FC681465S", 10.9, "Cliff FC681465S"),
