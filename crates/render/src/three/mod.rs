@@ -27,7 +27,7 @@ mod truth;
 mod view;
 
 pub use camera::{Camera, Face, LENS, Volume};
-pub use generic::{Family, Fit, Generic, Height, Sizes, Source, generic};
+pub use generic::{Family, Fit, Generic, Height, Sizes, Source, generic, pads, solid};
 pub use parts::{Failed, Library, Progress, place, triangles};
 pub use pick::Hit;
 #[cfg(test)]
