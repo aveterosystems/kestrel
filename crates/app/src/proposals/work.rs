@@ -93,7 +93,10 @@ impl State {
             let found = sheets.map_or_else(|| count(self.checks.run_on_sheets()), Ok)?;
             figures.sheets = Some((design.facts.symbols.len(), found));
         }
-        if on_board {
+        if on_board && !design.has_board {
+            // What there is of one was only made up from the schematic.
+            figures.board = Some(Default::default());
+        } else if on_board {
             let run = || count(self.checks.run_on_board().ok_or("Stopped.")?);
             figures.board = Some((Size::of(&design.board), board.map_or_else(run, Ok)?));
         }
@@ -156,5 +159,26 @@ impl Workspace {
         self.show_proposal(false, cx);
         self.proposals = Proposals::default();
         cx.notify();
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use gpui::TestAppContext;
+
+    use super::*;
+    use crate::{design::Design, example, workspace::tests::open};
+
+    #[gpui::test]
+    fn a_board_that_is_not_begun_has_no_errors(cx: &mut TestAppContext) {
+        let design = Design {
+            has_board: false,
+            ..example::design()
+        };
+        let (view, cx) = open(design, cx);
+        let checks = view.read_with(cx, |this, _| this.before());
+        let found = [Some(Count::default()), None];
+        let figures = State { checks, found }.figures(true, false).unwrap();
+        assert_eq!(figures.board, Some(Default::default()));
     }
 }
