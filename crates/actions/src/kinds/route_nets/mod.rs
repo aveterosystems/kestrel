@@ -75,12 +75,15 @@ pub(crate) fn run(options: &RouteOptions, run: &Run) -> Result<Done, String> {
     let (mut many, pairs) = route(options, run, watch).ok_or(STOPPED)?;
     let mut said = said(&many, &of_nets(run.world.board(), &options.many.nets), run.length);
     // The new tracks may have taken the place of spokes.
-    if let Some(command) = many.command() {
-        let spokes = spokes::after(&command, run).ok_or(STOPPED)?;
-        if !spokes.is_empty() {
-            said = format!("{said} Added {}.", counted(spokes.len(), "thermal spoke"));
+    let mut starved = Vec::new();
+    if many.command().is_some() {
+        let mended = spokes::after(&many.laid, run).ok_or(STOPPED)?;
+        (many.laid.tracks, many.laid.vias) = mended.since(run.world.board());
+        many.measure(&mended.world);
+        if mended.mended > 0 {
+            said += &format!(" Kept the thermal spokes of {}.", counted(mended.mended, "pad"));
         }
-        many.laid.tracks.extend(spokes);
+        starved = spokes::names_of(&mended);
     }
     let (as_pairs, apart) = pairs.said(many.command().as_ref(), run);
     as_pairs
@@ -89,6 +92,11 @@ pub(crate) fn run(options: &RouteOptions, run: &Run) -> Result<Done, String> {
         .for_each(|pair| said += &format!(" {pair}"));
     let board = run.world.board();
     let mut left = left(&many, board, run.length);
+    left.extend(
+        starved
+            .iter()
+            .map(|pad| format!("{pad}: no room for its thermal spokes")),
+    );
     let shut = many.open.iter().find_map(|open| open.shut_in.as_ref());
     said += &shut.map_or(String::new(), |shut| format!(" {}.", shut_in(shut, board)));
     let (too_long, others): (Vec<&Neck>, Vec<&Neck>) = many.necks.iter().partition(|neck| neck.is_too_long());

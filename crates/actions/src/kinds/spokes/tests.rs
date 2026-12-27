@@ -1,0 +1,109 @@
+//! Spokes that a step takes from pads, and spokes that tracks of other nets leave no room for.
+
+use ecad_model::{Board, NetId, Track, mm};
+
+use super::*;
+use crate::world_of;
+
+/// Two pads in an area of their net.
+fn board() -> Board {
+    let corners = [(-5., -5.), (5., -5.), (5., 5.), (-5., 5.)];
+    let area = Zone {
+        outline: vec![corners.map(sketch::at).to_vec()],
+        clearance: mm(0.2),
+        min_width: mm(0.25),
+        spoke_gap: mm(0.5),
+        spoke_width: mm(0.5),
+        ..sketch::zone(1, 0, &[])
+    };
+    let pads = [(0., 0.), (-3., 3.)].map(|place| sketch::pad(1, place));
+    Board {
+        zones: Arc::new(vec![Arc::new(area)]),
+        footprints: Arc::new(vec![Arc::new(sketch::part((0., 0.), pads.to_vec()))]),
+        ..sketch::board(1, 2)
+    }
+}
+
+fn filled(board: &Board) -> Board {
+    let world = world_of(board, &Default::default());
+    world.filled(board, None).unwrap().board().clone()
+}
+
+fn with_run<T>(board: &Board, what: impl FnOnce(&Run) -> T) -> T {
+    what(&Run {
+        world: &world_of(board, &Default::default()),
+        schematic: &Default::default(),
+        watch: Default::default(),
+        length: &crate::words::mm,
+    })
+}
+
+/// How many pads get back what the tracks take from them, and how many tracks there are then.
+fn after(board: &Board, tracks: &[Track]) -> (usize, usize) {
+    let laid = Laid {
+        tracks: tracks.to_vec(),
+        ..Laid::default()
+    };
+    let mended = with_run(board, |run| super::after(&laid, run).unwrap());
+    (mended.mended, mended.since(board).0.len())
+}
+
+#[test]
+fn what_a_step_takes_from_a_pad_is_made_up_for_and_no_more() {
+    let board = filled(&board());
+    // Tracks of the other net across three of the four spokes of the first pad.
+    let ends = [((0.9, -2.), (0.9, 2.)), ((-1.5, 0.9), (0.9, 0.9))];
+    let across = ends.map(|(from, to)| sketch::track(2, 0, from, to));
+    assert_eq!(after(&board, &across), (1, 3));
+    // A pad that lacked them before is not what was asked for.
+    let mut starved = board;
+    Arc::make_mut(&mut starved.tracks).extend(across);
+    let far = sketch::track(2, 0, (3., -3.), (4., -3.));
+    assert_eq!(after(&filled(&starved), &[far]), (0, 1));
+}
+
+/// A track of the other net from pad to pad, round the first pad but for one corner.
+fn wound_round() -> Board {
+    let mut board = board();
+    let pads = [(3., -0.02), (0., -3.)].map(|place| sketch::pad(2, place));
+    Arc::make_mut(&mut board.footprints).push(Arc::new(sketch::part((0., 0.), pads.to_vec())));
+    let corners = [
+        (3., -0.02),
+        (0.9, -0.02),
+        (0.9, 0.9),
+        (-0.9, 0.9),
+        (-0.9, -0.9),
+        (0., -0.9),
+        (0., -3.),
+    ];
+    let tracks = corners.windows(2).map(|ends| sketch::track(2, 0, ends[0], ends[1]));
+    board.tracks = Arc::new(tracks.collect());
+    filled(&board)
+}
+
+#[test]
+fn tracks_make_room_for_the_spokes_of_a_pad_and_stay_joined() {
+    let board = wound_round();
+    let done = with_run(&board, |run| super::run(true, run)).unwrap();
+    assert_eq!(done.said, "Mended 1 pad. Moved tracks of 2 to make room.");
+    let after = done.commands[0].on(&board).unwrap().board;
+    let world = world_of(&filled(&after), &Default::default());
+    assert_eq!(starved(&world), []);
+    assert_eq!(ecad_connect::Connectivity::new(&after).missing_on(NetId(2)), 0);
+    let kept = after.tracks.iter().filter(|track| board.tracks.contains(track));
+    assert_eq!(kept.count(), 0);
+}
+
+#[test]
+fn tracks_stay_when_they_are_locked_or_nobody_wants_them_moved() {
+    let mut board = wound_round();
+    let refused = |board: &Board, move_tracks| with_run(board, |run| super::run(move_tracks, run)).unwrap_err();
+    assert_eq!(
+        refused(&board, false),
+        "No room for more at .1 on L0. Make room beside it."
+    );
+    Arc::make_mut(&mut board.tracks)
+        .iter_mut()
+        .for_each(|track| track.locked = true);
+    assert_eq!(refused(&board, true), refused(&board, false));
+}

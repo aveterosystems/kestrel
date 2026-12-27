@@ -91,7 +91,7 @@ pub use route::{
     Fixed, Laid, Mode, Options, Preview, Refusal, Route, Through, USUAL_VIA, USUAL_WIDTH, Unfinished, Widths,
 };
 pub use shape::Corners;
-pub use spokes::{Spokes, Starved, add_spokes};
+pub use spokes::{Cleared, Spokes, Starved, add_spokes, clear_for};
 pub use stitching::{NoStitch, Stitched, ViaRows, shield_tracks, stitch_vias};
 pub use teardrops::{Teardrops, add_teardrops, remove_teardrops, renew_teardrops};
 pub use test_point::{NoTestPoint, PlacedTestPoint, TestPointOptions, place_test_point};

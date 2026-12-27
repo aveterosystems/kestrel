@@ -6,7 +6,9 @@
 //!
 //! - `site`: one pad in its area, and what a spoke there may measure
 //! - `ways`: the places where a spoke can lead out of it
+//! - `clearing`: tracks of other nets laid again elsewhere, so that a pad gets its spokes
 
+mod clearing;
 mod site;
 mod ways;
 
@@ -16,6 +18,7 @@ use ecad_model::{LayerId, Track};
 use ecad_rules::{Constraint, Item, shape};
 
 use crate::world::World;
+pub use clearing::{Cleared, clear_for};
 use site::Site;
 
 /// A pad with too few spokes on one layer of an area. The numbers are those of the board.
@@ -49,7 +52,7 @@ pub fn add_spokes(world: &Arc<World>, starved: &[Starved]) -> Spokes {
             // Two pads can be in one place, as in connectors that go in either way up.
             missing = missing.saturating_sub(laid.iter().filter(|track| site.has(track)).count());
             for _ in 0..missing {
-                laid.extend(ways::best(&site, &laid));
+                laid.extend(ways::best(&site, &laid, None));
             }
         }
         if laid.len() - before == missing {

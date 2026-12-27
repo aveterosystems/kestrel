@@ -221,7 +221,7 @@ impl Workspace {
             "group" => drop(self.edit(&Command::Group { items }, cx)),
             "ungroup" => drop(self.edit(&Command::Ungroup { items }, cx)),
             "refill" => self.refill(Wanted::All, cx),
-            "spokes" => self.act(Action::AddSpokes, cx),
+            "spokes" => self.act(Action::AddSpokes { move_tracks: true }, cx),
             "refillchosen" => {
                 if let Some(chosen) = self.chosen_areas() {
                     self.refill(chosen, cx);

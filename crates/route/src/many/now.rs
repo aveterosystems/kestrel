@@ -22,16 +22,7 @@ impl Now {
         let mut world = lay::world_with(world, laid);
         let is_poured = |zone: &Arc<Zone>| zone.keepout.is_none() && !zone.teardrop;
         if world.board().zones.iter().any(is_poured) {
-            let control = ecad_fill::Control {
-                stop: watch.stop,
-                progress: None,
-            };
-            let filled = ecad_fill::fill(world.rules().after(world.board()), &control)?;
-            let mut board = world.board().clone();
-            for (n, zone) in Arc::make_mut(&mut board.zones).iter_mut().enumerate() {
-                Arc::make_mut(zone).fills = filled.fills(ecad_rules::ItemId::Zone(n as u32));
-            }
-            world = Arc::new(World::new(Arc::new(world.rules().after(&board))));
+            world = world.filled(world.board(), watch.stop)?;
         }
         let joined = Connectivity::new(world.board());
         Some(Self { world, joined })

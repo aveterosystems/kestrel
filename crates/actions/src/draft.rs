@@ -10,7 +10,7 @@ use ecad_parts::{Libraries, MadeParts};
 use ecad_route::World;
 use serde_json::Value;
 
-use crate::{BoardFile, Done, Kind, Layered, Run, Watch, given::Given, ground::filled, words, world_of};
+use crate::{BoardFile, Done, Kind, Layered, Run, Watch, given::Given, words, world_of};
 
 /// What a draft begins from.
 #[derive(Clone, Default)]
@@ -242,8 +242,8 @@ impl Draft {
     fn filled(&self, has_other_layers: bool, watch: Watch) -> Option<Arc<World>> {
         let board = self.history.board();
         match has_other_layers {
-            true => filled(world_of(board, self.settings()).rules(), board, watch),
-            false => filled(self.world.rules(), board, watch),
+            true => world_of(board, self.settings()).filled(board, watch.stop),
+            false => self.world.filled(board, watch.stop),
         }
     }
 

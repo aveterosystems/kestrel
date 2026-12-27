@@ -354,7 +354,7 @@ fn a_pad_gets_the_thermal_spokes_it_lacks_in_one_step() {
     take(&mut draft, "add_area", json!({ "net": "2", "layers": ["L0"] })).unwrap();
     let before = draft.board().tracks.len();
     let done = take(&mut draft, "add_thermal_spokes", json!({})).unwrap();
-    assert_eq!((done.said.as_str(), done.left.len()), ("Added 1 thermal spoke.", 0));
+    assert_eq!((done.said.as_str(), done.left.len()), ("Mended 1 pad.", 0));
     assert_eq!(draft.board().tracks.len(), before + 1);
     let again = take(&mut draft, "add_thermal_spokes", json!({})).unwrap_err();
     assert_eq!(again, "No pads lack thermal spokes.");
@@ -363,7 +363,7 @@ fn a_pad_gets_the_thermal_spokes_it_lacks_in_one_step() {
 }
 
 #[test]
-fn a_pad_with_no_room_for_more_spokes_is_named() {
+fn a_pad_with_no_room_for_more_spokes_is_named_unless_tracks_may_move() {
     let mut board = with_a_starved_pad();
     // The spoke at the corner stays, and nothing fits either side of it.
     let rest = [((-6., -0.9), (-5.1, -0.9)), ((-6.9, 0.9), (-6.9, 0.))];
@@ -371,6 +371,8 @@ fn a_pad_with_no_room_for_more_spokes_is_named() {
     Arc::make_mut(&mut board.tracks).extend(rest);
     let mut draft = Draft::new(of(board)).unwrap();
     take(&mut draft, "add_area", json!({ "net": "2", "layers": ["L0"] })).unwrap();
-    let why = take(&mut draft, "add_thermal_spokes", json!({})).unwrap_err();
+    let why = take(&mut draft, "add_thermal_spokes", json!({ "move_tracks": false })).unwrap_err();
     assert_eq!(why, "No room for more at U1.1 on L0. Make room beside it.");
+    let done = take(&mut draft, "add_thermal_spokes", json!({})).unwrap();
+    assert_eq!(done.said, "Mended 1 pad. Moved tracks of 1 to make room.");
 }

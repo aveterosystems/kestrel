@@ -17,7 +17,7 @@ The method is known: nets bargain for places until no two want the same one ([Pa
 9. **Necks.** Each narrow part gets as wide as it has room for.
 10. **Areas.** Areas are filled again round the new tracks. If that cut one apart or left a pad without its area, the router goes on from there. Its own tracks may move for that, except those of nets with areas.
 11. **Vias for the current.** Where one via is too few for its tracks, more go beside it (see [Vias by current](#vias-by-current)).
-12. **Thermal spokes.** Pads that the new tracks took spokes from get them back as short tracks into the area, on another side.
+12. **Thermal spokes.** Pads that the new tracks took spokes from get them back as short tracks into the area, on another side. Where there's no room, its own new tracks are moved for that.
 
 A net with an area is joined to it by a track and a via beside the pad. Holes stay out of a net's own solder pads, unless the board has its vias filled and capped. Pads that carry heat away are left out of that rule.
 
@@ -85,25 +85,28 @@ It lays a short straight track from the pad into the filled copper. KiCad's chec
 
 - Its whole width leaves the pad, and halfway across the gap it touches neither another spoke nor other copper of its net.
 - It ends in the area past the gap, at most 2 mm from the pad.
+- It goes straight out, at an eighth of a turn, or where none of these has room at an angle between them.
+- It starts in the pad and may pass a via of its net that the pad lies on.
 - It's as wide as the area's own spokes, or else narrower in steps of 0.05 mm, down to the least width of the area and of its tracks.
 - It keeps every rule that a routed track keeps.
 
 A pad gets all the spokes it lacks or none. The areas are then filled again and the check has to agree. Pads with no room are named.
 
+Where tracks of other nets leave no room, they're moved. What is in the way is taken out up to the next branch or pad, and laid again round the new spokes. That only counts if the pad has its spokes, no other pad lost one, nothing more is open, and no neck is too long for its heat. Locked tracks, pairs and arcs stay. **Move tracks to make room** in the popover, or `move_tracks`, switches it off.
+
 What it doesn't do, and why:
 
 - **Turning the spokes of a pad** changes the part, and KiCad's check then finds that it differs from its library.
 - **A via beside the pad** joins it to other layers, but the check still finds too few spokes on this one.
-- **Pushing tracks aside** helps in few cases: most pads left over are walled in on that layer.
 - **A solid join** draws the heat away in soldering. It stays the designer's choice, in the settings of the pad.
 
 | Boards | Starved pads before | After, by KiCad's check | Anything else worse |
 |---|---|---|---|
-| Six demo and test boards of KiCad, tracks as they came | 48 | 8 | No |
+| Six demo and test boards of KiCad, tracks as they came | 48 | 2 | No |
 | Three boards laid out by the assistant, as they came | 5 | 0 | No |
 | Ten boards by the assistant and three demos of KiCad, routed anew | 34 | 9 by routing alone, 1 with the command | No |
 
-On the third row, connections, vias and the routed tracks are the same as without it. The spokes add 0 to 6.4 mm of track. `cargo test --release -p ecad-actions --test spokes_kicad -- --ignored` repeats the first row.
+The third row was measured before tracks were moved to make room. There, connections, vias and the routed tracks are the same as without it. The spokes add 0 to 6.4 mm of track. `cargo test --release -p ecad-actions --test spokes_kicad -- --ignored` repeats the first row.
 
 ## What it doesn't do yet
 

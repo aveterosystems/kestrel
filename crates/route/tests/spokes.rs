@@ -170,3 +170,54 @@ fn a_spoke_keeps_off_its_own_net_s_vias() {
         }
     }
 }
+
+#[test]
+fn a_spoke_passes_a_via_that_the_pad_lies_on() {
+    // The area has two spokes below the walls, and between these is the via.
+    let walls = [(-0.9, -0.45), (-0.9, 0.9), (0.9, 0.9), (0.9, -0.45)];
+    let walls = walls.windows(2).map(|ends| sketch::track(2, 0, ends[0], ends[1]));
+    let stem = sketch::track(1, 0, (0., 0.), (0., -0.6));
+    let mut board = with_area(&[(0., 0.)], walls.chain([stem]).collect());
+    board.vias = Arc::new(vec![sketch::via(1, (0, 3), (0., -0.6))]);
+    let board = filled(board);
+    assert_eq!(starved(&board, 3), 1);
+    let spokes = add_spokes(&world(&board), &[PAD]);
+    let [(_, tracks)] = &spokes.joined[..] else {
+        panic!("{spokes:?}")
+    };
+    let TrackShape::Line { end, .. } = tracks[0].shape else {
+        panic!()
+    };
+    assert!(end.y < mm(-0.9), "{end:?}");
+    let after = laid(&board, &spokes);
+    assert_eq!(starved(&after, 3), 0);
+    let new = |kind: &Kind| !faults(&board).contains(kind);
+    assert!(!faults(&after).iter().any(new));
+}
+
+#[test]
+fn a_spoke_leads_out_between_the_usual_turns_where_only_those_have_room() {
+    // A wall all round but for a slot, a sixteenth of a turn from the sides of the pad.
+    let turned = |along: f64, aside: f64| {
+        let (sin, cos) = 22.5_f64.to_radians().sin_cos();
+        (along * cos - aside * sin, along * sin + aside * cos)
+    };
+    let wall = [
+        (0.9, 0.5),
+        (0.0, 0.95),
+        (-0.9, 0.5),
+        (-0.9, -0.5),
+        (0.0, -0.95),
+        (0.9, -0.5),
+    ];
+    let wall = wall.map(|(along, aside)| turned(along, aside));
+    let wall = wall.windows(2).map(|ends| sketch::track(2, 0, ends[0], ends[1]));
+    let board = with_area(&[(0., 0.)], wall.collect());
+    let spokes = add_spokes(&world(&board), &[PAD]);
+    let after = laid(&board, &spokes);
+    assert!(
+        spokes.left.is_empty() && starved(&after, 1) == 0 && spokes.joined.len() == 1,
+        "{spokes:?}"
+    );
+    assert!(faults(&after).iter().all(|kind| faults(&board).contains(kind)));
+}

@@ -13,6 +13,7 @@ mod thing;
 mod watched;
 
 use std::sync::Arc;
+use std::sync::atomic::AtomicBool;
 
 use ecad_model::{Board, LayerSet, NetId, Nm, Point, Rect};
 use ecad_rules::{BoardEdge, Item, Rules};
@@ -51,6 +52,15 @@ impl World {
             edge: Some(BoardEdge::new(board)).filter(BoardEdge::is_whole),
             rules,
         }
+    }
+
+    /// The same with another board, whose areas are filled round what is on it. `None` when it was stopped.
+    pub fn filled(&self, board: &Board, stop: Option<&AtomicBool>) -> Option<Arc<Self>> {
+        let control = ecad_fill::Control { stop, progress: None };
+        let filled = ecad_fill::fill(self.rules.after(board), &control)?;
+        let mut board = board.clone();
+        filled.put_into(&mut board, &filled.areas());
+        Some(Arc::new(Self::new(Arc::new(filled.rules().after(&board)))))
     }
 
     /// The rules it was made with.

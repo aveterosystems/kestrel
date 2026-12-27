@@ -46,8 +46,10 @@ pub enum Action {
     RemoveTeardrops {
         on: Option<Vec<Item>>,
     },
-    /// Gives pads in areas the thermal spokes they lack.
-    AddSpokes,
+    /// Gives pads in areas the thermal spokes they lack, with tracks of other nets moved out of the way or not.
+    AddSpokes {
+        move_tracks: bool,
+    },
     /// Takes away what is spare of tracks and vias.
     Tidy(Tidying),
     /// Turns corners between tracks into arcs. With a radius, the arcs among them get it too.
@@ -143,7 +145,7 @@ impl Action {
             Self::Shield { .. } => &rows::SHIELD,
             Self::AddTeardrops { .. } => &teardrops::ADD,
             Self::RemoveTeardrops { .. } => &teardrops::REMOVE,
-            Self::AddSpokes => &spokes::KIND,
+            Self::AddSpokes { .. } => &spokes::KIND,
             Self::Tidy(_) => &tidy::KIND,
             Self::RoundCorners { .. } => &round_corners::KIND,
             Self::MatchLengths(_) => &match_lengths::KIND,
@@ -186,7 +188,7 @@ impl Action {
             Self::Shield { tracks, rows } => rows::shield(tracks, rows, run),
             Self::AddTeardrops { on, setup } => teardrops::add(on.as_deref(), setup, run),
             Self::RemoveTeardrops { on } => teardrops::remove(on.as_deref(), run),
-            Self::AddSpokes => spokes::run(run),
+            Self::AddSpokes { move_tracks } => spokes::run(*move_tracks, run),
             Self::Tidy(what) => tidy::run(*what, run),
             Self::RoundCorners { tracks, radius } => round_corners::run(tracks, *radius, run),
             Self::MatchLengths(matching) => match_lengths::run(matching, run),
