@@ -8,6 +8,7 @@ use ecad_render::{Scene, Theme, rgb, three::Library};
 use crate::drawings::{
     board::Of,
     board_3d::{Board3dDraw, MASKS, draw::Stage, eye::Eye3d},
+    eye::Held,
 };
 
 /// How high above the board the pointer still means the pad below it, in millimetres. Legs of parts are lower, and
@@ -30,7 +31,19 @@ impl Board3dDraw {
         // The one before it says nothing about how fast this one is.
         self.slow = 0;
         self.stage = Stage::Hidden;
+        self.is_alone = true;
         self.enter(None);
+    }
+
+    /// Has all of the part in view, which stands far above its board if it is a tall one, until the user looks elsewhere.
+    pub(super) fn make_room(&mut self) {
+        let over = self.height(0).unwrap_or(0.).max(0.);
+        if self.eye.over != over {
+            self.eye.over = over;
+            if self.eye.held == Held::All {
+                self.eye.camera = self.eye.whole(self.eye.goal());
+            }
+        }
     }
 
     /// Whether it is drawn in these colours already.
