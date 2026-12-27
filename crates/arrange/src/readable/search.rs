@@ -30,7 +30,7 @@ const TRIES: usize = 8;
 const UNSURE: i32 = 12;
 /// How many steps from something that moved others may find a better place.
 const NEAR: i32 = 8;
-/// How many steps from a flag without room others are looked at that may be in its way.
+/// How many steps from a flag without room others are looked at, and corners of wires, that may be in its way.
 const IN_THE_WAY: i32 = 10;
 
 /// `None` if there was no room for a block, which only happens when paper is far too small.
@@ -229,9 +229,14 @@ impl Work<'_> {
             .map(|flag| (flag.net, flag.at))
             .collect();
         for (net, at) in forced {
-            let near = self.sketch.flags.iter().filter(|flag| flag.net != net);
-            let near = near.filter(|flag| (flag.at.x - at.x).abs() + (flag.at.y - at.y).abs() <= IN_THE_WAY);
-            for other in near.map(|flag| flag.net).collect::<BTreeSet<_>>() {
+            let is_near = |cell: Cell| (cell.x - at.x).abs() + (cell.y - at.y).abs() <= IN_THE_WAY;
+            let flags = self.sketch.flags.iter().map(|flag| (flag.net, flag.at));
+            let corners = self.sketch.routes.iter();
+            let corners = corners.flat_map(|route| route.path.iter().map(|&cell| (route.net, cell)));
+            let near = flags
+                .chain(corners)
+                .filter(|&(other, cell)| other != net && is_near(cell));
+            for other in near.map(|(other, _)| other).collect::<BTreeSet<_>>() {
                 self.lay_again(&[net, other]);
             }
         }

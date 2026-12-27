@@ -8,7 +8,7 @@
 /// A corner in a wire.
 pub const BEND: i32 = 4;
 /// Two wires that cross without being joined.
-pub const CROSSING: i32 = 14;
+pub const CROSSING: i32 = 26;
 /// A place where a wire branches off.
 pub const BRANCH: i32 = 1;
 /// A step right beside another wire, which is only half as far away as two pins are.
