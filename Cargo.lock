@@ -1472,6 +1472,7 @@ dependencies = [
  "ecad-compare",
  "ecad-connect",
  "ecad-dimension",
+ "ecad-documents",
  "ecad-dxf",
  "ecad-edit",
  "ecad-fab",

@@ -11,6 +11,8 @@ use crate::document::{MOST_BYTES, not_a_pdf};
 const MOST_HOPS: usize = 8;
 /// The most links that are named from a page that came instead of a document.
 const MOST_LINKS: usize = 5;
+/// Stands before the PDFs that a page links to which came instead of one, in what is said of it.
+pub const LINKS: &str = "PDFs it links to:";
 
 /// What a server answered.
 pub(super) struct Answer {
@@ -71,7 +73,7 @@ fn instead(what: &str, bytes: &[u8], from: &Url) -> String {
     let links = if links.is_empty() {
         String::new()
     } else {
-        format!(" PDFs it links to: {}", links.join(" "))
+        format!(" {LINKS} {}", links.join(" "))
     };
     format!("The link gives a web page and not a PDF. Drop the PDF in.{links}")
 }
