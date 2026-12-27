@@ -217,7 +217,7 @@ pub(crate) const COMMANDS: &[Command] = &[
         .also("measure leader radius centre mark"),
     cmd("shape", "Line or shape", "").board(),
     cmd("outline", "Board outline", "").board(),
-    cmd("testpoint", "Test point", "").later(),
+    cmd("testpoint", "Test point", "").board().also("probe pad"),
     cmd("stitch", "Stitch with vias", "").board().also("via stitching"),
     cmd("shield", "Shield with vias", "")
         .board()

@@ -237,6 +237,7 @@ All paths are below `crates/app/src`.
 | The choices of these | `fanout/`, `autorouting/`, `copper_jobs/` |
 | How whole nets are routed | `many/` in `crates/route` |
 | The note at the pointer and the panel while routing | `routing/readout.rs`, `routing/properties.rs` |
+| Placing test points | `routing/test_points.rs`; where they go is `test_point.rs` in `crates/route` |
 | Drawing copper areas, rule areas, keep-outs and the board outline; closing them | `outlines/clicks.rs`, with the geometry in `ecad_edit::outline` |
 | Dragging, adding and removing corners of what is selected | `outlines/grips.rs` |
 | Dimensions, leaders and centre marks | `dimensions/`; what they measure and are drawn with is `crates/dimension`, the command `command/dimension.rs` in `crates/edit` |

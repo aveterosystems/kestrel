@@ -27,7 +27,10 @@ impl Workspace {
 
     /// Why nothing can be laid now, or nothing can be done to the track on its way. `None` for every other command.
     pub(crate) fn why_not_route(&self, id: &str) -> Option<String> {
-        let is_tool = matches!(id, "route" | "via" | "drag" | "breaktrack" | "pair" | "tune");
+        let is_tool = matches!(
+            id,
+            "route" | "via" | "testpoint" | "drag" | "breaktrack" | "pair" | "tune"
+        );
         if is_tool && self.is_trying() {
             return Some(crate::proposals::TRYING.into());
         }

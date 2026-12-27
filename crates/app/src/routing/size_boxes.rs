@@ -97,6 +97,7 @@ impl Workspace {
     pub(super) fn type_size(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         let figure = match self.tool {
             "via" => Figure::NextVia,
+            "testpoint" => Figure::TestPointSize,
             "tune" => Figure::BendHeight,
             _ => Figure::NextWidth,
         };

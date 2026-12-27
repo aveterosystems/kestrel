@@ -20,6 +20,7 @@
 //! - `versions`: saving versions in git, what each did, and bringing one back
 //! - `autorouting`: whole nets routed at once
 //! - `proposing`: changes of the assistant, looked at, accepted and rejected
+//! - `test_points`: placing test points
 //! - `track_shapes`: breaking tracks, rounding corners and the radius of arcs
 //! - `naming`: names of parts placed on the silkscreen
 //! - `copper_jobs`: teardrops, stitching, shielding and tidying
@@ -51,6 +52,7 @@ mod routing_choices;
 mod several;
 mod signal_checks;
 mod sizes;
+mod test_points;
 mod track_shapes;
 mod tracks_along;
 mod typing;

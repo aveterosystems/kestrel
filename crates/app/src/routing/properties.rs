@@ -48,8 +48,12 @@ impl Workspace {
         let net = match &self.routing.now {
             Some(UnderWay::Track(track)) => Some(track.route.net()),
             Some(UnderWay::Search(search)) => Some(search.net),
-            // The via tool selects what it has placed, and goes on.
-            None if self.lays_copper() && (self.selection == Selection::Nothing || self.tool == "via") => None,
+            // These two select what they have placed, and go on.
+            None if self.lays_copper()
+                && (self.selection == Selection::Nothing || matches!(self.tool, "via" | "testpoint")) =>
+            {
+                None
+            }
             _ => return None,
         };
         let title = match net {
@@ -57,6 +61,7 @@ impl Workspace {
             Some(net) => self.design.net_marked(net),
             None => match self.tool {
                 "via" => "New via",
+                "testpoint" => "New test point",
                 "pair" => "New pair",
                 "tune" => "Tune length",
                 _ => "New track",
@@ -81,6 +86,7 @@ impl Workspace {
             let figures = self.routing.track().map(|track| self.track_figures(track));
             match self.tool {
                 "via" => out.push(self.via_section(window, cx)),
+                "testpoint" => out.push(self.test_point_section(window, cx)),
                 "tune" => out.push(self.bend_section(window, cx)),
                 _ => {
                     out.push(self.track_section(figures, window, cx));
@@ -105,6 +111,7 @@ impl Workspace {
                 format!("{}, {class} class", self.design.net_name(net))
             }
             ("via", _) => "Click a track, pad or copper area.".to_owned(),
+            ("testpoint", _) => self.about_test_point(),
             ("tune", _) => "Click a track or one half of a pair.".to_owned(),
             ("pair", _) => "Click a pad of a pair.".to_owned(),
             _ => "Click a pad, via or track.".to_owned(),

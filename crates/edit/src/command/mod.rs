@@ -2,7 +2,7 @@
 //!
 //! `mod` holds the commands and carries out the plain ones. `draft` keeps track of what a command touches,
 //! `dimension` puts dimensions on the board, `units` finds what belongs together and what is locked, `group` makes and breaks up groups, `arrange` aligns
-//! and spaces, `setting` changes one property, `area` one of a copper area, `cover` how the hole of a via is closed and `lettering` one of a text, `add` checks and adds new items, `drawn` makes drawings and texts as KiCad sizes them, `hole` makes mounting holes,
+//! and spaces, `setting` changes one property, `area` one of a copper area, `cover` how the hole of a via is closed and `lettering` one of a text, `add` checks and adds new items, `drawn` makes drawings and texts as KiCad sizes them, `hole` makes mounting holes, `test_point` test points,
 //! `places` puts many parts where they were found a place and `names` their names, `update` brings parts and nets up to date, `copy` duplicates and pastes, and `foreign` makes what comes from
 //! another board fit. `reshape` gives areas and drawings other corners, and `stack` changes what the board itself is
 //! made of, `nets` the net classes and the colours of nets, `signal_checks` what the checks of return paths and crosstalk ask for, `test_point_checks` what those of test
@@ -32,6 +32,7 @@ mod setting;
 mod signal_checks;
 mod stack;
 mod teardrops;
+mod test_point;
 mod test_point_checks;
 mod units;
 mod update;
@@ -65,6 +66,7 @@ pub use setting::Setting;
 pub use signal_checks::fits as signal_checks_fit;
 pub use stack::{Relayered, SheetSetting, StackEdit, add_layers, is_symmetric, opposite, remove_layers, spans_in_use};
 pub use teardrops::Anchor;
+pub use test_point::TestPoint;
 pub use test_point_checks::fits as test_point_checks_fit;
 pub use units::movable;
 pub(crate) use update::add_net;

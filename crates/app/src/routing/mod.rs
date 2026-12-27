@@ -6,7 +6,7 @@
 //! - `start`: starting a track; `way`: following the pointer, clicks and going back; `end`: putting it on the board
 //! - `layers`: another layer while a track or pair is on its way, through a via at the head
 //! - `pair`: both tracks of a differential pair at once; `tune`: bends that make a track or a pair longer
-//! - `vias`: placing one alone; `drag`: dragging what is there; `by_itself`: finishing a track without the pointer
+//! - `vias`: placing one alone; `test_points`: placing test points; `drag`: dragging what is there; `by_itself`: finishing a track without the pointer
 //! - `choices`: what is chosen for tracks; `choosers`: where that is shown and changed
 //! - `commands`: the commands of the tools, and their keys
 //! - `follow`: the tracks of parts that are carried, which stay joined to them
@@ -29,6 +29,7 @@ mod readout;
 mod ready;
 mod size_boxes;
 mod start;
+mod test_points;
 mod tune;
 mod vias;
 mod way;
@@ -39,7 +40,7 @@ use std::sync::Arc;
 use ecad_edit::Outcome;
 use ecad_model::NetId;
 use ecad_render::Laying;
-use ecad_route::{NoVia, PlacedVia, World};
+use ecad_route::{NoTestPoint, NoVia, PlacedTestPoint, PlacedVia, World};
 use gpui::{AppContext, Context, Task};
 
 use crate::{drawings::DrawingId, workspace::Workspace};
@@ -69,6 +70,8 @@ pub(crate) struct Routing {
     following: Option<Following>,
     /// Where the next click would put a via, or why it would not.
     via: Option<Result<PlacedVia, NoVia>>,
+    /// The same of a test point.
+    test_point: Option<Result<PlacedTestPoint, NoTestPoint>>,
     /// What was laid last. It is drawn until the drawing of the board has this version.
     landed: Option<(u64, Arc<Laying>)>,
     /// A net to say how much is left of, once that is known.
@@ -144,7 +147,7 @@ impl Workspace {
 
     /// Whether a click on the board lays copper.
     pub(crate) fn lays_copper(&self) -> bool {
-        matches!(self.tool, "route" | "via" | "pair" | "tune")
+        matches!(self.tool, "route" | "via" | "testpoint" | "pair" | "tune")
             && self.can_edit()
             && self.drawing_in_pane(1) == DrawingId::Board
     }

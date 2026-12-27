@@ -90,17 +90,7 @@ pub fn place_via(world: &Arc<World>, pointer: Point, options: &ViaOptions) -> Re
     for _ in 0..2 {
         let drill = drill(world, net, at, options.kind, span, options.size);
         let mut room = Room::new(world.clone(), Tool::Via(drill), Corners::FortyFive);
-        at = match options.mode {
-            Mode::Mark => Some(wanted)
-                .filter(|&at| is_on_board(at))
-                .ok_or_else(|| no_room(&mut room, wanted))?,
-            Mode::Stop => Some(wanted)
-                .filter(|&at| is_on_board(at) && room.is_clear(at, at))
-                .ok_or_else(|| no_room(&mut room, wanted))?,
-            Mode::WalkAround | Mode::Push => {
-                nearest_where(&mut [&mut room], wanted, is_on_board).ok_or_else(|| no_room(&mut room, wanted))?
-            }
-        };
+        at = place_with_room(&mut room, wanted, options.mode, is_on_board).map_err(NoVia::NoRoom)?;
         if drill == crate::route::drill(world, net, at, options.kind, span, options.size) {
             let on = if at == wanted {
                 on
@@ -127,8 +117,22 @@ pub fn place_via(world: &Arc<World>, pointer: Point, options: &ViaOptions) -> Re
     Err(NoVia::NoRoom(None))
 }
 
-fn no_room(room: &mut Room, at: Point) -> NoVia {
-    let clashes = room.clashes(at, at);
-    let outside = clashes.iter().find(|clash| clash.kind == ClashKind::Outside);
-    NoVia::NoRoom(outside.or(clashes.first()).copied())
+/// Where something goes that is wanted at a place, by what is done about things in the way. The error is what keeps it
+/// from there.
+pub(crate) fn place_with_room(
+    room: &mut Room,
+    wanted: Point,
+    mode: Mode,
+    is_right: impl Fn(Point) -> bool,
+) -> Result<Point, Option<Clash>> {
+    let found = match mode {
+        Mode::Mark => Some(wanted).filter(|&at| is_right(at)),
+        Mode::Stop => Some(wanted).filter(|&at| is_right(at) && room.is_clear(at, at)),
+        Mode::WalkAround | Mode::Push => nearest_where(&mut [room], wanted, is_right),
+    };
+    found.ok_or_else(|| {
+        let clashes = room.clashes(wanted, wanted);
+        let outside = clashes.iter().find(|clash| clash.kind == ClashKind::Outside);
+        outside.or(clashes.first()).copied()
+    })
 }

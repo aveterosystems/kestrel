@@ -73,8 +73,14 @@ impl Workspace {
     }
 
     fn via_to_come(&self) -> Option<Laying> {
-        let is_there = self.tool == "via" && self.pointer.spot.is_some_and(|spot| spot.0 == DrawingId::Board);
-        let placed = self.routing.via.as_ref().filter(|_| is_there)?.as_ref().ok()?;
+        if self.pointer.spot.is_none_or(|spot| spot.0 != DrawingId::Board) {
+            return None;
+        }
+        let placed = match self.tool {
+            "via" => self.routing.via.as_ref()?.as_ref().ok()?,
+            "testpoint" => return self.test_point_picture(),
+            _ => return None,
+        };
         let laid = Laid {
             vias: vec![placed.via.clone()],
             ..Laid::default()

@@ -43,6 +43,7 @@ fn tool_note(id: &str) -> &'static str {
     match id {
         "route" => "Click a pad, via or track to start.",
         "via" => "Click a track, pad or copper area.",
+        "testpoint" => "Click a track, via or copper area.",
         "pair" => "Click a pad of the pair to start.",
         "tune" => "Click a straight track to add length.",
         "measure" => "Click two points.",

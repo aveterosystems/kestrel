@@ -40,11 +40,13 @@ pub(crate) enum Figure {
     ArrowGap,
     /// Of the next mounting hole, which is a choice of the tool and not of the selection, as are those below.
     HoleSize,
-    /// Of the next track, via, pair and bends.
+    /// Of the next track, via, pair, test point and bends.
     NextWidth,
     NextGap,
     NextVia,
     NextHole,
+    TestPointSize,
+    TestPointHole,
     BendHeight,
     BendSpacing,
     Rows,
@@ -97,8 +99,8 @@ impl Figure {
             Self::HoleSize => "Drill",
             Self::NextWidth => "Width",
             Self::NextGap => "Gap",
-            Self::NextVia => "Diameter",
-            Self::NextHole => "Hole",
+            Self::NextVia | Self::TestPointSize => "Diameter",
+            Self::NextHole | Self::TestPointHole => "Hole",
             Self::BendHeight => "Amplitude",
             Self::BendSpacing => "Spacing",
             Self::Rows => "Rows",
