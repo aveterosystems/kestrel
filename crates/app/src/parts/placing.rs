@@ -5,7 +5,7 @@ use std::{collections::HashSet, sync::Arc};
 use ecad_edit::{Command, PartUpdate, Update, schematic::NewSymbol};
 use ecad_kicad::load_footprint;
 use ecad_model::Point;
-use gpui::{Context, Modifiers, Window};
+use gpui::{Context, Window};
 
 use crate::{
     design::Design,
@@ -101,14 +101,11 @@ impl Workspace {
             ..Update::default()
         }));
         self.carry_new(&add, "Place a part", Some(Point::ZERO), cx);
-        let at = self
-            .pointer_on_board()
-            .unwrap_or_else(|| self.board_canvas.read(cx).drawer().eye.middle());
-        self.carry_to(at, Modifiers::default(), cx);
+        self.carry_to_pointer(cx);
     }
 
     /// Makes sure that the board can be seen in 2D, where things are placed.
-    fn show_flat_board(&mut self, cx: &mut Context<Self>) {
+    pub(crate) fn show_flat_board(&mut self, cx: &mut Context<Self>) {
         self.split_in_3d = false;
         if !matches!(self.view, View::Split | View::Board) || self.drawing_in_pane(1) != DrawingId::Board {
             self.set_view(View::Board, cx);

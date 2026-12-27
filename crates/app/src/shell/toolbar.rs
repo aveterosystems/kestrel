@@ -75,6 +75,7 @@ impl Workspace {
         let tools = self.drawing_tools(narrow, named, cx);
         let note = match (&self.drafting.carried, &self.editing.carried) {
             (Some(carried), _) if !carried.held => carried.note(),
+            (_, Some(_)) if self.has_parts_to_place() => "Click to place. Tab: skip to the next. Esc: stop.",
             (_, Some(carried)) if !carried.held => "Click to place. Esc to cancel.",
             _ if self.draws_line() => "Space: flip corner. Backspace: undo. Esc: end wire.",
             _ if self.drags_until_click() => "Click to place. Esc to cancel.",

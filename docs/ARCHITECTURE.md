@@ -212,6 +212,7 @@ All paths are below `crates/app/src`.
 | Selecting a group as one, going inside, grouping | `editing/groups.rs`, and `groups.rs` in `crates/edit` |
 | Dragging, pasting, the grid | `editing/carry.rs`, `editing/places.rs` |
 | Tracks of a part that is moved | `routing/follow.rs`; which ones and their new ways: `crates/route/src/attached` |
+| Placing selected parts one by one, and gathering them | `editing/placing.rs`; where gathered parts go: `packing.rs` in `crates/edit` |
 | Teardrops kept up with every step | `editing/steps.rs`; which ones: `crates/route/src/teardrops/renew.rs` |
 | When a command that edits can run, and what it does | `editing/commands.rs` |
 | Figures typed in the panel, with units and sums | `editing/boxes.rs`, `editing/amount.rs` |

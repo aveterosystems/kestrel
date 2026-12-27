@@ -69,6 +69,17 @@ impl Workspace {
         self.has_command("ask").then(|| Some(line()))
     }
 
+    /// Placing what is selected on the board, if there are parts among it.
+    fn placing_lines(&self) -> Vec<Option<MenuLine>> {
+        let can = |id: &&str| self.why_not(id).is_none();
+        let lines: Vec<_> = ["placeparts", "gather"].into_iter().filter(can).collect();
+        let lines = lines.into_iter().map(|id| self.command_item(id));
+        if lines.len() == 0 {
+            return vec![];
+        }
+        std::iter::once(None).chain(lines).collect()
+    }
+
     /// What can be done with copper, drawings, or several kinds of thing together.
     fn things_menu(&self) -> Vec<Option<MenuLine>> {
         let group = if self.is_group() { "ungroup" } else { "group" };
@@ -77,6 +88,7 @@ impl Workspace {
         ];
         let line = |id: &&'static str| self.command_item(id);
         let mut list: Vec<_> = ids.iter().map(line).collect();
+        list.extend(self.placing_lines());
         if self.has_mark(Mark::DoNotPlace) != Marked::Nothing {
             list.extend([
                 None,
@@ -116,6 +128,7 @@ impl Workspace {
         if self.selected_wire().is_some() {
             list.push(self.command_item("breakwire"));
         }
+        list.extend(self.placing_lines());
         if self.has_mark(Mark::DoNotPlace) != Marked::Nothing {
             list.push(None);
             list.extend(Mark::ALL.map(|mark| self.command_item(mark.command())));

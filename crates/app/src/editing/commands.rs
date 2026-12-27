@@ -58,6 +58,8 @@ impl Workspace {
             "refillchosen",
             "fanout",
             "auto",
+            "placeparts",
+            "gather",
         ];
         ON_SELECTION.contains(&id) || others.contains(&id)
     }
@@ -70,6 +72,9 @@ impl Workspace {
         }
         if let Some(why) = self.why_not_route(id).or_else(|| self.why_not_outline(id)) {
             return Some(why);
+        }
+        if matches!(id, "placeparts" | "gather") {
+            return self.why_not_place_parts(id);
         }
         let on_selection = ON_SELECTION.contains(&id);
         if id == "save" {
@@ -160,9 +165,16 @@ impl Workspace {
 
     /// Runs an editing command. False when it is not one.
     pub(crate) fn run_edit(&mut self, id: &str, cx: &mut Context<Self>) -> bool {
-        if self.sheet_active() {
-            return self.run_draft(id, cx);
+        match id {
+            "placeparts" => self.place_one_by_one(cx),
+            "gather" => self.gather_parts(cx),
+            _ if self.sheet_active() => return self.run_draft(id, cx),
+            _ => return self.run_board_edit(id, cx),
         }
+        true
+    }
+
+    fn run_board_edit(&mut self, id: &str, cx: &mut Context<Self>) -> bool {
         let items = self.selection.things();
         match id {
             "undo" | "redo" => self.step_both(id == "undo", false, cx),

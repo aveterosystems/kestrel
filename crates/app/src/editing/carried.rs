@@ -128,7 +128,9 @@ impl Carried {
 
     /// Whether there are parts among them that are to take their tracks along.
     pub(crate) fn wants_tracks(&self) -> bool {
-        self.follows && !self.is_new() && self.own().iter().any(|item| matches!(item, Item::Footprint(_)))
+        // Parts that have been gathered have not moved as one.
+        let is_as_it_was = self.outcomes.len() == self.turns.len();
+        self.follows && is_as_it_was && self.own().iter().any(|item| matches!(item, Item::Footprint(_)))
     }
 
     /// Those that were taken hold of.
