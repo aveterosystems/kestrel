@@ -114,6 +114,8 @@ pub(crate) struct Workspace {
     pub versions: crate::versions::Versions,
     /// The conversation with the assistant.
     pub assistant: crate::assistant::Assistant,
+    /// What it proposes to change, until the user has decided.
+    pub proposals: crate::proposals::Proposals,
     /// The DXF drawing to import, and how.
     pub dxf: crate::dxf_import::DxfImport,
     pub export: Export,

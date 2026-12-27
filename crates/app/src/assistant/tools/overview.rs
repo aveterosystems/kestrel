@@ -19,6 +19,7 @@ pub(super) fn tool() -> Tool {
                 whole.",
         takes: json!({}),
         needs: &[],
+        changes: false,
         words: StepWords {
             running: "Reading",
             done: "Read",

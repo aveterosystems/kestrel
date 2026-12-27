@@ -6,12 +6,7 @@ use ecad_edit::{Command, History, Item, Pivot};
 use ecad_model::{Board, Point, Side};
 use serde_json::{Value, json};
 
-use crate::{
-    Action, Done, Kind, Run,
-    given::Given,
-    names,
-    words::{counted, listed},
-};
+use crate::{Action, Done, Kind, Run, given::Given, names, words::listed};
 
 /// Where a part goes. What is `None` stays as it is.
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -43,7 +38,7 @@ pub(crate) const KIND: Kind = Kind {
         } } })
     },
     needs: &["parts"],
-    verbs: ("Moving", "Moved"),
+    verbs: ("Moving", "Moved", "Couldn't move"),
     object: "parts",
     read,
 };
@@ -97,6 +92,7 @@ pub(crate) fn run(spots: &[Spot], run: &Run) -> Result<Done, String> {
     let board = run.world.board();
     let reference = |spot: &Spot| board.footprints[spot.part].reference().to_owned();
     let (locked, free): (Vec<&Spot>, Vec<&Spot>) = spots.iter().partition(|spot| item(spot).is_locked(board));
+    let moved_parts: Vec<String> = free.iter().copied().map(reference).collect();
     let mut history = History::new(board.clone());
     let mut commands = Vec::new();
     for spot in free {
@@ -107,8 +103,7 @@ pub(crate) fn run(spots: &[Spot], run: &Run) -> Result<Done, String> {
             }
         }
     }
-    let count = spots.len() - locked.len();
-    let mut done = Done::new(commands, format!("Moved {}.", counted(count, "part")));
+    let mut done = Done::new(commands, format!("Moved {}.", listed(moved_parts, 3)));
     if !locked.is_empty() {
         done.left = vec![format!("Locked: {}", listed(locked.into_iter().map(reference), 30))];
     }

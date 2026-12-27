@@ -293,7 +293,7 @@ fn nets_of(design: &Design, items: &[ItemId]) -> Vec<NetId> {
 }
 
 /// Whether two boards are one and the same. Lists that nobody changed are shared, so this costs nothing.
-pub(super) fn is_same(a: &Board, b: &Board) -> bool {
+pub(crate) fn is_same(a: &Board, b: &Board) -> bool {
     Arc::ptr_eq(&a.tracks, &b.tracks)
         && Arc::ptr_eq(&a.vias, &b.vias)
         && Arc::ptr_eq(&a.zones, &b.zones)

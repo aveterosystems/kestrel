@@ -161,6 +161,10 @@ impl Workspace {
         if self.edits(id) {
             self.put_back(cx);
         }
+        // Files and versions are made of the user's own board, and not of what is only proposed.
+        if matches!(id, "export" | "outputs" | "print" | "version" | "compare" | "assemble") {
+            self.show_proposal(false, cx);
+        }
         if let Some(why) = self.why_not(id) {
             self.flash(why, cx);
             return;

@@ -50,6 +50,7 @@ pub(super) fn tool() -> Tool {
             },
         }),
         needs: &["what"],
+        changes: false,
         words: StepWords {
             running: "Solving",
             done: "Solved",

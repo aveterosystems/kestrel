@@ -5,12 +5,13 @@ use std::{
     time::{Duration, Instant},
 };
 
-use ecad_edit::{Change, Command, Error, Item, Outcome};
+use ecad_edit::{Change, Command, Error, History, Item, Outcome};
 use ecad_model::Board;
 use gpui::{Context, ScrollStrategy};
 
 use crate::{
     design::{Design, facts::Facts},
+    proposals::TRYING,
     workspace::{Selection, Workspace},
 };
 
@@ -21,6 +22,9 @@ impl Workspace {
     /// Carries out a command as one step. Says why if it cannot be done, and what stayed because it is locked.
     /// `None` when nothing came of it.
     pub(crate) fn edit(&mut self, command: &Command, cx: &mut Context<Self>) -> Option<Change> {
+        if self.refuses_to_edit(cx) {
+            return None;
+        }
         let outcome = self.editing.history.apply(command);
         self.edited(outcome, cx)
     }
@@ -30,7 +34,19 @@ impl Workspace {
         if let [command] = commands {
             return self.edit(command, cx);
         }
-        let name = commands.last()?.name();
+        self.edit_as(commands, commands.last()?.name(), cx)
+    }
+
+    /// Carries out several commands as one step called `name`.
+    pub(crate) fn edit_as(
+        &mut self,
+        commands: &[Command],
+        name: &'static str,
+        cx: &mut Context<Self>,
+    ) -> Option<Change> {
+        if self.refuses_to_edit(cx) {
+            return None;
+        }
         let mut outcomes: Vec<Outcome> = Vec::new();
         for command in commands {
             let board = outcomes.last().map_or(self.editing.history.board(), |last| &last.board);
@@ -49,13 +65,16 @@ impl Workspace {
 
     /// Carries out a command as one step called `name`, so that it can be told apart in the history.
     pub(crate) fn edit_named(&mut self, command: &Command, name: &'static str, cx: &mut Context<Self>) {
-        match command.on(self.editing.history.board()) {
-            Ok(outcome) => {
-                let change = self.editing.history.apply_as_one(&[outcome], name);
-                self.changed(&change, cx);
-            }
-            Err(why) => self.flash(why.to_string(), cx),
+        self.edit_as(std::slice::from_ref(command), name, cx);
+    }
+
+    /// Whether the board on show is not the user's own yet, and says so.
+    pub(super) fn refuses_to_edit(&mut self, cx: &mut Context<Self>) -> bool {
+        let is_trying = self.is_trying();
+        if is_trying {
+            self.flash(TRYING, cx);
         }
+        is_trying
     }
 
     /// Has the next change begin a step of its own, however soon it comes.
@@ -65,6 +84,9 @@ impl Workspace {
 
     /// The same for one press of an arrow key, or a slider on its way. Several, one soon after the other, are one step.
     pub(crate) fn edit_by_key(&mut self, command: &Command, cx: &mut Context<Self>) {
+        if self.refuses_to_edit(cx) {
+            return;
+        }
         let now = cx.background_executor().now();
         let history = &mut self.editing.history;
         let is_more = |&(version, at): &(u64, Instant)| version == history.version() && now - at < PAUSE;
@@ -93,6 +115,10 @@ impl Workspace {
     /// Undoes the last step, or does the last one that was undone again.
     pub(crate) fn run_step(&mut self, back: bool, cx: &mut Context<Self>) {
         self.put_back(cx);
+        // That a proposal is on show is no step of the user's.
+        if self.is_trying() {
+            return self.show_proposal(false, cx);
+        }
         self.toast = None;
         if back { self.undo(cx) } else { self.redo(cx) }
     }
@@ -123,11 +149,19 @@ impl Workspace {
             return self.go_to_draft(step, cx);
         }
         self.put_back(cx);
+        self.show_proposal(false, cx);
         self.drop_asked_refill();
         if self.goes_to_other_layers(step, cx) {
             return;
         }
         let changes = self.editing.history.go_to(step);
+        self.all_changed(&changes, cx);
+    }
+
+    /// Goes back to the board of an earlier state of the history, and forgets all that was done since.
+    pub(crate) fn go_back_to(&mut self, history: History, cx: &mut Context<Self>) {
+        let changes = self.editing.history.go_to(history.depth());
+        self.editing.history = history;
         self.all_changed(&changes, cx);
     }
 

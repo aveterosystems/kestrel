@@ -67,7 +67,7 @@ pub(super) fn tone(how: How) -> Tone {
 }
 
 /// Lines along a track, a ring round a via, the outline of an area, and a box round anything else.
-fn outline(board: &Board, item: Item, tone: Tone) -> Vec<Mark> {
+pub(crate) fn outline(board: &Board, item: Item, tone: Tone) -> Vec<Mark> {
     match item {
         Item::Track(n) => match board.tracks.get(n as usize).map(|t| t.shape) {
             Some(TrackShape::Line { start, end }) => vec![Mark::Line(start, end, tone)],

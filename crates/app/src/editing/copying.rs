@@ -75,6 +75,7 @@ impl Workspace {
     ) {
         let Some(open) = self.file.clone() else { return };
         self.put_back(cx);
+        self.show_proposal(false, cx);
         if self.has_old_areas_to_save() {
             let copy = move |this: &mut Self, window: &mut Window, cx: &mut Context<Self>| {
                 this.copy_project(files, to, go_over, window, cx);

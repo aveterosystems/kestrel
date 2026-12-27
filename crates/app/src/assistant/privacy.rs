@@ -19,6 +19,7 @@ impl Workspace {
         self.settings.layout.assistant = is_on;
         self.menu_stamp = Default::default();
         self.save_settings_soon(cx);
+        self.withdraw_proposal(cx);
         self.forget_assistant(false);
         self.change_layout(cx, |layout| {
             if is_on {
@@ -64,6 +65,7 @@ impl Workspace {
         if let Err(why) = kept {
             return self.flash(why, cx);
         }
+        self.withdraw_proposal(cx);
         self.forget_assistant(false);
         cx.notify();
     }

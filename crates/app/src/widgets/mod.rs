@@ -1,7 +1,7 @@
 //! The small pieces every part of the window is made of.
 //!
 //! - `buttons`: things to press; `highlight`: what lights up under the pointer
-//! - `surface`: what floats over the window, and headings on it; `rows`: names with their figures, and columns
+//! - `surface`: what floats over the window, and headings on it; `rows`: names with their figures, and columns; `compared`: figures before and after
 //! - `chips`: small buttons that stay pressed; `segments`: a row of choices with one marked; `tabs`; `ticks`: a switch with a name; `slider`; `colour`: a colour to choose
 //! - `bars`: how much is used, and where a figure stands among those allowed
 //! - `fields`: text boxes, and buttons that open a list, framed or for a row of the panel; `tooltip`
@@ -15,6 +15,7 @@ mod bars;
 mod buttons;
 mod chips;
 mod colour;
+mod compared;
 mod drawn;
 mod fields;
 mod highlight;
@@ -36,6 +37,7 @@ pub(crate) use bars::*;
 pub(crate) use buttons::*;
 pub(crate) use chips::*;
 pub(crate) use colour::*;
+pub(crate) use compared::*;
 pub(crate) use drawn::*;
 pub(crate) use fields::*;
 pub(crate) use highlight::*;

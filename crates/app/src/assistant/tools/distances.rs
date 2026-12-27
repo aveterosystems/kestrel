@@ -21,6 +21,7 @@ pub(super) fn tool() -> Tool {
             "to": { "type": "string", "description": "A part or a pin, such as U2 or U2.32." },
         }),
         needs: &["from", "to"],
+        changes: false,
         words: StepWords {
             running: "Measuring",
             done: "Measured",

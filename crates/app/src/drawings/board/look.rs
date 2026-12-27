@@ -84,6 +84,7 @@ impl Workspace {
         marks.extend(self.routing_marks());
         marks.extend(self.outline_marks(cx));
         marks.extend(self.comparison_marks());
+        marks.extend(self.proposal_marks());
         BoardLook {
             visible: visible.collect(),
             active: design.facts.copper.get(shows.layer).copied().unwrap_or(LayerId(0)),

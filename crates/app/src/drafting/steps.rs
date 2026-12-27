@@ -108,6 +108,7 @@ impl Workspace {
         if change.is_empty() {
             return;
         }
+        self.show_proposal(false, cx);
         let was = self.design.clone();
         self.design = Arc::new(was.drafted(self.drafting.history.schematic()));
         let instances = &self.design.schematic.instances;

@@ -9,14 +9,16 @@ use std::{
     },
 };
 
-use ecad_model::NetId;
+use ecad_connect::Connectivity;
+use ecad_model::{Board, NetId};
 use ecad_needs::Rail;
 use ecad_sim::Setup;
 
 use crate::{
     background::on_few_cores,
     checks::{Before, Findings, Found, Set, State},
-    design::{Design, connections::Connections},
+    design::{Design, connections::Connections, facts::Facts},
+    proposals::{self, Count},
     workspace::Workspace,
 };
 
@@ -32,7 +34,7 @@ pub(crate) struct Known {
     before: Before,
     found: OnceLock<Option<Found>>,
     /// The user doesn't want the answer any more.
-    pub(super) stop: AtomicBool,
+    pub(super) stop: Arc<AtomicBool>,
     /// Every net by its short name and its whole one.
     net_names: HashSet<String>,
 }
@@ -55,7 +57,7 @@ impl Workspace {
             shown,
             before: self.before(),
             found: OnceLock::new(),
-            stop: AtomicBool::new(false),
+            stop: Arc::default(),
             net_names: net_names(&self.design),
         }
     }
@@ -93,6 +95,39 @@ impl Known {
             None => Err(format!("There is no {} to check.", set.subject())),
             Some(Err(why)) => Err(format!("Couldn't check the {}. {why}", set.subject())),
             Some(Ok((findings, missed))) => Ok((findings, missed)),
+        }
+    }
+
+    /// The same design with another board, of which nothing is known yet.
+    pub(super) fn with_board(&self, board: Board) -> Self {
+        let mut design = Design::clone(&self.design);
+        design.facts = Arc::new(Facts::new(&board, &design.schematic, &design.nets));
+        design.board = board;
+        let design = Arc::new(design);
+        let connections = Connections::new(Connectivity::new(&design.board), &design.board);
+        Self {
+            rails: self.rails.clone(),
+            setup: self.setup.clone(),
+            connections: Some(Arc::new(connections)),
+            shown: [None, self.shown[Set::Schematic as usize].clone()],
+            before: self.before.of_design(design.clone()),
+            found: OnceLock::new(),
+            stop: self.stop.clone(),
+            net_names: self.net_names.clone(),
+            design,
+        }
+    }
+
+    /// The board and what is known of its checks, for the user to compare with another.
+    pub(super) fn state(&self) -> proposals::State {
+        let ran = || self.found.get()?.as_ref()?.of(Set::Board)?.as_ref().ok();
+        let shown = self.shown[Set::Board as usize]
+            .as_ref()
+            .map(|(found, missed)| (&**found, missed));
+        let found = shown.or_else(|| ran().map(|(found, missed)| (found, missed)));
+        proposals::State {
+            checks: self.before.afresh(),
+            found: found.map(|(found, missed)| Count::new(found, missed)),
         }
     }
 

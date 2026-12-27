@@ -4,7 +4,7 @@ use ecad_edit::{Command, Item};
 use ecad_model::{Board, NetId};
 use serde_json::json;
 
-use crate::{Action, Done, Kind, Run, given::Given, words::counted};
+use crate::{Action, Done, Kind, Run, given::Given, names::of_nets, words::counted};
 
 pub(crate) const KIND: Kind = Kind {
     name: "unroute",
@@ -16,7 +16,7 @@ pub(crate) const KIND: Kind = Kind {
         })
     },
     needs: &["nets"],
-    verbs: ("Unrouting", "Unrouted"),
+    verbs: ("Unrouting", "Unrouted", "Couldn't unroute"),
     object: "nets",
     read,
 };
@@ -35,11 +35,10 @@ pub(crate) fn run(nets: &[NetId], run: &Run) -> Result<Done, String> {
     if tracks.is_empty() && vias.is_empty() {
         return Err("Those nets have no tracks or vias, or they are locked.".into());
     }
-    let said = format!(
-        "Removed {} and {}.",
-        counted(tracks.len(), "track"),
-        counted(vias.len(), "via")
-    );
+    let gone = [(tracks.len(), "track"), (vias.len(), "via")];
+    let gone = gone.into_iter().filter(|(count, _)| *count > 0);
+    let gone: Vec<String> = gone.map(|(count, one)| counted(count, one)).collect();
+    let said = format!("Removed {}{}.", gone.join(" and "), of_nets(board, nets));
     let items = tracks.into_iter().chain(vias).collect();
     Ok(Done::new([Command::Delete { items }], said))
 }

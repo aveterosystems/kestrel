@@ -44,7 +44,7 @@ KiCad files → kicad → model → nets ─→ render → canvas → app
 - `route` works on a **world**, which is the board found by place, made from the same `rules`. The app makes one in the background as soon as a tool that lays copper is in hand, asks it for a preview on every move of the pointer, and gives the command that comes of it to `edit`.
 - `actions` takes a **world** as well, and gives commands and a sentence. In the window `acting/` runs any of them in the background, shows its progress with Stop, and lands the result as one step to undo. A `Draft` runs them on a copy of the board instead.
 - The parts list is made in one place, `parts/` in `crates/fab/src`. The table on screen and the exported file are both that list, so they cannot disagree.
-- `assist` starts the program without any tool of its own, so all it can do is ask ours. Those are in `assistant/tools/` of the app, read the design as it was at the question, and ask the same engines as the panels do.
+- `assist` starts the program without any tool of its own, so all it can do is ask ours. Those are in `assistant/tools/` of the app, read the design as it was at the question, and ask the same engines as the panels do. The actions among them work on a `Draft`, and from then on all tools read that. When the answer ends, `proposals/` puts the draft before the user. **While it's on show it is on the board as a real step**, so that every drawing and table shows it, with the history from before kept beside it to go back to. Everything that edits, saves or exports goes back first or says why it can't.
 - Engine crates know nothing of the window, so each can be tested without one. Only `app` and `canvas` import GPUI.
 - Long work (opening, building a scene, solving, painting results, sorting long tables, finding what is joined, filling areas, checking, exporting) runs away from the interface thread, and the window takes in the answer when it comes.
 
@@ -229,7 +229,8 @@ All paths are below `crates/app/src`.
 | Signing in; switching it off, and keeping a project private | `assistant/account.rs`, `assistant/privacy.rs` |
 | Sending a question, and what comes back | `assistant/asking.rs`, `assistant/hearing.rs`, with the program in `crates/assist` |
 | What the assistant is told about how to answer | `assistant/instructions.rs` |
-| What it can look up | `assistant/tools/` |
+| What it can look up; its draft of the board | `assistant/tools/`, `assistant/tools/workbench.rs` |
+| A proposal: its card, its figures, showing it on the board, accepting and rejecting | `proposals/`, handed over by `assistant/drafting.rs` |
 | The conversation as a list of items; which rows are drawn of it | `assistant/conversation/turns.rs`, `assistant/conversation/rows.rs` |
 | Those rows, the names in an answer that can be clicked, and scrolling | `assistant/conversation/view.rs`, `answer.rs`, `following.rs` |
 | **Drawing a schematic** | |

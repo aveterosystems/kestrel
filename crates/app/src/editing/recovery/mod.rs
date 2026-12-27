@@ -75,6 +75,10 @@ impl Default for Recovery {
 impl Workspace {
     /// Sees to it that there is a copy of the changes soon, or none if there are no changes.
     pub(crate) fn keep_recovery(&mut self, cx: &mut Context<Self>) {
+        // What is only proposed is no change of the user's.
+        if self.is_trying() {
+            return;
+        }
         let savable = self.savable();
         let path = self.known_by().into_iter().next().filter(|_| !savable.is_empty());
         let Some(path) = path else {
