@@ -14,6 +14,7 @@ use crate::{
         places::{is_on_edge, kept, snapped, way},
     },
     keys::{KeySet, Press},
+    routing::follow::without_room,
     workspace::{Selection, View, Workspace, drawn, editable},
 };
 
@@ -235,6 +236,7 @@ impl Workspace {
         if self.lands_with_tracks() {
             return;
         }
+        let vias = self.vias_without_room();
         let Some(mut carried) = self.editing.carried.take() else {
             return self.land_drag(cx);
         };
@@ -267,10 +269,8 @@ impl Workspace {
             self.nothing_carried(cx);
         } else {
             self.tracks_have_landed(&carried.brought.laid);
-            match carried.brought.open {
-                0 => {}
-                1 => self.flash("1 track had no room and wasn't laid.", cx),
-                open => self.flash(format!("{open} tracks had no room and weren't laid."), cx),
+            if let Some(why) = without_room(carried.brought.open, vias) {
+                self.flash(why, cx);
             }
         }
         self.has_placed_one(cx);

@@ -153,7 +153,7 @@ impl Held {
 }
 
 /// What a via is on all of its layers: one drill for each look.
-fn drills(world: &World, via: &Via) -> Vec<Drill> {
+pub(crate) fn drills(world: &World, via: &Via) -> Vec<Drill> {
     let board = world.board();
     let span = world.copper().iter().filter(|l| (via.span.0..=via.span.1).contains(l));
     let mut drills: Vec<Drill> = Vec::new();
