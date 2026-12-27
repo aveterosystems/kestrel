@@ -18,7 +18,7 @@
 
 Kestrel opens your KiCad project, lets you edit the schematic and the board, and saves back to the same files. You can also give a part a power or a current and see what that does to the copper, without exporting anything to another program.
 
-Kestrel can take a board from schematic to Gerbers. It's still early, so keep your project in git and run KiCad's own checks before you order.
+It covers the whole job, from schematic to Gerbers. There's an autorouter, and an optional assistant that can draw a circuit and lay out its board for you to look over. It's still early, so keep your project in git and run KiCad's own checks before you order.
 
 ## Simulation
 
@@ -34,19 +34,35 @@ The voltage and impedance results agree well with published cases. Take temperat
 
 ## Routing
 
-Tracks walk around obstacles or push them aside. While you route, the panel shows the clearance you have left and how much current the track can carry, and you can change the width, via size or layers without stopping.
+Tracks walk around obstacles or push them aside. While you route, the panel shows the clearance you have left and how much current the track can carry, and you can change the width, via size or layers without stopping. If you move a part later, its tracks are laid again as it goes.
 
 ![Routing a track round a chip to the pad it belongs to, with its length, clearance and current in the panel](docs/images/routing.webp)
+
+**Route nets** does the rest for you: the nets of whatever you've selected, or every open one, on the layers you tick. It goes by the same rules as the design rule check. Connections it can't find a way for stay open, and one undo takes it all back. It doesn't route differential pairs as pairs yet, so do those by hand first. [AUTOROUTER.md](docs/AUTOROUTER.md) explains how it works.
+
+## Assistant
+
+You can ask questions about the open design, or ask for changes: reroute a net, stitch an area, or build a small board from a description. It works on a copy, using Kestrel's own placement, routing, checks and simulations. You then see what it did on the schematic and the board, with the errors before and after, and accept or reject it.
+
+![The assistant builds a small USB-C supply from one sentence. It reads the regulator's datasheet, draws the schematic, places 13 parts and routes them, and each stage is accepted before the next. The board ends with no errors and nothing left to route](docs/images/assistant.webp)
+
+This recording is shortened. KiCad's own checks find no errors on the finished board either, though the inductor still has to be picked.
+
+Values it takes from a datasheet link to the page they came from. Look over its work as you would anyone else's, above all the choice of parts.
+
+The assistant is off until you switch it on. It runs on your own Claude account through [Claude Code](https://code.claude.com/docs/en/setup), so what it reads of your design goes to Anthropic. You can mark a project as private to keep the assistant out of it. [ASSISTANT.md](docs/ASSISTANT.md) has the details.
 
 ## Your KiCad files
 
 There's nothing to import. Kestrel only rewrites the parts of a file you changed, so your diffs stay small, and anything it doesn't recognise is left as it was. Someone else on the project can carry on using KiCad.
 
-It also has the things you'd expect from a PCB editor: differential pairs, length tuning, design rule checks (including KiCad custom rules), symbol and footprint editors, a 3D view, a parts list, and Gerber, ODB++, IPC-2581, STEP and PDF output. [PARITY.md](docs/PARITY.md) goes through what Altium Designer and KiCad have and when each thing is planned here.
+You can save versions of a project as you go. Each one is a git commit, and Kestrel shows what changed on the schematic and the board since then, along with the errors and the voltage drop before and after. Any version can be brought back.
+
+It also has the things you'd expect from a PCB editor: copper areas, differential pairs, length tuning, design rule checks (including KiCad custom rules), symbol and footprint editors, a 3D view, a parts list, and Gerber, ODB++, IPC-2581, STEP and PDF output. [PARITY.md](docs/PARITY.md) compares it with Altium Designer and KiCad, feature by feature.
 
 ## When not to use it
 
-- You need SPICE, an autorouter for the whole board, eye diagrams or plug-ins. Kestrel doesn't have them yet.
+- You need SPICE, eye diagrams, rigid-flex, plug-ins or scripting. Kestrel doesn't have them yet.
 - Your design is in Altium or Eagle. Import it into KiCad first.
 - You're on Windows or Linux and need it to be solid. The tests pass there, but it's developed on a Mac and nobody has properly used it on anything else. If you try it, [tell me how it went](https://github.com/aveterosystems/kestrel/issues).
 
@@ -56,7 +72,7 @@ It also has the things you'd expect from a PCB editor: differential pairs, lengt
 
 Download the alpha for macOS, Windows or Linux from the [releases page](https://github.com/aveterosystems/kestrel/releases). It isn't signed yet, so macOS and Windows warn you the first time you open it. The release says how to get past that.
 
-You can also build it with [Rust](https://rustup.rs):
+Some of what's described here is newer than 0.1.0-alpha.1: the assistant, **Route nets**, tracks that follow a part, and the example project. Until the next release, build Kestrel with [Rust](https://rustup.rs) to get them:
 
 ```sh
 git clone https://github.com/aveterosystems/kestrel.git
@@ -86,7 +102,7 @@ The most useful bug report is a board that Kestrel shows, checks or saves wrongl
 
 ## Thanks and licence
 
-About a fifth of the code is ported from [KiCad](https://www.kicad.org), so that both programs read and check a board the same way. Each of those files says which KiCad file it came from. Kestrel is a separate project and isn't endorsed by KiCad.
+About a tenth of the code is ported from [KiCad](https://www.kicad.org), so that both programs read and check a board the same way. Each of those files says which KiCad file it came from. Kestrel is a separate project and isn't endorsed by KiCad.
 
 The boards in the pictures are [RoyalBlue54L Feather](https://www.crowdsupply.com/lords-boards/royalblue54l-feather) by Lord's Boards (CERN-OHL-P v2), which is also the example project, and the Tiny Tapeout demo board by Psychogenic Technologies (Apache 2.0). The currents, powers and rise times on them are made up.
 
