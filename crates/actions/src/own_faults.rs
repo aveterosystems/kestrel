@@ -39,8 +39,8 @@ pub(crate) fn own_faults<'a>(
         let faults = of_one(rules, board, part);
         (!faults.is_empty()).then(|| {
             format!(
-                "{} breaks limits within its own footprint {library}: {}. Take another footprint, or a maker that \
-                 builds it. Otherwise tell the user.",
+                "{}: footprint {library} breaks limits by itself: {}. Take another footprint, or a maker that builds it, \
+                 with a class clearance to match. Otherwise tell the user.",
                 listed(names, 6),
                 faults.join("; ")
             )
@@ -57,8 +57,11 @@ pub(crate) fn of_libraries<'a>(
     parts: impl IntoIterator<Item = (&'a str, Arc<str>)>,
 ) -> Vec<String> {
     let mut nets = vec![Net::default()];
-    let mut joined = |footprint: &Footprint| {
-        let mut part = footprint.clone();
+    let mut joined = |footprint: &Footprint, library: Arc<str>| {
+        let mut part = Footprint {
+            library,
+            ..footprint.clone()
+        };
         for pad in &mut part.pads {
             let at = nets.iter().position(|net| net.name == pad.number).unwrap_or(nets.len());
             if at == nets.len() {
@@ -71,7 +74,8 @@ pub(crate) fn of_libraries<'a>(
     };
     let parts = parts.into_iter().filter_map(|(name, library)| {
         let footprint = found.by_name.get(&library)?.as_ref().ok()?;
-        Some((name, joined(&footprint.footprint)))
+        let part = joined(&footprint.as_ref().footprint, library.clone());
+        Some((name, part))
     });
     let parts: Vec<_> = parts.collect();
     let board = Board {
@@ -208,9 +212,9 @@ mod tests {
         assert_eq!(
             usual,
             [
-                "U1, U2 breaks limits within its own footprint Sensors:Fine: clearance 0.15 mm at 1 and 2, 0.2 mm \
-                 needed, 2 places; hole 0.2 mm at 9, 0.3 mm needed. Take another footprint, or a maker that builds it. \
-                 Otherwise tell the user."
+                "U1, U2: footprint Sensors:Fine breaks limits by itself: clearance 0.15 mm at 1 and 2, 0.2 mm \
+                 needed, 2 places; hole 0.2 mm at 9, 0.3 mm needed. Take another footprint, or a maker that builds it, \
+                 with a class clearance to match. Otherwise tell the user."
             ]
         );
         let jlcpcb = MAKER_LIMITS.iter().find(|one| one.name == "JLCPCB").unwrap();
@@ -221,6 +225,6 @@ mod tests {
         );
         let mut closer = jlcpcb.limits();
         closer.hole = Some(250_000);
-        assert!(told(mm(0.1), closer)[0].contains("Fine: hole 0.2 mm"));
+        assert!(told(mm(0.1), closer)[0].contains("itself: hole 0.2 mm"));
     }
 }
