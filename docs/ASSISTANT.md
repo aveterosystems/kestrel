@@ -215,6 +215,8 @@ Whole boards from a written brief are tried with `a_board_from_a_brief` in `assi
 
 Each trial ends with a table divided by tabs, from `assistant/trial/figures.rs`: how long it took, the tokens and the cost of each model as Claude Code reports them, and for each tool its calls, their time and the size of its answers. The cost is at list price, so a subscription isn't charged it.
 
+There is no run of PCB Gym or HWE-Bench yet, so whether we are above the best published isn't known. Until there is one, nothing we write says so. [PARITY.md](PARITY.md#12-assistant-and-agents) compares what other tools say they can do.
+
 A real mistake becomes a case before it's mended. The cases run by hand before a release, on the maintainer's own subscription. The automatic checks run the tools without a model.
 
 ## Decisions

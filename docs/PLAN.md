@@ -18,9 +18,10 @@ A fast, clean, cross-platform ECAD tool in Rust. It should match KiCad, feel clo
 - **Signex** is the closest competitor: a Rust and wgpu schematic and PCB editor started in April 2026. It already has push routing, differential pairs, DRC and Gerber output. ODB++, IPC-2581, STEP export, simulation and plugins are still on its roadmap. Three people account for nearly all of its roughly 3,500 commits.
   - Its licence (FSL) forbids commercial competing use, so do not copy from it.
   - Its KiCad import is one-way. Kestrel's in-place editing is the main difference.
+- **Tools with an agent** are the newest rivals. A design suite in the browser goes from a brief to an order, a service lays out boards from a finished schematic, and open-source editors and add-ons let coding agents work on KiCad and Altium projects. [PARITY.md](PARITY.md#12-assistant-and-agents) compares what they say they do with ours.
 - **LibrePCB and Horizon** are established open-source C++ tools with their own file formats.
 
-"Rust and GPU-accelerated" is therefore not enough to stand out. In-place KiCad editing, a better interface, and simulation built into the editor are.
+"Rust and GPU-accelerated" is therefore not enough to stand out. In-place KiCad editing, a better interface, simulation built into the editor, and an assistant whose work is measured before it is accepted are.
 
 ## Decisions
 
@@ -297,7 +298,7 @@ The assistant uses the same checks and solvers to test what it proposes.
 
 ## Parity table
 
-This lists areas. [PARITY.md](PARITY.md) goes through them one by one against Altium and KiCad, and says what Kestrel has today. When a phase starts, expand its rows from the matching chapters of the KiCad manual.
+This lists areas. [PARITY.md](PARITY.md) goes through them one by one against Altium and KiCad, and says what Kestrel has today, with a count at the top. When a phase starts, expand its rows from the matching chapters of the KiCad manual.
 
 | Area | Includes | Phase |
 |---|---|---|
@@ -327,7 +328,7 @@ This lists areas. [PARITY.md](PARITY.md) goes through them one by one against Al
 | Import | Altium, Eagle, Allegro, PADS, CADSTAR, P-CAD, EasyEDA, gEDA, Fabmaster, OrCAD (v11), DipTrace (v11) | 6; use `kicad-cli pcb import` until then |
 | Calculators | Track width, via, impedance, spacing, regulators, attenuators | 6 |
 | Automation | CLI, API, plugins, package manager | CLI from 0, API 6 |
-| Assistant | Optional, on the user's own AI account | questions, reading datasheets, making parts from them, work on the board, and a board from a written brief built |
+| Assistant | Optional, on the user's own AI account | questions, reading datasheets, making parts from them, work on the board, and a board from a written brief built; a list of decisions, factory files and jobs side by side to do |
 | Projects | Templates, archive, local history (built), git (saving is built), translations | 6 |
 
 ## How we know it is right
@@ -385,7 +386,7 @@ Decided on 2026-12-25: everything below is wanted, in this order. Each item is d
 
 Apart from the waves, and built: Kestrel's own generic 3D models, made from a package's sizes for any part whose model is missing, so that few boards show bare boxes and no KiCad model stands in. The look is in `design/mockup/generic-models.html`. [MAKING_PARTS.md](MAKING_PARTS.md#3d-models) lists the kinds and counts what is still a block; wire-to-board connectors are next.
 
-Where each stands on 2026-12-26. [PARITY.md](PARITY.md) says what is still missing in each.
+Where each stands on 2026-12-27. [PARITY.md](PARITY.md) says what is still missing in each.
 
 | Wave | Built | Still to do |
 |---|---|---|
