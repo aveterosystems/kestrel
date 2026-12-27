@@ -123,6 +123,19 @@ fn a_name_stays_at_a_connector_even_if_a_pin_says_it() {
 }
 
 #[test]
+fn parts_that_nothing_is_joined_to_stand_together() {
+    let names = ["H1", "H2", "H3", "H4"];
+    let request = Request {
+        parts: names.map(|name| NewPart::new(resistor(), name)).into(),
+        ..Request::default()
+    };
+    let drawn = draw(&empty(), &request).schematic;
+    let places: Vec<_> = drawn.sheets[0].symbols.iter().map(|symbol| symbol.place.at).collect();
+    let far = places.iter().map(|place| place.distance(places[0])).fold(0.0, f64::max);
+    assert!(places.len() == 4 && far < 40e6, "{places:?}");
+}
+
+#[test]
 fn a_part_goes_beside_the_pin_it_belongs_to() {
     let before = draw(&empty(), &amplifier()).schematic;
     let request = Request {

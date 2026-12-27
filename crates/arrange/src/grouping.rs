@@ -35,11 +35,13 @@ pub(crate) fn by_group(reading: &Reading, page: &Page, mut patches: Vec<Patch>) 
         let (group, section) = key;
         let there = |near| Spot { near, section };
         let Some(group) = group else {
+            let (alone, patches) = lonely(reading, patches);
             all.extend(
                 patches
                     .into_iter()
                     .map(|patch| (there(old_place(reading, page, &patch)), patch)),
             );
+            all.extend((!alone.is_empty()).then(|| (there(None), packed(alone))));
             continue;
         };
         let near = reading.standing.get(&group.name).filter(|_| group.title.is_none());
@@ -57,6 +59,18 @@ pub(crate) fn by_group(reading: &Reading, page: &Page, mut patches: Vec<Patch>) 
     let ties = ties::patches(&reading.circuit).into_iter();
     all.extend(ties.map(|(section, patch)| (Spot { near: None, section }, patch)));
     all.into_iter().map(|(spot, patch)| (patch, spot)).collect()
+}
+
+/// Those that nothing is joined to, such as mounting holes, which stand together, and the others. Where parts go back to
+/// their places none has to.
+fn lonely(reading: &Reading, patches: Vec<Patch>) -> (Vec<Patch>, Vec<Patch>) {
+    let is_joined = |patch: &Patch| {
+        let mut pins = patch.symbols.iter().flat_map(|s| &reading.circuit.pieces[s.piece].pins);
+        pins.any(|pin| pin.net.is_some())
+    };
+    patches
+        .into_iter()
+        .partition(|patch| !reading.goes_back && !is_joined(patch))
 }
 
 /// Where the parts of a patch were, if they go back there.
@@ -116,8 +130,8 @@ fn add_notes(reading: &Reading, page: &Page, patches: &mut [Patch]) {
     }
 }
 
-/// Sets patches in rows that make a shape a little wider than high, with a name above them.
-fn under_title(title: SchText, words: Words, patches: Vec<Patch>) -> Patch {
+/// Sets patches in rows that make a shape a little wider than high.
+fn packed(patches: Vec<Patch>) -> Patch {
     const APART: i32 = 4;
     let areas: Vec<Area> = patches.iter().map(Patch::area).collect();
     let room: i32 = areas.iter().map(|a| (a.size().x + APART) * (a.size().y + APART)).sum();
@@ -135,6 +149,12 @@ fn under_title(title: SchText, words: Words, patches: Vec<Patch>) -> Patch {
         corner.x += size.x + APART;
         high = high.max(size.y);
     }
+    whole
+}
+
+/// Patches of a group with its name above them.
+fn under_title(title: SchText, words: Words, patches: Vec<Patch>) -> Patch {
+    let mut whole = packed(patches);
     let at = Cell::new(0, -3).point();
     let shown = extent(&title.text, title.at, title.angle, &title.style);
     let low = Point::new(shown.min.x, shown.max.y);
