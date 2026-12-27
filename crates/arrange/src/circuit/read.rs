@@ -7,7 +7,7 @@ use ecad_model::*;
 use ecad_nets::{Net, Nets, Page};
 
 use super::asking::Asking;
-use super::before::Before;
+use super::before::{Before, pins_of};
 use super::kinds::Supplies;
 use super::loosen::{Loose, loosen};
 use super::on_sheet::beginnings;
@@ -77,12 +77,14 @@ pub(crate) fn read(schematic: &Schematic, request: &Request, only: Option<&BTree
     };
     let chosen = only.map_or_else(|| old.chosen(&request.again), |only| Ok(only.clone()))?;
     let cut = old.cut(&request.cut)?;
+    let joined = request.nets.iter().flat_map(|net| &net.pins);
+    let joined: Vec<(usize, usize)> = joined.flat_map(|pin| pins_of(&page, pin)).collect();
     let mut all = chosen.clone();
     let sections = only.map(|only| Sections::of(&page, only));
     let (loose, groups) = loop {
         let groups = Groups::of(&page, &nets, &all, sections.as_ref());
         let rewritten = if only.is_some() { &[][..] } else { &groups.titles };
-        let loose = loosen(&page, &nets, &all, &cut, rewritten)?;
+        let loose = loosen(&page, &nets, &all, &cut, &joined, rewritten)?;
         if loose.stuck.is_empty() {
             break (loose, groups);
         }
