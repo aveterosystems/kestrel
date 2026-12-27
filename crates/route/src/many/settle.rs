@@ -17,8 +17,10 @@ const CHAIN: usize = 30;
 const MET_AGAIN: f32 = 1.0;
 /// So often all open connections are tried, and so often everything is laid shorter.
 const PASSES: usize = 4;
-/// A way has to be better by this many steps to be worth a change.
-const GAIN: f32 = 0.5;
+/// What a net has to get cheaper by to be worth a change: this share of its price, and at least and at most so many
+/// steps. Less only moves things about, and everything near is tried again each time.
+const GAIN: f32 = 0.01;
+const GAINS: (f32, f32) = (0.5, 5.0);
 
 impl Try<'_> {
     /// Has nothing too close to anything any more. `false` when it was stopped, and then something may still be.
@@ -215,7 +217,8 @@ impl Try<'_> {
     fn less_than(&self, net: &Net) -> Limits {
         // What is not whole may cost more once it is.
         let most = if net.open.is_empty() {
-            self.price_of(&net.ways) - GAIN
+            let price = self.price_of(&net.ways);
+            price - (price * GAIN).clamp(GAINS.0, GAINS.1)
         } else {
             f32::MAX
         };
@@ -225,7 +228,7 @@ impl Try<'_> {
     fn take_if_better(&mut self, n: usize, net: Net) -> bool {
         let before = &self.nets[n];
         let (is, was) = (self.price_of(&net.ways), self.price_of(&before.ways));
-        let is_better = net.open.len() < before.open.len() || net.open.len() == before.open.len() && is < was - GAIN;
+        let is_better = net.open.len() < before.open.len() || net.open.len() == before.open.len() && is < was - GAINS.0;
         if is_better {
             self.set(n, net);
         }

@@ -32,6 +32,8 @@ const PRICES: [(f32, f32); 12] = [
 ];
 /// What a via is worth in track when results are compared, in steps.
 const VIA_WORTH: f32 = 40.0;
+/// So many are tried at once with other prices, and more only while something is still open.
+const AT_ONCE: usize = 4;
 /// Once one has joined everything, those beside it may look at so many times as many places as it did.
 const MORE_WORK: u64 = 3;
 /// The memory that all of them may take together.
@@ -80,9 +82,18 @@ impl Goes<'_> {
         self.some(0..1, FIRST).pop()
     }
 
-    /// Those with other prices, up to `count` with the first. What comes out is always the same for the same board.
+    /// Those with other prices, up to `count` with the first, until one joins everything. What comes out is always the
+    /// same for the same board.
     pub fn others(&self, count: usize) -> Vec<Outcome> {
-        self.some(1..count.min(PRICES.len()), OTHERS)
+        let count = count.min(PRICES.len());
+        let mut done = Vec::new();
+        for first in (1..count).step_by(AT_ONCE) {
+            done.extend(self.some(first..count.min(first + AT_ONCE), OTHERS));
+            if done.iter().any(|one: &Outcome| one.open == 0) {
+                break;
+            }
+        }
+        done
     }
 
     /// The best of them, once the few best are made shorter. Nets with the ways that they had before are as short as

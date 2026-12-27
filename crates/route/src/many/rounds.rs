@@ -45,7 +45,7 @@ const PRESSURE: (f32, f32, f32) = (0.5, 1.6, 1000.0);
 const HISTORY: f32 = 0.3;
 const MOST_ROUNDS: usize = 150;
 /// After so many rounds without a clearly calmer one there will hardly be one.
-const PATIENCE: usize = 60;
+const PATIENCE: usize = 15;
 /// How much calmer is clearly calmer.
 const CALMER: f64 = 0.8;
 /// Nets this near to where others meet are laid again as well.

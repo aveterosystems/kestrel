@@ -89,6 +89,8 @@ fn what_one_layer_has_no_room_for_is_told_with_both_ends() {
     for open in &many.open {
         assert!(!joined.cluster_of(open.from[0]).contains(&open.to[0]));
     }
+    // It gives up after a while, on every computer after the same work.
+    assert!(many.work < 100_000_000, "{}", many.work);
 }
 
 #[test]
