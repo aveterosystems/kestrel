@@ -24,6 +24,7 @@ How the code is laid out, and where to find each part of the app. What is planne
 | `actions` | The one list of what can be done to a design in one go, for the window and the assistant alike. Each entry has a name, its choices, and what it gives back: commands for `edit`, and a sentence about them. |
 | `assist` | Runs the Claude Code installed on this computer for the assistant, and passes on what it asks of our tools, which answer in words and pictures. It knows nothing about boards. |
 | `documents` | Gets a datasheet from a file or over https and keeps it. Gives its text by page with the tables kept, finds words in it, and draws pages as pictures. The assistant reads them. |
+| `needs` | Finds what a circuit needs of its layout, each need with its source, takes in what documents and the user say of that, and judges a board by it. |
 | `place` | Places the parts of a board by itself. It gives a few layouts that differ, each with its figures and one `edit` command. It also finds places for the names of parts. |
 
 A design goes through them in one direction:
@@ -122,12 +123,21 @@ The copper of areas follows from the rest of the board, so it is not part of wha
 
 ### How parts are placed
 
-`ecad_place::place` takes the `Rules` of a board, which parts may move, and wishes such as a capacitor near its pin. Nothing in the app calls it yet.
+`ecad_place::place` takes the `Rules` of a board, which parts may move, and wishes such as a capacitor near its pin. The action `place_parts` runs it for the window and the assistant.
 
 - **Overlaps, forbidden areas and the edge** are asked of `rules` as the check does, on the board as it would be. While it searches it uses a few boxes for each part, which cover a little more than the part.
 - **Many tries on all cores**, each with other settings. A try starts from `global/`, where all parts move at once, or from anywhere. Then `anneal/` moves one or two parts at a time on the exact measures, and `settle.rs` takes the last overlaps out. The better quarter goes on.
 - **One score** compares layouts: millimetres of wire, with a price for crossings, wishes that are missed, crowding and disorder. `measure` gives the same figures for any board.
 - **The same request gives the same layouts** on any number of threads. Only a time limit or stopping it changes that.
+
+### What the layout needs
+
+`ecad_needs::find` reads it from the circuit. `ecad_needs::Corrections` is what documents and the user say beyond that: needs of their own, and those that are marked as wrong.
+
+- **The corrections are part of the board**, as text in `Board::layout_needs`, and the action `set_layout_needs` changes them by one command. So a draft, a proposal and undo hold them without knowing of them. `design/project_file/needs.rs` keeps them in `<name>.kestrel`.
+- **`ecad_actions::needs` is the one place that puts both together**, for `place_parts`, for the assistant and for the list under Checks.
+- **A part goes by the id of its symbol**, so an entry stays with it when its reference or footprint changes. An entry that can't be read is skipped, said so and kept in the file.
+- **The list** is worked out in the background for each revision of the board, once it is on show or a part is selected.
 
 ### How part names are placed
 
@@ -329,6 +339,7 @@ All paths are below `crates/app/src`.
 | Accepting findings with a reason, and how serious each check is | `checks/accept.rs`, `board_setup/severity.rs`; `check_edit.rs` and `command/check_settings.rs` in `crates/edit/src`; `accepted.rs` and `erc/accepted.rs` in `crates/check/src`; `settings/accepted.rs`, `settings/accepted_sheets.rs`, `write/accepted.rs` and `write/schematic/accepted.rs` in `crates/kicad/src` |
 | Marks on the drawings | `checks/marks.rs`, drawn by `flat/flags.rs` in `crates/render/src` |
 | The two tables: rows, headings and what stands over them | `panels/tables/found.rs`, `checks/table.rs` |
+| What the layout needs: the list, marking one as not needed, adding one, and those of a part in Properties | `layout_needs/`, `panels/tables/needs.rs` |
 | How the checks stand, in the health panel and the status bar | `checks/standing.rs` |
 | **Simulate** | |
 | Supplies and loads, guessed and typed in | `simulate/rails.rs`, `simulate/setup.rs` |
