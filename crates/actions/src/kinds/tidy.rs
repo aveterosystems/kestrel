@@ -7,9 +7,8 @@ use crate::{Action, Done, Kind, Run, given::Given, words::counted};
 
 pub(crate) const KIND: Kind = Kind {
     name: "tidy_tracks",
-    about: "Removes duplicate and zero-length tracks and spare vias, and joins tracks that go on in a line. With \
-            dangling it also removes tracks that end nowhere, such as those left behind when a part moved.",
-    takes: || json!({ "dangling": { "type": "boolean", "description": "Also remove tracks with a loose end." } }),
+    about: "Removes duplicate and zero-length tracks and spare vias, and joins tracks that go on in a line.",
+    takes: || json!({ "dangling": { "type": "boolean", "description": "Also remove tracks that end nowhere, as when a part has moved." } }),
     needs: &[],
     verbs: ("Tidying", "Tidied", "Couldn't tidy"),
     object: "tracks",

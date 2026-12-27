@@ -16,12 +16,12 @@ const PITCHES: RangeInclusive<f64> = 0.2..=50.0;
 
 pub(crate) const STITCH: Kind = Kind {
     name: "stitch",
-    about: "Adds a grid of vias over the copper areas of a net, where it is filled on two layers or more. Joins ground \
-            planes and gives signals that change layers a return path. Do it after routing.",
+    about: "Adds a grid of vias over the copper areas of a net, where it is filled on two layers or more, as a return \
+            path for signals that change layers. Do it after routing.",
     takes: || {
         json!({
-            "net": { "type": "string", "description": "The net of the areas, such as GND." },
-            "pitch_mm": { "type": "number", "description": "From one via to the next. 5 if left out." },
+            "net": { "type": "string", "description": "Such as GND." },
+            "pitch_mm": { "type": "number", "description": "Default 5." },
         })
     },
     needs: &["net"],
@@ -33,13 +33,13 @@ pub(crate) const STITCH: Kind = Kind {
 
 pub(crate) const SHIELD: Kind = Kind {
     name: "shield",
-    about: "Adds a row of vias on both sides of the tracks of nets, joined to a net such as GND. For antenna feeds and \
-            other lines at radio frequencies. The vias need copper of that net round them on two layers.",
+    about: "Adds a row of vias on both sides of the tracks of nets, for lines at radio frequencies. The vias need \
+            copper of their net round them on two layers.",
     takes: || {
         json!({
             "nets": { "type": "array", "items": { "type": "string" } },
             "with": { "type": "string", "description": "The net of the vias, such as GND." },
-            "pitch_mm": { "type": "number", "description": "From one via to the next. 1 if left out." },
+            "pitch_mm": { "type": "number", "description": "Default 1." },
         })
     },
     needs: &["nets", "with"],

@@ -37,8 +37,8 @@ const LENGTHS: [(&str, &str, Length); 6] = [
 pub(crate) const KIND: Kind = Kind {
     name: "set_net_class",
     about: "Sets the track width, clearance and vias that nets are routed with. Makes the class if there is none of \
-        that name, and puts the nets in it. Do it before routing, as nets with much current need wider tracks. Tracks \
-        that are there keep their width. \"Default\" is the class of all other nets.",
+            that name, and puts the nets in it. Do it before routing, as tracks that are there keep their width. \
+            \"Default\" is the class of all other nets.",
     takes: || {
         let mut takes = json!({
             "class": { "type": "string" },

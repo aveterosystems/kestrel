@@ -29,8 +29,7 @@ struct Open {
 pub(super) const TOOLS: [fn() -> Tool; 2] = [
     || Tool {
         name: "undo_action",
-        about: "Takes back the last action on the draft. Use it when run_checks or a simulation shows that the action \
-                made things worse.",
+        about: "Takes back the last action on the draft, such as one that made things worse.",
         takes: json!({}),
         needs: &[],
         changes: true,
@@ -43,7 +42,7 @@ pub(super) const TOOLS: [fn() -> Tool; 2] = [
     },
     || Tool {
         name: "discard_draft",
-        about: "Throws the whole draft away. All tools read the design as it is again.",
+        about: "Throws the whole draft away.",
         takes: json!({}),
         needs: &[],
         changes: true,

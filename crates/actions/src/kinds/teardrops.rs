@@ -9,8 +9,7 @@ use crate::{Action, Done, Kind, Run, given::Given, words::counted};
 
 pub(crate) const ADD: Kind = Kind {
     name: "add_teardrops",
-    about: "Adds teardrops where tracks run out of pads and vias, over the whole board and as the board is set up for \
-            them. Do it last, as routing again moves the tracks.",
+    about: "Adds teardrops where tracks run out of pads and vias, over the whole board. Do it last.",
     takes: || json!({}),
     needs: &[],
     verbs: ("Adding", "Added", "Couldn't add"),

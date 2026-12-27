@@ -10,8 +10,7 @@ use crate::{Action, Done, Kind, Run, given::Given, names, words::listed};
 
 pub(crate) const KIND: Kind = Kind {
     name: "remove_from_sheet",
-    about: "Takes parts out of the schematic, with the wires and labels that served only them. What they joined comes \
-            apart.",
+    about: "Takes parts out of the schematic, with the wires and labels that served only them.",
     takes: || json!({ "parts": { "type": "array", "items": { "type": "string" }, "description": "References, such as R5." } }),
     needs: &["parts"],
     verbs: ("Removing", "Removed", "Couldn't remove"),

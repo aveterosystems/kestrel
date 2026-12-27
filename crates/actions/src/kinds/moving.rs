@@ -36,16 +36,16 @@ const EDGES: [(&str, f64); 4] = [("right", 0.), ("top", 90.), ("left", 180.), ("
 
 pub(crate) const KIND: Kind = Kind {
     name: "move_parts",
-    about: "Puts parts at places, turned and on a side of the board as you say. Give all parts to move at once. x goes \
-            right and y goes down, as read_parts gives them. For a connector give edge instead of an angle: it is turned to \
-            look out there and put right at the edge, with y_mm (left, right) or x_mm (top, bottom) for the middle of the \
-            part along it, or neither for the middle of the edge. Tracks don't move along: unroute the parts' nets first or \
-            tidy_tracks with dangling after. Locked parts stay.",
+    about: "Puts parts at places, turned and on a side as you say. Give all at once. x goes right and y goes down, as \
+            read_parts gives them. For a connector give edge instead of an angle: it looks out there, right at the \
+            edge, with y_mm (left, right) or x_mm (top, bottom) for its middle along it, or neither for the middle of \
+            the edge. Tracks don't move along: unroute the nets first, or tidy_tracks with dangling after. Locked \
+            parts stay.",
     takes: || {
         json!({ "parts": { "type": "array", "items": {
             "type": "object",
             "properties": {
-                "part": { "type": "string", "description": "Its reference, such as U3." },
+                "part": { "type": "string", "description": "Such as U3." },
                 "x_mm": { "type": "number" },
                 "y_mm": { "type": "number" },
                 "angle": { "type": "number", "description": "In degrees, anticlockwise." },
@@ -53,7 +53,6 @@ pub(crate) const KIND: Kind = Kind {
                 "edge": { "type": "string", "enum": EDGES.map(|(name, _)| name) },
             },
             "required": ["part"],
-            "additionalProperties": false,
         } } })
     },
     needs: &["parts"],

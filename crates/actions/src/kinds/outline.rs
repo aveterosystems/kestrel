@@ -25,7 +25,7 @@ const GAP: Nm = 10 * MM;
 pub(crate) const KIND: Kind = Kind {
     name: "set_outline",
     about: "Draws the outline of the board as a rectangle, in place of the one it has. The top left corner stays where \
-            it is, and the answer says where that is. Parts and copper areas stay as they are.",
+            it is, and the answer says where that is.",
     takes: || {
         json!({
             "width_mm": { "type": "number" },

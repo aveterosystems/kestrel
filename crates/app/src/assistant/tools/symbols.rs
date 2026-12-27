@@ -26,7 +26,7 @@ pub(super) fn tool() -> Tool {
             "symbols": { "type": "array", "items": { "type": "string" }, "description": "Ids, such as “Device:R”." },
             "functions": {
                 "type": "string",
-                "description": "Part of the name of a pin function, such as “I2C1” or “USB”. Gives which pins can have it.",
+                "description": "Part of a pin function, such as “I2C1”. Gives which pins can have it.",
             },
         }),
         needs: &["symbols"],

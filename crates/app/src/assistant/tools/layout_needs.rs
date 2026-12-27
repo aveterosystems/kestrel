@@ -18,7 +18,7 @@ pub(super) fn tool() -> Tool {
         takes: json!({
             "parts": {
                 "type": "array", "items": { "type": "string" },
-                "description": "Only what is about these, such as U3. Without it everything.",
+                "description": "Only what is about these.",
             },
         }),
         needs: &[],
