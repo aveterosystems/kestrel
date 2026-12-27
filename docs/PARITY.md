@@ -103,7 +103,7 @@ Of the 205 rows in sections 1 to 11, Kestrel has 110, part of 50, and not the ot
 | 3D clearance check | Live, as a rule, with vertical gap | Unconfirmed; courtyard check is 2D | No | All of it |
 | Import an enclosure | STEP, Parasolid, SolidWorks | As a footprint model; dedicated import unconfirmed | No. Shown, not built | STEP enclosure around the board |
 | Edit parts in 3D | Yes | Unconfirmed; viewer only | Partly. Turned, flipped, aligned, locked and deleted, and placed by typed figures | Dragging parts, and placing their models |
-| Simple bodies for parts with no model | Extruded, cylinder, sphere | Extruded bodies (v11) | Yes. Kestrel's own models for packages, connectors, switches, modules, displays, batteries and more: all but 6 of the 7,324 footprints whose model KiCad 10 doesn't ship. Else a block | Bodies drawn by hand |
+| Simple bodies for parts with no model | Extruded, cylinder, sphere | Extruded bodies (v11) | Yes. Kestrel's own models for packages, connectors, switches, modules, displays, batteries and more: all but 6 of the 7,324 footprints whose model KiCad 10 doesn't ship. Else a block, or one built from its sizes | – |
 | Image export | Chosen resolution, clipboard | Chosen size, clipboard | Partly. PNG, up to 3840 pixels wide | Chosen size; clipboard |
 | Ray tracing | Unconfirmed | Yes, also from the command line | No | All of it |
 | 3D PDF | Yes | Yes (v10) | No | All of it |
@@ -214,7 +214,7 @@ Of the 205 rows in sections 1 to 11, Kestrel has 110, part of 50, and not the ot
 | Library search and place | Workspace and file libraries | Yes | Yes. Every library in one browser | – |
 | Look at a part before placing it | Symbol and models in the Components panel | Symbol and footprint in the symbol chooser | Yes. Symbol, footprint and 3D side by side, checked against each other | – |
 | Import a part from a supplier's zip | Unconfirmed | Unconfirmed | Yes. Checked, then added to a library of your own | – |
-| Symbol and footprint editors | Yes | Yes | Yes. Both, saved as KiCad libraries | Placing the 3D model in the footprint |
+| Symbol and footprint editors | Yes | Yes | Yes. Both, saved as KiCad libraries. A 3D model can be built from sizes or chosen, moved and turned | Showing WRL models |
 | Make a footprint from package sizes | IPC wizard | Wizards for some packages, a script for the rest | Yes. By IPC-7351B or from the land pattern of the datasheet: [MAKING_PARTS.md](MAKING_PARTS.md) | J-leads and tabs by their sizes |
 | Make a symbol from a list of pins | Symbol wizard | Pin table import | Yes. From a pasted table, with its pins put in order | – |
 | Database and web libraries | Database, Workspace | Database, HTTP | No | Both |
@@ -302,7 +302,7 @@ Read on 2026-12-27 in what each maker publishes, and not tried side by side. The
 | A board from a written brief | Not stated | No | Browser suite. The add-on in a demonstration | Yes. In an empty project, on two to eight layers | Factory files as the last stage; starting in a project that has something in it |
 | Asks, and agrees on a plan first | Not stated | No | Browser suite | Yes. It stops after each stage unless told not to | – |
 | Reads datasheets | To make and check symbols | No | Browser suite, add-on | Yes. Values name the page they are from | Scanned pages |
-| Makes parts from datasheets | Symbols | No | Browser suite | Yes. Symbols and footprints, shown with their pages before they are accepted | The 3D model; a second reading to compare with |
+| Makes parts from datasheets | Symbols | No | Browser suite | Yes. Symbols, footprints and 3D models, shown with their pages before they are accepted | A second reading to compare with |
 | Shows its work before it counts | Not stated | No | Open-source editor asks for each change. Browser suite restores the whole project | Yes. On a copy, with errors, voltage drop and heat before and after, to accept or reject as one | Accepting single changes |
 | Simulates its own work | Not stated | No | Browser suite: voltage drop. Open-source editor: SPICE | Yes. Voltage drop and heat | Signals; SPICE |
 | Several layouts to choose from | No | No | Layout service | No. One at a time | All of it |

@@ -106,7 +106,7 @@ About forty-five in the end, not hundreds. Each does a whole piece of work, take
 | **Route** | `route_nets`, `unroute`, `fan_out`, `stitch`, `shield`, `add_teardrops`, `remove_teardrops`, `tidy_tracks`, `round_corners`, `add_thermal_spokes`, `match_lengths` | Built |
 | **Board** | `set_layers`, `update_board`, `set_outline`, `move_parts`, `place_parts`, `place_names`, `set_net_class`, `add_area`; `remove_from_board` | Built; step 4 |
 | **Schematic** | `draw_circuit`, `set_fields`, `remove_from_sheet` | Built |
-| **Parts** | `find_parts`, `read_symbols`; `make_symbol`, `make_footprint`; `make_model` | Built; step 3 |
+| **Parts** | `find_parts`, `read_symbols`; `make_symbol`, `make_footprint`, `make_model`, `make_models` | Built |
 | **Documents** | `read_document`; `read_guide` | Built; step 3 |
 | **Window** | `ask_user`, `set_plan`, `finish_stage`; `show` | Built; step 2 |
 
@@ -117,6 +117,9 @@ About forty-five in the end, not hundreds. Each does a whole piece of work, take
 - **A new footprint is held to the limits alone**, in the answer of `draw_circuit` and `update_board`: its own pads, holes and lines on the edge. So another one can be chosen before anything is laid out. For a connector it names others with the same pins that keep the limits. What a maker needs between pads counts there too, though KiCad has no limit for it.
 - **`make_footprint`** takes the land pattern of a datasheet, pad by pad or by its sizes, or else the sizes of the package with their tolerances. It gives the place of each pad back, for the assistant to hold against the drawing. It refuses a footprint without a courtyard, or with pads, holes and rings that the limits of the board don't allow. How the pads are worked out is in [MAKING_PARTS.md](MAKING_PARTS.md).
 - **`make_symbol`** takes the table of pins, or the id of a symbol to copy with a pin more or with pins on other pads. It is for one footprint, and is refused if a pin has no pad or a pad no pin.
+- **`make_model`** takes the 3D model of a footprint in lines: solids, cuts, pins, each size with its source. It refuses, with figures, what doesn't fit the pads, the drawn body, the courtyard or the total sizes of the drawing. What passes comes back as a picture from four sides, to hold against the drawing. The lines and the checks are in [MAKING_PARTS.md](MAKING_PARTS.md#made-from-a-drawing).
+- **`make_models` hands that work to a second agent**, which runs beside the design work: the same program on the same account, with only `read_document` and `make_model`. The panel shows each model as a step. They join the same draft, which is proposed once they're there. Stop ends both agents, and a model that couldn't be made is told with the reason.
+- **A part gets the first 3D model there is** of these: the one of its library, a STEP file from the user, our general shape where the kind of package is known, and else one from the drawing. Without a drawing it asks for one. It downloads no models: [MAKING_PARTS.md](MAKING_PARTS.md#makers-step-files) says what that would need.
 - **A made part goes to the project's own library**, `Project_parts`, and is part of the draft like all else. Both tools want the document and page of the figures, and the proposal has a window that shows each part with them. If none of the documents that were read has that page, the proposal warns that the part is not from a datasheet, as pins from memory are often wrong. No file is written before the user accepts. Undoing the changes takes the files back, unless the project was saved meanwhile or something else has changed them.
 - **`draw_circuit`** takes a block at a time: parts, and which pins are joined under which net name. It never takes a place on a sheet, as `crates/arrange` works those out, and proves that every net is as asked. It leaves out names that tell the reader nothing, such as that of a wire between a resistor and its light, and says which. A later request goes by a pin of such a net. Pins can be cut and joined again later, and `unused` puts a no-connect mark on pins, also of parts that are drawn already. A pin that is joined is refused with what it is on. With `redraw` it draws parts somewhere better, and `["all"]` arranges the whole sheet, as **Arrange sheet** in the Design menu does.
 - **`route_nets`** takes nets, layers and how many minutes it may take, never coordinates. What stays open comes back with its two ends. So do necks, places with too few vias for the current, and pads without room for their thermal spokes. In the window the same places are listed at the foot of the board. The engine is described in [AUTOROUTER.md](AUTOROUTER.md).
@@ -202,7 +205,7 @@ What it needs is only shown while something is missing.
 |---|---|---|
 | 1. Ask | Signing in, the panel, tools that read | Built |
 | 2. Propose | The list of actions, drafts, proof, accept and reject, routing and tidying by request | Built. Accepting single changes is next |
-| 3. Make parts | Symbol, footprint and 3D model from a datasheet, read twice by agents that don't see each other's work | Symbol and footprint built, read once. The 3D body is one of our general ones, where the package has one |
+| 3. Make parts | Symbol, footprint and 3D model from a datasheet, read twice by agents that don't see each other's work | Built, each read once |
 | 4. Lay out | Placement by what the circuit needs, then routing, several ways side by side | Built, one way at a time |
 | 5. From words to a board | A plan to agree on, then parts, schematic, board and files, with a stop after each | Built for an empty project: questions, a plan, then layers, circuit, placement with outline, and routing with areas and checks. Files are next |
 | 6. Work on its own | Reviews when asked to keep watch, within a limit the user sets | |
@@ -221,6 +224,22 @@ Whole boards from a written brief are tried with `a_board_from_a_brief` in `assi
 Each trial ends with a table divided by tabs, from `assistant/trial/figures.rs`: how long it took, the tokens and the cost of each model as Claude Code reports them, and for each tool its calls, their time and the size of its answers. The cost is at list price, so a subscription isn't charged it.
 
 There is no run of PCB Gym or HWE-Bench yet, so whether we are above the best published isn't known. Until there is one, nothing we write says so. [PARITY.md](PARITY.md#12-assistant-and-agents) compares what other tools say they can do.
+
+### One agent or two for 3D models
+
+Tried on 2026-12-27 with the same five parts and one run each, so the figures are rough:
+
+| | A second agent | All in one conversation |
+|---|---|---|
+| Models made | 5 of 5 | 5 of 5 |
+| The design work can go on after | 39 s | 137 s |
+| All models there after | 256 s | 137 s |
+| Cost at list price | $1.45, of which $0.47 for the conversation | $1.03 |
+| Written by the conversation itself | 3,834 tokens | 13,981 tokens |
+| Read into the conversation anew | 44,740 tokens | 78,640 tokens |
+| How they look | Header with its shroud and slots, encoder with its lugs | Header as a solid block, encoder without lugs |
+
+One conversation is cheaper and sooner done with the models. The second agent is kept, as the layout doesn't wait for it, the drawings don't fill the conversation, and its models showed more of the parts. It makes one model after the other.
 
 A real mistake becomes a case before it's mended. The cases run by hand before a release, on the maintainer's own subscription. The automatic checks run the tools without a model.
 

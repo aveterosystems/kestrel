@@ -1,6 +1,6 @@
 # Making parts
 
-When no library has a part, Kestrel makes its symbol from the list of pins in the datasheet, and its footprint from the drawing. `crates/make` does it, and knows nothing of the window.
+When no library has a part, Kestrel makes its symbol from the list of pins in the datasheet, and its footprint and 3D model from the drawings. `crates/make` does it, and knows nothing of the window.
 
 In the app it's **New footprint from package** and **New symbol from pins**, in the File menu, in the search and in the two editors. The drawing follows each letter that is typed. What is made opens in the editor, not saved yet, to be corrected by hand.
 
@@ -59,6 +59,18 @@ KiCad opens all 1,191 files. The checker of KiCad's library convention has nothi
 
 ## 3D models
 
+### How a model looks
+
+The same holds for the general shapes, for models made from a drawing and for those you build by hand. The look was agreed in `design/mockup/generic-models.html`.
+
+- **Real sizes.** Length, width, height and pins are those of the part. A size that isn't known is assumed and said to be.
+- **Detail that tells you something**: what the part is, whether it fits, and which way round it goes. So openings for wires and plugs, notches, polarity bands, levers, shafts and the mark of pin 1 are drawn.
+- **Nothing for show.** No logos, printing, marks of the mould, or rounding that the drawing doesn't have. The edges of a moulded body are cut back a little, and no more.
+- **Colours from a fixed list**, one plain colour for each material, never a texture. Made models take theirs from the general shapes (`solid.rs`) wherever these have the colour, so that both look alike on one board.
+- **Leads are metal**: tinned, gold or copper. A pin in another colour is refused.
+
+### General shapes
+
 A part whose 3D model cannot be found gets one of Kestrel's own, in the 3D view and in the STEP export. `crates/render/src/three/generic` builds it from sizes. No model of KiCad or of a maker is copied.
 
 | Families | Sizes from |
@@ -107,6 +119,87 @@ Of the 7,318 models, 4,344 have an assumed height. Most makers of connectors don
 - Vertical USB-C sockets are drawn lying down.
 - A push button with its plunger at the side is drawn with it on top.
 - What a footprint doesn't draw is left out: ribs, printing, and the shape of a latch beyond its kind.
+
+### Made from a drawing
+
+A model for a single part is made from the sizes in a datasheet, by the assistant or by hand. `crates/make/src/body` does it, beside what makes footprints and symbols from the same drawings, and shapes the solids with those of `generic`.
+
+By hand it's the **3D** view of the footprint editor. Start from the general shape or from nothing, add boxes, cylinders and outlines, cut into them, copy them in a row, and type each size with where it's from. Or choose a STEP file that you have, and move, turn or scale it. The model is saved with the footprint.
+
+The body is kept as lines of text, in the head of its STEP file, so that it opens again with its sizes and sources. This is the slide switch below, as the assistant wrote it:
+
+```
+[1] EG.pdf, page 5, EG 1271 drawing
+[2] assumed: standoff feet height from the 0.30 figure under the body ends, front view
+[3] assumed: split of black base and metal cover measured in the picture and photo
+[4] assumed: actuator drawn at the pin 1 end of the 4.20 slot, as in the top view
+total 8.5,3.5,5.5 [1]
+box black at -1.35,1.6,0 size 0.8,3.5,0.3 [2]
+box black at 6.35,1.6,0 size 0.8,3.5,0.3 [2]
+box black at 2.5[1],1.6[1],0.3[1] size 8.5[1],3.5[1],1 [3]
+box metal at 2.5[1],1.6[1],1.3[1] size 8.5[1],3.5[1],2.2 round 0.3 [3]
+cut box at 2.5[1],1.6[1],3.3[1] size 4.2[1],2,0.3 [3]
+box black at 1.4[4],1.6,3 size 2,2,2.5 [1]
+pins metal straight size 0.7,0.3 below 3 up 0.5[2] pads 1-6 [1]
+```
+
+| Part of it | What there is |
+|---|---|
+| Solids | Box, cylinder, and an outline raised to a height, along x, y or z. Each can have a chamfer or rounded edges, cuts, and copies at a pitch |
+| Pins | Straight through the board, gull wing, J, flat, or none. They stand where the pads are |
+| Colours | Fourteen, named: black, grey, white, beige, brown, red, orange, yellow, green, blue, metal, gold, copper, clear |
+| Sources | A document and page, the user, or assumed with the reason. One for a line, or for a single size |
+
+A body from the assistant is taken only if all of this holds. By hand the same is listed as problems, and doesn't stop you from saving:
+
+- Every pad has a pin, or is said to have none, and at least 70 % of each foot is on its pad. What goes into the board has a hole there.
+- The body is within 0.25 mm of the one on the fabrication layer, or the line `differs` says why not.
+- It stays inside the courtyard, but for the sides that it's said to go over the board's edge.
+- Length, width and height are those of the drawing within its tolerance, and 0.05 mm for rounding.
+- Nothing floats, and nothing is wholly inside something else.
+
+The model is a STEP file in `Project_parts.3dshapes`, linked from the footprint as KiCad does it. A footprint of another library is copied to `Project_parts` first, as the libraries of others aren't changed.
+
+#### Tried on five parts
+
+The assistant made these on 2026-12-27 from the makers' datasheets. The sizes are length, width and height in mm. KiCad 10 opened all five and drew them on their pads.
+
+| Part | In the drawing | Made | Off by |
+|---|---|---|---|
+| Omron G2RL-1, relay | 28.8 × 12.5 × 15.5 on average, at most 29 × 12.7 × 15.7 | 28.8 × 12.5 × 15.5 | 0 |
+| JST B4B-PH-K-S, header | 9.9 × 4.5 × 6.0 | 9.9 × 4.5 × 6.0 | 0 |
+| Traco TEL 12, DC/DC module | 23.8 × 13.7 × 10.2 | 23.8 × 13.7 × 10.2 | 0 |
+| E-Switch EG1271, slide switch | 8.5 × 3.5 × 5.5 | 8.5 × 3.5 × 5.5 | 0 |
+| Bourns PEC12R-3x17F, encoder | 13.4 × 12.4 × 17.5 without its lugs | 15.3 × 12.4 × 17.5 with them | 0 for the body |
+
+That says the total sizes are right, as the check asks for them. Whether a detail in between looks like the part is for you to judge: the proposal shows each model beside its drawing.
+
+#### Starting from the general shape
+
+`crates/make/tests/bodies_from_generic.rs` turns the general shape of every footprint of KiCad's library that has one into a body to go on from. Of 6,282, 22 can't be built. Another 2,416 are built but have problems to correct first, mostly pin headers, sockets and power inductors, whose general shape isn't the size of the body on the fabrication layer.
+
+#### Not covered
+
+- WRL files are linked, and KiCad shows them. Kestrel shows its general shape instead.
+- Surfaces that are curved in two directions, such as the dome of an LED, and letters on the body.
+- Threads, springs and bent levers are drawn as plain cylinders and boxes.
+
+### Makers' STEP files
+
+Kestrel doesn't download them. You can choose one that you have. For the program to fetch them itself, this would have to be settled first:
+
+- **The terms of each maker.** They differ, and there's no one licence. What we could read on 2026-12-27:
+
+| Whose | What its terms say |
+|---|---|
+| [Würth Elektronik](https://github.com/WurthElektronik/KiCad-Library), KiCad library with 3D models | [May be downloaded and changed, and designs with them shared](https://raw.githubusercontent.com/WurthElektronik/KiCad-Library/master/License_Terms_WE_KiCad_library.pdf). Changed models must be marked, with Würth named. The licence can't be passed on, so we couldn't ship them |
+| [DigiKey's interface for programs](https://developer.digikey.com/api-user-agreement) | No bulk download, no database made from it, nothing passed to others. It says nothing of 3D models |
+| DigiKey's model pages, Mouser, TE Connectivity, Molex | Not read: the pages refused our program, didn't answer or weren't found |
+
+- **Who agrees to them.** Some makers want an account, or a click to accept. That's for the user to do, not for a program.
+- **How the file gets here.** Opening the maker's page in the browser and dropping the file on the footprint needs no new terms, and is what we'd build first. Fetching it would be only for makers whose terms allow programs, one part at a time.
+- **What's kept with it.** The address, the date and the terms, as a project in Git passes the file on. Würth's terms allow sharing designs, but don't say whether that covers the file of a model by itself.
+- **Checking it.** The file may have another origin, or be turned. The checks above can be run on it too, but aren't yet.
 
 ## Symbols
 
