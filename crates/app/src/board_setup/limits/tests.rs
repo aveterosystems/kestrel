@@ -1,7 +1,7 @@
 //! The page of board limits, used with clicks and keys.
 
 use ecad_edit::MakerLimits;
-use ecad_model::Limits;
+use ecad_model::{Limit, Limits};
 use gpui::{Entity, TestAppContext, VisualTestContext};
 
 use crate::{
@@ -49,6 +49,17 @@ fn limits_are_typed_refused_cleared_undone_and_saved(cx: &mut TestAppContext) {
     assert_eq!(limits(&view, cx).clearance, None);
     run(&view, cx, "undo");
     assert_eq!(limits(&view, cx).clearance, Some(100_000));
+    let words = |this: &Workspace, cx: &gpui::App| {
+        this.limits_page
+            .boxes
+            .state(&Limit::Clearance)
+            .read(cx)
+            .value()
+            .to_string()
+    };
+    view.read_with(cx, |this, cx| {
+        assert_eq!(words(this, cx), "0.100", "the box follows, though it's still in use")
+    });
     run(&view, cx, "undo");
     assert_eq!(limits(&view, cx).hole, None);
     run(&view, cx, "undo");

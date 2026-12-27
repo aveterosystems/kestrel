@@ -26,7 +26,7 @@ impl Workspace {
     pub(super) fn limits_view(&mut self, window: &mut Window, cx: &mut Context<Self>) -> Div {
         let scroll = self.scroll("setup");
         let whose = MakerLimits::on(&self.design.board);
-        let boxes = Limit::ALL.map(|limit| (limit, self.limit_box(limit, window, cx).w(px(92.))));
+        let boxes = Limit::ALL.map(|limit| (limit, self.limit_box(limit, window, cx)));
         let page = Page {
             theme: &self.theme,
             unit: self.unit(),
@@ -59,7 +59,7 @@ impl Workspace {
             .iter()
             .any(|limit| limit.of(&self.design.board.limits).is_none())
         {
-            body.push(page.note("Grey values aren't set. KiCad uses its own for them."));
+            body.push(page.note("Grey values aren't set, so KiCad's own count."));
         }
         let list = div().id("page").overflow_x_scroll().pl(px(16.)).pr(px(24.)).pb(px(16.));
         scroller("setupPage", &scroll, list.children(body))
@@ -76,7 +76,7 @@ impl Workspace {
             lines.push(page.note(format!("Changed: {}", others.join(", "))));
         }
         if !maker.is_for(&self.design.board) {
-            let why = "This board has other copper. Choose the maker again.";
+            let why = "This board has other layers or copper. Choose the maker again.";
             lines.push(told(why.into(), self.theme.warn));
         }
         if !maker.note.is_empty() {

@@ -6,7 +6,10 @@ use gpui::{Context, Div, Styled, TextAlign, Window, prelude::*, px};
 
 use super::usual;
 use crate::{
-    editing::{amount, typed::new_box},
+    editing::{
+        amount,
+        typed::{About, new_box},
+    },
     settings::Unit,
     workspace::{Selection, Workspace},
 };
@@ -25,7 +28,7 @@ impl Workspace {
             state
         };
         let theme = self.theme.clone();
-        let about = (0, Selection::Nothing);
+        let about = about(limit, &self.design.board.limits);
         self.limits_page
             .boxes
             .show(&limit, (shown, placeholder, about), make, &theme, window, cx)
@@ -63,7 +66,7 @@ impl Workspace {
                 let now = in_words(limit, &self.design.board.limits, unit);
                 self.limits_page
                     .boxes
-                    .fill(&limit, now, (0, Selection::Nothing), window, cx);
+                    .fill(&limit, now, about(limit, &self.design.board.limits), window, cx);
             }
         }
         cx.notify();
@@ -78,6 +81,12 @@ impl Workspace {
         self.edit(&command, cx);
         Ok(())
     }
+}
+
+/// Another when the limit is, so that a box with the keyboard in it follows an undo.
+fn about(limit: Limit, limits: &Limits) -> About {
+    let length = limit.of(limits).map_or(0, |length| length as u64 + 1);
+    (length, Selection::Nothing)
 }
 
 fn in_words(limit: Limit, limits: &Limits, unit: Unit) -> String {
