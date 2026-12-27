@@ -162,7 +162,8 @@ impl Workspace {
     pub(crate) fn update_offer(&self, cx: &mut Context<Self>) -> Option<Stateful<Div>> {
         let theme = &self.theme;
         let over = theme.ink;
-        self.board_update.is_offered.then(|| {
+        // While a proposal is on show nothing can be updated.
+        (self.board_update.is_offered && !self.is_trying()).then(|| {
             press("offer", "Schematic changed. Update the board", theme)
                 .debug_selector(|| "update offer".into())
                 .h(px(23.))
