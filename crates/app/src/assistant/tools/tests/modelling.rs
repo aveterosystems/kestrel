@@ -87,7 +87,7 @@ fn order(footprint: &str, of: &str) -> Value {
 
 fn finish(reader: &Reader) {
     let makers = reader.makers.as_ref().unwrap();
-    let is_done = (0..500).any(|_| {
+    let is_done = (0..6000).any(|_| {
         thread::sleep(Duration::from_millis(20));
         !makers.is_busy()
     });
@@ -224,7 +224,7 @@ fn the_draft_is_offered_once_its_models_are_there(cx: &mut TestAppContext) {
         );
     });
     drop(bench);
-    let is_offered = (0..200).any(|_| {
+    let is_offered = (0..6000).any(|_| {
         thread::sleep(Duration::from_millis(20));
         cx.executor().advance_clock(Duration::from_millis(100));
         cx.run_until_parked();

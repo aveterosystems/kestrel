@@ -1,5 +1,6 @@
 //! The 3D drawing of the footprint with its model, which takes the place of the flat one while it is on show.
 
+use ecad_make::body::Part;
 use gpui::{AnyElement, Context, IntoElement, MouseButton, Styled, div, prelude::*};
 
 use crate::{
@@ -19,6 +20,8 @@ impl Workspace {
         editor.body.is_shown = is_shown;
         if is_shown {
             editor.body.stage.get_or_insert_with(|| Stage::new(cx));
+            // What is selected on the flat footprint can't be seen here, so nothing must happen to it.
+            editor.selection.clear();
             self.put_tool_away(cx);
             self.draw_body(cx);
         }
@@ -29,6 +32,12 @@ impl Workspace {
     pub(crate) fn is_body_shown(&self) -> bool {
         let editor = self.footprint.open.as_deref().filter(|_| self.in_footprint());
         editor.is_some_and(|editor| editor.body.is_shown)
+    }
+
+    /// The solid, cut-out or pins that a command is for while the model is on show.
+    pub(in crate::footprint_editor) fn body_part_on_show(&self) -> Option<Part> {
+        let editor = self.footprint.open.as_deref().filter(|_| self.is_body_shown())?;
+        editor.body_part()
     }
 
     /// Gives the drawing the model that was made last.

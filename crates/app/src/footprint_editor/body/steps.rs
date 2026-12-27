@@ -68,6 +68,20 @@ impl Workspace {
         self.body_done(done, cx);
     }
 
+    /// Copies a part of the body or takes it away.
+    pub(in crate::footprint_editor) fn copy_or_remove(&mut self, is_copy: bool, part: Part, cx: &mut Context<Self>) {
+        self.edit_body(
+            |body| {
+                if is_copy {
+                    return body.copy(part);
+                }
+                body.remove(part);
+                None
+            },
+            cx,
+        );
+    }
+
     fn put_body(&mut self, body: Body, part: Option<Part>, is_new: bool, cx: &mut Context<Self>) -> Result<(), String> {
         let editor = self.footprint.open.as_deref_mut().ok_or("No footprint is open.")?;
         editor.body.count += 1;

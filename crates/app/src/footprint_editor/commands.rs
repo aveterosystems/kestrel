@@ -84,6 +84,7 @@ impl Workspace {
         let editor = self.footprint.open.as_deref()?;
         let place = index(id).map(|i| COMMANDS[i].place);
         Some(match id {
+            "delete" | "duplicate" if self.body_part_on_show().is_some() => None,
             "delete" | "rotate" | "duplicate" if editor.selection.is_empty() => Some("Select something first.".into()),
             "undo" if editor.history.to_undo().is_none() => Some("Nothing to undo.".into()),
             "redo" if editor.history.to_redo().is_none() => Some("Nothing to redo.".into()),
@@ -100,6 +101,10 @@ impl Workspace {
         match id {
             "d2" | "d3" => return self.show_body(id == "d3", cx),
             "fit" if self.is_body_shown() => return self.fit_body(cx),
+            "all" => self.show_body(false, cx),
+            "delete" | "duplicate" if let Some(part) = self.body_part_on_show() => {
+                return self.copy_or_remove(id == "duplicate", part, cx);
+            }
             _ => {}
         }
         let grid = self.grid_step();

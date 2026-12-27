@@ -69,6 +69,7 @@ fn pins(generic: &Generic, feet: &[Foot]) -> Vec<Pins> {
     }
     for (width, pads) in widths {
         all.push(Pins {
+            material: Material::Metal,
             pads,
             size: vec![figure(width)],
             below: figure(mm(3.4)),
@@ -84,6 +85,7 @@ fn pins(generic: &Generic, feet: &[Foot]) -> Vec<Pins> {
     let is_gull = matches!(generic.family, Family::Sot | Family::Soic | Family::Ssop | Family::Qfp);
     let mut rest = Pins {
         kind: if is_gull { PinKind::Gull } else { PinKind::Flat },
+        material: Material::Metal,
         pads: if all.is_empty() {
             vec![]
         } else {

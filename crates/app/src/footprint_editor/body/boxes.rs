@@ -34,7 +34,7 @@ impl BodyField {
         let axis = |names: [&'static str; 3], n: usize| names[n.min(2)];
         match self {
             Self::Length(Length::At(n)) => axis(["X", "Y", "Above board"], n),
-            Self::Length(Length::Size(n)) => axis(["Length", "Width", "Height"], n),
+            Self::Length(Length::Size(n)) => axis(["Size X", "Size Y", "Height"], n),
             Self::Length(Length::Chamfer) => "Chamfer",
             Self::Length(Length::Round) => "Rounding",
             Self::Length(Length::Corners) => "Corner radius",
@@ -53,7 +53,7 @@ impl BodyField {
             Self::Word(Word::Copies(_)) => "Copies",
             Self::Word(Word::Pads) => "Pads",
             Self::Word(Word::Source) | Self::Whole(Whole::Source) => "Source",
-            Self::Whole(Whole::Total(n)) => axis(["Length, mm", "Width, mm", "Height, mm"], n),
+            Self::Whole(Whole::Total(n)) => axis(["Size X, mm", "Size Y, mm", "Height, mm"], n),
             Self::Whole(Whole::Differs) => "Why it isn't as the footprint draws it",
             Self::Offset(n) => axis(["Offset X", "Offset Y", "Offset Z"], n),
             Self::Turn(n) => axis(["Turn X", "Turn Y", "Turn Z"], n),

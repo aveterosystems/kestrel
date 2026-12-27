@@ -36,11 +36,17 @@ fn editor(this: &Workspace) -> &FootprintEditor {
 fn a_body_is_made_typed_refused_and_undone(cx: &mut TestAppContext) {
     let folder = Project::new();
     let (view, cx) = window(&folder, cx);
-    view.update_in(cx, |this, _, cx| {
+    view.update_in(cx, |this, window, cx| {
         this.start_body(Body::default(), cx);
         assert!(this.is_body_shown() && editor(this).body().is_some());
         this.edit_body(|body| Some(body.add_solid(Form::Box)), cx);
         assert_eq!(editor(this).body_part(), Some(Part::Solid(0)));
+
+        this.run("duplicate", window, cx);
+        assert_eq!(editor(this).body().unwrap().solids.len(), 2);
+        this.run("delete", window, cx);
+        assert_eq!(editor(this).body().unwrap().solids.len(), 1);
+        this.select_body_part(Part::Solid(0), cx);
 
         let height = BodyField::Length(Length::Size(2));
         let mut set = |field, typed: &str| this.set_on_body(field, typed, Unit::Mm, cx);
@@ -54,7 +60,7 @@ fn a_body_is_made_typed_refused_and_undone(cx: &mut TestAppContext) {
         this.step_footprint(true, cx);
         this.step_footprint(true, cx);
         assert_eq!(of(this), Some(mm(2.)));
-        this.step_footprint(true, cx);
+        (0..3).for_each(|_| this.step_footprint(true, cx));
         assert!(editor(this).body().unwrap().solids.is_empty());
         this.step_footprint(true, cx);
         assert!(editor(this).body().is_none() && editor(this).model().is_none());

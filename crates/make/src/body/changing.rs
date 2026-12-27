@@ -93,6 +93,7 @@ impl Body {
     pub fn add_pins(&mut self) -> Part {
         let from = self.source(Origin::User);
         self.pins.push(Pins {
+            material: Material::Metal,
             from,
             ..Default::default()
         });

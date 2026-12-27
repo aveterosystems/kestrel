@@ -70,6 +70,7 @@ impl Workspace {
                 high,
                 &self.theme,
             )
+            .when(is_on, |s| s.bg(self.theme.pick))
             .tooltip(tip(&self.theme, model.path.to_string(), String::new()))
             .on_click(cx.listener(move |this, _, _, cx| {
                 if let Some(editor) = this.footprint.open.as_deref_mut() {
@@ -91,11 +92,12 @@ impl Workspace {
     fn why_no_model(&self, cx: &mut Context<Self>) -> Option<String> {
         let editor = self.footprint.open.as_deref().filter(|e| e.body.is_shown)?;
         let shown = editor.body.stage.as_ref()?.model.read(cx).drawer().model_shown(0)?;
-        let (ModelShown::Generic(_, failed) | ModelShown::Block(failed)) = shown else {
-            return None;
+        let (failed, instead) = match shown {
+            ModelShown::Own => return None,
+            ModelShown::Generic(_, failed) => (failed, "A general shape is shown."),
+            ModelShown::Block(failed) => (failed, "A plain block is shown."),
         };
-        // The panel names the file already.
-        Some(format!("The model isn't shown. {}", failed.first()?.why))
+        Some(format!("{} {instead}", failed.first()?.why))
     }
 
     /// The solids with their cut-outs and the pins, with their sizes. A click selects one.
@@ -114,7 +116,10 @@ impl Workspace {
             .enumerate()
             .map(|(n, (this_one, told))| {
                 let is_on = part == Some(this_one);
-                list_line(("part of body", n), told.what, told.size, is_on, high, &self.theme)
+                // What comes after its sizes, such as a chamfer, is in the boxes of the one that is selected.
+                let size = told.size.split(", ").next().unwrap_or_default().to_owned();
+                list_line(("part of body", n), told.what, size, is_on, high, &self.theme)
+                    .when(is_on, |s| s.bg(self.theme.pick))
                     .debug_selector(move || format!("part of body {n}"))
                     .on_click(cx.listener(move |this, _, _, cx| this.select_body_part(this_one, cx)))
             });
@@ -161,16 +166,9 @@ impl Workspace {
         );
         let theme = &self.theme;
         let copy = small_button("copy body part", "Copy", theme)
-            .on_click(cx.listener(move |this, _, _, cx| this.edit_body(|body| body.copy(part), cx)));
-        let remove = small_button("remove body part", "Remove", theme).on_click(cx.listener(move |this, _, _, cx| {
-            this.edit_body(
-                |body| {
-                    body.remove(part);
-                    None
-                },
-                cx,
-            )
-        }));
+            .on_click(cx.listener(move |this, _, _, cx| this.copy_or_remove(true, part, cx)));
+        let remove = small_button("remove body part", "Remove", theme)
+            .on_click(cx.listener(move |this, _, _, cx| this.copy_or_remove(false, part, cx)));
         rows.push(div().flex().gap(px(6.)).child(copy).child(remove).into_any_element());
         let name = match part {
             Part::Solid(_) => "Solid",

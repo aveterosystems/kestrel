@@ -380,6 +380,7 @@ fn a_generic_model_goes_on_as_lines_that_pass() {
     footprint.library = "Relay_THT:Relay_SPDT_Omron_G2RL-1".into();
     let generic = ecad_render::three::generic(&footprint, &layers).unwrap();
     let body = from_generic(&generic, &footprint);
+    assert!(body.pins.iter().all(|pins| pins.material == Material::Metal));
     let again = Body::read(&body.to_string()).unwrap();
     assert_eq!(again.to_string(), body.to_string());
     let built = Built::of(&body, &footprint).unwrap();
