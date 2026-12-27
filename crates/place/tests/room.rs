@@ -109,6 +109,32 @@ fn a_mark_outside_its_courtyard_is_not_covered() {
 }
 
 #[test]
+fn nets_of_a_high_voltage_keep_their_distance() {
+    let mut board = pulled((40.0, 40.0));
+    board.custom_rules = Some(
+        "(version 1)\n(rule mains (condition \"A.NetName == 'N1' && B.NetName == 'N9'\") (constraint clearance (min 5mm)))"
+            .into(),
+    );
+    // Nothing but the rule keeps this one from the middle, as its wire leads there.
+    let mut other = small("R3", 9, 2);
+    other.place = board.footprints[1].place;
+    Arc::make_mut(&mut board.footprints).push(Arc::new(other));
+    let names = (0..=9).map(|n| Net {
+        name: if n == 0 { "".into() } else { format!("N{n}").into() },
+        class: 0,
+    });
+    board.nets = Arc::new(names.collect());
+    let (_, after) = placed(&board, vec![]);
+    let mains = pad(&after, 4, 0);
+    for (part, at) in [(0, 0), (1, 0), (2, 0), (3, 0)] {
+        let other = pad(&after, part, at);
+        // Both pads are 0.4 mm wide.
+        let gap = to_mm((mains.x - other.x).abs().max((mains.y - other.y).abs())) - 0.4;
+        assert!(gap >= 5.0 - 1e-6, "part {part}: {gap}");
+    }
+}
+
+#[test]
 fn parts_stay_off_the_texts_of_the_board() {
     // The first part leaves only the room below it, and there is a text in the best of that.
     let mut board = pulled((8.0, 24.0));

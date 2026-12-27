@@ -13,12 +13,13 @@ pub(super) const MARGIN: Nm = 250_000;
 /// A pad with its hole: what it covers, and how far other copper keeps from it.
 struct Copper {
     around: Rect,
+    net: NetId,
     gap: Nm,
     sides: [bool; 2],
 }
 
 /// Adds what a part takes, where it is on the board.
-pub(super) fn add_part(pose: &mut Pose, rules: &Rules, part: u32) {
+pub(super) fn add_part(pose: &mut Pose, nets: &mut [Vec<NetId>; 2], rules: &Rules, part: u32) {
     let board = rules.board();
     let f = &board.footprints[part as usize];
     let pads: Vec<Copper> = f.pads.iter().filter_map(|pad| copper(rules, f, pad)).collect();
@@ -51,6 +52,7 @@ pub(super) fn add_part(pose: &mut Pose, rules: &Rules, part: u32) {
         boxes.extend(forbidden(board, f, side));
         pose.boxes[side].extend(boxes.into_iter().filter(|b| !b.is_empty()));
         pose.pads[side].extend(pads().map(|pad| pad.around));
+        nets[side].extend(pads().map(|pad| pad.net));
     }
 }
 
@@ -67,6 +69,7 @@ fn copper(rules: &Rules, f: &Footprint, pad: &Pad) -> Option<Copper> {
     let is_on = |side: usize| pad.drill.is_some() || on_sides(rules.board(), pad.layers).any(|s| s == side);
     (!around.is_empty()).then(|| Copper {
         around,
+        net: pad.net,
         gap: half.max(own - half),
         sides: [is_on(0), is_on(1)],
     })

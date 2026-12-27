@@ -39,13 +39,15 @@ impl Anneal<'_> {
     fn pair(&self, a: usize, b: usize, side: usize, (across, down): (Nm, Nm)) -> f64 {
         let gap = self.scene.gap(a, b);
         let mut apart = across.max(down);
-        if apart < gap {
-            let into = self.into(a, b, side, gap);
+        if apart < gap.max(self.scene.strict.most) {
+            let mut into = if apart < gap { self.into(a, b, side, gap) } else { 0 };
+            let spot = |body: usize| (&self.scene.bodies[body], self.spots[body]);
+            into = into.max(self.scene.strict.short(spot(a), spot(b), side));
             if into > 0 {
                 // The constant has even the slightest overlap cost something.
                 return self.weights.over * (to_mm(into) + 0.2);
             }
-            apart = gap;
+            apart = apart.max(gap);
         }
         let halo = self.halo[a] + self.halo[b] - (apart - gap);
         let crowded = self.weights.halo * to_mm(halo.max(0));
@@ -146,7 +148,7 @@ pub(super) fn sizes(scene: &Scene) -> Vec<usize> {
 /// Bodies further apart than this cost each other nothing.
 pub(super) fn reach(scene: &Scene, halos: &[Nm]) -> Nm {
     let halo = halos.iter().copied().max().unwrap_or(0);
-    ROW_OF_ALIKE.max(scene.largest_gap() + 2 * halo)
+    ROW_OF_ALIKE.max(scene.strict.most).max(scene.largest_gap() + 2 * halo)
 }
 
 /// The room that the tracks of each body need to get away, by how many of its pins lead somewhere: one pitch of 0.4 mm

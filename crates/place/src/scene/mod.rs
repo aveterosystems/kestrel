@@ -7,6 +7,7 @@
 //! - `ground`: where bodies may be
 //! - `wires`: which pins have to be joined, and the lines that join them
 //! - `wants`: how far off each wish is
+//! - `strict`: nets that keep further apart than courtyards see to
 //! - `printed`: marks and texts on the silkscreen that a part must not hide
 //!
 //! Lengths are whole nanometres here too, so two bodies touch or they do not.
@@ -16,6 +17,7 @@ mod cover;
 mod ground;
 mod printed;
 mod staying;
+mod strict;
 mod taken;
 mod wants;
 mod wires;
@@ -31,6 +33,7 @@ use crate::wish::{Need, Wish};
 pub(crate) use body::{Body, Pose, Spot, area, moved};
 pub(crate) use ground::{Ground, SIDES, overlap};
 pub(crate) use staying::{Unit, units};
+use strict::Strict;
 use wants::Places;
 pub(crate) use wants::{Kind, Want, middle, reach, way};
 pub(crate) use wires::{Link, PinAt, Wire, half_round};
@@ -50,6 +53,7 @@ pub(crate) struct Scene {
     gap: Nm,
     /// Pairs of bodies that keep another distance.
     gaps: HashMap<(u32, u32), Nm>,
+    pub strict: Strict,
 }
 
 impl Scene {
@@ -99,6 +103,7 @@ impl Scene {
             tracks: Tracks::on(board),
             gap: request.spacing.max(1),
             gaps: HashMap::new(),
+            strict: Strict::of(rules),
             bodies,
             wires,
             wants,
@@ -188,7 +193,11 @@ impl Scene {
     pub fn collide(&self, a: usize, spot_a: Spot, b: usize, spot_b: Spot) -> bool {
         let gap = self.gap(a, b);
         let (one, other) = (self.pose(a, spot_a), self.pose(b, spot_b));
+        let (body_a, body_b) = ((&self.bodies[a], spot_a), (&self.bodies[b], spot_b));
         (0..2).any(|side| {
+            if self.strict.short(body_a, body_b, side) > 0 {
+                return true;
+            }
             let near = |x: &Rect, y: &Rect| overlap(&moved(x, spot_a.at).grown(gap), &moved(y, spot_b.at));
             !one.whole[side].is_empty()
                 && !other.whole[side].is_empty()
