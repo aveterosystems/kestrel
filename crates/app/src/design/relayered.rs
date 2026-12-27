@@ -27,19 +27,12 @@ impl Design {
             .as_ref()
             .ok_or("The example project can't be changed this way.")?;
         let file = file.relayered(history.board(), plan)?;
-        let before = history.board();
-        let mut board = file.board().clone();
-        // Those in the project file may be older.
-        board.net_settings = before.net_settings.clone();
-        board.settle_classes();
-        let mut board = with_nets(board, &self.schematic, &self.nets);
-        board.spans = plan.spans(before).into();
-        board.signal_checks = before.signal_checks.clone();
-        board.test_points = before.test_points.clone();
-        board.via_rules = before.via_rules.clone();
-        board.net_routing = before.net_routing.clone();
-        board.custom_rules = before.custom_rules.clone();
-        history.replace(board, name);
+        // Nets that are only on the schematic aren't among those of the board.
+        let board = plan.completed(history.board(), file.board().clone());
+        let board = with_nets(board, &self.schematic, &self.nets);
+        // No layer has got other copper.
+        let is_filled = history.is_filled();
+        history.replace(board, is_filled, name);
         Ok(self.with_file(history, Arc::new(file)))
     }
 

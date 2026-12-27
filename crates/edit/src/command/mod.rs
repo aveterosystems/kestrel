@@ -64,7 +64,10 @@ pub use nets::{NetEdit, class_fits};
 pub use places::PartPlace;
 pub use setting::Setting;
 pub use signal_checks::fits as signal_checks_fit;
-pub use stack::{Relayered, SheetSetting, StackEdit, add_layers, is_symmetric, opposite, remove_layers, spans_in_use};
+pub use stack::{
+    Insulation, Relayered, STANDARDS, SheetSetting, StackEdit, StackWish, Standard, Uses, add_layers, is_symmetric,
+    layers_that_go, opposite, remove_layers, restack, spans_in_use, what_is_on,
+};
 pub use teardrops::Anchor;
 pub use test_point::TestPoint;
 pub use test_point_checks::fits as test_point_checks_fit;

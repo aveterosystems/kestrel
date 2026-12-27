@@ -46,7 +46,7 @@ pub fn relayer(
         .collect();
     let names = Renamed::new(&old, copper);
     let source = tree.clone();
-    settings::change(&source, &mut tree, &names, copper, sheets)?;
+    settings::change(&source, &mut tree, &names, copper, sheets, &edited.layers)?;
     tree.edit_all(items::edits(&source, &names)?)?;
     let tree = Tree::parse(tree.to_bytes().into_owned())?;
     Ok(from_tree(tree, path))
