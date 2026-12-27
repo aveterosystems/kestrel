@@ -219,7 +219,8 @@ All paths are below `crates/app/src`.
 | When a command that edits can run, and what it does | `editing/commands.rs` |
 | Figures typed in the panel, with units and sums | `editing/boxes.rs`, `editing/amount.rs` |
 | Laying tracks: following the pointer, clicks, going back | `routing/way.rs`, with the start in `start.rs` and the end in `end.rs` |
-| Placing a via, dragging with the router, finishing by itself | `routing/vias.rs`, `routing/drag.rs`, `routing/by_itself.rs` |
+| Rounding the corners between tracks, and the radius of arcs | `copper_jobs/rounding.rs`; the work is in `rounding/` of `crates/route` |
+| Placing a via, dragging or breaking a track with the router, finishing by itself | `routing/vias.rs`, `routing/drag.rs`, `routing/by_itself.rs` |
 | Fan out, routing whole nets, stitching, shielding, teardrops, tidying: running it, the progress, landing it | `acting/`, with each one in `kinds/` in `crates/actions` |
 | The choices of these | `fanout/`, `autorouting/`, `copper_jobs/` |
 | How whole nets are routed | `many/` in `crates/route` |

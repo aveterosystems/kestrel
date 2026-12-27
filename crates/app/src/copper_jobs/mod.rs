@@ -1,13 +1,15 @@
 //! Work over much copper at once: teardrops on pads and vias, stitching an area with vias, shielding tracks with
-//! rows of vias, and tidying tracks. Each is chosen in a small popover and is one step to undo. What it does is up
+//! rows of vias, tidying tracks and rounding their corners. Most are chosen in a small popover, and each is one step to undo. What it does is up
 //! to `ecad_actions`.
 //!
 //! - `teardrops`: adding and removing teardrops
 //! - `vias`: stitching and shielding
 //! - `tidying`: what tidying would change, shown before it is done
+//! - `rounding`: rounding the corners between tracks, and the radius of arcs
 //! - `choices`: what is typed in their boxes
 
 mod choices;
+mod rounding;
 mod teardrops;
 mod tidying;
 mod vias;
@@ -51,6 +53,10 @@ impl Default for CopperJobs {
 impl Workspace {
     /// Runs a command of these jobs. False when it is not one.
     pub(crate) fn run_copper_job(&mut self, id: &str, window: &mut Window, cx: &mut Context<Self>) -> bool {
+        if id == "roundcorners" {
+            self.round_selected_corners(cx);
+            return true;
+        }
         let popover = match id {
             "tear" => Popover::Teardrops,
             "stitch" => Popover::Stitch,

@@ -107,7 +107,7 @@ Kestrel was checked against its code on 2026-12-26. "Yes" and "Partly" count onl
 | Tidy existing tracks | Gloss selected | Cleanup; optimise selected v11 | Partly. Removes spare tracks and vias and joins straight ones, with a preview | Smoothing and shortening what is laid (gloss) |
 | Follow an outline | Follow mode | Unconfirmed | No | All of it |
 | Neck down between pads | Automatic, in open beta | By custom rule; automatic unconfirmed | Partly. At pads, with width and length set per net | Between pads along the way |
-| Drag tracks | Yes, with the obstacle modes | Yes, with the router modes | Yes. Tracks, corners and vias, with the router modes | Rounded corners (arcs), and tracks in a group |
+| Drag tracks | Yes, with the obstacle modes | Yes, with the router modes | Yes. Tracks, corners, arcs and vias, with the router modes | Arcs pushing others aside; tracks in a group |
 | Drag parts with tracks attached | Yes, as a preference | Yes, highlight mode only | Yes. Laid again at 45°, clear of everything else; fan-outs go along whole. Shift+R leaves the tracks | Tracks when nudged or placed by typed figures; routing again what had no room |
 | Via stitching and shielding | Both | v11, with exclusions; free vias before | Yes. A grid over an area or shape, or rows beside tracks | Exclusions; updating them after changes |
 | Teardrops | Yes | Yes | Yes. Add and remove, whole board or selection. Made again when their pad, via or track changes | When nudged with the arrow keys |
@@ -228,13 +228,13 @@ Found missing while checking the list above. The Altium and KiCad columns here a
 |---|---|---|---|---|
 | Find and replace texts and fields | Yes | Yes | Yes. Ctrl+F and Ctrl+H, over all sheets or one: values and other fields, references, labels, sheet pins and names, drawn texts. Case, whole words, wildcards | Within a selection; a list of what was found; regular expressions; pin names; cells of tables are found but not replaced |
 | Repeat the last item | Yes | Yes | Partly. F1 on a Mac, Insert elsewhere: 2.54 mm further down, numbers counted up; a part follows the pointer | Another distance or step; pins of sheets |
-| Break a wire or a track | Yes | Yes | Partly. A click takes 2.54, 5.08 or 10.16 mm, or the whole segment, out of a wire or bus | Tracks |
+| Break a wire or a track | Yes | Yes | Partly. A click takes 2.54, 5.08 or 10.16 mm, or the whole segment, out of a wire or bus. M B puts a corner in a track, which follows the pointer | Cutting several tracks along a line |
 | Wires at 45° or any angle | Yes | Yes | Yes. Shift+Space steps through 90°, 45° and any angle, Space turns the corner | – |
 | Lines, shapes, tables and pictures on a sheet | Yes | Yes | No. Those in a file are shown | Tools for them |
 | Page size, title block, text variables | Yes | Yes | No. Those in a file are shown | Editing them |
 | Net class directives on a sheet | Yes | Yes | No | Placing them |
 | Lock and group on a sheet | Yes | Yes | No. On the board only | Both |
-| Drag a track arc, round the corners of tracks | Yes | Yes | No. Arcs can be laid, not dragged | Both |
+| Drag a track arc, round the corners of tracks | Yes | Yes | Yes. Dragging an arc changes its radius, which can be typed as well; the corners between selected tracks or of a net are rounded at once | – |
 | Dimensions on the board | Yes | Yes | No. Shown, not built | A tool for them |
 | Swap the places of two parts | Yes | Yes | No | All of it |
 | Set the grid and drill origins | Yes | Yes | No. A drill origin in the file is used for export | Both |

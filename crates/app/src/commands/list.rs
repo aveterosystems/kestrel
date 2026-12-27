@@ -33,6 +33,9 @@ pub(crate) const COMMANDS: &[Command] = &[
     cmd("amplitudemore", "Higher bends", "4").tuning(),
     cmd("tunewhat", "Tune pair length or skew", "").routing(),
     cmd("drag", "Drag a track, via or part", "M D").board(),
+    cmd("breaktrack", "Break a track", "M B")
+        .board()
+        .also("add a corner split"),
     cmd("pair", "Route a differential pair", "P I").board(),
     cmd("via", "Place a via", "P V").board(),
     cmd("part", "Place a part", "P C").board(),
@@ -220,6 +223,9 @@ pub(crate) const COMMANDS: &[Command] = &[
         .board()
         .also("autorouter autoroute route all selected nets"),
     cmd("tidy", "Tidy tracks", "").board().also("cleanup tracks and vias"),
+    cmd("roundcorners", "Round corners", "")
+        .board()
+        .also("fillet tracks arcs"),
     cmd("tear", "Teardrops", "").board(),
     cmd("refill", "Refill all areas", "T G A").board(),
     cmd("refillchosen", "Refill", "T G R").board(),

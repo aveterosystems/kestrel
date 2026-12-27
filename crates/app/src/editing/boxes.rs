@@ -5,6 +5,7 @@
 
 use ecad_edit::{AreaSetting, Command, Item, Setting, TextSetting, is_plated_hole};
 use ecad_model::{Board, Nm, Point, Zone};
+use ecad_route::radius_of;
 use gpui::{Context, Div, ParentElement, Styled, Window, div, prelude::*, px};
 
 use super::{
@@ -20,6 +21,8 @@ pub(crate) enum Figure {
     Y,
     Angle,
     Width,
+    /// Of an arc between two tracks.
+    Radius,
     ViaSize,
     ViaHole,
     /// How wide the back drills from the top of the selected holes are, and below those from the bottom.
@@ -75,6 +78,7 @@ impl Figure {
             Self::Y => "Y",
             Self::Angle => "Angle",
             Self::Width => "Width",
+            Self::Radius => "Radius",
             Self::ViaSize => "Diameter",
             Self::ViaHole => "Hole",
             Self::BackDrillTop | Self::BackDrillBottom => "Drill width",
@@ -123,6 +127,7 @@ impl Figure {
             (Self::Angle, Item::Text(n)) => Some(board.texts.get(n as usize)?.angle),
             (Self::Width, Item::Track(n)) => Some(board.tracks.get(n as usize)?.width as f64),
             (Self::Width, Item::Shape(n)) => Some(board.shapes.get(n as usize)?.width as f64),
+            (Self::Radius, Item::Track(n)) => Some(radius_of(board.tracks.get(n as usize)?)? as f64),
             (Self::ViaSize, Item::Via(n)) => Some(board.vias.get(n as usize)?.size as f64),
             (Self::ViaHole, Item::Via(n)) => Some(board.vias.get(n as usize)?.drill as f64),
             (Self::BackDrillTop | Self::BackDrillBottom, _) => self.back_drill_of(board, item),
@@ -292,7 +297,7 @@ impl Workspace {
 
     /// What a figure is of all that is selected and has it. `Some(None)` when they differ. What is carried is where it
     /// is now.
-    pub(super) fn figure_of_selection(&self, figure: Figure) -> Option<Option<f64>> {
+    pub(crate) fn figure_of_selection(&self, figure: Figure) -> Option<Option<f64>> {
         if figure.is_choice() {
             return Some(self.choice_figure(figure));
         }
@@ -326,15 +331,18 @@ impl Workspace {
         if words == shown || !holds {
             return self.fill_figure_box(figure, shown, window, cx);
         }
-        let command = figure.read(&words, unit).map_err(str::to_owned).and_then(|to| {
-            let items = about.things();
-            let command = Command::Set { items, to };
-            command.on(self.editing.history.board()).map_err(|e| e.to_string())?;
-            Ok(command)
-        });
-        match command {
-            Ok(command) => {
+        let done = match figure {
+            Figure::Radius => self.radius_typed(&words, &about.things(), cx),
+            _ => figure.read(&words, unit).map_err(str::to_owned).and_then(|to| {
+                let items = about.things();
+                let command = Command::Set { items, to };
+                command.on(self.editing.history.board()).map_err(|e| e.to_string())?;
                 self.edit(&command, cx);
+                Ok(())
+            }),
+        };
+        match done {
+            Ok(()) => {
                 let now = self.figure_of_selection(figure).flatten();
                 let now = now.map_or(String::new(), |v| figure.show(v, unit));
                 self.fill_figure_box(figure, now, window, cx);

@@ -78,6 +78,11 @@ impl Drag {
         TrackDrag::broken(world, at, options).map(|drag| Self(Held::Track(Box::new(drag))))
     }
 
+    /// Whether it is an arc, which gets another radius.
+    pub fn is_arc(&self) -> bool {
+        matches!(self.0, Held::Bow(_))
+    }
+
     /// Follows the pointer. The board stays as it is.
     pub fn move_to(&mut self, pointer: Point) -> Dragged {
         match &mut self.0 {

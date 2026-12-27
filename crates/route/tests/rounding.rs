@@ -30,8 +30,14 @@ fn after(board: &Board, command: Option<ecad_edit::Command>) -> Board {
     command.unwrap().on(board).unwrap().board
 }
 
+/// How many sharp corners there are between tracks.
+fn corners(board: &Board, tracks: &[u32]) -> usize {
+    let reshaped = round_corners(&world(board), tracks, None);
+    reshaped.done + reshaped.without_room
+}
+
 fn rounded(board: &Board) -> Board {
-    after(board, round_corners(&world(board), &all(board)).command)
+    after(board, round_corners(&world(board), &all(board), None).command)
 }
 
 fn arcs(board: &Board) -> Vec<u32> {
@@ -62,37 +68,37 @@ fn is_smooth(board: &Board) -> bool {
 #[test]
 fn corners_between_tracks_become_arcs_that_run_on_smoothly() {
     let board = bent();
-    assert_eq!(corners_between(&world(&board), &all(&board)), 2);
+    assert_eq!(corners(&board, &all(&board)), 2);
     let now = rounded(&board);
     assert_eq!((arcs(&now).len(), now.tracks.len()), (2, 5));
     assert!(is_smooth(&now), "{:?}", now.tracks);
     assert_eq!(Connectivity::new(&now).missing(), Connectivity::new(&board).missing());
     // Only the corner between those that are chosen.
-    assert_eq!(corners_between(&world(&board), &[0, 1]), 1);
-    assert_eq!(corners_between(&world(&board), &[0, 2]), 0);
+    assert_eq!(corners(&board, &[0, 1]), 1);
+    assert_eq!(corners(&board, &[0, 2]), 0);
 }
 
 #[test]
 fn a_corner_with_a_via_a_branch_or_a_locked_track_stays_sharp() {
     let mut board = bent();
     board.vias = vec![via(1, (0, 3), (10.0, 0.0))].into();
-    assert_eq!(corners_between(&world(&board), &all(&board)), 1);
+    assert_eq!(corners(&board, &all(&board)), 1);
     let mut board = bent();
     board.tracks = [&board.tracks[..], &[track(1, 0, (10.0, 0.0), (10.0, -5.0))]]
         .concat()
         .into();
-    assert_eq!(corners_between(&world(&board), &all(&board)), 1);
+    assert_eq!(corners(&board, &all(&board)), 1);
     let mut board = bent();
     let mut tracks = board.tracks.to_vec();
     tracks[0].locked = true;
     board.tracks = tracks.into();
-    assert_eq!(corners_between(&world(&board), &all(&board)), 1);
+    assert_eq!(corners(&board, &all(&board)), 1);
 }
 
 #[test]
 fn an_arc_gets_the_radius_that_is_asked_for_where_it_fits() {
     let board = rounded(&bent());
-    let set = |radius| set_radius(&world(&board), &arcs(&board), mm(radius));
+    let set = |radius| round_corners(&world(&board), &arcs(&board), Some(mm(radius)));
     for radius in [0.5, 2.0, 5.0] {
         let now = after(&board, set(radius).command);
         for n in arcs(&now) {
@@ -129,11 +135,11 @@ fn an_arc_keeps_clear_of_what_is_inside_its_corner() {
     ];
     let mut board = with_pads(vec![pad(2, (9.0, 1.0))]);
     board.tracks = square.into();
-    let reshaped = round_corners(&world(&board), &all(&board));
+    let reshaped = round_corners(&world(&board), &all(&board), None);
     let now = after(&board, reshaped.command);
     let radius = radius_of(&now.tracks[arcs(&now)[0] as usize]).unwrap();
     assert!(radius < mm(1.5), "{radius}");
-    assert_eq!(set_radius(&world(&now), &arcs(&now), mm(3.0)).without_room, 1);
+    assert_eq!(round_corners(&world(&now), &arcs(&now), Some(mm(3.0))).without_room, 1);
 
     let TrackShape::Arc(arc) = now.tracks[arcs(&now)[0] as usize].shape else {
         panic!()
@@ -189,6 +195,15 @@ fn a_broken_track_has_a_corner_that_follows_the_pointer() {
     assert_eq!(
         halves,
         [(at((0.0, 0.0)), at((4.0, 0.0))), (at((4.0, 0.0)), at((10.0, 0.0)))]
+    );
+
+    // The same at another place on the track.
+    drag.move_to(at((6.0, 0.0)));
+    let halves = after(&board, drag.command());
+    let halves: Vec<_> = halves.tracks.iter().map(ends).collect();
+    assert_eq!(
+        halves,
+        [(at((0.0, 0.0)), at((6.0, 0.0))), (at((6.0, 0.0)), at((10.0, 0.0)))]
     );
 
     assert!(drag.move_to(at((4.0, 2.0))).arrives);

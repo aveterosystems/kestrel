@@ -77,7 +77,7 @@ pub use fanout::{Direction, Fanout, FanoutOptions, NoFanout, Pattern, fan_out};
 pub use many::{Many, ManyOptions, OpenConnection, Progress, Watch, route_nets};
 pub use pair::{NoPair, PairRoute};
 pub use place::{NoVia, PlacedVia, ViaOptions, place_via};
-pub use rounding::{Reshaped, corners_between, radius_of, round_corners, set_radius};
+pub use rounding::{Reshaped, radius_of, round_corners};
 pub use route::{
     Fixed, Laid, Mode, Options, Preview, Refusal, Route, Through, USUAL_VIA, USUAL_WIDTH, Unfinished, Widths,
 };

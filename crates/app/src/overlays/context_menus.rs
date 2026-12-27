@@ -111,6 +111,17 @@ impl Workspace {
         list
     }
 
+    /// Breaking the one selected track where the menu was asked for, as the pointer is on the menu by the time of the click.
+    fn break_line(&self, at: Option<Point>) -> Option<MenuLine> {
+        let (at, things) = (at?, self.selection.things());
+        let [track] = things[..] else { return None };
+        if !self.is_straight_track(track) || self.why_not("breaktrack").is_some() {
+            return None;
+        }
+        let line = MenuLine::new("Break this track", move |this, _, cx| this.break_track(track, at, cx));
+        Some(line.keys(self.keys.text("breaktrack")))
+    }
+
     /// What can be done with things on the sheet.
     fn drawn_menu(&self) -> Vec<Option<MenuLine>> {
         let ids = [
@@ -182,6 +193,10 @@ impl Workspace {
             (Selection::Parts(p), _) if p.len() == 1 && !self.is_group() => self.part_menu(p[0]),
             (Selection::Tracks(_) | Selection::Vias(_), Some(n)) if !self.is_group() => {
                 let mut list = vec![self.command_item("drag")];
+                list.extend(self.break_line(self.pointer_on_board()).map(Some));
+                if self.why_not("roundcorners").is_none() {
+                    list.push(self.command_item("roundcorners"));
+                }
                 list.extend(self.things_menu());
                 list.push(None);
                 list.extend(self.net_menu(n));

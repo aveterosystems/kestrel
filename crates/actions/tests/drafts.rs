@@ -8,7 +8,7 @@ use common::{draft, sketch, take};
 use ecad_actions::{Draft, Size, find};
 use ecad_edit::{History, Outcome};
 use ecad_model::*;
-use ecad_route::Watch;
+use ecad_route::{Watch, radius_of};
 use serde_json::json;
 
 #[test]
@@ -29,6 +29,27 @@ fn nets_are_routed_and_taken_away_again() {
     assert!(draft.undo().is_none());
     assert_eq!(draft.board().tracks.len(), 0);
     assert!(draft.commands().is_empty());
+}
+
+#[test]
+fn the_corners_of_nets_are_rounded() {
+    let mut draft = draft();
+    let none = take(&mut draft, "round_corners", json!({ "nets": ["1"] })).unwrap_err();
+    assert_eq!(none, "No sharp corners between these tracks.");
+    take(&mut draft, "route_nets", json!({})).unwrap();
+    let nets = json!(["1", "2", "3"]);
+    take(&mut draft, "round_corners", json!({ "nets": nets })).unwrap();
+    let radii = |draft: &Draft| draft.board().tracks.iter().filter_map(radius_of).collect::<Vec<Nm>>();
+    assert!(!radii(&draft).is_empty());
+    assert_eq!(Size::of(draft.board()).open, 0);
+    take(&mut draft, "round_corners", json!({ "nets": nets, "radius_mm": 0.2 })).unwrap();
+    assert!(
+        radii(&draft).iter().any(|radius| (radius - mm(0.2)).abs() < 100),
+        "{:?}",
+        radii(&draft)
+    );
+    take(&mut draft, "round_corners", json!({ "nets": nets, "radius_mm": 0 })).unwrap();
+    assert!(radii(&draft).is_empty());
 }
 
 #[test]

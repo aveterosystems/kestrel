@@ -32,26 +32,33 @@ pub struct Reshaped {
     pub without_room: usize,
 }
 
-/// How many sharp corners there are between some tracks, which [`round_corners`] would go through.
-pub fn corners_between(world: &World, tracks: &[u32]) -> usize {
-    sharp_corners(world, tracks).len()
-}
-
-/// Rounds the corners between some tracks, as tightly as rounded corners are routed.
-pub fn round_corners(world: &Arc<World>, tracks: &[u32]) -> Reshaped {
-    let corners = sharp_corners(world, tracks);
-    reshape(world, &corners, |_, legs| {
-        // Half of a leg is left for the corner at its other end.
-        let longest = (legs[0].min(legs[1]) / 2.0).min(LONGEST);
-        (0..TRIES as i32).map(|n| longest / 2_f64.powi(n)).collect()
-    })
-}
-
-/// Gives arcs between tracks another radius. Those without room for it stay as they are.
-pub fn set_radius(world: &Arc<World>, arcs: &[u32], radius: Nm) -> Reshaped {
-    let corners: Vec<Corner> = arcs.iter().filter_map(|&n| Corner::of_arc(own(world, n)?, n)).collect();
+/// Rounds the sharp corners between some tracks. Without a radius each gets an arc like those of rounded corners that
+/// are routed. With one, the arcs among the tracks get it as well, and none at all makes them sharp.
+pub fn round_corners(world: &Arc<World>, tracks: &[u32], radius: Option<Nm>) -> Reshaped {
+    let mut corners = Vec::new();
+    if radius != Some(0) {
+        corners = sharp_corners(world, tracks);
+    }
+    let Some(radius) = radius else {
+        return reshape(world, &corners, |_, legs| {
+            // Half of a leg is left for the corner at its other end.
+            let longest = (legs[0].min(legs[1]) / 2.0).min(LONGEST);
+            (0..TRIES as i32).map(|n| longest / 2_f64.powi(n)).collect()
+        });
+    };
+    let is_arc = |n: &&u32| {
+        world
+            .board()
+            .tracks
+            .get(**n as usize)
+            .is_some_and(|track| radius_of(track).is_some())
+    };
+    let arcs: Vec<u32> = tracks.iter().filter(is_arc).copied().collect();
+    let round: Vec<Corner> = arcs.iter().filter_map(|&n| Corner::of_arc(own(world, n)?, n)).collect();
+    let are_none = arcs.len() - round.len();
+    corners.extend(round);
     let mut reshaped = reshape(world, &corners, |corner, _| vec![corner.length_for(radius as f64)]);
-    reshaped.without_room += arcs.len() - corners.len();
+    reshaped.without_room += are_none;
     reshaped
 }
 

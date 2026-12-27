@@ -8,7 +8,7 @@ use ecad_route::{FanoutOptions, ManyOptions, Tidying, ViaRows, Watch, World};
 
 use crate::{
     Kind,
-    kinds::{areas, fan_out, moving, route_nets, rows, teardrops, tidy, unroute},
+    kinds::{areas, fan_out, moving, round_corners, route_nets, rows, teardrops, tidy, unroute},
 };
 
 /// A job with all it needs to know. The numbers in it are those of the board it was made for.
@@ -41,6 +41,11 @@ pub enum Action {
     },
     /// Takes away what is spare of tracks and vias.
     Tidy(Tidying),
+    /// Turns corners between tracks into arcs. With a radius, the arcs among them get it too.
+    RoundCorners {
+        tracks: Vec<u32>,
+        radius: Option<Nm>,
+    },
     /// Puts parts at places, turned and on a side as asked.
     MoveParts(Vec<moving::Spot>),
     /// Takes away the tracks and vias of nets.
@@ -90,6 +95,7 @@ impl Action {
             Self::AddTeardrops { .. } => &teardrops::ADD,
             Self::RemoveTeardrops { .. } => &teardrops::REMOVE,
             Self::Tidy(_) => &tidy::KIND,
+            Self::RoundCorners { .. } => &round_corners::KIND,
             Self::MoveParts(_) => &moving::KIND,
             Self::Unroute { .. } => &unroute::KIND,
             Self::AddArea(_) => &areas::KIND,
@@ -116,6 +122,7 @@ impl Action {
             Self::AddTeardrops { on, setup } => teardrops::add(on.as_deref(), setup, run),
             Self::RemoveTeardrops { on } => teardrops::remove(on.as_deref(), run),
             Self::Tidy(what) => tidy::run(*what, run),
+            Self::RoundCorners { tracks, radius } => round_corners::run(tracks, *radius, run),
             Self::MoveParts(spots) => moving::run(spots, run),
             Self::Unroute { nets } => unroute::run(nets, run),
             Self::AddArea(options) => areas::run(options, run),

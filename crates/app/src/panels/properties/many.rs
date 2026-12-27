@@ -224,6 +224,9 @@ impl Workspace {
         if kinds.tracks + kinds.drawings > 0 {
             body.push(self.figure_row(Figure::Width, window, cx));
         }
+        if self.figure_of_selection(Figure::Radius).is_some() {
+            body.push(self.figure_row(Figure::Radius, window, cx));
+        }
         body.push(self.layer_row(kinds.tracks > 0, cx));
         body.extend(self.fill_tick(cx));
         let title = if kinds.all_copper() { "Tracks" } else { "Drawn as" };

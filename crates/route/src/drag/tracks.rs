@@ -140,13 +140,17 @@ impl TrackDrag {
     /// Lays it as it was last shown, as one step. `None` when it is where it was, unless a track was broken there.
     pub fn command(&self) -> Option<Command> {
         let laid = self.laid();
-        let tracks = laid.tracks.into_iter().map(New::Track);
-        if !self.is_moved() {
-            return self.held.halves(&self.world).map(|(track, halves)| Command::Route {
-                what: Laying::Break,
-                remove: vec![Item::Track(track)],
-                add: halves.map(New::Track).to_vec(),
-            });
+        // A corner taken along its own track is a break at another place.
+        let is_straight = laid.tracks.len() == 1 && self.held.arms.iter().all(|arm| arm.gone.len() == 1);
+        if !self.is_moved() || (self.held.broken.is_some() && is_straight) {
+            return self
+                .held
+                .halves(&self.world, self.at)
+                .map(|(track, halves)| Command::Route {
+                    what: Laying::Break,
+                    remove: vec![Item::Track(track)],
+                    add: halves.map(New::Track).to_vec(),
+                });
         }
         Some(Command::Route {
             what: match (&self.held.via, self.held.broken) {
@@ -155,7 +159,12 @@ impl TrackDrag {
                 _ => Laying::DragTrack,
             },
             remove: self.replaced(),
-            add: tracks.chain(laid.vias.into_iter().map(New::Via)).collect(),
+            add: laid
+                .tracks
+                .into_iter()
+                .map(New::Track)
+                .chain(laid.vias.into_iter().map(New::Via))
+                .collect(),
         })
     }
 

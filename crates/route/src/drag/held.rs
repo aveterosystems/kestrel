@@ -165,8 +165,8 @@ impl Held {
         }
     }
 
-    /// The track that was broken and its two halves, where the corner has not been moved.
-    pub fn halves(&self, world: &World) -> Option<(u32, [Track; 2])> {
+    /// The track that was broken and its two halves, where the corner is on it.
+    pub fn halves(&self, world: &World, at: Point) -> Option<(u32, [Track; 2])> {
         let n = self.broken?;
         let track = world.board().tracks[n as usize];
         let (start, end) = ends(&track);
@@ -175,7 +175,7 @@ impl Held {
             src: None,
             ..track
         };
-        Some((n, [half(start, self.at), half(self.at, end)]))
+        Some((n, [half(start, at), half(at, end)]))
     }
 
     /// Whether two arms that are alike make one track with a corner.
