@@ -1,6 +1,8 @@
 // Connections still to route, which take the colours of their nets.
 const ROUTE = 143.0;
 const LIT_ROUTE = 144.0;
+// Below this are the colours of layers. Copper that is not on the board yet has them, and a net if that has a colour.
+const LAYERS = 132.0;
 
 // Marks in one colour, straight onto the picture.
 struct Ink {
@@ -56,6 +58,11 @@ fn ink_fragment(s: Shape) -> @location(0) vec4f {
         // A colour is darker than white, and was chosen to be seen.
         let strength = min(colour.a * mix(1.0, 1.8, own.a), 1.0);
         colour = vec4f(mix(colour.rgb, own.rgb, own.a), strength);
+    } else if s.paint.x < LAYERS && (s.bits >> 16u) != 0u {
+        let own = net_colour(s.bits >> 16u);
+        // The rim keeps the colour of the layer, as that of copper on the board does.
+        let rim = clamp((s.more.x - 1.5 * g.ratio) * 0.5, 0.0, 2.0 * g.ratio);
+        colour = vec4f(mix(colour.rgb, own.rgb, own.a * clamp(0.5 - d - rim, 0.0, 1.0)), colour.a);
     }
     return finish(colour.rgb, alpha * colour.a);
 }
