@@ -2,7 +2,12 @@
 
 use std::{fmt::Write, sync::Arc};
 
-use super::{Assistant, conversation::What};
+use ecad_edit::schematic::Change;
+
+use super::{
+    Assistant,
+    conversation::{Plan, What},
+};
 use crate::{
     checks::is_same,
     design::Design,
@@ -37,6 +42,13 @@ impl Workspace {
             let words = "The design may have changed since the last question, and a draft from then is gone, so read again what \
                          matters.";
             all.push(words.to_owned());
+            all.extend(
+                self.assistant
+                    .talk
+                    .plan()
+                    .filter(|plan| !plan.is_over())
+                    .map(Plan::in_words),
+            );
         }
         format!("[{}]\n\n", all.join(" "))
     }
@@ -83,6 +95,10 @@ impl Assistant {
                 What::Message(message) => writeln!(out, "User: {}", message.words),
                 What::Answer(answer) => writeln!(out, "You: {}", answer.text),
                 What::Notice(words) => writeln!(out, "Note: {words}"),
+                What::Questions(questions) => {
+                    writeln!(out, "You asked, and the user answered:\n{}", questions.in_words())
+                }
+                What::Plan(plan) => writeln!(out, "Your {}", plan.in_words()),
                 What::Thought(_) | What::Step(_) | What::PastStep { .. } | What::Failure(_) | What::PastFailure(_) => {
                     Ok(())
                 }
@@ -97,5 +113,8 @@ impl Assistant {
 
 /// Whether what the tools read of both is the same.
 pub(super) fn is_same_design(a: &Design, b: &Design) -> bool {
-    is_same(&a.board, &b.board) && Arc::ptr_eq(&a.schematic, &b.schematic) && Arc::ptr_eq(&a.demands, &b.demands)
+    // A proposal that was looked at leaves a copy of the same schematic.
+    is_same(&a.board, &b.board)
+        && Change::between(&a.schematic, &b.schematic).is_empty()
+        && Arc::ptr_eq(&a.demands, &b.demands)
 }

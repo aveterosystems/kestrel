@@ -75,6 +75,8 @@ pub(crate) struct Settings {
     pub assistant_choice: AssistantChoice,
     /// The projects for which the assistant may fetch datasheets, by their own file.
     pub web_for: BTreeSet<PathBuf>,
+    /// The assistant stops after each stage of its plan, for the user to look at it.
+    pub assistant_stops: bool,
     /// How tracks and vias are laid.
     pub routing: RoutingChoices,
     /// How copper areas, rule areas and the board's outline are drawn.
@@ -130,6 +132,7 @@ impl Default for Settings {
             assistant: false,
             assistant_choice: AssistantChoice::default(),
             web_for: BTreeSet::new(),
+            assistant_stops: true,
             routing: RoutingChoices::default(),
             outlines: OutlineChoices::default(),
             wire_corners: AreaCorners::Ninety,
@@ -177,6 +180,7 @@ impl Settings {
         s.layout.assistant = s.assistant;
         take(value, "assistant_choice", &mut s.assistant_choice);
         take(value, "web_for", &mut s.web_for);
+        take(value, "assistant_stops", &mut s.assistant_stops);
         take(value, "routing", &mut s.routing);
         take(value, "outlines", &mut s.outlines);
         take(value, "wire_corners", &mut s.wire_corners);

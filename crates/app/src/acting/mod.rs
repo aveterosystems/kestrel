@@ -7,8 +7,7 @@ use std::sync::{
 };
 use std::time::Duration;
 
-use ecad_actions::{Action, Done, Run, world_of};
-use ecad_route::{Progress, Watch};
+use ecad_actions::{Action, Done, Run, Watch, world_of};
 use gpui::{Context, Task};
 
 use crate::{background::in_background, workspace::Workspace};
@@ -18,7 +17,8 @@ pub(crate) struct Acting {
     /// Such as "Routing nets".
     doing: String,
     along: Arc<Along>,
-    progress: Option<Progress>,
+    /// How far it was when it was last shown.
+    so_far: String,
     /// Most are done before anyone could read what is said of them.
     is_shown: bool,
     _tasks: [Task<()>; 2],
@@ -27,7 +27,7 @@ pub(crate) struct Acting {
 #[derive(Default)]
 struct Along {
     stop: AtomicBool,
-    progress: Mutex<Option<Progress>>,
+    so_far: Mutex<String>,
 }
 
 impl Drop for Acting {
@@ -78,7 +78,10 @@ impl Workspace {
             action.run(&Run {
                 world: &world,
                 schematic: &schematic,
-                watch: theirs.watch(&|progress| theirs.tell(progress)),
+                watch: Watch {
+                    stop: Some(&theirs.stop),
+                    so_far: Some(&|so_far| theirs.tell(so_far)),
+                },
                 length: &|length| format!("{} {}", unit.show(length as f64, 0), unit.name()),
             })
         };
@@ -102,7 +105,7 @@ impl Workspace {
         self.acting = Some(Acting {
             doing,
             along,
-            progress: None,
+            so_far: String::new(),
             is_shown: false,
             _tasks: [landing, self.follow_action(cx)],
         });
@@ -116,9 +119,13 @@ impl Workspace {
                     let Some(acting) = &mut this.acting else {
                         return false;
                     };
-                    let now = acting.along.progress.lock().ok().and_then(|progress| *progress);
-                    if now != acting.progress || !acting.is_shown {
-                        (acting.progress, acting.is_shown) = (now, true);
+                    let now = acting
+                        .along
+                        .so_far
+                        .lock()
+                        .map_or_else(|_| String::new(), |now| now.clone());
+                    if now != acting.so_far || !acting.is_shown {
+                        (acting.so_far, acting.is_shown) = (now, true);
                         cx.notify();
                     }
                     true
@@ -154,31 +161,23 @@ impl Workspace {
     /// What the status bar says while an action runs.
     pub(crate) fn action_status(&self) -> Option<String> {
         let acting = self.acting.as_ref().filter(|acting| acting.is_shown)?;
-        Some(so_far(&acting.doing, acting.progress))
+        Some(with_so_far(&acting.doing, &acting.so_far))
     }
 }
 
 impl Along {
-    fn watch<'a>(&'a self, tell: &'a (dyn Fn(Progress) + Sync)) -> Watch<'a> {
-        Watch {
-            stop: Some(&self.stop),
-            progress: Some(tell),
-        }
-    }
-
-    fn tell(&self, progress: Progress) {
-        if let Ok(mut last) = self.progress.lock() {
-            *last = Some(progress);
+    fn tell(&self, so_far: String) {
+        if let Ok(mut last) = self.so_far.lock() {
+            *last = so_far;
         }
     }
 }
 
 /// Such as "Routing nets, 3 in the way".
-fn so_far(doing: &str, progress: Option<Progress>) -> String {
-    match progress {
-        None | Some(Progress::Meeting(0)) => format!("{doing}…"),
-        Some(Progress::Meeting(nets)) => format!("{doing}, {nets} in the way"),
-        Some(Progress::Shortening) => format!("{doing}, shortening tracks"),
+pub(crate) fn with_so_far(doing: &str, so_far: &str) -> String {
+    match so_far {
+        "" => format!("{doing}…"),
+        so_far => format!("{doing}, {so_far}"),
     }
 }
 
@@ -194,14 +193,10 @@ mod tests {
 
     #[test]
     fn the_status_bar_says_how_far_it_is() {
-        assert_eq!(so_far("Fanning out U3", None), "Fanning out U3…");
+        assert_eq!(with_so_far("Fanning out U3", ""), "Fanning out U3…");
         assert_eq!(
-            so_far("Routing nets", Some(Progress::Meeting(3))),
+            with_so_far("Routing nets", "3 in the way"),
             "Routing nets, 3 in the way"
-        );
-        assert_eq!(
-            so_far("Routing nets", Some(Progress::Shortening)),
-            "Routing nets, shortening tracks"
         );
         assert_eq!(lower("Routing nets"), "routing nets");
     }

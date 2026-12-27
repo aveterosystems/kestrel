@@ -50,8 +50,11 @@ impl Workspace {
             false => main_button("acceptproposal", "Do again", theme)
                 .on_click(cx.listener(|this, _, _, cx| this.do_again(cx))),
         };
-        let reject =
-            button("rejectproposal", "Reject", theme).on_click(cx.listener(|this, _, _, cx| this.reject_proposal(cx)));
+        let reject = button("rejectproposal", "Reject", theme).on_click(cx.listener(|this, _, window, cx| {
+            this.reject_proposal(cx);
+            // The box asks what should be different.
+            this.focus_assistant(window, cx);
+        }));
         let card = div()
             .flex()
             .flex_col()

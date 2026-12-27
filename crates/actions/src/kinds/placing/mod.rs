@@ -79,7 +79,9 @@ pub(crate) fn run(placing: &Placing, run: &Run) -> Result<Done, String> {
         layouts: 1,
         ..Request::new(run.world.rules())
     };
-    let layouts = place(&request, &Progress::stopped_by(run.watch.stop)).map_err(|why| match why {
+    let watch = run.watch;
+    let tell = move |done: f32| watch.tell(format!("{:.0}%", done * 100.));
+    let layouts = place(&request, &Progress::followed(run.watch.stop, &tell)).map_err(|why| match why {
         ecad_place::Error::NothingToMove if placing.which == Which::Outside => {
             "No part lies beside the board. Name those to place again.".to_owned()
         }

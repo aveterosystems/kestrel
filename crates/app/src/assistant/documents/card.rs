@@ -1,4 +1,4 @@
-//! What the panel shows while a document is waited for: why the user is needed, and what they can do about it.
+//! What the panel shows of a document that is waited for: why the user is needed, and what they can do about it.
 
 use gpui::{Context, Div, FontWeight, ParentElement, SharedString, Styled, div, prelude::*, px};
 
@@ -10,26 +10,28 @@ use crate::{
 };
 
 impl Workspace {
-    /// One card for each document that is waited for.
-    pub(in crate::assistant) fn document_cards(&self, cx: &mut Context<Self>) -> Vec<Div> {
+    /// One part of the card for each document that is waited for.
+    pub(in crate::assistant) fn wanted_documents(&self, cx: &mut Context<Self>) -> Vec<Div> {
         let waiting = self.assistant.documents.waiting();
-        waiting.iter().map(|wanted| self.document_card(wanted, cx)).collect()
+        waiting.iter().map(|wanted| self.wanted_document(wanted, cx)).collect()
     }
 
-    fn document_card(&self, wanted: &Wanted, cx: &mut Context<Self>) -> Div {
+    fn wanted_document(&self, wanted: &Wanted, cx: &mut Context<Self>) -> Div {
         let theme = &self.theme;
         let id = |what: &str| SharedString::from(format!("{what} {}", wanted.asked.of));
         let of = wanted.asked.of.clone();
         let fetch = {
             let of = of.clone();
-            cx.listener(move |this, _, _, cx| this.answer_document(&of, Given::Fetch, cx))
+            cx.listener(move |this, _, window, cx| this.answer_document(&of, Given::Fetch, window, cx))
         };
-        let nothing = cx.listener(move |this, _, _, cx| this.answer_document(&of, Given::Nothing, cx));
+        let nothing = cx.listener(move |this, _, window, cx| this.answer_document(&of, Given::Nothing, window, cx));
         let main = match wanted.why {
-            Why::WebOff => Some(
-                main_button(id("allow"), "Allow the web", theme)
-                    .on_click(cx.listener(|this, _, _, cx| this.set_web(true, cx))),
-            ),
+            Why::WebOff => Some(main_button(id("allow"), "Allow the web", theme).on_click(cx.listener(
+                |this, _, window, cx| {
+                    this.set_web(true, cx);
+                    this.focus_assistant(window, cx);
+                },
+            ))),
             Why::Unusual => Some(main_button(id("fetch"), "Fetch it", theme).on_click(fetch)),
             Why::NoAddress | Why::Refused(_) => None,
         };
@@ -48,12 +50,9 @@ impl Workspace {
         div()
             .flex()
             .flex_col()
-            .flex_none()
             .gap(px(6.))
-            .p(px(10.))
-            .rounded(px(10.))
-            .border_1()
-            .border_color(theme.line)
+            .px(px(12.))
+            .py(px(8.))
             .child(div().font_weight(FontWeight::SEMIBOLD).child(wanted.asked.name.clone()))
             .child(grey(reason(wanted), theme))
             .child(grey("Goes on without it after 2 minutes.", theme))

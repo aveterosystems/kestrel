@@ -30,7 +30,10 @@ impl Workspace {
         // A tool may still be ending after the user stopped the answer.
         let may_end =
             self.assistant.talk.is_busy() || matches!(&heard, Heard::Step(_, state) if *state != State::Running);
-        self.assistant.hear(heard, now);
+        match heard {
+            Heard::Request(request, reply) => self.hear_request(request, reply, cx),
+            heard => self.assistant.hear(heard, now),
+        }
         if may_end && !self.assistant.talk.is_busy() && !self.has_proposal() {
             self.offer_draft(cx);
         }
@@ -64,6 +67,8 @@ impl Workspace {
         }
         let changes = self.assistant.documents.changes();
         let is_asked = std::mem::replace(&mut self.assistant.documents_drawn, changes) != changes;
+        let is_wanted = self.assistant.documents.is_waiting();
+        self.assistant.talk.want_document(is_wanted, now);
         if self.assistant.talk.release(now) || is_asked {
             self.show_what_is_new(now, cx);
         } else if beats.is_multiple_of(10) && self.settings.layout.is_seen(Panel::Assistant) {
@@ -101,6 +106,8 @@ impl Assistant {
         match heard {
             Heard::Step(step, state) => self.talk.step(step, state),
             Heard::Agent(event) => self.hear_event(event, now),
+            // Only the window answers these.
+            Heard::Request(..) => {}
         }
     }
 

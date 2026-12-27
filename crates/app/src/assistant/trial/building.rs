@@ -1,8 +1,8 @@
 //! Gives the assistant a brief and an empty project, accepts what it proposes, and leaves the project to be looked at
 //! and checked with KiCad. It runs on the Claude account of whoever starts it.
 //!
-//! Lines of `---` divide the brief. What stands after one is said if there is no proposal yet, as an answer to what the
-//! assistant may ask.
+//! Lines of `---` divide the brief. What stands after one is the answer to all that the assistant asks, or is said if
+//! there is no proposal yet. Without one it gets what it recommends itself. It goes through its plan without stops.
 //!
 //! With `TRY_REPLAY=<what an earlier run printed>` the tools are asked the same again, and nobody else is asked.
 //!
@@ -26,8 +26,10 @@ use serde_json::Value;
 use super::Talk;
 use crate::{
     assistant::{
+        consulting::{begun, finished},
+        conversation::{Plan, Questions, Reply},
         documents::Documents,
-        tools::{Reader, Workbench},
+        tools::{Reader, Request, Workbench},
     },
     design::open::open_design,
     editing::Then,
@@ -81,12 +83,15 @@ fn a_board_from_a_brief(cx: &mut TestAppContext) {
         this.known()
     });
     let bench = Arc::default();
+    let answer = std::env::var("TRY_BRIEF").ok().and_then(|brief| {
+        let brief = std::fs::read_to_string(brief).unwrap();
+        brief.split_once("\n---\n").map(|(_, answer)| answer.to_owned())
+    });
     let began = Instant::now();
     let followed = Followed {
         reader: Reader {
-            known: Arc::new(Mutex::new(Some(Arc::new(known)))),
-            bench: Arc::clone(&bench),
-            tell: Box::new(|_, _| ()),
+            hand_over: user_with(answer),
+            ..Reader::alone(Arc::new(Mutex::new(Some(Arc::new(known)))), Arc::clone(&bench))
         },
         began,
     };
@@ -111,6 +116,32 @@ fn a_board_from_a_brief(cx: &mut TestAppContext) {
     cx.run_until_parked();
     assert!(view.read_with(cx, |this, _| !this.has_changes()), "It wasn't saved.");
     println!("--- saved {}", project.display());
+}
+
+/// Answers questions with these words, and has the plan done in one go.
+fn user_with(answer: Option<String>) -> Box<dyn Fn(Request, Reply) + Send + Sync> {
+    let plan = Mutex::new(Plan::default());
+    Box::new(move |request, reply| {
+        let mut plan = plan.lock().unwrap();
+        let answer = match request {
+            Request::Ask(all) => {
+                let mut questions = Questions::new(all, reply);
+                while let Some((_, question)) = questions.next() {
+                    let best = question.choices[0].name.clone();
+                    questions.answer(answer.clone().unwrap_or(best));
+                }
+                return;
+            }
+            Request::Plan(stages) => {
+                plan.change(stages, Instant::now());
+                Ok(begun(&plan, false))
+            }
+            Request::Finished(title, settled) => plan
+                .finish(title.as_deref(), settled, false, Instant::now())
+                .map(|()| finished(&plan, false)),
+        };
+        let _ = reply.send(answer);
+    })
 }
 
 /// Has the assistant work through a brief until it proposes something.

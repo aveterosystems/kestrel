@@ -6,6 +6,7 @@ An assistant that knows the open design, on the user's own Claude account. It's 
 - [How it works](#how-it-works)
 - [One list of actions](#one-list-of-actions)
 - [Drafts](#drafts)
+- [Questions, a plan and stops](#questions-a-plan-and-stops)
 - [The tools](#the-tools)
 - [In the window](#in-the-window)
 - [The first five minutes](#the-first-five-minutes)
@@ -70,6 +71,16 @@ A draft is a copy of the schematic and the board, each with a history of its own
 - **Accepting makes one step to undo**, or one on the schematic and one on the board, undone together.
 - **If the user has edited meanwhile**, one button makes the same work again on the board as it is now and checks it again. If an action no longer fits, the draft goes and the reason is given.
 
+## Questions, a plan and stops
+
+Building a board should feel like working with an engineer. So the assistant asks what only the user can decide, says what it means to do, and shows each stage before it begins the next.
+
+- **`ask_user`** asks one to four questions, each with up to five choices. The one it recommends comes first, with the reason in a few words. The question shows over the box, a click answers it, and another answer is typed into the box. The tool waits for as long as the user takes, and Stop ends it. Claude Code 2.1.353 waited forty minutes for an answer when we tried it. The time spent waiting isn't counted as work.
+- **`set_plan`** names the stages of larger work, usually circuit, placement and routing, with what is settled for each: parts, currents, sizes, assumptions. A plan needs two stages, so routing a few nets gets none. The user changes it with a message, and what is done stays done.
+- **`finish_stage`** ends a stage. The assistant stops there, its draft becomes a proposal, and its tools change nothing until the user has said something. Accepted, the stage is part of the design, as a step to undo, and **Go on** begins the next one in a new draft from there. Typing instead is about the stage on show, and goes on in the same draft. A rejected stage is open again, and the box asks what should be different.
+- **Stop after each stage** is on unless the user switches it off below the plan. A wrong part is cheap to change after the circuit, and means placing and routing again after them. Without stops all stages come as one proposal. The choice is remembered for every project.
+- **The plan stays with the message that is worked on**, above the work, with a tick for what is done and the time each stage took. It's kept with the conversation. A stage that was only in the draft when the project was closed is open again, as drafts aren't kept.
+
 ## The tools
 
 About forty-five in the end, not hundreds. Each does a whole piece of work, takes lists, and stands on an engine that's tested by itself.
@@ -79,7 +90,7 @@ About forty-five in the end, not hundreds. Each does a whole piece of work, take
 - **An answer is short**, says what was left out and how to get it, and which state of the design it's about.
 - **An error says what didn't happen, why, and what to do**: "Nothing was routed: there's no net called 3V3. Close: +3V3."
 - **A tool either reads, drafts or shows.** One that reads isn't given anything it could change.
-- **Long work ends the turn**, and its result starts the next one. Nothing asks again and again.
+- **Long work says how far it is.** The panel shows it while parts are placed or nets are routed.
 
 | Group | Tools | State |
 |---|---|---|
@@ -93,7 +104,7 @@ About forty-five in the end, not hundreds. Each does a whole piece of work, take
 | **Schematic** | `draw_circuit`, `set_fields`, `remove_from_sheet` | Built |
 | **Parts** | `find_parts`, `read_symbols`; `make_symbol`, `make_footprint`, `make_model` | Built; step 3 |
 | **Documents** | `read_document`; `read_guide` | Built; step 3 |
-| **Window** | `show`, `ask_user` | Step 2 |
+| **Window** | `ask_user`, `set_plan`, `finish_stage`; `show` | Built; step 2 |
 
 - **`read_layout_needs`** says what the circuit needs of its layout, how well the board meets it, and where that comes from: which capacitor belongs at which pin, what is in the loop of a converter, what has to be at an edge. To come: the user corrects the list once, and layout and checks go by it.
 - **`draw_circuit`** takes a block at a time: parts, and which pins are joined under which net name. It never takes a place on a sheet, as `crates/arrange` works those out, and proves that every net is as asked. Pins can be cut and joined again later.
@@ -113,7 +124,8 @@ About forty-five in the end, not hundreds. Each does a whole piece of work, take
 - **Names in an answer are links** that select the part or light up the net. A source such as "TPS54202 datasheet, page 14" opens that page in a window.
 - **While it works** there's one line that says what it's doing, and how long it has been at it. Afterwards the work folds to "Worked for 2m 10s", which opens to every step.
 - **A failed step stays quiet**, as agents often fail one and recover. A failure that ends the work says what's wrong and what to do: signed out, limit reached with the time it ends, too old, no network.
-- **A document it needs is one card** with why it can't get it, **Allow the web** or **Choose PDF**, the link for the browser, and **Go on without**. A PDF can be dropped anywhere on the window. With nothing waiting, it's kept for the part that is selected.
+- **What it needs of the user stands in one card over the box**, be it a question or a datasheet. The panel then says "Waiting for you", also when it's folded, and the clock stands still. Typing in the box instead always gets through, and Stop ends the wait.
+- **For a document the card says** why it can't get it, with **Allow the web** or **Choose PDF**, the link for the browser, and **Go on without**. A PDF can be dropped anywhere on the window. With nothing waiting, it's kept for the part that is selected.
 - **A proposal is one card** with what changes, the checks before and after, **Reject** and **Accept**. The board shows the proposal meanwhile, and a switch over it goes between **Now** and **Proposed**. Nothing can be edited while the proposal is on show, and saving, exporting and leaving take the board as it is without it. Typing in the box instead asks for changes.
 - **Conversations are kept on the user's computer**, outside the project's folder, so they don't end up in Git.
 
@@ -133,7 +145,7 @@ Nobody should need a terminal or a manual to get the first useful answer.
 | 2. Propose | The list of actions, drafts, proof, accept and reject, routing and tidying by request | Built. `picture` and accepting single changes are next |
 | 3. Make parts | Symbol, footprint and 3D model from a datasheet, read twice by agents that don't see each other's work | |
 | 4. Lay out | Placement by what the circuit needs, then routing, several ways side by side | Built, one way at a time |
-| 5. From words to a board | A plan to agree on, then parts, schematic, board and files, with a stop after each | Works in one go in an empty project: circuit, checks, outline, placement, areas, routing. The plan and the stops are next |
+| 5. From words to a board | A plan to agree on, then parts, schematic, board and files, with a stop after each | Built for an empty project: questions, a plan, then circuit, placement with outline, and routing with areas and checks. Files are next |
 | 6. Work on its own | Reviews when asked to keep watch, within a limit the user sets | |
 
 ## How it's measured
@@ -145,7 +157,7 @@ Nobody should need a terminal or a manual to get the first useful answer.
 | Harm | Mistakes put into boards and documents, and texts that try to give it orders | No accepted proposal adds an error, and nothing changes outside a draft |
 | Worth of the tools | The same model with KiCad's command line only | Clearly better with ours, or the tool goes |
 
-Whole boards from a written brief are tried with `a_board_from_a_brief` in `assistant/trial/building.rs`: an empty project and a brief go in, and KiCad's checks judge what comes out.
+Whole boards from a written brief are tried with `a_board_from_a_brief` in `assistant/trial/building.rs`: an empty project, a brief and the answer to all questions go in, it goes through its plan without stops, and KiCad's checks judge what comes out.
 
 A real mistake becomes a case before it's mended. The cases run by hand before a release, on the maintainer's own subscription. The automatic checks run the tools without a model.
 

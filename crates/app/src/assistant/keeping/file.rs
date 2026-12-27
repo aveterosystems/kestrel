@@ -10,7 +10,7 @@ use std::{
 use serde::{Deserialize, Serialize};
 
 use crate::assistant::{
-    conversation::{Item, Message, Paced, State, Talk, What, in_words},
+    conversation::{Item, Message, Paced, Plan, Questions, Stage, Stands, State, Talk, What, in_words},
     documents::Source,
 };
 
@@ -70,6 +70,13 @@ enum KeptWhat {
         words: String,
         figure: String,
     },
+    /// Each with its answer, if there was one.
+    Questions {
+        asked: Vec<(String, Option<String>)>,
+    },
+    Plan {
+        stages: Vec<KeptStage>,
+    },
     Notice {
         words: String,
     },
@@ -77,6 +84,14 @@ enum KeptWhat {
     Failure {
         words: String,
     },
+}
+
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+struct KeptStage {
+    title: String,
+    settled: Vec<String>,
+    stands: Stands,
+    seconds: f64,
 }
 
 impl Kept {
@@ -169,6 +184,17 @@ fn keep(item: &Item, now: Instant) -> KeptItem {
             words: words.clone(),
             figure: figure.clone(),
         },
+        What::Questions(questions) => KeptWhat::Questions {
+            asked: questions
+                .all
+                .iter()
+                .enumerate()
+                .map(|(at, question)| (question.asks.clone(), questions.answers.get(at).cloned()))
+                .collect(),
+        },
+        What::Plan(plan) => KeptWhat::Plan {
+            stages: (0..plan.stages.len()).map(|at| keep_stage(plan, at, now)).collect(),
+        },
         What::Notice(words) => KeptWhat::Notice { words: words.clone() },
         What::PastFailure(words) => KeptWhat::Failure { words: words.clone() },
         What::Failure(why) => KeptWhat::Failure {
@@ -183,12 +209,33 @@ fn keep(item: &Item, now: Instant) -> KeptItem {
     KeptItem { state, what }
 }
 
+fn keep_stage(plan: &Plan, at: usize, now: Instant) -> KeptStage {
+    let stage = &plan.stages[at];
+    KeptStage {
+        title: stage.title.clone(),
+        settled: stage.settled.clone(),
+        // The draft isn't kept, so what is only in there is to be done again.
+        stands: match stage.stands {
+            Stands::Drafted => Stands::Open,
+            stands => stands,
+        },
+        seconds: plan.time_of(at, now).as_secs_f64(),
+    }
+}
+
 fn bring_back(what: KeptWhat, now: Instant) -> What {
     let whole = |text: String| {
         let mut all = Paced::default();
         all.add(&text, now);
         all.finish();
         all
+    };
+    let stage = |kept: KeptStage| Stage {
+        title: kept.title,
+        settled: kept.settled,
+        stands: kept.stands,
+        // Written by hand it could be anything.
+        took: Duration::try_from_secs_f64(kept.seconds).unwrap_or_default(),
     };
     match what {
         KeptWhat::Message {
@@ -197,7 +244,6 @@ fn bring_back(what: KeptWhat, now: Instant) -> What {
             seconds,
             is_steer,
         } => {
-            // Written by hand it could be anything.
             let took = seconds.map(|seconds| Duration::try_from_secs_f64(seconds).unwrap_or_default());
             What::Message(Message {
                 words,
@@ -211,6 +257,8 @@ fn bring_back(what: KeptWhat, now: Instant) -> What {
         KeptWhat::Answer { text } => What::Answer(whole(text)),
         KeptWhat::Thought { text } => What::Thought(whole(text)),
         KeptWhat::Step { words, figure } => What::PastStep { words, figure },
+        KeptWhat::Questions { asked } => What::Questions(Questions::past(asked)),
+        KeptWhat::Plan { stages } => What::Plan(Plan::of(stages.into_iter().map(stage).collect())),
         KeptWhat::Notice { words } => What::Notice(words),
         KeptWhat::Failure { words } => What::PastFailure(words),
     }

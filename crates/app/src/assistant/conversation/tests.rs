@@ -8,7 +8,7 @@ use std::{
 use serde_json::json;
 
 use super::{
-    Item, State, Talk, What,
+    Item, Plan, Question, Questions, Stage, State, Talk, What,
     rows::{Live, Row, lasted, rows},
 };
 use crate::assistant::tools::{Step, tool};
@@ -74,6 +74,7 @@ fn in_words(row: &Row) -> Vec<String> {
             Live::Stopping => "* stopping".to_owned(),
             Live::Step(step, state) => format!("* {}", step.told(*state)),
             Live::Thought(words) => format!("* {words}"),
+            Live::Asking => "* asking".to_owned(),
             Live::Writing => "* writing".to_owned(),
             Live::Phase(phase) => format!("* {phase:?}"),
         },
@@ -94,6 +95,8 @@ fn told(item: &Item) -> String {
         What::Answer(text) => text.words.text.clone(),
         What::Thought(text) => format!("thought {}", text.words.text),
         What::Step(step) => step.told(item.state),
+        What::Questions(questions) => format!("? {}", questions.in_words()),
+        What::Plan(plan) => plan.in_words(),
         What::Notice(words) => format!("! {words}"),
         What::Failure(why) => format!("! {why:?}"),
         What::PastStep { words, .. } => words.clone(),
@@ -254,4 +257,91 @@ fn trouble_is_named_until_it_gets_through() {
 fn times_are_said_in_two_units_at_most() {
     let said = |seconds| lasted(Duration::from_secs(seconds));
     assert_eq!([said(59), said(130), said(3900)], ["59s", "2m 10s", "1h 5m"]);
+}
+
+/// Work on a plan of two stages, of which the first is done.
+fn planned() -> Try {
+    let mut all = Try::new();
+    all.say("Build it");
+    let stages = ["Circuit", "Routing"].map(|title| Stage::new(title.to_owned(), vec![]));
+    let step = all.step("U1");
+    all.talk.step(step, State::Done);
+    all.talk.begin_plan(Plan::of(stages.to_vec()), all.now());
+    all.seconds = 4;
+    let now = all.now();
+    all.talk.plan_mut().unwrap().finish(None, vec![], false, now).unwrap();
+    all
+}
+
+#[test]
+fn the_plan_stands_above_the_work_and_goes_along() {
+    let mut all = planned();
+    let plan = "Plan: Circuit (done, not accepted yet), Routing.";
+    assert_eq!(all.seen()[..3], ["> Build it", plan, "Working for 4s"]);
+    all.answer("Look at U1.");
+    all.talk.end(State::Done, all.now());
+    assert_eq!(
+        all.seen(),
+        ["> Build it", plan, "Worked for 4s ›", "Look at U1."],
+        "the plan never folds"
+    );
+    all.talk.plan_mut().unwrap().decide(true);
+    all.say("Go on");
+    let plan = "Plan: Circuit (accepted), Routing.";
+    assert_eq!(all.seen()[3..5], ["> Go on", plan]);
+    all.seconds = 9;
+    let now = all.now();
+    assert_eq!(all.talk.plan().unwrap().time_of(1, now).as_secs(), 5);
+    // One that is over stays where it was.
+    all.talk.plan_mut().unwrap().finish(None, vec![], false, now).unwrap();
+    all.talk.plan_mut().unwrap().decide(true);
+    all.talk.end(State::Done, now);
+    all.say("Thanks");
+    assert_eq!(all.seen().last().unwrap(), "* Asked");
+    assert_eq!(all.seen()[4], "Plan: Circuit (accepted), Routing (accepted).");
+}
+
+#[test]
+fn while_it_asks_the_clock_stands_still() {
+    let mut all = planned();
+    let (reply, _answer) = std::sync::mpsc::channel();
+    let question = Question {
+        asks: "Which size?".to_owned(),
+        choices: vec![],
+    };
+    all.talk.ask(Questions::new(vec![question], reply), all.now());
+    all.seconds = 60;
+    let seen = all.seen();
+    assert_eq!(seen[2], "Working for 4s");
+    assert_eq!(seen.last().unwrap(), "* asking");
+    let now = all.now();
+    all.talk.answer_question("50 mm".to_owned(), now);
+    all.seconds = 61;
+    let seen = all.seen();
+    assert_eq!(seen[2..4], ["Working for 5s", "? Which size? 50 mm"]);
+    assert_eq!(all.talk.plan().unwrap().time_of(1, all.now()).as_secs(), 1);
+}
+
+#[test]
+fn a_datasheet_that_is_waited_for_stops_the_clock_too() {
+    let mut all = planned();
+    let (reply, _answer) = std::sync::mpsc::channel();
+    let question = Question {
+        asks: "Which size?".to_owned(),
+        choices: vec![],
+    };
+    let now = all.now();
+    all.talk.want_document(true, now);
+    all.seconds = 20;
+    assert_eq!(all.seen().last().unwrap(), "* asking");
+    all.talk.ask(Questions::new(vec![question], reply), all.now());
+    all.seconds = 40;
+    let now = all.now();
+    all.talk.want_document(false, now);
+    all.seconds = 60;
+    assert_eq!(all.seen()[2], "Working for 4s", "the question is still open");
+    let now = all.now();
+    all.talk.answer_question("50 mm".to_owned(), now);
+    all.seconds = 61;
+    assert_eq!(all.seen()[2], "Working for 5s");
 }

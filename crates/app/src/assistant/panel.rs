@@ -18,6 +18,7 @@ impl Workspace {
             self.ask_assistant(window, cx);
         }
         if self.has_ask_box() {
+            self.show_hint(window, cx);
             self.list_conversations(cx);
         }
         let is_new = self.assistant.talk.items.is_empty();
@@ -37,6 +38,7 @@ impl Workspace {
             .min_h_0()
             .when(!is_new, |s| s.child(self.talk_title(cx)))
             .child(body)
+            .children(self.waiting_card(cx))
             .when(self.has_ask_box(), |s| s.child(self.ask_box(window, cx)))
             .when(!self.settings.assistant, |s| s.child(self.switch_on_part(cx)))
             .into_any_element()
@@ -69,7 +71,7 @@ impl Workspace {
     /// What the folded panel says beside its name.
     pub(crate) fn assistant_in_short(&self) -> String {
         match self.assistant.talk.is_busy() {
-            true if self.assistant.documents.is_waiting() => "Needs a datasheet".to_owned(),
+            true if self.is_waiting_for_user() => "Waiting for you".to_owned(),
             true => "Working".to_owned(),
             false => String::new(),
         }

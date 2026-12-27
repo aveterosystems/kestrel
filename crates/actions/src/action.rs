@@ -4,10 +4,10 @@ use std::sync::Arc;
 
 use ecad_edit::{Command, Item, schematic};
 use ecad_model::{Board, NetId, Nm, Schematic, TeardropSetup};
-use ecad_route::{FanoutOptions, ManyOptions, Tidying, ViaRows, Watch, World};
+use ecad_route::{FanoutOptions, ManyOptions, Tidying, ViaRows, World};
 
 use crate::{
-    Kind,
+    Kind, Watch,
     kinds::{
         areas, circuit, fan_out, fields, moving, net_class, outline, place_names, placing, removal, round_corners,
         route_nets, rows, spokes, teardrops, tidy, unroute, update,

@@ -3,14 +3,20 @@
 //!
 //! - `turns`: what happens to the list as questions are asked and the program answers
 //! - `rows`: what is drawn of it, as a function of the list alone
+//! - `questions`: what the assistant asks the user; `plan`: what it means to do, stage by stage; `consulting`: what
+//!   happens to the two; `plan_card`: drawing the plan
 //! - `paced`: text that is shown a paragraph at a time; `words`: its paragraphs, points and names
 //! - `view`: drawing the rows; `answer`: the text of an answer; `failure`: why there is none, and what helps
 //! - `following`: where the conversation is scrolled to
 
 mod answer;
+mod consulting;
 mod failure;
 mod following;
 mod paced;
+mod plan;
+mod plan_card;
+mod questions;
 mod rows;
 #[cfg(test)]
 mod tests;
@@ -27,6 +33,8 @@ use super::tools::Step;
 pub(super) use failure::in_words;
 pub(super) use following::Following;
 pub(super) use paced::Paced;
+pub(super) use plan::{Plan, Stage, Stands};
+pub(super) use questions::{Choice, Question, Questions, Reply};
 
 /// How something in the conversation stands.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
@@ -60,6 +68,10 @@ pub(super) enum What {
         words: String,
         figure: String,
     },
+    /// What it asks the user. It runs until they are answered.
+    Questions(Questions),
+    /// It stands with the message that is worked on, until it is over.
+    Plan(Plan),
     /// Something the user should know, in words of ours.
     Notice(String),
     /// Why there is no answer.
@@ -94,6 +106,10 @@ pub(super) struct Run {
 pub(super) struct Talk {
     pub items: Vec<Item>,
     pub run: Option<Run>,
-    /// How many items there have been.
+    /// Since when it waits for the user, which is no work.
+    waits: Option<Instant>,
+    /// A tool waits for a datasheet that only the user can get it.
+    wants_document: bool,
+    /// Goes up with each item, and when one of them has changed that stays.
     count: u64,
 }

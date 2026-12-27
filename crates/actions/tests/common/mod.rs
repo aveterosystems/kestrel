@@ -6,9 +6,8 @@ pub mod sketch;
 
 use std::sync::Arc;
 
-use ecad_actions::{Done, Draft, Start, find};
+use ecad_actions::{Done, Draft, Start, Watch, find};
 use ecad_model::*;
-use ecad_route::Watch;
 use serde_json::Value;
 
 const EDGE: u8 = 4;

@@ -4,11 +4,10 @@
 use std::sync::Arc;
 
 use ecad_actions::{
-    Draft, Kind, Size, Taken,
+    Draft, Kind, Size, Taken, Watch,
     words::{counted, mm},
 };
 use ecad_assist::{StepWords, Tool};
-use ecad_route::Watch;
 use serde_json::{Value, json};
 
 use super::{Answer, Known, steps::named};
@@ -91,7 +90,10 @@ impl Workbench {
             return Ok(open.known.clone());
         }
         if !asked.is_start_of(&open.draft) {
-            match asked.start().and_then(|from| open.draft.again(from, watch(asked))) {
+            match asked
+                .start()
+                .and_then(|from| open.draft.again(from, watch(asked, None)))
+            {
                 Ok(draft) => open.draft = draft,
                 Err(_) if asked.is_stopped() => return Err("Stopped.".to_owned()),
                 Err(why) => {
@@ -108,8 +110,14 @@ impl Workbench {
         Ok(open.known.clone())
     }
 
-    /// Takes an action on the draft, which begins with it if there is none.
-    pub(super) fn take(&mut self, kind: &'static Kind, given: &Value, asked: &Arc<Known>) -> Result<Answer, String> {
+    /// Takes an action on the draft, which begins with it if there is none. `so_far` is told how far it is.
+    pub(super) fn take(
+        &mut self,
+        kind: &'static Kind,
+        given: &Value,
+        asked: &Arc<Known>,
+        so_far: &(dyn Fn(String) + Sync),
+    ) -> Result<Answer, String> {
         self.reading(asked)?;
         let mut open = match self.0.take() {
             Some(open) => open,
@@ -119,7 +127,7 @@ impl Workbench {
             self.keep(open);
             return Err("There is no board yet. Bring the parts over with update_board first.".to_owned());
         }
-        let done = open.draft.take(kind, given, watch(asked));
+        let done = open.draft.take(kind, given, watch(asked, Some(so_far)));
         let done = match done {
             Ok(done) => done,
             Err(why) => {
@@ -203,9 +211,9 @@ impl Open {
     }
 }
 
-fn watch(asked: &Known) -> Watch<'_> {
+fn watch<'a>(asked: &'a Known, so_far: Option<&'a (dyn Fn(String) + Sync)>) -> Watch<'a> {
     Watch {
         stop: Some(&asked.stop),
-        progress: None,
+        so_far,
     }
 }

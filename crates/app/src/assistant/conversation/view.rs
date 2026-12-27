@@ -1,8 +1,8 @@
 //! Drawing the rows of the conversation.
 
 use gpui::{
-    AnyElement, Context, Div, IntoElement, ParentElement, ScrollEvent, SharedString, Styled, Window, div, prelude::*,
-    px,
+    AnyElement, Context, Div, Hsla, IntoElement, ParentElement, ScrollEvent, SharedString, Styled, Window, div,
+    prelude::*, px,
 };
 
 use super::{
@@ -11,6 +11,7 @@ use super::{
     rows::{Live, Row, lasted, rows},
 };
 use crate::{
+    acting::with_so_far,
     assistant::start::grey,
     checks::Set,
     panels::section::{caret, scroller},
@@ -42,8 +43,8 @@ impl Workspace {
             }
             let is_last = at == last;
             body = body.child(
-                rows.children(is_last.then(|| self.document_cards(cx)).into_iter().flatten())
-                    .children(is_last.then(|| self.proposal_card(cx)).flatten())
+                rows.children(is_last.then(|| self.proposal_card(cx)).flatten())
+                    .children(is_last.then(|| self.go_on_button(cx)).flatten())
                     .when(is_last, |s| s.min_h(px(room.max(0.)))),
             );
         }
@@ -96,7 +97,10 @@ impl Workspace {
                 let all = div().flex().flex_col().gap(px(2.)).child(line);
                 all.children(items).into_any_element()
             }
-            Row::Item(item) => self.item(item, cx),
+            Row::Item(item) => match &item.what {
+                What::Plan(plan) => self.plan_card(plan, window, cx).into_any_element(),
+                _ => self.item(item, cx),
+            },
         }
     }
 
@@ -116,6 +120,9 @@ impl Workspace {
             }
             What::PastStep { words, figure } => self.told_step(item, words.clone(), figure, None, cx),
             What::PastFailure(words) => div().text_color(theme.err).child(words.clone()).into_any_element(),
+            What::Questions(questions) => self.answered_questions(item, questions).into_any_element(),
+            // It is no part of the work that folds.
+            What::Plan(_) => div().into_any_element(),
             What::Notice(words) => grey(words.clone(), theme).into_any_element(),
             What::Failure(why) => self.failure(item, why, cx).into_any_element(),
             What::Message(message) => self.message(item, message, cx).into_any_element(),
@@ -175,7 +182,11 @@ impl Workspace {
         let theme = &self.theme;
         let words = match live {
             Live::Stopping => "Stopping…".to_owned(),
+            Live::Step(step, State::Running) if !step.figure.is_empty() => {
+                with_so_far(&step.told(State::Running), &step.figure)
+            }
             Live::Step(step, state) => step.told(*state),
+            Live::Asking => "Waiting for you".to_owned(),
             Live::Thought(words) => words.clone(),
             Live::Writing => "Writing".to_owned(),
             Live::Phase(phase) => match phase {
@@ -187,7 +198,6 @@ impl Workspace {
             }
             .to_owned(),
         };
-        let dot = div().size(px(6.)).rounded(px(3.)).bg(theme.gold);
         div()
             .flex()
             .items_center()
@@ -200,7 +210,7 @@ impl Workspace {
                     .flex()
                     .items_center()
                     .justify_center()
-                    .child(dot),
+                    .child(dot(theme.gold)),
             )
             .child(div().flex_1().min_w_0().truncate().child(words))
     }
@@ -270,4 +280,9 @@ impl Workspace {
                 .into_any_element(),
         }
     }
+}
+
+/// Marks what is being done.
+pub(super) fn dot(colour: Hsla) -> Div {
+    div().size(px(6.)).rounded(px(3.)).bg(colour)
 }

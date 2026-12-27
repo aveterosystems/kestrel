@@ -10,11 +10,26 @@ use crate::{
 };
 
 impl Workspace {
+    /// Says in the empty box what it is for now.
+    pub(super) fn show_hint(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        let hint = self.box_hint();
+        if self.assistant.hinted != hint {
+            self.assistant.hinted = hint;
+            self.inputs
+                .ask
+                .update(cx, |input, cx| input.set_placeholder(hint, window, cx));
+        }
+    }
+
     pub(super) fn ask_box(&self, window: &mut Window, cx: &mut Context<Self>) -> Div {
         let theme = &self.theme;
         let input = &self.inputs.ask;
         let is_focused = input.read(cx).focus_handle(cx).is_focused(window);
-        let chip = self.asked_with().map(|name| {
+        // It doesn't go along with an answer.
+        let chip = self
+            .asked_with()
+            .filter(|_| self.assistant.talk.open_questions().is_none());
+        let chip = chip.map(|name| {
             let out = format!("Leave {} out", ecad_text::plain(&name));
             filter_chip("askedwith", name, theme)
                 .aria_label(out)

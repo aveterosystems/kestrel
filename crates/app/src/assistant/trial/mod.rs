@@ -56,11 +56,7 @@ fn real_questions(cx: &mut TestAppContext) {
     for question in questions.lines().filter(|line| !line.is_empty()) {
         let known = view.update(cx, |this, _| this.known());
         let overheard = Arc::new(Overheard {
-            reader: Reader {
-                known: Arc::new(Mutex::new(Some(Arc::new(known)))),
-                bench: Arc::default(),
-                tell: Box::new(|_, _| ()),
-            },
+            reader: Reader::alone(Arc::new(Mutex::new(Some(Arc::new(known)))), Arc::default()),
             said: Mutex::default(),
         });
         let answer = Talk::new(overheard.clone()).say(question);

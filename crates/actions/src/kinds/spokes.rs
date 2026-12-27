@@ -5,12 +5,12 @@ use std::sync::Arc;
 use ecad_check::drc::{self, Kind as Fault, Limit};
 use ecad_edit::{Command, Laying, New};
 use ecad_model::{Severity, Track, Zone};
-use ecad_route::{Starved, Watch, World, add_spokes};
+use ecad_route::{Starved, World, add_spokes};
 use ecad_rules::ItemId;
 use serde_json::json;
 
 use crate::{
-    Action, Done, Kind, Run,
+    Action, Done, Kind, Run, Watch,
     ground::filled,
     words::{counted, listed},
 };

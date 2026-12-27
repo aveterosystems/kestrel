@@ -5,10 +5,10 @@ mod common;
 use std::sync::{Arc, atomic::AtomicBool};
 
 use common::{draft, of, sketch, take};
-use ecad_actions::{Draft, Size, find};
+use ecad_actions::{Draft, Size, Watch, find};
 use ecad_edit::{History, Outcome};
 use ecad_model::*;
-use ecad_route::{Watch, radius_of};
+use ecad_route::radius_of;
 use serde_json::{Value, json};
 
 #[test]
@@ -187,7 +187,7 @@ fn what_is_stopped_changes_nothing() {
     let stop = AtomicBool::new(true);
     let watch = Watch {
         stop: Some(&stop),
-        progress: None,
+        so_far: None,
     };
     let area = json!({ "net": "2", "layers": "L0" });
     let why = draft.take(find("add_area").unwrap(), &area, watch).unwrap_err();

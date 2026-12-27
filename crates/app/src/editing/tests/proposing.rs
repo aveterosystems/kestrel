@@ -2,8 +2,7 @@
 
 use std::sync::Arc;
 
-use ecad_actions::{Draft, Start, find};
-use ecad_route::Watch;
+use ecad_actions::{Draft, Start, Watch, find};
 use serde_json::json;
 
 use super::*;
@@ -21,11 +20,9 @@ fn propose(view: &Entity<Workspace>, cx: &mut VisualTestContext) {
             ..Start::default()
         };
         let mut draft = Draft::new(start).unwrap();
-        let watch = Watch {
-            stop: None,
-            progress: None,
-        };
-        draft.take(find("route_nets").unwrap(), &json!({}), watch).unwrap();
+        draft
+            .take(find("route_nets").unwrap(), &json!({}), Watch::default())
+            .unwrap();
         let checks = this.before();
         let after = Arc::new(Design {
             board: draft.board().clone(),
