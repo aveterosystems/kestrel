@@ -57,18 +57,31 @@ fn parts_of(classes: &[NetClass], n: usize) -> Vec<usize> {
     parts.unwrap_or_else(|| vec![n])
 }
 
+/// What a default class that says nothing asks for, by the values of KiCad's `common/netclass.cpp`.
+pub fn usual_class() -> NetClass {
+    NetClass {
+        name: "".into(),
+        clearance: Some(200_000),
+        track_width: Some(200_000),
+        via_size: Some(600_000),
+        via_drill: Some(300_000),
+        pair_width: Some(200_000),
+        pair_gap: Some(250_000),
+    }
+}
+
 fn resolve(parts: &[Part], default: &Part) -> ClassFacts {
     // Ported from `NET_SETTINGS::makeEffectiveNetclass` and `addMissingDefaults` in KiCad's
-    // `common/project/net_settings.cpp`, with the values of `common/netclass.cpp` for a default class
-    // that says nothing. Copyright The KiCad Developers, see AUTHORS.txt for contributors.
+    // `common/project/net_settings.cpp`. Copyright The KiCad Developers, see AUTHORS.txt for contributors.
     // GPL-3.0-or-later.
     let needs_default = std::cell::Cell::new(false);
-    let given = |of: fn(&Part) -> Option<Nm>, usual: Nm| {
+    let usual = usual_class();
+    let given = |of: fn(&Part) -> Option<Nm>, usual: Option<Nm>| {
         let own = parts.iter().find_map(|p| Some(Given { value: of(p)?, by: p.0 }));
         own.unwrap_or_else(|| {
             needs_default.set(true);
             Given {
-                value: of(default).unwrap_or(usual),
+                value: of(default).or(usual).unwrap_or(0),
                 by: default.0,
             }
         })
@@ -76,14 +89,14 @@ fn resolve(parts: &[Part], default: &Part) -> ClassFacts {
     let mut facts = ClassFacts {
         name: "".into(),
         parts: parts.iter().map(|p| p.1.name.clone()).collect(),
-        clearance: given(|p| p.1.clearance, 200_000),
-        track_width: given(|p| p.1.track_width, 200_000),
-        via_size: given(|p| p.1.via_size, 600_000),
-        via_drill: given(|p| p.1.via_drill, 300_000),
-        micro_via_size: given(|p| p.2.size, 300_000),
-        micro_via_drill: given(|p| p.2.drill, 100_000),
-        pair_width: given(|p| p.1.pair_width, 200_000),
-        pair_gap: given(|p| p.1.pair_gap, 250_000),
+        clearance: given(|p| p.1.clearance, usual.clearance),
+        track_width: given(|p| p.1.track_width, usual.track_width),
+        via_size: given(|p| p.1.via_size, usual.via_size),
+        via_drill: given(|p| p.1.via_drill, usual.via_drill),
+        micro_via_size: given(|p| p.2.size, Some(300_000)),
+        micro_via_drill: given(|p| p.2.drill, Some(100_000)),
+        pair_width: given(|p| p.1.pair_width, usual.pair_width),
+        pair_gap: given(|p| p.1.pair_gap, usual.pair_gap),
     };
     if needs_default.get() && !parts.iter().any(|p| p.0 == default.0) {
         facts.parts.push(default.1.name.clone());

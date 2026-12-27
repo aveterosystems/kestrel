@@ -30,6 +30,48 @@ const LAYERS: &str = r#"
 		(35 "F.Fab" user)
 		(33 "B.Fab" user)"#;
 
+/// What a new board is made of, as KiCad fills it in for two layers. Without it nothing electrical can be worked out.
+const STACKUP: &str = r#"
+		(stackup
+			(layer "F.SilkS"
+				(type "Top Silk Screen")
+			)
+			(layer "F.Paste"
+				(type "Top Solder Paste")
+			)
+			(layer "F.Mask"
+				(type "Top Solder Mask")
+				(thickness 0.01)
+			)
+			(layer "F.Cu"
+				(type "copper")
+				(thickness 0.035)
+			)
+			(layer "dielectric 1"
+				(type "core")
+				(thickness 1.51)
+				(material "FR4")
+				(epsilon_r 4.5)
+				(loss_tangent 0.02)
+			)
+			(layer "B.Cu"
+				(type "copper")
+				(thickness 0.035)
+			)
+			(layer "B.Mask"
+				(type "Bottom Solder Mask")
+				(thickness 0.01)
+			)
+			(layer "B.Paste"
+				(type "Bottom Solder Paste")
+			)
+			(layer "B.SilkS"
+				(type "Bottom Silk Screen")
+			)
+			(copper_finish "None")
+			(dielectric_constraints no)
+		)"#;
+
 /// Makes a new folder that holds an empty project of the same name, and gives back its project file. It never writes
 /// over anything, and leaves nothing behind when it fails.
 pub fn new_project(folder: &Path) -> Result<PathBuf, Error> {
@@ -68,7 +110,7 @@ fn sheet() -> String {
 fn board() -> String {
     format!(
         "(kicad_pcb\n\t(version {BOARD_VERSION})\n\t(generator \"pcbnew\")\n\t(generator_version \
-         \"10.0\")\n\t(general\n\t\t(thickness 1.6)\n\t\t(legacy_teardrops no)\n\t)\n\t(paper \"A4\")\n\t(layers{LAYERS}\n\t)\n\t(setup\n\t\t(pad_to_mask_clearance \
+         \"10.0\")\n\t(general\n\t\t(thickness 1.6)\n\t\t(legacy_teardrops no)\n\t)\n\t(paper \"A4\")\n\t(layers{LAYERS}\n\t)\n\t(setup{STACKUP}\n\t\t(pad_to_mask_clearance \
          0)\n\t)\n\t(embedded_fonts no)\n)\n"
     )
 }
@@ -103,6 +145,12 @@ mod tests {
         );
         let board = crate::load_board(&project.with_extension("kicad_pcb")).unwrap();
         assert_eq!(board.board.layers.len(), 20);
+        let layers = board.board.stackup.iter().filter(|layer| layer.thickness > 10_000);
+        let copper: Vec<_> = layers.map(|layer| (&*layer.name, layer.thickness)).collect();
+        assert_eq!(
+            copper,
+            [("F.Cu", 35_000), ("dielectric 1", 1_510_000), ("B.Cu", 35_000)]
+        );
         let settings: serde_json::Value = serde_json::from_slice(&fs::read(&project).unwrap()).unwrap();
         assert_eq!(
             settings["meta"]["filename"],
