@@ -9,6 +9,7 @@ use crate::{
         Account,
         asking::Heard,
         conversation::{Item, State, What},
+        documents::Source,
         tools::{Step, tool},
     },
     example,
@@ -66,7 +67,12 @@ fn talk_about(this: &mut Workspace, words: &str, cx: &mut Context<Workspace>) {
 #[gpui::test]
 fn a_conversation_is_kept_listed_opened_and_deleted(cx: &mut TestAppContext) {
     let (trial, view, cx) = Trial::open("round", cx);
+    let source = || Source {
+        name: "AMP4 datasheet".to_owned(),
+        of: "https://example.org/a".to_owned(),
+    };
     view.update(cx, |this, cx| {
+        this.assistant.documents.bring_back(vec![source()]);
         talk_about(this, "How many\nparts?", cx);
         this.assistant.kept.session = Some("7".to_owned());
         // Going over to a new one mustn't lose what is still being written.
@@ -86,6 +92,7 @@ fn a_conversation_is_kept_listed_opened_and_deleted(cx: &mut TestAppContext) {
         assert!(matches!(&items[0].what, What::Message(m) if m.words == "How many\nparts?" && m.about.is_some()));
         assert!(matches!(&items[1].what, What::PastStep { words, .. } if words == "Read the design"));
         assert!(matches!(&items[2].what, What::Answer(text) if text.text == "Two **parts**."));
+        assert_eq!(this.assistant.documents.sources(), [source()]);
         assert!(!this.assistant.talk.is_busy());
         assert!(this.inputs.ask.read(cx).focus_handle(cx).is_focused(window));
         this.delete_conversation(list[0].folder.clone(), cx);
