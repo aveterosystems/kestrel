@@ -40,6 +40,7 @@ impl Workspace {
         if self.datasheets.missing.stamp == Some(stamp) {
             return;
         }
+        // shortcut: each chip has a small file read here, 0.1 ms at most, remember them when a board has thousands
         let is_missing = |reference: &String| {
             let asked = self.datasheet_of(reference);
             asked.is_some_and(|asked| wants_datasheet(reference, &asked) && !self.assistant.documents.has(&asked.of))

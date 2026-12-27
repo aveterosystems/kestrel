@@ -149,11 +149,20 @@ impl Workspace {
                 .border_t_1()
                 .border_color(theme.line)
                 .child(head)
-                .child(div().mt(px(4.)).text_color(theme.ink2).child(passage.text.clone()))
+                .child(div().mt(px(4.)).text_color(theme.ink2).child(plain(&passage.text)))
                 .into_any_element()
         };
         div().children(all.iter().enumerate().map(one))
     }
+}
+
+/// The text without the marks of its headings.
+fn plain(text: &str) -> String {
+    let lines = text.lines().map(|line| match line.strip_prefix('#') {
+        Some(heading) => heading.trim_start_matches(['#', ' ']),
+        None => line,
+    });
+    lines.collect::<Vec<_>>().join("\n")
 }
 
 /// What a document says about some words, or the maker's server if the document isn't here. Asking is the leave for that.
@@ -174,5 +183,18 @@ fn finds(documents: &Documents, of: &str, part: Option<&str>, words: &str) -> Fi
         Ok(Finds::Passages(all)) if all.is_empty() => Finds::Nothing(format!("Nothing on “{words}”.")),
         Ok(finds) => finds,
         Err(why) => Finds::Nothing(why),
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::plain;
+
+    #[test]
+    fn headings_lose_their_marks_and_lists_keep_their_shape() {
+        assert_eq!(
+            plain("## 2.2 FEATURES\n\n- One\n  - #2"),
+            "2.2 FEATURES\n\n- One\n  - #2"
+        );
     }
 }
