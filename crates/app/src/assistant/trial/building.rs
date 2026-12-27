@@ -29,7 +29,7 @@ use crate::{
         consulting::{begun, finished},
         conversation::{Plan, Questions, Reply},
         documents::Documents,
-        tools::{Reader, Request, Workbench},
+        tools::{Known, Reader, Request, Workbench},
     },
     design::open::open_design,
     editing::Then,
@@ -87,14 +87,7 @@ fn a_board_from_a_brief(cx: &mut TestAppContext) {
         let brief = std::fs::read_to_string(brief).unwrap();
         brief.split_once("\n---\n").map(|(_, answer)| answer.to_owned())
     });
-    let began = Instant::now();
-    let followed = Followed {
-        reader: Reader {
-            hand_over: user_with(answer),
-            ..Reader::alone(Arc::new(Mutex::new(Some(Arc::new(known)))), Arc::clone(&bench))
-        },
-        began,
-    };
+    let followed = followed(known, &bench, answer);
     let offer = match std::env::var("TRY_REPLAY") {
         Ok(earlier) => replay(&std::fs::read_to_string(earlier).unwrap(), &followed, &bench),
         Err(_) => build(&given("TRY_BRIEF"), followed, &bench),
@@ -155,6 +148,24 @@ fn build(brief: &str, followed: Followed, bench: &Mutex<Workbench>) -> Option<Of
         println!("\n=== after {:.0} s\n{said}", began.elapsed().as_secs_f64());
         bench.lock().unwrap().offer()
     })
+}
+
+/// The tools, with a user who answers any question with these words, or takes what is recommended.
+fn followed(known: Known, bench: &Arc<Mutex<Workbench>>, answer: Option<String>) -> Followed {
+    Followed {
+        reader: Reader {
+            hand_over: user_with(answer),
+            ..Reader::alone(Arc::new(Mutex::new(Some(Arc::new(known)))), Arc::clone(bench))
+        },
+        began: Instant::now(),
+    }
+}
+
+/// What the tools make of a design when they are asked what they were in an earlier run, by what that printed.
+pub(crate) fn offer_again(known: Known, earlier: &Path) -> Option<Offer> {
+    let bench = Arc::default();
+    let followed = followed(known, &bench, None);
+    replay(&std::fs::read_to_string(earlier).unwrap(), &followed, &bench)
 }
 
 /// Asks the tools what they were asked in an earlier run.

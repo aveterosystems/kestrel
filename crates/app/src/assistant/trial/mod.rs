@@ -6,7 +6,7 @@
 //!
 //! `building` gives it a brief instead, to make a board from nothing.
 
-mod building;
+pub(crate) mod building;
 
 use std::{
     path::Path,
