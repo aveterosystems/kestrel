@@ -146,7 +146,7 @@ fn views(board: &Board, base: &View, light: Arc<Light>) -> Vec<(&'static str, Vi
             View {
                 visible: every,
                 mode: LayerMode::All,
-                grid: Some(Grid {
+                grid: Some(ecad_render::Grid {
                     step: MM / 2,
                     origin: Point::ZERO,
                     lines: false,

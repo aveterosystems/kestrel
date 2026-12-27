@@ -106,7 +106,7 @@ fn main() {
         sheet.bytes() as f64 / 1e6
     );
     let timer = Timer::new(&gpu.device);
-    let grid = Some(Grid {
+    let grid = Some(ecad_render::Grid {
         step: 50 * 25_400,
         origin: Point::ZERO,
         lines: false,
