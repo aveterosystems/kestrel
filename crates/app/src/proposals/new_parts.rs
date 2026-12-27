@@ -174,7 +174,8 @@ impl Workspace {
         });
         let rows: Vec<Stateful<Div>> = rows.collect();
         let note = "They go into the project's library, Project_parts, when you accept.";
-        let kinds = pairs.get(at)?.iter().zip(["Symbol", "Footprint"]).enumerate();
+        let shown = pairs.get(at)?;
+        let kinds = shown.iter().zip(["Symbol", "Footprint"]).enumerate();
         let words = kinds.filter_map(|(n, (part, kind))| {
             let part = (*part)?;
             let line = |words: String| div().mt(px(4.)).text_color(theme.ink2).child(words);
@@ -186,7 +187,18 @@ impl Workspace {
                     .children(part.notes.iter().cloned().map(line)),
             )
         });
-        let words: Vec<Div> = words.collect();
+        let mut words: Vec<Div> = words.collect();
+        // One of a library was made by nobody here, but which it is has to be seen.
+        if let [
+            Some(MadePart {
+                body: MadeBody::Symbol(_, entry),
+                ..
+            }),
+            None,
+        ] = shown
+        {
+            words.push(div().child(heading("Footprint")).child(entry.footprint.to_string()));
+        }
         Some(
             div()
                 .when(rows.len() > 1, |s| s.child(div().flex().flex_col().children(rows)))
