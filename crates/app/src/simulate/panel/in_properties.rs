@@ -2,11 +2,12 @@
 //! Simulate the Simulation panel has both, with the results.
 
 use ecad_model::NetId;
+use ecad_nets::is_ground;
 use ecad_sim::{Carrier, signals::Signal};
 use gpui::{AnyElement, Context, IntoElement, ParentElement, Styled, Window, div, px};
 
 use crate::{
-    simulate::{Figure, is_ground, panel::signals::plain, signals::signal_name},
+    simulate::{Figure, panel::signals::plain, signals::signal_name},
     widgets::rows::{pairs, text},
     workspace::{View, Workspace},
 };

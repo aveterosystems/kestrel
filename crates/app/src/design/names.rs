@@ -3,29 +3,14 @@
 use std::cmp::Ordering;
 
 use ecad_model::{Track, TrackShape};
-use ecad_text::{plain, unescape};
+pub(crate) use ecad_nets::{net_marked, net_short};
+use ecad_text::plain;
 
 pub(crate) fn length(track: &Track) -> f64 {
     match &track.shape {
         TrackShape::Line { start, end } => start.distance(*end),
         TrackShape::Arc(a) => a.length(),
     }
-}
-
-/// A name as people write it: no sheet path, and none of KiCad's marks for bars and lowered letters.
-pub(crate) fn net_short(n: &str) -> String {
-    plain(&net_marked(n))
-}
-
-/// The same with its marks, to be drawn with `widgets::marked`.
-pub(crate) fn net_marked(n: &str) -> String {
-    if n.starts_with("unconnected-(") {
-        return "Not connected".to_owned();
-    }
-    let n = n
-        .strip_prefix('/')
-        .map_or(n, |r| r.split_once('/').map_or(r, |(_, r)| r));
-    unescape(n)
 }
 
 /// Whether somebody gave a net its name, and it is not only called after one of its pins.

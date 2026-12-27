@@ -2,7 +2,7 @@
 //! drawing compare many. In the footprint and symbol editors it lists what the part open there holds.
 //!
 //! - `groups`: groups that fold, and the rows left of them on screen; `parts` and `nets`: which groups there are, and
-//!   what each row says; `supplies`: which nets supply something; `signals`: nets joined by parts in series
+//!   what each row says; `signals`: nets joined by parts in series
 //! - `fill`: working the groups out for the design as it is now
 //! - `folds`: which groups are folded, which one opens for what is selected, and keeping that from one start to the next
 //! - `body`: the panel itself: its tabs, the search and the list; `rows`: one row
@@ -17,7 +17,6 @@ mod nets;
 mod parts;
 mod rows;
 mod signals;
-mod supplies;
 #[cfg(test)]
 mod tests;
 

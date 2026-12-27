@@ -3,6 +3,8 @@
 use std::collections::HashMap;
 
 use ecad_model::NetId;
+use ecad_needs::Rail;
+use ecad_nets::is_ground;
 use ecad_sim::Power;
 use gpui::{AnyElement, Context, Div, IntoElement, ParentElement, Stateful, Styled, Window, div, prelude::*, px};
 
@@ -14,9 +16,8 @@ use crate::{
         Figure, ResultKind,
         fields::figure_of,
         figures::{show, written},
-        is_ground, losses,
+        losses,
         panel::remark,
-        rails::Rail,
     },
     widgets::rows::{cells, grey, pairs, row},
     widgets::{chooser, opens},

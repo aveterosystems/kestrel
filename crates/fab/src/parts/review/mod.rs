@@ -5,12 +5,12 @@
 use std::collections::{BTreeMap, BTreeSet, HashMap};
 
 use ecad_model::{Board, Footprint};
+use ecad_text::Value;
 
 use super::{
     column::{filled, first_filled, package},
     list::{PartsList, letters},
     names::{Meaning, Names},
-    value::Value,
 };
 
 /// How many different things a sentence names before it says how many more there are.

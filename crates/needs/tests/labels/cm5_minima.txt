@@ -1,0 +1,116 @@
+board cm5_minima/CM5_MINIMA_3
+supply +5V 5 J101
+supply VBUS_USB2.0 5 U701
+supply M2_3V3 3.3 U702
+supply HDMI_+5V 5 U405
+supply +3V3_PI 3.3 Module301
+supply +1V8 1.8 Module301
+supply +BATT * CN1
+?supply /CM5/GPIO_VREF * *
+decoupling C101 J101.A4|J101.A9|J101.B4|J101.B9
+decoupling C102 J101.A4|J101.A9|J101.B4|J101.B9
+decoupling|setting C401 J1.1
+decoupling|input C501 U405.5|U405.4
+decoupling|output C502 U405.1|J501.18
+decoupling C503 U1.1|U1.14
+decoupling|bulk C601 J502.4
+decoupling|input|bulk C701 U701.1
+bulk|output C702 U701.6|USB701
+decoupling|bulk|output C703 U701.6|USB701
+input C704 U702.3
+input C705 U702.3
+input|decoupling C706 U702.3
+feedback C707 U702.1
+output C708 L701.2|U702
+output C709 L701.2|U702
+output C710 L701.2|U702
+output C711 L701.2|U702
+decoupling C712 U703.4|U703.1
+inductor L701 U702.6
+loop C704|C705|C706 U702
+feedback R705 U702.1
+feedback R706 U702.1
+esd J101.A6|J101.B6 D101.1 Module302.105
+esd J101.A7|J101.B7 D101.2 Module302.103
+esd J501.12 D401.5|D401.6 Module302.190
+esd J501.10 D401.4|D401.7 Module302.188
+esd J501.9 D401.2|D401.9 Module302.184
+esd J501.7 D401.1|D401.10 Module302.182
+esd J501.6 D402.5|D402.6 Module302.178
+esd J501.4 D402.4|D402.7 Module302.176
+esd J501.3 D402.2|D402.9 Module302.172
+esd J501.1 D402.1|D402.10 Module302.170
+esd J501.13 D403.1|D403.10 Module302.151
+esd J501.19 D403.2|D403.9 Module302.153
+esd J501.15 D403.5|D403.6 Module302.200
+esd J501.16 D403.4|D403.7 Module302.199
+esd J502.2 D502.1 Module301.56|U1.4
+esd J502.1 D502.2 Module301.58|U1.6
+esd USB701.A6|USB701.B6 D701.1 Module302.134
+esd USB701.A7|USB701.B7 D701.2 Module302.136
+esd J1.3 U401.2|U401.9 Module301.10
+esd J1.2 U401.1|U401.10 Module301.12
+esd J1.5 U401.5|U401.6 Module301.6
+esd J1.4 U401.4|U401.7 Module301.4
+esd J1.7 U402.2|U402.9 Module301.9
+esd J1.6 U402.1|U402.10 Module301.11
+esd J1.9 U402.5|U402.6 Module301.5
+esd J1.8 U402.4|U402.7 Module301.3
+setting R701 U701.5
+pull R104
+pull R107
+pull R108
+pull R501
+pull R502
+pull R702
+pull R703
+pull R704
+?pull R601
+?pull R102
+?pull R103
+?pull R401
+?pull R402
+group R401 J1
+group R402 J1
+?group R403 J1
+group R605 D605
+group R606 D606
+group R707 D702
+edge J101
+edge USB701
+edge J501
+edge J1
+?edge J502
+?edge J503
+?edge J601
+?edge CN1
+?edge J802
+?edge J701
+?edge SW101
+?edge SW501
+?edge SW601
+?edge D605
+?edge D606
+?edge D702
+pair /USB_C.D_P /USB_C.D_N
+pair /CM5/USB2P.D_P /CM5/USB2P.D_N
+pair /CM5/HDMI_PI.CK_P /CM5/HDMI_PI.CK_N
+pair /CM5/HDMI_PI.D0_P /CM5/HDMI_PI.D0_N
+pair /CM5/HDMI_PI.D1_P /CM5/HDMI_PI.D1_N
+pair /CM5/HDMI_PI.D2_P /CM5/HDMI_PI.D2_N
+pair /CM5/ETH_PI.TRD0_P /CM5/ETH_PI.TRD0_N
+pair /CM5/ETH_PI.TRD1_P /CM5/ETH_PI.TRD1_N
+pair /CM5/ETH_PI.TRD2_P /CM5/ETH_PI.TRD2_N
+pair /CM5/ETH_PI.TRD3_P /CM5/ETH_PI.TRD3_N
+pair /CM5/PCIE_PI.CLK_P /CM5/PCIE_PI.CLK_N
+pair /CM5/PCIE_PI.RX_P /CM5/PCIE_PI.RX_N
+pair /CM5/PCIE_PI.TX_P /CM5/PCIE_PI.TX_N
+pair /CM5/DPHY0_P.C_P /CM5/DPHY0_P.C_N
+pair /CM5/DPHY0_P.D0_P /CM5/DPHY0_P.D0_N
+pair /CM5/DPHY0_P.D1_P /CM5/DPHY0_P.D1_N
+pair /CM5/DPHY0_P.D2_P /CM5/DPHY0_P.D2_N
+pair /CM5/DPHY0_P.D3_P /CM5/DPHY0_P.D3_N
+?hot U701
+?hot U702
+?hot Module301
+?reset SW601 *

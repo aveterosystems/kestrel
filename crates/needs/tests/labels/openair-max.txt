@@ -1,0 +1,220 @@
+board openair-max/One-Air-Max
+supply +5VUSB 5 USB1
+supply /VMUX * U7
+supply +5V 5 U7|F1
+supply +3V3 3.3 U2
+supply +5VBAT 5 U6
+supply /Solar_module/VBAT * *
+supply /Solar_module/Solar+ * DC1|Solarpower1
+supply /Solar_module/SYS * U5
+supply Net-(U5-PMID) * U5
+supply /VOUT1 * U13
+supply /VOUT2 * U14
+supply /VOUT3 * U15
+supply /VOUT4 * U16
+supply /VOUT5 * U17
+supply /VOUT6 * U18
+supply /Battery_holder/VBAT+ * BAT1
+?supply Net-(U6-EN) * *
+?supply /Solar_module/REGN * U5
+?supply /Battery_holder/AVDD * U4
+?supply Net-(U4-VDD) * *
+?supply Net-(F2-Pad2) * *
+?supply /Battery_holder/BAT1 * BAT1
+?supply /Battery_holder/BAT2 * BAT1
+input|decoupling C2 U2.6
+input|decoupling C5 U2.6|U2.5
+output C3 L3.1|U2.3
+output|decoupling C63 L3.1|U2.3
+setting C4 U2.8
+decoupling|bulk C6 U1.2
+decoupling C7 U1.2
+?setting C8 *
+?reset C8 *
+decoupling C9 U3.1
+decoupling C10 I2C1.1
+decoupling C11 PM1.1
+decoupling C12 CO2.1
+decoupling C13 I2C2.1
+?bulk C14 *
+?decoupling C14 *
+?output C14 *
+?decoupling C50 *
+?output C50 *
+decoupling C52 PM2.1
+decoupling C65 I2C3.1
+decoupling C70 U12.8
+decoupling C53 U8.1
+load C54 X1.2
+load C55 X1.1
+reset|setting C56 U8.8
+decoupling|input|bulk C57 U13.4
+decoupling|input|bulk C58 U14.4
+decoupling|input|bulk C66 U15.4
+decoupling|input|bulk C73 U17.4
+decoupling|input|bulk C68 U16.4
+decoupling|input|bulk C74 U18.4
+decoupling|output C32 U13.2|U13.3
+decoupling|output C59 U14.2|U14.3
+decoupling|output C60 U15.2|U15.3
+decoupling|output C61 U17.2|U17.3
+decoupling|output C62 U16.2|U16.3
+decoupling|output C64 U18.2|U18.3
+reset|setting C67 U1.3|U3.6
+?setting C71 *
+?setting C72 *
+setting C15 U4.9
+setting C17 U4.9|U4.10
+setting C19 U4.10
+setting C16 U4.7
+setting C18 U4.6
+setting C21 U4.3|U4.4|U4.5
+decoupling|setting C20 U4.1
+decoupling|setting C22 U4.2
+?setting C51 *
+?decoupling C25 *
+?bulk C25 *
+?decoupling C24 *
+output|decoupling C26 U5.25
+output|decoupling|bulk C27 U5.25
+bootstrap C28 U5.4
+bootstrap C29 U5.19
+output|decoupling|bulk C30 U5.22|U5.23
+output|decoupling|bulk C23 U5.22|U5.23
+input|decoupling C31 U5.2|U5.3|U5.8|U5.9
+input|decoupling|bulk C33 U5.2|U5.3|U5.8|U5.9
+input|decoupling C34 U5.2|U5.3|U5.8|U5.9
+input|decoupling|bulk C35 U5.2|U5.3|U5.8|U5.9
+decoupling|output|setting C36 U5.5
+input|decoupling C37 U5.29
+input|decoupling|bulk C38 U5.29
+input|decoupling C39 U5.29
+input|decoupling|bulk C40 U5.29
+setting C41 U5.24
+output|decoupling C42 L2.1|U6.3
+output|bulk C43 L2.1|U6.3
+output|decoupling C44 L2.1|U6.3
+output|bulk C45 L2.1|U6.3
+input|bulk C46 U6.6
+input|decoupling C47 U6.6|U6.5
+input|bulk C48 U6.6
+setting C49 U6.8
+inductor L3 U2.2
+inductor L2 U6.2
+inductor L1 U5.28|U5.26
+loop C2|C5 U2
+loop C46|C47|C48 U6
+loop C37|C38|C39|C40 U5
+loop C26|C27 U5
+feedback R52 U2.9
+feedback R56 U2.9
+feedback R39 U6.9
+feedback R40 U6.9
+sense R11 U4.9 U4.10
+crystal X1 U8.2 U8.3
+?group R46 X1
+?crystal-resistor R46 *
+setting R7 U3.3
+setting R16 U5.20
+?setting R33 U5.20
+setting R35 U5.17
+setting R37 U5.17
+setting R34 U5.16
+setting R38 U5.16
+setting R50 U5.16
+setting R36 U5.18
+setting R42 U6.7
+setting R57 U2.7
+setting R43 U7.4
+setting R44 U7.4
+pull R31
+pull R45
+?setting R23 U4.17
+?setting R51 U4.17
+?pull R23
+?pull R51
+?pull R26
+?pull R27
+?pull R25
+?pull R41
+?pull R24
+?setting R24 U4.14
+?setting R22 *
+?setting NTC1 U4.15
+?setting R9 U4.7
+?setting R12 U4.6
+?setting R14 U4.1
+?setting R15 U4.3|U4.4|U4.5
+?setting R10 U4.9
+?setting R13 U4.10
+?pull R64
+?pull R65
+?pull R66
+?pull R67
+?pull R69
+?pull R70
+?setting R64 *
+?setting R65 *
+?setting R66 *
+?setting R67 *
+?setting R69 *
+?setting R70 *
+pull R58
+pull R59
+pull R60
+pull R61
+pull R1
+pull R2
+pull R4
+pull R5
+pull R6
+pull R8
+pull R74
+pull R75
+pull R76
+pull R77
+pull R78
+pull R28
+pull R29
+pull R32
+pull R49
+pull R47
+pull R48
+?pull R18
+?pull R21
+?pull R20
+series R62 U1.13
+series R63 U1.14
+esd DC1.1|Solarpower1.1 D3.1 U5
+group R71 LED2
+?group C51 LED2
+group R30 LED3
+group C1 USB1
+group R3 USB1
+edge USB1
+edge DC1
+?edge I2C1
+?edge I2C2
+?edge I2C3
+?edge IO1
+?edge CE1
+?edge CO2
+?edge PM1
+?edge PM2
+?edge NO2
+?edge Battery1
+?edge Solarpower1
+?edge SW1
+?edge PWR_SW1
+?edge LED2
+?edge LED3
+?edge BAT1
+pair /USB_D+ /USB_D-
+pair /USB+ /USB-
+antenna U1
+?hot U5
+?hot R11
+?hot U2
+?hot U6
+?hot Q1
+?hot Q2

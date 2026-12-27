@@ -1,0 +1,20 @@
+board interf_u/interf_u
+supply VCC * BUS1
+bulk|decoupling C1 *
+bulk|decoupling C4 *
+bulk|decoupling C5 *
+bulk|decoupling C6 *
+crystal X1 U9.L1 U9.K1
+load C2 X1.1
+load C3 X1.2
+crystal-resistor R1 *
+crystal-resistor R2 U9.K1
+pull R3
+pull RR1
+group R4 D1
+group R5 D2
+edge P1
+edge BUS1
+?edge JP1
+?edge D1
+?edge D2

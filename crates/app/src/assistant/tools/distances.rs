@@ -2,10 +2,10 @@
 
 use ecad_assist::Tool;
 use ecad_model::{NetId, PadKind, Point};
+use ecad_nets::is_ground;
 use serde_json::{Value, json};
 
 use super::{Answer, Known, given, writing::trimmed};
-use crate::simulate::is_ground;
 
 pub(super) fn tool() -> Tool {
     Tool {

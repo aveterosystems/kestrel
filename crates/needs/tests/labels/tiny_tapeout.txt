@@ -1,0 +1,125 @@
+board tiny_tapeout/tinytapeout-demo
+supply VBUS 5 J15
+supply +5V 5 J15|F1
+supply +3V3 3.3 U2
+supply +1V8 1.8 U3
+supply /RP2040/DVDD * U6
+input C6 U2.3
+output C10 U2.2
+output C12 U2.2
+input C7 U3.1
+output C11 U3.5
+output C13 U3.5
+decoupling C4 J3.12|J3.6
+decoupling C5 J3.12|J3.6
+decoupling C8 J5.12|J5.6
+decoupling C9 J5.12|J5.6
+decoupling C14 J6.12|J6.6
+decoupling C15 J6.12|J6.6
+decoupling C56 J13.12|J13.6
+decoupling C57 J13.12|J13.6
+decoupling C58 J12.12|J12.6
+decoupling C59 J12.12|J12.6
+decoupling C60 J14.12|J14.6
+decoupling C61 J14.12|J14.6
+decoupling|bulk C16 J4
+decoupling C17 J4
+decoupling C18 J4
+decoupling C19 J4
+decoupling C23 J4
+decoupling C26 J4
+decoupling C20 J4
+decoupling|bulk C21 J4
+decoupling C22 J4
+decoupling C24 J4
+decoupling C25 J4
+decoupling C27 U4.16
+decoupling C28 X1.4
+load C29 Y1.1
+load C30 Y1.3
+decoupling C31 U5.8
+output|decoupling C32 U6.45
+decoupling|input C37 U6.44
+decoupling C33 U6.1|U6.10|U6.22|U6.33|U6.42|U6.43|U6.44|U6.48|U6.49
+decoupling C34 U6.1|U6.10|U6.22|U6.33|U6.42|U6.43|U6.44|U6.48|U6.49
+decoupling C35 U6.1|U6.10|U6.22|U6.33|U6.42|U6.43|U6.44|U6.48|U6.49
+decoupling C36 U6.1|U6.10|U6.22|U6.33|U6.42|U6.43|U6.44|U6.48|U6.49
+decoupling C38 U6.1|U6.10|U6.22|U6.33|U6.42|U6.43|U6.44|U6.48|U6.49
+decoupling C39 U6.1|U6.10|U6.22|U6.33|U6.42|U6.43|U6.44|U6.48|U6.49
+decoupling C40 U6.23|U6.50
+decoupling C41 U6.23|U6.50
+decoupling C43 U7.8
+?setting C1 *
+?reset C2 *
+?setting C2 *
+reset|setting C42 J4.A12
+group C3 J15
+group R16 J15
+crystal Y1 U6.20 U6.21
+crystal-resistor R37 U6.21
+series R41 U6.2
+pull R9
+pull R32
+pull R33
+pull R34
+pull R35
+pull R36
+pull R38
+pull R39
+pull R40
+pull R42
+pull R43
+pull R44
+pull R45
+pull R46
+pull R47
+pull R48
+pull R30
+pull R31
+pull R20
+pull R21
+pull R8
+?pull R7
+?pull R14
+?pull R1
+?pull R2
+?pull R3
+?pull R4
+?pull R5
+?pull R6
+?pull R10
+?pull R11
+group R15 D1
+group R17 D2
+group R18 D3
+group R19 D4
+group R22 U1
+group R23 U1
+group R24 U1
+group R25 U1
+group R26 U1
+group R27 U1
+group R28 U1
+group R29 U1
+edge J15
+?edge J1
+?edge J2
+?edge J3
+?edge J5
+?edge J6
+?edge J7
+?edge J8
+?edge J9
+?edge J10
+?edge J11
+?edge J12
+?edge J13
+?edge J14
+?edge J17
+?edge SW1
+?edge SW2
+?edge SW3
+?edge SW4
+pair usb_d+ usb_d-
+hot U2
+?hot U3

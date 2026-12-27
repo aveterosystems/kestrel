@@ -1,0 +1,29 @@
+//! What a circuit needs of its layout, read from its schematic and its board, each need with its reason.
+//!
+//! [`find`] reads the needs from a design. [`merge`] puts what documents and the user say above that, and [`judge`]
+//! says how well a placed board meets them. In reading order:
+//!
+//! - `need`: what a need is, and what it asks for
+//! - `rules_used`: the published rules the finders go by
+//! - `circuit`: the parts and nets of a design as the finders read them
+//! - `rails`: which nets carry supply, and what feeds and loads them
+//! - `find`: the finders, one for each sort of need
+//! - `corrections`: what documents and the user say, and how that wins over what was found
+//! - `file`: corrections as the project's own file has them
+//! - `judge`: how well a board meets its needs
+
+mod circuit;
+mod corrections;
+mod file;
+mod find;
+mod judge;
+mod need;
+mod rails;
+mod rules_used;
+
+pub use circuit::Circuit;
+pub use corrections::{Corrections, merge};
+pub use find::{Findings, Hot, Supply, find};
+pub use judge::{Judgement, Measured, judge};
+pub use need::{Ask, Document, Key, Kind, Need, Origin, PinName, Rule, Spot, Sure, part_id, part_with};
+pub use rails::{Rail, is_connector};

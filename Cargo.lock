@@ -1403,6 +1403,7 @@ dependencies = [
  "ecad-fill",
  "ecad-kicad",
  "ecad-model",
+ "ecad-needs",
  "ecad-nets",
  "ecad-panel",
  "ecad-parts",
@@ -1563,6 +1564,20 @@ name = "ecad-model"
 version = "0.1.0-alpha.1"
 dependencies = [
  "regex",
+]
+
+[[package]]
+name = "ecad-needs"
+version = "0.1.0-alpha.1"
+dependencies = [
+ "ecad-connect",
+ "ecad-kicad",
+ "ecad-model",
+ "ecad-nets",
+ "ecad-sim",
+ "ecad-text",
+ "serde",
+ "serde_json",
 ]
 
 [[package]]

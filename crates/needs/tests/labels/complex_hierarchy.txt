@@ -1,0 +1,88 @@
+board complex_hierarchy/complex_hierarchy
+supply HT * P101
+supply +12V 12 P102|D101
+supply VCC 5 U101
+supply -VAA * U102
+?supply /12Vext 12 P102
+bulk|decoupling|input C101 *
+output|bulk C102 U101.1|U102.8
+output|bulk|decoupling C103 U102.5
+input|bulk C104 U101.3
+flying C105 U102
+setting|feedback C203 U201.5
+setting|feedback C303 U301.5
+?setting|feedback C201 *
+?setting|feedback C202 *
+?setting|feedback C204 *
+?setting|feedback C301 *
+?setting|feedback C302 *
+?setting|feedback C304 *
+setting|feedback RV201 U201.2
+setting|feedback RV301 U301.2
+?series|group|setting|feedback R201 *
+?pull R201
+?series|group|setting|feedback R202 *
+?pull R202
+?series|group|setting|feedback R203 *
+?pull R203
+?series|group|setting|feedback R204 *
+?pull R204
+?series|group|setting|feedback R205 *
+?pull R205
+?series|group|setting|feedback R206 *
+?pull R206
+?series|group|setting|feedback R207 *
+?pull R207
+?series|group|setting|feedback R208 *
+?pull R208
+?series|group|setting|feedback R209 *
+?pull R209
+?series|group|setting|feedback R210 *
+?pull R210
+?series|group|setting|feedback R211 *
+?pull R211
+?series|group|setting|feedback R212 *
+?pull R212
+?series|group|setting|feedback R213 *
+?pull R213
+?hot Q201
+?hot Q202
+?hot Q203
+?hot Q204
+?series|group|setting|feedback R301 *
+?pull R301
+?series|group|setting|feedback R302 *
+?pull R302
+?series|group|setting|feedback R303 *
+?pull R303
+?series|group|setting|feedback R304 *
+?pull R304
+?series|group|setting|feedback R305 *
+?pull R305
+?series|group|setting|feedback R306 *
+?pull R306
+?series|group|setting|feedback R307 *
+?pull R307
+?series|group|setting|feedback R308 *
+?pull R308
+?series|group|setting|feedback R309 *
+?pull R309
+?series|group|setting|feedback R310 *
+?pull R310
+?series|group|setting|feedback R311 *
+?pull R311
+?series|group|setting|feedback R312 *
+?pull R312
+?series|group|setting|feedback R313 *
+?pull R313
+?hot Q301
+?hot Q302
+?hot Q303
+?hot Q304
+edge P101
+edge P102
+edge P201
+edge P202
+edge P301
+edge P302
+hot U101

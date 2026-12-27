@@ -2,10 +2,10 @@
 
 use std::collections::{BTreeMap, HashMap};
 
-use ecad_fab::plain_value;
 use ecad_model::Footprint;
 use ecad_nets::property;
 use ecad_parts::{Family, what_it_is};
+use ecad_text::plain_value;
 
 use crate::{
     design::Design,

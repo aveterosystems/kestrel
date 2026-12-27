@@ -1,0 +1,25 @@
+board sonde xilinx/sonde xilinx
+supply VCC * D1|D2
+supply /PWR_3,3-5V * J2|P1
+?supply Net-(D1-K) * *
+decoupling|bulk C1 U1.14|U2.14
+setting C2 U1.6
+setting C3 U1.3
+setting C4 U1.11
+setting C5 U1.8
+pull R2
+?pull R5
+?series R1 *
+series R4 U2.3
+series R6 *
+series R7 *
+series R8 *
+series R9 *
+series R10 *
+series R11 U1.6
+series R12 U1.8
+series R13 U1.11
+series R14 U1.3
+edge J1
+edge J2
+?edge P1

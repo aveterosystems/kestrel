@@ -3,11 +3,13 @@
 //! paths and crosstalk look at.
 //!
 //! - `via_rules`: the via rules as the file has them; `test_points`: the checks of test points; `net_routing`: how the
-//!   tracks of single nets are to run
+//!   tracks of single nets are to run; `needs`: what documents and the user say of the needs of the circuit
 //!
 //! It is JSON with a version number. What this version does not know in it is kept, and a file that it cannot read, or
 //! that is from a newer version, is never written over.
 
+#[cfg_attr(not(test), expect(dead_code, reason = "the interface for the needs comes next"))]
+pub(crate) mod needs;
 mod net_routing;
 mod test_points;
 mod via_rules;

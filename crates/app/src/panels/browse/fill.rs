@@ -1,5 +1,6 @@
 //! The groups of the design as it is now, and the rows of them that are on show.
 
+use ecad_needs::Circuit;
 use gpui::{App, Context};
 
 use crate::{
@@ -9,7 +10,6 @@ use crate::{
         groups::{TO_ROUTE, matches, rows},
         nets::{Known, net_groups, to_route},
         parts::part_groups,
-        supplies::supplies,
     },
     workspace::Workspace,
 };
@@ -20,7 +20,8 @@ impl Workspace {
         self.browser.pairs = ecad_rules::pairs(&self.design.board);
         self.browser.signals = self.find_signals();
         let known = Known {
-            supplies: supplies(&self.design, self.simulation.rails.iter().map(|rail| rail.net)),
+            supplies: Circuit::read(&self.design.board, &self.design.schematic)
+                .supply_nets(self.simulation.rails.iter().map(|rail| rail.net)),
             pairs: &self.browser.pairs,
             signals: &self.browser.signals,
         };

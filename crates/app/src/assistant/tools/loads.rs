@@ -1,11 +1,12 @@
 //! What the solver works with: the user's setup, and what was given with the question.
 
 use ecad_model::NetId;
+use ecad_needs::Rail;
 use ecad_sim::{Demand, Setup};
 use serde_json::Value;
 
 use super::{Known, given::figure};
-use crate::simulate::{rails::Rail, setup::Supplies};
+use crate::simulate::setup::Supplies;
 
 pub(super) fn with(known: &Known, given: &Value) -> Result<Setup, String> {
     let mut setup = known.setup.clone();

@@ -1,5 +1,6 @@
 //! The signals of the whole board: what they lose where they change layer, and the list of them all.
 
+use ecad_nets::is_ground;
 use ecad_sim::signals::{LayerChange, Lost, Unknown};
 use gpui::{AnyElement, Context, Div, IntoElement, ParentElement, Stateful, Styled, Window, div, prelude::*};
 
@@ -7,7 +8,6 @@ use crate::{
     design::names::net_short,
     panels::section::list_line,
     simulate::{
-        is_ground,
         panel::{FEW, remark},
         signals::{Signal, signal_name},
     },

@@ -1,6 +1,7 @@
 //! `overview`: what the design is, in one page.
 
 use ecad_assist::Tool;
+use ecad_needs::Rail;
 use ecad_sim::Demand;
 use serde_json::{Value, json};
 
@@ -8,7 +9,7 @@ use super::{
     Answer, Known,
     writing::{counted, listed, mm},
 };
-use crate::{checks::Set, design::names::net_short, simulate::rails::Rail};
+use crate::{checks::Set, design::names::net_short};
 
 pub(super) fn tool() -> Tool {
     Tool {

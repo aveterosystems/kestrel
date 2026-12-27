@@ -10,13 +10,13 @@ use std::{
 };
 
 use ecad_model::NetId;
+use ecad_needs::Rail;
 use ecad_sim::Setup;
 
 use crate::{
     background::on_few_cores,
     checks::{Before, Findings, Found, Set, State},
     design::{Design, connections::Connections},
-    simulate::rails::Rail,
     workspace::Workspace,
 };
 
