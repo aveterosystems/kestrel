@@ -10,6 +10,7 @@
 //! - `about`: what this program is
 //!
 //! The window that updates the board from the schematic is in `board_update`.
+//! A page of a datasheet is in `assistant::documents`.
 //! The Export window is in `export`, that of the layers and rules in `board_setup`, and the part browser in `parts`.
 
 mod about;
@@ -56,6 +57,8 @@ pub(crate) enum OverlayContent {
     Setup,
     /// The window of `parts`.
     Parts,
+    /// A page of a datasheet, of `assistant::documents`.
+    Page,
     /// The list of footprints for symbols, also of `parts`.
     Footprints,
 }

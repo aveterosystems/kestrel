@@ -35,7 +35,7 @@ impl Known {
     }
 
     /// The first symbol of a part, by its reference.
-    pub(super) fn symbol(&self, name: &str) -> Option<&Symbol> {
+    pub(in crate::assistant) fn symbol(&self, name: &str) -> Option<&Symbol> {
         let design = &self.design;
         let (at, symbol) = *design.facts.symbols.get(name)?.first()?;
         let sheet = design.schematic.instances.get(at)?.sheet;

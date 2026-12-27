@@ -117,5 +117,6 @@ pub(super) fn answer(known: &Known, given: &Value) -> Result<Answer, String> {
     Ok(Answer {
         text: out.join("\n"),
         figure,
+        ..Answer::default()
     })
 }

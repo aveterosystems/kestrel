@@ -284,6 +284,11 @@ pub(crate) fn conversations() -> Option<PathBuf> {
     beside_settings("conversations")
 }
 
+/// The folder for datasheets. Those from the user can't be fetched again, so it is no cache.
+pub(crate) fn documents() -> Option<PathBuf> {
+    beside_settings("documents")
+}
+
 /// The folder for reports of faults in the program.
 pub(crate) fn faults() -> Option<PathBuf> {
     beside_settings("faults")

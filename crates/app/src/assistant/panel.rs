@@ -69,6 +69,7 @@ impl Workspace {
     /// What the folded panel says beside its name.
     pub(crate) fn assistant_in_short(&self) -> String {
         match self.assistant.talk.is_busy() {
+            true if self.assistant.documents.is_waiting() => "Needs a datasheet".to_owned(),
             true => "Working".to_owned(),
             false => String::new(),
         }

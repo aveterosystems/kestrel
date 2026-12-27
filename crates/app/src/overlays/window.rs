@@ -1,6 +1,6 @@
 //! The frame every window inside this one stands in: its name, the button that closes it, and room at the edges.
 
-use gpui::{Context, Div, FontWeight, Role, Stateful, Styled, Window, div, prelude::*, px};
+use gpui::{Context, Div, FontWeight, Role, SharedString, Stateful, Styled, Window, div, prelude::*, px};
 
 use crate::{
     layout::arrange::TITLE,
@@ -27,15 +27,16 @@ impl Workspace {
     pub(crate) fn window_frame(
         &self,
         id: &'static str,
-        name: &'static str,
+        name: impl Into<SharedString>,
         wide: f32,
         cx: &mut Context<Self>,
     ) -> Stateful<Div> {
+        let name = name.into();
         let title = div()
             .text_size(px(18.))
             .line_height(px(25.))
             .font_weight(FontWeight::SEMIBOLD)
-            .child(name);
+            .child(name.clone());
         let close = icon_button("close", "Close", icons::CLOSE, false, &self.theme)
             .on_click(cx.listener(|this, _, window, cx| this.close_overlay(window, cx)));
         floating(&self.theme, WINDOW)

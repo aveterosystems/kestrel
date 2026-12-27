@@ -6,22 +6,29 @@
 //!
 //! With `TRY_REPLAY=<what an earlier run printed>` the tools are asked the same again, and nobody else is asked.
 //!
+//! With `TRY_DOCUMENTS=<folder>` it may fetch datasheets, which are kept there. Without it the user has none to give.
+//! With `TRY_SESSION=<folder>` Claude Code keeps its record, by which the tokens can be counted.
+//!
 //! `TRY_BRIEF=<text file> TRY_FOLDER=<a new folder> cargo test --release -p ecad-app
 //! a_board_from_a_brief -- --ignored --nocapture`
 
 use std::{
-    path::Path,
+    path::{Path, PathBuf},
     sync::{Arc, Mutex},
     time::Instant,
 };
 
-use ecad_assist::{Tool, Tools};
+use ecad_assist::{Answer, Tool, Tools};
+use ecad_documents::Shelf;
 use gpui::TestAppContext;
 use serde_json::Value;
 
 use super::Talk;
 use crate::{
-    assistant::tools::{Reader, Workbench},
+    assistant::{
+        documents::Documents,
+        tools::{Reader, Workbench},
+    },
     design::open::open_design,
     editing::Then,
     parts::places::Places,
@@ -41,11 +48,15 @@ impl Tools for Followed {
     }
 
     fn call(&self, name: &str, given: &Value) -> Result<String, String> {
+        self.answer(name, given).map(|answer| answer.text)
+    }
+
+    fn answer(&self, name: &str, given: &Value) -> Result<Answer, String> {
         let began = self.began.elapsed().as_secs_f64();
-        let answer = self.reader.call(name, given);
+        let answer = self.reader.answer(name, given);
         let took = self.began.elapsed().as_secs_f64() - began;
         let (mark, text) = match &answer {
-            Ok(text) => ("", text),
+            Ok(answer) => ("", &answer.text),
             Err(why) => (" FAILED", why),
         };
         println!("\n[{began:.0} s, took {took:.1} s] {name}{mark} {given}\n{text}");
@@ -62,6 +73,8 @@ fn a_board_from_a_brief(cx: &mut TestAppContext) {
     let known = view.update(cx, |this, _| {
         this.file = Some(project.clone());
         this.parts.places = Places::usual();
+        let shelf = std::env::var_os("TRY_DOCUMENTS").map(|folder| Shelf::new(PathBuf::from(folder)));
+        this.assistant.documents = Arc::new(Documents::new(shelf, true));
         this.known()
     });
     let bench = Arc::default();

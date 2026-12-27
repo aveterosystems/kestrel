@@ -61,7 +61,11 @@ impl Workspace {
         };
         let in_middle = matches!(
             overlay.what,
-            OverlayContent::Export | OverlayContent::Update | OverlayContent::Setup | OverlayContent::Parts
+            OverlayContent::Export
+                | OverlayContent::Update
+                | OverlayContent::Setup
+                | OverlayContent::Parts
+                | OverlayContent::Page
         );
         let screen = window.viewport_size();
         let high = f32::from(screen.height);
@@ -71,7 +75,11 @@ impl Workspace {
             OverlayContent::Keys => Some(high * 0.07),
             OverlayContent::About => Some(high * 0.22),
             // These stand in the middle, as they are as high as what is in them.
-            OverlayContent::Export | OverlayContent::Update | OverlayContent::Setup | OverlayContent::Parts => Some(0.),
+            OverlayContent::Export
+            | OverlayContent::Update
+            | OverlayContent::Setup
+            | OverlayContent::Parts
+            | OverlayContent::Page => Some(0.),
             OverlayContent::Popover(_) | OverlayContent::Menu(..) | OverlayContent::Footprints => None,
         };
         let (aside, dim) = if matches!(overlay.what, OverlayContent::Update) {
@@ -150,6 +158,7 @@ impl Workspace {
             Some(OverlayContent::Setup) => self.setup_view(window, cx),
             Some(OverlayContent::Export) => self.export_view(window, cx),
             Some(OverlayContent::Parts) => self.parts_window(window, cx),
+            Some(OverlayContent::Page) => self.page_view(window, cx),
             Some(OverlayContent::Footprints) => self.footprints_view(window, cx),
             Some(&OverlayContent::Popover(popover)) => self.popover_view(popover, window, cx),
             Some(OverlayContent::Menu(..)) | None => self.menu_view(window, cx),

@@ -49,6 +49,7 @@ pub(super) fn answer(known: &Known, given: &Value) -> Result<Answer, String> {
         return Ok(Answer {
             text: summary(found, missed),
             figure: figure(found.errors, found.warnings),
+            ..Answer::default()
         });
     }
     let about = about.map(|name| About::read(known, &name)).transpose()?;
@@ -61,6 +62,7 @@ pub(super) fn answer(known: &Known, given: &Value) -> Result<Answer, String> {
     Ok(Answer {
         figure: listed.len().to_string(),
         text: list(known, &listed, skip, found),
+        ..Answer::default()
     })
 }
 

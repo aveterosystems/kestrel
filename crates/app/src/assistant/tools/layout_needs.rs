@@ -65,5 +65,6 @@ pub(super) fn answer(known: &Known, given: &Value) -> Result<Answer, String> {
             lines.join("\n")
         ),
         figure: format!("{missed} not met"),
+        ..Answer::default()
     })
 }

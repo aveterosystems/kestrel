@@ -42,7 +42,8 @@ impl Workspace {
             }
             let is_last = at == last;
             body = body.child(
-                rows.children(is_last.then(|| self.proposal_card(cx)).flatten())
+                rows.children(is_last.then(|| self.document_cards(cx)).into_iter().flatten())
+                    .children(is_last.then(|| self.proposal_card(cx)).flatten())
                     .when(is_last, |s| s.min_h(px(room.max(0.)))),
             );
         }

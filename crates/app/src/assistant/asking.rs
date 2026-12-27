@@ -71,6 +71,7 @@ impl Workspace {
         let id = new_id();
         let now = cx.background_executor().now();
         self.renew_known();
+        self.assistant.documents.begin();
         self.assistant.asked_about = Some(self.design.clone());
         if !self.assistant.talk.is_busy() {
             self.assistant

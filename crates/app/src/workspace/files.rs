@@ -46,10 +46,13 @@ impl Workspace {
     }
 
     /// Opens a design, and asks first if there are changes that would be lost. What comes in a zip is a part from a
-    /// part site.
+    /// part site, and a PDF is a datasheet.
     pub(crate) fn open_file(&mut self, path: PathBuf, window: &mut Window, cx: &mut Context<Self>) {
-        if path.extension().is_some_and(|end| end.eq_ignore_ascii_case("zip")) {
+        let is = |kind| path.extension().is_some_and(|end| end.eq_ignore_ascii_case(kind));
+        if is("zip") {
             self.import_zip(path, window, cx);
+        } else if is("pdf") {
+            self.take_document(path, cx);
         } else {
             self.leave(Then::Open(path), window, cx);
         }

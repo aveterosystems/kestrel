@@ -22,8 +22,9 @@ const STAGES: [(&str, &str); 4] = [
 ];
 const ACCEPT: &str =
     "Say what you want built, changed or explained. Changes are shown to you first, to accept or reject.";
-const SENT: &str = "What the assistant reads of this design goes to Anthropic, under your own account. Nothing is sent \
+const SENT: &str = "What the assistant reads of this design and of datasheets goes to Anthropic, under your own account. Nothing is sent \
                     before your first message. Conversations are kept on this computer, outside the project.";
+const WEB: &str = "Datasheets come from their makers. Only the address of a PDF goes out.";
 const DELETES: &str = "That also deletes its conversations.";
 const PRIVATE: &str =
     "Nothing of this project is sent. This is saved in the project, so it holds for everyone who opens it.";
@@ -90,7 +91,18 @@ impl Workspace {
         let words = if is_private { PRIVATE } else { SENT };
         sent(words, theme)
             .child(line().child(div().flex_1().child(name)).child(switch))
+            .children((!is_private).then(|| self.web_part(cx)))
             .when(self.has_conversations(), |s| s.child(grey(DELETES, theme)))
+    }
+
+    fn web_part(&self, cx: &mut Context<Self>) -> Div {
+        let (theme, is_on) = (&self.theme, self.assistant.documents.is_web_allowed());
+        let name = "Fetch datasheets from the web";
+        let switch =
+            switch("web", name, is_on, theme).on_click(cx.listener(move |this, _, _, cx| this.set_web(!is_on, cx)));
+        div()
+            .child(line().child(div().flex_1().child(name)).child(switch))
+            .child(grey(WEB, theme))
     }
 
     fn questions_part(&self, cx: &mut Context<Self>) -> Div {

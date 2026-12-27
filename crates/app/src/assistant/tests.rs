@@ -19,7 +19,7 @@ use crate::{
     workspace::{Selection, Workspace, tests::open},
 };
 
-fn talk(cx: &mut TestAppContext) -> (Entity<Workspace>, &mut VisualTestContext) {
+pub(super) fn talk(cx: &mut TestAppContext) -> (Entity<Workspace>, &mut VisualTestContext) {
     let (view, cx) = open(example::design(), cx);
     view.update(cx, |this, cx| {
         this.switch_assistant(cx);
