@@ -52,8 +52,9 @@ pub fn bus_end_at(world: &World, at: Point, reach: Nm, layer: LayerId) -> Option
 }
 
 /// What a box holds that is still to be led on from: loose ends of tracks, and pads and vias that no track leaves. A
-/// net with several of them is left out, as nothing says which is meant.
-pub fn bus_ends_in(world: &World, area: Rect) -> Vec<BusEnd> {
+/// net with several of them is left out, as nothing says which is meant. When two or more are on `layer`, those on the
+/// other side of the board are not meant.
+pub fn bus_ends_in(world: &World, area: Rect, layer: LayerId) -> Vec<BusEnd> {
     let mut found: HashMap<NetId, Vec<BusEnd>> = HashMap::new();
     for n in 0..world.len() as u32 {
         let thing = world.thing(n);
@@ -74,6 +75,13 @@ pub fn bus_ends_in(world: &World, area: Rect) -> Vec<BusEnd> {
                 });
             }
         }
+    }
+    let on_layer = |ends: &[BusEnd]| ends.iter().filter(|end| end.layers.contains(layer)).count();
+    let is_one_side = found.values().filter(|ends| on_layer(ends) > 0).count() > 1;
+    if is_one_side {
+        found
+            .values_mut()
+            .for_each(|ends| ends.retain(|end| end.layers.contains(layer)));
     }
     let mut alone: Vec<BusEnd> = found.into_values().filter(|all| all.len() == 1).flatten().collect();
     alone.sort_by_key(|end| end.net.0);

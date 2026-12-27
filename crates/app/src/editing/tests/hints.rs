@@ -32,6 +32,7 @@ fn no_hint_is_cut_in_a_narrow_window(cx: &mut TestAppContext) {
     for tool in [
         "route",
         "pair",
+        "multi",
         "tune",
         "via",
         "testpoint",
@@ -73,7 +74,7 @@ fn no_choice_covers_the_buttons_at_the_end(cx: &mut TestAppContext) {
     let (view, cx) = window(&file, cx);
     for wide in [1480., 1400., 1000.] {
         cx.simulate_resize(size(px(wide), px(900.)));
-        for tool in ["route", "pair", "tune", "testpoint", "shape", "hole"] {
+        for tool in ["route", "pair", "multi", "tune", "testpoint", "shape", "hole"] {
             run(&view, cx, tool);
             cx.run_until_parked();
             let choices = cx.debug_bounds("choices").expect("the choices show");

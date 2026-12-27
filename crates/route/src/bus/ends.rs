@@ -38,7 +38,9 @@ impl BusRoute {
             let one = move |&net| find(&self.world, look(at, Some(net), reach)).filter(is_pad);
             self.nets.iter().map(one)
         };
-        let hit = near(pointer, self.options.reach).flatten();
+        // The middle of the tracks often points between two pads, so any that the tracks cover will do.
+        let reach = self.options.reach.max(self.run.lanes.half() as Nm);
+        let hit = near(pointer, reach).flatten();
         let hit = hit.min_by(|a, b| a.at.distance(pointer).total_cmp(&b.at.distance(pointer)))?;
         // Those of the same part, and round a pad without its fellows whatever is near.
         let of_part = match hit.item {

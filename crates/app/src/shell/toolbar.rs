@@ -21,12 +21,15 @@ pub(crate) const SHEET_TOOLS: [&str; 8] = ["select", "wire", "bus", "label", "sy
 
 /// How wide the toolbar has to be for the names of the tools with the choices of any tool beside them.
 const ROOM_FOR_NAMES: f32 = 1180.;
+/// How much more that is for several nets, which have a button of their own and as many choices as a track.
+const MORE_FOR_SEVERAL_NETS: f32 = 140.;
 
 /// The short name a tool goes by on the toolbar.
 pub(crate) fn tool_name(id: &str) -> &'static str {
     match id {
         "route" => "Route",
         "pair" => "Route pair",
+        "multi" => "Route together",
         "tune" => "Tune length",
         "via" => "Via",
         "part" | "symbol" => "Place part",
@@ -45,6 +48,7 @@ fn tool_note(id: &str) -> &'static str {
         "via" => "Click a track, pad or copper area.",
         "testpoint" => "Click a track, via or copper area.",
         "pair" => "Click a pad of the pair to start.",
+        "multi" => "Drag a box over the pads, or click them. Then route.",
         "tune" => "Click a straight track to add length.",
         "measure" => "Click two points.",
         "zone" => "Click the corners of the area.",
@@ -72,7 +76,12 @@ impl Workspace {
     pub(crate) fn toolbar(&mut self, rect: Rect, cx: &mut Context<Self>) -> impl IntoElement + use<> {
         let theme = self.theme.clone();
         let narrow = rect.w < 620.;
-        let named = self.settings.layout.tool_names && rect.w >= ROOM_FOR_NAMES;
+        let more = if self.tool == "multi" {
+            MORE_FOR_SEVERAL_NETS
+        } else {
+            0.
+        };
+        let named = self.settings.layout.tool_names && rect.w >= ROOM_FOR_NAMES + more;
         let tools = self.drawing_tools(narrow, named, cx);
         let note = match (&self.drafting.carried, &self.editing.carried) {
             (Some(carried), _) if !carried.held => carried.note(),

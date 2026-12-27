@@ -142,11 +142,12 @@ impl Lanes {
         let row = |n: usize| all.clone().map(|m| between(n, m)).collect();
         let apart: Vec<Vec<f64>> = all.clone().map(row).collect();
         let halves = |n: usize, m: usize| (widths[n] + widths[m]) as f64 / 2.0;
-        let asked = (1..nets.len()).map(|n| (apart[n - 1][n] - halves(n - 1, n)).round() as Nm);
-        let least = asked.max().unwrap_or(0).max(1);
+        let asked = || (1..nets.len()).map(|n| (apart[n - 1][n] - halves(n - 1, n)).round() as Nm);
         let gap = match (options.gap, options.mode) {
-            (None, _) => least,
-            (Some(gap), _) => gap.max(1),
+            (None, _) => asked().max().unwrap_or(0).max(1),
+            (Some(gap), Mode::Mark) => gap.max(1),
+            // What the two that may be closest need. The others keep what is theirs below.
+            (Some(gap), _) => gap.max(asked().min().unwrap_or(0)).max(1),
         };
         let mut offsets: Vec<f64> = Vec::with_capacity(nets.len());
         for n in all {

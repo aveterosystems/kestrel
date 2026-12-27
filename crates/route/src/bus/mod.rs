@@ -121,6 +121,12 @@ impl BusRoute {
         self.run.lanes.gap
     }
 
+    /// How wide the tracks are, when all are as wide.
+    pub fn width(&self) -> Option<Nm> {
+        let widths = &self.run.lanes.widths;
+        widths.iter().all(|width| *width == widths[0]).then_some(widths[0])
+    }
+
     pub fn layer(&self) -> LayerId {
         self.run.layer
     }
@@ -137,6 +143,11 @@ impl BusRoute {
     /// Whether it has arrived on pads and is only waiting to be laid.
     pub fn is_done(&self) -> bool {
         self.is_done
+    }
+
+    /// Whether the head ends on the pads at the other end.
+    pub fn arrives_on_pads(&self) -> bool {
+        matches!(self.head.to, Some(End::Pads(_))) || self.is_done
     }
 
     /// Whether there is room for the tracks at all, as far as they are shown.

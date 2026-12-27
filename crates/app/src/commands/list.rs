@@ -31,6 +31,10 @@ pub(crate) const COMMANDS: &[Command] = &[
     cmd("spacingmore", "Bends further apart", "2").tuning(),
     cmd("amplitudeless", "Lower bends", "3").tuning(),
     cmd("amplitudemore", "Higher bends", "4").tuning(),
+    // As Altium's keys for the spacing of a bus.
+    cmd("gapless", "Tracks closer together", "B").routing(),
+    cmd("gapmore", "Tracks further apart", "Shift+B").routing(),
+    cmd("gapleast", "Least gap the rules allow", "C").routing(),
     cmd("tunewhat", "Tune pair length or skew", "").routing(),
     cmd("drag", "Drag a track, via or part", "M D").board(),
     cmd("breaktrack", "Break a track", "M B")
@@ -224,7 +228,9 @@ pub(crate) const COMMANDS: &[Command] = &[
     cmd("shield", "Shield with vias", "")
         .board()
         .also("via fence shielding"),
-    cmd("multi", "Route several nets together", "").later(),
+    cmd("multi", "Route several nets together", "P M")
+        .board()
+        .also("bus multi-routing"),
     cmd("fanout", "Fan out a part", "").board(),
     cmd("auto", "Route nets", "")
         .board()

@@ -38,7 +38,7 @@ fn options(mode: Mode) -> Options {
 fn start(board: &Board, mode: Mode) -> BusRoute {
     let world = world(board);
     let area = Rect::around([at((-1.0, -1.0)), at((1.0, 5.0))]);
-    let ends = bus_ends_in(&world, area);
+    let ends = bus_ends_in(&world, area, TOP);
     assert_eq!(ends.len(), NETS as usize);
     BusRoute::start(world, &ends, at((1.0, 2.0)), options(mode)).unwrap()
 }
@@ -126,6 +126,8 @@ fn a_gap_that_is_asked_for_is_kept_and_never_less_than_the_rules_want() {
     let mut route = start(&board, Mode::WalkAround);
     for (asked, kept) in [(Some(mm(0.5)), 0.7), (Some(mm(0.05)), 0.4), (None, 0.4)] {
         route.set_gap(asked);
+        // The tracks are 0.2 mm wide.
+        assert_eq!(route.gap(), mm(kept) - mm(0.2));
         route.move_to(at((30.0, 7.0)));
         let mut route_now = start(&board, Mode::WalkAround);
         route_now.set_gap(asked);
@@ -287,6 +289,6 @@ fn what_cannot_go_together_is_refused_with_a_reason() {
     assert_eq!(start(&square), None, "each in a place of its own");
     assert_eq!(bus_end_at(&world, at((12.0, 0.0)), mm(0.1), TOP), None);
     // The net with two pads in the box is left out.
-    let both = bus_ends_in(&world, Rect::around([at((-1.0, -1.0)), at((6.0, 5.0))]));
+    let both = bus_ends_in(&world, Rect::around([at((-1.0, -1.0)), at((6.0, 5.0))]), TOP);
     assert_eq!(both.iter().map(|end| end.net.0).collect::<Vec<_>>(), [2, 3, 4, 5]);
 }

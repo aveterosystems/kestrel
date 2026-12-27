@@ -26,6 +26,23 @@ const KEYS: [(&str, &str); 10] = [
     ("routeoptions", "Custom size"),
 ];
 
+/// Those that a pair takes too.
+const FOR_PAIRS: [&str; 6] = [
+    "vianext",
+    "layerlist",
+    "topcopper",
+    "bottomcopper",
+    "takeback",
+    "endhere",
+];
+
+/// The keys for the gap between several nets.
+const GAP_KEYS: [(&str, &str); 3] = [
+    ("gapless", "Tracks closer together"),
+    ("gapmore", "Tracks further apart"),
+    ("gapleast", "Least gap the rules allow"),
+];
+
 /// The keys worth knowing while tuning.
 const TUNING_KEYS: [(&str, &str); 5] = [
     ("spacingless", "Bends closer together"),
@@ -35,6 +52,10 @@ const TUNING_KEYS: [(&str, &str); 5] = [
     ("corners", "Next bend style"),
 ];
 
+fn keys_for_pairs() -> impl Iterator<Item = (&'static str, &'static str)> {
+    KEYS.into_iter().filter(|(id, _)| FOR_PAIRS.contains(id))
+}
+
 impl Workspace {
     /// What the panel shows while a track is on its way, or when the tool is in hand and nothing is selected.
     pub(crate) fn routing_properties(
@@ -42,6 +63,15 @@ impl Workspace {
         window: &mut Window,
         cx: &mut Context<Self>,
     ) -> Option<Vec<AnyElement>> {
+        if let Some(bus) = self.routing.bus() {
+            let title = format!("Routing {} nets", bus.route.nets().len());
+            let mut out = vec![self.heading(title, self.names_together(), vec![])];
+            out.push(self.track_section(Some(div().into_any_element()), window, cx));
+            out.push(self.via_section(window, cx));
+            let keys = GAP_KEYS.into_iter().chain(keys_for_pairs()).collect();
+            out.push(self.key_section("While routing", keys, window, cx));
+            return Some(out);
+        }
         if let Some(out) = self.pair_or_tuning_properties(window, cx) {
             return Some(out);
         }
@@ -50,7 +80,7 @@ impl Workspace {
             Some(UnderWay::Search(search)) => Some(search.net),
             // These two select what they have placed, and go on.
             None if self.lays_copper()
-                && (self.selection == Selection::Nothing || matches!(self.tool, "via" | "testpoint")) =>
+                && (self.selection == Selection::Nothing || matches!(self.tool, "via" | "testpoint" | "multi")) =>
             {
                 None
             }
@@ -63,6 +93,7 @@ impl Workspace {
                 "via" => "New via",
                 "testpoint" => "New test point",
                 "pair" => "New pair",
+                "multi" => "Several nets",
                 "tune" => "Tune length",
                 _ => "New track",
             }
@@ -95,10 +126,7 @@ impl Workspace {
             }
         }
         if self.tool == "route" {
-            let keys = KEYS.map(|(id, what)| row(self.keys.text(id), what));
-            let shown = keys.into_iter().filter(|(keys, _)| !keys.is_empty());
-            let list = pairs(&self.theme, shown.collect());
-            out.push(self.section("While routing", "", vec![list], window, cx));
+            out.push(self.key_section("While routing", KEYS.to_vec(), window, cx));
         }
         Some(out)
     }
@@ -113,6 +141,8 @@ impl Workspace {
             ("via", _) => "Click a track, pad or copper area.".to_owned(),
             ("testpoint", _) => self.about_test_point(),
             ("tune", _) => "Click a track or one half of a pair.".to_owned(),
+            ("multi", _) if !self.routing.picked.is_empty() => self.names_together(),
+            ("multi", _) => "Drag a box over the pads, or click them.".to_owned(),
             ("pair", _) => "Click a pad of a pair.".to_owned(),
             _ => "Click a pad, via or track.".to_owned(),
         }
@@ -139,30 +169,27 @@ impl Workspace {
         if self.tool == "pair" {
             out.push(self.track_section(Some(figures), window, cx));
             out.push(self.via_section(window, cx));
-            let for_pairs = [
-                "vianext",
-                "layerlist",
-                "topcopper",
-                "bottomcopper",
-                "takeback",
-                "endhere",
-            ];
-            let keys = KEYS.iter().filter(|(id, _)| for_pairs.contains(id));
-            let keys = keys.map(|(id, what)| row(self.keys.text(id), *what));
-            let list = pairs(&self.theme, keys.filter(|(keys, _)| !keys.is_empty()).collect());
-            out.push(self.section("While routing", "", vec![list], window, cx));
+            out.push(self.key_section("While routing", keys_for_pairs().collect(), window, cx));
         } else {
             let unit = self.unit().name();
             out.push(self.section("Length", unit, vec![figures], window, cx));
             out.push(self.bend_section(window, cx));
-            let keys = TUNING_KEYS.map(|(id, what)| row(self.keys.text(id), what));
-            let list = pairs(
-                &self.theme,
-                keys.into_iter().filter(|(keys, _)| !keys.is_empty()).collect(),
-            );
-            out.push(self.section("While tuning", "", vec![list], window, cx));
+            out.push(self.key_section("While tuning", TUNING_KEYS.to_vec(), window, cx));
         }
         Some(out)
+    }
+
+    /// Commands with the keys that are set for them. Those without a key are left out.
+    fn key_section(
+        &mut self,
+        title: &'static str,
+        keys: Vec<(&'static str, &'static str)>,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) -> AnyElement {
+        let keys = keys.into_iter().map(|(id, what)| row(self.keys.text(id), what));
+        let list = pairs(&self.theme, keys.filter(|(keys, _)| !keys.is_empty()).collect());
+        self.section(title, "", vec![list], window, cx)
     }
 
     fn pair_figures(&self, pair: &PairTrack) -> AnyElement {

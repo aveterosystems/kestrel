@@ -4,7 +4,7 @@ use ecad_model::{LayerId, Nm, Via, ViaKind};
 use ecad_route::{Clash, radius_of};
 use gpui::{AnyElement, Div, FontWeight, IntoElement, ParentElement, Styled, anchored, div, point, px};
 
-use super::{UnderWay, drag::Dragging, pair::PairTrack, tune::Tuning, way::Track};
+use super::{UnderWay, bus::BusTrack, drag::Dragging, pair::PairTrack, tune::Tuning, way::Track};
 use crate::{widgets::swatch, workspace::Workspace};
 
 /// The most things in the way that are written down.
@@ -18,7 +18,9 @@ impl Workspace {
             Some(UnderWay::Search(_)) => vec![div().child("Finding a route… Esc to stop.")],
             Some(UnderWay::Drag(dragging)) => self.drag_lines(dragging),
             Some(UnderWay::Pair(pair)) => self.pair_lines(pair),
+            Some(UnderWay::Bus(bus)) => self.bus_lines(bus),
             Some(UnderWay::Tune(tuning)) => self.tune_lines(tuning),
+            None if !self.routing.picked.is_empty() => self.picked_lines(),
             None => self.via_lines()?,
         };
         let theme = &self.theme;
@@ -115,6 +117,56 @@ impl Workspace {
         }
         if !preview.arrives {
             lines.push(self.wrong("No room for both tracks. Try another layer."));
+        }
+        lines.extend(self.clash_lines(&preview.clashes));
+        lines
+    }
+
+    /// The pads that are picked so far.
+    fn picked_lines(&self) -> Vec<Div> {
+        let count = self.routing.picked.len();
+        let what = if count == 1 {
+            "1 pad. Click another."
+        } else {
+            "Click beside the pads to start."
+        };
+        let names = div().text_color(self.theme.ink2).child(self.names_together());
+        vec![div().child(what.to_owned()), names]
+    }
+
+    fn bus_lines(&self, bus: &BusTrack) -> Vec<Div> {
+        let (route, preview) = (&bus.route, &bus.preview);
+        let (unit, ink3) = (self.unit(), self.theme.ink3);
+        let words = format!(
+            "{} tracks, gap {}",
+            route.nets().len(),
+            unit.full(route.gap() as f64, 3)
+        );
+        let mut head = div()
+            .flex()
+            .items_center()
+            .gap(px(6.))
+            .child(div().font_weight(FontWeight::SEMIBOLD).child(words))
+            .child(self.layer_named(route.layer()));
+        if let Some(next) = route.next_layer() {
+            head = head
+                .child(div().text_color(ink3).child("to"))
+                .child(self.layer_named(next));
+        }
+        let longest = (preview.fixed.length() + preview.head.length()) / route.nets().len() as f64;
+        let mut so_far = format!("Average length {}", unit.full(longest, 2));
+        if route.arrives_on_pads() {
+            so_far.push_str(", arrives");
+        }
+        let mut lines = vec![head, div().text_color(self.theme.ink2).child(so_far)];
+        lines.extend(preview.head.vias.first().map(|via| self.via_line(via)));
+        if route.next_layer().is_some() && preview.head.vias.is_empty() {
+            lines.push(self.wrong("No room for the vias here."));
+        }
+        if !route.has_room() {
+            lines.push(self.wrong("No room for all tracks. Try the other side, or a smaller gap."));
+        } else if !preview.arrives {
+            lines.push(self.wrong("No room to go on. Try another layer."));
         }
         lines.extend(self.clash_lines(&preview.clashes));
         lines

@@ -17,6 +17,7 @@
 //! - `outlining`: areas and outlines drawn by clicks, and their corners
 //! - `changing_layer`: vias on the way, and every way of asking for one
 //! - `pairs_and_tuning`: both tracks of a pair, and bends that add length
+//! - `several_nets`: tracks of several nets laid side by side
 //! - `net_settings`: what single nets ask for
 //! - `versions`: saving versions in git, what each did, and bringing one back
 //! - `autorouting`: whole nets routed at once
@@ -52,6 +53,7 @@ mod repeating;
 mod router_drags;
 mod routing_choices;
 mod several;
+mod several_nets;
 mod signal_checks;
 mod sizes;
 mod test_points;

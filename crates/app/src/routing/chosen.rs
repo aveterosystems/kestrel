@@ -21,6 +21,8 @@ pub(super) struct Chosen {
     pub width: Option<(Option<NetId>, Nm)>,
     /// How wide each half of a pair is, and the gap between them.
     pub pair: (Option<Nm>, Option<Nm>),
+    /// How wide the tracks of several nets are, and the gap between them.
+    pub bus: (Option<Nm>, Option<Nm>),
     /// The size and hole of vias, placed alone or on the way.
     pub via: Option<(Nm, Nm)>,
     /// The layers that a via placed alone joins. `None` for all of them.
@@ -43,6 +45,14 @@ impl Workspace {
             Figure::NextWidth if is_pair => match self.routing.pair() {
                 Some(pair) => Some(pair.route.sizes().0),
                 None => chosen.pair.0.or(class.and_then(|c| c.pair_width.or(c.track_width))),
+            },
+            Figure::NextWidth if self.tool == "multi" => match self.routing.bus() {
+                Some(bus) => bus.route.width(),
+                None => chosen.bus.0,
+            },
+            Figure::NextGap if self.tool == "multi" => match self.routing.bus() {
+                Some(bus) => Some(bus.route.gap()),
+                None => chosen.bus.1,
             },
             Figure::NextWidth => match self.routing.track() {
                 Some(track) => Some(track.route.width()),
@@ -86,9 +96,11 @@ impl Workspace {
             Ok(_) => return Some(Err("Must be greater than 0.")),
             Err(why) => return Some(Err(why)),
         };
-        let pair = self.routing.chosen.pair;
+        let (pair, bus) = (self.routing.chosen.pair, self.routing.chosen.bus);
         match figure {
             Figure::NextWidth if self.tool == "pair" => self.choose_pair(value, pair.1, cx),
+            Figure::NextWidth if self.tool == "multi" => self.choose_bus(value, bus.1, cx),
+            Figure::NextGap if self.tool == "multi" => self.choose_gap(value, cx),
             Figure::NextWidth => {
                 self.set_track_width(value, cx);
                 self.say_if_kept(value, cx);
@@ -137,6 +149,9 @@ impl Workspace {
             route.set_via(via);
         });
         self.change_pair(cx, |route| {
+            route.set_via(via);
+        });
+        self.change_bus(cx, |route| {
             route.set_via(via);
         });
         cx.notify();
