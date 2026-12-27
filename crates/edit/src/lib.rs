@@ -14,6 +14,8 @@
 //!
 //! [`gather`] puts chosen parts side by side, and [`pack`] does that with any boxes.
 //!
+//! A [`Block`] is parts that are laid out, and finds the others that can be laid out like them.
+//!
 //! [`outline`] draws new outlines by clicks and changes the corners of those that are there, each as a [`Command`].
 //!
 //! In reading order: `item`, `groups`, `command`, `motion`, `bounds`, `change`, `copper`, `label`, `step`,
@@ -34,6 +36,7 @@ mod label;
 mod motion;
 pub mod outline;
 mod packing;
+mod repeat;
 pub mod schematic;
 mod step;
 mod steps;
@@ -53,3 +56,4 @@ pub use groups::Groups;
 pub use history::History;
 pub use item::{Axis, Item};
 pub use packing::{Packed, gather, pack};
+pub use repeat::{Block, Twin};
