@@ -250,21 +250,25 @@ impl Workspace {
         if !matches!(self.selection, Selection::Nothing) {
             self.leave_finding(cx);
         }
-        if changes.iter().all(Change::is_only_colours) {
+        if changes.iter().all(Change::keeps_results) {
             // Nets may show or hide what is still to route.
             if self.design.board.net_routing != routing {
                 self.connect_changed(cx);
             }
-            return self.recoloured(cx);
+            // What places parts goes by the needs that come with the board.
+            if !changes.iter().any(|change| change.asks_other) {
+                self.routing_keeps_up(self.editing.revision);
+            }
+            return self.kept_results(cx);
         }
         self.pointer.over = None;
         self.board_changed(&was, changes, cx);
         self.refill_changes(changes, cx);
     }
 
-    /// Shows the colours that nets have now. What is worked out from the board still holds.
-    fn recoloured(&mut self, cx: &mut Context<Self>) {
-        self.routing_keeps_up(self.editing.revision);
+    /// Shows the colours that nets have now, and what the layout is said to need. What is worked out from the board
+    /// still holds.
+    fn kept_results(&mut self, cx: &mut Context<Self>) {
         self.editing.revision += 1;
         let depth = self.editing.history.depth();
         self.editing.steps_scroll.scroll_to_item(depth, ScrollStrategy::Nearest);

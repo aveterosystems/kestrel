@@ -17,7 +17,7 @@ impl Pin {
     /// Whether one of the words of its name is any of these. `VOUT2` and `VOUT` are the same here, and so are
     /// `VDD_IO` and `VDD`.
     pub fn says(&self, words: &[&str]) -> bool {
-        says(&self.name, words)
+        is_called(&self.name, words)
     }
 
     /// Whether its name is that of a supply input or of an internal supply.
@@ -27,7 +27,7 @@ impl Pin {
 
     /// Whether it only looks at a line. It may be named after a supply nevertheless: `VBUS_SENSE`.
     pub fn is_sense(&self) -> bool {
-        says(&self.name, LOOKING)
+        is_called(&self.name, LOOKING)
     }
 
     /// Whether it is the metal around a connector.
@@ -48,7 +48,7 @@ impl Pin {
 }
 
 /// Whether one of the words of a name in capital letters is any of these.
-fn says(name: &str, wanted: &[&str]) -> bool {
+pub(crate) fn is_called(name: &str, wanted: &[&str]) -> bool {
     let mut words = name
         .split(|c: char| !c.is_ascii_alphanumeric())
         .filter(|w| !w.is_empty());
@@ -60,7 +60,7 @@ fn says(name: &str, wanted: &[&str]) -> bool {
 
 /// Whether a name in capital letters is one that supplies have, of a pin or of a net.
 pub(crate) fn is_supply_name(name: &str) -> bool {
-    !says(name, LOOKING) && (says(name, SUPPLIES) || matches!(name, "V+" | "V-") || starts_with_volts(name))
+    !is_called(name, LOOKING) && (is_called(name, SUPPLIES) || matches!(name, "V+" | "V-") || starts_with_volts(name))
 }
 
 /// `3V3`, `1.8V` and `+5V` name a supply.

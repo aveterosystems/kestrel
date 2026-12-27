@@ -21,14 +21,13 @@ const MOST: usize = 40;
 pub(super) fn tool() -> Tool {
     Tool {
         name: "run_checks",
-        about: "Design rule checks of the board (DRC, with differences from the schematic) or electrical rule checks of \
-                the schematic (ERC). Alone it gives how many errors there are of each kind. With a kind, a part or a net \
-                it lists them, with what was measured, what is asked for, and which rule asks for it.",
+        about: "Design rule checks of the board (DRC, with differences from the schematic) or electrical rule checks \
+            of the schematic (ERC). Alone it counts the errors of each kind. With a kind, a part or a net it lists them, with what was measured and the rule that asks for more.",
         takes: json!({
             "of": { "type": "string", "enum": ["board", "schematic"] },
-            "kind": { "type": "string", "description": "Only those whose kind has these words, such as “clearance”, or “error” or “warning”." },
-            "about": { "type": "string", "description": "Only those about this part or net." },
-            "skip": { "type": "integer", "description": "Leaves out this many of the list, to see those after them." },
+            "kind": { "type": "string", "description": "Words of the kind, such as “clearance”, or “error” or “warning”." },
+            "about": { "type": "string", "description": "A part or net." },
+            "skip": { "type": "integer", "description": "How many of the list to leave out, to see the rest." },
         }),
         needs: &["of"],
         changes: false,

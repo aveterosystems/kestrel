@@ -37,7 +37,7 @@ pub(super) fn tool() -> Tool {
             "picture": { "type": "integer", "description": "A page to look at." },
             "part": {
                 "type": "array", "items": { "type": "number" },
-                "description": "Only this part of the picture, larger: left, top, right, bottom, from 0 to 1.",
+                "description": "Enlarges this part of the picture: left, top, right, bottom, 0 to 1.",
             },
         }),
         needs: &["of"],

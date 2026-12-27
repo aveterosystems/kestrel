@@ -70,6 +70,9 @@ pub struct Board {
     pub via_rules: Arc<ViaRules>,
     /// How the tracks of a net are to run, by the name of the net. KiCad's files have no place for it either.
     pub net_routing: Arc<BTreeMap<Arc<str>, NetRouting>>,
+    /// What documents and the user say of the needs of the layout, as the project's own file has it: `ecad_needs` reads
+    /// it. KiCad's files have no place for it either.
+    pub layout_needs: Option<Arc<str>>,
     /// The text of the project's rule file, as some of it is about single nets. Where it is `None` the one in the
     /// project's settings counts.
     pub custom_rules: Option<Arc<str>>,

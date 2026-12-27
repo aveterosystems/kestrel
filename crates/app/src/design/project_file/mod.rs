@@ -8,8 +8,7 @@
 //! It is JSON with a version number. What this version does not know in it is kept, and a file that it cannot read, or
 //! that is from a newer version, is never written over.
 
-#[cfg_attr(not(test), expect(dead_code, reason = "the interface for the needs comes next"))]
-pub(crate) mod needs;
+mod needs;
 mod net_routing;
 mod test_points;
 mod via_rules;
@@ -106,10 +105,12 @@ pub(super) fn read_into(board: &mut Board, file: &Path) -> Result<(), String> {
     board.test_points = test_points.clone().unwrap_or_default().into();
     let (nets, all_nets) = net_routing::read(all.get(net_routing::KEY));
     board.net_routing = nets.into();
+    let (layout_needs, all_needs) = needs::read(all.get(needs::KEY));
+    board.layout_needs = layout_needs;
     if !is_whole {
         return Err("Skipped via spans that use layers this board doesn't have.".into());
     }
-    checks.and(test_points).and(all_nets)
+    checks.and(test_points).and(all_nets).and(all_needs)
 }
 
 /// What the file has to say for a board. `None` when it says that already.
@@ -121,7 +122,8 @@ pub(crate) fn text(board: &Board, file: &Path) -> Result<Option<Vec<u8>>, String
         || *board.signal_checks != SignalChecks::default()
         || *board.via_rules != ViaRules::default()
         || *board.test_points != TestPointChecks::default()
-        || !board.net_routing.is_empty();
+        || !board.net_routing.is_empty()
+        || board.layout_needs.is_some();
     let mut all = match read(file) {
         Ok(all) => all,
         // Nothing was read from it, and there is nothing to put into it.
@@ -134,7 +136,8 @@ pub(crate) fn text(board: &Board, file: &Path) -> Result<Option<Vec<u8>>, String
     let same_rules = via_rules::read(all.get(via_rules::KEY)) == *board.via_rules;
     let same_test_points = test_points::read(all.get(test_points::KEY)).unwrap_or_default() == *board.test_points;
     let same_nets = net_routing::read(all.get(net_routing::KEY)).0 == *board.net_routing;
-    if same_spans && same_checks && same_rules && same_test_points && same_nets {
+    let same_needs = needs::read(all.get(needs::KEY)).0 == board.layout_needs;
+    if same_spans && same_checks && same_rules && same_test_points && same_nets && same_needs {
         return Ok(None);
     }
     all.insert("version".into(), VERSION.into());
@@ -156,6 +159,9 @@ pub(crate) fn text(board: &Board, file: &Path) -> Result<Option<Vec<u8>>, String
         None => all.remove(test_points::KEY),
     };
     net_routing::put(&board.net_routing, &mut all)?;
+    if !same_needs {
+        needs::put(board.layout_needs.as_deref(), &mut all)?;
+    }
     let mut text = serde_json::to_vec_pretty(&all).map_err(|e| e.to_string())?;
     text.push(b'\n');
     Ok(Some(text))

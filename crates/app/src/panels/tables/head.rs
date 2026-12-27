@@ -60,7 +60,10 @@ impl Workspace {
         }
         let set = tab.and_then(Set::of);
         let mut out = vec![];
-        out.extend(set.and_then(|set| self.set_switch(set, cx)));
+        if let Some(tab) = tab.filter(|tab| tab_of(*tab) == TableTab::Drc) {
+            self.follow_layout_needs(cx);
+            out.extend(self.checks_switch(tab, cx));
+        }
         out.extend(
             tab.filter(|t| tab_of(*t) == TableTab::Nets)
                 .map(|t| self.list_switch(t, cx)),
@@ -99,6 +102,7 @@ impl Workspace {
                 }
             }
             Some(TableTab::Changes) => out.extend(self.comparison_head(cx)),
+            Some(TableTab::Needs) => out.extend(self.layout_needs_head(cx)),
             Some(TableTab::Drc | TableTab::Erc) => {
                 let on = self.tables.by_kind;
                 let about = "Group by rule";
@@ -112,27 +116,27 @@ impl Workspace {
         out
     }
 
-    /// Whether the checks of the board or those of the schematic are listed, for a design with both.
-    fn set_switch(&self, set: Set, cx: &mut Context<Self>) -> Option<AnyElement> {
-        if !Set::ALL.into_iter().all(|set| self.can_check(set)) {
+    /// Whether the checks of the board, those of the schematic or the layout needs are listed, as far as the design has
+    /// them.
+    fn checks_switch(&self, tab: TableTab, cx: &mut Context<Self>) -> Option<AnyElement> {
+        let of = |name: &str, count: Option<usize>| count.map_or(name.to_owned(), |count| format!("{name} {count}"));
+        let sets = Set::ALL.into_iter().filter(|set| self.can_check(*set)).map(|set| {
+            let name = ["Board", "Schematic"][set as usize];
+            let open = self.checks.of(set).findings.as_ref().map(|found| found.open());
+            (set.tab(), of(name, open))
+        });
+        let needs = (self.can_check(Set::Board) || tab == TableTab::Needs)
+            .then(|| (TableTab::Needs, of("Layout needs", self.missed_layout_needs())));
+        let (tabs, names): (Vec<_>, Vec<_>) = sets.chain(needs).unzip();
+        if tabs.len() < 2 {
             return None;
         }
-        let names = [("Board", Set::Board), ("Schematic", Set::Schematic)].map(|(name, set)| {
-            let found = self.checks.of(set).findings.as_ref();
-            choice(found.map_or(name.to_owned(), |found| format!("{name} {}", found.open())))
-        });
-        let pick = |this: &mut Self, at: usize, window: &mut Window, cx: &mut Context<Self>| {
-            this.show_table(Set::ALL[at].tab(), window, cx);
+        let on = tabs.iter().position(|other| *other == tab);
+        let names = names.into_iter().map(choice).collect();
+        let pick = move |this: &mut Self, at: usize, window: &mut Window, cx: &mut Context<Self>| {
+            this.show_table(tabs[at], window, cx);
         };
-        let switch = seg(
-            "sets",
-            Seg::Plain,
-            names.into(),
-            Some(set as usize),
-            &self.theme,
-            cx,
-            pick,
-        );
+        let switch = seg("sets", Seg::Plain, names, on, &self.theme, cx, pick);
         Some(switch.aria_label("Check summary").into_any_element())
     }
 

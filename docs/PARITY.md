@@ -126,6 +126,7 @@ Kestrel was checked against its code on 2026-12-26. "Yes" and "Partly" count onl
 | Place from the schematic selection | Yes, by cross-select | Yes, pack and move | Yes. One by one in the order they were selected, or gathered into a block. Tab skips a part | – |
 | Arrange in an area or room | Yes | Pack and move; auto-place | Partly. Chosen parts are gathered side by side; new parts are set down packed beside the board | Arranging parts inside a drawn area or by sheet |
 | Place part names clear of pads and each other | Partly. A chosen position at each part, not checked for what is there | With plugins | Yes. For chosen parts or all, clear of pads, holes, the board edge, other silkscreen and each other | – |
+| List of what the circuit needs of the placement, met or not | Unconfirmed | Unconfirmed | Yes. Found in the schematic, or from a datasheet or the user, each with its source. Any can be marked as not needed | Adding by hand anything but a part close to a pin |
 | Arrays and paste array | Yes | Grid and circular | Yes. Grid or circle, with new numbers | – |
 | Grids and polar grids | Several, by area | Per object type; local grids v11 | Partly. One grid with six fixed sizes | Own sizes, polar grids, grids by area, grid origin |
 | Snap to objects, guides | Yes | Pads, tracks, shapes | Partly. Tracks snap to pads and tracks; moved parts go by the grid | Snapping of moved parts and drawings; guides |

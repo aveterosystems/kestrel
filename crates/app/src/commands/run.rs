@@ -61,7 +61,7 @@ impl Workspace {
                     self.selection,
                     Selection::Parts(_) | Selection::Tracks(_) | Selection::Vias(_)
                 ),
-                "toroute" | "onlayer" => self.design.has_board,
+                "toroute" | "onlayer" | "needs" => self.design.has_board,
                 "all" => self.design.has_board || self.can_draft(),
                 "copper" => self.has_copper(),
                 "wholenet" => self.selected_net().is_some_and(|net| net != NetId::NONE),
@@ -333,6 +333,8 @@ impl Workspace {
             "vias" => self.show_table(TableTab::Vias, window, cx),
             "areas" => self.show_table(TableTab::Areas, window, cx),
             "holes" => self.show_table(TableTab::Holes, window, cx),
+            "needs" => self.show_table(TableTab::Needs, window, cx),
+            "addneed" => self.ask_for_layout_need(None, window, cx),
             "csv" => self.save_table(window, cx),
             "image" => self.save_picture(window, cx),
             "simdrop" => sim(self, ResultKind::Drop, cx),

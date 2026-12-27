@@ -3,7 +3,8 @@
 use std::sync::Arc;
 
 use ecad_actions::{Draft, Start, Watch, find};
-use serde_json::json;
+use ecad_needs::Corrections;
+use serde_json::{Value, json};
 
 use super::*;
 use crate::{
@@ -13,6 +14,10 @@ use crate::{
 
 /// The nets that are open, routed in a draft and put before the user.
 fn propose(view: &Entity<Workspace>, cx: &mut VisualTestContext) {
+    propose_after(&[("route_nets", json!({}))], view, cx);
+}
+
+fn propose_after(actions: &[(&str, Value)], view: &Entity<Workspace>, cx: &mut VisualTestContext) {
     view.update(cx, |this, cx| {
         let start = Start {
             board: this.design.board.clone(),
@@ -20,9 +25,9 @@ fn propose(view: &Entity<Workspace>, cx: &mut VisualTestContext) {
             ..Start::default()
         };
         let mut draft = Draft::new(start).unwrap();
-        draft
-            .take(find("route_nets").unwrap(), &json!({}), Watch::default())
-            .unwrap();
+        for (name, given) in actions {
+            draft.take(find(name).unwrap(), given, Watch::default()).unwrap();
+        }
         let checks = this.before();
         let after = Arc::new(Design {
             board: draft.board().clone(),
@@ -157,4 +162,45 @@ fn a_proposal_for_a_board_that_changed_is_not_put_on_it(cx: &mut TestAppContext)
     // Back where it was made, it fits again.
     run(&view, cx, "undo");
     view.read_with(cx, |this, _| assert!(this.proposal_fits()));
+}
+
+#[gpui::test]
+fn layout_needs_come_with_a_proposal_and_go_with_it(cx: &mut TestAppContext) {
+    let file = Copy::new();
+    let (view, cx) = window(&file, cx);
+    let said = |cx: &VisualTestContext| view.read_with(cx, |this, _| Corrections::on(&this.design.board).needs.len());
+    let name = view.read_with(cx, |this, _| this.design.board.footprints[0].reference().to_owned());
+    let needs = json!({ "needs": [{ "ask": "edge", "of": [name], "why": "The case.", "source": "user" }] });
+    let actions = [("set_layout_needs", needs), ("route_nets", json!({}))];
+    propose_after(&actions, &view, cx);
+    show(&view, cx, false);
+    assert_eq!(said(cx), 0, "nothing of it is in force yet");
+    view.update(cx, |this, cx| this.reject_proposal(cx));
+    assert_eq!(said(cx), 0);
+
+    propose_after(&actions, &view, cx);
+    show(&view, cx, false);
+    let before = stand(&view, cx);
+    view.update(cx, |this, cx| this.accept_proposal(cx));
+    cx.run_until_parked();
+    assert_eq!((said(cx), stand(&view, cx).2), (1, before.2 + 1));
+    run(&view, cx, "save");
+    cx.run_until_parked();
+    assert_eq!(
+        Corrections::on(&open_design(&file.path()).unwrap().board).needs.len(),
+        1
+    );
+    // One undo takes back the tracks and the need.
+    run(&view, cx, "undo");
+    let after = stand(&view, cx);
+    assert_eq!((said(cx), after.0, after.2), (0, before.0, before.2));
+    run(&view, cx, "redo");
+    assert_eq!(said(cx), 1);
+
+    // An offer that was made before a need was taken away is of another design.
+    propose(&view, cx);
+    show(&view, cx, false);
+    let none = ecad_edit::Command::LayoutNeeds(None);
+    view.update(cx, |this, cx| this.edit(&none, cx));
+    view.read_with(cx, |this, _| assert!(!this.proposal_fits()));
 }

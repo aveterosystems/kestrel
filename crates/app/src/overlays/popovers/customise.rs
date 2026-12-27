@@ -65,6 +65,7 @@ const SECTIONS: [(&str, &[&str]); 5] = [
             "Include in",
             "Position",
             "Heat",
+            "Layout needs",
             "Pins",
             "Fabrication",
             "3D model",
@@ -75,6 +76,7 @@ const SECTIONS: [(&str, &[&str]); 5] = [
         "Multiple selection",
         &[
             "Arrange",
+            "Layout needs",
             "Class and colour",
             "Net rules",
             "Length and vias",

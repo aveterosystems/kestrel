@@ -200,6 +200,8 @@ pub enum Command {
     Accept(Vec<Violation>),
     /// Which findings are accepted, and how bad each kind is.
     Checks(CheckEdit),
+    /// What documents and the user say of the needs of the layout, as [`Board::layout_needs`] has it.
+    LayoutNeeds(Option<Arc<str>>),
     /// What single nets ask for, as [`Rules::change_nets`](ecad_rules::Rules::change_nets) gives it.
     NetRules(ecad_rules::NetChange),
     /// Other corners for areas and drawings. An area takes a [`ShapeKind::Polygon`]. What is removed and added goes
@@ -378,6 +380,7 @@ impl Command {
             Self::TestPoints(to) => test_point_checks::change(&mut draft.board, to)?,
             Self::Accept(found) => check_settings::accept(&mut draft, found),
             Self::Checks(edit) => check_settings::change(&mut draft, edit),
+            Self::LayoutNeeds(to) => draft.board.layout_needs.clone_from(to),
             Self::NetRules(to) => {
                 draft.board.custom_rules.clone_from(&to.custom_rules);
                 draft.board.net_routing = to.net_routing.clone();
@@ -428,6 +431,7 @@ impl Command {
             Self::TestPoints(_) => "Change test point checks",
             Self::Accept(found) => name_of_accepting(found.len()),
             Self::Checks(edit) => edit.name(),
+            Self::LayoutNeeds(_) => "Change layout needs",
             Self::NetRules(_) => "Change net settings",
             Self::Reshape { .. } => "Change shape",
             Self::Variants(_) => "Change variants",

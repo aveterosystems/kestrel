@@ -32,6 +32,8 @@ pub struct Change {
     pub rechecked: bool,
     /// Nets ask for other things than they did, or the project's rules are others.
     pub reruled: bool,
+    /// What documents and the user say of the needs of the layout is other.
+    pub asks_other: bool,
     /// The design variants are others, or parts differ in them in other ways.
     pub revaried: bool,
     /// The board has other copper layers, and was read again for that. No number holds, and nothing says what became of
@@ -59,6 +61,7 @@ impl Default for Change {
             recoloured: false,
             rechecked: false,
             reruled: false,
+            asks_other: false,
             revaried: false,
             relayered: false,
             refilled: vec![],
@@ -83,6 +86,7 @@ impl Change {
                 || old.test_points != new.test_points
                 || old.check_settings != new.check_settings,
             reruled: old.custom_rules != new.custom_rules || routing_rules(old) != routing_rules(new),
+            asks_other: old.layout_needs != new.layout_needs,
             revaried: is_revaried(old, new),
             relayered: false,
             changed,
@@ -106,17 +110,20 @@ impl Change {
             && !self.recoloured
             && !self.rechecked
             && !self.reruled
+            && !self.asks_other
             && !self.relayered
             && !self.revaried
     }
 
-    /// Whether nothing is different but how nets are shown, which no rule or result depends on.
-    pub fn is_only_colours(&self) -> bool {
+    /// Whether nothing is different but how nets are shown and what the layout is said to need, which no rule or
+    /// picture depends on.
+    pub fn keeps_results(&self) -> bool {
         let others = Self {
             recoloured: false,
+            asks_other: false,
             ..self.clone()
         };
-        self.recoloured && others.is_empty()
+        !self.is_empty() && others.is_empty()
     }
 
     /// Whether areas that were filled still are. Groups, the layer stack and colours have no say in where copper runs.
@@ -194,6 +201,7 @@ impl Change {
             recoloured: self.recoloured,
             rechecked: self.rechecked,
             reruled: self.reruled,
+            asks_other: self.asks_other,
             revaried: self.revaried,
             relayered: self.relayered,
             refilled: self.refilled_before().collect(),

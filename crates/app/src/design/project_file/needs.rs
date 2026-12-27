@@ -1,60 +1,43 @@
 //! What documents and the user say of the needs of the circuit, as the project's own file has it. What an entry is made
-//! of is up to `ecad_needs`.
+//! of is up to `ecad_needs`, and the board keeps the text of all of them.
 
-use std::path::Path;
+use std::sync::Arc;
 
 use ecad_needs::Corrections;
-
-use super::{change_part, part};
+use serde_json::{Map, Value};
 
 /// Where it is in the file.
-const KEY: &str = "layout_needs";
+pub(super) const KEY: &str = "layout_needs";
 
-/// Reads the corrections, with how many entries could not be read. Those stay in the file.
-pub(crate) fn read(file: &Path) -> Result<(Corrections, usize), String> {
-    let part = part(file, KEY)?;
-    Ok(part.as_ref().map(Corrections::read).unwrap_or_default())
+/// The text for the board, and `Err` with what to tell the user when some of it can't be read. That stays in the file.
+pub(super) fn read(value: Option<&Value>) -> (Option<Arc<str>>, Result<(), String>) {
+    let Some(value) = value else {
+        return (None, Ok(()));
+    };
+    let Some(part) = value.as_object() else {
+        return (
+            None,
+            Err("The layout needs in the project file couldn't be read.".into()),
+        );
+    };
+    let told = match Corrections::read(part).1 {
+        0 => Ok(()),
+        1 => Err("Skipped a layout need that couldn't be read.".into()),
+        skipped => Err(format!("Skipped {skipped} layout needs that couldn't be read.")),
+    };
+    ((!part.is_empty()).then(|| value.to_string().into()), told)
 }
 
-pub(crate) fn write(file: &Path, corrections: &Corrections) -> Result<(), String> {
-    let mut written = Ok(());
-    change_part(file, KEY, |part| written = corrections.write(part))?;
-    written
-}
-
-#[cfg(test)]
-mod tests {
-    use std::fs;
-
-    use ecad_needs::{Ask, Key, Kind, Need, Origin, Spot, Sure};
-
-    use super::*;
-
-    #[test]
-    fn an_older_file_still_opens_and_keeps_the_rest() {
-        let folder = std::env::temp_dir().join(format!("needs-{}", std::process::id()));
-        fs::create_dir_all(&folder).unwrap();
-        let file = folder.join("older.kestrel");
-        assert_eq!(read(&file), Ok(Default::default()));
-        // As written before there were needs in it.
-        let older = r#"{"version": 1, "net_routing": {"CLK": {"priority": 5}}, "later": [1]}"#;
-        fs::write(&file, older).unwrap();
-        assert_eq!(read(&file), Ok(Default::default()));
-        let corrections = Corrections {
-            wrong: vec![Key::Near(Spot::Part("/c5".into()))],
-            needs: vec![Need {
-                kind: Kind::Edge,
-                ask: Ask::Edge { part: "/j1".into() },
-                reason: "The case has its hole there.".into(),
-                sure: Sure::Certain,
-                origin: Origin::User,
-            }],
-        };
-        write(&file, &corrections).unwrap();
-        assert_eq!(read(&file), Ok((corrections, 0)));
-        write(&file, &Corrections::default()).unwrap();
-        let json = |text: &str| serde_json::from_str::<serde_json::Value>(text).unwrap();
-        assert_eq!(json(&fs::read_to_string(&file).unwrap()), json(older));
-        fs::remove_dir_all(&folder).unwrap();
+/// Puts the text that a board has into the file.
+pub(super) fn put(text: Option<&str>, all: &mut Map<String, Value>) -> Result<(), String> {
+    match text {
+        Some(text) => {
+            let value = serde_json::from_str(text).map_err(|e| e.to_string())?;
+            all.insert(KEY.into(), value);
+        }
+        None => {
+            all.remove(KEY);
+        }
     }
+    Ok(())
 }

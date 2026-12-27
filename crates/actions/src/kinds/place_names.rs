@@ -16,10 +16,7 @@ pub(crate) const KIND: Kind = Kind {
     about: "Puts the names of parts, the references on the silkscreen, next to their parts and clear of pads, holes, \
             the board edge, other silkscreen and each other. Names that are fine stay. Do it after the parts are \
             placed. Without parts it does all but those of locked parts.",
-    takes: || {
-        json!({ "parts": { "type": "array", "items": { "type": "string" },
-            "description": "References, such as U3. Leave out for all parts." } })
-    },
+    takes: || json!({ "parts": { "type": "array", "items": { "type": "string" } } }),
     needs: &[],
     verbs: ("Placing", "Placed", "Couldn't place"),
     object: "names",

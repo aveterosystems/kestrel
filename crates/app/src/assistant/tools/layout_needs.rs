@@ -1,11 +1,11 @@
 //! `read_layout_needs`: what the circuit needs of its layout, and whether the board gives it.
 
 use ecad_actions::{
-    needs::{is_missed, needs_of, whole},
+    needs::{Listed, all_of, heading, is_missed, whole},
     words::counted,
 };
 use ecad_assist::{StepWords, Tool};
-use ecad_needs::{judge, part_id};
+use ecad_needs::{Need, judge, part_id};
 use serde_json::{Value, json};
 
 use super::{Answer, Known, given, steps::named};
@@ -13,9 +13,8 @@ use super::{Answer, Known, given, steps::named};
 pub(super) fn tool() -> Tool {
     Tool {
         name: "read_layout_needs",
-        about: "What the circuit needs of its layout, found from the schematic: which capacitor belongs at which pin and \
-                how close, the current loops to keep small, crystals, feedback, protection, connectors at the edge. \
-                Each with why, its source, and what the board has now. place_parts goes by the same list.",
+        about: "What the circuit needs of its layout: capacitors at their pins, small current loops, crystals, \
+            feedback, protection, connectors at the edge. Each with why, its source and what the board has now.",
         takes: json!({
             "parts": {
                 "type": "array", "items": { "type": "string" },
@@ -46,9 +45,11 @@ pub(super) fn answer(known: &Known, given: &Value) -> Result<Answer, String> {
         .iter()
         .map(|name| Ok(part_id(&design.board.footprints[known.part(name)?])));
     let ids: Vec<_> = ids.collect::<Result<_, String>>()?;
-    let mut needs = needs_of(&design.board, &design.schematic);
-    needs.retain(|need| ids.is_empty() || need.ask.parts().iter().any(|part| ids.contains(part)));
-    if needs.is_empty() {
+    let mut all = all_of(&design.board, &design.schematic);
+    all.retain(|one| ids.is_empty() || one.need.ask.parts().iter().any(|part| ids.contains(part)));
+    let (wrong, needs): (Vec<Listed>, Vec<Listed>) = all.into_iter().partition(|one| one.is_wrong);
+    let needs: Vec<Need> = needs.into_iter().map(|one| one.need).collect();
+    if needs.is_empty() && wrong.is_empty() {
         return Ok(Answer::new("Found nothing the layout has to take care of.".to_owned()));
     }
     let judged = judge(&design.board, &needs);
@@ -57,7 +58,9 @@ pub(super) fn answer(known: &Known, given: &Value) -> Result<Answer, String> {
         let mark = if is_missed(judged) { "NOT MET: " } else { "" };
         format!("- {mark}{}", whole(&design.board, need, judged))
     };
-    let lines: Vec<String> = needs.iter().zip(&judged).map(line).collect();
+    let wrong = wrong.iter().map(|one| heading(&design.board, &one.need.ask));
+    let wrong = wrong.map(|heading| format!("- Marked as wrong, doesn't count: {heading}"));
+    let lines: Vec<String> = needs.iter().zip(&judged).map(line).chain(wrong).collect();
     Ok(Answer {
         text: format!(
             "{}, {missed} not met.\n{}",

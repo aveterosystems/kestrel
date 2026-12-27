@@ -34,10 +34,9 @@ pub struct Placing {
 
 pub(crate) const KIND: Kind = Kind {
     name: "place_parts",
-    about: "Works out places for parts from what the circuit needs: capacitors at their supply pins, small current \
-            loops, connectors at the edge, short nets with few crossings. Without parts it places those beside the \
-            board. Needs an outline. Parts it isn't told to place stay, so first put those with a fixed place there with \
-            move_parts, such as a connector or a mounting hole. It says which needs aren't met.",
+    about: "Works out places for parts by the list of read_layout_needs, with short nets and few crossings, and says \
+        which needs aren't met. Needs an outline. Without parts it places those beside the board. The others stay, so \
+        first put those with a fixed place there with move_parts, such as a connector or a mounting hole.",
     takes: || {
         json!({
             "parts": { "type": "array", "items": { "type": "string" }, "description": "References. \"*\" places all again but locked ones, holes and connectors on the board." },

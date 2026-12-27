@@ -72,6 +72,7 @@ impl Table<'_> {
             TableTab::Holes => self.hole_cell(row, column),
             TableTab::TestPoints => self.test_point_cell(row, column),
             TableTab::Changes => self.change_cell(row, column),
+            TableTab::Needs => self.need_cell(row, column),
             TableTab::Drc | TableTab::Erc => self.finding_cell(row, column),
         }
     }

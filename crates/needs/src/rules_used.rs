@@ -48,6 +48,13 @@ pub(crate) static BULK: Rule = Rule {
     says: "A large capacitor (typically 10 to 100 µF) no more than 2 inches from the chip, and a small one as close to the supply pins as possible.",
 };
 
+pub(crate) static SUPPLY_ENTRY: Rule = Rule {
+    title: "Sitara Processor Power Distribution Networks: Implementation and Analysis",
+    number: "Texas Instruments SPRAC76H",
+    page: "12",
+    says: "The bulk capacitors are near the point where the supply enters the board.",
+};
+
 pub(crate) static CONVERTER_INPUT: Rule = Rule {
     title: "Five steps to a great PCB layout for a step-down converter",
     number: "Texas Instruments SLYT614",

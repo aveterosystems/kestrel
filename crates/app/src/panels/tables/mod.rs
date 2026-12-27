@@ -1,18 +1,20 @@
 //! The tables panel: what the checks found, and all nets, parts, tracks and vias.
 //!
 //! - `columns` and `cells`: what each table holds; `found`: those of what the checks found; `changes`: those of what
-//!   differs from an earlier version; `areas` and `holes`: those of copper areas and of holes; `order`: filtering and
+//!   differs from an earlier version; `needs`: those of what the layout needs; `areas` and `holes`: those of copper areas and of holes; `order`: filtering and
 //!   sorting it; `only`: showing one group of nets; `csv`: saving it
-//! - `view`: the rows on screen; `head`: the tabs and the filter over them
+//! - `view`: the rows on screen; `choosing`: choosing one; `head`: the tabs and the filter over them
 
 mod areas;
 pub(crate) mod cells;
 mod changes;
+mod choosing;
 pub(crate) mod columns;
 mod csv;
 pub(crate) mod found;
 mod head;
 mod holes;
+mod needs;
 mod only;
 mod order;
 #[cfg(test)]
@@ -57,6 +59,8 @@ struct Stamp {
     board: [u64; 3],
     /// Which list of parts by kind they are of.
     bom: u32,
+    /// Which list of layout needs they are of.
+    needs: u32,
 }
 
 /// Which rows there are to choose from.
@@ -177,6 +181,7 @@ impl Workspace {
             }),
             unit: self.unit(),
             changes: self.compare.comparing.as_ref().map(|c| &c.differences[..]),
+            needs: self.layout_needs.list.as_ref().map(|list| &list[..]),
         }
     }
 
@@ -208,6 +213,7 @@ impl Workspace {
             Some(TableTab::Holes) => "holes",
             Some(TableTab::TestPoints) => "test-points",
             Some(TableTab::Changes) => "changes",
+            Some(TableTab::Needs) => "layout-needs",
             Some(TableTab::Drc) => "board-checks",
             Some(TableTab::Erc) => "schematic-checks",
             _ => "parts",
@@ -238,6 +244,7 @@ impl Workspace {
             by_kind: self.tables.by_kind,
             board: [self.editing.revision, self.editing.caught_up, self.connected],
             bom: self.bom.made,
+            needs: self.layout_needs.made,
         }
     }
 
@@ -272,6 +279,7 @@ impl Workspace {
         let (design, connections) = (self.design.clone(), self.connections.clone());
         let findings = self.findings_behind(tab).cloned();
         let changes = self.compare.comparing.as_ref().map(|c| c.differences.clone());
+        let needs = self.layout_needs.list.clone();
         let bom = stamp.list.grouped.then(|| {
             (
                 self.bom.list.clone(),
@@ -299,6 +307,7 @@ impl Workspace {
                 }),
                 unit: stamp.unit,
                 changes: changes.as_ref().map(|all| &all[..]),
+                needs: needs.as_ref().map(|list| &list[..]),
             };
             table.order(stamp.sort, &stamp.ask)
         });

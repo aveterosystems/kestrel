@@ -28,6 +28,7 @@ fn table(design: &Design, tab: TableTab) -> Table<'_> {
         found: None,
         unit: Unit::Mm,
         changes: None,
+        needs: None,
     }
 }
 

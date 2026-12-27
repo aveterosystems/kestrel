@@ -9,7 +9,7 @@ use super::{
     conversation::{Plan, What},
 };
 use crate::{
-    checks::is_same,
+    checks::is_same_layout,
     design::Design,
     workspace::{Selection, View, Workspace},
 };
@@ -114,7 +114,7 @@ impl Assistant {
 /// Whether what the tools read of both is the same.
 pub(super) fn is_same_design(a: &Design, b: &Design) -> bool {
     // A proposal that was looked at leaves a copy of the same schematic.
-    is_same(&a.board, &b.board)
+    is_same_layout(&a.board, &b.board)
         && Change::between(&a.schematic, &b.schematic).is_empty()
         && Arc::ptr_eq(&a.demands, &b.demands)
 }

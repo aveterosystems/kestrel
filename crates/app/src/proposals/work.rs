@@ -12,7 +12,7 @@ use gpui::Context;
 use super::{Proposal, Proposals, Whole};
 use crate::{
     background::{in_background, on_few_cores},
-    checks::{Before, Came, Findings, is_same},
+    checks::{Before, Came, Findings, is_same_layout},
     workspace::Workspace,
 };
 
@@ -154,7 +154,7 @@ impl Workspace {
 
     fn is_design_of(&self, state: &State) -> bool {
         let was = state.checks.design();
-        let is_same_board = !was.has_board || is_same(&was.board, &self.design.board);
+        let is_same_board = !was.has_board || is_same_layout(&was.board, &self.design.board);
         is_same_board && Change::between(&was.schematic, &self.design.schematic).is_empty()
     }
 

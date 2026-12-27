@@ -37,7 +37,7 @@ pub(crate) const SHIELD: Kind = Kind {
             other lines at radio frequencies. The vias need copper of that net round them on two layers.",
     takes: || {
         json!({
-            "nets": { "type": "array", "items": { "type": "string" }, "description": "The nets to shield." },
+            "nets": { "type": "array", "items": { "type": "string" } },
             "with": { "type": "string", "description": "The net of the vias, such as GND." },
             "pitch_mm": { "type": "number", "description": "From one via to the next. 1 if left out." },
         })

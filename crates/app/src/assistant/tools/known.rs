@@ -23,7 +23,7 @@ use ecad_sim::Setup;
 use crate::{
     assistant::documents::Documents,
     background::on_few_cores,
-    checks::{Before, Findings, Found, Set, State, is_same},
+    checks::{Before, Findings, Found, Set, State, is_same_layout},
     design::{
         Design,
         connections::Connections,
@@ -162,7 +162,7 @@ impl Known {
     /// Whether a draft was made from this very design.
     pub(super) fn is_start_of(&self, draft: &Draft) -> bool {
         let (from, design) = (draft.from(), &self.design);
-        let is_same_board = !design.has_board || is_same(&from.board, &design.board);
+        let is_same_board = !design.has_board || is_same_layout(&from.board, &design.board);
         is_same_board && Change::between(&from.schematic, &design.schematic).is_empty()
     }
 
