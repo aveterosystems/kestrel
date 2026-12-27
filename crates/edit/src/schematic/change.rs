@@ -70,12 +70,14 @@ impl Change {
             Item::Pin(n, k) => of(Item::Symbol(n)).map(|s| (s.item, k)),
             Item::Field(n, k) => of(Item::Symbol(n)).map(|s| (s.item, k)),
             Item::SheetPin(n, k) => of(Item::Sheet(n)).map(|s| (s.item, k)),
+            Item::Cell(n, k) => of(Item::Table(n)).map(|s| (s.item, k)),
             _ => return Some(item),
         };
         let now = match (item.item, part?) {
             (Item::Pin(..), (Item::Symbol(n), k)) => Item::Pin(n, k),
             (Item::Field(..), (Item::Symbol(n), k)) => Item::Field(n, k),
             (_, (Item::Sheet(n), k)) => Item::SheetPin(n, k),
+            (_, (Item::Table(n), k)) => Item::Cell(n, k),
             _ => return None,
         };
         Some(SheetItem { item: now, ..item })
@@ -93,6 +95,7 @@ impl Change {
         list.compare(Item::Shape, &old.shapes, &new.shapes, |s| s.src);
         list.compare(Item::Text, &old.texts, &new.texts, |t| t.src);
         list.compare(Item::Picture, &old.pictures, &new.pictures, |p| p.src);
+        list.compare(Item::Table, &old.tables, &new.tables, |t| t.src);
         let fields = |s: &Symbol| s.properties.iter().map(|p| p.name.clone()).collect::<Vec<_>>();
         list.compare_parts(
             (Item::Symbol, Item::Field),
@@ -109,6 +112,8 @@ impl Change {
             |c| c.src,
             pins,
         );
+        let cells = |t: &Table| t.cells.iter().map(|cell| cell.src).collect::<Vec<_>>();
+        list.compare_parts((Item::Table, Item::Cell), &old.tables, &new.tables, |t| t.src, cells);
         for list in [&mut self.changed, &mut self.removed, &mut self.added] {
             list.sort_unstable();
         }
@@ -134,8 +139,8 @@ struct Lists<'c> {
 }
 
 impl Lists<'_> {
-    /// Finds what changed in one list, where each item has a number of its own. The cells of a table share
-    /// one, and keep their order.
+    /// Finds what changed in one list, where each item has a number of its own. The lines of a drawing
+    /// share one, and keep their order.
     fn compare<T: PartialEq>(&mut self, kind: fn(u32) -> Item, old: &[T], new: &[T], src: fn(&T) -> Source) {
         if std::ptr::eq(old, new) {
             return;
@@ -214,7 +219,7 @@ impl Lists<'_> {
 
 fn number(item: Item) -> Option<u32> {
     match item {
-        Item::Symbol(n) | Item::Sheet(n) => Some(n),
+        Item::Symbol(n) | Item::Sheet(n) | Item::Table(n) => Some(n),
         _ => None,
     }
 }

@@ -167,6 +167,9 @@ pub(crate) const COMMANDS: &[Command] = &[
     cmd("picture", "Picture on the sheet", "")
         .sch()
         .also("image logo photo bitmap graphic"),
+    cmd("table", "Table on the sheet", "")
+        .sch()
+        .also("grid cells rows columns spreadsheet"),
     cmd("sheetshape", "Line or shape on the sheet", "P D")
         .sch()
         .also("graphics rectangle circle arc polygon box frame"),

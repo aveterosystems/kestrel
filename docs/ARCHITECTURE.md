@@ -265,6 +265,7 @@ All paths are below `crates/app/src`.
 | Saving a block, and placing one or laying parts out like it | `blocks/`, with the files in `crates/blocks` and finding matching parts in `repeat/` in `crates/edit/src` |
 | Lines, shapes and texts on a sheet: their look, and dragging their corners | `sheet_shapes/`, clicked with `outlines/` and `sheet_tools/`, with the geometry in `schematic/drawn.rs` in `crates/edit/src` |
 | Pictures on a sheet, from a file or another program, and their size | `sheet_shapes/pictures.rs`; `crates/picture`, `schematic/pictures.rs` in `crates/edit/src`, `schematic/render/pictures.rs` in `crates/render/src` |
+| Tables on a sheet: their cells, rows, columns and lines | `sheet_shapes/tables/`; `table.rs` in `crates/model/src`, `schematic/tables.rs` in `crates/edit/src` and in `crates/kicad/src` |
 | Drawing copper areas, rule areas, keep-outs and the board outline; closing them | `outlines/clicks.rs`, with the geometry in `ecad_edit::outline` |
 | Dragging, adding and removing corners of what is selected | `outlines/grips.rs` |
 | Dimensions, leaders and centre marks | `dimensions/`; what they measure and are drawn with is `crates/dimension`, the command `command/dimension.rs` in `crates/edit` |

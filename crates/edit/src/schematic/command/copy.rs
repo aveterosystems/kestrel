@@ -89,7 +89,8 @@ impl Clipboard {
         for shape in &self.items.shapes {
             shape.kind.clone().each_point(|p| around.add(*p));
         }
-        for area in self.items.pictures.iter().map(Picture::area) {
+        let tables = self.items.tables.iter().map(Table::area);
+        for area in self.items.pictures.iter().map(Picture::area).chain(tables) {
             around.add(area.min);
             around.add(area.max);
         }

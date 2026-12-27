@@ -161,6 +161,8 @@ impl Workspace {
             Item::BusEntry(_) => "the bus entry",
             Item::Shape(_) => "the drawing",
             Item::Picture(_) => "the picture",
+            Item::Table(_) => "the table",
+            Item::Cell(..) => "the cell",
             Item::Text(_) | Item::Field(..) => "the text",
             Item::SheetPin(..) => "the sheet pin",
             Item::Label(n) => {
@@ -243,6 +245,10 @@ fn add_places(schematic: &Schematic, SheetItem { sheet, item }: SheetItem, add: 
         }
         Item::Text(n) => add(sheet.texts.get(n as usize)?.at),
         Item::Picture(n) => add(sheet.pictures.get(n as usize)?.at),
+        Item::Table(n) | Item::Cell(n, _) => {
+            let area = sheet.tables.get(n as usize)?.area();
+            [area.min, area.max].into_iter().for_each(add);
+        }
     }
     Some(())
 }

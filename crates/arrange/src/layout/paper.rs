@@ -169,14 +169,15 @@ pub(crate) fn solid(page: &Page, reading: &Reading) -> Vec<Rect> {
     all
 }
 
-/// The room of all shapes, boxes and pictures.
+/// The room of all shapes, boxes, pictures and tables.
 pub(crate) fn shapes(page: &Page) -> Vec<Rect> {
     let sheet = page.sheet();
     let boxes = sheet.texts.iter().filter_map(|text| Some((text.at, text.boxed?)));
     let boxes = boxes.map(|(at, (w, h))| Rect::around([at, at + Point::new(w, h)]));
     let shapes = sheet.shapes.iter().flat_map(|shape| shape_rooms(&shape.kind));
     let pictures = sheet.pictures.iter().map(Picture::area);
-    shapes.chain(boxes).chain(pictures).collect()
+    let tables = sheet.tables.iter().map(Table::area);
+    shapes.chain(boxes).chain(pictures).chain(tables).collect()
 }
 
 /// The room of a shape. An open line only takes that of its pieces.

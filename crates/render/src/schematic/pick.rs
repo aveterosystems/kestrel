@@ -16,9 +16,11 @@ fn rank(item: Item, slack: f64) -> (u32, f64) {
         Item::Wire(_) | Item::Junction(_) | Item::BusEntry(_) | Item::NoConnect(_) => (3, slack),
         Item::Sheet(_) => (4, 0.0),
         Item::Field(..) | Item::Text(_) => (5, 0.0),
-        Item::Shape(_) => (6, slack),
+        Item::Shape(_) | Item::Table(_) => (6, slack),
         // Anything drawn on a picture is meant before it.
         Item::Picture(_) => (7, 0.0),
+        // The table is meant before its cells.
+        Item::Cell(..) => (8, 0.0),
     }
 }
 
@@ -62,13 +64,14 @@ impl SheetScene {
         out
     }
 
-    /// Everything that lies inside a box, or that it touches.
+    /// Everything that lies inside a box, or that it touches. Cells are part of their table.
     pub fn pick_box(&self, area: Rect, touching: bool) -> Vec<Item> {
         let whole = |r: Rect| area.contains(r.min) && area.contains(r.max);
         let mut out: Vec<Item> = self
             .near(&area)
             .filter(|(item, solid)| whole(self.item_bounds(*item)) || touching && solid.touches(&area))
             .map(|h| h.0)
+            .filter(|item| !matches!(item, Item::Cell(..)))
             .collect();
         out.sort_unstable();
         out.dedup();

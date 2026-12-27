@@ -33,7 +33,11 @@ impl Workspace {
                 .on_click(cx.listener(move |this, _, _, cx| this.show_sheet(i, cx)))
         });
         let mut buttons: Vec<_> = open.into_iter().collect();
-        buttons.extend(self.head_commands(&[("rotate", "Rotate"), ("delete", "Delete")], cx));
+        let commands: &[_] = match it.1 {
+            Item::Cell(..) => &[("delete", "Clear text")],
+            _ => &[("rotate", "Rotate"), ("delete", "Delete")],
+        };
+        buttons.extend(self.head_commands(commands, cx));
         let mut out = vec![self.heading(name, about, buttons)];
         out.extend(self.drawn_sections(window, cx));
         if !nets.is_empty() {
@@ -59,14 +63,20 @@ impl Workspace {
     /// Several things, of which each kind can be changed together.
     pub(super) fn many_drawn_properties(&mut self, window: &mut Window, cx: &mut Context<Self>) -> Vec<AnyElement> {
         let items = self.chosen_on_sheets();
-        let commands = [("rotate", "Rotate"), ("mirror", "Mirror"), ("delete", "Delete")];
-        let buttons = self.head_commands(&commands, cx);
+        let is_cells = self.has_only_cells();
+        let commands: &[_] = match is_cells {
+            true => &[("delete", "Clear text")],
+            false => &[("rotate", "Rotate"), ("mirror", "Mirror"), ("delete", "Delete")],
+        };
+        let buttons = self.head_commands(commands, cx);
         let heading = match self.symbols_called(&items) {
             Some(parts) => self.parts_heading(parts, buttons),
             None => self.heading(format!("{} selected", items.len()), in_words(&items), buttons),
         };
         let mut out = vec![heading];
-        out.extend(self.arrange_things(cx));
+        if !is_cells {
+            out.extend(self.arrange_things(cx));
+        }
         out.extend(self.drawn_sections(window, cx));
         let nets = self.nets_drawn();
         out.extend(self.class_and_colour(&nets, window, cx));
@@ -107,6 +117,9 @@ impl Workspace {
 
     /// What can be changed about what is selected, kind by kind.
     fn drawn_sections(&mut self, window: &mut Window, cx: &mut Context<Self>) -> Vec<AnyElement> {
+        if let Some(about) = self.table_sections(window, cx) {
+            return about;
+        }
         let items = self.chosen_on_sheets();
         let of = |is: fn(&Item) -> bool| -> Vec<SheetItem> { items.iter().copied().filter(|i| is(&i.item)).collect() };
         let labels = of(|item| matches!(item, Item::Label(_) | Item::SheetPin(..)));
@@ -134,7 +147,7 @@ impl Workspace {
 
 /// How many of each kind there are.
 fn in_words(items: &[SheetItem]) -> String {
-    const KINDS: [&str; 9] = [
+    const KINDS: [&str; 11] = [
         "symbol",
         "wire",
         "label",
@@ -144,6 +157,8 @@ fn in_words(items: &[SheetItem]) -> String {
         "drawing",
         "mark",
         "picture",
+        "table",
+        "cell",
     ];
     let mut counts = [0; KINDS.len()];
     for item in items {
@@ -157,6 +172,8 @@ fn in_words(items: &[SheetItem]) -> String {
             Item::Shape(_) => 6,
             Item::Junction(_) | Item::NoConnect(_) | Item::BusEntry(_) => 7,
             Item::Picture(_) => 8,
+            Item::Table(_) => 9,
+            Item::Cell(..) => 10,
         }] += 1;
     }
     let some = KINDS.iter().zip(counts).filter(|(_, count)| *count > 0);

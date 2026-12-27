@@ -1,60 +1,53 @@
-//! The lines a table draws between and round its cells.
-//!
-//! Ported from KiCad's `pcbnew/pcb_table.cpp`.
-//! Copyright (C) 2011 Wayne Stambaugh. Copyright (C) 2020 CERN.
-//! Copyright The KiCad Developers, see AUTHORS.txt for contributors. GPL-3.0-or-later.
+//! Which lines a table draws between and round its cells, and how.
 
-use ecad_model::Point;
+use ecad_model::{CellBox, Point, TableLines, table_lines};
 
 use super::{Stroke, stroke};
 use crate::Node;
 use crate::notes::Notes;
 
-/// A cell as the lines need it: its corners from the top left and clockwise, and how many columns
-/// and rows it covers.
-type CellBox = ([Point; 4], (i64, i64));
-
-pub(crate) fn table_rules<'a>(node: Node<'a>, cells: &[CellBox], notes: &mut Notes<'a>) -> Vec<(Point, Point, Stroke)> {
-    let columns = node.get("column_count").and_then(|c| c.arg(0)?.integer()).unwrap_or(0);
-    let columns = usize::try_from(columns).unwrap_or(0);
-    if columns == 0 || cells.is_empty() || !cells.len().is_multiple_of(columns) {
-        notes.problem("a table with missing cells", node);
-        return Vec::new();
-    }
-    let rows = cells.len() / columns;
-    let mut rule = |part: Option<Node<'a>>| {
-        let own = part.and_then(|p| p.get("stroke")).map(|s| stroke(s, notes));
-        let on = |name| part.and_then(|p| p.get(name)).is_some_and(Node::is_on);
-        (
-            own.unwrap_or(Stroke::NONE),
-            on("external") || on("rows"),
-            on("header") || on("cols"),
-        )
+/// The line round a table, the one between its cells, and which of them are drawn.
+pub(crate) fn table_looks<'a>(node: Node<'a>, notes: &mut Notes<'a>) -> (Stroke, Stroke, TableLines) {
+    let (border, separators) = (node.get("border"), node.get("separators"));
+    let on = |part: Option<Node>, name| part.and_then(|p| p.get(name)).is_some_and(Node::is_on);
+    let shown = TableLines {
+        outside: on(border, "external"),
+        header: on(border, "header"),
+        rows: on(separators, "rows"),
+        columns: on(separators, "cols"),
     };
-    let (border, external, header) = rule(node.get("border"));
-    let (inner, by_row, by_column) = rule(node.get("separators"));
-    let mut lines = Vec::new();
-    for (n, (corners, span)) in cells.iter().enumerate() {
-        let (row, column) = (n / columns, n % columns);
-        let in_header = row == 0 && header;
-        let style = if in_header { border } else { inner };
-        let ends_inside = |from: usize, span: i64, all: usize| span != 0 && from as i64 + span != all as i64;
-        if column + 1 < columns && (in_header || by_column) && ends_inside(column, span.0, columns) {
-            lines.push((corners[1], corners[2], style));
-        }
-        if row + 1 < rows && (in_header || by_row) && ends_inside(row, span.1, rows) {
-            lines.push((corners[2], corners[3], style));
-        }
+    let mut line = |part: Option<Node<'a>>| {
+        let own = part.and_then(|p| p.get("stroke"));
+        own.map_or(Stroke::NONE, |own| stroke(own, notes))
+    };
+    (line(border), line(separators), shown)
+}
+
+/// How many columns a table has. `None`, with a note, when they don't go into its cells.
+pub(crate) fn column_count<'a>(node: Node<'a>, cells: usize, notes: &mut Notes<'a>) -> Option<usize> {
+    let count = node.get("column_count").and_then(|c| c.arg(0)?.integer());
+    let count = usize::try_from(count.unwrap_or(0)).unwrap_or(0);
+    if count == 0 || cells == 0 || !cells.is_multiple_of(count) {
+        notes.problem("a table with missing cells", node);
+        return None;
     }
-    if external {
-        let corner = |row: usize, column: usize, n: usize| cells[row * columns + column].0[n];
-        let corners = [
-            corner(0, 0, 0),
-            corner(0, columns - 1, 1),
-            corner(rows - 1, columns - 1, 2),
-            corner(rows - 1, 0, 3),
-        ];
-        lines.extend((0..4).map(|n| (corners[n], corners[(n + 1) % 4], border)));
-    }
-    lines
+    Some(count)
+}
+
+/// How many columns and rows a cell covers.
+pub(crate) fn cell_span(cell: Node) -> (u32, u32) {
+    let covers = |n| cell.get("span").and_then(|s| s.arg(n)?.integer()).unwrap_or(1);
+    let count = |n| u32::try_from(covers(n)).unwrap_or(0);
+    (count(0), count(1))
+}
+
+/// The lines of a table on a board.
+pub(crate) fn table_rules<'a>(node: Node<'a>, cells: &[CellBox], notes: &mut Notes<'a>) -> Vec<(Point, Point, Stroke)> {
+    let Some(columns) = column_count(node, cells.len(), notes) else {
+        return Vec::new();
+    };
+    let (border, separators, shown) = table_looks(node, notes);
+    let lines = table_lines(columns, cells, shown);
+    let drawn = |(start, end, in_border)| (start, end, if in_border { border } else { separators });
+    lines.into_iter().map(drawn).collect()
 }

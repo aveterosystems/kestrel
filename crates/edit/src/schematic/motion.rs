@@ -4,8 +4,6 @@
 //! `sch_sheet_pin.cpp`, `sch_text.cpp` and `sch_textbox.cpp`.
 //! Copyright The KiCad Developers, see AUTHORS.txt for contributors. GPL-3.0-or-later.
 
-use std::collections::HashMap;
-
 use ecad_model::*;
 use ecad_picture::{Turn, turned};
 
@@ -132,6 +130,17 @@ impl Motion {
         }
     }
 
+    /// Its first cell stays the top left one, or the bottom left one when it is upright, as KiCad keeps it.
+    fn table(self, table: &mut Table) {
+        let Rect { min, max } = table.area();
+        let around = Rect::around([min, max].map(|p| self.place(p)));
+        table.upright ^= matches!(self, Self::Turn(_));
+        table.at = match table.upright {
+            true => Point::new(around.min.x, around.max.y),
+            false => around.min,
+        };
+    }
+
     fn child(self, child: &mut ChildSheet) {
         let corner = child.at;
         let corners = [child.at, child.at + Point::new(child.size.0, child.size.1)].map(|p| self.place(p));
@@ -146,10 +155,8 @@ impl Motion {
     }
 }
 
-/// Moves the chosen things. Tables are only shifted, so that turning them takes them to the right place but
-/// leaves them upright.
+/// Moves the chosen things.
 pub(super) fn carry(work: &mut Work, picked: &Picked, motion: Motion) {
-    let tables = tables(work, picked, motion);
     work.symbols
         .iter_mut()
         .filter(|s| picked.has(s.src))
@@ -176,15 +183,17 @@ pub(super) fn carry(work: &mut Work, picked: &Picked, motion: Motion) {
     for entry in work.entries.iter_mut().filter(|e| picked.has(e.src)) {
         (entry.from, entry.to) = (motion.place(entry.from), motion.place(entry.to));
     }
-    let of_table = |src: Source| tables.get(&src?).map(|by| Motion::Shift(*by));
     for shape in work.shapes.iter_mut().filter(|s| picked.has(s.src)) {
-        of_table(shape.src).unwrap_or(motion).shape(shape);
+        motion.shape(shape);
     }
     for text in work.texts.iter_mut().filter(|t| picked.has(t.src)) {
-        of_table(text.src).unwrap_or(motion).text(text);
+        motion.text(text);
     }
     for picture in work.pictures.iter_mut().filter(|p| picked.has(p.src)) {
         motion.picture(picture);
+    }
+    for table in work.tables.iter_mut().filter(|t| picked.has(t.src)) {
+        motion.table(table);
     }
     for &(symbol, n) in &picked.fields {
         let symbol = work.symbols.iter_mut().find(|s| s.src == Some(symbol));
@@ -197,20 +206,6 @@ pub(super) fn carry(work: &mut Work, picked: &Picked, motion: Motion) {
             carry_pin(child, n, motion);
         }
     }
-}
-
-/// How far each chosen table goes: the middle of it moves like everything else.
-fn tables(work: &Work, picked: &Picked, motion: Motion) -> HashMap<u32, Point> {
-    let mut cells: HashMap<u32, Rect> = HashMap::new();
-    let texts = work.texts.iter().filter(|t| picked.has(t.src));
-    for text in texts.filter(|t| t.src.is_some_and(|src| work.is_table(src))) {
-        let (wide, high) = text.boxed.unwrap_or_default();
-        let around = cells.entry(text.src.unwrap_or_default()).or_insert(Rect::EMPTY);
-        *around = around.union(Rect::around([text.at, text.at + Point::new(wide, high)]));
-    }
-    let middle = |r: Rect| Point::new((r.min.x + r.max.x) / 2, (r.min.y + r.max.y) / 2);
-    let shift = |r: Rect| motion.place(middle(r)) - middle(r);
-    cells.into_iter().map(|(src, r)| (src, shift(r))).collect()
 }
 
 /// Moves a pin of a child sheet along the edge of its box.

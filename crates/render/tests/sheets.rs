@@ -52,6 +52,19 @@ fn buses_overbars_boxes_and_crosses() {
 }
 
 #[test]
+fn tables_and_their_cells() {
+    check("tables", &sheets::tables(), [800, 400], |scene, view| {
+        let all = |x, y| scene.pick(view, Point::mm(x, y), 1.0);
+        assert_eq!(all(70.0, 22.0), [Item::Table(0), Item::Cell(0, 2)]);
+        assert_eq!(all(50.0, 22.0), [Item::Table(0), Item::Cell(0, 0)], "a merged cell");
+        assert_eq!(all(92.0, 30.0), [Item::Table(1), Item::Cell(1, 0)]);
+        let round = Rect::around([Point::mm(10.0, 10.0), Point::mm(82.0, 38.0)]);
+        assert_eq!(scene.pick_box(round, false), [Item::Table(0)]);
+        view.selected = Arc::new(vec![Item::Cell(0, 5), Item::Table(1)]);
+    });
+}
+
+#[test]
 fn letters_of_every_kind() {
     check("letters", &sheets::letters(), [1200, 480], |_, _| {});
     with_gpu(|gpu| {

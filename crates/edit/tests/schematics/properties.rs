@@ -187,20 +187,6 @@ fn a_text_box_and_its_outline_have_one_size() {
         radius: STEP,
     };
     assert!(h.apply(&set(&[Item::Text(0)], Setting::Shape(vec![circle]))).is_err());
-
-    // With a second text it is a table, whose cells cannot be changed yet.
-    let mut table = Small::default();
-    table.0.texts = Arc::new(vec![boxed.clone(), boxed]);
-    let mut h = table.open();
-    assert_eq!(text_box(&h.schematic().sheets[0], 0), None);
-    assert!(h.apply(&set(&[Item::Text(0)], Setting::Text("B".into()))).is_err());
-    let aside = Command::Move {
-        items: vec![on(Item::Text(0))],
-        by: at(1, 0),
-        wires: Wires::Leave,
-    };
-    h.apply(&aside).unwrap();
-    assert_eq!(h.schematic().sheets[0].texts[1].at, at(2, 1));
 }
 
 #[test]

@@ -3,12 +3,12 @@
 
 use std::{path::PathBuf, sync::Arc};
 
-use ecad_edit::schematic::{Command, New, Setting, SheetItem};
+use ecad_edit::schematic::{New, Setting, SheetItem};
 use ecad_model::{Nm, Picture, PictureFile};
 use ecad_nets::Item;
 use gpui::{AnyElement, AppContext, ClipboardEntry, Context, PathPromptOptions, Window};
 
-use super::{lengths::Length, section::same};
+use super::{figures::Figure, section::same};
 use crate::{
     widgets::rows::{pairs, row},
     workspace::{View, Workspace},
@@ -121,10 +121,7 @@ impl Workspace {
 
     /// The pictures that are selected, or the new one that follows the pointer.
     fn pictures_on_show(&self) -> Vec<(SheetItem, Picture)> {
-        let (schematic, items) = match self.new_in_hand() {
-            Some((schematic, items)) => (schematic, items.to_vec()),
-            None => (&*self.design.schematic, self.chosen_on_sheets()),
-        };
+        let (schematic, items) = self.things_on_show();
         let picture = |item: SheetItem| {
             let Item::Picture(n) = item.item else { return None };
             let sheet = schematic.sheets.get(item.sheet as usize)?;
@@ -150,8 +147,8 @@ impl Workspace {
         all.first()?;
         let [wide, high] = [same(&all, |one| one.1.size().0), same(&all, |one| one.1.size().1)];
         let mut rows = vec![
-            self.length_row(Length::PictureWidth, wide, window, cx),
-            self.length_row(Length::PictureHeight, high, window, cx),
+            self.sheet_figure_row(Figure::PictureWidth, wide, window, cx),
+            self.sheet_figure_row(Figure::PictureHeight, high, window, cx),
         ];
         if let [(_, one)] = &all[..] {
             let (wide, high) = one.file.pixels;
@@ -167,21 +164,13 @@ impl Workspace {
     }
 
     /// Makes the pictures so wide or so high. Their proportions stay.
-    pub(super) fn size_pictures(&mut self, side: Length, to: Nm, cx: &mut Context<Self>) -> Result<(), String> {
+    pub(super) fn size_pictures(&mut self, side: Figure, to: Nm, cx: &mut Context<Self>) -> Result<(), String> {
         let scaled = |(item, picture): (SheetItem, Picture)| {
             let (wide, high) = picture.file.size();
-            let own = if side == Length::PictureWidth { wide } else { high };
+            let own = if side == Figure::PictureWidth { wide } else { high };
             (item, Setting::Scale(to as f64 / own))
         };
         let list: Vec<_> = self.pictures_on_show().into_iter().map(scaled).collect();
-        let command = Command::Replace(list.clone());
-        if self.new_in_hand().is_some() {
-            return self.do_in_hand(command, cx).map_err(|why| why.to_string());
-        }
-        command
-            .on(self.drafting.history().schematic())
-            .map_err(|why| why.to_string())?;
-        self.set_each(list, false, cx);
-        Ok(())
+        self.try_each(list, false, cx)
     }
 }

@@ -1,6 +1,6 @@
 //! Putting texts and text boxes on a sheet, how the next ones will look, and changing what one says in its place.
 
-use ecad_edit::schematic::{Command, New, Setting, SheetItem, text_box};
+use ecad_edit::schematic::{Command, New, Setting, SheetItem};
 use ecad_model::{HAlign, Point, Rect, SchText, ShapeKind, TextStyle, VAlign};
 use ecad_nets::Item;
 use gpui::{AnyElement, Context, Window};
@@ -85,11 +85,15 @@ impl Workspace {
         self.ask_name(snapped(at, GRID), "", Naming::Text(None), window, cx);
     }
 
-    /// Asks for what the text at a place says now. False when there is none, or it is in a table.
+    /// Asks for what the text or cell at a place says now. False when there is none.
     pub(crate) fn reword_at(&mut self, at: Point, window: &mut Window, cx: &mut Context<Self>) -> bool {
         let Some(item) = self.sheet_thing(at, cx) else {
             return false;
         };
+        if let Item::Table(_) = item {
+            let sheet = self.design.schematic.instances[self.sheet].sheet as u32;
+            return self.type_in_cell_at(SheetItem { sheet, item }, at, window, cx);
+        }
         let [
             on @ SheetItem {
                 sheet,
@@ -99,11 +103,7 @@ impl Workspace {
         else {
             return false;
         };
-        let sheet = &self.design.schematic.sheets[sheet as usize];
-        let text = &sheet.texts[n as usize];
-        if text.boxed.is_some() && text_box(sheet, n).is_none() {
-            return false;
-        }
+        let text = &self.design.schematic.sheets[sheet as usize].texts[n as usize];
         let (at, words) = (text.at, text.text.to_string());
         self.ask_name(at, &words, Naming::Words(on), window, cx);
         true

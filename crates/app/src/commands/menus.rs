@@ -286,6 +286,7 @@ const PLACE_SCHEMATIC: &[&str] = &[
     "textbox",
     "sheetshape",
     "picture",
+    "table",
     "",
     "repeat",
 ];

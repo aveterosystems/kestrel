@@ -1,12 +1,12 @@
 //! How the letters of texts and labels on a sheet look, in the properties: of those that are selected, or of the next
 //! text while the tool for it is in hand.
 
-use ecad_edit::schematic::{Setting, SheetItem, text_box};
-use ecad_model::{HAlign, LabelKind, Nm, Schematic, TextStyle, VAlign};
+use ecad_edit::schematic::{Setting, SheetItem};
+use ecad_model::{HAlign, LabelKind, Nm, Schematic, Sheet, TextStyle, VAlign};
 use ecad_nets::Item;
 use gpui::{AnyElement, Context, IntoElement, ParentElement, Styled, Window, div, prelude::*, px};
 
-use super::{lengths::Length, section::same};
+use super::{figures::Figure, looks::cells, section::same};
 use crate::{
     widgets::{Seg, chip, choice, seg},
     workspace::Workspace,
@@ -47,7 +47,7 @@ impl Lettering {
     }
 }
 
-/// The letters of a text or label that is selected.
+/// The letters of a text, a label or a cell that is selected.
 struct Lettered {
     item: SheetItem,
     style: TextStyle,
@@ -57,15 +57,24 @@ struct Lettered {
 }
 
 impl Lettered {
-    /// `None` of what has no letters of its own, or is a cell of a table, which can't be changed yet.
-    fn of(schematic: &Schematic, item: SheetItem) -> Option<Self> {
-        let sheet = schematic.sheets.get(item.sheet as usize)?;
-        let is_boxed = matches!(item.item, Item::Text(n) if text_box(sheet, n).is_some());
+    /// Those of all cells for a table, and none of what has no letters of its own.
+    fn of(schematic: &Schematic, item: SheetItem) -> Vec<Self> {
+        let Some(sheet) = schematic.sheets.get(item.sheet as usize) else {
+            return vec![];
+        };
+        let cells = cells(sheet, item.item).map(|(cell, of)| Self {
+            item: SheetItem { item: cell, ..item },
+            style: of.style.clone(),
+            is_text: true,
+            is_boxed: true,
+        });
+        cells.chain(Self::of_one(sheet, item)).collect()
+    }
+
+    fn of_one(sheet: &Sheet, item: SheetItem) -> Option<Self> {
+        let is_boxed = matches!(item.item, Item::Text(n) if sheet.texts.get(n as usize)?.boxed.is_some());
         let style = match item.item {
-            Item::Text(n) => {
-                let text = sheet.texts.get(n as usize)?;
-                (text.boxed.is_none() || is_boxed).then_some(&text.style)?
-            }
+            Item::Text(n) => &sheet.texts.get(n as usize)?.style,
             Item::Label(n) => {
                 let label = sheet.labels.get(n as usize)?;
                 (label.kind != LabelKind::Directive).then_some(&label.style)?
@@ -98,7 +107,7 @@ impl Workspace {
         if styles.is_empty() {
             return vec![];
         }
-        let height = self.length_row(Length::TextHeight, same(&styles, |s| s.size.1), window, cx);
+        let height = self.sheet_figure_row(Figure::TextHeight, same(&styles, |s| s.size.1), window, cx);
         let chips = div()
             .flex()
             .gap(px(5.))
@@ -124,9 +133,10 @@ impl Workspace {
     }
 
     fn chosen_letters(&self) -> Vec<Lettered> {
-        let chosen = self.chosen_on_sheets().into_iter();
-        chosen
-            .filter_map(|item| Lettered::of(&self.design.schematic, item))
+        let (schematic, items) = self.things_on_show();
+        items
+            .into_iter()
+            .flat_map(|item| Lettered::of(schematic, item))
             .collect()
     }
 

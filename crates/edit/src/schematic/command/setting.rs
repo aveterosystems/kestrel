@@ -13,6 +13,7 @@ use crate::schematic::draft::Draft;
 use crate::schematic::drawn::{reshape, set_box};
 use crate::schematic::item::{Picked, SheetItem};
 use crate::schematic::pictures::check_scale;
+use crate::schematic::tables::set_table;
 use crate::schematic::uses::follow_first_use;
 use crate::schematic::work::Work;
 
@@ -46,7 +47,7 @@ pub enum Setting {
         pin: Arc<str>,
         name: Option<Arc<str>>,
     },
-    /// Of labels, the pins of child sheets, and texts.
+    /// Of labels, the pins of child sheets, texts, and cells of tables.
     Text(Arc<str>),
     Style(TextStyle),
     Label(LabelKind),
@@ -65,6 +66,8 @@ pub enum Setting {
     Scale(f64),
     /// Of child sheets, whose pins stay on their edges, and text boxes.
     Size(Nm, Nm),
+    /// Of one table: what it is now. Cells without a `src` are new in it.
+    Table(Box<Table>),
     /// How symbols differ in one design variant, on one use of their sheet or on all. Settings that change nothing
     /// take the variant away from them.
     Variant {
@@ -83,10 +86,9 @@ pub(super) fn set(draft: &mut Draft, items: &[SheetItem], to: &Setting) -> Resul
     let path = |on: &Option<usize>| on.and_then(|n| before.instances.get(n)).map(|i| i.path.clone());
     let mut mates = Mates::default();
     each(draft, items, |work, free| {
-        let mut picked = Picked::of(work, free)?;
+        let mut picked = Picked::with_cells(work, free)?;
         // A field stands for what it is a field of.
         picked.whole.extend(picked.fields.iter().map(|(symbol, _)| *symbol));
-        check_tables(work, &picked, to)?;
         match to {
             Setting::Reference { to, on } => set_reference(work, &picked, to, path(on))?,
             Setting::Unit { to, on } => set_unit(work, &picked, *to, path(on))?,
@@ -129,6 +131,11 @@ pub(super) fn set(draft: &mut Draft, items: &[SheetItem], to: &Setting) -> Resul
             }
             Setting::Function { pin, name } => set_function(work, &picked, pin, name.as_ref())?,
             Setting::Text(text) => set_text(work, &picked, text)?,
+            Setting::Table(table) => {
+                for &src in &picked.whole {
+                    set_table(work, src, table)?;
+                }
+            }
             Setting::Shape(kinds) => {
                 for &src in &picked.whole {
                     reshape(work, Some(src), kinds)?;
@@ -239,6 +246,9 @@ fn set_text(work: &mut Work, picked: &Picked, text: &Arc<str>) -> Result<(), Err
     }
     let texts = work.texts.iter_mut().filter(|t| picked.has(t.src));
     texts.for_each(|t| t.text = text.clone());
+    picked
+        .cells_in(&mut work.tables)
+        .for_each(|cell| cell.text = text.clone());
     Ok(())
 }
 
@@ -324,6 +334,13 @@ fn set_drawings(work: &mut Work, picked: &Picked, to: &Setting) -> Result<(), Er
             shape.fill = *fill;
         }
     }
+    for cell in picked.cells_in(&mut work.tables) {
+        match to {
+            Setting::Fill(fill) => cell.fill = *fill,
+            Setting::Style(style) => cell.style = style.clone(),
+            _ => {}
+        }
+    }
     if let Setting::Style(style) = to {
         for text in work.texts.iter_mut().filter(|t| picked.has(t.src)) {
             text.style = style.clone();
@@ -352,24 +369,6 @@ fn set_drawings(work: &mut Work, picked: &Picked, to: &Setting) -> Result<(), Er
     if let Setting::Diameter(diameter) = to {
         let dots = work.junctions.iter_mut().filter(|j| picked.has(j.src));
         dots.for_each(|j| j.diameter = *diameter);
-    }
-    Ok(())
-}
-
-/// Tables can only be moved, copied and deleted.
-// shortcut: no texts or looks of single cells, until the model and the writer know cells.
-fn check_tables(work: &Work, picked: &Picked, to: &Setting) -> Result<(), Error> {
-    let changes_cells = matches!(
-        to,
-        Setting::Text(_)
-            | Setting::Style(_)
-            | Setting::Line { .. }
-            | Setting::Fill(_)
-            | Setting::Size(..)
-            | Setting::Shape(_)
-    );
-    if changes_cells && picked.whole.iter().any(|&src| work.is_table(src)) {
-        return Err(Error::Unfit("Table cells can't be edited yet."));
     }
     Ok(())
 }

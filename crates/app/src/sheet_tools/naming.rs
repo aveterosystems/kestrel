@@ -3,6 +3,7 @@
 
 use ecad_edit::schematic::SheetItem;
 use ecad_model::{Dimension, Label, LayerId, Point, Rect};
+use ecad_nets::Item;
 use gpui::{
     AnyElement, App, AppContext, Context, Entity, EntityId, InteractiveElement, IntoElement, ParentElement, Role,
     Styled, Window, anchored, deferred, point, px,
@@ -63,7 +64,7 @@ pub(crate) enum Naming {
     Pin(u32, Label),
     /// A new text on the sheet, in a box that fills an area if there is one.
     Text(Option<Rect>),
-    /// What a text on the sheet says.
+    /// What a text on the sheet or a cell of a table says.
     Words(SheetItem),
     /// A new text on the board, on a layer.
     BoardText(LayerId),
@@ -80,6 +81,7 @@ impl Naming {
             Self::Label(_) | Self::Next(_) | Self::Rename(_) => "Net name, then Enter",
             Self::Sheet(_) => "Sheet name, then Enter",
             Self::Pin(..) => "Pin name, then Enter",
+            _ if self.is_cell() => "Text, then Tab or Enter",
             Self::Text(_) | Self::Words(_) => "Text, then Enter. Shift+Enter: new line",
             Self::BoardText(_) | Self::BoardWords(_) | Self::Leader(_) => "Text, then Enter",
         }
@@ -90,6 +92,10 @@ impl Naming {
     /// Whether what it asks for can have several lines.
     fn has_lines(&self) -> bool {
         matches!(self, Self::Text(_) | Self::Words(_))
+    }
+
+    fn is_cell(&self) -> bool {
+        matches!(self, Self::Words(on) if matches!(on.item, Item::Cell(..)))
     }
 
     fn is_on_board(&self) -> bool {
@@ -192,6 +198,14 @@ impl Workspace {
         }
     }
 
+    /// The thing on a sheet whose words are being typed.
+    pub(crate) fn item_typed_in(&self) -> Option<Item> {
+        match self.sheet_tools.naming.as_ref()?.what {
+            Naming::Words(on) => Some(on.item),
+            _ => None,
+        }
+    }
+
     /// Closes the box without doing anything. False when there is none.
     pub(crate) fn close_name_box(&mut self, window: &mut Window, cx: &mut Context<Self>) -> bool {
         let Some(name_box) = self.sheet_tools.naming.take() else {
@@ -208,7 +222,9 @@ impl Workspace {
             return;
         };
         let name = name_box.typing.words(cx);
-        let is_done = name.is_empty()
+        // An empty cell is as good as any other.
+        let is_nothing = name.is_empty() && !name_box.what.is_cell();
+        let is_done = is_nothing
             || match name_box.what.clone() {
                 Naming::Label(label) => self.name_net(label, &name, cx),
                 Naming::Next(label) => self.carry_label(label, &name, cx),
