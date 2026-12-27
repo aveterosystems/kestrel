@@ -108,6 +108,9 @@ impl Workspace {
 
 /// The source as it stands by itself. A title such as "dsPIC33 data sheet" keeps its own spelling.
 fn said_by(origin: &Origin) -> String {
+    if matches!(origin, Origin::User) {
+        return "Added by hand".to_owned();
+    }
     let source = source(origin);
     let first = source.split(' ').next().unwrap_or_default();
     if first.contains(char::is_uppercase) {

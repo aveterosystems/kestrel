@@ -146,6 +146,6 @@ fn a_title_keeps_its_own_spelling() {
         }))
     };
     assert_eq!(titled("dsPIC33 data sheet"), "dsPIC33 data sheet, page 19");
-    assert_eq!(super::said_by(&Origin::User), "The user");
+    assert_eq!(super::said_by(&Origin::User), "Added by hand");
     assert_eq!(super::said_by(&Origin::Found(None)), "Rule of thumb");
 }
