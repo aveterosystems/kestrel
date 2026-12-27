@@ -6,9 +6,8 @@ mod boards;
 #[path = "../../route/tests/kicad_trial/mod.rs"]
 mod kicad_trial;
 
-use ecad_actions::{Draft, Start, find};
+use ecad_actions::{Draft, Start, Watch, find};
 use ecad_edit::History;
-use ecad_route::Watch;
 use kicad_trial::{Trial, faults, new_faults};
 use serde_json::json;
 

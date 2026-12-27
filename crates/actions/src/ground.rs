@@ -4,8 +4,10 @@ use std::sync::Arc;
 
 use ecad_fill::Control;
 use ecad_model::{Board, DesignSettings, Footprint, Text};
-use ecad_route::{Watch, World};
+use ecad_route::World;
 use ecad_rules::{Rules, shape::Strokes};
+
+use crate::Watch;
 
 /// The strokes of a text, with what it stands for filled in.
 pub fn strokes_of(board: &Board, text: &Text, footprint: Option<&Footprint>) -> Strokes {

@@ -15,7 +15,9 @@ impl Workspace {
     /// Puts what was done in the draft before the user, once the assistant is done.
     pub(super) fn offer_draft(&mut self, cx: &mut Context<Self>) {
         // A tool that nobody waits for any more may still have it.
-        let offer = self.assistant.bench.try_lock().ok().and_then(|bench| bench.offer());
+        let Ok(offer) = self.assistant.bench.try_lock().map(|bench| bench.offer()) else {
+            return;
+        };
         match offer {
             Some(offer) => self.propose(offer, cx),
             // A stage that changes nothing, such as the checks, has nothing to be accepted.
