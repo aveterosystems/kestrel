@@ -1,7 +1,8 @@
 //! Routing whole nets: those that are selected, or all that are open. What that means is up to `ecad_actions`; this
-//! holds what is chosen for it, and `popover` shows it.
+//! holds what is chosen for it, and `popover` shows it. `unrouting` takes the tracks and vias of nets away again.
 
 mod popover;
+mod unrouting;
 
 use ecad_actions::{Action, RouteOptions};
 use ecad_edit::Item;
@@ -14,10 +15,10 @@ use crate::{
     workspace::{Workspace, drawn},
 };
 
-/// What is chosen for routing nets.
+/// What is chosen for routing nets, and for unrouting them.
 #[derive(Default)]
 pub(crate) struct Autorouting {
-    /// Every open net, even though some are selected.
+    /// Every net, even though some are selected.
     pub all: bool,
     /// The layers not to use.
     pub without: LayerSet,
@@ -42,9 +43,8 @@ impl Workspace {
 
     /// The nets of what is selected that have connections left to route.
     fn open_nets_selected(&self) -> Vec<NetId> {
-        let nets = self.nets_selected();
         let connections = self.connections.as_ref();
-        connections.map_or(Vec::new(), |known| known.state.nets_to_route(nets))
+        connections.map_or(Vec::new(), |known| known.state.nets_to_route(self.nets_selected()))
     }
 
     /// The nets of what is selected. Those of a part are the nets of its pads.

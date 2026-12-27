@@ -17,7 +17,7 @@ impl Workspace {
         let on_board = if self.sheet_active() {
             vec![]
         } else {
-            self.lines(&["route", "auto"])
+            self.lines(&["route", "auto", "unroute"])
         };
         sections([
             on_board,

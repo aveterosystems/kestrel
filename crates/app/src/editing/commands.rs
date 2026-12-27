@@ -58,6 +58,7 @@ impl Workspace {
             "fanout",
             "auto",
             "autoplace",
+            "unroute",
             "placeparts",
             "gather",
             "replicate",
@@ -156,6 +157,7 @@ impl Workspace {
             "roundcorners" => self.why_not_round_corners(),
             "auto" => self.why_not_autoroute().map(Into::into),
             "resetgrid" | "resetdrill" => self.why_not_reset(id),
+            "unroute" => self.why_not_unroute().map(Into::into),
             _ => None,
         }
     }

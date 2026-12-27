@@ -264,6 +264,9 @@ pub(crate) const COMMANDS: &[Command] = &[
     cmd("auto", "Route nets", "")
         .board()
         .also("autorouter autoroute route all selected nets"),
+    cmd("unroute", "Unroute nets", "")
+        .board()
+        .also("rip up delete remove tracks vias of nets"),
     cmd("tidy", "Tidy tracks", "").board().also("cleanup tracks and vias"),
     cmd("roundcorners", "Round corners", "")
         .board()
