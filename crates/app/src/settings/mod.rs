@@ -22,9 +22,18 @@ use serde::{Deserialize, Serialize, de::DeserializeOwned};
 use serde_json::Value;
 
 use crate::{
-    NAME, bom::BomSettings, drawings::net_colours::NetColourMode, drawings::shows::OtherLayers, export::Choices,
-    keys::KeySet, layout::Layout, outlines::OutlineChoices, panels::browse::Kept, parts::KeptParts,
-    routing::RoutingChoices, theme::Looks,
+    NAME,
+    bom::BomSettings,
+    drawings::net_colours::NetColourMode,
+    drawings::shows::OtherLayers,
+    export::Choices,
+    keys::KeySet,
+    layout::Layout,
+    outlines::{AreaCorners, OutlineChoices},
+    panels::browse::Kept,
+    parts::KeptParts,
+    routing::RoutingChoices,
+    theme::Looks,
 };
 
 pub(crate) use unit::Unit;
@@ -62,6 +71,8 @@ pub(crate) struct Settings {
     pub routing: RoutingChoices,
     /// How copper areas, rule areas and the board's outline are drawn.
     pub outlines: OutlineChoices,
+    /// How new wires and buses bend.
+    pub wire_corners: AreaCorners,
     pub recent: Vec<PathBuf>,
     /// What is chosen in the Export window.
     pub export: Choices,
@@ -107,6 +118,7 @@ impl Default for Settings {
             assistant: false,
             routing: RoutingChoices::default(),
             outlines: OutlineChoices::default(),
+            wire_corners: AreaCorners::Ninety,
             recent: vec![],
             export: Choices::default(),
             parts: KeptParts::default(),
@@ -149,6 +161,7 @@ impl Settings {
         s.layout.assistant = s.assistant;
         take(value, "routing", &mut s.routing);
         take(value, "outlines", &mut s.outlines);
+        take(value, "wire_corners", &mut s.wire_corners);
         take(value, "export", &mut s.export);
         take(value, "parts", &mut s.parts);
         if let Some(bom) = value.get("bom") {

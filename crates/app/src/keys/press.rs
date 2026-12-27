@@ -72,7 +72,8 @@ impl Workspace {
             return false;
         }
         let Some(chord) = chord(keystroke) else { return false };
-        if self.sheet_tools.is_busy() && self.tool_key(&chord, cx) {
+        let is_for_wires = self.held.is_none() && self.wire_corners_key(&chord, cx);
+        if is_for_wires || self.sheet_tools.is_busy() && self.tool_key(&chord, cx) {
             self.held = None;
             return true;
         }

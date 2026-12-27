@@ -86,7 +86,7 @@ enum SavedHoleKind {
     PlatedWithRing,
 }
 
-const AREA_CORNERS: [(AreaCorners, &str); 3] = [
+pub(crate) const AREA_CORNERS: [(AreaCorners, &str); 3] = [
     (AreaCorners::FortyFive, "45°"),
     (AreaCorners::Ninety, "90°"),
     (AreaCorners::Free, "Any angle"),
@@ -115,7 +115,7 @@ const HOLE_KINDS: [(HoleKind, &str); 3] = [
 ];
 
 /// The key that steps to the next choice, as it does for tracks.
-pub(super) const NEXT: &str = "Shift+Space";
+pub(crate) const NEXT: &str = "Shift+Space";
 
 /// One of the buttons on the row, each opening its list.
 #[derive(Clone, Copy, PartialEq)]
@@ -127,14 +127,20 @@ enum Chooser {
     HoleKind,
 }
 
+impl AreaCorners {
+    pub(crate) fn bend(self) -> Bend {
+        match self {
+            Self::FortyFive => Bend::FortyFive,
+            Self::Ninety => Bend::Ninety,
+            Self::Free => Bend::Free,
+        }
+    }
+}
+
 impl OutlineChoices {
     /// How the next corner goes, or `None` for a tool that makes what it makes from a fixed number of clicks.
     pub(super) fn bend(&self, tool: &str) -> Option<Bend> {
-        let areas = match self.areas {
-            AreaCorners::FortyFive => Bend::FortyFive,
-            AreaCorners::Ninety => Bend::Ninety,
-            AreaCorners::Free => Bend::Free,
-        };
+        let areas = self.areas.bend();
         match tool {
             "outline" => match self.edge {
                 EdgeShape::Box => None,

@@ -150,6 +150,7 @@ impl Workspace {
                     .gap(px(8.))
                     .children(self.routing_choices_in_short(cx))
                     .children(self.outline_choices_in_short(cx))
+                    .children(self.wire_corners_in_short(cx))
                     .children(self.footprint_choices_in_short(cx).filter(|_| self.in_footprint()))
                     .children(self.symbol_choices_in_short(cx).filter(|_| self.in_symbol())),
             ))

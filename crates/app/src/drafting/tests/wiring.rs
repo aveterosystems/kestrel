@@ -174,3 +174,34 @@ fn a_pin_catches_the_pointer_from_further_off_with_the_whole_sheet_in_view(cx: &
     // Close up the points of the grid beside it can be meant.
     assert_eq!(lands_at(cx, 20.), Point::new(mm(74.93), mm(60.96)));
 }
+
+#[gpui::test]
+fn shift_space_steps_through_how_wires_bend(cx: &mut TestAppContext) {
+    let project = Project::new();
+    let (view, cx) = window(&project, cx);
+    let before = sheet(&view, cx);
+    press(cx, "p w");
+    // At any angle, chosen before the wire is begun.
+    press(cx, "shift-space");
+    assert_eq!(said(&view, cx), "Any angle.");
+    click(&view, cx, (63.5, 63.5));
+    click(&view, cx, (68.58, 66.04));
+    // At 45° from there on.
+    press(cx, "shift-space");
+    assert_eq!(said(&view, cx), "45°.");
+    click(&view, cx, (76.2, 68.58));
+    press(cx, "escape");
+    assert_eq!(
+        new_wires(&before, &sheet(&view, cx)),
+        [
+            ((63.5, 63.5), (68.58, 66.04)),
+            ((68.58, 66.04), (73.66, 66.04)),
+            ((73.66, 66.04), (76.2, 68.58))
+        ]
+    );
+    view.read_with(cx, |this, _| {
+        assert_eq!(this.settings.wire_corners, crate::outlines::AreaCorners::FortyFive)
+    });
+    press(cx, "shift-space");
+    assert_eq!(said(&view, cx), "90°.");
+}
