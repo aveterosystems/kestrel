@@ -28,7 +28,7 @@ use gpui_base::input::InputState;
 
 use crate::{
     layout::Rect,
-    overlays::OverlayContent,
+    overlays::{OverlayContent, view::room_beside},
     widgets::{MENU, button, field, floating, follows, press, quiet, wash},
     workspace::Workspace,
 };
@@ -130,10 +130,12 @@ impl Workspace {
         };
         // It can be open over another, which keeps its place.
         let scroll = if pop == Popover::Colour { "colour" } else { "pop" };
-        let high = f32::from(window.viewport_size().height) - 60.;
+        let at = self.overlay.as_ref().map_or(Rect::default(), |overlay| overlay.at);
+        let high = room_beside(at, f32::from(window.viewport_size().height));
         div().child(follows(
             floating(&theme, MENU)
                 .id("pop")
+                .debug_selector(|| "pop".into())
                 .role(Role::Dialog)
                 .aria_label(name)
                 // Wide enough for the five pages of Customise as tabs, and for the words of a version.
