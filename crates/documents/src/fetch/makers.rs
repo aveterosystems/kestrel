@@ -57,7 +57,7 @@ pub fn refuses(address: &str) -> bool {
         host.strip_suffix(*known)
             .is_some_and(|rest| rest.is_empty() || rest.ends_with('.'))
     };
-    FORBIDDEN.iter().chain(&REFUSING).any(|known| is_it(known))
+    FORBIDDEN.iter().chain(&REFUSING).any(is_it)
 }
 
 /// Where a document is now, for old addresses that still stand in KiCad's libraries.
