@@ -1,6 +1,6 @@
 //! Work over much copper at once: teardrops on pads and vias, stitching an area with vias, shielding tracks with
 //! rows of vias, and tidying tracks. Each is chosen in a small popover and is one step to undo. What it does is up
-//! to `ecad_route`, which runs away from the interface.
+//! to `ecad_actions`.
 //!
 //! - `teardrops`: adding and removing teardrops
 //! - `vias`: stitching and shielding
@@ -12,18 +12,13 @@ mod teardrops;
 mod tidying;
 mod vias;
 
-use std::panic::{AssertUnwindSafe, catch_unwind};
-use std::sync::Arc;
+use ecad_model::{DesignSettings, MM, NetId, TeardropSetup};
+use ecad_route::{Tidy, Tidying};
+use gpui::{Context, Task, Window};
 
-use ecad_edit::Command;
-use ecad_model::{Board, DesignSettings, MM, NetId, TeardropSetup};
-use ecad_route::{Tidy, Tidying, World};
-use ecad_rules::Rules;
-use gpui::{AppContext, Context, Task, Window};
+use crate::{overlays::Popover, workspace::Workspace};
 
-use crate::{checks::strokes_of, overlays::Popover, workspace::Workspace};
-
-/// What is chosen for each job, and the one that is running.
+/// What is chosen for each job.
 pub(crate) struct CopperJobs {
     /// `None` until something is changed, which takes the board's own setup.
     pub teardrops: Option<TeardropSetup>,
@@ -36,7 +31,7 @@ pub(crate) struct CopperJobs {
     pub tidying: Tidying,
     /// What tidying the board of that revision would do.
     pub tidy: Option<(u64, Tidy)>,
-    working: Option<Task<()>>,
+    looking: Option<Task<()>>,
 }
 
 impl Default for CopperJobs {
@@ -48,7 +43,7 @@ impl Default for CopperJobs {
             choosing_net: None,
             tidying: Tidying::default(),
             tidy: None,
-            working: None,
+            looking: None,
         }
     }
 }
@@ -74,41 +69,6 @@ impl Workspace {
         true
     }
 
-    /// Works out a change away from the interface on the board as it is now, then makes it as one step if the
-    /// board is still the same. `work` says what to tell the user either way.
-    pub(super) fn copper_job(
-        &mut self,
-        work: impl FnOnce(&Board, &DesignSettings) -> Result<(Option<Command>, String), String> + Send + 'static,
-        cx: &mut Context<Self>,
-    ) {
-        let Ok(settings) = self.design.demands.board.clone() else {
-            return self.flash("Couldn't read this board's rules.", cx);
-        };
-        let revision = self.editing.revision;
-        let board = self.editing.history().board().clone();
-        let job = cx.background_spawn(async move { catch_unwind(AssertUnwindSafe(|| work(&board, &settings))) });
-        self.copper_jobs.working = Some(cx.spawn(async move |this, cx| {
-            let done = job.await;
-            // The window may be gone by now.
-            let _ = this.update(cx, |this, cx| {
-                this.copper_jobs.working = None;
-                match done {
-                    _ if this.editing.revision != revision => {
-                        this.flash("The board changed in the meantime. Try again.", cx)
-                    }
-                    Ok(Ok((command, said))) => {
-                        if let Some(command) = command {
-                            this.edit(&command, cx);
-                        }
-                        this.flash(said, cx);
-                    }
-                    Ok(Err(why)) => this.flash(why, cx),
-                    Err(_) => this.flash("Internal error. Nothing was changed.", cx),
-                }
-            });
-        }));
-    }
-
     /// The teardrop setup in use: what was chosen, or else the board's own.
     pub(super) fn teardrop_setup(&self) -> TeardropSetup {
         let board = || self.design.demands.board.as_ref().map(|s: &DesignSettings| s.teardrops);
@@ -116,14 +76,4 @@ impl Workspace {
             .teardrops
             .unwrap_or_else(|| board().unwrap_or_default())
     }
-}
-
-/// The board as the router sees it, for the jobs that place vias.
-fn world_of(board: &Board, settings: &DesignSettings) -> Arc<World> {
-    Arc::new(World::new(Arc::new(Rules::new(board, settings, strokes_of))))
-}
-
-/// "1 via" or "3 vias".
-fn counted(n: usize, one: &str, many: &str) -> String {
-    format!("{n} {}", if n == 1 { one } else { many })
 }

@@ -20,7 +20,7 @@ pub enum Bend {
 }
 
 /// The corners on the way from one place to another, both included. `turned` puts the corner on the other side.
-pub(crate) fn corners(from: Point, to: Point, bend: Bend, turned: bool) -> Vec<Point> {
+pub fn corners(from: Point, to: Point, bend: Bend, turned: bool) -> Vec<Point> {
     let way = to - from;
     let (dx, dy) = (way.x.abs(), way.y.abs());
     let corner = match bend {

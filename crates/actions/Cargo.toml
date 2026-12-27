@@ -1,0 +1,20 @@
+[package]
+name = "ecad-actions"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[dependencies]
+ecad-connect = { path = "../connect" }
+ecad-edit = { path = "../edit" }
+ecad-fill = { path = "../fill" }
+ecad-model = { path = "../model" }
+ecad-nets = { path = "../nets" }
+ecad-route = { path = "../route" }
+ecad-rules = { path = "../rules" }
+ecad-text = { path = "../text" }
+serde_json = "1"
+
+[lints]
+workspace = true

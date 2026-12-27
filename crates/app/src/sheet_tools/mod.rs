@@ -1,7 +1,8 @@
 //! The tools that draw on a sheet: what a click, a key and the pointer do while one of them is in hand.
 //!
 //! - `snap`: where a click lands, and what it joins there
-//! - `line`: a wire while it is drawn; `wiring`: drawing wires and buses, and marking pins that are left open
+//! - `line`: a wire while it is drawn; `wiring`: drawing wires and buses, and marking pins that are left open;
+//!   `corners`: how they bend
 //! - `naming`: the small box that asks for a name in the drawing, also for the words of a text on the board
 //! - `labels`: naming nets, and renaming them; `frames`: child sheets and their pins
 //! - `power`: the menu of power symbols, and `usual_power`: those that are there without KiCad
@@ -9,6 +10,7 @@
 //!
 //! What follows the pointer until it is put down is in `drafting`.
 
+mod corners;
 mod frames;
 mod labels;
 mod line;
@@ -86,7 +88,7 @@ impl Workspace {
         match chord {
             "Escape" => self.end_drawing(true, cx),
             "Enter" => self.enter_line(cx),
-            "Space" | "Shift+Space" => self.turn_line(cx),
+            "Space" => self.turn_line(cx),
             "Backspace" | "Delete" => self.take_back(cx),
             _ => false,
         }

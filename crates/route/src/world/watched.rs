@@ -33,6 +33,14 @@ impl Watched {
         self.0.iter().any(|r| r.intersects(&bounds))
     }
 
+    pub fn is_empty(&self) -> bool {
+        self.0.is_empty()
+    }
+
+    pub fn boxes(&self) -> &[Rect] {
+        &self.0
+    }
+
     /// The boxes that a leg meets.
     pub fn near(&self, a: Point, b: Point, reach: i64) -> impl Iterator<Item = &Rect> {
         let bounds = box_of(a, b).grown(reach);

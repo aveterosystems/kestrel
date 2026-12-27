@@ -1,0 +1,75 @@
+//! Routing whole nets: those that are selected, or all that are open. What that means is up to `ecad_actions`; this
+//! holds what is chosen for it, and `popover` shows it.
+
+mod popover;
+
+use ecad_actions::Action;
+use ecad_edit::Item;
+use ecad_model::{LayerSet, NetId};
+use ecad_route::ManyOptions;
+use gpui::{Context, Window};
+
+use crate::{
+    overlays::Popover,
+    workspace::{Workspace, drawn},
+};
+
+/// What is chosen for routing nets.
+#[derive(Default)]
+pub(crate) struct Autorouting {
+    /// Every open net, even though some are selected.
+    pub all: bool,
+    /// The layers not to use.
+    pub without: LayerSet,
+}
+
+impl Workspace {
+    /// Opens the choices for routing nets.
+    pub(crate) fn ask_to_autoroute(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        if let Some(why) = self.why_not_act() {
+            return self.flash(why, cx);
+        }
+        self.autorouting.all = self.open_nets_selected().is_empty();
+        self.open_popover(Popover::Autoroute, None, window, cx);
+    }
+
+    /// Why nets cannot be routed now.
+    pub(crate) fn why_not_autoroute(&self) -> Option<&'static str> {
+        (self.to_route() == Some(0)).then_some("Everything is routed.")
+    }
+
+    /// The nets of what is selected that have connections left to route. Those of a part are the nets of its pads.
+    fn open_nets_selected(&self) -> Vec<NetId> {
+        let board = &self.design.board;
+        let mut nets = self.lit_nets();
+        for item in self.selected_on_board() {
+            match item {
+                Item::Footprint(n) => {
+                    let part = board.footprints.get(n as usize);
+                    nets.extend(part.iter().flat_map(|part| part.pads.iter()).map(|pad| pad.net));
+                }
+                item => nets.push(drawn(item).net(board)),
+            }
+        }
+        nets.sort_unstable();
+        nets.dedup();
+        nets.retain(|net| *net != NetId::NONE);
+        let connections = self.connections.as_ref();
+        connections.map_or(Vec::new(), |known| known.state.nets_to_route(nets))
+    }
+
+    /// Routes the chosen nets.
+    pub(crate) fn autoroute(&mut self, cx: &mut Context<Self>) {
+        let layers = self.editing.history().board().copper();
+        let layers = layers.filter(|&layer| !self.autorouting.without.contains(layer));
+        let options = ManyOptions {
+            layers: layers.collect(),
+            nets: match self.autorouting.all {
+                true => Vec::new(),
+                false => self.open_nets_selected(),
+            },
+            ..ManyOptions::default()
+        };
+        self.act(Action::RouteNets(options), cx);
+    }
+}

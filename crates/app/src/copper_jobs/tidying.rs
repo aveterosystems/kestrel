@@ -1,10 +1,10 @@
 //! Tidying tracks: what it would change is worked out as soon as the popover opens and shown there by kind, and one
 //! click does it as one step.
 
+use ecad_actions::words::counted;
 use ecad_route::{TidyKind, Tidying, tidy_tracks};
 use gpui::{AnyElement, AppContext, Context, IntoElement, ParentElement, Styled, Window, div, prelude::*, px};
 
-use super::counted;
 use crate::{
     widgets::{heading, main_button, tick},
     workspace::Workspace,
@@ -28,10 +28,10 @@ impl Workspace {
         let what = self.copper_jobs.tidying;
         self.copper_jobs.tidy = None;
         let job = cx.background_spawn(async move { tidy_tracks(&board, what) });
-        self.copper_jobs.working = Some(cx.spawn(async move |this, cx| {
+        self.copper_jobs.looking = Some(cx.spawn(async move |this, cx| {
             let tidy = job.await;
             let _ = this.update(cx, |this, cx| {
-                this.copper_jobs.working = None;
+                this.copper_jobs.looking = None;
                 if this.editing.revision == revision && this.copper_jobs.tidying == what {
                     this.copper_jobs.tidy = Some((revision, tidy));
                     cx.notify();
@@ -108,9 +108,6 @@ impl Workspace {
         let Some(command) = tidy.command else { return };
         self.close_overlay(window, cx);
         self.edit(&command, cx);
-        self.flash(
-            format!("Tidied: {}.", counted(tidy.done.len(), "change", "changes")),
-            cx,
-        );
+        self.flash(format!("Tidied: {}.", counted(tidy.done.len(), "change")), cx);
     }
 }

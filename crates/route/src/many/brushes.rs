@@ -1,0 +1,203 @@
+//! What is laid for each net: how wide its tracks are on each layer, how narrow they may get at a pad, and its via.
+//! Nets that the rules treat alike share one brush, as what is in the way is worked out for each brush.
+
+use ecad_model::{LayerId, NetId, Nm, ViaKind};
+use ecad_rules::{Constraint, Item};
+
+use crate::room::{BESIDE, NOWHERE};
+use crate::route::{drill, widths};
+use crate::tool::{Drill, Pen, Tool, half_up};
+use crate::world::World;
+
+/// How far from its pads a track may be narrower, for nets that do not say it themselves.
+const USUAL_NECK: Nm = 1_000_000;
+
+/// A track of nets that the rules treat alike.
+#[derive(Clone, Debug)]
+pub(super) struct Track {
+    /// How wide it is on each layer of the grid.
+    pub widths: Vec<Nm>,
+    /// The nets that are laid with it.
+    pub nets: Vec<NetId>,
+}
+
+#[derive(Clone, Debug)]
+pub(super) struct Via {
+    pub drill: Drill,
+    /// How far the middles of two of one net stay apart.
+    pub beside: Nm,
+    pub nets: Vec<NetId>,
+}
+
+/// The brushes of one net, by their places in [`Brushes`].
+#[derive(Clone, Copy, Debug)]
+pub(super) struct Own {
+    pub net: NetId,
+    pub wide: usize,
+    /// The narrower track, and how far from the pads of the net it may go.
+    pub narrow: Option<(usize, Nm)>,
+    pub via: usize,
+}
+
+#[derive(Clone, Debug, Default)]
+pub(super) struct Brushes {
+    pub tracks: Vec<Track>,
+    pub vias: Vec<Via>,
+    /// In the order of the nets that were asked for.
+    pub of: Vec<Own>,
+}
+
+/// What the rules ask between a net and others, which is alike for nets that are treated alike.
+type Likeness = Vec<Nm>;
+
+impl Brushes {
+    pub fn new(world: &World, nets: &[NetId], layers: &[LayerId]) -> Self {
+        let mut all = Self::default();
+        let mut alike: (Vec<Likeness>, Vec<Likeness>) = Default::default();
+        for &net in nets {
+            let like = likeness(world, net, nets, layers);
+            let sizes: Vec<_> = layers.iter().map(|&layer| widths(world, net, layer, NOWHERE)).collect();
+            let full: Vec<Nm> = sizes.iter().map(|size| size.usual).collect();
+            let neck = world.board().neck_of(net);
+            let least =
+                |(n, size): (usize, &crate::route::Widths)| neck.map_or(size.least, |neck| neck.width).min(full[n]);
+            let thin: Vec<Nm> = sizes.iter().enumerate().map(least).collect();
+            let far = neck.map_or(USUAL_NECK, |neck| neck.longest);
+            let narrow = (thin != full).then(|| (all.track(&thin, net, &like, &mut alike.0), far));
+            let wide = all.track(&full, net, &like, &mut alike.0);
+            let via = all.via(world, through(world, net), &like, &mut alike.1);
+            all.of.push(Own { net, wide, narrow, via });
+        }
+        all
+    }
+
+    fn track(&mut self, widths: &[Nm], net: NetId, like: &Likeness, alike: &mut Vec<Likeness>) -> usize {
+        let same = |(track, other): (&Track, &Likeness)| track.widths == widths && other == like;
+        let known = self.tracks.iter().zip(alike.iter()).position(same);
+        let at = known.unwrap_or_else(|| {
+            alike.push(like.clone());
+            self.tracks.push(Track {
+                widths: widths.to_vec(),
+                nets: Vec::new(),
+            });
+            self.tracks.len() - 1
+        });
+        self.tracks[at].nets.push(net);
+        at
+    }
+
+    fn via(&mut self, world: &World, drill: Drill, like: &Likeness, alike: &mut Vec<Likeness>) -> usize {
+        let is_same = |other: &Drill| (other.size, other.hole) == (drill.size, drill.hole);
+        let same = |(via, other): (&Via, &Likeness)| is_same(&via.drill) && other == like;
+        let known = self.vias.iter().zip(alike.iter()).position(same);
+        let at = known.unwrap_or_else(|| {
+            alike.push(like.clone());
+            self.vias.push(Via {
+                beside: beside(world, &drill),
+                drill,
+                nets: Vec::new(),
+            });
+            self.vias.len() - 1
+        });
+        self.vias[at].nets.push(drill.net);
+        at
+    }
+}
+
+impl Track {
+    /// As it is laid on a layer for one of its nets, if it can be another than `not`.
+    pub fn tool(&self, layer: usize, layers: &[LayerId], not: NetId) -> Option<Tool> {
+        let net = self.nets.iter().copied().find(|&net| net != not)?;
+        Some(Tool::Track(self.pen(layer, layers, net)))
+    }
+
+    pub fn pen(&self, layer: usize, layers: &[LayerId], net: NetId) -> Pen {
+        Pen {
+            net,
+            width: self.widths[layer],
+            layer: layers[layer],
+        }
+    }
+}
+
+impl Via {
+    pub fn tool(&self, not: NetId) -> Option<Tool> {
+        let net = self.nets.iter().copied().find(|&net| net != not)?;
+        Some(Tool::Via(Drill { net, ..self.drill }))
+    }
+}
+
+// shortcut: only vias through the whole board, use the other spans of the stack once boards with buried or micro
+// vias are to be routed this way
+fn through(world: &World, net: NetId) -> Drill {
+    let copper: Vec<LayerId> = world.copper().iter().collect();
+    let whole = (
+        copper.first().copied().unwrap_or_default(),
+        copper.last().copied().unwrap_or_default(),
+    );
+    drill(world, net, NOWHERE, ViaKind::Through, whole, None)
+}
+
+/// Two vias of one net keep their holes apart, and their rings so that no thin neck joins them.
+fn beside(world: &World, drill: &Drill) -> Nm {
+    let via = drill.via(NOWHERE);
+    let asked = world
+        .rules()
+        .ask(Constraint::HoleToHole, Item::Via(&via), Some(Item::Via(&via)), None);
+    (drill.hole + asked.least().max(0)).max(drill.size + BESIDE)
+}
+
+/// Without rules of its own a board treats the nets of a class alike. With them each net is asked about.
+fn likeness(world: &World, net: NetId, nets: &[NetId], layers: &[LayerId]) -> Likeness {
+    let rules = world.rules();
+    let class = world.board().nets.get(net.0 as usize).map_or(0, |net| net.class);
+    if rules.source().is_empty() {
+        return vec![Nm::from(class)];
+    }
+    let own = layers.iter().flat_map(|&layer| {
+        let others = nets.iter().filter(move |&&other| other != net);
+        others.map(move |&other| between(world, net, other, layer))
+    });
+    std::iter::once(Nm::from(class)).chain(own).collect()
+}
+
+fn between(world: &World, a: NetId, b: NetId, layer: LayerId) -> Nm {
+    let track = |net| Pen { net, width: 1, layer }.leg(NOWHERE, NOWHERE);
+    let (a, b) = (track(a), track(b));
+    let asked = world.rules().ask(
+        Constraint::Clearance,
+        Item::Track(&a),
+        Some(Item::Track(&b)),
+        Some(layer),
+    );
+    asked.least()
+}
+
+/// How far the middles of two brushes have to stay apart on a layer when they are of different nets.
+pub(super) fn apart(world: &World, a: &Tool, b: &Tool, layer: LayerId) -> Nm {
+    let laid = |tool: &Tool| match tool {
+        Tool::Track(pen) => (Some(pen.leg(NOWHERE, NOWHERE)), None),
+        Tool::Via(drill) => (None, Some(drill.via(NOWHERE))),
+    };
+    let (laid_a, laid_b) = (laid(a), laid(b));
+    let Some((first, second)) = item(&laid_a).zip(item(&laid_b)) else {
+        return 0;
+    };
+    let ask = |constraint, a, b| world.rules().ask(constraint, a, Some(b), Some(layer)).least().max(0);
+    let mut apart = a.half() + b.half() + ask(Constraint::Clearance, first, second).max(1);
+    if let Tool::Via(drill) = a {
+        apart = apart.max(half_up(drill.hole) + ask(Constraint::HoleClearance, first, second) + b.half());
+    }
+    if let Tool::Via(drill) = b {
+        apart = apart.max(half_up(drill.hole) + ask(Constraint::HoleClearance, second, first) + a.half());
+    }
+    if let (Tool::Via(one), Tool::Via(other)) = (a, b) {
+        apart = apart.max(half_up(one.hole) + half_up(other.hole) + ask(Constraint::HoleToHole, first, second));
+    }
+    apart
+}
+
+fn item(laid: &(Option<ecad_model::Track>, Option<ecad_model::Via>)) -> Option<Item<'_>> {
+    let track = laid.0.as_ref().map(Item::Track);
+    track.or_else(|| laid.1.as_ref().map(Item::Via))
+}

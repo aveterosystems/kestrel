@@ -1,11 +1,76 @@
-//! What became of the pads of a fanout, in a sentence or two.
+//! Fanning out a part: a short track and a via for each pad, and ways out from under it.
 
-use std::collections::BTreeMap;
+use std::{collections::BTreeMap, sync::Arc};
 
-use ecad_route::fanout::{Fanned, Fanout};
+use ecad_model::{LayerId, ViaSpan};
+use ecad_route::{
+    Direction, FanoutOptions, Pattern, fan_out,
+    fanout::{Fanned, Fanout},
+};
+use serde_json::json;
+
+use crate::{Action, Done, Kind, Run, given::Given, names};
+
+pub(crate) const KIND: Kind = Kind {
+    name: "fan_out",
+    about: "Gives each pad of a part a short track and a via, as a BGA or a dense connector needs before its nets are \
+            routed. With escape layers it also carries the nets out from under the part. route_nets doesn't need it \
+            for ordinary parts.",
+    takes: || {
+        json!({
+            "part": { "type": "string", "description": "Its reference, such as U3." },
+            "pads": { "type": "array", "items": { "type": "string" },
+                "description": "Pad numbers. Leave out for all that have a net." },
+            "escape": { "type": "array", "items": { "type": "string" },
+                "description": "Copper layers to carry the nets out on, the first tried first." },
+            "in_pad": { "type": "boolean", "description": "Vias in the pads where the board's rules allow it." },
+            "inward": { "type": "boolean", "description": "Vias towards the middle of the part, not away from it." },
+        })
+    },
+    needs: &["part"],
+    verbs: ("Fanning out", "Fanned out"),
+    object: "a part",
+    read,
+};
+
+fn read(given: &Given) -> Result<Action, String> {
+    let part = given.names("part")?.first().copied().unwrap_or_default();
+    let through = given.board.through_span().or(given.board.spans.first().copied());
+    Ok(Action::FanOut {
+        part: names::part(given.board, part)?,
+        options: FanoutOptions {
+            pads: given.names("pads")?.into_iter().map(Arc::from).collect(),
+            direction: match given.is_on("inward", false)? {
+                true => Direction::Inward,
+                false => Direction::Outward,
+            },
+            pattern: match given.is_on("in_pad", false)? {
+                true => Pattern::InPad,
+                false => Pattern::DogBone,
+            },
+            via: through.unwrap_or(ViaSpan {
+                layers: (LayerId(0), LayerId(0)),
+                is_micro: false,
+            }),
+            size: Some((0, 0)),
+            escape: given.layers("escape")?,
+        },
+    })
+}
+
+pub(crate) fn run(part: usize, options: &FanoutOptions, run: &Run) -> Result<Done, String> {
+    let fanout = fan_out(run.world, part, options).map_err(|why| why.to_string())?;
+    let reference = run
+        .world
+        .board()
+        .footprints
+        .get(part)
+        .map_or("", |part| part.reference());
+    Ok(Done::new(fanout.command(), said(&fanout, reference)))
+}
 
 /// Such as "Fanned out 617 of 784 pads of IC14, 280 escaped. Not fanned out: 162 on single-pin nets."
-pub(super) fn of(fanout: &Fanout, reference: &str) -> String {
+fn said(fanout: &Fanout, reference: &str) -> String {
     let (fanned, asked) = (fanout.fanned(), fanout.pads.len());
     let escapes: Vec<_> = fanout
         .pads
@@ -89,7 +154,7 @@ mod tests {
             ..Fanout::default()
         };
         assert_eq!(
-            of(&fanout, "U1"),
+            said(&fanout, "U1"),
             "Fanned out 2 of 5 pads of U1, 1 escaped. Not fanned out: 2 on single-pin nets, \
              1 without room for a via. Not escaped: 1 with no escape route."
         );
@@ -102,7 +167,7 @@ mod tests {
             ..Fanout::default()
         };
         assert_eq!(
-            of(&fanout, "J1"),
+            said(&fanout, "J1"),
             "Couldn't fan out any pads of J1. Not fanned out: 1 without a net."
         );
     }

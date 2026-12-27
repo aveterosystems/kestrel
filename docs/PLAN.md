@@ -128,7 +128,7 @@ These are cheap now and painful to retrofit:
 | STEP and solids | OpenCASCADE through `opencascade` | Large C++ build, LGPL. Keep it in an optional crate. |
 | Circuit simulation | ngspice | Mostly BSD, with some LGPL and GPL files |
 | Full-wave EM | NGSolve (LGPL-2.1, with GPL parts) | Run as a separate program |
-| Autorouting | Freerouting, through DSN and SES files | GPL-3, Java, separate program |
+| Autorouting | Our own, in `crates/route` | See [AUTOROUTER.md](AUTOROUTER.md) |
 | Placement | Our own, in `crates/place` | Annealing on the exact measures, started as in Cypress (ISPD 2025, Apache-2.0) |
 | Router | Our own | Topola (Rust, MIT) is worth watching but is work in progress |
 
@@ -172,11 +172,11 @@ Rules for every screen:
 
 ## Assistant
 
-An optional helper that runs on the user's own AI account. The app is complete without it.
+An optional helper that runs on the user's own AI account. The app is complete without it. How it works and what comes next is in [ASSISTANT.md](ASSISTANT.md).
 
 - **Off until switched on**, by one switch in settings. While it is off, nothing starts, nothing is sent, and no trace of it is on screen.
 - **The user's own agent.** Kestrel starts the Claude Code installed on the computer. Codex and others can follow. Signing in happens in that agent. Kestrel never asks for, sees or stores its login. Check each provider's terms again before a release.
-- **It works through our tools only.** It reads the design and runs the real checks and simulations (built). Next it proposes edits, through the command catalogue as a menu or a shortcut does. It has no way of its own to change a board.
+- **It works through our tools only.** It reads the design and runs the real checks and simulations (built). Next it proposes edits, through the same list of actions as the menus. It has no way of its own to change a board.
 - **Nothing changes unseen.** A proposed edit is drawn on the board to accept or reject, is one undo step, and is checked again afterwards.
 - **It says what it shares** before the first message in each project, and a project can be kept private for good.
 - **It can arrange the window too**: "give me a layout for routing" uses the same layout, toolbar and colour commands as the user, and is undone the same way.
@@ -256,7 +256,7 @@ Then the assistant, in wave 2 of "Next step": first answering questions about th
 
 ### Phase 3: serious routing
 
-Push and shove, dragging, differential pairs, length, skew and delay tuning, teardrops, via stitching, multichannel layout, Freerouting exchange. The 2D impedance solver sets widths and gaps from the stackup.
+Push and shove, dragging, differential pairs, length, skew and delay tuning, teardrops, via stitching, multichannel layout, autorouting ([AUTOROUTER.md](AUTOROUTER.md)). The 2D impedance solver sets widths and gaps from the stackup.
 
 Done when: a DDR or USB 3 class board is comfortable to route from start to finish.
 
@@ -389,12 +389,12 @@ Where each stands on 2026-12-26. [PARITY.md](PARITY.md) says what is still missi
 |---|---|---|
 | 1. A board from nothing, dense routing | Copper areas, rule areas, keep-outs and the outline. Push and shove. Footprint editor. PDF and printing. Via protection, vias in pads, microvia rules | |
 | 2 | Lines, shapes, text, mounting holes, paste as an array, lasso. Differential pairs. Length tuning. Symbol editor. Output sets, IPC-2581, ODB++ and IPC-D-356. The assistant answers questions | Dimensions. Tuning a signal through series parts, and by delay in the window. The assistant proposes edits that the checks test first, then makes 3D models from datasheets |
-| 3 | Fan out and BGA escape. Teardrops, stitching, shielding, tidying. Variants, and updating the schematic from the board. Return path and crosstalk checks | Routing several nets together, and the selected nets by themselves |
+| 3 | Fan out and BGA escape. Routing the selected nets, or all open ones, by themselves ([AUTOROUTER.md](AUTOROUTER.md)). Teardrops, stitching, shielding, tidying. Variants, and updating the schematic from the board. Return path and crosstalk checks | Routing several nets together by hand |
 | 4 | Marking pads as test points, with checks and a list. Back drilling. STEP export and panels. DXF import. Comparing with an earlier version | Repeating a layout. A test point tool. Circuit simulation with ngspice, emissions, power network analysis, eye diagrams |
 
 **Next: edit as Altium and KiCad do.** Decided on 2026-12-26: schematic and layout editing has to match both. Read what both do before building a gesture, and take Altium's way where they differ. In this order:
 
-1. Schematic: find and replace, repeat the last item, break a wire, wires at 45° and any angle.
+1. Schematic: find and replace, repeat the last item, break a wire. Wires at 45° and any angle are built.
 2. Board: parts keep their tracks when moved, and are placed from the selection in the schematic.
 3. Tracks: break one, drag arcs, round corners. Dimensions and test points.
 4. Checks: accept a violation with a reason, and set how serious each check is.

@@ -25,7 +25,7 @@ use ecad_edit::outline::Drawing;
 use ecad_model::{LayerId, NetId, Point};
 use gpui::Context;
 
-pub(crate) use choices::OutlineChoices;
+pub(crate) use choices::{AREA_CORNERS, AreaCorners, NEXT, OutlineChoices};
 use grips::GripDrag;
 
 use crate::{drawings::DrawingId, workspace::Workspace};

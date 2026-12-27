@@ -1,0 +1,189 @@
+//! Joins the pieces of one net, with vias that keep away from each other.
+
+use super::grid::{Grid, Place, Window};
+use super::look::Field;
+use super::rounds::{Net, Try};
+use super::seek::{Errand, Spots};
+use super::way::Way;
+
+/// What a way may cost, and whether it may go through others.
+#[derive(Clone, Copy, Debug)]
+pub(super) struct Limits {
+    /// How much more each other net in the way costs. `None` when others are walls.
+    pub pressure: Option<f32>,
+    pub most: f32,
+}
+
+impl Default for Limits {
+    fn default() -> Self {
+        Self {
+            pressure: None,
+            most: f32::MAX,
+        }
+    }
+}
+
+/// How far round the two ends the search looks at first, in nanometres.
+const NEAR: i64 = 3_000_000;
+/// So often a way is looked for again when its own vias are too close to each other.
+const VIA_TRIES: usize = 4;
+
+impl Try<'_> {
+    /// Joins the pieces of a net one after the other, the nearest first. The net itself must not be on the grid.
+    ///
+    /// Once it costs too much it is given up, and what is left stays open.
+    pub fn whole(&mut self, n: usize, mut limits: Limits) -> Net {
+        let line = &self.ground.lines[n];
+        let grid = self.ground.grid.clone();
+        let mut net = Net::default();
+        let mut left: Vec<usize> = (1..line.pieces.len()).collect();
+        let Some(first) = line.pieces.first() else { return net };
+        let mut tree = Spots::default();
+        tree.add(first);
+        // How far each piece is from what is joined already.
+        let near = |piece: usize, to: &[ecad_model::Point]| {
+            let pairs = line.pieces[piece]
+                .at
+                .iter()
+                .flat_map(|a| to.iter().map(|b| a.distance(*b)));
+            pairs.fold(f64::MAX, f64::min)
+        };
+        let mut far: Vec<f64> = (0..line.pieces.len()).map(|piece| near(piece, &first.at)).collect();
+        while let Some(next) = (0..left.len()).min_by(|&a, &b| far[left[a]].total_cmp(&far[left[b]])) {
+            let piece = left.remove(next);
+            let to = &line.pieces[piece];
+            let Some(way) = self.join(n, &tree, &to.spots(), limits, &net.ways) else {
+                net.open.push(piece);
+                if limits.most < f32::MAX {
+                    net.open.append(&mut left);
+                }
+                continue;
+            };
+            limits.most -= self.prices.of(&way, &grid);
+            // A few of its places stand for all of it.
+            let some = way.places().step_by((way.0.len() / 8).max(1));
+            let mut added: Vec<_> = some.map(|place| grid.point_of(place)).collect();
+            added.extend(&to.at);
+            left.iter()
+                .for_each(|&piece| far[piece] = far[piece].min(near(piece, &added)));
+            tree.places.extend(way.places());
+            tree.add(to);
+            net.ways.push(way);
+        }
+        net
+    }
+
+    /// A way between two groups of places, looked for near them first.
+    pub fn join(&mut self, n: usize, a: &Spots, b: &Spots, limits: Limits, with: &[Way]) -> Option<Way> {
+        // An area is only looked for, as starting from every place in it would take too long.
+        let (from, to) = if b.pours.is_empty() && !a.pours.is_empty() {
+            (b, a)
+        } else {
+            (a, b)
+        };
+        if from.places.is_empty() || to.places.is_empty() {
+            return None;
+        }
+        let grid = self.ground.grid.clone();
+        let near = (NEAR / grid.step) as i32;
+        let goal = to.window(&grid, &self.ground.pours);
+        let ends = if to.pours.is_empty() {
+            goal.union(grid.round([nearest(&grid, &from.places, goal)]))
+        } else {
+            grid.round(from.places.iter().copied())
+        };
+        let mut best = None;
+        for window in [ends.grown(near, &grid), ends.grown(4 * near, &grid), grid.all()] {
+            let Some(way) = self.within(n, &from.places, to, window, limits, with) else {
+                continue;
+            };
+            let own = &self.ground.lines[n].own;
+            let is_clear = limits.pressure.is_none() || self.traffic.clashes(own, &way, 0).next().is_none();
+            best = Some(way);
+            // Through others there may be a way round in a larger window.
+            if is_clear {
+                break;
+            }
+        }
+        best
+    }
+
+    fn within(
+        &mut self,
+        n: usize,
+        from: &[Place],
+        to: &Spots,
+        window: Window,
+        limits: Limits,
+        with: &[Way],
+    ) -> Option<Way> {
+        let ground = self.ground;
+        let line = &ground.lines[n];
+        let mut no_vias = ground.walls.own_vias[n].clone();
+        let grid = &ground.grid;
+        with.iter()
+            .flat_map(|way| way.vias(grid))
+            .for_each(|spot| self.round_via(n, spot, &mut no_vias));
+        for _ in 0..VIA_TRIES {
+            let field = Field {
+                grid,
+                walls: &ground.walls,
+                pours: &ground.pours,
+                traffic: &self.traffic,
+                prices: &self.prices,
+            };
+            let errand = Errand {
+                own: &line.own,
+                from,
+                to,
+                window,
+                pressure: limits.pressure,
+                most: limits.most,
+                narrow: &line.narrow,
+                no_vias: &no_vias,
+            };
+            let way = self.seeker.find(&field, &errand)?;
+            let vias: Vec<Place> = way.vias(grid).collect();
+            let close = self.too_close(n, &vias);
+            if close.is_empty() {
+                return Some(way);
+            }
+            close.into_iter().for_each(|spot| self.round_via(n, spot, &mut no_vias));
+        }
+        None
+    }
+
+    /// The places round one of its vias where a net cannot have another.
+    fn round_via(&self, n: usize, spot: Place, places: &mut Vec<Place>) {
+        let grid = &self.ground.grid;
+        let (_, x, y) = grid.split(spot);
+        let round = &self.beside[self.ground.lines[n].own.via];
+        let near = round
+            .iter()
+            .map(|(dx, dy)| (x + dx, y + dy))
+            .filter(|&(x, y)| grid.holds(x, y));
+        // The spot itself is kept: going down there again makes no new hole.
+        places.extend(near.filter(|&at| at != (x, y)).map(|(x, y)| grid.place(0, x, y)));
+    }
+
+    /// Those of a way's own vias that are too close to an earlier one.
+    fn too_close(&self, n: usize, vias: &[Place]) -> Vec<Place> {
+        let grid = &self.ground.grid;
+        let round = &self.beside[self.ground.lines[n].own.via];
+        let is_near = |a: Place, b: Place| {
+            let ((_, ax, ay), (_, bx, by)) = (grid.split(a), grid.split(b));
+            a != b && round.contains(&(ax - bx, ay - by))
+        };
+        let near = |(n, &spot): (usize, &Place)| vias[..n].iter().any(|&other| is_near(spot, other)).then_some(spot);
+        vias.iter().enumerate().filter_map(near).collect()
+    }
+}
+
+fn nearest(grid: &Grid, places: &[Place], goal: Window) -> Place {
+    let middle = (goal.left + goal.right, goal.top + goal.bottom);
+    let far = |place: &Place| {
+        let (_, x, y) = grid.split(*place);
+        i64::from(2 * x - middle.0).pow(2) + i64::from(2 * y - middle.1).pow(2)
+    };
+    places.iter().copied().min_by_key(far).unwrap_or_default()
+}

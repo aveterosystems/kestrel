@@ -41,9 +41,11 @@
 // Without it, Windows opens a console beside the window. Kept in debug builds, for their messages.
 #![cfg_attr(all(windows, not(debug_assertions)), windows_subsystem = "windows")]
 
+mod acting;
 mod arguments;
 mod assembly;
 mod assistant;
+mod autorouting;
 mod background;
 mod board_setup;
 mod board_update;
