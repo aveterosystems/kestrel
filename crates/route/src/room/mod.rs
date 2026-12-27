@@ -23,6 +23,7 @@ use crate::shape::Corners;
 use crate::tool::Tool;
 use crate::world::World;
 use demand::Need;
+pub(crate) use demand::{BESIDE, NOWHERE};
 pub(crate) use nearest::{nearest, nearest_where};
 
 /// Something in the way.

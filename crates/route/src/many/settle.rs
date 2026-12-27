@@ -1,0 +1,217 @@
+//! What comes after the rounds: nothing may be too close to anything any more, what that leaves open is joined
+//! again with everything else as a wall, and what can be shorter gets shorter.
+
+use std::collections::BTreeSet;
+
+use super::Watch;
+use super::join::Limits;
+use super::pieces::{groups, trim};
+use super::rounds::{Net, Try};
+use super::way::Way;
+
+/// What each net in the way costs when an open connection is put through others.
+const THROUGH: f32 = 30.0;
+/// So often all open connections are tried, and so often everything is laid shorter.
+const PASSES: usize = 4;
+/// A way has to be better by this many steps to be worth a change.
+const GAIN: f32 = 0.5;
+
+impl Try<'_> {
+    /// Has nothing too close to anything any more. `false` when it was stopped, and then something may still be.
+    pub fn settle(&mut self, watch: &Watch) -> bool {
+        self.take_out_meetings();
+        self.traffic.history.fill(0.0);
+        for n in 0..self.nets.len() {
+            self.repair(n);
+        }
+        self.put_through(watch);
+        !watch.is_stopped()
+    }
+
+    /// How many connections are still to be made.
+    pub fn open(&self) -> usize {
+        self.nets.iter().map(|net| net.open.len()).sum()
+    }
+
+    /// What it all costs, in steps.
+    pub fn price(&self) -> f32 {
+        self.nets.iter().map(|net| self.price_of(&net.ways)).sum()
+    }
+
+    fn price_of(&self, ways: &[Way]) -> f32 {
+        ways.iter().map(|way| self.prices.of(way, &self.ground.grid)).sum()
+    }
+
+    /// Takes out the ways that are too close to others, the worst first.
+    fn take_out_meetings(&mut self) {
+        loop {
+            let ways = self
+                .nets
+                .iter()
+                .enumerate()
+                .flat_map(|(n, net)| (0..net.ways.len()).map(move |way| (n, way)));
+            let count = |&(n, way): &(usize, usize)| {
+                let own = &self.ground.lines[n].own;
+                self.traffic.clashes(own, &self.nets[n].ways[way], 1).count()
+            };
+            let worst = ways.map(|at| (count(&at), at)).filter(|(count, _)| *count > 0).max();
+            let Some((_, (n, way))) = worst else { return };
+            let mut net = self.nets[n].clone();
+            net.ways.remove(way);
+            self.set(n, net);
+        }
+    }
+
+    /// Joins what is left of a net where there is room beside everything else.
+    fn repair(&mut self, n: usize) {
+        let net = self.repaired(n, self.nets[n].ways.clone(), Limits::default());
+        self.set(n, net);
+    }
+
+    /// A net with its open pieces joined to these ways, as far as can be. The net itself is taken off the grid for
+    /// that and put back as it was.
+    fn repaired(&mut self, n: usize, mut ways: Vec<Way>, mut limits: Limits) -> Net {
+        let own = self.ground.lines[n].own;
+        let line = &self.ground.lines[n];
+        let before = self.nets[n].ways.clone();
+        self.traffic.remove(&own, &before);
+        trim(line, &mut ways, &self.ground.pours);
+        limits.most -= self.price_of(&ways);
+        let mut open = Vec::new();
+        loop {
+            let groups = groups(line, &ways, &self.ground.pours);
+            let Some((main, rest)) = groups.split_first() else {
+                break;
+            };
+            open = rest.iter().filter_map(|group| group.pieces.first().copied()).collect();
+            let from = main.spots(line, &ways);
+            let way = rest
+                .iter()
+                .find_map(|group| self.join(n, &from, &group.spots(line, &ways), limits, &ways));
+            let Some(way) = way else { break };
+            limits.most -= self.prices.of(&way, &self.ground.grid);
+            ways.push(way);
+        }
+        trim(line, &mut ways, &self.ground.pours);
+        self.traffic.add(&own, &before);
+        Net { ways, open }
+    }
+
+    /// Puts open connections through what is in their way, and lays that again beside them.
+    fn put_through(&mut self, watch: &Watch) {
+        for _ in 0..PASSES {
+            let open: Vec<usize> = (0..self.nets.len())
+                .filter(|&n| !self.nets[n].open.is_empty())
+                .collect();
+            let mut is_better = false;
+            for n in open {
+                if watch.is_stopped() {
+                    return;
+                }
+                is_better |= self.put_one_through(n);
+            }
+            if !is_better {
+                return;
+            }
+        }
+    }
+
+    fn put_one_through(&mut self, n: usize) -> bool {
+        let (before, count) = (self.nets.clone(), self.open());
+        let net = {
+            let limits = Limits {
+                pressure: Some(THROUGH),
+                ..Limits::default()
+            };
+            self.repaired(n, self.nets[n].ways.clone(), limits)
+        };
+        self.set(n, net);
+        let crossed: Vec<usize> = self
+            .meetings()
+            .into_iter()
+            .map(|(n, _)| n)
+            .filter(|&other| other != n)
+            .collect();
+        for &other in &crossed {
+            let own = self.ground.lines[other].own;
+            let mut net = self.nets[other].clone();
+            net.ways
+                .retain(|way| self.traffic.clashes(&own, way, 1).next().is_none());
+            self.set(other, net);
+        }
+        for &other in &crossed {
+            self.repair(other);
+        }
+        if self.open() < count && self.meetings().is_empty() {
+            return true;
+        }
+        self.go_back_to(before);
+        false
+    }
+
+    /// Lays each net again beside all others, as long as that makes it cheaper. It may be stopped, as nothing is too
+    /// close to anything at any time.
+    pub fn shorten(&mut self, watch: &Watch) {
+        let mut todo: BTreeSet<usize> = (0..self.nets.len()).collect();
+        for _ in 0..PASSES {
+            let mut next = BTreeSet::new();
+            for n in todo {
+                if watch.is_stopped() {
+                    return;
+                }
+                let before = self.nets[n].ways.clone();
+                // With one way both are the same.
+                if before.len() > 1 {
+                    self.shorten_ways(n);
+                }
+                self.shorten_whole(n);
+                if self.nets[n].ways != before {
+                    // Only where one has gone is there room for others that was not there before.
+                    next.extend(self.nets_near(before.iter().flat_map(Way::places)));
+                    next.insert(n);
+                }
+            }
+            todo = next;
+        }
+    }
+
+    fn shorten_whole(&mut self, n: usize) {
+        let own = self.ground.lines[n].own;
+        let before = self.nets[n].clone();
+        self.traffic.remove(&own, &before.ways);
+        let net = self.whole(n, self.less_than(&before));
+        self.traffic.add(&own, &before.ways);
+        self.take_if_better(n, net);
+    }
+
+    /// Takes out one way of a net at a time, and looks for a better one between the two parts.
+    fn shorten_ways(&mut self, n: usize) {
+        let mut at = 0;
+        while at < self.nets[n].ways.len() {
+            let mut rest = self.nets[n].ways.clone();
+            rest.remove(at);
+            let net = self.repaired(n, rest, self.less_than(&self.nets[n]));
+            at = if self.take_if_better(n, net) { 0 } else { at + 1 };
+        }
+    }
+
+    fn less_than(&self, net: &Net) -> Limits {
+        // What is not whole may cost more once it is.
+        let most = if net.open.is_empty() {
+            self.price_of(&net.ways) - GAIN
+        } else {
+            f32::MAX
+        };
+        Limits { pressure: None, most }
+    }
+
+    fn take_if_better(&mut self, n: usize, net: Net) -> bool {
+        let before = &self.nets[n];
+        let (is, was) = (self.price_of(&net.ways), self.price_of(&before.ways));
+        let is_better = net.open.len() < before.open.len() || net.open.len() == before.open.len() && is < was - GAIN;
+        if is_better {
+            self.set(n, net);
+        }
+        is_better
+    }
+}

@@ -8,6 +8,12 @@ use crate::clash::ClashKind;
 use crate::tool::{Tool, half_up};
 use crate::world::{Kind, World};
 
+/// Far from everything on the board, so that only what the rules ask of the things themselves counts.
+pub(crate) const NOWHERE: Point = Point {
+    x: -1_000_000_000,
+    y: -1_000_000_000,
+};
+
 /// How far the middle of the track or via has to stay from the copper and from the hole of a thing. Zero
 /// when that part of it is not in the way.
 #[derive(Clone, Copy, Debug, Default)]
@@ -54,9 +60,16 @@ impl Laid {
 }
 
 /// Rings nearer than this count as touching where outlines are made of short straight pieces.
-const BESIDE: Nm = 10_000;
+pub(crate) const BESIDE: Nm = 10_000;
 
 impl Room {
+    /// How far the middle of the track or via has to stay from the copper and from the hole of a thing, away from
+    /// places that the project's own rules look into. Zero when that part of it is not in the way.
+    pub fn keeps_from(&mut self, thing: u32) -> (f64, f64) {
+        let need = self.need(thing, NOWHERE, NOWHERE, false);
+        (need.copper, need.hole)
+    }
+
     /// What to keep from a thing when on the leg from `a` to `b`. It is the same everywhere but in places that
     /// the project's own rules look into.
     pub(super) fn need(&mut self, thing: u32, a: Point, b: Point, is_watched: bool) -> Need {

@@ -8,13 +8,13 @@ publish.workspace = true
 [dependencies]
 ecad-connect = { path = "../connect" }
 ecad-edit = { path = "../edit" }
+ecad-fill = { path = "../fill" }
 ecad-model = { path = "../model" }
 ecad-rules = { path = "../rules" }
 rstar = "0.14"
 
 [dev-dependencies]
 ecad-check = { path = "../check" }
-ecad-fill = { path = "../fill" }
 ecad-kicad = { path = "../kicad" }
 ecad-text = { path = "../text" }
 serde_json = "1"
