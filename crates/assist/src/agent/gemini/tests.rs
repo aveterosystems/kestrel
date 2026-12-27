@@ -136,7 +136,11 @@ fn it_begins_with_our_tools_and_the_choice() {
         (&json!("ecad"), &json!("ecad"))
     );
     assert_eq!(own["systemPrompt"]["append"], "Be brief.");
-    let model = read(&mut gemini, &begun()).1;
+    let mut begun = begun();
+    let offered = json!([{ "value": "gemini-4-neon", "name": "Gemini Neon" }]);
+    begun["result"]["configOptions"] = json!([{ "id": "model", "currentValue": "other", "options": offered }]);
+    let (events, model) = read(&mut gemini, &begun);
+    assert_eq!(events, [Event::Model("Gemini Neon".to_owned())]);
     assert_eq!(model, ["session/set_config_option gemini-4-neon"]);
     let chosen = json!({ "id": "choice", "result": {} });
     assert_eq!(read(&mut gemini, &chosen).1, ["session/set_config_option low"]);

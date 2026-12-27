@@ -20,11 +20,26 @@ pub(in crate::agent) fn models(program: &Path, home: &Home) -> Option<Vec<Model>
     ask_once(command, &ask, soon, read)
 }
 
+/// The name of the model that answers in the conversation that has begun: the one that is chosen, or its usual one.
+pub(super) fn name_of(conversation: &Value, chosen: Option<&str>) -> Option<String> {
+    let models = option(conversation, MODEL)?;
+    let value = chosen.or(models["currentValue"].as_str())?;
+    let model = models["options"].as_array()?.iter().find(|one| one["value"] == value)?;
+    model["name"].as_str().map(str::to_owned)
+}
+
+/// Something that can be chosen for a conversation.
+fn option<'a>(conversation: &'a Value, id: &str) -> Option<&'a Value> {
+    conversation["configOptions"]
+        .as_array()?
+        .iter()
+        .find(|one| one["id"] == id)
+}
+
 /// The models, if this line is the answer. The one it takes by itself comes first.
 fn read(line: &Value) -> Option<Vec<Model>> {
     let result = Some(line).filter(|line| line["id"] == lines::SESSION)?.get("result")?;
-    let option = |id: &str| result["configOptions"].as_array()?.iter().find(|one| one["id"] == id);
-    let (models, levels) = (option(MODEL)?, option(EFFORT));
+    let (models, levels) = (option(result, MODEL)?, option(result, EFFORT));
     // Each model stands there once for each effort it can take: "gemini-4-neon-high".
     let each: Vec<&str> = result["models"]["availableModels"]
         .as_array()
@@ -91,5 +106,9 @@ mod tests {
         let wanted = [(DEFAULT, "medium"), ("gemini-a", "low high"), ("gemini-b", "medium")];
         assert_eq!(all, wanted.map(|(value, efforts)| (value, efforts.to_owned())));
         assert_eq!(read(&json!({ "id": "session", "error": {} })), None);
+        let name = |chosen| name_of(&answer["result"], chosen);
+        assert_eq!(name(None).as_deref(), Some("Gemini B"));
+        assert_eq!(name(Some("gemini-a")).as_deref(), Some("Gemini A"));
+        assert_eq!(name(Some("gone")), None);
     }
 }

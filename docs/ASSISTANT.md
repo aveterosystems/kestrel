@@ -248,7 +248,7 @@ A real mistake becomes a case before it's mended. The cases run by hand before a
 | Risk | Response |
 |---|---|
 | The rules on subscriptions change | We run their program unmodified and touch no login. The terms are read again before each release |
-| The logos belong to Anthropic and OpenAI | They're only used to say who answered. Their leave is asked before a release, and without it the name alone does the job |
+| The logos belong to Anthropic, OpenAI and Google | They're only used to say who answered. Their leave is asked before a release, and without it the name alone does the job |
 | Claude Code, Codex or Antigravity changes | The version is checked, and recorded lines are replayed in the tests |
 | A convincing answer that's wrong | Figures are checked by a program. The proof is shown before the words |
 | Fluent work that nobody looks through | Small proposals, with the largest effects first |

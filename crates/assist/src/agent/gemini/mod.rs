@@ -24,7 +24,7 @@ use std::{
 
 use serde_json::{Value, json};
 
-use super::{Choice, Failure, Heard, Speaker, Start, serving::Server};
+use super::{Choice, Event, Failure, Heard, Speaker, Start, serving::Server};
 use crate::home::Home;
 use heard::{Listener, Update, is_ours};
 use pictures::{Shown, Way};
@@ -79,7 +79,9 @@ impl Gemini {
             }
             (lines::SESSION, None) => {
                 self.session = line["result"]["sessionId"].as_str().map(str::to_owned);
-                self.choose()
+                let model = models::name_of(&line["result"], self.choice.model.as_deref());
+                let model = model.map(|name| Heard::Event(Event::Model(name)));
+                model.into_iter().chain(self.choose()).collect()
             }
             (lines::CHOICE, None) => self.choose(),
             // Without a beginning it can be asked nothing, so another try needs it to be started anew.
