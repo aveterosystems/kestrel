@@ -83,7 +83,7 @@ impl Workspace {
                 world: &world,
                 schematic: &schematic,
                 watch,
-                length: &|length| format!("{} {}", unit.show(length as f64, 0), unit.name()),
+                length: &|length| format!("{} {}", unit.short(length as f64), unit.name()),
             })
         };
         let land = move |this: &mut Self, done: Done, cx: &mut Context<Self>| {
