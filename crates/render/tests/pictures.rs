@@ -315,7 +315,7 @@ fn marks_grid_and_names() {
     ]
     .concat();
     check("marks", &items, [480, 300], |_, v| {
-        v.grid = Some(Grid {
+        v.grid = Some(ecad_render::Grid {
             step: MM,
             origin: Point::ZERO,
             lines: false,

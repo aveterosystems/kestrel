@@ -26,7 +26,7 @@ pub(crate) use only::Only;
 
 use std::{collections::BTreeMap, sync::Arc};
 
-use ecad_model::NetId;
+use ecad_model::{NetId, Point};
 use gpui::{AppContext, Context, ScrollStrategy, Task, UniformListScrollHandle, Window};
 
 use crate::{
@@ -51,6 +51,7 @@ struct Stamp {
     sort: Option<(usize, bool)>,
     ask: String,
     unit: Unit,
+    from: Point,
     /// Whether it is known yet what is joined.
     connected: bool,
     show: Show,
@@ -180,6 +181,7 @@ impl Workspace {
                 by_kind: self.tables.by_kind,
             }),
             unit: self.unit(),
+            from: self.measured_from(),
             changes: self.compare.comparing.as_ref().map(|c| &c.differences[..]),
             needs: self.layout_needs.list.as_ref().map(|list| &list[..]),
         }
@@ -239,6 +241,7 @@ impl Workspace {
             only: self.only_in(tab).map(|only| only.nets.clone()),
             ask: self.tables.ask(tab),
             unit: self.unit(),
+            from: self.measured_from(),
             connected: self.connections.is_some(),
             show: self.show_in(tab),
             by_kind: self.tables.by_kind,
@@ -306,6 +309,7 @@ impl Workspace {
                     by_kind: stamp.by_kind,
                 }),
                 unit: stamp.unit,
+                from: stamp.from,
                 changes: changes.as_ref().map(|all| &all[..]),
                 needs: needs.as_ref().map(|list| &list[..]),
             };

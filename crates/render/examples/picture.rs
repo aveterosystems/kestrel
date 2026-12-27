@@ -64,7 +64,7 @@ fn main() {
         view.theme = Arc::new(Theme::light(&board));
     }
     if let Some(g) = get("grid") {
-        view.grid = Some(Grid {
+        view.grid = Some(ecad_render::Grid {
             step: mm(g.parse().unwrap()),
             origin: Point::ZERO,
             lines: has("lines"),

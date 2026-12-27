@@ -2,7 +2,7 @@
 
 use std::sync::Arc;
 
-use ecad_model::{Board, LayerId, LayerKind, Point, Side, mm};
+use ecad_model::{Board, LayerId, LayerKind, Side};
 use ecad_render::{Grid, Item, LayerMode, Mark, Strengths, Theme};
 use gpui::{AnyElement, App, Context, Hsla, IntoElement};
 
@@ -74,6 +74,7 @@ impl Workspace {
         let design = &self.design;
         let on = |id| shows.extras.contains(id);
         let [tracks, pads, vias, areas, dim] = shows.strength;
+        let grid = self.grid();
         let usual = Strengths::default();
         let mut marks = self.chosen_marks(DrawingId::Board);
         marks.extend(self.first_pad_marks());
@@ -83,6 +84,7 @@ impl Workspace {
         if let Some((area, touching)) = self.drag_box(DrawingId::Board, cx) {
             marks.push(Mark::Box { area, touching });
         }
+        marks.extend(self.origin_marks());
         marks.extend(self.routing_marks());
         marks.extend(self.outline_marks(cx));
         marks.extend(self.comparison_marks());
@@ -105,8 +107,8 @@ impl Workspace {
             theme: Arc::new(self.board_theme()),
             net_colours: self.net_colours(),
             grid: Some(Grid {
-                step: mm(f64::from(shows.grid)),
-                origin: Point::ZERO,
+                step: grid.step,
+                origin: grid.origin,
                 lines: false,
             }),
             names: on("names"),

@@ -88,7 +88,7 @@ pub(crate) struct Overlay {
     scroll: UniformListScrollHandle,
     paint: Option<ColourOf>,
     /// The window a menu was opened from, which is there again once the menu shuts. The same goes for a page of a datasheet.
-    under: Option<Box<Overlay>>,
+    pub(crate) under: Option<Box<Overlay>>,
 }
 
 impl Workspace {
@@ -102,7 +102,7 @@ impl Workspace {
             }
             let keeps = matches!(
                 o.what,
-                OverlayContent::Setup | OverlayContent::Making | OverlayContent::Popover(Popover::Dxf)
+                OverlayContent::Setup | OverlayContent::Making | OverlayContent::Popover(Popover::Dxf | Popover::Grid)
             );
             menu && o.closing.is_none() && keeps
         };

@@ -86,7 +86,18 @@ pub(crate) const COMMANDS: &[Command] = &[
     cmd("dimless", "Dim other layers less", "]").board(),
     // As Altium's key for them.
     cmd("netcolours", "Cycle net colours: all copper, ratsnest, off", "F5"),
-    cmd("grid", "Choose the grid", "G|Ctrl+G|Ctrl+Shift+G").board(),
+    cmd("grid", "Choose the grid", "G|Ctrl+G").board(),
+    cmd("gridsize", "Grid and origins", "Ctrl+Shift+G")
+        .board()
+        .also("custom grid spacing size coordinates measured from"),
+    cmd("gridfiner", "Finer grid", "").board().also("next grid"),
+    cmd("gridcoarser", "Coarser grid", "").board().also("previous grid"),
+    cmd("gridorigin", "Set grid origin", "E O S").board().also("place"),
+    cmd("resetgrid", "Reset grid origin", "E O R").board(),
+    cmd("drillorigin", "Set drill origin", "")
+        .board()
+        .also("place auxiliary axis position file origin"),
+    cmd("resetdrill", "Reset drill origin", "").board(),
     cmd("down", "Next layer", "+|*").board(),
     cmd("up", "Previous layer", "-").board(),
     cmd("topcopper", "Top copper layer", "PageUp").board(),

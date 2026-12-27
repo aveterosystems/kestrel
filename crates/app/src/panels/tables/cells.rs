@@ -256,7 +256,7 @@ impl Table<'_> {
             },
             2 => number(via.drill as f64, unit.show(via.drill as f64, 3)),
             _ => {
-                let (x, y) = (via.at.x as f64, via.at.y as f64);
+                let (x, y) = ((via.at.x - self.from.x) as f64, (via.at.y - self.from.y) as f64);
                 number(x, format!("{}, {}", unit.show(x, 2), unit.show(y, 2)))
             }
         })

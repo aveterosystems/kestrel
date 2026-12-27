@@ -10,7 +10,7 @@
 //! `zone`, `shape`, `text`, `part` and `pad` change items of their kind, `padstack` what a pad or via is on other
 //! layers, `machining` what is drilled out of it again, `teardrops` what a pad or via asks of its teardrops, and `carried` moves the ones the model has only as lines
 //! and texts. `fresh` and `fresh_part` write new items, `template` writes parts from their library's file, `place`
-//! puts them in, `stackup` changes what the board is made of, `uuid` names them, `groups` says who is with whom,
+//! puts them in, `stackup` changes what the board is made of, `origins` where the grid and the files for making it start, `uuid` names them, `groups` says who is with whom,
 //! `marks` reads what the model keeps by number, `accepted` names what accepted findings are about, and `variants` writes how parts differ in each design variant.
 //! `new_project` makes the files of an empty one, and `relayer` gives a board more or fewer copper layers.
 //! `footprint` writes a footprint's own file in the same way, as a board that holds only that part.
@@ -29,6 +29,7 @@ mod marks;
 mod motion;
 mod names;
 mod new_project;
+mod origins;
 mod pad;
 mod padstack;
 mod part;
@@ -117,7 +118,7 @@ impl<'a> Writer<'a> {
             && (&old.finish, old.special) == (&new.finish, new.special)
             // The other limits are in the project's file, as are the classes that nets are in.
             && old.limits.with(&new.limits) == *new.limits
-            && (old.cover, old.drill_origin) == (new.cover, new.drill_origin)
+            && old.cover == new.cover
             && old.variables == new.variables
             && old.nets.len() <= new.nets.len()
             && old.nets.iter().zip(&*new.nets).all(|(old, new)| old.name == new.name);
@@ -128,6 +129,7 @@ impl<'a> Writer<'a> {
         let mut tree = self.tree.clone();
         self.stack(&mut tree)?;
         self.variant_list(&mut tree)?;
+        self.origins(&mut tree)?;
         let (before, after) = (Things::on(self.old), Things::on(self.new));
         let grouped = self.newly_grouped();
         let is_nameless = |src: u32, node: Node| grouped.contains(&src) && groups::name(node).is_none();

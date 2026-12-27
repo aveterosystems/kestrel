@@ -4,14 +4,14 @@
 use std::collections::HashSet;
 
 use ecad_edit::{Command, Item, Outcome, grip, movable};
-use ecad_model::{Point, mm};
+use ecad_model::{Grid, Point};
 use gpui::{Context, Modifiers, Window};
 
 use crate::{
     drawings::DrawingId,
     editing::{
         carried::{Carried, Turn},
-        places::{is_on_edge, kept, snapped, way},
+        places::{is_on_edge, kept, way},
     },
     keys::{KeySet, Press},
     routing::{drag::Taking, follow::without_room},
@@ -148,7 +148,7 @@ impl Workspace {
         }
         // KiCad lets go of the grid for that key, and Altium has none that does.
         let free = self.settings.key_set == KeySet::Kicad && (modifiers.control || modifiers.platform);
-        let grid = if free { 1 } else { mm(f64::from(self.board_shows.grid)) };
+        let grid = if free { Grid::default() } else { self.grid() };
         let Some(carried) = &mut self.editing.carried else {
             return;
         };
@@ -157,7 +157,7 @@ impl Workspace {
         carried.along = modifiers.alt.then(|| carried.along.or(way(by))).flatten();
         let place = grip(carried.board(self.editing.history.board()), carried.items[0]);
         let along = carried.along;
-        let by = kept(along, snapped(place + kept(along, by), grid) - place);
+        let by = kept(along, grid.nearest(place + kept(along, by)) - place);
         if by == carried.by {
             return;
         }

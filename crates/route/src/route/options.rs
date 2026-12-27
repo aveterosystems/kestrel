@@ -1,6 +1,6 @@
 //! What the user has chosen for a route.
 
-use ecad_model::{LayerId, Nm};
+use ecad_model::{Grid, LayerId, Nm};
 
 use crate::shape::Corners;
 
@@ -52,8 +52,8 @@ pub struct Options {
     pub via: Option<(Nm, Nm)>,
     /// How far from a thing the pointer may be and still mean it, which depends on the zoom.
     pub reach: Nm,
-    /// The head ends on this grid where there is nothing to end on. 0 for none.
-    pub grid: Nm,
+    /// The head ends on this grid where there is nothing to end on.
+    pub grid: Grid,
     /// Whether an old track goes when the new one makes it needless.
     pub removes_loops: bool,
 }
@@ -69,7 +69,7 @@ impl Options {
             gap: None,
             via: None,
             reach: 0,
-            grid: 0,
+            grid: Grid::default(),
             removes_loops: true,
         }
     }

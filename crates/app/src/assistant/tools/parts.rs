@@ -5,11 +5,7 @@ use ecad_model::{Footprint, NetId, Pad, PadKind, Side, Symbol};
 use ecad_nets::property;
 use serde_json::{Value, json};
 
-use super::{
-    Answer, Known, given,
-    steps::named,
-    writing::{at, listed},
-};
+use super::{Answer, Known, given, steps::named, writing::listed};
 use crate::design::{
     join::drawn_pads,
     names::{by_name, footprint_name},
@@ -147,7 +143,7 @@ fn about(known: &Known, name: &str, words: &Words, part: Option<&Footprint>) -> 
         let side = if part.side == Side::Bottom { "bottom" } else { "top" };
         out.push(format!(
             "On the {side} at {}, turned {}°",
-            at(part.place.at),
+            known.at(part.place.at),
             part.place.angle
         ));
     }

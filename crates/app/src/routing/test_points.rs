@@ -10,11 +10,7 @@ use gpui::{AnyElement, App, Context, Div, FontWeight, IntoElement, ParentElement
 use serde::{Deserialize, Serialize};
 
 use super::{picture::picture, ready::Wish};
-use crate::{
-    editing::{boxes::Figure, places::snapped},
-    overlays::MenuLine,
-    workspace::Workspace,
-};
+use crate::{editing::boxes::Figure, overlays::MenuLine, workspace::Workspace};
 
 /// The pads of KiCad's library.
 const SIZES: [Nm; 6] = [MM, 3 * MM / 2, 2 * MM, 5 * MM / 2, 3 * MM, 4 * MM];
@@ -109,7 +105,7 @@ impl Workspace {
             return found;
         }
         options.net = self.selected_net().or_else(|| self.net_of_selected_test_point());
-        place_test_point(world, snapped(at, grid), &options)
+        place_test_point(world, grid.nearest(at), &options)
     }
 
     /// The bottom while its copper is worked on, and otherwise the top.

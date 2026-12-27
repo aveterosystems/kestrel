@@ -23,7 +23,7 @@ impl PairRoute {
         let pitch = (self.width + self.gap) as f64;
         let most = self.uncoupled_limit().unwrap_or(f64::INFINITY).min(MOST_HELD * pitch);
         let start = self.run.middle.end().unwrap_or(pointer);
-        let goal = pads.map_or_else(|| self.on_grid(pointer), middle_of);
+        let goal = pads.map_or_else(|| self.options.grid.nearest(pointer), middle_of);
         let steps = |step: f64| {
             (0..)
                 .map(move |n| n as f64 * step * pitch)

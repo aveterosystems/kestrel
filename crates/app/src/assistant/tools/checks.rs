@@ -6,10 +6,7 @@ use ecad_rules::ItemId;
 use ecad_text::plain;
 use serde_json::{Value, json};
 
-use super::{
-    Answer, Known, given,
-    writing::{at, counted},
-};
+use super::{Answer, Known, given, writing::counted};
 use crate::{
     checks::{Finding, Findings, Kind, Place, Set},
     settings::Unit,
@@ -164,7 +161,7 @@ fn line(known: &Known, finding: &Finding) -> String {
     out + &match finding.place {
         Place::Board { at: place, layer } => {
             let layer = layer.map_or(String::new(), |l| format!(" on {}", known.design.layer_name(l)));
-            format!(". At {}{layer}", at(place))
+            format!(". At {}{layer}", known.at(place))
         }
         Place::Sheet { sheet, .. } => format!(". On sheet {}", known.design.sheet_name(sheet)),
     }

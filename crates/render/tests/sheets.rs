@@ -77,7 +77,7 @@ fn a_child_sheet() {
 fn the_frame_and_the_grid() {
     check("frame", &sheets::net(), [600, 480], |scene, v| {
         v.camera = Camera::fit(scene.page, [600, 480], 8.0, false);
-        v.grid = Some(Grid {
+        v.grid = Some(ecad_render::Grid {
             step: mm(5.0),
             origin: Point::ZERO,
             lines: false,

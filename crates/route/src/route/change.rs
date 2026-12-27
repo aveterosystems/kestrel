@@ -1,6 +1,6 @@
 //! Other layers, widths and modes on the way.
 
-use ecad_model::{LayerId, LayerSet, Nm, Point, ViaSpan};
+use ecad_model::{Grid, LayerId, LayerSet, Nm, Point, ViaSpan};
 use ecad_rules::Constraint;
 
 use super::neck::Neck;
@@ -163,7 +163,7 @@ impl Route {
 
     /// How far from a thing the pointer may be and still mean it, and the grid for where there is nothing. The
     /// zoom changes both, so they hold from the next move on.
-    pub fn set_aim(&mut self, reach: Nm, grid: Nm) {
+    pub fn set_aim(&mut self, reach: Nm, grid: Grid) {
         (self.options.reach, self.options.grid) = (reach, grid);
     }
 

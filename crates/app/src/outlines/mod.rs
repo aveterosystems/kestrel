@@ -32,7 +32,18 @@ pub(crate) use marks::{gold, pieces};
 use crate::{drawings::DrawingId, workspace::Workspace};
 
 /// The tools that draw on the board by clicks.
-const TOOLS: [&str; 8] = ["zone", "rulearea", "keepout", "outline", "shape", "text", "dim", "hole"];
+const TOOLS: [&str; 10] = [
+    "zone",
+    "rulearea",
+    "keepout",
+    "outline",
+    "shape",
+    "text",
+    "dim",
+    "hole",
+    "gridorigin",
+    "drillorigin",
+];
 
 /// The tools that put copper areas or rule areas on a copper layer.
 const ON_COPPER: [&str; 3] = ["zone", "rulearea", "keepout"];
@@ -147,6 +158,8 @@ impl Workspace {
             ("text", ..) => "Click to place the text.",
             ("dim", ..) => self.settings.outlines.dimension.kind.note(clicks),
             ("hole", ..) => "Click where it goes.",
+            ("gridorigin", ..) => "Click where the grid starts.",
+            ("drillorigin", ..) => "Click where drill files are measured from.",
             ("shape", ShapeTool::Circle, 0) => "Click the centre of the circle.",
             ("shape", ShapeTool::Circle, _) => "Click a point on the circle.",
             ("shape", ShapeTool::Arc, 0) => "Click the start of the arc.",
