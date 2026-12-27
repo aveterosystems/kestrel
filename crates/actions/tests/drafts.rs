@@ -32,6 +32,37 @@ fn nets_are_routed_and_taken_away_again() {
 }
 
 #[test]
+fn vias_in_pads_are_said_with_what_they_ask_of_the_maker() {
+    let said = |cover: Cover, in_pad: bool| {
+        let mut board = common::board();
+        Arc::make_mut(&mut board.via_rules).of_mut(ViaKind::Through).cover = cover;
+        // Pads of the usual size have no room for a via that keeps to them.
+        for part in Arc::make_mut(&mut board.footprints) {
+            let part = Arc::make_mut(part);
+            part.pads.iter_mut().for_each(|pad| pad.size = (mm(1.), mm(1.)));
+        }
+        let mut draft = Draft::new(of(board)).unwrap();
+        take(&mut draft, "fan_out", json!({ "part": "U1", "in_pad": in_pad }))
+            .unwrap()
+            .said
+    };
+    let filled = Cover {
+        filled: Some(true),
+        capped: Some(true),
+        ..Cover::default()
+    };
+    let open = said(Cover::default(), true);
+    assert!(
+        open.contains(" 3 vias are in pads and not set to be filled and capped"),
+        "{open}"
+    );
+    let closed = said(filled, true);
+    assert!(closed.contains(" 3 vias are in pads, filled and capped"), "{closed}");
+    let beside = said(Cover::default(), false);
+    assert!(!beside.contains("filled"), "{beside}");
+}
+
+#[test]
 fn the_corners_of_nets_are_rounded() {
     let mut draft = draft();
     let none = take(&mut draft, "round_corners", json!({ "nets": ["1"] })).unwrap_err();
