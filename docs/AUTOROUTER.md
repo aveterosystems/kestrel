@@ -43,7 +43,8 @@ Limits count the places looked at, never the time, so the same board gives the s
 | The first go | 300 first rounds |
 | Each go with other prices | 100 first rounds, and three times the work of the first that joins everything |
 | Shortening | 100 first rounds |
-| Any of these | 500 million places, a minute or two |
+| Any of these | 500 million places, some minutes |
+| All of them | 1,000 million places, then only shortening is left. A board with hundreds of connections and no way for some can take over ten minutes |
 
 At a limit, the best so far counts. A pad that is shut in costs no more than the first round.
 

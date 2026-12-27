@@ -51,8 +51,11 @@ const FINALISTS: usize = 3;
 const FIRST: u64 = 300;
 const OTHERS: u64 = 100;
 const SHORTER: u64 = 100;
-/// More than so many places none of them looks at, however large the board. That is a minute or two.
+/// More than so many places none of them looks at, however large the board.
 const MOST_WORK: u64 = 500_000_000;
+/// Once so many places were looked at in all, no new go begins. That is some minutes on a large board, and small ones
+/// never come near it.
+const MOST_IN_ALL: u64 = 1_000_000_000;
 
 /// What came out of one.
 pub(super) struct Outcome {
@@ -83,7 +86,7 @@ impl Goes<'_> {
     /// Where this one joins everything, others hardly ever find anything better, and take as long again each. `None`
     /// when it was stopped.
     pub fn first(&self) -> Option<Outcome> {
-        self.some(0..1, FIRST).pop()
+        self.some(0..1, self.at_most(FIRST)).pop()
     }
 
     /// Those with other prices, up to `count` with the first, until one joins everything. What comes out is always the
@@ -92,7 +95,11 @@ impl Goes<'_> {
         let count = count.min(PRICES.len());
         let mut done = Vec::new();
         for first in (1..count).step_by(AT_ONCE) {
-            done.extend(self.some(first..count.min(first + AT_ONCE), OTHERS));
+            let most = self.at_most(OTHERS).min(work_left(self.work) / AT_ONCE as u64);
+            if most == 0 {
+                break;
+            }
+            done.extend(self.some(first..count.min(first + AT_ONCE), most));
             if done.iter().any(|one: &Outcome| one.open == 0) {
                 break;
             }
@@ -126,16 +133,16 @@ impl Goes<'_> {
         self.size.saturating_mul(times).min(MOST_WORK)
     }
 
-    /// What comes out with some of the prices.
-    fn some(&self, which: Range<usize>, times: u64) -> Vec<Outcome> {
+    /// What comes out with some of the prices, when each may look at so many places.
+    fn some(&self, which: Range<usize>, most: u64) -> Vec<Outcome> {
         let ground = &self.plan.ground;
         let least_work = AtomicU64::new(u64::MAX);
         let limit = || least_work.load(Ordering::Relaxed).saturating_mul(MORE_WORK);
         // One of them stands for all in what is told.
         let first = which.start;
-        let mut done = each(ground, which, |n| {
+        let done = each(ground, which, |n| {
             let prices = prices_of(self.world, ground, PRICES[n]);
-            let mut one = Try::new(ground, prices, self.at_most(times));
+            let mut one = Try::new(ground, prices, most);
             let watch = Watch {
                 progress: self.watch.progress.filter(|_| n == first),
                 ..*self.watch
@@ -148,20 +155,18 @@ impl Goes<'_> {
             };
             let is_done = has_started && one.run(&watch, &limit) && one.settle(&watch);
             let work = one.work();
-            self.work.fetch_add(work, Ordering::Relaxed);
-            if !is_done {
-                return None;
-            }
-            if one.open() == 0 {
+            if is_done && one.open() == 0 {
                 least_work.fetch_min(work, Ordering::Relaxed);
             }
-            Some((work, outcome(one, self.world)))
+            Some((work, is_done.then(|| outcome(one, self.world))))
         });
         // Which of them were still at work when the first was done hangs on the machine, so those above the limit
-        // never count.
+        // never count, and their work only up to there.
         let limit = limit();
-        done.retain(|(work, _)| *work <= limit);
-        done.into_iter().map(|(_, outcome)| outcome).collect()
+        let work = done.iter().map(|(work, _)| work.min(&limit)).sum();
+        self.work.fetch_add(work, Ordering::Relaxed);
+        let in_time = done.into_iter().filter(|(work, _)| *work <= limit);
+        in_time.filter_map(|(_, outcome)| outcome).collect()
     }
 }
 fn outcome(mut one: Try, world: &World) -> Outcome {
@@ -171,6 +176,11 @@ fn outcome(mut one: Try, world: &World) -> Outcome {
         price: one.price(),
         nets: one.nets,
     }
+}
+
+/// How many places may still be looked at.
+pub(super) fn work_left(work: &AtomicU64) -> u64 {
+    MOST_IN_ALL.saturating_sub(work.load(Ordering::Relaxed))
 }
 
 fn via_worth(ground: &Ground) -> f32 {

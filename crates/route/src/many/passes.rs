@@ -52,7 +52,7 @@ pub(super) fn route(world: &World, options: &ManyOptions, watch: &Watch) -> Opti
     };
     let (mut shut_in, mut in_vain) = (Vec::new(), 0);
     for _ in 0..PASSES {
-        if left.is_empty() || pass.layers.is_empty() {
+        if left.is_empty() || pass.layers.is_empty() || pass.is_spent() {
             break;
         }
         let Some((plan, best)) = pass.best() else { break };
@@ -142,7 +142,7 @@ impl Pass<'_> {
         let mut plan = self.plan(&mut cramped, None)?;
         let mut done = vec![self.goes(&plan).first()?];
         for _ in 0..AGAIN {
-            if done[0].open == 0 {
+            if done[0].open == 0 || self.is_spent() {
                 break;
             }
             // Where only a few are open it is quicker to go on from what there is, with more freedom for those.
@@ -160,11 +160,15 @@ impl Pass<'_> {
             }
             (plan, done) = (next, vec![again]);
         }
-        if done[0].open > 0 {
+        if done[0].open > 0 && !self.is_spent() {
             done.extend(self.goes(&plan).others(self.tries));
         }
         let best = self.goes(&plan).best(done, &self.known)?;
         Some((plan, best))
+    }
+
+    fn is_spent(&self) -> bool {
+        tries::work_left(&self.work) == 0
     }
 
     fn goes<'a>(&'a self, plan: &'a Plan) -> Goes<'a> {
