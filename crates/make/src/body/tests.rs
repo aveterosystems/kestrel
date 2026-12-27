@@ -42,6 +42,12 @@ fn built(text: &str) -> Result<(Body, Built, Checked), String> {
     Ok((body, built, checked))
 }
 
+#[test]
+fn a_solid_that_is_wrong_is_said_once_for_all_of_its_cuts() {
+    let wrong = Body::read("[1] user\nbox black at 0,0,0 size 1,2 [1]\ncut box at 0,0,0 size 1,1,1 [1]").unwrap_err();
+    assert_eq!(wrong, "Line 2: Write “size 5,3,2”.");
+}
+
 fn refused(text: &str) -> String {
     built(text).map(|_| ()).expect_err(text)
 }

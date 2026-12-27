@@ -43,8 +43,19 @@ impl Body {
                 Err(why) => wrong.push(format!("Line {at}: {why}")),
             }
         }
+        // A cut whose solid is wrong isn't wrong itself.
+        let mut is_solid_wrong = false;
         for (at, line) in lines.iter().filter(|(_, line)| !is_source(line)) {
-            if let Err(why) = body.take(line, &sources) {
+            let is_cut = line.starts_with("cut");
+            let count = body.solids.len();
+            let taken = body.take(line, &sources);
+            if is_cut && is_solid_wrong && count == 0 {
+                continue;
+            }
+            if !is_cut {
+                is_solid_wrong = taken.is_err();
+            }
+            if let Err(why) = taken {
                 wrong.push(format!("Line {at}: {why}"));
             }
         }
