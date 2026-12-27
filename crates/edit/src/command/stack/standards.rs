@@ -169,14 +169,16 @@ impl Standard {
         self.upper.iter().chain(self.upper.iter().rev().skip(1))
     }
 
-    /// The one that comes closest to what is asked. `None` when none has as many layers and is about as thick.
-    pub fn closest(wish: &StackWish) -> Option<&'static Self> {
+    /// The one that comes closest to what is asked, of `maker` if it has any. `None` when none has as many layers and is
+    /// about as thick.
+    pub fn closest(wish: &StackWish, maker: Option<&str>) -> Option<&'static Self> {
         let is_other = |asked: Option<Nm>, is: Nm| usize::from(asked.is_some_and(|asked| asked != is));
         let copper = |one: &Self| is_other(wish.copper.0, one.copper.0) + is_other(wish.copper.1, one.copper.1);
         let of_count = STANDARDS.iter().filter(|one| one.copper_layers() == wish.copper_layers);
         // The core of two layers is as thick as is asked for.
         let near = of_count.filter(|one| one.off(wish) * 10 <= wish.thickness || one.copper_layers() == 2);
-        near.min_by_key(|one| (one.off(wish), copper(one)))
+        let is_others = |one: &Self| maker.is_some_and(|maker| maker != one.maker);
+        near.min_by_key(|one| (is_others(one), one.off(wish), copper(one)))
     }
 
     fn off(&self, wish: &StackWish) -> Nm {
