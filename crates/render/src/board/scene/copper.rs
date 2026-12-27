@@ -154,7 +154,7 @@ impl Collected {
     }
 
     /// `own` is its place among the zones of the board itself, whose fills can be lit.
-    pub(super) fn zone(&mut self, z: &Zone, own: Option<u32>, place: &Placement, board: &Board) {
+    pub(super) fn zone(&mut self, z: &Zone, own: Option<u32>, board: &Board) {
         for (i, f) in (0..).zip(&z.fills).filter(|(_, f)| exists(board, f.layer)) {
             let class = if z.teardrop {
                 // It is part of its track, not an area.
@@ -176,17 +176,15 @@ impl Collected {
             });
         }
         if !z.teardrop {
-            self.zone_edge(z, place);
+            self.zone_edge(z);
         }
     }
 
     /// The border of a zone, with hatching inside when it keeps things out.
-    fn zone_edge(&mut self, z: &Zone, place: &Placement) {
-        let ring = |r: &Vec<Point>| r.iter().map(|&p| place.apply(p)).collect();
-        let rings: Polygon = z.outline.iter().map(ring).collect();
+    fn zone_edge(&mut self, z: &Zone) {
         let pitch = MM / 2;
         let hatch = if z.keepout.is_some() {
-            geometry::hatch_lines(&rings, &[1], pitch)
+            geometry::hatch_lines(&z.outline, &[1], pitch)
         } else {
             vec![]
         };
@@ -196,7 +194,7 @@ impl Collected {
                 let prim = Prim::new(&solid, Class::Outline, l.0 as usize, self.origin);
                 prim.map(|p| Prim { e: size, ..p })
             };
-            let border = rings.iter().flat_map(|r| geometry::edges(r));
+            let border = z.outline.iter().flat_map(|r| geometry::edges(r));
             let border = border.map(|s| line(s, 0.0));
             let lines: Vec<_> = border
                 .chain(hatch.iter().map(|&s| line(s, pitch as f32 / 2.0)))
