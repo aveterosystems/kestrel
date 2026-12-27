@@ -111,11 +111,11 @@ impl Workspace {
         if id == "repeat" {
             return Some("Switch to the schematic first.".into());
         }
-        if !self.design.has_board {
-            return Some("No board open.".into());
-        }
         if let Some(why) = self.why_locked() {
             return (id != "undo").then(|| why.into());
+        }
+        if !self.design.has_board {
+            return Some("No board open.".into());
         }
         if !self.can_edit() {
             return Some("Switch to the board first.".into());
