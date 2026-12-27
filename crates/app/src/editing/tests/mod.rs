@@ -21,6 +21,7 @@
 //! - `autorouting`: whole nets routed at once
 //! - `proposing`: changes of the assistant, looked at, accepted and rejected
 //! - `track_shapes`: breaking tracks, rounding corners and the radius of arcs
+//! - `naming`: names of parts placed on the silkscreen
 //! - `copper_jobs`: teardrops, stitching, shielding and tidying
 
 mod autorouting;
@@ -35,6 +36,7 @@ mod laying;
 mod laying_sizes;
 mod marking;
 mod moving;
+mod naming;
 mod net_settings;
 mod outlining;
 mod pairs_and_tuning;

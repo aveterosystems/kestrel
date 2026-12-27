@@ -131,6 +131,9 @@ pub(crate) const COMMANDS: &[Command] = &[
     cmd("zone", "Copper area", "P G").board(),
     cmd("rulearea", "Rule area", "").board(),
     cmd("side", "Flip to the other side", "").board(),
+    cmd("names", "Place part names", "")
+        .board()
+        .also("references designators silkscreen text position"),
     cmd("breakwire", "Break wire", "E W").sch(),
     cmd("label", "Net label", "P N").sch(),
     cmd("global", "Global label", "").sch(),

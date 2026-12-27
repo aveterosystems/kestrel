@@ -61,6 +61,7 @@ impl Workspace {
             "placeparts",
             "gather",
             "roundcorners",
+            "names",
         ];
         ON_SELECTION.contains(&id) || others.contains(&id)
     }
@@ -199,6 +200,7 @@ impl Workspace {
                 let about = self.pivot(&items);
                 self.edit(&Command::TurnOver { items, about }, cx);
             }
+            "names" => self.place_names(cx),
             "lock" => self.lock_things(cx),
             "group" => drop(self.edit(&Command::Group { items }, cx)),
             "ungroup" => drop(self.edit(&Command::Ungroup { items }, cx)),
