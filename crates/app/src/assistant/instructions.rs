@@ -76,8 +76,9 @@ pub(super) fn instructions() -> String {
          - Give supplies and other nets with much current a net class with wide enough tracks before you route. Work the \
          width out from the current, and say which current you took.\n\
          - Ground areas come before routing: add_area for ground on the layer with the fewest parts, so that its pins need \
-         only a via, or on In1.Cu if there is one, and there also for the supply on its plane. Then route_nets once for the whole board: it works out the order itself, and nets that \
-         are laid by themselves first only stand in the way of the rest. An area for the side of the parts comes after that, so \
+         only a via, or on In1.Cu if there is one, and there also for the supply on its plane. Then route_nets once for the \
+         whole board: it works out the order itself, and nets that are laid by themselves first only stand in the way of the \
+         rest. An area for the side of the parts comes after that, so \
          that each ground pin has a via of its own. Many crossings or open ends mean that the placement has to change, not \
          that routing has to be tried again.\n\
          - Once tracks and areas are all there, add_thermal_spokes mends pads that too few spokes join to their area.\n\
