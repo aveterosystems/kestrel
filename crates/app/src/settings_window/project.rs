@@ -20,6 +20,7 @@ impl Workspace {
         }
         if groups.is_empty() {
             let open = button("openProject", "Open", &self.theme)
+                .debug_selector(|| "open a project".into())
                 .on_click(cx.listener(|this, _, window, cx| this.run("open", window, cx)));
             groups.push(Group::new("This project", vec![Row::new("No project open", open)]));
         }

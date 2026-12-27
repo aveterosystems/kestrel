@@ -1,7 +1,7 @@
 use gpui::{Modifiers, TestAppContext, VisualTestContext, px, size};
 
 use super::{PAGES, SettingsPage};
-use crate::{example, settings::Settings, workspace::tests::open};
+use crate::{design::Design, example, settings::Settings, workspace::tests::open};
 
 fn click(name: &'static str, cx: &mut VisualTestContext) {
     let at = cx.debug_bounds(name).unwrap_or_else(|| panic!("{name} is shown"));
@@ -87,4 +87,28 @@ fn a_shortcut_is_kept_when_the_page_is_left_right_after_its_key(cx: &mut TestApp
     assert_eq!(own(cx), None, "a second key may follow");
     click("settings General", cx);
     assert!(own(cx).is_some());
+}
+
+#[gpui::test]
+fn without_a_project_its_page_offers_to_open_one(cx: &mut TestAppContext) {
+    let (view, cx) = open(Design::nothing(), cx);
+    cx.simulate_resize(size(px(1480.), px(872.)));
+    for command in ["setup", "stack", "rules", "crosstalk"] {
+        view.update_in(cx, |this, window, cx| {
+            assert!(!this.is_available(command), "{command}");
+            this.run(command, window, cx);
+        });
+        cx.run_until_parked();
+        assert!(cx.debug_bounds("setup").is_none(), "{command} opens nothing");
+    }
+    view.update_in(cx, |this, window, cx| {
+        this.open_settings(Some(SettingsPage::Project), window, cx)
+    });
+    cx.run_until_parked();
+    assert!(cx.debug_bounds("open a project").is_some());
+    assert!(cx.debug_bounds("open Net classes").is_none());
+    view.update(cx, |this, cx| this.set_design(example::design(), None, cx));
+    cx.run_until_parked();
+    assert!(cx.debug_bounds("open Net classes").is_some());
+    assert!(cx.debug_bounds("open a project").is_none());
 }
