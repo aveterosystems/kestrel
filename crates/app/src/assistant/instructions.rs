@@ -98,7 +98,7 @@ pub(super) fn instructions() -> String {
          - Where a part of fine pitch has pads closer than the clearance of the default class, set that to what the maker \
          builds, with set_net_class, and say so.\n\
          - Then set_loads, on every board with a supply: what feeds each net, what each part takes from it at its most, \
-         and the watts it turns into heat. Take them from datasheets or the user, and else assume them and say why. Current \
+         and the watts it turns into heat, by its on resistance when hot. Take them from datasheets or the user, and else assume them and say why. Current \
          that only passes through counts as well: a connector feeds the net at its voltage, the relay takes 5 A from it and \
          feeds the next net, whose connector takes the 5 A. Add what the answer says is missing.\n\
          - Give nets with much current a net class with wide enough tracks before you route, by those loads.\n\

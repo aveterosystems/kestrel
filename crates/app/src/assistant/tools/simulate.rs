@@ -73,9 +73,10 @@ pub(super) fn answer(known: &Known, given: &Value) -> Result<Answer, String> {
 fn study(setup: &Setup, is_heat: bool) -> Result<Study, String> {
     let is_powered = !setup.sources.is_empty() && !setup.loads.is_empty();
     match (is_heat, is_powered, setup.parts.is_empty()) {
-        (false, true, _) => Ok(Study::Power),
+        (false, true, true) => Ok(Study::Power),
         (false, false, _) => Err("Nothing takes current yet. Use set_loads first.".to_owned()),
-        (true, true, _) => Ok(Study::Both),
+        // Warm copper loses more, and the card of the proposal counts that too.
+        (_, true, _) => Ok(Study::Both),
         (true, false, false) => Ok(Study::Heat),
         (true, false, true) => Err("No part gives off heat yet. Use set_loads first.".to_owned()),
     }

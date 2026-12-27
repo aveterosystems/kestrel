@@ -9,21 +9,21 @@ mod layers;
 mod libraries;
 mod making;
 
-use std::sync::{Arc, Mutex};
+use std::sync::{Arc, Mutex, atomic::AtomicBool};
 
 use ecad_assist::Tools;
 use ecad_model::{Point, to_mm};
 use gpui::{Entity, TestAppContext, VisualTestContext};
 use serde_json::{Value, json};
 
-use super::{ALL, Known, Reader, Step, shortened};
+use super::{ALL, Known, Reader, Step, shortened, writing::trimmed};
 use crate::{
     assistant::conversation::State,
     checks::count_on_board,
     design::Design,
     example,
     grids::MeasuredFrom,
-    simulate::{Simulation, lost},
+    simulate::{Simulation, worst},
     workspace::{Workspace, tests::open},
 };
 
@@ -223,14 +223,12 @@ fn the_voltage_lost_is_the_solvers(cx: &mut TestAppContext) {
     let (reader, known, steps) = tools(cx);
     let text = reader.call("simulate", &json!({ "what": "drop" })).unwrap();
     let setup = Simulation::new(&known.design).loaded(&known.design).unwrap();
-    let most = lost(&known.design.board, setup)
-        .into_iter()
-        .map(|(_, volts)| volts)
-        .fold(0., f64::max);
+    assert!(!setup.parts.is_empty(), "the copper is warm");
+    let drop = worst(&known.design, &setup, None, &AtomicBool::default()).drop.unwrap();
     let first = text.lines().find(|line| line.contains("mV lost")).unwrap();
     assert!(
-        (figure_before(first, " mV lost") - most * 1e3).abs() < 0.06,
-        "{most} V, {text}"
+        text.contains(&format!(" mV lost ({} %)", trimmed(drop.share() * 100., 2))),
+        "{drop:?}, {text}"
     );
     assert_eq!(
         format!("{} mV", figure_before(first, " mV lost")),
