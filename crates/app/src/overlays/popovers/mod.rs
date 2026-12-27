@@ -3,9 +3,9 @@
 //! - `board_view`: what the board shows, and `board_view_3d` what it shows in 3D; `selection_filter`: what a click can select
 //! - `customise`: what the window shows; its pages `layout_page`: layouts and panels, and `toolbar_page`: the tools
 //! - `numbering`: numbering the parts of the schematic
-//! - `appearance`: dark or light, schemes and colours; `colour_editor`: changing one colour
+//! - `appearance`: schemes and the colours of layers
 //!
-//! The one for the columns of the bill of materials is in `bom`, those for pasting as an array and for repeating a
+//! The one for a colour is in `colouring`, the one for the columns of the bill of materials is in `bom`, those for pasting as an array and for repeating a
 //! layout in `editing`, the one for importing a DXF drawing in `dxf_import`, the one for adding a layout need in
 //! `layout_needs`, the one for the source of a load in `simulate`, the one for comparing with an earlier version in `compare`, the one for saving a version in
 //! `versions`, those for
@@ -16,7 +16,6 @@
 mod appearance;
 mod board_view;
 mod board_view_3d;
-mod colour_editor;
 mod customise;
 mod layout_page;
 mod numbering;
@@ -30,20 +29,21 @@ use gpui_base::input::InputState;
 
 use crate::{
     layout::Rect,
-    overlays::OverlayContent,
+    overlays::{OverlayContent, view::room_beside},
     widgets::{MENU, button, field, floating, follows, press, quiet, wash},
     workspace::Workspace,
 };
 
-pub(crate) use colour_editor::ColourOf;
-pub(crate) use customise::{Page, can_be_hidden, customises};
+pub(crate) use customise::{FOOT, Page, can_be_hidden, customises};
 
 /// The small windows that open under a button.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(crate) enum Popover {
     View,
     Filter,
-    Looks,
+    LayerColours,
+    /// A colour for something, which `colouring` holds.
+    Colour,
     Customise(Page),
     Numbering,
     Columns,
@@ -107,7 +107,8 @@ impl Workspace {
         let list: Vec<AnyElement> = match pop {
             Popover::View => self.board_view_popover(window, cx),
             Popover::Filter => self.selection_filter_popover(cx),
-            Popover::Looks => self.appearance_popover(cx),
+            Popover::LayerColours => self.layer_colours_popover(cx),
+            Popover::Colour => self.colour_popover(cx),
             Popover::Customise(page) => self.customise_popover(page, window, cx),
             Popover::Numbering => self.numbering_popover(cx),
             Popover::Columns => self.columns_popover(window, cx),
@@ -135,7 +136,8 @@ impl Workspace {
         let name = match pop {
             Popover::View => "Board display options",
             Popover::Filter => "Selection filter",
-            Popover::Looks => "Appearance",
+            Popover::LayerColours => "Layer colours",
+            Popover::Colour => "Colour",
             Popover::Customise(_) => "Customise",
             Popover::Numbering => "Number the parts",
             Popover::Columns => "Columns and presets",
@@ -160,10 +162,14 @@ impl Workspace {
             Popover::Blocks => "Blocks",
             Popover::Unroute => "Unroute nets",
         };
-        let high = f32::from(window.viewport_size().height) - 60.;
+        // It can be open over another, which keeps its place.
+        let scroll = if pop == Popover::Colour { "colour" } else { "pop" };
+        let at = self.overlay.as_ref().map_or(Rect::default(), |overlay| overlay.at);
+        let high = room_beside(at, f32::from(window.viewport_size().height));
         div().child(follows(
             floating(&theme, MENU)
                 .id("pop")
+                .debug_selector(|| "pop".into())
                 .role(Role::Dialog)
                 .aria_label(name)
                 .w(px(width(pop)))
@@ -172,7 +178,7 @@ impl Workspace {
                 .px(px(14.))
                 .pt(px(4.))
                 .pb(px(14.)),
-            &self.scroll("pop"),
+            &self.scroll(scroll),
             div().children(list),
         ))
     }

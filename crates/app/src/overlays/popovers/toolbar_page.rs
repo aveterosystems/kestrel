@@ -3,7 +3,7 @@
 use gpui::{AnyElement, Context, IntoElement, prelude::*};
 
 use crate::{
-    commands::groups::{BOARD_TOOLS, SHEET_TOOLS},
+    commands::groups::{BOARD_TOOLS, SHEET_TOOLS, Tools},
     widgets::{heading, tick},
     workspace::{View, Workspace},
 };
@@ -17,20 +17,7 @@ impl Workspace {
         } else {
             BOARD_TOOLS
         };
-        let mut out = vec![];
-        out.extend(set.iter().filter(|tools| tools.key() != "select").map(|tools| {
-            let id = tools.key();
-            tick(id, tools.name, !layout.hidden_tools.contains(id), theme)
-                .on_click(cx.listener(move |this, _, _, cx| {
-                    let hidden = &mut this.settings.layout.hidden_tools;
-                    if !hidden.remove(id) {
-                        hidden.insert(id.to_owned());
-                    }
-                    this.save_settings_soon(cx);
-                    cx.notify();
-                }))
-                .into_any_element()
-        }));
+        let mut out: Vec<_> = self.tool_ticks(set, cx).into_iter().map(|(_, tick)| tick).collect();
         out.push(heading("Look").into_any_element());
         out.push(
             tick("names", "Show the names", layout.tool_names, theme)
@@ -42,5 +29,24 @@ impl Workspace {
                 .into_any_element(),
         );
         out
+    }
+
+    /// A switch for each tool that may be left out of the toolbar, with its name.
+    pub(crate) fn tool_ticks(&self, tools: &[Tools], cx: &mut Context<Self>) -> Vec<(&'static str, AnyElement)> {
+        let hidden = &self.settings.layout.hidden_tools;
+        let tick = |tools: &Tools| {
+            let (id, name) = (tools.key(), tools.name);
+            let tick =
+                tick(id, name, !hidden.contains(id), &self.theme).on_click(cx.listener(move |this, _, _, cx| {
+                    let hidden = &mut this.settings.layout.hidden_tools;
+                    if !hidden.remove(id) {
+                        hidden.insert(id.to_owned());
+                    }
+                    this.save_settings_soon(cx);
+                    cx.notify();
+                }));
+            (name, tick.into_any_element())
+        };
+        tools.iter().filter(|tools| tools.key() != "select").map(tick).collect()
     }
 }

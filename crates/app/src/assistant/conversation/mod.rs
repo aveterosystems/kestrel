@@ -26,7 +26,7 @@ mod words;
 
 use std::time::{Duration, Instant};
 
-use ecad_assist::{Failure, Phase};
+use ecad_assist::{Failure, Kind, Phase};
 use serde::{Deserialize, Serialize};
 
 use super::tools::Step;
@@ -74,8 +74,8 @@ pub(super) enum What {
     Plan(Plan),
     /// Something the user should know, in words of ours.
     Notice(String),
-    /// Why there is no answer.
-    Failure(Failure),
+    /// Why there is no answer from this agent.
+    Failure(Kind, Failure),
     /// The same in a conversation that was kept, when nothing can be done about it any more.
     PastFailure(String),
 }

@@ -24,7 +24,7 @@ How the code is laid out, and where to find each part of the app. What is planne
 | `route` | Laying tracks and vias by hand. It gives previews while the pointer moves, and one `edit` command at the end. |
 | `blocks` | Saves a piece of a circuit with the layout of its parts as one of KiCad's design blocks, lists those in the libraries, and reads one for `edit` to paste and to lay parts out by. |
 | `actions` | The one list of what can be done to a design in one go, for the window and the assistant alike. Each entry has a name, its choices, and what it gives back: commands for `edit`, and a sentence about them. |
-| `assist` | Runs the Claude Code installed on this computer for the assistant, and passes on what it asks of our tools, which answer in words and pictures. It knows nothing about boards. |
+| `assist` | Runs the Claude Code or Codex installed on this computer for the assistant, and passes on what it asks of our tools, which answer in words and pictures. It knows nothing about boards. |
 | `documents` | Gets a datasheet from a file or over https and keeps it. Gives its text by page with the tables kept, finds words in it, and draws pages as pictures. The window shows them and the assistant reads them: [DATASHEETS.md](DATASHEETS.md). |
 | `needs` | Finds what a circuit needs of its layout, each need with its source, takes in what documents and the user say of that, and judges a board by it. |
 | `place` | Places the parts of a board by itself. It gives a few layouts that differ, each with its figures and one `edit` command. It also finds places for the names of parts. |
@@ -188,22 +188,24 @@ Two limits come with KiCad's rules. A limit for via holes also counts for the ho
 
 ### How the assistant's conversation works
 
-`crates/assist` starts Claude Code and turns each line it writes into an `Event`. `assistant/hearing.rs` puts those into `Talk`, one list of typed items (message, answer, thought, step, questions, plan, notice, failure), each with a state. The panel draws only what `rows` makes of that list, and `rows` is a pure function, so all of it is tested without a window.
+`crates/assist` starts the agent and turns each line it writes into an `Event`. `assistant/hearing.rs` puts those into `Talk`, one list of typed items (message, answer, thought, step, questions, plan, notice, failure), each with a state. The panel draws only what `rows` makes of that list, and `rows` is a pure function, so all of it is tested without a window.
 
 - **The state of a message is that of the work on it**, which are the items after it up to the next message.
-- **A message sent while it works** goes out at once with `priority: "next"`. Claude Code reads it after the step it is at, and says so (`Event::Taken`). If no step follows, it answers it as the next question. The panel says which of the two happened.
+- **A message sent while it works** goes out at once with `priority: "next"`. Claude Code reads it after the step it is at, and says so (`Event::Taken`). For Codex, `agent/codex/turns.rs` adds it to the answer that is being given, or holds it back until there is one. If no step follows, it answers it as the next question. The panel says which of the two happened.
 - **Stop** sends an interrupt that also drops what waits, as Claude Code would otherwise go straight on to it. After 10 s without an answer the program is ended.
 - **A new tool** needs its words for running, done and failed (`StepWords`), or it doesn't compile.
 - **Nothing in the panel is redrawn all the time.** While there is work, `keep_time` looks ten times a second whether text is due, and redraws when it is, or once a second for the clock.
 - **Scrolling**: the last message and its work are at least as high as the panel. So the end of the conversation has the new message at the top, and following the end is all there is to do.
 
-When there is no answer, `crates/assist` gives it a class, a `Failure`, from the lines that Claude Code wrote about it, and the panel says what to do about each. Before the first question it asks the program for its version and whether it is signed in, each with a time limit. What couldn't be told is `Standing::Unsure`, which is not the same as signed out: a question can be tried. The oldest version that works is `OLDEST` in `crates/assist/src/account/mod.rs`.
+When there is no answer, `crates/assist` gives it a class, a `Failure`, from the lines that the agent wrote about it, and the panel says what to do about each. Before the first question it asks the program for its version and whether it is signed in, each with a time limit. What couldn't be told is `Standing::Unsure`, which is not the same as signed out: a question can be tried. The oldest version of each that works is in `crates/assist/src/account/finding.rs`.
+
+How an agent is talked to is a `Speaker` in `crates/assist/src/agent/`, one folder for each. It turns what is said into lines and lines into events, and touches no program, so it is tested with lines alone. `kind.rs` has the names of each agent, its account and who makes it. A new agent needs a `Kind`, a `Speaker` and a file in `account/`.
 
 Three tools are answered by the window and not by the design: `ask_user`, `set_plan` and `finish_stage`, in `assistant/tools/window.rs`. The thread of the tool hands over a `Request` with a `Reply` to send the answer to, and waits. Nothing has to be cleaned up: when the conversation goes, or the work is stopped, the `Reply` goes with the item that holds it, and the tool gives up. Questions and plan are items of `Talk` (`conversation/questions.rs`, `conversation/plan.rs`), changed only by `conversation/consulting.rs`. A plan that isn't over moves along to the message that is worked on. `consulting/card.rs` draws the one frame over the box for all that the assistant waits for, questions and datasheets (`documents/card.rs`), and `Talk::waits_since` stops the clock for both. The two wait in different ways, as several tools can wait for the same datasheet. After a stage `Assistant::held` keeps the tools from changing the draft until the user speaks.
 
-Each conversation has a folder of its own beside the app's settings, with a `conversation.json` that `assistant/keeping/file.rs` writes as the conversation grows. Claude Code runs in that folder and goes on with its own session, whose id is in the file. It keeps its transcript by the folder's name, so deleting a conversation deletes both. If Claude Code has lost the session, it's told what was said and asked again. A private project keeps none. A new kind of item needs a place in `KeptWhat`.
+Each conversation has a folder of its own beside the app's settings, with a `conversation.json` that `assistant/keeping/file.rs` writes as the conversation grows. Claude Code runs in that folder and goes on with its own session, whose id is in the file. Codex keeps nothing, so there is no id and it is told what was said. It keeps its transcript by the folder's name, so deleting a conversation deletes both. If Claude Code has lost the session, it's told what was said and asked again. A private project keeps none. A new kind of item needs a place in `KeptWhat`.
 
-While the assistant is off, its page can be looked at (`look_in_on_assistant`). That asks Claude Code for its version and whether it's signed in, and nothing else. Closing the page puts the layout back.
+While the assistant is off, its page can be looked at (`look_in_on_assistant`). That asks the agent for its version and whether it's signed in, and nothing else. Closing the page puts the layout back.
 
 ## Where do I find…
 
@@ -272,7 +274,7 @@ All paths are below `crates/app/src`.
 | What each version did to the board | `versions/look.rs`, `versions/panel.rs`, `versions/chart.rs` |
 | Datasheets for whoever designs the board: the section in Properties, the window with a page, the lines of the parts list without one | `datasheets/`, on the shelf of `assistant/documents/` |
 | **The assistant** | |
-| Whether Claude Code is there, new enough and signed in; signing in | `assistant/account/` with `crates/assist/src/account/` |
+| Whether the agent is there, new enough and signed in; signing in | `assistant/account/` with `crates/assist/src/account/` |
 | The page before the first question, and what it offers to begin with | `assistant/start/mod.rs`, `assistant/start/questions.rs` |
 | Switching the assistant off, keeping a project private, and allowing the web for one | `assistant/privacy.rs` |
 | Datasheets for the assistant: which one is meant, getting it, asking the user for it | `assistant/documents/`, `assistant/tools/datasheets.rs`, `passages.rs`, with the engine in `crates/documents` |
@@ -384,10 +386,12 @@ All paths are below `crates/app/src`.
 | Signal checks: return paths and crosstalk, which nets and the limits | `board_setup/signals.rs`; `drc/signals/` in `crates/check/src`, `command/signal_checks.rs` in `crates/edit/src` |
 | Adding and removing copper layers | `board_setup/stack/pairs.rs`, then `editing/relayer.rs` and `design/relayered.rs`; `command/stack/layers.rs` in `crates/edit/src`, `write/relayer/` in `crates/kicad/src` |
 | **Over the window** | |
-| Palette, list of shortcuts, About | `overlays/palette.rs`, `overlays/shortcuts.rs`, `overlays/about.rs` |
-| Small windows under a button: layouts, filter, appearance | `overlays/popovers/` |
+| Palette, About | `overlays/palette.rs`, `overlays/about.rs` |
+| Small windows under a button: layouts, filter, layer colours | `overlays/popovers/` |
 | **Looks and settings** | |
+| The Settings window: its pages, searching them, the shortcuts | `settings_window/`; the page of the assistant is `assistant/settings.rs` |
 | Colours of the window, and layer colours of the user's own | `theme/` |
+| Choosing a colour for the accent, a layer, nets, a class or a shape on a sheet | `colouring/`, with the picker itself in `widgets/colour/` |
 | Colours of the board drawing, and how it is seen in the app | `board/theme.rs` in `crates/render/src`, `drawings/board/look.rs` |
 | Buttons, sliders, ticks, icons, text boxes | `widgets/` |
 | Names with a bar or lowered letters | `widgets/marked.rs`; what the marks mean is in `crates/text` |

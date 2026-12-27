@@ -31,34 +31,34 @@ pub(crate) struct RoutingChoices {
 }
 
 /// Every way to deal with what is in the way, in the order that a key steps through them.
-pub(super) const MODES: [(Mode, &str); 4] = [
+pub(crate) const MODES: [(Mode, &str); 4] = [
     (Mode::WalkAround, "Walk around"),
     (Mode::Push, "Push aside"),
     (Mode::Stop, "Stop at them"),
     (Mode::Mark, "Mark clashes"),
 ];
 
-pub(super) const CORNERS: [(Corners, &str); 4] = [
+pub(crate) const CORNERS: [(Corners, &str); 4] = [
     (Corners::FortyFive, "45°"),
     (Corners::Rounded, "Rounded"),
     (Corners::Ninety, "90°"),
     (Corners::Free, "Any angle"),
 ];
 
-pub(super) const THROUGH: [(Through, &str); 3] = [
+pub(crate) const THROUGH: [(Through, &str); 3] = [
     (Through::All, "Through the board"),
     (Through::Between, "Between the layers"),
     (Through::Micro, "Microvia"),
 ];
 
-pub(super) const STYLES: [(Style, &str); 3] = [
+pub(crate) const STYLES: [(Style, &str); 3] = [
     (Style::Accordion, "Accordion"),
     (Style::Trombone, "Trombone"),
     (Style::Sawtooth, "Sawtooth"),
 ];
 
 /// What tuning on a track of a pair does.
-pub(super) const TUNED: [(bool, &str); 2] = [(false, "Length"), (true, "Skew")];
+pub(crate) const TUNED: [(bool, &str); 2] = [(false, "Length"), (true, "Skew")];
 
 /// The one after `now`, and what it is called.
 pub(crate) fn after<T: Copy + PartialEq, const N: usize>(all: [(T, &'static str); N], now: T) -> (T, &'static str) {

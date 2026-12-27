@@ -8,7 +8,7 @@ use super::{
     looks::{Look, Looks, plain},
 };
 use crate::{
-    net_classes::Coloured,
+    colouring::Coloured,
     overlays::{MenuLine, OverlayContent},
     widgets::{
         opens, row_chooser,
@@ -51,12 +51,12 @@ impl Workspace {
             self.style_row(&looks, cx),
         ];
         let colour = same(&looks, |look| look.colour);
-        rows.extend(self.colour_rows("Colour", Coloured::SheetLine, colour, cx));
+        rows.push(self.colour_row("Colour", Coloured::SheetLine, colour, cx));
         if self.can_fill() {
             let filled = self.looks_on_show(true);
             rows.push(self.fill_row(&filled, cx));
             if let Some(SchFill::Colour(colour)) = same(&filled, |look| look.fill) {
-                rows.extend(self.colour_rows("Fill colour", Coloured::SheetFill, Some(Some(colour)), cx));
+                rows.push(self.colour_row("Fill colour", Coloured::SheetFill, Some(Some(colour)), cx));
             }
         }
         let title = if self.can_fill() { "Line and fill" } else { "Line" };
@@ -125,27 +125,24 @@ impl Workspace {
         named(&self.theme, "Style", div().child(button)).into_any_element()
     }
 
-    /// The button with a colour, and what there is to choose from while that is open. `None` for those that differ.
-    fn colour_rows(
+    /// The button with a colour, which opens the picker. `None` for those that differ.
+    fn colour_row(
         &self,
         name: &'static str,
         what: Coloured,
         colour: Option<Option<[u8; 4]>>,
         cx: &mut Context<Self>,
-    ) -> Vec<AnyElement> {
+    ) -> AnyElement {
         let (shown, word) = match colour {
             None => (None, "Mixed".to_owned()),
             Some(None) => (None, "Default".to_owned()),
             Some(Some(colour)) => (Some(plain(colour)), format!("#{:06x}", plain(colour))),
         };
         let button = self
-            .colour_opener(name, name, what.clone(), shown, cx)
+            .colour_opener(name, name, what, shown, cx)
             .debug_selector(move || name.into());
         let body = div().flex().items_center().gap(px(8.)).pl(px(INSET)).child(button);
-        let row = named(&self.theme, name, body.child(word)).into_any_element();
-        let choices = self.colour_choices(&what, cx);
-        let choices = choices.map(|choices| choices.my(px(4.)).into_any_element());
-        std::iter::once(row).chain(choices).collect()
+        named(&self.theme, name, body.child(word)).into_any_element()
     }
 
     fn fill_row(&self, looks: &[Looks], cx: &mut Context<Self>) -> AnyElement {
@@ -168,11 +165,11 @@ impl Workspace {
                 Some(line.on(now == Some(fill)))
             };
             let mut list: Vec<_> = FILLS.into_iter().map(line).collect();
-            let own = MenuLine::new(OWN_COLOUR, move |this: &mut Self, _, cx| {
+            let own = MenuLine::new(OWN_COLOUR, move |this: &mut Self, window, cx| {
                 if !has_own {
                     this.give_look(Look::Fill(SchFill::Colour(FIRST_FILL)), false, cx);
                 }
-                this.colouring = Some(Coloured::SheetFill);
+                this.open_picker(Coloured::SheetFill, at, window, cx);
             });
             list.insert(3, Some(own.on(has_own)));
             this.open_overlay(OverlayContent::Menu(list, None), at, window, cx);

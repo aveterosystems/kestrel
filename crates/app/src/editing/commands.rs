@@ -106,6 +106,9 @@ impl Workspace {
         if matches!(id, "saveas" | "savecopy") {
             return self.why_not_copy();
         }
+        if matches!(id, "setup" | "stack" | "rules" | "crosstalk") && self.has_nothing_open() {
+            return Some("No project open.".into());
+        }
         if id == "export" && !self.design.has_board {
             return Some("No board to export.".into());
         }

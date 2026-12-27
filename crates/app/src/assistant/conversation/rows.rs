@@ -76,7 +76,7 @@ fn turn_rows<'a>(turn: &[&'a Item], talk: &'a Talk, open: &HashSet<u64>, now: In
         Some(at) == last_answer
             || matches!(
                 item.what,
-                What::Questions(_) | What::Notice(_) | What::Failure(_) | What::PastFailure(_) | What::Message(_)
+                What::Questions(_) | What::Notice(_) | What::Failure(..) | What::PastFailure(_) | What::Message(_)
             )
     };
     let staying = work.iter().enumerate().filter(|(at, item)| stays(*at, item));

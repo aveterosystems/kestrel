@@ -207,7 +207,7 @@ impl Workspace {
         self.signals_page = SignalsPage::default();
         self.testing_page = TestingPage::default();
         self.simulation = Simulation::new(design);
-        self.board_shows = BoardShows::new(design);
+        self.board_shows = BoardShows::opened(design, &self.settings);
     }
 
     /// Goes over to a design with another board but the same schematic, whose steps can still be undone.

@@ -38,6 +38,7 @@
 //! - `checks`: what is wrong with the board and the schematic
 //! - `simulate`: voltage drop, current and heat over the board, and the impedance of its tracks
 //! - `overlays`: menus, the palette, shortcuts and small windows
+//! - `colouring`: choosing a colour for whatever has one
 //! - `widgets`: the small pieces all of these are made of
 //!
 //! `by_hand` tries the window without a screen. `background` is for work that takes many seconds, and `faults` keeps a report when the program hits a fault. `releases` looks for a newer release of the program. `arguments`, `fonts` and `measure` are for starting the app and timing it.
@@ -59,6 +60,7 @@ mod bom;
 #[cfg(all(test, target_os = "macos"))]
 mod by_hand;
 mod checks;
+mod colouring;
 mod commands;
 mod compare;
 mod copper_jobs;
@@ -94,6 +96,7 @@ mod refilling;
 mod releases;
 mod routing;
 mod settings;
+mod settings_window;
 mod sheet_shapes;
 mod sheet_tools;
 mod shell;

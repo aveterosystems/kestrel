@@ -1,4 +1,4 @@
-//! One conversation on disk: a folder of its own with a JSON file in it. Claude Code runs in the same folder, as it keeps
+//! One conversation on disk: a folder of its own with a JSON file in it. The agent runs in the same folder, as it keeps
 //! its part of a conversation by the folder's name, and that way both can be deleted together.
 
 use std::{
@@ -27,7 +27,7 @@ pub(super) struct Kept {
     pub title: String,
     /// When something was last said, in seconds since 1970.
     changed: u64,
-    /// What Claude Code knows it by.
+    /// What the agent knows it by, if it keeps a copy.
     pub session: Option<String>,
     items: Vec<KeptItem>,
     /// The documents that were read, for the pages that answers name.
@@ -197,8 +197,8 @@ fn keep(item: &Item, now: Instant) -> KeptItem {
         },
         What::Notice(words) => KeptWhat::Notice { words: words.clone() },
         What::PastFailure(words) => KeptWhat::Failure { words: words.clone() },
-        What::Failure(why) => KeptWhat::Failure {
-            words: in_words(why, SystemTime::now()).to_string(),
+        What::Failure(kind, why) => KeptWhat::Failure {
+            words: in_words(*kind, why, SystemTime::now()).to_string(),
         },
     };
     let state = match item.state {

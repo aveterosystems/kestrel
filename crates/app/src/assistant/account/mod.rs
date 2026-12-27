@@ -1,5 +1,5 @@
-//! Whether Claude Code is installed, new enough and signed in, and mending it when it isn't. Signing in and updating are
-//! done by Claude Code itself.
+//! Whether the agent is installed, new enough and signed in, and mending it when it isn't. Signing in and updating are
+//! done by the agent itself.
 //!
 //! - `view`: how it is shown, with the button for what is missing
 
@@ -73,7 +73,8 @@ impl Account {
 impl Workspace {
     /// Finds out how the account stands. If all is well, `asks` has the question asked again that had no answer.
     pub(super) fn look_for_account(&mut self, asks: bool, cx: &mut Context<Self>) {
-        let found = cx.background_spawn(async { look() });
+        let kind = self.agent_kind();
+        let found = cx.background_spawn(async move { look(kind) });
         let _task = cx.spawn(async move |this, cx| {
             let found = found.await;
             let _ = this.update(cx, |this, cx| this.account_stands(found, asks, cx));
@@ -91,15 +92,16 @@ impl Workspace {
         cx.notify();
     }
 
-    /// Has Claude Code sign the user in, and then answers what was asked already.
+    /// Has the agent sign the user in, and then answers what was asked already.
     fn sign_in_to_assistant(&mut self, program: PathBuf, cx: &mut Context<Self>) {
+        let kind = self.agent_kind();
         let given_up = Arc::new(AtomicBool::new(false));
         let watched = given_up.clone();
         // On a thread of its own, as it waits for as long as the user takes in the browser.
         let (tell, done) = async_channel::bounded(1);
         let (pass_on, link) = async_channel::bounded(1);
         thread::spawn(move || {
-            let done = sign_in(&program, &watched, |link| drop(pass_on.try_send(link)));
+            let done = sign_in(kind, &program, &watched, |link| drop(pass_on.try_send(link)));
             // The link is not waited for any more either.
             drop(pass_on);
             tell.send_blocking((done, program))
@@ -137,9 +139,10 @@ impl Workspace {
         }
     }
 
-    /// Has Claude Code bring itself up to date, and looks again.
-    fn update_claude(&mut self, program: PathBuf, cx: &mut Context<Self>) {
-        let done = cx.background_spawn(async move { update(&program) });
+    /// Has the agent bring itself up to date, and looks again.
+    fn update_agent(&mut self, program: PathBuf, cx: &mut Context<Self>) {
+        let kind = self.agent_kind();
+        let done = cx.background_spawn(async move { update(kind, &program) });
         let _task = cx.spawn(async move |this, cx| {
             let done = done.await;
             let _ = this.update(cx, |this, cx| {

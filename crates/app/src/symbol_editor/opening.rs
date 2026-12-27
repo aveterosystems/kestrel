@@ -9,7 +9,6 @@ use gpui::{AppContext, Context, Window};
 
 use crate::{
     drawings::schematic,
-    drawings::schematic::GRID,
     library_editor::Pointing,
     symbol_editor::{SymbolEditor, picture::extent},
     workspace::{View, Workspace},
@@ -123,7 +122,7 @@ impl Workspace {
             checking: None,
             unit: 1,
             body: 1,
-            grid: GRID,
+            grid: self.settings.symbol_grid,
             show_hidden: true,
             points: vec![],
             boxes: Default::default(),

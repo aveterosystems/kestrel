@@ -1,9 +1,10 @@
 //! The colours of the window, worked out from a scheme.
 //!
 //! - `looks`: what the user chose: dark or light, a scheme, and the colours of layers
-//! - `oklch`: colours by lightness, strength and hue, as people see them
+//! - `oklch`: colours by lightness, strength and hue, as people see them; `hsv`: colours as a picker lays them out
 //! - `restyle`: giving the window new colours
 
+mod hsv;
 mod looks;
 mod oklch;
 mod restyle;
@@ -12,6 +13,7 @@ mod tests;
 
 use gpui::{BoxShadow, Hsla, hsla, px};
 
+pub(crate) use hsv::{Hsv, read_hex};
 pub(crate) use looks::{Looks, Mode, SCHEMES, Scheme};
 pub(crate) use oklch::{hex, oklch, to_hex, to_oklch};
 

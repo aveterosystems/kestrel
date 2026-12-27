@@ -43,9 +43,9 @@ pub(crate) enum MeasuredFrom {
 }
 
 impl MeasuredFrom {
-    const ALL: [Self; 3] = [Self::Page, Self::Grid, Self::Drill];
+    pub(crate) const ALL: [Self; 3] = [Self::Page, Self::Grid, Self::Drill];
 
-    fn title(self) -> &'static str {
+    pub(crate) fn title(self) -> &'static str {
         ["Page corner", "Grid origin", "Drill origin"][self as usize]
     }
 
@@ -105,8 +105,12 @@ impl Grids {
         Ok(())
     }
 
+    pub(crate) fn step(&self) -> Nm {
+        self.step
+    }
+
     /// All there are to choose from, from fine to coarse.
-    fn all(&self, unit: Unit) -> Vec<Nm> {
+    pub(crate) fn all(&self, unit: Unit) -> Vec<Nm> {
         let usual = if unit == Unit::Mm { &IN_MM[..] } else { &IN_MIL[..] };
         let mut all = [usual, &self.own, &[self.step]].concat();
         all.sort_unstable();

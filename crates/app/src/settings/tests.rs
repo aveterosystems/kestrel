@@ -10,7 +10,7 @@ use crate::{
     keys::KeySet,
     layout::Panel,
     panels::browse::Kept,
-    settings::{BoardView, RECENT, Settings, unit::Unit},
+    settings::{BoardView, Pointing, RECENT, Scrolling, Settings, unit::Unit},
 };
 
 fn folder(name: &str) -> PathBuf {
@@ -25,6 +25,14 @@ fn settings_come_back_as_they_were_saved() {
     let mut s = Settings {
         unit: Unit::Mil,
         kicad_letters: true,
+        symbol_grid: 635_000,
+        other_layers: OtherLayers::Hide,
+        dimmed: 0.5,
+        pointing: Pointing {
+            wheel: Scrolling::Moves,
+            reversed: true,
+            ..Default::default()
+        },
         look_for_releases: false,
         symbol_style: SymbolStyle::American,
         key_set: KeySet::Orcad,
@@ -75,10 +83,15 @@ fn a_damaged_file_is_kept_and_the_app_still_starts() {
 #[test]
 fn one_bad_value_costs_only_itself() {
     let s = Settings::read(&serde_json::json!({
-        "unit": "furlong", "kicad_letters": "all", "symbol_style": "martian", "key_set": "kicad", "keys": 4, "recent": ["/x", 9], "from_the_future": {}
+        "unit": "furlong", "grids": {"step": 0}, "symbol_grid": 7, "dimmed": -3, "pointing": {"wheel": "spins"}, "kicad_letters": "all", "symbol_style": "martian", "key_set": "kicad", "keys": 4, "recent": ["/x", 9], "from_the_future": {}
     }));
     assert_eq!((s.unit, s.key_set), (Unit::Mm, KeySet::Kicad));
     assert!(!s.kicad_letters);
+    assert_eq!(
+        (&s.grids, s.symbol_grid, s.dimmed),
+        (&crate::grids::Grids::default(), 1_270_000, 0.05)
+    );
+    assert_eq!(s.pointing, Pointing::default());
     assert_eq!(s.symbol_style, SymbolStyle::AsDrawn);
     assert_eq!(s.recent, [PathBuf::from("/x")]);
 }

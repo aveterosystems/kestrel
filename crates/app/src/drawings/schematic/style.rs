@@ -7,19 +7,18 @@ use std::{
 };
 
 use ecad_render::{Lettering, SheetStyle, SymbolStyle};
-use gpui::{AnyElement, Context, IntoElement, Styled, div, prelude::*, px};
+use gpui::{AppContext, Context};
 
 use crate::{
     design::Design,
     drawings::net_colours::{self, NetColourMode},
-    widgets::{Seg, choice, heading, seg, tick},
     workspace::Workspace,
 };
 
-const STYLES: [(&str, SymbolStyle); 3] = [
-    ("As drawn", SymbolStyle::AsDrawn),
-    ("European", SymbolStyle::European),
-    ("US", SymbolStyle::American),
+pub(crate) const STYLES: [(SymbolStyle, &str); 3] = [
+    (SymbolStyle::AsDrawn, "As drawn"),
+    (SymbolStyle::European, "European (IEC)"),
+    (SymbolStyle::American, "US (ANSI)"),
 ];
 
 impl Workspace {
@@ -95,24 +94,5 @@ impl Workspace {
             });
         })
         .detach();
-    }
-
-    /// Both choices, with what they are about.
-    pub(crate) fn sheet_style_choices(&self, cx: &mut Context<Self>) -> [AnyElement; 4] {
-        let (theme, settings) = (&self.theme, &self.settings);
-        let on = STYLES.iter().position(|(_, style)| *style == settings.symbol_style);
-        let names = STYLES.iter().map(|(name, _)| choice(*name)).collect();
-        let about = "Changes how resistors, capacitors and breakers are drawn. Your files aren't changed.";
-        [
-            heading("Schematics").into_any_element(),
-            seg("symbols", Seg::Wide, names, on, theme, cx, |this, i, _, cx| {
-                this.set_symbol_style(STYLES[i].1, cx);
-            })
-            .into_any_element(),
-            div().my(px(8.)).text_color(theme.ink3).child(about).into_any_element(),
-            tick("letters", "KiCad's lettering", settings.kicad_letters, theme)
-                .on_click(cx.listener(|this, _, _, cx| this.switch_lettering(cx)))
-                .into_any_element(),
-        ]
     }
 }

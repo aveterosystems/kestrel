@@ -15,6 +15,8 @@ use crate::{
 const EDGE: f32 = 6.;
 /// How wide a menu of commands is at least.
 const WIDE: f32 = 224.;
+/// From this width on, what a menu opens from is a box to choose in, and the menu is as wide as that.
+const BOX: f32 = 150.;
 
 impl Workspace {
     pub(super) fn menu_view(&self, window: &Window, cx: &mut Context<Self>) -> Div {
@@ -22,7 +24,7 @@ impl Workspace {
         let OverlayContent::Menu(list, bar) = &overlay.what else {
             return div();
         };
-        let commands = bar.is_some() || overlay.at.w == 0. || list.len() > 6;
+        let commands = bar.is_some() || overlay.at.w == 0. || (list.len() > 6 && overlay.at.w < BOX);
         let wide = if commands { WIDE } else { overlay.at.w.max(116.) };
         div().child(self.menu_body(list, overlay.at_row, false, window, cx).min_w(px(wide)))
     }

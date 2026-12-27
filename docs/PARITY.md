@@ -20,8 +20,8 @@ Kestrel was checked against its code on 2026-12-26. "Yes" and "Partly" count onl
 | Second monitor | Panels and documents; remembers window by type | Separate editors; layout memory unconfirmed | No. Shown, not built | Views or panels in a second window |
 | Split view | Vertical or horizontal, any two documents | Unconfirmed | Partly. Schematic and board, or 2D and 3D; side by side or stacked | Any two documents, such as two sheets |
 | Two views of one board | Unconfirmed | Unconfirmed | Partly. 2D beside 3D | – |
-| Dark and light themes | Unconfirmed | Follows Windows setting (v10) | Yes. Both, with schemes and your own colours | Following the system's setting |
-| Mouse, trackpad, 3D mouse settings | 3D mouse; touch controls | Mouse, trackpad and SpaceMouse pages | No. Mouse and trackpad work one fixed way | Settings; 3D mouse |
+| Dark and light themes | Unconfirmed | Follows Windows setting (v10) | Yes. Both, or following the system, with schemes and your own colours | – |
+| Mouse, trackpad, 3D mouse settings | 3D mouse; touch controls | Mouse, trackpad and SpaceMouse pages | Partly. What the wheel and two fingers do, which way and how fast | 3D mouse |
 
 ## 2. Layers and object display
 
@@ -29,7 +29,7 @@ Kestrel was checked against its code on 2026-12-26. "Yes" and "Partly" count onl
 |---|---|---|---|---|
 | Layer list with eye and colour | All layer types, grouped, eye per group | All layers in one list | Partly. A tab for each copper layer, and one each for silk, courtyards, outlines, mask and paste | One list of all layers, with top and bottom apart |
 | Mask, paste, outline and user layers | Yes | Yes | Partly. Mask, paste and outlines, both sides together; drawings and notes as one | Each side and each user layer by itself |
-| Change layer colour | Click swatch; colour profiles | Double-click swatch; needs custom theme | Partly. Every copper layer | Colours of the other layers; colour profiles |
+| Change layer colour | Click swatch; colour profiles | Double-click swatch; needs custom theme | Partly. Every copper layer, in Settings or beside the layer list | Colours of the other layers; colour profiles |
 | Single layer mode | Shift+S cycles enabled modes | Ctrl+H cycles normal, dim, hide | Yes. All, Dim or Only, Shift+S; hold a layer to see it alone | – |
 | Grey and one-grey (monochrome) modes | Both | Unconfirmed; dim only | No | Both modes |
 | Keep a chosen layer shown in single mode | Yes, visibility set to permanent | Unconfirmed | No | All of it |
@@ -160,7 +160,7 @@ Kestrel was checked against its code on 2026-12-26. "Yes" and "Partly" count onl
 | Form-based rule editor | Yes | Yes (v10) | Partly. Forms for classes, single nets, stackup, board limits with those of board makers, test points and signal checks | Forms for lengths by group and other rules |
 | Rules by area | Rooms | Rule areas | Partly. Draw areas and choose what is kept out; KiCad's rules by area are kept to | Own widths and clearance for an area |
 | Live checks | Yes | On demand; router stops violations | Yes. After each edit | – |
-| Full check and list | Yes | Yes | Yes. Board and schematic, with each board check as an error, a warning or off | Setting that for the electrical checks |
+| Full check and list | Yes | Yes | Yes. Board and schematic, with each check as an error, a warning or off | – |
 | Accept a violation | Waive | Exclude | Yes. On the board and the schematic, one or all of a kind, with a reason, kept in KiCad's project file | KiCad shows some again, where it measures the place differently. Not in files from before KiCad 6 that have no UUIDs, until KiCad has saved them |
 | Creepage | Yes | Yes, by custom rule | Yes. By KiCad's custom rule | Setting the rule in the window |
 | Return path check | Yes | Unconfirmed | Yes. Gaps, layer changes and crosstalk; off by default | – |
@@ -251,7 +251,7 @@ Found missing while checking the list above. The Altium and KiCad columns here a
 | Set the grid and drill origins | Yes | Yes | Yes. By a click or typed, with coordinates from the page, the grid or the drill origin | – |
 | Remove unused pads, merge or subtract areas | Yes | Yes | No | Both |
 | Zoom to a box or to the selection | Yes | Yes | No. Fit and centre only | Both |
-| Set how serious each check is | Yes | Yes | No. KiCad's settings are read and kept to | Setting them |
+| Set how serious each check is | Yes | Yes | Yes. In Board setup, for the board and the schematic | – |
 
 ## Sources
 

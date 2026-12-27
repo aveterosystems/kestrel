@@ -3,9 +3,11 @@
 //! - `home`: the user's own folder
 //! - `unit`: millimetres or mils
 //! - `keep`: saving soon after a change
+//! - `pointing`: what the mouse wheel and the trackpad do
 
 pub(crate) mod home;
 pub(crate) mod keep;
+mod pointing;
 #[cfg(test)]
 mod tests;
 mod unit;
@@ -28,6 +30,7 @@ use crate::{
     assistant::AssistantChoice,
     bom::BomSettings,
     drawings::net_colours::NetColourMode,
+    drawings::schematic::GRID,
     drawings::shows::OtherLayers,
     export::Choices,
     grids::Grids,
@@ -39,9 +42,11 @@ use crate::{
     routing::RoutingChoices,
     sheet_tools::USUAL_GAP,
     start::Glance,
+    symbol_editor::SYMBOL_GRIDS,
     theme::Looks,
 };
 
+pub(crate) use pointing::{Pointing, Scrolling};
 pub(crate) use unit::Unit;
 
 const RECENT: usize = 10;
@@ -57,12 +62,20 @@ pub(crate) struct Settings {
     /// Views of the board the user named.
     pub views: BTreeMap<String, BoardView>,
     pub looks: Looks,
+    /// Nothing slides or fades.
+    pub less_motion: bool,
     pub key_set: KeySet,
     /// Shortcuts the user changed, by command. Several are split by `|`.
     pub keys: BTreeMap<String, String>,
     pub unit: Unit,
     /// The grid of the board, and what coordinates are measured from.
     pub grids: Grids,
+    /// The grid of symbols that are drawn.
+    pub symbol_grid: Nm,
+    /// How the copper layers that aren't worked on show when a board is opened, and how strongly if they are dimmed.
+    pub other_layers: OtherLayers,
+    pub dimmed: f32,
+    pub pointing: Pointing,
     /// Schematics are drawn with KiCad's strokes in place of the program's own letters.
     pub kicad_letters: bool,
     /// How resistors and the like are drawn in schematics. It has no part in any design or its files.
@@ -126,10 +139,15 @@ impl Default for Settings {
             by_view: None,
             views: BTreeMap::new(),
             looks: Looks::default(),
+            less_motion: false,
             key_set: KeySet::default(),
             keys: BTreeMap::new(),
             unit: Unit::default(),
             grids: Grids::default(),
+            symbol_grid: GRID,
+            other_layers: OtherLayers::Dim,
+            dimmed: 0.26,
+            pointing: Pointing::default(),
             kicad_letters: false,
             symbol_style: SymbolStyle::default(),
             net_colours: NetColourMode::default(),
@@ -174,11 +192,25 @@ impl Settings {
         if let Some(l) = value.get("looks") {
             s.looks = Looks::read(l);
         }
+        take(value, "less_motion", &mut s.less_motion);
         take(value, "key_set", &mut s.key_set);
         take(value, "keys", &mut s.keys);
         take(value, "unit", &mut s.unit);
         take(value, "grids", &mut s.grids);
         s.grids = s.grids.checked();
+        take(value, "symbol_grid", &mut s.symbol_grid);
+        // Another is none of those on offer.
+        if !SYMBOL_GRIDS.contains(&s.symbol_grid) {
+            s.symbol_grid = GRID;
+        }
+        take(value, "other_layers", &mut s.other_layers);
+        take(value, "dimmed", &mut s.dimmed);
+        s.dimmed = if s.dimmed.is_finite() {
+            s.dimmed.clamp(0.05, 1.)
+        } else {
+            0.26
+        };
+        take(value, "pointing", &mut s.pointing);
         take(value, "kicad_letters", &mut s.kicad_letters);
         take(value, "symbol_style", &mut s.symbol_style);
         take(value, "net_colours", &mut s.net_colours);

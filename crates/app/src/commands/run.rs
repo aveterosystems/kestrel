@@ -16,6 +16,7 @@ use crate::{
     overlays::{FoundKind, OverlayContent, Page, Popover},
     panels::browse::groups::TO_ROUTE,
     settings::{self, Unit},
+    settings_window::SettingsPage,
     simulate::ResultKind,
     theme::Mode,
     workspace::{Selection, View, Workspace},
@@ -265,9 +266,11 @@ impl Workspace {
             "viewopts" => self.open_popover(Popover::View, None, window, cx),
             "filter" => self.open_popover(Popover::Filter, None, window, cx),
             "layout" => self.open_popover(Popover::Customise(Page::Layout), None, window, cx),
-            "looks" => self.open_popover(Popover::Looks, None, window, cx),
+            "settings" => self.open_settings(None, window, cx),
+            "looks" => self.open_settings(Some(SettingsPage::Appearance), window, cx),
+            "layercolours" => self.open_popover(Popover::LayerColours, None, window, cx),
             "toolbar" => self.open_popover(Popover::Customise(Page::Toolbar), None, window, cx),
-            "keys" => self.open_overlay(OverlayContent::Keys, Rect::default(), window, cx),
+            "keys" => self.open_settings(Some(SettingsPage::Shortcuts), window, cx),
             "part" => self.open_parts(false, window, cx),
             "symbol" => self.open_parts(true, window, cx),
             "library" => self.open_parts(self.sheet_active(), window, cx),
@@ -365,9 +368,10 @@ impl Workspace {
             "sideright" => self.toggle_side(Side::Right, window, cx),
             "sidebottom" => self.toggle_side(Side::Bottom, window, cx),
             "panel-tables" if !self.settings.layout.is_on(Panel::Tables) => self.open_tables(window, cx),
-            "theme" => self.restyle(cx, |l| {
-                l.mode = if l.mode == Mode::Dark { Mode::Light } else { Mode::Dark };
-            }),
+            "theme" => {
+                let is_dark = self.settings.looks.mode == Mode::Dark;
+                self.set_mode_of_window(if is_dark { Mode::Light } else { Mode::Dark }, cx);
+            }
             "new" => self.leave(Then::New, window, cx),
             "open" => self.ask_for_file(window, cx),
             "save" => self.save(Then::Nothing, window, cx),

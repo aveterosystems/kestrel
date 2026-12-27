@@ -2,7 +2,8 @@
 
 use serde_json::Value;
 
-use super::{Event, Phase, Spent, answers::Asked, failure::Trouble, lines::SEARCH, spent};
+use super::{answers::Asked, lines::SEARCH, spent, trouble::Trouble};
+use crate::agent::{Event, Phase, Spent};
 
 /// What a line from it comes to.
 pub(super) enum Line {

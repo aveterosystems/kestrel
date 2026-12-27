@@ -48,7 +48,7 @@ pub(crate) enum SetupPage {
     Severity,
 }
 
-const PAGES: [(SetupPage, &str); 9] = [
+pub(crate) const PAGES: [(SetupPage, &str); 9] = [
     (SetupPage::Stack, "Layer stack"),
     (SetupPage::Classes, "Net classes"),
     (SetupPage::BetweenClasses, "Between classes"),

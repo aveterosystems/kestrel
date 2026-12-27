@@ -1,16 +1,17 @@
 //! Putting all the parts of the window together.
 
-use std::{sync::Arc, time::Instant};
+use std::time::Instant;
 
 use gpui::{
-    AnyElement, App, Context, ExternalPaths, FocusHandle, Focusable, FontFeatures, IntoElement, ParentElement, Render,
-    Styled, Window, canvas, div, prelude::*, px,
+    AnyElement, App, Context, ExternalPaths, FocusHandle, Focusable, IntoElement, ParentElement, Render, Styled,
+    Window, canvas, div, prelude::*, px,
 };
 use gpui_base::input::{Redo, Undo};
 
 use crate::{
     commands::{OpenRecent, Run},
-    widgets::Pressed,
+    fonts::lettered,
+    widgets::press_watcher,
     workspace::{View, Workspace, motion::DrawnPlaces},
 };
 
@@ -79,7 +80,6 @@ impl Render for Workspace {
             .id("window")
             .key_context("Workspace")
             .track_focus(&self.focus)
-            .capture_any_mouse_down(|e, _, cx| cx.set_global(Pressed(e.position)))
             .capture_action(cx.listener(|this, _: &Undo, window, cx| this.step_after_enter("undo", window, cx)))
             .capture_action(cx.listener(|this, _: &Redo, window, cx| this.step_after_enter("redo", window, cx)))
             .on_action(cx.listener(|this, a: &Run, window, cx| this.run_or_edit_text(a.id, window, cx)))
@@ -89,10 +89,10 @@ impl Render for Workspace {
             .overflow_hidden()
             .bg(theme.base)
             .text_color(theme.ink)
-            .font_family("Geist")
-            .font_features(FontFeatures(Arc::new(vec![("tnum".into(), 1)])))
+            .map(lettered)
             .text_size(px(12.5))
             .line_height(px(17.5))
+            .child(press_watcher())
             .children(middle)
             // Over the edge of the middle panel, which the open view runs into.
             .child(self.title_bar(window, cx))

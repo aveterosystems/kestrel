@@ -56,7 +56,7 @@ impl Workspace {
         };
         let base_keys = cx.key_bindings().borrow().bindings().cloned().collect();
         let mut this = Self {
-            board_shows: BoardShows::new(&design),
+            board_shows: BoardShows::opened(&design, &settings),
             board_canvas: board::canvas(design.scene.clone(), on_card.clone(), cx),
             board_3d: Board3d::new(&design, on_card.clone(), cx),
             on_card,
@@ -133,6 +133,7 @@ impl Workspace {
             colouring: None,
             kept_clear: None,
             setup_page: SetupPage::default(),
+            settings_page: Default::default(),
             stack_page: StackPage::default(),
             classes_page: ClassesPage::default(),
             limits_page: LimitsPage::default(),
@@ -163,6 +164,10 @@ impl Workspace {
                 .unwrap_or(true)
         });
         this.style_text_boxes(cx);
+        this.system_mode_changed(window, cx);
+        if this.settings.less_motion {
+            cx.set_reduce_motion(true);
+        }
         this.bind_keys(cx);
         this.fill_browser(cx);
         this.connect(cx);
@@ -200,6 +205,12 @@ impl Workspace {
                 _ => {}
             }),
             cx.subscribe_in(&inputs.keys, window, |_, _, _: &InputEvent, _, cx| cx.notify()),
+            cx.subscribe_in(&inputs.settings, window, |this, _, e: &InputEvent, _, cx| {
+                if matches!(e, InputEvent::Change) {
+                    this.scroll("settings").set_offset(gpui::Point::default());
+                    cx.notify();
+                }
+            }),
             cx.subscribe_in(&inputs.layout, window, |this, _, e: &InputEvent, window, cx| {
                 if matches!(e, InputEvent::PressEnter { .. }) {
                     this.save_layout(window, cx);
@@ -306,6 +317,7 @@ impl Workspace {
                 }
             }),
             cx.observe_window_activation(window, |_, _, cx| cx.notify()),
+            cx.observe_window_appearance(window, |this, window, cx| this.system_mode_changed(window, cx)),
             cx.on_app_quit(|this, _| {
                 // There is no window left to say so in.
                 if let Err(e) = this.save_setup() {
@@ -347,6 +359,7 @@ impl Inputs {
             tables: input("Filter"),
             palette: input("Search or run a command"),
             keys: input("Search by name or key"),
+            settings: input("Search settings"),
             layout: input("Name this layout"),
             view: input("Name this view"),
             parts: input("Search by name, package or what it does"),

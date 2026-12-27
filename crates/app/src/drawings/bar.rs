@@ -7,7 +7,8 @@ use gpui::{
 
 use crate::{
     drawings::panes::PaneContent,
-    widgets::{Seg, choice, icon_button, icons, press, seg, tip},
+    overlays::{OverlayContent, Popover},
+    widgets::{Seg, choice, icon_button, icons, opens, press, seg, tip},
     workspace::{Drag, View, Workspace},
 };
 
@@ -105,9 +106,10 @@ impl Workspace {
         .occlude()
     }
 
-    /// Flipping the board over, and fitting the drawing to its area.
+    /// What the board shows, flipping it over, and fitting the drawing to its area.
     fn drawing_buttons(&self, i: usize, board: bool, cx: &mut Context<Self>) -> Div {
         let theme = &self.theme;
+        let shows = board.then(|| self.board_view_button(cx));
         let button = |id: &'static str, name: &'static str, body: &'static str| {
             icon_button((id, i), name, body, true, theme)
                 .debug_selector(move || format!("{id} {i}"))
@@ -121,8 +123,25 @@ impl Workspace {
         self.on_drawing(div())
             .px(px(2.5))
             .gap(px(1.))
+            .children(shows)
             .when(board, |s| s.child(button("flip", "Flip board", icons::FLIP)))
             .child(button("fit", "Fit to view", icons::FIT))
+    }
+
+    /// Opens the choice of what the board shows, which stays lit while that is open.
+    fn board_view_button(&self, cx: &mut Context<Self>) -> Stateful<Div> {
+        let (theme, name) = (&self.theme, "Board display options");
+        let is_open = self
+            .overlay
+            .as_ref()
+            .is_some_and(|open| open.closing.is_none() && matches!(open.what, OverlayContent::Popover(Popover::View)));
+        let button = icon_button("view", name, icons::EYE, true, theme)
+            .debug_selector(|| "view".into())
+            .when(is_open, |s| s.bg(theme.raised).text_color(theme.ink))
+            .tooltip(tip(theme, name, self.keys.text("viewopts")));
+        opens(button, cx, |this, at, window, cx| {
+            this.open_popover(Popover::View, Some(at), window, cx);
+        })
     }
 
     /// The look of everything on the bar: a small surface over the drawing.
@@ -136,5 +155,51 @@ impl Workspace {
             .bg(theme.float.opacity(0.88))
             .shadow(theme.edge())
             .occlude()
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use gpui::{Modifiers, TestAppContext, size};
+
+    use super::*;
+    use crate::{example, widgets::Pressed, workspace::tests::open};
+
+    #[gpui::test]
+    fn what_the_board_shows_is_chosen_from_its_own_bar(cx: &mut TestAppContext) {
+        let (view, cx) = open(example::design(), cx);
+        cx.update(|_, cx| cx.set_reduce_motion(true));
+        for command in ["vboard", "d3", "vsplit", "vtwin"] {
+            // The smallest window as well, where two drawings leave the least room.
+            for wide in [1480., 900.] {
+                cx.simulate_resize(size(px(wide), px(560.)));
+                view.update_in(cx, |this, window, cx| this.run(command, window, cx));
+                cx.run_until_parked();
+                let [eye, flip, fit] =
+                    ["view", "flip 1", "fit 1"].map(|name| cx.debug_bounds(name).expect("it is on the bar"));
+                assert!(
+                    eye.right() <= flip.left() && flip.right() <= fit.left(),
+                    "{command} {wide}"
+                );
+                cx.simulate_click(eye.center(), Modifiers::default());
+                cx.run_until_parked();
+                // A tooltip still on its way would lie on the list.
+                assert_eq!(cx.update(|_, cx| cx.global::<Pressed>().0), eye.center());
+                let list = cx.debug_bounds("pop").expect("its list opens");
+                assert!(
+                    list.top() >= eye.bottom(),
+                    "{command} {wide}: {list:?} leaves {eye:?} in sight"
+                );
+                view.update_in(cx, |this, window, cx| {
+                    let open = this.overlay.as_ref().filter(|open| open.closing.is_none());
+                    let is_open = open.is_some_and(|o| matches!(o.what, OverlayContent::Popover(Popover::View)));
+                    assert!(is_open, "{command} {wide}: {eye:?}");
+                    this.close_overlays(window, cx);
+                });
+            }
+        }
+        view.update_in(cx, |this, window, cx| this.run("vsch", window, cx));
+        cx.run_until_parked();
+        assert!(cx.debug_bounds("view").is_none(), "a sheet has nothing of the kind");
     }
 }

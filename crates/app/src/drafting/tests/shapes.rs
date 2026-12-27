@@ -128,6 +128,35 @@ fn a_shape_looks_as_the_properties_say(cx: &mut TestAppContext) {
     assert!(shapes(&view, cx).is_empty());
 }
 
+#[gpui::test]
+fn the_colours_of_a_shape_come_from_the_picker(cx: &mut TestAppContext) {
+    let project = Project::new();
+    let (view, cx) = window(&project, cx);
+    cx.update(|window, _| window.activate_window());
+    see_free_space(&view, cx);
+    take(&view, cx, ShapeTool::Rectangle);
+    click(&view, cx, (127., 50.8));
+    click(&view, cx, (152.4, 76.2));
+    press(cx, "escape");
+    press(cx, "escape");
+    click(&view, cx, (127., 63.5));
+
+    let red = [0xe5, 0x48, 0x4d, 255];
+    click_on(cx, "Colour");
+    click_on(cx, "Red");
+    assert_eq!(shapes(&view, cx)[0].colour, Some(red));
+    click_on(cx, "nocolour");
+    assert_eq!(shapes(&view, cx)[0].colour, None, "the usual one");
+    press(cx, "escape");
+    // A fill of its own colour has it chosen right away.
+    choose(cx, "Fill", 3);
+    assert!(matches!(shapes(&view, cx)[0].fill, SchFill::Colour(_)));
+    click_on(cx, "Red");
+    assert_eq!(shapes(&view, cx)[0].fill, SchFill::Colour(red));
+    click_on(cx, "nocolour");
+    assert_eq!(shapes(&view, cx)[0].fill, SchFill::None);
+}
+
 /// Several lines are one thing to every command, not one each.
 #[gpui::test]
 fn a_drawing_of_several_lines_is_moved_turned_and_aligned_as_one(cx: &mut TestAppContext) {

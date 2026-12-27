@@ -69,7 +69,7 @@ impl Workspace {
 
     /// Which model answers, or what is to be done before one can.
     fn under_the_box(&self, cx: &mut Context<Self>) -> AnyElement {
-        match self.assistant.account.before_asking() {
+        match self.assistant.account.before_asking(self.agent_kind()) {
             Some(words) => grey(words, &self.theme).text_size(px(12.)).into_any_element(),
             None => self.model_chooser(cx).into_any_element(),
         }

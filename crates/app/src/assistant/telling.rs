@@ -113,7 +113,7 @@ impl Assistant {
                     writeln!(out, "You asked, and the user answered:\n{}", questions.in_words())
                 }
                 What::Plan(plan) => writeln!(out, "Your {}", plan.in_words()),
-                What::Thought(_) | What::Step(_) | What::PastStep { .. } | What::Failure(_) | What::PastFailure(_) => {
+                What::Thought(_) | What::Step(_) | What::PastStep { .. } | What::Failure(..) | What::PastFailure(_) => {
                     Ok(())
                 }
             };

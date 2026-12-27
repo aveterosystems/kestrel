@@ -73,6 +73,8 @@ fn classes_are_added_named_coloured_and_removed(cx: &mut TestAppContext) {
     press(cx, "Clocks board colour");
     press(cx, "Violet");
     assert_eq!(class(&view, cx, "Clocks").unwrap().board_colour, Some(0x9a5be0));
+    // The picker shuts, and the window it was opened from stays.
+    cx.simulate_keystrokes("escape");
     press(cx, of(&view, cx, "Name", "Memory"));
     type_in(cx, "clocks");
     assert!(class(&view, cx, "Memory").is_some(), "the name is taken");

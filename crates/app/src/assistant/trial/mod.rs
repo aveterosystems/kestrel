@@ -106,11 +106,12 @@ struct Talk {
 impl Talk {
     fn new(tools: Arc<dyn Tools>, documents: Arc<Documents>) -> Self {
         let (tell, heard) = mpsc::channel();
-        let Standing::SignedIn(program) = look() else {
+        let Standing::SignedIn(program) = look(Default::default()) else {
             panic!("needs Claude Code, signed in");
         };
         let tools = Arc::new(Counted::new(tools));
         let start = Start {
+            kind: Default::default(),
             program,
             instructions: instructions(),
             tools: tools.clone(),

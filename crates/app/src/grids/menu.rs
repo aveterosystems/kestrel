@@ -55,7 +55,7 @@ impl Workspace {
         all.into_iter().map(line).chain([None, Some(more)]).collect()
     }
 
-    fn choose_grid(&mut self, step: Nm, cx: &mut Context<Self>) {
+    pub(crate) fn choose_grid(&mut self, step: Nm, cx: &mut Context<Self>) {
         self.settings.grids.step = step;
         self.save_settings_soon(cx);
         cx.notify();

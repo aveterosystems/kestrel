@@ -5,7 +5,10 @@
 
 mod questions;
 
-use gpui::{AnyElement, Context, Div, FontWeight, IntoElement, ParentElement, Styled, Window, div, prelude::*, px};
+use ecad_assist::Kind;
+use gpui::{
+    AnyElement, Context, Div, FontWeight, IntoElement, ParentElement, SharedString, Styled, Window, div, prelude::*, px,
+};
 
 use crate::{
     theme::Theme,
@@ -22,12 +25,8 @@ const STAGES: [(&str, &str); 4] = [
 ];
 const ACCEPT: &str =
     "Say what you want built, changed or explained. Changes are shown to you first, to accept or reject.";
-const SENT: &str = "What the assistant reads of this design and of datasheets goes to Anthropic, under your own account. Nothing is sent \
-                    before your first message. Conversations are kept on this computer, outside the project.";
-const WEB: &str = "Datasheets come from their makers. A web search finds those that have moved. Part names, search words and the \
-                   addresses of PDFs go out.";
-const DELETES: &str = "That also deletes its conversations.";
-const PRIVATE: &str =
+pub(super) const DELETES: &str = "That also deletes its conversations.";
+pub(super) const PRIVATE: &str =
     "Nothing of this project is sent. This is saved in the project, so it holds for everyone who opens it.";
 
 impl Workspace {
@@ -38,7 +37,7 @@ impl Workspace {
             return page
                 .child(stages(theme))
                 .child(self.needs_part(cx))
-                .child(sent(SENT, theme));
+                .child(sent(sent_to(self.agent_kind()), theme));
         }
         if self.file.is_none() {
             return page
@@ -89,7 +88,10 @@ impl Workspace {
         let name = "Keep this project private";
         let switch = switch("private", name, is_private, theme)
             .on_click(cx.listener(move |this, _, _, cx| this.keep_private(!is_private, cx)));
-        let words = if is_private { PRIVATE } else { SENT };
+        let words = match is_private {
+            true => PRIVATE.to_owned(),
+            false => sent_to(self.agent_kind()),
+        };
         sent(words, theme)
             .child(line().child(div().flex_1().child(name)).child(switch))
             .when(self.has_conversations(), |s| s.child(grey(DELETES, theme)))
@@ -103,7 +105,7 @@ impl Workspace {
             switch("web", name, is_on, theme).on_click(cx.listener(move |this, _, _, cx| this.set_web(!is_on, cx)));
         div()
             .child(line().child(div().flex_1().child(name)).child(switch))
-            .child(grey(WEB, theme))
+            .child(grey(web(self.agent_kind()), theme))
     }
 
     fn questions_part(&self, cx: &mut Context<Self>) -> Div {
@@ -137,6 +139,15 @@ impl Workspace {
     }
 }
 
+/// What is sent, and who gets it.
+pub(super) fn sent_to(kind: Kind) -> String {
+    format!(
+        "What the assistant reads of this design and of datasheets goes to {}, under your own account. Nothing is sent \
+         before your first message. Conversations are kept on this computer, outside the project.",
+        kind.company()
+    )
+}
+
 fn stages(theme: &Theme) -> Div {
     let lines = STAGES.map(|(stage, words)| {
         let stage = div().flex_none().w(px(76.)).child(stage);
@@ -149,11 +160,11 @@ fn stages(theme: &Theme) -> Div {
         .child(grey(ACCEPT, theme).pt(px(4.)))
 }
 
-fn sent(words: &'static str, theme: &Theme) -> Div {
+fn sent(words: impl Into<SharedString>, theme: &Theme) -> Div {
     div().child(title("What is sent")).child(grey(words, theme))
 }
 
-pub(super) fn grey(words: impl Into<gpui::SharedString>, theme: &Theme) -> Div {
+pub(super) fn grey(words: impl Into<SharedString>, theme: &Theme) -> Div {
     div().text_color(theme.ink3).child(words.into())
 }
 
@@ -163,4 +174,15 @@ pub(super) fn title(words: &'static str) -> Div {
 
 pub(super) fn line() -> Div {
     div().flex().items_center().gap(px(8.)).min_h(px(30.))
+}
+
+/// Where datasheets come from, and what goes out for that.
+pub(super) fn web(kind: Kind) -> &'static str {
+    match kind.can_search() {
+        true => {
+            "Datasheets come from their makers. A web search finds those that have moved. Part names, search words and the \
+             addresses of PDFs go out."
+        }
+        false => "Datasheets come from their makers. Only the addresses of PDFs go out.",
+    }
 }

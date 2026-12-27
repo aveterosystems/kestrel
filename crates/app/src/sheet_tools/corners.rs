@@ -44,7 +44,7 @@ impl Workspace {
         true
     }
 
-    fn set_wire_corners(&mut self, corners: AreaCorners, cx: &mut Context<Self>) {
+    pub(crate) fn set_wire_corners(&mut self, corners: AreaCorners, cx: &mut Context<Self>) {
         self.settings.wire_corners = corners;
         self.save_settings_soon(cx);
         if let Some(line) = &mut self.sheet_tools.line {

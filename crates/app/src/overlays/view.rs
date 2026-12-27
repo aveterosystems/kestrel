@@ -7,11 +7,29 @@ use gpui::{
 use gpui_base::{FocusTrapElement, motion::Easing};
 
 use crate::{
-    layout::arrange::TITLE,
+    layout::{Rect, arrange::TITLE},
     overlays::{OverlayContent, window::AROUND},
     widgets::{POP, progress},
     workspace::Workspace,
 };
+
+/// How far what a button opens is from it, and how near it may come to the edge of the window.
+const FROM_BUTTON: f32 = 6.;
+const FROM_EDGE: f32 = 8.;
+/// A list in less room than this may cover its button, rather than show only a few lines.
+const LEAST_ROOM: f32 = 400.;
+
+/// Near the foot of the window there is only room above the button.
+fn opens_up(at: Rect, high: f32) -> bool {
+    at.y > high * 0.6
+}
+
+/// How tall what a button opens can be in a window so `high`, for the button to stay in sight.
+pub(super) fn room_beside(at: Rect, high: f32) -> f32 {
+    let beside = if opens_up(at, high) { at.y } else { high - at.bottom() };
+    let whole = high - 2. * FROM_EDGE;
+    (beside - FROM_BUTTON - FROM_EDGE).max(LEAST_ROOM).min(whole)
+}
 
 impl Workspace {
     pub(crate) fn overlay_view(&mut self, window: &mut Window, cx: &mut Context<Self>) -> Option<AnyElement> {
@@ -64,6 +82,7 @@ impl Workspace {
             OverlayContent::Export
                 | OverlayContent::Update
                 | OverlayContent::Setup
+                | OverlayContent::Settings
                 | OverlayContent::Parts
                 | OverlayContent::Making
                 | OverlayContent::NewParts
@@ -74,12 +93,12 @@ impl Workspace {
         // How far from the top the ones over a dimmed window are.
         let modal = match &overlay.what {
             OverlayContent::Palette(_) => Some(68.),
-            OverlayContent::Keys => Some(high * 0.07),
             OverlayContent::About => Some(high * 0.22),
             // These stand in the middle, as they are as high as what is in them.
             OverlayContent::Export
             | OverlayContent::Update
             | OverlayContent::Setup
+            | OverlayContent::Settings
             | OverlayContent::Parts
             | OverlayContent::Making
             | OverlayContent::NewParts
@@ -134,10 +153,8 @@ impl Workspace {
                 .px(px(AROUND))
                 .child(div().relative().left(px(aside)).mt(px(top + shift)).child(body))
         } else {
-            // Near the foot of the window there is only room above the button.
-            let up = at.y > high * 0.6;
-            let gap = if pop.is_some() { 6. } else { 4. };
-            let (corner, y, shift) = if up {
+            let gap = if pop.is_some() { FROM_BUTTON } else { 4. };
+            let (corner, y, shift) = if opens_up(at, high) {
                 (Anchor::BottomLeft, at.y - gap, -shift)
             } else {
                 (Anchor::TopLeft, at.bottom() + gap, shift)
@@ -145,7 +162,7 @@ impl Workspace {
             let place = anchored()
                 .anchor(corner)
                 .position(point(px(at.x), px(y + shift)))
-                .snap_to_window_with_margin(px(8.))
+                .snap_to_window_with_margin(px(FROM_EDGE))
                 .child(body);
             layer
                 .child(deferred(place))
@@ -157,10 +174,10 @@ impl Workspace {
     fn overlay_body(&mut self, window: &mut Window, cx: &mut Context<Self>) -> Div {
         match self.overlay.as_ref().map(|o| &o.what) {
             Some(OverlayContent::Palette(_)) => self.palette_view(cx),
-            Some(OverlayContent::Keys) => self.shortcuts_view(window, cx),
             Some(OverlayContent::About) => self.about_view(cx),
             Some(OverlayContent::Update) => self.update_view(window, cx),
             Some(OverlayContent::Setup) => self.setup_view(window, cx),
+            Some(OverlayContent::Settings) => self.settings_view(window, cx),
             Some(OverlayContent::Export) => self.export_view(window, cx),
             Some(OverlayContent::Parts) => self.parts_window(window, cx),
             Some(OverlayContent::Making) => self.making_view(window, cx),
@@ -170,5 +187,20 @@ impl Workspace {
             Some(&OverlayContent::Popover(popover)) => self.popover_view(popover, window, cx),
             Some(OverlayContent::Menu(..)) | None => self.menu_view(window, cx),
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_list_leaves_its_button_in_sight_while_there_is_room() {
+        let button = |y| Rect::new(100., y, 24., 24.);
+        assert_eq!(room_beside(button(100.), 900.), 762., "under it");
+        assert_eq!(room_beside(button(800.), 900.), 786., "over it");
+        // Half way down a small window neither side has room, and in a tiny one there is only the window.
+        assert_eq!(room_beside(button(300.), 560.), 400.);
+        assert_eq!(room_beside(button(100.), 300.), 284.);
     }
 }

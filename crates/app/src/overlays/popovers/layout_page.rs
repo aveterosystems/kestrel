@@ -11,51 +11,7 @@ use crate::{
 impl Workspace {
     pub(super) fn layout_page(&mut self, window: &mut Window, cx: &mut Context<Self>) -> Vec<AnyElement> {
         let theme = self.theme.clone();
-        let mut out = vec![];
-        let over = theme.ink;
-        out.push(
-            div()
-                .flex()
-                .gap(px(6.))
-                .children(BUILT_IN.map(|name| {
-                    press(name, format!("{name} layout"), &theme)
-                        .flex_1()
-                        .flex_col()
-                        .pt(px(5.))
-                        .pb(px(4.))
-                        .rounded(px(7.))
-                        .text_size(px(11.5))
-                        .text_color(theme.ink2)
-                        .hover(move |s| s.text_color(over))
-                        .child(wash(theme.raised, 7.))
-                        .child(thumbnail(&built_in(name), theme.line, theme.ink3))
-                        .child(div().relative().child(name))
-                        .on_click(cx.listener(move |this, _, _, cx| this.use_layout(built_in(name), cx)))
-                }))
-                .into_any_element(),
-        );
-        for (i, name) in self.settings.layouts.keys().cloned().enumerate() {
-            let (mine, gone) = (name.clone(), name.clone());
-            out.push(self.saved_row(
-                i,
-                "layout",
-                name,
-                false,
-                cx.listener(move |this, _, _, cx| {
-                    if let Some(l) = this.settings.layouts.get(&mine).cloned() {
-                        this.use_layout(l, cx);
-                    }
-                }),
-                None,
-                cx.listener(move |this, _, _, cx| {
-                    this.settings.layouts.remove(&gone);
-                    this.save_settings_soon(cx);
-                    cx.notify();
-                }),
-            ));
-        }
-        let save = cx.listener(|this, _, window, cx| this.save_layout(window, cx));
-        out.push(self.save_row(&self.inputs.layout, "Save", save, window, cx));
+        let mut out = self.layouts_to_choose(window, cx);
         let apart = self.settings.by_view.is_some();
         out.push(
             tick("apart", "Separate layout per view", apart, &theme)
@@ -64,27 +20,12 @@ impl Workspace {
                 .into_any_element(),
         );
         out.push(heading("Panels").into_any_element());
-        let is_there = |p: &Panel| *p != Panel::Assistant || self.settings.assistant;
-        for p in Panel::ALL.into_iter().filter(is_there) {
-            let on = self.settings.layout.is_on(p);
-            out.push(
-                tick(panel_id(p), p.title(), on, &theme)
-                    .on_click(cx.listener(move |this, _, _, cx| this.change_layout(cx, |l| l.show(p, !l.is_on(p)))))
-                    .into_any_element(),
-            );
-        }
+        out.extend(self.panel_ticks(cx).into_iter().map(|(_, tick)| tick));
         let makes_room = !self.settings.layout.crowded;
         out.push(
             tick("room", "Fold panels to make room", makes_room, &theme)
                 .mt(px(6.))
                 .on_click(cx.listener(move |this, _, _, cx| this.change_layout(cx, |l| l.crowded = makes_room)))
-                .into_any_element(),
-        );
-        let assistant = self.settings.assistant;
-        out.push(heading("Assistant").into_any_element());
-        out.push(
-            tick("useassistant", "Use the assistant", assistant, &theme)
-                .on_click(cx.listener(|this, _, _, cx| this.switch_assistant(cx)))
                 .into_any_element(),
         );
         out.push(heading("Two drawings").into_any_element());
@@ -123,6 +64,68 @@ impl Workspace {
                 )
                 .into_any_element(),
         );
+        out
+    }
+    /// A switch for each panel, with its name.
+    pub(crate) fn panel_ticks(&self, cx: &mut Context<Self>) -> Vec<(&'static str, AnyElement)> {
+        let is_there = |p: &Panel| *p != Panel::Assistant || self.settings.assistant;
+        let tick = |p: Panel| {
+            let on = self.settings.layout.is_on(p);
+            let tick = tick(panel_id(p), p.title(), on, &self.theme)
+                .on_click(cx.listener(move |this, _, _, cx| this.change_layout(cx, |l| l.show(p, !l.is_on(p)))));
+            (p.title(), tick.into_any_element())
+        };
+        Panel::ALL.into_iter().filter(is_there).map(tick).collect()
+    }
+
+    /// The layouts that come with the program, and those of the user.
+    pub(crate) fn layouts_to_choose(&self, window: &Window, cx: &mut Context<Self>) -> Vec<AnyElement> {
+        let theme = &self.theme;
+        let mut out = vec![];
+        let over = theme.ink;
+        out.push(
+            div()
+                .flex()
+                .gap(px(6.))
+                .children(BUILT_IN.map(|name| {
+                    press(name, format!("{name} layout"), theme)
+                        .flex_1()
+                        .flex_col()
+                        .pt(px(5.))
+                        .pb(px(4.))
+                        .rounded(px(7.))
+                        .text_size(px(11.5))
+                        .text_color(theme.ink2)
+                        .hover(move |s| s.text_color(over))
+                        .child(wash(theme.raised, 7.))
+                        .child(thumbnail(&built_in(name), theme.line, theme.ink3))
+                        .child(div().relative().child(name))
+                        .on_click(cx.listener(move |this, _, _, cx| this.use_layout(built_in(name), cx)))
+                }))
+                .into_any_element(),
+        );
+        for (i, name) in self.settings.layouts.keys().cloned().enumerate() {
+            let (mine, gone) = (name.clone(), name.clone());
+            out.push(self.saved_row(
+                i,
+                "layout",
+                name,
+                false,
+                cx.listener(move |this, _, _, cx| {
+                    if let Some(l) = this.settings.layouts.get(&mine).cloned() {
+                        this.use_layout(l, cx);
+                    }
+                }),
+                None,
+                cx.listener(move |this, _, _, cx| {
+                    this.settings.layouts.remove(&gone);
+                    this.save_settings_soon(cx);
+                    cx.notify();
+                }),
+            ));
+        }
+        let save = cx.listener(|this, _, window, cx| this.save_layout(window, cx));
+        out.push(self.save_row(&self.inputs.layout, "Save", save, window, cx));
         out
     }
 }

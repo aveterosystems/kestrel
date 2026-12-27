@@ -197,7 +197,12 @@ impl Workspace {
     }
 
     /// A switch for each of these, by the name it is kept under and the one it is shown with.
-    fn part_ticks(&self, part: Part, all: &[(&'static str, &'static str)], cx: &mut Context<Self>) -> Vec<AnyElement> {
+    pub(crate) fn part_ticks(
+        &self,
+        part: Part,
+        all: &[(&'static str, &'static str)],
+        cx: &mut Context<Self>,
+    ) -> Vec<AnyElement> {
         let tick = |&(id, name): &(&'static str, &'static str)| {
             let on = self.settings.layout.has(part, id);
             tick(id, name, on, &self.theme)

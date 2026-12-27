@@ -1,7 +1,7 @@
 //! The strip under each drawing: a tab for each part of what it shows, always in the same place. Tabs that do not
 //! fit go in a menu at the end of the row, so the row never scrolls or cuts a name in half.
 //!
-//! - `layers`: under the board, a tab for each layer, how the others are drawn, and what the board shows
+//! - `layers`: under the board, a tab for each layer, and how the others are drawn
 //! - `sheets`: under the schematic, a tab for each sheet
 //! - `solo_layer`: a copper layer held down shows alone
 

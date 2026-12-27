@@ -6,7 +6,12 @@ use ecad_model::{LayerId, LayerKind};
 use gpui::{Context, Window};
 use serde::{Deserialize, Serialize};
 
-use crate::{design::Design, settings::BoardView, widgets::name_from, workspace::Workspace};
+use crate::{
+    design::Design,
+    settings::{BoardView, Settings},
+    widgets::name_from,
+    workspace::Workspace,
+};
 
 /// What happens to the layers other than the one being worked on.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
@@ -72,6 +77,14 @@ impl BoardShows {
             filter: [true; 5],
             flipped: false,
         }
+    }
+
+    /// The same, as the user has it from the start.
+    pub(crate) fn opened(design: &Design, settings: &Settings) -> Self {
+        let mut shows = Self::new(design);
+        shows.others = settings.other_layers;
+        shows.strength[4] = settings.dimmed;
+        shows
     }
 
     /// Draws dimmed layers stronger or weaker, and never so weak that they are gone.

@@ -1,0 +1,67 @@
+//! Dark or light, the scheme, and the colours of the copper layers.
+
+use gpui::{Context, IntoElement, Window, div, prelude::*, px};
+
+use super::{Group, Row, rows::Of};
+use crate::{
+    settings::Settings,
+    theme::Mode,
+    widgets::{Seg, choice, quiet, seg},
+    workspace::Workspace,
+};
+
+impl Workspace {
+    pub(super) fn appearance_settings(&self, cx: &mut Context<Self>) -> Vec<Group> {
+        let looks = &self.settings.looks;
+        let on = match (looks.follows_system, looks.mode) {
+            (true, _) => 0,
+            (false, Mode::Dark) => 1,
+            (false, Mode::Light) => 2,
+        };
+        let names = ["System", "Dark", "Light"].map(choice).into();
+        let set = |this: &mut Self, i: usize, window: &mut Window, cx: &mut Context<Self>| match i {
+            0 => this.follow_system_mode(true, window, cx),
+            1 => this.set_mode_of_window(Mode::Dark, cx),
+            _ => this.set_mode_of_window(Mode::Light, cx),
+        };
+        let mode = seg("mode", Seg::Plain, names, Some(on), &self.theme, cx, set);
+        let mut scheme = vec![
+            Row::new("Mode", mode).found_by("System Dark Light theme"),
+            Row::new("Scheme", self.schemes(cx)).found_by("theme colours"),
+        ];
+        let own = self.own_scheme(cx);
+        scheme.extend(
+            own.into_iter()
+                .map(|row| Row::whole("Tint Strength Accent colour", row)),
+        );
+        let motion = self.switch_row(
+            "Less motion",
+            Of {
+                now: self.settings.less_motion,
+                usual: Settings::default().less_motion,
+                set: |this, less, cx| {
+                    this.settings.less_motion = less;
+                    cx.set_reduce_motion(less);
+                    this.keep_setting(cx);
+                },
+            },
+            cx,
+        );
+        let mut layers = Vec::from_iter(self.layer_colours(4, cx));
+        if self.settings.looks.has_own_layers() {
+            let reset = quiet("reset", "Reset layer colours", false, &self.theme)
+                .on_click(cx.listener(|this, _, _, cx| this.restyle(cx, |looks| looks.my_layers().clear())));
+            // Its words begin where the swatches do.
+            layers.push(div().flex().mt(px(4.)).ml(px(-9.)).child(reset).into_any_element());
+        }
+        let layers: Vec<_> = layers.into_iter().map(|row| Row::whole("copper", row)).collect();
+        let mut groups = vec![
+            Group::new("Theme", scheme),
+            Group::new("Motion", vec![motion.found_by("animation reduce")]),
+        ];
+        if !layers.is_empty() {
+            groups.push(Group::new("Layer colours", layers));
+        }
+        groups
+    }
+}

@@ -15,7 +15,7 @@ use super::{
 };
 use crate::{drawings::film::Snapshot, layout::Panel, workspace::Workspace};
 
-/// Something that comes from Claude Code or from a tool it uses.
+/// Something that comes from the agent or from a tool it uses.
 pub(super) enum Heard {
     Agent(Event),
     Step(Step, State),
@@ -59,7 +59,7 @@ impl Workspace {
         }
     }
 
-    /// Whether there is a box to ask in. It is there before it is known whether Claude Code can answer.
+    /// Whether there is a box to ask in. It is there before it is known whether the agent can answer.
     pub(super) fn has_ask_box(&self) -> bool {
         self.settings.assistant && self.file.is_some() && !self.assistant.is_private
     }
@@ -69,7 +69,7 @@ impl Workspace {
         self.has_ask_box() && self.assistant.account.program().is_some()
     }
 
-    /// Asks something. While there is work under way it waits until Claude Code reads it.
+    /// Asks something. While there is work under way it waits until the agent reads it.
     pub(super) fn ask_words(&mut self, words: String, cx: &mut Context<Self>) {
         self.assistant.held.store(false, Ordering::Relaxed);
         // It goes on with its draft, and hands it over again when it is done. Until then that stays on show.
@@ -87,6 +87,7 @@ impl Workspace {
         self.renew_known();
         self.assistant.asked_about = Some(self.design.clone());
         if !self.assistant.talk.is_busy() {
+            self.assistant.asked = self.agent_kind();
             self.assistant
                 .let_go_of_old_choice(&self.settings.assistant_choice.told());
             self.assistant.let_go_of_old_leave();
@@ -105,7 +106,7 @@ impl Workspace {
         cx.notify();
     }
 
-    /// Claude Code has nothing of the conversation any more, so it is told what was said, and asked again.
+    /// The agent has nothing of the conversation any more, so it is told what was said, and asked again.
     pub(super) fn ask_anew(&mut self, cx: &mut Context<Self>) {
         self.assistant.kept.lose_session();
         self.assistant.agent = None;
@@ -183,13 +184,15 @@ impl Workspace {
         let (send, heard) = async_channel::unbounded();
         let reader = self.reader(&send);
         let choice = self.settings.assistant_choice.told();
-        let may_search = self.assistant.documents.is_web_allowed();
+        let kind = self.agent_kind();
+        let may_search = kind.can_search() && self.assistant.documents.is_web_allowed();
         self.assistant.documents.let_search(may_search);
         let start = Start {
+            kind,
             program,
             instructions: instructions(),
             tools: Arc::new(reader),
-            session: self.assistant.kept.session(),
+            session: self.assistant.kept.session(kind),
             choice: choice.clone(),
             may_search,
         };
@@ -264,7 +267,7 @@ impl Assistant {
 
     /// The same goes for whether it may search the web.
     fn let_go_of_old_leave(&mut self) {
-        let is_allowed = self.documents.is_web_allowed();
-        self.agent.take_if(|running| running.may_search != is_allowed);
+        let may_search = self.asked.can_search() && self.documents.is_web_allowed();
+        self.agent.take_if(|running| running.may_search != may_search);
     }
 }

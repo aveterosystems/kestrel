@@ -27,7 +27,7 @@ use ecad_model::Point;
 use gpui::{App, Context, Window};
 
 use crate::{drafting::Template, drawings::schematic::GRID, sheet_shapes::TEXT_BOX, workspace::Workspace};
-pub(crate) use breaking::USUAL_GAP;
+pub(crate) use breaking::{LENGTHS, USUAL_GAP};
 pub(crate) use labels::usual_style;
 use line::Line;
 use naming::NameBox;

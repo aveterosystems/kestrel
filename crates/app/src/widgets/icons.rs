@@ -14,6 +14,8 @@ pub(crate) const STAR: &str = r#"<path d="m8 2.4 1.7 3.5 3.8.5-2.8 2.7.7 3.8L8 1
 pub(crate) const STAR_FULL: &str =
     r##"<path fill="#000" d="m8 2.4 1.7 3.5 3.8.5-2.8 2.7.7 3.8L8 11.1l-3.4 1.8.7-3.8-2.8-2.7 3.8-.5z"/>"##;
 pub(crate) const FLIP: &str = r#"<path d="M8 2v12M6 5 2.5 8 6 11zM10 5l3.5 3L10 11z"/>"#;
+pub(crate) const EYE: &str =
+    r#"<path d="M1.8 8S4 3.8 8 3.8 14.2 8 14.2 8 12 12.2 8 12.2 1.8 8 1.8 8z"/><circle cx="8" cy="8" r="1.9"/>"#;
 pub(crate) const FIT: &str = r#"<path d="M2.5 6V3.5a1 1 0 0 1 1-1H6M10 2.5h2.5a1 1 0 0 1 1 1V6M13.5 10v2.5a1 1 0 0 1-1 1H10M6 13.5H3.5a1 1 0 0 1-1-1V10"/>"#;
 pub(crate) const RUN: &str = r#"<path d="M5.5 3.8v8.4L12 8z"/>"#;
 pub(crate) const PAUSE: &str = r#"<path d="M5.8 4.2v7.6M10.2 4.2v7.6" stroke-width="1.8"/>"#;

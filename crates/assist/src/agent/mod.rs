@@ -1,14 +1,14 @@
-//! A conversation with Claude Code. The program is the user's own, unmodified and signed in by itself: nothing here sees
+//! A conversation with an agent. The program is the user's own, unmodified and signed in by itself: nothing here sees
 //! or keeps a login.
 //!
-//! - `lines`: what is written to it; `heard`: what it says; `failure`: why there is no answer
-//! - `models`: which models it offers; `spent`: the tokens it took of them
-//! - `answers`: what it asks of our tools, and what it gets back
+//! - `claude` and `codex`: how each of them is talked to
+//! - `failure`: why there is no answer; `models`: which models there are; `spent`: the tokens it took of them
+//! - `asking`: starting a program for a single question
 
-mod answers;
+mod asking;
+mod claude;
+pub(crate) mod codex;
 mod failure;
-mod heard;
-mod lines;
 mod models;
 mod spent;
 #[cfg(test)]
@@ -16,19 +16,20 @@ mod tests;
 
 use std::{
     io::{BufRead, BufReader, Read, Write},
+    panic::{AssertUnwindSafe, catch_unwind},
     path::PathBuf,
-    process::{Child, ChildStdin, Command, Stdio},
-    sync::{Arc, Mutex},
+    process::{Child, ChildStderr, ChildStdin, ChildStdout, Command, Stdio},
+    sync::{Arc, Mutex, MutexGuard, mpsc},
     thread,
 };
 
 use serde_json::Value;
 
-use crate::Tools;
-use heard::{Line, Listener};
+use crate::{Answer, Kind, Tools};
 
+pub(crate) use asking::{ask_once, soon};
 pub use failure::Failure;
-pub use models::{Model, models};
+pub use models::{DEFAULT, Model, models};
 pub use spent::Spent;
 
 /// Something that happened in the conversation.
@@ -50,7 +51,8 @@ pub enum Event {
     Searches { id: String, words: String },
     /// The addresses that a search gave, as they stand in its answer.
     Found { id: String, addresses: Vec<String> },
-    /// What the conversation has taken of each model so far. It comes before the end of an answer.
+    /// What the conversation has taken of each model so far. It comes before the end of an answer. Only that of Claude Code is
+    /// read.
     Spent(Vec<Spent>),
     /// The answer is complete, or was stopped.
     Done { is_stopped: bool },
@@ -76,11 +78,12 @@ pub enum Phase {
 
 /// What an agent is started with.
 pub struct Start {
+    pub kind: Kind,
     pub program: PathBuf,
     /// Who it is and how it should answer.
     pub instructions: String,
     pub tools: Arc<dyn Tools>,
-    /// Without one the program keeps nothing of the conversation.
+    /// Without one the program keeps nothing of the conversation. It is of no use to one that never does.
     pub session: Option<Session>,
     pub choice: Choice,
     /// It may use its own web search. It gets titles and addresses from that, and opens none.
@@ -110,65 +113,120 @@ pub fn new_id() -> String {
     uuid::Uuid::new_v4().to_string()
 }
 
-type Pipe = Arc<Mutex<Option<ChildStdin>>>;
+/// How one kind of agent is talked to, a line of JSON at a time.
+trait Speaker: Send {
+    /// What it is started with, after its name.
+    fn arguments(&self) -> Vec<String>;
+
+    /// What is written before anything is asked.
+    fn greet(&mut self) -> Vec<Value>;
+
+    fn say(&mut self, id: &str, words: &str) -> Vec<Value>;
+
+    fn stop(&mut self) -> Vec<Value>;
+
+    /// Reads a line. What it doesn't know it leaves out, as each version of a program says more.
+    fn read(&mut self, line: &str) -> Vec<Heard>;
+}
+
+/// What a line of the program comes to.
+enum Heard {
+    Event(Event),
+    /// This is to be written to it.
+    Reply(Value),
+    /// It wants something of our tools. This works out the line that answers it, which can take long.
+    Use(Answering),
+}
+
+type Answering = Box<dyn FnOnce(&dyn Tools) -> Value + Send>;
+
+/// What is said to the program, in the order it is said. A thread of its own writes it, so that nobody waits for a
+/// program that is slow to read.
+struct Conversation {
+    speaker: Box<dyn Speaker>,
+    lines: mpsc::Sender<Value>,
+}
+
+impl Conversation {
+    /// Has the lines written that `say` gives. This fails if the program is gone.
+    fn write(&mut self, say: impl FnOnce(&mut dyn Speaker) -> Vec<Value>) -> Result<(), Failure> {
+        let mut lines = say(&mut *self.speaker).into_iter();
+        lines.try_for_each(|line| self.lines.send(line).map_err(|_| gone()))
+    }
+
+    /// Reads a line, and has written at once what it is answered with. The rest is left to do.
+    fn read(&mut self, line: &str) -> Vec<Heard> {
+        let (replies, rest): (Vec<_>, _) = self
+            .speaker
+            .read(line)
+            .into_iter()
+            .partition(|heard| matches!(heard, Heard::Reply(_)));
+        for reply in replies {
+            if let Heard::Reply(line) = reply {
+                // If the program is gone, the thread that listens to it says so.
+                let _ = self.lines.send(line);
+            }
+        }
+        rest
+    }
+}
 
 /// The program while it runs. It ends when this is dropped.
 pub struct Agent {
     child: Child,
-    pipe: Pipe,
+    conversation: Arc<Mutex<Conversation>>,
 }
 
 impl Agent {
     /// Starts the program. `hear` is told what happens, from a thread of its own.
     pub fn start(start: Start, hear: impl Fn(Event) + Send + 'static) -> Result<Self, Failure> {
         let mut command = Command::new(&start.program);
-        command.args(lines::arguments(&start));
         // Away from the project, so that nothing lying there is read as an instruction.
-        let kept = start.session.map(|session| session.folder);
+        let kept = start.session.as_ref().map(|session| session.folder.clone());
         command.current_dir(kept.unwrap_or_else(std::env::temp_dir));
-        quiet(&mut command);
-        let piped = command
-            .stdin(Stdio::piped())
-            .stdout(Stdio::piped())
-            .stderr(Stdio::piped());
-        let mut child = piped.spawn().map_err(|e| not_started(&e))?;
-        let (Some(input), Some(output), Some(complaints)) =
-            (child.stdin.take(), child.stdout.take(), child.stderr.take())
-        else {
-            return Err(gone());
+        let tools = start.tools.clone();
+        let speaker: Box<dyn Speaker> = match start.kind {
+            Kind::Claude => Box::new(claude::Claude::new(start)),
+            Kind::Codex => Box::new(codex::Codex::new(start)),
         };
-        let pipe: Pipe = Arc::new(Mutex::new(Some(input)));
+        command.args(speaker.arguments());
+        let (child, input, output, complaints) = open(command)?;
+        let conversation = Arc::new(Mutex::new(Conversation {
+            speaker,
+            lines: writer(input),
+        }));
         // If it is gone already, the thread that listens to it says why.
-        let _ = write(&pipe, &lines::hello());
+        let _ = locked(&conversation).and_then(|mut to| to.write(|speaker| speaker.greet()));
         let said = thread::spawn(move || last_words(complaints));
-        let (answering, tools) = (pipe.clone(), start.tools);
+        let to = conversation.clone();
         thread::spawn(move || {
-            let mut listener = Listener::default();
             for line in BufReader::new(output).lines().map_while(Result::ok) {
-                match listener.read(&line) {
-                    Line::Heard(event) => {
-                        listener.spent().map(&hear);
-                        hear(event);
+                let Ok(heard) = locked(&to).map(|mut to| to.read(&line)) else {
+                    break;
+                };
+                for heard in heard {
+                    match heard {
+                        Heard::Event(event) => hear(event),
+                        Heard::Use(answer) => work_out(answer, to.clone(), tools.clone()),
+                        Heard::Reply(_) => {}
                     }
-                    Line::Asked(asked) => answer(asked, tools.clone(), answering.clone()),
-                    Line::Other => {}
                 }
             }
             hear(Event::Ended(Failure::ended(said.join().unwrap_or_default())));
         });
-        Ok(Self { child, pipe })
+        Ok(Self { child, conversation })
     }
 
     /// Says something to it under an id of its own, from `new_id`. `Event::Taken` tells when it was read: at once, or
     /// between two steps while it works, or after its answer if no step follows. If the program is gone,
     /// `Event::Failed` or `Event::Ended` tells why.
     pub fn say(&self, id: &str, words: &str) {
-        let _ = write(&self.pipe, &lines::said(id, words));
+        let _ = locked(&self.conversation).and_then(|mut to| to.write(|speaker| speaker.say(id, words)));
     }
 
     /// Stops the answer it is working on, and drops what it hasn't read yet. The conversation can go on.
     pub fn stop(&self) -> Result<(), Failure> {
-        write(&self.pipe, &lines::stop())
+        locked(&self.conversation)?.write(|speaker| speaker.stop())
     }
 }
 
@@ -180,22 +238,51 @@ impl Drop for Agent {
     }
 }
 
-/// Answers on a thread of its own, as a simulation takes a while and the conversation has to go on.
-fn answer(asked: answers::Asked, tools: Arc<dyn Tools>, pipe: Pipe) {
+/// Works out what a tool gives on a thread of its own, as a simulation takes a while and the conversation has to go on.
+fn work_out(answer: Answering, to: Arc<Mutex<Conversation>>, tools: Arc<dyn Tools>) {
     thread::spawn(move || {
+        let line = answer(&*tools);
         // If the program is gone, the thread that listens to it says so.
-        let _ = write(&pipe, &asked.answered(&*tools));
+        let _ = locked(&to).and_then(|mut to| to.write(|_| vec![line]));
     });
 }
 
-fn write(pipe: &Pipe, line: &Value) -> Result<(), Failure> {
-    let mut pipe = pipe.lock().map_err(|_| gone())?;
-    let input = pipe.as_mut().ok_or_else(gone)?;
-    // In one piece, as a line may not be split by another.
-    input
-        .write_all(format!("{line}\n").as_bytes())
-        .and_then(|()| input.flush())
-        .map_err(|_| gone())
+/// A tool that fails takes nothing down with it, and the agent is told.
+fn use_tool(tools: &dyn Tools, name: &str, given: &Value) -> Result<Answer, String> {
+    let answer = catch_unwind(AssertUnwindSafe(|| tools.answer(name, given)));
+    answer.unwrap_or_else(|_| Err("This tool failed. Don't use it again for this question.".to_owned()))
+}
+
+fn locked(conversation: &Mutex<Conversation>) -> Result<MutexGuard<'_, Conversation>, Failure> {
+    conversation.lock().map_err(|_| gone())
+}
+
+/// Starts it with all it says and is told going through us.
+fn open(mut command: Command) -> Result<(Child, ChildStdin, ChildStdout, ChildStderr), Failure> {
+    quiet(&mut command);
+    let piped = command
+        .stdin(Stdio::piped())
+        .stdout(Stdio::piped())
+        .stderr(Stdio::piped());
+    let mut child = piped.spawn().map_err(|e| not_started(&e))?;
+    match (child.stdin.take(), child.stdout.take(), child.stderr.take()) {
+        (Some(input), Some(output), Some(complaints)) => Ok((child, input, output, complaints)),
+        _ => Err(gone()),
+    }
+}
+
+/// Writes each line that it is sent, until the program is gone or nobody is left to send one.
+fn writer(mut input: ChildStdin) -> mpsc::Sender<Value> {
+    let (send, lines) = mpsc::channel::<Value>();
+    thread::spawn(move || {
+        for line in lines {
+            let written = input.write_all(format!("{line}\n").as_bytes());
+            if written.and_then(|()| input.flush()).is_err() {
+                return;
+            }
+        }
+    });
+    send
 }
 
 fn gone() -> Failure {

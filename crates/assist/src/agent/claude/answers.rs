@@ -1,10 +1,8 @@
 //! What the agent asks of our tools, by the Model Context Protocol, and what it gets back.
 
-use std::panic::{AssertUnwindSafe, catch_unwind};
-
 use serde_json::{Value, json};
 
-use crate::{Answer, Tool, Tools};
+use crate::{Answer, Tool, Tools, agent::use_tool};
 
 /// A question about our tools that has to be answered.
 pub(super) struct Asked {
@@ -45,7 +43,7 @@ impl Asked {
                 let all: Vec<Value> = tools.list().iter().map(Tool::written).collect();
                 Some(json!({ "tools": all }))
             }
-            Some("tools/call") => self.used().map(|(name, given)| use_tool(tools, &name, &given)),
+            Some("tools/call") => self.used().map(|(name, given)| used(tools, &name, &given)),
             Some("ping") => Some(json!({})),
             // Something that is only told.
             Some(told) if told.starts_with("notifications/") => Some(json!({})),
@@ -63,10 +61,8 @@ impl Asked {
     }
 }
 
-/// A tool that fails takes nothing down with it, and the agent is told.
-fn use_tool(tools: &dyn Tools, name: &str, given: &Value) -> Value {
-    let answer = catch_unwind(AssertUnwindSafe(|| tools.answer(name, given)));
-    let answer = answer.unwrap_or_else(|_| Err("This tool failed. Don't use it again for this question.".to_owned()));
+fn used(tools: &dyn Tools, name: &str, given: &Value) -> Value {
+    let answer = use_tool(tools, name, given);
     let is_error = answer.is_err();
     let answer = answer.unwrap_or_else(Answer::from);
     json!({ "content": answer.written(), "isError": is_error })
