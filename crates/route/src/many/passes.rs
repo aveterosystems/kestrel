@@ -20,7 +20,7 @@ use super::rounds::Net;
 use super::shut::{self, ShutIn};
 use super::task::named;
 use super::tries::{self, Goes, Outcome};
-use super::{Many, ManyOptions, Watch, lay};
+use super::{Many, ManyOptions, Watch, barrels, lay};
 use crate::route::Laid;
 use crate::world::World;
 
@@ -104,6 +104,7 @@ pub(super) fn route(world: &World, options: &ManyOptions, watch: &Watch) -> Opti
         return None;
     }
     many.work = pass.work.into_inner();
+    many.few_vias = barrels::add(world, &mut now, &mut many.laid, watch);
     many.necks = necks(&now.world, &now.joined, &many.laid);
     many.open = left.iter().flat_map(|&net| now.open_on(net)).collect();
     for open in &mut many.open {

@@ -16,7 +16,8 @@ The method is known: nets bargain for places until no two want the same one ([Pa
 8. **Exact check.** The tracks are measured by the exact shapes and rules, not by the grid. A net with something too close is left out and tried again round the rest.
 9. **Necks.** Each narrow part gets as wide as it has room for.
 10. **Areas.** Areas are filled again round the new tracks. If that cut one apart or left a pad without its area, the router goes on from there. Its own tracks may move for that, except those of nets with areas.
-11. **Thermal spokes.** Pads that the new tracks took spokes from get them back as short tracks into the area, on another side.
+11. **Vias for the current.** Where one via is too few for its tracks, more go beside it (see [Vias by current](#vias-by-current)).
+12. **Thermal spokes.** Pads that the new tracks took spokes from get them back as short tracks into the area, on another side.
 
 A net with an area is joined to it by a track and a via beside the pad. Holes stay out of a net's own solder pads, unless the board has its vias filled and capped. Pads that carry heat away are left out of that rule.
 
@@ -51,6 +52,16 @@ With **Lay side by side** on, the two nets of a differential pair are laid first
 ## Matching lengths
 
 **Match lengths** in the Route menu bends the tracks of routed nets until they are as long as the longest, or as a length you type, within a tolerance. `match_lengths` is the same for the assistant. The two halves of one pair are matched to each other, and in a group with other nets they get longer together. A bend that breaks a rule or cuts an area apart is taken back. Nets with no room for bends are named with what they lack.
+
+## Vias by current
+
+A via carries what its plating lets it, whatever the width of the track that comes to it. So a wide track into a plane may need several:
+
+- **What a via may carry** is IPC-2221B, 6.2, on an outer layer, at a rise of 10 K. The copper across it is that of the plating, as in KiCad's calculator (`panel_via_size.cpp`). The plating is taken as 20 µm thick, the average that IPC-6012 asks for in class 2. A hole of 0.3 mm carries 1.6 A.
+- **What it has to carry** is what the track may carry at its usual width, by the same formula and rise, with the copper of its layer. From layer to layer that's the second largest of what comes to the via. An area brings as much as anything takes.
+- **More vias** go right beside the first, each with its own stub of track, or in the same piece of the area. They keep every rule that a routed via keeps, and stay out of the net's solder pads.
+
+The answer names each place without room for all of them, with how many there are and how many it needs. Vias that were there before are left as they are.
 
 ## How much work it may do
 
@@ -100,7 +111,6 @@ On the third row, connections, vias and the routed tracks are the same as withou
 - Blind, buried and microvias. Only vias through the whole board.
 - The order that a net's own setting asks for (daisy chain, star).
 - Copper that joins two nets on purpose (net ties).
-- More than one via where the current asks for it. A wide track joins its plane through a single via.
 - Lengths, return paths and voltage loss. **Match lengths** in the Route menu evens out lengths afterwards, and the checks and simulations find the rest.
 - Moving tracks that were there before it started.
 

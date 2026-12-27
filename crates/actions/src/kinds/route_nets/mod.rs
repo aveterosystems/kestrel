@@ -6,7 +6,7 @@ use std::collections::BTreeMap;
 
 use ecad_connect::ItemId;
 use ecad_model::Board;
-use ecad_route::{Many, ManyOptions, Neck, ShutIn, Watch, route_nets};
+use ecad_route::{FewVias, Many, ManyOptions, Neck, ShutIn, Watch, route_nets};
 use ecad_rules::ItemId as Thing;
 use serde_json::json;
 
@@ -23,10 +23,11 @@ use crate::{
 pub(crate) const KIND: Kind = Kind {
     name: "route_nets",
     about: "Routes nets with tracks and vias, keeping every design rule. Tracks already there stay. Give the nets to \
-            route, or none for all that are open. The answer says where tracks and vias had to be narrower at \
-            pads: judge the current there. It names each connection with no way, and what shuts a pad in: move parts, \
-            unroute what is in the way or lower the clearance, then route again. A pair, such as D+ and D-, runs \
-            side by side if its class has pair_ohm or a pair gap.",
+            route, or none for all that are open. Where one via is too few for the current of a wide track it \
+            lays more. The answer names each neck (a track or via at a pad narrower than its net asks for), and \
+            those too long for their heat or places with too few vias: move parts there. It names each connection \
+            with no way, and what shuts a pad in: move parts, unroute what is in the way or lower the clearance, \
+            then route again. A pair, such as D+ and D-, runs side by side if its class has pair_ohm or a pair gap.",
     takes: || {
         json!({
             "nets": { "type": "array", "items": { "type": "string" } },
@@ -97,6 +98,11 @@ pub(crate) fn run(options: &RouteOptions, run: &Run) -> Result<Done, String> {
         let each = too_long.iter().map(one);
         left.extend(each.map(|neck| format!("Too long for the heat: {neck}")));
     }
+    if !many.few_vias.is_empty() {
+        let places = counted(many.few_vias.len(), "place");
+        said += &format!(" Too few vias for the current at {places}.");
+        left.extend(many.few_vias.iter().map(|few| few_vias(few, board)));
+    }
     // The worst is enough for a glance.
     let mut narrow = others.iter().map(one);
     if let Some(worst) = narrow.next() {
@@ -165,6 +171,13 @@ fn narrow(neck: &Neck, board: &Board, length: Length) -> String {
         }
         None => format!("{net} via of {width} at {pad} (usually {usual})"),
     }
+}
+
+/// Such as "Too few vias for the current: GND 1 of 2 at C3.1, no room for more".
+fn few_vias(few: &FewVias, board: &Board) -> String {
+    let (net, pad) = (net_name(board, few.net), thing(few.pad, board));
+    let FewVias { has, needs, .. } = few;
+    format!("Too few vias for the current: {net} {has} of {needs} at {pad}, no room for more")
 }
 
 /// Such as "GND: U3.4 to C12.2", one for each connection still open, and why where there is no way at all.
@@ -259,6 +272,21 @@ mod tests {
         assert_eq!(many(1, 0, " of GND"), "Routed 1 connection of GND: 0 mm, 0 vias.");
         assert_eq!(many(5, 2, ""), "Routed 3 of 5 connections: 0 mm, 0 vias. 2 still open.");
         assert_eq!(many(2, 2, ""), "No room to route 2 connections.");
+    }
+
+    #[test]
+    fn too_few_vias_are_said_with_how_many_are_needed() {
+        let few = FewVias {
+            net: NetId(2),
+            pad: Thing::Pad(0, 1),
+            at: Default::default(),
+            has: 1,
+            needs: 2,
+        };
+        assert_eq!(
+            few_vias(&few, &board()),
+            "Too few vias for the current: GND 1 of 2 at U1.2, no room for more"
+        );
     }
 
     /// A part U1 with two pins, and a net of each.

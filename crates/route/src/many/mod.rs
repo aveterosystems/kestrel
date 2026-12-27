@@ -21,9 +21,11 @@
 //! - `narrow`: where these are narrower than usual, made as wide as there is room for
 //! - `necks`, `web`: what is still narrower once all is laid, measured along the copper
 //! - `shut`: pads that nothing can lead to, and why
+//! - `barrels`: more vias where one is too few for the current
 //! - `now`: the board once something is laid
 //! - `passes`: all of it, and again for what the new tracks cut off from its area
 
+mod barrels;
 mod brushes;
 mod chain;
 mod grid;
@@ -58,13 +60,14 @@ mod web;
 use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, Ordering};
 
-use ecad_connect::ItemId;
+use ecad_connect::{Connectivity, ItemId};
 use ecad_edit::{Command, Laying, New};
 use ecad_model::{LayerId, NetId, Nm};
 
 use crate::route::Laid;
 use crate::world::World;
 pub(crate) use lay::world_with;
+pub use barrels::FewVias;
 pub use necks::Neck;
 pub use shut::ShutIn;
 
@@ -137,6 +140,8 @@ pub struct Many {
     pub open: Vec<OpenConnection>,
     /// Where it is narrower than the nets ask for, those that are too long for their heat first.
     pub necks: Vec<Neck>,
+    /// Where there was no room for as many vias as the current of the tracks needs.
+    pub few_vias: Vec<FewVias>,
     /// How many places were looked at, which says how much work it was whatever the machine.
     pub work: u64,
 }
@@ -154,6 +159,11 @@ impl Many {
             remove: Vec::new(),
             add: tracks.chain(vias).collect(),
         })
+    }
+
+    /// Measures the necks anew, on a board where all of it is laid last and the areas are filled round it.
+    pub fn measure(&mut self, world: &World) {
+        self.necks = necks::necks(world, &Connectivity::new(world.board()), &self.laid);
     }
 
     /// How long the new tracks are, and how many vias there are.
