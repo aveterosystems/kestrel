@@ -10,10 +10,10 @@ use super::foreign::Foreign;
 use super::references::{letters_of, next_reference};
 use super::setting::set_property;
 use super::units::Units;
-use super::{Error, check_place, group};
+use super::{Error, check_place, dimension, group};
 use crate::bounds::{around, body};
 use crate::item::Item;
-use crate::motion::Motion;
+use crate::motion::{Motion, move_dimension};
 
 /// Copied items. They stay as they were when they were copied, whatever happens to the board.
 #[derive(Clone, Debug)]
@@ -52,14 +52,20 @@ impl Clipboard {
         let mut added = Vec::new();
         for unit in &self.units {
             let original = unit.first().and_then(|i| self.from.origin(i.src(&self.from)));
-            let number = same.then(|| draft.number(original));
+            let measured = unit
+                .first()
+                .and_then(|&i| self.from.dimensions.get(&dimension::number(&self.from, i)?));
+            let number = match same {
+                true => Some(draft.number(original)),
+                // The lines of a dimension stay together. Those of a text box are just lines on another board.
+                false => measured.map(|_| draft.number(None)),
+            };
             for &item in unit {
                 let mut new = taken(&self.from, item);
                 unlock(&mut new);
                 if let Some(foreign) = &mut foreign {
                     foreign.settle(&mut new, draft)?;
                 }
-                // On another board the lines of a dimension are just lines.
                 let number = number.unwrap_or_else(|| draft.number(None));
                 if let (New::Footprint(f), true) = (&mut new, same) {
                     number_texts(Arc::make_mut(f), draft);
@@ -69,6 +75,11 @@ impl Clipboard {
                 let copy = draft.add(new);
                 draft.carry(&[copy], Motion::Shift(by));
                 added.push(copy);
+            }
+            if let Some((number, measured)) = number.zip(measured) {
+                let mut copy = measured.clone();
+                move_dimension(&mut copy, Motion::Shift(by));
+                Arc::make_mut(&mut draft.board.dimensions).insert(number, copy);
             }
         }
         // The lines of one dimension share their number.

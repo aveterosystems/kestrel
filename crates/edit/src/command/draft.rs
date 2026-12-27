@@ -6,7 +6,7 @@ use std::sync::Arc;
 
 use ecad_model::*;
 
-use super::{New, Outcome, group};
+use super::{New, Outcome, dimension, group};
 use crate::change::{Change, split};
 use crate::item::Item;
 use crate::motion::*;
@@ -85,6 +85,15 @@ impl Draft {
             }
         }
         self.sides = sides;
+        let numbers: BTreeSet<u32> = items
+            .iter()
+            .filter_map(|&i| dimension::number(&self.board, i))
+            .collect();
+        for src in numbers {
+            if let Some(moved) = Arc::make_mut(&mut self.board.dimensions).get_mut(&src) {
+                move_dimension(moved, motion);
+            }
+        }
     }
 
     pub fn lock(&mut self, item: Item, locked: bool) {
@@ -148,6 +157,11 @@ impl Draft {
         self.removed.extend(items);
     }
 
+    /// Takes out what something else has come in place of, which leaves groups as they are.
+    pub fn replace(&mut self, items: Vec<Item>) {
+        self.removed.extend(items);
+    }
+
     /// Puts an item at the end of its list.
     pub fn add(&mut self, new: New) -> Item {
         fn push<T: Clone>(list: &mut Arc<Vec<T>>, item: T) -> u32 {
@@ -174,10 +188,14 @@ impl Draft {
     /// Takes the removed items out and says what became different from the board before.
     pub fn finish(mut self, before: &Board, mut locked: Vec<Item>) -> Outcome {
         locked.sort_unstable();
+        dimension::follow(&mut self.board, self.changed.iter().chain(&self.added).copied());
         self.changed
             .retain(|&i| i.is_on(before) && differs(before, &self.board, i));
         self.removed.sort_unstable();
         without(&mut self.board, &self.removed);
+        if !self.removed.is_empty() {
+            dimension::forget_gone(&mut self.board);
+        }
         self.added.sort_unstable();
         // They stand behind everything that was there, so all that went of their kind went before them.
         let gone = |kind: fn(u32) -> Item| {
@@ -225,6 +243,8 @@ fn new_uuid(board: &Board, src: Source) -> u128 {
 
 fn differs(old: &Board, new: &Board, item: Item) -> bool {
     let relocked = |src: Source| src.is_some_and(|n| old.locked.contains(&n) != new.locked.contains(&n));
+    let measures = |board: &Board, src: Source| board.dimensions.get(&src?).cloned();
+    let is_other = |src: Source| relocked(src) || measures(old, src) != measures(new, src);
     match item {
         Item::Track(n) => old.tracks[n as usize] != new.tracks[n as usize],
         Item::Via(n) => old.vias[n as usize] != new.vias[n as usize],
@@ -234,7 +254,7 @@ fn differs(old: &Board, new: &Board, item: Item) -> bool {
             let texts = || new.properties.iter().filter_map(|p| p.text.as_ref()).chain(&new.texts);
             old != new || texts().any(|t| relocked(t.src))
         }
-        Item::Shape(n) => old.shapes[n as usize] != new.shapes[n as usize] || relocked(item.src(new)),
-        Item::Text(n) => old.texts[n as usize] != new.texts[n as usize] || relocked(item.src(new)),
+        Item::Shape(n) => old.shapes[n as usize] != new.shapes[n as usize] || is_other(item.src(new)),
+        Item::Text(n) => old.texts[n as usize] != new.texts[n as usize] || is_other(item.src(new)),
     }
 }

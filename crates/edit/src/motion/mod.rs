@@ -2,8 +2,9 @@
 //!
 //! `mod` holds the motion itself and what it does to copper and drawings, `sides` which layer is opposite
 //! which, `text` how texts stay readable, `part` what becomes of the insides of a part, and `looks` what
-//! becomes of pads and vias that differ from one side to the other.
+//! becomes of pads and vias that differ from one side to the other. `dimension` moves what a dimension measures.
 
+mod dimension;
 mod looks;
 mod part;
 mod sides;
@@ -11,6 +12,7 @@ mod text;
 
 use ecad_model::*;
 
+pub(crate) use dimension::move_dimension;
 pub(crate) use part::move_part;
 pub(crate) use sides::Sides;
 pub(crate) use text::{move_part_text, move_text};

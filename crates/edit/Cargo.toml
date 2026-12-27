@@ -6,6 +6,7 @@ license.workspace = true
 publish.workspace = true
 
 [dependencies]
+ecad-dimension = { path = "../dimension" }
 ecad-model = { path = "../model" }
 ecad-nets = { path = "../nets" }
 ecad-rules = { path = "../rules" }

@@ -10,7 +10,7 @@ use super::cover::CoverPart;
 use super::draft::Draft;
 use super::drilling::{set_back_drill, set_test_point};
 use super::lettering::{TextSetting, is_read_from_below, set_text};
-use super::{Error, check_angle, check_place};
+use super::{Error, check_angle, check_place, dimension};
 use crate::item::Item;
 use crate::motion::Motion;
 
@@ -70,7 +70,7 @@ impl Setting {
     }
 }
 
-const WHOLE: Error = Error::Unfit("Dimensions, text boxes and tables can only be moved here.");
+const WHOLE: Error = Error::Unfit("Text boxes, tables and dimensions from KiCad 5 can only be moved here.");
 
 /// Changes every unit that has the setting. Fails when none has it.
 pub(super) fn set(draft: &mut Draft, units: &[Vec<Item>], to: &Setting) -> Result<(), Error> {
@@ -80,6 +80,12 @@ pub(super) fn set(draft: &mut Draft, units: &[Vec<Item>], to: &Setting) -> Resul
         any |= match *unit.as_slice() {
             [item] => set_one(draft, item, to)?,
             [item, Item::Shape(mask)] if is_mask(&draft.board, mask) => set_with_mask(draft, item, mask, to)?,
+            [item, ..] if dimension::number(&draft.board, item).is_some() => match to {
+                Setting::Width(_) | Setting::Layer(_) => unit
+                    .iter()
+                    .try_fold(false, |any, &item| Ok(any | set_one(draft, item, to)?))?,
+                _ => false,
+            },
             _ => match to {
                 Setting::Width(_) | Setting::Layer(_) | Setting::Net(_) => return Err(WHOLE),
                 _ => false,
