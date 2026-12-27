@@ -232,12 +232,16 @@ impl Lines {
     }
 }
 
-/// Whether a place is on a line, its ends included.
+/// Whether a place is on a line, its ends included. On a slanted one it may be a nanometre off, as places are whole
+/// numbers.
 pub(super) fn is_on(start: Point, end: Point, place: Point) -> bool {
     let (along, to) = (end - start, place - start);
     let across = along.x as i128 * to.y as i128 - along.y as i128 * to.x as i128;
     let inside = |a: Nm, b: Nm, p: Nm| a.min(b) <= p && p <= a.max(b);
-    across == 0 && inside(start.x, end.x, place.x) && inside(start.y, end.y, place.y)
+    let square = |a: Nm| a as i128 * a as i128;
+    across * across <= square(along.x) + square(along.y)
+        && inside(start.x, end.x, place.x)
+        && inside(start.y, end.y, place.y)
 }
 
 /// Whether a place is on a line but not at its ends.

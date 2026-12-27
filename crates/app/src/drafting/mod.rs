@@ -9,7 +9,7 @@
 //! - `chosen`: the things on the sheets that commands work on, and what to call them; `seen`: where they are seen
 //! - `carry`: things that go with the pointer, from the sheet or new ones; `in_hand`: the keys that work meanwhile
 //! - `carried`: what they are, and the
-//!   schematic with them on it; `fresh`: new things that follow each other
+//!   schematic with them on it; `fresh`: new things that follow each other; `corner`: a corner of a wire by itself
 //! - `words`: what fields, labels and sheets say, in the boxes of the properties panel
 //! - `opened`: empty fields that were opened there to be filled in
 //! - `marks`: what parts are kept out of, such as the parts list
@@ -21,6 +21,7 @@ mod carry;
 mod catch_up;
 mod chosen;
 mod commands;
+mod corner;
 mod fresh;
 mod in_hand;
 mod marks;

@@ -11,6 +11,8 @@ pub(crate) struct Carried {
     pub(super) items: Vec<SheetItem>,
     /// The texts among them that were seen so far from their places when they were picked up.
     pub(super) displaced: Vec<(SheetItem, Point)>,
+    /// They are a wire of which only this corner goes along, with a piece that ends there.
+    pub(super) corner: Option<(SheetItem, Point)>,
     /// What has already happened to them, each from the schematic of the one before.
     pub(super) outcomes: Vec<Outcome>,
     /// What the step will be called.
@@ -62,6 +64,10 @@ impl Carried {
 
     /// Works out the schematic with them where they are now.
     pub(super) fn put(&mut self, base: &Schematic) -> Result<(), Error> {
+        if let Some((wire, at)) = self.corner {
+            self.now = Some(Command::MoveCorner { wire, at, by: self.by }.on(base)?);
+            return Ok(());
+        }
         let shift = Command::Move {
             items: self.items.clone(),
             by: self.by,

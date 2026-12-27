@@ -4,6 +4,7 @@
 //! projects and KiCad.
 
 mod copying;
+mod corners;
 mod corpus;
 mod drawing;
 mod library_parts;

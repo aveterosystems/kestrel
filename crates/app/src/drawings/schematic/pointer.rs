@@ -30,7 +30,7 @@ impl Workspace {
     }
 
     /// What something is part of: a pin of its symbol, and a piece of wire of the whole wire.
-    fn whole_on_sheet(&self, item: Item) -> Selection {
+    pub(crate) fn whole_on_sheet(&self, item: Item) -> Selection {
         let page = Page::new(&self.design.schematic, self.sheet);
         let pieces = match (item, page) {
             (Item::Wire(n), Some(page)) => whole_wire(page, n).into_iter().map(Item::Wire).collect(),

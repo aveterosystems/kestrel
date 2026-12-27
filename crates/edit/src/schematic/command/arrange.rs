@@ -11,7 +11,7 @@ use crate::schematic::contacts;
 use crate::schematic::draft::{Draft, check_place};
 use crate::schematic::item::{Picked, SheetItem, by_sheet};
 use crate::schematic::motion::{Motion, carry};
-use crate::schematic::wiring::{drag, tidy};
+use crate::schematic::wiring::{drag, drag_corner, tidy};
 use crate::schematic::work::Work;
 use crate::{Axis, Edge};
 
@@ -19,6 +19,15 @@ pub(super) fn shift(draft: &mut Draft, items: &[SheetItem], by: Point, wires: Wi
     check_place(by)?;
     each(draft, items, |work, free| {
         put(work, &Picked::of(work, free)?, Motion::Shift(by), wires);
+        Ok(())
+    })
+}
+
+/// Moves the ends of wires that stand at a place, of which one is the wire's.
+pub(super) fn move_corner(draft: &mut Draft, wire: SheetItem, at: Point, by: Point) -> Result<(), Error> {
+    check_place(at + by)?;
+    each(draft, &[wire], |work, _| {
+        drag_corner(work, at, at + by);
         Ok(())
     })
 }

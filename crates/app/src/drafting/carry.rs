@@ -22,6 +22,10 @@ impl Workspace {
         if modifiers.shift || !self.can_draft() {
             return false;
         }
+        if let Some(corner) = self.wire_corner_at(at, cx) {
+            self.carry_drawn(Some(at), true, Some(corner), cx);
+            return true;
+        }
         let Some(item) = self.sheet_thing(at, cx).map(whole) else {
             return false;
         };
@@ -41,13 +45,24 @@ impl Workspace {
 
     /// Moves the selection with the pointer until it is placed, or for as long as the button is `held`.
     pub(super) fn carry_on_sheet(&mut self, grab: Option<Point>, held: bool, cx: &mut Context<Self>) {
+        self.carry_drawn(grab, held, None, cx);
+    }
+
+    fn carry_drawn(
+        &mut self,
+        grab: Option<Point>,
+        held: bool,
+        corner: Option<(SheetItem, Point)>,
+        cx: &mut Context<Self>,
+    ) {
         let items = self.chosen_on_sheets();
         self.take_in_hand(
             Carried {
                 displaced: self.displaced(&items),
                 items,
+                corner,
                 outcomes: vec![],
-                name: "Move",
+                name: if corner.is_some() { "Move corner" } else { "Move" },
                 grab,
                 at: None,
                 by: Point::ZERO,
@@ -79,6 +94,7 @@ impl Workspace {
             Carried {
                 items: made.change.added.clone(),
                 displaced: vec![],
+                corner: None,
                 outcomes: vec![made],
                 name: command.name(),
                 grab: Some(about),
@@ -175,6 +191,9 @@ impl Workspace {
         self.schematic_edited(&change, cx);
         // New wires that keep things joined are part of the step, but not of what was moved.
         self.selection = self.selection_of(&items);
+        if let ([piece, _, ..], Some(_)) = (&items[..], carried.corner) {
+            self.select_wire_of(*piece, cx);
+        }
         if carried.is_new {
             self.say_placed(&items, cx);
         }

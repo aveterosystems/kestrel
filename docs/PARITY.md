@@ -172,6 +172,7 @@ Phases come from [PLAN.md](PLAN.md). "Stated" means the plan promises it without
 | Capability | Altium | KiCad | In the mockup | Planned phase |
 |---|---|---|---|---|
 | Wires, buses, labels, sheets | Yes | Yes | Wires, labels, power symbols; no buses or sheets | 4, built early |
+| Move a wire's corner by its square | Yes, the wire's ends stay | Yes, the other end of each line stays | No | Built: the other ends stay, at any angle |
 | Signal harnesses | Yes | Bus aliases and groups | No | 4 for buses, built early; harness 6 to decide |
 | Electrical checks | Yes | Yes | Yes, stored results | 4 |
 | Annotate parts | Schematic, board, positional | Yes, also by board position | New parts only | 4, built early; not by board position |
