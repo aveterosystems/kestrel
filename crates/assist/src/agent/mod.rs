@@ -129,6 +129,9 @@ trait Speaker: Send {
     /// What is written before anything is asked.
     fn greet(&mut self) -> Vec<Value>;
 
+    /// Where it can write at any time, without having been told something.
+    fn connect(&mut self, _lines: &mpsc::Sender<Value>) {}
+
     fn say(&mut self, id: &str, words: &str) -> Vec<Value>;
 
     fn stop(&mut self) -> Vec<Value>;
@@ -195,17 +198,16 @@ impl Agent {
         let kept = start.session.as_ref().map(|session| session.folder.clone());
         command.current_dir(kept.unwrap_or_else(std::env::temp_dir));
         let tools = start.tools.clone();
-        let speaker: Box<dyn Speaker> = match start.kind {
+        let mut speaker: Box<dyn Speaker> = match start.kind {
             Kind::Claude => Box::new(claude::Claude::new(start)),
             Kind::Codex => Box::new(codex::Codex::new(start)),
             Kind::Gemini => Box::new(gemini::Gemini::new(start)?),
         };
         speaker.prepare(&mut command);
         let (child, input, output, complaints) = open(command)?;
-        let conversation = Arc::new(Mutex::new(Conversation {
-            speaker,
-            lines: writer(input),
-        }));
+        let lines = writer(input);
+        speaker.connect(&lines);
+        let conversation = Arc::new(Mutex::new(Conversation { speaker, lines }));
         // If it is gone already, the thread that listens to it says why.
         let _ = locked(&conversation).and_then(|mut to| to.write(|speaker| speaker.greet()));
         let said = thread::spawn(move || last_words(complaints));

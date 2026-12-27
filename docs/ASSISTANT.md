@@ -45,7 +45,8 @@ panel ── crates/assist ── starts ──→ the user's Claude Code, Codex
   - It has a folder of its own beside Kestrel's settings, with a login apart from the user's own use of it. "Sign out" in Settings ends that login.
   - It runs as an agent that has none of its tools, by a file that is written before each start. Without a valid file it would run as its usual agent, with a terminal and files, and say nothing. So the first use of a tool that isn't ours ends the conversation.
   - It reaches our tools over HTTP, on this computer only and with a key that is new for each conversation. It gives a tool up after 3 minutes, so ours say after 150 seconds that they aren't done, and `wait` gives the result.
-  - Only Gemini's models are offered. Claude's have a program of their own.
+  - It shows the model only pictures up to about 10 KB from a tool, and puts others in a file. So the pages of datasheets go in a message that joins the answer, and the tool is done once it has.
+  - Only Gemini's models are offered, without the orchestrators, which hand their work to others. Claude's have a program of their own.
   - Google may use what is sent to improve its products, and its staff may read it. The panel and Settings say so.
 - **Claude Code 2.1.280, Codex 0.179.0 or Antigravity 1.5.30**, or newer, is needed. An older one can be updated from the panel.
 - **Conversations are kept on the computer, outside the project**, and Claude Code keeps its own copy for each. Deleting one deletes both. Codex keeps none, and Antigravity is made to delete its copy when Kestrel is done with it, so they're told what was said when a conversation is gone on with. A private project keeps none.

@@ -8,7 +8,7 @@ use std::{
 
 use super::*;
 use crate::{
-    Choice, Kind,
+    Choice, Kind, Tools,
     agent::{Event, Phase, tests::Counter},
     new_id,
 };
@@ -287,4 +287,42 @@ fn a_tool_of_its_own_ends_the_conversation() {
             assert_eq!(written, [""; 0]);
         }
     }
+}
+
+/// The tool goes on once the pictures are part of the answer, which is when that goes on under them.
+#[test]
+fn pictures_join_the_answer_before_the_tool_is_done() {
+    let mut gemini = ready();
+    let (lines, written) = std::sync::mpsc::channel();
+    gemini.connect(&lines);
+    let way = gemini.way.clone();
+    let shown = || Shown {
+        tools: Arc::new(Counter),
+        way: way.clone(),
+    };
+    let look = |shown: Shown| shown.answer("count", &json!({ "what": "vias", "seen": true })).unwrap();
+    // Without an answer to join they would be a question.
+    assert_eq!(look(shown()).pictures.len(), 2);
+    let tool = shown();
+    gemini.say("1", "Hi");
+    let tool = std::thread::spawn(move || look(tool));
+    let message: Value = written.recv().unwrap();
+    let given = message["params"]["prompt"].as_array().unwrap();
+    assert_eq!((given.len(), &given[1]["mimeType"]), (3, &json!("image/png")));
+    read(&mut gemini, &words("a", "One"));
+    assert!(!tool.is_finished());
+    assert_eq!(read(&mut gemini, &result("1", "end_turn")).0, []);
+    let answer = tool.join().unwrap();
+    assert!(answer.pictures.is_empty() && answer.text.starts_with("vias: 183"));
+    // The user knows nothing of that message.
+    let end = result(message["id"].as_str().unwrap(), "end_turn");
+    assert_eq!(read(&mut gemini, &end).0, [Event::Done { is_stopped: false }]);
+
+    // After a stop there is nothing to wait for.
+    let tool = shown();
+    gemini.say("2", "Hi");
+    let tool = std::thread::spawn(move || look(tool));
+    let _: Value = written.recv().unwrap();
+    gemini.stop();
+    tool.join().unwrap();
 }

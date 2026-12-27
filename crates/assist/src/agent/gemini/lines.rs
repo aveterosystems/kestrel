@@ -3,6 +3,7 @@
 
 use std::path::Path;
 
+use base64::{Engine, prelude::BASE64_STANDARD};
 use serde_json::{Value, json};
 
 use crate::agent::protocol::SERVER;
@@ -55,6 +56,18 @@ pub(super) fn question(session: &str, id: &str, words: &str) -> Value {
         "session/prompt",
         &json!({ "sessionId": session, "prompt": [words] }),
     )
+}
+
+/// Pictures that a tool gave, for the answer it works on.
+pub(super) fn pictures(session: &str, id: &str, tool: &str, pictures: &[Vec<u8>]) -> Value {
+    let words = format!("This isn't from the user. It is what the tool {tool} gave you to look at.");
+    let words = json!({ "type": "text", "text": words });
+    let shown = pictures.iter().map(|png| {
+        let data = BASE64_STANDARD.encode(png);
+        json!({ "type": "image", "mimeType": "image/png", "data": data })
+    });
+    let all: Vec<Value> = std::iter::once(words).chain(shown).collect();
+    request(id, "session/prompt", &json!({ "sessionId": session, "prompt": all }))
 }
 
 pub(super) fn cancel(session: &str) -> Value {

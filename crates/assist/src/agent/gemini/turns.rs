@@ -6,7 +6,7 @@ use serde_json::Value;
 use super::lines;
 use crate::agent::{Event, Failure, Heard, Phase};
 
-/// A question it was sent and hasn't given a result for.
+/// A question or another message it was sent and hasn't given a result for.
 struct Asked {
     id: String,
     is_taken: bool,
@@ -57,6 +57,22 @@ impl Turns {
             Heard::Event(Event::Taken(asked.id.clone())),
             Heard::Event(Event::Phase(Phase::Asked)),
         ]
+    }
+
+    /// A message that isn't the user's has joined the answer. Nobody is told of it.
+    pub fn add(&mut self, id: String) {
+        self.asked.push(Asked { id, is_taken: true });
+    }
+
+    /// What it is at. Its answer goes on under this.
+    pub fn first(&self) -> Option<&str> {
+        Some(&self.asked.first()?.id)
+    }
+
+    /// The conversation, while it works on an answer that isn't to be stopped.
+    pub fn answering(&self) -> Option<&str> {
+        let is_at_it = !self.asked.is_empty() && !self.is_stopping;
+        self.session.as_deref().filter(|_| is_at_it)
     }
 
     pub fn is_asked(&self, id: &str) -> bool {

@@ -4,23 +4,30 @@
 //! is over. It is told what was said when a conversation is gone on with, and its own copy goes when that ends.
 //!
 //! - `lines`: what is written to it; `turns`: what it has read, and what it works on
+//! - `pictures`: showing it what a tool gives to look at
 //! - `heard`: what it says while it works; `trouble`: why there is no answer; `models`: which models it offers
 
 mod heard;
 pub(crate) mod lines;
 pub(super) mod models;
+mod pictures;
 #[cfg(test)]
 mod tests;
 mod trouble;
 mod turns;
 
-use std::{path::PathBuf, process::Command};
+use std::{
+    path::PathBuf,
+    process::Command,
+    sync::{Arc, mpsc::Sender},
+};
 
 use serde_json::{Value, json};
 
 use super::{Choice, Failure, Heard, Speaker, Start, serving::Server};
 use crate::home::Home;
 use heard::{Listener, Update, is_ours};
+use pictures::{Shown, Way};
 use turns::Turns;
 
 pub(super) struct Gemini {
@@ -32,6 +39,7 @@ pub(super) struct Gemini {
     /// What the program knows the conversation by.
     session: Option<String>,
     turns: Turns,
+    way: Arc<Way>,
     listener: Listener,
     /// What its words came to that weren't an answer, until its result comes.
     trouble: Option<Failure>,
@@ -41,14 +49,20 @@ impl Gemini {
     pub fn new(start: Start) -> Result<Self, Failure> {
         let home = Home::open(start.home.as_deref()).map_err(Failure::Other)?;
         home.forget(&start.program, None);
+        let way = Arc::<Way>::default();
+        let tools = Shown {
+            tools: start.tools,
+            way: way.clone(),
+        };
         Ok(Self {
-            tools: Server::start(start.tools).map_err(|why| Failure::Other(why.to_string()))?,
+            tools: Server::start(Arc::new(tools)).map_err(|why| Failure::Other(why.to_string()))?,
             program: start.program,
             home,
             instructions: start.instructions,
             choice: start.choice,
             session: None,
             turns: Turns::default(),
+            way,
             listener: Listener::default(),
             trouble: None,
         })
@@ -142,15 +156,36 @@ impl Speaker for Gemini {
         vec![lines::hello()]
     }
 
+    fn connect(&mut self, lines: &Sender<Value>) {
+        self.way.connect(lines);
+    }
+
     fn say(&mut self, id: &str, words: &str) -> Vec<Value> {
-        self.turns.say(id, words)
+        self.with_pictures(|this| this.turns.say(id, words))
     }
 
     fn stop(&mut self) -> Vec<Value> {
-        self.turns.stop()
+        self.with_pictures(|this| this.turns.stop())
     }
 
     fn read(&mut self, line: &str) -> Vec<Heard> {
+        self.with_pictures(|this| this.read_line(line))
+    }
+}
+
+impl Gemini {
+    /// Does something with the messages counted that the tools have sent, and lets them know how the answer stands.
+    fn with_pictures<T>(&mut self, act: impl FnOnce(&mut Self) -> T) -> T {
+        self.way.sent().into_iter().for_each(|id| self.turns.add(id));
+        let done = act(self);
+        if let Some(first) = self.turns.first() {
+            self.way.joined(first);
+        }
+        self.way.open(self.turns.answering());
+        done
+    }
+
+    fn read_line(&mut self, line: &str) -> Vec<Heard> {
         let Ok(line) = serde_json::from_str::<Value>(line) else {
             return vec![];
         };
