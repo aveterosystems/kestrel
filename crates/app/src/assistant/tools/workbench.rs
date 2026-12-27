@@ -180,6 +180,7 @@ impl Workbench {
                 design: open.known.design.clone(),
                 names: layered.names.clone(),
             }),
+            made: open.draft.made().clone(),
             sheets: open.draft.is_on_sheets().then(|| open.draft.schematic().clone()),
             now: open.asked.state(),
             after: open.known.state(),

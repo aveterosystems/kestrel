@@ -96,12 +96,14 @@ impl Workspace {
             return;
         };
         let (commands, whole, proposed) = (open.commands.clone(), open.whole.clone(), open.sheets.clone());
+        let made = open.made.clone();
         self.tool = "select";
         let (history, sheets) = (self.editing.history().clone(), self.drafting.history().clone());
         let selection = self.selection.clone();
         let mut marks = vec![];
         let (files, shows) = (self.editing.files(), self.board_shows.clone());
         let mut before = None;
+        self.use_made(made);
         if let Some(whole) = whole {
             before = Some(self.design.clone());
             self.begin_board(cx);
@@ -114,7 +116,7 @@ impl Workspace {
                 if let Some(design) = before {
                     self.go_to_board(design, history, cx);
                 }
-                return;
+                return self.use_made(Default::default());
             };
             marks = on_board(history.board(), &self.design.board, &change);
         }
@@ -190,6 +192,8 @@ impl Workspace {
                 }
             }
             self.selection = shown.selection;
+            // Last, as the design from before that was kept has them as well.
+            self.use_made(Default::default());
         }
     }
 

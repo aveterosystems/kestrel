@@ -21,8 +21,10 @@ pub(super) fn read(
     let folders = KicadFolders::installed()?;
     // Whatever went wrong while someone else had it, the files in it are sound.
     let mut files = files.lock().unwrap_or_else(PoisonError::into_inner);
-    let wanted = design.board.footprints.iter().map(|f| &f.library);
-    let found = files.find(board, &design.board.layers, wanted, &folders, &|| progress.is_stopped())?;
+    let wanted: Vec<_> = design.board.footprints.iter().map(|f| f.library.clone()).collect();
+    let layers = &design.board.layers;
+    let mut found = files.find(board, layers, &wanted, &folders, &|| progress.is_stopped())?;
+    design.made.add_footprints(&mut found, layers, &wanted);
     Some(Arc::new(found))
 }
 
