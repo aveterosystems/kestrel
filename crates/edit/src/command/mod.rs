@@ -3,7 +3,7 @@
 //! `mod` holds the commands and carries out the plain ones, and `laying` names those that lay tracks. `draft` keeps track of what a command touches,
 //! `dimension` puts dimensions on the board, `units` finds what belongs together and what is locked, `group` makes and breaks up groups, `arrange` aligns
 //! and spaces, `setting` changes one property, `area` one of a copper area, `cover` how the hole of a via is closed and `lettering` one of a text, `add` checks and adds new items, `drawn` makes drawings and texts as KiCad sizes them, `hole` makes mounting holes, `test_point` test points,
-//! `places` puts many parts where they were found a place and `names` their names, `update` brings parts and nets up to date, `copy` duplicates and pastes, and `foreign` makes what comes from
+//! `places` puts many parts where they were found a place and `names` their names, `repeat` lays parts out as others are, `update` brings parts and nets up to date, `copy` duplicates and pastes, and `foreign` makes what comes from
 //! another board fit. `reshape` gives areas and drawings other corners, and `stack` changes what the board itself is
 //! made of, `nets` the net classes and the colours of nets, `check_settings` which findings are accepted and how bad each kind is, `signal_checks` what the checks of return paths and crosstalk ask for, `test_point_checks` what those of test
 //! points ask for, and `drilling` the back drills of holes and which pads are test points. `teardrops` changes
@@ -28,6 +28,7 @@ mod names;
 mod nets;
 mod places;
 mod references;
+mod repeat;
 mod reshape;
 mod setting;
 mod signal_checks;
@@ -49,6 +50,7 @@ use crate::change::Change;
 use crate::check_edit::name_of_accepting;
 use crate::item::{Axis, Item};
 use crate::motion::Motion;
+use crate::repeat::{Block, Twin};
 use draft::Draft;
 use units::Units;
 
@@ -106,6 +108,11 @@ pub enum Command {
     },
     /// Parts at places of their own, each with the group it is in.
     Place(Vec<PartPlace>),
+    /// Lays each twin out as the block is, about its main part, which stays where it is.
+    RepeatLayout {
+        block: Arc<Block>,
+        twins: Vec<Twin>,
+    },
     /// The names of parts at places of their own. The parts stay, and may be locked.
     PlaceNames(Vec<NamePlace>),
     Delete {
@@ -297,6 +304,7 @@ impl Command {
             }
             Self::TurnOver { items, about } => turn(&mut draft, &units(items)?, *about, Motion::Over)?,
             Self::Place(places) => locked = places::put(&mut draft, places)?,
+            Self::RepeatLayout { block, twins } => locked = repeat::repeat(&mut draft, block, twins)?,
             Self::PlaceNames(places) => locked = names::put(&mut draft, places)?,
             Self::Delete { items } => {
                 let units = Units::of(board, items)?;
@@ -389,6 +397,7 @@ impl Command {
             Self::Rotate { .. } => "Rotate",
             Self::TurnOver { .. } => "Flip",
             Self::Place(_) => "Place",
+            Self::RepeatLayout { .. } => "Repeat layout",
             Self::PlaceNames(_) => PLACE_NAMES,
             Self::Delete { .. } => "Delete",
             Self::Duplicate { .. } => "Duplicate",

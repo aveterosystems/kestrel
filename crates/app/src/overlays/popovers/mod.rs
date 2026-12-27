@@ -5,8 +5,8 @@
 //! - `numbering`: numbering the parts of the schematic
 //! - `appearance`: dark or light, schemes and colours; `colour_editor`: changing one colour
 //!
-//! The one for the columns of the bill of materials is in `bom`, the one for pasting as an array in `editing`, the one
-//! for importing a DXF drawing in `dxf_import`, the one for comparing with an earlier version in `compare`, the one for saving a version in `versions`, those for
+//! The one for the columns of the bill of materials is in `bom`, those for pasting as an array and
+//! for repeating a layout in `editing`, the one for importing a DXF drawing in `dxf_import`, the one for comparing with an earlier version in `compare`, the one for saving a version in `versions`, those for
 //! teardrops, stitching, shielding and tidying in `copper_jobs`, the one for fanning out a part in `fanout`,
 //! and the one for routing nets in `autorouting`.
 
@@ -46,6 +46,8 @@ pub(crate) enum Popover {
     Columns,
     /// How to paste what was copied as an array, which `editing` holds.
     Array,
+    /// Which parts to lay out like the selected ones, which `editing` holds.
+    Repeat,
     /// How to import a DXF drawing, which `dxf_import` holds.
     Dxf,
     /// What to compare the design with, which `compare` holds.
@@ -84,6 +86,7 @@ impl Workspace {
             Popover::Numbering => self.numbering_popover(cx),
             Popover::Columns => self.columns_popover(window, cx),
             Popover::Array => self.array_popover(window, cx),
+            Popover::Repeat => self.repeat_popover(cx),
             Popover::Dxf => self.dxf_popover(window, cx),
             Popover::Compare => self.compare_popover(cx),
             Popover::Version => self.version_popover(window, cx),
@@ -102,6 +105,7 @@ impl Workspace {
             Popover::Numbering => "Number the parts",
             Popover::Columns => "Columns and presets",
             Popover::Array => "Paste as an array",
+            Popover::Repeat => "Repeat this layout",
             Popover::Dxf => "Import a DXF drawing",
             Popover::Compare => "Compare with earlier version",
             Popover::Version => "Save a version",

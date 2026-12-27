@@ -71,6 +71,7 @@ pub(crate) const MENUS: [(&str, &[&str]); 10] = [
             "move",
             "placeparts",
             "gather",
+            "replicate",
             "rotate",
             "mirror",
             "mirrorup",

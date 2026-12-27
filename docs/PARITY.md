@@ -134,7 +134,7 @@ Kestrel was checked against its code on 2026-12-26. "Yes" and "Partly" count onl
 | Board outline and cutouts | Board planning mode | Drawn on Edge Cuts | Yes. Rectangle, lines and arcs; corners can be dragged, added and removed | Outline from a 3D body |
 | DXF import | Yes | Yes | Yes. Layer, units, scale, line width and position | – |
 | Geometric constraints | Unconfirmed | v11 | No | All of it |
-| Copy layout to repeated circuits | Rooms; also in flat designs | Repeat Layout | No. Shown, not built | All of it |
+| Copy layout to repeated circuits | Rooms; also in flat designs | Repeat Layout | Yes. The selected parts and tracks, for every other set of the same footprints joined in the same way, on repeated sheets, or on one sheet when each circuit is numbered in the same order. In place, or one set after the other with the pointer | Choosing the main part, and which of several equal parts stands for which |
 
 ## 6. Copper areas
 
@@ -178,7 +178,7 @@ Kestrel was checked against its code on 2026-12-26. "Yes" and "Partly" count onl
 | Signal harnesses | Yes | Bus aliases and groups | No. Bus aliases in KiCad files are read | Harnesses; making bus aliases |
 | Electrical checks | Yes | Yes | Yes. KiCad's list of checks, each an error, a warning or off; once run, again after each edit | Editing the pin conflict table |
 | Annotate parts | Schematic, board, positional | Yes, also by board position | Partly. All, sheet or selection; across or down | By position on the board |
-| Repeated channels | Yes, one sheet many times | Repeated sheets | Partly. A sheet can be used again by its file name | One sheet many times from one symbol; repeating its layout |
+| Repeated channels | Yes, one sheet many times | Repeated sheets | Partly. A sheet can be used again by its file name | One sheet many times from one symbol |
 | Reuse blocks | Yes | Design blocks | No. Copy and paste only | Saved blocks with their layout |
 | Variants | Fit, value, alternate part | Fit, fields, footprint | Partly. Fitted or not, and value | Other fields, footprint, alternate part |
 | Schematic to board changes | Change order, reviewed line by line | Update dialog with choices | Yes. A list to tick before anything happens | – |

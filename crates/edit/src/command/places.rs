@@ -43,17 +43,22 @@ pub(super) fn put(draft: &mut Draft, places: &[PartPlace]) -> Result<Vec<Item>, 
         if !gone.insert(unit[0]) {
             continue;
         }
-        let part = |draft: &Draft| draft.board.footprints[to.part as usize].clone();
-        let before = part(draft);
-        if before.side != to.side {
-            draft.carry(unit, Motion::Over(before.place.at));
-        }
-        let turn = to.place.angle - part(draft).place.angle;
-        if turn.rem_euclid(360.0) != 0.0 {
-            let about = before.place.at;
-            draft.carry(unit, Motion::Turn { about, angle: turn });
-        }
-        draft.carry(unit, Motion::Shift(to.place.at - before.place.at));
+        send(draft, unit, to);
     }
     Ok(units.locked.concat())
+}
+
+/// Moves things so that one part among them gets to its place.
+pub(super) fn send(draft: &mut Draft, unit: &[Item], to: &PartPlace) {
+    let part = |draft: &Draft| draft.board.footprints[to.part as usize].clone();
+    let before = part(draft);
+    if before.side != to.side {
+        draft.carry(unit, Motion::Over(before.place.at));
+    }
+    let turn = to.place.angle - part(draft).place.angle;
+    if turn.rem_euclid(360.0) != 0.0 {
+        let about = before.place.at;
+        draft.carry(unit, Motion::Turn { about, angle: turn });
+    }
+    draft.carry(unit, Motion::Shift(to.place.at - before.place.at));
 }
