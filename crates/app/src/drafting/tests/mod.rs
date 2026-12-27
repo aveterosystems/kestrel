@@ -36,6 +36,7 @@ mod saving;
 mod selecting;
 mod shapes;
 mod styles;
+mod texts;
 mod title_block;
 mod typing;
 mod undoing;
@@ -177,6 +178,14 @@ fn take_a_resistor(view: &Entity<Workspace>, cx: &mut VisualTestContext) {
     let def = sheet.library.iter().find(|def| def.id.ends_with(":R")).unwrap().clone();
     view.update_in(cx, |this, window, cx| this.place_symbol(def, window, cx));
     cx.run_until_parked();
+}
+
+/// The free part of the page, right of the parts, near enough to hit a corner.
+fn see_free_space(view: &Entity<Workspace>, cx: &mut VisualTestContext) {
+    let free = ecad_model::Rect::around([Point::mm(120., 40.), Point::mm(220., 100.)]);
+    view.update(cx, |this, cx| {
+        this.move_view(DrawingId::Sheet, cx, |eye| eye.show(free))
+    });
 }
 
 /// How many steps can be undone.

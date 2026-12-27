@@ -1,6 +1,6 @@
 //! What a text on the board says and how its letters look, each changed on its own.
 
-use std::sync::Arc;
+use std::{ops::RangeInclusive, sync::Arc};
 
 use ecad_model::*;
 
@@ -25,8 +25,9 @@ pub enum TextSetting {
 }
 
 /// The bounds KiCad keeps letters to, from `TEXT_MIN_SIZE_MM` and `TEXT_MAX_SIZE_MM` in `include/eda_text.h`.
-const SMALLEST: Nm = MM / 1000;
-const LARGEST: Nm = 250 * MM;
+pub(crate) const LETTER_HEIGHTS: RangeInclusive<Nm> = MM / 1000..=250 * MM;
+/// What is said of other heights.
+pub(crate) const NO_SUCH_HEIGHT: &str = "The text height must be 0.001 to 250 mm.";
 
 /// Changes a text. False when the item is not a text of the board.
 pub(super) fn set_text(draft: &mut Draft, text: u32, to: &TextSetting) -> Result<bool, Error> {
@@ -62,10 +63,10 @@ pub(super) fn set_text(draft: &mut Draft, text: u32, to: &TextSetting) -> Result
 
 /// Whether letters of this height can be drawn and saved.
 pub(super) fn check_size(height: Nm) -> Result<(), Error> {
-    if (SMALLEST..=LARGEST).contains(&height) {
+    if LETTER_HEIGHTS.contains(&height) {
         Ok(())
     } else {
-        Err(Error::Unfit("The text height must be 0.001 to 250 mm."))
+        Err(Error::Unfit(NO_SUCH_HEIGHT))
     }
 }
 

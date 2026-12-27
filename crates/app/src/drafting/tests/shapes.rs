@@ -6,14 +6,6 @@ use ecad_model::{LineStyle, SchFill, SchShape, ShapeKind};
 use super::*;
 use crate::outlines::AreaCorners;
 
-/// The free part of the page, right of the parts, near enough to hit a corner.
-fn see_free_space(view: &Entity<Workspace>, cx: &mut VisualTestContext) {
-    let free = ecad_model::Rect::around([Point::mm(120., 40.), Point::mm(220., 100.)]);
-    view.update(cx, |this, cx| {
-        this.move_view(DrawingId::Sheet, cx, |eye| eye.show(free))
-    });
-}
-
 fn take(view: &Entity<Workspace>, cx: &mut VisualTestContext, shape: ShapeTool) {
     view.update(cx, |this, _| {
         this.settings.outlines.sheet_shape = shape;
@@ -183,7 +175,7 @@ fn a_drawing_of_several_lines_is_moved_turned_and_aligned_as_one(cx: &mut TestAp
 }
 
 /// Chooses a line of a list in the properties, counted from the first.
-fn choose(cx: &mut VisualTestContext, list: &'static str, line: usize) {
+pub(super) fn choose(cx: &mut VisualTestContext, list: &'static str, line: usize) {
     click_on(cx, list);
     press(cx, &format!("home {}enter", "down ".repeat(line)));
 }

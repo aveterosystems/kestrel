@@ -66,6 +66,7 @@ pub use dimension::number as dimension_number;
 pub use drilling::is_plated_hole;
 pub use hole::{HoleKind, MountingHole};
 pub use laying::Laying;
+pub(crate) use lettering::{LETTER_HEIGHTS, NO_SUCH_HEIGHT};
 pub use lettering::{TextSetting, is_read_from_below};
 pub use limits::{MAKER_LIMITS, MAKER_LIMITS_READ, MakerLimits};
 pub use names::{NamePlace, name_of_part};

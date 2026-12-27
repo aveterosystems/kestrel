@@ -35,6 +35,7 @@ fn tool_note(id: &str) -> &'static str {
         "nc" => "Click an open pin.",
         "sheet" => "Click two corners, or click a sheet edge to add a pin.",
         "note" => "Click to place the text.",
+        "textbox" => "Click two corners, then type.",
         _ => "",
     }
 }

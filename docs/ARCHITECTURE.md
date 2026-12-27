@@ -260,7 +260,7 @@ All paths are below `crates/app/src`.
 | The note at the pointer and the panel while routing | `routing/readout.rs`, `routing/properties.rs` |
 | Placing test points | `routing/test_points.rs`; where they go is `test_point.rs` in `crates/route` |
 | Saving a block, and placing one or laying parts out like it | `blocks/`, with the files in `crates/blocks` and finding matching parts in `repeat/` in `crates/edit/src` |
-| Lines and shapes on a sheet: their look, and dragging their corners | `sheet_shapes/`, clicked with `outlines/`, with the geometry in `schematic/drawn.rs` in `crates/edit/src` |
+| Lines, shapes and texts on a sheet: their look, and dragging their corners | `sheet_shapes/`, clicked with `outlines/` and `sheet_tools/`, with the geometry in `schematic/drawn.rs` in `crates/edit/src` |
 | Drawing copper areas, rule areas, keep-outs and the board outline; closing them | `outlines/clicks.rs`, with the geometry in `ecad_edit::outline` |
 | Dragging, adding and removing corners of what is selected | `outlines/grips.rs` |
 | Dimensions, leaders and centre marks | `dimensions/`; what they measure and are drawn with is `crates/dimension`, the command `command/dimension.rs` in `crates/edit` |
@@ -292,7 +292,7 @@ All paths are below `crates/app/src`.
 | What the keys do to things in hand | `drafting/in_hand.rs` |
 | Where a click lands, and what it joins | `sheet_tools/snap.rs`, drawn by `sheet_tools/marks.rs` |
 | Wires and buses; open pins | `sheet_tools/line.rs`, `sheet_tools/wiring.rs` |
-| Labels and texts; child sheets and their pins; the box for a name | `sheet_tools/labels.rs`, `sheet_tools/frames.rs`, `sheet_tools/naming.rs` |
+| Labels; child sheets and their pins, and the corners of text boxes; the box for a name or a text | `sheet_tools/labels.rs`, `sheet_tools/frames.rs`, `sheet_tools/naming.rs` |
 | The menu of power symbols | `sheet_tools/power.rs` |
 | Fields, labels and sheets changed in the panel | `drafting/words.rs`, `panels/properties/fields.rs`, `panels/properties/labels.rs` |
 | Numbering the parts | `drafting/numbering.rs`, `overlays/popovers/numbering.rs` |

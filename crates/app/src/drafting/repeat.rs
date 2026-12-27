@@ -50,6 +50,10 @@ impl Workspace {
                 text.at = text.at + STEP;
                 New::Text(text)
             }
+            New::TextBox { mut text, outline } => {
+                text.at = text.at + STEP;
+                New::TextBox { text, outline }
+            }
             _ => return,
         };
         if let New::Label(label) = &next

@@ -1,14 +1,13 @@
 //! Naming nets with labels, renaming them, and texts that mean nothing to a net.
 
 use ecad_edit::schematic::{Command, New, Setting, SheetItem};
-use ecad_model::{HAlign, Label, LabelKind, Point, PortShape, SchText, TextStyle, VAlign};
+use ecad_model::{HAlign, Label, LabelKind, Point, PortShape, TextStyle, VAlign};
 use ecad_nets::{Item, Page, unescape};
 use gpui::{Context, Window};
 
 use crate::{
     drafting::Template,
     drawings::schematic::GRID,
-    editing::places::snapped,
     sheet_tools::{naming::Naming, snap::way_off},
     workspace::Workspace,
 };
@@ -160,31 +159,10 @@ impl Workspace {
         }
         true
     }
-
-    pub(super) fn ask_for_text(&mut self, at: Point, window: &mut Window, cx: &mut Context<Self>) {
-        self.ask_name(snapped(at, GRID), "", Naming::Text, window, cx);
-    }
-
-    pub(super) fn add_text(&mut self, at: Point, text: &str, cx: &mut Context<Self>) -> bool {
-        let text = SchText {
-            text: text.into(),
-            at,
-            angle: 0.,
-            style: TextStyle {
-                h: HAlign::Left,
-                v: VAlign::Bottom,
-                ..usual_style()
-            },
-            visible: true,
-            boxed: None,
-            src: None,
-        };
-        self.draft(&self.adding(New::Text(text)), cx).is_some()
-    }
 }
 
 /// Letters as high as a step of the grid, as KiCad has them.
-pub(super) fn usual_style() -> TextStyle {
+pub(crate) fn usual_style() -> TextStyle {
     TextStyle {
         size: (GRID, GRID),
         thickness: None,

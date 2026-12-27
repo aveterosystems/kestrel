@@ -1,4 +1,4 @@
-//! Child sheets and their pins.
+//! Child sheets and their pins, and the corners of text boxes.
 
 use std::sync::Arc;
 
@@ -21,21 +21,38 @@ const ENDING: &str = ".kicad_sch";
 impl Workspace {
     /// Puts a corner of a new sheet down, or a pin on the edge of one there is.
     pub(super) fn frame_pressed(&mut self, at: Point, window: &mut Window, cx: &mut Context<Self>) {
+        if self.sheet_tools.corner.is_none()
+            && let Some((child, place)) = self.edge_near(at)
+        {
+            return self.edge_pressed(child, place, window, cx);
+        }
+        if let Some(area) = self.area_clicked(at, cx) {
+            self.ask_name(area.min, "", Naming::Sheet(area), window, cx);
+        }
+    }
+
+    /// Puts a corner of a new text box down, and asks what it says once it has two.
+    pub(super) fn box_pressed(&mut self, at: Point, window: &mut Window, cx: &mut Context<Self>) {
+        if let Some(area) = self.area_clicked(at, cx) {
+            self.ask_name(area.min, "", Naming::Text(Some(area)), window, cx);
+        }
+    }
+
+    /// The area between two clicks. `None` after the first one, and while the second one is too near it.
+    fn area_clicked(&mut self, at: Point, cx: &mut Context<Self>) -> Option<Rect> {
         let corner = snapped(at, GRID);
         let Some(first) = self.sheet_tools.corner else {
-            match self.edge_near(at) {
-                Some((child, place)) => self.edge_pressed(child, place, window, cx),
-                None => self.sheet_tools.corner = Some(corner),
-            }
-            return;
+            self.sheet_tools.corner = Some(corner);
+            return None;
         };
         let area = Rect::around([first, corner]);
         let size = area.max - area.min;
         if size.x < 2 * GRID || size.y < 2 * GRID {
-            return self.flash("Too small. Click further away.", cx);
+            self.flash("Too small. Click further away.", cx);
+            return None;
         }
         self.sheet_tools.corner = None;
-        self.ask_name(area.min, "", Naming::Sheet(area), window, cx);
+        Some(area)
     }
 
     /// The child sheet whose edge is at a place, and where on that edge a pin goes.

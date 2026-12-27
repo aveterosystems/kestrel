@@ -169,6 +169,19 @@ fn a_text_box_and_its_outline_have_one_size() {
     };
     h.apply(&mirror).unwrap();
     assert_eq!(kind(&h), outline(at(-7, 1), at(-1, 4)).kind);
+    let area = |b| {
+        vec![ShapeKind::Rect {
+            a: at(4, 4),
+            b,
+            radius: 0,
+        }]
+    };
+    // From any corner, as one is dragged past the others.
+    h.apply(&set(&[Item::Text(0)], Setting::Shape(area(at(2, 1))))).unwrap();
+    assert_eq!(kind(&h), outline(at(2, 1), at(4, 4)).kind);
+    let now = &h.schematic().sheets[0].texts[0];
+    assert_eq!((now.at, now.boxed), (at(2, 1), Some((2 * STEP, 3 * STEP))));
+    assert!(h.apply(&set(&[Item::Text(0)], Setting::Shape(area(at(4, 1))))).is_err());
     let circle = ShapeKind::Circle {
         centre: at(0, 0),
         radius: STEP,
@@ -179,6 +192,7 @@ fn a_text_box_and_its_outline_have_one_size() {
     let mut table = Small::default();
     table.0.texts = Arc::new(vec![boxed.clone(), boxed]);
     let mut h = table.open();
+    assert_eq!(text_box(&h.schematic().sheets[0], 0), None);
     assert!(h.apply(&set(&[Item::Text(0)], Setting::Text("B".into()))).is_err());
     let aside = Command::Move {
         items: vec![on(Item::Text(0))],

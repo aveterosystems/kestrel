@@ -55,8 +55,10 @@ impl Selection {
         }
     }
 
-    /// Things on the sheets, each with the use of its sheet.
-    pub(crate) fn on_sheets(list: Vec<(u32, Drawn)>) -> Self {
+    /// Things on the sheets, each with the use of its sheet, and each once.
+    pub(crate) fn on_sheets(mut list: Vec<(u32, Drawn)>) -> Self {
+        let mut seen = HashSet::new();
+        list.retain(|one| seen.insert(*one));
         if list.is_empty() {
             Self::Nothing
         } else {
