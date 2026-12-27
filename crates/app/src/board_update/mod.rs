@@ -23,7 +23,7 @@ mod watch;
 
 use std::sync::Arc;
 
-use ecad_check::parity::{Difference, Match};
+use ecad_check::parity::{Change, Difference, Match};
 use gpui::Task;
 
 use crate::design::sheet_files::SheetFiles;
@@ -72,13 +72,14 @@ impl BoardUpdate {
         }
     }
 
-    /// Whether something differs that did not when the design was opened. Numbers of symbols and footprints may have
-    /// shifted since then, so what is to be done to which part decides.
+    /// Whether something differs that did not when the design was opened, and that updating the board puts right.
+    /// Numbers of symbols and footprints may have shifted since then, so what is to be done to which part decides.
     fn has_new(&self, differences: &[Difference]) -> bool {
         let known = |d: &Difference| {
             let same = |was: &Difference| was.reference == d.reference && was.change == d.change;
             self.differed.iter().any(same)
         };
-        !differences.iter().all(known)
+        let is_for_board = |d: &Difference| !matches!(d.change, Change::MissingPad { .. } | Change::OddFootprint(_));
+        differences.iter().any(|d| is_for_board(d) && !known(d))
     }
 }
