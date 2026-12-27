@@ -9,11 +9,16 @@
 //! - `pins`: pins from pads; `feet`: the pads they stand on
 //! - `built`: the whole of it for one footprint
 //! - `touching`: which of its pieces touch, and which are inside another; `checks`: whether it is right
+//! - `told`: what it is made of in a few words
 //! - `facts`: what a footprint asks of a body; `picture`: what it looks like from four sides
+//! - `changing`: its parts, for changing it by hand; `typing`: their figures and words; `sources`: where those are from
 //! - `file`: the STEP file, which keeps the description too; `starting`: going on from a generic model
 
 mod built;
 mod carving;
+mod changing;
+#[cfg(test)]
+mod changing_tests;
 mod checks;
 mod facts;
 mod feet;
@@ -24,10 +29,13 @@ mod origin;
 mod picture;
 mod pins;
 mod shaping;
+mod sources;
 mod starting;
 #[cfg(test)]
 mod tests;
+mod told;
 mod touching;
+mod typing;
 mod written;
 
 use ecad_model::Nm;
@@ -35,6 +43,7 @@ use ecad_model::Nm;
 use crate::footprint::Size;
 
 pub use built::{Built, Piece};
+pub use changing::Part;
 pub use checks::{Checked, check};
 pub use facts::facts;
 pub use file::{description, step};
@@ -43,6 +52,8 @@ pub use material::Material;
 pub use origin::Origin;
 pub use picture::{Picture, picture};
 pub use starting::from_generic;
+pub use told::Told;
+pub use typing::{DIRECTIONS, Length, Whole, Word};
 
 /// See the [module](self).
 #[derive(Clone, Debug, Default, PartialEq)]
