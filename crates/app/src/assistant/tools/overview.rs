@@ -1,6 +1,6 @@
 //! `overview`: what the design is, in one page.
 
-use ecad_assist::Tool;
+use ecad_assist::{StepWords, Tool};
 use ecad_needs::Rail;
 use ecad_sim::Demand;
 use serde_json::{Value, json};
@@ -19,6 +19,12 @@ pub(super) fn tool() -> Tool {
                 whole.",
         takes: json!({}),
         needs: &[],
+        words: StepWords {
+            running: "Reading",
+            done: "Read",
+            failed: "Couldn't read",
+            what: |_| "the design".to_owned(),
+        },
     }
 }
 

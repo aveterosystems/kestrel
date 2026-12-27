@@ -52,12 +52,14 @@ impl Workspace {
             )
     }
 
-    /// Sends the question. While there is nothing to send and an answer is on its way, it stops that.
+    /// Sends the question. While there is nothing to send and work is under way, it stops that.
     fn send_button(&self, cx: &mut Context<Self>) -> impl IntoElement + use<> {
         let theme = &self.theme;
         let is_empty = self.inputs.ask.read(cx).value().trim().is_empty();
-        let stops = self.assistant.is_busy && is_empty;
+        let talk = &self.assistant.talk;
+        let stops = talk.is_busy() && is_empty;
         let (name, picture, keys) = match stops {
+            true if talk.is_stopping() => ("Stopping…", icons::STOP, ""),
             true => ("Stop", icons::STOP, ""),
             false => ("Send", icons::UP, "Enter"),
         };
@@ -72,10 +74,15 @@ impl Workspace {
             .rounded(px(8.))
             .bg(ground)
             .text_color(ink)
+            .when(talk.is_stopping() && is_empty, |s| s.opacity(0.5))
             .child(icon(picture).size(px(16.)))
             .tooltip(tip(theme, name, keys.to_owned()))
             .on_click(cx.listener(move |this, _, window, cx| match stops {
-                true => this.stop_assistant(cx),
+                true => {
+                    this.stop_assistant(cx);
+                    // The next thing to do is often to say it better.
+                    this.inputs.ask.update(cx, |input, cx| input.focus(window, cx));
+                }
                 false => this.ask_assistant(window, cx),
             }))
     }

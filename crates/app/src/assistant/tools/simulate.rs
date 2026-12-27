@@ -1,7 +1,7 @@
 //! `simulate`: voltage drop and heat over the board, with what the user has set up or with currents given for the
 //! question.
 
-use ecad_assist::Tool;
+use ecad_assist::{StepWords, Tool};
 use ecad_sim::{Aim, Control, Failure, Setup, Solver, Study};
 use serde_json::{Value, json};
 
@@ -50,6 +50,19 @@ pub(super) fn tool() -> Tool {
             },
         }),
         needs: &["what"],
+        words: StepWords {
+            running: "Solving",
+            done: "Solved",
+            failed: "Couldn't solve",
+            what: |given| {
+                if given["what"] == "heat" {
+                    "heat"
+                } else {
+                    "voltage drop"
+                }
+                .to_owned()
+            },
+        },
     }
 }
 

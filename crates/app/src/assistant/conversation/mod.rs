@@ -1,0 +1,88 @@
+//! The conversation: one list of typed items, each with a state. Everything that is said, looked up or goes wrong is an
+//! item, and the panel draws nothing else.
+//!
+//! - `turns`: what happens to the list as questions are asked and the program answers
+//! - `rows`: what is drawn of it, as a function of the list alone
+//! - `paced`: text that is shown a paragraph at a time; `words`: its paragraphs, points and names
+//! - `view`: drawing the rows; `answer`: drawing the text of an answer
+//! - `following`: where the conversation is scrolled to
+
+mod answer;
+mod following;
+mod paced;
+mod rows;
+#[cfg(test)]
+mod tests;
+mod turns;
+mod view;
+mod words;
+
+use std::time::{Duration, Instant};
+
+use ecad_assist::Phase;
+
+use super::tools::Step;
+pub(super) use following::Following;
+use paced::Paced;
+
+/// How something in the conversation stands.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) enum State {
+    /// Not read yet by the one it was said to.
+    Waiting,
+    Running,
+    Done,
+    Failed,
+    /// The user wanted no more of it.
+    Stopped,
+}
+
+pub(super) struct Item {
+    /// Tells it from the others for as long as the conversation lasts.
+    pub id: u64,
+    pub state: State,
+    pub what: What,
+}
+
+pub(super) enum What {
+    Message(Message),
+    Answer(Paced),
+    /// What the model thought, in its own summary.
+    Thought(Paced),
+    /// Something it looked up or worked out.
+    Step(Step),
+    /// Something the user should know, in words of ours.
+    Notice(String),
+    /// Why there is no answer.
+    Failure(String),
+}
+
+/// What the user said. Its state is that of the work on it, which are the items after it.
+pub(super) struct Message {
+    pub words: String,
+    /// What was selected with it.
+    pub about: Option<String>,
+    /// The id it was sent under.
+    pub sent: String,
+    /// When the work on it began. `None` before that.
+    pub began: Option<Instant>,
+    /// How long that took, once it is over.
+    pub took: Option<Duration>,
+    /// It was read in the middle of the work on the message before.
+    pub is_steer: bool,
+}
+
+/// The work that is under way.
+pub(super) struct Run {
+    pub phase: Phase,
+    /// When the user asked for it to stop.
+    pub stopping: Option<Instant>,
+}
+
+#[derive(Default)]
+pub(super) struct Talk {
+    pub items: Vec<Item>,
+    pub run: Option<Run>,
+    /// How many items there have been.
+    count: u64,
+}

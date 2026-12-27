@@ -10,8 +10,6 @@ pub(crate) const RIGHT: &str = r#"<path d="M4 3h8a1.5 1.5 0 0 1 1.5 1.5v7A1.5 1.
 pub(crate) const BOTTOM: &str = r#"<path d="M4 3h8a1.5 1.5 0 0 1 1.5 1.5v7A1.5 1.5 0 0 1 12 13H4a1.5 1.5 0 0 1-1.5-1.5v-7A1.5 1.5 0 0 1 4 3zM2.5 9.5h11"/>"#;
 pub(crate) const PLUS: &str = r#"<path d="M8 3.5v9M3.5 8h9"/>"#;
 pub(crate) const UP: &str = r#"<path d="M8 12.5v-9M4.5 7 8 3.5 11.5 7" stroke-width="1.6"/>"#;
-/// Three quarters of a ring, to be turned while something is worked out.
-pub(crate) const RING: &str = r#"<path d="M13 8a5 5 0 1 1-5-5" stroke-width="1.6"/>"#;
 pub(crate) const STAR: &str = r#"<path d="m8 2.4 1.7 3.5 3.8.5-2.8 2.7.7 3.8L8 11.1l-3.4 1.8.7-3.8-2.8-2.7 3.8-.5z"/>"#;
 pub(crate) const STAR_FULL: &str =
     r##"<path fill="#000" d="m8 2.4 1.7 3.5 3.8.5-2.8 2.7.7 3.8L8 11.1l-3.4 1.8.7-3.8-2.8-2.7 3.8-.5z"/>"##;

@@ -1,6 +1,6 @@
 //! `read_setup`: how the board is built, and the rules its copper keeps to.
 
-use ecad_assist::Tool;
+use ecad_assist::{StepWords, Tool};
 use ecad_model::{NetClass, StackKind, StackLayer};
 use serde_json::{Value, json};
 
@@ -16,6 +16,12 @@ pub(super) fn tool() -> Tool {
                 rules, and the project's own rules.",
         takes: json!({}),
         needs: &[],
+        words: StepWords {
+            running: "Reading",
+            done: "Read",
+            failed: "Couldn't read",
+            what: |_| "the board setup".to_owned(),
+        },
     }
 }
 

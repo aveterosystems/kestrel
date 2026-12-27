@@ -1,10 +1,11 @@
 //! `find`: parts and nets by any of their words.
 
-use ecad_assist::Tool;
+use ecad_assist::{StepWords, Tool};
 use serde_json::{Value, json};
 
 use super::{
     Answer, Known,
+    steps::named,
     writing::{counted, listed},
 };
 use crate::design::names::{footprint_name, is_found};
@@ -24,6 +25,12 @@ pub(super) fn tool() -> Tool {
             },
         }),
         needs: &["words"],
+        words: StepWords {
+            running: "Looking for",
+            done: "Looked for",
+            failed: "Couldn't look for",
+            what: |given| named(given, "words", "parts and nets"),
+        },
     }
 }
 

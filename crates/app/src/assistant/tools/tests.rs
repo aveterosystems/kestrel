@@ -8,6 +8,7 @@ use serde_json::{Value, json};
 
 use super::{ALL, Known, Reader, Step, shortened};
 use crate::{
+    assistant::conversation::State,
     checks::count_on_board,
     design::Design,
     example,
@@ -15,19 +16,22 @@ use crate::{
     workspace::tests::open,
 };
 
+/// What the tools told of their steps.
+type Told = Arc<Mutex<Vec<(Step, State)>>>;
+
 /// The tools for the example design, and the steps they tell of.
-fn tools(cx: &mut TestAppContext) -> (Reader, Arc<Known>, Arc<Mutex<Vec<Step>>>) {
+fn tools(cx: &mut TestAppContext) -> (Reader, Arc<Known>, Told) {
     tools_for(example::design(), cx)
 }
 
-fn tools_for(design: Design, cx: &mut TestAppContext) -> (Reader, Arc<Known>, Arc<Mutex<Vec<Step>>>) {
+fn tools_for(design: Design, cx: &mut TestAppContext) -> (Reader, Arc<Known>, Told) {
     let (view, cx) = open(design, cx);
     let known = Arc::new(view.update(cx, |this, _| this.known()));
     let steps = Arc::new(Mutex::new(vec![]));
     let told = steps.clone();
     let reader = Reader {
         known: Arc::new(Mutex::new(Some(known.clone()))),
-        tell: Box::new(move |step| told.lock().unwrap().push(step)),
+        tell: Box::new(move |step, state| told.lock().unwrap().push((step, state))),
     };
     (reader, known, steps)
 }
@@ -95,9 +99,12 @@ fn a_distance_is_the_one_between_the_pads(cx: &mut TestAppContext) {
     );
     assert!(text.contains("on VDD"), "{text}");
     let told = steps.lock().unwrap();
-    assert_eq!(told.iter().map(|step| step.is_done).collect::<Vec<_>>(), [false, true]);
-    assert_eq!(told[0].id, told[1].id);
-    assert_eq!(told[1].words, format!("Measured {from} to {to}"));
+    assert_eq!(
+        told.iter().map(|(_, state)| *state).collect::<Vec<_>>(),
+        [State::Running, State::Done]
+    );
+    assert_eq!(told[0].0.id, told[1].0.id);
+    assert_eq!(told[1].0.told(told[1].1), format!("Measured {from} to {to}"));
 }
 
 #[gpui::test]
@@ -166,7 +173,7 @@ fn the_checks_find_what_the_table_finds(cx: &mut TestAppContext) {
         .map(|line| line.rsplit(' ').next().unwrap().parse::<usize>().unwrap())
         .sum();
     assert_eq!(sum, errors + warnings, "{text}");
-    assert!(steps.lock().unwrap()[1].checked.is_some());
+    assert!(steps.lock().unwrap()[1].0.checked.is_some());
 }
 
 #[gpui::test]
@@ -185,7 +192,7 @@ fn the_voltage_lost_is_the_solvers(cx: &mut TestAppContext) {
     );
     assert_eq!(
         format!("{} mV", figure_before(first, " mV lost")),
-        steps.lock().unwrap()[1].figure
+        steps.lock().unwrap()[1].0.figure
     );
     assert!(!text.contains("given for this question"), "{text}");
 }
@@ -223,7 +230,12 @@ fn what_is_not_there_is_said_with_what_to_do(cx: &mut TestAppContext) {
     assert!(part.contains("no part U99") && part.contains("U1"), "{part}");
     let net = reader.call("read_nets", &json!({ "nets": ["NOPE"] })).unwrap_err();
     assert!(net.contains("no net NOPE") && net.contains("find"), "{net}");
-    assert_eq!(steps.lock().unwrap().last().unwrap().figure, "–");
+    let told = steps.lock().unwrap();
+    let words: Vec<String> = told.iter().map(|(step, state)| step.told(*state)).collect();
+    assert_eq!(
+        words,
+        ["Reading U99", "Couldn't read U99", "Reading NOPE", "Couldn't read NOPE"]
+    );
 }
 
 #[gpui::test]

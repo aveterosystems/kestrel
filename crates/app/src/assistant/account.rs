@@ -82,7 +82,7 @@ impl Workspace {
             let _ = this.update(cx, |this, cx| match done {
                 Ok(()) => {
                     this.assistant.account = Account::SignedIn(program);
-                    this.ask_again(cx);
+                    this.ask_the_last_again(cx);
                     cx.notify();
                 }
                 Err(why) => {
