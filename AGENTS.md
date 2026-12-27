@@ -32,7 +32,7 @@ Read [docs/PLAN.md](docs/PLAN.md) first. It holds the architecture, the phases a
 | `crates/solids` | The board and its parts as a STEP file | model, fab, render, step |
 | `crates/panel` | Manufacturing panels of several copies of a board, as a KiCad board | model, kicad, fab |
 | `crates/parts` | All symbols and footprints a project can use: the index, the search, whether a part fits together, importing parts, and the library of a project's own that made parts go to | model, kicad, nets |
-| `crates/make` | Making footprints from the sizes of a package and symbols from a list of pins, by IPC-7351 and KiCad's library convention | model, kicad, text, nets, edit, parts |
+| `crates/make` | Making footprints from the sizes of a package and symbols from a list of pins, by IPC-7351 and KiCad's library convention, and 3D bodies from the sizes in a drawing | model, kicad, text, nets, edit, parts, render, step |
 | `crates/sim` | Power, heat and later signals | model |
 | `crates/needs` | What a circuit needs of its layout, each need with its source, what the user corrects of that, and how well a placed board meets it | model, nets, text, connect, sim |
 | `crates/assist` | Talking to the agent program installed on this computer, and answering what it asks of our tools. Knows nothing about boards. | nothing here |

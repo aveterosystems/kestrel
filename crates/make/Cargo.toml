@@ -11,7 +11,11 @@ ecad-kicad = { path = "../kicad" }
 ecad-model = { path = "../model" }
 ecad-nets = { path = "../nets" }
 ecad-parts = { path = "../parts" }
+ecad-render = { path = "../render" }
+ecad-step = { path = "../step" }
 ecad-text = { path = "../text" }
+glam = "0.33"
+png = "0.18"
 serde = { version = "1", features = ["derive"] }
 
 [dev-dependencies]

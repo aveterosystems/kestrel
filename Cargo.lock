@@ -1710,7 +1710,11 @@ dependencies = [
  "ecad-model",
  "ecad-nets",
  "ecad-parts",
+ "ecad-render",
+ "ecad-step",
  "ecad-text",
+ "glam",
+ "png",
  "serde",
  "serde_json",
 ]
