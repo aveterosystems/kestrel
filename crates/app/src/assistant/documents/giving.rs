@@ -65,7 +65,7 @@ impl Workspace {
     }
 
     /// What choosing a file for the first card does, for trying it by hand without a dialogue.
-    #[cfg(test)]
+    #[cfg(all(test, target_os = "macos"))]
     pub(crate) fn give_first_document(&mut self, path: PathBuf, cx: &mut Context<Self>) {
         let first = self.assistant.documents.waiting().remove(0).asked;
         self.keep_document(first.of, first.name, path, cx);
