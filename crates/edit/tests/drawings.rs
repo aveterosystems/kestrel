@@ -234,6 +234,58 @@ fn mounting_holes_are_saved_with_the_next_reference() {
 }
 
 #[test]
+fn test_points_are_made_as_the_library_has_them() {
+    let loaded = load(&small());
+    let b = &loaded.board;
+    let net = b.tracks[0].net;
+    let pad = TestPoint { size: MM, hole: None };
+    let through = TestPoint {
+        size: 3 * MM / 2,
+        hole: Some(7 * MM / 10),
+    };
+    let mut board = b.clone();
+    for (n, (point, side)) in [(pad, Side::Top), (pad, Side::Bottom), (through, Side::Top)]
+        .into_iter()
+        .enumerate()
+    {
+        let new = New::test_point(&board, point, net, side, p(100. + 10. * n as f64, 80.)).unwrap();
+        board = Command::Add(vec![new]).on(&board).unwrap().board;
+    }
+    for wrong in [(0, None), (30 * MM, None), (MM, Some(MM)), (MM, Some(0))] {
+        let wrong = TestPoint {
+            size: wrong.0,
+            hole: wrong.1,
+        };
+        assert!(
+            New::test_point(b, wrong, net, Side::Top, Point::ZERO).is_err(),
+            "{wrong:?}"
+        );
+    }
+    let folder = Folder::new("test-points");
+    let back = load(&written(&loaded, &board, &folder)).board;
+    let made = &back.footprints[b.footprints.len()..];
+    let names: Vec<_> = made.iter().map(|f| (f.reference(), &*f.library, f.side)).collect();
+    assert_eq!(
+        names,
+        [
+            ("TP1", "TestPoint:TestPoint_Pad_D1.0mm", Side::Top),
+            ("TP2", "TestPoint:TestPoint_Pad_D1.0mm", Side::Bottom),
+            ("TP3", "TestPoint:TestPoint_THTPad_D1.5mm_Drill0.7mm", Side::Top)
+        ]
+    );
+    let layer = |name: &str| back.layer(name).unwrap();
+    let on = |n: usize| made[n].pads[0].layers;
+    assert_eq!(on(0), [layer("F.Cu"), layer("F.Mask")].into_iter().collect());
+    assert_eq!(on(1), [layer("B.Cu"), layer("B.Mask")].into_iter().collect());
+    assert!(on(2).contains(layer("F.Cu")) && on(2).contains(layer("B.Cu")) && on(2).contains(layer("B.Mask")));
+    for part in made {
+        let pad = &part.pads[0];
+        assert_eq!((pad.net, pad.used_as), (net, PadUse::TestPoint));
+        assert!(part.flags.board_only && part.flags.not_in_bom && part.flags.not_in_positions);
+    }
+}
+
+#[test]
 fn an_array_is_pasted_with_new_references() {
     let b = load(&small()).board;
     let clipboard = Arc::new(Clipboard::copy(&b, &[R1]).unwrap());

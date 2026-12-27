@@ -27,6 +27,7 @@
 //!
 //! - [`route`]: a route while it is being laid
 //! - `place`: places a via alone
+//! - `test_point`: places a test point
 //! - [`fanout`]: a track and a via for each pad of a part, and the ways out from under it
 //! - [`pair`]: lays both tracks of a differential pair at once
 //! - [`many`]: routes several nets together
@@ -64,6 +65,7 @@ mod search;
 mod shape;
 mod stitching;
 mod teardrops;
+mod test_point;
 mod tidy;
 mod tool;
 pub mod tune;
@@ -84,5 +86,6 @@ pub use route::{
 pub use shape::Corners;
 pub use stitching::{NoStitch, Stitched, ViaRows, shield_tracks, stitch_vias};
 pub use teardrops::{Teardrops, add_teardrops, remove_teardrops, renew_teardrops};
+pub use test_point::{NoTestPoint, PlacedTestPoint, TestPointOptions, place_test_point};
 pub use tune::{Gauge, Measure, NoTune, Style, Target, Tune, TuneOptions, Tuned, Tuning};
 pub use world::World;

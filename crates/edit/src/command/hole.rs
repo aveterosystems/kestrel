@@ -61,45 +61,62 @@ impl New {
         if !(MM / 10..=LARGEST).contains(&hole.drill) {
             return Err(Error::Unfit("The hole diameter must be 0.1 to 100 mm."));
         }
-        let layer = |name: &str| board.layer(name);
-        let drill = hole.drill;
         // The head of the screw is twice as wide as the hole, so the hole's width is the radius of its ring.
-        let head = drill;
-        let reference = next_reference(board, "H");
-        let name = hole.name();
-        let library: Arc<str> = format!("MountingHole:{name}").into();
-        let words_at = |words: &str, y: Nm, on: &str| layer(on).map(|on| text(words, Point::new(0, y), on));
-        let properties = vec![
-            property(
-                "Reference",
-                &reference,
-                words_at(&reference, -(head + MM * 95 / 100), "F.SilkS"),
-            ),
-            property("Value", &name, words_at(&name, head + MM * 95 / 100, "F.Fab")),
-        ];
+        let head = hole.drill;
+        let look = PadLook {
+            library: "MountingHole",
+            name: hole.name(),
+            about: format!("Mounting Hole {}mm", to_mm(hole.drill)),
+            letters: "H",
+            words_at: [-(head + MM * 95 / 100), head + MM * 95 / 100, 0],
+            rings: [(head, MM * 15 / 100, "Cmts.User"), (head + MM / 4, MM / 20, "F.CrtYd")],
+        };
+        Ok(Self::Footprint(Arc::new(look.part(board, pad(board, hole), at))))
+    }
+}
+
+/// How a part that is one pad is called and drawn.
+pub(super) struct PadLook {
+    pub library: &'static str,
+    pub name: String,
+    pub about: String,
+    /// What its reference starts with.
+    pub letters: &'static str,
+    /// How far down from the middle its reference, its name and the reference on the fabrication layer are.
+    pub words_at: [Nm; 3],
+    /// Radius, line width and layer.
+    pub rings: [(Nm, Nm, &'static str); 2],
+}
+
+impl PadLook {
+    /// The part on the top, with the next free reference. It is in no parts list, as there is nothing to buy.
+    pub fn part(&self, board: &Board, pad: Pad, at: Point) -> Footprint {
+        let reference = next_reference(board, self.letters);
+        let name = &self.name;
+        let [reference_at, name_at, inner_at] = self.words_at;
+        let words_at = |words: &str, y: Nm, on: &str| board.layer(on).map(|on| text(words, Point::new(0, y), on));
         // A board without one of these layers goes without what is drawn on it.
-        let rings = [(head, MM * 15 / 100, "Cmts.User"), (head + MM / 4, MM / 20, "F.CrtYd")];
-        let shapes = rings
-            .into_iter()
-            .filter_map(|(radius, width, on)| Some(circle(radius, width, layer(on)?)))
-            .collect();
-        Ok(Self::Footprint(Arc::new(Footprint {
-            library,
+        let ring = |&(radius, width, on): &(Nm, Nm, &str)| Some(circle(radius, width, board.layer(on)?));
+        Footprint {
+            library: format!("{}:{name}", self.library).into(),
             uuid: Arc::default(),
             place: Placement { at, angle: 0.0 },
             side: Side::Top,
-            properties,
-            description: Some(format!("Mounting Hole {}mm", to_mm(drill)).into()),
+            properties: vec![
+                property("Reference", &reference, words_at(&reference, reference_at, "F.SilkS")),
+                property("Value", name, words_at(name, name_at, "F.Fab")),
+            ],
+            description: Some(self.about.as_str().into()),
             flags: FootprintFlags {
                 not_in_bom: true,
                 not_in_positions: true,
                 ..FootprintFlags::default()
             },
-            pads: vec![pad(board, hole)],
-            shapes,
-            texts: words_at("${REFERENCE}", 0, "F.Fab").into_iter().collect(),
+            pads: vec![pad],
+            shapes: self.rings.iter().filter_map(ring).collect(),
+            texts: words_at("${REFERENCE}", inner_at, "F.Fab").into_iter().collect(),
             ..Footprint::default()
-        })))
+        }
     }
 }
 
