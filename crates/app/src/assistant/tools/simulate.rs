@@ -15,7 +15,7 @@ pub(super) fn tool() -> Tool {
         about: "Solves the board's copper for voltage drop and current, or for temperature, with the loads that are \
                 set.",
         takes: json!({
-            "what": { "type": "string", "enum": ["drop", "heat"] },
+            "what": { "enum": ["drop", "heat"] },
             "loads": {
                 "type": "array",
                 "items": { "type": "object" },

@@ -43,7 +43,7 @@ pub(crate) const KIND: Kind = Kind {
     about: "Sets how many copper layers the board has, with a board maker's standard stackup and limits. Do it before routing.",
     takes: || {
         let mut takes = json!({
-            "copper_layers": { "type": "integer", "enum": [2, 4, 6, 8] },
+            "copper_layers": { "enum": [2, 4, 6, 8] },
             "thickness_mm": { "type": "number" },
             "outer_copper_um": { "type": "number" },
             "inner_copper_um": { "type": "number" },

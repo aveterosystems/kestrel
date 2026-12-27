@@ -25,7 +25,7 @@ pub(crate) const ADD: Kind = Kind {
 
 pub(crate) const REMOVE: Kind = Kind {
     name: "remove_teardrops",
-    about: "Removes all teardrops, such as before routing again.",
+    about: "Removes all teardrops.",
     takes: || json!({}),
     needs: &[],
     verbs: ("Removing", "Removed", "Couldn't remove"),

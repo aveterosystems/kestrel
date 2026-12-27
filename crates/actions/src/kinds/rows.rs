@@ -20,7 +20,7 @@ pub(crate) const STITCH: Kind = Kind {
             it after routing.",
     takes: || {
         json!({
-            "net": { "type": "string", "description": "Such as GND." },
+            "net": { "type": "string" },
             "pitch_mm": { "type": "number", "description": "Default 5." },
         })
     },

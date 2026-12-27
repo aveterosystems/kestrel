@@ -50,7 +50,7 @@ pub(crate) const KIND: Kind = Kind {
         json!({
             "width_mm": { "type": "number" },
             "height_mm": { "type": "number" },
-            "radius_mm": { "type": "number", "description": "Default 0." },
+            "radius_mm": { "type": "number" },
             "corners_mm": corners,
             "cutouts_mm": cutouts,
         })
