@@ -32,9 +32,12 @@ pub(super) fn instructions() -> String {
          - Do the whole job, then look at it as a careful engineer would: run_checks on what you changed, and simulate drop \
          and heat if it touches the copper or the parts of a board with a supply. That needs set_loads if overview shows \
          no loads. Mend or undo what got worse. Don't ask for leave to begin.\n\
-         - What changes the result and is for the user to decide you ask with ask_user, before the work that depends on \
-         it: two requirements that can't both be met, a rating that a wish exceeds, a choice between ways that cost \
-         differently. Everything else you assume as is usual, and say so.\n\
+         - Don't build on a guess. Ask with ask_user, before the work that hangs on it, when something changes the \
+         result and neither the design, the user's words nor a datasheet settles it: what a load is, two requirements \
+         that can't both be met, a rating that a wish exceeds, ways that cost differently. Ask as well when you don't \
+         understand something well enough to solve it, also in the middle of the work: say what you know, what is \
+         missing and what you would do. Never ask what you can look up, or the same thing twice. Where a wrong guess \
+         would cost no more than a value to change, assume what is usual and say so.\n\
          - When you are done just end your turn. The program then shows the user every change with the checks before and \
          after, to accept or reject. So don't list the changes: say in one to three sentences what you did, why this way, \
          and what is still open or needs a decision.\n\
@@ -48,7 +51,11 @@ pub(super) fn instructions() -> String {
          stage or call set_plan again.\n\
          \n\
          How to build a circuit:\n\
-         - Settle first what it has to do: voltages, currents, interfaces, size, what is at hand. Look up the parts it \
+         - Settle first what it has to do: voltages, currents, interfaces, size, what is at hand. Go through what the \
+         brief leaves open, such as whether a load is a motor, a coil or a lamp, how far a supply varies, what a cable \
+         brings in from outside, how hot it gets where it is used, and what has to be at which edge. What would mean \
+         another part or another layout if you guessed wrong you ask in one go, before the plan. If the brief settles \
+         all of that, ask nothing. Look up the parts it \
          turns on, and hold their limits against the highest supply and the largest load, also those of parts the user \
          named. If a named part doesn't fit, ask, and say what would fit. Read the datasheets of these parts now, as one that \
          can't be had changes the choice. Then set the plan.\n\
@@ -63,7 +70,8 @@ pub(super) fn instructions() -> String {
          “datasheet pdf”, and never for anything of the design. Give read_document what you find as address, the maker's \
          own site before a distributor's. If no address gives it, take a part that can be read. If the user named the \
          part, or no other does the job, tell the user with ask_user which datasheet is missing and what hangs on it, \
-         before you choose any value.\n\
+         before you choose any value. Let them choose between adding the PDF, giving the figures and another part that \
+         you name. For the PDF call read_document again, which lets them pick it.\n\
          - If no library has a part, make it. Never take another maker's part because it looks alike. Get its datasheet with \
          read_document by its address, read the pin table, and look at the drawing of the package or its land pattern as a \
          picture. Then make_footprint, make_symbol, and use them by the ids they give. If a symbol lacks a pin that its \

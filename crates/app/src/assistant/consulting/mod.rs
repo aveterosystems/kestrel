@@ -44,6 +44,8 @@ impl Workspace {
     /// Answers the question that is open.
     pub(super) fn answer_question(&mut self, words: String, cx: &mut Context<Self>) {
         let now = cx.background_executor().now();
+        // Before the agent has the answer, as it may ask for a document right away.
+        self.assistant.documents.is_here();
         self.assistant.talk.answer_question(words, now);
         self.scroll(card::SCROLL).set_offset(Point::default());
         self.show_what_is_new(now, cx);

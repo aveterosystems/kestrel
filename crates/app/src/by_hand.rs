@@ -15,7 +15,7 @@
 //! with a file and of choosing the first datasheet that is waited for, and `bringback <n>` for agreeing to bring back the n-th version from the top.
 //!
 //! `watch <ms> <file>` has the tools of the assistant do again what they did in an earlier run of `a_board_from_a_brief`,
-//! by what that printed, with a pause before each step. No agent is asked. `film <count> <folder>` takes so many pictures,
+//! by what that printed, with a pause before each step. No agent is asked, and its questions wait for a click. `film <count> <folder>` takes so many pictures,
 //! one for each step of the clock, for a recording.
 //!
 //! For a Mac only. It is GPUI's own window but not the system's: the menu bar, file dialogues and how smoothly it moves are not tried.

@@ -25,8 +25,8 @@ pub(in crate::assistant) enum Request {
 pub(super) const TOOLS: [fn() -> Tool; 3] = [
     || Tool {
         name: "ask_user",
-        about: "Asks the user one to four questions and waits for the answers. Only for what changes the result and \
-                can't be found out or sensibly assumed.",
+        about: "Asks the user one to four questions and waits for the answers. For what changes the result and \
+                can't be looked up.",
         takes: json!({
             "questions": {
                 "type": "array",

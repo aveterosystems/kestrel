@@ -181,10 +181,13 @@ pub(crate) fn watch_again(
 
     let earlier = std::fs::read_to_string(earlier).unwrap();
     let (send, heard) = async_channel::unbounded();
-    let reader = Reader {
-        hand_over: user_with(None),
-        ..workspace.reader(&send)
-    };
+    let mut reader = workspace.reader(&send);
+    let (ask, go_on) = (reader.hand_over, user_with(None));
+    // Questions are for whoever tries the window, and its plan is done in one go.
+    reader.hand_over = Box::new(move |request, reply| match request {
+        Request::Ask(_) => ask(request, reply),
+        _ => go_on(request, reply),
+    });
     let brief = earlier.lines().find_map(|line| line.strip_prefix(">>> "));
     let (talk, now) = (&mut workspace.assistant.talk, Instant::now());
     talk.say(brief.unwrap_or("Do it again").to_owned(), None, "again".to_owned(), now);
@@ -196,7 +199,19 @@ pub(crate) fn watch_again(
     cx.background_spawn(async move {
         for (name, given) in asked(&earlier) {
             clock.timer(pause).await;
-            let _ = reader.answer(name, &given);
+            if !matches!(name, "ask_user" | "read_document") {
+                let _ = reader.answer(name, &given);
+                continue;
+            }
+            // These wait for a click, and here the window has the thread that they would wait on.
+            let (done, is_done) = async_channel::bounded::<()>(1);
+            let (reader, given) = (reader.clone(), given.clone());
+            let name = name.to_owned();
+            std::thread::spawn(move || {
+                let _ = reader.answer(&name, &given);
+                drop(done);
+            });
+            let _ = is_done.recv().await;
         }
         let _ = send.try_send(Heard::Agent(Event::Done { is_stopped: false }));
     })
