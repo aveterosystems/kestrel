@@ -34,6 +34,7 @@ impl Workspace {
         let (scene, version) = (self.design.scene.clone(), self.editing.version);
         self.update_board(cx, |b| {
             (b.shown, b.light, b.painting) = (Shown::new(scene.clone(), version), None, None);
+            b.eye.reaches(scene.outline);
         });
         self.update_board_3d(cx, |s| s.go_to(scene));
     }
