@@ -6,7 +6,7 @@ Kestrel places the parts of a board by itself: the ones you choose, those off th
 
 1. **The board.** Each part becomes a few boxes: its courtyard, the pads and marks that reach out of it, and the areas where it forbids others. Holes, areas and copper that stay are in the way. A part whose body is drawn past its courtyard gives a second box that others keep off wherever they can.
 2. **All at once.** Parts spread like charges that push each other away while the nets pull them together: ePlace ([Lu et al., ACM TODAES 20(2), 2015](https://doi.org/10.1145/2699873)), carried over to boards with turns and crossings as in Cypress (Zhang et al., ISPD 2025).
-3. **One by one.** Simulated annealing then moves, turns and swaps one or two parts at a time, on the exact measures.
+3. **One by one.** Simulated annealing then moves, turns and swaps one or two parts at a time, on the exact measures. A connector that goes to an edge pushes another one there aside.
 4. **Settling.** The last overlaps are taken out, each part going to the closest free place.
 5. **Many tries.** Sixteen of these run on all cores, each with other settings. The best quarter goes on for longer, and the best of all counts.
 
@@ -22,6 +22,7 @@ All is in millimetres of track, so that one can be weighed against the other:
 | Two nets that cross | 1.5 |
 | A part away from where a [need](#needs) wants it | Its distance times the weight of the need |
 | A limit that is missed | 1 more while it searches, and 30 when layouts are compared, each times the weight |
+| A connector more than 0.3 mm from the edge it belongs at | 30 more times the weight, also while it searches |
 | Two parts closer than their share of the free room | Up to 4 |
 | Two parts closer than the tracks of their pins need, a pitch of 0.4 mm for eight pins on a side | 0.5 for each millimetre |
 | A part inside the drawn body of another | 20 for each millimetre |
@@ -42,6 +43,8 @@ Short nets alone pack the parts as tightly as their courtyards let them and leav
 ## Needs
 
 What the circuit needs of its layout is under **Checks → Layout needs**: capacitors at their pins, small loops, crystals, connectors and antennas at the edge. Each names its source. Placing goes by that list, so a need you add or mark as not needed counts the next time.
+
+If a connector finds no room at the edge, the message after placing names it. Old tracks are the usual reason: they stay when a part is taken off, and only copper of the pad's own net may lie under a pad.
 
 ## High voltage
 

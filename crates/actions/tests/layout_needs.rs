@@ -364,3 +364,31 @@ fn placing_goes_by_what_was_said() {
     set(&mut told, json!([need])).unwrap();
     assert!(gap(&mut told));
 }
+
+/// No source says how far in a connector may be, so its need can't be missed, and it used to pass without a word.
+#[test]
+fn a_part_that_finds_no_room_at_the_edge_is_named() {
+    let placed = |board: Board| {
+        let mut draft = Draft::new(of(board)).unwrap();
+        set(&mut draft, json!([from_the_sheet("edge", &["C2"])])).unwrap();
+        take(&mut draft, "place_parts", json!({ "parts": ["C2"] })).unwrap()
+    };
+    let is_named = |done: &ecad_actions::Done| {
+        let says = |text: &String| text.contains("No room at the board edge for C2");
+        says(&done.said) && done.left.iter().any(says)
+    };
+    // Nothing but the edge pulls at it.
+    let mut free = board();
+    let alone = part("C2", (0., 6.), &[(0, ""), (0, "")]);
+    Arc::make_mut(&mut free.footprints)[4] = alone;
+    let mut full = free.clone();
+    assert!(!is_named(&placed(free)));
+    // Old tracks of another net along every edge.
+    let corners = [(-8., -8.), (8., -8.), (8., 8.), (-8., 8.), (-8., -8.)];
+    let mut wall = |ends: &[sketch::At]| Track {
+        width: 4 * MM,
+        ..sketch::track(5, 0, ends[0], ends[1])
+    };
+    full.tracks = Arc::new(corners.windows(2).map(&mut wall).collect());
+    assert!(is_named(&placed(full)));
+}
