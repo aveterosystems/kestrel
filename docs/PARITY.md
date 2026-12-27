@@ -1,5 +1,28 @@
 Altium and KiCad were checked on 2026-12-23 against the Altium Designer documentation (26.12.2) and the KiCad 10 manuals (10.0.8), with KiCad 11 RC1 features marked "v11". "Unconfirmed" means no source was found, not that the feature is missing.
-Kestrel was checked against its code on 2026-12-26. "Yes" and "Partly" count only what can be reached in the window; "shown, not built" means the command is there but does nothing yet.
+Kestrel was checked against its code on 2026-12-27. "Yes" and "Partly" count only what can be reached in the window; "shown, not built" means the command is there but does nothing yet.
+
+## Where Kestrel stands
+
+Of the 196 rows in sections 1 to 11, Kestrel has 102, part of 49, and not the other 45. Counted on 2026-12-27.
+
+| Section | Yes | Partly | No |
+|---|---|---|---|
+| 1. Workspace | 7 | 6 | 4 |
+| 2. Layers and object display | 12 | 12 | 5 |
+| 3. 3D | 9 | 3 | 12 |
+| 4. Routing | 17 | 6 | 1 |
+| 5. Placement and editing | 13 | 3 | 2 |
+| 6. Copper areas | 2 | 1 | 2 |
+| 7. Rules, checks, stackup | 10 | 6 | 2 |
+| 8. Schematic, variants, libraries | 12 | 5 | 3 |
+| 9. Outputs and documents | 5 | 2 | 1 |
+| 10. Simulation, teamwork, automation | 4 | 2 | 7 |
+| 11. Everyday editing | 11 | 3 | 6 |
+
+- **Closest**: routing, placement, and drawing a schematic.
+- **Behind both**: circuit simulation, importing from other tools, scripts and plug-ins, looking at finished Gerbers, and database libraries.
+- **Behind Altium alone**: rigid-flex, enclosures and measuring in 3D, supply and price in the parts list, and working on one design with others.
+- **Ahead, as far as their documents say**: heat on the board, the list of what a circuit needs of its layout, and arranging a sheet that is drawn already. Neither has an assistant of its own that lays out a board: see [section 12](#12-assistant-and-agents).
 
 ## 1. Workspace
 
@@ -254,6 +277,31 @@ Found missing while checking the list above. The Altium and KiCad columns here a
 | Zoom to a box or to the selection | Yes | Yes | No. Fit and centre only | Both |
 | Set how serious each check is | Yes | Yes | Yes. In Board setup, for the board and the schematic | – |
 
+## 12. Assistant and agents
+
+Read on 2026-12-27 in what each maker publishes, and not tried side by side. The other tools are given by kind: a design suite in the browser, a service that lays out boards, an open-source editor for KiCad files, a workspace for agents beside KiCad, and an add-on that lets agents drive a desktop suite. "Not stated" means their documents don't say.
+
+| Capability | Altium | KiCad | Other tools with agents | Kestrel | Still missing |
+|---|---|---|---|---|---|
+| Assistant in the window that knows the open design | No. An agent outside it connects by MCP. Altium's pages disagree on whether that is out yet | No | Browser suite, open-source editor, workspace | Yes | – |
+| Whose AI account | The user's own | – | Workspace and open-source editor start the user's own agents. Browser suite: a choice of models, own account not stated | Yes. The user's own Claude or ChatGPT, by Claude Code or Codex, with any of their models. Can be changed between two answers | Other agents |
+| Changes the schematic | Experimental, off by default | No | All but the layout service | Yes. It says what is joined, and an engine draws it | – |
+| Places and routes the board | No | No | Browser suite, layout service. Open-source editor routes, placing not stated | Yes. By the engines the user has too | – |
+| A board from a written brief | Not stated | No | Browser suite. The add-on in a demonstration | Yes. In an empty project, on two to eight layers | Factory files as the last stage; starting in a project that has something in it |
+| Asks, and agrees on a plan first | Not stated | No | Browser suite | Yes. It stops after each stage unless told not to | – |
+| Reads datasheets | To make and check symbols | No | Browser suite, add-on | Yes. Values name the page they are from | Scanned pages |
+| Makes parts from datasheets | Symbols | No | Browser suite | Yes. Symbols and footprints, shown with their pages before they are accepted | The 3D model; a second reading to compare with |
+| Shows its work before it counts | Not stated | No | Open-source editor asks for each change. Browser suite restores the whole project | Yes. On a copy, with errors, voltage drop and heat before and after, to accept or reject as one | Accepting single changes |
+| Simulates its own work | Not stated | No | Browser suite: voltage drop. Open-source editor: SPICE | Yes. Voltage drop and heat | Signals; SPICE |
+| Several layouts to choose from | No | No | Layout service | No. One at a time | All of it |
+| Several jobs side by side | Not stated | No | Workspace | No. One conversation at a time; earlier ones are kept | All of it |
+| Decisions kept with the project | Not stated | No | Not stated | Partly. The sources of loads and layout needs are | A list of what was decided and why, which can be changed later |
+| Factory files and ordering by the agent | No | No | Browser suite | No. The user exports the files | Files; ordering |
+| Outside agents can drive it | MCP, see above | Through its API, by add-ons | Browser suite, open-source editor | No | An MCP server or a command line |
+| Published results | None found | – | Open-source editor: eight tasks of its own, one run each | No. Trials with KiCad's checks as the judge, on briefs of our own | A run of PCB Gym, where the best published is 32.1 %: [ASSISTANT.md](ASSISTANT.md#how-its-measured) |
+
+So the browser suite is the one to beat. Its agent covers as much of the way from a brief to an order, and ends with files and ordering, which ours doesn't. Ours works in KiCad's own files, on the user's own account, and shows the errors, voltage drop and heat before anything counts. Whose boards are better isn't known, as nobody has measured both on the same task.
+
 ## Sources
 
 **Altium Designer**
@@ -266,6 +314,7 @@ Found missing while checking the list above. The Altium and KiCad columns here a
 - Rules and stackup: [Constraint Manager](https://www.altium.com/documentation/altium-designer/sch-pcb/constraint-manager), [design rules](https://www.altium.com/documentation/altium-designer/pcb/defining-scoping-managing-design-rules), [electrical rules](https://www.altium.com/documentation/altium-designer/pcb/design-rule-types/electrical), [high-speed rules](https://www.altium.com/documentation/altium-designer/pcb/design-rule-types/high-speed), [placement rules](https://www.altium.com/documentation/altium-designer/pcb/design-rule-types/placement), [checks](https://www.altium.com/documentation/altium-designer/pcb/drc), [violations](https://www.altium.com/documentation/altium-designer/pcb/drc/interrogating-resolving-design-violations), [layer stack](https://www.altium.com/documentation/altium-designer/pcb/defining-layer-stack), [test points](https://www.altium.com/documentation/altium-designer/pcb/adding-testpoints)
 - Schematic and data: [multi-channel](https://www.altium.com/documentation/altium-designer/schematic/creating-multi-channel-design), [buses and harnesses](https://www.altium.com/documentation/altium-designer/schematic/buses-signal-harnesses), [reuse](https://www.altium.com/documentation/altium-designer/schematic/design-reuse), [validation](https://www.altium.com/documentation/altium-designer/schematic/design-validation), [annotation](https://www.altium.com/documentation/altium-designer/schematic/annotating-design-components), [variants](https://www.altium.com/documentation/altium-designer/design-variants), [synchronisation](https://www.altium.com/documentation/altium-designer/sch-pcb/keeping-synchronized), [libraries](https://www.altium.com/documentation/altium-designer/components-libraries), [ActiveBOM](https://www.altium.com/documentation/altium-designer/activebom), [BOM reports](https://www.altium.com/documentation/altium-designer/preparing-for-manufacture/output-jobs/bom-report-manager)
 - Outputs and teamwork: [output jobs](https://www.altium.com/documentation/altium-designer/preparing-for-manufacture/output-jobs), [fabrication data](https://www.altium.com/documentation/altium-designer/preparing-for-manufacture/output-jobs/fabrication-data), [assembly data](https://www.altium.com/documentation/altium-designer/preparing-for-manufacture/output-jobs/assembly-data), [release](https://www.altium.com/documentation/altium-designer/preparing-for-manufacture/design-release), [CAM editor](https://www.altium.com/documentation/altium-designer/preparing-for-manufacture/cam), [Draftsman](https://www.altium.com/documentation/altium-designer/draftsman), [panelisation](https://www.altium.com/documentation/altium-designer/pcb/board-panelization), [circuit simulation](https://www.altium.com/documentation/altium-designer/circuit-simulation), [signal integrity](https://www.altium.com/documentation/altium-designer/analyzing-pcb/si-analysis/si-analyzer-altium), [power analysis](https://www.altium.com/documentation/altium-designer/analyzing-pcb/pi-analysis/power-analyzer-keysight), [version control](https://www.altium.com/documentation/altium-designer/using-external-version-control), [history](https://www.altium.com/documentation/altium-designer/project-history), [comments](https://www.altium.com/documentation/altium-designer/document-commenting), [presence](https://www.altium.com/documentation/altium-designer/collaborators-visualization-conflict-prevention), [board merge](https://www.altium.com/documentation/altium-designer/pcb/codesign), [scripting](https://www.altium.com/documentation/altium-designer/scripting), [import and export](https://www.altium.com/documentation/altium-designer/design-tools-interfacing), [multi-board](https://www.altium.com/documentation/altium-designer/multi-board-design/physical-assembly), [harness](https://www.altium.com/documentation/altium-designer/harness-design), [release notes and version](https://www.altium.com/documentation/altium-designer/new)
+- Agents: [MCP server of Altium Designer](https://www.altium.com/documentation/altium-developer-center/altium-designer/mcp), [of Altium 365](https://www.altium.com/documentation/altium-developer-center/altium-365/mcp), [what the developer page calls coming soon](https://developer.altium.com/)
 
 **KiCad**
 - Part names: [open request](https://gitlab.com/kicad/code/kicad/-/issues/11392)
