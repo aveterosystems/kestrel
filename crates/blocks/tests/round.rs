@@ -187,7 +187,7 @@ fn what_cannot_be_a_block_is_refused_in_words() {
     }
     let folder = Folder::new("refused");
     let library = folder.library();
-    assert!(list_blocks(&[library.clone()]).is_empty(), "no folder yet");
+    assert!(list_blocks(std::slice::from_ref(&library)).is_empty(), "no folder yet");
     // One that is damaged is listed, and says so when it is read.
     let block = library.path.join("Broken.kicad_block");
     std::fs::create_dir_all(&block).unwrap();

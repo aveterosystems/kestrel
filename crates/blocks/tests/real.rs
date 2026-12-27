@@ -8,6 +8,9 @@ use ecad_edit::schematic::SheetItem;
 use ecad_kicad::{ListedLibrary, load_board, load_schematic};
 use ecad_nets::Item;
 
+/// How the things of one list of a sheet are told apart.
+type Kind = fn(u32) -> Item;
+
 fn mixer() -> PathBuf {
     let corpus = std::env::var_os("ECAD_CORPUS").map(PathBuf::from);
     let corpus = corpus.unwrap_or_else(|| Path::new(&std::env::var_os("HOME").unwrap()).join(".cache/ecad-corpus"));
@@ -38,7 +41,7 @@ fn a_channel_of_a_mixer_fits_all_four() {
         .find(|(_, i)| &*i.name == "CH1")
         .unwrap();
     let sheet = &schematic.sheets[channel.sheet];
-    let lists: [(fn(u32) -> Item, usize); 5] = [
+    let lists: [(Kind, usize); 5] = [
         (Item::Symbol, sheet.symbols.len()),
         (Item::Wire, sheet.wires.len()),
         (Item::Junction, sheet.junctions.len()),
