@@ -179,9 +179,7 @@ impl Workspace {
     fn stop_trying(&mut self, cx: &mut Context<Self>) {
         let shown = self.proposals.open.as_mut().and_then(|open| open.shown.take());
         if let Some(shown) = shown {
-            if self.watched().is_none() {
-                self.drop_films(cx);
-            }
+            self.skip_films(cx);
             self.put_back(cx);
             match shown.before {
                 None => {

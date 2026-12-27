@@ -46,7 +46,7 @@ fn said(this: &Workspace) -> Vec<String> {
 }
 
 /// Something is asked, as far as the panel goes. Nobody is there to answer.
-fn ask(this: &mut Workspace, words: &str, cx: &mut Context<Workspace>) {
+pub(super) fn ask(this: &mut Workspace, words: &str, cx: &mut Context<Workspace>) {
     let now = cx.background_executor().now();
     this.assistant.talk.say(words.to_owned(), None, words.to_owned(), now);
     this.keep_time(cx);

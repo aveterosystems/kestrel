@@ -114,6 +114,8 @@ impl State {
 impl Workspace {
     /// Puts changes before the user, in place of any that were there.
     pub(crate) fn propose(&mut self, offer: Offer, cx: &mut Context<Self>) {
+        // The draft it was is over, so that it can be put on the design.
+        let was_watched = self.end_live();
         self.withdraw_proposal(cx);
         let own = self.snapshot();
         let Offer {
@@ -157,7 +159,7 @@ impl Workspace {
         if !self.in_hand() && !self.holds_board() {
             self.show_proposal(true, cx);
         }
-        self.end_watching(&own, cx);
+        self.film_proposal(was_watched, &own, cx);
         cx.notify();
     }
 

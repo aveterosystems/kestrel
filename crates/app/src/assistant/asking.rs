@@ -94,6 +94,7 @@ impl Workspace {
         self.assistant.talk.say(words, about, id.clone(), now);
         if let Err(why) = self.send_to_agent(&id, &sent, cx) {
             self.assistant.lose_agent(why, now);
+            self.offer_draft(cx);
         }
         // After it was sent, so that it is there when a waiting tool ends.
         self.assistant.documents.begin();

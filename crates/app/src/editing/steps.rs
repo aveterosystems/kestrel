@@ -174,12 +174,8 @@ impl Workspace {
     /// Undoes the last step, or does the last one that was undone again.
     pub(crate) fn run_step(&mut self, back: bool, cx: &mut Context<Self>) {
         self.put_back(cx);
-        // That a proposal is on show, or the draft of one, is no step of the user's.
-        if self.is_trying() {
-            return self.show_proposal(false, cx);
-        }
-        if self.watched().is_some() {
-            return self.watch_draft(false, cx);
+        if self.back_to_own(cx) {
+            return;
         }
         self.toast = None;
         if back { self.undo(cx) } else { self.redo(cx) }

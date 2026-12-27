@@ -45,6 +45,20 @@ impl Workspace {
         self.watched().map(|_| WATCHING)
     }
 
+    /// Shows the user's own design again. True if a proposal or the draft of one was on show in its place, which is no
+    /// step of the user's to undo.
+    pub(crate) fn back_to_own(&mut self, cx: &mut Context<Self>) -> bool {
+        if self.is_trying() {
+            self.show_proposal(false, cx);
+            return true;
+        }
+        let is_watched = self.watched().is_some();
+        if is_watched {
+            self.watch_draft(false, cx);
+        }
+        is_watched
+    }
+
     /// The assistant has changed its draft, or has none any more.
     pub(crate) fn draft_moved(&mut self, snapshot: Option<Snapshot>, cx: &mut Context<Self>) {
         let Some(snapshot) = snapshot else {
@@ -156,11 +170,16 @@ impl Workspace {
         }
     }
 
-    /// The draft has become a proposal. Where that is on show, whoever watched sees the rest of what led to it, and
-    /// whoever didn't sees how it differs from their `own` design.
-    pub(super) fn end_watching(&mut self, own: &Snapshot, cx: &mut Context<Self>) {
+    /// Forgets the draft but not its film. True if it was watched until now.
+    pub(super) fn end_live(&mut self) -> bool {
         let was_watched = self.watched().is_some();
         self.proposals.live = Live::default();
+        was_watched
+    }
+
+    /// The draft has become a proposal. Where that is on show, whoever watched sees the rest of what led to it, and
+    /// whoever didn't sees how it differs from their `own` design.
+    pub(super) fn film_proposal(&mut self, was_watched: bool, own: &Snapshot, cx: &mut Context<Self>) {
         match (self.is_trying(), was_watched) {
             (false, _) => self.drop_films(cx),
             (true, true) => self.finish_films(cx),

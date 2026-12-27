@@ -35,7 +35,7 @@ impl Snapshot {
             false => Change::between(&from.schematic, &to.schematic).touched,
         };
         Changes {
-            board: to.has_board && !(from.has_board && looks_the_same(&from.board, &to.board)),
+            board: to.board.is_drawn() && to.has_board && !(from.has_board && looks_the_same(&from.board, &to.board)),
             sheets: sheets.into_iter().map(|sheet| sheet as usize).collect(),
         }
     }

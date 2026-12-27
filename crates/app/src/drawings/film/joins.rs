@@ -101,3 +101,81 @@ fn moving_pads(passage: &BoardPassage, board: &Board) -> HashMap<(NetId, Point),
     });
     pads.collect()
 }
+
+#[cfg(test)]
+mod tests {
+    use ecad_model::{Footprint, LayerId, Net, Pad, Placement, Track, TrackShape};
+
+    use super::*;
+
+    fn part(name: &str, x: f64) -> Arc<Footprint> {
+        Arc::new(Footprint {
+            uuid: name.into(),
+            place: Placement {
+                at: Point::mm(x, 0.),
+                angle: 0.,
+            },
+            pads: vec![Pad {
+                net: NetId(1),
+                ..Pad::default()
+            }],
+            ..Footprint::default()
+        })
+    }
+
+    fn board(xs: [f64; 2], nets: &[&str], tracks: Vec<Track>) -> Board {
+        let net = |name: &&str| Net {
+            name: (*name).into(),
+            class: 0,
+        };
+        Board {
+            nets: Arc::new(nets.iter().map(net).collect()),
+            footprints: Arc::new(vec![part("R1", xs[0]), part("R2", xs[1])]),
+            tracks: Arc::new(tracks),
+            ..Board::default()
+        }
+    }
+
+    #[test]
+    fn a_connection_follows_the_part_it_ends_on() {
+        let (before, after) = (
+            board([0., 50.], &["", "A"], vec![]),
+            board([0., 10.], &["", "A"], vec![]),
+        );
+        let passage = BoardPassage::new(&before, &after).unwrap();
+        let ends = |x: f64| [(NetId(1), Point::ZERO, Point::mm(x, 0.))];
+        let joins = Joins::new(&passage, [&before, &after], &ends(50.), &ends(10.));
+        let (now, there) = passage.at(0.);
+        assert_eq!(*joins.at(0., &now, &there), Ratsnest::new(ends(50.)));
+        let end = passage.seconds();
+        let (now, there) = passage.at(end);
+        assert_eq!(*joins.at(end, &now, &there), Ratsnest::new(ends(10.)));
+    }
+
+    #[test]
+    fn a_connection_goes_once_its_net_is_laid() {
+        let track = Track {
+            shape: TrackShape::Line {
+                start: Point::ZERO,
+                end: Point::mm(10., 0.),
+            },
+            width: 1,
+            layer: LayerId(0),
+            // It has another number on the board after.
+            net: NetId(2),
+            locked: false,
+            src: None,
+        };
+        let before = board([0., 10.], &["", "A"], vec![]);
+        let after = board([0., 10.], &["", "B", "A"], vec![track]);
+        let passage = BoardPassage::new(&before, &after).unwrap();
+        let open = [(NetId(1), Point::ZERO, Point::mm(10., 0.))];
+        let joins = Joins::new(&passage, [&before, &after], &open, &[]);
+        let at = |seconds: f64| {
+            let (now, there) = passage.at(seconds);
+            joins.at(seconds, &now, &there)
+        };
+        assert_eq!(*at(0.), Ratsnest::new([(NetId(2), open[0].1, open[0].2)]));
+        assert!(at(passage.seconds()).is_empty());
+    }
+}

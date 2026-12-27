@@ -173,6 +173,7 @@ pub(crate) fn watch_again(
     cx: &mut gpui::Context<crate::workspace::Workspace>,
 ) {
     use ecad_assist::Event;
+    use gpui::AppContext;
 
     use crate::assistant::asking::Heard;
 
@@ -187,13 +188,17 @@ pub(crate) fn watch_again(
     talk.say(brief.unwrap_or("Do it again").to_owned(), None, "again".to_owned(), now);
     talk.taken("again", now);
     workspace.renew_known();
-    std::thread::spawn(move || {
+    let reader = Arc::new(reader);
+    let clock = cx.background_executor().clone();
+    // By the clock of the window, so that a slow one misses nothing.
+    cx.background_spawn(async move {
         for (name, given) in asked(&earlier) {
-            std::thread::sleep(pause);
+            clock.timer(pause).await;
             let _ = reader.answer(name, &given);
         }
         let _ = send.try_send(Heard::Agent(Event::Done { is_stopped: false }));
-    });
+    })
+    .detach();
     cx.spawn(async move |this, cx| {
         while let Ok(heard) = heard.recv().await {
             let _ = this.update(cx, |this, cx| this.hear_from_agent(heard, cx));

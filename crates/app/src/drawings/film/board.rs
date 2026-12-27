@@ -5,6 +5,7 @@ use std::sync::Arc;
 use ecad_canvas::wgpu::{Device, Queue};
 use ecad_compare::passage::BoardPassage;
 use ecad_connect::Connectivity;
+use ecad_edit::{Item as Placed, around, body};
 use ecad_model::{Board, Rect};
 use ecad_render::{GpuPatch, GpuScene, Item, Patch, Ratsnest, Scene};
 
@@ -70,7 +71,9 @@ impl Reel for BoardReel {
             scene: scene.clone(),
         });
         let now = way.as_ref().map(|way| way.at(0., device, queue)).transpose()?;
-        let outline = scene.outline;
+        let parts = (0..after.footprints.len() as u32).map(|part| body(&after, Placed::Footprint(part)));
+        // Parts that have no place yet lie beside the board.
+        let outline = scene.outline.union(around(parts));
         let made = GpuScene::new(device, queue, scene).map_err(|why| why.to_string())?;
         Ok(Self {
             scene: Arc::new(made),
@@ -121,7 +124,7 @@ impl BoardReel {
         self.scene.clone()
     }
 
-    /// The box round all of the board as it is in the end.
+    /// The box round all there is in the end.
     pub(crate) fn outline(&self) -> Rect {
         self.outline
     }
