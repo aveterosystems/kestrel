@@ -1,5 +1,5 @@
 //! The strip under the board: a tab for each copper layer and each printed layer, then how the other layers are
-//! drawn and what else the board shows. It is there whenever the board is, in the same place, so nothing moves.
+//! drawn. It is there whenever the board is, in the same place, so nothing moves.
 
 use ecad_model::LayerKind;
 use gpui::{
@@ -13,17 +13,17 @@ use crate::{
         strips::{MenuLines, StripTab, strip_tab, tab_width},
     },
     layout::Rect,
-    overlays::{MenuLine, OverlayContent, Popover},
-    widgets::{Seg, choice, chooser, opens, quiet, seg, tip},
+    overlays::{MenuLine, OverlayContent},
+    widgets::{Seg, choice, chooser, opens, seg, tip},
     workspace::Workspace,
 };
 
-/// The room taken by what follows the tabs: how the other layers are drawn, the View button and the gaps.
-const AFTER_TABS: f32 = 206.;
+/// The room taken by what follows the tabs: how the other layers are drawn and the gaps.
+const AFTER_TABS: f32 = 154.;
 /// The same when how the other layers are drawn is a menu, in a narrow strip.
-const AFTER_TABS_NARROW: f32 = 136.;
+const AFTER_TABS_NARROW: f32 = 84.;
 /// The same when how the other layers are drawn is in the menu of the tabs that do not fit, in a tiny strip.
-const AFTER_TABS_TINY: f32 = 66.;
+const AFTER_TABS_TINY: f32 = 14.;
 /// Below this width how the other layers are drawn folds into a menu, to leave room for the tabs.
 const NARROW: f32 = 420.;
 /// Below this width it goes into the menu of the tabs that do not fit, so the tab in use is never cut off.
@@ -64,7 +64,6 @@ impl Workspace {
                     self.other_layers(cx)
                 })
             })
-            .child(self.board_view_button(cx))
             .into_any_element()
     }
 
@@ -178,19 +177,6 @@ impl Workspace {
         opens(button, cx, |this, at, window, cx| {
             let list = other_layers_lines(this);
             this.open_overlay(OverlayContent::Menu(list, None), at, window, cx);
-        })
-    }
-
-    /// Opens the choice of what the board shows.
-    fn board_view_button(&self, cx: &mut Context<Self>) -> Stateful<Div> {
-        let theme = &self.theme;
-        let view = quiet("view", "View", false, theme).flex_none().tooltip(tip(
-            theme,
-            "Board display options",
-            self.keys.text("viewopts"),
-        ));
-        opens(view, cx, |this, at, window, cx| {
-            this.open_popover(Popover::View, Some(at), window, cx);
         })
     }
 }
