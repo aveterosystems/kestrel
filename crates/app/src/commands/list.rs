@@ -256,6 +256,9 @@ pub(crate) const COMMANDS: &[Command] = &[
     cmd("roundcorners", "Round corners", "")
         .board()
         .also("fillet tracks arcs"),
+    cmd("matchlengths", "Match lengths", "")
+        .board()
+        .also("length matching equalise skew tune several nets"),
     cmd("tear", "Teardrops", "").board(),
     cmd("spokes", "Add missing thermal spokes", "")
         .board()

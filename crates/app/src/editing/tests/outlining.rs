@@ -246,8 +246,8 @@ fn an_area_drawn_within_another_is_filled_first_and_both_undo_in_one_step(cx: &m
     };
     draw("GND", [(106., 98.), (110., 98.), (110., 102.), (106., 102.)], cx);
     let other = view.read_with(cx, |this, _| {
-        let nets = this.design.board.nets.iter().map(|net| net.name.to_string());
-        nets.filter(|name| !name.is_empty() && name != "GND").next().unwrap()
+        let mut nets = this.design.board.nets.iter().map(|net| net.name.to_string());
+        nets.find(|name| !name.is_empty() && name != "GND").unwrap()
     });
     draw(&other, [(104., 96.), (112., 96.), (112., 104.), (104., 104.)], cx);
     let priorities = of(&view, cx);

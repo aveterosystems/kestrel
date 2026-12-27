@@ -77,7 +77,9 @@ fn usb_is_laid_as_pairs() {
         let everything = std::env::var_os("PAIR_ALL").is_some();
         let all = draft.board().nets.iter().skip(1).map(|net| net.name.to_string());
         let which = if everything { all.collect() } else { nets.clone() };
-        take(&mut draft, "unroute", json!({ "nets": which })).unwrap();
+        if !which.is_empty() {
+            take(&mut draft, "unroute", json!({ "nets": which })).unwrap();
+        }
         let mut class = json!({ "class": "USB pair", "nets": nets, "pair_ohm": 90 });
         if let Some([width, gap]) = own_sizes(&path).filter(|_| std::env::var_os("PAIR_OWN").is_some()) {
             class = json!({ "class": "USB pair", "nets": nets, "track_mm": width, "pair_track_mm": width, "pair_gap_mm": gap });
@@ -91,7 +93,7 @@ fn usb_is_laid_as_pairs() {
         let first = std::env::var("PAIR_ALL").is_ok_and(|how| how == "pairs");
         let calls = match everything && !first {
             true => vec![json!({})],
-            false => pairs.iter().map(|pair| json!({ "nets": pair })).collect(),
+            false => pairs.iter().map(|pair| json!({ "nets": pair })).collect::<Vec<_>>(),
         };
         for call in calls {
             let since = Instant::now();
@@ -104,6 +106,21 @@ fn usb_is_laid_as_pairs() {
                     done.left.join("\n  ")
                 ),
                 Err(why) => println!("{call}: {why}"),
+            }
+        }
+        let groups = pairs.iter().map(|pair| pair.to_vec());
+        let group = std::env::var("PAIR_GROUP").ok();
+        let group = group.map(|names| names.split(',').map(str::to_owned).collect());
+        for nets in groups.chain(group) {
+            let since = Instant::now();
+            match take(&mut draft, "match_lengths", json!({ "nets": nets })) {
+                Ok(done) => println!(
+                    "{:.1} s: {}\n  {}",
+                    since.elapsed().as_secs_f64(),
+                    done.said,
+                    done.left.join("\n  ")
+                ),
+                Err(why) => println!("{nets:?} not matched: {why}"),
             }
         }
         let after = trial.save(draft.board(), "after");

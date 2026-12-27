@@ -40,8 +40,15 @@ impl Workspace {
         (self.to_route() == Some(0)).then_some("Everything is routed.")
     }
 
-    /// The nets of what is selected that have connections left to route. Those of a part are the nets of its pads.
+    /// The nets of what is selected that have connections left to route.
     fn open_nets_selected(&self) -> Vec<NetId> {
+        let nets = self.nets_selected();
+        let connections = self.connections.as_ref();
+        connections.map_or(Vec::new(), |known| known.state.nets_to_route(nets))
+    }
+
+    /// The nets of what is selected. Those of a part are the nets of its pads.
+    pub(crate) fn nets_selected(&self) -> Vec<NetId> {
         let board = &self.design.board;
         let mut nets = self.lit_nets();
         for item in self.selected_on_board() {
@@ -56,8 +63,7 @@ impl Workspace {
         nets.sort_unstable();
         nets.dedup();
         nets.retain(|net| *net != NetId::NONE);
-        let connections = self.connections.as_ref();
-        connections.map_or(Vec::new(), |known| known.state.nets_to_route(nets))
+        nets
     }
 
     /// Routes the chosen nets.

@@ -12,6 +12,7 @@
 //! - `fit`: how many bends, and how high
 //! - `place`: the bends on the board, for each track, and what they are too close to
 //! - `kept`: what KiCad keeps of a tuning pattern
+//! - `whole`: bends with nobody at the pointer, until a net is as long as it should be
 //!
 //! Ported in idea from KiCad's `pcbnew/router/pns_meander_placer.cpp`, `pns_dp_meander_placer.cpp`,
 //! `pns_meander_skew_placer.cpp` and `pns_meander.cpp`, much shortened.
@@ -24,6 +25,7 @@ mod fit;
 mod kept;
 mod pattern;
 mod place;
+mod whole;
 
 use std::sync::Arc;
 
@@ -43,6 +45,7 @@ pub(crate) use base::beside;
 use base::{Base, find_base};
 use fit::{Limits, fit};
 pub use pattern::Style;
+pub use whole::{Lengthened, lengthen};
 
 /// What is tuned.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
@@ -68,6 +71,8 @@ pub struct TuneOptions {
     /// [`Mode::Mark`] lets bends be too close to things, and says so. Every other mode keeps them clear.
     pub mode: Mode,
     pub reach: Nm,
+    /// How long it is to be. `None` asks the rules.
+    pub target: Option<Target>,
 }
 
 impl TuneOptions {
@@ -80,6 +85,7 @@ impl TuneOptions {
             spacing: None,
             mode: Mode::default(),
             reach: 0,
+            target: None,
         }
     }
 }
@@ -121,7 +127,7 @@ impl Tune {
     ) -> Result<Self, NoTune> {
         let base = find_base(&world, at, options.reach, options.what)?;
         let first = base.lines[0].track;
-        let goal = goal(&world, options.what, &first, base.mate, measure);
+        let goal = goal(&world, (options.what, options.target), &first, base.mate, measure);
         let rooms = base
             .lines
             .iter()

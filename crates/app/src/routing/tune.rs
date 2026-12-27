@@ -154,6 +154,7 @@ impl Workspace {
             spacing: choices.spacing,
             mode: choices.mode,
             reach: self.aim(cx).0,
+            target: None,
         }
     }
 }

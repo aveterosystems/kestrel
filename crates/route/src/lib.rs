@@ -93,5 +93,5 @@ pub use spokes::{Spokes, Starved, add_spokes};
 pub use stitching::{NoStitch, Stitched, ViaRows, shield_tracks, stitch_vias};
 pub use teardrops::{Teardrops, add_teardrops, remove_teardrops, renew_teardrops};
 pub use test_point::{NoTestPoint, PlacedTestPoint, TestPointOptions, place_test_point};
-pub use tune::{Gauge, Measure, NoTune, Style, Target, Tune, TuneOptions, Tuned, Tuning};
+pub use tune::{Gauge, Lengthened, Measure, NoTune, Style, Target, Tune, TuneOptions, Tuned, Tuning, lengthen};
 pub use world::World;

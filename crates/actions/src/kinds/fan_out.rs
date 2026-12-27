@@ -14,7 +14,7 @@ use crate::{Action, Done, Kind, Run, given::Given, names};
 pub(crate) const KIND: Kind = Kind {
     name: "fan_out",
     about: "Gives each pad of a part a short track and a via, as a BGA or a dense connector needs before routing. With \
-            escape layers it also carries the nets out from under the part. Ordinary parts don't need it.",
+            escape layers it also carries the nets out from under the part.",
     takes: || {
         json!({
             "part": { "type": "string" },

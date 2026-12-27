@@ -41,7 +41,10 @@ pub use action::{Action, Done, Run};
 pub use draft::{Draft, Size, Start, Taken};
 pub use following::areas_follow;
 pub use ground::{strokes_of, world_of};
-pub use kinds::{arranging::Arranging, layout_needs::Saying, net_class::ClassChange, route_nets::RouteOptions};
+pub use kinds::{
+    arranging::Arranging, layout_needs::Saying, match_lengths::Matching, net_class::ClassChange,
+    route_nets::RouteOptions,
+};
 pub use layered::{BoardFile, Layered};
 pub use list::{ALL, Kind, find};
 pub use watch::Watch;

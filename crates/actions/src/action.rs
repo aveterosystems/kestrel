@@ -10,8 +10,9 @@ use ecad_route::{FanoutOptions, Tidying, ViaRows, World};
 use crate::{
     Kind, Watch,
     kinds::{
-        areas, arranging, circuit, fan_out, fields, layers, layout_needs, making, moving, net_class, outline,
-        place_names, placing, removal, round_corners, route_nets, rows, spokes, teardrops, tidy, unroute, update,
+        areas, arranging, circuit, fan_out, fields, layers, layout_needs, making, match_lengths, moving, net_class,
+        outline, place_names, placing, removal, round_corners, route_nets, rows, spokes, teardrops, tidy, unroute,
+        update,
     },
 };
 
@@ -54,6 +55,8 @@ pub enum Action {
         tracks: Vec<u32>,
         radius: Option<Nm>,
     },
+    /// Bends tracks until nets are as long as each other, or as asked.
+    MatchLengths(match_lengths::Matching),
     /// Builds the board as a standard stackup, with as many copper layers as that has.
     SetLayers(layers::Layers),
     /// Draws the outline of the board, in place of the one it has.
@@ -143,6 +146,7 @@ impl Action {
             Self::AddSpokes => &spokes::KIND,
             Self::Tidy(_) => &tidy::KIND,
             Self::RoundCorners { .. } => &round_corners::KIND,
+            Self::MatchLengths(_) => &match_lengths::KIND,
             Self::SetLayers(_) => &layers::KIND,
             Self::SetOutline(_) => &outline::KIND,
             Self::SetLayoutNeeds(_) => &layout_needs::KIND,
@@ -185,6 +189,7 @@ impl Action {
             Self::AddSpokes => spokes::run(run),
             Self::Tidy(what) => tidy::run(*what, run),
             Self::RoundCorners { tracks, radius } => round_corners::run(tracks, *radius, run),
+            Self::MatchLengths(matching) => match_lengths::run(matching, run),
             Self::SetLayers(layers) => layers::run(layers, run),
             Self::SetOutline(outline) => outline::run(outline, run),
             Self::SetLayoutNeeds(all) => layout_needs::run(all, run),

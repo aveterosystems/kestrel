@@ -71,7 +71,7 @@ impl Workspace {
         let (board, schematic) = (self.editing.history().board().clone(), self.design.schematic.clone());
         let doing = action.doing(&board);
         let selects = match action {
-            Action::RouteNets(_) => Selects::AsBefore,
+            Action::RouteNets(_) | Action::MatchLengths(_) => Selects::AsBefore,
             Action::RoundCorners { .. } => Selects::Arcs,
             _ => Selects::New,
         };

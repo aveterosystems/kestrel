@@ -41,9 +41,8 @@ const GAP: Nm = 10 * MM;
 pub(crate) const KIND: Kind = Kind {
     name: "set_outline",
     about: "Draws the outline of the board in place of the one it has: a rectangle, whose top left corner stays where \
-            it is, or any shape by corners_mm. The answer says where it is. Copper areas that \
-            reach the edge go along with it. Alone, cutouts_mm adds holes and slots to \
-            the outline there is.",
+            it is, or any shape by corners_mm. Copper areas that reach the edge go along. Alone, cutouts_mm adds \
+            holes and slots to the outline there is.",
     takes: || {
         let corners = json!({ "type": "array", "items": { "type": "array", "items": { "type": "number" } } });
         let mut cutouts = json!({ "type": "array", "description": "The corners of each. A slot is a thin one." });
