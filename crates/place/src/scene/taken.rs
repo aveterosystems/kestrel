@@ -43,6 +43,11 @@ pub(super) fn add_part(pose: &mut Pose, rules: &Rules, part: u32) {
                 boxes.push(grown);
             }
         }
+        for mark in super::printed::marks(rules, f, side) {
+            if !boxes.iter().any(|b| b.contains(mark.min) && b.contains(mark.max)) {
+                boxes.push(mark);
+            }
+        }
         boxes.extend(forbidden(board, f, side));
         pose.boxes[side].extend(boxes.into_iter().filter(|b| !b.is_empty()));
         pose.pads[side].extend(pads().map(|pad| pad.around));

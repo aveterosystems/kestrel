@@ -32,6 +32,8 @@ pub(crate) struct Weights {
     pub crossing: f64,
     /// A millimetre less than the room for the tracks of a body.
     pub halo: f64,
+    /// A millimetre on a text of the silkscreen.
+    pub text: f64,
     /// Two small or alike parts next to each other that are not in line.
     pub tidy: f64,
     /// What two alike parts side by side in a row save, for each millimetre of their shorter side.

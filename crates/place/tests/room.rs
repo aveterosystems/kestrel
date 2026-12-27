@@ -6,11 +6,13 @@ use std::sync::Arc;
 
 use ecad_model::*;
 use ecad_place::*;
+use ecad_rules::{Rules, shape::Strokes};
 use made::*;
 
 const FAB: LayerId = LayerId(5);
+const SILK: LayerId = LayerId(6);
 
-/// A board with layers for what is drawn on the top as well.
+/// A board with layers for what is printed and drawn on the top as well.
 fn with_drawings(size: (f64, f64), parts: Vec<Footprint>) -> Board {
     let mut board = board(size, parts);
     let layer = |name: &str, kind| Layer {
@@ -19,7 +21,7 @@ fn with_drawings(size: (f64, f64), parts: Vec<Footprint>) -> Board {
         kind,
         side: Side::Top,
     };
-    Arc::make_mut(&mut board.layers).extend([layer("F.Fab", LayerKind::Fab)]);
+    Arc::make_mut(&mut board.layers).extend([layer("F.Fab", LayerKind::Fab), layer("F.SilkS", LayerKind::Silk)]);
     board
 }
 
@@ -79,6 +81,79 @@ fn a_part_that_holds_the_board_between_its_contacts_takes_both_sides() {
             !overlap(&around(&after, 0), &around(&after, n)),
             "R{} is under it",
             n - 1
+        );
+    }
+}
+
+#[test]
+fn a_mark_outside_its_courtyard_is_not_covered() {
+    let mut board = pulled((30.0, 30.0));
+    let marks = [
+        ((-2.5, -5.5), (2.5, -3.5)),
+        ((-2.5, 3.5), (2.5, 5.5)),
+        ((-5.5, -2.5), (-3.5, 2.5)),
+        ((3.5, -2.5), (5.5, 2.5)),
+    ];
+    change(&mut board, 0, |f| {
+        let mark = |(a, b): ((f64, f64), (f64, f64))| Shape {
+            fill: Fill::Solid,
+            ..rect(Point::mm(a.0, a.1), Point::mm(b.0, b.1), SILK)
+        };
+        f.shapes.extend(marks.map(mark));
+    });
+    let (_, after) = placed(&board, vec![]);
+    for (from, to) in marks {
+        let mark = drawn(&after, from, to);
+        assert!((1..4).all(|n| !overlap(&mark, &around(&after, n))), "{mark:?}");
+    }
+}
+
+#[test]
+fn parts_stay_off_the_texts_of_the_board() {
+    // The first part leaves only the room below it, and there is a text in the best of that.
+    let mut board = pulled((8.0, 24.0));
+    put(&mut board, 0, 4.0, 4.0);
+    change(&mut board, 0, |f| f.locked = true);
+    let text = Text {
+        text: "Mains".into(),
+        at: Point::mm(4.0, 9.5),
+        angle: 0.0,
+        style: TextStyle {
+            size: (mm(1.0), mm(1.0)),
+            thickness: None,
+            bold: false,
+            italic: false,
+            mirrored: false,
+            h: HAlign::default(),
+            v: VAlign::default(),
+            face: None,
+        },
+        room: None,
+        layer: SILK,
+        knockout: false,
+        outlines: None,
+        visible: true,
+        src: None,
+    };
+    Arc::make_mut(&mut board.texts).push(text);
+    // One line as long as the text.
+    let rules = Rules::new(&board, &DesignSettings::default(), |_, text, _| Strokes {
+        lines: vec![vec![text.at - Point::mm(2.0, 0.0), text.at + Point::mm(2.0, 0.0)]],
+        width: mm(1.0),
+    });
+    let request = Request {
+        tries: 4,
+        ..Request::new(&rules)
+    };
+    let layout = place(&request, &Progress::default()).unwrap().remove(0);
+    let after = layout.command().on(&board).unwrap().board;
+    // A courtyard reaches 0.25 mm past its part, so that much of it hides nothing.
+    let text = Rect::around([Point::mm(1.75, 9.25), Point::mm(6.25, 9.75)]);
+    for n in 0..4 {
+        assert!(
+            !overlap(&text, &around(&after, n)),
+            "part {n} is on the text: {:?}",
+            around(&after, n)
         );
     }
 }

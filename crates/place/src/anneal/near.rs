@@ -3,7 +3,7 @@
 use ecad_model::{Nm, Rect, to_mm};
 
 use super::Anneal;
-use crate::scene::{Body, Scene, moved, overlap};
+use crate::scene::{Body, Scene, moved, overlap, separation};
 
 /// Bodies closer than this look as if they belong in one row.
 const ROW: Nm = 1_500_000;
@@ -32,7 +32,8 @@ impl Anneal<'_> {
                 }
             });
         }
-        cost + self.weights.over * self.off_board(body)
+        let on_text = self.on(body, &self.scene.ground.texts).min(1.0);
+        cost + self.weights.over * self.off_board(body) + self.weights.text * on_text
     }
 
     fn pair(&self, a: usize, b: usize, side: usize, (across, down): (Nm, Nm)) -> f64 {
@@ -106,29 +107,23 @@ impl Anneal<'_> {
                 + out(r.max.x - bounds.max.x)
                 + out(r.max.y - bounds.max.y)
         });
-        1.0 + to_mm(out.max().unwrap_or(0)) + self.on_walls(body)
+        1.0 + to_mm(out.max().unwrap_or(0)) + self.on(body, &self.scene.ground.walls)
     }
 
-    fn on_walls(&self, body: usize) -> f64 {
+    /// How far a body would have to go to get off some boxes, in millimetres.
+    fn on(&self, body: usize, taken: &[Vec<Rect>; 2]) -> f64 {
         let spot = self.spots[body];
         let pose = self.scene.pose(body, spot);
         let mut most = 0;
         for side in 0..2 {
             for r in &pose.boxes[side] {
                 let r = moved(r, spot.at);
-                let walls = self.scene.ground.walls[side].iter().filter(|wall| overlap(wall, &r));
-                most = walls.map(|wall| -separation(&r, wall)).fold(most, Nm::max);
+                let under = taken[side].iter().filter(|other| overlap(other, &r));
+                most = under.map(|other| -separation(&r, other)).fold(most, Nm::max);
             }
         }
         to_mm(most)
     }
-}
-
-/// How far two boxes are apart in the direction where that is most. Below zero they overlap by so much.
-fn separation(a: &Rect, b: &Rect) -> Nm {
-    let across = (b.min.x - a.max.x).max(a.min.x - b.max.x);
-    let down = (b.min.y - a.max.y).max(a.min.y - b.max.y);
-    across.max(down)
 }
 
 /// A number for each size of a body, whichever way round it is.

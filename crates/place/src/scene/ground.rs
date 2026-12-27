@@ -20,6 +20,8 @@ pub(crate) struct Ground {
     pub bounds: Rect,
     /// On the top and the bottom.
     pub walls: [Vec<Rect>; 2],
+    /// Printed texts, which a part should not hide.
+    pub texts: [Vec<Rect>; 2],
     copper: [HashMap<(Nm, Nm), Vec<Rect>>; 2],
 }
 
@@ -32,6 +34,7 @@ impl Ground {
         let mut ground = Self {
             sides,
             edge: Some(edge),
+            texts: super::printed::texts(rules),
             ..Self::open(bounds)
         };
         for zone in board.zones.iter() {
@@ -54,6 +57,7 @@ impl Ground {
             sides: Vec::new(),
             bounds,
             walls: Default::default(),
+            texts: Default::default(),
             copper: Default::default(),
         }
     }

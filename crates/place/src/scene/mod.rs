@@ -7,12 +7,14 @@
 //! - `ground`: where bodies may be
 //! - `wires`: which pins have to be joined, and the lines that join them
 //! - `wants`: how far off each wish is
+//! - `printed`: marks and texts on the silkscreen that a part must not hide
 //!
 //! Lengths are whole nanometres here too, so two bodies touch or they do not.
 
 mod body;
 mod cover;
 mod ground;
+mod printed;
 mod staying;
 mod taken;
 mod wants;
@@ -204,6 +206,13 @@ impl Scene {
                 .into_iter()
                 .any(|other| other != body && self.collide(body, spot, other, spots[other]))
     }
+}
+
+/// How far two boxes are apart in the direction where that is most. Below zero they overlap by so much.
+pub(crate) fn separation(a: &Rect, b: &Rect) -> Nm {
+    let across = (b.min.x - a.max.x).max(a.min.x - b.max.x);
+    let down = (b.min.y - a.max.y).max(a.min.y - b.max.y);
+    across.max(down)
 }
 
 /// A square with twice the room that some bodies need.
