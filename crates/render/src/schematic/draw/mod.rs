@@ -4,12 +4,11 @@
 //! - `symbols` and `pins`: symbols with all that is on them
 //! - `labels` and `child`: labels and child sheets
 //! - `shapes` and `words`: drawn shapes and texts
-//! - `paper` and `frame`: the page, its frame and title block
+//! - `frame`: the frame of the page and its title block
 
 mod child;
 mod frame;
 mod labels;
-mod paper;
 mod pins;
 mod shapes;
 mod symbols;
@@ -23,7 +22,6 @@ use super::painter::{Painter, Shade};
 use crate::geometry::Solid;
 pub use frame::frame;
 pub use labels::{label, sheet_pin};
-pub use paper::paper;
 pub use pins::pin_ends;
 pub use shapes::shape;
 pub use symbols::symbol;

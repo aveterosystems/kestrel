@@ -1,13 +1,15 @@
 //! One use of a sheet. References, units and text variables differ from one use to the next.
 //!
-//! `variables` fills in the texts.
+//! `variables` fills in the texts, and `paper` knows the sizes of pages.
 
+mod paper;
 mod variables;
 
 use ecad_model::*;
 
 use crate::Nets;
 use crate::symbol::{property, unit_letters};
+pub use paper::paper;
 
 /// One use of a sheet, to ask what its texts say there.
 #[derive(Clone, Copy)]

@@ -4,9 +4,9 @@
 //! Copyright The KiCad Developers, see AUTHORS.txt for contributors.
 
 use ecad_model::*;
-use ecad_nets::{Owner, Page};
+use ecad_nets::{Owner, Page, paper};
 
-use super::{paper::paper, words::plain};
+use super::words::plain;
 use crate::{
     geometry::{self, Solid},
     schematic::painter::{FRAME, Level, Painter, Shade},
