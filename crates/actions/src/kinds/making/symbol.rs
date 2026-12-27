@@ -104,7 +104,7 @@ fn made(given: &Given, footprint: &str) -> Result<Made, String> {
 }
 
 /// The footprint that the pins are held against.
-fn footprint(given: &Given, id: &str) -> Result<Arc<LibraryFootprint>, String> {
+pub(super) fn footprint(given: &Given, id: &str) -> Result<Arc<LibraryFootprint>, String> {
     let name: Arc<str> = id.into();
     let mut found = given
         .libraries

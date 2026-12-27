@@ -31,9 +31,10 @@ pub struct Kind {
 }
 
 /// Every kind, in the order a design is made.
-pub static ALL: [Kind; 26] = [
+pub static ALL: [Kind; 27] = [
     making::FOOTPRINT,
     making::SYMBOL,
+    making::MODEL,
     circuit::KIND,
     fields::KIND,
     removal::KIND,

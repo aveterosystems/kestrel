@@ -466,3 +466,31 @@ fn any_row_of_changes_to_a_real_board_is_read_back_as_it_was() {
     }
     assert_eq!(failed, 0);
 }
+
+#[test]
+fn a_part_gets_a_3d_model_and_nothing_else_changes() {
+    let loaded = load(&small());
+    let old = written(&loaded, &loaded.board);
+    let model = Model3d {
+        path: "${KIPRJMOD}/Project_parts.3dshapes/R.step".into(),
+        visible: true,
+        opacity: 1.0,
+        offset: [0.0; 3],
+        scale: [1.0; 3],
+        rotate: [0.0; 3],
+    };
+    let to = Setting::Models("Project_parts:R".into(), vec![model.clone()]);
+    let set = Command::Set { items: vec![R1], to };
+    let board = edited(&loaded, &[set]);
+    let new = written(&loaded, &board);
+    let folder = Folder::new("models");
+    let path = folder.0.join("a.kicad_pcb");
+    std::fs::write(&path, &new).unwrap();
+    let Item::Footprint(n) = R1 else { panic!() };
+    let part = load_board(&path).unwrap().board.footprints[n as usize].clone();
+    assert_eq!((&*part.library, &part.models), ("Project_parts:R", &vec![model]));
+    let before = &loaded.board.footprints[n as usize];
+    assert_eq!((&part.pads, &part.shapes), (&before.pads, &before.shapes));
+    let kept = |text: &str| text.lines().filter(|line| line.contains("future_word")).count();
+    assert_eq!(kept(&new), kept(&old));
+}

@@ -1,5 +1,5 @@
-//! Writing made parts into the project's folder: `Project_parts.kicad_sym`, `Project_parts.pretty`, and a line for each
-//! in the project's own tables, so that KiCad finds them too.
+//! Writing made parts into the project's folder: `Project_parts.kicad_sym`, `Project_parts.pretty`, their 3D models in
+//! `Project_parts.3dshapes`, and a line for each library in the project's own tables, so that KiCad finds them too.
 //!
 //! What was in each of these files before is kept, so that all of it can be taken back together.
 
@@ -19,8 +19,8 @@ use crate::list_in_project;
 #[derive(Clone, Debug)]
 pub struct Written {
     files: Vec<Changed>,
-    /// The folder of the footprints, if it wasn't there.
-    folder: Option<PathBuf>,
+    /// The folders of the footprints and of their models, if they weren't there.
+    folders: Vec<PathBuf>,
 }
 
 /// A file with what it held before, if it was there, and what it holds now.
@@ -32,11 +32,11 @@ struct Changed {
 }
 
 impl MadeParts {
-    /// Puts them into the library of the project in this folder. Nothing that is there is replaced. An error says what
-    /// is in the way, and leaves every file as it was.
+    /// Puts them into the library of the project in this folder. What is there stays, but for a footprint that
+    /// [replaces](super::MadePart::replaces) its own. An error says what is in the way, and leaves every file as it was.
     pub fn write(&self, project: &Path, folders: &KicadFolders) -> Result<Written, String> {
         let library = |end: &str| project.join(format!("{}.{end}", Self::LIBRARY));
-        let (symbols, footprints) = (library("kicad_sym"), library("pretty"));
+        let (symbols, footprints, models) = (library("kicad_sym"), library("pretty"), library("3dshapes"));
         for (kind, path) in [(LibraryKind::Symbols, &symbols), (LibraryKind::Footprints, &footprints)] {
             let listed = listed_libraries(project, folders, kind);
             let other = listed.iter().find(|known| &*known.name == Self::LIBRARY);
@@ -50,10 +50,15 @@ impl MadeParts {
         }
         for part in self.0.iter().filter(|part| !part.is_symbol()) {
             let file = footprints.join(format!("{}.kicad_mod", part.name));
-            if file.exists() {
+            let model = part.model.as_ref().map(|_| models.join(format!("{}.step", part.name)));
+            if file.exists() && !part.replaces {
                 return Err(format!("{} has a footprint {} already.", Self::LIBRARY, part.name));
             }
+            if model.as_ref().is_some_and(|model| model.exists() && !part.replaces) {
+                return Err(format!("{}.3dshapes has a model {} already.", Self::LIBRARY, part.name));
+            }
             paths.push(file);
+            paths.extend(model);
         }
         if self.0.iter().any(|part| !part.is_symbol()) {
             paths.push(project.join(LibraryKind::Footprints.table()));
@@ -63,7 +68,8 @@ impl MadeParts {
             let held = read(&path).map_err(|why| format!("Couldn't read {}: {why}", path.display()))?;
             before.push((path, held));
         }
-        let folder = (!footprints.exists()).then(|| footprints.clone());
+        let new = [&footprints, &models].into_iter().filter(|folder| !folder.exists());
+        let new: Vec<PathBuf> = new.cloned().collect();
         let written = self.write_all(project, folders, &symbols, &footprints).and_then(|()| {
             let after = |(path, before): &(PathBuf, Option<Vec<u8>>)| {
                 let after = fs::read(path).map_err(|why| format!("Couldn't write {}: {why}", path.display()))?;
@@ -76,11 +82,11 @@ impl MadeParts {
             before.iter().map(after).collect::<Result<Vec<_>, String>>()
         });
         match written {
-            Ok(files) => Ok(Written { files, folder }),
+            Ok(files) => Ok(Written { files, folders: new }),
             Err(why) => {
                 // Whatever can't be put back now was in the way of writing it too.
                 let _ = before.iter().try_for_each(|(path, held)| put(path, held.as_deref()));
-                let _ = folder.map(fs::remove_dir);
+                new.iter().for_each(|folder| drop(fs::remove_dir(folder)));
                 Err(why)
             }
         }
@@ -114,6 +120,14 @@ impl MadeParts {
                     let tree = Tree::parse(read.text.as_bytes().to_vec()).map_err(failed)?;
                     save(&tree, &footprints.join(format!("{}.kicad_mod", part.name))).map_err(failed)?;
                     list_in_project(project, LibraryKind::Footprints, footprints, folders)?;
+                    if let Some(model) = &part.model {
+                        let file = footprints
+                            .with_extension("3dshapes")
+                            .join(format!("{}.step", part.name));
+                        let folder = file.parent().unwrap_or(project);
+                        let written = fs::create_dir_all(folder).and_then(|()| put(&file, Some(&model.file)));
+                        written.map_err(|why| format!("Couldn't write the 3D model: {why}"))?;
+                    }
                 }
             }
         }
@@ -129,7 +143,7 @@ impl Written {
     /// Leaves the files as they were before. An error says which has changed since, and then all stay as they are.
     pub fn take_back(&self) -> Result<(), String> {
         self.go(|file| Some(&file.after), |file| file.before.as_deref())?;
-        if let Some(folder) = &self.folder {
+        for folder in &self.folders {
             // Something else in it keeps it.
             let _ = fs::remove_dir(folder);
         }
@@ -138,7 +152,7 @@ impl Written {
 
     /// Writes them again after that.
     pub fn put_again(&self) -> Result<(), String> {
-        if let Some(folder) = &self.folder {
+        for folder in &self.folders {
             fs::create_dir_all(folder).map_err(|why| format!("Couldn't write {}: {why}", folder.display()))?;
         }
         self.go(|file| file.before.as_deref(), |file| Some(&file.after))

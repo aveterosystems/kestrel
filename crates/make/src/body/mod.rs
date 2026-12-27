@@ -9,12 +9,13 @@
 //! - `pins`: pins from pads; `feet`: the pads they stand on
 //! - `built`: the whole of it for one footprint
 //! - `touching`: which of its pieces touch, and which are inside another; `checks`: whether it is right
-//! - `picture`: what it looks like from four sides
+//! - `facts`: what a footprint asks of a body; `picture`: what it looks like from four sides
 //! - `file`: the STEP file, which keeps the description too; `starting`: going on from a generic model
 
 mod built;
 mod carving;
 mod checks;
+mod facts;
 mod feet;
 mod file;
 mod lines;
@@ -35,6 +36,7 @@ use crate::footprint::Size;
 
 pub use built::{Built, Piece};
 pub use checks::{Checked, check};
+pub use facts::facts;
 pub use file::{description, step};
 pub use lines::number;
 pub use material::Material;

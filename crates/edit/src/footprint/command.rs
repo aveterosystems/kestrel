@@ -50,6 +50,8 @@ pub enum Command {
     Describe(Option<Arc<str>>),
     /// Gives the footprint another name, and its value too where that was the name, as KiCad makes it.
     Rename(Arc<str>),
+    /// The 3D models of the part, in place of those it has.
+    Models(Vec<Model3d>),
 }
 
 /// Something new for a footprint.
@@ -88,6 +90,7 @@ impl Command {
             Self::Renumber { .. } => "Renumber pads",
             Self::Describe(_) => "Change the description",
             Self::Rename(_) => "Rename",
+            Self::Models(_) => "Change the 3D model",
         }
     }
 
@@ -130,6 +133,10 @@ impl Command {
             }
             Self::Rename(name) => {
                 rename(&mut f, name)?;
+                vec![]
+            }
+            Self::Models(models) => {
+                f.models = models.clone();
                 vec![]
             }
         };

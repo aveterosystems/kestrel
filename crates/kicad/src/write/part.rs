@@ -3,6 +3,7 @@
 use ecad_model::*;
 
 use super::fragment::Fragment;
+use super::fresh_part::model;
 use super::motion::Motion;
 use super::thing::Things;
 use super::{UNSAVED, Writer};
@@ -43,6 +44,10 @@ impl Writer<'_> {
         if old.description != new.description {
             f.word(node, "descr", &BEFORE_PATH[..4], new.description.as_deref())?;
         }
+        if old.library != new.library {
+            f.replace(node.arg(0).ok_or(UNSAVED)?, &quote(&new.library))?;
+        }
+        change_models(f, node, &old.models, &new.models)?;
         change_marks(f, node, &old.flags, &new.flags)?;
         if new.properties.len() == old.properties.len() {
             undrawn_properties(f, node, old, new)?;
@@ -112,9 +117,7 @@ fn check(old: &Footprint, new: &Footprint) -> Result<(), Error> {
             .map(|p| (p.name.clone(), p.text.is_some()))
             .collect::<Vec<_>>()
     };
-    let same = old.library == new.library
-        && old.models == new.models
-        && old.net_ties == new.net_ties
+    let same = old.net_ties == new.net_ties
         && old.joined_pads == new.joined_pads
         && old.same_numbers_join == new.same_numbers_join
         && (old.clearance, old.pad_join) == (new.clearance, new.pad_join)
@@ -122,6 +125,30 @@ fn check(old: &Footprint, new: &Footprint) -> Result<(), Error> {
         && (old.uuid == new.uuid || new.uuid.is_empty())
         && names(new).starts_with(&names(old));
     if same { Ok(()) } else { Err(UNSAVED) }
+}
+
+/// Writes the 3D models that changed, and leaves the others as they are written.
+fn change_models(f: &mut Fragment, node: Node, old: &[Model3d], new: &[Model3d]) -> Result<(), Error> {
+    if old == new {
+        return Ok(());
+    }
+    let written: Vec<Node> = node.all("model").collect();
+    if written.len() != old.len() {
+        return Err(UNSAVED);
+    }
+    for ((node, old), new) in written.iter().zip(old).zip(new) {
+        if old != new {
+            f.replace(*node, &model(new))?;
+        }
+    }
+    for node in written.iter().skip(new.len()) {
+        f.remove(*node)?;
+    }
+    let last = node.children().last();
+    for model in new.iter().skip(old.len()).map(model) {
+        f.insert_after(node, last, &model)?;
+    }
+    Ok(())
 }
 
 /// Changes the words that say which lists leave a part out, and lets others be.

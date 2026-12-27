@@ -46,6 +46,6 @@ pub use libraries::Libraries;
 pub use own::{Listing, NotAdded, OwnLibrary};
 pub use plain_names::{package, what_it_is};
 pub use project_library::list_in_project;
-pub use project_parts::{MadeBody, MadePart, MadeParts, Written};
+pub use project_parts::{MadeBody, MadeModel, MadePart, MadeParts, Written};
 pub use search::{Found, Search};
 pub use symbol::read_symbol;

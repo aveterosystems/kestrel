@@ -126,6 +126,7 @@ fn load(gpu: &Gpu, scene: &Arc<Scene>, path: &Path, loaded: &LoadedBoard, args: 
             names: names.clone(),
             inside: loaded.models(),
             cache: Some(cache.clone()),
+            ..Default::default()
         };
         let start = Instant::now();
         on_card.load(&gpu.device, library, || {});

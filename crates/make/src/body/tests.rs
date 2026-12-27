@@ -351,6 +351,17 @@ fn a_picture_shows_the_body_from_four_sides() {
 }
 
 #[test]
+fn a_footprint_says_what_it_asks_of_a_body() {
+    let text = facts(&two_pads(), &plain_layers());
+    assert!(
+        text.starts_with("Pads, as number at x,y size x,y: 1 at -2.5,0 size 1.8,1.8 hole 1,1; 2 at 2.5,0"),
+        "{text}"
+    );
+    assert!(text.contains("Body drawn: x -5.00 to 5.00, y -3.00 to 3.00."), "{text}");
+    assert!(text.contains("Courtyard: x -5.25 to 5.25"), "{text}");
+}
+
+#[test]
 fn a_generic_model_goes_on_as_lines_that_pass() {
     let folder = Path::new("/Applications/KiCad/KiCad.app/Contents/SharedSupport/footprints");
     let path = folder.join("Relay_THT.pretty/Relay_SPDT_Omron_G2RL-1.kicad_mod");

@@ -21,6 +21,8 @@ use crate::{
 pub enum Action {
     /// Puts a symbol or a footprint that no library has into the project's own.
     MakePart(Box<making::NewPart>),
+    /// Gives a footprint a 3D model, and the parts that have it too.
+    MakeModel(making::model::Modelling),
     /// Lays tracks and vias for whole nets.
     RouteNets(route_nets::RouteOptions),
     /// Gives each pad of a part a track and a via.
@@ -119,6 +121,8 @@ pub struct Done {
     pub left: Vec<String>,
     /// The same as places on the board, for a window to go to, where it is about places.
     pub places: Vec<Place>,
+    /// What it looks like, as PNG, for whoever holds it against a drawing.
+    pub pictures: Vec<Vec<u8>>,
 }
 
 /// A place on the board to look at, and why.
@@ -159,6 +163,7 @@ impl Action {
     fn kind(&self) -> &'static Kind {
         match self {
             Self::MakePart(new) => new.kind(),
+            Self::MakeModel(_) => &making::MODEL,
             Self::RouteNets(_) => &route_nets::KIND,
             Self::FanOut { .. } => &fan_out::KIND,
             Self::Stitch { .. } => &rows::STITCH,
@@ -203,6 +208,7 @@ impl Action {
     pub fn run(&self, run: &Run) -> Result<Done, String> {
         match self {
             Self::MakePart(new) => Ok(new.done()),
+            Self::MakeModel(new) => making::model::run(new, run),
             Self::RouteNets(options) => route_nets::run(options, run),
             Self::FanOut { part, options } => fan_out::run(*part, options, run),
             Self::Stitch { areas, rows } => rows::stitch(areas, rows, run),

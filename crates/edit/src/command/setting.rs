@@ -54,6 +54,8 @@ pub enum Setting {
     InPositions(bool),
     /// Of a part: whether its pads are test points, as a mark for whoever tests the board.
     TestPoint(bool),
+    /// Of a part: its 3D models, and the library and name of the footprint that has them.
+    Models(Arc<str>, Vec<Model3d>),
     /// Of a via, or of every plated hole of a part: the back drill from the top (0) or the bottom (1), or none.
     BackDrill(usize, Option<BackDrill>),
     /// Of a via or part: how wide its back drills from one side are, where it has them.
@@ -65,7 +67,7 @@ impl Setting {
     pub(super) fn is_mark(&self) -> bool {
         matches!(
             self,
-            Self::DoNotFit(_) | Self::InPartsList(_) | Self::InPositions(_) | Self::TestPoint(_)
+            Self::DoNotFit(_) | Self::InPartsList(_) | Self::InPositions(_) | Self::TestPoint(_) | Self::Models(..)
         )
     }
 }
@@ -166,6 +168,10 @@ fn set_one(draft: &mut Draft, item: Item, to: &Setting) -> Result<bool, Error> {
         (Setting::InPartsList(on), Item::Footprint(n)) => draft.part(n).flags.not_in_bom = !on,
         (Setting::InPositions(on), Item::Footprint(n)) => draft.part(n).flags.not_in_positions = !on,
         (Setting::TestPoint(on), Item::Footprint(n)) => return Ok(set_test_point(draft, n, *on)),
+        (Setting::Models(library, models), Item::Footprint(n)) => {
+            let part = draft.part(n);
+            (part.library, part.models) = (library.clone(), models.clone());
+        }
         (Setting::BackDrill(side, to), _) => return set_back_drill(draft, item, *side, &|_| Some(*to)),
         (Setting::BackDrillWidth(side, width), _) => {
             let widened = |old: Option<BackDrill>| old.map(|drill| Some(BackDrill { width: *width, ..drill }));

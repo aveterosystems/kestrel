@@ -142,7 +142,10 @@ impl Workbench {
         done.left.iter().for_each(|line| text += &format!("\n- {line}"));
         text += &format!("\n{}", open.in_words());
         self.keep(open);
-        Ok(Answer::new(text))
+        Ok(Answer {
+            pictures: done.pictures,
+            ..Answer::new(text)
+        })
     }
 
     /// `None` when it is no tool of the draft.

@@ -103,6 +103,12 @@ impl Design {
         Self::styled(board, schematic, SheetStyle::default())
     }
 
+    /// Parts that are in no file yet, with their 3D models, in place of those it had.
+    pub(crate) fn use_made(&mut self, made: MadeParts) {
+        self.library.made = made.models();
+        self.made = made;
+    }
+
     /// What there is before a project is opened.
     pub(crate) fn nothing() -> Self {
         Self {

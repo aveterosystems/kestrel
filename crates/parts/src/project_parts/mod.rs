@@ -11,7 +11,7 @@ mod files;
 #[cfg(test)]
 mod tests;
 
-use std::{path::Path, sync::Arc};
+use std::{collections::HashMap, path::Path, sync::Arc};
 
 use ecad_kicad::{Error, Tree};
 use ecad_model::{LibraryFootprint, SymbolDef};
@@ -36,6 +36,21 @@ pub struct MadePart {
     pub source: Arc<str>,
     /// What there is to know of how it was made, one line for each.
     pub notes: Vec<String>,
+    /// The 3D model that was made for a footprint, which links it.
+    pub model: Option<Arc<MadeModel>>,
+    /// It takes the place of the footprint of its name that the project's library has already.
+    pub replaces: bool,
+}
+
+/// A 3D model that was made.
+#[derive(Debug)]
+pub struct MadeModel {
+    /// As the footprint has it.
+    pub path: Arc<str>,
+    /// The STEP file.
+    pub file: Arc<[u8]>,
+    /// Its solids with their sizes and sources, as they were described.
+    pub lines: String,
 }
 
 #[derive(Clone, Debug)]
@@ -60,6 +75,8 @@ impl MadePart {
             body: MadeBody::Symbol(Arc::new(symbol), Arc::new(entry)),
             source: source.into(),
             notes: vec![],
+            model: None,
+            replaces: false,
         })
     }
 
@@ -71,6 +88,8 @@ impl MadePart {
             body: MadeBody::Footprint(Arc::new(read), Arc::new(entry)),
             source: source.into(),
             notes: vec![],
+            model: None,
+            replaces: false,
         })
     }
 
@@ -91,6 +110,17 @@ impl MadeParts {
     /// Library and name of a part in it.
     pub fn id(name: &str) -> String {
         format!("{}:{name}", Self::LIBRARY)
+    }
+
+    /// The path of the 3D model of a footprint in it, as the footprint has it.
+    pub fn model_path(name: &str) -> String {
+        format!("${{KIPRJMOD}}/{}.3dshapes/{name}.step", Self::LIBRARY)
+    }
+
+    /// The 3D models that were made, by the paths that their footprints have.
+    pub fn models(&self) -> HashMap<Arc<str>, Arc<[u8]>> {
+        let all = self.0.iter().filter_map(|part| part.model.as_ref());
+        all.map(|model| (model.path.clone(), model.file.clone())).collect()
     }
 
     /// With one more, in place of one of its kind with its name.
