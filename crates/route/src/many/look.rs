@@ -5,7 +5,7 @@ use std::f32::consts::SQRT_2;
 use super::grid::{Grid, Place, WAYS, Window};
 use super::pours::Pours;
 use super::prices::Prices;
-use super::seek::{CHANGED, Errand, FROM_LAYER, Seeker};
+use super::seek::{AND_WIDTH, CHANGED, Errand, FROM_LAYER, SMALL_VIA, Seeker};
 use super::traffic::Traffic;
 use super::walls::{FREE, Owner, Walls, owner};
 
@@ -27,14 +27,20 @@ struct Lane<'a> {
     times: f32,
 }
 
+/// A via of the net, the usual one or the small one.
+struct Bore<'a> {
+    owner: &'a [Owner],
+    others: &'a [u16],
+}
+
 pub(super) struct Look<'a> {
     on: &'a Field<'a>,
     window: Window,
     pressure: Option<f32>,
     me: Owner,
     lanes: [Lane<'a>; 2],
-    via_owner: &'a [Owner],
-    via_others: &'a [u16],
+    via: Bore<'a>,
+    small_via: Option<Bore<'a>>,
     goal: Window,
     /// Whether a layer has none of the goals, so that at least one via is still to come.
     is_off: Vec<bool>,
@@ -50,6 +56,10 @@ impl<'a> Look<'a> {
             others: on.traffic.on_track(brush),
             times,
         };
+        let bore = |brush: usize| Bore {
+            owner: &on.walls.vias[brush],
+            others: on.traffic.on_via(brush),
+        };
         let mut is_off = vec![true; on.grid.layers.len()];
         errand
             .to
@@ -62,12 +72,9 @@ impl<'a> Look<'a> {
             window: errand.window,
             pressure: errand.pressure,
             me: owner(own.net),
-            lanes: [
-                lane(own.wide, 1.0),
-                lane(own.narrow.map_or(own.wide, |(narrow, _)| narrow), on.prices.narrow),
-            ],
-            via_owner: &on.walls.vias[own.via],
-            via_others: on.traffic.on_via(own.via),
+            lanes: [lane(own.track(false), 1.0), lane(own.track(true), on.prices.narrow)],
+            via: bore(own.via),
+            small_via: own.small_via.map(bore),
             goal: errand.to.window(on.grid, on.pours),
             is_off,
             least: on.prices.layers.iter().copied().fold(f32::MAX, f32::min),
@@ -76,8 +83,7 @@ impl<'a> Look<'a> {
     }
 
     /// The least that is still to pay from a place on.
-    pub fn left(&self, place: Place) -> f32 {
-        let (layer, x, y) = self.on.grid.split(place);
+    pub fn left(&self, (layer, x, y): (usize, i32, i32)) -> f32 {
         let beside = |at: i32, least: i32, most: i32| (least - at).max(at - most).max(0) as f32;
         let across = beside(x, self.goal.left, self.goal.right);
         let down = beside(y, self.goal.top, self.goal.bottom);
@@ -108,10 +114,11 @@ impl<'a> Look<'a> {
         Some(self.on.traffic.history[n] + self.crowd(lane.others[n])? - 1.0)
     }
 
-    pub fn go_on(&self, memory: &mut Seeker, state: u32, place: Place, cost: f32, has_narrow: bool) {
+    pub fn go_on(&self, memory: &mut Seeker, state: u32, at: (usize, i32, i32), cost: f32, has_narrow: bool) {
         let grid = self.on.grid;
         let all = grid.len() as u32;
-        let (layer, x, y) = grid.split(place);
+        let (layer, x, y) = at;
+        let place = grid.place(layer, x, y);
         let lane = &self.lanes[state as usize];
         let came = memory.came(state * all + place);
         let ways = lane.ways[place as usize];
@@ -137,47 +144,79 @@ impl<'a> Look<'a> {
             let price =
                 length * lane.times * self.on.prices.layers[layer] * (1.0 + self.on.traffic.history[at]) * crowd;
             let cost = cost + price + turn;
-            memory.reach(state * all + to, cost, n as u8, self.left(to));
+            memory.reach(state * all + to, cost, n as u8, self.left((layer, to_x, to_y)));
         }
-        if has_narrow && came != CHANGED {
-            let other = &self.lanes[1 - state as usize];
-            let crowd = self.crowd(other.others[place as usize]);
-            if let Some(crowd) =
-                crowd.filter(|_| self.is_open(other.owner[place as usize]) && memory.may_be(1 - state, place))
-            {
-                let cost = cost + self.on.prices.change * crowd;
-                memory.reach((1 - state) * all + place, cost, CHANGED, self.left(place));
-            }
+        if has_narrow
+            && came != CHANGED
+            && let Some(crowd) = self.room_for_track(memory, 1 - state, place)
+        {
+            let cost = cost + self.on.prices.change * crowd;
+            memory.reach((1 - state) * all + place, cost, CHANGED, self.left(at));
         }
-        self.change_layer(memory, state, place, cost);
+        self.change_layer(memory, state, at, cost, has_narrow);
     }
 
-    fn change_layer(&self, memory: &mut Seeker, state: u32, place: Place, cost: f32) {
+    fn change_layer(
+        &self,
+        memory: &mut Seeker,
+        state: u32,
+        (from, x, y): (usize, i32, i32),
+        cost: f32,
+        has_narrow: bool,
+    ) {
         let grid = self.on.grid;
-        let (all, sheet) = (grid.len() as u32, grid.sheet() as u32);
-        let spot = place % sheet;
-        let at = spot as usize;
-        let layers = grid.layers.len() as u32;
-        if layers < 2 || !self.is_open(self.via_owner[at]) || !memory.may_drill(spot) {
+        let (sheet, layers) = (grid.sheet() as u32, grid.layers.len() as u32);
+        let (place, spot, from) = (grid.place(from, x, y), grid.place(0, x, y), from as u32);
+        if layers < 2 || !memory.may_drill(spot) {
             return;
         }
-        let Some(crowd) = self.crowd(self.via_others[at]) else {
+        let usual = self.room_for(&self.via, spot);
+        let small = self.small_via.as_ref().and_then(|via| self.room_for(via, spot));
+        if usual.is_none() && small.is_none() {
             return;
-        };
-        let lane = &self.lanes[state as usize];
+        }
         let history: f32 = (0..layers)
             .map(|layer| self.on.traffic.history[(layer * sheet + spot) as usize])
             .sum();
-        let price = self.on.prices.via * (1.0 + history / layers as f32);
-        let from = (place / sheet) as u8;
-        for layer in (0..layers).filter(|&layer| layer != u32::from(from)) {
+        let prices = self.on.prices;
+        let times = 1.0 + history / layers as f32;
+        for layer in (0..layers).filter(|&layer| layer != from) {
             let to = layer * sheet + spot;
-            // The track that goes on from the via has to keep its distance there too.
-            let on = self.crowd(lane.others[to as usize]);
-            if let Some(on) = on.filter(|_| self.is_open(lane.owner[to as usize]) && memory.may_be(state, to)) {
-                let cost = cost + price * crowd.max(on);
-                memory.reach(state * all + to, cost, FROM_LAYER + from, self.left(to));
+            // The track that goes on from the via has to keep its distance there too, narrow or wide.
+            let goes_on = |state: u32| Some((state, self.room_for_track(memory, state, to)?));
+            let change = || has_narrow.then(|| goes_on(1 - state)).flatten();
+            let Some((to_state, on)) = goes_on(state).or_else(change) else {
+                continue;
+            };
+            let is_change = to_state != state;
+            let is_near_pad = has_narrow && (memory.may_be(1, place) || memory.may_be(1, to));
+            let vias = [
+                (usual, prices.via, 0),
+                (small.filter(|_| is_near_pad), prices.via + prices.change, SMALL_VIA),
+            ];
+            for (crowd, price, kind) in vias {
+                let Some(crowd) = crowd else { continue };
+                let price = price + if is_change { prices.change } else { 0.0 };
+                let came = FROM_LAYER + from as u8 + kind + if is_change { AND_WIDTH } else { 0 };
+                let cost = cost + price * times * crowd.max(on);
+                memory.reach(
+                    to_state * grid.len() as u32 + to,
+                    cost,
+                    came,
+                    self.left((layer as usize, x, y)),
+                );
             }
         }
+    }
+
+    fn room_for(&self, via: &Bore, spot: Place) -> Option<f32> {
+        let at = spot as usize;
+        self.crowd(via.others[at]).filter(|_| self.is_open(via.owner[at]))
+    }
+
+    fn room_for_track(&self, memory: &Seeker, state: u32, place: Place) -> Option<f32> {
+        let (lane, at) = (&self.lanes[state as usize], place as usize);
+        self.crowd(lane.others[at])
+            .filter(|_| self.is_open(lane.owner[at]) && memory.may_be(state, place))
     }
 }

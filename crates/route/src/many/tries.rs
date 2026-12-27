@@ -1,5 +1,6 @@
 //! Goes at the same task with different prices: one, and several at once where that isn't enough. The best counts.
 
+use std::collections::BTreeSet;
 use std::ops::Range;
 use std::sync::Mutex;
 use std::sync::atomic::{AtomicU64, AtomicUsize, Ordering};
@@ -7,6 +8,8 @@ use std::sync::atomic::{AtomicU64, AtomicUsize, Ordering};
 use ecad_model::{CopperUse, LayerKind};
 
 use super::ground::Ground;
+use super::known::Known;
+use super::passes::Plan;
 use super::prices::Prices;
 use super::rounds::{Net, Try};
 use super::{Progress, Watch};
@@ -37,71 +40,115 @@ const MOST_MEMORY: usize = 6 << 30;
 /// So many of the best are made shorter.
 const FINALISTS: usize = 3;
 
+/// So many times as many places as in the first round of a board may the first go look at, each of the others, and
+/// what makes the best of them shorter. Then the best so far counts.
+const FIRST: u64 = 300;
+const OTHERS: u64 = 100;
+const SHORTER: u64 = 100;
+/// More than so many places none of them looks at, however large the board. That is a minute or two.
+const MOST_WORK: u64 = 500_000_000;
+
 /// What came out of one.
-struct Outcome {
-    nets: Vec<Net>,
-    open: usize,
+pub(super) struct Outcome {
+    pub nets: Vec<Net>,
+    pub open: usize,
     price: f32,
 }
 
-/// The nets of the best of at most `count` goes, always the same for the same board, and how many places were looked
-/// at. `None` when it was stopped before one was done.
-pub(super) fn best(world: &World, ground: &Ground, count: usize, watch: &Watch) -> Option<(Vec<Net>, u64)> {
-    // Where the first joins everything, others hardly ever find anything better, and take as long again each.
-    let (mut done, mut work) = goes(world, ground, 0..1, watch);
-    if done.iter().all(|outcome| outcome.open > 0) {
-        let (others, more) = goes(world, ground, 1..count.min(PRICES.len()), watch);
-        done.extend(others);
-        work += more;
+/// The nets after the first round of the first go, and how many places were looked at. As nothing but what is on the
+/// board already keeps a net out then, what is open has no way at all. `None` when it was stopped.
+pub(super) fn start(world: &World, ground: &Ground, known: &Known, watch: &Watch) -> Option<(Vec<Net>, u64)> {
+    let mut one = Try::new(ground, prices_of(world, ground, PRICES[0]), u64::MAX);
+    one.start(known, watch).then(|| (one.nets.clone(), one.work()))
+}
+
+/// All goes at one plan.
+pub(super) struct Goes<'a> {
+    pub world: &'a World,
+    pub plan: &'a Plan,
+    /// How many places the first round of the board took, which is what its size is measured by.
+    pub size: u64,
+    pub watch: &'a Watch<'a>,
+    /// How many places all of them looked at.
+    pub work: &'a AtomicU64,
+}
+
+impl Goes<'_> {
+    /// Where this one joins everything, others hardly ever find anything better, and take as long again each. `None`
+    /// when it was stopped.
+    pub fn first(&self) -> Option<Outcome> {
+        self.some(0..1, FIRST).pop()
     }
-    done.sort_by(by_worth);
-    done.truncate(FINALISTS);
-    watch.tell(Progress::Shortening);
-    let shorter = AtomicU64::new(0);
-    let mut finals = each(ground, 0..done.len(), |n| {
-        let mut one = Try::new(ground, prices_of(world, ground, (VIA_WORTH, 1.5)));
-        one.go_back_to(done[n].nets.clone());
-        // What is stopped half way is still better than before.
-        one.shorten(watch);
-        shorter.fetch_add(one.work(), Ordering::Relaxed);
-        Some(outcome(one, world))
-    });
-    finals.sort_by(by_worth);
-    let best = finals.into_iter().next()?;
-    Some((best.nets, work + shorter.into_inner()))
-}
 
-/// What comes out with some of the prices, and how many places were looked at.
-fn goes(world: &World, ground: &Ground, which: Range<usize>, watch: &Watch) -> (Vec<Outcome>, u64) {
-    let (least_work, all_work) = (AtomicU64::new(u64::MAX), AtomicU64::new(0));
-    let limit = || least_work.load(Ordering::Relaxed).saturating_mul(MORE_WORK);
-    // One of them stands for all in what is told.
-    let first = which.start;
-    let mut done = each(ground, which, |n| {
-        let mut one = Try::new(ground, prices_of(world, ground, PRICES[n]));
-        let watch = Watch {
-            progress: watch.progress.filter(|_| n == first),
-            ..*watch
-        };
-        let is_done = one.run(&watch, &limit) && one.settle(&watch);
-        let work = one.work();
-        all_work.fetch_add(work, Ordering::Relaxed);
-        if !is_done {
-            return None;
-        }
-        if one.open() == 0 {
-            least_work.fetch_min(work, Ordering::Relaxed);
-        }
-        Some((work, outcome(one, world)))
-    });
-    // Which of them were still at work when the first was done hangs on the machine, so those above the limit never
-    // count.
-    let limit = limit();
-    done.retain(|(work, _)| *work <= limit);
-    let done = done.into_iter().map(|(_, outcome)| outcome);
-    (done.collect(), all_work.into_inner())
-}
+    /// Those with other prices, up to `count` with the first. What comes out is always the same for the same board.
+    pub fn others(&self, count: usize) -> Vec<Outcome> {
+        self.some(1..count.min(PRICES.len()), OTHERS)
+    }
 
+    /// The best of them, once the few best are made shorter. Nets with the ways that they had before are as short as
+    /// they get, unless something near them changes.
+    pub fn best(&self, mut done: Vec<Outcome>, known: &Known) -> Option<Outcome> {
+        let ground = &self.plan.ground;
+        done.sort_by(by_worth);
+        done.truncate(FINALISTS);
+        self.watch.tell(Progress::Shortening);
+        let mut finals = each(ground, 0..done.len(), |n| {
+            let prices = prices_of(self.world, ground, (VIA_WORTH, 1.5));
+            let mut one = Try::new(ground, prices, self.at_most(SHORTER));
+            one.go_back_to(done[n].nets.clone());
+            let is_new = |n: &usize| known.of(ground, *n) != Some(&one.nets[*n].ways);
+            let new: BTreeSet<usize> = (0..one.nets.len()).filter(is_new).collect();
+            // What is stopped half way is still better than before.
+            one.shorten(new, self.watch);
+            self.work.fetch_add(one.work(), Ordering::Relaxed);
+            Some(outcome(one, self.world))
+        });
+        finals.sort_by(by_worth);
+        finals.into_iter().next()
+    }
+
+    fn at_most(&self, times: u64) -> u64 {
+        self.size.saturating_mul(times).min(MOST_WORK)
+    }
+
+    /// What comes out with some of the prices.
+    fn some(&self, which: Range<usize>, times: u64) -> Vec<Outcome> {
+        let ground = &self.plan.ground;
+        let least_work = AtomicU64::new(u64::MAX);
+        let limit = || least_work.load(Ordering::Relaxed).saturating_mul(MORE_WORK);
+        // One of them stands for all in what is told.
+        let first = which.start;
+        let mut done = each(ground, which, |n| {
+            let prices = prices_of(self.world, ground, PRICES[n]);
+            let mut one = Try::new(ground, prices, self.at_most(times));
+            let watch = Watch {
+                progress: self.watch.progress.filter(|_| n == first),
+                ..*self.watch
+            };
+            let has_started = if n == 0 {
+                one.go_back_to(self.plan.start.clone());
+                true
+            } else {
+                one.start(&Known::default(), &watch)
+            };
+            let is_done = has_started && one.run(&watch, &limit) && one.settle(&watch);
+            let work = one.work();
+            self.work.fetch_add(work, Ordering::Relaxed);
+            if !is_done {
+                return None;
+            }
+            if one.open() == 0 {
+                least_work.fetch_min(work, Ordering::Relaxed);
+            }
+            Some((work, outcome(one, self.world)))
+        });
+        // Which of them were still at work when the first was done hangs on the machine, so those above the limit
+        // never count.
+        let limit = limit();
+        done.retain(|(work, _)| *work <= limit);
+        done.into_iter().map(|(_, outcome)| outcome).collect()
+    }
+}
 fn outcome(mut one: Try, world: &World) -> Outcome {
     one.prices = prices_of(world, one.ground, (VIA_WORTH, 1.0));
     Outcome {
@@ -149,20 +196,16 @@ fn memory(ground: &Ground) -> usize {
     } else {
         1
     };
-    all * (states * 9 + 16 + 2 * brushes.tracks.len()) + sheet * (4 + 2 * brushes.vias.len())
+    all * (states * 12 + 16 + 2 * brushes.tracks.len()) + sheet * (4 + 2 * brushes.vias.len())
 }
 
 fn prices_of(world: &World, ground: &Ground, (via, on_area): (f32, f32)) -> Prices {
     let board = world.board();
     let price = |&layer: &ecad_model::LayerId| {
-        let is_power = matches!(
-            board.layers.get(layer.0 as usize).map(|l| l.kind),
-            Some(LayerKind::Copper(CopperUse::Power))
-        );
-        let has_area = board
-            .zones
-            .iter()
-            .any(|zone| zone.keepout.is_none() && !zone.teardrop && zone.layers.contains(layer));
+        let layer_use = board.layers.get(layer.0 as usize).map(|layer| layer.kind);
+        let is_power = layer_use == Some(LayerKind::Copper(CopperUse::Power));
+        let mut zones = board.zones.iter();
+        let has_area = zones.any(|zone| zone.keepout.is_none() && !zone.teardrop && zone.layers.contains(layer));
         if is_power || has_area { on_area } else { 1.0 }
     };
     Prices {

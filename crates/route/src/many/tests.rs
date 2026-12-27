@@ -34,6 +34,7 @@ fn line(places: &[Place]) -> Line {
             wide: 0,
             narrow: None,
             via: 0,
+            small_via: None,
         },
         pieces: places.iter().map(piece).collect(),
         narrow: Vec::new(),
@@ -88,6 +89,17 @@ fn a_way_costs_its_length_its_turns_and_its_vias() {
     );
     let price = 2.0 + 0.5 + std::f32::consts::SQRT_2 + 10.0 + 2.0;
     assert!((prices.of(&way, &grid) - price).abs() < 1e-4);
+
+    // Down through a small via, narrow for a step, and wide again.
+    let at = |layer, x, y, is_narrow| Step::new(grid.place(layer, x, y), is_narrow);
+    let steps = [
+        at(0, 1, 1, true),
+        at(1, 1, 1, true).through_small(),
+        at(1, 2, 1, true),
+        at(1, 2, 1, false),
+    ];
+    let price = (10.0 + 6.0) + 2.0 * 2.0 + 6.0;
+    assert!((prices.of(&Way(steps.to_vec()), &grid) - price).abs() < 1e-4);
 }
 
 #[test]

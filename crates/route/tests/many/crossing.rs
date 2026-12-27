@@ -29,7 +29,7 @@ fn crossing() -> Board {
 }
 
 /// An area of the first net over the whole board, not filled yet.
-fn area(layer: LayerId) -> Zone {
+pub fn area(layer: LayerId) -> Zone {
     let square = [(-4.4, -4.4), (4.4, -4.4), (4.4, 4.4), (-4.4, 4.4)];
     Zone {
         outline: vec![square.map(at).to_vec()],

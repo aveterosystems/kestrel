@@ -4,7 +4,7 @@ use super::grid::Grid;
 use super::way::Way;
 
 /// All in steps of the grid.
-#[derive(Clone, Debug, PartialEq)]
+#[derive(Clone, Debug, Default, PartialEq)]
 pub(super) struct Prices {
     pub via: f32,
     /// What a step costs on each layer.
@@ -12,7 +12,7 @@ pub(super) struct Prices {
     pub turn: f32,
     /// How many times more a narrow step costs.
     pub narrow: f32,
-    /// What each change of width costs.
+    /// What each change of width costs, and a small via more than a usual one.
     pub change: f32,
 }
 
@@ -25,7 +25,10 @@ impl Prices {
             let ((from, ax, ay), (to, bx, by)) = (grid.split(pair[0].place()), grid.split(pair[1].place()));
             let by = (bx - ax, by - ay);
             if by == (0, 0) {
-                price += if from == to { self.change } else { self.via };
+                let is_via = from != to;
+                let is_change = pair[0].is_narrow() != pair[1].is_narrow();
+                let changes = u8::from(is_change) + u8::from(is_via && pair[1].is_through_small());
+                price += f32::from(changes) * self.change + if is_via { self.via } else { 0.0 };
                 before = None;
                 continue;
             }

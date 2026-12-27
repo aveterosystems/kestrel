@@ -95,7 +95,7 @@ fn worth_joining(mut pieces: Vec<Piece>, pours: &Pours) -> Vec<Piece> {
 
 /// Those places of a piece where a track has room.
 fn open_part(mut piece: Piece, grid: &Grid, own: &Own, walls: &Walls) -> Piece {
-    let brushes = [Some(own.wide), own.narrow.map(|(narrow, _)| narrow)];
+    let brushes = [own.track(false), own.track(true)];
     let me = owner(own.net);
     let is_open = |brush: usize, place: Place| {
         let by = walls.tracks[brush].owner[place as usize];
@@ -103,7 +103,7 @@ fn open_part(mut piece: Piece, grid: &Grid, own: &Own, walls: &Walls) -> Piece {
     };
     piece
         .places
-        .retain(|&place| brushes.iter().flatten().any(|&brush| is_open(brush, place)));
+        .retain(|&place| brushes.iter().any(|&brush| is_open(brush, place)));
     piece.places.sort_unstable();
     piece.places.dedup();
     debug_assert!(piece.places.iter().all(|&place| (place as usize) < grid.len()));
@@ -135,7 +135,8 @@ fn piece(rules: &Rules, grid: &Grid, items: Vec<Joined>, pours: &mut Pours) -> O
     (piece.has_pad || !piece.pours.is_empty()).then_some(piece)
 }
 
-fn named(item: Joined) -> Option<ItemId> {
+/// The same item as the rules name it, unless it is a filled area.
+pub(super) fn named(item: Joined) -> Option<ItemId> {
     Some(match item {
         Joined::Track(n) => ItemId::Track(n as u32),
         Joined::Via(n) => ItemId::Via(n as u32),

@@ -15,7 +15,7 @@ pub(super) const WAYS: [(i32, i32); 8] = [(1, 0), (-1, 0), (0, 1), (0, -1), (1, 
 /// A place on a layer: the layers one after the other, each row by row.
 pub(super) type Place = u32;
 
-#[derive(Clone, Debug)]
+#[derive(Clone, Debug, PartialEq)]
 pub(super) struct Grid {
     pub step: Nm,
     origin: Point,

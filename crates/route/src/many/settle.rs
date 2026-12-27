@@ -1,7 +1,7 @@
 //! What comes after the rounds: nothing may be too close to anything any more, what that leaves open is joined
 //! again with everything else as a wall, and what can be shorter gets shorter.
 
-use std::collections::BTreeSet;
+use std::collections::{BTreeSet, VecDeque};
 
 use super::Watch;
 use super::join::Limits;
@@ -11,6 +11,10 @@ use super::way::Way;
 
 /// What each net in the way costs when an open connection is put through others.
 const THROUGH: f32 = 30.0;
+/// So many nets may be put through others in turn, each because the one before has left it open.
+const CHAIN: usize = 30;
+/// What a place costs more after each time that nets have met there.
+const MET_AGAIN: f32 = 1.0;
 /// So often all open connections are tried, and so often everything is laid shorter.
 const PASSES: usize = 4;
 /// A way has to be better by this many steps to be worth a change.
@@ -105,7 +109,7 @@ impl Try<'_> {
                 .collect();
             let mut is_better = false;
             for n in open {
-                if watch.is_stopped() {
+                if watch.is_stopped() || self.is_spent() {
                     return;
                 }
                 is_better |= self.put_one_through(n);
@@ -116,32 +120,46 @@ impl Try<'_> {
         }
     }
 
+    /// Puts a net through what is in its way, and then in turn what that leaves open. Each time the places where nets
+    /// have met cost more, so that they stop pushing each other to and fro.
     fn put_one_through(&mut self, n: usize) -> bool {
         let (before, count) = (self.nets.clone(), self.open());
-        let net = {
+        let mut todo = VecDeque::from([n]);
+        for _ in 0..CHAIN {
+            let Some(n) = todo.pop_front() else { break };
+            if self.is_spent() {
+                break;
+            }
             let limits = Limits {
                 pressure: Some(THROUGH),
                 ..Limits::default()
             };
-            self.repaired(n, self.nets[n].ways.clone(), limits)
-        };
-        self.set(n, net);
-        let crossed: Vec<usize> = self
-            .meetings()
-            .into_iter()
-            .map(|(n, _)| n)
-            .filter(|&other| other != n)
-            .collect();
-        for &other in &crossed {
-            let own = self.ground.lines[other].own;
-            let mut net = self.nets[other].clone();
-            net.ways
-                .retain(|way| self.traffic.clashes(&own, way, 1).next().is_none());
-            self.set(other, net);
+            let net = self.repaired(n, self.nets[n].ways.clone(), limits);
+            self.set(n, net);
+            let mut crossed = Vec::new();
+            for (other, places) in self.meetings() {
+                for place in places {
+                    self.traffic.history[place as usize] += MET_AGAIN;
+                }
+                if other != n {
+                    crossed.push(other);
+                }
+            }
+            for &other in &crossed {
+                let own = self.ground.lines[other].own;
+                let mut net = self.nets[other].clone();
+                net.ways
+                    .retain(|way| self.traffic.clashes(&own, way, 1).next().is_none());
+                self.set(other, net);
+            }
+            for &other in &crossed {
+                self.repair(other);
+                if !self.nets[other].open.is_empty() && !todo.contains(&other) {
+                    todo.push_back(other);
+                }
+            }
         }
-        for &other in &crossed {
-            self.repair(other);
-        }
+        self.traffic.history.fill(0.0);
         if self.open() < count && self.meetings().is_empty() {
             return true;
         }
@@ -149,14 +167,13 @@ impl Try<'_> {
         false
     }
 
-    /// Lays each net again beside all others, as long as that makes it cheaper. It may be stopped, as nothing is too
-    /// close to anything at any time.
-    pub fn shorten(&mut self, watch: &Watch) {
-        let mut todo: BTreeSet<usize> = (0..self.nets.len()).collect();
+    /// Lays nets again beside all others, as long as that makes them cheaper, and then those near them. It may be
+    /// stopped, as nothing is too close to anything at any time.
+    pub fn shorten(&mut self, mut todo: BTreeSet<usize>, watch: &Watch) {
         for _ in 0..PASSES {
             let mut next = BTreeSet::new();
             for n in todo {
-                if watch.is_stopped() {
+                if watch.is_stopped() || self.is_spent() {
                     return;
                 }
                 let before = self.nets[n].ways.clone();

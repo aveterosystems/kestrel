@@ -1,6 +1,6 @@
 //! Turns ways over the grid into tracks and vias, led on to the middles of the pads, and measures them exactly.
 
-use std::collections::BTreeSet;
+use std::collections::{BTreeMap, BTreeSet};
 use std::sync::Arc;
 
 use ecad_connect::ItemId as Joined;
@@ -10,6 +10,7 @@ use ecad_rules::{Item, ItemId};
 
 use super::grid::Place;
 use super::ground::Ground;
+use super::narrow::widen;
 use super::rounds::Net;
 use super::task::Line;
 use super::way::Way;
@@ -34,8 +35,8 @@ struct End {
 }
 
 /// The tracks and vias of all nets. Those that turn out to be too close to something, when measured exactly, are
-/// left out with the rest of their net.
-pub(super) fn lay(world: &World, ground: &Ground, nets: &[Net]) -> Laid {
+/// left out with the rest of their net, and these nets are given as well.
+pub(super) fn lay(world: &World, ground: &Ground, nets: &[Net]) -> (Laid, BTreeSet<usize>) {
     let copper: Vec<Copper> = nets
         .iter()
         .enumerate()
@@ -60,7 +61,8 @@ pub(super) fn lay(world: &World, ground: &Ground, nets: &[Net]) -> Laid {
         if clash.is_empty() {
             let ends = kept().flat_map(|copper| &copper.ends);
             lead_to_middles(world, &with, &mut laid, ends);
-            return laid;
+            widen(world, &mut laid);
+            return (laid, wrong);
         }
         wrong.extend((0..nets.len()).filter(|&n| clash.contains(&ground.lines[n].own.net)));
     }
@@ -80,7 +82,7 @@ pub(super) fn world_with(world: &World, laid: &Laid) -> Arc<World> {
 }
 
 /// The nets whose new copper is too close to something. Of two new ones that meet it is the later one.
-fn first_clashes(with: &Arc<World>, laid: &Laid) -> BTreeSet<ecad_model::NetId> {
+pub(super) fn first_clashes(with: &Arc<World>, laid: &Laid) -> BTreeSet<ecad_model::NetId> {
     let board = with.board();
     let old_tracks = (board.tracks.len() - laid.tracks.len()) as u32;
     let old_vias = (board.vias.len() - laid.vias.len()) as u32;
@@ -142,9 +144,12 @@ fn copper(world: &World, ground: &Ground, n: usize, net: &Net) -> Copper {
         .flat_map(|way| [way.places().next(), way.places().next_back()])
         .flatten()
         .collect();
-    let mut spots = BTreeSet::new();
+    // Where two of its ways go down, a small via is only there as the usual one has no room.
+    let mut spots = BTreeMap::new();
     for way in &net.ways {
-        spots.extend(way.vias(&ground.grid));
+        for (spot, is_small) in way.vias(&ground.grid) {
+            *spots.entry(spot).or_default() |= is_small;
+        }
         let tracks = tracks(ground, line, way, &stops);
         copper
             .ends
@@ -157,13 +162,13 @@ fn copper(world: &World, ground: &Ground, n: usize, net: &Net) -> Copper {
             .tracks
             .extend(tracks.iter().map(|(pen, a, b)| pen.leg(*a, *b)));
     }
-    let drill = Drill {
+    let drill = |is_small: bool| Drill {
         net: line.own.net,
-        ..ground.brushes.vias[line.own.via].drill
+        ..ground.brushes.vias[line.own.via(is_small)].drill
     };
     copper.laid.vias = spots
         .into_iter()
-        .map(|spot| drill.via(ground.grid.point_of(spot)))
+        .map(|(spot, is_small)| drill(is_small).via(ground.grid.point_of(spot)))
         .collect::<Vec<Via>>();
     copper
 }
@@ -172,12 +177,7 @@ fn copper(world: &World, ground: &Ground, n: usize, net: &Net) -> Copper {
 fn tracks(ground: &Ground, line: &Line, way: &Way, stops: &BTreeSet<Place>) -> Vec<(Pen, Point, Point)> {
     let grid = &ground.grid;
     let pen = |layer: usize, is_narrow: bool| {
-        let brush = line
-            .own
-            .narrow
-            .filter(|_| is_narrow)
-            .map_or(line.own.wide, |(narrow, _)| narrow);
-        ground.brushes.tracks[brush].pen(layer, &grid.layers, line.own.net)
+        ground.brushes.tracks[line.own.track(is_narrow)].pen(layer, &grid.layers, line.own.net)
     };
     let mut tracks: Vec<(Pen, Point, Point)> = Vec::new();
     let mut last = None;

@@ -6,7 +6,7 @@
 //! and measured exactly.
 //!
 //! - `grid`, `way`: places on the board, and ways over them
-//! - `brushes`: how wide the tracks of each net are, and its vias
+//! - `brushes`, `neck`: how wide the tracks of each net are, how long they may be narrow at a pad, and its vias
 //! - `walls`, `paint`: what stays where it is
 //! - `spacing`, `traffic`: how far nets keep apart, and which are where now
 //! - `pours`: the filled areas, which nets are joined to like to a track
@@ -15,16 +15,22 @@
 //! - `seek`, `look`, `prices`: the cheapest way between two pieces
 //! - `join`: all pieces of one net
 //! - `rounds`, `settle`: all nets together, and what comes after
-//! - `tries`: goes with different prices
+//! - `tries`, `known`: goes with different prices, and what they start from
 //! - `lay`: tracks and vias, measured exactly
+//! - `narrow`: where these are narrower than usual, made as wide as there is room for
+//! - `passes`: all of it, and again for what the new tracks cut off from its area
 
 mod brushes;
 mod grid;
 mod ground;
 mod join;
+mod known;
 mod lay;
 mod look;
+mod narrow;
+mod neck;
 mod paint;
+mod passes;
 mod pieces;
 mod pours;
 mod prices;
@@ -43,13 +49,13 @@ mod way;
 use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, Ordering};
 
-use ecad_connect::{Connectivity, ItemId};
+use ecad_connect::ItemId;
 use ecad_edit::{Command, Laying, New};
-use ecad_model::{LayerId, NetId, Nm, Zone};
+use ecad_model::{LayerId, NetId, Nm};
 
 use crate::route::Laid;
 use crate::world::World;
-use ground::Ground;
+pub use narrow::Neck;
 
 /// Which nets are routed, and how.
 #[derive(Clone, Debug, PartialEq)]
@@ -116,6 +122,8 @@ pub struct Many {
     /// How many connections were to be made.
     pub wanted: usize,
     pub open: Vec<OpenConnection>,
+    /// Where it is narrower than the nets ask for: of each net the narrowest track and the smallest via.
+    pub necks: Vec<Neck>,
     /// How many places were looked at, which says how much work it was whatever the machine.
     pub work: u64,
 }
@@ -141,104 +149,13 @@ impl Many {
     }
 }
 
-/// So often what is still open is looked at again, once areas have made way for what is new.
-const PASSES: usize = 4;
-
 /// Finds tracks and vias for the open connections of nets. `None` when it was stopped before anything was found.
 pub fn route_nets(world: &Arc<World>, options: &ManyOptions, watch: Watch) -> Option<Many> {
-    let board = world.board();
-    let layers: Vec<LayerId> = board.copper().filter(|layer| options.allows(*layer)).collect();
-    let nets = (1..board.nets.len() as u32)
-        .map(NetId)
-        .filter(|net| options.nets.is_empty() || options.nets.contains(net));
-    let nets: Vec<NetId> = nets.collect();
-    let mut many = Many::default();
-    let mut now = Now::new(world, &many.laid, &watch)?;
-    let mut left = now.open(&nets);
-    many.wanted = now.missing(&left);
-    for _ in 0..PASSES {
-        if left.is_empty() || layers.is_empty() {
-            break;
-        }
-        let ground = Ground::new(&now.world, &now.joined, &left, layers.clone());
-        let Some((best, work)) = tries::best(&now.world, &ground, options.tries, &watch) else {
-            break;
-        };
-        many.work += work;
-        let laid = lay::lay(&now.world, &ground, &best);
-        let mut all = many.laid.clone();
-        all.tracks.extend(laid.tracks);
-        all.vias.extend(laid.vias);
-        let Some(next) = Now::new(world, &all, &watch) else {
-            break;
-        };
-        let still = next.open(&nets);
-        if next.missing(&still) >= now.missing(&left) {
-            break;
-        }
-        (many.laid, now, left) = (all, next, still);
-    }
-    if watch.is_stopped() && many.laid == Laid::default() {
-        return None;
-    }
-    many.open = left.iter().flat_map(|&net| now.open_on(net)).collect();
-    Some(many)
+    passes::route(world, options, &watch)
 }
 
 impl ManyOptions {
     fn allows(&self, layer: LayerId) -> bool {
         self.layers.is_empty() || self.layers.contains(&layer)
-    }
-}
-
-/// The board with what is laid so far, its areas filled again round that.
-struct Now {
-    world: Arc<World>,
-    joined: Connectivity,
-}
-
-impl Now {
-    /// `None` when it was stopped.
-    fn new(world: &World, laid: &Laid, watch: &Watch) -> Option<Self> {
-        let mut world = lay::world_with(world, laid);
-        let is_poured = |zone: &Arc<Zone>| zone.keepout.is_none() && !zone.teardrop;
-        if world.board().zones.iter().any(is_poured) {
-            let control = ecad_fill::Control {
-                stop: watch.stop,
-                progress: None,
-            };
-            let filled = ecad_fill::fill(world.rules().after(world.board()), &control)?;
-            let mut board = world.board().clone();
-            for (n, zone) in Arc::make_mut(&mut board.zones).iter_mut().enumerate() {
-                Arc::make_mut(zone).fills = filled.fills(ecad_rules::ItemId::Zone(n as u32));
-            }
-            world = Arc::new(World::new(Arc::new(world.rules().after(&board))));
-        }
-        let joined = Connectivity::new(world.board());
-        Some(Self { world, joined })
-    }
-
-    /// Those of the nets with connections left to make.
-    fn open(&self, nets: &[NetId]) -> Vec<NetId> {
-        self.joined.nets_to_route(nets.iter().copied())
-    }
-
-    fn missing(&self, nets: &[NetId]) -> usize {
-        nets.iter().map(|&net| self.joined.missing_on(net)).sum()
-    }
-
-    /// What is not joined yet on a net: its pieces with pads, each with the largest.
-    fn open_on(&self, net: NetId) -> Vec<OpenConnection> {
-        let has_pad = |items: &Vec<ItemId>| items.iter().any(|item| matches!(item, ItemId::Pad { .. }));
-        let mut pieces: Vec<Vec<ItemId>> = self.joined.clusters(net).filter(has_pad).collect();
-        pieces.sort_by_key(|items| std::cmp::Reverse(items.len()));
-        let mut pieces = pieces.into_iter();
-        let Some(from) = pieces.next() else { return Vec::new() };
-        let to = pieces.map(|to| OpenConnection {
-            net,
-            from: from.clone(),
-            to,
-        });
-        to.collect()
     }
 }

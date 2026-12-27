@@ -123,7 +123,7 @@ impl Try<'_> {
         let grid = &ground.grid;
         with.iter()
             .flat_map(|way| way.vias(grid))
-            .for_each(|spot| self.round_via(n, spot, &mut no_vias));
+            .for_each(|(spot, _)| self.round_via(n, spot, &mut no_vias));
         for _ in 0..VIA_TRIES {
             let field = Field {
                 grid,
@@ -143,7 +143,7 @@ impl Try<'_> {
                 no_vias: &no_vias,
             };
             let way = self.seeker.find(&field, &errand)?;
-            let vias: Vec<Place> = way.vias(grid).collect();
+            let vias: Vec<Place> = way.vias(grid).map(|(spot, _)| spot).collect();
             let close = self.too_close(n, &vias);
             if close.is_empty() {
                 return Some(way);

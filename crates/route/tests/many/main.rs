@@ -1,10 +1,12 @@
 //! Routing several nets together.
 //!
 //! - `crossing`: nets that cross, chosen nets and layers, areas, what cannot be joined, and stopping
+//! - `fine_pins`: wide tracks to fine pins, and what they leave narrow
 
 #[path = "../common/mod.rs"]
 mod common;
 mod crossing;
+mod fine_pins;
 
 use std::sync::Arc;
 
