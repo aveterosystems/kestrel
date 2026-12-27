@@ -104,7 +104,7 @@ impl Workspace {
                             this.show_datasheet(&asked, window, cx);
                         }
                     }
-                    Err(why) => this.datasheet_failed(asked.of, &why, cx),
+                    Err(why) => this.datasheet_failed(asked.of, &why, opens, cx),
                 }
                 cx.notify();
             });
@@ -113,10 +113,13 @@ impl Workspace {
         cx.notify();
     }
 
-    fn datasheet_failed(&mut self, of: String, why: &str, cx: &mut Context<Self>) {
+    fn datasheet_failed(&mut self, of: String, why: &str, is_command: bool, cx: &mut Context<Self>) {
         let (why, links) = why.split_once(LINKS).unwrap_or((why, ""));
         let links = links.split_whitespace().filter(|link| host(link).is_some());
-        self.flash(why.trim().to_owned(), cx);
+        // Whoever pressed the button in Properties reads it there.
+        if is_command {
+            self.flash(why.trim().to_owned(), cx);
+        }
         let failed = Getting::Failed {
             why: why.trim().to_owned(),
             links: links.take(LINKED).map(str::to_owned).collect(),

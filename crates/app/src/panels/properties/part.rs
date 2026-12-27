@@ -37,6 +37,7 @@ impl Workspace {
         } else if is_on_board {
             out.push(self.part_naming(footprint, window, cx));
         }
+        out.extend(self.datasheet_section(footprint.reference(), window, cx));
         out.extend(self.part_variant(part, window, cx));
         if self.view != View::Board {
             out.extend(self.include_section(window, cx));
@@ -51,7 +52,6 @@ impl Workspace {
         if design.has_board {
             out.extend(self.part_model(part, footprint, window, cx));
         }
-        out.extend(self.datasheet_section(footprint.reference(), window, cx));
         out.push(self.part_library(footprint, window, cx));
         out
     }

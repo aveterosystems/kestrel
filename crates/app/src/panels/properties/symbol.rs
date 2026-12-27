@@ -25,10 +25,10 @@ impl Workspace {
         let commands = [("rotate", "Rotate"), ("mirror", "Mirror"), ("delete", "Delete")];
         let mut out = vec![self.symbol_heading((at, n), &commands, cx)?];
         out.extend(self.fields_section(window, cx));
+        out.extend(self.datasheet_section(&reference, window, cx));
         out.extend(self.include_section(window, cx));
         out.extend(self.part_pins(&reference, &[], window, cx));
         out.extend(self.part_fabrication(None, window, cx));
-        out.extend(self.datasheet_section(&reference, window, cx));
         Some(out)
     }
 

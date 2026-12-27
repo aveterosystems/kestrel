@@ -156,7 +156,8 @@ impl Workspace {
             .flex_none()
             .items_center()
             .gap(px(4.))
-            .px(px(INSET - 6.))
+            .pl(px(INSET - 6.))
+            .pr(px(INSET))
             .pb(px(8.));
         let turns = [
             turn("pageback", "Previous page", icons::PREVIOUS, false, shown.page > 1),

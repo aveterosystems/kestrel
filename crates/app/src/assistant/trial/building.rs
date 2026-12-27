@@ -96,6 +96,7 @@ fn a_board_from_a_brief(cx: &mut TestAppContext) {
     let Some(offer) = offer else {
         return println!("--- no proposal");
     };
+    println!("--- datasheets not read: {}", offer.unread.join(", "));
     view.update(cx, |this, cx| this.propose(offer, cx));
     cx.run_until_parked();
     let why = view.read_with(cx, |this, _| this.toast.as_ref().map(|toast| toast.text.clone()));
