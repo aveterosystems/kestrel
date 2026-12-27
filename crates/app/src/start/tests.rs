@@ -3,6 +3,7 @@ use std::{
     path::{Path, PathBuf},
 };
 
+use ecad_model::ViaKind;
 use gpui::{Entity, TestAppContext, VisualTestContext, point, px, size};
 
 use super::{example::unpacked_in, figures::figures, glance::Standing, listing::day, view::Sizes};
@@ -183,6 +184,14 @@ fn the_example_opens_as_a_copy_that_keeps_its_changes(cx: &mut TestAppContext) {
     view.update(cx, |this, _| {
         assert!(!this.design.sheets.is_empty());
         assert!(!this.simulation.setup.parts.is_empty(), "no power to simulate");
+        // KiCad's copy of it has holes of 10 nm, which fail every check of a hole.
+        let vias = &this.design.board.vias;
+        assert!(
+            vias.len() == 183
+                && vias
+                    .iter()
+                    .all(|via| via.kind == ViaKind::Through && via.drill >= 250_000)
+        );
     });
 }
 

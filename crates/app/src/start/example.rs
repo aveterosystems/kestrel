@@ -115,7 +115,7 @@ impl Workspace {
             row("Size", format!("{} × {}", unit.show(long, 1), unit.full(short, 1))),
             row("Layers", "8"),
             row("Power", "0.5 W in U1, assumed"),
-            row("Heat", "45\u{a0}°C near U1"),
+            row("Heat", "44\u{a0}°C near U1"),
         ];
         div()
             .flex_none()
