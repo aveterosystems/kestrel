@@ -401,7 +401,7 @@ Where each stands on 2026-12-26. [PARITY.md](PARITY.md) says what is still missi
 3. Tracks: built. Breaking a track, dragging arcs, rounding corners and typing their radius, dimensions, and placing test points.
 4. Checks: built. Accepting a violation with a reason, and setting how serious each check is.
 5. Repeating a layout and routing several nets together: built, and so are the grouped toolbar and right-click menus, free grids and origins.
-6. Sheets. Title block, page size, and lines and shapes are built. Next: blocks to reuse, then text boxes, tables and pictures.
+6. Sheets. Title block, page size, lines and shapes, and blocks to reuse are built. Next: text boxes, tables and pictures.
 
 After those, the list in "Where Kestrel goes beyond KiCad" from the top.
 

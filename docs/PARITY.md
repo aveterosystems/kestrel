@@ -180,7 +180,7 @@ Kestrel was checked against its code on 2026-12-26. "Yes" and "Partly" count onl
 | Electrical checks | Yes | Yes | Yes. KiCad's list of checks, each an error, a warning or off; once run, again after each edit | Editing the pin conflict table |
 | Annotate parts | Schematic, board, positional | Yes, also by board position | Partly. All, sheet or selection; across or down | By position on the board |
 | Repeated channels | Yes, one sheet many times | Repeated sheets | Partly. A sheet can be used again by its file name | One sheet many times from one symbol |
-| Reuse blocks | Yes | Design blocks | No. Copy and paste only | Saved blocks with their layout |
+| Reuse blocks | Yes | Design blocks | Yes, in KiCad's format. Part of a sheet is saved with the layout of its parts, placed on any other sheet, and laid out on the board after the update, for several copies at once | Pictures of blocks; deleting and renaming them in the window; blocks with child sheets, or placed as a sheet |
 | Variants | Fit, value, alternate part | Fit, fields, footprint | Partly. Fitted or not, and value | Other fields, footprint, alternate part |
 | Schematic to board changes | Change order, reviewed line by line | Update dialog with choices | Yes. A list to tick before anything happens | – |
 | Board to schematic changes | Yes | Yes | Partly. References, values, footprints, swapped units | Swapped pins, which are listed to do by hand |
