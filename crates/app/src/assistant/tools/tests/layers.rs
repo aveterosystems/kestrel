@@ -144,6 +144,59 @@ fn a_new_project_gets_a_circuit_and_four_layers(cx: &mut TestAppContext) {
     view.read_with(cx, |this, _| assert_eq!(board.stackup, this.design.board.stackup));
 }
 
+/// How much of the canvas the board takes across, or `None` if some of it is out of sight.
+fn share_of_view(view: &Entity<Workspace>, cx: &VisualTestContext) -> Option<f64> {
+    view.read_with(cx, |this, cx| {
+        let (board, eye) = (this.design.scene.outline, &this.board_canvas.read(cx).drawer().eye);
+        let (low, high) = (eye.on_canvas(board.min), eye.on_canvas(board.max));
+        let inside = (0..2).all(|i| low[i] >= 0. && high[i] <= CANVAS[i]);
+        inside.then_some((high[0] - low[0]) / CANVAS[0])
+    })
+}
+
+const CANVAS: [f64; 2] = [900., 600.];
+
+#[gpui::test]
+fn a_board_proposed_for_an_empty_project_is_all_in_view(cx: &mut TestAppContext) {
+    for layers in [None, Some(4)] {
+        let folder = Project::new();
+        let file = empty(&folder);
+        let (view, cx) = open(open_design(&file).unwrap(), cx);
+        let look = |change: fn(&mut crate::drawings::eye::Eye), cx: &mut VisualTestContext| {
+            view.update(cx, |this, cx| {
+                this.update_board(cx, |b| {
+                    b.eye.still = true;
+                    change(&mut b.eye);
+                });
+            });
+        };
+        look(|eye| _ = eye.next(CANVAS.map(|v| v as u32), 1.), cx);
+        view.update(cx, |this, _| {
+            this.file = Some(file.clone());
+            this.parts.places = folder.places();
+        });
+        let (tools, ..) = reader_of(&view, cx);
+        if let Some(layers) = layers {
+            call(&tools, "set_layers", json!({ "copper_layers": layers }));
+        }
+        call(&tools, "set_outline", json!({ "width_mm": 30, "height_mm": 20 }));
+        propose(&view, &tools, cx);
+        let first = share_of_view(&view, cx);
+        assert!(first.is_some_and(|share| share > 0.8), "{layers:?}: {first:?}");
+
+        // Fitting goes by the board that is there now, before it is accepted and after.
+        for accepted in [false, true] {
+            if accepted {
+                accept(&view, cx);
+            }
+            look(|eye| eye.zoom_at([0., 0.], 8.), cx);
+            assert_eq!(share_of_view(&view, cx), None);
+            look(|eye| eye.fit(), cx);
+            assert_eq!(share_of_view(&view, cx), first, "{layers:?}, accepted: {accepted}");
+        }
+    }
+}
+
 /// A board without a stackup, with R1 on it and a track of net A on the back with a via at its end.
 fn with_track(folder: &Project) -> PathBuf {
     let file = folder.path().join("t.kicad_pcb");

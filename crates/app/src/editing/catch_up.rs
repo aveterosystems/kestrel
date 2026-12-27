@@ -166,6 +166,8 @@ impl Workspace {
     }
 
     fn caught_up(&mut self, facts: Arc<Facts>, scene: Arc<Scene>, cx: &mut Context<Self>) {
+        // There was nothing to look at before the proposal, so the view is not of anything the user chose.
+        let begins = self.is_trying() && self.design.scene.outline.is_empty();
         self.design = Arc::new(Design {
             facts,
             scene: scene.clone(),
@@ -181,7 +183,11 @@ impl Workspace {
             version: self.editing.version,
         };
         self.update_board(cx, |b| {
-            b.eye.reaches(scene.outline);
+            if begins {
+                b.eye.show(scene.outline);
+            } else {
+                b.eye.reaches(scene.outline);
+            }
             b.go_to(moment, Point::ZERO);
         });
         self.update_board_3d(cx, |s| s.go_to(scene));
