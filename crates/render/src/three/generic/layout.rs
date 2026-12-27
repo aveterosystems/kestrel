@@ -7,14 +7,14 @@ use std::sync::Arc;
 use ecad_model::{Footprint, PadKind, mm};
 
 use super::{
-    Family, Fit, Generic, Sizes, Source, Terminal,
+    Family, Fit, Form, Generic, Sizes, Source, Terminal,
     names::{Named, read},
     pads::{Pad, pads},
     standard::{Standard, standard},
 };
 
 /// Lays out a package for a footprint, from its names first and its pads after.
-pub(super) fn lay_out(footprint: &Footprint, names: Vec<&str>) -> Option<Generic> {
+pub(super) fn lay_out(footprint: &Footprint, names: &[&str]) -> Option<Generic> {
     let pads = pads(footprint);
     let read: Vec<(&str, Named)> = names.iter().filter_map(|n| Some((*n, read(n)?))).collect();
     let named = read.iter().find(|(_, n)| n.family.is_some());
@@ -44,6 +44,7 @@ pub(super) fn lay_out(footprint: &Footprint, names: Vec<&str>) -> Option<Generic
         turned,
         centre,
         light: merged.light.map(light),
+        form: Form::Flat,
     };
     generic.sizes = sizes(&generic, &merged, &standard);
     Some(generic)
@@ -148,7 +149,7 @@ fn extent_of(pads: &[Pad]) -> [f64; 2] {
 }
 
 /// A pad as the package sees it.
-fn terminal(pad: &Pad, turned: bool, centre: [f64; 2]) -> Terminal {
+pub(super) fn terminal(pad: &Pad, turned: bool, centre: [f64; 2]) -> Terminal {
     let [x, y] = [pad.at[0] - centre[0], pad.at[1] - centre[1]];
     let (at, half) = if turned {
         ([y, -x], [pad.half[1], pad.half[0]])

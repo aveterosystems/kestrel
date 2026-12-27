@@ -6,7 +6,7 @@ use super::{
 };
 
 /// How far pins reach below the board's top, in millimetres, so that they show from below on any usual board.
-const PIN_BELOW: f64 = 3.0;
+pub(super) const PIN_BELOW: f64 = 3.0;
 
 /// A radial electrolytic: a sleeved can with a stripe on the side of its negative lead, and a scored top. On pads
 /// for surface mounting it stands on a black base.

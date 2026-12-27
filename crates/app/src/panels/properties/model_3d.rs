@@ -1,7 +1,7 @@
 //! A part's 3D model: its own, or Kestrel's own and why, with the sizes it was built from and how it fits.
 
 use ecad_model::Footprint;
-use ecad_render::three::{Failed, Generic, Source};
+use ecad_render::three::{Failed, Generic, Height, Source};
 use gpui::{AnyElement, Context, IntoElement, ParentElement, Styled, Window, div, prelude::*, px};
 
 use crate::{
@@ -98,7 +98,7 @@ fn missing(failed: &[Failed]) -> String {
     let Some(first) = failed.first() else {
         return "Couldn't show the board's 3D model.".into();
     };
-    if first.why.ends_with("was not found.") {
+    if first.why.ends_with("wasn't found.") {
         format!("Missing from the board: {}.", short(&first.path))
     } else {
         format!("Couldn't read {}. {}", short(&first.path), first.why)
@@ -112,6 +112,14 @@ fn source(source: &Source, failed: &[Failed]) -> String {
         Source::Name(name) => format!("Size from {}.", short(name)),
         Source::Standard(_) => "Standard size for this package.".into(),
         Source::Pads => "Size from the pads.".into(),
+        Source::Outline(height) => {
+            let height = match height {
+                Height::Written => "Height from the footprint's description.".into(),
+                Height::Datasheet(series) => format!("Height from the datasheet of {series}."),
+                Height::Usual => "Height assumed, usual for this kind of part.".into(),
+            };
+            format!("Size from the footprint's outline. {height}")
+        }
     }
 }
 
@@ -121,5 +129,36 @@ fn short(path: &str) -> String {
     match parts[..] {
         [first, .., last] if parts.len() > 3 => format!("{first}/…/{last}"),
         _ => path.to_owned(),
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_missing_file_is_told_apart_from_a_bad_one() {
+        let library = ecad_render::three::Library::default();
+        let path: std::sync::Arc<str> = "${KIPRJMOD}/none.step".into();
+        let failed = |why| {
+            [Failed {
+                path: path.clone(),
+                why,
+                part: 0,
+            }]
+        };
+        let not_found = library.data(&path).expect_err("there is no such file");
+        assert_eq!(
+            missing(&failed(not_found)),
+            "Missing from the board: ${KIPRJMOD}/none.step."
+        );
+        assert!(missing(&failed("No solids.".into())).starts_with("Couldn't read"));
+    }
+
+    #[test]
+    fn an_assumed_height_is_said_to_be_one() {
+        let said = |height| source(&Source::Outline(height), &[]);
+        assert!(said(Height::Usual).ends_with("Height assumed, usual for this kind of part."));
+        assert!(said(Height::Datasheet("Omron G2RL")).ends_with("Height from the datasheet of Omron G2RL."));
     }
 }
