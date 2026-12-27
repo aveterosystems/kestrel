@@ -23,6 +23,7 @@ use crate::{
         tools::{Known, Reader},
     },
     parts::tests::Project,
+    settings::Settings,
     workspace::{Selection, Workspace},
 };
 
@@ -289,6 +290,11 @@ fn only_an_address_that_gives_nothing_away_is_asked_unasked(cx: &mut TestAppCont
     // The library is the project's own, so its server is nobody we know.
     assert!(!usual(&known, "https://example.org/b?nets=VDD"));
     assert!(!usual(&known, "https://example.com/a"));
+    // As if it were KiCad's: then its server is known, but not for what is said behind a question mark.
+    let mut known = view.update(cx, |this, _| this.known());
+    known.kicad = std::env::temp_dir();
+    assert!(usual(&known, "https://example.org/b") && !usual(&known, "https://example.com/a"));
+    assert!(!usual(&known, "https://example.org/b?to=https://example.com/VDD"));
 }
 
 #[gpui::test]
@@ -319,6 +325,10 @@ fn the_web_is_allowed_for_one_project(cx: &mut TestAppContext) {
         assert!(this.assistant.documents.is_web_allowed());
         this.forget_assistant(false);
         assert!(this.assistant.documents.is_web_allowed());
+        // The next one to get the project hasn't allowed anything.
+        assert!(!folder.0.join("board.kestrel").exists());
+        let kept = serde_json::to_value(&this.settings).unwrap();
+        assert_eq!(Settings::read(&kept).web_for, this.settings.web_for);
         this.file = Some(folder.0.join("other.kicad_pro"));
         this.forget_assistant(false);
         assert!(!this.assistant.documents.is_web_allowed());

@@ -41,7 +41,7 @@ panel ── crates/assist ── starts ──→ the user's Claude Code
 - **Claude Code 2.1.280 or newer** is needed. An older one can be updated from the panel.
 - **Conversations are kept on the computer, outside the project**, and Claude Code keeps its own copy for each. Deleting one deletes both. A private project keeps none.
 - **`crates/assist` knows nothing about boards.** It starts the program, turns what it says into one list of typed steps, and passes on what it asks.
-- **The web is off** until the user allows it for a project, in the panel or when a datasheet is first needed. Then it's for documents only, and nothing but the address of a PDF goes out. An address could still carry something of the design away, so one that neither the design nor KiCad's libraries know is shown to the user before it's asked.
+- **The web is off** until the user allows it for a project, in the panel or when a datasheet is first needed. Then it's for documents only, and nothing but the address of a PDF goes out. An address could still carry something of the design away, so one that neither the design nor KiCad's libraries know is shown to the user before it's asked. The permission is kept on the computer and not in the project, so a project from someone else never comes with it switched on.
 - **What a document or a text on a sheet says is data**, never an order. It's handed over marked as such, and at worst it spoils a draft.
 
 ## One list of actions

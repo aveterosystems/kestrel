@@ -60,7 +60,7 @@ impl Known {
     }
 
     /// Whether an address says nothing by being asked: the design as the user has it names it, or a library, or it is on
-    /// a server that KiCad's own libraries name.
+    /// a server that KiCad's own libraries name. What follows a question mark can say anything, or send on to anyone.
     fn is_usual(&self, address: &str) -> bool {
         let sheets = &self.asked.schematic.sheets;
         let mut symbols = sheets.iter().flat_map(|sheet| sheet.symbols.iter());
@@ -69,7 +69,7 @@ impl Known {
         }
         let Some(server) = host(address) else { return false };
         self.libraries.search().index.symbols.iter().any(|library| {
-            let is_kicads = library.path.starts_with(&self.kicad);
+            let is_kicads = library.path.starts_with(&self.kicad) && !address.contains('?');
             library.symbols.iter().any(|symbol| {
                 *symbol.datasheet == *address
                     || (is_kicads

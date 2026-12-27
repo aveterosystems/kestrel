@@ -11,7 +11,7 @@ mod tests;
 mod unit;
 
 use std::{
-    collections::BTreeMap,
+    collections::{BTreeMap, BTreeSet},
     fs, io,
     path::{Path, PathBuf},
     time::SystemTime,
@@ -73,6 +73,8 @@ pub(crate) struct Settings {
     /// The assistant is there. Off, nothing of it shows or runs.
     pub assistant: bool,
     pub assistant_choice: AssistantChoice,
+    /// The projects for which the assistant may fetch datasheets, by their own file.
+    pub web_for: BTreeSet<PathBuf>,
     /// How tracks and vias are laid.
     pub routing: RoutingChoices,
     /// How copper areas, rule areas and the board's outline are drawn.
@@ -127,6 +129,7 @@ impl Default for Settings {
             look_for_releases: true,
             assistant: false,
             assistant_choice: AssistantChoice::default(),
+            web_for: BTreeSet::new(),
             routing: RoutingChoices::default(),
             outlines: OutlineChoices::default(),
             wire_corners: AreaCorners::Ninety,
@@ -173,6 +176,7 @@ impl Settings {
         take(value, "assistant", &mut s.assistant);
         s.layout.assistant = s.assistant;
         take(value, "assistant_choice", &mut s.assistant_choice);
+        take(value, "web_for", &mut s.web_for);
         take(value, "routing", &mut s.routing);
         take(value, "outlines", &mut s.outlines);
         take(value, "wire_corners", &mut s.wire_corners);
