@@ -104,12 +104,14 @@ fn a_board_from_a_brief(cx: &mut TestAppContext) {
         view.read_with(cx, |this, _| this.is_trying()),
         "It can't be shown: {why:?}"
     );
+    let figures = view.read_with(cx, |this, _| this.loaded_in_words());
     view.update_in(cx, |this, window, cx| {
         this.accept_proposal(cx);
         this.save(Then::Nothing, window, cx);
     });
     cx.run_until_parked();
     assert!(view.read_with(cx, |this, _| !this.has_changes()), "It wasn't saved.");
+    println!("--- {}", figures.join("\n--- "));
     println!("--- saved {}", project.display());
 }
 

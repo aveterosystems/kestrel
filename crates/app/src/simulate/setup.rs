@@ -28,6 +28,10 @@ impl Workspace {
         });
         let (loads, before) = (setup.loads(), self.simulation.setup.loads());
         let is_step = loads != before && !self.refuses_to_edit(cx);
+        if loads != before && !is_step {
+            // The boxes are made again with the figures that still count.
+            self.simulation.fields.clear();
+        }
         setup.set_loads(before);
         let is_other = setup != self.simulation.setup;
         self.simulation.setup = setup;

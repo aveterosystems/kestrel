@@ -103,15 +103,18 @@ impl Loaded {
             let (part, net, most) = (&drop.part, net_short(&drop.net), MOST_LOST * 100.);
             format!("{part} on {net} loses more than {most} % of its voltage.")
         });
-        let heat = after.hottest.as_ref().and_then(|place| {
-            let over = over_heat(place.celsius, place.within, self.limit)?;
-            let range = give_or_take(place.celsius, place.within);
-            Some(format!(
-                "{range} °C near {}, {over} the limit of {} °C.",
-                place.near, self.limit
-            ))
-        });
-        drop.into_iter().chain(heat).collect()
+        let place = after.hottest.as_ref().filter(|place| place.celsius > self.limit);
+        drop.into_iter()
+            .chain(place.and_then(|place| self.heat(place)))
+            .collect()
+    }
+
+    /// How a place stands to the limit, unless it surely keeps to it.
+    fn heat(&self, place: &Hottest) -> Option<String> {
+        let over = over_heat(place.celsius, place.within, self.limit)?;
+        let range = give_or_take(place.celsius, place.within);
+        let (near, limit) = (&place.near, self.limit);
+        Some(format!("{range} °C near {near}, {over} the limit of {limit} °C."))
     }
 
     /// What the figures rest on, and which are missing.
@@ -122,6 +125,8 @@ impl Loaded {
             Figures::Working => out.push("Simulating voltage drop and heat…".to_owned()),
             Figures::Failed => out.push("Voltage drop and heat not checked (internal error).".to_owned()),
             Figures::Known([_, after]) => {
+                let place = after.hottest.as_ref().filter(|place| place.celsius <= self.limit);
+                out.extend(place.and_then(|place| self.heat(place)));
                 let problem = after.problem.as_deref();
                 match (&after.drop, &after.hottest) {
                     (None, None) => out.push(format!(
@@ -162,14 +167,13 @@ impl Loaded {
             is_fault: true,
             limit: Some(MOST_LOST * 100.),
         });
-        let heat = after.hottest.as_ref().map(|Hottest { within, .. }| Compared {
+        let heat = after.hottest.as_ref().map(|_| Compared {
             name: "Hottest place, °C".into(),
             before: celsius(now),
             after: celsius(after),
             digits: 0,
             is_fault: true,
-            // Inside its range it's neither kept nor broken.
-            limit: Some(self.limit + within),
+            limit: Some(self.limit),
         });
         drop.into_iter().chain(heat).collect()
     }
@@ -180,6 +184,18 @@ impl Workspace {
     pub(super) fn loaded_rows(&self) -> Vec<Compared> {
         let open = self.proposals.open.as_ref();
         open.and_then(|open| open.loaded.as_ref()).map_or(vec![], Loaded::rows)
+    }
+
+    /// All of it in words.
+    #[cfg(test)]
+    pub(crate) fn loaded_in_words(&self) -> Vec<String> {
+        let loaded = self.proposals.open.as_ref().and_then(|open| open.loaded.as_ref());
+        let rows = |loaded: &Loaded| {
+            let rows = loaded.rows().into_iter();
+            let rows = rows.map(|row| format!("{}: {:?} -> {:?}", row.name, row.before, row.after));
+            rows.chain(loaded.faults()).chain(loaded.notes()).collect()
+        };
+        loaded.map_or(vec![], rows)
     }
 
     /// What is to be said of them, under that table.
@@ -222,6 +238,8 @@ mod tests {
             *amps *= 20.;
         }
         setup.loads[0].basis = Basis::Assumed("a guess".into());
+        // Heat takes long, and has a test of its own.
+        setup.parts.clear();
         heavy.set_up(setup);
         let now = state(&before, design.clone());
         let loading = Loading::new(&now, &state(&before, heavy), 85.).unwrap();
@@ -278,9 +296,14 @@ mod tests {
             }
         };
         assert!(hot(70.).faults().is_empty());
+        assert!(hot(80.).faults().is_empty());
         assert_eq!(
-            hot(80.).faults(),
-            ["80 ± 10 °C near U1, maybe over the limit of 85 °C."]
+            hot(80.).notes()[0],
+            "80 ± 10 °C near U1, maybe over the limit of 85 °C."
+        );
+        assert_eq!(
+            hot(90.).faults(),
+            ["90 ± 10 °C near U1, probably over the limit of 85 °C."]
         );
         assert_eq!(hot(99.).faults(), ["99 ± 10 °C near U1, over the limit of 85 °C."]);
         assert_eq!(hot(70.).notes(), ["Voltage drop not checked. Nothing takes current."]);

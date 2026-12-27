@@ -7,7 +7,7 @@
 //!
 //! The one for the columns of the bill of materials is in `bom`, those for pasting as an array and for repeating a
 //! layout in `editing`, the one for importing a DXF drawing in `dxf_import`, the one for adding a layout need in
-//! `layout_needs`, the one for comparing with an earlier version in `compare`, the one for saving a version in
+//! `layout_needs`, the one for the source of a load in `simulate`, the one for comparing with an earlier version in `compare`, the one for saving a version in
 //! `versions`, those for
 //! teardrops, stitching, shielding, tidying and thermal spokes in `copper_jobs`, the one for fanning out a part in
 //! `fanout`, the one for placing parts in `autoplacing`, those for routing and unrouting nets in `autorouting`, the
@@ -66,6 +66,8 @@ pub(crate) enum Popover {
     Spokes,
     /// Something the layout needs, which `layout_needs` holds.
     LayoutNeed,
+    /// Where a load is from, which `simulate` holds.
+    Sourcing,
     /// How to fan out the selected part, which `fanout` holds.
     Fanout,
     /// Which parts to place and how close, which `autoplacing` holds.
@@ -121,6 +123,7 @@ impl Workspace {
             Popover::MatchLengths => self.match_lengths_popover(window, cx),
             Popover::Spokes => self.spokes_popover(cx),
             Popover::LayoutNeed => self.layout_need_popover(window, cx),
+            Popover::Sourcing => self.sourcing_popover(window, cx),
             Popover::Fanout => self.fanout_popover(window, cx),
             Popover::Autoplace => self.autoplace_popover(window, cx),
             Popover::Autoroute => self.autoroute_popover(window, cx),
@@ -148,6 +151,7 @@ impl Workspace {
             Popover::MatchLengths => "Match lengths",
             Popover::Spokes => "Add missing thermal spokes",
             Popover::LayoutNeed => "Add a layout need",
+            Popover::Sourcing => "Source of a load",
             Popover::Fanout => "Fan out a part",
             Popover::Autoplace => "Place parts automatically",
             Popover::Autoroute => "Route nets",

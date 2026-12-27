@@ -51,6 +51,7 @@ pub(crate) fn over_heat(celsius: f64, within: f64, limit: f64) -> Option<&'stati
     match keeps_cool(celsius, within, limit) {
         Some(true) => None,
         Some(false) => Some("over"),
+        None if celsius > limit => Some("probably over"),
         None => Some("maybe over"),
     }
 }

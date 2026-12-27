@@ -6,6 +6,7 @@
 //!   the setup
 //! - `readings`: temperatures measured on the real board, in the setup
 //! - `figures`: reading and writing figures with units; `fields`: the boxes they are typed in
+//! - `where_from`: the source of each load, and writing one
 //! - `worst`: the largest drop and the hottest place in one go, for a proposal
 //! - `lost`: the voltage each supply loses, for comparing versions
 //! - `flow`: what one track or via has to carry, by the answer or by what the setup draws
@@ -49,6 +50,7 @@ mod tests_readings;
 #[cfg(test)]
 mod tests_surroundings;
 mod trial;
+mod where_from;
 mod worst;
 
 use std::collections::{HashMap, HashSet};
@@ -174,6 +176,8 @@ pub(crate) struct Simulation {
     /// The layer that says the most should come up with the next picture.
     choose: bool,
     fields: HashMap<Figure, fields::Field>,
+    /// The source that is being written.
+    sourcing: Option<where_from::Sourcing>,
     /// Parts that had a power when the design was opened, and those the user picked since.
     warm: Vec<usize>,
     /// Parts with a cable, and those the user is about to give one.
@@ -254,6 +258,7 @@ impl Simulation {
             painting: None,
             choose: true,
             fields: HashMap::new(),
+            sourcing: None,
             warm: setup.parts.iter().filter_map(|p| part(&p.part)).collect(),
             cabled: setup.cables.iter().filter_map(|c| part(&c.part)).collect(),
             measured: setup.readings.iter().map(|r| r.of.clone()).collect(),

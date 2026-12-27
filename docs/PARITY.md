@@ -215,7 +215,7 @@ Kestrel was checked against its code on 2026-12-26. "Yes" and "Partly" count onl
 |---|---|---|---|---|
 | Circuit simulation | Yes | Yes, ngspice | No. Shown, not built | All of it |
 | Signal analysis | Reflections, crosstalk | Unconfirmed on the board | Yes. Impedance, loss, crosstalk, an edge along the track | – |
-| Voltage drop | Add-on by Keysight | Unconfirmed | Yes. Also current density | – |
+| Voltage drop | Add-on by Keysight | Unconfirmed | Yes. Also current density, and the source of each load | – |
 | Heat on the board | Unconfirmed | Unconfirmed | Yes. With heatsinks, wind, cables and measured temperatures | – |
 | Git | Commit and update inside the app | Status; panel with common commands v11 | Partly. Save, list and bring back versions | Push, pull, branches |
 | Visual compare | Yes, schematic, board, BOM | v11 | Partly. Schematic and board against a version or file: a list and marks | BOM compare; merging |
