@@ -43,6 +43,18 @@ pub fn name_exclusions(loaded: &LoadedBoard, edited: &Board, made: &Tree) -> Res
     }))
 }
 
+impl LoadedBoard {
+    /// Whether something on a board from this file has a uuid there, or gets one when it is written. Pads have none in
+    /// files from before KiCad 6, and then the project file can't say what an accepted finding is about.
+    pub fn has_uuid(&self, item: Whose) -> bool {
+        let read = |src: &u32| *src < MADE;
+        match (item.src.filter(read), item.part) {
+            (Some(src), part) if part.as_ref().is_none_or(read) => self.tree.node(src).and_then(name).is_some(),
+            _ => true,
+        }
+    }
+}
+
 struct Written<'a> {
     loaded: &'a LoadedBoard,
     edited: &'a Board,

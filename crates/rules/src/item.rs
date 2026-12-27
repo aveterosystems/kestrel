@@ -62,6 +62,7 @@ impl<'a> Item<'a> {
     /// Where it is from, with the part it is in.
     pub fn whose(self) -> Whose {
         Whose {
+            sheet: 0,
             part: self.footprint().and_then(|f| f.src),
             src: self.source(),
         }

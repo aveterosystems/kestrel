@@ -1,4 +1,4 @@
-//! Which findings on a board the project accepts.
+//! Which findings the project accepts.
 
 use std::collections::HashMap;
 
@@ -14,6 +14,22 @@ pub struct Mark<'a> {
     pub kind: &'a str,
     pub at: Point,
     pub items: Vec<Whose>,
+    /// As in [`Exclusion::told`].
+    pub told: &'a str,
+}
+
+impl<'a> Mark<'a> {
+    /// That of a finding which the project would have like this.
+    pub fn of(exclusion: &'a Exclusion) -> Self {
+        let mut items = exclusion.items.clone();
+        items.sort();
+        Self {
+            kind: &exclusion.kind,
+            at: exclusion.at,
+            items,
+            told: &exclusion.told,
+        }
+    }
 }
 
 /// The exclusion that covers each finding, by its place in the list.
@@ -32,13 +48,13 @@ pub fn accepted(exclusions: &[Exclusion], found: &[Mark]) -> Vec<Option<usize>> 
     }
     let mut pairs = Vec::new();
     for (n, exclusion) in exclusions.iter().enumerate() {
-        // Something that is not on the board can be nothing that was found.
+        // Something that is not there can be nothing that was found.
         if exclusion.items.iter().any(|item| item.src.is_none()) {
             continue;
         }
-        let mut items = exclusion.items.clone();
-        items.sort();
-        let near = alike.get(&(&*exclusion.kind, &*items)).into_iter().flatten();
+        let mark = Mark::of(exclusion);
+        let near = alike.get(&(mark.kind, &*mark.items)).into_iter().flatten();
+        let near = near.filter(|&&at| mark.told.is_empty() || mark.told == found[at].told);
         pairs.extend(near.map(|&at| (found[at].at.distance(exclusion.at), n, at)));
     }
     pairs.sort_by(|a, b| a.partial_cmp(b).unwrap_or(std::cmp::Ordering::Equal));
@@ -59,8 +75,8 @@ mod tests {
 
     fn item(src: u32) -> Whose {
         Whose {
-            part: None,
             src: Some(src),
+            ..Whose::default()
         }
     }
 
@@ -70,6 +86,7 @@ mod tests {
             at: Point::new(x, 0),
             layer: None,
             items: items.to_vec(),
+            told: "".into(),
             comment: "".into(),
             written: None,
         }
@@ -80,6 +97,7 @@ mod tests {
             kind,
             at: Point::new(x, 0),
             items,
+            told: "",
         }
     }
 
@@ -107,10 +125,25 @@ mod tests {
     }
 
     #[test]
+    fn a_use_of_a_sheet_is_not_another() {
+        let on = |told| Mark {
+            told,
+            ..mark("wire_dangling", 0, vec![item(1)])
+        };
+        let found = [on("/a||"), on("/b||")];
+        let mut one = exclusion("wire_dangling", 0, &[item(1)]);
+        // Older projects do not say which.
+        assert_eq!(accepted(&[one.clone()], &found), [Some(0), Some(0)]);
+        one.told = "/b||".into();
+        assert_eq!(accepted(&[one], &found), [None, Some(0)]);
+    }
+
+    #[test]
     fn pads_of_copies_are_told_apart() {
         let pad = |part| Whose {
             part: Some(part),
             src: Some(9),
+            ..Whose::default()
         };
         let found = [mark("clearance", 0, vec![pad(1)]), mark("clearance", 5, vec![pad(2)])];
         assert_eq!(

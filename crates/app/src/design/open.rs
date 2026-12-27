@@ -11,7 +11,7 @@ use std::{
 };
 
 use ecad_kicad::{LoadedBoard, LoadedSchematic, read_net_settings};
-use ecad_model::Board;
+use ecad_model::{Board, Schematic};
 use ecad_render::{Scene, SheetStyle, three::Library};
 use ecad_sim::Setup;
 
@@ -62,7 +62,7 @@ pub(crate) fn open_with(path: &Path, copy: Option<&RecoveryCopy>, sheet_style: S
         notes.extend(read.err());
     }
     let must_open = kind == "kicad_sch" || board.is_none();
-    let schematic = part("schematic", schematic, must_open, &mut notes)?;
+    let mut schematic = part("schematic", schematic, must_open, &mut notes)?;
     if board.is_none() && schematic.is_none() {
         return Err(format!("No board or schematic next to {name}."));
     }
@@ -80,11 +80,17 @@ pub(crate) fn open_with(path: &Path, copy: Option<&RecoveryCopy>, sheet_style: S
         }));
     }
     let models = board.as_ref().map(LoadedBoard::models).unwrap_or_default();
-    let restored: BTreeSet<PathBuf> = sheet_copies.into_iter().map(|(path, _)| path).collect();
+    let mut restored: BTreeSet<PathBuf> = sheet_copies.into_iter().map(|(path, _)| path).collect();
     let sheet_files = schematic.as_ref().map(|loaded| {
         let kept = restored.iter().map(|path| (path.clone(), kept_stamp(path).flatten()));
         SheetFiles::of(loaded, since).with(kept.collect())
     });
+    let mut checks = None;
+    if let (Some(loaded), Some((project, copy))) = (&mut schematic, copies("kicad_pro").pop()) {
+        checks = Some(Arc::new(loaded.check_settings_in(&copy))).filter(|now| *now != loaded.schematic.check_settings);
+        // It may be all that was changed of the schematic.
+        restored.extend(checks.is_some().then_some(project));
+    }
     let without_board = || Board {
         net_settings: Arc::new(read_net_settings(&path.with_extension("kicad_pro"))),
         ..Board::default()
@@ -99,6 +105,13 @@ pub(crate) fn open_with(path: &Path, copy: Option<&RecoveryCopy>, sheet_style: S
         schematic.as_ref().map(|s| s.schematic.clone()).unwrap_or_default(),
         sheet_style,
     );
+    if let Some(checks) = checks {
+        let schematic = (*design.schematic).clone();
+        design.schematic = Arc::new(Schematic {
+            check_settings: checks,
+            ..schematic
+        });
+    }
     if let Some(loaded) = schematic.as_ref().filter(|_| design.board.variants.list.is_empty()) {
         design.board.variants.list = Arc::new(loaded.variants.clone());
     }

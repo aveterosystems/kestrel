@@ -1,11 +1,12 @@
-//! What the project makes of the findings on its board: which it accepts, and how bad each kind is.
+//! Accepting findings on a board, and how bad each kind is.
 
 use std::sync::Arc;
 
-use ecad_model::{CheckSettings, Exclusion, LayerId, Point, Severity, Source, Whose};
+use ecad_model::{Exclusion, LayerId, Point, Source, Whose};
 use ecad_rules::ItemId;
 
 use super::draft::Draft;
+use crate::CheckEdit;
 use crate::item::Item;
 
 /// A finding to accept.
@@ -19,73 +20,26 @@ pub struct Violation {
     pub items: Vec<ItemId>,
 }
 
-/// A change to that.
-#[derive(Clone, Debug, PartialEq)]
-pub enum CheckEdit {
-    Accept(Vec<Violation>),
-    /// They count again.
-    Reopen(Vec<Exclusion>),
-    /// Why one is accepted.
-    Explain(Exclusion, Arc<str>),
-    /// By the kind of finding, in KiCad's words. `None` for the usual one.
-    Severity(Arc<str>, Option<Severity>),
-}
-
-impl CheckEdit {
-    pub(super) fn name(&self) -> &'static str {
-        match self {
-            Self::Accept(list) if list.len() == 1 => "Accept violation",
-            Self::Accept(_) => "Accept violations",
-            Self::Reopen(list) if list.len() == 1 => "Reopen violation",
-            Self::Reopen(_) => "Reopen violations",
-            Self::Explain(..) => "Change reason",
-            Self::Severity(..) => "Change check severity",
-        }
+pub(super) fn accept(draft: &mut Draft, found: &[Violation]) {
+    let mut new = Vec::new();
+    for violation in found {
+        let items: Option<Vec<Whose>> = violation.items.iter().map(|&id| whose(draft, id)).collect();
+        let Some(items) = items else { continue };
+        new.push(Exclusion {
+            kind: violation.kind.clone(),
+            at: violation.at,
+            layer: violation.layer,
+            items,
+            told: "".into(),
+            comment: "".into(),
+            written: None,
+        });
     }
+    change(draft, &CheckEdit::Accept(new));
 }
 
 pub(super) fn change(draft: &mut Draft, edit: &CheckEdit) {
-    match edit {
-        CheckEdit::Accept(found) => {
-            for violation in found {
-                let items: Option<Vec<Whose>> = violation.items.iter().map(|&id| whose(draft, id)).collect();
-                let Some(items) = items else { continue };
-                let exclusion = Exclusion {
-                    kind: violation.kind.clone(),
-                    at: violation.at,
-                    layer: violation.layer,
-                    items,
-                    comment: "".into(),
-                    written: None,
-                };
-                let all = &mut settings(draft).exclusions;
-                if !all.iter().any(|e| e.accepts_same(&exclusion)) {
-                    all.push(exclusion);
-                }
-            }
-        }
-        CheckEdit::Reopen(gone) => {
-            let is_gone = |exclusion: &Exclusion| gone.iter().any(|e| e.accepts_same(exclusion));
-            settings(draft).exclusions.retain(|exclusion| !is_gone(exclusion));
-        }
-        CheckEdit::Explain(of, why) => {
-            let mut all = settings(draft).exclusions.iter_mut();
-            if let Some(exclusion) = all.find(|exclusion| exclusion.accepts_same(of)) {
-                exclusion.comment = why.clone();
-            }
-        }
-        CheckEdit::Severity(kind, severity) => {
-            let all = &mut settings(draft).severities;
-            match severity {
-                Some(severity) => all.insert(kind.clone(), *severity),
-                None => all.remove(kind),
-            };
-        }
-    }
-}
-
-fn settings(draft: &mut Draft) -> &mut CheckSettings {
-    Arc::make_mut(draft.board.check_settings.get_or_insert_default())
+    edit.change(Arc::make_mut(draft.board.check_settings.get_or_insert_default()));
 }
 
 /// What an accepted finding calls something. What is in a part that was made here may have no number yet, and gets one.
@@ -106,10 +60,14 @@ fn whose(draft: &mut Draft, id: ItemId) -> Option<Whose> {
     let known = id.find(&draft.board)?.source();
     let whole = Some(draft.named(own));
     let Some(f) = part else {
-        return Some(Whose { part: None, src: whole });
+        return Some(Whose {
+            src: whole,
+            ..Whose::default()
+        });
     };
     if known.is_some() {
         return Some(Whose {
+            sheet: 0,
             part: whole,
             src: known,
         });
@@ -117,6 +75,7 @@ fn whose(draft: &mut Draft, id: ItemId) -> Option<Whose> {
     let number = Some(draft.number(None));
     *inside(draft, f, id)? = number;
     Some(Whose {
+        sheet: 0,
         part: whole,
         src: number,
     })

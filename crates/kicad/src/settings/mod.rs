@@ -1,7 +1,7 @@
 //! What a project asks of a board beyond the model's `Board`: custom rules, severities, accepted
 //! findings and the settings of single pads, vias and footprints.
 //!
-//! This file reads the project and rule files. `accepted` has the accepted findings, and writes them and the severities. `items` reads the board's own tree, `strays` finds in it
+//! This file reads the project and rule files. `accepted` has the accepted findings, and writes them and the severities, and `accepted_sheets` has those of the schematic. `items` reads the board's own tree, `strays` finds in it
 //! what is on layers that the board does not have, `component_classes` reads which parts get a class by what
 //! they are, `teardrops` what the board setup says of teardrops, and `electrical` what the project asks of its schematic.
 //!
@@ -9,14 +9,16 @@
 //! Copyright The KiCad Developers, see AUTHORS.txt for contributors. GPL-3.0-or-later.
 
 mod accepted;
+mod accepted_sheets;
 mod component_classes;
 mod electrical;
 mod items;
 mod strays;
 mod teardrops;
 
-pub use accepted::check_settings_text;
 pub(crate) use accepted::exclusion_text;
+pub use accepted::{ChecksOf, check_settings_text};
+pub(crate) use accepted_sheets::{listed_pins, sheet_exclusion_text};
 pub use electrical::load_erc_settings;
 pub(crate) use items::footprint as footprint_details;
 

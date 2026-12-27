@@ -79,7 +79,7 @@ impl Before {
     pub(crate) fn run_on_sheets(&self) -> Came {
         let settings = self.design.demands.schematic.as_ref().map_err(Clone::clone)?;
         let (libraries, mut missed) = schematic::libraries(&self.design);
-        missed.extend(schematic::not_built(settings));
+        missed.extend(schematic::not_built(&self.design.schematic.check_settings));
         Ok((schematic::check(&self.design, settings, libraries.as_ref()), missed))
     }
 }

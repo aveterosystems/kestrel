@@ -68,7 +68,10 @@ pub(crate) use marks::read_marks;
 pub use new_project::new_project;
 pub(crate) use new_project::settings as project_settings;
 pub use relayer::relayer;
-pub use schematic::{library_symbol_text, new_sheet_path, new_symbol_library, write_library_symbol, write_schematic};
+pub use schematic::{
+    library_symbol_text, name_sheet_exclusions, new_sheet_path, new_symbol_library, write_library_symbol,
+    write_schematic,
+};
 
 /// An edit of something the model holds, but that no command makes yet.
 const UNSAVED: Error = Error::Edit("this kind of change can't be saved yet");

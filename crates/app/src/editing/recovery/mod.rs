@@ -12,7 +12,7 @@ mod find;
 
 use std::{
     panic::{AssertUnwindSafe, catch_unwind},
-    path::PathBuf,
+    path::{Path, PathBuf},
     sync::Arc,
     time::{Duration, SystemTime},
 };
@@ -146,14 +146,7 @@ impl Workspace {
         let board = self.design.file.clone().filter(|_| which.contains(&Document::Board));
         let (on_board, stamp) = (self.editing.history.board().clone(), self.editing.known);
         move || {
-            let mut all = vec![];
-            if let Some(file) = schematic {
-                let texts = file.texts(&sheets, &written)?.into_iter();
-                all.extend(texts.map(|(path, text)| {
-                    let stamp = known.stamp(&path);
-                    Unsaved { path, stamp, text }
-                }));
-            }
+            let mut all: Vec<Unsaved> = vec![];
             if let Some(file) = board {
                 let (path, made) = (file.path.clone(), file.written(&on_board)?);
                 let beside = project_file::beside(&path);
@@ -175,6 +168,23 @@ impl Workspace {
                         stamp,
                         text,
                     });
+                }
+            }
+            if let Some(file) = schematic {
+                let texts = file.texts(&sheets, &written)?.into_iter();
+                all.extend(texts.map(|(path, text)| {
+                    let stamp = known.stamp(&path);
+                    Unsaved { path, stamp, text }
+                }));
+                // The board may have something to say in the same file.
+                let there = |path: &Path| {
+                    let of_board = all.iter().find(|file| file.path == path)?;
+                    Some(String::from_utf8_lossy(&of_board.text).into_owned())
+                };
+                if let Some((path, text)) = file.project_text(&sheets, there)? {
+                    all.retain(|file| file.path != path);
+                    let (stamp, text) = (Stamp::of(&path), text.into_bytes());
+                    all.push(Unsaved { path, stamp, text });
                 }
             }
             Ok(all)

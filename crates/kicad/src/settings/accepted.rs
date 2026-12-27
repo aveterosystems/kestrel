@@ -17,11 +17,32 @@ use crate::write::{name_exclusions, project_settings, write_board};
 use crate::{Error, LoadedBoard};
 
 /// Stands where a finding is about one thing only.
-const NOBODY: &str = "00000000-0000-0000-0000-000000000000";
+pub(crate) const NOBODY: &str = "00000000-0000-0000-0000-000000000000";
 /// What KiCad calls the place of a missing connection, `MARKER_RATSNEST`.
 const RATSNEST: u32 = 4;
 
-const DESIGN: [Step; 2] = [Key("board"), Key("design_settings")];
+/// What the checks are of, and so where the project file has their settings.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum ChecksOf {
+    Board,
+    Schematic,
+}
+
+impl ChecksOf {
+    fn severities(self) -> &'static [Step<'static>] {
+        match self {
+            Self::Board => &[Key("board"), Key("design_settings"), Key("rule_severities")],
+            Self::Schematic => &[Key("erc"), Key("rule_severities")],
+        }
+    }
+
+    fn exclusions(self) -> &'static [Step<'static>] {
+        match self {
+            Self::Board => &[Key("board"), Key("design_settings"), Key("drc_exclusions")],
+            Self::Schematic => &[Key("erc"), Key("erc_exclusions")],
+        }
+    }
+}
 
 /// An accepted finding as the project has it, with the uuids of its items.
 pub(super) struct Accepted {
@@ -65,6 +86,7 @@ impl Accepted {
             at: self.at,
             layer: None,
             items: self.items.iter().map(item).collect(),
+            told: "".into(),
             comment: self.comment.clone(),
             written: Some(self.written.clone()),
         }
@@ -78,7 +100,7 @@ pub(super) fn accepted(json: &Value) -> Vec<Accepted> {
 }
 
 /// An entry is a text alone, or with a comment.
-fn text_of(entry: &Value) -> Option<&str> {
+pub(super) fn text_of(entry: &Value) -> Option<&str> {
     entry.as_str().or_else(|| entry[0].as_str())
 }
 
@@ -157,6 +179,7 @@ fn shown_name(name: &str) -> &str {
 /// it stays. `text` is what it is to hold already, if that is not what is on disk. `None` when nothing is different.
 pub fn check_settings_text(
     path: &Path,
+    of: ChecksOf,
     text: Option<String>,
     old: &CheckSettings,
     new: &CheckSettings,
@@ -174,18 +197,18 @@ pub fn check_settings_text(
             ))?,
         },
     };
-    severities(&mut file, old, new);
+    severities(&mut file, of, old, new);
     if old.exclusions != new.exclusions {
-        exclusions(&mut file, old, new);
+        exclusions(&mut file, of, old, new);
     }
     Ok(Some(file.into_text()))
 }
 
-fn severities(file: &mut JsonText, old: &CheckSettings, new: &CheckSettings) {
+fn severities(file: &mut JsonText, of: ChecksOf, old: &CheckSettings, new: &CheckSettings) {
     let kinds: BTreeSet<&Arc<str>> = old.severities.keys().chain(new.severities.keys()).collect();
     for kind in kinds {
         let (was, is) = (old.severities.get(kind), new.severities.get(kind));
-        let path = [DESIGN[0], DESIGN[1], Key("rule_severities"), Key(kind)];
+        let path = [of.severities(), &[Key(kind)]].concat();
         match is {
             _ if was == is => {}
             Some(severity) => file.set(&path, &word_of(*severity).into()),
@@ -203,17 +226,18 @@ fn word_of(severity: Severity) -> &'static str {
 }
 
 /// What the file has and nobody here can read stays in it.
-fn exclusions(file: &mut JsonText, old: &CheckSettings, new: &CheckSettings) {
+fn exclusions(file: &mut JsonText, of: ChecksOf, old: &CheckSettings, new: &CheckSettings) {
     let comments: HashMap<&str, &str> = new
         .exclusions
         .iter()
         .filter_map(|e| Some((&**e.written.as_ref()?, &*e.comment)))
         .collect();
     let whole: Value = serde_json::from_str(file.as_text()).unwrap_or_default();
-    let mut list = whole["board"]["design_settings"]["drc_exclusions"]
-        .as_array()
-        .cloned()
-        .unwrap_or_default();
+    let there = of.exclusions().iter().fold(&whole, |json, step| match step {
+        Key(key) => &json[key],
+        _ => &Value::Null,
+    });
+    let mut list = there.as_array().cloned().unwrap_or_default();
     let is_gone = |text: &str| {
         let was = old.exclusions.iter().any(|e| e.written.as_deref() == Some(text));
         was && !comments.contains_key(text)
@@ -231,7 +255,7 @@ fn exclusions(file: &mut JsonText, old: &CheckSettings, new: &CheckSettings) {
     added.sort_unstable();
     added.dedup();
     list.extend(added.iter().map(|text| json!([text, comments[text]])));
-    file.set(&[DESIGN[0], DESIGN[1], Key("drc_exclusions")], &Value::Array(list));
+    file.set(of.exclusions(), &Value::Array(list));
 }
 
 #[cfg(test)]
@@ -280,7 +304,8 @@ mod tests {
             exclusions: accepted(&json).iter().map(|a| a.found(&names)).collect(),
         };
         let path = Path::new("none.kicad_pro");
-        let write = |new: &CheckSettings| check_settings_text(path, Some(text.into()), &old, new).unwrap();
+        let write =
+            |new: &CheckSettings| check_settings_text(path, ChecksOf::Board, Some(text.into()), &old, new).unwrap();
         assert_eq!(write(&old), None);
 
         let mut new = old.clone();

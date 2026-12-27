@@ -43,8 +43,10 @@ use std::sync::Arc;
 
 use ecad_model::*;
 
+use crate::CheckEdit;
 use crate::bounds::{around, body};
 use crate::change::Change;
+use crate::check_edit::name_of_accepting;
 use crate::item::{Axis, Item};
 use crate::motion::Motion;
 use draft::Draft;
@@ -52,7 +54,7 @@ use units::Units;
 
 pub use add::New;
 pub use area::AreaSetting;
-pub use check_settings::{CheckEdit, Violation};
+pub use check_settings::Violation;
 pub use copy::{Array, Clipboard};
 pub use cover::CoverPart;
 pub use dimension::number as dimension_number;
@@ -183,6 +185,8 @@ pub enum Command {
     SignalChecks(SignalChecks),
     /// What the checks of test points ask for.
     TestPoints(TestPointChecks),
+    /// Accepts findings.
+    Accept(Vec<Violation>),
     /// Which findings are accepted, and how bad each kind is.
     Checks(CheckEdit),
     /// What single nets ask for, as [`Rules::change_nets`](ecad_rules::Rules::change_nets) gives it.
@@ -359,6 +363,7 @@ impl Command {
             Self::Nets(edit) => nets::change(&mut draft.board, edit)?,
             Self::SignalChecks(to) => signal_checks::change(&mut draft.board, to)?,
             Self::TestPoints(to) => test_point_checks::change(&mut draft.board, to)?,
+            Self::Accept(found) => check_settings::accept(&mut draft, found),
             Self::Checks(edit) => check_settings::change(&mut draft, edit),
             Self::NetRules(to) => {
                 draft.board.custom_rules.clone_from(&to.custom_rules);
@@ -406,6 +411,7 @@ impl Command {
             Self::Nets(edit) => edit.name(),
             Self::SignalChecks(_) => "Change signal checks",
             Self::TestPoints(_) => "Change test point checks",
+            Self::Accept(found) => name_of_accepting(found.len()),
             Self::Checks(edit) => edit.name(),
             Self::NetRules(_) => "Change net settings",
             Self::Reshape { .. } => "Change shape",

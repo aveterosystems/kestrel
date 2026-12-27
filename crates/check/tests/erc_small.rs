@@ -3,7 +3,7 @@
 use std::collections::BTreeMap;
 
 use ecad_check::erc::{Finding, Kind, check};
-use ecad_model::{ErcExclusion, ErcSettings, Libraries, Library, Point, Severity};
+use ecad_model::{CheckSettings, ErcSettings, Libraries, Library, Point, Severity};
 use ecad_nets::Item;
 
 #[path = "../../kicad/tests/common/mod.rs"]
@@ -124,20 +124,29 @@ fn units_of_a_part_agree_and_are_all_there() {
 
 #[test]
 fn the_project_can_ignore_and_accept() {
-    let mut settings = ErcSettings::default();
-    settings.exclusions.push(ErcExclusion {
-        kind: "pin_to_pin".into(),
-        at: Point::mm(50.8, 50.8),
-        sheet: "/top".into(),
-        comment: "".into(),
-    });
-    let all = found(&joined("OUT", "OUT"), &settings);
+    let judged = |items: &[String], checks: CheckSettings| {
+        let (mut schematic, nets) = schematic(items);
+        schematic.check_settings = checks.into();
+        check(&schematic, &nets, &ErcSettings::default(), None)
+    };
+    let (conflict, _) = schematic(&joined("OUT", "OUT"));
+    let one = &found(&joined("OUT", "OUT"), &ErcSettings::default())[0];
+    let accepted = CheckSettings {
+        exclusions: vec![one.exclusion(&conflict)],
+        ..Default::default()
+    };
+    let all = judged(&joined("OUT", "OUT"), accepted);
     assert_eq!(all.len(), 1);
-    assert_eq!(all[0].severity, Severity::Excluded);
-    settings.severities.insert("pin_not_driven".into(), Severity::Warning);
-    assert_eq!(found(&joined("IN", "IN"), &settings)[0].severity, Severity::Warning);
-    settings.severities.insert("pin_not_driven".into(), Severity::Ignore);
-    assert_eq!(found(&joined("IN", "IN"), &settings), []);
+    assert_eq!((all[0].severity, all[0].accepted), (Severity::Excluded, Some(0)));
+    for (severity, count) in [(Severity::Warning, 1), (Severity::Ignore, 0)] {
+        let checks = CheckSettings {
+            severities: [("pin_not_driven".into(), severity)].into(),
+            ..Default::default()
+        };
+        let all = judged(&joined("IN", "IN"), checks);
+        assert_eq!(all.len(), count);
+        assert!(all.iter().all(|f| f.severity == severity));
+    }
 }
 
 #[test]

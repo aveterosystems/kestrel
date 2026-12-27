@@ -5,6 +5,8 @@
 //!
 //! - `kind`: every kind of finding and how much it matters.
 //! - `checker`: the schematic laid out for the checks, and where findings go.
+//! - `topics`: the kinds by what they are about.
+//! - `accepted`: what tells a finding from others, for those the project accepts.
 //! - `ends`: what loosely lies at the ends of wires, and under labels.
 //! - `names`: what to call things in the text of a finding.
 //! - `pin_pairs`: pins that should not meet, and inputs that nothing drives.
@@ -21,6 +23,7 @@
 //! - `libraries`: symbols and footprints against their libraries.
 //! - `symbol_copies`: whether a symbol is still as its library has it.
 
+mod accepted;
 mod buses;
 mod checker;
 mod ends;
@@ -36,6 +39,7 @@ mod references;
 mod sheets;
 mod symbol_copies;
 mod texts;
+mod topics;
 mod units;
 mod wires;
 
@@ -49,6 +53,7 @@ pub use kind::Kind;
 pub(crate) use libraries::fits_filters;
 pub use names::kind_name;
 pub(crate) use symbol_copies::FILTERS;
+pub use topics::TOPICS;
 
 /// Something on one use of a sheet: a place in [`Schematic::instances`], and what is there.
 pub type Spot = (u32, Item);
@@ -59,6 +64,8 @@ pub struct Finding {
     pub kind: Kind,
     /// Never [`Severity::Ignore`]. What the project accepts is [`Severity::Excluded`].
     pub severity: Severity,
+    /// The place in the exclusions of the schematic of the one that accepts it.
+    pub accepted: Option<usize>,
     /// The use of a sheet to show, a place in [`Schematic::instances`].
     pub instance: u32,
     /// What it is about, the most important first.

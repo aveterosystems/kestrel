@@ -21,6 +21,8 @@ pub(super) struct Draft<'s> {
     /// Page numbers for uses that are new or get another one, by their paths.
     pub pages: HashMap<Arc<str>, Arc<str>>,
     uses_changed: bool,
+    /// What the project makes of the findings.
+    pub checks: Arc<CheckSettings>,
     /// What was left alone because it is locked.
     pub locked: Vec<SheetItem>,
 }
@@ -34,6 +36,7 @@ impl<'s> Draft<'s> {
             below: Below::of(before),
             pages: HashMap::new(),
             uses_changed: false,
+            checks: before.check_settings.clone(),
             locked: Vec::new(),
         }
     }
@@ -124,12 +127,16 @@ impl<'s> Draft<'s> {
         let old = self.before;
         let is_same = self.sheets.len() == old.sheets.len() && self.sheets.iter().zip(old.sheets.iter()).all(same);
         let schematic = if is_same && instances == *old.instances {
-            old.clone()
+            Schematic {
+                check_settings: self.checks,
+                ..old.clone()
+            }
         } else {
             Schematic {
                 sheets: Arc::new(self.sheets),
                 instances: Arc::new(instances),
                 variables: old.variables.clone(),
+                check_settings: self.checks,
             }
         };
         let far = schematic

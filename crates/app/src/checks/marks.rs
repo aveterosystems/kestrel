@@ -124,6 +124,7 @@ mod tests {
             wanted: None,
             rule: None,
             accepted: None,
+            on_sheet: None,
         };
         let all = [
             found(drc::Kind::LibraryMissing, Severity::Warning),
