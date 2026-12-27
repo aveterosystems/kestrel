@@ -10,6 +10,7 @@
 #[path = "../common/mod.rs"]
 mod common;
 mod copper;
+mod dimensions;
 mod drawings;
 mod gerber;
 mod holes;

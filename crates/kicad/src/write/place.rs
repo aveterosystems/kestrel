@@ -84,14 +84,17 @@ impl Layout {
         }
     }
 
-    /// An item on a line of its own. A copy has its layout already, and a new item is on one line.
+    /// An item on a line of its own.
     fn line(&self, text: &str) -> String {
-        let laid_out = text.contains('\n');
-        let text = if self.tabs && !laid_out {
+        format!("{}{}{}", self.newline, self.indent, self.item(text))
+    }
+
+    /// An item laid out as the file is. A copy has its layout already, and a new item is on one line.
+    pub fn item(&self, text: &str) -> String {
+        if self.tabs && !text.contains('\n') {
             prettify(text, 1).replace('\n', self.newline)
         } else {
             text.into()
-        };
-        format!("{}{}{text}", self.newline, self.indent)
+        }
     }
 }

@@ -17,6 +17,7 @@
 
 mod carried;
 mod copper;
+mod dimension;
 mod footprint;
 mod fragment;
 mod fresh;
@@ -147,6 +148,9 @@ impl<'a> Writer<'a> {
                         && !self.is_relocked(new)
                         && !is_nameless(src, node)
                         && !self.is_revaried(old, new) => {}
+                (old, Some(new)) if let Some(text) = self.redrawn_dimension(node, old, new) => {
+                    tree.edit(node.span(), place::Layout::of(self.tree).item(&text))?;
+                }
                 (old, Some(new)) => {
                     let mut fragment = Fragment::of(self.tree, node)?;
                     self.change(&mut fragment, node, old, new, None)?;
@@ -168,6 +172,10 @@ impl<'a> Writer<'a> {
                 (None, Some(origin)) => {
                     let node = self.node(origin)?;
                     let old = before.by_src.get(&origin).ok_or(UNSAVED)?;
+                    if let Some(text) = self.redrawn_dimension(node, old, thing) {
+                        added.push((place::rank(b"dimension"), self.rename(text, src, None)?));
+                        continue;
+                    }
                     let mut fragment = Fragment::of(self.tree, node)?;
                     self.change(&mut fragment, node, old, thing, None)?;
                     // A copied area has its name already, also where what it is a copy of has none to put it in.

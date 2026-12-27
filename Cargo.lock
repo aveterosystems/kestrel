@@ -1587,6 +1587,14 @@ dependencies = [
 ]
 
 [[package]]
+name = "ecad-dimension"
+version = "0.1.0-alpha.1"
+dependencies = [
+ "ecad-model",
+ "ecad-text",
+]
+
+[[package]]
 name = "ecad-documents"
 version = "0.1.0-alpha.1"
 dependencies = [
@@ -1617,6 +1625,7 @@ dependencies = [
 name = "ecad-edit"
 version = "0.1.0-alpha.1"
 dependencies = [
+ "ecad-dimension",
  "ecad-kicad",
  "ecad-model",
  "ecad-nets",
@@ -1660,6 +1669,7 @@ name = "ecad-kicad"
 version = "0.1.0-alpha.1"
 dependencies = [
  "base64 0.23.1",
+ "ecad-dimension",
  "ecad-model",
  "ecad-text",
  "regex",

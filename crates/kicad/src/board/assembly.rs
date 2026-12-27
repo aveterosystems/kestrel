@@ -70,6 +70,7 @@ pub(super) fn read_board(tree: &Tree, project: Option<Project>) -> (Board, Vec<N
         ),
         shapes: Arc::new(items.shapes),
         texts: Arc::new(items.texts),
+        dimensions: Arc::new(items.dimensions.into_iter().collect()),
         groups: Arc::default(),
         ..Default::default()
     };

@@ -7,15 +7,15 @@
 
 use ecad_model::{Nm, Point, Rect, Text};
 
-use super::dimensions::Line;
+use crate::Line;
 
 /// What lines keep out of.
-pub(super) struct TextFrame {
+pub(crate) struct TextFrame {
     pub centre: Point,
     pub outline: Outline,
 }
 
-pub(super) enum Outline {
+pub(crate) enum Outline {
     /// As its corners lie before it is turned, round its centre.
     Box {
         corners: Rect,

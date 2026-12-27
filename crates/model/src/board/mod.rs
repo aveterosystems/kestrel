@@ -4,6 +4,7 @@
 //! `pads`, and `drawings` are what is on it.
 
 mod covers;
+mod dimensions;
 mod drawings;
 mod footprints;
 mod layers;
@@ -28,6 +29,7 @@ use std::sync::Arc;
 use crate::{Nm, Point, Source};
 
 pub use covers::*;
+pub use dimensions::*;
 pub use drawings::*;
 pub use footprints::*;
 pub use layers::*;
@@ -88,6 +90,9 @@ pub struct Board {
     pub footprints: Arc<Vec<Arc<Footprint>>>,
     pub shapes: Arc<Vec<Shape>>,
     pub texts: Arc<Vec<Text>>,
+    /// What the dimensions among the drawings and texts measure, by their `src`. KiCad 5 did not keep it, and those
+    /// inside a part are not here.
+    pub dimensions: Arc<BTreeMap<u32, Dimension>>,
     pub groups: Arc<Vec<Group>>,
     /// What each thing made in the app is a copy of, if of anything. It has the number [`MADE`] plus
     /// its place here as its `src`.

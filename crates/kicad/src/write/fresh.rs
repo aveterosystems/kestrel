@@ -35,6 +35,10 @@ impl Writer<'_> {
             count += 1;
             self.names.uuid(&self.uuids.make(src, count - 1))
         };
+        if let Some(dimension) = thing.dimension {
+            let text = self.fresh_dimension(dimension, thing.locked, &name());
+            return Ok(vec![(rank(b"dimension"), text)]);
+        }
         let mut added = Vec::new();
         for f in &thing.parts {
             added.push((rank(b"footprint"), self.fresh_part(f, &mut name)?));

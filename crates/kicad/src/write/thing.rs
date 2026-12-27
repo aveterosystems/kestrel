@@ -16,6 +16,8 @@ pub(super) struct Thing<'a> {
     /// More than one for a dimension, a table or something that opens the mask above it.
     pub shapes: Vec<&'a Shape>,
     pub texts: Vec<&'a Text>,
+    /// What the drawings and the text measure, if they are a dimension on the board.
+    pub dimension: Option<&'a Dimension>,
     /// Of drawings and texts only, as the rest say so themselves.
     pub locked: bool,
 }
@@ -51,6 +53,7 @@ impl PartialEq for Thing<'_> {
             && self.pads == other.pads
             && self.shapes == other.shapes
             && self.texts == other.texts
+            && self.dimension == other.dimension
             && same(&self.zones, &other.zones)
             && same(&self.parts, &other.parts)
     }
@@ -73,6 +76,11 @@ impl<'a> Things<'a> {
         board.tracks.iter().for_each(|t| things.at(t.src).tracks.push(t));
         board.vias.iter().for_each(|v| things.at(v.src).vias.push(v));
         board.zones.iter().for_each(|z| things.at(z.src).zones.push(z));
+        for (src, dimension) in &*board.dimensions {
+            if let Some(thing) = things.by_src.get_mut(src) {
+                thing.dimension = Some(dimension);
+            }
+        }
         things.mark(&board.locked);
         things
     }
