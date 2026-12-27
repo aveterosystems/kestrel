@@ -12,7 +12,7 @@ use ecad_edit::schematic::{Command, New, Outcome};
 use ecad_model::*;
 
 use crate::Error;
-use crate::circuit::{Circuit, Origin, Reading, Who};
+use crate::circuit::{Origin, Reading, Who};
 use crate::drawing::unfit;
 use crate::patch::{Patch, Words};
 use crate::symbols::{Flag, label_of, letters};
@@ -71,7 +71,7 @@ pub(crate) fn write(sheet: u32, reading: &Reading, drawing: &Patch) -> Result<Wr
         }
     }
     let first = written.schematic.sheets[sheet as usize].symbols.len();
-    let new = all_new(circuit, drawing);
+    let new = all_new(reading, drawing);
     if !new.is_empty() {
         written.run(Command::Add { sheet, new })?;
     }
@@ -88,7 +88,8 @@ pub(crate) fn write(sheet: u32, reading: &Reading, drawing: &Patch) -> Result<Wr
 }
 
 /// Everything new, the parts first, so that they can be found again.
-fn all_new(circuit: &Circuit, drawing: &Patch) -> Vec<New> {
+fn all_new(reading: &Reading, drawing: &Patch) -> Vec<New> {
+    let circuit = &reading.circuit;
     let mut new = Vec::new();
     for placed in &drawing.symbols {
         let piece = &circuit.pieces[placed.piece];
@@ -101,6 +102,7 @@ fn all_new(circuit: &Circuit, drawing: &Patch) -> Vec<New> {
         let unused = pins.filter(|(pin, _)| pin.unused);
         new.extend(unused.map(|(_, at)| New::NoConnect(at.at + placed.at.point())));
     }
+    new.extend(reading.open_places.iter().map(|&at| New::NoConnect(at)));
     for mark in &drawing.marks {
         let (name, flag) = shown(circuit, mark);
         new.push(match flag {

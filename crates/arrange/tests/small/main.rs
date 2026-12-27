@@ -1,11 +1,12 @@
 //! What a drawing promises, on circuits small enough to say it of each pin.
 
 mod again;
+mod open_pins;
 mod parts;
 
 use std::sync::atomic::{AtomicBool, Ordering};
 
-use ecad_arrange::{Drawing, Error, Join, NewPart, Pin, Progress, Request, Watch, arrange};
+use ecad_arrange::{Drawing, Error, Join, NewPart, Progress, Request, Watch, arrange};
 use ecad_edit::schematic::History;
 use ecad_model::{Mirror, Schematic, Symbol};
 use parts::*;
@@ -301,16 +302,6 @@ fn an_amplifier_with_two_supplies_stands_upright() {
     let is_upright = |symbol: &Symbol| symbol.place.angle == 0.0 && symbol.mirror == Mirror::None;
     let mut supplies = symbols.filter(|symbol| symbol.unit == 3 || &*symbol.id == "power:-12V");
     assert!(supplies.all(is_upright));
-}
-
-#[test]
-fn unused_pins_are_marked() {
-    let request = Request {
-        parts: vec![NewPart::new(resistor(), "R1")],
-        unused: vec![Pin::read("R1.2")],
-        ..Request::default()
-    };
-    assert_eq!(draw(&empty(), &request).schematic.sheets[0].no_connects.len(), 1);
 }
 
 #[test]

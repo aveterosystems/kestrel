@@ -191,6 +191,32 @@ fn a_name_that_is_left_out_comes_with_a_pin_to_go_by(cx: &mut TestAppContext) {
 }
 
 #[gpui::test]
+fn open_pins_of_drawn_parts_are_marked_and_counted(cx: &mut TestAppContext) {
+    let folder = Project::new();
+    let (view, cx) = open(open_design(&empty(&folder)).unwrap(), cx);
+    view.update(cx, |this, _| this.parts.places = folder.places());
+    let (tools, ..) = reader_of(&view, cx);
+    let part = |reference: &str| json!({ "reference": reference, "symbol": "Small:R" });
+    let drawn = json!({ "parts": [part("R1"), part("R2")], "nets": [{ "name": "MID", "pins": ["R1.2", "R2.1"] }] });
+    tools.call("draw_circuit", &drawn).unwrap();
+    let errors = || tools.call("run_checks", &json!({ "of": "schematic" })).unwrap();
+    assert!(errors().contains("Pin not connected (error): 2"), "{}", errors());
+
+    let joined = tools.call("draw_circuit", &json!({ "unused": ["R1.1", "R1.2"] }));
+    assert!(joined.unwrap_err().starts_with("R1.2 is on MID, so it can't be marked"));
+    let said = tools.call("draw_circuit", &json!({ "unused": ["R1.1"] })).unwrap();
+    assert!(said.starts_with("Marked 1 pin as open."), "{said}");
+    let said = tools
+        .call("draw_circuit", &json!({ "unused": ["R1.1", "R2.2"] }))
+        .unwrap();
+    assert!(said.starts_with("Marked 1 pin as open."), "{said}");
+    assert!(said.contains("Marked as open already: R1.1"), "{said}");
+    let said = tools.call("draw_circuit", &json!({ "unused": ["R1.1"] })).unwrap();
+    assert!(said.starts_with("Nothing to do."), "{said}");
+    assert!(errors().starts_with("0 errors"), "{}", errors());
+}
+
+#[gpui::test]
 #[ignore = "needs KiCad"]
 fn a_supply_is_drawn_on_an_empty_sheet(cx: &mut TestAppContext) {
     let folder = Project::new();

@@ -84,10 +84,10 @@ pub(crate) const KIND: Kind = Kind {
 const ALL: &str = "all";
 
 fn read(given: &Given) -> Result<Action, String> {
-    let (parts, notes) = parts::read(given)?;
+    let (parts, mut notes) = parts::read(given)?;
     let pins = Pins::new(given.schematic, &parts);
     let nets = joins(given, &pins)?;
-    let (cut, unused) = (pins.all(given, "cut")?, pins.unused(given)?);
+    let (cut, (unused, never)) = (pins.all(given, "cut")?, pins.unused(given)?);
     let again: Vec<Arc<str>> = given.names("redraw")?.into_iter().map(Into::into).collect();
     let is_only_again = parts.is_empty() && nets.is_empty() && cut.is_empty() && unused.is_empty();
     if again.iter().any(|name| &**name == ALL) {
@@ -100,9 +100,12 @@ fn read(given: &Given) -> Result<Action, String> {
     for part in &again {
         names::symbols(given.schematic, part)?;
     }
+    let never = named_pins("Need no mark, as their symbols say they join nothing", &never);
     if is_only_again && again.is_empty() {
-        return Err("Say what to draw: parts, nets, cut, unused or redraw.".into());
+        let nothing = "Say what to draw: parts, nets, cut, unused or redraw.";
+        return Err(never.map_or(nothing.to_owned(), |never| never + "."));
     }
+    notes.extend(never);
     let named = nets.iter().flat_map(|net| &net.pins).chain(&cut).chain(&unused);
     let named = named.map(|pin| &pin.part).chain(&again);
     let sheet = sheet(given, named)?;
@@ -193,6 +196,12 @@ pub(crate) fn run(circuit: &Circuit, run: &Run) -> Result<Done, String> {
     let mut done = Done::on_sheets(drawing.commands.clone(), said(circuit, &drawing, run.schematic));
     done.left = circuit.notes.clone();
     done.left.extend(without_names(&circuit.request, &drawing));
+    let marked_before = circuit
+        .request
+        .unused
+        .iter()
+        .filter(|pin| !drawing.marked.contains(pin));
+    done.left.extend(named_pins("Marked as open already", marked_before));
     if !drawing.moved.is_empty() {
         done.left
             .push(format!("Drawn again to do so: {}", listed(&drawing.moved, 20)));
@@ -228,6 +237,12 @@ fn without_names(request: &Request, drawing: &Drawing) -> Option<String> {
     (!all.is_empty()).then(|| format!("{what}: {}", listed(all, 30)))
 }
 
+/// A sentence with the pins it's about, if there are any.
+fn named_pins<'a>(what: &str, pins: impl IntoIterator<Item = &'a Pin>) -> Option<String> {
+    let pins: Vec<String> = pins.into_iter().map(Pin::to_string).collect();
+    (!pins.is_empty()).then(|| format!("{what}: {}", listed(pins, 30)))
+}
+
 /// Such as "Added U1 and C1 to C3 on Supply, and joined 9 pins in 3 nets."
 fn said(circuit: &Circuit, drawing: &Drawing, before: &Schematic) -> String {
     let request = &circuit.request;
@@ -250,11 +265,14 @@ fn said(circuit: &Circuit, drawing: &Drawing, before: &Schematic) -> String {
         let nets = counted(request.nets.len(), "net");
         did.push(format!("joined {} in {nets}", counted(pins, "pin")));
     }
-    if !request.unused.is_empty() {
-        did.push(format!("marked {} as open", counted(request.unused.len(), "pin")));
+    if !drawing.marked.is_empty() {
+        did.push(format!("marked {} as open", counted(drawing.marked.len(), "pin")));
     }
     if !request.again.is_empty() {
         did.push(format!("redrew {}", listed(&request.again, 6)));
+    }
+    if did.is_empty() {
+        return "Nothing to do.".into();
     }
     let place = match before.instances.len() {
         1 => String::new(),

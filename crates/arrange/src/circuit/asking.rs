@@ -5,7 +5,7 @@ use std::sync::Arc;
 use ecad_model::*;
 use ecad_nets::{Page, pins};
 
-use super::before::Before;
+use super::before::{Before, pins_of};
 use super::kinds::Supplies;
 use super::{Joins, NetKind, Origin, Piece, PinKey, Who};
 use crate::drawing::unfit;
@@ -36,9 +36,6 @@ impl Asking<'_> {
                 }
                 nodes.windows(2).for_each(|two| self.joins.join(two[0], two[1]));
             }
-        }
-        for pin in &self.request.unused {
-            self.nodes(self.old.page.instance as u32, pin)?;
         }
         Ok(())
     }
@@ -97,7 +94,7 @@ impl Asking<'_> {
     }
 
     /// The pins that a name stands for on one use of the sheet.
-    fn nodes(&self, instance: u32, pin: &Pin) -> Result<Vec<usize>, Error> {
+    pub fn nodes(&self, instance: u32, pin: &Pin) -> Result<Vec<usize>, Error> {
         let mut keys = Vec::new();
         for (part, name) in self.request.parts.iter().enumerate() {
             if name.reference != pin.part {
@@ -123,7 +120,7 @@ impl Asking<'_> {
             }
         }
         let sheet = self.old.page.sheet();
-        for (n, k) in self.old.pins(pin) {
+        for (n, k) in pins_of(self.old.page, pin) {
             let symbol = &sheet.symbols[n];
             let def = pins(sheet, symbol, self.old.page.unit(symbol)).nth(k);
             let who = Who::Old(symbol.uuid.clone());
