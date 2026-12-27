@@ -80,6 +80,6 @@ pub use route::{
 };
 pub use shape::Corners;
 pub use stitching::{NoStitch, Stitched, ViaRows, shield_tracks, stitch_vias};
-pub use teardrops::{Teardrops, add_teardrops, remove_teardrops};
+pub use teardrops::{Teardrops, add_teardrops, remove_teardrops, renew_teardrops};
 pub use tune::{Gauge, Measure, NoTune, Style, Target, Tune, TuneOptions, Tuned, Tuning};
 pub use world::World;

@@ -3,6 +3,7 @@
 use std::collections::HashSet;
 use std::sync::Arc;
 
+use ecad_edit::Item as Gone;
 use ecad_model::{LayerId, Nm, Point, Track};
 use ecad_rules::shape::{self, Outline};
 use ecad_rules::{Constraint, Item, ItemId};
@@ -34,8 +35,12 @@ pub(super) struct Ways {
 type Laid = (Vec<(Pen, Path)>, usize);
 
 impl Ways {
-    pub fn new(world: Arc<World>, moving: Moving, gone: &[u32], mode: Mode) -> Self {
-        let gone = gone.iter().copied().map(ItemId::Track);
+    pub fn new(world: Arc<World>, moving: Moving, gone: &[Gone], mode: Mode) -> Self {
+        let gone = gone.iter().filter_map(|&item| match item {
+            Gone::Track(n) => Some(ItemId::Track(n)),
+            Gone::Zone(n) => Some(ItemId::Zone(n)),
+            _ => None,
+        });
         Self {
             without: moving.ids.iter().copied().chain(gone).collect(),
             moving: moving.ids,

@@ -22,6 +22,7 @@ use ecad_rules::ItemId;
 
 use crate::route::{Laid, Mode};
 use crate::shape::Path;
+use crate::teardrops::teardrops_on;
 use crate::tool::Pen;
 use crate::world::World;
 use frame::Frame;
@@ -35,6 +36,7 @@ pub struct Attached {
     tied: Vec<Tied>,
     /// What stays of tracks that are laid again in part.
     stays: Vec<Track>,
+    /// The tracks that are laid again, and the teardrops on them and on what moves.
     gone: Vec<Item>,
     /// One of the parts, and where it was. The others move as it does.
     part: (u32, Placement, Side),
@@ -63,16 +65,19 @@ impl Attached {
         let mut moving = Moving::new(&world, items);
         let whole = whole::take_along(&world, &mut moving);
         let tied = tied::find(&world, &moving);
-        if whole.is_empty() && tied.is_empty() {
+        let (gone, stays) = cuts::cut(&world, &tied);
+        let mut gone: Vec<Item> = gone.into_iter().map(Item::Track).collect();
+        let touched = [items, &whole, &gone].concat();
+        gone.extend(teardrops_on(world.board(), &touched));
+        if whole.is_empty() && tied.is_empty() && gone.is_empty() {
             return None;
         }
-        let (gone, stays) = cuts::cut(&world, &tied);
         let ways = Ways::new(world, moving, &gone, mode);
         Some(Self {
             whole,
             tied,
             stays,
-            gone: gone.into_iter().map(Item::Track).collect(),
+            gone,
             part,
             ways,
         })
@@ -94,7 +99,7 @@ impl Attached {
             ..now.place
         };
         let frame = Frame::new(place, to, side != now.side);
-        if frame.is_still() || self.tied.is_empty() {
+        if frame.is_still() {
             return Brought::default();
         }
         let tied: Vec<&Tied> = self.tied.iter().filter(|tied| tied.is_joined(board)).collect();
