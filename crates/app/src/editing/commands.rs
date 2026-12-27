@@ -2,6 +2,7 @@
 
 use std::sync::Arc;
 
+use ecad_actions::Action;
 use ecad_edit::{Axis, Clipboard, Command, Edge, Groups, Item, Pivot, grip};
 use ecad_model::{Point, Rect, mm};
 use gpui::{Context, SharedString};
@@ -63,6 +64,7 @@ impl Workspace {
             "gather",
             "roundcorners",
             "names",
+            "spokes",
         ];
         ON_SELECTION.contains(&id) || others.contains(&id)
     }
@@ -137,7 +139,7 @@ impl Workspace {
         match id {
             "undo" if self.editing.history.to_undo().is_none() => Some("Nothing to undo.".into()),
             "redo" if self.editing.history.to_redo().is_none() => Some("Nothing to redo.".into()),
-            "refill" | "refillchosen" => self.why_not_refill(id).map(Into::into),
+            "refill" | "refillchosen" | "spokes" => self.why_not_refill(id).map(Into::into),
             "paste" if self.editing.clipboard.is_none() => Some("Nothing copied yet.".into()),
             "fanout" => self.why_not_fan_out(),
             "roundcorners" => self.why_not_round_corners(),
@@ -206,6 +208,7 @@ impl Workspace {
             "group" => drop(self.edit(&Command::Group { items }, cx)),
             "ungroup" => drop(self.edit(&Command::Ungroup { items }, cx)),
             "refill" => self.refill(Wanted::All, cx),
+            "spokes" => self.act(Action::AddSpokes, cx),
             "refillchosen" => {
                 if let Some(chosen) = self.chosen_areas() {
                     self.refill(chosen, cx);

@@ -303,3 +303,42 @@ fn an_outline_takes_the_place_of_the_one_before() {
     let refused = take(&mut draft, "move_parts", to_edge).unwrap_err();
     assert_eq!(refused, "The board has no outline. Draw one with set_outline.");
 }
+
+/// The small board with an area of net 2 on the top and a track of net 1 beside the pad of U1 on it, across two of its
+/// four spokes, with another across a third.
+fn with_a_starved_pad() -> Board {
+    let mut board = common::board();
+    let across = [((-5.1, -2.), (-5.1, 2.)), ((-7.5, 0.9), (-5.1, 0.9))];
+    let across = across.map(|(from, to)| sketch::track(1, 0, from, to));
+    board.tracks = Arc::new(across.to_vec());
+    board
+}
+
+#[test]
+fn a_pad_gets_the_thermal_spokes_it_lacks_in_one_step() {
+    let mut draft = Draft::new(of(with_a_starved_pad())).unwrap();
+    let none = take(&mut draft, "add_thermal_spokes", json!({})).unwrap_err();
+    assert_eq!(none, "No copper areas on this board.");
+    take(&mut draft, "add_area", json!({ "net": "2", "layers": ["L0"] })).unwrap();
+    let before = draft.board().tracks.len();
+    let done = take(&mut draft, "add_thermal_spokes", json!({})).unwrap();
+    assert_eq!((done.said.as_str(), done.left.len()), ("Added 1 thermal spoke.", 0));
+    assert_eq!(draft.board().tracks.len(), before + 1);
+    let again = take(&mut draft, "add_thermal_spokes", json!({})).unwrap_err();
+    assert_eq!(again, "No pads lack thermal spokes.");
+    draft.undo().unwrap();
+    assert_eq!(draft.board().tracks.len(), before);
+}
+
+#[test]
+fn a_pad_with_no_room_for_more_spokes_is_named() {
+    let mut board = with_a_starved_pad();
+    // The spoke at the corner stays, and nothing fits either side of it.
+    let rest = [((-6., -0.9), (-5.1, -0.9)), ((-6.9, 0.9), (-6.9, 0.))];
+    let rest = rest.map(|(from, to)| sketch::track(1, 0, from, to));
+    Arc::make_mut(&mut board.tracks).extend(rest);
+    let mut draft = Draft::new(of(board)).unwrap();
+    take(&mut draft, "add_area", json!({ "net": "2", "layers": ["L0"] })).unwrap();
+    let why = take(&mut draft, "add_thermal_spokes", json!({})).unwrap_err();
+    assert_eq!(why, "No room for more at U1.1 on L0. Make room beside it.");
+}

@@ -3,6 +3,8 @@
 //! [`Checked::new`] checks a whole board on all cores and can be watched and stopped through a
 //! [`Progress`]. After an edit, [`Checked::update`] checks again only what is near it.
 //!
+//! [`find`] looks for one kind alone, for whoever is to mend it.
+//!
 //! - `kind`: every kind of finding, with its usual severity
 //! - `left_out`: what a project asks for and nothing here looks for yet, so that silence is not an answer
 //! - `finding`: one thing that is wrong
@@ -32,7 +34,7 @@ mod stale;
 pub use finding::{Finding, Limit};
 pub use kind::Kind;
 pub use left_out::{empty_areas, left_out};
-pub use run::{Checked, Progress};
+pub use run::{Checked, Progress, find};
 pub use signals::RETURN_LOOK;
 pub use silkscreen::Silkscreen;
 

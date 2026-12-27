@@ -46,7 +46,7 @@ panel ── crates/assist ── starts ──→ the user's Claude Code
 
 ## One list of actions
 
-The window and the assistant must be able to do the same things in the same way. So each piece of work that Kestrel can do is written once, in `crates/actions`. Routing nets, fanning out, stitching, shielding, teardrops, tidying, unrouting, moving and placing parts, drawing the outline and areas, net classes, updating the board, and drawing circuits are there. The window runs the first six from it.
+The window and the assistant must be able to do the same things in the same way. So each piece of work that Kestrel can do is written once, in `crates/actions`. Routing nets, fanning out, stitching, shielding, teardrops, tidying, adding missing thermal spokes, unrouting, moving and placing parts, drawing the outline and areas, net classes, updating the board, and drawing circuits are there. The window runs the first seven from it.
 
 | It has | For the window | For the assistant |
 |---|---|---|
@@ -88,7 +88,7 @@ About forty-five in the end, not hundreds. Each does a whole piece of work, take
 | **Checks** | `run_checks`; `explain_rule` | Built; step 2 |
 | **Simulate** | `simulate`; `review_signals` | Built; step 2 |
 | **Draft** | `undo_action`, `discard_draft` | Built |
-| **Route** | `route_nets`, `unroute`, `fan_out`, `stitch`, `shield`, `add_teardrops`, `remove_teardrops`, `tidy_tracks`, `round_corners`; `route_pair`, `tune_length` | Built; step 4 |
+| **Route** | `route_nets`, `unroute`, `fan_out`, `stitch`, `shield`, `add_teardrops`, `remove_teardrops`, `tidy_tracks`, `round_corners`, `add_thermal_spokes`; `route_pair`, `tune_length` | Built; step 4 |
 | **Board** | `update_board`, `set_outline`, `move_parts`, `place_parts`, `place_names`, `set_net_class`, `add_area`; keepouts, slots, limits, `remove_from_board` | Built; step 4 |
 | **Schematic** | `draw_circuit`, `set_fields`, `remove_from_sheet` | Built |
 | **Parts** | `find_parts`, `read_symbols`; `make_symbol`, `make_footprint`, `make_model` | Built; step 3 |

@@ -42,7 +42,7 @@ impl Workspace {
         self.areas_are_old().then(|| "Areas out of date".to_owned())
     }
 
-    /// Why a command about filling cannot run now.
+    /// Why a command about areas cannot run now.
     pub(crate) fn why_not_refill(&self, id: &str) -> Option<&'static str> {
         match id {
             _ if !self.has_areas() => Some("No copper areas on this board."),

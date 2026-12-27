@@ -10,6 +10,7 @@ use serde_json::json;
 use crate::{
     Action, Done, Kind, Run,
     given::Given,
+    kinds::spokes,
     names::{net_name, of_nets},
     words::{counted, listed},
 };
@@ -43,10 +44,20 @@ fn read(given: &Given) -> Result<Action, String> {
 }
 
 pub(crate) fn run(options: &ManyOptions, run: &Run) -> Result<Done, String> {
-    let many = route_nets(run.world, options, run.watch).ok_or("Stopped. Nothing was routed.")?;
+    const STOPPED: &str = "Stopped. Nothing was routed.";
+    let mut many = route_nets(run.world, options, run.watch).ok_or(STOPPED)?;
+    let mut said = said(&many, &of_nets(run.world.board(), &options.nets), run.length);
+    // The new tracks may have taken the place of spokes.
+    if let Some(command) = many.command() {
+        let spokes = spokes::after(&command, run).ok_or(STOPPED)?;
+        if !spokes.is_empty() {
+            said = format!("{said} Added {}.", counted(spokes.len(), "thermal spoke"));
+        }
+        many.laid.tracks.extend(spokes);
+    }
     Ok(Done {
         commands: many.command().into_iter().collect(),
-        said: said(&many, &of_nets(run.world.board(), &options.nets), run.length),
+        said,
         left: left(&many, run.world.board()),
         ..Done::default()
     })

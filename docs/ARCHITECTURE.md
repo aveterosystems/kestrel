@@ -233,9 +233,10 @@ All paths are below `crates/app/src`.
 | Laying tracks: following the pointer, clicks, going back | `routing/way.rs`, with the start in `start.rs` and the end in `end.rs` |
 | Rounding the corners between tracks, and the radius of arcs | `copper_jobs/rounding.rs`; the work is in `rounding/` of `crates/route` |
 | Placing a via, dragging or breaking a track with the router, finishing by itself | `routing/vias.rs`, `routing/drag.rs`, `routing/by_itself.rs` |
-| Fan out, routing whole nets, stitching, shielding, teardrops, tidying: running it, the progress, landing it | `acting/`, with each one in `kinds/` in `crates/actions` |
+| Fan out, routing whole nets, stitching, shielding, teardrops, tidying, missing thermal spokes: running it, the progress, landing it | `acting/`, with each one in `kinds/` in `crates/actions` |
 | The choices of these | `fanout/`, `autorouting/`, `copper_jobs/` |
 | How whole nets are routed | `many/` in `crates/route` |
+| Where a track can stand for a missing thermal spoke | `spokes/` in `crates/route`, and which pads lack one in `drc/checks/spokes.rs` in `crates/check` |
 | The note at the pointer and the panel while routing | `routing/readout.rs`, `routing/properties.rs` |
 | Placing test points | `routing/test_points.rs`; where they go is `test_point.rs` in `crates/route` |
 | Drawing copper areas, rule areas, keep-outs and the board outline; closing them | `outlines/clicks.rs`, with the geometry in `ecad_edit::outline` |

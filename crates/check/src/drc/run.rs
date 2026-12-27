@@ -12,7 +12,7 @@ use super::checks::{self, Subject};
 use super::scene::ZoneOutlines;
 use super::severities::Severities;
 use super::stale::{self, Stale};
-use super::{Finding, Scene};
+use super::{Finding, Kind, Scene};
 
 /// How far a run is, and the way to stop it. Share it with the thread that shows it.
 #[derive(Debug, Default)]
@@ -60,7 +60,7 @@ impl Checked {
     pub fn new(rules: Rules, progress: &Progress) -> Option<Self> {
         let connected = Connectivity::new(rules.board());
         let scene = Scene::new(&rules, &connected, &ZoneOutlines::new());
-        let findings = run(&scene, |_| true, progress)?;
+        let findings = run(&scene, |_| true, |_| true, progress)?;
         let (reach, zones) = (reach(&scene), scene.into_zone_outlines());
         Some(Self {
             rules,
@@ -87,7 +87,7 @@ impl Checked {
         let reach = reach(&scene);
         let stale = Stale::new(&scene, &change, places, nets, reach.max(self.reach));
         scene.to_check = stale.items(&scene);
-        let Some(findings) = run(&scene, |subject| stale.has(subject), progress) else {
+        let Some(findings) = run(&scene, |_| true, |subject| stale.has(subject), progress) else {
             self.connected.update(self.rules.board());
             return false;
         };
@@ -110,15 +110,28 @@ impl Checked {
     /// Everything that is wrong, the worst first. Accepted findings are there too, marked as such.
     pub fn findings(&self) -> Vec<Finding> {
         let mut all: Vec<Finding> = self.findings.values().flatten().cloned().collect();
-        all.sort_by(|a, b| {
-            let key = |f: &Finding| (std::cmp::Reverse(f.severity), f.kind);
-            key(a)
-                .cmp(&key(b))
-                .then_with(|| a.items.cmp(&b.items))
-                .then_with(|| a.at.cmp(&b.at))
-        });
+        all.sort_by(in_order);
         all
     }
+}
+
+/// The worst first, and then by what they are about.
+fn in_order(a: &Finding, b: &Finding) -> std::cmp::Ordering {
+    let key = |f: &Finding| (std::cmp::Reverse(f.severity), f.kind);
+    key(a)
+        .cmp(&key(b))
+        .then_with(|| a.items.cmp(&b.items))
+        .then_with(|| a.at.cmp(&b.at))
+}
+
+/// Runs the checks that find a kind of finding, and no others, on a whole board. `None` when it was stopped.
+pub fn find(rules: &Rules, kind: Kind, progress: &Progress) -> Option<Vec<Finding>> {
+    let (connected, zones) = (Connectivity::new(rules.board()), ZoneOutlines::new());
+    let scene = Scene::new(rules, &connected, &zones);
+    let findings = run(&scene, |check| check.kinds.contains(&kind), |_| true, progress)?;
+    let mut findings: Vec<Finding> = findings.into_values().flatten().filter(|f| f.kind == kind).collect();
+    findings.sort_by(in_order);
+    Some(findings)
 }
 
 fn reach(scene: &Scene) -> Nm {
@@ -126,15 +139,17 @@ fn reach(scene: &Scene) -> Nm {
     reaches.max().unwrap_or(0)
 }
 
-/// Runs every check that is not switched off, on its `wanted` subjects.
+/// Runs every check of those asked for that is not switched off, on its `wanted` subjects.
 fn run(
     scene: &Scene,
+    asked: impl Fn(&checks::Check) -> bool + Sync,
     wanted: impl Fn(Subject) -> bool + Sync,
     progress: &Progress,
 ) -> Option<HashMap<Place, Vec<Finding>>> {
     let severities = Severities::new(scene.rules);
     let is_on = |check: &checks::Check| check.kinds.iter().any(|k| severities.of(*k) != Severity::Ignore);
-    let on = checks::ALL.par_iter().enumerate().filter(|(_, check)| is_on(check));
+    let on = checks::ALL.par_iter().enumerate();
+    let on = on.filter(|(_, check)| asked(check) && is_on(check));
     let places: Vec<Place> = on
         .flat_map_iter(|(n, check)| (check.subjects)(scene).into_iter().map(move |s| (n, s)))
         .filter(|(_, subject)| wanted(*subject))

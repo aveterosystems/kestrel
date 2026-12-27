@@ -14,6 +14,7 @@ pub(crate) mod removal;
 pub(crate) mod round_corners;
 pub(crate) mod route_nets;
 pub(crate) mod rows;
+pub(crate) mod spokes;
 pub(crate) mod teardrops;
 pub(crate) mod tidy;
 pub(crate) mod unroute;

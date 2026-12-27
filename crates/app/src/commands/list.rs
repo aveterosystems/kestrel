@@ -232,6 +232,9 @@ pub(crate) const COMMANDS: &[Command] = &[
         .board()
         .also("fillet tracks arcs"),
     cmd("tear", "Teardrops", "").board(),
+    cmd("spokes", "Add missing thermal spokes", "")
+        .board()
+        .also("starved thermal relief pads in copper areas"),
     cmd("refill", "Refill all areas", "T G A").board(),
     cmd("refillchosen", "Refill", "T G R").board(),
     cmd("autorefill", "Refill after each edit", ""),
