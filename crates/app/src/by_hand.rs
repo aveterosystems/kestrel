@@ -11,8 +11,8 @@
 //! Without `TRY_FILE` it starts at the opening screen. `open <file>` opens another project, as if it were dropped on
 //! the window. What is kept between runs is kept at the end, as when the program is quit.
 //!
-//! `dxf <file>` and `compare <file>` stand for the answer of the file dialogue of importing a drawing and of comparing
-//! with a file, and `bringback <n>` for agreeing to bring back the n-th version from the top.
+//! `dxf <file>`, `compare <file>` and `datasheet <file>` stand for the answer of the file dialogue of importing a drawing, of comparing
+//! with a file and of choosing the first datasheet that is waited for, and `bringback <n>` for agreeing to bring back the n-th version from the top.
 //!
 //! For a Mac only. It is GPUI's own window but not the system's: the menu bar, file dialogues and how smoothly it moves are not tried.
 
@@ -144,6 +144,7 @@ impl Trial {
             // What the file dialogue would answer, which this cannot open.
             "dxf" => self.update(|w, window, cx| w.read_dxf(rest.into(), window, cx)),
             "compare" => self.update(|w, window, cx| w.compare_with_file(rest.into(), window, cx)),
+            "datasheet" => self.update(|w, _, cx| w.give_first_document(rest.into(), cx)),
             "bringback" => self.update(|w, window, cx| {
                 let version = w.versions.list.as_ref().unwrap()[read(0) as usize - 1].clone();
                 w.save_first(Then::BringBack(version), window, cx);
