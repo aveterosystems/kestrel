@@ -64,7 +64,8 @@ pub(super) fn digits(generic: &Generic, solid: &mut Solid) {
     );
     let shape = along / across;
     let drawn = generic.drawing.circles.len();
-    let single = (1.1..1.75).contains(&shape);
+    // A digit needs ten pins, so two share one of nearly the same shape with more.
+    let single = (1.1..1.75).contains(&shape) && generic.sizes.leads < 13;
     let count = if drawn > 1 {
         drawn
     } else if single {

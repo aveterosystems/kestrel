@@ -41,10 +41,6 @@ pub(super) fn axial(generic: &Generic, solid: &mut Solid) {
         .map(pin_radius)
         .fold(0.45, f64::min)
         .min(radius * 0.4);
-    let colours = match generic.family {
-        Family::AxialDiode => [colour::BODY, colour::BAND],
-        _ => [generic.housing, generic.housing],
-    };
     for t in &generic.terminals {
         solid.cylinder(colour::TIN, t.at, [lead, lead], [-PIN_BELOW, STAND]);
     }
@@ -53,13 +49,7 @@ pub(super) fn axial(generic: &Generic, solid: &mut Solid) {
         let (long, [x, y]) = (height - STAND - 2.0, under.at);
         let banded = &*under.number == "1";
         let end = STAND + long;
-        solid.cylinder(colours[0], [x, y], [radius, radius], [STAND, end]);
-        let band = if banded {
-            [STAND + long * 0.1, STAND + long * 0.25]
-        } else {
-            [end - long * 0.25, end - long * 0.1]
-        };
-        solid.cylinder(colours[1], [x, y], [radius + 0.01; 2], band);
+        solid.join(body(generic, radius, long, !banded).moved([x, y, STAND]));
         if let Some(other) = other {
             solid.cylinder(colour::TIN, [x, y], [lead, lead], [end, height]);
             solid.cylinder(colour::TIN, other.at, [lead, lead], [STAND, height]);
@@ -74,17 +64,10 @@ pub(super) fn axial(generic: &Generic, solid: &mut Solid) {
         return;
     }
     let middle = radius + 0.1;
-    let (half, mut body) = (length / 2.0, Solid::default());
-    body.cylinder(colours[0], [0.0, 0.0], [radius, radius], [-half, half]);
-    let side = generic.first().map_or(-1.0, |t| t.at[0].signum());
-    let band = [side * half * 0.8, side * half * 0.5];
-    body.cylinder(
-        colours[1],
-        [0.0, 0.0],
-        [radius + 0.01; 2],
-        [band[0].min(band[1]), band[0].max(band[1])],
-    );
-    solid.lay(body.moved([0.0, middle, 0.0]), false);
+    let half = length / 2.0;
+    let cathode = generic.first().is_some_and(|t| t.at[0] > 0.0);
+    let body = body(generic, radius, length, cathode);
+    solid.lay(body.moved([0.0, middle, -half]), false);
     for t in &generic.terminals {
         let [x, y] = t.at;
         let from = half * x.signum() * 0.98;
@@ -95,4 +78,29 @@ pub(super) fn axial(generic: &Generic, solid: &mut Solid) {
         );
         solid.cylinder(colour::TIN, t.at, [lead, lead], [STAND, middle]);
     }
+}
+
+/// A body `long` high: a diode's with the band at its top or its bottom, or a core with a winding between its ends.
+fn body(generic: &Generic, radius: f64, long: f64, top: bool) -> Solid {
+    let mut solid = Solid::default();
+    if generic.family == Family::AxialDiode {
+        solid.cylinder(colour::BODY, [0.0, 0.0], [radius; 2], [0.0, long]);
+        let band = if top { [0.75, 0.9] } else { [0.1, 0.25] };
+        let band = band.map(|part| part * long);
+        solid.cylinder(colour::BAND, [0.0, 0.0], [radius + 0.01; 2], band);
+        return solid;
+    }
+    let end = long * 0.08;
+    let core = radius * 0.85;
+    for z in [[0.0, end], [long - end, long]] {
+        solid.cylinder(generic.housing, [0.0, 0.0], [radius; 2], z);
+    }
+    solid.cylinder(generic.housing, [0.0, 0.0], [core; 2], [end, long - end]);
+    let turns = ((long - 2.0 * end) / (radius * 0.3)).round().max(1.0) as usize;
+    let step = (long - 2.0 * end) / turns as f64;
+    for i in 0..turns {
+        let from = end + (i as f64 + 0.15) * step;
+        solid.tube(colour::COPPER, [core * 0.98, radius * 0.97], [from, from + step * 0.7]);
+    }
+    solid
 }
