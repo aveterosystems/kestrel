@@ -96,7 +96,7 @@ impl Workspace {
         if self.held.is_none() && is_for_focus && !on_drawing && !on_line {
             return false;
         }
-        if self.held.is_none() && self.routing_key(&chord, cx) {
+        if self.held.is_none() && (self.routing_key(&chord, cx) || self.wire_gap_key(&chord, cx)) {
             cx.notify();
             return true;
         }

@@ -228,7 +228,7 @@ Found missing while checking the list above. The Altium and KiCad columns here a
 |---|---|---|---|---|
 | Find and replace texts and fields | Yes | Yes | No. The search finds parts, nets and sheets | All of it |
 | Repeat the last item | Yes | Yes | No | All of it |
-| Break a wire or a track | Yes | Yes | No | All of it |
+| Break a wire or a track | Yes | Yes | Partly. A click takes 2.54, 5.08 or 10.16 mm, or the whole segment, out of a wire or bus | Tracks |
 | Wires at 45° or any angle | Yes | Yes | Yes. Shift+Space steps through 90°, 45° and any angle, Space turns the corner | – |
 | Lines, shapes, tables and pictures on a sheet | Yes | Yes | No. Those in a file are shown | Tools for them |
 | Page size, title block, text variables | Yes | Yes | No. Those in a file are shown | Editing them |

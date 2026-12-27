@@ -205,3 +205,74 @@ fn shift_space_steps_through_how_wires_bend(cx: &mut TestAppContext) {
     press(cx, "shift-space");
     assert_eq!(said(&view, cx), "90°.");
 }
+
+/// The ends of the wires of the sheet on show that lie on a line across it.
+fn wires_at(view: &Entity<Workspace>, cx: &VisualTestContext, y: f64) -> Vec<(f64, f64)> {
+    let sheet = sheet(view, cx);
+    let ends = sheet.wires.iter().map(|w| (millimetres(w.start), millimetres(w.end)));
+    let there = ends.filter(|(a, b)| a.1 == y && b.1 == y);
+    let mut there: Vec<_> = there.map(|(a, b)| (a.0.min(b.0), a.0.max(b.0))).collect();
+    there.sort_by(|a, b| a.partial_cmp(b).unwrap());
+    there
+}
+
+#[gpui::test]
+fn a_click_breaks_a_wire_and_the_tool_stays(cx: &mut TestAppContext) {
+    let project = Project::new();
+    let (view, cx) = window(&project, cx);
+    press(cx, "p w");
+    click(&view, cx, (63.5, 68.58));
+    double_click(&view, cx, (101.6, 68.58));
+    press(cx, "escape");
+    assert_eq!(wires_at(&view, cx, 68.58), [(63.5, 101.6)]);
+    press(cx, "e w");
+    hover(&view, cx, (76.4, 68.9));
+    view.read_with(cx, |this, cx| {
+        let end = |x: f64| Point::new(mm(x), mm(68.58));
+        let red = ecad_render::Mark::Line(end(74.93), end(77.47), ecad_render::Tone::Error);
+        assert_eq!(this.tool_marks(cx), [red]);
+    });
+    // The second click of a double-click is no second break.
+    double_click(&view, cx, (76.4, 68.9));
+    assert_eq!(wires_at(&view, cx, 68.58), [(63.5, 74.93), (77.47, 101.6)]);
+    // The next length, on the other piece.
+    press(cx, "space");
+    assert_eq!(said(&view, cx), "5.08 mm.");
+    click(&view, cx, (88.9, 68.58));
+    assert_eq!(
+        wires_at(&view, cx, 68.58),
+        [(63.5, 74.93), (77.47, 86.36), (91.44, 101.6)]
+    );
+    press(cx, "space");
+    press(cx, "space");
+    assert_eq!(said(&view, cx), "Whole segment.");
+    click(&view, cx, (80., 68.58));
+    assert_eq!(wires_at(&view, cx, 68.58), [(63.5, 74.93), (91.44, 101.6)]);
+    view.read_with(cx, |this, _| {
+        assert!(this.tool == "breakwire" && this.settings.wire_gap.is_none())
+    });
+    // Beside every wire nothing happens.
+    let before = steps(&view, cx);
+    click(&view, cx, (83.82, 73.66));
+    assert_eq!(
+        (said(&view, cx).as_str(), steps(&view, cx)),
+        ("Click a wire or bus.", before)
+    );
+    press(cx, "cmd-z cmd-z cmd-z");
+    assert_eq!(wires_at(&view, cx, 68.58), [(63.5, 101.6)]);
+    press(cx, "escape");
+    view.read_with(cx, |this, _| assert_eq!(this.tool, "select"));
+}
+
+#[gpui::test]
+fn breaking_a_wire_parts_its_net(cx: &mut TestAppContext) {
+    let project = Project::new();
+    let (view, cx) = window(&project, cx);
+    assert_eq!(joined(&view, cx, "MID"), ["C1.1", "R1.2", "R2.1"]);
+    run(&view, cx, "breakwire");
+    click(&view, cx, (70., 58.42));
+    all_has_caught_up(&view, cx);
+    assert_ne!(joined(&view, cx, "MID"), ["C1.1", "R1.2", "R2.1"]);
+    run(&view, cx, "undo");
+    assert_eq!(joined(&view, cx, "MID"), ["C1.1", "R1.2", "R2.1"]);
+}

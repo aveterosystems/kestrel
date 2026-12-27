@@ -34,7 +34,7 @@ impl Workspace {
     }
 
     /// How near the end of something is at this zoom for it to catch the pointer.
-    fn pin_reach(&self, cx: &App) -> f64 {
+    pub(super) fn pin_reach(&self, cx: &App) -> f64 {
         let eye = &self.sheet_canvas.read(cx).drawer().eye;
         let [from, to] = [Point::ZERO, Point::new(GRID, 0)].map(|p| eye.on_canvas(p)[0]);
         (ON_SCREEN * GRID as f64 / (to - from).abs()).clamp(REACH, WIDEST)

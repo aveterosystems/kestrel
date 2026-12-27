@@ -35,9 +35,11 @@ pub(super) fn break_wire(draft: &mut Draft, wire: SheetItem, from: Point, to: Po
     let Item::Wire(n) = wire.item else {
         return Err(Error::NoItem(wire));
     };
-    each(draft, &[wire], |work, _| match take_stretch_out(work, n as usize, from, to) {
-        true => Ok(()),
-        false => Err(Error::Unfit("That isn't on the wire.")),
+    each(draft, &[wire], |work, _| {
+        match take_stretch_out(work, n as usize, from, to) {
+            true => Ok(()),
+            false => Err(Error::Unfit("That isn't on the wire.")),
+        }
     })
 }
 

@@ -33,7 +33,13 @@ pub fn stretch_around(ends: (Point, Point), at: Point, length: Nm, grid: Nm) -> 
 
 /// How far along a wire its first place on the grid is, and how far it is from there to the next.
 fn steps(start: Point, way: Point, whole: f64, grid: Nm) -> (f64, f64) {
-    let off_grid = |from: Nm, way: Nm| if way < 0 { from.rem_euclid(grid) } else { (-from).rem_euclid(grid) };
+    let off_grid = |from: Nm, way: Nm| {
+        if way < 0 {
+            from.rem_euclid(grid)
+        } else {
+            (-from).rem_euclid(grid)
+        }
+    };
     match (way.x, way.y) {
         (x, 0) => return (off_grid(start.x, x) as f64, grid as f64),
         (0, y) => return (off_grid(start.y, y) as f64, grid as f64),

@@ -51,6 +51,7 @@ fn tool_note(id: &str) -> &'static str {
         "keepout" => "Click the corners of the keep-out.",
         "outline" => "Click the corners of the board's outline.",
         "wire" | "bus" => "Click a pin or wire to start.",
+        "breakwire" => "Click a wire to take a piece out. Space: next length.",
         "label" => "Click a wire to label it.",
         "global" => "Click a wire, or click to place the label.",
         "port" => "Click a wire, or click to place the label. A matching pin is added to the parent sheet.",
@@ -149,6 +150,7 @@ impl Workspace {
                     .children(self.routing_choices_in_short(cx))
                     .children(self.outline_choices_in_short(cx))
                     .children(self.wire_corners_in_short(cx))
+                    .children(self.wire_gap_in_short(cx))
                     .children(self.footprint_choices_in_short(cx).filter(|_| self.in_footprint()))
                     .children(self.symbol_choices_in_short(cx).filter(|_| self.in_symbol())),
             ))

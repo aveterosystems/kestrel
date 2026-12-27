@@ -55,7 +55,9 @@ fn a_slanted_wire_is_broken_along_itself() {
     assert!(ecad_nets::touches(start, end, from, 1) && ecad_nets::touches(start, end, to, 1));
     let sheet = Small::default().wires(&[[0, 0, 7, 16]]);
     let wire = on(Item::Wire(0));
-    let outcome = Command::BreakWire { wire, from, to }.on(sheet.open().schematic()).unwrap();
+    let outcome = Command::BreakWire { wire, from, to }
+        .on(sheet.open().schematic())
+        .unwrap();
     assert_eq!(outcome.schematic.sheets[0].wires.len(), 2);
 }
 

@@ -113,6 +113,9 @@ impl Workspace {
             "delete",
         ];
         let mut list: Vec<_> = ids.iter().map(|id| self.command_item(id)).collect();
+        if self.selected_wire().is_some() {
+            list.push(self.command_item("breakwire"));
+        }
         if self.has_mark(Mark::DoNotPlace) != Marked::Nothing {
             list.push(None);
             list.extend(Mark::ALL.map(|mark| self.command_item(mark.command())));

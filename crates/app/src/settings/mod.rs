@@ -18,6 +18,7 @@ use std::{
 };
 
 use ecad_fab::Placed;
+use ecad_model::Nm;
 use ecad_render::SymbolStyle;
 use serde::{Deserialize, Serialize, de::DeserializeOwned};
 use serde_json::Value;
@@ -34,6 +35,7 @@ use crate::{
     panels::browse::Kept,
     parts::KeptParts,
     routing::RoutingChoices,
+    sheet_tools::USUAL_GAP,
     start::Glance,
     theme::Looks,
 };
@@ -75,6 +77,8 @@ pub(crate) struct Settings {
     pub outlines: OutlineChoices,
     /// How new wires and buses bend.
     pub wire_corners: AreaCorners,
+    /// How long a stretch breaking a wire takes out. `None` is the whole segment.
+    pub wire_gap: Option<Nm>,
     pub recent: Vec<PathBuf>,
     /// What is chosen in the Export window.
     pub export: Choices,
@@ -123,6 +127,7 @@ impl Default for Settings {
             routing: RoutingChoices::default(),
             outlines: OutlineChoices::default(),
             wire_corners: AreaCorners::Ninety,
+            wire_gap: USUAL_GAP,
             recent: vec![],
             export: Choices::default(),
             parts: KeptParts::default(),
@@ -167,6 +172,8 @@ impl Settings {
         take(value, "routing", &mut s.routing);
         take(value, "outlines", &mut s.outlines);
         take(value, "wire_corners", &mut s.wire_corners);
+        take(value, "wire_gap", &mut s.wire_gap);
+        s.wire_gap = s.wire_gap.filter(|length| *length > 0);
         take(value, "export", &mut s.export);
         take(value, "parts", &mut s.parts);
         if let Some(bom) = value.get("bom") {
