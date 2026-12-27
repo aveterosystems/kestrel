@@ -99,8 +99,9 @@ impl<K: Ord + Clone + 'static, A: Clone + PartialEq> TypedBoxes<K, A> {
         if typed.wrong.is_some() && typed.state.read(cx).value().trim() != typed.tried {
             typed.wrong = None;
         }
+        let is_untouched = typed.state.read(cx).value().as_ref() == typed.shown;
         // Someone is typing there, unless it is about something else by now.
-        if !focused || typed.about != about {
+        if !focused || is_untouched || typed.about != about {
             let words = typed.state.read(cx).value().to_string();
             if typed.wrong.is_none() && words != typed.shown {
                 typed.left = Some((words, typed.shown.clone(), typed.about.clone()));

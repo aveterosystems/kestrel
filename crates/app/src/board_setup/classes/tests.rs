@@ -132,6 +132,18 @@ fn an_impedance_gives_the_widths_in_one_step(cx: &mut TestAppContext) {
         "{after:?} {}",
         said(&view, cx)
     );
+    let words = |cx: &VisualTestContext| {
+        view.read_with(cx, |this, cx| {
+            let id = this.design.board.net_settings.class("Power").unwrap().id;
+            let state = this.classes_page.boxes.state(&(id, super::ClassBox::PairTrack));
+            state.read(cx).value().to_string()
+        })
+    };
+    assert!(
+        words(cx).starts_with("0."),
+        "the box still says {:?} with the keyboard in it",
+        words(cx)
+    );
     run(&view, cx, "undo");
     assert_eq!(pair(cx), before);
 }
