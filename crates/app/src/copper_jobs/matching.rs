@@ -34,7 +34,7 @@ impl Workspace {
             return rows;
         }
         let lengths = nets.iter().take(SHOWN).map(|&net| {
-            let long = self.net_length(net);
+            let long = self.length_to_match(net, &nets);
             let long = long.map_or("Not routed".to_owned(), |long| self.unit().full(long, 2));
             row(self.design.net_name(net).to_owned(), long)
         });
@@ -59,13 +59,22 @@ impl Workspace {
     /// The nets that are selected. The other half of a pair goes with one that is selected alone.
     fn nets_to_match(&self) -> Vec<NetId> {
         let mut nets = self.nets_selected();
-        if let [net] = nets[..]
-            && self.copper_jobs.matching.0.is_none()
-        {
-            let pair = self.browser.pairs.get(net.0 as usize).and_then(Option::as_ref);
-            nets.extend(pair.map(|pair| pair.other));
+        if let [net] = nets[..] {
+            nets.extend(self.mate_of(net));
         }
         nets
+    }
+
+    fn mate_of(&self, net: NetId) -> Option<NetId> {
+        let pair = self.browser.pairs.get(net.0 as usize)?.as_ref()?;
+        Some(pair.other)
+    }
+
+    /// Half of a pair counts from part to part, if the other one is among the nets. `None` while it has no tracks.
+    pub(crate) fn length_to_match(&self, net: NetId, nets: &[NetId]) -> Option<f64> {
+        let mate = self.mate_of(net).filter(|other| nets.contains(other));
+        let long = Matching::length_of(&self.design.board, &self.connections.as_ref()?.state, net, mate);
+        (long > 0).then_some(long as f64)
     }
 
     fn match_lengths(&mut self, cx: &mut Context<Self>) {

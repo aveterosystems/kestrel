@@ -5,7 +5,7 @@ mod common;
 use std::sync::Arc;
 
 use common::{board, of, take};
-use ecad_actions::Draft;
+use ecad_actions::{Draft, Matching};
 use ecad_model::*;
 use serde_json::json;
 
@@ -80,4 +80,27 @@ fn a_pair_class_names_the_nets_that_are_no_pair() {
     let done = take(&mut draft, "set_net_class", class).unwrap();
     let says = format!("Not half of a pair by name: {other}. ");
     assert!(done.said.contains(&says), "{}", done.said);
+}
+
+#[test]
+fn both_halves_get_longer_together_among_other_nets() {
+    let mut draft = draft();
+    let class = json!({ "class": "USB", "nets": ["D_P", "D_N"], "pair_track_mm": 0.3, "pair_gap_mm": 0.25 });
+    take(&mut draft, "set_net_class", class).unwrap();
+    take(&mut draft, "route_nets", json!({})).unwrap();
+    let lengths = |draft: &Draft| {
+        let joined = ecad_connect::Connectivity::new(draft.board());
+        let long = |net, mate: Option<u32>| Matching::length_of(draft.board(), &joined, NetId(net), mate.map(NetId));
+        [long(1, Some(2)), long(2, Some(1)), long(3, None)]
+    };
+    let aim = lengths(&draft).into_iter().max().unwrap() + mm(3.0);
+    let nets = json!({ "nets": ["D_P", "D_N", "3"], "length_mm": aim as f64 / 1e6 });
+    let done = take(&mut draft, "match_lengths", nets).unwrap();
+    let after = lengths(&draft);
+    assert!(
+        done.left.is_empty() && after.iter().all(|long| (long - aim).abs() <= mm(0.1)),
+        "{} {:?} {after:?} {aim}",
+        done.said,
+        done.left
+    );
 }

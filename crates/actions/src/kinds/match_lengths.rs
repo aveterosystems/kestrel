@@ -31,6 +31,12 @@ pub struct Matching {
 impl Matching {
     /// As KiCad's tuner takes it where no rule says anything, `DEFAULT_LENGTH_TOLERANCE` in its `pns_meander.cpp`.
     pub const WITHIN: Nm = 100_000;
+
+    /// How long a net counts as. Half of a pair goes from part to part, without what branches off on the way.
+    pub fn length_of(board: &Board, joined: &Connectivity, net: NetId, mate: Option<NetId>) -> Nm {
+        let halves = mate.and_then(|mate| Halves::of(board, joined, [net, mate]));
+        halves.map_or_else(|| joined.length_of(net).total(), |halves| halves.lengths[0])
+    }
 }
 
 pub(crate) const KIND: Kind = Kind {
@@ -169,14 +175,13 @@ fn lines(matching: &Matching, world: &World) -> Result<Vec<Line>, String> {
     }
 }
 
-/// From part to part for a half of a pair that is matched to the other, and otherwise all of the net.
+/// Halves that get longer together count as long as they are on average.
 fn length(board: &Board, line: &Line) -> Nm {
     let joined = Connectivity::new(board);
-    let whole = |net| joined.length_of(net).total();
+    let long = |net, mate| Matching::length_of(board, &joined, net, mate);
     match (line.mate, line.what) {
-        (Some(mate), Tuned::Skew) => Halves::of(board, &joined, [line.net, mate]).map_or(0, |halves| halves.lengths[0]),
-        (Some(mate), _) => (whole(line.net) + whole(mate)) / 2,
-        (None, _) => whole(line.net),
+        (Some(mate), Tuned::Pair) => (long(line.net, Some(mate)) + long(mate, Some(line.net))) / 2,
+        (mate, _) => long(line.net, mate),
     }
 }
 
