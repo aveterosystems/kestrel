@@ -62,6 +62,7 @@ impl Workspace {
             "auto",
             "placeparts",
             "gather",
+            "replicate",
             "roundcorners",
             "names",
             "spokes",
@@ -79,7 +80,7 @@ impl Workspace {
         if let Some(why) = self.why_not_route(id).or_else(|| self.why_not_outline(id)) {
             return Some(why);
         }
-        if matches!(id, "placeparts" | "gather") {
+        if matches!(id, "placeparts" | "gather" | "replicate") {
             return self.why_not_place_parts(id);
         }
         let on_selection = ON_SELECTION.contains(&id);

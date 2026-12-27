@@ -13,6 +13,7 @@
 //! - `laying`: tracks and vias; `router_drags`: dragging them with the router
 //! - `tracks_along`: parts that take their tracks along
 //! - `placing`: parts selected on the schematic, placed one after the other or gathered
+//! - `repeating`: parts laid out as the selected ones are
 //! - `outlining`: areas and outlines drawn by clicks, and their corners
 //! - `changing_layer`: vias on the way, and every way of asking for one
 //! - `pairs_and_tuning`: both tracks of a pair, and bends that add length
@@ -47,6 +48,7 @@ mod proposing;
 mod recovery;
 mod refilling;
 mod relayering;
+mod repeating;
 mod router_drags;
 mod routing_choices;
 mod several;

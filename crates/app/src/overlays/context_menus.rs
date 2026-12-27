@@ -73,7 +73,7 @@ impl Workspace {
     /// Placing what is selected on the board, if there are parts among it.
     fn placing_lines(&self) -> Vec<Option<MenuLine>> {
         let can = |id: &&str| self.why_not(id).is_none();
-        let lines: Vec<_> = ["placeparts", "gather"].into_iter().filter(can).collect();
+        let lines: Vec<_> = ["placeparts", "gather", "replicate"].into_iter().filter(can).collect();
         let lines = lines.into_iter().map(|id| self.command_item(id));
         if lines.len() == 0 {
             return vec![];

@@ -17,7 +17,8 @@
 //!   box shows what the design says, and keeps what is typed; `choice_figures`: boxes for what a tool makes next;
 //!   `entered`: undo straight after Enter in one; `figure_rows`: the same boxes as rows of the panel;
 //!   `moving_to`: where a place that is being typed leads
-//! - `arrays`: pasting what was copied as a grid or round a circle; `names`: placing the names of parts
+//! - `arrays`: pasting what was copied as a grid or round a circle; `names`: placing the names of parts;
+//!   `repeating`: laying parts out as the selected ones are
 
 pub(crate) mod amount;
 mod areas;
@@ -40,6 +41,7 @@ pub(crate) mod places;
 mod placing;
 pub(crate) mod recovery;
 pub(crate) mod relayer;
+mod repeating;
 mod saving;
 mod steps;
 #[cfg(test)]
@@ -85,8 +87,8 @@ pub(crate) struct Editing {
     /// Goes up with every change, and whenever what is carried is another thing or turned.
     pub version: u64,
     pub carried: Option<Carried>,
-    /// Parts that follow the pointer after the one that does now.
-    to_place: VecDeque<u32>,
+    /// What follows the pointer after what does now.
+    to_place: VecDeque<placing::ToPlace>,
     grouped: Grouped,
     /// How far the connections being pulled along were last from where they were worked out.
     pub pulled: Point,
@@ -111,6 +113,8 @@ pub(crate) struct Editing {
     boxes: Boxes,
     /// How the next array is laid out.
     pub array: arrays::ArrayChoices,
+    /// The layout that is to be repeated.
+    repeating: Option<repeating::Repeating>,
     /// The box for what texts on the board say.
     pub words: typed::TypedBoxes<&'static str>,
 }
@@ -151,6 +155,7 @@ impl Editing {
             caught_up: 0,
             boxes: Boxes::default(),
             array: arrays::ArrayChoices::default(),
+            repeating: None,
             words: typed::TypedBoxes::default(),
         }
     }

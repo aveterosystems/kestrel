@@ -93,6 +93,8 @@ pub(crate) const COMMANDS: &[Command] = &[
     cmd("gather", "Gather the selected parts", "")
         .board()
         .also("pack and move footprints arrange"),
+    cmd("replicate", "Repeat this layout", "")
+        .also("replicate multichannel channel room copy layout pcb layout replication"),
     cmd("rotate", "Rotate the selection", "Space"),
     cmd("rotateback", "Rotate the other way", "Shift+Space"),
     cmd("lock", "Lock or unlock", "").board(),
