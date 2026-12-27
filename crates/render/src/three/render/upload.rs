@@ -3,7 +3,9 @@
 use std::{collections::HashMap, sync::Arc};
 
 use ecad_model::*;
+use ecad_step::Mesh;
 use glam::{DAffine3, DVec3};
+use rayon::prelude::*;
 
 use super::Renderer;
 use crate::{
@@ -147,10 +149,14 @@ impl GpuScene {
 
 /// Puts Kestrel's own models on the graphics card, one shape for each package that differs.
 fn stand_ins(device: &wgpu::Device, scene: &Scene) -> Vec<Option<StandIn>> {
-    let mut known: HashMap<String, (Arc<GpuShape>, usize)> = HashMap::new();
-    let mut one = |(generic, to): &(Generic, DAffine3)| {
+    let meshes = scene.generic.par_iter().map(|g| {
+        let (generic, to) = g.as_ref()?;
         let mesh = generic.mesh();
-        let key = format!("{:?}", mesh.pieces);
+        Some((bits(&mesh), mesh, *to))
+    });
+    let meshes: Vec<_> = meshes.collect();
+    let mut known: HashMap<Vec<u32>, (Arc<GpuShape>, usize)> = HashMap::new();
+    let mut one = |(key, mesh, to): (Vec<u32>, Mesh, DAffine3)| {
         let next = known.len();
         let (shape, group) = match known.get(&key) {
             Some(found) => found.clone(),
@@ -160,9 +166,28 @@ fn stand_ins(device: &wgpu::Device, scene: &Scene) -> Vec<Option<StandIn>> {
                 (shape, next)
             }
         };
-        Some(StandIn { shape, to: *to, group })
+        Some(StandIn { shape, to, group })
     };
-    scene.generic.iter().map(|g| g.as_ref().and_then(&mut one)).collect()
+    meshes.into_iter().map(|m| m.and_then(&mut one)).collect()
+}
+
+/// All that a mesh draws, to tell quickly whether two are the same.
+fn bits(mesh: &Mesh) -> Vec<u32> {
+    let mut bits = vec![];
+    for piece in &mesh.pieces {
+        bits.extend([piece.vertices.len() as u32, piece.indices.len() as u32]);
+        bits.extend(piece.colour.map(f32::to_bits));
+        bits.extend(
+            piece
+                .vertices
+                .iter()
+                .flat_map(|v| [v.at, v.normal])
+                .flatten()
+                .map(f32::to_bits),
+        );
+        bits.extend(&piece.indices);
+    }
+    bits
 }
 
 /// A lit net on the graphics card.
@@ -215,6 +240,40 @@ impl Renderer {
             shown: Stream::new(device),
             binds: self.globals.each_ref().map(bind),
             light: light.clone(),
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use ecad_step::{Piece, Vertex};
+
+    #[test]
+    fn only_equal_meshes_share_a_shape() {
+        let mesh = |colour: f32, x: f32, indices: &[u32]| {
+            let corner = Vertex {
+                at: [x, 0.0, 0.0],
+                normal: [0.0, 0.0, 1.0],
+            };
+            let piece = Piece {
+                colour: [colour; 4],
+                vertices: vec![corner; 3],
+                indices: indices.to_vec(),
+            };
+            bits(&Mesh {
+                pieces: vec![piece],
+                ..Default::default()
+            })
+        };
+        let first = mesh(0.5, 1.0, &[0, 1, 2]);
+        assert_eq!(first, mesh(0.5, 1.0, &[0, 1, 2]));
+        for other in [
+            mesh(0.6, 1.0, &[0, 1, 2]),
+            mesh(0.5, 1.1, &[0, 1, 2]),
+            mesh(0.5, 1.0, &[0, 2, 1]),
+        ] {
+            assert_ne!(first, other);
         }
     }
 }
