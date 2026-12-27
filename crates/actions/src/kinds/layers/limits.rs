@@ -27,8 +27,8 @@ pub(super) struct Chosen {
 }
 
 pub(super) fn takes() -> [(&'static str, Value); 2] {
-    let maker = json!({ "enum": names(), "description": "Whose limits. By default the stackup's maker" });
-    let stricter = json!({ "type": "object", "description": "Stricter ones, such as clearance or hole_to_copper" });
+    let maker = json!({ "enum": names(), "description": "Whose limits, else the stackup's maker's" });
+    let stricter = json!({ "type": "object", "description": "Stricter ones, such as hole_to_copper" });
     [("maker", maker), ("limits_mm", stricter)]
 }
 
