@@ -255,6 +255,10 @@ impl Workspace {
             if self.design.board.net_routing != routing {
                 self.connect_changed(cx);
             }
+            // What places parts goes by the needs that come with the board.
+            if !changes.iter().any(|change| change.asks_other) {
+                self.routing_keeps_up(self.editing.revision);
+            }
             return self.kept_results(cx);
         }
         self.pointer.over = None;
@@ -265,7 +269,6 @@ impl Workspace {
     /// Shows the colours that nets have now, and what the layout is said to need. What is worked out from the board
     /// still holds.
     fn kept_results(&mut self, cx: &mut Context<Self>) {
-        self.routing_keeps_up(self.editing.revision);
         self.editing.revision += 1;
         let depth = self.editing.history.depth();
         self.editing.steps_scroll.scroll_to_item(depth, ScrollStrategy::Nearest);

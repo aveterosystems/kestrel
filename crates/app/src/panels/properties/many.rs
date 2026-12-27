@@ -97,6 +97,9 @@ impl Workspace {
             out.extend(self.arrange_things(cx));
         }
         let parts = footprints_of(&things);
+        if kinds.only_parts() && self.view != View::Schematic {
+            out.extend(self.layout_needs_section(&parts, window, cx));
+        }
         // What is chosen for parts reaches each of them, but not those in a group, which is changed as one.
         if kinds.only_parts() && things.len() > 1 && !self.has_groups() {
             out.extend(self.parts_together(&parts, window, cx));

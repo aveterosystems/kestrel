@@ -109,6 +109,8 @@ pub(crate) enum TableTab {
     TestPoints,
     /// What differs from an earlier version.
     Changes,
+    /// What the circuit needs of its layout.
+    Needs,
 }
 
 /// A box in the window, in pixels.

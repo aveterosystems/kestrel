@@ -175,6 +175,9 @@ fn joined(board: &Board, what: &str, to: &str) -> Result<(), String> {
     if at.net != NetId::NONE && (own.contains(&at.net) || board.footprints.iter().any(is_between)) {
         return Ok(());
     }
+    if at.net == NetId::NONE {
+        return Err(format!("{to} isn't connected to anything."));
+    }
     let net = |net: NetId| names::net_name(board, net);
     let theirs: BTreeSet<&str> = other
         .pads
@@ -183,11 +186,11 @@ fn joined(board: &Board, what: &str, to: &str) -> Result<(), String> {
         .map(|pad| &*pad.number)
         .collect();
     let instead = match theirs.is_empty() {
-        true => "Ask for together if they only belong side by side.".to_owned(),
-        false => format!("Pins of {} on its nets: {}.", other.reference(), listed(theirs, 12)),
+        true => String::new(),
+        false => format!(" Pins of {} on its nets: {}.", other.reference(), listed(theirs, 12)),
     };
     Err(format!(
-        "{what} isn't joined to {to}, which is on {}. It is on {}. {instead}",
+        "{what} isn't joined to {to}, which is on {}. It is on {}.{instead}",
         net(at.net),
         listed(own.into_iter().map(net), 8)
     ))

@@ -156,7 +156,10 @@ fn what_is_wrong_stays_on_the_list_and_can_be_taken_back() {
     let mut draft = draft();
     let wrong = |is: &str| json!([{ "ask": "near", "of": ["C1"], "is": is }]);
     let before = listed(draft.board());
-    assert_eq!(set(&mut draft, wrong("wrong")).unwrap().said, "Marked 1 as wrong.");
+    assert_eq!(
+        set(&mut draft, wrong("wrong")).unwrap().said,
+        "Marked 1 layout need as wrong."
+    );
     assert!(listed(draft.board()).contains(&("C1 close to U1.1".into(), true)));
     assert!(
         !needs(draft.board())

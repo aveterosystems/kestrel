@@ -176,13 +176,13 @@ pub(crate) fn run(all: &[Saying], run: &Run) -> Result<Done, String> {
         }
     }
     if counts == [0; 3] {
-        return Err("They are all on the list already. See read_layout_needs.".into());
+        return Err("All of that is on the list already.".into());
     }
     let [added, wrong, back] = counts;
     let parts = [
         (added > 0).then(|| format!("added {}", counted(added, "layout need"))),
-        (wrong > 0).then(|| format!("marked {wrong} as wrong")),
-        (back > 0).then(|| format!("took {back} back")),
+        (wrong > 0).then(|| format!("marked {} as wrong", counted(wrong, "layout need"))),
+        (back > 0).then(|| format!("took back {}", counted(back, "correction"))),
     ];
     let words = parts.into_iter().flatten().collect::<Vec<_>>().join(", ");
     let words = format!("{}{}.", words[..1].to_uppercase(), &words[1..]);

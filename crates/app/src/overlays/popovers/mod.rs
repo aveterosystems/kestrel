@@ -5,8 +5,10 @@
 //! - `numbering`: numbering the parts of the schematic
 //! - `appearance`: dark or light, schemes and colours; `colour_editor`: changing one colour
 //!
-//! The one for the columns of the bill of materials is in `bom`, those for pasting as an array and
-//! for repeating a layout in `editing`, the one for importing a DXF drawing in `dxf_import`, the one for comparing with an earlier version in `compare`, the one for saving a version in `versions`, those for
+//! The one for the columns of the bill of materials is in `bom`, those for pasting as an array and for repeating a
+//! layout in `editing`, the one for importing a DXF drawing in `dxf_import`, the one for adding a layout need in
+//! `layout_needs`, the one for comparing with an earlier version in `compare`, the one for saving a version in
+//! `versions`, those for
 //! teardrops, stitching, shielding and tidying in `copper_jobs`, the one for fanning out a part in `fanout`,
 //! and the one for routing nets in `autorouting`.
 
@@ -59,6 +61,8 @@ pub(crate) enum Popover {
     Stitch,
     Shield,
     Tidy,
+    /// A part that belongs close to a pin, which `layout_needs` holds.
+    LayoutNeed,
     /// How to fan out the selected part, which `fanout` holds.
     Fanout,
     /// Which nets to route and on which layers, which `autorouting` holds.
@@ -94,6 +98,7 @@ impl Workspace {
             Popover::Stitch => self.via_rows_popover(false, window, cx),
             Popover::Shield => self.via_rows_popover(true, window, cx),
             Popover::Tidy => self.tidy_popover(cx),
+            Popover::LayoutNeed => self.layout_need_popover(window, cx),
             Popover::Fanout => self.fanout_popover(window, cx),
             Popover::Autoroute => self.autoroute_popover(cx),
         };
@@ -113,6 +118,7 @@ impl Workspace {
             Popover::Stitch => "Stitch with vias",
             Popover::Shield => "Shield with vias",
             Popover::Tidy => "Tidy tracks",
+            Popover::LayoutNeed => "Add a layout need",
             Popover::Fanout => "Fan out a part",
             Popover::Autoroute => "Route nets",
         };

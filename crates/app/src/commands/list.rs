@@ -148,6 +148,8 @@ pub(crate) const COMMANDS: &[Command] = &[
     cmd("vias", "Table of vias", ""),
     cmd("areas", "Table of copper areas", ""),
     cmd("holes", "Table of holes", ""),
+    cmd("needs", "Layout needs", "").also("placement guidelines datasheet decoupling"),
+    cmd("addneed", "Add a layout need", "").board(),
     cmd("stack", "Layer stack and impedance", "D K"),
     cmd("bom", "Bill of materials", "R I"),
     cmd("bomcheck", "Check bill of materials", ""),

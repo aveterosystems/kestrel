@@ -15,7 +15,6 @@ use super::{
 };
 use crate::{
     drawings::{board::CLOSE, schematic},
-    layout::Panel,
     workspace::{Selection, View, Workspace},
 };
 
@@ -71,13 +70,7 @@ impl Workspace {
                 self.go_on_sheet(finding, Some(at), cx);
             }
         }
-        // The list it was chosen from stays open, also if the other view has a layout of its own.
-        if table.is_some() && self.settings.layout.dock != table {
-            self.change_layout(cx, |l| {
-                l.dock = table;
-                l.show(Panel::Tables, true);
-            });
-        }
+        self.keep_table(table, cx);
         cx.notify();
     }
 

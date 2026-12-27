@@ -167,6 +167,7 @@ impl Workspace {
         self.find_text.forget_design();
         self.open_pages(&design);
         self.colouring = None;
+        self.layout_needs = Default::default();
         self.design = Arc::new(design);
         self.edition += 1;
         let is_same_project = self.file == file;
@@ -214,6 +215,7 @@ impl Workspace {
         self.forget_routing(cx);
         self.editing.replace_history(history);
         self.open_pages(&design);
+        self.layout_needs = Default::default();
         self.design = design;
         self.selection = Selection::Nothing;
         self.pointer.forget_design();

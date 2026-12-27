@@ -110,6 +110,8 @@ pub(crate) struct Workspace {
     pub acting: Option<Acting>,
     pub autorouting: Autorouting,
     pub board_update: BoardUpdate,
+    /// What the circuit needs of its layout.
+    pub layout_needs: crate::layout_needs::LayoutNeeds,
     /// The comparison with an earlier version.
     pub compare: crate::compare::Compare,
     /// The versions of the project that git keeps.

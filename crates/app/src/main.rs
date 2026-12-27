@@ -72,6 +72,7 @@ mod fonts;
 mod footprint_editor;
 mod keys;
 mod layout;
+mod layout_needs;
 mod library_editor;
 mod measure;
 mod net_classes;
