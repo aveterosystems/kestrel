@@ -1,12 +1,18 @@
 //! What is wrong with new parts before anything stands beside them: pads, holes and lines on the board's edge that are
 //! nearer to each other in the footprint itself than the board allows. Told as soon as the part comes, as the choice of
 //! another footprint is cheap only then.
+//!
+//! - this file: finding the faults, and saying them
+//! - `others`: connectors of the same kind that have none
+
+mod others;
 
 use std::sync::Arc;
 
 use ecad_check::drc::{self, Finding, Kind, Limit, Progress};
 use ecad_edit::MakerLimits;
 use ecad_model::{Board, Footprint, LibraryFootprints, Limits, Net, NetId, Severity};
+use ecad_parts::Libraries;
 use ecad_rules::{ItemId, Rules};
 
 use crate::words::{listed, mm};
@@ -25,6 +31,7 @@ const KINDS: [(Kind, &str); 6] = [
 pub(crate) fn own_faults<'a>(
     rules: &Rules,
     board: &Board,
+    libraries: &Libraries,
     parts: impl IntoIterator<Item = (&'a str, Arc<Footprint>)>,
 ) -> Vec<String> {
     let mut kinds: Vec<(Vec<&str>, Arc<Footprint>)> = Vec::new();
@@ -34,18 +41,28 @@ pub(crate) fn own_faults<'a>(
             None => kinds.push((vec![name], part)),
         }
     }
-    let lines = kinds.into_iter().filter_map(|(names, part)| {
-        let library = part.library.clone();
-        let faults = of_one(rules, board, part);
-        (!faults.is_empty()).then(|| {
+    let lines =
+        kinds.into_iter().filter_map(|(names, part)| {
+            let library = part.library.clone();
+            let faults = of_one(rules, board, part);
+            (!faults.is_empty()).then(|| {
+            let others = others::that_fit(rules, board, libraries, &library);
+            let instead = match others.is_empty() {
+                true => "Take another footprint, or a maker that builds it, with a class clearance to match. Otherwise \
+                         tell the user."
+                    .to_owned(),
+                false => format!(
+                    "These connectors have the same pins and keep the limits: {}. Take one, and its name as the value.",
+                    listed(others, others::MOST)
+                ),
+            };
             format!(
-                "{}: footprint {library} breaks limits by itself: {}. Take another footprint, or a maker that builds it, \
-                 with a class clearance to match. Otherwise tell the user.",
+                "{}: footprint {library} breaks limits by itself: {}. {instead}",
                 listed(names, 6),
                 faults.join("; ")
             )
         })
-    });
+        });
     lines.collect()
 }
 
@@ -53,9 +70,20 @@ pub(crate) fn own_faults<'a>(
 pub(crate) fn of_libraries<'a>(
     rules: &Rules,
     board: &Board,
+    libraries: &Libraries,
     found: &LibraryFootprints,
     parts: impl IntoIterator<Item = (&'a str, Arc<str>)>,
 ) -> Vec<String> {
+    let (board, parts) = joined(board, found, parts);
+    own_faults(rules, &board, libraries, parts)
+}
+
+/// Footprints out of the libraries as parts, and the board with a net for each pin of theirs.
+fn joined<'a>(
+    board: &Board,
+    found: &LibraryFootprints,
+    parts: impl IntoIterator<Item = (&'a str, Arc<str>)>,
+) -> (Board, Vec<(&'a str, Arc<Footprint>)>) {
     let mut nets = vec![Net::default()];
     let mut joined = |footprint: &Footprint, library: Arc<str>| {
         let mut part = Footprint {
@@ -77,12 +105,12 @@ pub(crate) fn of_libraries<'a>(
         let part = joined(&footprint.as_ref().footprint, library.clone());
         Some((name, part))
     });
-    let parts: Vec<_> = parts.collect();
+    let parts = parts.collect();
     let board = Board {
         nets: Arc::new(nets),
         ..board.clone()
     };
-    own_faults(rules, &board, parts)
+    (board, parts)
 }
 
 fn of_one(rules: &Rules, board: &Board, part: Arc<Footprint>) -> Vec<String> {
@@ -140,91 +168,4 @@ fn in_words(name: &str, worst: &Finding, count: usize, part: &Footprint) -> Stri
 }
 
 #[cfg(test)]
-mod tests {
-    use ecad_edit::MAKER_LIMITS;
-    use ecad_model::{mm, *};
-
-    use super::*;
-
-    /// Pads of 0.3 mm by 1 mm and 0.45 mm apart, two of them for one pin, and a hole of 0.2 mm in the last.
-    fn footprint() -> Footprint {
-        let pad = |(n, number): (i64, &str)| Pad {
-            number: number.into(),
-            shape: PadShape::Rect,
-            at: Point::new(n * 450_000, 0),
-            size: (300_000, mm(1.0)),
-            layers: [LayerId(0)].into_iter().collect(),
-            ..Pad::default()
-        };
-        let mut pads: Vec<Pad> = [(0, "1"), (1, "2"), (2, "3"), (3, "3")].map(pad).into();
-        pads.push(Pad {
-            kind: PadKind::Through,
-            at: Point::new(0, mm(5.0)),
-            size: (mm(0.6), mm(0.6)),
-            drill: Some((200_000, 200_000)),
-            layers: [LayerId(0), LayerId(1)].into_iter().collect(),
-            ..pad((0, "9"))
-        });
-        Footprint {
-            library: "Sensors:Fine".into(),
-            pads,
-            ..Footprint::default()
-        }
-    }
-
-    fn told(clearance: Nm, limits: Limits) -> Vec<String> {
-        let layer = |name: &str| Layer {
-            name: name.into(),
-            title: None,
-            kind: LayerKind::Copper(CopperUse::Signal),
-            side: Side::Inner,
-        };
-        let class = NetClass {
-            name: "Default".into(),
-            clearance: Some(clearance),
-            ..NetClass::default()
-        };
-        let board = Board {
-            layers: Arc::new(vec![layer("F.Cu"), layer("B.Cu")]),
-            classes: Arc::new(vec![class]),
-            limits: Arc::new(limits),
-            ..Board::default()
-        };
-        let read = LibraryFootprint {
-            footprint: footprint(),
-            details: FootprintDetails::default(),
-            pads: Default::default(),
-            free_texts: Default::default(),
-            text: "".into(),
-        };
-        let found = LibraryFootprints {
-            by_name: [("Sensors:Fine".into(), Ok(Arc::new(read)))].into(),
-            unread: vec![],
-        };
-        let rules = Rules::new(&board, &DesignSettings::default(), crate::strokes_of);
-        let parts = ["U1", "U2"].map(|name| (name, "Sensors:Fine".into()));
-        of_libraries(&rules, &board, &found, parts)
-    }
-
-    #[test]
-    fn a_new_footprint_is_held_against_the_limits_alone() {
-        let usual = told(mm(0.2), Limits::default());
-        assert_eq!(
-            usual,
-            [
-                "U1, U2: footprint Sensors:Fine breaks limits by itself: clearance 0.15 mm at 1 and 2, 0.2 mm \
-                 needed, 2 places; hole 0.2 mm at 9, 0.3 mm needed. Take another footprint, or a maker that builds it, \
-                 with a class clearance to match. Otherwise tell the user."
-            ]
-        );
-        let jlcpcb = MAKER_LIMITS.iter().find(|one| one.name == "JLCPCB").unwrap();
-        assert_eq!(
-            told(mm(0.1), jlcpcb.limits()),
-            [""; 0],
-            "0.15 mm is what it needs between pads"
-        );
-        let mut closer = jlcpcb.limits();
-        closer.hole = Some(250_000);
-        assert!(told(mm(0.1), closer)[0].contains("itself: hole 0.2 mm"));
-    }
-}
+mod tests;
