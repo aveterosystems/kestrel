@@ -14,7 +14,7 @@ mod pad;
 mod tests;
 mod track;
 
-pub(crate) use drawing::{drawing_outline, flat_curve, plain_box};
+pub(crate) use drawing::{CURVE, box_line, drawing_outline, flat_curve};
 pub(crate) use lettering::{letters, text_box};
 pub(crate) use nearby::{EdgeLine, Entry, Nearby};
 pub(crate) use pad::{hole_outline, pad_middle, pad_outline, upright_outline};
