@@ -17,7 +17,7 @@ mod value;
 pub use drawing::{Drawn, drawn, usual_past};
 pub use grips::{Grip, drag, grips, has_crossbar};
 pub use placing::{crossbar_to, end_at, settle, text_beside};
-pub use value::measured;
+pub use value::{measured, number};
 
 use ecad_model::Point;
 

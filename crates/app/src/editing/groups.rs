@@ -2,11 +2,14 @@
 
 use std::collections::HashSet;
 
-use ecad_edit::{Groups, Item, body};
+use ecad_edit::{Groups, Item, body, dimension_number};
 use ecad_model::Rect;
 use gpui::Context;
 
-use crate::workspace::{Selection, Workspace};
+use crate::{
+    dimensions::with_whole_dimensions,
+    workspace::{Selection, Workspace},
+};
 
 /// What the groups of the board make of the selection. Worked out anew whenever either has changed.
 #[derive(Default)]
@@ -20,17 +23,17 @@ pub(crate) struct Grouped {
 }
 
 impl Workspace {
-    /// The same with all of every group that any of it is in. Whoever builds a board by hand places single parts.
+    /// The same with all of every group and dimension that any of it is in. Whoever builds a board by hand places single parts.
     pub(crate) fn with_groups(&self, pick: Selection) -> Selection {
         let things = pick.things();
         if things.is_empty() || self.assembly.is_some() {
             return pick;
         }
-        let inside = self.editing.grouped.inside;
-        Selection::of(Groups::on(&self.design.board).whole_around(things, inside))
+        let (board, inside) = (&self.design.board, self.editing.grouped.inside);
+        with_whole_dimensions(board, Selection::of(Groups::on(board).whole_around(things, inside)))
     }
 
-    /// What a box that takes whole things holds of these: a group only when all of it is in there.
+    /// What a box that takes whole things holds of these: a group or dimension only when all of it is in there.
     pub(crate) fn whole_in_box(&self, pick: Selection, area: Rect) -> Selection {
         let board = &self.design.board;
         let is_out = |i: &Item| {
@@ -38,7 +41,7 @@ impl Workspace {
             !area.contains(place.min) || !area.contains(place.max)
         };
         let (groups, inside) = (Groups::on(board), self.editing.grouped.inside);
-        let group = |i: &Item| groups.outermost(*i, inside);
+        let group = |i: &Item| groups.outermost(*i, inside).or_else(|| dimension_number(board, *i));
         let all = self.with_groups(pick).things();
         let torn: HashSet<u32> = all.iter().filter(|i| is_out(i)).filter_map(group).collect();
         let fits = |i: &Item| group(i).is_none_or(|g| !torn.contains(&g));

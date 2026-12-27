@@ -35,6 +35,9 @@ pub(crate) enum Figure {
     Priority,
     TextHeight,
     TextThickness,
+    /// Of a dimension: how long its arrows are, and what its lines leave open next to what is measured.
+    ArrowLength,
+    ArrowGap,
     /// Of the next mounting hole, which is a choice of the tool and not of the selection, as are those below.
     HoleSize,
     /// Of the next track, via, pair and bends.
@@ -89,6 +92,8 @@ impl Figure {
             Self::Priority => "Priority",
             Self::TextHeight => "Height",
             Self::TextThickness => "Thickness",
+            Self::ArrowLength => "Arrow length",
+            Self::ArrowGap => "Gap",
             Self::HoleSize => "Drill",
             Self::NextWidth => "Width",
             Self::NextGap => "Gap",
@@ -301,6 +306,9 @@ impl Workspace {
         if figure.is_choice() {
             return Some(self.choice_figure(figure));
         }
+        if let Some(of_dimension) = self.dimension_figure(figure) {
+            return Some(of_dimension);
+        }
         let things = self.selection.things();
         let carried = self.editing.carried.as_ref().filter(|c| !c.is_new());
         let (board, by) = match carried {
@@ -333,6 +341,9 @@ impl Workspace {
         }
         let done = match figure {
             Figure::Radius => self.radius_typed(&words, &about.things(), cx),
+            _ if self.is_of_dimension(figure, &about.things()) => {
+                self.dimension_figure_typed(figure, &words, &about.things(), cx)
+            }
             _ => figure.read(&words, unit).map_err(str::to_owned).and_then(|to| {
                 let items = about.things();
                 let command = Command::Set { items, to };

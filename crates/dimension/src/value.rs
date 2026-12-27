@@ -16,13 +16,20 @@ pub fn measured(dimension: &Dimension) -> Nm {
     }
 }
 
+/// What is measured as a number alone. `own` is the unit for a dimension that has none.
+pub fn number(dimension: &Dimension, own: DimensionUnit) -> String {
+    let value = &dimension.value;
+    let unit = value.unit.unwrap_or(own);
+    number_of(measured(dimension), unit, value.precision, value.is_short)
+}
+
 /// What its text says. `own` is the unit for a dimension that has none.
 pub(crate) fn words(dimension: &Dimension, own: DimensionUnit) -> String {
     let value = &dimension.value;
     let unit = value.unit.unwrap_or(own);
     let number = match &value.said {
         Some(said) => said.to_string(),
-        None => number(measured(dimension), unit, value.precision, value.is_short),
+        None => number(dimension, own),
     };
     let name = match unit {
         DimensionUnit::Inches => "in",
@@ -37,7 +44,7 @@ pub(crate) fn words(dimension: &Dimension, own: DimensionUnit) -> String {
     format!("{}{number}{name}{}", value.prefix, value.suffix)
 }
 
-fn number(length: Nm, unit: DimensionUnit, precision: u8, is_short: bool) -> String {
+fn number_of(length: Nm, unit: DimensionUnit, precision: u8, is_short: bool) -> String {
     let (size, less) = match unit {
         DimensionUnit::Inches => (25_400_000.0, 4),
         DimensionUnit::Mils => (25_400.0, 7),
@@ -61,7 +68,7 @@ mod tests {
 
     #[test]
     fn a_length_is_said_in_its_unit() {
-        let mm = |length, precision, is_short| number(length, DimensionUnit::Millimetres, precision, is_short);
+        let mm = |length, precision, is_short| number_of(length, DimensionUnit::Millimetres, precision, is_short);
         assert_eq!(mm(26_617_655, 4, false), "26.6177");
         assert_eq!(mm(10_000_000, 2, false), "10.00");
         assert_eq!(mm(10_000_000, 2, true), "10");
@@ -70,8 +77,8 @@ mod tests {
         assert_eq!(mm(100_000_000, 0, true), "100");
         // Precision by the unit: two decimals of a millimetre, none of a mil.
         assert_eq!(mm(1_234_567, 7, false), "1.23");
-        assert_eq!(number(6_250_000, DimensionUnit::Mils, 7, false), "246");
-        assert_eq!(number(6_250_000, DimensionUnit::Mils, 1, false), "246.1");
-        assert_eq!(number(25_400_000, DimensionUnit::Inches, 6, false), "1.00");
+        assert_eq!(number_of(6_250_000, DimensionUnit::Mils, 7, false), "246");
+        assert_eq!(number_of(6_250_000, DimensionUnit::Mils, 1, false), "246.1");
+        assert_eq!(number_of(25_400_000, DimensionUnit::Inches, 6, false), "1.00");
     }
 }

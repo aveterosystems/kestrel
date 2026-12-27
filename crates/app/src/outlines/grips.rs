@@ -1,14 +1,14 @@
 //! The corners of the one area or drawing that is selected: dragged to move them, the middle of an edge dragged to
-//! add one, and one taken away from the menu of a right click on it.
+//! add one, and one taken away from the menu of a right click on it. Also the places a dimension is dragged by.
 
 use ecad_edit::outline::{Grip, drag_grip, edges, grips, remove_corner};
 use ecad_edit::{Command, Item};
-use ecad_model::{Point, mm};
+use ecad_model::Point;
 use ecad_render::{Mark, Tone};
 use gpui::{App, Context};
 
+use super::gold;
 use crate::{
-    editing::places::snapped,
     overlays::MenuLine,
     workspace::{Selection, Workspace},
 };
@@ -19,9 +19,25 @@ const REACH: f64 = 7.;
 /// A corner on its way.
 pub(super) struct GripDrag {
     item: Item,
-    grip: Grip,
+    grip: Held,
     /// Where it would go, and the outline that would make.
-    to: Option<(Point, Vec<(Point, Point)>)>,
+    to: Option<(Point, Vec<Mark>)>,
+}
+
+/// What of the item is dragged.
+#[derive(Clone, Copy)]
+enum Held {
+    Corner(Grip),
+    Dimension(ecad_dimension::Grip, Point),
+}
+
+impl Held {
+    fn at(self) -> Point {
+        match self {
+            Self::Corner(grip) => grip.at(),
+            Self::Dimension(_, at) => at,
+        }
+    }
 }
 
 impl Workspace {
@@ -35,18 +51,32 @@ impl Workspace {
 
     /// Takes the grip along to a place on the grid, and works out the outline that would make.
     pub(crate) fn drag_grip_to(&mut self, at: Point, cx: &mut Context<Self>) {
-        let to = snapped(at, mm(f64::from(self.board_shows.grid)));
-        let board = self.design.board.clone();
-        let Some(dragging) = &mut self.outlines.grip else {
+        let Some(&GripDrag { item, grip, .. }) = self.outlines.grip.as_ref() else {
             return;
         };
-        let outline = drag_grip(&board, dragging.item, dragging.grip, to)
-            .and_then(|command| command.on(&board))
-            .map(|outcome| {
-                let items = outcome.change.changed.iter().chain(&outcome.change.added);
-                items.flat_map(|&item| edges(&outcome.board, item)).collect()
-            });
-        dragging.to = Some((to, outline.unwrap_or_default()));
+        let moved = match grip {
+            Held::Corner(grip) => {
+                let to = self.on_grid(at);
+                let board = &self.design.board;
+                let outline = drag_grip(board, item, grip, to)
+                    .and_then(|command| command.on(board))
+                    .map(|outcome| {
+                        let items = outcome.change.changed.iter().chain(&outcome.change.added);
+                        gold(items.flat_map(|&item| edges(&outcome.board, item)))
+                    });
+                (to, outline.unwrap_or_default())
+            }
+            Held::Dimension(grip, _) => {
+                let to = self.dimension_grip_landing(item, grip, at, cx);
+                let dragged = self.drag_dimension(item, grip, to);
+                (to, dragged.map_or(vec![], |(_, marks)| marks))
+            }
+        };
+        self.outlines.grip = Some(GripDrag {
+            item,
+            grip,
+            to: Some(moved),
+        });
         cx.notify();
     }
 
@@ -60,15 +90,22 @@ impl Workspace {
         else {
             return;
         };
-        if to == grip.at() && matches!(grip, Grip::Corner(_)) {
+        if to == grip.at() && !matches!(grip, Held::Corner(Grip::Middle(..))) {
             return cx.notify();
         }
-        self.reshape(drag_grip(&self.design.board, item, grip, to), cx);
+        match grip {
+            Held::Corner(grip) => self.reshape(drag_grip(&self.design.board, item, grip, to), cx),
+            Held::Dimension(grip, _) => {
+                if let Some((command, _)) = self.drag_dimension(item, grip, to) {
+                    self.edit(&command, cx);
+                }
+            }
+        }
     }
 
     /// The line of the menu that takes away the corner at a place, if one of what is selected is there.
     pub(crate) fn corner_menu_line(&self, at: Point, cx: &App) -> Option<MenuLine> {
-        let (item, Grip::Corner(corner)) = self.grip_at(at, cx)? else {
+        let (item, Held::Corner(Grip::Corner(corner))) = self.grip_at(at, cx)? else {
             return None;
         };
         Some(MenuLine::new("Remove corner", move |this: &mut Workspace, _, cx| {
@@ -89,38 +126,46 @@ impl Workspace {
             ..
         }) = &self.outlines.grip
         {
-            let mut marks: Vec<Mark> = outline.iter().map(|&(a, b)| Mark::Line(a, b, Tone::Gold)).collect();
+            let mut marks = outline.clone();
             marks.push(Mark::Dot(*to, Tone::Gold));
             return marks;
         }
-        let Some(item) = self.item_with_grips() else {
-            return vec![];
-        };
         let radius = self.pixels_on_board(3.5, cx) as i64;
-        let grip = |g: Grip| match g {
-            Grip::Corner(at) => Mark::Dot(at, Tone::Gold),
-            Grip::Middle(..) => Mark::Ring(g.at(), radius, Tone::Gold),
+        let grip = |held: Held| match held {
+            Held::Corner(Grip::Middle(..)) => Mark::Ring(held.at(), radius, Tone::Gold),
+            _ => Mark::Dot(held.at(), Tone::Gold),
         };
-        grips(&self.design.board, item).into_iter().map(grip).collect()
+        self.grips_shown()
+            .map_or(vec![], |(_, grips)| grips.into_iter().map(grip).collect())
     }
 
-    /// The one area or drawing that is selected, while corners can be changed.
-    fn item_with_grips(&self) -> Option<Item> {
+    /// The one area, drawing or dimension that is selected with its grips, while it can be changed.
+    fn grips_shown(&self) -> Option<(Item, Vec<Held>)> {
         if self.tool != "select" || !self.can_edit() || self.holds_board() {
             return None;
         }
-        match self.selection.things()[..] {
-            [item @ (Item::Zone(_) | Item::Shape(_))] if !grips(&self.design.board, item).is_empty() => Some(item),
+        let things = self.selection.things();
+        if let Some(dimension) = self.dimension_of(&things) {
+            let all = ecad_dimension::grips(dimension).into_iter();
+            return Some((things[0], all.map(|(grip, at)| Held::Dimension(grip, at)).collect()));
+        }
+        match things[..] {
+            [item @ (Item::Zone(_) | Item::Shape(_))] => {
+                let all = grips(&self.design.board, item).into_iter();
+                Some((item, all.map(Held::Corner).collect()))
+            }
             _ => None,
         }
     }
 
     /// The grip of what is selected nearest a place, within reach.
-    fn grip_at(&self, at: Point, cx: &App) -> Option<(Item, Grip)> {
-        let item = self.item_with_grips()?;
+    fn grip_at(&self, at: Point, cx: &App) -> Option<(Item, Held)> {
+        let (item, all) = self.grips_shown()?;
         let reach = self.pixels_on_board(REACH, cx);
-        let all = grips(&self.design.board, item).into_iter();
-        let near = all.map(|g| (g.at().distance(at), g)).filter(|(d, _)| *d <= reach);
+        let near = all
+            .into_iter()
+            .map(|g| (g.at().distance(at), g))
+            .filter(|(d, _)| *d <= reach);
         near.min_by(|a, b| a.0.total_cmp(&b.0)).map(|(_, g)| (item, g))
     }
 

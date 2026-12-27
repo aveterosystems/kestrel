@@ -212,7 +212,9 @@ pub(crate) const COMMANDS: &[Command] = &[
     cmd("keepout", "Keep-out area", "").board(),
     cmd("hole", "Mounting hole", "").board(),
     cmd("text", "Text", "").board(),
-    cmd("dim", "Dimension", "").later(),
+    cmd("dim", "Dimension", "")
+        .board()
+        .also("measure leader radius centre mark"),
     cmd("shape", "Line or shape", "").board(),
     cmd("outline", "Board outline", "").board(),
     cmd("testpoint", "Test point", "").later(),

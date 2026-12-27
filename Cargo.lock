@@ -1471,6 +1471,7 @@ dependencies = [
  "ecad-check",
  "ecad-compare",
  "ecad-connect",
+ "ecad-dimension",
  "ecad-dxf",
  "ecad-edit",
  "ecad-fab",

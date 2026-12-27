@@ -19,7 +19,7 @@ impl Workspace {
             return marks;
         };
         if self.draws_box() {
-            marks.extend(self.click_marks(at));
+            marks.extend(self.click_marks(at, cx));
             return marks;
         }
         let Some(drawing) = &self.outlines.drawing else {
@@ -44,7 +44,7 @@ impl Workspace {
     }
 
     /// What a click at a place would make with a tool that makes what it makes from a fixed number of clicks.
-    fn click_marks(&self, at: Point) -> Vec<Mark> {
+    fn click_marks(&self, at: Point, cx: &App) -> Vec<Mark> {
         let mut points = self.outlines.points.clone();
         points.push(at);
         let mut marks = match (self.tool, &points[..]) {
@@ -61,6 +61,7 @@ impl Workspace {
                     Mark::Ring(at, pad, Tone::Gold),
                 ]
             }
+            ("dim", points) => self.dimension_marks(points, cx),
             ("shape", _) => match self.settings.outlines.shape.shape(&points) {
                 Ok(kind) => gold(pieces(&kind)),
                 // Of an arc there is only the way to its middle so far.
@@ -73,18 +74,18 @@ impl Workspace {
     }
 
     /// How far a number of pixels reaches on the board, whatever the zoom.
-    pub(super) fn pixels_on_board(&self, pixels: f64, cx: &App) -> f64 {
+    pub(crate) fn pixels_on_board(&self, pixels: f64, cx: &App) -> f64 {
         let eye = &self.board_canvas.read(cx).drawer().eye;
         eye.place([pixels, 0.]).distance(eye.place([0., 0.]))
     }
 }
 
-fn gold(pieces: impl IntoIterator<Item = (Point, Point)>) -> Vec<Mark> {
+pub(crate) fn gold(pieces: impl IntoIterator<Item = (Point, Point)>) -> Vec<Mark> {
     pieces.into_iter().map(|(a, b)| Mark::Line(a, b, Tone::Gold)).collect()
 }
 
 /// The straight pieces a drawing is drawn by.
-fn pieces(kind: &ShapeKind) -> Vec<(Point, Point)> {
+pub(crate) fn pieces(kind: &ShapeKind) -> Vec<(Point, Point)> {
     let ring = |corners: &[Point]| {
         (0..corners.len())
             .map(|i| (corners[i], corners[(i + 1) % corners.len()]))

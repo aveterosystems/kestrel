@@ -3,7 +3,7 @@
 //! become drawings here too.
 
 use ecad_edit::{Command, Item, New, Setting, TextSetting};
-use ecad_model::{LayerId, Point, ShapeKind};
+use ecad_model::{LayerId, MoreLimits, Point, ShapeKind};
 use gpui::{Context, Window};
 
 use crate::{
@@ -17,6 +17,10 @@ impl Workspace {
         if self.outlines.points.is_empty() {
             self.select(Selection::Nothing, false, cx);
         }
+        if self.tool == "dim" && self.outlines.points[..] == [at] {
+            // Nothing to measure from a place to itself.
+            return;
+        }
         self.outlines.points.push(at);
         if self.outlines.points.len() < self.settings.outlines.clicks(self.tool) {
             return cx.notify();
@@ -26,6 +30,7 @@ impl Workspace {
             ("outline", &[a, b]) => self.edge_box(a, b, cx),
             ("hole", &[at]) => self.place_hole(at, cx),
             ("text", &[at]) => self.ask_for_board_text(at, window, cx),
+            ("dim", points) => self.dimension_clicked(points, window, cx),
             _ => match self.settings.outlines.shape.shape(&points) {
                 Ok(kind) => {
                     let new = self.drawings_of(vec![kind]);
@@ -98,30 +103,34 @@ impl Workspace {
         let Some(text) = self.design.board.texts.get(n as usize) else {
             return false;
         };
-        let (at, words) = (text.at, text.text.to_string());
+        let at = text.at;
+        let words = self.dimension_said(item).unwrap_or_else(|| text.text.to_string());
         self.ask_name(at, &words, Naming::BoardWords(item), window, cx);
         true
     }
 
     /// Puts a text on the board. False when it cannot be, and the box stays.
     pub(crate) fn add_board_text(&mut self, at: Point, layer: LayerId, words: &str, cx: &mut Context<Self>) -> bool {
-        let limits = self
-            .design
-            .demands
-            .board
-            .as_ref()
-            .map(|s| s.limits.clone())
-            .unwrap_or_default();
-        let new = New::text(&self.design.board, &limits, layer, at, words);
+        let new = New::text(&self.design.board, &self.text_limits(), layer, at, words);
         let Some(change) = self.edit(&Command::Add(vec![new]), cx) else {
             return false;
         };
         self.select(Selection::of(change.added.iter().copied()), false, cx);
+        self.show_drawings_on(layer, cx);
         true
+    }
+
+    /// The board's own least sizes of texts.
+    pub(crate) fn text_limits(&self) -> MoreLimits {
+        let demands = self.design.demands.board.as_ref();
+        demands.map(|s| s.limits.clone()).unwrap_or_default()
     }
 
     /// Changes what a text of the board says. False when it cannot be, and the box stays.
     pub(crate) fn reword_board_text(&mut self, item: Item, words: &str, cx: &mut Context<Self>) -> bool {
+        if let Some(was) = self.dimension_said(item) {
+            return was == words || self.say_on_dimension(item, words, cx);
+        }
         let to = Setting::Text(TextSetting::Words(words.into()));
         self.edit(&Command::Set { items: vec![item], to }, cx).is_some()
     }

@@ -2,7 +2,7 @@
 //! words of a text.
 
 use ecad_edit::schematic::SheetItem;
-use ecad_model::{Label, LayerId, Point, Rect};
+use ecad_model::{Dimension, Label, LayerId, Point, Rect};
 use gpui::{
     AnyElement, AppContext, Context, Entity, InteractiveElement, IntoElement, ParentElement, Role, Styled, Window,
     anchored, deferred, point, px,
@@ -41,6 +41,8 @@ pub(crate) enum Naming {
     BoardText(LayerId),
     /// What a text on the board says.
     BoardWords(ecad_edit::Item),
+    /// What a new leader on the board says.
+    Leader(Box<Dimension>),
 }
 
 impl Naming {
@@ -50,14 +52,14 @@ impl Naming {
             Self::Label(_) | Self::Next(_) | Self::Rename(_) => "Net name, then Enter",
             Self::Sheet(_) => "Sheet name, then Enter",
             Self::Pin(..) => "Pin name, then Enter",
-            Self::Text | Self::BoardText(_) | Self::BoardWords(_) => "Text, then Enter",
+            Self::Text | Self::BoardText(_) | Self::BoardWords(_) | Self::Leader(_) => "Text, then Enter",
         }
     }
 }
 
 impl Naming {
     fn is_on_board(&self) -> bool {
-        matches!(self, Self::BoardText(_) | Self::BoardWords(_))
+        matches!(self, Self::BoardText(_) | Self::BoardWords(_) | Self::Leader(_))
     }
 }
 
@@ -100,6 +102,14 @@ impl Workspace {
         cx.notify();
     }
 
+    /// The leader whose text is being typed.
+    pub(crate) fn leader_to_name(&self) -> Option<&Dimension> {
+        match &self.sheet_tools.naming.as_ref()?.what {
+            Naming::Leader(leader) => Some(leader),
+            _ => None,
+        }
+    }
+
     /// Closes the box without doing anything. False when there is none.
     pub(crate) fn close_name_box(&mut self, window: &mut Window, cx: &mut Context<Self>) -> bool {
         let Some(name_box) = self.sheet_tools.naming.take() else {
@@ -126,6 +136,7 @@ impl Workspace {
                 Naming::Text => self.add_text(name_box.at, &name, cx),
                 Naming::BoardText(layer) => self.add_board_text(name_box.at, layer, &name, cx),
                 Naming::BoardWords(item) => self.reword_board_text(item, &name, cx),
+                Naming::Leader(leader) => self.add_leader(*leader, &name, cx),
             };
         if is_done {
             self.panes_focus[usize::from(name_box.what.is_on_board())].focus(window, cx);

@@ -8,6 +8,7 @@ use gpui::{Context, SharedString};
 
 use crate::{
     commands::{COMMANDS, index},
+    dimensions::count_of,
     drafting::{Mark, Marked},
     drawings::DrawingId,
     editing::places::snapped,
@@ -267,7 +268,7 @@ impl Workspace {
         match Clipboard::copy(self.editing.history.board(), &things) {
             Ok(copied) => {
                 self.editing.clipboard = Some(Arc::new(copied));
-                let what = count(things.len());
+                let what = count(count_of(&self.design.board, &things));
                 self.flash(format!("Copied {what}."), cx);
             }
             Err(why) => self.flash(why.to_string(), cx),
@@ -290,11 +291,12 @@ impl Workspace {
 
     fn delete_things(&mut self, cx: &mut Context<Self>) {
         let items = self.selection.things();
+        let before = self.design.board.clone();
         let Some(change) = self.edit(&Command::Delete { items }, cx) else {
             return;
         };
         let copper = |i: &Item| matches!(i, Item::Track(_) | Item::Via(_) | Item::Zone(_));
-        let n = change.removed.len();
+        let n = count_of(&before, &change.removed);
         // What stayed because it is locked has been said, and matters more.
         if self.selection == Selection::Nothing {
             let note = match n {
@@ -310,7 +312,7 @@ impl Workspace {
     fn lock_things(&mut self, cx: &mut Context<Self>) {
         let items = self.selection.things();
         let locked = !self.all_locked();
-        let n = items.len();
+        let n = count_of(&self.design.board, &items);
         let name = super::steps::name_of(&self.design, items[0]);
         if self.edit(&Command::Lock { items, locked }, cx).is_some() {
             let what = if locked { "locked" } else { "unlocked" };

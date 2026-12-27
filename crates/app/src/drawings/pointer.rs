@@ -354,7 +354,7 @@ impl Workspace {
     }
 
     /// The box being drawn on this drawing, and whether it takes what it only touches.
-    pub(super) fn drag_box(&self, drawing: DrawingId, cx: &App) -> Option<(Rect, bool)> {
+    pub(crate) fn drag_box(&self, drawing: DrawingId, cx: &App) -> Option<(Rect, bool)> {
         match &self.drag {
             Some(Drag::Drawing {
                 drawing: here,
@@ -363,7 +363,7 @@ impl Workspace {
                 moved: true,
                 button: MouseButton::Left,
                 ..
-            }) if *here == drawing && !self.is_held() && !self.lays_copper() && !self.outlines.is_lassoing() => {
+            }) if *here == drawing && !self.is_held() && !self.lays_copper() && !self.outlines.takes_drag() => {
                 let area = Rect::around([
                     self.drawing_position(drawing, *from, cx)?,
                     self.drawing_position(drawing, *last, cx)?,

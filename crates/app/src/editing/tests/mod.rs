@@ -28,6 +28,7 @@ mod autorouting;
 mod changing;
 mod changing_layer;
 mod copper_jobs;
+mod dimensions;
 mod drawing;
 mod grouping;
 mod hints;

@@ -40,10 +40,18 @@ impl Workspace {
 
     /// Where a click lands: on the grid, or on the start when it is near enough to close the outline.
     pub(super) fn outline_landing(&self, at: Point, cx: &gpui::App) -> Point {
+        if self.tool == "dim" {
+            return self.dimension_landing(at, cx);
+        }
         let start = self.outlines.drawing.as_ref().map(Drawing::start);
         if let Some(start) = start.filter(|s| s.distance(at) <= self.pixels_on_board(CLOSE_BY, cx)) {
             return start;
         }
+        self.on_grid(at)
+    }
+
+    /// The nearest place on the grid.
+    pub(crate) fn on_grid(&self, at: Point) -> Point {
         snapped(at, mm(f64::from(self.board_shows.grid)))
     }
 
@@ -141,6 +149,9 @@ impl Workspace {
             return;
         };
         self.select(Selection::of(change.added.iter().copied()), false, cx);
+        if let Some(layer) = self.drawing_layer().filter(|_| self.tool == "shape") {
+            self.show_drawings_on(layer, cx);
+        }
         let layer = self
             .active_copper()
             .map_or("", |l| self.design.layer_name(l))

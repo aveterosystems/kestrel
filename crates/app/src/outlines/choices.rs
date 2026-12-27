@@ -8,6 +8,7 @@ use gpui::{Context, Div, ParentElement, Styled, div, px};
 use serde::{Deserialize, Serialize};
 
 use crate::{
+    dimensions::{DimensionChoices, KINDS},
     overlays::{MenuLine, OverlayContent},
     routing::{after, name},
     widgets::{opens, tool_chooser},
@@ -31,6 +32,7 @@ pub(crate) struct OutlineChoices {
     pub hole_drill: Nm,
     #[serde(with = "SavedHoleKind")]
     pub hole_kind: HoleKind,
+    pub dimension: DimensionChoices,
 }
 
 impl Default for OutlineChoices {
@@ -43,6 +45,7 @@ impl Default for OutlineChoices {
             // For M3, the most common screw.
             hole_drill: MountingHole::COMMON[2].1,
             hole_kind: HoleKind::default(),
+            dimension: DimensionChoices::default(),
         }
     }
 }
@@ -125,6 +128,7 @@ enum Chooser {
     Shape,
     HoleSize,
     HoleKind,
+    Dimension,
 }
 
 impl AreaCorners {
@@ -150,7 +154,7 @@ impl OutlineChoices {
                 EdgeShape::Arcs => Some(Bend::Arc),
             },
             "shape" => self.shape.clicks().is_none().then_some(areas),
-            "text" | "hole" => None,
+            "text" | "hole" | "dim" => None,
             _ => Some(areas),
         }
     }
@@ -160,6 +164,7 @@ impl OutlineChoices {
         match tool {
             "shape" => self.shape.clicks().unwrap_or(2),
             "text" | "hole" => 1,
+            "dim" => self.dimension.kind.clicks(),
             _ => 2,
         }
     }
@@ -169,6 +174,7 @@ impl OutlineChoices {
         match tool {
             "outline" => step(&EDGE_SHAPES, &mut self.edge),
             "shape" => step(&SHAPES, &mut self.shape),
+            "dim" => step(&KINDS, &mut self.dimension.kind),
             "hole" => {
                 let at = MountingHole::COMMON.iter().position(|(_, d)| *d == self.hole_drill);
                 let (name, drill) = MountingHole::COMMON[at.map_or(0, |at| (at + 1) % 4)];
@@ -200,6 +206,7 @@ impl OutlineChoices {
             "shape" => vec![Chooser::Shape],
             "hole" => vec![Chooser::HoleSize, Chooser::HoleKind],
             "text" => vec![],
+            "dim" => vec![Chooser::Dimension],
             _ => vec![Chooser::Corners],
         }
     }
@@ -211,7 +218,7 @@ impl Chooser {
             Self::Corners => "Corners",
             Self::Edge | Self::Shape => "Shape",
             Self::HoleSize => "Size",
-            Self::HoleKind => "Type",
+            Self::HoleKind | Self::Dimension => "Type",
         }
     }
 
@@ -222,6 +229,7 @@ impl Chooser {
             Self::Shape => name(&SHAPES, choices.shape).into(),
             Self::HoleSize => choices.hole_size(),
             Self::HoleKind => name(&HOLE_KINDS, choices.hole_kind).into(),
+            Self::Dimension => name(&KINDS, choices.dimension.kind).into(),
         }
     }
 
@@ -248,6 +256,7 @@ impl Chooser {
                 c.hole_drill = v
             }),
             Self::HoleKind => lines(&HOLE_KINDS, now.hole_kind, |c, v| c.hole_kind = v),
+            Self::Dimension => lines(&KINDS, now.dimension.kind, |c, v| c.dimension.kind = v),
         }
     }
 }

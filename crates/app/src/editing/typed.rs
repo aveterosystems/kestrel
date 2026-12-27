@@ -29,7 +29,7 @@ struct Typed<A> {
     wrong: Option<(Instant, String)>,
     /// What was in the box when it was last entered. Anything else has not been refused.
     tried: String,
-    /// What was being typed, as `typed` gives it, when the box was left. It is still entered, as the box is drawn once
+    /// What was being typed, as `typed_as_is` gives it, when the box was left. It is still entered, as the box is drawn once
     /// more before it is told that it was left.
     left: Option<(String, String, A)>,
 }
@@ -101,8 +101,8 @@ impl<K: Ord + Clone + 'static, A: Clone + PartialEq> TypedBoxes<K, A> {
         }
         // Someone is typing there, unless it is about something else by now.
         if !focused || typed.about != about {
-            let words = typed.state.read(cx).value().trim().to_owned();
-            if typed.wrong.is_none() && words != typed.shown.trim() {
+            let words = typed.state.read(cx).value().to_string();
+            if typed.wrong.is_none() && words != typed.shown {
                 typed.left = Some((words, typed.shown.clone(), typed.about.clone()));
             }
             if typed.shown != shown || typed.state.read(cx).value().as_ref() != shown {
@@ -136,12 +136,18 @@ impl<K: Ord + Clone + 'static, A: Clone + PartialEq> TypedBoxes<K, A> {
 
     /// What has been typed, what was shown before that, and what about.
     pub(crate) fn typed(&mut self, key: &K, cx: &Context<Workspace>) -> Option<(String, String, A)> {
+        let (words, shown, about) = self.typed_as_is(key, cx)?;
+        Some((words.trim().to_owned(), shown, about))
+    }
+
+    /// The same with the spaces round it.
+    pub(crate) fn typed_as_is(&mut self, key: &K, cx: &Context<Workspace>) -> Option<(String, String, A)> {
         let typed = self.0.get_mut(key)?;
         if let Some(left) = typed.left.take() {
             return Some(left);
         }
-        let words = typed.state.read(cx).value().trim().to_owned();
-        typed.tried.clone_from(&words);
+        let words = typed.state.read(cx).value().to_string();
+        words.trim().clone_into(&mut typed.tried);
         Some((words, typed.shown.clone(), typed.about.clone()))
     }
 

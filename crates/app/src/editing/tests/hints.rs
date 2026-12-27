@@ -30,7 +30,7 @@ fn no_hint_is_cut_in_a_narrow_window(cx: &mut TestAppContext) {
     let (view, cx) = window(&file, cx);
     cx.simulate_resize(size(px(1400.), px(900.)));
     for tool in [
-        "route", "pair", "tune", "via", "zone", "rulearea", "keepout", "outline", "text",
+        "route", "pair", "tune", "via", "zone", "rulearea", "keepout", "outline", "text", "dim",
     ] {
         run(&view, cx, tool);
         hint_is_whole(cx, tool);

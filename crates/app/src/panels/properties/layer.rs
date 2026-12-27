@@ -12,7 +12,7 @@ use crate::{
 
 impl Workspace {
     /// The layer that everything selected is on, to choose another. Tracks can only go to copper.
-    pub(super) fn layer_row(&self, copper: bool, cx: &mut Context<Self>) -> AnyElement {
+    pub(crate) fn layer_row(&self, copper: bool, cx: &mut Context<Self>) -> AnyElement {
         let mut layers = self.selection.things().into_iter().filter_map(|i| self.layer_of(i));
         let first = layers.next();
         let layer = first.filter(|first| layers.all(|l| l == *first));

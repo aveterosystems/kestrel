@@ -64,7 +64,10 @@ impl Workspace {
 
     /// Takes back the last corner, and with no corner left what was begun.
     pub(crate) fn take_back_corner(&mut self, cx: &mut Context<Self>) -> bool {
-        let has_corners = self.outlines.drawing.as_mut().is_some_and(|d| d.take_back());
+        let has_corners = match &mut self.outlines.drawing {
+            Some(drawing) => drawing.take_back(),
+            None => self.outlines.points.pop().is_some() && !self.outlines.points.is_empty(),
+        };
         if has_corners {
             cx.notify();
         } else {

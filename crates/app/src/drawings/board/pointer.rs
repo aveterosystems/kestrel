@@ -150,7 +150,9 @@ impl Workspace {
             }
             Item::Shape(i) => {
                 let shape = design.board.shapes.get(i as usize)?;
-                ("Drawing".to_owned(), design.layer_name(shape.layer).to_owned())
+                let is_measure = shape.src.is_some_and(|src| design.board.dimensions.contains_key(&src));
+                let what = if is_measure { "Dimension" } else { "Drawing" };
+                (what.to_owned(), design.layer_name(shape.layer).to_owned())
             }
             Item::Text(i) => {
                 let t = design.board.texts.get(i as usize)?;

@@ -5,13 +5,14 @@ use std::{
     time::{Duration, Instant},
 };
 
-use ecad_edit::{Change, Command, Error, History, Item, Outcome};
+use ecad_edit::{Change, Command, Error, History, Item, Outcome, dimension_number};
 use ecad_model::Board;
 use ecad_route::renew_teardrops;
 use gpui::{Context, ScrollStrategy};
 
 use crate::{
     design::{Design, facts::Facts},
+    dimensions::{count_of, with_whole_dimensions},
     proposals::TRYING,
     workspace::{Selection, Workspace},
 };
@@ -125,11 +126,13 @@ impl Workspace {
     /// What is selected after a change: the same things, or what is new or back again, as that is what it was about.
     fn selected_after(&self, change: &Change, board: &Board) -> Selection {
         let has_moved = |item: &Item| matches!(item, Item::Footprint(_));
-        if change.added.is_empty() || change.changed.iter().any(has_moved) {
+        let pick = if change.added.is_empty() || change.changed.iter().any(has_moved) {
             self.selection.follow(change)
         } else {
             Selection::of(what_it_was_about(change, board))
-        }
+        };
+        // One that changed may have got more lines than it had.
+        with_whole_dimensions(board, pick)
     }
 
     /// Has the next change begin a step of its own, however soon it comes.
@@ -321,16 +324,16 @@ impl Workspace {
 
     /// Says what stayed where it is because it is locked. `others` did not.
     pub(super) fn say_locked(&mut self, locked: &[Item], others: bool, cx: &mut Context<Self>) {
-        let note = match locked {
-            [] => return,
+        let note = match count_of(&self.design.board, locked) {
+            0 => return,
             _ if self.is_group() => "This group is locked.".to_owned(),
-            [one] => {
-                let name = name_of(&self.design, *one);
+            1 => {
+                let name = name_of(&self.design, locked[0]);
                 let stayed = if others { ", so it stayed" } else { "" };
                 format!("{name} is locked{stayed}.")
             }
-            many if others => format!("{} locked things stayed.", many.len()),
-            many => format!("All {} are locked.", many.len()),
+            many if others => format!("{many} locked things stayed."),
+            many => format!("All {many} are locked."),
         };
         self.flash(note, cx);
     }
@@ -363,6 +366,7 @@ pub(super) fn name_of(design: &Design, item: Item) -> String {
         Item::Track(_) => "This track",
         Item::Via(_) => "This via",
         Item::Zone(_) => "This copper area",
+        _ if dimension_number(&design.board, item).is_some() => "This dimension",
         Item::Shape(_) => "This drawing",
         Item::Text(_) | Item::Property(..) => "This text",
     };
