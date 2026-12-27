@@ -29,8 +29,9 @@ impl Ground {
     /// `moving` are the parts that will not be where they are now.
     pub fn new(rules: &Rules, edge: BoardEdge, moving: &HashSet<u32>) -> Self {
         let board = rules.board();
-        let sides: Vec<_> = edge.sides().copied().collect();
-        let bounds = Rect::around(sides.iter().map(|side| side.0));
+        let bounds = edge.bounds();
+        let is_there = |side: &&(Point, Point)| Rect::around([side.0, side.1]).intersects(&bounds);
+        let sides = edge.sides().filter(is_there).copied().collect();
         let mut ground = Self {
             sides,
             edge: Some(edge),
@@ -242,6 +243,55 @@ fn passes_through(&(a, b): &(Point, Point), r: &Rect) -> bool {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_cut_out_in_a_part_beside_the_board_is_not_board() {
+        let layer = |kind| Layer {
+            name: "".into(),
+            title: None,
+            kind,
+            side: Side::Top,
+        };
+        let shape = |kind| Shape {
+            kind,
+            width: 0,
+            style: LineStyle::Solid,
+            fill: Fill::None,
+            layer: LayerId(0),
+            net: NetId::NONE,
+            src: None,
+        };
+        let slotted = Footprint {
+            place: Placement {
+                at: Point::mm(-900.0, 0.0),
+                angle: 0.0,
+            },
+            shapes: vec![shape(ShapeKind::Circle {
+                centre: Point::ZERO,
+                radius: MM,
+            })],
+            pads: vec![Pad {
+                at: Point::mm(5.0, 0.0),
+                size: (MM, MM),
+                ..Pad::default()
+            }],
+            ..Footprint::default()
+        };
+        let size = Rect::around([Point::ZERO, Point::mm(50.0, 30.0)]);
+        let board = Board {
+            layers: std::sync::Arc::new(vec![layer(LayerKind::Edge)]),
+            shapes: std::sync::Arc::new(vec![shape(ShapeKind::Rect {
+                a: size.min,
+                b: size.max,
+                radius: 0,
+            })]),
+            footprints: std::sync::Arc::new(vec![std::sync::Arc::new(slotted)]),
+            ..Board::default()
+        };
+        let rules = Rules::new(&board, &DesignSettings::default(), |_, _, _| Default::default());
+        let ground = Ground::new(&rules, BoardEdge::new(&board), &HashSet::from([0]));
+        assert_eq!((ground.bounds, ground.sides.len()), (size, 4));
+    }
 
     #[test]
     fn a_line_along_a_box_does_not_go_through_it() {

@@ -3,7 +3,7 @@
 //! Ported from `BuildBoardPolygonOutlines` in KiCad's `pcbnew/convert_shape_list_to_polygon.cpp`.
 //! Copyright The KiCad Developers, see AUTHORS.txt for contributors. GPL-3.0-or-later.
 
-use ecad_model::{Board, Footprint, LayerId, LayerKind, Nm, Pad, Point, Shape};
+use ecad_model::{Board, Footprint, LayerId, LayerKind, Nm, Pad, Point, Rect, Shape};
 
 use crate::shape::{self, Area, Core, Outline, Part, RingFaultKind, Rings, Side};
 use crate::{Item, ItemId};
@@ -86,6 +86,12 @@ impl BoardEdge {
             .map(|(ring, _)| ring)
             .chain(cut_out)
             .flat_map(Area::sides)
+    }
+
+    /// The box round what it encloses. The holes that footprints cut are not in it, as those of a part that is not
+    /// placed yet lie beside the board.
+    pub fn bounds(&self) -> Rect {
+        Rect::around(self.rings.iter().flat_map(|(ring, _)| ring.sides()).map(|side| side.0))
     }
 
     /// Whether it encloses the whole board. It does not when a line is loose outside of every ring, as the
