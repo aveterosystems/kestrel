@@ -1,6 +1,6 @@
 //! Following an action while it runs, and stopping it.
 
-use std::sync::atomic::AtomicBool;
+use std::sync::atomic::{AtomicBool, Ordering};
 
 use ecad_route::Progress;
 
@@ -13,6 +13,10 @@ pub struct Watch<'a> {
 }
 
 impl Watch<'_> {
+    pub(crate) fn is_stopped(&self) -> bool {
+        self.stop.is_some_and(|stop| stop.load(Ordering::Relaxed))
+    }
+
     pub(crate) fn tell(&self, so_far: String) {
         if let Some(tell) = self.so_far {
             tell(so_far);

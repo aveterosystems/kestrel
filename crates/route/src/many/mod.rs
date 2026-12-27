@@ -89,8 +89,7 @@ pub struct Watch<'a> {
 }
 
 impl Watch<'_> {
-    /// Whether whoever watches wants no more of it.
-    pub fn is_stopped(&self) -> bool {
+    fn is_stopped(&self) -> bool {
         self.stop.is_some_and(|stop| stop.load(Ordering::Relaxed))
     }
 

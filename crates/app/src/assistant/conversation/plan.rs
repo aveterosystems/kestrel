@@ -78,11 +78,6 @@ impl Plan {
         self.stages.iter().all(|stage| stage.stands == Stands::Accepted)
     }
 
-    /// Whether the work has come to this stage.
-    pub fn is_begun(&self, at: usize) -> bool {
-        self.stages[at].took > Duration::ZERO || self.began.is_some() && self.current() == Some(at)
-    }
-
     /// How long a stage was worked on.
     pub fn time_of(&self, at: usize, now: Instant) -> Duration {
         let running = self.began.filter(|_| self.current() == Some(at));
@@ -204,7 +199,6 @@ mod tests {
         let at = |seconds| start + Duration::from_secs(seconds);
         let mut plan = Plan::of(vec![stage("Circuit"), stage("Placement"), stage("Routing")]);
         plan.work(at(0));
-        assert!(plan.is_begun(0) && !plan.is_begun(1));
         assert_eq!(plan.time_of(0, at(7)).as_secs(), 7);
         plan.finish(None, vec!["12 V".to_owned()], false, at(10)).unwrap();
         // Straight on with the next.

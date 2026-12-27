@@ -218,7 +218,10 @@ fn it_stops_after_a_stage_until_the_user_goes_on(cx: &mut TestAppContext) {
     trial.cx.run_until_parked();
     trial.update(|this, _| {
         let words = this.now_in_words();
-        assert!(words.contains("accepted your draft") && !words.contains("has changed"), "{words}");
+        assert!(
+            words.contains("accepted your draft") && !words.contains("has changed"),
+            "{words}"
+        );
     });
     assert_eq!(trial.next().as_deref(), Some("Placement"));
 }
