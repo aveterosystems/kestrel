@@ -11,7 +11,7 @@ use crate::{
     parts::tests::Project,
 };
 
-const GO_ON: AtomicBool = AtomicBool::new(false);
+static GO_ON: AtomicBool = AtomicBool::new(false);
 const ELSEWHERE: &str = "https://127.0.0.1/copy.pdf";
 
 /// Documents of an agent that can search the web, with nobody there.
