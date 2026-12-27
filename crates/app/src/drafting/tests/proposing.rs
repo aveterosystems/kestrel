@@ -51,6 +51,7 @@ fn propose_steps(view: &Entity<Workspace>, steps: &[(&str, Value)], cx: &mut Vis
         let offer = Offer {
             said: draft.steps().iter().map(|step| step.said.clone()).collect(),
             commands: draft.commands(),
+            whole: None,
             sheets: Some(draft.schematic().clone()),
             now: state(now),
             after: state(after),

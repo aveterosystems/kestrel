@@ -12,6 +12,7 @@ use gpui::Context;
 
 use super::{
     Shown,
+    differs::differs,
     marks::{on_board, on_sheets},
 };
 use crate::{
@@ -63,7 +64,7 @@ impl Workspace {
     fn proposal_is_on(&self) -> (bool, bool) {
         let open = self.proposals.open.as_ref();
         open.map_or((false, false), |open| {
-            (!open.commands.is_empty(), open.sheets.is_some())
+            (!open.commands.is_empty() || open.whole.is_some(), open.sheets.is_some())
         })
     }
 
@@ -94,16 +95,23 @@ impl Workspace {
         let Some(open) = &self.proposals.open else {
             return;
         };
-        let (commands, proposed) = (open.commands.clone(), open.sheets.clone());
+        let (commands, whole, proposed) = (open.commands.clone(), open.whole.clone(), open.sheets.clone());
         self.tool = "select";
         let (history, sheets) = (self.editing.history().clone(), self.drafting.history().clone());
         let selection = self.selection.clone();
         let mut marks = vec![];
-        let mut without_board = None;
-        if !commands.is_empty() {
-            without_board = self.begin_board(cx);
+        let (files, shows) = (self.editing.files(), self.board_shows.clone());
+        let mut before = None;
+        if let Some(whole) = whole {
+            before = Some(self.design.clone());
+            self.begin_board(cx);
+            self.go_to_whole(&whole.design, &whole.names, STEP, cx);
+            let change = differs(history.board(), &self.design.board);
+            marks = on_board(history.board(), &self.design.board, &change);
+        } else if !commands.is_empty() {
+            before = self.begin_board(cx);
             let Some(change) = self.edit_as(&commands, STEP, cx) else {
-                if let Some(design) = without_board {
+                if let Some(design) = before {
                     self.go_to_board(design, history, cx);
                 }
                 return;
@@ -125,7 +133,9 @@ impl Workspace {
         self.selection = Selection::Nothing;
         if let Some(open) = &mut self.proposals.open {
             open.shown = Some(Shown {
-                without_board,
+                before,
+                files,
+                shows,
                 history,
                 sheets,
                 selection,
@@ -163,13 +173,19 @@ impl Workspace {
         let shown = self.proposals.open.as_mut().and_then(|open| open.shown.take());
         if let Some(shown) = shown {
             self.put_back(cx);
-            match shown.without_board {
+            match shown.before {
                 None => {
                     self.go_back_to(shown.history, cx);
                     self.go_back_to_draft(shown.sheets, cx);
                 }
+                Some(design) if design.has_board => {
+                    self.go_back_to_draft(shown.sheets, cx);
+                    self.leave_whole(&design, shown.history, shown.files, cx);
+                    self.board_shows = shown.shows;
+                }
                 Some(design) => {
                     self.go_back_to_draft(shown.sheets, cx);
+                    self.editing.forget_files(shown.files);
                     self.go_to_board(design, shown.history, cx);
                 }
             }

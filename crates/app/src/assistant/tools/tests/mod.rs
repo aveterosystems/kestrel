@@ -1,9 +1,11 @@
 //! What each tool answers, held against the engine it asks and the design itself.
 //!
-//! - `checks`: what the checks found; `libraries`: finding parts to build with; `circuits`: building with them
+//! - `checks`: what the checks found; `libraries`: finding parts to build with; `circuits`: building with them;
+//!   `layers`: giving the board other copper layers
 
 mod checks;
 mod circuits;
+mod layers;
 mod libraries;
 
 use std::sync::{Arc, Mutex};

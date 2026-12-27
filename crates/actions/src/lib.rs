@@ -13,12 +13,14 @@
 //! - [`words`]: lengths, counts and lists in what is said
 //! - `ground`: the board and its rules as the router needs them
 //! - `draft`: a copy of the design that actions are tried on
+//! - `layered`: the same board with other copper layers, which is another file
 
 mod action;
 mod draft;
 mod given;
 mod ground;
 mod kinds;
+mod layered;
 mod list;
 pub mod names;
 pub mod needs;
@@ -28,5 +30,6 @@ pub mod words;
 pub use action::{Action, Done, Run};
 pub use draft::{Draft, Size, Start, Taken};
 pub use ground::{strokes_of, world_of};
+pub use layered::{BoardFile, Layered};
 pub use list::{ALL, Kind, find};
 pub use watch::Watch;

@@ -14,7 +14,7 @@ use crate::{
 };
 
 /// An empty project beside a small library, with that library to use.
-fn empty(folder: &Project) -> PathBuf {
+pub(super) fn empty(folder: &Project) -> PathBuf {
     let project = ecad_kicad::new_project(&folder.path().join("amplifier")).unwrap();
     let table = |name: &str| std::fs::read_to_string(folder.path().join(name)).unwrap();
     for name in ["sym-lib-table", "fp-lib-table"] {

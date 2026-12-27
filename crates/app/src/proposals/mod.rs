@@ -2,17 +2,18 @@
 //!
 //! - `work`: what the changes come to: connections, checks and copper, before and after
 //! - `showing`: having a look at them on the board and the sheets, as a step that is taken back again
-//! - `marks`: what is drawn round the changes
+//! - `marks`: what is drawn round the changes; `differs`: which those are when the whole board is another one
 //! - `deciding`: accepting and rejecting them
 //! - `card`: the card in the Assistant panel, and the switch over the drawings
 
 mod card;
 mod deciding;
+mod differs;
 mod marks;
 mod showing;
 mod work;
 
-use std::sync::Arc;
+use std::{collections::BTreeMap, sync::Arc};
 
 use ecad_edit::{Command, History, schematic};
 use ecad_model::Schematic;
@@ -22,7 +23,7 @@ pub(crate) use showing::{STEP, TRYING};
 pub(crate) use work::{Count, Offer, State};
 use work::{Figures, Working};
 
-use crate::{design::Design, workspace::Selection};
+use crate::{design::Design, drawings::shows::BoardShows, workspace::Selection};
 
 /// What there is to decide on.
 #[derive(Default)]
@@ -37,6 +38,8 @@ struct Proposal {
     /// What each change came to, in a sentence.
     said: Vec<String>,
     commands: Vec<Command>,
+    /// In place of the commands, where the board gets other copper layers.
+    whole: Option<Whole>,
     /// The schematic with the changes, if any are to it.
     sheets: Option<Schematic>,
     /// The states of the board and the schematic they are for, as the histories count them. `None` if those were gone
@@ -48,9 +51,21 @@ struct Proposal {
     shown: Option<Shown>,
 }
 
+/// A board that no commands lead to, as it has other copper layers: the design with it, and what each copper layer
+/// that stays is called there.
+#[derive(Clone)]
+pub(crate) struct Whole {
+    pub design: Arc<Design>,
+    pub names: BTreeMap<String, String>,
+}
+
 struct Shown {
-    /// The design before, if there was no board and the changes begin one.
-    without_board: Option<Arc<Design>>,
+    /// The design before, if the changes begin a board or go over to another whole one.
+    before: Option<Arc<Design>>,
+    /// How many files the history had then.
+    files: usize,
+    /// Which layers were on show.
+    shows: BoardShows,
     /// All steps without the changes, to go back to.
     history: History,
     sheets: schematic::History,

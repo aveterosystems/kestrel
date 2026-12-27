@@ -9,7 +9,7 @@ use ecad_edit::{Command, schematic::Change};
 use ecad_model::Schematic;
 use gpui::Context;
 
-use super::{Proposal, Proposals};
+use super::{Proposal, Proposals, Whole};
 use crate::{
     background::{in_background, on_few_cores},
     checks::{Before, Came, Findings, is_same},
@@ -35,6 +35,8 @@ pub(crate) struct Offer {
     /// What each change came to, in a sentence.
     pub said: Vec<String>,
     pub commands: Vec<Command>,
+    /// In place of the commands, where the board gets other copper layers.
+    pub whole: Option<Whole>,
     /// The schematic with the changes, if any are to it.
     pub sheets: Option<Schematic>,
     pub now: State,
@@ -111,12 +113,13 @@ impl Workspace {
         let Offer {
             said,
             commands,
+            whole,
             sheets,
             now,
             after,
         } = offer;
         let state = self.is_design_of(&now).then(|| self.state_of_design());
-        let (on_board, on_sheets) = (!commands.is_empty(), sheets.is_some());
+        let (on_board, on_sheets) = (!commands.is_empty() || whole.is_some(), sheets.is_some());
         let progress = [now.checks.progress.clone(), after.checks.progress.clone()];
         let work =
             move || on_few_cores(|| Ok([now.figures(on_board, on_sheets)?, after.figures(on_board, on_sheets)?]));
@@ -135,6 +138,7 @@ impl Workspace {
             open: Some(Proposal {
                 said,
                 commands,
+                whole,
                 sheets,
                 state,
                 figures: None,

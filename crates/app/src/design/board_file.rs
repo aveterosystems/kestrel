@@ -52,7 +52,7 @@ pub(crate) struct BoardFile {
     nets: Mutex<Arc<NetSettings>>,
     /// The project's own rules, some of which are of the nets of this board.
     pub rules: RulesFile,
-    loaded: LoadedBoard,
+    loaded: Arc<LoadedBoard>,
 }
 
 /// What became of a save.
@@ -77,7 +77,7 @@ impl BoardFile {
             has_old_areas: false,
             repairs: loaded.tree.repairs().len(),
             nets: Mutex::new(loaded.board.net_settings.clone()),
-            loaded,
+            loaded: Arc::new(loaded),
         }
     }
 
@@ -85,13 +85,23 @@ impl BoardFile {
     /// while for a large board.
     pub(super) fn relayered(&self, board: &Board, plan: &Relayered) -> Result<Self, String> {
         let loaded = ecad_kicad::relayer(&self.loaded, board, &plan.copper, &plan.sheets, &self.path);
-        Ok(Self {
+        Ok(self.read_again(Arc::new(loaded.map_err(|e| e.to_string())?)))
+    }
+
+    /// The same file as it was read again with other copper layers.
+    pub(super) fn read_again(&self, loaded: Arc<LoadedBoard>) -> Self {
+        Self {
             path: self.path.clone(),
             nets: Mutex::new(self.nets_in_file()),
             rules: RulesFile::beside(&self.path, self.rules.known()),
-            loaded: loaded.map_err(|e| e.to_string())?,
+            loaded,
             ..*self
-        })
+        }
+    }
+
+    /// What was read, which a draft needs to give its board other copper layers.
+    pub(crate) fn loaded(&self) -> &Arc<LoadedBoard> {
+        &self.loaded
     }
 
     /// What the project asks of the board, for the numbers that its things have in this file.

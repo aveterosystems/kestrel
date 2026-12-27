@@ -21,6 +21,16 @@ pub struct Relayered {
 }
 
 impl Relayered {
+    /// Whether a board has these layers and this stack already.
+    pub fn is_of(&self, board: &Board) -> bool {
+        let is_same = |(at, (layer, was)): (usize, &(Layer, Option<LayerId>))| {
+            was.is_some_and(|was| usize::from(was.0) == at) && board.layers.get(at) == Some(layer)
+        };
+        self.copper.len() == board.copper().count()
+            && self.copper.iter().enumerate().all(is_same)
+            && self.sheets.iter().map(|sheet| &sheet.0).eq(board.stackup.iter())
+    }
+
     /// The spans of a board, by the numbers that its layers have then.
     pub fn spans(&self, board: &Board) -> Vec<ViaSpan> {
         let now = |layer: LayerId| {

@@ -35,7 +35,7 @@ pub(super) fn answer(known: &Known, _: &Value) -> Result<Answer, String> {
     ];
     out.extend(board.stackup.iter().map(layer));
     if board.stackup.is_empty() {
-        out.push("- none set, so thicknesses and materials are not known".to_owned());
+        out.push("- none, so thicknesses and materials are unknown. set_layers gives it one".to_owned());
     }
     out.push(format!("Smallest allowed on this board: {}", limits(known)));
     out.push("Net classes:".to_owned());
