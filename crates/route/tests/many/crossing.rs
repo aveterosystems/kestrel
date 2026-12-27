@@ -1,18 +1,16 @@
-//! Routing several nets together: nets that cross, chosen nets and layers, areas, what cannot be joined, and stopping.
-
-mod common;
+//! Nets that cross on a small board.
 
 use std::sync::Arc;
 use std::sync::atomic::AtomicBool;
 
-use common::sketch::{self, at};
-use common::{BOTTOM, TOP};
-use ecad_check::drc::{Checked, Kind, Progress};
+use ecad_check::drc::Kind;
 use ecad_connect::Connectivity;
 use ecad_model::*;
-use ecad_route::{Many, ManyOptions, Watch, route_nets};
-use ecad_rules::Rules;
-use ecad_rules::shape::Strokes;
+use ecad_route::{ManyOptions, Watch, route_nets};
+
+use crate::common::sketch::{self, at};
+use crate::common::{self, BOTTOM, TOP};
+use crate::{after, faults, few, routed};
 
 /// Pads on the first layer at both sides of the board, those on the right in the other order, so that all nets cross.
 fn crossing() -> Board {
@@ -41,54 +39,6 @@ fn area(layer: LayerId) -> Zone {
         spoke_width: mm(0.25),
         ..sketch::zone(1, layer.0, &[])
     }
-}
-
-/// Few goes find an answer on boards this small, and sooner.
-fn few() -> ManyOptions {
-    ManyOptions {
-        tries: 2,
-        ..ManyOptions::default()
-    }
-}
-
-fn routed(board: &Board, options: &ManyOptions) -> Many {
-    route_nets(&common::world(board), options, Watch::default()).unwrap()
-}
-
-/// The board with all of it laid as one step, and its areas filled again.
-fn after(board: &Board, many: &Many) -> Board {
-    let mut history = ecad_edit::History::new(board.clone());
-    history.apply(&many.command().unwrap()).unwrap();
-    let mut board = history.board().clone();
-    let filled = ecad_fill::fill(rules(&board), &Default::default()).unwrap();
-    for (n, zone) in Arc::make_mut(&mut board.zones).iter_mut().enumerate() {
-        Arc::make_mut(zone).fills = filled.fills(ecad_rules::ItemId::Zone(n as u32));
-    }
-    board
-}
-
-fn rules(board: &Board) -> Rules {
-    let none = |_: &Board, _: &Text, _: Option<&Footprint>| Strokes::default();
-    Rules::new(board, &DesignSettings::default(), none)
-}
-
-/// What the design rule check finds in the copper, but for parts without a courtyard and the like.
-fn faults(board: &Board) -> Vec<Kind> {
-    let checked = Checked::new(rules(board), &Progress::default()).unwrap();
-    let of_copper = [
-        Kind::Clearance,
-        Kind::Short,
-        Kind::TracksCrossing,
-        Kind::Unconnected,
-        Kind::EdgeClearance,
-        Kind::HoleClearance,
-        Kind::HoleToHole,
-        Kind::DanglingTrack,
-        Kind::DanglingVia,
-        Kind::TrackWidth,
-    ];
-    let kinds = checked.findings().into_iter().map(|finding| finding.kind);
-    kinds.filter(|kind| of_copper.contains(kind)).collect()
 }
 
 #[test]
