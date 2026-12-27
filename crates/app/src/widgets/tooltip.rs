@@ -6,7 +6,7 @@ use gpui::{
 };
 
 use super::{NOTE, floating};
-use crate::theme::Theme;
+use crate::{fonts::lettered, theme::Theme};
 
 /// The small label that explains what the pointer is over.
 struct Tip {
@@ -28,7 +28,7 @@ impl Render for Tip {
         if cx.default_global::<Pressed>().0 == window.mouse_position() {
             return div();
         }
-        div().pt(px(6.)).pl(px(2.)).child(
+        lettered(div()).pt(px(6.)).pl(px(2.)).child(
             floating(theme, NOTE)
                 .flex()
                 .gap(px(10.))

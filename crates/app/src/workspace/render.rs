@@ -1,15 +1,16 @@
 //! Putting all the parts of the window together.
 
-use std::{sync::Arc, time::Instant};
+use std::time::Instant;
 
 use gpui::{
-    AnyElement, App, Context, ExternalPaths, FocusHandle, Focusable, FontFeatures, IntoElement, ParentElement, Render,
-    Styled, Window, canvas, div, prelude::*, px,
+    AnyElement, App, Context, ExternalPaths, FocusHandle, Focusable, IntoElement, ParentElement, Render, Styled,
+    Window, canvas, div, prelude::*, px,
 };
 use gpui_base::input::{Redo, Undo};
 
 use crate::{
     commands::{OpenRecent, Run},
+    fonts::lettered,
     widgets::Pressed,
     workspace::{View, Workspace, motion::DrawnPlaces},
 };
@@ -89,8 +90,7 @@ impl Render for Workspace {
             .overflow_hidden()
             .bg(theme.base)
             .text_color(theme.ink)
-            .font_family("Geist")
-            .font_features(FontFeatures(Arc::new(vec![("tnum".into(), 1)])))
+            .map(lettered)
             .text_size(px(12.5))
             .line_height(px(17.5))
             .children(middle)
