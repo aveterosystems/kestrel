@@ -16,7 +16,7 @@ impl Workspace {
         let body = div()
             .px(px(INSET))
             .child(div().text_color(theme.act).child(icon(icons::MARK).size(px(72.))))
-            .child(line(format!("Version {}, an early build.", env!("CARGO_PKG_VERSION"))))
+            .child(line(self.version_words()))
             .child(self.release_rows(cx))
             .child(line(
                 "A PCB editor for KiCad projects with built-in simulation. Run KiCad's checks before you order boards."

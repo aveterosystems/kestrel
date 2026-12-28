@@ -123,7 +123,19 @@ use crate::{
 };
 
 /// The product's name.
-const NAME: &str = "Kestrel";
+const PRODUCT: &str = "Kestrel";
+
+/// What this build goes by. A nightly has a name of its own from `scripts/package.sh`, and with it settings of its own.
+const NAME: &str = match option_env!("ECAD_NAME") {
+    Some(name) => name,
+    None => PRODUCT,
+};
+
+/// The version of this build. That of a nightly is made up when it is built.
+const VERSION: &str = match option_env!("ECAD_VERSION") {
+    Some(version) => version,
+    None => env!("CARGO_PKG_VERSION"),
+};
 
 /// The ending of a project's own file, beside KiCad's.
 const PROJECT_ENDING: &str = "kestrel";
@@ -134,6 +146,9 @@ fn main() {
         faults::watch(folder);
     }
     let arguments = Arguments::read();
+    if let Some(package) = &arguments.update_from {
+        return releases::update_from(package);
+    }
     let app = gpui_platform::application().with_quit_mode(QuitMode::LastWindowClosed);
     app.run(move |cx: &mut App| {
         gpui_base::init(cx);
@@ -168,8 +183,8 @@ fn open_window(arguments: Arguments, start: Instant, cx: &mut App) {
         }
         quit_from_the_menus(&view, window, cx);
         view.update(cx, |workspace, cx| {
-            if workspace.settings.look_for_releases && !arguments.measure {
-                workspace.look_for_release(cx);
+            if !arguments.measure {
+                workspace.watch_releases(cx);
             }
             follow(workspace, arguments, window, cx);
         });
@@ -229,6 +244,11 @@ fn follow(workspace: &mut Workspace, arguments: Arguments, window: &mut Window, 
     }
 }
 
+/// The name as files and Linux have it.
+fn file_name() -> String {
+    NAME.to_lowercase().replace(' ', "-")
+}
+
 fn window_options(settings: &Settings, arguments: &Arguments, own_menus: bool, cx: &App) -> WindowOptions {
     WindowOptions {
         window_bounds: Some(window_bounds(settings, arguments, cx)),
@@ -241,7 +261,7 @@ fn window_options(settings: &Settings, arguments: &Arguments, own_menus: bool, c
         }),
         app_owns_titlebar_drag: true,
         // Linux finds the icon of a window by it: the name of the file in `packaging/linux`.
-        app_id: Some(NAME.to_lowercase()),
+        app_id: Some(file_name()),
         ..Default::default()
     }
 }
