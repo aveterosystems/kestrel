@@ -10,7 +10,7 @@ use super::reader_of;
 use crate::{
     design::open::open_design,
     parts::{places::Places, tests::Project},
-    workspace::tests::open,
+    workspace::{Workspace, tests::open},
 };
 
 /// An empty project beside a small library, with that library to use.
@@ -233,6 +233,29 @@ fn a_block_has_a_note_and_goes_on_on_another_sheet(cx: &mut TestAppContext) {
     cx.run_until_parked();
     let saved = open_design(&folder.path().join("amplifier/amplifier.kicad_pro")).unwrap();
     assert_eq!(saved.schematic.sheets[1].symbols.len(), 1);
+}
+
+/// The board changes before the sheets do, with the old sheets still there.
+#[gpui::test]
+fn layers_and_a_second_sheet_come_in_one_step(cx: &mut TestAppContext) {
+    let folder = Project::new();
+    let (view, cx) = open(open_design(&empty(&folder)).unwrap(), cx);
+    view.update(cx, |this, _| this.parts.places = folder.places());
+    let (tools, ..) = reader_of(&view, cx);
+    let part = |name: &str| json!({ "reference": name, "symbol": "Small:R", "group": name });
+    tools.call("set_layers", &json!({ "copper_layers": 4 })).unwrap();
+    tools.call("draw_circuit", &json!({ "parts": [part("R1")] })).unwrap();
+    let second = json!({ "sheet": "Load", "new_sheet": true, "parts": [part("R2")] });
+    tools.call("draw_circuit", &second).unwrap();
+    let stands = |this: &Workspace| (this.design.schematic.sheets.len(), this.design.facts.copper.len());
+    let offer = tools.bench.lock().unwrap().offer().unwrap();
+    view.update(cx, |this, cx| this.propose(offer, cx));
+    cx.run_until_parked();
+    assert_eq!(view.read_with(cx, |this, _| stands(this)), (2, 4));
+    view.update(cx, |this, cx| this.show_proposal(false, cx));
+    cx.run_until_parked();
+    let is_as_before = |this: &Workspace| this.design.schematic.sheets.len() == 1 && !this.design.has_board;
+    assert!(view.read_with(cx, |this, _| is_as_before(this)));
 }
 
 /// A frame with nothing in it says nothing.
