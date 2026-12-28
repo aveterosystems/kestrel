@@ -11,6 +11,7 @@
 //! - `names`: what to call things in the text of a finding.
 //! - `pin_pairs`: pins that should not meet, and inputs that nothing drives.
 //! - `pin_numbers`: pins that share a number, or have an odd one, and ground pins.
+//! - `diodes`: diodes that short a supply.
 //! - `no_connects`: pins that join nothing, and no-connect marks that are wrong about it.
 //! - `labels`: labels that reach nothing, or little.
 //! - `label_names`: names that are too alike, and nets with several.
@@ -26,6 +27,7 @@
 mod accepted;
 mod buses;
 mod checker;
+mod diodes;
 mod ends;
 mod kind;
 mod label_names;
@@ -96,6 +98,7 @@ pub fn check(
     units::check(&mut c);
     pin_numbers::check(&mut c);
     pin_pairs::check(&mut c);
+    diodes::check(&mut c);
     texts::check(&mut c);
     // shortcut: nothing is ever found of the kind SimulationModelIssue, look for it once a crate
     // here reads SPICE models.

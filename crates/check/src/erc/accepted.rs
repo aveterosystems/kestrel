@@ -48,8 +48,8 @@ fn paths(kind: Kind, first: Spot) -> Paths {
         | SimilarPower | SimilarLabelAndPower | MultipleNetNames | FieldNameWhitespace => Paths::Both,
         PinNotConnected | PinNotDriven | PowerPinNotDriven | NoConnectConnected | NoConnectDangling
         | SingleGlobalLabel | DuplicateReference | UnitValueMismatch | HierLabelMismatch | GroundPinNotGround
-        | StackedPinName | Unannotated | ExtraUnits | MissingUnit | MissingInputPin | MissingBidiPin
-        | MissingPowerPin => Paths::First,
+        | DiodeAcrossSupply | StackedPinName | Unannotated | ExtraUnits | MissingUnit | MissingInputPin
+        | MissingBidiPin | MissingPowerPin => Paths::First,
     }
 }
 

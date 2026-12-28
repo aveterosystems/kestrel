@@ -174,3 +174,26 @@ fn symbols_are_as_their_library_has_them() {
     let found = kinds(&libraries);
     assert!(matches!(found[..], [(Kind::LibSymbolMismatch, _)]), "{found:?}");
 }
+
+#[test]
+fn a_diode_does_not_short_a_supply() {
+    let (cathode, anode) = ((50.8, 50.8), (58.42, 50.8));
+    let found = |supply, ground, name: &str| {
+        let items = [
+            part("TVS", "D1", (54.61, 50.8)),
+            part("SUPPLIED", "U1", supply),
+            label("label", name, supply),
+            part("GND", "#PWR1", ground),
+        ];
+        let all = found(&items, &ErcSettings::default()).into_iter();
+        let of_kind = all.filter(|one| one.kind == Kind::DiodeAcrossSupply);
+        of_kind.map(|one| one.text).collect::<Vec<_>>()
+    };
+    assert_eq!(found(cathode, anode, "VIN"), [""; 0]);
+    assert_eq!(
+        found(anode, cathode, "VIN"),
+        ["D1 conducts from /VIN to GND. Turn it round."]
+    );
+    // On a negative supply that is the right way round.
+    assert_eq!(found(anode, cathode, "-12V"), [""; 0]);
+}

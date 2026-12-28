@@ -5,6 +5,7 @@ use std::collections::BTreeMap;
 use ecad_assist::{StepWords, Tool};
 use ecad_check::erc::kind_name;
 use ecad_model::SymbolDef;
+use ecad_nets::diode_ends;
 use ecad_parts::{Search, SymbolEntry, footprints_for, read_symbol};
 use serde_json::{Value, json};
 
@@ -112,6 +113,13 @@ fn pins(symbol: &SymbolDef) -> String {
         }
         out.extend(pins);
     }
+    // KiCad's TVS diodes name their pins A1 and A2 also where they only work one way round.
+    if let Some((anode, cathode)) = diode_ends(symbol).filter(|(_, cathode)| *cathode.name != *"K") {
+        out.push(format!(
+            "Pin {} is the cathode and pin {} the anode.",
+            cathode.number, anode.number
+        ));
+    }
     out.join("\n")
 }
 
@@ -122,4 +130,24 @@ fn with_functions(symbol: &SymbolDef, wanted: &str) -> String {
         .filter(|f| f.name.to_lowercase().contains(wanted));
     let fits: Vec<String> = fits.map(|f| format!("{} on {}", f.name, f.pin)).collect();
     format!("Other functions with “{wanted}”: {}", listed(fits, 80))
+}
+
+#[cfg(test)]
+mod tests {
+    use ecad_kicad::parse_symbols;
+
+    use super::*;
+
+    #[test]
+    fn a_tvs_diode_says_which_pin_is_the_cathode() {
+        let text = r#"(kicad_symbol_lib (version 20241209) (generator "t") (symbol "SMF5V0A" (property "Reference" "D")
+            (symbol "SMF5V0A_0_1" (polyline (pts (xy 1.27 1.27) (xy 1.27 -1.27) (xy -1.27 0) (xy 1.27 1.27))))
+            (symbol "SMF5V0A_1_1"
+                (pin passive line (at -3.81 0 0) (length 2.54) (name "A1") (number "1"))
+                (pin passive line (at 3.81 0 180) (length 2.54) (name "A2") (number "2")))))"#;
+        let read = |text: &str| pins(&parse_symbols(text.into(), "t".as_ref()).unwrap().symbols[0]);
+        assert!(read(text).ends_with("- 2 A2, passive\nPin 1 is the cathode and pin 2 the anode."));
+        let named = text.replace("\"A1\"", "\"K\"").replace("\"A2\"", "\"A\"");
+        assert!(read(&named).ends_with("- 2 A, passive"));
+    }
 }

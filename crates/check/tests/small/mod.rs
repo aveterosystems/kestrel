@@ -10,7 +10,7 @@ use ecad_nets::Nets;
 use crate::common::Folder;
 
 /// A resistor `R` with pins 2.54 mm to the left and right, one pin of each of a few kinds, a part
-/// of two units, and power symbols.
+/// of two units, a TVS diode with its cathode on the left, and power symbols.
 const LIBRARY: &str = r##"(lib_symbols
   (symbol "R" (property "Reference" "R") (property "ki_fp_filters" "R_*") (symbol "R_1_1"
     (pin passive line (at -2.54 0 0) (length 1.27) (name "~") (number "1"))
@@ -24,6 +24,11 @@ const LIBRARY: &str = r##"(lib_symbols
   (symbol "TWO" (property "Reference" "U")
     (symbol "TWO_1_1" (pin input line (at 0 0 0) (length 0) (name "A") (number "1")))
     (symbol "TWO_2_1" (pin input line (at 0 0 0) (length 0) (name "B") (number "2"))))
+  (symbol "TVS" (property "Reference" "D") (symbol "TVS_0_1"
+    (polyline (pts (xy -0.762 1.27) (xy -1.27 1.27) (xy -1.27 -1.27)))
+    (polyline (pts (xy 1.27 1.27) (xy 1.27 -1.27) (xy -1.27 0) (xy 1.27 1.27)))) (symbol "TVS_1_1"
+    (pin passive line (at -3.81 0 0) (length 2.54) (name "A1") (number "1"))
+    (pin passive line (at 3.81 0 180) (length 2.54) (name "A2") (number "2"))))
   (symbol "GND" (power) (property "Reference" "#PWR") (symbol "GND_1_1"
     (pin power_in line (at 0 0 90) (length 0) (name "GND") (number "1")))))"##;
 

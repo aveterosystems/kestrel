@@ -125,3 +125,38 @@ fn every_installed_symbol_can_be_read_alone_as_it_is_in_its_library() {
     }
     std::fs::remove_dir_all(trial).unwrap();
 }
+
+/// The drawing of a diode says the same as the names of its pins do, and it tells TVS diodes that work one way round
+/// from those that work either way.
+#[test]
+#[ignore = "needs an installed KiCad"]
+fn the_drawing_of_each_installed_diode_says_which_pin_is_the_cathode() {
+    let (index, trial, _) = read("diodes");
+    let cathode = |symbol: &SymbolDef| ecad_nets::diode_ends(symbol).map(|(_, cathode)| cathode.number.clone());
+    let (mut named, mut one_way) = (0, 0);
+    let library = index.symbols.iter().find(|library| *library.name == *"Diode").unwrap();
+    for entry in library.symbols.iter() {
+        let symbol = read_symbol(library, entry).unwrap();
+        let mut nameless = symbol.clone();
+        let pins = nameless.units.iter_mut().flat_map(|unit| &mut unit.pins);
+        let has_names = pins.fold(false, |has, pin| {
+            has | (*std::mem::replace(&mut pin.name, "~".into()) == *"K")
+        });
+        let (by_name, by_drawing) = (cathode(&symbol), cathode(&nameless));
+        let about = entry.description.to_lowercase();
+        let is_tvs = ["transient", "tvs"].iter().any(|word| about.contains(word))
+            && symbol.units.iter().map(|unit| unit.pins.len()).sum::<usize>() == 2;
+        if has_names && by_drawing.is_some() {
+            assert_eq!(by_name, by_drawing, "{}", library.id(entry));
+            named += 1;
+        } else if is_tvs && about.contains("unidirectional") {
+            assert_eq!(by_drawing.as_deref(), Some("1"), "{}", library.id(entry));
+            one_way += 1;
+        } else if is_tvs && about.contains("bidirectional") {
+            assert_eq!(by_drawing, None, "{}", library.id(entry));
+        }
+    }
+    println!("{named} by name and drawing, {one_way} TVS diodes by drawing alone");
+    assert!(named > 400 && one_way > 100);
+    std::fs::remove_dir_all(trial).unwrap();
+}
