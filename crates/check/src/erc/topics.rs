@@ -42,6 +42,7 @@ pub const TOPICS: [(&str, &[Kind]); 3] = [
             BusToNetConflict,
             NetNotBusMember,
             GroundPinNotGround,
+            DiodeAcrossSupply,
         ],
     ),
     (

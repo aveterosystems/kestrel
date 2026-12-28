@@ -1,6 +1,6 @@
 //! Every kind of finding, with its name in KiCad's files and how much it usually matters.
 //!
-//! The names and severities are those of KiCad: eeschema/erc/erc_item.cpp and
+//! The names and severities are those of KiCad, but for `DiodeAcrossSupply`, which it doesn't have: eeschema/erc/erc_item.cpp and
 //! eeschema/erc/erc_settings.cpp.
 //! Copyright The KiCad Developers, see AUTHORS.txt for contributors.
 
@@ -64,6 +64,7 @@ kinds! {
     BusToNetConflict "bus_to_net_conflict" Error "Bus connected to a wire",
     NetNotBusMember "net_not_bus_member" Warning "Net isn't part of the bus",
     GroundPinNotGround "ground_pin_not_ground" Warning "Ground pin not on ground",
+    DiodeAcrossSupply "diode_across_supply" Error "Diode from supply to ground",
     StackedPinName "stacked_pin_name" Warning "Invalid stacked pin number",
     FieldNameWhitespace "field_name_whitespace" Warning "Field name has leading or trailing spaces",
     Unannotated "unannotated" Error "Part not numbered",

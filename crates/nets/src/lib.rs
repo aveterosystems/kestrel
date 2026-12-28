@@ -12,6 +12,7 @@
 //!   of it.
 //! - `names` escapes names as KiCad does, and `bus` reads what a bus label stands for.
 //! - `meaning` is what the name of a net tells a reader: whether it is a ground, and its voltage.
+//! - `diode` tells which pin of a diode is its cathode.
 //! - `graph` finds what is joined, and names it.
 //! - `bundles` puts nets together that belong together by their names.
 //! - `changes` says what became of the nets when the schematic was edited.
@@ -19,6 +20,7 @@
 mod bundles;
 mod bus;
 mod changes;
+mod diode;
 mod graph;
 mod group;
 mod item;
@@ -31,6 +33,7 @@ mod symbol;
 pub use bundles::{Bundle, bundles};
 pub use bus::is_bus;
 pub use changes::{NetChange, net_changes};
+pub use diode::diode_ends;
 pub use ecad_text::unescape;
 pub use graph::{bus_group, touches, whole_wire};
 pub use group::Group;

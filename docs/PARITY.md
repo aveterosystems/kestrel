@@ -206,7 +206,7 @@ Of the 206 rows in sections 1 to 11, Kestrel has 111, part of 50, and not the ot
 | Wires, buses, labels, sheets | Yes | Yes | Yes. Also bus entries, sheet pins and power symbols | – |
 | Move a wire's corner by its square | Yes, the wire's ends stay | Yes, the other end of each line stays | Yes. The other ends stay, at any angle | – |
 | Signal harnesses | Yes | Bus aliases and groups | No. Bus aliases in KiCad files are read | Harnesses; making bus aliases |
-| Electrical checks | Yes | Yes | Yes. KiCad's list of checks, each an error, a warning or off; run when a project opens and after each edit | Editing the pin conflict table |
+| Electrical checks | Yes | Yes | Yes. KiCad's list of checks, each an error, a warning or off; run when a project opens and after each edit. One more finds diodes that short a supply, such as a TVS diode the wrong way round | Editing the pin conflict table |
 | Annotate parts | Schematic, board, positional | Yes, also by board position | Partly. All, sheet or selection; across or down | By position on the board |
 | Repeated channels | Yes, one sheet many times | Repeated sheets | Partly. A sheet can be used again by its file name | One sheet many times from one symbol |
 | Reuse blocks | Yes | Design blocks | Yes, in KiCad's format. Part of a sheet is saved with the layout of its parts, placed on any other sheet, and laid out on the board after the update, for several copies at once | Pictures of blocks; deleting and renaming them in the window; blocks with child sheets, or placed as a sheet |
