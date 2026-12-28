@@ -229,7 +229,14 @@ fn a_net_with_many_pads_is_not_made_shorter_past_the_limit() {
     let world = Arc::new(World::new(Arc::new(rules)));
     let now = Now::new(&world, &Laid::default(), &Watch::default()).unwrap();
     let layers = vec![LayerId(0), LayerId(1)];
-    let ground = Ground::new(&world, &now.joined, &now.open(&[NetId(1)]), layers, &Default::default());
+    let ground = Ground::new(
+        &world,
+        &now.joined,
+        &now.open(&[NetId(1)]),
+        layers,
+        &[],
+        &Default::default(),
+    );
     let (nets, _) = tries::start(&world, &ground, &Known::default(), &Watch::default(), None).unwrap();
     let work = |most| {
         let prices = Prices {
