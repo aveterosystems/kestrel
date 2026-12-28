@@ -332,6 +332,11 @@ pub(crate) fn conversations() -> Option<PathBuf> {
     beside_settings("conversations")
 }
 
+/// The folder that an agent has for its work here, with a login of its own.
+pub(crate) fn agent() -> Option<PathBuf> {
+    beside_settings("agent")
+}
+
 /// The folder for datasheets. Those from the user can't be fetched again, so it is no cache.
 pub(crate) fn documents() -> Option<PathBuf> {
     beside_settings("documents")

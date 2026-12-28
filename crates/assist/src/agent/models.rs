@@ -2,8 +2,8 @@
 
 use std::path::Path;
 
-use super::{claude, codex};
-use crate::Kind;
+use super::{claude, codex, gemini};
+use crate::{Kind, home::Home};
 
 /// A model that can be chosen.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -47,11 +47,12 @@ pub(super) fn name_of(id: &str) -> String {
 }
 
 /// The models of the account, without the older ones. This waits for the program, which is asked nothing and sent
-/// nothing of a design.
-pub fn models(kind: Kind, program: &Path) -> Result<Vec<Model>, String> {
+/// nothing of a design. `home` is the folder for its own login, of a kind that has one.
+pub fn models(kind: Kind, program: &Path, home: Option<&Path>) -> Result<Vec<Model>, String> {
     let found = match kind {
         Kind::Claude => claude::models::models(program),
         Kind::Codex => codex::models::models(program),
+        Kind::Gemini => gemini::models::models(program, &Home::open(home)?),
     };
     found.ok_or_else(|| "Couldn't find out which models there are.".to_owned())
 }

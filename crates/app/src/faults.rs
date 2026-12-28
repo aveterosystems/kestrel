@@ -11,7 +11,7 @@ use std::{
     time::{SystemTime, UNIX_EPOCH},
 };
 
-use crate::NAME;
+use crate::{NAME, VERSION};
 
 /// Where a problem can be told to the people who make the program.
 pub(crate) const TELL_US: &str = concat!(env!("CARGO_PKG_REPOSITORY"), "/issues/new");
@@ -60,7 +60,7 @@ fn report(fault: &PanicHookInfo, way: &Backtrace) -> String {
         "{NAME} {} on {} ({}) hit a fault in itself.\n\
          Nothing was sent. Read this before you share it, as it can name files or things in your design.\n\n\
          What: {}\nWhere: {place}, in thread {}\n\n{way}\n",
-        env!("CARGO_PKG_VERSION"),
+        VERSION,
         std::env::consts::OS,
         std::env::consts::ARCH,
         words.unwrap_or("no message"),
@@ -150,7 +150,7 @@ mod tests {
             .collect();
         let text = texts.iter().find(|t| t.contains("What: part 7 is gone")).unwrap();
         assert!(text.contains("faults.rs:"));
-        assert!(text.contains(env!("CARGO_PKG_VERSION")));
+        assert!(text.contains(VERSION));
         fs::remove_dir_all(folder).unwrap();
     }
 }

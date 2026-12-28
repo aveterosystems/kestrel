@@ -30,7 +30,10 @@ pub(crate) fn ask_once<T>(
     waits: impl Fn(Duration) -> bool,
     read: impl FnMut(&Value) -> Option<T>,
 ) -> Option<T> {
-    quiet(command.current_dir(std::env::temp_dir()));
+    if command.get_current_dir().is_none() {
+        command.current_dir(std::env::temp_dir());
+    }
+    quiet(&mut command);
     let piped = command
         .stdin(Stdio::piped())
         .stdout(Stdio::piped())

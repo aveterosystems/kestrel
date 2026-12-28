@@ -297,7 +297,7 @@ Read on 2026-12-27 in what each maker publishes, and not tried side by side. The
 | Capability | Altium | KiCad | Other tools with agents | Kestrel | Still missing |
 |---|---|---|---|---|---|
 | Assistant in the window that knows the open design | No. An agent outside it connects by MCP. Altium's pages disagree on whether that is out yet | No | Browser suite, open-source editor, workspace | Yes | – |
-| Whose AI account | The user's own | – | Workspace and open-source editor start the user's own agents. Browser suite: a choice of models, own account not stated | Yes. The user's own Claude or ChatGPT, by Claude Code or Codex, with any of their models. Can be changed between two answers | Other agents |
+| Whose AI account | The user's own | – | Workspace and open-source editor start the user's own agents. Browser suite: a choice of models, own account not stated | Yes. The user's own Claude, ChatGPT or Google account, by Claude Code, Codex or Antigravity, with any of their models. Can be changed between two answers | Other agents |
 | Changes the schematic | Experimental, off by default | No | All but the layout service | Yes. It says what is joined, and an engine draws it | – |
 | Places and routes the board | No | No | Browser suite, layout service. Open-source editor routes, placing not stated | Yes. By the engines the user has too | – |
 | A board from a written brief | Not stated | No | Browser suite. The add-on in a demonstration | Yes. In an empty project, on two to eight layers | Factory files as the last stage; starting in a project that has something in it |

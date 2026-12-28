@@ -178,7 +178,7 @@ Rules for every screen:
 An optional helper that runs on the user's own AI account. The app is complete without it. How it works and what comes next is in [ASSISTANT.md](ASSISTANT.md).
 
 - **Off until switched on**, by one switch in settings. While it is off, nothing starts, nothing is sent, and no trace of it is on screen.
-- **The user's own agent.** Kestrel starts the Claude Code or the Codex installed on the computer. Others can follow. Signing in happens in that agent. Kestrel never asks for, sees or stores its login. Check each provider's terms again before a release.
+- **The user's own agent.** Kestrel starts the Claude Code, the Codex or the Antigravity installed on the computer. Others can follow. Signing in happens in that agent. Kestrel never asks for, sees or stores its login. Check each provider's terms again before a release.
 - **It works through our tools only.** It reads the design and runs the real checks and simulations (built). Next it proposes edits, through the same list of actions as the menus. It has no way of its own to change a board.
 - **Nothing changes unseen.** A proposed edit is drawn on the board to accept or reject, is one undo step, and is checked again afterwards.
 - **It says what it shares** before the first message in each project, and a project can be kept private for good.
@@ -347,6 +347,7 @@ Decided on 2026-12-24: Kestrel has to become a tool that a company can trust wit
 - Saving replaces a file in one step, and a copy of unsaved work survives a crash.
 - A crash leaves a report on the user's own computer. Nothing is sent unless the user sends it. A crash inside a graphics driver leaves none.
 - Every change goes through a pull request with checks on Windows and Linux, and on macOS when GitHub has one free.
+- Every merged change becomes a [nightly](RELEASING.md#the-nightly), an app beside Kestrel that updates itself, so it's used before it's released.
 - Checks, saved files and factory files are compared with KiCad on its demo boards.
 
 **Needed before 1.0**

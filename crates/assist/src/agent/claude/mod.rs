@@ -13,6 +13,8 @@ mod spent;
 mod tests;
 mod trouble;
 
+use std::process::Command;
+
 use serde_json::Value;
 
 use super::{Heard, Speaker, Start};
@@ -33,8 +35,8 @@ impl Claude {
 }
 
 impl Speaker for Claude {
-    fn arguments(&self) -> Vec<String> {
-        self.arguments.clone()
+    fn prepare(&self, command: &mut Command) {
+        command.args(&self.arguments);
     }
 
     fn greet(&mut self) -> Vec<Value> {

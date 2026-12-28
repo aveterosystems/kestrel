@@ -1,7 +1,7 @@
 [Desktop Entry]
 Type=Application
-Name=Kestrel
+Name=@NAME@
 Comment=Circuit board design with voltage, current and heat on the copper itself
-Exec=kestrel %f
-Icon=kestrel
+Exec=@COMMAND@ %f
+Icon=@COMMAND@
 Categories=Electronics;Engineering;

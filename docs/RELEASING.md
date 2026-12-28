@@ -1,33 +1,55 @@
-# Making a release
+# Nightlies and releases
 
-1. In a pull request, set the new version in `Cargo.toml` (`0.1.0-alpha.2` for an alpha), run `cargo update --workspace`, bring `packaging/release-notes.md` up to date, and merge it.
-2. Read the titles of the pull requests merged since the last release: GitHub lists them under "What's Changed". Rename any that aren't clear on their own, as [AGENTS.md](../AGENTS.md#pull-request-titles) says.
-3. Wait until the checks have passed on `main`. The Mac may be missing there: GitHub often has none free.
-4. Tag that commit:
+## The nightly
 
-   ```sh
-   git fetch origin
-   git tag v0.1.0-alpha.1 origin/main
-   git push origin v0.1.0-alpha.1
-   ```
+Kestrel Nightly is a second app beside Kestrel, with a yellow icon, a name and settings of its own. Whoever tries what was merged runs it, so problems are found before a release.
 
-The [release workflow](../.github/workflows/release.yml) then builds the program for macOS, Windows and Linux, starts each one from its package, and publishes the release. It stops if the tag is not the version in `Cargo.toml`, is not on `main`, or has not passed the checks there.
+- **Every merge into `main` makes one**, except one that only changes documents. The [nightly workflow](../.github/workflows/nightly.yml) builds and starts it on each system and publishes it as a pre-release. If more is merged meanwhile, the next one has all of it.
+- **It updates itself.** It asks GitHub at the start and every hour, downloads the next one, checks it against GitHub's checksum and becomes it when it quits or on **Restart to update**. This can be switched off in About.
+- **Its version** is that of the coming release, the day and the number of the run, such as `0.1.0-nightly.20261228.57`. The tag is `nightly-v…`, as the program of a release takes every `v…` for a release.
+- **The downloads of the 20 newest are kept**, and the tags of all. To go back, download an older one and switch off **Update automatically**.
+- **If GitHub has no Mac free**, that nightly has no package for macOS, and Macs wait for the next. To build one again, run the workflow by hand from the Actions page.
+- **The tests on `main` run at the same time**, and a nightly doesn't wait for them. They have passed on the pull request, and the nightly has started on that system.
+
+## Making a release
+
+**A release is a nightly that has been used and found good**, built again under its own name. It isn't the newest state of `main`, so what was merged since can't break it.
+
+1. **Use the nightly.** About says which one you have and the newest change in it.
+2. **Choose the last pull request that should be in.** The release has everything up to there and nothing after it. If the newest nightly has a problem, choose the last pull request before the one that brought it, or fix it on `main` and use the next nightly first.
+3. **Put the label `release candidate` on it.** Open the merged pull request on GitHub, choose **Labels** on the right, and pick it. Choose another later and its draft replaces this one.
+4. **Wait for the comment** on that pull request, about half an hour. It links to the draft of the release, or says why there is none.
+5. **Read the draft.** GitHub lists the titles of all pull requests since the last release under "What's Changed". Choose **Edit** to change any that aren't clear on their own, as [AGENTS.md](../AGENTS.md#pull-request-titles) says. Try the packages at the bottom of the draft if you like.
+6. **Choose Publish release.** Until then nobody else can see it.
+
+The [release workflow](../.github/workflows/release.yml) takes the first nightly that has the pull request. If several were merged close together they share a nightly, so the release has all of them: the comment names the nightly. It stops if there is none yet, or if the tests haven't passed on `main` for it.
+
+**The version** comes from `Cargo.toml`, which holds the version `main` is on its way to. While that is an alpha, such as `0.1.0-alpha.1`, each release takes the next free number. For 0.1.0 itself, set `0.1.0` there in a pull request, and choose that one or a later one. After it is out, set the next one, such as `0.2.0-alpha.1`.
 
 ## When GitHub has no Mac
 
-GitHub gives up after about 15 minutes. The release then stays a draft with the other two systems in it. On a Mac with an Apple processor and `gh` signed in, run:
+GitHub gives up after about 15 minutes, and the comment says that macOS is missing from the draft. Run the failed job again from the Actions page. Or on a Mac with an Apple processor and `gh` signed in, run what the comment says:
 
 ```sh
-scripts/release-mac.sh v0.1.0-alpha.1
+scripts/release-mac.sh v0.1.0-alpha.2
 ```
 
-It builds the tag in a folder of its own, starts the program, adds it to the draft and publishes the release. Keep the Mac unlocked until it is done, as the window has to draw.
+It builds the same commit in a folder of its own, starts the program and adds it to the draft. Keep the Mac unlocked until it is done, as the window has to draw.
 
-## Trying a build first
+## Trying a pull request before it's merged
 
-Give a pull request the label `preview`, or run the workflow by hand from the Actions page. The packages are at the bottom of the page of the run for 14 days, and nothing is published. A later push to the pull request builds nothing: take the label off and put it on again.
+Most changes can be tried in the nightly after they're merged. For a risky one, put the label `preview` on the open pull request. The packages are at the bottom of the page of the [Preview](../.github/workflows/preview.yml) run for 14 days, and nothing is published. A later push builds nothing: take the label off and put it on again.
 
 To do the same for the system you are on, run `scripts/package.sh` and `scripts/launch-check.sh`.
+
+## The labels
+
+| Label | Put it on | What happens |
+|---|---|---|
+| `preview` | an open pull request | Builds it for all systems, to download and try |
+| `release candidate` | a merged pull request | Makes the draft of a release with everything up to there |
+
+GitHub's own labels, such as `bug` and `enhancement`, are for sorting only. Nothing here acts on them.
 
 ## If a release is bad
 
@@ -36,5 +58,5 @@ Make a new version. Never move a tag or replace a file that people may have.
 ## What is not there yet
 
 - **Signing.** Neither macOS nor Windows knows who made the program, so both warn when it is opened the first time. It needs an Apple developer account and a certificate for Windows.
-- **Installing updates.** The program says when a newer release is out and opens its page. It doesn't download or install it, which needs signed packages first.
+- **Installing updates of a release.** The program says when a newer release is out and opens its page. Only a nightly installs updates, and it trusts GitHub for them. For everyone else that needs signed packages first.
 - **Macs with an Intel processor, and Windows and Linux on Arm.** They have to build it themselves.

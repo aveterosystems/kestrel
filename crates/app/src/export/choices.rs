@@ -7,7 +7,7 @@ use ecad_model::{Board, Layer, LayerId, LayerKind, LayerSet, Point};
 use serde::{Deserialize, Serialize};
 
 use crate::{
-    NAME,
+    NAME, VERSION,
     design::Design,
     export::{panel::PanelChoices, places::Places},
 };
@@ -128,7 +128,7 @@ impl Choices {
         let program = Program {
             vendor: NAME.into(),
             name: NAME.into(),
-            version: env!("CARGO_PKG_VERSION").into(),
+            version: VERSION.into(),
         };
         let origin = match self.origin {
             Origin::OfBoard => design.board.drill_origin.unwrap_or(Point::ZERO),

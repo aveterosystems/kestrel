@@ -250,6 +250,7 @@ fn it_is_started_with_the_session_and_the_choice() {
                 effort: None,
             },
             may_search,
+            home: None,
         };
         lines::arguments(&start).join(" ")
     };

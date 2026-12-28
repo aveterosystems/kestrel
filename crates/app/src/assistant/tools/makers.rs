@@ -14,7 +14,7 @@ use ecad_assist::{Agent, Choice, Event, Failure, Kind, Spent, Start, StepWords, 
 use serde_json::{Value, json};
 
 use super::{Answer, Known, Reader, few::Few, steps::Step};
-use crate::assistant::{conversation::State, instructions::maker_instructions};
+use crate::assistant::{account::home, conversation::State, instructions::maker_instructions};
 
 pub(super) const NAME: &str = "make_models";
 /// The tool of the second agent, which the first one has itself when there is no second.
@@ -132,7 +132,7 @@ impl Makers {
         std::mem::take(&mut self.shared.lock().notes)
     }
 
-    #[cfg(test)]
+    #[cfg(all(test, unix))]
     pub fn hold(&self, is_held: bool) {
         self.reader.held.store(is_held, Ordering::Relaxed);
     }
@@ -266,6 +266,7 @@ impl Maker {
             session: None,
             choice: self.choice.clone(),
             may_search: false,
+            home: home(self.kind),
         };
         let agent = match Agent::start(start, move |event| drop(tell.send(event))) {
             Ok(agent) => agent,

@@ -36,10 +36,12 @@ impl Workspace {
         let theme = &self.theme;
         let page = div().flex().flex_col().gap(px(14.));
         if !self.settings.assistant {
-            let company = self.agent_kind().company();
+            let kind = self.agent_kind();
             let sent = format!(
-                "Your questions and what it reads of the design go to {company}, under your own account. Nothing is sent \
-                 before your first message."
+                "Your questions and what it reads of the design go to {}, under your own account.{} Nothing is sent \
+                 before your first message.",
+                kind.company(),
+                use_of_it(kind)
             );
             return page
                 .child(stages(theme))
@@ -66,10 +68,18 @@ impl Workspace {
         let privacy = link("privacy", "Privacy", theme).on_click(cx.listener(|this, _, window, cx| {
             this.open_settings(Some(SettingsPage::Project), window, cx);
         }));
-        let words = format!("Design data goes to {}", self.agent_kind().company());
+        let kind = self.agent_kind();
+        // Whoever asks should know it before, and not only in Settings.
+        let use_of_it = if use_of_it(kind).is_empty() {
+            ""
+        } else {
+            ", which may use it"
+        };
+        let words = format!("Design data goes to {}{use_of_it}", kind.company());
         line()
             .flex_none()
             .px(px(14.))
+            .pb(px(6.))
             .text_size(px(12.))
             .child(grey(words, theme).flex_1().min_w_0())
             .child(privacy)
@@ -159,10 +169,19 @@ impl Workspace {
 /// What is sent, and who gets it.
 pub(super) fn sent_to(kind: Kind) -> String {
     format!(
-        "What the assistant reads of this design and of datasheets goes to {}, under your own account. Nothing is sent \
-         before your first message. Conversations are kept on this computer, outside the project.",
-        kind.company()
+        "What the assistant reads of this design and of datasheets goes to {}, under your own account.{} \
+         Nothing is sent before your first message. Conversations are kept on this computer, outside the project.",
+        kind.company(),
+        use_of_it(kind)
     )
+}
+
+/// What its maker does with what is sent, where the terms for everyone's own account say more than that it answers.
+pub(super) fn use_of_it(kind: Kind) -> &'static str {
+    match kind {
+        Kind::Gemini => " Google may use what is sent to improve its products, and its staff may read it.",
+        Kind::Claude | Kind::Codex => "",
+    }
 }
 
 fn stages(theme: &Theme) -> Div {
