@@ -18,6 +18,7 @@ mod demos;
 mod laid_out;
 
 use std::io::Write;
+use std::sync::Arc;
 use std::time::Instant;
 
 use demos::{Demo, out};
@@ -135,7 +136,10 @@ fn save_start(demo: &Demo, bare: &Board) {
 /// The board with its parts where another copy of it has them.
 fn placed_as(board: &Board, other: &Board) -> Board {
     let places = (0..).zip(board.footprints.iter()).map(|(part, own)| {
-        let there = other.footprints.iter().find(|f| f.uuid == own.uuid);
+        let there = other
+            .footprints
+            .iter()
+            .find(|f| f.uuid == own.uuid && f.reference() == own.reference());
         let there = there.unwrap_or_else(|| panic!("{} is gone", own.reference()));
         PartPlace {
             part,
@@ -143,5 +147,12 @@ fn placed_as(board: &Board, other: &Board) -> Board {
             side: there.side,
         }
     });
-    Command::Place(places.collect()).on(board).unwrap().board
+    let places = Command::Place(places.collect());
+    // Locked and grouped parts would stay where the designer had them.
+    let mut board = board.clone();
+    for part in Arc::make_mut(&mut board.footprints) {
+        Arc::make_mut(part).locked = false;
+    }
+    board.groups = Arc::default();
+    places.on(&board).unwrap().board
 }
