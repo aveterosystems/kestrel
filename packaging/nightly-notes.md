@@ -1,4 +1,4 @@
-**Kestrel Nightly has every change as soon as it's merged.** It's for trying them before a release, so expect rough edges.
+**Kestrel Nightly has what was merged in the last hours.** It's for trying changes before a release, so expect rough edges.
 
 - **Work on copies, or keep your projects in version control.** Kestrel saves into your KiCad files.
 - **It's a second app beside Kestrel**, with settings of its own.
