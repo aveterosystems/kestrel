@@ -51,8 +51,17 @@ pub(crate) struct Pin {
     pub name: String,
     pub kind: PinKind,
     pub net: NetId,
-    /// The use of a sheet it is drawn on, and where.
-    pub drawn: Option<(usize, Point)>,
+    pub drawn: Option<DrawnAt>,
+}
+
+/// Where a pin is in the schematic.
+#[derive(Clone, Copy)]
+pub(crate) struct DrawnAt {
+    /// The use of a sheet.
+    pub page: usize,
+    /// The frame round its symbol there.
+    pub frame: Option<usize>,
+    pub at: Point,
 }
 
 #[derive(Default)]

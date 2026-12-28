@@ -4,6 +4,7 @@
 //! - `body`: what a part takes on each side, for each way it can be turned
 //! - `taken`: what one part keeps for itself on each side
 //! - `cover`: areas of any shape as a few boxes
+//! - `grid`: what the places of each body are multiples of
 //! - `ground`: where bodies may be
 //! - `wires`: which pins have to be joined, and the lines that join them
 //! - `wants`: how far off each wish is
@@ -15,6 +16,7 @@
 
 mod body;
 mod cover;
+mod grid;
 mod ground;
 mod printed;
 mod spare;
@@ -49,8 +51,11 @@ pub(crate) struct Scene {
     pub wires_of: Vec<Vec<u32>>,
     pub wants: Vec<Want>,
     pub wants_of: Vec<Vec<u32>>,
+    /// The bodies of each block that move, for blocks with several of them.
+    pub blocks: Vec<Vec<usize>>,
     pub ground: Ground,
-    pub grid: Nm,
+    /// By body, what its places are multiples of.
+    pub grids: Vec<Nm>,
     pub tracks: Tracks,
     /// How far bodies keep apart. Courtyards that touch are a fault too, so it is never 0.
     gap: Nm,
@@ -105,7 +110,13 @@ impl Scene {
             .filter(|u| u.moves)
             .flat_map(|u| u.parts.iter().copied())
             .collect();
+        let blocks = wants.iter().filter_map(|want| match &want.kind {
+            Kind::Block(own) => Some(own.iter().map(|&b| b as usize).filter(|&b| bodies[b].moves).collect()),
+            _ => None,
+        });
+        let blocks: Vec<Vec<usize>> = blocks.filter(|own: &Vec<usize>| own.len() > 1).collect();
         let mut scene = Self {
+            blocks,
             movable: (0..bodies.len()).filter(|&b| bodies[b].moves).collect(),
             wires_of: lists(
                 bodies.len(),
@@ -116,7 +127,7 @@ impl Scene {
                 Some(edge) => Ground::new(rules, edge, &moving),
                 None => Ground::open(room_for(&bodies)),
             },
-            grid: request.grid.max(1),
+            grids: grid::grids(bodies.len(), &wants, request.grid.max(1)),
             tracks: Tracks::on(board),
             gap: request.spacing.max(1),
             gaps: HashMap::new(),
@@ -192,9 +203,10 @@ impl Scene {
         moved(&self.pose(body, spot).yard, spot.at)
     }
 
-    /// The closest place on the grid.
-    pub fn on_grid(&self, p: Point) -> Point {
-        let snap = |v: Nm| (v + self.grid / 2).div_euclid(self.grid) * self.grid;
+    /// The closest place on the grid of a body.
+    pub fn on_grid(&self, body: usize, p: Point) -> Point {
+        let grid = self.grids[body];
+        let snap = |v: Nm| (v + grid / 2).div_euclid(grid) * grid;
         Point::new(snap(p.x), snap(p.y))
     }
 

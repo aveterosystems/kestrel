@@ -64,7 +64,7 @@ pub use diagram::{
 };
 pub use drawing::{Drawing, Error, Figures, Progress, Watch};
 pub use figures::figures;
-pub use panels::{add_sheet, block_of, empty_blocks, frame_block};
+pub use panels::{Block, add_sheet, block_of, blocks, empty_blocks, frame_block};
 pub use rearrange::rearrange;
 pub use request::{Join, NewPart, Pin, Request};
 pub use run::arrange;

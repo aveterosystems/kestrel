@@ -21,7 +21,7 @@ impl Anneal<'_> {
         };
         let like = if self.dice.below(2) == 0 { body } else { other };
         let turn = self.spots[like].turn.min(self.scene.bodies[body].poses.len() as u8 - 1);
-        Some(([(body, self.beside(body, turn, other)); 2], 1))
+        Some(vec![(body, self.beside(body, turn, other))])
     }
 
     /// The way it faces and how far it hangs over, for one that is wished to be at the edge.
@@ -53,7 +53,8 @@ impl Anneal<'_> {
         let gap = scene.gap(body, other) + tracks;
         let (is_across, is_after, line) = (self.dice.below(2) == 0, self.dice.below(2) == 0, self.dice.below(4));
         // Rounding is away from the other, so that the two do not overlap.
-        let up = |v: Nm| -(-v).div_euclid(scene.grid) * scene.grid;
+        let grid = scene.grids[body];
+        let up = |v: Nm| -(-v).div_euclid(grid) * grid;
         let after = |(low, high): (Nm, Nm), (own_low, own_high): (Nm, Nm)| match is_after {
             true => up(high + gap - own_low),
             false => -up(-(low - gap - own_high)),
@@ -68,10 +69,10 @@ impl Anneal<'_> {
         let at = match is_across {
             true => Point::new(
                 after(across.0, across.1),
-                scene.on_grid(Point::new(0, level(down.0, down.1))).y,
+                scene.on_grid(body, Point::new(0, level(down.0, down.1))).y,
             ),
             false => Point::new(
-                scene.on_grid(Point::new(level(across.0, across.1), 0)).x,
+                scene.on_grid(body, Point::new(level(across.0, across.1), 0)).x,
                 after(down.0, down.1),
             ),
         };
@@ -106,10 +107,11 @@ impl Anneal<'_> {
             from.y = self.dice.between(bounds.min.y as f64, bounds.max.y as f64) as Nm;
         }
         // A little less far, so that rounding does not put it over the edge.
-        let along = scene.ground.edge_along(from, way)? - reach(&own, way) + overhang as f64 - scene.grid as f64 / 2.0;
+        let along =
+            scene.ground.edge_along(from, way)? - reach(&own, way) + overhang as f64 - scene.grids[body] as f64 / 2.0;
         let to = from + Point::new((way.0 * along) as Nm, (way.1 * along) as Nm);
         Some(Spot {
-            at: scene.on_grid(to - middle(&own)),
+            at: scene.on_grid(body, to - middle(&own)),
             turn,
         })
     }
@@ -128,7 +130,8 @@ impl Anneal<'_> {
                 return None;
             }
             // Rounding is away from the first.
-            let up = |v: Nm| -(-v).div_euclid(scene.grid) * scene.grid;
+            let grid = scene.grids[other];
+            let up = |v: Nm| -(-v).div_euclid(grid) * grid;
             let gap = scene.gap(body, other);
             let by = |own: (Nm, Nm), next: (Nm, Nm)| match is_after {
                 true => up(own.1 + gap - next.0),
@@ -142,8 +145,8 @@ impl Anneal<'_> {
             Some((other, Spot { at, ..there }))
         });
         match pushed {
-            Some(pushed) => ([(body, spot), pushed], 2),
-            None => ([(body, spot); 2], 1),
+            Some(pushed) => vec![(body, spot), pushed],
+            None => vec![(body, spot)],
         }
     }
 }

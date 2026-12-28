@@ -11,6 +11,9 @@ use ecad_rules::Rules;
 use crate::layout::Layout;
 use crate::wish::Wish;
 
+/// The usual grid of boards in millimetres. On it parts come to stand in line and the gaps between them are alike.
+const GRID: Nm = 500_000;
+
 /// Which parts get a new place. Locked ones never do, and with [`Which::All`] neither do mounting holes and
 /// parts joined to nothing that are on the board. Parts in a group go together, as the group is.
 #[derive(Clone, Debug, PartialEq)]
@@ -33,7 +36,8 @@ pub struct Request<'a> {
     /// Connectors on the board stay.
     pub keep_connectors: bool,
     pub wishes: Vec<Wish>,
-    /// The places of parts are multiples of this.
+    /// The places of parts are multiples of this. Those with a limit to keep, and all of them where the board is too
+    /// full for it, have a finer one.
     pub grid: Nm,
     /// Room between parts beyond what the rules ask for.
     pub spacing: Nm,
@@ -55,7 +59,7 @@ impl<'a> Request<'a> {
             keep: Vec::new(),
             keep_connectors: true,
             wishes: Vec::new(),
-            grid: 100_000,
+            grid: GRID,
             spacing: 0,
             seed: 1,
             tries: 16,

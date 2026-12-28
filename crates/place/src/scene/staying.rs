@@ -9,6 +9,7 @@ use ecad_rules::{BoardEdge, Rules, item::ItemId, shape};
 use crate::request::{Request, Which};
 
 /// Parts that keep their places to each other, and whether they move.
+#[derive(Clone)]
 pub(crate) struct Unit {
     pub parts: Vec<u32>,
     pub moves: bool,
@@ -95,12 +96,15 @@ fn is_hole(f: &Footprint) -> bool {
     f.library.contains("MountingHole")
 }
 
-/// Whether people plug something into it, by its library or its reference.
+/// Whether people plug something into it, by its library or its reference. A jumper is often a pin header as well, but
+/// belongs with the circuit that it sets.
 pub(crate) fn is_connector(f: &Footprint) -> bool {
     let library = f.library.split(':').next().unwrap_or("");
     let letters: String = f.reference().chars().take_while(|c| c.is_ascii_alphabetic()).collect();
-    ["Connector", "TerminalBlock"]
-        .iter()
-        .any(|word| library.starts_with(word))
-        || ["J", "P", "CN", "CON", "USB"].contains(&&*letters)
+    let is_named = || {
+        ["Connector", "TerminalBlock"]
+            .iter()
+            .any(|word| library.starts_with(word))
+    };
+    letters != "JP" && is_named() || ["J", "P", "CN", "CON", "USB"].contains(&&*letters)
 }

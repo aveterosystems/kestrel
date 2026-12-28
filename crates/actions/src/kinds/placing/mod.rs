@@ -6,6 +6,7 @@
 //! - `effect`: what moving parts by hand did to the layout
 //! - `left_behind`: the tracks that moved parts leave
 
+mod blocks;
 mod effect;
 mod facing;
 mod left_behind;
@@ -81,6 +82,7 @@ pub(crate) fn run(placing: &Placing, run: &Run) -> Result<Done, String> {
     let needs = needs_of(board, run.schematic);
     let mut wishes = wishes(board, &needs);
     wishes.extend(legends::room(board, run.schematic));
+    wishes.extend(blocks::blocks(board, run.schematic, &wishes));
     let request = Request {
         which: placing.which.clone(),
         wishes: wishes.clone(),

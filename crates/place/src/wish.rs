@@ -47,6 +47,8 @@ pub enum Need {
     },
     /// Close to each other, with nothing in between that need not be.
     Together(Vec<u32>),
+    /// A circuit of its own: its parts as close as they can be, and further from all others than from each other.
+    Block(Vec<u32>),
     /// At the edge of the board. `faces` is the direction out of the board in the part's own drawing, in degrees
     /// anticlockwise from its right, and `overhang` how far its body sticks out.
     Edge {
@@ -99,7 +101,9 @@ impl Need {
         match self {
             Self::Near { thing: t, to, .. } => vec![thing(t), to.part],
             Self::Loop(pads) => pads.iter().map(|p| p.part).collect(),
-            Self::Line { parts, .. } | Self::Together(parts) | Self::SameSide(parts) => parts.clone(),
+            Self::Line { parts, .. } | Self::Together(parts) | Self::Block(parts) | Self::SameSide(parts) => {
+                parts.clone()
+            }
             Self::Edge { part, .. }
             | Self::Free { part, .. }
             | Self::OnSide { part, .. }

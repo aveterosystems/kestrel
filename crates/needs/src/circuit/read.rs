@@ -3,11 +3,11 @@
 use std::collections::{HashMap, HashSet};
 use std::sync::Arc;
 
-use ecad_model::{Board, Footprint, NetId, PinKind, Point, Schematic};
+use ecad_model::{Board, Footprint, NetId, PinKind, Rect, Schematic, ShapeKind, Sheet};
 use ecad_nets::{Page, is_ground, net_short, pins, property, stacked, volts};
 use ecad_text::{Value, plain};
 
-use super::{Circuit, Net, Part, Pin, sort::Sort};
+use super::{Circuit, DrawnAt, Net, Part, Pin, sort::Sort};
 
 /// What the schematic says of one part.
 #[derive(Default)]
@@ -20,7 +20,7 @@ struct Drawn {
 struct DrawnPin {
     name: Arc<str>,
     kind: PinKind,
-    at: (usize, Point),
+    at: DrawnAt,
 }
 
 impl<'a> Circuit<'a> {
@@ -145,6 +145,7 @@ fn drawn(schematic: &Schematic) -> (HashMap<&str, Drawn>, HashSet<String>) {
     let mut power = HashSet::new();
     for page in (0..schematic.instances.len()).filter_map(|i| Page::new(schematic, i)) {
         let sheet = page.sheet();
+        let frames = frames(sheet);
         for symbol in sheet.symbols.iter() {
             let def = symbol.def.and_then(|d| sheet.library.get(d));
             if def.is_some_and(|d| d.power) {
@@ -157,9 +158,16 @@ fn drawn(schematic: &Schematic) -> (HashMap<&str, Drawn>, HashSet<String>) {
             let drawn = parts.entry(reference).or_default();
             drawn.symbol = symbol.id.to_string();
             drawn.description = property(&symbol.properties, "Description").unwrap_or("").to_owned();
+            // Of a frame in a frame it is in the smaller one.
+            let is_in = |frame: &usize| frames[*frame].contains(symbol.place.at);
+            let frame = (0..frames.len()).find(is_in);
             for pin in pins(sheet, symbol, page.unit(symbol)) {
                 let numbers = stacked(&pin.number).unwrap_or_else(|| vec![pin.number.to_string()]);
-                let at = (page.instance, symbol.apply(pin.at));
+                let at = DrawnAt {
+                    page: page.instance,
+                    frame,
+                    at: symbol.apply(pin.at),
+                };
                 drawn.pins.extend(numbers.into_iter().map(|number| {
                     let (name, kind) = (pin.name.clone(), pin.kind);
                     (number, DrawnPin { name, kind, at })
@@ -168,4 +176,15 @@ fn drawn(schematic: &Schematic) -> (HashMap<&str, Drawn>, HashSet<String>) {
         }
     }
     (parts, power)
+}
+
+/// The rectangles on a sheet, the smallest first.
+fn frames(sheet: &Sheet) -> Vec<Rect> {
+    let rects = sheet.shapes.iter().filter_map(|shape| match shape.kind {
+        ShapeKind::Rect { a, b, .. } => Some(Rect::around([a, b])),
+        _ => None,
+    });
+    let mut frames: Vec<Rect> = rects.collect();
+    frames.sort_by_key(|r| (r.max.x - r.min.x) + (r.max.y - r.min.y));
+    frames
 }
