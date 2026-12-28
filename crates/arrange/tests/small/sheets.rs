@@ -157,3 +157,51 @@ fn parts_that_are_there_join_a_net_of_another_sheet() {
         assert_eq!(all_joined_to(&gone.schematic, "U1.2"), ["R1.1", "U1.2"], "{name}");
     }
 }
+
+/// A pin comes off its net and goes on one of another sheet in the same step, by itself or with a new part.
+#[test]
+fn a_pin_moves_to_a_net_of_another_sheet_in_one_step() {
+    let first = draw(
+        &empty(),
+        &bus(0, "U1", "R1", vec![everywhere("FAULT", &["U1.2", "R1.1"])]),
+    );
+    let both = with_second_sheet(&first.schematic);
+    let local = vec![Join::of(Some("LOCAL"), &["U2.2", "R2.1"])];
+    let apart = draw(&both, &bus(1, "U2", "R2", local));
+    let moved = Request {
+        sheet: 1,
+        cut: vec![ecad_arrange::Pin::read("U2.2")],
+        nets: vec![everywhere("FAULT", &["U2.2"])],
+        ..Request::default()
+    };
+    let alone = draw(&apart.schematic, &moved);
+    assert_eq!(all_joined_to(&alone.schematic, "U1.2"), ["R1.1", "U1.2", "U2.2"]);
+    assert_eq!(all_joined_to(&alone.schematic, "R2.1"), ["R2.1"]);
+    let with_part = Request {
+        parts: vec![NewPart::new(resistor(), "R3")],
+        nets: vec![
+            everywhere("FAULT", &["U2.2", "R3.1"]),
+            Join::of(Some("+1V1"), &["R3.2"]),
+        ],
+        power: vec![supply("GND", true), supply("+1V1", false)],
+        ..moved
+    };
+    let with_part = draw(&apart.schematic, &with_part);
+    assert_eq!(
+        all_joined_to(&with_part.schematic, "U1.2"),
+        ["R1.1", "R3.1", "U1.2", "U2.2"]
+    );
+    // A name that no other sheet has yet holds for the next one that says it.
+    let new = Request {
+        sheet: 1,
+        nets: vec![everywhere("SOURCE", &["U2.3"])],
+        ..Request::default()
+    };
+    let new = draw(&apart.schematic, &new);
+    let back = Request {
+        nets: vec![everywhere("SOURCE", &["U1.3"])],
+        ..Request::default()
+    };
+    let back = draw(&new.schematic, &back);
+    assert_eq!(all_joined_to(&back.schematic, "U2.3"), ["U1.3", "U2.3"]);
+}
