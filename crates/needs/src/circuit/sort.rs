@@ -98,7 +98,7 @@ const BY_NAME: &[(&str, Sort)] = &[
 /// Makers' names for protectors, as their type numbers begin.
 const PROTECTORS: &[&str] = &[
     "tvs", "esd", "tpd", "usblc", "prtr", "rclamp", "pusb", "ip42", "sp05", "srv05", "nup", "smaj", "smbj", "smcj",
-    "cdsot", "pesd", "d1213", "cm1213",
+    "cdsot", "pesd", "d1213", "cm1213", "sm712", "sm6t", "sm15t", "p4ke", "p6ke", "p4sma", "p6smb", "gsot", "uclamp",
 ];
 
 impl Sort {
@@ -164,7 +164,13 @@ fn is_protector(about: &str) -> bool {
             .split(|c: char| !c.is_ascii_alphanumeric())
             .filter(|w| !w.is_empty())
     };
-    about.contains("power_protection:") || words().any(|w| PROTECTORS.iter().any(|p| w.starts_with(p)))
+    let is_type = |word: &str| PROTECTORS.iter().any(|p| word.starts_with(p));
+    // SMF alone is a package, which other diodes come in as well.
+    let is_smf = |word: &str| {
+        word.strip_prefix("smf")
+            .is_some_and(|rest| rest.starts_with(|c: char| c.is_ascii_digit()))
+    };
+    about.contains("power_protection:") || words().any(|word| is_type(word) || is_smf(word))
 }
 
 fn is_led(about: &str) -> bool {
@@ -190,6 +196,10 @@ mod tests {
             ("D3", "device:led led_smd:led_0603 red", &two, Sort::Led),
             ("D4", "diode:smbj24a smb smbj24a", &two, Sort::Protector),
             ("D5", "device:d d_sma 1n4004", &two, Sort::Diode),
+            ("D6", "device:d_tvs_dual sot-23 sm712", &two, Sort::Protector),
+            ("D7", "device:d_zener d_smf smf5v0a", &two, Sort::Protector),
+            // The same package holds other diodes.
+            ("D8", "device:d_schottky d_smf ss14", &two, Sort::Diode),
             (
                 "U3",
                 "power_protection:tpd3e001 sot-553 tpd3e001",
