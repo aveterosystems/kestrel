@@ -12,13 +12,16 @@ use ecad_rules::shape::Strokes;
 use super::brushes::Own;
 use super::chain::{Longest, Near, Necks, Since};
 use super::grid::{Grid, Place};
+use super::ground::Ground;
+use super::known::Known;
 use super::now::Now;
 use super::pieces::{groups, trim};
 use super::pours::{Pours, rows};
 use super::prices::Prices;
+use super::rounds::{Most, Try};
 use super::task::{Line, Nearby, Piece};
 use super::way::{Step, Way};
-use super::{Laid, Watch, World};
+use super::{Laid, Watch, World, tries};
 
 /// Two layers of 10 by 10 mm.
 fn grid() -> Grid {
@@ -214,4 +217,40 @@ fn new_tracks_that_join_nothing_are_taken_out_again() {
     let (now, kept) = now.without_strays(&world, &laid, &Watch::default()).unwrap();
     assert_eq!((kept.tracks.as_slice(), kept.vias.len()), (&[whole][..], 0));
     assert!(now.without_strays(&world, &kept, &Watch::default()).is_none());
+}
+
+#[test]
+fn a_net_with_many_pads_is_not_made_shorter_past_the_limit() {
+    let mut board = sketch::board(2, 1);
+    let place = |n: i32| (f64::from(n * 7 % 23), f64::from(n * 5 % 19));
+    let pads = (0..40).map(|n| sketch::pad(1, place(n)));
+    board.footprints = Arc::new(vec![Arc::new(sketch::part((0.0, 0.0), pads.collect()))]);
+    let rules = Rules::new(&board, &DesignSettings::default(), |_, _, _| Strokes::default());
+    let world = Arc::new(World::new(Arc::new(rules)));
+    let now = Now::new(&world, &Laid::default(), &Watch::default()).unwrap();
+    let layers = vec![LayerId(0), LayerId(1)];
+    let ground = Ground::new(&world, &now.joined, &now.open(&[NetId(1)]), layers, &Default::default());
+    let (nets, _) = tries::start(&world, &ground, &Known::default(), &Watch::default(), None).unwrap();
+    let work = |most| {
+        let prices = Prices {
+            via: 10.0,
+            layers: vec![1.0; 2],
+            turn: 0.3,
+            narrow: 2.0,
+            change: 6.0,
+        };
+        let mut one = Try::new(
+            &ground,
+            prices,
+            Most {
+                work: most,
+                until: None,
+            },
+        );
+        one.go_back_to(nets.clone());
+        one.shorten([0].into(), &Watch::default());
+        one.work()
+    };
+    let (all, cut) = (work(u64::MAX), work(1));
+    assert!(cut * 5 < all, "{cut} of {all}");
 }
