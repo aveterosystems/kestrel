@@ -12,7 +12,7 @@ use crate::{
 impl Workspace {
     pub(crate) fn version_words(&self) -> String {
         match am_nightly() {
-            true => format!("Version {VERSION}, built from the latest changes."),
+            true => format!("Version {VERSION}"),
             false => format!("Version {VERSION}, an early build."),
         }
     }
@@ -35,8 +35,10 @@ impl Workspace {
             false => "Check for updates at startup",
         };
         div()
-            .mt(px(12.))
+            .children(self.change_rows())
+            .mt(px(8.))
             .child(self.release_row(cx))
+            .children(self.nightly_rows(cx))
             .child(
                 tick("look-at-start", words, on, theme).on_click(cx.listener(move |this, _, _, cx| {
                     this.settings.look_for_releases = !on;

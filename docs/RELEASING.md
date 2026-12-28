@@ -7,7 +7,9 @@ Kestrel Nightly is a second app beside Kestrel, with a yellow icon, a name and s
 - **Every merge into `main` makes one**, except one that only changes documents. The [nightly workflow](../.github/workflows/nightly.yml) builds and starts it on each system and publishes it as a pre-release. If more is merged meanwhile, the next one has all of it.
 - **It updates itself.** It asks GitHub at the start and every hour, downloads the next one, checks it against GitHub's checksum and becomes it when it quits or on **Restart to update**. This can be switched off in About.
 - **Its version** is that of the coming release, the day and the number of the run, such as `0.1.0-nightly.20261228.57`. The tag is `nightly-v…`, as the program of a release takes every `v…` for a release.
-- **The downloads of the 20 newest are kept**, and the tags of all. To go back, download an older one and switch off **Update automatically**.
+- **About says which one you have**: its version, the newest change in it and the commit, which opens on GitHub.
+- **You can go back.** Choose **Use another nightly** in About and pick one from the list. Going to an older one switches **Update automatically** off, so that it stays. Switch it on again, or pick the top one, to go on.
+- **The downloads of the 20 newest are kept**, and the tags of all.
 - **If GitHub has no Mac free**, that nightly has no package for macOS, and Macs wait for the next. To build one again, run the workflow by hand from the Actions page.
 - **The tests on `main` run at the same time**, and a nightly doesn't wait for them. They have passed on the pull request, and the nightly has started on that system.
 

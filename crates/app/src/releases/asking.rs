@@ -10,15 +10,17 @@ use crate::VERSION;
 
 /// A release that is newer than the one that runs.
 #[derive(Clone, Debug, PartialEq)]
-pub(super) struct Found {
+pub(crate) struct Found {
     pub version: Version,
     /// What to install it from. Only a nightly installs itself.
     pub package: Option<Package>,
+    /// The change that a nightly was built from.
+    pub change: String,
 }
 
 /// A file of a release, as GitHub lists it.
 #[derive(Clone, Debug, Deserialize, PartialEq)]
-pub(super) struct Package {
+pub(crate) struct Package {
     pub name: String,
     #[serde(rename = "browser_download_url")]
     pub address: String,
@@ -32,15 +34,29 @@ pub(super) struct Package {
 struct Listed {
     tag_name: String,
     #[serde(default)]
+    name: Option<String>,
+    #[serde(default)]
     assets: Vec<Package>,
 }
 
 /// The newest release if it is newer than this one.
 pub(super) fn ask() -> Result<Option<Found>, String> {
-    let mine = Version::parse(VERSION).map_err(|e| e.to_string())?;
+    newer(&list()?, &mine()?).map_err(|e| e.to_string())
+}
+
+/// All nightlies that can be had but this one, the newest first.
+pub(super) fn others() -> Result<Vec<Found>, String> {
+    all_but(&list()?, &mine()?).map_err(|e| e.to_string())
+}
+
+fn mine() -> Result<Version, String> {
+    Version::parse(VERSION).map_err(|e| e.to_string())
+}
+
+/// What GitHub says of all releases.
+fn list() -> Result<Vec<u8>, String> {
     let list = REPOSITORY.replacen("github.com", "api.github.com/repos", 1) + "/releases";
-    let answer = run(curl().args(["--max-time", "15"]).arg(list))?;
-    newer(&answer, &mine).map_err(|e| e.to_string())
+    run(curl().args(["--max-time", "15"]).arg(list))
 }
 
 /// `curl` that fails unless it gets the file, and never without encryption. It comes with macOS and Windows, and with
@@ -81,18 +97,33 @@ fn newer(answer: &[u8], mine: &Version) -> serde_json::Result<Option<Found>> {
         .max_by(|a, b| a.version.cmp(&b.version)))
 }
 
+fn all_but(answer: &[u8], mine: &Version) -> serde_json::Result<Vec<Found>> {
+    let all: Vec<Listed> = serde_json::from_slice(answer)?;
+    let mut others: Vec<_> = all.into_iter().filter_map(nightly).collect();
+    others.retain(|found| found.version != *mine);
+    others.sort_by(|a, b| b.version.cmp(&a.version));
+    Ok(others)
+}
+
 fn numbered(release: &Listed, mine: &Version) -> Option<Found> {
     let version = Version::parse(release.tag_name.strip_prefix('v')?).ok()?;
-    (version.pre.is_empty() || !mine.pre.is_empty()).then_some(Found { version, package: None })
+    (version.pre.is_empty() || !mine.pre.is_empty()).then_some(Found {
+        version,
+        package: None,
+        change: String::new(),
+    })
 }
 
 /// A nightly with a package for this system. There is none if GitHub had no computer free to build it.
 fn nightly(release: Listed) -> Option<Found> {
     let version = Version::parse(release.tag_name.strip_prefix("nightly-v")?).ok()?;
     let package = release.assets.into_iter().find(|file| file.name == package_name())?;
+    let name = release.name.unwrap_or_default();
+    let change = name.split_once(": ").map_or("", |(_, change)| change).to_owned();
     is_nightly(&version).then_some(Found {
         version,
         package: Some(package),
+        change,
     })
 }
 
@@ -104,7 +135,7 @@ mod tests {
 
     fn listed(tag: &str, file: &str) -> Value {
         let file = json!({ "name": file, "browser_download_url": format!("https://x/{tag}"), "digest": "sha256:0" });
-        json!({ "tag_name": tag, "draft": false, "assets": [file] })
+        json!({ "tag_name": tag, "name": "Nightly 7: Fix it: all (#7)", "draft": false, "assets": [file] })
     }
 
     fn found(tags: &[&str], mine: &str) -> Option<String> {
@@ -163,6 +194,22 @@ mod tests {
         let package = found.package.unwrap();
         assert_eq!(package.address, "https://x/nightly-v0.1.0-nightly.20261228.9");
         assert_eq!(package.digest.as_deref(), Some("sha256:0"));
+    }
+
+    #[test]
+    fn the_other_nightlies_are_listed_the_newest_first() {
+        let tags = [
+            "nightly-v0.1.0-nightly.20261227.9",
+            "nightly-v0.1.0-nightly.20261228.10",
+            "v0.1.0",
+        ];
+        let mut list: Vec<_> = tags.iter().map(|tag| listed(tag, &package_name())).collect();
+        list.push(listed("nightly-v0.1.0-nightly.20261228.11", &package_name()));
+        let mine = Version::parse("0.1.0-nightly.20261228.10").unwrap();
+        let all = all_but(&serde_json::to_vec(&list).unwrap(), &mine).unwrap();
+        let versions: Vec<_> = all.iter().map(|found| found.version.to_string()).collect();
+        assert_eq!(versions, ["0.1.0-nightly.20261228.11", "0.1.0-nightly.20261227.9"]);
+        assert_eq!(all[0].change, "Fix it: all (#7)");
     }
 
     #[test]
