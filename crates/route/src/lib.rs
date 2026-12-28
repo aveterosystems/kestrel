@@ -97,6 +97,7 @@ pub use many::{
 };
 pub use pair::{NoPair, PairRoute, Stretch, WholePair, route_pair};
 pub use place::{NoVia, PlacedVia, ViaOptions, place_via};
+pub use room::{Asking, Kept, kept_clear};
 pub use rounding::{Reshaped, radius_of, round_corners};
 pub use route::{
     Fixed, Laid, Mode, Options, Preview, Refusal, Route, Through, USUAL_VIA, USUAL_WIDTH, Unfinished, Widths,

@@ -203,7 +203,7 @@ impl Room {
     }
 
     /// The most that is asked for on any of the layers. What holds between any two things counts too.
-    fn ask(&self, constraint: Constraint, a: Item, b: Item, layers: LayerSet) -> Option<Answer> {
+    pub(super) fn ask(&self, constraint: Constraint, a: Item, b: Item, layers: LayerSet) -> Option<Answer> {
         let rules = self.world.rules();
         let physical = match constraint {
             Constraint::HoleClearance => Constraint::PhysicalHoleClearance,
