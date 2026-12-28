@@ -11,6 +11,7 @@ use ecad_rules::ItemId;
 use super::chain::Necks;
 use super::grid::{Place, WAYS};
 use super::ground::Ground;
+use super::join::Limits;
 use super::look::Field;
 use super::prices::Prices;
 use super::rounds::{Most, Net, Try};
@@ -39,12 +40,21 @@ const AROUND: Nm = 6_000_000;
 /// So many things round a pad are named.
 const NAMED: usize = 3;
 
-/// Takes the pieces that are open after the first round out of the task. Gives how many there are, and why for those
-/// that have something to blame.
-pub(super) fn leave_out(world: &Arc<World>, ground: &mut Ground, start: &mut [Net]) -> (usize, Vec<ShutIn>) {
+/// The pieces that are not part of a task.
+#[derive(Default)]
+pub(super) struct LeftOut {
+    pub count: usize,
+    /// Why, for those that have something to blame.
+    pub why: Vec<ShutIn>,
+    /// Whether some of them can be joined to each other, which is for the next pass.
+    pub may_join: bool,
+}
+
+/// Takes the pieces that are open after the first round out of the task.
+pub(super) fn leave_out(world: &Arc<World>, ground: &mut Ground, start: &mut [Net]) -> LeftOut {
     let open: Vec<usize> = (0..start.len()).filter(|&n| !start[n].open.is_empty()).collect();
     if open.is_empty() {
-        return (0, Vec::new());
+        return LeftOut::default();
     }
     // Where it can go at all is asked, so prices don't matter.
     let prices = Prices {
@@ -52,22 +62,23 @@ pub(super) fn leave_out(world: &Arc<World>, ground: &mut Ground, start: &mut [Ne
         ..Prices::default()
     };
     let mut look = Try::new(ground, prices, Most::ANY);
-    let mut all = Vec::new();
+    let (mut why, mut may_join) = (Vec::new(), false);
     let mut gone = Vec::new();
     for &n in &open {
-        let first = look.why(world, n, 0);
-        // When it is the first that is shut in, the others may still be joined to each other.
-        let is_first = first.is_some() && start[n].ways.is_empty();
-        let out = if is_first { vec![0] } else { start[n].open.clone() };
-        let others = out
-            .iter()
-            .filter(|_| !is_first)
-            .filter_map(|&piece| look.why(world, n, piece));
-        all.extend(others.chain(first));
+        let (most, has_groups) = look.most_together(n, &start[n].open);
+        may_join |= has_groups;
+        let pieces = 0..look.ground.lines[n].pieces.len();
+        let out: Vec<usize> = pieces.filter(|piece| !most.contains(piece)).collect();
+        why.extend(out.iter().filter_map(|&piece| look.why(world, n, piece, &most)));
+        // The most may still be the ones that are shut in, with all others further apart.
+        why.extend(most.first().and_then(|&piece| look.why(world, n, piece, &out)));
         gone.push(out);
     }
     let count = gone.iter().map(Vec::len).sum();
     for (n, out) in open.into_iter().zip(gone) {
+        if out.contains(&0) {
+            start[n].ways.clear();
+        }
         let mut at = 0;
         ground.lines[n].pieces.retain(|_| {
             at += 1;
@@ -76,19 +87,36 @@ pub(super) fn leave_out(world: &Arc<World>, ground: &mut Ground, start: &mut [Ne
         ground.lines[n].note_pieces();
         start[n].open.clear();
     }
-    (count, all)
+    LeftOut { count, why, may_join }
 }
 
 impl Try<'_> {
-    /// What is round a piece of a net. `None` when there is much room round it.
-    fn why(&mut self, world: &Arc<World>, n: usize, piece: usize) -> Option<ShutIn> {
+    /// The most pieces of a net that can be joined to each other. These may be among those that nothing joins to the
+    /// first, when it is that one that is shut in. Also whether any of the others can be joined.
+    fn most_together(&mut self, n: usize, open: &[usize]) -> (Vec<usize>, bool) {
+        let count = self.ground.lines[n].pieces.len();
+        let mut most: Vec<usize> = (0..count).filter(|piece| !open.contains(piece)).collect();
+        let (mut left, mut groups) = (open.to_vec(), usize::from(most.len() > 1));
+        while left.len() > 1 {
+            let open = self.some(n, left.clone(), Limits::default()).open;
+            left.retain(|piece| !open.contains(piece));
+            groups += usize::from(left.len() > 1);
+            if left.len() > most.len() {
+                most = left;
+            }
+            left = open;
+        }
+        (most, groups > 1)
+    }
+
+    /// What is between a piece of a net and others of it. `None` when there is much room round it.
+    fn why(&mut self, world: &Arc<World>, n: usize, piece: usize, others: &[usize]) -> Option<ShutIn> {
         let line = &self.ground.lines[n];
         let piece = &line.pieces[piece];
         let pad = piece.items.iter().find(|item| matches!(item, Joined::Pad { .. }))?;
-        let mut others = Spots::default();
-        let rest = line.pieces.iter().filter(|other| !std::ptr::eq(*other, piece));
-        rest.for_each(|other| others.add(other));
-        let near = self.round_it(n, piece, &others)?;
+        let mut to = Spots::default();
+        others.iter().for_each(|&other| to.add(&line.pieces[other]));
+        let near = self.round_it(n, piece, &to)?;
         let (own, brushes) = (&line.own, &self.ground.brushes);
         let grid = &self.ground.grid;
         let mut rooms: BTreeMap<usize, Room> = BTreeMap::new();
@@ -125,6 +153,10 @@ impl Try<'_> {
         if piece.places.is_empty() {
             let layers = 0..grid.layers.len();
             return Some(layers.flat_map(|n| piece.at.iter().map(move |&at| (n, at))).collect());
+        }
+        // Then it is all the others that nothing can lead to.
+        if others.places.is_empty() && others.pours.is_empty() {
+            return None;
         }
         let window = grid.round(piece.places.iter().copied());
         let window = window.grown((AROUND / grid.step) as i32, grid);

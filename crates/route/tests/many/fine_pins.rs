@@ -127,6 +127,36 @@ fn a_pad_that_nothing_can_leave_is_told_with_what_shuts_it_in() {
 }
 
 #[test]
+fn pads_that_are_shut_in_together_do_not_keep_the_rest_of_their_net_open() {
+    let mut board = common::with_edge();
+    let wall = |place, size: At| Pad {
+        shape: PadShape::Rect,
+        size: (mm(size.0), mm(size.1)),
+        ..sketch::pad(0, place)
+    };
+    // The first two pads of the net can only be joined to each other.
+    let pads = vec![
+        sketch::pad(1, (-0.8, 0.0)),
+        sketch::pad(1, (0.8, 0.0)),
+        wall((0.0, -1.5), (4.4, 0.4)),
+        wall((0.0, 1.5), (4.4, 0.4)),
+        wall((-2.0, 0.0), (0.4, 3.4)),
+        wall((2.0, 0.0), (0.4, 3.4)),
+        sketch::pad(1, (3.8, -3.8)),
+        sketch::pad(1, (3.8, 0.0)),
+        sketch::pad(1, (3.8, 3.8)),
+    ];
+    board.footprints = Arc::new(vec![part(pads)]);
+    let options = ecad_route::ManyOptions {
+        layers: vec![TOP],
+        ..few()
+    };
+    let many = routed(&board, &options);
+    assert_eq!((many.wanted, many.open.len()), (4, 1));
+    assert!(many.open[0].shut_in.is_some());
+}
+
+#[test]
 fn a_track_that_shuts_a_pad_off_from_its_area_makes_room_again() {
     let mut board = common::with_edge();
     let wall = |place, size: At| Pad {

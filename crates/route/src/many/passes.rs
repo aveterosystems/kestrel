@@ -18,7 +18,7 @@ use super::known::Known;
 use super::necks::necks;
 use super::now::Now;
 use super::rounds::{Net, is_over};
-use super::shut::{self, ShutIn};
+use super::shut::{self, LeftOut};
 use super::task::named;
 use super::tries::{self, Goes, Outcome};
 use super::{Many, ManyOptions, Watch, barrels, lay};
@@ -68,14 +68,14 @@ pub(super) fn route(world: &World, options: &ManyOptions, watch: &Watch) -> Opti
         };
         let still = next.open(&nets);
         // What has no way on the grid has none in the next pass either. That is for what the exact measure and the
-        // areas make of it.
-        let is_as_seen = next.missing(&still) == best.open + plan.left_out.0;
+        // areas make of it, and for pieces that can only be joined to each other.
+        let is_as_seen = !plan.left_out.may_join && next.missing(&still) == best.open + plan.left_out.count;
         // What the exact measure has thrown out has to go round what is there, so then nothing moves. Nor do nets with
         // areas, as these are filled round their tracks.
         let has_area = |net: NetId| board.zones.iter().any(|zone| zone.net == net);
         let moves = |net: NetId| wrong.is_empty() && !still.contains(&net) && !has_area(net);
         if next.missing(&still) < now.missing(&left) {
-            shut_in = plan.left_out.1;
+            shut_in = plan.left_out.why;
             pass.known = Known::new(&plan.ground, &best.nets, moves);
             pass.go_on(world, &next, &all);
             (many.laid, now, left) = (all, next, still);
@@ -122,8 +122,8 @@ pub(super) fn route(world: &World, options: &ManyOptions, watch: &Watch) -> Opti
 pub(super) struct Plan {
     pub ground: Ground,
     pub start: Vec<Net>,
-    /// How many connections have no way at all and are left out, and why.
-    left_out: (usize, Vec<ShutIn>),
+    /// What has no way at all.
+    left_out: LeftOut,
 }
 
 /// What a pass starts from.
