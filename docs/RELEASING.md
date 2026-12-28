@@ -17,7 +17,7 @@ Kestrel Nightly is a second app beside Kestrel, with a yellow icon, a name and s
 
 1. **Use the nightly.** About says which one you have and the newest change in it.
 2. **Choose the last pull request that should be in.** The release has everything up to there and nothing after it. If the newest nightly has a problem, choose the last pull request before the one that brought it, or fix it on `main` and use the next nightly first.
-3. **Put the label `release candidate` on it.** Open the merged pull request on GitHub, choose **Labels** on the right, and pick it. Choose another later and its draft replaces this one.
+3. **Put the label `release candidate` on it.** Open the merged pull request on GitHub, choose **Labels** on the right, and pick it. Choose another later and its draft replaces this one. It can't be one from a fork, or from before the label existed: take the next one then.
 4. **Wait for the comment** on that pull request, about half an hour. It links to the draft of the release, or says why there is none.
 5. **Read the draft.** GitHub lists the titles of all pull requests since the last release under "What's Changed". Choose **Edit** to change any that aren't clear on their own, as [AGENTS.md](../AGENTS.md#pull-request-titles) says. Try the packages at the bottom of the draft if you like.
 6. **Choose Publish release.** Until then nobody else can see it.
