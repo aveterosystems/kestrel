@@ -80,7 +80,15 @@ pub(crate) fn footprint(given: &Given, id: &str) -> Result<(), String> {
     let name = id.rsplit(':').next().unwrap_or(id).to_lowercase();
     let all = index.footprints.iter();
     let all = all.flat_map(|library| library.footprints.iter().map(move |footprint| library.id(footprint)));
-    let near: Vec<String> = all.filter(|near| near.to_lowercase().contains(&name)).collect();
+    let all: Vec<String> = all.collect();
+    let mut near: Vec<&str> = all
+        .iter()
+        .map(|near| &**near)
+        .filter(|near| near.to_lowercase().contains(&name))
+        .collect();
+    if near.is_empty() {
+        near = names::alike(id, all.iter().map(|near| &**near), 5);
+    }
     Err(match near.is_empty() {
         true => format!("There is no footprint {id}. read_symbols names those that fit."),
         false => format!("There is no footprint {id}. Close: {}.", listed(near, 5)),

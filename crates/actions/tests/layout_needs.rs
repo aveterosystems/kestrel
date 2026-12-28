@@ -204,8 +204,8 @@ fn a_need_that_can_not_be_is_refused_with_what_can() {
         ),
         (near(["C1", "U1.7"]), "near C1, U1.7: U1 has no pin 7. It has 1, 2, 3."),
         (
-            near(["C1", "U1"]),
-            "near C1, U1: U1 is a whole part. Name the pin, such as U1.1.",
+            near(["C1", "U2"]),
+            "near C1, U2: U2 is a whole part. Name the pin, such as U2.1.",
         ),
         (
             near(["C1", "U1.3"]),
@@ -288,6 +288,15 @@ fn wrong_at_one_pin_and_needed_at_another_is_one_correction() {
         set(&mut draft, both).unwrap();
         assert_eq!(draft.board().layout_needs, plain.board().layout_needs);
     }
+}
+
+/// C1 shares its supply and the ground with U1.
+#[test]
+fn near_a_whole_part_is_near_the_pin_they_share() {
+    let (mut draft, mut plain) = (draft(), self::draft());
+    set(&mut draft, json!([from_the_sheet("near", &["C1", "U1"])])).unwrap();
+    set(&mut plain, json!([from_the_sheet("near", &["C1", "U1.1"])])).unwrap();
+    assert_eq!(draft.board().layout_needs, plain.board().layout_needs);
 }
 
 #[test]
