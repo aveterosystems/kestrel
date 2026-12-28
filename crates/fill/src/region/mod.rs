@@ -23,7 +23,7 @@ pub(crate) use locate::Locator;
 pub(crate) use offset::Corner;
 pub(crate) use pieces::{Piece, cut_open};
 
-use clipper2_rust::{ClipType, Clipper64, FillRule, Path64, Paths64, Point64};
+use clipper2_rust::{ClipType, Clipper64, FillRule, Path64, Paths64, Point64, ramer_douglas_peucker_paths};
 use ecad_model::{Nm, Point, Rect};
 
 use crate::outline::Ring;
@@ -93,6 +93,11 @@ impl Region {
         let mut paths = Paths64::new();
         clipper.execute(ClipType::Union, FillRule::EvenOdd, &mut paths, None);
         from_paths(paths)
+    }
+
+    /// With fewer corners, so that no line is further than `stray` from where it was.
+    pub fn simpler(&self, stray: Nm) -> Self {
+        from_paths(ramer_douglas_peucker_paths(&to_paths(&self.rings), stray as f64))
     }
 
     pub fn is_empty(&self) -> bool {

@@ -3,8 +3,8 @@
 use std::sync::Arc;
 
 use ecad_edit::{Command, New, add_area};
-use ecad_fill::share_on_board;
-use ecad_model::{Board, Keepout, LayerId, LayerSet, MM, NetId, Nm, PadJoin, Point, Rect};
+use ecad_fill::{board_inset, share_on_board};
+use ecad_model::{Board, Keepout, LayerId, LayerSet, MM, NetId, Nm, PadJoin, Point, Polygon, Rect};
 use ecad_route::World;
 use serde_json::json;
 
@@ -13,6 +13,13 @@ use crate::{
     Action, Done, Kind, Run, given::Given, kept_clear, kept_clear::KeptClear, names::net_name, needs::crowded_antennas,
     reached::Reached, words::listed,
 };
+
+/// How far copper keeps from other nets unless something else is asked for.
+pub(crate) const CLEARANCE: Nm = MM / 5;
+/// How far an area over the whole board stays inside its edge, unless the board asks for more: what makers want where
+/// boards are cut apart along a V groove, so that no copper is laid bare. A routed edge may be 0.2 mm off as well.
+/// <https://jlcpcb.com/capabilities/pcb-capabilities>
+const FROM_EDGE: Nm = 2 * MM / 5;
 
 /// What area to add.
 #[derive(Clone, Debug, PartialEq)]
@@ -81,7 +88,7 @@ fn read(given: &Given) -> Result<Action, String> {
     let holds = match (given.net("net")?, forbidden(given)?) {
         (Some(net), None) => Holds::Copper {
             net,
-            clearance: given.length("clearance_mm", MM / 5, 0.05..=5.0)?,
+            clearance: given.length("clearance_mm", CLEARANCE, 0.05..=5.0)?,
             priority: priority(given)?,
         },
         (None, Some(keepout)) => Holds::None(keepout),
@@ -131,7 +138,7 @@ pub(crate) fn run(options: &AreaOptions, run: &Run) -> Result<Done, String> {
     if options.layers.is_empty() {
         return Err("Choose a copper layer for the area.".into());
     }
-    let ring = ring(options, board)?;
+    let outline = outline(options, board)?;
     let layers: LayerSet = options.layers.iter().copied().collect();
     let on = listed(options.layers.iter().map(|layer| name(board, *layer)), 8);
     match options.holds {
@@ -140,9 +147,10 @@ pub(crate) fn run(options: &AreaOptions, run: &Run) -> Result<Done, String> {
             clearance,
             priority,
         } => {
-            let mut area = New::area(layers, net, ring, None);
+            let mut area = New::area(layers, net, Vec::new(), None);
             if let New::Zone(zone) = &mut area {
                 let zone = Arc::make_mut(zone);
+                zone.outline = outline;
                 (zone.clearance, zone.priority) = (clearance, priority.unwrap_or(0));
                 zone.join = options.join;
             }
@@ -166,7 +174,7 @@ pub(crate) fn run(options: &AreaOptions, run: &Run) -> Result<Done, String> {
             Ok(done)
         }
         Holds::None(keepout) => {
-            let command = Command::Add(vec![New::area(layers, NetId::NONE, ring, Some(keepout))]);
+            let command = Command::Add(vec![New::area(layers, NetId::NONE, outline.concat(), Some(keepout))]);
             let left = in_the_way(&command, run)?;
             let mut done = Done::new([command], String::new());
             done.said = match &left {
@@ -183,12 +191,12 @@ pub(crate) fn run(options: &AreaOptions, run: &Run) -> Result<Done, String> {
     }
 }
 
-/// The corners asked for, or those of the board.
-fn ring(options: &AreaOptions, board: &Board) -> Result<Vec<Point>, String> {
+/// The corners asked for, or a line just inside the edge of the board, with its cut-outs as holes.
+fn outline(options: &AreaOptions, board: &Board) -> Result<Polygon, String> {
     if let Some(corners) = &options.corners {
         return match share_on_board(board, corners) {
             Some(share) if share <= 0. => Err("The area is outside the board.".into()),
-            _ => Ok(corners.clone()),
+            _ => Ok(vec![corners.clone()]),
         };
     }
     let edge = edge(board).ok_or("No outline. Draw one on Edge.Cuts.")?;
@@ -201,8 +209,20 @@ fn ring(options: &AreaOptions, board: &Board) -> Result<Vec<Point>, String> {
         let (net, layer) = (net_name(board, net), name(board, *layer));
         return Err(format!("{net} has an area on {layer} already."));
     }
-    let (min, max) = (edge.min, edge.max);
-    Ok(vec![min, Point::new(max.x, min.y), max, Point::new(min.x, max.y)])
+    over_all(board).ok_or("The board is too small for an area.".into())
+}
+
+/// The outline of an area over the whole board, with the cut-outs as holes. `None` when nothing is left inside the edge.
+pub(crate) fn over_all(board: &Board) -> Option<Polygon> {
+    let inset = from_edge(board);
+    let Rect { min, max } = edge(board)?.grown(-inset);
+    // Several boards in one file, or an outline that isn't closed.
+    let boxed = || vec![vec![min, Point::new(max.x, min.y), max, Point::new(min.x, max.y)]];
+    (min.x < max.x && min.y < max.y).then(|| board_inset(board, inset).unwrap_or_else(boxed))
+}
+
+fn from_edge(board: &Board) -> Nm {
+    FROM_EDGE.max(board.limits.edge_clearance.unwrap_or(0))
 }
 
 /// Whether a net has an area over the whole board on a layer, or one drawn just inside its edge.
@@ -213,7 +233,7 @@ fn is_covered(board: &Board, net: NetId, layer: LayerId, edge: Rect) -> bool {
         .filter(|zone| zone.keepout.is_none() && zone.net == net);
     let mut on = its.filter(|zone| zone.layers.contains(layer));
     on.any(|zone| {
-        let round = Rect::around(zone.outline.iter().flatten().copied()).grown(MM);
+        let round = Rect::around(zone.outline.iter().flatten().copied()).grown(MM.max(from_edge(board)));
         round.contains(edge.min) && round.contains(edge.max)
     })
 }
