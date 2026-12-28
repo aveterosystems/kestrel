@@ -7,6 +7,8 @@
 //!
 //! - `ONLY=video,issue5102` looks at boards with one of these words in their name
 //! - `WHO=designer` or `WHO=ours` does one of the two
+//! - `WHO=start` only saves the board as it is before anything is placed, for somebody else to place. `WHO=saved:<name>`
+//!   then judges the places that the board of this name has beside it, like the others
 //! - `ROUTE=0` only places, and `ROUTE_TRIES=1` routes in fewer goes
 //! - `PLACE_OUT` is where the boards go, and a line with the figures of each
 
@@ -16,11 +18,13 @@ mod demos;
 mod laid_out;
 
 use std::io::Write;
+use std::sync::Arc;
 use std::time::Instant;
 
 use demos::{Demo, out};
 use ecad_actions::{Draft, Start, Watch, find};
-use ecad_kicad::load_schematic;
+use ecad_edit::{Command, PartPlace};
+use ecad_kicad::{load_board, load_schematic};
 use ecad_model::{Board, Schematic};
 use laid_out::{Figures, only_large_areas};
 use serde_json::json;
@@ -53,6 +57,19 @@ fn large_boards_against_their_designers() {
         let schematic = load_schematic(&demo.path.with_extension("kicad_sch"))
             .map_or_else(|_| Schematic::default(), |loaded| loaded.schematic);
         let bare = only_large_areas(&demo.bare());
+        if who == "start" {
+            save_start(&demo, &bare);
+            continue;
+        }
+        if let Some(name) = who.strip_prefix("saved:") {
+            let file = out()
+                .join(&demo.name)
+                .join(name)
+                .join(format!("{}.kicad_pcb", demo.name));
+            let board = placed_as(&bare, &load_board(&file).unwrap().board);
+            println!("{}", Figures::of(&demo, &board, &schematic, "saved", 0.0));
+            continue;
+        }
         for (own, placed) in [("designer", Ok((bare.clone(), 0.0))), ("ours", Err(()))] {
             if !who.is_empty() && who != own {
                 continue;
@@ -102,4 +119,40 @@ fn place(demo: &Demo, bare: &Board, schematic: &Schematic) -> (Board, f64) {
         println!("{}: {why} It stays.", demo.name);
         stays.push(part);
     }
+}
+
+/// The board with its parts thrown off and the files of its project beside it.
+fn save_start(demo: &Demo, bare: &Board) {
+    let file = demo.save(&demo.thrown_off(bare, &[]), "start");
+    for entry in std::fs::read_dir(demo.path.parent().unwrap()).unwrap() {
+        let from = entry.unwrap().path();
+        if from.extension().is_some_and(|ending| ending == "kicad_sch") {
+            std::fs::copy(&from, file.with_file_name(from.file_name().unwrap())).unwrap();
+        }
+    }
+    println!("{}", file.display());
+}
+
+/// The board with its parts where another copy of it has them.
+fn placed_as(board: &Board, other: &Board) -> Board {
+    let places = (0..).zip(board.footprints.iter()).map(|(part, own)| {
+        let there = other
+            .footprints
+            .iter()
+            .find(|f| f.uuid == own.uuid && f.reference() == own.reference());
+        let there = there.unwrap_or_else(|| panic!("{} is gone", own.reference()));
+        PartPlace {
+            part,
+            place: there.place,
+            side: there.side,
+        }
+    });
+    let places = Command::Place(places.collect());
+    // Locked and grouped parts would stay where the designer had them.
+    let mut board = board.clone();
+    for part in Arc::make_mut(&mut board.footprints) {
+        Arc::make_mut(part).locked = false;
+    }
+    board.groups = Arc::default();
+    places.on(&board).unwrap().board
 }

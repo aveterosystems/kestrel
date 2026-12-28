@@ -6,7 +6,10 @@ use ecad_edit::{Command, History, Item, Pivot, body};
 use ecad_model::{Board, Nm, Point, Rect, Side, mm};
 use serde_json::{Value, json};
 
-use super::{outline, placing::facing};
+use super::{
+    outline,
+    placing::{effect, facing},
+};
 use crate::{Action, Done, Kind, Run, given::Given, names, words::listed};
 
 /// Where a part goes. What is `None` stays as it is.
@@ -37,7 +40,8 @@ pub(crate) const KIND: Kind = Kind {
     name: "move_parts",
     about: "Puts parts at places, turned and on a side as you say. Give all at once. x goes right and y goes down, as \
             read_parts gives them. For a connector give edge instead of an angle: it looks out there, right at the \
-            edge, with y_mm or x_mm for its middle along it, or neither for the middle. Tracks don't move along: \
+            edge, with y_mm or x_mm for its middle along it, or neither for the middle. It answers what overlaps, which \
+            layout needs aren't met, and the estimated tracks and crossings before and after. Tracks don't move along: \
             unroute the nets first, or tidy_tracks with dangling after. Locked parts stay.",
     takes: || {
         json!({ "parts": { "type": "array", "items": {
@@ -149,6 +153,7 @@ pub(crate) fn run(spots: &[Spot], run: &Run) -> Result<Done, String> {
     let reference = |spot: &Spot| board.footprints[spot.part].reference().to_owned();
     let (locked, free): (Vec<&Spot>, Vec<&Spot>) = spots.iter().partition(|spot| item(spot).is_locked(board));
     let moved_parts: Vec<String> = free.iter().copied().map(reference).collect();
+    let parts: Vec<usize> = free.iter().map(|spot| spot.part).collect();
     let mut history = History::new(board.clone());
     let mut commands = Vec::new();
     for spot in free {
@@ -159,10 +164,17 @@ pub(crate) fn run(spots: &[Spot], run: &Run) -> Result<Done, String> {
             }
         }
     }
-    let mut done = Done::new(commands, format!("Moved {}.", listed(moved_parts, 3)));
+    let rules = run.world.rules();
+    let (effect, wrong) = match commands.is_empty() {
+        true => Default::default(),
+        false => effect(rules, &rules.after(history.board()), run.schematic, &parts),
+    };
+    let said = format!("Moved {}. {effect}", listed(moved_parts, 3));
+    let mut done = Done::new(commands, said.trim_end().to_owned());
     if !locked.is_empty() {
         done.left = vec![format!("Locked: {}", listed(locked.into_iter().map(reference), 30))];
     }
+    done.left.extend(wrong);
     Ok(done)
 }
 

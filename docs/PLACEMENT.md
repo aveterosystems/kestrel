@@ -66,4 +66,4 @@ Courtyards keep parts apart, but by less than a clearance of several millimetres
 
 ## The measure
 
-`cargo test --release -p ecad-actions --test placing_kicad -- --ignored --nocapture` takes ten real boards of 81 to 309 parts from KiCad's corpus, places all their parts anew, and routes the designer's layout and ours with the same router. KiCad checks both. It prints the nets joined, the length, the vias, the faults, the gaps between parts, how evenly they lie, the needs that are met and the time.
+`cargo test --release -p ecad-actions --test placing_kicad -- --ignored --nocapture` takes ten real boards of 81 to 309 parts from KiCad's corpus, places all their parts anew, and routes the designer's layout and ours with the same router. KiCad checks both. It prints the nets joined, the length, the vias, the faults, the gaps between parts, how evenly they lie, the needs that are met and the time. `WHO=start` saves each board with its parts beside it, for somebody else to place, and `WHO=saved:<name>` judges what they made of it in the same way.

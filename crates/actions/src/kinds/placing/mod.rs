@@ -2,7 +2,9 @@
 //!
 //! - `wishes`: the needs of the circuit as the placer takes them
 //! - `facing`: which way a connector looks out of the board
+//! - `effect`: what moving parts by hand did to the layout
 
+mod effect;
 mod facing;
 #[cfg(test)]
 mod tests;
@@ -22,6 +24,7 @@ use crate::{
     needs::{is_missed, needs_of, short, without_limit},
     words::{counted, mm},
 };
+pub(crate) use effect::effect;
 pub(crate) use facing::facing;
 use wishes::wishes;
 
