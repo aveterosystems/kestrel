@@ -67,6 +67,36 @@ fn keys_turn_it_on_the_way_and_escape_puts_it_back(cx: &mut TestAppContext) {
 }
 
 #[gpui::test]
+fn turned_where_it_stands_it_leaves_the_wires(cx: &mut TestAppContext) {
+    let project = Project::new();
+    let (view, cx) = window(&project, cx);
+    let before = sheet(&view, cx).wires.clone();
+    let swapped = (
+        vec!["C1.1".into(), "R1.2".into(), "R2.2".into()],
+        vec!["C1.2".into(), "R2.1".into()],
+    );
+    let nets = |cx: &VisualTestContext| (joined(&view, cx, "MID"), joined(&view, cx, "GND"));
+    click(&view, cx, (50.8, 66.04));
+    for turn in ["space space", "shift-space shift-space"] {
+        press(cx, turn);
+        assert_eq!(
+            nets(cx),
+            swapped,
+            "{turn}: the pins changed places, and no net met another"
+        );
+        assert_eq!(sheet(&view, cx).wires, before);
+        press(cx, "space space");
+        assert_eq!(
+            nets(cx),
+            (
+                vec!["C1.1".into(), "R1.2".into(), "R2.1".into()],
+                vec!["C1.2".into(), "R2.2".into()]
+            )
+        );
+    }
+}
+
+#[gpui::test]
 fn quick_nudges_are_one_step(cx: &mut TestAppContext) {
     let project = Project::new();
     let (view, cx) = window(&project, cx);

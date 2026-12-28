@@ -77,7 +77,7 @@ fn times(mut all: Vec<Duration>) -> String {
     )
 }
 
-/// Drags parts and lets go of them where they were, and turns and moves them with the wires attached. What lands on
+/// Drags parts and lets go of them where they were, turns them, and moves them with the wires attached. What lands on
 /// something else is joined to it, as it should be, and is undone.
 fn work(view: &Entity<Workspace>, nets: &Joined, cx: &mut VisualTestContext) {
     // The keys go to the drawing once it has been clicked.
