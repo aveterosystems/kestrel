@@ -9,6 +9,7 @@ mod circuits;
 mod layers;
 mod libraries;
 mod making;
+#[cfg(unix)]
 mod modelling;
 mod pictures;
 
