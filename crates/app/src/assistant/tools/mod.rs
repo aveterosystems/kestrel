@@ -5,6 +5,7 @@
 //! - `given`: reading what a tool was given; `writing`: names, figures and lists in an answer
 //! - `overview`, `find`: what there is
 //! - `parts`, `nets`, `distances`, `board_setup`: what is known of it
+//! - `copper_table`: the board as one draws copper on it, every pad with its place
 //! - `layout_needs`: what the circuit needs of its layout, and whether the board gives it
 //! - `checks`: asking for the checks
 //! - `simulate`: asking the solver; `results`: its answers in words
@@ -21,6 +22,7 @@ mod alike;
 mod board_setup;
 mod checks;
 mod copper_picture;
+mod copper_table;
 mod datasheets;
 mod distances;
 mod few;
@@ -91,11 +93,12 @@ impl Answer {
 type Asking = fn(&Known, &Value) -> Result<Answer, String>;
 
 /// Every tool that only reads, with who answers it.
-const ALL: [(fn() -> Tool, Asking); 13] = [
+const ALL: [(fn() -> Tool, Asking); 14] = [
     (overview::tool, overview::answer),
     (find::tool, find::answer),
     (parts::tool, parts::answer),
     (nets::tool, nets::answer),
+    (copper_table::tool, copper_table::answer),
     (distances::tool, distances::answer),
     (layout_needs::tool, layout_needs::answer),
     (board_setup::tool, board_setup::answer),

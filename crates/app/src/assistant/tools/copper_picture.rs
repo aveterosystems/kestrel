@@ -165,24 +165,26 @@ fn first_nets(known: &Known, piece: Rect) -> Vec<NetId> {
     for (net, _) in pads(board).filter(|(_, at)| piece.contains(*at)) {
         *count.entry(net).or_default() += 1;
     }
-    let milliamps = |net: NetId| {
-        let name = whole_name(board, net);
-        let its = known.setup.loads.iter().filter(|load| load.from.net == name);
-        let volts = known.setup.sources.iter().find(|source| source.from.net == name);
-        let volts = volts.map_or(1.0, |source| source.volts.abs().max(0.1));
-        let amps = its.map(|load| match load.draws {
-            Demand::Amps(amps) => amps,
-            Demand::Watts(watts) => watts / volts,
-        });
-        (amps.sum::<f64>().abs() * 1e3) as u64
-    };
     let mut nets: Vec<_> = count
         .into_iter()
-        .filter(|(net, count)| (*count > 1 || milliamps(*net) > 0) && !is_ground(&whole_name(board, *net)))
-        .map(|(net, count)| (Reverse((milliamps(net), count)), net))
+        .filter(|(net, count)| (*count > 1 || milliamps(known, *net) > 0) && !is_ground(&whole_name(board, *net)))
+        .map(|(net, count)| (Reverse((milliamps(known, net), count)), net))
         .collect();
     nets.sort_unstable();
     nets.into_iter().map(|(_, net)| net).take(COLOURS.len()).collect()
+}
+
+/// What the loads that are set take from a net.
+pub(super) fn milliamps(known: &Known, net: NetId) -> u64 {
+    let name = whole_name(&known.design.board, net);
+    let its = known.setup.loads.iter().filter(|load| load.from.net == name);
+    let volts = known.setup.sources.iter().find(|source| source.from.net == name);
+    let volts = volts.map_or(1.0, |source| source.volts.abs().max(0.1));
+    let amps = its.map(|load| match load.draws {
+        Demand::Amps(amps) => amps,
+        Demand::Watts(watts) => watts / volts,
+    });
+    (amps.sum::<f64>().abs() * 1e3) as u64
 }
 
 /// The connections still to be made that end in a piece of the board.
