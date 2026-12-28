@@ -90,7 +90,7 @@ impl Writer<'_> {
             .iter()
             .for_each(|z| out += &format!(" {}", self.fresh_zone(z, name)));
         out.push_str(" (embedded_fonts no)");
-        f.models.iter().for_each(|m| out += &model(m));
+        f.models.iter().for_each(|m| out += &format!(" {}", model(m)));
         Ok(out + ")")
     }
 
@@ -269,7 +269,8 @@ pub(super) fn corners(shape: &PadShape) -> String {
     }
 }
 
-fn model(m: &Model3d) -> String {
+/// A 3D model with where it stands.
+pub(super) fn model(m: &Model3d) -> String {
     let xyz = |word: &str, v: [f64; 3]| format!(" ({word} (xyz {}))", v.map(number).join(" "));
     let path: &Arc<str> = &m.path;
     let hide = if m.visible { "" } else { " (hide yes)" };
@@ -279,5 +280,5 @@ fn model(m: &Model3d) -> String {
         format!(" (opacity {})", number(m.opacity))
     };
     let (offset, scale, rotate) = (xyz("offset", m.offset), xyz("scale", m.scale), xyz("rotate", m.rotate));
-    format!(" (model {}{hide}{opacity}{offset}{scale}{rotate})", quote(path))
+    format!("(model {}{hide}{opacity}{offset}{scale}{rotate})", quote(path))
 }

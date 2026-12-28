@@ -56,6 +56,7 @@ impl Workspace {
             editor.next_number = next_free_number(editor.history.footprint());
         }
         self.draw_footprint(cx);
+        self.build_body(cx);
         self.check_footprint(cx);
         self.list_rows(cx);
         cx.notify();

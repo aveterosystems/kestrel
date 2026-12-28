@@ -21,7 +21,9 @@ impl MadeParts {
                     library.made.push(symbol.clone());
                 }
                 MadeBody::Footprint(_, entry) => {
-                    Arc::make_mut(&mut footprints_of(&mut index).footprints).push((**entry).clone());
+                    let known = Arc::make_mut(&mut footprints_of(&mut index).footprints);
+                    known.retain(|other| other.name != entry.name);
+                    known.push((**entry).clone());
                 }
             }
         }

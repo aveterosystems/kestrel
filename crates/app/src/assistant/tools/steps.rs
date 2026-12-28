@@ -38,23 +38,25 @@ impl Step {
             what = ecad_actions::find(tool.name).map_or("", |kind| kind.object).to_owned();
         }
         Self {
+            checked: (tool.name == "run_checks").then(|| super::checks::set(given)),
+            ..Self::of(tool.words, what)
+        }
+    }
+
+    /// One in these words.
+    pub(super) fn of(words: StepWords, what: String) -> Self {
+        Self {
             id: COUNT.fetch_add(1, Ordering::Relaxed),
-            words: tool.words,
+            words,
             what,
             figure: String::new(),
-            checked: (tool.name == "run_checks").then(|| super::checks::set(given)),
+            checked: None,
         }
     }
 
     /// The agent's own search of the web, which is none of our tools.
     pub(in crate::assistant) fn search(words: &str) -> Self {
-        Self {
-            id: COUNT.fetch_add(1, Ordering::Relaxed),
-            words: SEARCH,
-            what: words.to_owned(),
-            figure: String::new(),
-            checked: None,
-        }
+        Self::of(SEARCH, words.to_owned())
     }
 
     /// "Reading U3", and once it is over "Read U3" or "Couldn't read U3".

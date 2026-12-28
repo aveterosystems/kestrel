@@ -67,6 +67,7 @@ impl Workspace {
         ];
         out.push(self.section("Footprint", "", boxes, window, cx));
         out.push(self.findings_section(window, cx));
+        out.extend(self.body_sections(window, cx));
         out
     }
 

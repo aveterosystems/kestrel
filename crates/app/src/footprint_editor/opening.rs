@@ -104,10 +104,12 @@ impl Workspace {
             pad_kind: PadKind::Smd,
             points: vec![],
             boxes: Default::default(),
+            body: Default::default(),
             rows: Default::default(),
             next_number,
         }));
         self.footprint_changed(cx);
+        self.read_bodies(cx);
         self.show_editor(View::Footprint, window, cx);
     }
 

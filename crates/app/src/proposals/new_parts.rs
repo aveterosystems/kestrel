@@ -8,7 +8,9 @@ use ecad_parts::{Bench, Libraries, MadeBody, MadePart, MadeParts, plain_layers};
 use ecad_render::{Scene, SheetScene};
 use gpui::{Context, Div, ParentElement, Stateful, Styled, Task, Window, div, prelude::*, px};
 
+use super::new_models::{ModelDrawing, drawing_of};
 use crate::{
+    assistant::documents::Documents,
     background::in_background,
     layout::Rect,
     overlays::{INSET, OverlayContent, room_for_window},
@@ -40,6 +42,8 @@ struct Drawn {
     sheet: Option<Arc<SheetScene>>,
     scene: Arc<Scene>,
     has_body: bool,
+    /// What the 3D model was made from.
+    drawing: Option<ModelDrawing>,
 }
 
 /// A symbol with the footprint that was made for it, or one of them alone.
@@ -63,7 +67,8 @@ fn pairs(made: &MadeParts) -> Vec<Pair<'_>> {
     pairs
 }
 
-fn drawn(symbol: Option<MadePart>, footprint: Option<MadePart>, libraries: &Libraries) -> Drawn {
+fn drawn(symbol: Option<MadePart>, footprint: Option<MadePart>, libraries: &Libraries, documents: &Documents) -> Drawn {
+    let drawing = footprint.as_ref().and_then(|part| drawing_of(documents, part));
     let (symbol, id) = match symbol.map(|part| part.body) {
         Some(MadeBody::Symbol(symbol, entry)) => (Some(symbol), Some(Arc::from(&*entry.footprint))),
         _ => (None, None),
@@ -83,6 +88,7 @@ fn drawn(symbol: Option<MadePart>, footprint: Option<MadePart>, libraries: &Libr
         sheet: SheetScene::without_frame(&bench.schematic, 0, &bench.nets).map(Arc::new),
         scene: Arc::new(Scene::build(&bench.board)),
         board: bench.board,
+        drawing,
     }
 }
 
@@ -136,7 +142,8 @@ impl Workspace {
             return;
         };
         let (symbol, footprint, libraries) = (symbol.cloned(), footprint.cloned(), self.libraries());
-        let done = in_background(move || Ok(drawn(symbol, footprint, &libraries)), cx);
+        let documents = self.assistant.documents.clone();
+        let done = in_background(move || Ok(drawn(symbol, footprint, &libraries, &documents)), cx);
         self.scrolls.remove("new parts");
         self.proposals.looked_at.at = at;
         self.proposals.looked_at.work = Some(cx.spawn(async move |this, cx| {
@@ -150,7 +157,11 @@ impl Workspace {
                 if let Some(stage) = &mut this.proposals.looked_at.stage {
                     stage.show(drawn.sheet.clone(), drawn.scene.clone(), &library, cx);
                 }
-                this.proposals.looked_at.drawn = Some(drawn);
+                let before = this.proposals.looked_at.drawn.replace(drawn);
+                // A page takes some megabytes for as long as it is remembered.
+                if let Some(drawing) = before.and_then(|drawn| drawn.drawing) {
+                    drawing.page_shown.image.remove_asset(cx);
+                }
                 cx.notify();
             });
         }));
@@ -214,6 +225,7 @@ impl Workspace {
             )
         });
         let mut words: Vec<Div> = words.collect();
+        words.extend(shown[1].and_then(|part| self.words_on_model(part, cx)));
         // One of a library was made by nobody here, but which it is has to be seen.
         if let [
             Some(MadePart {
@@ -249,21 +261,19 @@ impl Workspace {
         let no_symbol = (!has(|drawn| drawn.sheet.is_some())).then_some("No symbol was made");
         let no_body = (!has(|drawn| drawn.has_body)).then_some("No 3D model for this package");
         let mut figure = |drawing, missing| self.figure(StageOf::Proposed, stage, drawing, missing, cx);
-        let (symbol, footprint, model) = (
-            figure(Drawing::Symbol, no_symbol),
-            figure(Drawing::Footprint, None),
-            figure(Drawing::Model, no_body),
-        );
-        let side = div()
-            .flex()
-            .flex_col()
-            .flex_1()
-            .min_w_0()
-            .gap(px(6.))
-            .child(footprint)
-            .child(model);
-        drawings
-            .child(div().flex().flex_1().min_w_0().child(symbol))
-            .child(side)
+        let drawing = drawn.and_then(|drawn| drawn.drawing.as_ref());
+        let symbol = (drawing.is_none() || no_symbol.is_none()).then(|| figure(Drawing::Symbol, no_symbol));
+        let (footprint, model) = (figure(Drawing::Footprint, None), figure(Drawing::Model, no_body));
+        let part = || div().flex().flex_1().min_w_0().min_h_0().gap(px(6.));
+        match drawing.map(|drawing| self.model_drawing(drawing, cx)) {
+            None => drawings
+                .child(part().children(symbol))
+                .child(part().flex_col().child(footprint).child(model)),
+            // Most drawings of datasheets are wide, with the views beside each other.
+            Some(drawing) => drawings
+                .flex_col()
+                .child(part().children(symbol).child(drawing))
+                .child(part().child(footprint).child(model)),
+        }
     }
 }

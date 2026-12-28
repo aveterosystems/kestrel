@@ -1,13 +1,15 @@
-//! Making symbols and footprints that no library has, from what their datasheets say. They are in no file until
+//! Making symbols, footprints and 3D models that no library has, from what their datasheets say. They are in no file until
 //! whoever has the draft takes it over.
 //!
 //! - this file: the part that was made, and whether its name is free
 //! - `footprint`: one from the sizes of a package or its land pattern
 //! - `symbol`: one from a list of pins, or as a changed copy of another
+//! - `model`: the 3D model of a footprint
 //! - `checks`: what has to be right before it is taken
 
 mod checks;
 mod footprint;
+pub(crate) mod model;
 mod symbol;
 
 use ecad_parts::{MadePart, MadeParts};
@@ -15,6 +17,7 @@ use ecad_parts::{MadePart, MadeParts};
 use crate::{Done, Kind, given::Given};
 
 pub(crate) use footprint::KIND as FOOTPRINT;
+pub(crate) use model::KIND as MODEL;
 pub(crate) use symbol::KIND as SYMBOL;
 
 /// A part that was made and found right.

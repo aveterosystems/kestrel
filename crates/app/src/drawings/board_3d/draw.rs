@@ -59,6 +59,8 @@ pub(crate) struct Board3dDraw {
     pub(super) marked: (Arc<Vec<Item>>, Option<Item>),
     /// Pictures in a row that took too long.
     pub(super) slow: u32,
+    /// It shows one part by itself.
+    pub(super) is_alone: bool,
 }
 
 /// Everything on show that does not move by itself.
@@ -174,6 +176,7 @@ impl Board3dDraw {
             next: None,
             marked: (Arc::default(), None),
             slow: 0,
+            is_alone: false,
         }
     }
 
@@ -382,6 +385,9 @@ impl Draw for Board3dDraw {
         if let Stage::Coming(from) = self.stage {
             (self.eye.size, self.eye.ratio) = (size, frame.scale.into());
             self.arrive(from);
+        }
+        if whole && self.is_alone {
+            self.make_room();
         }
         let flying = self.eye.next(size, frame.scale.into());
         let from = Some(self.eye.camera);

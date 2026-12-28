@@ -158,3 +158,52 @@ fn a_library_of_that_name_elsewhere_is_in_the_way() {
     let listed = listed_libraries(&project.0, &project.folders(), LibraryKind::Symbols);
     assert_eq!(listed.len(), 1);
 }
+
+/// The footprint with a 3D model, which is what is made of it later on.
+fn with_model(file: &str, replaces: bool) -> MadeParts {
+    let path = MadeParts::model_path("LGA-2");
+    let text = FOOTPRINT.trim_end().strip_suffix(')').unwrap();
+    let text = format!("{text} (model \"{path}\" (offset (xyz 0 0 0)) (scale (xyz 1 1 1)) (rotate (xyz 0 0 0))))");
+    let read = parse_footprint(text.into(), Path::new("LGA-2"), &plain_layers()).unwrap();
+    let part = MadePart::footprint("LGA-2", read, "S1 datasheet, page 9").unwrap();
+    let model = MadeModel {
+        path: path.into(),
+        file: file.as_bytes().into(),
+        lines: String::new(),
+    };
+    let mut made = MadeParts::default();
+    made.put(MadePart {
+        model: Some(Arc::new(model)),
+        replaces,
+        ..part
+    });
+    made
+}
+
+#[test]
+fn a_3d_model_is_written_beside_its_footprint_and_taken_back() {
+    let project = Project::new("model");
+    let model = project.0.join("Project_parts.3dshapes/LGA-2.step");
+    let footprint = project.0.join("Project_parts.pretty/LGA-2.kicad_mod");
+    let written = with_model("one", false).write(&project.0, &project.folders()).unwrap();
+    assert_eq!(std::fs::read(&model).unwrap(), b"one");
+    assert!(
+        std::fs::read_to_string(&footprint)
+            .unwrap()
+            .contains("${KIPRJMOD}/Project_parts.3dshapes/LGA-2.step")
+    );
+    let refused = with_model("two", false)
+        .write(&project.0, &project.folders())
+        .unwrap_err();
+    assert!(refused.contains("already"), "{refused}");
+    // One that takes the place of its own, and back to what was there.
+    let changed = with_model("two", true).write(&project.0, &project.folders()).unwrap();
+    assert_eq!(std::fs::read(&model).unwrap(), b"two");
+    changed.take_back().unwrap();
+    assert_eq!(std::fs::read(&model).unwrap(), b"one");
+    written.take_back().unwrap();
+    assert!(!model.parent().unwrap().exists() && !footprint.exists());
+    written.put_again().unwrap();
+    assert_eq!(std::fs::read(&model).unwrap(), b"one");
+    assert_eq!(with_model("one", false).models().len(), 1);
+}

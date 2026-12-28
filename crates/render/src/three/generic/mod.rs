@@ -13,6 +13,7 @@
 //! - `build`: which builder makes which family
 //! - `solid`: boxes, cylinders and balls as coloured triangles
 //! - `prism`: solids over an outline of any shape
+//! - `ears`: a flat outline as triangles
 //! - `small`: chip parts, inductors, diodes and crystals
 //! - `leaded`: SOT, SOIC, SSOP and QFP with gull-wing leads, QFN and DFN, and BGA
 //! - `lights`: LEDs for surface mounting, optical sensors and light pipes
@@ -58,6 +59,7 @@ mod controls;
 mod cooling;
 mod displays;
 mod drawing;
+mod ears;
 mod family;
 mod fit;
 mod flex;
@@ -70,7 +72,7 @@ mod leaded;
 mod lights;
 mod names;
 mod outlined;
-mod pads;
+pub mod pads;
 mod posts;
 mod power_plugs;
 mod prism;
@@ -83,7 +85,7 @@ mod shells;
 mod shroud;
 mod small;
 mod sockets;
-mod solid;
+pub mod solid;
 mod standard;
 mod strips;
 mod switches;
@@ -241,6 +243,41 @@ impl Generic {
             vertex.normal = turn(vertex.normal);
         }
         mesh
+    }
+
+    /// The boxes and cylinders it is built of, where [`Generic::mesh`] has them, but for its leads through the board and
+    /// its gull wings: whoever goes on from it by hand shapes those from the pads.
+    pub fn plain(&self) -> Vec<solid::Plain> {
+        let solid = self.solid();
+        let has_wings = self.has_wings();
+        let is_lead = |plain: &&solid::Plain| {
+            (has_wings || plain.min[2] < -0.02) && [solid::colour::TIN, solid::colour::GOLD].contains(&plain.colour)
+        };
+        let [x, y] = self.centre;
+        let place = |plain: &solid::Plain| {
+            let ([a, b, low], [c, d, high]) = (plain.min, plain.max);
+            let (p, q) = (self.turn.out([a, b]), self.turn.out([c, d]));
+            solid::Plain {
+                min: [p[0].min(q[0]) + x, p[1].min(q[1]) + y, low],
+                max: [p[0].max(q[0]) + x, p[1].max(q[1]) + y, high],
+                along: match plain.along {
+                    level @ 0..=1 if self.turn.0 % 2 == 1 => 1 - level,
+                    along => along,
+                },
+                ..*plain
+            }
+        };
+        solid
+            .plain()
+            .iter()
+            .filter(|plain| !is_lead(plain))
+            .map(place)
+            .collect()
+    }
+
+    /// Whether its leads are gull wings, from the side of the body down to the pads.
+    pub fn has_wings(&self) -> bool {
+        matches!(self.family, Family::Sot | Family::Soic | Family::Ssop | Family::Qfp)
     }
 
     /// The sizes in millimetres, as the builders take them.

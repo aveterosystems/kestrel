@@ -27,6 +27,8 @@ pub(crate) enum StageOf {
     Making,
     /// The window of `proposals::new_parts`.
     Proposed,
+    /// The footprint editor, which only has the model.
+    Footprint,
 }
 
 /// One of the three drawings.
@@ -76,6 +78,12 @@ impl Stage {
         });
     }
 
+    /// Shows a changed model of the same part, seen from where the user looks at it now.
+    pub fn show_model(&self, board: Arc<Scene>, library: Library, cx: &mut Context<Workspace>) {
+        self.model
+            .update(cx, |canvas, cx| canvas.change(cx).show_changed(board, library));
+    }
+
     fn drag(&self, drawing: Drawing, by: [f64; 2], cx: &mut Context<Workspace>) {
         match drawing {
             Drawing::Symbol => self.symbol.update(cx, |canvas, cx| canvas.change(cx).eye.pan(by)),
@@ -91,6 +99,7 @@ impl Workspace {
             StageOf::Browser => Some(&self.parts.stage),
             StageOf::Making => self.making.stage.as_ref(),
             StageOf::Proposed => self.proposals.looked_at.stage.as_ref(),
+            StageOf::Footprint => self.footprint.open.as_ref()?.body.stage.as_ref(),
         }
     }
 
@@ -99,6 +108,7 @@ impl Workspace {
             StageOf::Browser => Some(&mut self.parts.stage),
             StageOf::Making => self.making.stage.as_mut(),
             StageOf::Proposed => self.proposals.looked_at.stage.as_mut(),
+            StageOf::Footprint => self.footprint.open.as_mut()?.body.stage.as_mut(),
         }
     }
 
@@ -251,4 +261,4 @@ fn on_canvas(at: Point<Pixels>, area: Rect) -> [f64; 2] {
 }
 
 /// How round the corners of the drawings are.
-pub(super) const RADIUS: f32 = 10.;
+pub(crate) const RADIUS: f32 = 10.;

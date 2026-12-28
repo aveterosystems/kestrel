@@ -32,7 +32,7 @@ impl Workspace {
                     .filter(|_| !self.in_library_editor()),
             )
             .child(div().flex_1())
-            .when(board, |s| s.child(self.board_dimensions(cx)))
+            .when(board || self.in_footprint(), |s| s.child(self.board_dimensions(cx)))
             .child(self.drawing_buttons(i, board, cx))
     }
 
@@ -80,16 +80,17 @@ impl Workspace {
         self.on_drawing(div().id("chip")).child(label)
     }
 
-    /// Whether the board is drawn flat or in 3D.
+    /// Whether the board or the footprint is drawn flat or in 3D.
     fn board_dimensions(&self, cx: &mut Context<Self>) -> Stateful<Div> {
         let theme = &self.theme;
+        let what = if self.in_footprint() { "footprint" } else { "board" };
         let keys = [self.keys.text("d2"), self.keys.text("d3")];
         let list = ["2D", "3D"].into_iter().zip(keys).map(|(n, k)| {
             let mut c = choice(n);
-            c.tip = Some((format!("Show the board in {n}").into(), k));
+            c.tip = Some((format!("Show the {what} in {n}").into(), k));
             c
         });
-        let on = Some(usize::from(self.split_in_3d));
+        let on = Some(usize::from(self.is_in_3d()));
         seg(
             "dims",
             Seg::Plain,
@@ -99,7 +100,7 @@ impl Workspace {
             cx,
             |this, i, window, cx| this.run(["d2", "d3"][i], window, cx),
         )
-        .aria_label("Board view")
+        .aria_label("Flat or 3D")
         .rounded(px(9.))
         .bg(theme.float.opacity(0.88))
         .shadow(theme.edge())

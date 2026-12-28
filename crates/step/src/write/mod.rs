@@ -4,15 +4,19 @@
 //!
 //! - `records`: numbering records, and numbers, texts and frames as the format spells them
 //! - `prism`: a shape with holes raised into a solid of flat faces
-//! - `shell`: triangles as a shell of flat faces
+//! - `solid`: triangles that close as a solid of flat faces
+//! - `turned`: a round solid of cylinders and cones
+//! - `shell`: other triangles as a shell of flat faces
 //! - `copy`: the records of another file under new numbers, and the products at its top
 
 mod copy;
 mod prism;
 mod records;
 mod shell;
+mod solid;
 #[cfg(test)]
 mod tests;
+mod turned;
 
 use glam::{DAffine3, DVec3};
 
@@ -109,6 +113,37 @@ impl Writer {
             any |= self.add_item(part, surface, piece.colour);
         }
         any
+    }
+
+    /// Adds triangles that close as a solid, in millimetres. Where they leave a gap they become a surface. Whether any
+    /// had an area.
+    pub fn solid(&mut self, part: Part, mesh: &Mesh) -> bool {
+        let mut any = false;
+        for piece in &mesh.pieces {
+            let corner = |i: &u32| {
+                piece
+                    .vertices
+                    .get(*i as usize)
+                    .map(|v| DVec3::from(v.at.map(f64::from)))
+            };
+            let triangles: Vec<[DVec3; 3]> = piece
+                .indices
+                .as_chunks::<3>()
+                .0
+                .iter()
+                .filter_map(|t| Some([corner(&t[0])?, corner(&t[1])?, corner(&t[2])?]))
+                .collect();
+            let item = solid::solid(&mut self.records, &triangles);
+            let item = item.or_else(|| shell::shell(&mut self.records, piece));
+            any |= self.add_item(part, item, piece.colour);
+        }
+        any
+    }
+
+    /// Adds a round solid about the z axis of `to`: heights that go up, with the radius at each. Whether it had a size.
+    pub fn turned(&mut self, part: Part, colour: Colour, rings: &[[f64; 2]], to: DAffine3) -> bool {
+        let solid = turned::turned(&mut self.records, rings, to);
+        self.add_item(part, solid, colour)
     }
 
     /// Copies every record of another STEP file, and gives the parts at the top of it.

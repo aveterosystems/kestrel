@@ -35,7 +35,7 @@ mod thumbs;
 mod used;
 mod view;
 
-pub(crate) use stage::{Drawing, Stage, StageOf};
+pub(crate) use stage::{Drawing, RADIUS, Stage, StageOf};
 
 use std::{collections::HashMap, path::PathBuf, sync::Arc};
 

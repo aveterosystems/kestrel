@@ -114,7 +114,7 @@ pub(crate) fn quiet(id: impl Into<ElementId>, name: impl Into<SharedString>, on:
         .when(on, |s| s.bg(theme.raised))
         .hover(move |s| s.text_color(over))
         .child(wash(theme.raised, 8.))
-        .child(div().relative().child(name))
+        .child(div().relative().min_w_0().truncate().child(name))
 }
 
 pub(crate) fn link(id: impl Into<ElementId>, name: impl Into<SharedString>, theme: &Theme) -> Stateful<Div> {

@@ -386,6 +386,12 @@ Decided on 2026-12-25: everything below is wanted, in this order. Each item is d
 
 Apart from the waves, and built: Kestrel's own generic 3D models, made from a package's sizes for any part whose model is missing, so that few boards show bare boxes and no KiCad model stands in. The look is in `design/mockup/generic-models.html`. [MAKING_PARTS.md](MAKING_PARTS.md#3d-models) lists the kinds and counts what is still a block, which is 6 of the 7,324 footprints whose model KiCad 10 doesn't ship. Next: heights from datasheets where they are still assumed.
 
+For any other part, a 3D model is made from the sizes in its drawing, by the assistant or by hand in the footprint editor. That's built too. Next, asked for on 2026-12-27:
+
+- **Make 3D model** in Properties and in the footprint editor, for parts with none and for parts whose general shape is wrong. It sends the question to the assistant. Editing by hand and choosing a file stand beside it.
+- A list of the parts on the board without a proper 3D model, missing ones first, then doubtful general shapes with the reason: assumed height, a lead that misses its pad, a body outside the courtyard. It uses what Properties works out already, and one button asks the assistant for all.
+- A setting for the assistant, "Make missing 3D models": Ask, Always or Never, with one question for all of them near the end. It counts missing ones only.
+
 Where each stands on 2026-12-27. [PARITY.md](PARITY.md) says what is still missing in each.
 
 | Wave | Built | Still to do |

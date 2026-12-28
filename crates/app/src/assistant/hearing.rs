@@ -1,7 +1,7 @@
 //! What comes back from the agent and the tools, put into the conversation, and the clock that runs while it works.
 
 use std::{
-    sync::Arc,
+    sync::{Arc, atomic::Ordering},
     time::{Duration, Instant, SystemTime},
 };
 
@@ -10,7 +10,7 @@ use ecad_assist::{Event, Failure, Standing};
 use gpui::Context;
 
 use super::{
-    Account, Assistant,
+    Account, Assistant, Running,
     asking::Heard,
     conversation::{State, What},
     tools::{Known, Step},
@@ -28,6 +28,11 @@ impl Workspace {
             return self.ask_anew(cx);
         }
         let now = cx.background_executor().now();
+        // The draft is put before the user once its models are there as well.
+        if matches!(heard, Heard::Agent(Event::Done { is_stopped: false })) && self.assistant.waits_for_models() {
+            self.assistant.has_answered = true;
+            return self.show_what_is_new(now, cx);
+        }
         // A tool may still be ending after the user stopped the answer.
         let may_end =
             self.assistant.talk.is_busy() || matches!(&heard, Heard::Step(_, state) if *state != State::Running);
@@ -40,6 +45,9 @@ impl Workspace {
         }
         if may_end && !self.assistant.talk.is_busy() && !self.has_proposal() {
             self.offer_draft(cx);
+        }
+        if !self.assistant.talk.is_busy() {
+            self.assistant.tell_what_was_not_modelled();
         }
         self.show_what_is_new(now, cx);
     }
@@ -68,6 +76,9 @@ impl Workspace {
         let now = cx.background_executor().now();
         if self.assistant.is_deaf(now) {
             self.end_agent_by_force(cx);
+        }
+        if self.assistant.has_answered && !self.assistant.waits_for_models() {
+            self.hear_from_agent(Heard::Agent(Event::Done { is_stopped: false }), cx);
         }
         let changes = self.assistant.documents.changes();
         let is_asked = std::mem::replace(&mut self.assistant.documents_drawn, changes) != changes;
@@ -116,7 +127,24 @@ impl Assistant {
         }
     }
 
+    /// Whether 3D models are being made for the draft. While the user looks at a stage they wait themselves.
+    fn waits_for_models(&self) -> bool {
+        let is_held = self.held.load(Ordering::Relaxed);
+        let is_made = |running: &Running| running.makers.is_busy();
+        // The last word on a model may still be on its way.
+        !is_held && (self.agent.as_ref().is_some_and(is_made) || self.has_answered && self.talk.is_using_tools())
+    }
+
+    fn tell_what_was_not_modelled(&mut self) {
+        let notes = self.agent.as_ref().map(|running| running.makers.take_notes());
+        for note in notes.into_iter().flatten() {
+            self.talk.note(What::Notice(note));
+        }
+    }
+
     fn hear_event(&mut self, event: Event, now: Instant) {
+        // Whatever comes now is about another message, or the end of all.
+        self.has_answered = false;
         let talk = &mut self.talk;
         match event {
             Event::Phase(phase) => talk.enter(phase),

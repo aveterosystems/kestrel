@@ -18,6 +18,9 @@ impl Workspace {
         let Some(editor) = self.footprint.open.as_deref() else {
             return div().into_any_element();
         };
+        if editor.body.is_shown {
+            return self.body_view(cx);
+        }
         let look = self.footprint_look(editor, cx);
         let corners = self.pane_corners(1);
         editor.canvas.update(cx, |canvas, cx| {
