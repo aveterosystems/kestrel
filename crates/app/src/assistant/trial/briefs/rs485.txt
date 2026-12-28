@@ -1,0 +1,3 @@
+An RS-485 node for a DIN rail box. 9 to 30 V comes in on a screw terminal and must survive being connected the wrong way round. It makes 3.3 V at 200 mA for an STM32G031 with SWD on a header, and the bus is on a three way screw terminal with protection against ESD and a termination of 120 ohms that a jumper switches in. Two status lights and two buttons. The board is 70 x 50 mm with M3 holes in the corners. Do the schematic, then the board: placed, routed and checked.
+---
+Decide it as you recommend. It's used indoors, 0 to 50 C, and made by JLCPCB.
