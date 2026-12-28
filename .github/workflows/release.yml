@@ -23,7 +23,6 @@ jobs:
     timeout-minutes: 5
     permissions:
       contents: read
-      checks: read
       pull-requests: write
     outputs:
       commit: ${{ steps.choose.outputs.commit }}
@@ -42,6 +41,13 @@ jobs:
         run: scripts/release-choose.sh "${{ github.event.number }}" | tee -a "$GITHUB_OUTPUT"
         shell: bash
 
+  # Not those on main, which are left out for all but the newest when much is merged.
+  tests:
+    needs: choose
+    uses: ./.github/workflows/ci.yml
+    with:
+      commit: ${{ needs.choose.outputs.commit }}
+
   build:
     needs: choose
     uses: ./.github/workflows/packages.yml
@@ -51,7 +57,7 @@ jobs:
 
   # Also when a system is missing, as that can be added by hand.
   draft:
-    needs: [choose, build]
+    needs: [choose, tests, build]
     if: ${{ !cancelled() && needs.choose.result == 'success' }}
     runs-on: ubuntu-latest
     timeout-minutes: 15
@@ -59,6 +65,14 @@ jobs:
       contents: write
       pull-requests: write
     steps:
+      - if: needs.tests.result != 'success'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          RUN: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: |
+          gh pr comment "${{ github.event.number }}" --body "No release was made. The tests failed: $RUN"
+          exit 1
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           ref: main

@@ -20,13 +20,6 @@ nightly=$(git tag --contains "$merged" --sort=version:refname --list 'nightly-v*
 [ -n "$nightly" ] || refuse "No nightly has this yet, so nobody has tried it. Wait for the next one and try it. $again"
 commit=$(git rev-parse "$nightly^{commit}")
 
-# The Mac is left out: GitHub often has none free, and it is tested by hand before each pull request.
-passed=$(gh api "repos/$GH_REPO/commits/$commit/check-runs?filter=latest&per_page=100" \
-    --jq '.check_runs[] | select(.conclusion == "success") | .name')
-for check in lint "test (ubuntu-latest)" "test (windows-latest)"; do
-    grep -qxF "$check" <<<"$passed" || refuse "The check \`$check\` hasn't passed on main for $nightly. If it is still running, wait for it. $again"
-done
-
 # An alpha takes the next number that is free. A version without one is released as it is.
 version=$(git show "$commit:Cargo.toml" | sed -n 's/^version = "\(.*\)"/\1/p' | sed -n 1p)
 while git rev-parse -q --verify "refs/tags/v$version" >/dev/null; do
