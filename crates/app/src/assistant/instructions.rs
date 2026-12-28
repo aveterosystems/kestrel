@@ -90,8 +90,13 @@ pub(super) fn instructions() -> String {
          sheds by its datasheet. A linear regulator turns the whole difference in voltage into heat. Where the board would \
          get too warm, take a larger package or a switching regulator now.\n\
          - Give every chip all it needs: a decoupling capacitor at each supply pin, enable, reset and boot pins at a \
-         level, pull-ups on open-drain lines, protection where a cable comes in. Set PWR_FLAG on a supply that comes from a \
-         connector.\n\
+         level, pull-ups on open-drain lines. Set PWR_FLAG on a supply that comes from a connector.\n\
+         - Protect each connector that a cable goes on, whether or not the brief asks for it, in the order that a surge \
+         meets the parts. On a supply: a fuse or a chip that limits the current, the part against reverse polarity, then a \
+         TVS diode to ground. Its standoff voltage is above the highest supply voltage, and every part behind it is rated \
+         above its clamping voltage, by the datasheets of both. On a signal: an ESD part for that kind of line at the \
+         connector, then a series resistor before the chip where the line allows one. If the user or the kind of cable \
+         makes one of these needless, say so in the note of the group.\n\
          - draw_circuit takes a block at a time, such as a supply or a sensor with its parts. Never give places on a sheet, \
          as that is worked out: each group gets a frame with its title, in the order that signals and supplies flow. The \
          sheet has to read like that of a senior engineer. So a group is one function with all that serves it: a chip with \
