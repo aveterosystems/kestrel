@@ -86,8 +86,12 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
           TAG: v${{ needs.choose.outputs.version }}
+          RUN: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
         run: |
-          scripts/release-add.sh "$TAG" "${{ needs.choose.outputs.commit }}" packages/* | tee said
+          scripts/release-add.sh "$TAG" "${{ needs.choose.outputs.commit }}" packages/* | tee said || {
+            gh pr comment "${{ github.event.number }}" --body "The draft couldn't be made or filled: $RUN"
+            exit 1
+          }
           { echo "Built from ${{ needs.choose.outputs.nightly }}."; cat said; } |
             gh pr comment "${{ github.event.number }}" --body-file -
         shell: bash

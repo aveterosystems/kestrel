@@ -19,6 +19,8 @@ git merge-base --is-ancestor "$merged" origin/main || refuse "This was merged in
 nightly=$(git tag --contains "$merged" --sort=version:refname --list 'nightly-v*' | sed -n 1p)
 [ -n "$nightly" ] || refuse "No nightly has this yet, so nobody has tried it. Wait for the next one, or start one from the Actions page, and try it. $again"
 commit=$(git rev-parse "$nightly^{commit}")
+git diff --quiet "$commit" origin/main -- .github/workflows ||
+    refuse "The workflows on main have changed since $nightly, and GitHub then lets no workflow make a release of it. Put the label on a pull request from a newer nightly."
 
 # An alpha takes the next number that is free. A version without one is released as it is.
 version=$(git show "$commit:Cargo.toml" | sed -n 's/^version = "\(.*\)"/\1/p' | sed -n 1p)
