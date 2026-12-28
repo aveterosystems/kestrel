@@ -8,7 +8,7 @@ use ecad_assist::{StepWords, Tool};
 use ecad_documents::{Document, Part};
 use ecad_edit::{Item, body};
 use ecad_fab::{Options, Program, Progress};
-use ecad_model::{Board, Footprint, LayerId, LayerKind, Nm, Rect, Side, to_mm};
+use ecad_model::{Board, Footprint, LayerId, LayerKind, Nm, Point, Rect, Side, to_mm};
 use ecad_pdf::{About, BoardLook, SheetLook, page_order};
 use ecad_render::Colour;
 use serde_json::{Value, json};
@@ -31,6 +31,15 @@ pub(super) fn tool() -> Tool {
                 "type": "array", "items": { "type": "string" },
                 "description": "Only round these, larger.",
             },
+            "area_mm": {
+                "type": "array", "items": { "type": "number" },
+                "description": "Only this piece: [left, top, right, bottom].",
+            },
+            "nets": {
+                "type": "array", "items": { "type": "string" },
+                "description": "Of copper: only these in colour, with what is open of them.",
+            },
+            "layer": { "type": "string", "description": "Of copper: only this one." },
             "page": { "type": "integer", "description": "Of the schematic." },
         }),
         needs: &["of"],
@@ -55,20 +64,43 @@ pub(super) fn tool() -> Tool {
 pub(super) fn answer(known: &Known, given: &Value) -> Result<Answer, String> {
     let parts = given::names(given, "parts");
     match given["of"].as_str() {
-        Some("top") => board(known, Side::Top, &parts),
-        Some("bottom") => board(known, Side::Bottom, &parts),
-        Some("copper") => super::copper_picture::answer(known, &parts),
+        Some("top") => board(known, Side::Top, board_piece(known, given, &parts)?),
+        Some("bottom") => board(known, Side::Bottom, board_piece(known, given, &parts)?),
+        Some("copper") => super::copper_picture::answer(known, given),
         Some("schematic") => sheet(known, given["page"].as_u64(), &parts),
         _ => Err("Say what to look at in of: copper, top, bottom or schematic.".to_owned()),
     }
 }
 
-fn board(known: &Known, side: Side, parts: &[String]) -> Result<Answer, String> {
+/// The piece of the board that was asked for.
+fn board_piece(known: &Known, given: &Value, parts: &[String]) -> Result<Rect, String> {
+    match area(given)? {
+        Some(area) => Ok(area),
+        None => Ok(piece(known, parts)?.grown(ROOM)),
+    }
+}
+
+/// The piece given by its left, top, right and bottom.
+pub(super) fn area(given: &Value) -> Result<Option<Rect>, String> {
+    if given["area_mm"].is_null() {
+        return Ok(None);
+    }
+    let sides: Option<Vec<f64>> = given["area_mm"]
+        .as_array()
+        .and_then(|all| all.iter().map(Value::as_f64).collect());
+    match sides.as_deref() {
+        Some(&[left, top, right, bottom]) if right - left >= 1. && bottom - top >= 1. && right.max(bottom) < 2000. => {
+            Ok(Some(Rect::around([Point::mm(left, top), Point::mm(right, bottom)])))
+        }
+        _ => Err("area_mm takes [left, top, right, bottom] in mm, at least 1 mm each way.".to_owned()),
+    }
+}
+
+fn board(known: &Known, side: Side, piece: Rect) -> Result<Answer, String> {
     let board = &known.design.board;
     if !known.design.has_board {
         return Err("There's no board yet. Call update_board first.".to_owned());
     }
-    let piece = piece(known, parts)?.grown(ROOM);
     let kinds = |layer: LayerId| kind_colour(board, layer, side).is_some();
     let look = BoardLook {
         layers: (0..board.layers.len().min(128))

@@ -422,7 +422,7 @@ fn a_pad_gets_the_thermal_spokes_it_lacks_in_one_step() {
     let done = take(&mut draft, "add_thermal_spokes", json!({})).unwrap();
     assert_eq!((done.said.as_str(), done.left.len()), ("Mended 1 pad.", 0));
     assert_eq!(draft.board().tracks.len(), before + 1);
-    let again = take(&mut draft, "add_thermal_spokes", json!({})).unwrap_err();
+    let again = take(&mut draft, "add_thermal_spokes", json!({})).unwrap().said;
     assert_eq!(again, "No pads lack thermal spokes.");
     draft.undo().unwrap();
     assert_eq!(draft.board().tracks.len(), before);

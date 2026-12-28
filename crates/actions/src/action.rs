@@ -11,8 +11,8 @@ use crate::{
     Kind, Watch,
     kinds::{
         areas, arranging, circuit, draw_tracks, fan_out, fields, layers, layout_needs, loads, making, match_lengths,
-        moving, net_class, outline, pad_vias, place_names, placing, removal, repeating, round_corners, route_nets,
-        rows, spokes, teardrops, tidy, unroute, update,
+        moving, net_class, outline, pad_vias, place_names, placing, removal, remove_area, repeating, round_corners,
+        route_nets, rows, spokes, teardrops, tidy, unroute, update,
     },
 };
 
@@ -91,6 +91,8 @@ pub enum Action {
     },
     /// Adds a copper area over the whole board.
     AddArea(areas::AreaOptions),
+    /// Takes copper areas of a net away.
+    RemoveArea(remove_area::Areas),
     /// Adds parts and joins pins on a sheet.
     DrawCircuit(Box<circuit::Circuit>),
     /// Puts what is on a sheet in better places, and changes nothing else.
@@ -196,6 +198,7 @@ impl Action {
             Self::PlaceNames(_) => &place_names::KIND,
             Self::SetNetClass(_) => &net_class::KIND,
             Self::Unroute { .. } => &unroute::KIND,
+            Self::RemoveArea(_) => &remove_area::KIND,
             Self::AddArea(_) => &areas::KIND,
             Self::DrawCircuit(_) | Self::ArrangeSheet(_) => &circuit::KIND,
             Self::RemoveFromSheet(_) => &removal::KIND,
@@ -244,6 +247,7 @@ impl Action {
             Self::PlaceNames(asked) => place_names::run(asked, run),
             Self::SetNetClass(change) => net_class::run(change, run),
             Self::Unroute { nets } => unroute::run(nets, run),
+            Self::RemoveArea(areas) => remove_area::run(areas, run),
             Self::AddArea(options) => areas::run(options, run),
             Self::DrawCircuit(circuit) => circuit::run(circuit, run),
             Self::ArrangeSheet(what) => arranging::run(what, run),

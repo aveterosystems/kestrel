@@ -4,20 +4,23 @@
 use std::{
     cmp::Reverse,
     collections::{BTreeMap, HashMap},
+    sync::Arc,
 };
 
+use ecad_actions::names;
 use ecad_documents::Document;
 use ecad_fab::Options;
-use ecad_model::{Board, LayerId, NetId, Point, Rect, to_mm};
+use ecad_model::{Board, Footprint, LayerId, NetId, Point, Rect, to_mm};
 use ecad_nets::is_ground;
 use ecad_pdf::CopperLook;
 use ecad_render::Colour;
 use ecad_rules::shape::pad_centre;
 use ecad_sim::Demand;
+use serde_json::Value;
 
 use super::{
-    Answer, Known,
-    picture::{ROOM, piece, program},
+    Answer, Known, given,
+    picture::{ROOM, area, piece, program},
 };
 
 /// Colours that can be told apart and named, for the nets that carry or join the most.
@@ -36,17 +39,56 @@ const OTHERS: Colour = [0.80, 0.78, 0.62, 1.0];
 /// More layers than this take a picture each that nobody asked for.
 const MOST_LAYERS: usize = 6;
 
-pub(super) fn answer(known: &Known, parts: &[String]) -> Result<Answer, String> {
+/// What of the copper to show.
+pub(super) struct Wanted {
+    pub piece: Rect,
+    /// Only these in colours, and only what is open of them. None for those that carry or join the most.
+    pub nets: Vec<NetId>,
+    /// `None` for all with something on them.
+    pub layer: Option<LayerId>,
+}
+
+pub(super) fn answer(known: &Known, given: &Value) -> Result<Answer, String> {
     if !known.design.has_board {
         return Err("There's no board yet. Call update_board first.".to_owned());
     }
-    of_piece(known, piece(known, parts)?.grown(ROOM))
+    let board = &known.design.board;
+    let mut nets = vec![];
+    for name in given::names(given, "nets") {
+        nets.extend(known.nets(&name)?);
+    }
+    let layer = given["layer"].as_str().map(|name| names::copper(board, name));
+    let parts = given::names(given, "parts");
+    let around_nets = Rect::around(pads(board).filter(|(net, _)| nets.contains(net)).map(|(_, at)| at));
+    let piece = match area(given)? {
+        Some(area) => area,
+        None if parts.is_empty() && !around_nets.is_empty() => around_nets.grown(ROOM),
+        None => piece(known, &parts)?.grown(ROOM),
+    };
+    let layer = layer.transpose()?;
+    pictures(known, &Wanted { piece, nets, layer })
 }
 
-/// The copper of a piece of the board.
-pub(super) fn of_piece(known: &Known, piece: Rect) -> Result<Answer, String> {
-    let board = &known.design.board;
-    let first = first_nets(known, piece);
+/// The places of all pads with a net.
+fn pads(board: &Board) -> impl Iterator<Item = (NetId, Point)> + '_ {
+    let of = |part: &'_ Arc<Footprint>| {
+        let part = part.clone();
+        (0..part.pads.len()).map(move |n| (part.pads[n].net, pad_centre(&part.pads[n], &part.place)))
+    };
+    board
+        .footprints
+        .iter()
+        .flat_map(of)
+        .filter(|(net, _)| *net != NetId::NONE)
+}
+
+/// A picture of each layer.
+pub(super) fn pictures(known: &Known, wanted: &Wanted) -> Result<Answer, String> {
+    let (board, piece) = (&known.design.board, wanted.piece);
+    let first = match wanted.nets.is_empty() {
+        true => first_nets(known, piece),
+        false => wanted.nets.clone(),
+    };
     let coloured = first.iter().zip(COLOURS);
     let mut colours: HashMap<String, Colour> = coloured
         .clone()
@@ -54,11 +96,14 @@ pub(super) fn of_piece(known: &Known, piece: Rect) -> Result<Answer, String> {
         .collect();
     let grounds = board.nets.iter().filter(|net| is_ground(&net.name));
     colours.extend(grounds.map(|net| (net.name.to_string(), GROUND)));
-    let open = open(known, piece);
+    let open = open(known, wanted);
     let mut answer = Answer::default();
     let mut layers = vec![];
     let mut grid = 0.0;
-    for layer in shown(board) {
+    for layer in shown(board)
+        .into_iter()
+        .filter(|layer| wanted.layer.is_none_or(|only| only == *layer))
+    {
         let look = CopperLook {
             layer,
             piece,
@@ -78,7 +123,7 @@ pub(super) fn of_piece(known: &Known, piece: Rect) -> Result<Answer, String> {
     key.extend(["ground grey".to_owned(), "all others beige".to_owned()]);
     answer.text = format!(
         "{}, all seen from above. Grid: {grid} mm, with x at the top and y at the left. Nets: {}. Copper areas are paler \
-         than pads and tracks. Pads say their pin and net where there is room: name parts to see more. {}",
+         than pads and tracks. Pads say their pin and net where there is room: name parts, or a smaller area_mm, to see more. {}",
         layers.join(", then "),
         key.join(", "),
         match open.len() {
@@ -116,12 +161,9 @@ pub(super) fn shown(board: &Board) -> Vec<LayerId> {
 /// that are set, then those with the most pads.
 fn first_nets(known: &Known, piece: Rect) -> Vec<NetId> {
     let board = &known.design.board;
-    let mut pads: BTreeMap<NetId, usize> = BTreeMap::new();
-    for part in board.footprints.iter() {
-        let its = part.pads.iter().filter(|pad| pad.net != NetId::NONE);
-        for pad in its.filter(|pad| piece.contains(pad_centre(pad, &part.place))) {
-            *pads.entry(pad.net).or_default() += 1;
-        }
+    let mut count: BTreeMap<NetId, usize> = BTreeMap::new();
+    for (net, _) in pads(board).filter(|(_, at)| piece.contains(*at)) {
+        *count.entry(net).or_default() += 1;
     }
     let milliamps = |net: NetId| {
         let name = whole_name(board, net);
@@ -134,7 +176,7 @@ fn first_nets(known: &Known, piece: Rect) -> Vec<NetId> {
         });
         (amps.sum::<f64>().abs() * 1e3) as u64
     };
-    let mut nets: Vec<_> = pads
+    let mut nets: Vec<_> = count
         .into_iter()
         .filter(|(net, count)| (*count > 1 || milliamps(*net) > 0) && !is_ground(&whole_name(board, *net)))
         .map(|(net, count)| (Reverse((milliamps(net), count)), net))
@@ -144,12 +186,15 @@ fn first_nets(known: &Known, piece: Rect) -> Vec<NetId> {
 }
 
 /// The connections still to be made that end in a piece of the board.
-fn open(known: &Known, piece: Rect) -> Vec<(Point, Point)> {
+fn open(known: &Known, wanted: &Wanted) -> Vec<(Point, Point)> {
+    let Wanted { piece, nets, .. } = wanted;
     let lines = known
         .connections
         .iter()
         .flat_map(|connections| connections.state.lines());
-    let ends = lines.map(|line| (line.from.at, line.to.at));
+    let ends = lines
+        .filter(|line| nets.is_empty() || nets.contains(&line.net))
+        .map(|line| (line.from.at, line.to.at));
     ends.filter(|(from, to)| piece.contains(*from) || piece.contains(*to))
         .collect()
 }

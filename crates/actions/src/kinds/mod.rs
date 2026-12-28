@@ -19,6 +19,7 @@ pub(crate) mod pad_vias;
 pub(crate) mod place_names;
 pub(crate) mod placing;
 pub(crate) mod removal;
+pub(crate) mod remove_area;
 pub(crate) mod repeating;
 pub(crate) mod round_corners;
 pub(crate) mod route_nets;
