@@ -1,6 +1,6 @@
 //! Exact cases, worked out by hand or taken from a datasheet.
 
-use ecad_model::{PadKind, ShapeKind, mm, to_mm};
+use ecad_model::{PadKind, Point, ShapeKind, mm, to_mm};
 use ecad_parts::plain_layers;
 use serde_json::json;
 
@@ -349,7 +349,7 @@ fn pads_come_from_a_table_with_titles_or_without() {
     let titled = pads_from_table(titled).unwrap();
     assert_eq!(
         (&*titled[0].number, titled[0].at, titled[0].hole),
-        ("A1", [1., -2.], 0.8)
+        ("A1", [1., -2.], [0.8; 2])
     );
     assert_eq!((titled[1].shape, titled[1].size), (DrawnShape::Square, [1., 2.]));
     for (table, why) in [
@@ -358,8 +358,35 @@ fn pads_come_from_a_table_with_titles_or_without() {
         ("1 0 0 1 1 star", "star"),
         ("1 0 up 1 1", "no y"),
         ("1 0 inf 1 1", "no y"),
+        ("1, 0, 0, 1, 2, oval, 0.6, 1.7", "more than 7 figures. A slot"),
+        ("1, 0, 0, 1, 2, oval, 0.6x", "slot “0.6x”"),
+        ("1, 0, 0, 1, 2, oval, 0.6x1x1", "slot"),
     ] {
         let said = pads_from_table(table).unwrap_err();
         assert!(said.contains(why), "{table}: {said}");
     }
+}
+
+/// The shell and the locating pegs of a USB-C socket: GCT USB4105, drawing revision B, page 1.
+#[test]
+fn a_land_pattern_has_slots_and_holes_without_copper() {
+    let pads =
+        pads_from_table("S1, -4.32, -2.09, 1.0, 2.1, oval, 0.6x1.7\n, -2.89, -1.59, 0.65, 0.65, round, 0.65").unwrap();
+    let made =
+        made(json!({ "style": "drawn", "name": "USB4105", "body": [8.94, 7.35], "from_below": true, "pads": pads }));
+    let [shell, peg] = &made.read.footprint.pads[..] else {
+        panic!("{:?}", made.read.footprint.pads)
+    };
+    assert_eq!((shell.kind, shell.drill), (PadKind::Through, Some((mm(0.6), mm(1.7)))));
+    assert_eq!(
+        (peg.kind, peg.drill, peg.size),
+        (PadKind::Unplated, Some((mm(0.65), mm(0.65))), (mm(0.65), mm(0.65)))
+    );
+    assert_eq!(peg.at, Point::mm(2.89, -1.59));
+    let error = |table: &str| {
+        let pads = pads_from_table(table).unwrap();
+        let drawn = json!({ "style": "drawn", "body": [2, 2], "pads": pads });
+        make(&package(drawn), &Limits::default()).unwrap_err()
+    };
+    assert!(error("1, 0, 0, 1, 1, oval, 0.6x1.7").contains("larger than the pad"));
 }

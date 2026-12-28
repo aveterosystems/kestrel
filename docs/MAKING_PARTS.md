@@ -10,7 +10,7 @@ The [assistant](ASSISTANT.md) makes parts with the same engine when no library h
 
 There are two ways in:
 
-- **From a land pattern** that the datasheet draws. Its pads are taken as they are, one by one or by their size and how far they are apart. A drawing from below is turned over.
+- **From a land pattern** that the datasheet draws. Its pads are taken as they are, one by one or by their size and how far they are apart. A drawing from below is turned over. A hole can be a slot, such as 0.6x1.7. One without a pad number has no copper, as for a locating peg. Two numbers in one place, as A1 and B12 of a USB-C socket, are taken with a note, and so are pegs nearer to the pads than the board's limit.
 - **From the sizes of the package** with their tolerances. The pads follow from these by the published method.
 
 | Packages | Method |

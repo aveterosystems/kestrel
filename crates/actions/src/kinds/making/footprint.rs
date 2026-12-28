@@ -1,7 +1,7 @@
 //! Making a footprint from the sizes of a package, or from the land pattern in its datasheet.
 
 use ecad_make::footprint::{Limits, Made, Package, Style, make, pads_from_table};
-use ecad_model::{Pad, to_mm};
+use ecad_model::{Pad, PadKind, to_mm};
 use ecad_parts::{MadeBody, MadePart, MadeParts};
 use serde_json::{Value, json};
 
@@ -25,7 +25,8 @@ pub(crate) const KIND: Kind = Kind {
             "style": { "enum": Style::ALL, "description": "lands: LGA grid. holes: through the board. folded: SMA, tantalum." },
             "name": text("Leave it out for KiCad's."),
             "source": text("Document and page of each figure."),
-            "pads": text("A line a pad: \"number, x, y, width, height, shape, hole\", from the middle, y down."),
+            "pads": text("A line a pad: \"number, x, y, width, height, shape, hole\", from the middle, y down. \
+                A slot is 0.6x1.7. A peg hole without copper has no number."),
             "from_below": { "type": "boolean", "description": "pads are of a bottom view." },
             "body": pair,
             "sides": { "type": "array", "items": count, "description": "Leads left, bottom, right, top." },
@@ -53,9 +54,11 @@ pub(crate) const KIND: Kind = Kind {
 
 fn read(given: &Given) -> Result<Action, String> {
     let source = source(given)?;
-    let made = make(&package(given.given)?, &Limits::of(&given.board.limits))?;
+    let package = package(given.given)?;
+    let is_drawn = package.style == Style::Drawn;
+    let made = make(&package, &Limits::of(&given.board.limits))?;
     check_name(given, &made.name, false)?;
-    let tight = checks::footprint(&made.read.footprint, given.board)?;
+    let tight = checks::footprint(&made.read.footprint, given.board, is_drawn)?;
     // A symbol that was made for it has to fit it still.
     for part in given.libraries.made().all() {
         if let MadeBody::Symbol(symbol, entry) = &part.body
@@ -64,7 +67,7 @@ fn read(given: &Given) -> Result<Action, String> {
             checks::pins(symbol, &made.read.footprint).map_err(|why| format!("{} is for it. {why}", part.id()))?;
         }
     }
-    let pads = pads(&made);
+    let (holes, pads) = pads(&made);
     let said = format!(
         "Made footprint {}, {}.",
         MadeParts::id(&made.name),
@@ -74,7 +77,7 @@ fn read(given: &Given) -> Result<Action, String> {
     let notes: Vec<String> = made.notes.into_iter().chain(tight).collect();
     let look = format!(
         "Hold it against the drawing. From above with y down, in mm: {}",
-        listed(pads, 12)
+        listed(holes.into_iter().chain(pads), 12)
     );
     Ok(Action::MakePart(Box::new(NewPart {
         left: std::iter::once(look).chain(notes.iter().cloned()).collect(),
@@ -101,8 +104,8 @@ fn package(given: &Value) -> Result<Package, String> {
     Ok(package)
 }
 
-/// Where each pad is and how large, without the thermal vias in others.
-fn pads(made: &Made) -> Vec<String> {
+/// The holes without copper, then where each pad is and how large, without the thermal vias in others.
+fn pads(made: &Made) -> (Vec<String>, Vec<String>) {
     let figure = |length| trimmed(to_mm(length), 4);
     let all = &made.read.footprint.pads;
     let is_within = |pad: &Pad, other: &Pad| {
@@ -111,10 +114,15 @@ fn pads(made: &Made) -> Vec<String> {
     };
     let is_own =
         |&(at, pad): &(usize, &Pad)| !pad.number.is_empty() && !all[..at].iter().any(|other| is_within(pad, other));
+    let across = |(width, height)| format!("{} × {}", figure(width), figure(height));
+    let place = |pad: &Pad| format!("{}, {}", figure(pad.at.x), figure(pad.at.y));
+    let holes = all.iter().filter(|pad| pad.kind == PadKind::Unplated);
+    let holes = holes.map(|pad| format!("hole without copper at {} of {}", place(pad), across(pad.size)));
     let one = all.iter().enumerate().filter(is_own).map(|(_, pad)| {
-        let (width, height) = pad.size;
-        let [x, y, width, height] = [pad.at.x, pad.at.y, width, height].map(figure);
-        format!("{} at {x}, {y} of {width} × {height}", pad.number)
+        let hole = pad
+            .drill
+            .map_or(String::new(), |hole| format!(" with a hole of {}", across(hole)));
+        format!("{} at {} of {}{hole}", pad.number, place(pad), across(pad.size))
     });
-    one.collect()
+    (holes.collect(), one.collect())
 }

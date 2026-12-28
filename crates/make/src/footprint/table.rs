@@ -14,6 +14,9 @@ const COLUMNS: [Column; 7] = [
     Column::Hole,
 ];
 
+/// What stands between the width and the height of a slot.
+const ACROSS: [char; 3] = ['x', 'X', '×'];
+
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 enum Column {
     Number,
@@ -47,10 +50,15 @@ fn pad(row: &[String], columns: &[Column]) -> Result<DrawnPad, String> {
         at.and_then(|at| row.get(at)).map_or("", |text| text.trim())
     };
     let number = of(Column::Number);
+    if row.len() > columns.len() {
+        return Err(format!(
+            "The line of pad {number} has more than {} figures. A slot is one of them, such as 0.6x1.7.",
+            columns.len()
+        ));
+    }
     let length = |column: Column, name: &str| {
-        let text = of(column).to_lowercase().replace("mm", "").replace(['−', '–'], "-");
-        let read = text.trim().parse::<f64>().ok().filter(|length| length.is_finite());
-        read.ok_or_else(|| format!("Pad {number} has no {name}. Each line needs number, x, y, width and height."))
+        figure(of(column))
+            .ok_or_else(|| format!("Pad {number} has no {name}. Each line needs number, x, y, width and height."))
     };
     Ok(DrawnPad {
         number: number.to_owned(),
@@ -67,10 +75,25 @@ fn pad(row: &[String], columns: &[Column]) -> Result<DrawnPad, String> {
             }
         },
         hole: match of(Column::Hole) {
-            "" | "-" => 0.,
-            _ => length(Column::Hole, "hole")?,
+            "" | "-" => [0.; 2],
+            slot if slot.contains(ACROSS) => {
+                let sides: Vec<f64> = slot
+                    .split(ACROSS)
+                    .map(figure)
+                    .collect::<Option<_>>()
+                    .unwrap_or_default();
+                let sides = sides.try_into();
+                sides.map_err(|_| format!("Couldn't read the slot “{slot}” of pad {number}. Write 0.6x1.7."))?
+            }
+            _ => [length(Column::Hole, "hole")?; 2],
         },
     })
+}
+
+/// A length in millimetres.
+fn figure(text: &str) -> Option<f64> {
+    let text = text.to_lowercase().replace("mm", "").replace(['−', '–'], "-");
+    text.trim().parse::<f64>().ok().filter(|length| length.is_finite())
 }
 
 /// What the columns hold, if this is a line of titles.
