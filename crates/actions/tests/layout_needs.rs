@@ -274,6 +274,31 @@ fn a_need_that_can_not_be_is_refused_with_what_can() {
     assert!(twice.contains("it is in the list twice"), "{twice}");
 }
 
+/// The usual correction: a capacitor was found to belong at one pin, and belongs at another.
+#[test]
+fn wrong_at_one_pin_and_needed_at_another_is_one_correction() {
+    let wrong = json!({ "ask": "near", "of": ["C1", "U1.1"], "is": "wrong" });
+    let (mut plain, only) = (draft(), json!([from_the_sheet("near", &["C1", "U1.2"])]));
+    set(&mut plain, only).unwrap();
+    for both in [
+        json!([wrong, from_the_sheet("near", &["C1", "U1.2"])]),
+        json!([from_the_sheet("near", &["C1", "U1.2"]), wrong]),
+    ] {
+        let mut draft = draft();
+        set(&mut draft, both).unwrap();
+        assert_eq!(draft.board().layout_needs, plain.board().layout_needs);
+    }
+}
+
+#[test]
+fn what_is_no_longer_on_the_list_doesnt_stop_the_rest() {
+    let gone = json!({ "ask": "edge", "of": ["U1"], "is": "wrong" });
+    let mut draft = draft();
+    let done = set(&mut draft, json!([gone, from_the_sheet("near", &["C1", "U1.2"])])).unwrap();
+    assert!(draft.board().layout_needs.is_some());
+    assert_eq!(done.left, ["That isn't on the list. read_layout_needs has what is."]);
+}
+
 /// KiCad gives a pin that is joined to nothing a net of its own.
 #[test]
 fn a_pin_that_is_joined_to_nothing_has_nothing_close_to_it() {
@@ -323,7 +348,7 @@ fn a_need_that_is_there_is_said_once_and_the_users_word_stands() {
     let edge = from_the_sheet("edge", &["U2"]);
     set(&mut draft, json!([edge])).unwrap();
     let again = set(&mut draft, json!([edge])).unwrap_err();
-    assert_eq!(again, "All of that is on the list already.");
+    assert_eq!(again, "Already on the list: U2 at the board edge.");
     let done = set(&mut draft, json!([edge, from_the_sheet("together", &["U1", "R1"])])).unwrap();
     assert_eq!(
         (done.said.as_str(), &done.left[..]),
