@@ -32,7 +32,7 @@ const DIFFS = {
   look: { name: 'Board', items: [
     ['flat', 'Flat copper on charcoal', 'Today: a near-black ground in dark.', 'A lighter ground, with plain layer colours on it.'],
     ['areas', 'Solid copper areas', 'Today: a thin tint of the layer.', 'Solid copper, with a clear gap round everything in it.'],
-    ['square', 'Squared-off pads and corners', 'Today: pads as in their footprints, mostly rounded by 25%.', 'Square pads and corners. It changes the copper, so it is a setting of the board.'],
+    ['square', 'Squared-off pads and corners', 'Today: pads as in their footprints, mostly rounded by 25%.', 'Square pads and corners on the screen. The copper that is made stays as it is.'],
     ['padnames', 'Pin and net on one line', 'Today: the pin number above the net name.', 'Such as "7 : VBUS", as large as the pad allows.'],
     ['vias', 'Vias show their layers', 'Today: a grey ring with no text.', 'In copper, with the layers it joins and its net.'],
     ['netcol', 'Net colours your way', 'Today: the net colour replaces the layer colour.', 'You choose: solid, checks, stripes, an outline or a centre line, and what happens when zoomed out.'],

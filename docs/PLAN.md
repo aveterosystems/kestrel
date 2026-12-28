@@ -420,7 +420,20 @@ Where each stands on 2026-12-28. [PARITY.md](PARITY.md) says what is still missi
 5. Repeating a layout and routing several nets together: built, and so are the grouped toolbar and right-click menus, free grids and origins.
 6. Sheets: built. Title block, page size, lines and shapes, text boxes, pictures, tables, and blocks to reuse.
 
-All six are built. Next is the list in "Where Kestrel goes beyond KiCad" from the top. Beside it stand the things that both Altium and KiCad have and Kestrel lacks, listed in [PARITY.md](PARITY.md#where-kestrel-stands).
+All six are built.
+
+**Next: the look of the board, the schematic and the settings.** Decided on 2026-12-28: all of the [mockup](../design/next-look/README.md) goes in, a piece at a time. In this order:
+
+1. While routing: clearance shading, what holds the track and by how much, look-ahead, the heads-up display and the length gauge.
+2. Errors: stripes on the objects at fault, the gap as a dimension, the rule beside the error, and errors grouped when zoomed out.
+3. The board: flat copper on charcoal, solid areas, square pads on the screen only, pin and net on one line, layers on vias, and quieter silkscreen.
+4. What shows: see through, grey and single-tone layers, the net at a glance, net colours in the style the user chooses, and part names by sheet, block, kind or one by one.
+5. The schematic: wires that hop, wavy underlines, rules on the wire, power in its own colours, and no glow on a lit net.
+6. Rules: a list beside the board, the clearance grid, and which rule holds between two objects.
+7. Settings and Board setup in one window, with drawings that follow the values.
+8. 3D: a pale backdrop, copper that shows through the mask, and references.
+
+After that comes the list in "Where Kestrel goes beyond KiCad" from the top. Beside it stand the things that both Altium and KiCad have and Kestrel lacks, listed in [PARITY.md](PARITY.md#where-kestrel-stands).
 
 ## Sources
 

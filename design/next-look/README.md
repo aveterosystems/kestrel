@@ -2,7 +2,7 @@
 
 Open `index.html` in a browser. It needs a connection for three.js and the fonts.
 
-A mockup of a possible next look, beside the app as it is. It is a design to react to: nothing here is in the app, and nothing is agreed. **Today**, **Compare** and **Proposed** switch the whole picture, and every difference has its own switch.
+A mockup of a possible next look, beside the app as it is. It is agreed, and goes into the app a piece at a time, in the order of [docs/PLAN.md](../../docs/PLAN.md#next-step). **Today**, **Compare** and **Proposed** switch the whole picture, and every difference has its own switch.
 
 "Today" is redrawn from the app's own colours, labels and rules. It is not a screenshot, and in 3D it is only close.
 
@@ -26,7 +26,7 @@ A mockup of a possible next look, beside the app as it is. It is a design to rea
 - **Part names are the user's choice**: by sheet, by block, by kind or one by one. It changes the screen, never the silkscreen, and is kept with the project.
 - **Power and ground in their own colours** on a schematic can be turned off. They then look like any wire until the user gives their net a colour.
 - **A lit net has no glow** when the rest of the sheet fades back. The app draws one today.
-- **Pad corners** change the copper and the paste, not only the picture. They have to be a setting of the board, or square on the screen only.
+- **Square pads are on the screen only.** The copper, the paste and the files for the board maker keep the corners of the footprint.
 - Clearance shading needs its outlines from `crates/rules`, so that it and the checks can't disagree.
 
 ## Where it comes from

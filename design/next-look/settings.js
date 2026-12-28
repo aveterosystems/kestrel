@@ -44,6 +44,7 @@ const PAGES = [
     { name: 'Break wire', pic: PIC.gap, rows: [['wireGap', 'Gap of Break wire', 'list', [1.27, 2.54, 5.08].map(v => [v, v + ' mm'])]] }] },
   { id: 'board', of: 'app', name: 'Board', groups: [
     { name: 'Layers', pic: PIC.others, rows: [['otherLayers', 'Other layers', 'seg', [['show', 'Show'], ['dim', 'Dim'], ['grey', 'Grey', 1], ['mono', 'Mono', 1], ['hide', 'Hide']]], ['dimmed', 'Strength of dimmed layers', 'slider', [5, 100, '%']], ['through', 'See through the current layer', 'switch', , 'No effect while other layers are hidden.', 1], ['front', 'Strength of the current layer', 'slider', [20, 100, '%'], 'Used when See through is on.', 1]] },
+    { name: 'Pad corners', isNew: true, wide: true, rows: [['padForm', 'Pad corners', 'tiles', [['footprint', 'As in the footprint'], ['slight', 'Rounded by 10%'], ['square', 'Square']].map(([k, n]) => [k, n, () => PIC.padform(k)]), 'On the screen only. The copper and the paste stay as they are in the footprint.']] },
     { name: 'Net colours', pic: PIC.netcol, rows: [['netColours', 'Net colours', 'seg', [['copper', 'All copper'], ['ratsnest', 'Ratsnest'], ['off', 'Off']]]] },
     { name: 'Net colour style', isNew: true, pic: PIC.netfar, rows: [['netStyle', 'Style', 'tiles', [['solid', 'Solid'], ['checks', 'Checks'], ['stripes', 'Stripes'], ['outline', 'Outline'], ['centre', 'Centre line']].map(([k, n]) => [k, n, () => PIC.netstyle(k)])], ['netFar', 'When zoomed out', 'seg', [['solid', 'Turn solid'], ['same', 'Keep the style']]]] },
     { name: 'Copper areas', pic: PIC.refill, rows: [['refill', 'Refill after each edit', 'switch'], ['areaFill', 'Strength of areas', 'slider', [10, 100, '%'], '', 1]] },
@@ -74,8 +75,7 @@ const PAGES = [
     { name: 'Impedance', pic: PIC.impedance, ondraw: ['zW', 'zH'], rows: [['zW', 'Track width', 'num', 'mm'], ['zH', 'Height above plane', 'num', 'mm'], ['', 'Impedance', 'z0']] },
     { name: 'Via spans', pic: PIC.spans, rows: [['spans', '', 'ticks', { through: 'Through, 1 to 8', blind: 'Blind, 1 to 3', buried: 'Buried, 2 to 7', micro: 'Microvia, 1 to 2' }]] },
     { name: 'Via rules', pic: PIC.aspect, rows: [['aspect', 'Aspect ratio at most', 'num', ':1'], ['stacked', 'Max stacked microvias', 'num', '']] },
-    { name: 'Via-in-pad', wide: true, rows: [['inPad', 'Via-in-pad', 'tiles', [['allowed', 'Allowed'], ['filled', 'Filled and capped'], ['refused', 'Refused']].map(([k, n]) => [k, n, () => PIC.inpad(k)])]] },
-    { name: 'Pad corners', isNew: true, wide: true, rows: [['padForm', 'Pad corners', 'tiles', [['footprint', 'As in the footprint'], ['slight', 'Rounded by 10%'], ['square', 'Square']].map(([k, n]) => [k, n, () => PIC.padform(k)]), 'This changes the copper and the solder paste of every rectangular pad on the board.']] }] },
+    { name: 'Via-in-pad', wide: true, rows: [['inPad', 'Via-in-pad', 'tiles', [['allowed', 'Allowed'], ['filled', 'Filled and capped'], ['refused', 'Refused']].map(([k, n]) => [k, n, () => PIC.inpad(k)])]] }] },
   { id: 'classes', of: 'board', name: 'Net classes', groups: [
     { name: 'Class', pic: PIC.klass, big: true, ondraw: 'classes', rows: [['', '', 'classes']] }] },
   { id: 'between', of: 'board', name: 'Between classes', groups: [
