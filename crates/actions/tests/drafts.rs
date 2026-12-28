@@ -142,6 +142,28 @@ fn parts_go_to_their_places_and_locked_ones_stay() {
 }
 
 #[test]
+fn tracks_go_with_the_parts_that_they_led_to() {
+    for (tool, given) in [
+        (
+            "move_parts",
+            json!({ "parts": [{ "part": "U1", "x_mm": -7, "y_mm": 4 }] }),
+        ),
+        ("place_parts", json!({ "parts": ["U1"] })),
+    ] {
+        let mut draft = draft();
+        take(&mut draft, "route_nets", json!({})).unwrap();
+        let done = take(&mut draft, tool, given).unwrap();
+        assert!(done.said.contains(" that led to where the parts were"), "{}", done.said);
+        assert!(done.said.ends_with("route again."));
+        let loose = ecad_connect::Connectivity::new(draft.board()).loose_ends();
+        assert!(loose.is_empty(), "{tool}: {loose:?}");
+        // Taken back with the move, in one step.
+        draft.undo().unwrap();
+        assert!(!draft.board().tracks.is_empty());
+    }
+}
+
+#[test]
 fn a_connector_is_put_at_an_edge_looking_out() {
     let mut board = common::board();
     let layers = Arc::make_mut(&mut board.layers);

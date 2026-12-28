@@ -35,6 +35,7 @@
 //! - `drag`: drags a corner, a leg, an arc or a via of what is laid, and breaks tracks
 //! - `rounding`: turns the corners of laid tracks into arcs, and gives arcs another radius
 //! - `attached`: tracks that stay joined to parts that are moved
+//! - `stranded`: tracks that lead nowhere or are in the way once parts have moved
 //! - [`tune`]: makes tracks longer with bends, to a length or a delay
 //! - `teardrops`: teardrops where tracks run out of pads and vias
 //! - `stitching`: vias on a grid over an area, in rows beside tracks, or at pads
@@ -70,6 +71,7 @@ mod search;
 mod shape;
 mod spokes;
 mod stitching;
+mod stranded;
 mod teardrops;
 mod test_point;
 mod tidy;
@@ -93,6 +95,7 @@ pub use route::{
 pub use shape::Corners;
 pub use spokes::{Cleared, Spokes, Starved, add_spokes, clear_for};
 pub use stitching::{NoStitch, PadVias, Stitched, ViaRows, pad_vias, shield_tracks, stitch_vias};
+pub use stranded::stranded;
 pub use teardrops::{Teardrops, add_teardrops, remove_teardrops, renew_teardrops};
 pub use test_point::{NoTestPoint, PlacedTestPoint, TestPointOptions, place_test_point};
 pub use tune::{Gauge, Judge, Lengthened, Measure, NoTune, Style, Target, Tune, TuneOptions, Tuned, Tuning, lengthen};

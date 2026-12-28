@@ -8,7 +8,7 @@ use serde_json::json;
 
 use super::{
     moving::{Spot, put, spots},
-    placing::effect,
+    placing::{effect, left_behind},
 };
 use crate::{
     Action, Done, Kind, Run,
@@ -106,7 +106,9 @@ pub(crate) fn run(asked: &Repeating, run: &Run) -> Result<Done, String> {
         counted(names.len(), "set"),
         names.join("; ")
     );
-    let mut done = Done::new(commands, said.trim_end().to_owned());
+    let mut said = said.trim_end().to_owned();
+    said += &left_behind(run, &mut commands, &parts)?;
+    let mut done = Done::new(commands, said);
     if !locked.is_empty() {
         let name = |item: &Item| match item {
             Item::Footprint(part) => Some(board.footprints[*part as usize].reference()),

@@ -4,9 +4,11 @@
 //! - `facing`: which way a connector looks out of the board
 //! - `legends`: room beside a connector for what is on its pins
 //! - `effect`: what moving parts by hand did to the layout
+//! - `left_behind`: the tracks that moved parts leave
 
 mod effect;
 mod facing;
+mod left_behind;
 mod legends;
 #[cfg(test)]
 mod tests;
@@ -28,6 +30,7 @@ use crate::{
 };
 pub(crate) use effect::effect;
 pub(crate) use facing::facing;
+pub(crate) use left_behind::left_behind;
 use wishes::wishes;
 
 /// Which parts to place, and how close.
@@ -115,6 +118,9 @@ pub(crate) fn run(placing: &Placing, run: &Run) -> Result<Done, String> {
         said += &format!(" Layout needs: {}, {} not met.", needs.len(), missed().count());
         said.extend(without_limit(&after, &needs, &judged).map(|open| format!(" {open}")));
     }
+    let placed: Vec<usize> = best.places.iter().map(|place| place.part as usize).collect();
+    let mut commands = vec![command];
+    said += &left_behind(run, &mut commands, &placed)?;
     Ok(Done {
         left: missed()
             .map(|(need, judged)| short(&after, need, judged))
@@ -124,7 +130,7 @@ pub(crate) fn run(placing: &Placing, run: &Run) -> Result<Done, String> {
                     .map(|part| format!("No room at the board edge for {part}")),
             )
             .collect(),
-        ..Done::new([command], said)
+        ..Done::new(commands, said)
     })
 }
 
