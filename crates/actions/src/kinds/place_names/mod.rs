@@ -21,6 +21,7 @@ use serde_json::json;
 
 use crate::{Done, Kind, Run};
 
+pub(super) use captions::HEIGHT;
 pub use wordings::{Wording, wordings};
 
 pub(crate) const KIND: Kind = Kind {

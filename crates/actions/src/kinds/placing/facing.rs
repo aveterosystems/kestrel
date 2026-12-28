@@ -193,7 +193,7 @@ fn drawn<'a>(shapes: impl Iterator<Item = &'a Shape>, width: fn(&Shape) -> Nm) -
     around((0..board.shapes.len() as u32).map(|n| body(&board, Item::Shape(n))))
 }
 
-fn box_of_pads(part: &Footprint) -> Rect {
+pub(super) fn box_of_pads(part: &Footprint) -> Rect {
     let turned_back = |pad: &Pad| Pad {
         angle: pad.angle - part.place.angle,
         ..pad.clone()

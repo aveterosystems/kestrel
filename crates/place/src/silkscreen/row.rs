@@ -11,8 +11,10 @@ use super::label::Look;
 
 /// How far a row is from its connector, the nearest first.
 const GAPS: [Nm; 5] = [250_000, 500_000, 1_000_000, 1_700_000, 2_500_000];
-/// Two texts of a row are at least this far apart, or they read as one.
-const APART: Nm = 100_000;
+/// Two texts one after the other are at least this far apart, or they read as one word.
+const WORDS_APART: Nm = 400_000;
+/// Two texts one under the other are at least this far apart.
+const LINES_APART: Nm = 50_000;
 /// How much further each next place of a staggered text is, and which of those there are.
 const STAGGER: Nm = 250_000;
 const STAGGERS: std::ops::RangeInclusive<Nm> = 1..=14;
@@ -21,7 +23,7 @@ const IN_LINE: Nm = 100_000;
 /// What it costs to read a row from the right.
 const TURNED: f64 = 0.05;
 /// What each step away from the connector costs.
-const STEP: f64 = 0.05;
+const STEP: f64 = 0.15;
 
 /// Where the pads of a connector are.
 struct Row {
@@ -51,7 +53,7 @@ pub(super) fn ways(
             let texts = |row: &Row| texts(row, row.sides[side], &around, is_across, (layer, style));
             let texts = rows.iter().flat_map(texts).collect();
             let look = Look::of(rules, None, texts, None);
-            let Some(look) = look.filter(|look| is_readable(&look.boxes)) else {
+            let Some(look) = look.filter(is_readable) else {
                 break;
             };
             let turned = if look.angle == 0.0 { 0.0 } else { TURNED };
@@ -172,7 +174,13 @@ fn texts(row: &Row, side: Nm, around: &Rect, is_across: bool, (layer, style): (L
 }
 
 /// Whether no two texts run together.
-pub(super) fn is_readable(boxes: &[Rect]) -> bool {
-    let near = |(n, one): (usize, &Rect)| boxes[..n].iter().any(|other| one.grown(APART).intersects(other));
+pub(super) fn is_readable(look: &Look) -> bool {
+    let (x, y) = match look.angle == 0.0 {
+        true => (WORDS_APART, LINES_APART),
+        false => (LINES_APART, WORDS_APART),
+    };
+    let room = |r: &Rect| Rect::around([r.min - Point::new(x, y), r.max + Point::new(x, y)]);
+    let boxes = &look.boxes;
+    let near = |(n, one): (usize, &Rect)| boxes[..n].iter().any(|other| room(one).intersects(other));
     !boxes.iter().enumerate().any(near)
 }

@@ -84,10 +84,6 @@ pub(super) fn labels<'a>(captions: &[Caption]) -> Vec<Label<'a>> {
 pub(super) fn as_it_is(rules: &Rules, caption: &Caption) -> Option<Way> {
     let first = caption.now.first()?;
     let is_listed = matches!(&caption.says, Says::Pins { each, .. } if each.len() != caption.now.len());
-    let is_in_line = match (&caption.says, caption.part) {
-        (Says::Pins { each, .. }, Some(part)) if !is_listed => row::is_in_line(rules.board(), part, each, &caption.now),
-        _ => true,
-    };
     let mut cost = if is_listed { LISTED } else { 0.0 };
     cost += if first.style.size.1 < caption.height {
         SMALLER
@@ -101,7 +97,13 @@ pub(super) fn as_it_is(rules: &Rules, caption: &Caption) -> Option<Way> {
     };
     let mut look = Look::of(rules, None, caption.now.clone(), None)?;
     look.is_titled = matches!(&caption.says, Says::Pins { titled, .. } if *titled == first.text);
-    is_in_line.then(|| (look, vec![(Point::ZERO, cost)]))
+    let is_good = match (&caption.says, caption.part) {
+        (Says::Pins { each, .. }, Some(part)) if !is_listed => {
+            row::is_in_line(rules.board(), part, each, &caption.now) && row::is_readable(&look)
+        }
+        _ => true,
+    };
+    is_good.then(|| (look, vec![(Point::ZERO, cost)]))
 }
 
 /// The ways to draw it at full size on its own side, or, `further` on, the lesser ways.

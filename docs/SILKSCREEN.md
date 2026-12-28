@@ -26,7 +26,7 @@ A hot part isn't marked by itself, as that needs a simulation. The assistant wri
 1. **Never** on a pad, a mask opening or a hole, over other silkscreen, under a part, or closer than 0.25 mm to the edge. 0.45 mm is kept where possible, for boards that are scored. A text that can't keep that is left out and named.
 2. **Next to what it names**, and closer to that than to any other part with a text. A title or a list with the name of its part can go anywhere.
 3. **Readable from two directions**, from the bottom or the right of the board.
-4. **The texts of a connector stand in one line**, each at its pin. Where they are wider than the pins are apart, they are turned or take turns in two rows. Where that doesn't fit either, they become a list with the numbers of the pins.
+4. **The texts of a connector stand in one line**, each at its pin. Where they are wider than the pins are apart, they are turned or take turns in two rows. Two texts one after the other are 0.4 mm apart or more, so that they don't read as one word, and a row that breaks this is placed again. Where nothing of that fits, they become a list with the numbers of the pins. [Placing parts](PLACEMENT.md#the-room-between-parts) keeps room for the row.
 5. **On the side of the part.** For parts whose pins go through the board the other side is used when there is no room, or both sides if asked for.
 6. **Off vias** where there's a choice.
 

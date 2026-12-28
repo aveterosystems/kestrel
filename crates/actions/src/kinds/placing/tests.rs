@@ -1,11 +1,11 @@
-//! The way connectors look, against what their own drawings say.
+//! The way connectors look, against what their own drawings say, and the room their pins need.
 
 use std::{path::Path, sync::Arc};
 
 use ecad_kicad::load_footprint;
 use ecad_model::*;
 
-use super::facing::facing;
+use super::{Wanted, Wish, facing::facing, legends::room};
 
 fn layers() -> Vec<Layer> {
     let layer = |name: &str, kind| Layer {
@@ -184,4 +184,62 @@ fn a_card_looks_out_over_the_ends_of_its_contacts() {
     }
     // With paste it is a part that is soldered on, which looks out where its body reaches furthest.
     assert_eq!(facing(&board, &card(0.0, true)).front, 2 * MM);
+}
+
+/// A terminal block J1 with its pins across, on nets with these names. Its wires go in below.
+fn terminal_block(names: [&str; 3], pitch: f64) -> Board {
+    let pin = |n: u32| Pad {
+        number: (n + 1).to_string().into(),
+        function: Some(format!("Pin_{}", n + 1).into()),
+        at: Point::mm(pitch * f64::from(n), 0.0),
+        size: (mm(1.0), mm(1.0)),
+        net: NetId(n + 1),
+        ..Pad::default()
+    };
+    let part = Footprint {
+        library: "TerminalBlock:TerminalBlock_1x03".into(),
+        properties: vec![Property {
+            name: "Reference".into(),
+            value: "J1".into(),
+            text: None,
+        }],
+        pads: (0..3).map(pin).collect(),
+        ..Footprint::default()
+    };
+    let net = |name: &str| Net {
+        name: name.into(),
+        class: 0,
+    };
+    Board {
+        layers: Arc::new(layers()),
+        nets: Arc::new([""].into_iter().chain(names).map(net).collect()),
+        footprints: Arc::new(vec![Arc::new(part)]),
+        ..Board::default()
+    }
+}
+
+#[test]
+fn room_is_kept_behind_a_connector_for_what_is_on_its_pins() {
+    let depth = |names, pitch| {
+        let board = terminal_block(names, pitch);
+        let room = room(&board, &Schematic::default());
+        let [
+            Wish {
+                need: Wanted::Free { part: 0, faces, depth },
+                ..
+            },
+        ] = room[..]
+        else {
+            panic!("{room:?}");
+        };
+        assert_eq!(faces.rem_euclid(360.0), 90.0);
+        depth
+    };
+    // Letters of 1 mm along the row, 0.25 mm from the connector.
+    assert_eq!(depth(["/K1_COM", "/K1_NO", "/K1_NC"], 5.08), mm(1.25));
+    // Between pins that are closer they are turned, and as long as the longest: seven letters of up to 1 mm.
+    let turned = depth(["/SWDIO", "/SWDCLK", "/NRESET"], 2.54);
+    assert!((mm(5.0)..mm(8.0)).contains(&turned), "{turned}");
+    // Nothing is known of pins without named nets.
+    assert!(room(&terminal_block(["", "", ""], 5.08), &Schematic::default()).is_empty());
 }

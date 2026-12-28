@@ -58,6 +58,8 @@ pub(crate) struct Scene {
     gaps: HashMap<(u32, u32), Nm>,
     /// The bodies that are drawn past their courtyards.
     pub drawn_past: Vec<usize>,
+    /// The bodies that texts are to stand beside.
+    pub with_texts: Vec<usize>,
     pub strict: Strict,
     pub spare: Spare,
 }
@@ -87,6 +89,15 @@ impl Scene {
                 bodies[body as usize].hang_over(faces, overhang);
             }
         }
+        for wish in &request.wishes {
+            if let Need::Free { part, faces, depth } = wish.need
+                && let Some(body) = bodies
+                    .iter_mut()
+                    .find(|body| body.parts.iter().any(|(p, _)| *p == part))
+            {
+                body.keep_free(board, part, faces, depth);
+            }
+        }
         let poured = wires::poured(board);
         let wires = wires::wires(&bodies, board.nets.len(), |net| poured.contains(&net));
         let moving = units
@@ -112,6 +123,9 @@ impl Scene {
             spare: Spare::default(),
             drawn_past: (0..bodies.len())
                 .filter(|&b| bodies[b].poses[0].drawn.iter().any(|drawn| !drawn.is_empty()))
+                .collect(),
+            with_texts: (0..bodies.len())
+                .filter(|&b| bodies[b].poses[0].texts.iter().any(|texts| !texts.is_empty()))
                 .collect(),
             strict: Strict::of(rules),
             bodies,
