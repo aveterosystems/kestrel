@@ -1,4 +1,4 @@
-//! Teardrops set on pads and vias, and their areas, as far as the saved file.
+//! Teardrops set on pads and vias, and their areas, and how areas join pads, as far as the saved file.
 
 mod common;
 
@@ -95,4 +95,22 @@ fn only_teardrops_can_be_removed_this_way() {
         adding: false,
     };
     assert_eq!(command.on(&loaded.board).err(), Some(Error::NoItem(Item::Zone(plain))));
+}
+
+#[test]
+fn how_areas_join_a_pad_is_saved_and_goes_back() {
+    let loaded = load(&small());
+    let mut history = History::new(loaded.board.clone());
+    let is_free = |part: &Arc<Footprint>| part.pads.first().is_some_and(|pad| pad.joining.join.is_none());
+    let part = loaded.board.footprints.iter().position(is_free).unwrap() as u32;
+    for to in [PadJoin::Solid, PadJoin::Spokes, PadJoin::None] {
+        history.apply(&Command::JoinPads(vec![(part, 0)], Some(to))).unwrap();
+        let (_, again) = saved(&loaded, history.board());
+        assert_eq!(again.footprints[part as usize].pads[0].joining.join, Some(to));
+    }
+    history.apply(&Command::JoinPads(vec![(part, 0)], None)).unwrap();
+    let (text, _) = saved(&loaded, history.board());
+    assert_eq!(text, std::fs::read_to_string(small()).unwrap());
+    let none = Command::JoinPads(vec![(part, 9999)], None);
+    assert_eq!(history.apply(&none).unwrap_err(), Error::NoItem(Item::Footprint(part)));
 }

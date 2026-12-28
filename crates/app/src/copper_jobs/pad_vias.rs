@@ -36,9 +36,11 @@ impl Workspace {
             }));
         vec![
             heading("Add vias at pads").into_any_element(),
-            small("From each pad to the area on another layer, and a grid under chips.")
-                .mb(px(8.))
-                .into_any_element(),
+            small(
+                "From each pad to the area on another layer. Pads under chips get a grid, and areas join them solid.",
+            )
+            .mb(px(8.))
+            .into_any_element(),
             small("Net").mb(px(1.)).into_any_element(),
             chooser.into_any_element(),
             small("Via size comes from the rules.").mt(px(8.)).into_any_element(),

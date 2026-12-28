@@ -86,7 +86,7 @@ At a limit, the best so far counts. A pad that is shut in costs no more than the
 **Add vias at pads** in the Route menu, and `add_pad_vias` for the assistant, takes current and heat straight down to an area on another layer:
 
 - **Beside a pad** goes one via, as near as the rules let it, with a short track. A pad that has a through via or plated hole of its net within 1 mm is left. A via through a 1.6 mm board adds about 1.3 nH (Johnson and Graham, *High-Speed Digital Design*, section 7.1), and a millimetre of track about half of that, so a via further off adds more than its own.
-- **In a pad under a chip** goes a grid, 1.0 to 1.2 mm apart (Texas Instruments SLMA002, section 4).
+- **In a pad under a chip** goes a grid, 1.0 to 1.2 mm apart (Texas Instruments SLMA002, section 4). Areas join the pad and its holes solid from then on, as spokes hold the heat back (same section). Spokes that a rule or the pad itself asks for stay.
 
 A via only goes where the area has copper on the other side, and where the planes it passes stay whole. Pads with no room are named. The design rule check has "No thermal vias in exposed pad" for a pad under a chip with an area below it and no via, as a warning.
 

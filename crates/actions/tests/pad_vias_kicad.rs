@@ -82,6 +82,10 @@ fn kicad_finds_nothing_new_with_a_via_at_each_pad() {
         let before = faults(&trial.save(&trial.loaded.board, "before"));
         let after = faults(&trial.save(history.board(), "after"));
         let more = new_faults(&before, &after);
+        println!(
+            "    KiCad finds these less often, read backwards: {:?}",
+            new_faults(&after, &before)
+        );
         assert!(more.is_empty(), "{}: {more:?}", path.display());
     }
 }
