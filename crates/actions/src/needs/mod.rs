@@ -9,7 +9,7 @@ mod limits;
 mod words;
 
 use ecad_model::{Board, Schematic};
-use ecad_needs::{Corrections, Judgement, Need, find, merge};
+use ecad_needs::{Ask, Corrections, Judgement, Kind, Need, find, judge, merge};
 
 pub(crate) use asks::key;
 pub use asks::{Sort, ask};
@@ -47,6 +47,15 @@ pub fn all_of(board: &Board, schematic: &Schematic) -> Vec<Listed> {
         .map(listed(false))
         .chain(wrong.map(listed(true)))
         .collect()
+}
+
+/// The antennas that copper is too close to, in words.
+pub(crate) fn crowded_antennas(board: &Board, schematic: &Schematic) -> Vec<String> {
+    let mut needs = needs_of(board, schematic);
+    needs.retain(|need| need.kind == Kind::Antenna && matches!(need.ask, Ask::Apart { .. }));
+    let judged = judge(board, &needs);
+    let crowded = needs.iter().zip(&judged).filter(|(_, judged)| is_missed(judged));
+    crowded.map(|(need, judged)| short(board, need, judged)).collect()
 }
 
 /// Whether the layout doesn't give it. Where nobody gave a figure it can't be said.

@@ -103,6 +103,18 @@ fn placing_has_the_antenna_of_a_module_at_the_edge() {
         said.starts_with("The antenna of U1 has 3.") && said.ends_with("needs at least 15 mm"),
         "{said}"
     );
+    // An area that comes too close says it, and one behind the pads doesn't.
+    let done = take(&mut draft, "add_area", json!({ "net": "GND", "layers": "all" })).unwrap();
+    let is_said = |done: &ecad_actions::Done| done.left.iter().any(|left| left.starts_with("The antenna of U1 has "));
+    assert!(is_said(&done), "{:?}", done.left);
+    draft.undo().unwrap();
+    let behind = [(-3.0, 0.0), (3.0, 0.0), (3.0, 4.0), (-3.0, 4.0)].map(|(x, y)| {
+        let at = place.apply(Point::mm(x, y));
+        [ecad_model::to_mm(at.x), ecad_model::to_mm(at.y)]
+    });
+    let area = json!({ "net": "GND", "layers": "all", "corners_mm": behind });
+    let done = take(&mut draft, "add_area", area).unwrap();
+    assert!(!is_said(&done), "{:?}", done.left);
 }
 
 #[test]

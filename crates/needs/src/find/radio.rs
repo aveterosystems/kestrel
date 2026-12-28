@@ -164,7 +164,10 @@ impl Finder<'_> {
                 from: None,
                 least: MODULE_ROOM,
             };
-            let reason = "Copper beside the antenna, or in front of it, weakens the signal.".to_owned();
+            let reason =
+                "Copper there weakens the signal: a rule area on all layers keeps it out, up to the edge of the \
+                          board where that is nearer."
+                    .to_owned();
             self.found(Kind::Antenna, ask, reason, Sure::Likely, Some(&MODULE_ANTENNA));
         }
     }
