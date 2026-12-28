@@ -14,7 +14,7 @@ use super::way::{Step, Way};
 /// Two layers of 10 by 10 mm.
 fn grid() -> Grid {
     let bounds = Rect::around([Point::default(), Point::new(mm(10.0), mm(10.0))]);
-    Grid::new(bounds, 0, &[], vec![LayerId(0), LayerId(31)])
+    Grid::new(bounds, 0, &Default::default(), vec![LayerId(0), LayerId(31)])
 }
 
 fn way(grid: &Grid, steps: &[(usize, i32, i32)]) -> Way {

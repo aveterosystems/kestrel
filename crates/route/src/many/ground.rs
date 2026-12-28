@@ -4,7 +4,7 @@ use std::collections::BTreeMap;
 use std::sync::Arc;
 
 use ecad_connect::Connectivity;
-use ecad_model::{LayerId, NetId, Nm, Point, Rect};
+use ecad_model::{Board, LayerId, NetId, Nm, Pad, Point, Rect};
 use ecad_rules::BoardEdge;
 use ecad_rules::shape::pad_centre;
 
@@ -29,6 +29,8 @@ pub(super) struct Ground {
 const STEPS_APART: Nm = 8;
 /// So many steps are at least across a pad.
 const STEPS_ACROSS: Nm = 4;
+/// With so much more room beside it than a track needs, a pad can be left beside its middle as well.
+const SPARE: Nm = 50_000;
 
 impl Ground {
     pub fn new(
@@ -43,13 +45,13 @@ impl Ground {
         let sides = edge.sides().flat_map(|&(a, b)| [a, b]);
         let edge = Some(Rect::around(sides)).filter(|bounds| !bounds.is_empty() && edge.is_whole());
         let parts = board.footprints.iter();
-        let pads = parts.flat_map(|part| part.pads.iter().map(move |pad| (pad, &part.place)));
-        let own = pads.filter(|(pad, _)| nets.contains(&pad.net));
-        let least_pad = own.clone().map(|(pad, _)| pad.size.0.min(pad.size.1)).min();
-        let pads: Vec<Point> = own.map(|(pad, place)| pad_centre(pad, place)).collect();
+        let own = parts.flat_map(|part| &part.pads).filter(|pad| nets.contains(&pad.net));
+        let least_pad = own.map(|pad| pad.size.0.min(pad.size.1)).min();
         let brushes = Brushes::new(world, nets, &layers, freedom);
-        let finest = (brushes.closest(world, &layers) / STEPS_APART).min(least_pad.unwrap_or(0) / STEPS_ACROSS);
-        let grid = Arc::new(Grid::new(grid::bounds(board, edge), finest, &pads, layers));
+        let closest = brushes.closest(world, &layers);
+        let finest = (closest / STEPS_APART).min(least_pad.unwrap_or(0) / STEPS_ACROSS);
+        let lines_of_pads = lines_of_pads(board, nets, closest + SPARE);
+        let grid = Arc::new(Grid::new(grid::bounds(board, edge), finest, &lines_of_pads, layers));
         let walls = Walls::new(world, &grid, &brushes);
         let reaches = Arc::new(Reaches::new(world, &grid, &brushes));
         let mut pours = Pours::default();
@@ -63,4 +65,35 @@ impl Ground {
             lines,
         }
     }
+}
+
+/// The columns and rows with the middles of pads on them. Where pads have others nearer than `room` beside them, a
+/// track may only get out along their middle, so then it is those alone.
+fn lines_of_pads(board: &Board, nets: &[NetId], room: Nm) -> [Vec<Nm>; 2] {
+    let (mut all, mut tight) = (<[Vec<Nm>; 2]>::default(), <[Vec<Nm>; 2]>::default());
+    for part in board.footprints.iter() {
+        let pads = part.pads.iter().map(|pad| (pad, pad_centre(pad, &part.place)));
+        let pads: Vec<(&Pad, Point)> = pads.collect();
+        for (pad, at) in pads.iter().filter(|(pad, _)| nets.contains(&pad.net)) {
+            let has_near = |is_level: bool| {
+                pads.iter().any(|(other, to)| {
+                    let half = other.size.0.min(other.size.1) / 2;
+                    let is_near = other.net != pad.net && at.distance(*to) < (room + half) as f64;
+                    is_near && ((to.x - at.x).abs() > (to.y - at.y).abs()) == is_level
+                })
+            };
+            for (n, line) in [at.x, at.y].into_iter().enumerate() {
+                all[n].push(line);
+                if has_near(n == 0) {
+                    tight[n].push(line);
+                }
+            }
+        }
+    }
+    for (tight, all) in tight.iter_mut().zip(all) {
+        if tight.is_empty() {
+            *tight = all;
+        }
+    }
+    tight
 }
