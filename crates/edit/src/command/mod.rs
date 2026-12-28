@@ -2,7 +2,7 @@
 //!
 //! `mod` holds the commands and carries out the plain ones, and `laying` names those that lay tracks. `draft` keeps track of what a command touches,
 //! `dimension` puts dimensions on the board, `units` finds what belongs together and what is locked, `group` makes and breaks up groups, `arrange` aligns
-//! and spaces, `setting` changes one property, `area` one of a copper area, `precedence` which area is filled first, `cover` how the hole of a via is closed and `lettering` one of a text, `add` checks and adds new items, `drawn` makes drawings and texts as KiCad sizes them, `hole` makes mounting holes, `test_point` test points,
+//! and spaces, `setting` changes one property, `area` one of a copper area, `precedence` which area is filled first, `small_pads` how a new one joins the pads of small parts, `cover` how the hole of a via is closed and `lettering` one of a text, `add` checks and adds new items, `drawn` makes drawings and texts as KiCad sizes them, `hole` makes mounting holes, `test_point` test points,
 //! `places` puts many parts where they were found a place and `names` their names, `repeat` lays parts out as others are, `update` brings parts and nets up to date, `copy` duplicates and pastes, and `foreign` makes what comes from
 //! another board fit. `reshape` gives areas and drawings other corners, and `stack` changes what the board itself is
 //! made of, `nets` the net classes and the colours of nets, `limits` the limits of the board and those of board makers, `check_settings` which findings are accepted and how bad each kind is, `signal_checks` what the checks of return paths and crosstalk ask for, `test_point_checks` what those of test
@@ -37,6 +37,7 @@ mod repeat;
 mod reshape;
 mod setting;
 mod signal_checks;
+mod small_pads;
 mod stack;
 mod teardrops;
 mod test_point;
@@ -79,6 +80,7 @@ pub use places::PartPlace;
 pub use precedence::add_area;
 pub use setting::Setting;
 pub use signal_checks::fits as signal_checks_fit;
+pub use small_pads::join_gently;
 pub use stack::{
     Insulation, Relayered, STANDARDS, SheetSetting, StackEdit, StackWish, Standard, Uses, add_layers, is_symmetric,
     layers_that_go, opposite, remove_layers, restack, spans_in_use, what_is_on,
@@ -245,6 +247,8 @@ pub enum Command {
     },
     /// How areas join pads, given as a footprint and a pad of it. `None` for what the footprint and the area say.
     JoinPads(Vec<(u32, u32)>, Option<PadJoin>),
+    /// How wide the spokes to pads are, given the same way.
+    PadSpokes(Vec<(u32, u32)>, Option<Nm>),
 }
 
 /// What items turn about.
@@ -416,7 +420,8 @@ impl Command {
             Self::Page(to) => draft.retitle(to)?,
             Self::Variants(to) => draft.board.variants = to.clone(),
             Self::Teardrops { set, remove, add, .. } => teardrops::change(&mut draft, set, remove, add)?,
-            Self::JoinPads(pads, to) => join::change(&mut draft, pads, *to)?,
+            Self::JoinPads(pads, to) => join::change(&mut draft, pads, |own| own.join = *to)?,
+            Self::PadSpokes(pads, to) => join::change(&mut draft, pads, |own| own.spoke_width = *to)?,
         }
         let outcome = draft.finish(board, locked);
         let after = outcome.change.after;
@@ -470,7 +475,7 @@ impl Command {
             Self::Page(_) => page::NAME,
             Self::Variants(_) => "Change variants",
             Self::Teardrops { adding, .. } => teardrops::name(*adding),
-            Self::JoinPads(..) => "Change pad connections",
+            Self::JoinPads(..) | Self::PadSpokes(..) => "Change pad connections",
         }
     }
 }

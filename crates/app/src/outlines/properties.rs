@@ -1,8 +1,8 @@
 //! The properties panel while a tool that draws on the board is in hand: what the next one will be, its net or layer,
 //! the size of a hole, and the keys worth knowing.
 
-use ecad_edit::{Command, Item, Setting};
-use ecad_model::{LayerId, LayerSet, NetId};
+use ecad_edit::{Command, Item, Setting, join_gently};
+use ecad_model::{LayerId, LayerSet, NetId, Zone};
 use gpui::{AnyElement, Context, IntoElement, ParentElement, Window, div, prelude::*};
 
 use super::choices::NEXT;
@@ -174,14 +174,19 @@ impl Workspace {
     /// Gives the copper area that is selected another net, or the next one that is drawn.
     pub(crate) fn give_area_net(&mut self, net: NetId, cx: &mut Context<Self>) {
         match self.selection.things()[..] {
-            [item @ Item::Zone(_)] => {
-                self.edit(
-                    &Command::Set {
-                        items: vec![item],
-                        to: Setting::Net(net),
-                    },
-                    cx,
-                );
+            [item @ Item::Zone(n)] => {
+                let mut commands = vec![Command::Set {
+                    items: vec![item],
+                    to: Setting::Net(net),
+                }];
+                if let Some(zone) = self.design.board.zones.get(n as usize) {
+                    let zone = Zone {
+                        net,
+                        ..(**zone).clone()
+                    };
+                    commands.extend(join_gently(&self.design.board, &zone));
+                }
+                self.edit_as(&commands, "Change properties", cx);
             }
             _ => {
                 self.outlines.net = net;

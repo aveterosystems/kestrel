@@ -7,6 +7,7 @@ use ecad_connect::Connectivity;
 use ecad_edit::Command;
 use ecad_model::{Footprint, PadJoin, PadKind};
 use ecad_route::Starved;
+use ecad_rules::count_ends;
 
 use super::{mending::Mended, starved};
 use crate::Watch;
@@ -43,6 +44,5 @@ pub(super) fn join(mended: &mut Mended, watch: Watch) -> Option<Vec<(u32, u32)>>
 /// Whether solder flows on a pad in an oven, and the part has more than two of them. A part with two ends stands up when
 /// one of them melts later than the other, and a pad with a hole is soldered from the plane's cold side.
 fn is_pin_of_chip(part: &Footprint, pad: usize) -> bool {
-    let numbers: BTreeSet<&str> = part.pads.iter().map(|pad| pad.number.as_ref()).collect();
-    numbers.len() > 2 && part.pads.get(pad).is_some_and(|pad| pad.kind == PadKind::Smd)
+    count_ends(part) > 2 && part.pads.get(pad).is_some_and(|pad| pad.kind == PadKind::Smd)
 }

@@ -15,7 +15,7 @@ use super::teardrops::{BEFORE_IN_PAD, write_teardrop};
 use super::{UNSAVED, Writer};
 use crate::board::PAD_USES;
 use crate::values::{first_number, point};
-use crate::{Error, Node, number, quote};
+use crate::{Error, Node, length, number, quote};
 
 impl Writer<'_> {
     pub fn pad(&self, f: &mut Fragment, node: Node, old: &Pad, new: &Pad, moved: Option<&Moved>) -> Result<(), Error> {
@@ -50,6 +50,7 @@ impl Writer<'_> {
                 teardrop: new.teardrop,
                 joining: PadJoining {
                     join: new.joining.join,
+                    spoke_width: new.joining.spoke_width,
                     ..old.joining
                 },
                 src: new.src,
@@ -77,6 +78,16 @@ impl Writer<'_> {
         if old.pin_type != new.pin_type {
             let kind = Some(&*new.pin_type).filter(|kind| !kind.is_empty());
             f.word(node, "pintype", &[&after[..], &["pinfunction"]].concat(), kind)?;
+        }
+        // Before how it is joined, as both go in right after the same place.
+        if old.joining.spoke_width != new.joining.spoke_width {
+            let place = BEFORE_IN_PAD.iter().position(|word| *word == "thermal_width");
+            let after = &BEFORE_IN_PAD[..place.unwrap_or(BEFORE_IN_PAD.len())];
+            let width = new.joining.spoke_width;
+            let text = width.map_or(String::new(), |width| {
+                format!("(thermal_bridge_width {})", length(width))
+            });
+            replace_word(f, node, &["thermal_width", "thermal_bridge_width"], after, &text)?;
         }
         if old.joining.join != new.joining.join {
             node.all("zone_connect").try_for_each(|old| f.remove(old))?;
