@@ -57,8 +57,9 @@ function farColour(side, look, l, others) {
   if (others === 'grey') return mix(look.board, grey(c), look.dark ? 0.42 : 0.4);
   if (others === 'mono') return mix(look.board, look.dark ? '#7d8a99' : '#8794a3', 0.36);
   if (others === 'all') return c;
-  return has(side, 'far') ? mix(look.board, mix(c, grey(c), 0.45), look.dark ? 0.3 : 0.26) : mix(look.board, c, 0.26);
+  return has(side, 'far') ? mix(look.board, mix(c, grey(c), 0.45), dimmed + (look.dark ? 0.04 : 0)) : mix(look.board, c, 0.26);
 }
+let dimmed = 0.26;
 let areaStrength = 0.86;
 /** The shape of a piece of copper on one side of the picture. */
 const formOf = (side, it) => it.crisp && has(side, 'square') ? it.crisp : it.shape;
@@ -77,13 +78,14 @@ function tracksOf(l, skip) {
   for (const t of B.tracks) if (t[5] === l && t[6] !== skip) { if (!m.has(t[4])) m.set(t[4], new Path2D()); const p = m.get(t[4]); p.moveTo(t[0], t[1]); p.lineTo(t[2], t[3]); } LIFTED.set(key, m); return m;
 }
 /** Draws the whole board. `skip` is a net whose tracks and vias are lifted off. */
-function paintBoard(c, cam, side, { others = 'dim', layer = S.layer, skip = -1, names = true, silk = true, tints = false } = {}) {
-  const L = lookOf(side), solid = has(side, 'areas'), px = 1 / cam.s;
+function paintBoard(c, cam, side, { others = 'dim', layer = S.layer, skip = -1, names = true, silk = true, tints = false, front = 1 } = {}) {
+  const L = lookOf(side), solid = has(side, 'areas'), px = 1 / cam.s, board = c;
   c.setTransform(1, 0, 0, 1, 0, 0); c.globalAlpha = 1; c.fillStyle = L.ground; c.fillRect(0, 0, c.canvas.width, c.canvas.height); cam.apply(c);
   c.fillStyle = L.board; c.fill(EDGE_PATH); c.lineCap = c.lineJoin = 'round';
-  const paint = (l, near) => {
-    const p = PATHS[l], col = near || others === 'all' ? L.copper[l] : farColour(side, L, l, others), flat = others === 'mono' || others === 'grey';
-    if (near && solid) { c.fillStyle = mix(L.board, col, areaStrength); c.fill(p.areas, 'evenodd'); if (has(side, 'square')) { c.fillStyle = L.board; c.beginPath(); for (const it of p.pads) if (it.crisp.r === 0 && it.net !== 1) mitred(c, it.crisp, clearance(1, it.net)); c.fill(); } }
+  const paint = (l, near, c = board) => {
+    // The clearer the layer in front, the more colour the ones behind it get.
+    const p = PATHS[l], col = near || others === 'all' ? L.copper[l] : front < 1 && others === 'dim' ? mix(farColour(side, L, l, others), L.copper[l], clamp((1 - front) * 1.6, 0, 0.9)) : farColour(side, L, l, others), flat = others === 'mono' || others === 'grey';
+    if (near && solid) { c.fillStyle = mix(L.board, col, areaStrength); c.fill(p.areas, 'evenodd'); if (has(side, 'square')) { if (c !== board) c.globalCompositeOperation = 'destination-out'; c.fillStyle = L.board; c.beginPath(); for (const it of p.pads) if (it.crisp.r === 0 && it.net !== 1) mitred(c, it.crisp, clearance(1, it.net)); c.fill(); c.globalCompositeOperation = 'source-over'; } }
     else { c.globalAlpha = near || others === 'all' ? 0.24 : flat ? 0.08 : 0.035; c.fillStyle = L.copper[l]; if (flat) c.fillStyle = col; c.fill(p.areas, 'evenodd'); c.globalAlpha = 1; }
     c.fillStyle = c.strokeStyle = col;
     for (const [w, path] of tracksOf(l, skip)) { c.lineWidth = w; c.stroke(path); }
@@ -94,7 +96,12 @@ function paintBoard(c, cam, side, { others = 'dim', layer = S.layer, skip = -1, 
       if (style === 'outline') { c.fillStyle = col; for (const it of ITEMS) if (it.l === l && it.net !== skip && (it.kind === 'track' || it.kind === 'pad') && g.nets.includes(it.net)) { const s = formOf(side, it), t = Math.max(0.035, 1.6 * px); if (s.r > t) fillGrown(c, s, -t); else if (it.pad) { const q = it.pad; fillGrown(c, padShape({ ...q, poly: undefined, sh: 'rect', w: Math.max(0.02, q.w - 2 * t), h: Math.max(0.02, q.h - 2 * t) }), 0); } } } }
   };
   const order = []; for (let l = N_LAYERS - 1; l >= 0; l--) if (l !== layer) order.push(l);
-  if (others !== 'only') order.forEach(l => paint(l, false)); paint(layer, true);
+  if (others !== 'only') order.forEach(l => paint(l, false));
+  if (front >= 1) paint(layer, true);
+  else { // The layer is drawn by itself first, so that it is clear as one sheet and not piece by piece.
+    const own = document.createElement('canvas'); own.width = c.canvas.width; own.height = c.canvas.height; const o = own.getContext('2d'); cam.apply(o); o.lineCap = o.lineJoin = 'round'; paint(layer, true, o);
+    c.save(); c.setTransform(1, 0, 0, 1, 0, 0); c.globalAlpha = front; c.drawImage(own, 0, 0); c.restore();
+  }
   c.strokeStyle = L.ink; c.lineWidth = Math.max(0.1, 1.5 * px); c.stroke(EDGE_PATH);
   if (silk && layer === 0) { c.globalAlpha = L.silkA; c.strokeStyle = c.fillStyle = L.silk; const thin = has(side, 'silk') ? 0.65 : 1; for (const [w, p] of SILK.f) if (w === 'fill') c.fill(p); else { c.lineWidth = Math.max(px, w * thin); c.stroke(p); }
     for (const t of B.texts) if (t[5] === 'F.SilkS' && cam.sees(t[1], t[2], 6)) text(c, plainName(t[0]).replace(/\^2/, '²'), t[1], t[2], t[4] * (has(side, 'silk') ? 0.92 : 1), { turn: -t[3] * Math.PI / 180, fill: L.silk, align: t[6] === 'left' ? 'left' : t[6] === 'right' ? 'right' : 'center', weight: has(side, 'silk') ? 400 : 600 }); c.globalAlpha = 1; }
@@ -132,9 +139,9 @@ function paintNames(c, cam, side, L, layer, skip, tints) {
   }
   const refs = layer === 0 && cam.s > 9;
   if (refs) for (const p of B.parts) {
-    if (p.s !== 0 || !cam.sees(p.x, p.y, 4)) continue; const big = /^[UJ]/.test(p.ref);
+    if (p.s !== 0 || !cam.sees(p.x, p.y, 4) || (has(side, 'refs') && !nameShows(p))) continue; const big = /^[UJ]/.test(p.ref);
     if (!tidy) { const high = big ? 1 : 0.62; if (high * cam.s > 9) text(c, p.ref, p.x, p.y, has(side, 'silk') ? high * 0.85 : high, { fill: L.ink, halo: alpha(L.board, 0.8), weight: 500 }); continue; }
-    if (!/^[A-Z]+\d/.test(p.ref) || /^(LOGO|TP|H)/.test(p.ref)) continue;
+    if (!has(side, 'refs') && (!/^[A-Z]+\d/.test(p.ref) || /^(LOGO|TP|H)/.test(p.ref))) continue;
     const high = big ? 0.7 : 0.45; if (high * cam.s < 9) continue;
     const [x0, y0, x1, y1] = partBox(p), mx = (x0 + x1) / 2, my = (y0 + y1) / 2, beside = p.ref.length * high * 0.34 + 0.12, style = { fill: L.ink, halo: alpha(L.board, 0.75) };
     [[mx, y0 - high * 0.62], [mx, y1 + high * 0.62], [x0 - beside, my], [x1 + beside, my], [mx, my]].some(([x, y]) => put(p.ref, x, y, high, style)) || (cam.s > 26 && put(p.ref, mx, y0 - high * 0.62, high, style, true));

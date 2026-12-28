@@ -13,7 +13,7 @@ A mockup of a possible next look, beside the app as it is. It is a design to rea
 | Routing | Clearance shading, what holds the track and by how much, look-ahead, a heads-up display, a length gauge |
 | Checks | Stripes on the objects at fault, the gap as a dimension, errors grouped when zoomed out, the rule beside the error |
 | Nets | The whole net outlined, the rest greyed or faded, grey and single-tone layers |
-| Board | Flat copper on charcoal, solid areas, square pads, layers on vias, net colours by group |
+| Board | Flat copper on charcoal, part names you choose, solid areas, a current layer you can see through or show alone, square pads, layers on vias, net colours by group |
 | 3D | A pale backdrop, copper that shows through the mask, bright gold, references |
 | Schematic | Wavy underlines, wires that hop, where a label goes, rules on the wire, power in its own colours |
 | Rules | A list beside the board, a clearance grid, which rule holds between two objects |
@@ -22,6 +22,10 @@ A mockup of a possible next look, beside the app as it is. It is a design to rea
 ## To do, if it is built
 
 - **Net colour style is the user's choice**: solid, checks, stripes, an outline or a centre line. A second choice says whether it turns solid when zoomed out or keeps its style. Always solid has to be possible.
+- **Which layers show is the user's choice**, in every view: all, dimmed, grey, a single tone or the current layer alone. See through makes the current layer translucent, with its own strength. Nothing hides a layer by itself.
+- **Part names are the user's choice**: by sheet, by block, by kind or one by one. It changes the screen, never the silkscreen, and is kept with the project.
+- **Power and ground in their own colours** on a schematic can be turned off. They then look like any wire until the user gives their net a colour.
+- **A lit net has no glow** when the rest of the sheet fades back. The app draws one today.
 - **Pad corners** change the copper and the paste, not only the picture. They have to be a setting of the board, or square on the screen only.
 - Clearance shading needs its outlines from `crates/rules`, so that it and the checks can't disagree.
 

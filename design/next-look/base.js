@@ -38,6 +38,8 @@ const DIFFS = {
     ['netcol', 'Net colours your way', 'Today: the net colour replaces the layer colour.', 'You choose: solid, checks, stripes, an outline or a centre line, and what happens when zoomed out.'],
     ['silk', 'Quieter silkscreen', 'Today: bright yellow, over everything.', 'Thin and off-white, so it stops competing with copper.'],
     ['far', 'Lower layers sink back', 'Today: other layers keep their full hue.', 'They lose colour, and the front layer stands clear.'],
+    ['refs', 'Names of the parts you choose', 'Today: all part names, or none.', 'Turn them on and off by sheet, by block, by kind or one by one.'],
+    ['through', 'Current layer you can see through', 'Today: lower layers show only through the tint of an area.', 'Turn on See through, and set how clear the current layer is. Or show one layer alone.'],
   ] },
   solid: { name: '3D', items: [
     ['room3', 'Paler backdrop', 'Today: the dark ground of the window.', 'A soft grey, so dark parts and edges stand out.'],
@@ -49,10 +51,10 @@ const DIFFS = {
     ['squiggle', 'Errors on the drawing', 'Today: a dot by the pin.', 'A wavy underline. Point at it to read what is wrong.'],
     ['bridge', 'Wires that cross', 'Today: a plain cross, told apart by the missing dot.', 'One wire hops over the other.'],
     ['netsch', 'Net on hover, across sheets', 'Today only the piece of wire under the pointer.', 'The whole net, and which other sheets it is on.'],
-    ['fade', 'The rest fades', 'Today a lit net glows over the full drawing.', 'Everything not on the net fades back.'],
+    ['fade', 'The rest fades', 'Today a lit net glows over the full drawing.', 'Everything else fades back, so the net needs no glow.'],
     ['xref', 'Where a label goes', 'Today: the name of the net.', 'The sheet and square it carries on in.'],
     ['rulesch', 'Rules on the wire', 'Today net classes are only in Board setup.', 'A flag on the wire shows its class and figures.'],
-    ['power', 'Power stands out', 'Today power is drawn like every other wire.', 'Supply and ground have their own colours.'],
+    ['power', 'Power stands out', 'Today power is drawn like every other wire.', 'Supply and ground have their own colours. Turn it off and they look like any wire.'],
   ] },
   rules: { name: 'Rules', items: [
     ['beside', 'Rules beside the board', 'Today a window covers the board.', 'A panel. The board lights up what each rule covers.'],

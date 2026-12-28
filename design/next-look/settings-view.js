@@ -58,8 +58,8 @@ function redrawPics() { const page = pageNow(); $$('#dialog [data-pic]').forEach
 /** What some settings change on the board behind them. */
 function settle(k) {
   if (k === 'maker' && MAKERS[V.maker]) MAKERS[V.maker].forEach((v, i) => { if (v !== null) V.limits[LIMIT_KEYS[i]] = v; }); if (k.startsWith('limits.')) V.maker = 'None';
-  route.reach = V.shade; route.strength = V.shadeStrength / 100; route.mode = { around: 'around', push: 'around', stop: 'stop', mark: 'mark' }[V.obstacles]; netStyle.style = V.netStyle; netStyle.far = V.netFar; areaStrength = V.areaFill / 100; nets.others = V.otherLayers === 'show' ? 'all' : V.otherLayers === 'hide' ? 'only' : V.otherLayers;
-  for (const [k, id] of [['ahead', 'ahead'], ['hud', 'hud'], ['gauge', 'gauge']]) V[k] ? S.on.add(id) : S.on.delete(id); V.padForm === 'square' ? S.on.add('square') : S.on.delete('square'); if (k === 'mode' && V.mode !== 'System') setTheme(V.mode.toLowerCase()); steer();
+  route.reach = V.shade; route.strength = V.shadeStrength / 100; route.mode = { around: 'around', push: 'around', stop: 'stop', mark: 'mark' }[V.obstacles]; netStyle.style = V.netStyle; netStyle.far = V.netFar; areaStrength = V.areaFill / 100; dimmed = V.dimmed / 100; nets.others = V.otherLayers === 'show' ? 'all' : V.otherLayers === 'hide' ? 'only' : V.otherLayers;
+  for (const [k, id] of [['ahead', 'ahead'], ['hud', 'hud'], ['gauge', 'gauge'], ['powerColours', 'power']]) V[k] ? S.on.add(id) : S.on.delete(id); V.padForm === 'square' ? S.on.add('square') : S.on.delete('square'); if (k === 'mode' && V.mode !== 'System') setTheme(V.mode.toLowerCase()); steer();
 }
 function setNumber(input) {
   const v = parseFloat(input.value.replace(',', '.')), ok = isFinite(v) && v > 0 && v < 1000; input.setAttribute('aria-invalid', !ok); if (!ok) { flash('Enter a figure above 0.'); return; }

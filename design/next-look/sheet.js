@@ -55,7 +55,7 @@ function paintSheet(c, side, room) {
   };
   for (const y of sh.syms) symbol(y); for (const l of sh.labels) label(l, l[4] ? K.bus : wireColour(l[6])); c.globalAlpha = 1;
   if (lit) {
-    const ws = sh.wires.map((w, i) => [w, i]).filter(([w]) => w[4] === lit), touch = sh.syms.filter(y => y.pins.some(p => p[6] === lit)); if (fades) for (const y of touch) { c.globalAlpha = 0.95; symbol(y); } c.globalAlpha = 0.25; for (const [w, i] of ws) wire(w, i, K.gold, 0.35 + 7 * px); c.globalAlpha = 1; for (const [w, i] of ws) wire(w, i, K.gold, 0.25 + 1.2 * px);
+    const ws = sh.wires.map((w, i) => [w, i]).filter(([w]) => w[4] === lit), touch = sh.syms.filter(y => y.pins.some(p => p[6] === lit)); if (fades) for (const y of touch) { c.globalAlpha = 0.95; symbol(y); } if (!fades) { c.globalAlpha = 0.25; for (const [w, i] of ws) wire(w, i, K.gold, 0.35 + 7 * px); } c.globalAlpha = 1; for (const [w, i] of ws) wire(w, i, K.gold, 0.25 + 1.2 * px);
     c.strokeStyle = c.fillStyle = K.gold; for (const { p } of allPins[S.sheet]) if (p[6] === lit) { c.lineWidth = 0.25 + 1.2 * px; line(c, [[p[0], p[1]], [p[2], p[3]]]); c.stroke(); c.beginPath(); c.arc(p[0], p[1], 0.35 + px, 0, 7); c.fill(); } for (const l of sh.labels) if (l[6] === lit) label(l, K.gold);
   }
   if (has(side, 'rulesch') && small) {
