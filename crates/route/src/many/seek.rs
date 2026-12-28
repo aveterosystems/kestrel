@@ -51,6 +51,8 @@ pub(super) struct Errand<'a> {
     pub most: f32,
     /// Where the net's own vias keep another of its vias away, on the first sheet.
     pub no_vias: &'a [Place],
+    /// Where one costs more, as it is near a pad of the net.
+    pub near_pads: &'a [Place],
     /// Where it may not go at all.
     pub keep_off: &'a [Place],
 }
@@ -85,6 +87,7 @@ pub(super) struct Seeker {
     /// Where the track may be narrow: the round, and what is there in the lowest two bits.
     narrow: Vec<u32>,
     no_vias: Vec<u32>,
+    near_pads: Vec<u32>,
     /// Empty until something is to be kept off.
     keep_off: Vec<u32>,
     /// Whether the last search would have gone on past its window. If not, a larger one finds nothing more.
@@ -116,6 +119,7 @@ impl Seeker {
             goals: vec![0; grid.len()],
             narrow: vec![0; if has_narrow { grid.len() } else { 0 }],
             no_vias: vec![0; grid.sheet()],
+            near_pads: vec![0; grid.sheet()],
             keep_off: Vec::new(),
             is_cut: false,
             open: BinaryHeap::new(),
@@ -139,6 +143,10 @@ impl Seeker {
             .no_vias
             .iter()
             .for_each(|&place| self.no_vias[place as usize] = round);
+        errand
+            .near_pads
+            .iter()
+            .for_each(|&place| self.near_pads[place as usize] = round);
         if !errand.keep_off.is_empty() {
             self.keep_off.resize(on.grid.len(), 0);
         }
@@ -243,6 +251,11 @@ impl Seeker {
     /// Whether the net's own vias leave room for another there.
     pub fn may_drill(&self, spot: Place) -> bool {
         self.no_vias[spot as usize] != self.round
+    }
+
+    /// Whether a via there is near a pad of the net.
+    pub fn is_near_pad(&self, spot: Place) -> bool {
+        self.near_pads[spot as usize] == self.round
     }
 
     /// Whether the last search came to a place, wide or narrow.

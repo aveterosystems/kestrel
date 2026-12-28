@@ -19,7 +19,7 @@ use super::neck;
 use super::necks::nearest_pad;
 use super::now::Now;
 use super::task::named;
-use super::walls::from_solder;
+use super::walls::{FROM_PAD, from_solder};
 use crate::current::{self, PLATING};
 use crate::room::{NOWHERE, Room};
 use crate::route::{Laid, widths};
@@ -198,9 +198,14 @@ impl Place {
                 .iter()
                 .flat_map(|&from| (0..WAYS).map(move |n| (from, around(from, apart, n))));
             let is_apart = |at: Point| from.iter().all(|other| other.distance(at) >= apart - 2.0);
-            let room = ways
-                .filter(|(_, at)| is_apart(*at))
-                .find_map(|(from, at)| Some((at, self.stubs(world, rooms, from, at)?)));
+            let ways: Vec<_> = ways.filter(|(_, at)| is_apart(*at)).collect();
+            // Off the pads of the net if there is room, or else only out of them.
+            let room = [FROM_PAD, 0.0].into_iter().find_map(|from_pad| {
+                let mut ways = ways
+                    .iter()
+                    .filter(|(_, at)| !is_near_solder(world, &drill, *at, from_pad));
+                ways.find_map(|&(from, at)| Some((at, self.stubs(world, rooms, from, at)?)))
+            });
             let Some((at, stubs)) = room else { return };
             self.new.vias.push(Via { at, ..self.via.clone() });
             self.new.tracks.extend(stubs);
@@ -223,7 +228,7 @@ impl Place {
     /// The tracks from a via to another place for one, on the layers where no area joins them. `None` without room.
     fn stubs(&self, world: &Arc<World>, rooms: &mut Rooms, from: Point, at: Point) -> Option<Vec<ecad_model::Track>> {
         let drill = self.drill(world);
-        if !rooms.is_clear(world, Tool::Via(drill), at, at) || is_in_solder(world, &drill, at) {
+        if !rooms.is_clear(world, Tool::Via(drill), at, at) {
             return None;
         }
         let mut stubs = Vec::new();
@@ -271,12 +276,12 @@ fn around(from: Point, apart: f64, n: usize) -> Point {
     from + Point::new(out(turn.cos()), out(turn.sin()))
 }
 
-/// Whether solder of a pad of the net would run down the hole.
-fn is_in_solder(world: &World, drill: &Drill, at: Point) -> bool {
-    let near = world.near(at, at, drill.size, world.copper());
+/// Whether a hole there is in a pad of the net that has solder on it, or nearer than `from_pad` to one.
+fn is_near_solder(world: &World, drill: &Drill, at: Point, from_pad: f64) -> bool {
+    let near = world.near(at, at, drill.size + FROM_PAD as Nm, world.copper());
     let mut own = near.filter(|&n| world.thing(n).net == drill.net);
     own.any(|n| {
-        let need = from_solder(world, n, drill);
-        need > 0.0 && world.thing(n).body(world.board()).copper.grown(need as Nm).contains(at)
+        let need = from_solder(world, n, drill).map(|need| (need + from_pad) as Nm);
+        need.is_some_and(|need| world.thing(n).body(world.board()).copper.grown(need).contains(at))
     })
 }

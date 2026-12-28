@@ -265,5 +265,6 @@ fn prices_of(world: &World, ground: &Ground, (via, on_area): (f32, f32)) -> Pric
         turn: 0.3,
         narrow: 2.0,
         change: 6.0,
+        near_pad: via / 2.0,
     }
 }
