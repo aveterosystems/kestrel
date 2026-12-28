@@ -1,7 +1,7 @@
 //! A via for each pad whose net has a copper area on another layer, and a grid of them in the pads under chips.
 
 use ecad_edit::{Command, Laying, New};
-use ecad_model::{Board, Footprint, NetId, PadJoin, Zone};
+use ecad_model::{Footprint, NetId, PadJoin, Zone};
 use ecad_route::{World, pad_vias};
 use ecad_rules::{Reason, is_under_part, shape};
 use serde_json::json;
@@ -72,7 +72,10 @@ pub(crate) fn run(nets: &[NetId], run: &Run) -> Result<Done, String> {
         said += ".";
     }
     if !spoked.is_empty() {
-        said += &format!(" Areas join {} solid now.", pads_under(board, &spoked));
+        said += &format!(
+            " Areas join {} solid now.",
+            listed(spokes::pad_names(board, &spoked).iter(), NAMED)
+        );
     }
     if !places.is_empty() {
         said += &format!(" No room at {}.", listed(no_room.iter().map(|(pad, _)| pad), NAMED));
@@ -142,17 +145,4 @@ fn spoked_under_chips(world: &World, nets: &[NetId]) -> Vec<(u32, u32)> {
         }
     }
     spoked
-}
-
-/// The names of pads, each once, as a pad under a chip often has pieces and holes of the same number.
-fn pads_under(board: &Board, pads: &[(u32, u32)]) -> String {
-    let mut names: Vec<String> = pads
-        .iter()
-        .map(|&(part, pad)| {
-            let part = &board.footprints[part as usize];
-            format!("{}.{}", part.reference(), part.pads[pad as usize].number)
-        })
-        .collect();
-    names.dedup();
-    listed(names.iter(), NAMED)
 }

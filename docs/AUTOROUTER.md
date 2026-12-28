@@ -105,9 +105,11 @@ It lays a short straight track from the pad into the filled copper. KiCad's chec
 - It's as wide as the area's own spokes, or else narrower in steps of 0.05 mm, down to the least width of the area and of its tracks.
 - It keeps every rule that a routed track keeps.
 
-A pad gets all the spokes it lacks or none. The areas are then filled again and the check has to agree. Pads with no room are named.
+A pad gets all the spokes it lacks or none. The areas are then filled again and the check has to agree.
 
 Where tracks of other nets leave no room, they're moved. What is in the way is taken out up to the next branch or pad, and laid again round the new spokes. That only counts if the pad has its spokes, no other pad lost one, nothing more is open, and no neck is too long for its heat. Locked tracks, pairs and arcs stay. **Move tracks to make room** in the popover, or `move_tracks`, switches it off.
+
+Where that doesn't help either, the area joins the pad solid, if it's a surface-mount pin of a part with more than two pins. A common one is a ground pin beside the pad under a chip: it has one wide spoke straight to that pad, and its neighbours leave no room for another. An oven heats the whole board, so such a pin solders without spokes. A part with two ends can stand up in the oven if one end heats more slowly, and a pad with a hole is hard to solder by hand in a solid plane, so these are named instead.
 
 What it doesn't do, and why:
 

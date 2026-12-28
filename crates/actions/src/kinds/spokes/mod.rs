@@ -1,14 +1,16 @@
 //! Adding the thermal spokes that pads in copper areas lack.
 //!
 //! - `mending`: the pads mended one after the other, with tracks moved out of the way where that is allowed
+//! - `solid`: pins of chips with no room for spokes, joined without them
 
 mod mending;
+mod solid;
 
 use std::sync::Arc;
 
 use ecad_check::drc::{self, Kind as Fault, Limit};
 use ecad_edit::{Command, Groups, Item, Laying, New};
-use ecad_model::{Severity, Zone};
+use ecad_model::{Board, PadJoin, Severity, Zone};
 use ecad_route::{Laid, Starved, World};
 use ecad_rules::{ItemId, shape};
 use serde_json::json;
@@ -25,7 +27,8 @@ use crate::{
 pub(crate) const KIND: Kind = Kind {
     name: "add_thermal_spokes",
     about: "Adds the thermal spokes that pads in copper areas lack, which mends \"Not enough thermal relief spokes\". \
-            Do it once areas and tracks are there. It names pads with no room.",
+            Pins of chips with no room are joined solid, other pads with none are named. Do it once areas and tracks \
+            are there.",
     takes: || json!({ "move_tracks": { "type": "boolean", "description": "Default true: lays tracks in the way anew." } }),
     needs: &[],
     verbs: ("Adding", "Added", "Couldn't add"),
@@ -52,7 +55,8 @@ pub(crate) fn run(move_tracks: bool, run: &Run) -> Result<Done, String> {
     }
     let groups = Groups::on(board);
     let may_move = |item: Item| move_tracks && !groups.is_locked(item);
-    let mended = mend(&world, &starved, may_move, run.watch).ok_or(STOPPED)?;
+    let mut mended = mend(&world, &starved, may_move, run.watch).ok_or(STOPPED)?;
+    let solid = solid::join(&mut mended, run.watch).ok_or(STOPPED)?;
     let lacking = lacking(&mended);
     let no_room = format!(
         "No room for more at {}. Make room beside {}.",
@@ -67,20 +71,24 @@ pub(crate) fn run(move_tracks: bool, run: &Run) -> Result<Done, String> {
         })
         .collect();
     let left = places.iter().map(|place| place.text.clone()).collect();
-    if mended.mended == 0 {
-        return Ok(Done {
-            left,
-            places,
-            ..Done::new([], no_room)
-        });
+    let mut said = Vec::new();
+    if mended.mended > 0 {
+        said.push(format!("Mended {}.", counted(mended.mended, "pad")));
     }
-    let mut said = format!("Mended {}.", counted(mended.mended, "pad"));
     if !mended.moved.is_empty() {
-        said = format!("{said} Moved tracks{} to make room.", of_nets(board, &mended.moved));
+        said.push(format!("Moved tracks{} to make room.", of_nets(board, &mended.moved)));
+    }
+    if !solid.is_empty() {
+        let names = pad_names(board, &solid);
+        said.push(format!(
+            "Areas join {} solid now, with no room for spokes.",
+            listed(names.iter(), 3)
+        ));
     }
     if !places.is_empty() {
-        said = format!("{said} {no_room}");
+        said.push(no_room);
     }
+    let solid = (!solid.is_empty()).then_some(Command::JoinPads(solid, Some(PadJoin::Solid)));
     let (tracks, vias) = mended.came();
     let command = Command::Route {
         what: Laying::Spokes,
@@ -91,11 +99,23 @@ pub(crate) fn run(move_tracks: bool, run: &Run) -> Result<Done, String> {
             .chain(vias.into_iter().map(New::Via))
             .collect(),
     };
+    let command = (mended.mended > 0).then_some(command);
     Ok(Done {
         left,
         places,
-        ..Done::new([command], said)
+        ..Done::new(command.into_iter().chain(solid), said.join(" "))
     })
+}
+
+/// The names of pads, each once, as a pad under a chip often has pieces and holes of the same number.
+pub(crate) fn pad_names(board: &Board, pads: &[(u32, u32)]) -> Vec<String> {
+    let name = |&(part, pad): &(u32, u32)| {
+        let part = board.footprints.get(part as usize)?;
+        Some(format!("{}.{}", part.reference(), part.pads.get(pad as usize)?.number))
+    };
+    let mut names: Vec<String> = pads.iter().filter_map(name).collect();
+    names.dedup();
+    names
 }
 
 /// The board after new tracks and vias are laid, with the spokes that these take from pads or leave them without. The

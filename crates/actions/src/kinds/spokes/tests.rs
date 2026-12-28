@@ -111,3 +111,60 @@ fn tracks_stay_when_they_are_locked_or_nobody_wants_them_moved() {
         .for_each(|track| track.locked = true);
     assert_eq!(refused(&board, true), refused(&board, false));
 }
+
+#[test]
+fn a_pin_of_a_chip_with_no_room_is_joined_solid() {
+    let mut board = wound_round();
+    let part = Arc::make_mut(&mut Arc::make_mut(&mut board.footprints)[0]);
+    part.pads[1].number = "2".into();
+    // Two ends, as a resistor has, keep their spokes or go without.
+    let ends = with_run(&board, |run| super::run(false, run)).unwrap();
+    assert!(ends.commands.is_empty(), "{}", ends.said);
+
+    let part = Arc::make_mut(&mut Arc::make_mut(&mut board.footprints)[0]);
+    part.pads.push(ecad_model::Pad {
+        number: "3".into(),
+        ..sketch::pad(0, (-3., 0.))
+    });
+    let done = with_run(&board, |run| super::run(false, run)).unwrap();
+    assert_eq!(done.said, "Areas join .1 solid now, with no room for spokes.");
+    assert!(done.left.is_empty() && done.places.is_empty());
+    let after = filled(&done.commands[0].on(&board).unwrap().board);
+    assert_eq!(starved(&world_of(&after, &Default::default())), []);
+
+    // A pad with a hole is soldered by hand or in a wave, and keeps them.
+    let part = Arc::make_mut(&mut Arc::make_mut(&mut board.footprints)[0]);
+    part.pads[0].kind = ecad_model::PadKind::Through;
+    let holed = with_run(&board, |run| super::run(false, run)).unwrap();
+    assert!(holed.commands.is_empty(), "{}", holed.said);
+}
+
+#[test]
+fn a_pin_that_only_its_spoke_joins_to_the_pad_beside_it_keeps_the_spoke() {
+    let mut board = board();
+    let pin = |number: &str, net, at| ecad_model::Pad {
+        number: number.into(),
+        ..sketch::pad(net, at)
+    };
+    let pads = vec![pin("1", 1, (0., 0.)), pin("2", 1, (1.4, 0.)), pin("3", 0, (-3., 3.))];
+    board.footprints = Arc::new(vec![Arc::new(sketch::part((0., 0.), pads))]);
+    // The tracks round both leave room for the spokes between them and one more, and nothing else.
+    let ring = [
+        (-0.75, -0.75),
+        (2.15, -0.75),
+        (2.15, 0.88),
+        (-0.75, 0.88),
+        (-0.75, -0.75),
+    ];
+    let ring = ring.windows(2).map(|ends| sketch::track(2, 0, ends[0], ends[1]));
+    board.tracks = Arc::new(ring.collect());
+    let board = filled(&board);
+    let missing = |board: &Board| ecad_connect::Connectivity::new(board).missing_on(NetId(1));
+    let solid = Command::JoinPads(vec![(0, 0)], Some(PadJoin::Solid))
+        .on(&board)
+        .unwrap();
+    assert_eq!((missing(&board), missing(&filled(&solid.board))), (0, 1));
+    let done = with_run(&board, |run| super::run(false, run)).unwrap();
+    assert!(done.commands.is_empty(), "{}", done.said);
+    assert_eq!(done.left.len(), 2);
+}
