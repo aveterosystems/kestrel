@@ -4,10 +4,12 @@
 //!
 //! - `asking`: getting the list and choosing from it.
 //! - `installing`: downloading a package and putting what is in it in the place of this program.
+//! - `nightlies`: which nightly this is, and going to another one.
 //! - `rows`: what the About window and the foot of the window say of it.
 
 mod asking;
 mod installing;
+mod nightlies;
 mod rows;
 #[cfg(test)]
 mod tests;
@@ -27,6 +29,7 @@ use crate::{
 };
 use asking::{Found, Package, ask};
 use installing::Waiting;
+pub(crate) use nightlies::Nightlies;
 
 const REPOSITORY: &str = env!("CARGO_PKG_REPOSITORY");
 /// How often a nightly asks again.
@@ -117,7 +120,7 @@ impl Workspace {
             // Fails only once the window has gone.
             let _ = this.update(cx, |this, cx| {
                 this.release = match found {
-                    Some(Ok(Some(Found { version, package }))) => match package {
+                    Some(Ok(Some(Found { version, package, .. }))) => match package {
                         Some(package) => this.download_release(version, package, cx),
                         None => Release::Newer(version),
                     },

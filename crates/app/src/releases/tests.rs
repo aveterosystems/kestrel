@@ -62,3 +62,31 @@ fn a_nightly_that_waits_is_said_and_stays_in_sight(cx: &mut TestAppContext) {
     view.update(cx, |this, _| this.release = Release::Failed(version, "No room.".into()));
     assert_eq!(foot(&view, cx), Some("Couldn't update"));
 }
+
+#[gpui::test]
+fn going_back_stops_the_updates_and_going_on_does_not(cx: &mut TestAppContext) {
+    let (view, cx) = open(Design::nothing(), cx);
+    let nightly = |version: &str| Found {
+        version: Version::parse(version).unwrap(),
+        // Refused before anything is asked of GitHub.
+        package: Some(Package {
+            name: "x".into(),
+            address: "https://x".into(),
+            digest: None,
+        }),
+        change: String::new(),
+    };
+    view.update(cx, |this, cx| {
+        this.settings.look_for_releases = true;
+        this.go_to_nightly(nightly("999.0.0-nightly.20261228.57"), cx);
+        assert!(this.settings.look_for_releases);
+        assert!(matches!(this.release, Release::Downloading(_)));
+        // One at a time.
+        this.go_to_nightly(nightly("0.0.1-nightly.20261227.1"), cx);
+        assert!(this.settings.look_for_releases);
+        this.release = Release::Newest;
+        this.go_to_nightly(nightly("0.0.1-nightly.20261227.1"), cx);
+        assert!(!this.settings.look_for_releases);
+        assert!(matches!(this.release, Release::Downloading(_)));
+    });
+}

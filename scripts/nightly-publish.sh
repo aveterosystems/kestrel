@@ -18,7 +18,9 @@ nightlies() {
 
 # Not `head`, which ends the list early and with it the script.
 before=$(nightlies | sed -n 1p)
-gh release create "$tag" "$@" --prerelease --target "$(git rev-parse HEAD)" --title "Kestrel Nightly $version" \
+# The program lists the nightlies by it, for going back to one.
+title="Nightly ${version##*.}: $(git log -1 --format=%s)"
+gh release create "$tag" "$@" --prerelease --target "$(git rev-parse HEAD)" --title "$title" \
     --notes-file packaging/nightly-notes.md --generate-notes ${before:+--notes-start-tag "$before"}
 echo "$tag is out."
 
