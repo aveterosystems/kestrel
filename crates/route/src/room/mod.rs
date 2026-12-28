@@ -6,12 +6,14 @@
 //! - `tied`: what may be near the parts that join nets on purpose
 //! - `rings`: where a leg can pass things
 //! - `kept`: what everything on a layer asks of a track, to show it
+//! - `hold`: which of that a track lies against
 //! - `nearest`: the nearest place with room
 //! - `beside`: how much more room a leg has than it needs
 
 mod beside;
 mod demand;
 mod hits;
+mod hold;
 mod kept;
 mod nearest;
 mod rings;
@@ -28,6 +30,7 @@ use crate::tool::Tool;
 use crate::world::World;
 use demand::Need;
 pub(crate) use demand::{BESIDE, NOWHERE};
+pub use hold::{Hold, held_by};
 pub use kept::{Asking, Kept, kept_clear};
 pub(crate) use nearest::{nearest, nearest_where};
 

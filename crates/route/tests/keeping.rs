@@ -7,7 +7,7 @@ use common::*;
 use ecad_edit::Item;
 use ecad_model::*;
 use ecad_route::{Corners, *};
-use ecad_rules::shape;
+use ecad_rules::{ItemId, shape};
 
 fn asking(nets: &[u32], layer: LayerId) -> Asking {
     Asking {
@@ -147,4 +147,37 @@ fn the_router_agrees_with_what_is_shown() {
         }
     }
     assert!(clear > 500 && close > 500, "{clear} clear, {close} too close");
+}
+
+/// What the thing is that holds a track of the net "1" with its end at `end`, and the gap to it.
+fn held(tracks: &[Track], end: (f64, f64)) -> Option<(ItemId, Nm, bool)> {
+    let kept = kept(&mixed(), &asking(&[1], TOP));
+    let hold = held_by(&kept, tracks, at(end))?;
+    assert!(
+        (hold.from.distance(hold.to) - hold.found as f64).abs() < 3.0,
+        "the gap is drawn as long as it is"
+    );
+    Some((hold.kept.item?, hold.found, hold.is_too_close()))
+}
+
+#[test]
+fn a_track_is_held_by_what_it_lies_against() {
+    // The track of net "3" is 0.2 wide at x -3, and asks for 0.4.
+    let beside = |gap: f64| track(1, 0, (-2.8 + gap, 0.0), (-2.8 + gap, 1.0));
+    let end = (0.0, 0.0);
+    assert_eq!(held(&[beside(0.4)], end), Some((ItemId::Track(1), mm(0.4), false)));
+    assert_eq!(held(&[beside(0.5)], end), None, "there is room left");
+    assert_eq!(held(&[beside(0.3)], end), Some((ItemId::Track(1), mm(0.3), true)));
+}
+
+#[test]
+fn of_several_the_worst_and_then_the_nearest_to_the_end_holds_it() {
+    // One against the edge of the board, at y 5, and one against the track of net "3".
+    let edge = track(1, 0, (0.0, 4.4), (1.0, 4.4));
+    let other = track(1, 0, (-2.4, 0.0), (-2.4, 1.0));
+    let is_edge = |end| !matches!(held(&[edge, other], end).unwrap().0, ItemId::Track(_));
+    assert!(is_edge((1.0, 4.4)));
+    assert!(!is_edge((-2.4, 0.0)));
+    let too_close = track(1, 0, (-2.6, 0.0), (-2.6, 1.0));
+    assert!(held(&[edge, too_close], (1.0, 4.4)).unwrap().2);
 }

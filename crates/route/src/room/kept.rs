@@ -5,9 +5,10 @@ use std::sync::Arc;
 use ecad_edit::Item as Gone;
 use ecad_model::{LayerId, NetId, Nm, Point, Rect};
 use ecad_rules::shape::{self, Outline};
-use ecad_rules::{Constraint, Item, ItemId};
+use ecad_rules::{Constraint, Item, ItemId, Reason};
 
-use super::{NOWHERE, Room};
+use super::{NOWHERE, Room, demand::Demand};
+use crate::clash::ClashKind;
 use crate::route::Laid;
 use crate::shape::Corners;
 use crate::tool::{Pen, Tool};
@@ -26,6 +27,11 @@ pub struct Asking {
 pub struct Kept {
     pub outline: Outline,
     pub gap: Nm,
+    /// What it is. `None` for what is pushed aside, which isn't on the board where it comes to be.
+    pub item: Option<ItemId>,
+    pub kind: ClashKind,
+    /// Who asks for the gap.
+    pub reason: Reason,
 }
 
 /// Everything that tracks have to stay away from on their layer. What they push aside is not where it was: `gone` is
@@ -55,8 +61,13 @@ pub fn kept_clear(world: &Arc<World>, asking: &Asking, gone: &[Gone], pushed: &L
     kept.extend(tracks.chain(vias).filter_map(|(item, outline)| {
         let on = std::iter::once(layer).collect();
         let asked = room.ask(Constraint::Clearance, Item::Track(&probe), item, on)?;
-        let gap = asked.least().max(0);
-        Some(Kept { outline, gap })
+        Some(Kept {
+            outline,
+            gap: asked.least().max(0),
+            item: None,
+            kind: ClashKind::Copper,
+            reason: asked.reason,
+        })
     }));
     kept
 }
@@ -71,12 +82,19 @@ impl Room {
         let demands = self.demands(thing, at, at);
         let most = |of_hole: bool| {
             let asked = demands.iter().flatten().filter(|demand| demand.of_hole == of_hole);
-            asked.map(|demand| demand.wanted).max()
+            asked.max_by_key(|demand| demand.wanted).copied()
         };
         let body = world.thing(thing).body(world.board());
-        let mut add = |outline: &Outline, gap: Option<Nm>| {
+        let id = world.thing(thing).id;
+        let mut add = |outline: &Outline, most: Option<Demand>| {
             let outline = outline.clone();
-            kept.extend(gap.map(|gap| Kept { outline, gap }));
+            kept.extend(most.map(|demand| Kept {
+                outline,
+                gap: demand.wanted,
+                item: Some(id),
+                kind: demand.kind,
+                reason: demand.reason,
+            }));
         };
         add(&body.copper, most(false));
         if let Some(hole) = &body.hole {
