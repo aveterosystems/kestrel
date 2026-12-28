@@ -6,11 +6,14 @@ use ecad_model::*;
 use ecad_nets::{Item, Net, Page};
 
 use super::paths::Paths;
-use crate::{geometry, schematic::draw};
+use crate::{
+    geometry,
+    schematic::{draw, hops},
+};
 
 /// What some nets have on one page.
 pub struct Found<'a> {
-    /// The ends and the width of each wire.
+    /// The ends and the width of each straight piece of wire.
     pub wires: Vec<(Point, Point, Nm)>,
     pub pins: Vec<LitPin>,
     pub dots: Vec<&'a Junction>,
@@ -68,7 +71,9 @@ impl<'a> Found<'a> {
         match item {
             Item::Wire(i) => {
                 let w = &sheet.wires[i as usize];
-                self.wires.push((w.start, w.end, draw::wire_width(w)));
+                let path = hops::path(sheet, page.schematic.wire_hops, w);
+                let pieces = path.iter().flat_map(straight);
+                self.wires.extend(pieces.map(|(a, b)| (a, b, draw::wire_width(w))));
             }
             Item::BusEntry(i) => {
                 let (a, b) = sheet.bus_entries[i as usize];
@@ -137,5 +142,17 @@ impl<'a> Found<'a> {
             arrivals,
             reach,
         }
+    }
+}
+
+/// A piece of wire as lines, along which the light goes over an arc too.
+fn straight(piece: &ShapeKind) -> Vec<(Point, Point)> {
+    match piece {
+        ShapeKind::Line { start, end } => vec![(*start, *end)],
+        ShapeKind::Arc(arc) => {
+            let along = arc.flatten(geometry::TOLERANCE);
+            along.windows(2).map(|two| (two[0], two[1])).collect()
+        }
+        _ => vec![],
     }
 }

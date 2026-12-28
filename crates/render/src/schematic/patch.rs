@@ -8,7 +8,7 @@ use std::{collections::HashSet, sync::Arc};
 use ecad_model::*;
 use ecad_nets::{Item, Page};
 
-use super::{SheetScene, draw, painter::Painter, scene::pictures, symbol_style::follow};
+use super::{SheetScene, draw, hops, painter::Painter, scene::pictures, symbol_style::follow};
 
 impl SheetScene {
     /// The scene that was drawn as a whole: this one, or the one it is a patch of.
@@ -31,6 +31,8 @@ impl SheetScene {
         // The nets are not known until they have been worked out again.
         let drawn = follow(whole, schematic, instance, fresh, &now);
         let page = Page::new(&drawn, instance)?;
+        let was = (whole.sheet(), whole.schematic.wire_hops);
+        let fresh = &hops::with_crossed(fresh, was, (page.sheet(), schematic.wire_hops), &now);
         let mut painter = Painter::new(whole.origin, whole.style.lettering);
         // Until the nets are known, what was moved keeps its colour.
         let moved = |(item, colour): (&Item, &u32)| Some((now(*item)?, *colour));

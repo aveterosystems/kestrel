@@ -93,3 +93,35 @@ fn what_was_typed_goes_to_the_sheet_it_was_typed_for(cx: &mut TestAppContext) {
     };
     assert_eq!((&*top.title, &*below.title), ("Top", ""));
 }
+
+/// One choice for the whole project, kept where KiCad has it.
+#[gpui::test]
+fn wires_hop_over_each_other_when_that_is_chosen(cx: &mut TestAppContext) {
+    let project = Project::new();
+    let (view, cx) = window(&project, cx);
+    cx.update(|window, _| window.activate_window());
+    let hops = |view: &Entity<Workspace>, cx: &VisualTestContext| {
+        view.read_with(cx, |this, _| {
+            let drawn = this
+                .design
+                .sheets
+                .iter()
+                .flatten()
+                .map(|sheet| sheet.schematic.wire_hops);
+            let now = this.design.schematic.wire_hops;
+            assert!(drawn.into_iter().all(|drawn| drawn == now), "every sheet follows");
+            now
+        })
+    };
+    assert_eq!(hops(&view, cx), ecad_model::WireHops::Off);
+    run(&view, cx, "titleblock");
+    draw_again(cx);
+    let chooser = cx.debug_bounds("wire hops").unwrap();
+    cx.simulate_click(chooser.origin + point(px(12.), px(12.)), NONE);
+    press(cx, "end enter");
+    assert_eq!(hops(&view, cx), ecad_model::WireHops::Largest);
+    run(&view, cx, "save");
+    assert_eq!(project.saved().wire_hops, ecad_model::WireHops::Largest);
+    run(&view, cx, "undo");
+    assert_eq!(hops(&view, cx), ecad_model::WireHops::Off);
+}

@@ -3,7 +3,7 @@
 use std::path::Path;
 use std::sync::Arc;
 
-use ecad_model::Schematic;
+use ecad_model::{Schematic, WireHops};
 
 use super::sheet_files::true_path;
 use super::{LoadedSchematic, with_sheets_below};
@@ -44,5 +44,6 @@ pub fn load_sheet(loaded: &mut LoadedSchematic, path: &Path) -> Result<Schematic
         instances: read.schematic.instances,
         variables: read.schematic.variables,
         check_settings: Arc::default(),
+        wire_hops: WireHops::default(),
     })
 }

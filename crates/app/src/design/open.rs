@@ -83,11 +83,16 @@ pub(crate) fn open_with(path: &Path, copy: Option<&RecoveryCopy>, sheet_style: S
         let kept = restored.iter().map(|path| (path.clone(), kept_stamp(path).flatten()));
         SheetFiles::of(loaded, since).with(kept.collect())
     });
-    let mut checks = None;
+    let mut from_copy = None;
     if let (Some(loaded), Some((project, copy))) = (&mut schematic, copies("kicad_pro").pop()) {
-        checks = Some(Arc::new(loaded.check_settings_in(&copy))).filter(|now| *now != loaded.schematic.check_settings);
+        let old = (loaded.schematic.check_settings.clone(), loaded.schematic.wire_hops);
+        let copied = (
+            Arc::new(loaded.check_settings_in(&copy)),
+            ecad_kicad::load_wire_hops(&copy),
+        );
+        from_copy = Some(copied).filter(|now| *now != old);
         // It may be all that was changed of the schematic.
-        restored.extend(checks.is_some().then_some(project));
+        restored.extend(from_copy.is_some().then_some(project));
     }
     let without_board = || Board {
         net_settings: ProjectRules::read(&path.with_extension("kicad_pro")).nets,
@@ -103,10 +108,11 @@ pub(crate) fn open_with(path: &Path, copy: Option<&RecoveryCopy>, sheet_style: S
         schematic.as_ref().map(|s| s.schematic.clone()).unwrap_or_default(),
         sheet_style,
     );
-    if let Some(checks) = checks {
+    if let Some((check_settings, wire_hops)) = from_copy {
         let schematic = (*design.schematic).clone();
         design.schematic = Arc::new(Schematic {
-            check_settings: checks,
+            check_settings,
+            wire_hops,
             ..schematic
         });
     }

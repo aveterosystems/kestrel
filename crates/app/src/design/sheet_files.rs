@@ -157,7 +157,13 @@ fn scene_of(design: &Design, schematic: &Schematic, at: usize, nets: &Arc<Nets>)
         // The frame says how many sheets there are.
         let same_uses = scene.schematic.instances == schematic.instances;
         let same_style = scene.style == design.sheet_style;
-        same_uses && same_style && scene.instance == at && Arc::ptr_eq(&was, &now) && Arc::ptr_eq(scene.whole(), scene)
+        let same_hops = scene.schematic.wire_hops == schematic.wire_hops;
+        same_uses
+            && same_style
+            && same_hops
+            && scene.instance == at
+            && Arc::ptr_eq(&was, &now)
+            && Arc::ptr_eq(scene.whole(), scene)
     });
     known
         .and_then(|scene| scene.with_nets(schematic, nets))

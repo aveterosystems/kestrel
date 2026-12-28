@@ -21,6 +21,8 @@ pub struct Change {
     pub sheets: bool,
     /// Whether other findings are accepted, or a kind of them is as bad as before no longer.
     pub checks: bool,
+    /// Whether wires cross another way, on every sheet.
+    pub wire_hops: bool,
     /// Every sheet that is not as it was.
     pub touched: Vec<u32>,
     /// Items that are gone or have another number now.
@@ -33,6 +35,7 @@ impl Change {
         let mut change = Self {
             sheets: !Arc::ptr_eq(&old.instances, &new.instances) && old.instances != new.instances,
             checks: !Arc::ptr_eq(&old.check_settings, &new.check_settings) && old.check_settings != new.check_settings,
+            wire_hops: old.wire_hops != new.wire_hops,
             ..Self::default()
         };
         let empty = Arc::new(Sheet::default());
@@ -53,7 +56,7 @@ impl Change {
 
     /// Whether all is as it was but what the project makes of the findings.
     pub fn is_checks_alone(&self) -> bool {
-        self.touched.is_empty() && !self.sheets
+        self.touched.is_empty() && !self.sheets && !self.wire_hops
     }
 
     /// The number an item has after the step, or `None` when it is gone.

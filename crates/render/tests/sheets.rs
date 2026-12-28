@@ -169,9 +169,13 @@ fn a_click_finds_what_was_meant() {
 /// whole sheet had been drawn again.
 #[test]
 fn an_edited_sheet_is_as_if_drawn_anew() {
-    for text in [sheets::net(), sheets::buses(), sheets::child()] {
-        let was = Arc::new(scene(&text));
-        let mut schematic = was.schematic.clone();
+    let plain = [sheets::net(), sheets::buses(), sheets::child()].map(|text| (text, WireHops::Off));
+    let hopping = [sheets::net(), sheets::buses()].map(|text| (text, WireHops::Medium));
+    for (text, hops) in plain.into_iter().chain(hopping) {
+        let mut schematic = sheets::load(&text);
+        schematic.wire_hops = hops;
+        let nets = Arc::new(Nets::build(&schematic));
+        let was = Arc::new(SheetScene::build(&schematic, 0, &nets).unwrap());
         let sheet = Arc::make_mut(&mut Arc::make_mut(&mut schematic.sheets)[0]);
         let by = Point::mm(1.27, 2.54);
         // One of the sheets has no wires.

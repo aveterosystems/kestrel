@@ -8,7 +8,7 @@ use std::{
 };
 
 use ecad_kicad::{ChecksOf, LoadedSchematic, SCHEMATIC_VERSION, SheetFile, Tree};
-use ecad_model::{CheckSettings, Exclusion, Schematic};
+use ecad_model::{CheckSettings, Exclusion, Schematic, WireHops};
 
 use crate::design::{
     board_file::{Saving, Stamp},
@@ -22,15 +22,25 @@ pub(crate) struct SchematicFile {
     pub restored: BTreeSet<PathBuf>,
     /// How many places were damaged and put right to read them.
     pub repairs: usize,
-    /// What the project file beside it says of the checks, as it was last read or written.
-    checks: Mutex<CheckSettings>,
+    /// What the project file beside it says, as it was last read or written.
+    in_project: Mutex<InProject>,
+}
+
+/// What the project file holds of a schematic.
+#[derive(Clone)]
+struct InProject {
+    checks: CheckSettings,
+    wire_hops: WireHops,
 }
 
 impl SchematicFile {
     pub(crate) fn new(loaded: LoadedSchematic, restored: BTreeSet<PathBuf>) -> Self {
         Self {
             repairs: loaded.files.iter().map(|file| file.tree.repairs().len()).sum(),
-            checks: Mutex::new((*loaded.schematic.check_settings).clone()),
+            in_project: Mutex::new(InProject {
+                checks: (*loaded.schematic.check_settings).clone(),
+                wire_hops: loaded.schematic.wire_hops,
+            }),
             loaded,
             restored,
         }
@@ -87,8 +97,8 @@ impl SchematicFile {
         ecad_kicad::write_schematic(&self.loaded, schematic).map_err(|e| e.to_string())
     }
 
-    /// The project file, and what it is to say of the checks. `None` for a schematic that has no file.
-    fn project_checks(&self, schematic: &Schematic) -> Result<Option<(PathBuf, CheckSettings)>, String> {
+    /// The project file, and what it is to say. `None` for a schematic that has no file.
+    fn for_project(&self, schematic: &Schematic) -> Result<Option<(PathBuf, InProject)>, String> {
         let Some(top) = self.loaded.files.first() else {
             return Ok(None);
         };
@@ -97,46 +107,55 @@ impl SchematicFile {
             false => ecad_kicad::name_sheet_exclusions(&self.loaded, schematic, &self.differs(schematic)?)
                 .map_err(|e| e.to_string())?,
         };
-        Ok(Some((top.path.with_extension("kicad_pro"), checks)))
+        let wire_hops = schematic.wire_hops;
+        Ok(Some((
+            top.path.with_extension("kicad_pro"),
+            InProject { checks, wire_hops },
+        )))
     }
 
-    fn checks_in_file(&self) -> CheckSettings {
-        self.checks.lock().unwrap_or_else(PoisonError::into_inner).clone()
+    fn in_project(&self) -> InProject {
+        self.in_project.lock().unwrap_or_else(PoisonError::into_inner).clone()
     }
 
-    /// The project file and its text with the accepted findings of the schematic as it is now. `text` is what it is to
+    /// The project file and its text with the accepted findings of the schematic as it is now, and how its wires cross. `text` is what it is to
     /// hold already, if that is not what is on disk. `None` when it has them.
     pub(crate) fn project_text(
         &self,
         schematic: &Schematic,
         text: impl FnOnce(&Path) -> Option<String>,
     ) -> Result<Option<(PathBuf, String)>, String> {
-        let Some((path, checks)) = self.project_checks(schematic)? else {
+        let Some((path, new)) = self.for_project(schematic)? else {
             return Ok(None);
         };
-        self.project_with(&path, text(&path), &checks)
+        self.project_with(&path, text(&path), &new)
     }
 
     fn project_with(
         &self,
         path: &Path,
         text: Option<String>,
-        checks: &CheckSettings,
+        new: &InProject,
     ) -> Result<Option<(PathBuf, String)>, String> {
-        let old = self.checks_in_file();
-        let text = ecad_kicad::check_settings_text(path, ChecksOf::Schematic, text, &old, checks);
-        Ok(text.map_err(|e| e.to_string())?.map(|text| (path.to_owned(), text)))
+        let old = self.in_project();
+        let judged = ecad_kicad::check_settings_text(path, ChecksOf::Schematic, text.clone(), &old.checks, &new.checks);
+        let mut now = judged.map_err(|e| e.to_string())?;
+        if old.wire_hops != new.wire_hops {
+            let hopped = ecad_kicad::wire_hops_text(path, now.or(text), new.wire_hops);
+            now = Some(hopped.map_err(|e| e.to_string())?);
+        }
+        Ok(now.map(|text| (path.to_owned(), text)))
     }
 
-    /// Writes the accepted findings and the severities to the project file.
+    /// Writes the accepted findings, the severities and how wires cross to the project file.
     fn save_project(&self, schematic: &Schematic) -> Result<(), String> {
-        let Some((path, checks)) = self.project_checks(schematic)? else {
+        let Some((path, new)) = self.for_project(schematic)? else {
             return Ok(());
         };
-        if let Some((path, text)) = self.project_with(&path, None, &checks)? {
+        if let Some((path, text)) = self.project_with(&path, None, &new)? {
             ecad_kicad::write_project_text(&path, &text).map_err(|e| e.to_string())?;
         }
-        *self.checks.lock().unwrap_or_else(PoisonError::into_inner) = checks;
+        *self.in_project.lock().unwrap_or_else(PoisonError::into_inner) = new;
         Ok(())
     }
 

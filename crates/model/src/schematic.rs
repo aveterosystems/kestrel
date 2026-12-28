@@ -4,7 +4,7 @@ use std::collections::{HashMap, HashSet};
 use std::sync::Arc;
 
 use crate::{
-    CheckSettings, Fill, LineStyle, Nm, Picture, Placement, Point, ShapeKind, Source, Table, TextStyle, Title,
+    CheckSettings, Fill, LineStyle, Nm, Picture, Placement, Point, ShapeKind, Source, Table, TextStyle, Title, WireHops,
 };
 
 /// Cloning shares the lists, as with [`crate::Board`].
@@ -18,6 +18,8 @@ pub struct Schematic {
     pub variables: Arc<HashMap<Arc<str>, Arc<str>>>,
     /// How bad each kind of finding on it is, and which are accepted.
     pub check_settings: Arc<CheckSettings>,
+    /// How its wires cross on every sheet.
+    pub wire_hops: WireHops,
 }
 
 /// One use of a sheet.

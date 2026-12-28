@@ -117,6 +117,7 @@ fn with_sheets_below(
         instances: Arc::new(instances),
         variables,
         check_settings: Arc::default(),
+        wire_hops: project.map(|p| p.wire_hops).unwrap_or_default(),
     };
     Ok(LoadedSchematic {
         schematic,

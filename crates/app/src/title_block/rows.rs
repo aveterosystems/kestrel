@@ -55,7 +55,10 @@ impl Workspace {
         let first = self.section(TITLE_BLOCK, note, rows, window, cx);
         let paper = Paper::read(&title.paper);
         let note = self.when_shut(PAGE, |this| this.name_of(paper));
-        let rows = self.paper_rows(page, paper, window, cx);
+        let mut rows = self.paper_rows(page, paper, window, cx);
+        if matches!(page, PageOf::Sheet(_)) {
+            rows.push(self.hops_row(cx));
+        }
         vec![first, self.section(PAGE, note, rows, window, cx)]
     }
 
