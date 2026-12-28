@@ -135,7 +135,8 @@ impl Eye {
         self.turning.is_some()
     }
 
-    /// Takes a canvas's size and moves on to the next picture. True while the view is on its way somewhere.
+    /// Takes a canvas's size and moves on to the next picture. True while the view is on its way
+    /// somewhere, or has a new zoom to be shown.
     pub(crate) fn next(&mut self, size: [u32; 2], ratio: f64) -> bool {
         if self.ratio != ratio {
             let by = ratio / self.ratio;
@@ -147,6 +148,7 @@ impl Eye {
             self.ratio = ratio;
         }
         let stays = std::mem::take(&mut self.stays);
+        let scale = self.camera.scale;
         if self.size != size {
             self.size = size;
             match self.held {
@@ -163,20 +165,22 @@ impl Eye {
                 Held::Nothing => {}
             }
         }
+        // The figure in the status bar was drawn before this, so it is a picture behind.
+        let is_refitted = self.camera.scale != scale;
         self.clock += self.drawn.elapsed().as_secs_f64().min(1. / 30.);
         self.drawn = Instant::now();
 
         if self.turned() == Some(1.) {
             self.turning = None;
         }
-        let turning = self.turning.is_some();
-        let Some(f) = &self.flight else { return turning };
+        let going_on = self.turning.is_some() || is_refitted;
+        let Some(f) = &self.flight else { return going_on };
         let t = ((self.clock - f.began) / f.time).min(1.);
         self.camera = between(&f.from, &f.to, 1. - (1. - t).powi(3));
         if t >= 1. {
             self.flight = None;
         }
-        t < 1. || turning
+        t < 1. || going_on
     }
 
     /// Looks at the other side, or back.

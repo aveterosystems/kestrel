@@ -72,8 +72,9 @@ fn a_drawing_told_to_stay_is_where_it_was_in_the_window() {
     // All of it in view stays all in view.
     eye.fit();
     eye.stay([50., -20.]);
-    eye.next([800, 520], 2.);
+    assert!(eye.next([800, 520], 2.), "its new zoom is still to be shown");
     assert_eq!(eye.camera, eye.whole());
+    assert!(!eye.next([800, 520], 2.));
 }
 
 #[test]
