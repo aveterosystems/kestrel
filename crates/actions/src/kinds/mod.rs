@@ -4,6 +4,7 @@
 pub(crate) mod areas;
 pub(crate) mod arranging;
 pub(crate) mod circuit;
+pub(crate) mod draw_tracks;
 pub(crate) mod fan_out;
 pub(crate) mod fields;
 pub(crate) mod layers;

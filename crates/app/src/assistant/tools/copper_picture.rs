@@ -37,11 +37,15 @@ const OTHERS: Colour = [0.80, 0.78, 0.62, 1.0];
 const MOST_LAYERS: usize = 6;
 
 pub(super) fn answer(known: &Known, parts: &[String]) -> Result<Answer, String> {
-    let board = &known.design.board;
     if !known.design.has_board {
         return Err("There's no board yet. Call update_board first.".to_owned());
     }
-    let piece = piece(known, parts)?.grown(ROOM);
+    of_piece(known, piece(known, parts)?.grown(ROOM))
+}
+
+/// The copper of a piece of the board.
+pub(super) fn of_piece(known: &Known, piece: Rect) -> Result<Answer, String> {
+    let board = &known.design.board;
     let first = first_nets(known, piece);
     let coloured = first.iter().zip(COLOURS);
     let mut colours: HashMap<String, Colour> = coloured

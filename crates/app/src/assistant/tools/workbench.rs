@@ -11,7 +11,7 @@ use ecad_assist::{StepWords, Tool};
 use serde_json::{Value, json};
 
 use super::{
-    Answer, Known,
+    Answer, Known, copper_picture,
     makers::{self, MODEL},
     steps::named,
 };
@@ -148,9 +148,15 @@ impl Workbench {
         let mut text = done.said;
         done.left.iter().for_each(|line| text += &format!("\n- {line}"));
         text += &format!("\n{}", open.in_words());
+        let mut pictures = done.pictures;
+        if let Some(piece) = done.look {
+            let copper = copper_picture::of_piece(&open.known, piece)?;
+            text += &format!("\nThe pictures show it as it is now: {}", copper.text);
+            pictures.extend(copper.pictures);
+        }
         self.keep(open);
         Ok(Answer {
-            pictures: done.pictures,
+            pictures,
             ..Answer::new(text)
         })
     }
