@@ -47,7 +47,7 @@ Darwin)
     # shortcut: signed for nobody, so macOS warns about a downloaded copy. Upgrade with an Apple developer certificate.
     codesign --force --sign - "$out/$name/$name.app"
     ln -s /Applications "$out/$name/Applications"
-    hdiutil create -quiet -volname "$name" -srcfolder "$out/$name" -format UDZO "$out/$file-macos-$(uname -m).dmg"
+    hdiutil create -volname "$name" -srcfolder "$out/$name" -format UDZO "$out/$file-macos-$(uname -m).dmg"
     ;;
 Linux)
     # Laid out so that it can be unpacked over ~/.local or /usr/local.

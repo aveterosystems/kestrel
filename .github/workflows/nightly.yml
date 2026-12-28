@@ -35,13 +35,14 @@ jobs:
     with:
       version: ${{ needs.version.outputs.version }}
 
-  # Also when a system is missing. `nightly-mac.yml` adds a Mac later.
+  # Also when a system is missing.
   publish:
     needs: [version, build]
     if: ${{ !cancelled() && needs.version.result == 'success' }}
     runs-on: ubuntu-latest
     timeout-minutes: 15
     permissions:
+      actions: write
       contents: write
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -56,3 +57,8 @@ jobs:
           GH_REPO: ${{ github.repository }}
         run: scripts/nightly-publish.sh "${{ needs.version.outputs.version }}" packages/*
         shell: bash
+      # It does nothing if there is a package for macOS.
+      - env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: gh workflow run nightly-mac.yml --ref main
