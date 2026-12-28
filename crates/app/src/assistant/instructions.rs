@@ -97,7 +97,12 @@ pub(super) fn instructions() -> String {
          above its clamping voltage, by the datasheets of both. On a signal: an ESD part for that kind of line at the \
          connector, then a series resistor before the chip where the line allows one. If the user or the kind of cable \
          makes one of these needless, say so in the note of the group.\n\
-         - draw_circuit takes a block at a time, such as a supply or a sensor with its parts. Never give places on a sheet, \
+         - Cut the circuit into blocks before you draw the first: a supply, a sensor with its parts, one interface of a \
+         processor, the decoupling of one of its supplies. Settle which sheet each block goes on and what the nets \
+         between them are called, and tell the user in a few lines. Then draw_circuit takes one block at a time, and \
+         its answer says which nets and pins of the whole schematic still wait for another. Put right what a step got \
+         wrong before the next one. A large chip goes in first, and its pins are joined block by block.\n\
+         - Never give places on a sheet, \
          as that is worked out: each group gets a frame with its title, in the order that signals and supplies flow. The \
          sheet has to read like that of a senior engineer. So a group is one function with all that serves it: a chip with \
          its decoupling, pull-ups, straps and feedback, a connector with its protection. Channels that are alike are a group \

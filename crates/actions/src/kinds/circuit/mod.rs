@@ -5,12 +5,14 @@
 //! - `parts`: the new parts, out of the libraries
 //! - `pins`: pins by their numbers or their names
 //! - `saying`: what is said once it's drawn
+//! - `still_open`: what the whole schematic still lacks after that
 //! - `sheet_texts`: the notes of blocks and the title block
 
 pub(super) mod parts;
 mod pins;
 mod saying;
 mod sheet_texts;
+mod still_open;
 
 use std::sync::Arc;
 
@@ -26,6 +28,7 @@ use crate::{
 };
 use pins::Pins;
 use saying::{larger_paper, named_pins, said, without_names};
+use still_open::still_open;
 
 /// What to draw, with what has to be said of how it was read.
 #[derive(Clone, Debug)]
@@ -43,8 +46,8 @@ pub struct Circuit {
 
 pub(crate) const KIND: Kind = Kind {
     name: "draw_circuit",
-    about: "Builds in the schematic: adds parts, joins pins, or takes pins off their nets first. Give a whole piece \
-            at once, each part with its group. Nets named like supplies (GND, +3V3, VBUS) get power symbols. A pin is \
+    about: "Builds in the schematic: adds parts, joins pins, or takes pins off their nets first. One block at a time, \
+            each part with its group: the answer says what is still open on all sheets. Nets named like supplies (GND, +3V3, VBUS) get power symbols. A pin is \
             U1.4 or U1.VIN. A name that several pins have means all of them. Put power:PWR_FLAG on a supply that only \
             a connector feeds.",
     takes: || {
@@ -52,7 +55,7 @@ pub(crate) const KIND: Kind = Kind {
         json!({
             "sheet": { "type": "string", "description": "If there are several." },
             "new_sheet": { "type": "boolean", "description": "Adds the sheet first." },
-            "parts": { "type": "array", "description": "New parts.", "items": {
+            "parts": { "type": "array", "description": "New parts.", "maxItems": parts::MOST, "items": {
                 "type": "object",
                 "properties": {
                     "reference": { "type": "string" },
@@ -63,6 +66,7 @@ pub(crate) const KIND: Kind = Kind {
                     "group": { "type": "string", "description": "What it is a part of, such as “3.3 V supply”." },
                 },
                 "required": ["reference", "symbol"],
+                "additionalProperties": false,
             } },
             "nets": { "type": "array", "description": "What to join. A net that is there gets these pins too.", "items": {
                 "type": "object",
@@ -249,6 +253,7 @@ pub(crate) fn run(circuit: &Circuit, run: &Run) -> Result<Done, String> {
         .iter()
         .filter(|pin| !drawing.marked.contains(pin));
     done.left.extend(named_pins("Marked as open already", marked_before));
+    done.left.extend(still_open(&drawing.schematic));
     if !drawing.moved.is_empty() {
         done.left
             .push(format!("Drawn again to do so: {}", listed(&drawing.moved, 20)));

@@ -11,12 +11,22 @@ use crate::{given::Given, kinds::fields, names, words::listed};
 
 const KNOWN: [&str; 6] = ["reference", "symbol", "value", "footprint", "fields", "group"];
 
+/// The most parts in one go. A larger piece takes minutes to write down, and one fault in it costs all of them.
+pub(super) const MOST: usize = 30;
+
 /// The new parts, and what to say of the footprints that were chosen for them.
 pub(super) fn read(given: &Given) -> Result<(Vec<NewPart>, Vec<String>), String> {
     let all = match &given.given["parts"] {
         Value::Null => return Ok((Vec::new(), Vec::new())),
         all => all.as_array().ok_or("parts has to be a list.")?,
     };
+    if all.len() > MOST {
+        return Err(format!(
+            "{} parts are too many for one step. Draw a block at a time, with at most {MOST} new parts. Pins of parts \
+             that are there can be joined in later steps.",
+            all.len()
+        ));
+    }
     let taken = names::references(given.schematic);
     let mut parts: Vec<NewPart> = Vec::new();
     let mut chosen = Vec::new();
