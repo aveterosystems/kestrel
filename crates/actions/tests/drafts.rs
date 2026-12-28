@@ -123,7 +123,11 @@ fn parts_go_to_their_places_and_locked_ones_stay() {
     let done = take(&mut draft, "move_parts", json!({ "parts": parts })).unwrap();
     assert_eq!(
         (done.said.as_str(), &done.left[..]),
-        ("Moved U1.", &["Locked: U2".to_owned()][..])
+        (
+            "Moved U1. Estimated tracks 46 mm, before 48 mm. 0 crossings, before 3. The busiest part of the board needs 9% of \
+             its room for tracks.",
+            &["Locked: U2".to_owned()][..]
+        )
     );
     let [moved, kept] = &draft.board().footprints[..] else {
         panic!()

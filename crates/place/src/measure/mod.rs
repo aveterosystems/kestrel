@@ -15,6 +15,7 @@ use crate::request::{Error, Request, Which};
 use crate::scene::{Scene, Spot, Unit, Wire, half_round, units};
 use crate::wish::Wish;
 pub(crate) use crowding::Tracks;
+pub use overlaps::clashes;
 pub(crate) use overlaps::overlaps;
 
 /// How good a layout is. Nets with a copper area count in none of these, as that joins them wherever they are.

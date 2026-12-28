@@ -480,3 +480,33 @@ fn a_part_that_no_source_gives_a_limit_for_is_said_with_how_far_off_it_is() {
         "{all}"
     );
 }
+
+#[test]
+fn a_move_says_what_it_did_to_the_layout() {
+    let mut draft = draft();
+    let mut near = from_the_sheet("near", &["C1", "U1.1"]);
+    near["mm"] = 3.into();
+    set(&mut draft, json!([near])).unwrap();
+    let mut to = |x: f64, y: f64| {
+        let spot = json!({ "parts": [{ "part": "C1", "x_mm": x, "y_mm": y }] });
+        take(&mut draft, "move_parts", spot).unwrap()
+    };
+    let far = to(6., -7.);
+    assert!(
+        far.left
+            .iter()
+            .any(|line| line.starts_with("C1 is ") && line.contains("U1.1")),
+        "{far:?}"
+    );
+    let over = to(-6., 0.);
+    assert!(over.left.contains(&"U1 overlaps C1".to_owned()), "{over:?}");
+    let good = to(-3., 0.);
+    assert!(!good.left.iter().any(|line| line.contains("C1")), "{good:?}");
+    assert!(good.said.contains("Estimated tracks"), "{good:?}");
+    let off = to(40., 0.);
+    assert!(off.left[0].starts_with("C1 is off the board"), "{off:?}");
+    assert!(
+        off.said.ends_with("Still beside the board, and not counted: 1 part."),
+        "{off:?}"
+    );
+}

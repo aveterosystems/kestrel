@@ -33,7 +33,7 @@ mod tries;
 mod wish;
 
 pub use layout::Layout;
-pub use measure::{Measures, Met, measure};
+pub use measure::{Measures, Met, clashes, measure};
 pub use place::place;
 pub use request::{Error, Progress, Request, Which};
 pub use silkscreen::{Caption, Captions, Names, Says, place_names};

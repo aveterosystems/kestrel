@@ -7,15 +7,22 @@ use crate::scene::SIDES;
 
 /// How many of the parts that `is_asked` overlap another, are where the rules forbid them, or are off the board whole.
 pub(crate) fn overlaps(rules: &Rules, is_asked: impl Fn(u32) -> bool) -> usize {
+    clashes(rules, is_asked).len()
+}
+
+/// Those parts one by one, each with the part it overlaps. Without one it is off the board or where the rules forbid it.
+pub fn clashes(rules: &Rules, is_asked: impl Fn(u32) -> bool) -> Vec<(u32, Option<u32>)> {
     let board = rules.board();
     let copper = [board.copper().next(), board.copper().last()];
     let edge = BoardEdge::new(board);
     let parts = || (0..).zip(board.footprints.iter().map(|f| &**f));
-    let mut count = 0;
-    for (_, f) in parts().filter(|(n, _)| is_asked(*n)) {
+    let mut found = Vec::new();
+    for (n, f) in parts().filter(|(n, _)| is_asked(*n)) {
         let whole = whole(rules, f);
         let is_beside = !whole.is_empty() && !edge.has(&whole);
-        count += usize::from(is_beside || rules.forbidden(Item::Footprint(f)).is_some());
+        if is_beside || rules.forbidden(Item::Footprint(f)).is_some() {
+            found.push((n, None));
+        }
     }
     for (side, layer) in SIDES.into_iter().zip(copper) {
         let own: Vec<(u32, &Footprint, Outline)> = parts()
@@ -33,11 +40,13 @@ pub(crate) fn overlaps(rules: &Rules, is_asked: impl Fn(u32) -> bool) -> usize {
                     layer,
                 );
                 let least = asked.least();
-                count += usize::from(least >= 0 && outline.nearest(near, least.max(1) as f64).is_some());
+                if least >= 0 && outline.nearest(near, least.max(1) as f64).is_some() {
+                    found.push((*a, Some(*b)));
+                }
             }
         }
     }
-    count
+    found
 }
 
 /// Everything a part has a courtyard or pads for.
