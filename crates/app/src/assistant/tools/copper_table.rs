@@ -22,6 +22,8 @@ use crate::{checks::strokes_of, design::names::by_name};
 
 /// More tracks than this of a net aren't listed.
 const MOST_TRACKS: usize = 60;
+/// As much of a part's description as says what it is.
+const MOST_LETTERS: usize = 60;
 
 pub(super) fn tool() -> Tool {
     Tool {
@@ -102,9 +104,10 @@ fn parts(board: &Board) -> String {
         let n = board.footprints.iter().position(|other| Arc::ptr_eq(other, part))?;
         let side = if part.side == Side::Bottom { "bottom" } else { "top" };
         Some(format!(
-            "- {} {} at {}, turned {}°, on the {side}{}, box {}",
+            "- {} {}{} at {}, turned {}°, on the {side}{}, box {}",
             part.reference(),
             part.value(),
+            what_it_is(part),
             at(part.place.at),
             trimmed(part.place.angle, 1),
             if part.locked { ", locked" } else { "" },
@@ -113,6 +116,16 @@ fn parts(board: &Board) -> String {
     };
     let lines: Vec<String> = all.iter().filter_map(line).collect();
     lines.join("\n")
+}
+
+/// The beginning of a chip's description, such as " (2-channel ESD protection)". Of a resistor the value says enough.
+fn what_it_is(part: &Footprint) -> String {
+    let words = part.description.as_deref().filter(|_| part.pads.len() > 2);
+    let first = words.and_then(|words| words.split([',', ';']).next());
+    let first = first.map(str::trim).filter(|words| !words.is_empty());
+    first.map_or(String::new(), |words| {
+        format!(" ({})", words.chars().take(MOST_LETTERS).collect::<String>())
+    })
 }
 
 /// Such as "+5V: 0.8 wide, clearance 0.2, carries 0.42 A, 3 open".

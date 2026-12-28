@@ -15,6 +15,7 @@
 //!   and `solved_picture`: where the current is dense or the board warm
 //! - `window`: questions for the user and the plan, which the window answers
 //! - `workbench`: the draft, with every action of `ecad_actions` as a tool
+//! - `trying`: ways to place parts, looked at in the draft and none kept
 //! - `makers`: 3D models made by a second agent beside the work of the first, with the tools in `few`
 //! - `steps`: one use of a tool, as the panel shows it
 
@@ -44,6 +45,7 @@ mod steps;
 mod symbols;
 #[cfg(test)]
 mod tests;
+mod trying;
 mod window;
 mod workbench;
 mod writing;
@@ -160,6 +162,7 @@ impl Tools for Reader {
         reading
             .chain(changing)
             .chain(self.makers.iter().map(|_| makers::tool()))
+            .chain([trying::tool()])
             .chain(workbench::TOOLS.map(|tool| tool()))
             .chain(window::TOOLS.map(|tool| tool()))
             .filter(|tool| {
@@ -234,6 +237,9 @@ impl Reader {
         }
         // One that failed has left no half of a draft.
         let mut bench = self.bench.lock().unwrap_or_else(PoisonError::into_inner);
+        if name == trying::NAME {
+            return bench.compare(given, asked);
+        }
         let changed = match ecad_actions::find(name) {
             Some(kind) => Some(bench.take(kind, given, asked, so_far)),
             None => bench.use_tool(name, self.makers.is_some()),
