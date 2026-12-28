@@ -215,6 +215,21 @@ fn asked_why(documents: &Documents) -> Why {
     panic!("nobody was asked");
 }
 
+/// Waits until two tools wait for an answer.
+fn both_wait(documents: &Documents) {
+    let waiting = || {
+        documents
+            .inside()
+            .wanted
+            .iter()
+            .filter(|wanted| wanted.given.is_none())
+            .count()
+    };
+    while waiting() < 2 {
+        std::thread::sleep(Duration::from_millis(5));
+    }
+}
+
 #[test]
 fn a_tool_waits_for_the_user_and_goes_on() {
     let folder = Folder::new("wait");
@@ -230,20 +245,13 @@ fn a_tool_waits_for_the_user_and_goes_on() {
         assert_eq!((asked_why(&documents), documents.waiting().len()), (Why::WebOff, 1));
         documents.allow_web(true);
         assert_eq!(asked_why(&documents), Why::Unusual);
-        while documents
-            .inside()
-            .wanted
-            .iter()
-            .filter(|wanted| wanted.given.is_none())
-            .count()
-            < 2
-        {
-            std::thread::sleep(Duration::from_millis(5));
-        }
+        both_wait(&documents);
         documents.answer(of, Given::Fetch);
         assert!(
             matches!(asked_why(&documents), Why::Refused(why) if why.starts_with("This address is on this computer"))
         );
+        // An answer goes to those that wait for one. The second may not have been refused yet.
+        both_wait(&documents);
         let file = folder.file("download.pdf", &PAGES);
         folder.shelf().keep(of, &file, &stop).unwrap();
         documents.answer(of, Given::Kept);
