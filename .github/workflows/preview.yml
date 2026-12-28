@@ -1,0 +1,20 @@
+# The label `preview` on a pull request, or a run by hand, builds the program to try it. The packages are on the page of
+# the run, and nothing is published.
+name: Preview
+on:
+  pull_request:
+    types: [labeled]
+  workflow_dispatch:
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  # Another label must not stop a build.
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    if: github.event_name != 'pull_request' || github.event.label.name == 'preview'
+    uses: ./.github/workflows/packages.yml
