@@ -193,6 +193,7 @@ impl Try<'_> {
                 pressure: limits.pressure,
                 most: limits.most,
                 no_vias: &no_vias,
+                near_pads: &ground.walls.near_pads[n],
                 keep_off,
             };
             let way = self.seeker.find(&field, &errand)?;

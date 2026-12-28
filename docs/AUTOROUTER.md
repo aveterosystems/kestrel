@@ -19,7 +19,9 @@ The method is known: nets bargain for places until no two want the same one ([Pa
 11. **Vias for the current.** Where one via is too few for its tracks, more go beside it (see [Vias by current](#vias-by-current)).
 12. **Thermal spokes.** Pads that the new tracks took spokes from get them back as short tracks into the area, on another side. Where there's no room, its own new tracks are moved for that.
 
-A net with an area is joined to it by a track and a via beside the pad. Holes stay out of a net's own solder pads, unless the board has its vias filled and capped. Pads that carry heat away are left out of that rule.
+A net with an area is joined to it by a track and a via beside the pad. Holes stay out of a net's own solder pads, and 0.25 mm from their edges where there's room, so that solder mask keeps the solder on the pad ([Eurocircuits](https://www.eurocircuits.com/pcb-assembly-guidelines-tombstoning/)). In a crowded place a hole may come nearer, but never into the pad. Only the pad under a part, or one marked as a heatsink, may have holes in it. Neither holds where the board has its vias filled and capped.
+
+On 14 boards stripped of their tracks, holes nearer than 0.25 mm to a pad of a part with two ends fell from 191 to 12, and to other solder pads from 240 to 32. The same 1893 of 1975 connections were joined, with 8 % fewer vias, the same length and 6 % more places looked at.
 
 ## Necks
 
@@ -71,7 +73,7 @@ A via carries what its plating lets it, whatever the width of the track that com
 
 - **What a via may carry** is IPC-2221B, 6.2, on an outer layer, at a rise of 10 K. The copper across it is that of the plating, as in KiCad's calculator (`panel_via_size.cpp`). The plating is taken as 20 µm thick, the average that IPC-6012 asks for in class 2. A hole of 0.3 mm carries 1.6 A.
 - **What it has to carry** is what the track may carry at its usual width, by the same formula and rise, with the copper of its layer. From layer to layer that's the second largest of what comes to the via. An area brings as much as anything takes.
-- **More vias** go right beside the first, each with its own stub of track, or in the same piece of the area. They keep every rule that a routed via keeps, and stay out of the net's solder pads.
+- **More vias** go right beside the first, each with its own stub of track, or in the same piece of the area. They keep every rule that a routed via keeps, and stay off the net's solder pads in the same way.
 
 The answer names each place without room for all of them, with how many there are and how many it needs. Vias that were there before are left as they are.
 

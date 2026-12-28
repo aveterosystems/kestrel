@@ -5,9 +5,9 @@
 
 use std::sync::Arc;
 
-use ecad_model::{LayerSet, NetId, PadKind, PadUse, Point};
+use ecad_model::{LayerSet, NetId, PadKind, Point};
 use ecad_rules::shape::Outline;
-use ecad_rules::{Item, is_filled_and_capped};
+use ecad_rules::{Item, is_filled_and_capped, is_under_part};
 
 use super::brushes::{Brushes, Own, Track, Via};
 use super::grid::{Grid, WAYS};
@@ -36,10 +36,14 @@ pub(super) struct Walls {
     pub vias: Vec<Vec<Owner>>,
     /// For each net asked for, the places on a sheet where its own pads and holes keep its vias away.
     pub own_vias: Vec<Vec<u32>>,
+    /// Where a via of the net has room, but so near one of its pads that solder may run off to it. In order.
+    pub near_pads: Vec<Vec<u32>>,
 }
 
-/// A pad this many times as wide as a via is one that carries heat away.
-const HEAT_PAD: i64 = 3;
+/// From the edge of a pad to that of a hole, so that solder mask keeps the solder on the pad. It gives way where there
+/// is no other room.
+/// <https://www.eurocircuits.com/pcb-assembly-guidelines-tombstoning/>
+pub(super) const FROM_PAD: f64 = 250_000.0;
 pub(super) fn owner(net: NetId) -> Owner {
     match net {
         NetId::NONE => ALL,
@@ -68,11 +72,8 @@ impl Walls {
                 .iter()
                 .map(|brush| scope.spawn(move || via_sheet(world, grid, brush, outside)))
                 .collect();
-            let own = brushes
-                .of
-                .iter()
-                .map(|own| own_vias(world, grid, brushes, own))
-                .collect();
+            let own = brushes.of.iter().map(|own| own_vias(world, grid, brushes, own));
+            let (own, near_pads) = own.unzip();
             let tracks = tracks.into_iter().map(|sheets| {
                 let mut walls = TrackWalls {
                     owner: Vec::with_capacity(sheet * sheets.len()),
@@ -89,6 +90,7 @@ impl Walls {
                 tracks: tracks.collect(),
                 vias: vias.into_iter().map(joined).collect(),
                 own_vias: own,
+                near_pads,
             }
         })
     }
@@ -186,47 +188,54 @@ fn each_near(
     }
 }
 
-/// Where a net's own pads and holes keep its vias away.
-fn own_vias(world: &Arc<World>, grid: &Grid, brushes: &Brushes, own: &Own) -> Vec<u32> {
+/// Where a net's own pads and holes keep its vias away, and where they are only near its pads.
+fn own_vias(world: &Arc<World>, grid: &Grid, brushes: &Brushes, own: &Own) -> (Vec<u32>, Vec<u32>) {
     let drill = Drill {
         net: own.net,
         ..brushes.vias[own.via].drill
     };
     let mut room = Room::new(world.clone(), Tool::Via(drill), Corners::FortyFive);
-    let mut places = Vec::new();
+    let (mut places, mut near) = (Vec::new(), Vec::new());
     for n in (0..world.len() as u32).filter(|&n| world.thing(n).net == own.net) {
         let (copper, hole) = room.keeps_from(n);
-        let copper = copper.max(from_solder(world, n, &drill));
+        let solder = from_solder(world, n, &drill);
+        let copper = copper.max(solder.unwrap_or(0.0));
         let body = world.thing(n).body(world.board());
-        for (outline, need) in [(Some(&body.copper), copper), (body.hole.as_ref(), hole)] {
+        let paint = |outline: Option<&Outline>, need: f64, places: &mut Vec<u32>| {
             let Some(outline) = outline.filter(|_| need > 0.0) else {
-                continue;
+                return;
             };
             Paint { grid, outline, need }.each(|n, is_tight| {
                 if is_tight.is_none() {
                     places.push(n as u32);
                 }
             });
-        }
+        };
+        paint(Some(&body.copper), copper, &mut places);
+        paint(body.hole.as_ref(), hole, &mut places);
+        paint(
+            Some(&body.copper),
+            solder.map_or(0.0, |solder| solder + FROM_PAD),
+            &mut near,
+        );
     }
-    places.sort_unstable();
-    places.dedup();
-    places
+    for places in [&mut places, &mut near] {
+        places.sort_unstable();
+        places.dedup();
+    }
+    (places, near)
 }
 
-/// How far the middle of a via stays from a pad of its own net, so that no solder runs down its hole. The large pads
-/// that carry heat away are there to have vias in them.
-pub(super) fn from_solder(world: &World, thing: u32, drill: &Drill) -> f64 {
-    let Some(Item::Pad(_, pad)) = world.item(thing) else {
-        return 0.0;
+/// How far the middle of a via stays from a pad of its own net, so that its hole is not in the solder. `None` where it
+/// may be: on a pad without solder paste, or on the one under a part, which is there to have vias in it.
+pub(super) fn from_solder(world: &World, thing: u32, drill: &Drill) -> Option<f64> {
+    let Some(Item::Pad(part, pad)) = world.item(thing) else {
+        return None;
     };
-    let carries_heat = pad.used_as == PadUse::Heatsink || pad.size.0.min(pad.size.1) >= HEAT_PAD * drill.size;
     let via = drill.via(Point::default());
     let is_closed = is_filled_and_capped(&world.rules().cover(&via));
-    if pad.kind != PadKind::Smd || carries_heat || is_closed {
-        return 0.0;
-    }
-    half_up(drill.hole) as f64
+    let is_open = pad.kind == PadKind::Smd && !is_under_part(part, pad) && !is_closed;
+    is_open.then(|| half_up(drill.hole) as f64)
 }
 
 /// Asks the rules about each place that the project's own rules look into.

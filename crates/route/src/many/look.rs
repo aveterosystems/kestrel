@@ -195,6 +195,7 @@ impl<'a> Look<'a> {
             .sum();
         let prices = self.on.prices;
         let times = 1.0 + history / layers as f32;
+        let near_pad = if memory.is_near_pad(spot) { prices.near_pad } else { 0.0 };
         for layer in (0..layers).filter(|&layer| layer != from) {
             let to = layer * sheet + spot;
             // The track that goes on from the via has to keep its distance there too, narrow or wide.
@@ -211,7 +212,7 @@ impl<'a> Look<'a> {
             ];
             for (crowd, price, kind) in vias {
                 let Some(crowd) = crowd else { continue };
-                let price = price + if is_change { prices.change } else { 0.0 };
+                let price = price + near_pad + if is_change { prices.change } else { 0.0 };
                 let came = FROM_LAYER + from as u8 + kind + if is_change { AND_WIDTH } else { 0 };
                 let cost = cost + price * times * crowd.max(on);
                 memory.reach(

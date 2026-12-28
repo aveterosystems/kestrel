@@ -12,6 +12,8 @@ pub(super) struct Prices {
     pub turn: f32,
     /// How many times more a narrow step costs.
     pub narrow: f32,
+    /// What a via costs more that is so near a pad of its net that solder may run off to it.
+    pub near_pad: f32,
     /// What each change of width costs, and a small via more than a usual one.
     pub change: f32,
 }

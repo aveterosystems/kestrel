@@ -178,6 +178,7 @@ impl Try<'_> {
             most: f32::MAX,
             keep_off: &[],
             no_vias: &ground.walls.own_vias[n],
+            near_pads: &[],
         };
         if self.seeker.find(&field, &errand).is_some() {
             return None;
