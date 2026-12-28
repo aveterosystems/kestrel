@@ -177,12 +177,14 @@ impl Asking<'_> {
         let is_wired = self.keeps && best.is_none() && set.hidden.is_none();
         // It has a name on another sheet that holds here too, and has to be said here to join it.
         let elsewhere = self.old_names(set).find(|name| !name.starts_with('/'));
+        // The pin of a sheet symbol joins what is here to it without a name.
+        let is_joined = |name: &str| !set.islands.is_empty() && set.islands.keys().all(|&net| now.name(net) == name);
         let (name, flag, is_named) = match (best, fresh.first(), elsewhere) {
             (Some(Given { name, flag }), ..) => (name, flag, true),
             _ if is_wired => (taken.make_up(&set.namesakes), None, false),
             _ if let Some(name) = &set.hidden => (name.clone(), None, true),
             (None, Some(name), _) => (name.clone(), None, true),
-            (None, None, Some(name)) if set.islands.is_empty() => (ecad_text::unescape(name).into(), None, true),
+            (None, None, Some(name)) if !is_joined(name) => (ecad_text::unescape(name).into(), None, true),
             _ => (taken.make_up(&set.namesakes), None, false),
         };
         let kind = if is_wired {
@@ -190,8 +192,9 @@ impl Asking<'_> {
         } else {
             self.supplies.kind(&name)
         };
+        let is_everywhere = self.is_everywhere(&name);
         let flag = flag.unwrap_or_else(|| match kind {
-            NetKind::Signal if elsewhere.is_some() || self.is_everywhere(&name) => {
+            NetKind::Signal if elsewhere.is_some() || is_everywhere => {
                 Flag::Label(LabelKind::Global(PortShape::Passive))
             }
             NetKind::Signal => Flag::Label(LabelKind::Local),
@@ -220,11 +223,13 @@ impl Asking<'_> {
             kind,
             flag,
             is_named,
-            // A name that the sheet or the project has already is somebody's own choice.
-            is_telling: set
-                .old
-                .iter()
-                .any(|&net| has_name(self.old.page.schematic, self.old.nets, net)),
+            // A name that the sheet or the project has already is somebody's own choice, and one for all sheets is what
+            // joins them.
+            is_telling: is_everywhere
+                || set
+                    .old
+                    .iter()
+                    .any(|&net| has_name(self.old.page.schematic, self.old.nets, net)),
         })
     }
 

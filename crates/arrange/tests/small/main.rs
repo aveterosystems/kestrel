@@ -5,6 +5,7 @@ mod blocks;
 mod framing;
 mod open_pins;
 mod parts;
+mod sheets;
 
 use std::sync::atomic::{AtomicBool, Ordering};
 
