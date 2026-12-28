@@ -7,16 +7,18 @@ pub enum Kind {
     #[default]
     Claude,
     Codex,
+    Gemini,
 }
 
 impl Kind {
-    pub const ALL: [Self; 2] = [Self::Claude, Self::Codex];
+    pub const ALL: [Self; 3] = [Self::Claude, Self::Codex, Self::Gemini];
 
     /// The program.
     pub fn name(self) -> &'static str {
         match self {
             Self::Claude => "Claude Code",
             Self::Codex => "Codex",
+            Self::Gemini => "Antigravity",
         }
     }
 
@@ -25,6 +27,7 @@ impl Kind {
         match self {
             Self::Claude => "Claude",
             Self::Codex => "Codex",
+            Self::Gemini => "Gemini",
         }
     }
 
@@ -33,6 +36,7 @@ impl Kind {
         match self {
             Self::Claude => "Claude account",
             Self::Codex => "ChatGPT account",
+            Self::Gemini => "Google account",
         }
     }
 
@@ -41,6 +45,7 @@ impl Kind {
         match self {
             Self::Claude => "Anthropic",
             Self::Codex => "OpenAI",
+            Self::Gemini => "Google",
         }
     }
 
@@ -49,6 +54,7 @@ impl Kind {
         match self {
             Self::Claude => "https://code.claude.com/docs/en/setup",
             Self::Codex => "https://developers.openai.com/codex/cli",
+            Self::Gemini => "https://antigravity.google/docs/install/?tab=cli",
         }
     }
 
@@ -62,11 +68,17 @@ impl Kind {
         self == Self::Claude
     }
 
+    /// Whether it has a folder of ours for its work, with a login of its own in it. The others use the user's.
+    pub fn has_own_login(self) -> bool {
+        self == Self::Gemini
+    }
+
     /// What it is called on the command line.
     pub(crate) fn command(self) -> &'static str {
         match self {
             Self::Claude => "claude",
             Self::Codex => "codex",
+            Self::Gemini => "agy",
         }
     }
 }

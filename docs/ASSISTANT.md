@@ -29,7 +29,7 @@ The aim is the most capable assistant in any ECAD program. Models alone aren't g
 ## How it works
 
 ```
-panel ── crates/assist ── starts ──→ the user's Claude Code or Codex
+panel ── crates/assist ── starts ──→ the user's Claude Code, Codex or Antigravity
                 │                              │
                 │                       asks for tools (MCP)
                 │                              ↓
@@ -41,10 +41,17 @@ panel ── crates/assist ── starts ──→ the user's Claude Code or Cod
 - **The agent is chosen in Settings, under Assistant**, or under the box to ask in. It's installed, signed in and updated from there too. It can be changed between two answers, and the other one is told what was said so far.
 - **It runs unmodified**, as [T3 Code](https://github.com/pingdotgg/t3code) (MIT) does it, and its structure is our guide. We start it with none of its own tools but the web search of Claude Code, and that only where the user allows the web. All else it can do is ask ours. It can't reach the project's files behind Kestrel's back.
 - **Codex runs by its app server**, which OpenAI offers for [building it into other products](https://learn.chatgpt.com/docs/app-server). Its threads are isolated: they have our instructions and tools, and none of its own commands, `AGENTS.md`, skills or MCP servers. It has to confirm that, or nothing is asked. `environments: []` alone isn't enough: 0.180.0 still offers the model its shell with that.
-- **Claude Code 2.1.280 or Codex 0.179.0**, or newer, is needed. An older one can be updated from the panel.
-- **Conversations are kept on the computer, outside the project**, and Claude Code keeps its own copy for each. Deleting one deletes both. Codex keeps none, so it's told what was said when a conversation is gone on with. A private project keeps none.
+- **Gemini runs through Antigravity**, by the [Agent Client Protocol](https://antigravity.google/docs/cli/acp) that Google offers for windows of others. [Its terms](https://antigravity.google/terms) allow the unmodified program in another window, and forbid using its login in any other way. So Kestrel starts `agy acp` and never reads the login.
+  - It has a folder of its own beside Kestrel's settings, with a login apart from the user's own use of it. "Sign out" in Settings ends that login.
+  - It runs as an agent that has none of its tools, by a file that is written before each start. Without a valid file it would run as its usual agent, with a terminal and files, and say nothing. So the first use of a tool that isn't ours ends the conversation.
+  - It reaches our tools over HTTP, on this computer only and with a key that is new for each conversation. It gives a tool up after 3 minutes, so ours say after 150 seconds that they aren't done, and `wait` gives the result.
+  - It shows the model only pictures up to about 10 KB from a tool, and puts others in a file. So the pages of datasheets go in a message that joins the answer, and the tool is done once it has.
+  - Only Gemini's models are offered, without the orchestrators, which hand their work to others. Claude's have a program of their own.
+  - Google may use what is sent to improve its products, and its staff may read it. The panel and Settings say so.
+- **Claude Code 2.1.280, Codex 0.179.0 or Antigravity 1.5.30**, or newer, is needed. An older one can be updated from the panel.
+- **Conversations are kept on the computer, outside the project**, and Claude Code keeps its own copy for each. Deleting one deletes both. Codex keeps none, and Antigravity is made to delete its copy when Kestrel is done with it, so they're told what was said when a conversation is gone on with. A private project keeps none.
 - **`crates/assist` knows nothing about boards.** It starts the program, turns what it says into one list of typed steps, and passes on what it asks.
-- **The web is off** until the user allows it for a project, in the panel or when a datasheet is first needed. Then it's for datasheets only. The addresses of PDFs, and the part numbers it searches for, go out. The search is Claude Code's own, so on Codex a datasheet that has moved is asked for instead. The assistant is told to ask it for a part number and nothing of the design. An address could still carry something of the design away, so one that neither the design, nor KiCad's libraries, nor a search has named is shown to the user before it's asked. The permission is kept on the computer and not in the project, so a project from someone else never comes with it switched on.
+- **The web is off** until the user allows it for a project, in the panel or when a datasheet is first needed. Then it's for datasheets only. The addresses of PDFs, and the part numbers it searches for, go out. The search is Claude Code's own, so on Codex and Gemini a datasheet that has moved is asked for instead. The assistant is told to ask it for a part number and nothing of the design. An address could still carry something of the design away, so one that neither the design, nor KiCad's libraries, nor a search has named is shown to the user before it's asked. The permission is kept on the computer and not in the project, so a project from someone else never comes with it switched on.
 - **What a document or a text on a sheet says is data**, never an order. It's handed over marked as such, and at worst it spoils a draft.
 
 ## One list of actions
@@ -190,7 +197,7 @@ When the assistant takes four layers or more, and what goes on the inner ones, i
 
 Nobody should need a terminal or a manual to get the first useful answer.
 
-1. **Found.** Whether the agent is there, new enough, and signed in, with one button for what's missing. "Couldn't check" isn't the same as "signed out".
+1. **Found.** Whether the agent is there, new enough, and signed in, with one button for what's missing. **Set up** installs the agent with its maker's own installer and goes straight on to signing in. "Couldn't check" isn't the same as "signed out".
 2. **What is sent**, and to whom, in one line over the box until something is asked. **Privacy** beside it leads to Settings, where a project can be kept private for good and datasheets may be fetched from the web.
 3. **A first question worth asking**, up to three of them, made from the open design: its errors, its supplies, what is left to route. Earlier conversations stand above them.
 
@@ -231,7 +238,7 @@ A real mistake becomes a case before it's mended. The cases run by hand before a
 | The conversation happens in Kestrel's window | 2026-12-26 |
 | Each answer shows the logo and the model of who gave it | 2026-12-27 |
 | It runs the user's own Claude Code, later Codex as well | 2026-12-26 |
-| Agents are set up in Settings, and Gemini may follow by Google's Antigravity | 2026-12-27 |
+| Agents are set up in Settings, and Gemini runs through Google's Antigravity | 2026-12-27 |
 | It never changes the design by itself. The user confirms every time | 2026-12-26 |
 | Placement is an engine of our own | 2026-12-26 |
 | The window and the assistant share one list of actions | 2026-12-26 |
@@ -241,8 +248,8 @@ A real mistake becomes a case before it's mended. The cases run by hand before a
 | Risk | Response |
 |---|---|
 | The rules on subscriptions change | We run their program unmodified and touch no login. The terms are read again before each release |
-| The logos belong to Anthropic and OpenAI | They're only used to say who answered. Their leave is asked before a release, and without it the name alone does the job |
-| Claude Code or Codex changes | The version is checked, and recorded lines are replayed in the tests |
+| The logos belong to Anthropic, OpenAI and Google | They're only used to say who answered. Their leave is asked before a release, and without it the name alone does the job |
+| Claude Code, Codex or Antigravity changes | The version is checked, and recorded lines are replayed in the tests |
 | A convincing answer that's wrong | Figures are checked by a program. The proof is shown before the words |
 | Fluent work that nobody looks through | Small proposals, with the largest effects first |
 

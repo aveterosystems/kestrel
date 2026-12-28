@@ -1,8 +1,8 @@
-//! What the agent asks of our tools, by the Model Context Protocol, and what it gets back.
+//! What Claude Code asks of our tools. It packs the messages of the protocol into its own lines.
 
 use serde_json::{Value, json};
 
-use crate::{Answer, Tool, Tools, agent::use_tool};
+use crate::{Tools, agent::protocol};
 
 /// A question about our tools that has to be answered.
 pub(super) struct Asked {
@@ -20,50 +20,12 @@ impl Asked {
         })
     }
 
-    /// The tool that is to be used, and what with.
-    fn used(&self) -> Option<(String, Value)> {
-        let given = &self.message["params"];
-        (self.message["method"] == "tools/call").then(|| {
-            (
-                given["name"].as_str().unwrap_or_default().to_owned(),
-                given["arguments"].clone(),
-            )
-        })
-    }
-
     /// The line that answers it. Using a tool can take long.
     pub(super) fn answered(&self, tools: &dyn Tools) -> Value {
-        let result = match self.message["method"].as_str() {
-            Some("initialize") => Some(json!({
-                "protocolVersion": self.message["params"]["protocolVersion"],
-                "capabilities": { "tools": {} },
-                "serverInfo": { "name": "ecad", "version": env!("CARGO_PKG_VERSION") },
-            })),
-            Some("tools/list") => {
-                let all: Vec<Value> = tools.list().iter().map(Tool::written).collect();
-                Some(json!({ "tools": all }))
-            }
-            Some("tools/call") => self.used().map(|(name, given)| used(tools, &name, &given)),
-            Some("ping") => Some(json!({})),
-            // Something that is only told.
-            Some(told) if told.starts_with("notifications/") => Some(json!({})),
-            _ => None,
-        };
-        let mut answer = json!({ "jsonrpc": "2.0", "id": self.message.get("id").cloned().unwrap_or(json!(0)) });
-        match result {
-            Some(result) => answer["result"] = result,
-            None => answer["error"] = json!({ "code": -32601, "message": "There is no such method." }),
-        }
+        let answer = protocol::answer(tools, &self.message);
         json!({
             "type": "control_response",
             "response": { "subtype": "success", "request_id": self.request, "response": { "mcp_response": answer } },
         })
     }
-}
-
-fn used(tools: &dyn Tools, name: &str, given: &Value) -> Value {
-    let answer = use_tool(tools, name, given);
-    let is_error = answer.is_err();
-    let answer = answer.unwrap_or_else(Answer::from);
-    json!({ "content": answer.written(), "isError": is_error })
 }

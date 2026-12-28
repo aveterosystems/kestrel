@@ -31,7 +31,13 @@ fn usual_folders(home: Option<&Path>) -> Vec<PathBuf> {
         ".volta/bin",
     ];
     let own = home.into_iter().flat_map(|home| own.map(|folder| home.join(folder)));
+    // Where the installers for Windows put Antigravity and Codex.
+    let local = env::var_os("LOCALAPPDATA").map(PathBuf::from);
+    let windows = local
+        .into_iter()
+        .flat_map(|local| ["agy/bin", "Programs/OpenAI/Codex/bin"].map(|folder| local.join(folder)));
     own.chain(["/opt/homebrew/bin", "/usr/local/bin"].map(PathBuf::from))
+        .chain(windows)
         .collect()
 }
 
@@ -46,10 +52,12 @@ impl Version {
             Kind::Claude => Self(2, 1, 280),
             // It can have a thread with none of its own tools in it.
             Kind::Codex => Self(0, 179, 0),
+            // It gives an agent the tools of a server at once, without being asked for them.
+            Kind::Gemini => Self(1, 5, 30),
         }
     }
 
-    /// Reads "2.1.353 (Claude Code)" and "codex-cli 0.180.0".
+    /// Reads "2.1.353 (Claude Code)", "codex-cli 0.180.0" and "1.5.30".
     pub fn read(said: &str) -> Option<Self> {
         said.split_whitespace().find_map(Self::read_word)
     }

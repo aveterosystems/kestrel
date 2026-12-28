@@ -1,5 +1,5 @@
-//! Whether the agent is installed, new enough and signed in, and mending it when it isn't. Signing in and updating are
-//! done by the agent itself.
+//! Whether the agent is installed, new enough and signed in, and mending it when it isn't. Installing is done by
+//! the script of its maker, and signing in and updating by the agent itself.
 //!
 //! - `view`: how it is shown, with the button for what is missing
 
@@ -14,7 +14,7 @@ use std::{
     thread,
 };
 
-use ecad_assist::{Standing, look, sign_in, update};
+use ecad_assist::{Kind, Standing, install, look, sign_in, sign_out, update};
 use gpui::{AppContext, Context, Task};
 
 use crate::workspace::Workspace;
@@ -28,6 +28,10 @@ pub(super) enum Account {
         _task: Task<()>,
     },
     Stands(Standing),
+    /// The user signs in next, without another click.
+    Installing {
+        _task: Task<()>,
+    },
     Updating {
         _task: Task<()>,
     },
@@ -75,17 +79,54 @@ impl Account {
     }
 }
 
+/// The folder for the login of an agent that has its own here.
+pub(super) fn home(kind: Kind) -> Option<PathBuf> {
+    crate::settings::agent().filter(|_| kind.has_own_login())
+}
+
 impl Workspace {
     /// Finds out how the account stands. If all is well, `asks` has the question asked again that had no answer.
     pub(super) fn look_for_account(&mut self, asks: bool, cx: &mut Context<Self>) {
         let kind = self.agent_kind();
-        let found = cx.background_spawn(async move { look(kind) });
+        let found = cx.background_spawn(async move { look(kind, home(kind).as_deref()) });
         let _task = cx.spawn(async move |this, cx| {
             let found = found.await;
             let _ = this.update(cx, |this, cx| this.account_stands(found, asks, cx));
         });
         self.assistant.account = Account::Looking { _task };
         cx.notify();
+    }
+
+    /// Has the maker's script install the agent, and goes on to signing in.
+    fn install_agent(&mut self, cx: &mut Context<Self>) {
+        let kind = self.agent_kind();
+        let done = cx.background_spawn(async move {
+            install(kind)?;
+            Ok(look(kind, home(kind).as_deref()))
+        });
+        let _task = cx.spawn(async move |this, cx| {
+            let done = done.await;
+            let _ = this.update(cx, |this, cx| this.agent_installed(done, cx));
+        });
+        self.assistant.account = Account::Installing { _task };
+        self.assistant.not_mended = None;
+        cx.notify();
+    }
+
+    fn agent_installed(&mut self, done: Result<Standing, String>, cx: &mut Context<Self>) {
+        match done {
+            Ok(Standing::SignedOut(program)) => self.sign_in_to_assistant(program, cx),
+            Ok(Standing::Missing) => {
+                self.account_stands(Standing::Missing, false, cx);
+                let name = self.agent_kind().name();
+                self.assistant.not_mended = Some(format!("{name} was installed, but it couldn't be found."));
+            }
+            Ok(found) => self.account_stands(found, true, cx),
+            Err(why) => {
+                self.account_stands(Standing::Missing, false, cx);
+                self.assistant.not_mended = Some(why);
+            }
+        }
     }
 
     fn account_stands(&mut self, found: Standing, asks: bool, cx: &mut Context<Self>) {
@@ -106,7 +147,10 @@ impl Workspace {
         let (tell, done) = async_channel::bounded(1);
         let (pass_on, link) = async_channel::bounded(1);
         thread::spawn(move || {
-            let done = sign_in(kind, &program, &watched, |link| drop(pass_on.try_send(link)));
+            let home = home(kind);
+            let done = sign_in(kind, &program, home.as_deref(), &watched, |link| {
+                drop(pass_on.try_send(link))
+            });
             // The link is not waited for any more either.
             drop(pass_on);
             tell.send_blocking((done, program))
@@ -160,9 +204,95 @@ impl Workspace {
         cx.notify();
     }
 
-    /// Goes back from waiting for the browser.
-    fn give_up_signing_in(&mut self, cx: &mut Context<Self>) {
-        self.assistant.account = Account::Unknown;
+    /// Has the agent end the login it has here, and looks again.
+    fn sign_out_of_assistant(&mut self, program: PathBuf, cx: &mut Context<Self>) {
+        if self.assistant.talk.is_busy() {
+            return self.flash("Wait for the answer or stop it, then sign out.", cx);
+        }
+        // The next account may have other models.
+        (self.assistant.agent, self.assistant.models) = (None, None);
+        let kind = self.agent_kind();
+        let done = cx.background_spawn(async move { sign_out(kind, &program, home(kind).as_deref()) });
+        let _task = cx.spawn(async move |this, cx| {
+            let done = done.await;
+            let _ = this.update(cx, |this, cx| {
+                this.look_for_account(false, cx);
+                if let Err(why) = done {
+                    this.flash(why, cx);
+                }
+            });
+        });
+        self.assistant.account = Account::Looking { _task };
         cx.notify();
+    }
+
+    /// Goes back from waiting for the browser, and looks how the account stands now.
+    fn give_up_signing_in(&mut self, cx: &mut Context<Self>) {
+        self.look_for_account(false, cx);
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::{
+        super::tests::{ask, talk},
+        *,
+    };
+
+    #[test]
+    fn only_an_agent_with_its_own_login_gets_a_folder() {
+        let has = |kind: Kind| home(kind).is_some();
+        assert!(!has(Kind::Claude) && !has(Kind::Codex) && has(Kind::Gemini));
+    }
+
+    #[gpui::test]
+    fn giving_up_signing_in_looks_again(cx: &mut gpui::TestAppContext) {
+        let (view, cx) = talk(cx);
+        view.update(cx, |this, cx| {
+            this.assistant.account = Account::SigningIn(SigningIn {
+                link: None,
+                given_up: Arc::default(),
+                _task: Task::ready(()),
+            });
+            this.give_up_signing_in(cx);
+            // Settings only shows it, so nothing else would look.
+            assert!(matches!(this.assistant.account, Account::Looking { .. }));
+            // Here nothing should ask the real program.
+            this.assistant_is_signed_in();
+        });
+    }
+
+    #[gpui::test]
+    fn signing_out_waits_for_the_answer(cx: &mut gpui::TestAppContext) {
+        let (view, cx) = talk(cx);
+        view.update(cx, |this, cx| {
+            ask(this, "Why?", cx);
+            this.sign_out_of_assistant("/nowhere/agy".into(), cx);
+            assert!(this.can_ask(), "it is answering");
+        });
+    }
+
+    #[gpui::test]
+    fn after_installing_the_user_signs_in_or_is_told_why_not(cx: &mut gpui::TestAppContext) {
+        let (view, cx) = talk(cx);
+        view.update(cx, |this, cx| {
+            this.agent_installed(Err("Couldn't install Codex. Are you online?".into()), cx);
+            assert!(matches!(this.assistant.account, Account::Stands(Standing::Missing)));
+            assert!(this.assistant.not_mended.as_ref().unwrap().contains("online"));
+            this.agent_installed(Ok(Standing::Missing), cx);
+            assert!(
+                this.assistant
+                    .not_mended
+                    .as_ref()
+                    .unwrap()
+                    .contains("couldn't be found")
+            );
+            this.agent_installed(Ok(Standing::SignedOut("/nowhere/codex".into())), cx);
+            assert!(matches!(this.assistant.account, Account::SigningIn(_)));
+            assert_eq!(this.assistant.not_mended, None);
+            // Who has used it before is signed in already.
+            this.agent_installed(Ok(Standing::SignedIn("/nowhere/codex".into())), cx);
+            assert!(this.assistant.account.is_signed_in());
+        });
     }
 }

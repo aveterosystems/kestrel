@@ -1,5 +1,6 @@
-//! The assistant: answers questions about the open design and works on a draft of it, on the user's own agent, Claude Code or Codex. Its
-//! tools ask the same engines as the rest of the window. What it changed in the draft is handed to `crate::proposals`.
+//! The assistant: answers questions about the open design and works on a draft of it, on the user's own agent:
+//! Claude Code, Codex, or Gemini through Antigravity. Its tools ask the same engines as the rest of the window. What it
+//! changed in the draft is handed to `crate::proposals`.
 //!
 //! - `account`: whether the agent is installed, new enough and signed in, and mending it
 //! - `asking`: sending a question with what is selected, stopping, and starting again; `telling`: what the agent

@@ -2,11 +2,11 @@
 //! to the agent.
 
 use ecad_assist::{Choice, DEFAULT, Kind, Model, models};
-use gpui::{AppContext, Context, IntoElement, ParentElement, Styled, Window, div, px};
+use gpui::{AppContext, Context, FocusHandle, IntoElement, ParentElement, Styled, Window, div, px};
 use serde::{Deserialize, Serialize};
 
 use super::{
-    account::Account,
+    account::{Account, home},
     conversation::{Answerer, effort_name, logo},
 };
 use crate::{
@@ -25,6 +25,7 @@ pub(crate) struct AssistantChoice {
     #[serde(flatten)]
     claude: ModelChoice,
     codex: ModelChoice,
+    gemini: ModelChoice,
 }
 
 /// What is chosen for one agent. It stays while another is used.
@@ -49,6 +50,7 @@ impl AssistantChoice {
         match self.agent {
             Kind::Claude => &self.claude,
             Kind::Codex => &self.codex,
+            Kind::Gemini => &self.gemini,
         }
     }
 
@@ -56,6 +58,7 @@ impl AssistantChoice {
         match self.agent {
             Kind::Claude => &mut self.claude,
             Kind::Codex => &mut self.codex,
+            Kind::Gemini => &mut self.gemini,
         }
     }
 
@@ -146,23 +149,35 @@ impl Workspace {
         let Some(program) = self.assistant.account.program().cloned() else {
             return;
         };
-        let kind = self.agent_kind();
-        let found = cx.background_spawn(async move { models(kind, &program) });
+        let (kind, focus) = (self.agent_kind(), window.focused(cx));
+        let found = cx.background_spawn(async move { models(kind, &program, home(kind).as_deref()) });
         self.assistant.finding_models = Some(cx.spawn_in(window, async move |this, cx| {
             let found = found.await;
             let _ = this.update_in(cx, |this, window, cx| {
                 this.assistant.finding_models = None;
                 match found {
-                    Ok(found) => {
-                        this.assistant.models = Some(found);
-                        this.open_models(at, window, cx);
-                    }
+                    Ok(found) => this.open_found(found, focus.as_ref(), at, window, cx),
                     Err(why) => this.flash(why, cx),
                 }
                 cx.notify();
             });
         }));
         cx.notify();
+    }
+
+    /// Whoever has gone on to something else since asking isn't interrupted by a menu.
+    fn open_found(
+        &mut self,
+        found: Vec<Model>,
+        focus: Option<&FocusHandle>,
+        at: Rect,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        self.assistant.models = Some(found);
+        if window.focused(cx).as_ref() == focus {
+            self.open_models(at, window, cx);
+        }
     }
 
     fn model_lines(&self) -> Vec<Option<MenuLine>> {
@@ -256,6 +271,8 @@ mod tests {
         choice.of_agent_mut().effort = Some("high".to_owned());
         let again: AssistantChoice = serde_json::from_str(&serde_json::to_string(&choice).unwrap()).unwrap();
         assert_eq!(again, choice);
+        choice.agent = Kind::Gemini;
+        assert_eq!(choice.in_words(), "Gemini");
         choice.agent = Kind::Claude;
         assert_eq!(choice.in_words(), "Opus 5.5, low effort");
     }
@@ -276,6 +293,26 @@ mod tests {
             let last = this.assistant.talk.items.last().map(|item| &item.what);
             assert!(matches!(last, Some(What::Failure(Kind::Claude, _))));
             assert!(!this.turn_to_agent(Kind::Codex, cx), "it is chosen already");
+        });
+    }
+
+    #[gpui::test]
+    fn a_late_list_of_models_opens_only_for_whoever_still_waits(cx: &mut gpui::TestAppContext) {
+        let (view, cx) = talk(cx);
+        let at = Rect::new(0., 0., 10., 10.);
+        let is_menu = |this: &Workspace| {
+            let overlay = this.overlay.as_ref().filter(|overlay| overlay.closing.is_none());
+            overlay.is_some_and(|overlay| matches!(overlay.what, OverlayContent::Menu(..)))
+        };
+        view.update_in(cx, |this, window, cx| {
+            let before = window.focused(cx);
+            this.open_settings(None, window, cx);
+            this.open_found(Vec::new(), before.as_ref(), at, window, cx);
+            assert!(!is_menu(this) && this.assistant.models.is_some());
+            // The same button is in Settings.
+            let there = window.focused(cx);
+            this.open_found(Vec::new(), there.as_ref(), at, window, cx);
+            assert!(is_menu(this));
         });
     }
 }

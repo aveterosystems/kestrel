@@ -8,6 +8,7 @@ use gpui::{Context, Window};
 
 use super::{
     Assistant, Running,
+    account::home,
     conversation::{Item, Reply, State, What},
     instructions::instructions,
     telling::is_same_design,
@@ -198,6 +199,7 @@ impl Workspace {
             session: self.assistant.kept.session(kind),
             choice: choice.clone(),
             may_search,
+            home: home(kind),
         };
         let agent = Agent::start(start, move |event| drop(send.try_send(Heard::Agent(event))))?;
         let name = new_id();

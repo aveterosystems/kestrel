@@ -13,6 +13,8 @@ use crate::{Kind, agent::quiet};
 
 /// How often is looked whether it is done.
 const BEAT: Duration = Duration::from_millis(100);
+/// How long what it printed is waited for once it has ended.
+const LINGER: Duration = Duration::from_secs(5);
 
 /// What the program prints, and whether it ended well.
 pub(super) fn ask(
@@ -21,9 +23,21 @@ pub(super) fn ask(
     arguments: &[&str],
     patience: Duration,
 ) -> Result<(bool, String), String> {
-    let until = Instant::now() + patience;
     let mut command = Command::new(program);
-    quiet(command.args(arguments).stdin(Stdio::null()));
+    command.args(arguments);
+    run(kind, command, patience)
+}
+
+/// The same of a command that is ready.
+pub(super) fn run(kind: Kind, command: Command, patience: Duration) -> Result<(bool, String), String> {
+    let (is_well, said) = finish(kind, command, patience)?;
+    Ok((is_well, said.ok_or_else(|| late(kind))?))
+}
+
+/// Whether a command ended well, and what it printed. That is `None` if something it has started holds on to it.
+pub(super) fn finish(kind: Kind, mut command: Command, patience: Duration) -> Result<(bool, Option<String>), String> {
+    let until = Instant::now() + patience;
+    quiet(command.stdin(Stdio::null()));
     let piped = command.stdout(Stdio::piped()).stderr(Stdio::null());
     let mut child = piped.spawn().map_err(|e| no_start(kind, &e))?;
     let output = child.stdout.take();
@@ -35,10 +49,13 @@ pub(super) fn ask(
         let _ = output.map(|mut output| output.read_to_end(&mut all));
         tell.send(String::from_utf8_lossy(&all).into_owned())
     });
-    let late = || format!("{} didn't answer in time.", kind.name());
-    let is_well = ends_well(&mut child, || Instant::now() >= until).ok_or_else(late)?;
-    let said = said.recv_timeout(until.saturating_duration_since(Instant::now()).max(BEAT));
-    Ok((is_well, said.map_err(|_| late())?))
+    let is_well = ends_well(&mut child, || Instant::now() >= until).ok_or_else(|| late(kind))?;
+    let left = until.saturating_duration_since(Instant::now());
+    Ok((is_well, said.recv_timeout(left.clamp(BEAT, LINGER)).ok()))
+}
+
+fn late(kind: Kind) -> String {
+    format!("{} didn't answer in time.", kind.name())
 }
 
 /// Waits until the program ends, and tells whether it ended well. `None` if it was given up, and then it is closed.

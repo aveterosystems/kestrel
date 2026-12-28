@@ -28,7 +28,7 @@ It also works on a board you already have. Ask where a net loses its voltage, or
 
 Everything it does happens on a copy. You can watch it being drawn, and at the end you see the errors, the voltage drop and the hottest place before and after, and accept or reject it. Larger jobs come in stages, so you can look over the circuit before anything is placed. Values it takes from a datasheet link to the page they came from. Look over its work as you would anyone else's, above all the choice of parts.
 
-It runs on your own account, with Claude through [Claude Code](https://code.claude.com/docs/en/setup) or with ChatGPT through [Codex](https://developers.openai.com/codex/cli), so what it reads of your design goes to Anthropic or OpenAI. You choose which in Settings. Nothing is sent until you switch the assistant on, and you can mark a project as private to keep it out. [ASSISTANT.md](docs/ASSISTANT.md) has the details.
+It runs on your own account, with Claude through [Claude Code](https://code.claude.com/docs/en/setup), with ChatGPT through [Codex](https://developers.openai.com/codex/cli) or with Gemini through [Antigravity](https://antigravity.google/docs/install/?tab=cli), so what it reads of your design goes to Anthropic, OpenAI or Google. You choose which in Settings. Nothing is sent until you switch the assistant on, and you can mark a project as private to keep it out. [ASSISTANT.md](docs/ASSISTANT.md) has the details.
 
 The assistant isn't in the 0.1.0-alpha.1 download. Until the next release, [try the nightly](#try-it) to use it.
 
