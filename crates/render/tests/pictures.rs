@@ -343,7 +343,7 @@ fn what_is_wrong_is_marked() {
             warnings: on(&[(28.0, 4.0), (28.0, 20.0)]),
         });
         v.marks = vec![
-            Mark::Gap(Point::mm(8.0, 8.0), Point::mm(11.0, 8.0)),
+            Mark::Gap(Point::mm(8.0, 8.0), Point::mm(11.0, 8.0), Tone::Error),
             Mark::Words(Point::mm(9.5, 8.0), "0.120 mm".into()),
             Mark::Spot(Point::mm(20.0, 20.0)),
         ];

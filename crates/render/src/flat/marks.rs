@@ -27,8 +27,8 @@ pub enum Mark {
     Origin(Point),
     /// The place of what is wrong and looked at.
     Spot(Point),
-    /// A distance that is wrong, from edge to edge.
-    Gap(Point, Point),
+    /// A distance that matters, from edge to edge. One that is wrong glows.
+    Gap(Point, Point, Tone),
     /// A few words beside a place.
     Words(Point, Arc<str>),
     /// The box that selects. Dashed means it takes whatever it touches.
@@ -83,7 +83,7 @@ pub(crate) fn draw(all: &[Mark], camera: &Camera, ratio: f32, origin: Point, out
                     }));
                 }
             }
-            Mark::Gap(a, b) => gap([a, b], ratio, origin, out),
+            Mark::Gap(a, b, t) => gap([a, b], tone(t), ratio, origin, out),
             Mark::Target(at, from) => target(at, from, ratio, origin, out),
             Mark::Origin(at) => cross(at, camera, ratio, origin, out),
             Mark::Spot(at) => spot(at, ratio, origin, out),
@@ -93,11 +93,13 @@ pub(crate) fn draw(all: &[Mark], camera: &Camera, ratio: f32, origin: Point, out
     }
 }
 
-/// A line with a dot at each end, with ground round it and a glow round its middle.
-fn gap([a, b]: [Point; 2], ratio: f32, origin: Point, out: &mut Vec<Ink>) {
+/// A line with a dot at each end, with ground round it and for an error a glow round its middle.
+fn gap([a, b]: [Point; 2], colour: Palette, ratio: f32, origin: Point, out: &mut Vec<Ink>) {
     let middle = a + Point::new((b.x - a.x) / 2, (b.y - a.y) / 2);
-    line(middle, middle, origin, Palette::FlagGlow, 36.0 * ratio, 0.0, out);
-    for (colour, wide, dot) in [(Palette::Ground, 5.0, 8.0), (Palette::Error, 2.0, 5.0)] {
+    if matches!(colour, Palette::Error) {
+        line(middle, middle, origin, Palette::FlagGlow, 36.0 * ratio, 0.0, out);
+    }
+    for (colour, wide, dot) in [(Palette::Ground, 5.0, 8.0), (colour, 2.0, 5.0)] {
         line(a, b, origin, colour, wide * ratio, 0.0, out);
         for end in [a, b] {
             line(end, end, origin, colour, dot * ratio, 0.0, out);

@@ -19,12 +19,14 @@ pub(super) fn draw(board: &Board, origin: Point, view: &View, out: &mut Vec<Ink>
     let Some(laying) = &view.laying else { return };
     let ratio = view.pixel_ratio;
     let pixels = |length: Nm| (length as f64 * view.camera.scale) as f32;
-    for &(item, gap) in &laying.in_the_way {
-        around(board, origin, item, Palette::Error, 0.0, 2.0 * ratio, out);
+    let wrong = laying.in_the_way.iter().map(|&thing| (thing, Palette::Error));
+    let holding = laying.held_by.iter().map(|&thing| (thing, Palette::Gold));
+    for ((item, gap), colour) in wrong.chain(holding) {
+        around(board, origin, item, colour, 0.0, 2.0 * ratio, out);
         // A border does not grow, and would only be drawn twice.
         let grows = !solids(board, item).iter().any(|s| matches!(s, Solid::Poly(_)));
         if gap > 0 && grows {
-            around(board, origin, item, Palette::Error, pixels(gap), ratio, out);
+            around(board, origin, item, colour, pixels(gap), ratio, out);
         }
     }
     let disc = |via: &Via, across: Nm| Solid::disc(via.at, across as f64 / 2.0);

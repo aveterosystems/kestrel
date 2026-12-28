@@ -13,4 +13,6 @@ pub struct Laying {
     pub gap: Nm,
     /// Things that are in the way, each with the distance they ask for.
     pub in_the_way: Vec<(Item, Nm)>,
+    /// What holds it where it is, and the distance that it keeps to that.
+    pub held_by: Option<(Item, Nm)>,
 }

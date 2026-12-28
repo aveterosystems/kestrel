@@ -47,6 +47,7 @@ fn copper_that_is_being_laid_goes_over_the_rest() {
         vias: vec![via],
         gap: MM / 2,
         in_the_way: vec![],
+        held_by: None,
     };
     check("laying", PADS, [480, 300], |_, v| {
         v.laying = Some(Arc::new(laying.clone()));
@@ -61,6 +62,14 @@ fn copper_that_is_being_laid_goes_over_the_rest() {
             in_the_way,
             ..laying.clone()
         }));
+    });
+    check("laying-held", PADS, [480, 300], |_, v| {
+        v.laying = Some(Arc::new(Laying {
+            gap: 0,
+            held_by: Some((Item::Pad(0, 7), MM / 2)),
+            ..laying.clone()
+        }));
+        v.marks = vec![Mark::Gap(Point::mm(18.0, 8.5), Point::mm(18.0, 9.0), Tone::Gold)];
     });
     with_gpu(|gpu| {
         let size = [480, 300];
