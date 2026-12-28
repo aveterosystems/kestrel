@@ -9,6 +9,7 @@ use std::time::Instant;
 use ecad_model::{CopperUse, LayerKind, Nm};
 
 use super::ground::Ground;
+use super::kept::is_plane;
 use super::known::Known;
 use super::passes::Plan;
 use super::prices::Prices;
@@ -245,7 +246,7 @@ fn memory(ground: &Ground) -> usize {
     all * (states * 12 + 16 + 2 * brushes.tracks.len()) + sheet * (4 + 2 * brushes.vias.len())
 }
 
-fn prices_of(world: &World, ground: &Ground, (via, on_area): (f32, f32)) -> Prices {
+pub(super) fn prices_of(world: &World, ground: &Ground, (via, on_area): (f32, f32)) -> Prices {
     let board = world.board();
     let price = |&layer: &ecad_model::LayerId| {
         let layer_use = board.layers.get(layer.0 as usize).map(|layer| layer.kind);
@@ -255,9 +256,10 @@ fn prices_of(world: &World, ground: &Ground, (via, on_area): (f32, f32)) -> Pric
         if is_power && !is_outside {
             return ON_PLANE;
         }
-        let mut zones = board.zones.iter();
-        let has_area = zones.any(|zone| zone.keepout.is_none() && !zone.teardrop && zone.layers.contains(layer));
-        if is_power || has_area { on_area } else { 1.0 }
+        // A small one only costs those that go through it.
+        let mut areas = board.zones.iter().filter(|zone| zone.layers.contains(layer));
+        let has_plane = areas.any(|zone| zone.keepout.is_none() && !zone.teardrop && is_plane(zone, &ground.grid));
+        if is_power || has_plane { on_area } else { 1.0 }
     };
     Prices {
         via,
