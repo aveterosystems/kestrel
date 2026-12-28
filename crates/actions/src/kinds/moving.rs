@@ -3,7 +3,7 @@
 use std::collections::BTreeSet;
 
 use ecad_edit::{Command, History, Item, Pivot, body};
-use ecad_model::{Board, Nm, Point, Rect, Side, mm};
+use ecad_model::{Board, MM, Nm, Point, Rect, Side, mm};
 use serde_json::{Value, json};
 
 use super::{
@@ -32,6 +32,9 @@ pub struct AtEdge {
     /// Where the middle of the part is along the edge. `None` for the middle of the edge.
     pub along: Option<Nm>,
 }
+
+/// Room round the parts that were moved, in the picture of them.
+const ROOM: Nm = 4 * MM;
 
 /// The edges of a board and the ways out of it there.
 const EDGES: [(&str, f64); 4] = [("right", 0.), ("top", 90.), ("left", 180.), ("bottom", 270.)];
@@ -164,6 +167,10 @@ pub(crate) fn run(spots: &[Spot], run: &Run) -> Result<Done, String> {
         .to_owned();
     said += &left_behind(run, &mut commands, &parts)?;
     let mut done = Done::new(commands, said);
+    let bodies = parts
+        .iter()
+        .map(|part| body(history.board(), Item::Footprint(*part as u32)));
+    done.look = bodies.reduce(Rect::union).map(|round| round.grown(ROOM));
     if !locked.is_empty() {
         done.left = vec![format!("Locked: {}", listed(locked.into_iter().map(reference), 30))];
     }

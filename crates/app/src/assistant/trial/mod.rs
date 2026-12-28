@@ -133,7 +133,10 @@ impl Talk {
             instructions: instructions_for(&*tools),
             tools: tools.clone(),
             session: session(),
-            choice: Default::default(),
+            choice: ecad_assist::Choice {
+                effort: std::env::var("ZZ_EFFORT").ok(),
+                ..Default::default()
+            },
             may_search: documents.is_web_allowed(),
             home: None,
         };
@@ -164,7 +167,12 @@ impl Talk {
                     self.documents.found(addresses);
                 }
                 Event::Spent(spent) => *self.spent.borrow_mut() = spent,
-                Event::Phase(_) | Event::Model(_) | Event::Thought(_) | Event::Taken(_) => {}
+                Event::Thought(more) => {
+                    use std::io::Write;
+                    print!("{}", more.replace('\n', "\n~ "));
+                    let _ = std::io::stdout().flush();
+                }
+                Event::Phase(_) | Event::Model(_) | Event::Taken(_) => {}
                 other => panic!("{other:?}"),
             }
         }

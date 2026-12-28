@@ -1,9 +1,12 @@
 //! `read_copper`: the board as one draws copper on it. Each net with what it carries and how wide it runs, and each of
 //! its pads with its place, size and layer, so that nothing has to be worked out from a footprint's name.
 
+use std::sync::Arc;
+
 use ecad_actions::kept_clear::kept_clear;
 use ecad_assist::{StepWords, Tool};
-use ecad_model::{Board, Footprint, LayerId, NetId, Pad, Point, Rect, TrackShape, to_mm};
+use ecad_edit::{Item, body};
+use ecad_model::{Board, Footprint, LayerId, NetId, Pad, Point, Rect, Side, TrackShape, to_mm};
 use ecad_rules::{Constraint, Rules, shape};
 use serde_json::{Value, json};
 
@@ -23,9 +26,9 @@ const MOST_TRACKS: usize = 60;
 pub(super) fn tool() -> Tool {
     Tool {
         name: "read_copper",
-        about: "The board as you draw on it, in one table: its edges, rule areas and holes, and each net with its track \
-                width, clearance, current and pads, each with name, place, size and layer. Read it before you draw \
-                tracks or areas. With nets, only these, and their tracks, vias and areas too.",
+        about: "The board as you draw on it, in one table: its edges, rule areas, holes and parts, and each net with its track \
+                width, clearance, current and pads, each with name, place, size and layer. Read it before you move \
+                parts or draw tracks and areas. With nets, only these, and their tracks, vias and areas too.",
         takes: json!({ "nets": { "type": "array", "items": { "type": "string" } } }),
         needs: &[],
         changes: false,
@@ -66,6 +69,10 @@ pub(super) fn answer(known: &Known, given: &Value) -> Result<Answer, String> {
                 .map(|area| format!("Rule area. {}", area.in_words(board))),
         );
         out.extend(holes(board));
+        out.push(format!(
+            "\nParts, each with the box round its pads and drawings:\n{}",
+            parts(board)
+        ));
     }
     let settings = known.design.demands.board.as_ref().ok();
     let rules = settings.map(|settings| Rules::new(board, settings, strokes_of));
@@ -85,6 +92,27 @@ pub(super) fn answer(known: &Known, given: &Value) -> Result<Answer, String> {
         out.extend(unused(board));
     }
     Ok(Answer::new(out.join("\n")))
+}
+
+/// A line for each part, such as "- U4 ATtiny1616 at 130, 87.7, turned 180°, on the top, box x 123 to 136.4, y 82 to 93.4".
+fn parts(board: &Board) -> String {
+    let mut all: Vec<&Arc<Footprint>> = board.footprints.iter().collect();
+    all.sort_by(|a, b| by_name(a.reference(), b.reference()));
+    let line = |part: &&Arc<Footprint>| {
+        let n = board.footprints.iter().position(|other| Arc::ptr_eq(other, part))?;
+        let side = if part.side == Side::Bottom { "bottom" } else { "top" };
+        Some(format!(
+            "- {} {} at {}, turned {}°, on the {side}{}, box {}",
+            part.reference(),
+            part.value(),
+            at(part.place.at),
+            trimmed(part.place.angle, 1),
+            if part.locked { ", locked" } else { "" },
+            around(body(board, Item::Footprint(n as u32)))
+        ))
+    };
+    let lines: Vec<String> = all.iter().filter_map(line).collect();
+    lines.join("\n")
 }
 
 /// Such as "+5V: 0.8 wide, clearance 0.2, carries 0.42 A, 3 open".
