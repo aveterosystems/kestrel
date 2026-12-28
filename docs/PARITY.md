@@ -33,10 +33,10 @@ Of the 216 rows in sections 1 to 11, Kestrel has 125, part of 47, and not the ot
 |---|---|---|---|---|
 | Dock panels on any side | Left, right, top, bottom; allowed sides set per panel | Panels dock; user steps unconfirmed | Partly. Left, right and bottom, by drag or menu | The top; allowed sides per panel |
 | Float panels | Anywhere, also outside the main window | Settings store floating sizes; user steps unconfirmed | No. Panels are docked only | Floating panels, also outside the main window |
-| Pin or auto-hide | Pin icon; slides out from an edge button | Unconfirmed | Partly. Panels fold to a header, and a side can be hidden | Panels that slide out from an edge |
+| Pin or auto-hide | Pin icon; slides out from an edge button | Unconfirmed | Partly. Panels close to a button at the edge, which opens them again | Panels that slide out over the drawing |
 | Group panels | As tabs, or tiled inside each other | Unconfirmed | Yes. Drop on another header to make tabs | – |
 | Resize panels | Yes, sizes saved in the layout | Yes, sizes saved | Yes. Drag any gap; sizes are saved | – |
-| Collapse or hide panels | F4 hides floating panels | Toggled from View, Panels | Yes. Fold, hide, hide a side; F4 hides both sides | – |
+| Collapse or hide panels | F4 hides floating panels | Toggled from View, Panels | Yes. Close to a button, hide the button, hide a side; F4 hides both sides | – |
 | See-through floating panels | While editing, or as the cursor nears | Unconfirmed | No | All of it |
 | Saved layouts | Save, load, reset; stored as a file | Unconfirmed | Yes. Five built in, your own by name, one per view if you like | Layouts as a file |
 | Edit toolbars | Add, remove, copy, create, restore | Edited in Preferences (v10) | Partly. Choose the buttons, show their names. Like tools share a button | New toolbars, order of the tools |

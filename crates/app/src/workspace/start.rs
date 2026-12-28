@@ -130,6 +130,7 @@ impl Workspace {
             result_kind: ResultKind::Drop,
             simulation,
             frame: Frame::default(),
+            strip_places: Default::default(),
             sliding: Sliding::default(),
             browser: Browser::new(cx),
             part_names: PartNames::default(),

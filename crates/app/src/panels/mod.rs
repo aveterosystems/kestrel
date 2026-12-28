@@ -1,7 +1,7 @@
 //! The panels round the drawings. This file draws the frame of any panel.
 //!
 //! - `header`: its name or tabs, and what can be done to it
-//! - `in_short`: what a folded panel says beside its name
+//! - `in_short`: what the button of a closed panel says about it
 //! - `section`: a part of a panel that opens and shuts, and lists that scroll
 //! - `browse`: the lists of parts and nets
 //! - `properties`: what is selected; the Simulation panel is in `simulate`
@@ -21,44 +21,37 @@ pub(crate) mod tables;
 use gpui::{AnyElement, Context, IntoElement, ParentElement, Role, Styled, Window, div, prelude::*, px};
 
 use crate::{
-    layout::{Panel, Rect},
+    layout::{Panel, Rect, Side},
     widgets::place,
-    workspace::{Drag, Workspace},
+    workspace::{Drag, Workspace, drawers::DrawnPanel},
 };
 
 impl Workspace {
     /// A panel, or the front one of several that share its place.
-    #[allow(clippy::too_many_arguments)]
     pub(crate) fn panel_view(
         &mut self,
-        p: Panel,
-        tabs: &[Panel],
-        rect: Rect,
+        drawn: &DrawnPanel,
         opacity: f32,
         window: &mut Window,
         cx: &mut Context<Self>,
     ) -> AnyElement {
-        let theme = self.theme.clone();
-        let folded = self.settings.layout.folded().contains(&p);
+        let (theme, p) = (self.theme.clone(), drawn.panel);
         let carried = matches!(&self.drag, Some(Drag::Panel { panel, at: Some(_), .. }) if *panel == p);
-        let tabbed = tabs.len() > 1;
-        // These two have tabs of their own in place of a title.
-        let own_head = matches!(p, Panel::Browse | Panel::Tables);
-
-        let mut heads = vec![];
-        if tabbed {
-            heads.push(self.tab_strip(p, tabs, folded, window, cx));
-        }
-        if own_head && !(tabbed && folded) || !tabbed {
-            heads.push(self.panel_header(p, tabbed, folded, cx));
-        }
-        // What goes with a table has a line of its own under the head, as every panel's head is alike.
-        if p == Panel::Tables && !folded {
-            let controls = self.tables_controls(window, cx);
-            let line = div().flex().flex_wrap().flex_none().items_center().gap(px(5.));
-            heads.push(line.px(px(10.)).pt(px(8.)).children(controls).into_any_element());
-        }
-        let body = (!folded).then(|| match p {
+        let head = self.panel_header(p, &drawn.tabs, cx);
+        // Every panel's head is alike, so what else a panel has at its top gets a line of its own.
+        let line = div()
+            .flex()
+            .flex_none()
+            .items_center()
+            .gap(px(5.))
+            .px(px(10.))
+            .pt(px(8.));
+        let line = match p {
+            Panel::Browse => Some(line.child(self.browse_tabs(cx))),
+            Panel::Tables => Some(line.flex_wrap().children(self.tables_controls(window, cx))),
+            _ => None,
+        };
+        let body = match p {
             Panel::Browse => self.browse_body(window, cx),
             Panel::Props => self.properties_body(window, cx),
             Panel::Simulation => self.simulation_body(window, cx),
@@ -66,13 +59,30 @@ impl Workspace {
             Panel::Versions => self.versions_body(window, cx),
             Panel::Assistant => self.assistant_body(window, cx),
             Panel::Tables => self.tables_body(cx),
-        });
-        place(rect)
+        };
+        let shown = drawn.shown;
+        let rect = match drawn.is_whole() {
+            true => shown,
+            // The left side comes out with its right edge first.
+            false => {
+                let is_left = self.settings.layout.side_of(p) == Side::Left;
+                let x = if is_left { shown.w - drawn.size.0 } else { 0. };
+                Rect::new(x, 0., drawn.size.0, drawn.size.1)
+            }
+        };
+        let edge = || {
+            div()
+                .absolute()
+                .inset_0()
+                .rounded(px(self.corner_radius()))
+                .shadow(theme.edge())
+        };
+        let panel = place(rect)
             .id(("panel", p as usize))
             .role(Role::Region)
             .aria_label(p.title())
             .group("panel")
-            // The one used last is the last to be folded when another needs room.
+            // The one used last is the last to be closed when another needs room.
             .capture_any_mouse_down(cx.listener(move |this, _, _, _| this.settings.layout.bring_up(p)))
             .flex()
             .flex_col()
@@ -80,16 +90,18 @@ impl Workspace {
             .rounded(px(self.corner_radius()))
             .bg(theme.panel)
             .opacity(if carried { 0.35 } else { opacity })
-            .children(heads)
-            .when(!folded, |s| s.child(div().flex_none().h(px(8.))))
-            .children(body)
-            .child(
-                div()
-                    .absolute()
-                    .inset_0()
-                    .rounded(px(self.corner_radius()))
-                    .shadow(theme.edge()),
-            )
+            .child(head)
+            .children(line)
+            .child(div().flex_none().h(px(8.)))
+            .child(body)
+            .child(edge());
+        if drawn.is_whole() {
+            return panel.into_any_element();
+        }
+        place(shown)
+            .overflow_hidden()
+            .child(panel)
+            .child(edge())
             .into_any_element()
     }
 }

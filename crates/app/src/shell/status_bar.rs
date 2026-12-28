@@ -1,14 +1,12 @@
 //! The line at the foot of the window: how the design stands, where the pointer is, the grid and the zoom.
 
 use ecad_model::Point;
-use gpui::{
-    App, Context, Div, Hsla, IntoElement, MouseButton, ParentElement, Stateful, Styled, Window, div, prelude::*, px,
-};
+use gpui::{App, Context, Div, IntoElement, MouseButton, ParentElement, Stateful, Styled, Window, div, prelude::*, px};
 
 use crate::{
-    checks::Set,
+    checks::{CheckMark, Set, mark::ring},
     drawings::{DrawingId, schematic},
-    layout::{Panel, Part},
+    layout::{Panel, Part, Side, StripButton, TableTab},
     overlays::{Page, customises},
     refilling::Wanted,
     settings::Unit,
@@ -48,29 +46,27 @@ impl Workspace {
                     .filter(|_| has("checks"))
                     .map(|(colour, words)| {
                         status_item("checks", "Show check results", false, &theme)
-                            .child(state_ring(colour).bg(colour))
+                            .child(ring(colour).mr(px(7.)).bg(colour))
                             .child(div().relative().child(words))
                             .on_click(cx.listener(|this, _, window, cx| this.run("none", window, cx)))
                     }),
             )
-            .children((has("checks") && !self.in_library_editor()).then(|| {
-                status_item("checks", "Show check results", self.lists_findings(), &theme)
-                    .gap(px(10.))
-                    .children(self.checks_status().into_iter().map(|(colour, filled, words)| {
-                        let mark = state_ring(colour).when(filled, |s| s.bg(colour));
-                        div().relative().flex().items_center().child(mark).child(words)
-                    }))
-                    .on_click(cx.listener(|this, _, window, cx| {
-                        this.toggle_checks(window, cx);
-                    }))
-            }))
+            // Beside the word Checks if that is down here, and alone if it went to another side.
+            .children(
+                (has("checks") && !self.in_library_editor() && !self.shows_check_counts()).then(|| {
+                    status_item("checks", "Show check results", self.lists_findings(), &theme)
+                        .children(self.check_marks(true))
+                        .on_click(cx.listener(|this, _, window, cx| this.toggle_table(TableTab::Drc, window, cx)))
+                }),
+            )
+            .child(self.bottom_buttons(wide > 1000., cx))
             .when(
                 self.design.has_board && has("toroute") && !self.in_library_editor(),
                 |s| {
                     let (colour, words) = self.routing_status();
                     s.child(
                         status_item("toroute", "Show unrouted nets", false, &theme)
-                            .child(state_ring(colour))
+                            .child(ring(colour).mr(px(7.)))
                             .child(div().relative().child(words))
                             .on_click(cx.listener(|this, _, window, cx| this.run("toroute", window, cx))),
                     )
@@ -79,13 +75,13 @@ impl Workspace {
             .children(self.update_offer(cx))
             .children(self.release_status().map(|(colour, words)| {
                 status_item("release", words, false, &theme)
-                    .child(state_ring(colour))
+                    .child(ring(colour).mr(px(7.)))
                     .child(div().relative().child(words))
                     .on_click(cx.listener(|this, _, window, cx| this.run("about", window, cx)))
             }))
             .children(self.action_status().map(|words| {
                 status_item("acting", "Stop", false, &theme)
-                    .child(state_ring(theme.ink3))
+                    .child(ring(theme.ink3).mr(px(7.)))
                     .child(div().relative().child(words))
                     .tooltip(tip(&theme, "Stop", String::new()))
                     .on_click(cx.listener(|this, _, _, cx| this.stop_action(cx)))
@@ -101,7 +97,7 @@ impl Workspace {
                 let about = why.map_or(name.to_owned(), |why| format!("Couldn't fill them. {why}"));
                 let colour = if is_filling { theme.ink3 } else { theme.warn };
                 status_item("areas", name, false, &theme)
-                    .child(state_ring(colour))
+                    .child(ring(colour).mr(px(7.)))
                     .child(div().relative().child(words))
                     .tooltip(tip(&theme, about, String::new()))
                     .on_click(cx.listener(move |this, _, _, cx| match is_filling {
@@ -193,13 +189,24 @@ impl Workspace {
         })
     }
 
-    /// Shows the table of findings, or puts it away.
-    fn toggle_checks(&mut self, window: &mut Window, cx: &mut Context<Self>) {
-        if self.lists_findings() {
-            self.change_layout(cx, |l| l.dock = None);
-        } else {
-            self.show_table(self.checks_tab(), window, cx);
-        }
+    /// Whether the button of the checks is in the status bar and says how they stand.
+    pub(super) fn shows_check_counts(&self) -> bool {
+        let layout = &self.settings.layout;
+        let checks = StripButton::Table(TableTab::Drc);
+        layout.has(Part::Foot, "checks") && layout.buttons(Side::Bottom).contains(&checks)
+    }
+
+    /// How the checks stand: how many errors and warnings there are, and what else there is to say, if there is room.
+    pub(super) fn check_marks(&self, is_roomy: bool) -> Vec<Div> {
+        let marks = self.checks_status().into_iter();
+        let marks = marks.filter(|mark| is_roomy || mark.count.is_some());
+        let one = |mark: CheckMark| {
+            let said = mark.count.map_or(mark.words.clone(), |count| count.to_string());
+            // The widest of all states, so the buttons behind stay where they are when it changes.
+            let least = if mark.count.is_some() { 0. } else { 104. };
+            mark.with(said).ml(px(4.)).min_w(px(least))
+        };
+        marks.map(one).collect()
     }
 
     fn lists_findings(&self) -> bool {
@@ -217,15 +224,4 @@ fn status_item(id: &'static str, name: &'static str, on: bool, theme: &Theme) ->
         .when(on, |s| s.bg(theme.thumb).text_color(theme.ink))
         .hover(move |s| s.text_color(over))
         .when(!on, |s| s.child(wash(theme.raised, 6.)))
-}
-
-/// How something stands, by its colour.
-fn state_ring(colour: Hsla) -> Div {
-    div()
-        .relative()
-        .size(px(8.))
-        .mr(px(7.))
-        .rounded(px(4.))
-        .border_2()
-        .border_color(colour)
 }

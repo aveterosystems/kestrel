@@ -2,29 +2,40 @@
 
 use crate::layout::{DropMove, DropSpot, Frame, Layout, Panel, Rect, Side};
 
+/// How far a side reaches into the drawings for a panel that is dragged there.
+const REACH: f32 = 100.;
+
 impl Layout {
-    /// Where a panel let go at this point would land, with the area to light up.
-    pub(crate) fn spot(&self, panel: Panel, frame: &Frame, x: f32, y: f32) -> Option<DropSpot> {
-        let bar = frame.bar;
-        let stage = Rect::new(bar.x, bar.y, bar.w, bar.h + frame.stage.h);
-        let low = frame.panels.iter().filter(|(q, ..)| self.side_of(*q) == Side::Bottom);
-        let deep = low.map(|(.., r)| r.h).fold(110f32, f32::max);
-        let side = if x < stage.x + 50. {
-            Side::Left
-        } else if x > stage.right() - 50. {
-            Side::Right
-        } else if y > stage.bottom() - deep {
+    /// Where a panel let go at this point would land, with the area to light up. `buttons` are those at the edges,
+    /// each with the panel it opens.
+    pub(crate) fn spot(
+        &self,
+        panel: Panel,
+        frame: &Frame,
+        buttons: &[(Panel, Rect)],
+        x: f32,
+        y: f32,
+    ) -> Option<DropSpot> {
+        let stage = middle(frame);
+        let side = if y >= stage.bottom() {
             Side::Bottom
         } else {
-            return None;
+            let areas = self.edges(frame);
+            Side::ALL.into_iter().find(|s| areas[*s as usize].contains(x, y))?
         };
-        let fronts = self.fronts(side);
-        let mine = self.group_of(panel);
-        let alone = fronts.len() == 1 && mine.len() == 1 && fronts[0] == panel;
-        if self.off[side as usize] || fronts.is_empty() || alone {
-            return Some(self.spot_on_empty_side(panel, side, stage, frame.window.0));
+        if on_buttons(frame, side, x, y) {
+            let places = self.buttons_by_panel(side, buttons);
+            if !places.is_empty() {
+                return self.spot_between(panel, side, &places, first_after(side, &places, x, y));
+            }
         }
-        let places: Vec<(Panel, Rect)> = fronts.iter().filter_map(|q| Some((*q, frame.panel(*q)?))).collect();
+        let fronts = self.fronts(side).into_iter();
+        let places: Vec<(Panel, Rect)> = fronts.filter_map(|q| Some((q, frame.panel(q)?))).collect();
+        let mine = self.group_of(panel);
+        let alone = places.len() == 1 && mine.len() == 1 && places[0].0 == panel;
+        if places.is_empty() || alone {
+            return Some(self.spot_on_empty_side(panel, side, stage));
+        }
         let over_header = |r: &Rect| x > r.x && x < r.right() && y > r.y + 6. && y < r.y + 40.;
         if let Some((other, rect)) = places.iter().find(|(q, r)| !mine.contains(q) && over_header(r)) {
             return Some(DropSpot {
@@ -33,24 +44,47 @@ impl Layout {
                 go: DropMove::Join(*other),
             });
         }
-        let before = places.iter().position(|(_, r)| match side {
-            Side::Bottom => x < r.x + r.w / 2.,
-            Side::Left | Side::Right => y < r.y + r.h / 2.,
-        });
-        self.spot_between(panel, side, &places, before)
+        self.spot_between(panel, side, &places, first_after(side, &places, x, y))
     }
 
-    fn spot_on_empty_side(&self, panel: Panel, side: Side, stage: Rect, window: f32) -> DropSpot {
-        let gap = self.gap();
+    /// The part of the window that takes a panel to each side, buttons and open panels included.
+    pub(crate) fn edges(&self, frame: &Frame) -> [Rect; 3] {
+        let (stage, gap) = (middle(frame), self.gap());
+        let low = frame.panels.iter().filter(|(q, ..)| self.side_of(*q) == Side::Bottom);
+        let deep = low.map(|(.., r)| r.h).fold(110f32, f32::max);
+        let (left, right) = (stage.x + REACH, stage.right() - REACH);
+        [
+            Rect::new(gap, stage.y, left - gap, stage.h),
+            Rect::new(right, stage.y, frame.window.0 - gap - right, stage.h),
+            Rect::new(left, stage.bottom() - deep, right - left, deep),
+        ]
+    }
+
+    /// Where the buttons of each panel of a side are. The tables have several.
+    fn buttons_by_panel(&self, side: Side, buttons: &[(Panel, Rect)]) -> Vec<(Panel, Rect)> {
+        let mut places: Vec<(Panel, Rect)> = vec![];
+        for (panel, rect) in buttons.iter().filter(|(panel, _)| self.side_of(*panel) == side) {
+            match places.last_mut() {
+                Some((last, whole)) if last == panel => {
+                    let (right, bottom) = (whole.right().max(rect.right()), whole.bottom().max(rect.bottom()));
+                    (whole.w, whole.h) = (right - whole.x, bottom - whole.y);
+                }
+                _ => places.push((*panel, *rect)),
+            }
+        }
+        places
+    }
+
+    fn spot_on_empty_side(&self, panel: Panel, side: Side, stage: Rect) -> DropSpot {
         let rect = match side {
-            Side::Left => Rect::new(gap, stage.y, 220., stage.h),
-            Side::Right => Rect::new(window - 220. - gap, stage.y, 220., stage.h),
+            Side::Left => Rect::new(stage.x, stage.y, 220., stage.h),
+            Side::Right => Rect::new(stage.right() - 220., stage.y, 220., stage.h),
             Side::Bottom => Rect::new(stage.x, stage.bottom() - 180., stage.w, 180.),
         };
         let go = if self.side_of(panel) == side {
             DropMove::Stay
         } else {
-            DropMove::To(side, 0)
+            DropMove::To(side, usize::MAX)
         };
         DropSpot { rect, join: false, go }
     }
@@ -100,4 +134,27 @@ impl Layout {
             DropMove::Stay => {}
         }
     }
+}
+
+/// Everything between the left and right sides, from the toolbar down.
+fn middle(frame: &Frame) -> Rect {
+    let bar = frame.bar;
+    Rect::new(bar.x, bar.y, bar.w, bar.h + frame.stage.h)
+}
+
+/// Whether a point is among the buttons of a side and not on its panels. Those of the bottom are in the status bar.
+fn on_buttons(frame: &Frame, side: Side, x: f32, y: f32) -> bool {
+    match side {
+        Side::Left => x < frame.strips[0].right(),
+        Side::Right => frame.strips[1].w > 0. && x > frame.strips[1].x,
+        Side::Bottom => y >= middle(frame).bottom(),
+    }
+}
+
+/// The first thing along a side whose middle lies beyond a point.
+fn first_after(side: Side, places: &[(Panel, Rect)], x: f32, y: f32) -> Option<usize> {
+    places.iter().position(|(_, r)| match side {
+        Side::Bottom => x < r.x + r.w / 2.,
+        Side::Left | Side::Right => y < r.y + r.h / 2.,
+    })
 }

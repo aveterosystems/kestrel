@@ -87,6 +87,11 @@ fn a_click_in_the_history_goes_to_that_step(cx: &mut TestAppContext) {
     );
     run(&view, cx, "panel-history");
     cx.executor().advance_clock(Duration::from_secs(1));
+    // Its slide goes by the clock of the computer, so it is ended here.
+    view.update(cx, |this, cx| {
+        this.sliding.moving = None;
+        cx.notify();
+    });
     cx.run_until_parked();
     // Its rows begin below the title, and the first is the board as it was opened.
     let row = |cx: &VisualTestContext, step: f32| {

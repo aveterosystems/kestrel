@@ -49,7 +49,7 @@ impl Workspace {
     /// something meanwhile. `was` is the layout just before the panel was closed.
     pub(crate) fn leave_start_page(&mut self, was: &Layout) {
         let layout = &mut self.settings.layout;
-        if self.settings.assistant || layout.is_on(Panel::Assistant) {
+        if self.settings.assistant || layout.is_on(Panel::Assistant) && !layout.is_closed(Panel::Assistant) {
             return;
         }
         if let Some((before, with)) = self.assistant.looked_in.take().map(|kept| *kept) {

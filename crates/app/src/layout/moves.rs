@@ -10,18 +10,15 @@ impl Layout {
             .unwrap_or(Side::Right)
     }
 
+    /// Whether a panel is in the window at all, open or closed to its button.
     pub(crate) fn is_on(&self, panel: Panel) -> bool {
-        if panel == Panel::Tables {
-            self.dock.is_some()
-        } else {
-            !self.hidden.contains(&panel) && (self.assistant || panel != Panel::Assistant)
-        }
+        !self.hidden.contains(&panel) && (self.assistant || panel != Panel::Assistant)
     }
 
     /// Whether the panel's contents can be seen right now.
     pub(crate) fn is_seen(&self, panel: Panel) -> bool {
         let s = self.side_of(panel);
-        self.is_on(panel) && !self.folded().contains(&panel) && !self.off[s as usize] && self.fronts(s).contains(&panel)
+        self.is_on(panel) && !self.is_closed(panel) && !self.off[s as usize] && self.fronts(s).contains(&panel)
     }
 
     /// The spots on one side: each is a panel, or several sharing it as tabs.
@@ -99,6 +96,7 @@ impl Layout {
         zone.insert(i, panel);
         self.tabs.insert(panel);
         self.grow.clear();
+        self.set_folded(panel, false);
         self.bring_up(panel);
     }
 
@@ -147,6 +145,12 @@ impl Layout {
     }
 
     pub(crate) fn show(&mut self, panel: Panel, on: bool) {
+        let side = self.side_of(panel);
+        if on && std::mem::take(&mut self.off[side as usize]) {
+            // One was asked for, not all that were open when the side was put away.
+            let others = self.open_on(side).into_iter().filter(|other| *other != panel);
+            others.for_each(|other| self.close(other));
+        }
         if panel == Panel::Tables {
             self.dock = on.then(|| self.dock.unwrap_or(TableTab::Drc));
         } else if on {
@@ -155,7 +159,6 @@ impl Layout {
             self.hidden.insert(panel);
         }
         if on {
-            self.off[self.side_of(panel) as usize] = false;
             self.set_folded(panel, false);
             self.bring_up(panel);
         }
@@ -164,12 +167,12 @@ impl Layout {
     /// The same with only the drawings.
     pub(crate) fn without_sides(&self) -> Self {
         Self {
-            off: [true; 3],
+            zones: Default::default(),
             ..self.clone()
         }
     }
 
-    /// F4: hides both sides, or brings both back if neither shows.
+    /// F4: closes both sides to their buttons, or brings both back if neither shows.
     pub(crate) fn bare(&mut self) {
         let hide = !(self.off[0] && self.off[1]);
         self.off[0] = hide;

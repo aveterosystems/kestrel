@@ -4,7 +4,7 @@
 use gpui::{Context, Div, IntoElement, MouseButton, ParentElement, Role, Stateful, Styled, div, prelude::*, px};
 
 use crate::{
-    layout::{Rect, Side},
+    layout::Rect,
     overlays::{Page, customises},
     widgets::{follows, icon_button, icons, place, tip},
     workspace::Workspace,
@@ -73,7 +73,6 @@ impl Workspace {
             .border_b_1()
             .border_color(theme.line)
             .whitespace_nowrap()
-            .children(self.side_button("sideleft", Side::Left, icons::LEFT, cx))
             .child(
                 // In a narrow window the tools scroll, so what is right of them stays in reach.
                 follows(
@@ -96,8 +95,6 @@ impl Workspace {
             )
             .child(self.tool_row(note, cx))
             .child(self.checks_button(cx))
-            .children(self.side_button("sidebottom", Side::Bottom, icons::BOTTOM, cx))
-            .children(self.side_button("sideright", Side::Right, icons::RIGHT, cx))
     }
 
     /// What to do next with the tool in hand, and on the right what can be chosen for it.
@@ -159,39 +156,6 @@ impl Workspace {
             );
         }
         row.when(!note.is_empty(), |s| s.tooltip(tip(&self.theme, note, String::new())))
-    }
-
-    /// Shows or hides a side. There is none for a side with no panels.
-    fn side_button(
-        &self,
-        id: &'static str,
-        side: Side,
-        body: &'static str,
-        cx: &mut Context<Self>,
-    ) -> Option<impl IntoElement + use<>> {
-        let theme = &self.theme;
-        if side != Side::Bottom && self.settings.layout.groups(side).is_empty() {
-            return None;
-        }
-        let on = self.shows_side(side);
-        let name = ["Left side", "Right side", "Bottom"][side as usize];
-        let button = icon_button(
-            id,
-            match side {
-                Side::Bottom => "Show or hide bottom panels",
-                Side::Left => "Show or hide left panels",
-                Side::Right => "Show or hide right panels",
-            },
-            body,
-            true,
-            theme,
-        )
-        .aria_toggled(if on { gpui::Toggled::True } else { gpui::Toggled::False })
-        .when(on, |s| s.bg(theme.raised))
-        .text_color(theme.ink3)
-        .tooltip(tip(theme, name, self.keys.text(id)))
-        .on_click(cx.listener(move |this, _, window, cx| this.toggle_side(side, window, cx)));
-        Some(button)
     }
 
     /// Checks the drawing that is worked on.

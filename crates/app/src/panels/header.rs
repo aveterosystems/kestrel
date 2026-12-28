@@ -1,20 +1,50 @@
-//! The top of a panel: its name or tabs, and what can be done to it.
+//! The top of a panel: its name or the tabs it shares a place with, and what can be done to it.
 
 use gpui::{
     AnyElement, Context, Div, FontWeight, IntoElement, MouseButton, MouseDownEvent, ParentElement, Stateful, Styled,
-    Window, div, prelude::*, px,
+    div, prelude::*, px,
 };
 
 use crate::{
-    layout::{Panel, Rect, arrange::HEAD, panel_id},
-    widgets::{icon_button, icons, marked, opens, press, tab, tab_row, tip},
+    layout::{Panel, Rect, StripButton, arrange::HEAD, panel_id},
+    widgets::{icon_button, icons, opens, tab, tab_row, tip},
     workspace::{Drag, Workspace},
 };
 
 impl Workspace {
-    fn header_bar(&self, panel: Panel, line: bool, cx: &mut Context<Self>) -> Stateful<Div> {
+    /// The line at the top of a panel, by which it is dragged.
+    pub(super) fn panel_header(&self, panel: Panel, tabs: &[Panel], cx: &mut Context<Self>) -> AnyElement {
+        let name = self.panel_name(panel);
+        let title = match tabs.len() {
+            0 | 1 => div()
+                .flex_1()
+                .min_w_0()
+                .truncate()
+                .pl(px(8.))
+                .font_weight(FontWeight::SEMIBOLD)
+                .child(name)
+                .into_any_element(),
+            _ => self.tab_strip(panel, tabs, cx),
+        };
+        self.header_bar(panel, name, cx)
+            .child(title)
+            .child(self.panel_menu_button(panel, cx))
+            .child(self.close_button(panel, name, cx))
+            .into_any_element()
+    }
+
+    /// What a panel is called. The tables go by the name of the one on show.
+    fn panel_name(&self, panel: Panel) -> &'static str {
+        match self.settings.layout.dock.filter(|_| panel == Panel::Tables) {
+            Some(table) => StripButton::Table(table).name(),
+            None => panel.title(),
+        }
+    }
+
+    fn header_bar(&self, panel: Panel, name: &'static str, cx: &mut Context<Self>) -> Stateful<Div> {
         div()
             .id("head")
+            .debug_selector(|| format!("head {}", panel_id(panel)))
             .group("head")
             .flex()
             .flex_none()
@@ -23,11 +53,12 @@ impl Workspace {
             .h(px(HEAD))
             .pl(px(5.))
             .pr(px(6.))
-            .when(line, |s| s.border_b_1().border_color(self.theme.line))
+            .border_b_1()
+            .border_color(self.theme.line)
             .cursor_grab()
             .on_mouse_down(
                 MouseButton::Left,
-                cx.listener(move |this, e: &MouseDownEvent, _, cx| this.grab_panel(panel, e, cx)),
+                cx.listener(move |this, e: &MouseDownEvent, _, cx| this.grab_panel(panel, name, e, cx)),
             )
             .on_mouse_down(
                 MouseButton::Right,
@@ -38,9 +69,11 @@ impl Workspace {
             )
     }
 
-    fn grab_panel(&mut self, panel: Panel, e: &MouseDownEvent, cx: &mut Context<Self>) {
+    /// Takes hold of a panel by its header, its tab or its button, which `name` is what the pointer carries.
+    pub(crate) fn grab_panel(&mut self, panel: Panel, name: &'static str, e: &MouseDownEvent, cx: &mut Context<Self>) {
         self.drag = Some(Drag::Panel {
             panel,
+            name,
             from: e.position,
             at: None,
             drop: None,
@@ -66,121 +99,51 @@ impl Workspace {
         .tooltip(tip(theme, "Panel options", String::new()))
     }
 
-    /// Folds a panel to its header, or opens it again. It has the same place in every header.
-    fn fold_button(&self, panel: Panel, folded: bool, cx: &mut Context<Self>) -> impl IntoElement + use<> {
-        let (what, body) = if folded {
-            ("Open", icons::CARET_SHUT)
-        } else {
-            ("Fold", icons::CARET)
-        };
+    /// Closes a panel to its button at the edge. It has the same place in every header.
+    fn close_button(&self, panel: Panel, name: &str, cx: &mut Context<Self>) -> impl IntoElement + use<> {
         icon_button(
-            ("fold", panel as usize),
-            format!("{what} {}", panel.title()),
-            body,
+            ("close", panel as usize),
+            format!("Close {name}"),
+            icons::MINIMISE,
             true,
             &self.theme,
         )
-        .debug_selector(move || format!("fold {}", panel_id(panel)))
-        .aria_expanded(!folded)
-        .opacity(if folded { 1. } else { 0.55 })
+        .debug_selector(move || format!("close {}", panel_id(panel)))
+        .opacity(0.55)
         .group_hover("panel", |s| s.opacity(1.))
-        .tooltip(tip(&self.theme, what, String::new()))
-        .on_click(cx.listener(move |this, _, _, cx| this.change_layout(cx, |l| l.toggle_fold(panel))))
+        .tooltip(tip(&self.theme, "Close", String::new()))
+        .on_click(cx.listener(move |this, _, _, cx| this.change_layout(cx, |l| l.close(panel))))
     }
 
     /// The tabs of panels that share a place.
-    pub(super) fn tab_strip(
-        &mut self,
-        panel: Panel,
-        tabs: &[Panel],
-        folded: bool,
-        _: &mut Window,
-        cx: &mut Context<Self>,
-    ) -> AnyElement {
+    fn tab_strip(&self, panel: Panel, tabs: &[Panel], cx: &mut Context<Self>) -> AnyElement {
         let theme = self.theme.clone();
         let on = tabs.iter().position(|x| *x == panel);
-        let list = tab_row(("strip", tabs[0] as usize), on, &theme)
+        tab_row(("strip", tabs[0] as usize), on, &theme)
             .aria_label("Panels")
             .flex_1()
             .min_w_0()
             .overflow_hidden()
             .children(tabs.iter().map(|&x| {
-                tab(panel_id(x), x.title(), x == panel, &theme)
+                let name = self.panel_name(x);
+                tab(panel_id(x), name, x == panel, &theme)
                     .cursor_grab()
                     .on_mouse_down(
                         MouseButton::Left,
-                        cx.listener(move |this, e: &MouseDownEvent, _, cx| this.grab_panel(x, e, cx)),
+                        cx.listener(move |this, e: &MouseDownEvent, _, cx| this.grab_panel(x, name, e, cx)),
                     )
-                    .on_click(cx.listener(move |this, _, _, cx| {
+                    .on_click(cx.listener(move |this, _, window, cx| {
                         if x == panel {
                             return;
                         }
-                        this.settings.layout.bring_up(x);
+                        if x == Panel::Tables {
+                            return this.open_tables(window, cx);
+                        }
+                        this.settings.layout.show(x, true);
                         this.save_settings_soon(cx);
                         cx.notify();
                     }))
-            }));
-        self.header_bar(panel, !folded, cx)
-            .child(list)
-            .child(self.fold_button(panel, folded, cx))
-            .child(self.panel_menu_button(panel, cx))
+            }))
             .into_any_element()
-    }
-
-    pub(super) fn panel_header(
-        &mut self,
-        panel: Panel,
-        tabbed: bool,
-        folded: bool,
-        cx: &mut Context<Self>,
-    ) -> AnyElement {
-        let theme = self.theme.clone();
-        let mut bar = self.header_bar(panel, !folded, cx);
-        match panel {
-            Panel::Browse if !folded => bar = bar.child(self.browse_tabs(cx)),
-            Panel::Tables => {
-                bar = bar.gap(px(5.)).child(self.tables_tabs(cx));
-            }
-            _ => {
-                let title = panel.title();
-                bar = bar.child(
-                    press("title", title, &theme)
-                        .aria_expanded(!folded)
-                        .h(px(26.))
-                        .px(px(8.))
-                        .gap(px(4.))
-                        .rounded(px(6.))
-                        .cursor_grab()
-                        .font_weight(FontWeight::SEMIBOLD)
-                        .child(title)
-                        .on_click(cx.listener(move |this, _, _, cx| this.change_layout(cx, |l| l.toggle_fold(panel)))),
-                );
-                let short = if folded {
-                    self.panel_in_short(panel)
-                } else {
-                    String::new()
-                };
-                bar = bar.child(
-                    div()
-                        .flex_1()
-                        .min_w_0()
-                        .truncate()
-                        .text_right()
-                        .pr(px(4.))
-                        .text_color(theme.ink3)
-                        .child(marked(short)),
-                );
-            }
-        }
-        if !tabbed {
-            if panel != Panel::Tables {
-                bar = bar.child(self.fold_button(panel, folded, cx));
-            }
-            bar = bar.child(self.panel_menu_button(panel, cx));
-        }
-        if panel == Panel::Tables {
-            bar = bar.child(self.tables_close_button(cx));
-        }
-        bar.into_any_element()
     }
 }

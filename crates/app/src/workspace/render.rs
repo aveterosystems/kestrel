@@ -11,6 +11,7 @@ use gpui_base::input::{Redo, Undo};
 use crate::{
     commands::{OpenRecent, Run},
     fonts::lettered,
+    layout::Side,
     widgets::press_watcher,
     workspace::{View, Workspace, motion::DrawnPlaces},
 };
@@ -56,16 +57,25 @@ impl Render for Workspace {
             };
             self.frame.make_feet([first, self.design.has_board]);
         }
-        let step = self.sliding.step(&self.frame, window, cx);
+        let step = self.sliding.step(&self.frame, self.settings.layout.gap(), window, cx);
         self.keep_drawings_still(&step, cx);
+        self.strip_places.borrow_mut().clear();
+        let sides = [Side::Left, Side::Right].into_iter().zip(step.now.strips);
+        let strips: Vec<_> = sides
+            .filter(|(_, area)| area.w > 0.)
+            .map(|(side, area)| self.panel_strip(side, area, cx))
+            .collect();
         let mut panels = vec![];
         for (list, leaving) in [(&step.leaving, true), (&step.now.panels, false)] {
-            for (p, tabs, r) in list {
-                panels.push(self.panel_view(*p, tabs, *r, step.opacity(*p, leaving), window, cx));
+            for drawn in list {
+                panels.push(self.panel_view(drawn, step.opacity(drawn.panel, leaving), window, cx));
             }
         }
         let gaps = if is_start { vec![] } else { self.frame.gaps.clone() };
-        let gaps: Vec<_> = gaps.into_iter().map(|(g, r)| self.gap_handle(g, r, cx)).collect();
+        let gaps: Vec<_> = gaps
+            .into_iter()
+            .map(|(g, r)| self.gap_handle(g, step.gap(g, r), cx))
+            .collect();
 
         let theme = self.theme.clone();
         let hint = theme.act.opacity(0.26);
@@ -99,6 +109,7 @@ impl Render for Workspace {
             .children(self.name_box_view(window, cx))
             .children(bar)
             .children(panels)
+            .children(strips)
             .children(gaps)
             .children(status)
             .children(self.carried_view(window, cx))

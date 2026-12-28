@@ -1,9 +1,7 @@
 //! How the checks stand, as the tables and the status bar say it. A design counts as free of errors only when
 //! everything was checked.
 
-use gpui::Hsla;
-
-use super::{Set, State};
+use super::{CheckMark, MarkShape, Set, State};
 use crate::workspace::Workspace;
 
 impl Workspace {
@@ -56,66 +54,80 @@ impl Workspace {
         old.into_iter().chain(known).collect()
     }
 
-    /// The marks and words of the status bar.
-    pub(crate) fn checks_status(&self) -> Vec<(Hsla, bool, String)> {
+    /// The marks and words of the status bar and of the properties.
+    pub(crate) fn checks_status(&self) -> Vec<CheckMark> {
         let theme = &self.theme;
         let sets: Vec<Set> = Set::ALL.into_iter().filter(|set| self.can_check(*set)).collect();
-        let grey = |words: String| vec![(theme.ink3, false, words)];
+        let grey = |words: String| vec![CheckMark::state(theme.ink3, words)];
         if sets.is_empty() {
             return grey("Nothing to check".to_owned());
         }
-        let is = |test: fn(&State) -> bool| sets.iter().any(|set| test(&self.checks.of(*set).state));
-        if is(|state| matches!(state, State::Running(_))) {
-            let percent = sets.iter().filter_map(|set| match &self.checks.of(*set).state {
-                State::Running(running) if running.percent > 0 => Some(running.percent),
-                _ => None,
-            });
-            return grey(
-                percent
-                    .min()
-                    .map_or("Checking".to_owned(), |percent| format!("Checking {percent}%")),
-            );
-        }
-        let but = if is(|state| matches!(state, State::Failed(_))) {
-            Some("checks failed")
-        } else if sets.iter().any(|set| self.is_out_of_date(*set)) {
-            Some("out of date")
-        } else if is(|state| matches!(state, State::Stopped)) {
-            Some("checks stopped")
-        } else if is(|state| matches!(state, State::Never)) {
-            Some("no checks run")
-        } else if sets.iter().any(|set| !self.not_checked(*set).is_empty()) {
-            Some("not all checked")
-        } else {
-            None
-        };
+        let is_running = sets.iter().any(|set| self.checks.of(*set).is_running());
+        let is_partial = sets.iter().any(|set| !self.not_checked(*set).is_empty());
+        let but = self.more_to_say(&sets);
         let found: Vec<_> = sets
             .iter()
             .filter_map(|set| self.checks.of(*set).findings.as_ref())
             .collect();
-        let but = but.map(str::to_owned);
         if found.is_empty() {
             return grey(but.map_or(String::new(), |but| capital(&but)));
         }
         let errors: usize = found.iter().map(|found| found.errors).sum();
         let warnings: usize = found.iter().map(|found| found.warnings).sum();
-        if errors + warnings == 0 && but.is_none() {
-            return vec![(theme.ok, false, "No errors".to_owned())];
+        if errors + warnings == 0 {
+            match but {
+                None => return vec![CheckMark::state(theme.ok, "No errors".to_owned())],
+                Some(checking) if is_running && !is_partial => return grey(capital(&checking)),
+                Some(_) => {}
+            }
         }
         let mut out = vec![
-            (
-                if errors > 0 { theme.err } else { theme.ink3 },
-                true,
-                counted(errors, "error"),
-            ),
-            (
-                if warnings > 0 { theme.warn } else { theme.ink3 },
-                false,
-                counted(warnings, "warning"),
-            ),
+            CheckMark {
+                colour: if errors > 0 { theme.err } else { theme.ink3 },
+                shape: MarkShape::Dot,
+                count: Some(errors),
+                words: counted(errors, "error"),
+            },
+            CheckMark {
+                colour: if warnings > 0 { theme.warn } else { theme.ink3 },
+                shape: MarkShape::Triangle,
+                count: Some(warnings),
+                words: counted(warnings, "warning"),
+            },
         ];
-        out.extend(but.map(|but| (theme.ink3, false, capital(&but))));
+        // Always something, so that a check that runs again only changes the words.
+        let state = but.unwrap_or("all checked".to_owned());
+        out.push(CheckMark::state(theme.ink3, capital(&state)));
         out
+    }
+
+    /// What there is to say of the checks besides what they found, if anything.
+    fn more_to_say(&self, sets: &[Set]) -> Option<String> {
+        let is = |test: fn(&State) -> bool| sets.iter().any(|set| test(&self.checks.of(*set).state));
+        let words = if is(|state| matches!(state, State::Running(_))) {
+            let percent = sets.iter().filter_map(|set| match &self.checks.of(*set).state {
+                State::Running(running) if running.percent > 0 => Some(running.percent),
+                _ => None,
+            });
+            return Some(
+                percent
+                    .min()
+                    .map_or("checking".to_owned(), |percent| format!("checking {percent}%")),
+            );
+        } else if is(|state| matches!(state, State::Failed(_))) {
+            "checks failed"
+        } else if sets.iter().any(|set| self.is_out_of_date(*set)) {
+            "out of date"
+        } else if is(|state| matches!(state, State::Stopped)) {
+            "checks stopped"
+        } else if is(|state| matches!(state, State::Never)) {
+            "no checks run"
+        } else if sets.iter().any(|set| !self.not_checked(*set).is_empty()) {
+            "not all checked"
+        } else {
+            return None;
+        };
+        Some(words.to_owned())
     }
 }
 

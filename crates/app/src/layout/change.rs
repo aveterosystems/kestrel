@@ -35,19 +35,32 @@ impl Workspace {
 
     /// Whether the panels of a side are on show.
     pub(crate) fn shows_side(&self, side: Side) -> bool {
-        !self.settings.layout.off[side as usize] && !self.settings.layout.groups(side).is_empty()
+        self.settings.layout.shows(side)
     }
 
     pub(crate) fn toggle_side(&mut self, side: Side, window: &mut Window, cx: &mut Context<Self>) {
-        if self.settings.layout.groups(side).is_empty() {
-            if self.settings.layout.zones[side as usize].contains(&Panel::Tables) {
-                self.open_tables(window, cx);
-                return;
-            }
-            self.flash("No panels there. Drag one over or choose one from the Window menu.", cx);
-            return;
+        let layout = &self.settings.layout;
+        if layout.shows(side) {
+            return self.change_layout(cx, |l| l.off[side as usize] = true);
         }
-        self.change_layout(cx, |l| l.off[side as usize] = !l.off[side as usize]);
+        // With every panel of it closed there is nothing to bring back, so the first one opens.
+        let first = layout.buttons(side).first().map(|button| button.panel());
+        match first.filter(|_| layout.open_on(side).is_empty()) {
+            Some(first) => self.toggle_panel(first, window, cx),
+            None if first.is_some() => self.change_layout(cx, |l| l.off[side as usize] = false),
+            None => self.flash("No panels there. Drag one over from another side.", cx),
+        }
+    }
+
+    /// Opens a panel, or closes it to its button if it can be seen.
+    pub(crate) fn toggle_panel(&mut self, panel: Panel, window: &mut Window, cx: &mut Context<Self>) {
+        if self.settings.layout.is_seen(panel) {
+            self.change_layout(cx, |l| l.close(panel));
+        } else if panel == Panel::Tables {
+            self.open_tables(window, cx);
+        } else {
+            self.change_layout(cx, |l| l.show(panel, true));
+        }
     }
 
     /// Keeps the row size, what is left out and which sections are folded as they are, since those are taste and not place.

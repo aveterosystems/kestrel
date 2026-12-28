@@ -21,7 +21,7 @@ mod order;
 mod tests;
 pub(crate) mod view;
 
-pub(crate) use columns::TABS;
+pub(crate) use columns::{TABS, tab_of};
 pub(crate) use only::Only;
 
 use std::{

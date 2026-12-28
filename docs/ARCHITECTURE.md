@@ -232,9 +232,11 @@ All paths are below `crates/app/src`.
 | Shortcuts of Altium, OrCAD and KiCad; pairs of keys | `keys/sets.rs`, `keys/press.rs` |
 | **The window** | |
 | Title bar, toolbar, status bar, messages | `shell/`, a file for each; the tools on the toolbar in `shell/tools.rs` |
-| Moving, joining, folding and resizing panels | `layout/`, with the gaps in `shell/gaps.rs` |
+| Moving, joining, closing and resizing panels | `layout/`, with the gaps in `shell/gaps.rs` |
+| The buttons of the panels at the edges and in the status bar | `layout/strip.rs`, `shell/strips.rs`, with sideways words in `widgets/sideways.rs` |
 | The panel or drawing under the pointer while it is dragged | `workspace/drag.rs`, `shell/carried.rs` |
-| The slide to a new layout | `workspace/motion.rs` |
+| The slide to a new layout, and how panels open and close in it | `workspace/motion.rs`, `workspace/drawers.rs` |
+| Buttons gliding to new places in a row | `widgets/settling.rs` |
 | **Designs** | |
 | A new, empty project | `workspace/files.rs`, and `write/new_project.rs` in `crates/kicad` |
 | Opening and recent files | `workspace/files.rs`, `design/open.rs` |

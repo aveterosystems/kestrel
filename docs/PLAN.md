@@ -153,14 +153,14 @@ The aim is simpler to approach than Altium and just as capable. Its users are pr
 
 Rules for every screen:
 
-- **What you need follows what you are doing.** Selecting, routing and simulating each fill the right side with their own facts and controls. Nothing else is permanently on screen.
+- **What you need follows what you are doing.** Selecting, routing and simulating each fill the right side with their own facts and controls. Of the rest, only the buttons of the panels are always on screen.
 - **Two clicks at most** to any fact about the selection. Right-click offers its actions everywhere: canvas, lists and tables. Every such menu has one order: what is done most with the thing, groups named as on the toolbar, copy and delete, and Properties.
 - **The health of the board is one list**: work left to route, checks, and simulated power, heat and signals against their limits.
 
 - **One window.** Schematic, board, simulation and library share a selection, and can be split side by side or moved to a second screen (phase 1).
-- **One side to start with.** Design, Properties and Simulation are stacked on the right, and the drawing has the rest. A folded panel is one line that says what is in it. Opening one folds the one used longest ago when there is no room for all.
+- **One side to start with.** Design, Properties and Simulation are stacked on the right, and the drawing has the rest. Every panel has a button at the edge of the side it is on, those at the bottom in the status bar, and a click opens it or closes it to that button. A side with nothing open takes no more than its slim strip of buttons. Opening one closes the one used longest ago when there is no room for all.
 - **The Design panel finds, the tables compare.** It has two tabs. Parts are grouped by sheet, with the main ones first and the many small ones folded away. Nets are grouped by what they are for: left to route, power, pairs, buses. Measurements are in the tables below the drawing, which a group of nets filters.
-- **The window is the user's to arrange.** Rounded panels sit apart with small gaps. Drag a panel to another side, drop it on another to make tabs, drag a gap to resize, fold or hide it. Layouts can be named and saved.
+- **The window is the user's to arrange.** Rounded panels sit apart with small gaps. Drag a panel by its header or its button to another side, drop it on another to make tabs, drag a gap to resize, close it, or hide its button too. Layouts can be named and saved.
 - **The canvas comes first.** One key hides both sides. A drawing that is all in view stays so when a panel opens, and one looked at closely stays where it is.
 - **Commands live in the menu bar**: the system's own on macOS, the title bar on Windows and Linux. The toolbar holds only drawing tools, and the user picks which. Tools that do a like job share a button, which takes the one used last and opens the rest.
 - **One layer at a time without unticking anything.** All, Dim and Only sit above the layer list, and holding a layer shows it alone until let go.

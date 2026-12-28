@@ -10,9 +10,9 @@ fn a_grid_starts_where_it_is_told_to(cx: &mut TestAppContext) {
     cx.simulate_keystrokes("e o s");
     cx.run_until_parked();
     view.read_with(cx, |this, _| assert_eq!(this.tool, "gridorigin"));
-    click(&view, cx, 90.2, 80.1);
+    click(&view, cx, 95.2, 85.1);
     view.read_with(cx, |this, _| {
-        assert_eq!(this.design.board.grid_origin, Some(Point::mm(90., 80.)));
+        assert_eq!(this.design.board.grid_origin, Some(Point::mm(95., 85.)));
         assert_eq!(this.tool, "select", "one click is all it takes");
         assert_eq!(this.command_title("undo"), "Undo set grid origin");
     });
@@ -25,7 +25,7 @@ fn a_grid_starts_where_it_is_told_to(cx: &mut TestAppContext) {
     view.update(cx, |this, cx| {
         assert_eq!(this.set_grid_figure(Figure::GridX, "90.25", cx), Some(Ok(())));
         assert!(matches!(this.set_grid_figure(Figure::GridX, "far", cx), Some(Err(_))));
-        assert_eq!(this.design.board.grid_origin, Some(Point::mm(90.25, 80.)));
+        assert_eq!(this.design.board.grid_origin, Some(Point::mm(90.25, 85.)));
         assert_eq!(this.on_grid(Point::mm(110., 100.)), Point::mm(110.25, 100.));
     });
     cx.simulate_keystrokes("escape");
@@ -36,7 +36,7 @@ fn a_grid_starts_where_it_is_told_to(cx: &mut TestAppContext) {
     let_go(cx);
     assert_eq!(part(&view, cx, "R1"), (113.25, 102., 0.));
     run(&view, cx, "save");
-    assert_eq!(file.board().grid_origin, Some(Point::mm(90.25, 80.)));
+    assert_eq!(file.board().grid_origin, Some(Point::mm(90.25, 85.)));
     run(&view, cx, "resetgrid");
     view.read_with(cx, |this, _| {
         assert_eq!(this.design.board.grid_origin, None);

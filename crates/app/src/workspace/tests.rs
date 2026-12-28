@@ -365,8 +365,8 @@ fn after(
         }
         let layout = &this.settings.layout;
         (
-            layout.is_on(Panel::Browse),
-            layout.is_on(Panel::Tables),
+            layout.is_seen(Panel::Browse),
+            layout.is_seen(Panel::Tables),
             layout.has(Part::Foot, "grid"),
         )
     })

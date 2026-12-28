@@ -1,17 +1,20 @@
 //! A panel or a drawing being carried to another place.
 
 use gpui::{Bounds, Context, Div, FontWeight, ParentElement, Styled, Window, point, px, size};
-use gpui_base::motion::{Transition, transition};
+use gpui_base::motion::{Easing, Transition, transition};
 
 use crate::{
     bom::TitleDrag,
-    widgets::{NOTE, floating, ms, place},
+    widgets::{NOTE, eased, floating, ms, place},
     workspace::{Drag, Workspace},
 };
 
 impl Workspace {
     /// What is under the pointer while a panel or a drawing is carried, and where it would land.
     pub(crate) fn carried_view(&self, window: &mut Window, cx: &mut Context<Self>) -> Vec<Div> {
+        let is_panel = matches!(self.drag, Some(Drag::Panel { at: Some(_), .. }));
+        // Asked for in every picture, so that it begins from nothing.
+        let edges = eased("edges", f32::from(u8::from(is_panel)), 160, Easing::EaseOut, window, cx);
         let (name, at, land, join) = match &self.drag {
             // Where it would land is marked between the titles.
             Some(Drag::Title {
@@ -20,12 +23,12 @@ impl Workspace {
                 ..
             }) => (title.clone(), *at, None, false),
             Some(Drag::Panel {
-                panel,
+                name,
                 at: Some(at),
                 drop,
                 ..
             }) => (
-                panel.title().to_owned(),
+                (*name).to_owned(),
                 *at,
                 drop.map(|d| d.rect),
                 drop.is_some_and(|d| d.join),
@@ -46,6 +49,18 @@ impl Workspace {
         };
         let theme = &self.theme;
         let mut out = vec![];
+        // Every side that takes a panel shows itself as soon as one is on its way.
+        if is_panel {
+            out.extend(self.settings.layout.edges(&self.frame).map(|edge| {
+                place(edge)
+                    .opacity(edges)
+                    .rounded(px(self.corner_radius()))
+                    .bg(theme.link.opacity(0.1))
+                    .border_1()
+                    .border_dashed()
+                    .border_color(theme.link.opacity(0.6))
+            }));
+        }
         if let Some(r) = land {
             let to = Bounds::new(point(px(r.x), px(r.y)), size(px(r.w), px(r.h)));
             let b = transition(

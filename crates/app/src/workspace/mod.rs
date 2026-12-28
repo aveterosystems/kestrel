@@ -2,7 +2,8 @@
 //! its own folder; this one holds what they all share.
 //!
 //! - `start`: making the window
-//! - `render`: putting all its parts together; `motion`: sliding to a new layout
+//! - `render`: putting all its parts together; `motion`: sliding to a new layout; `drawers`: panels that open and
+//!   close on the way
 //! - `views`: which drawings show, and the tool in hand
 //! - `selection`: what is selected; `select`: selecting it
 //! - `files`: opening and saving
@@ -11,6 +12,7 @@
 
 mod connecting;
 mod drag;
+pub(crate) mod drawers;
 mod files;
 mod motion;
 mod render;
@@ -21,7 +23,7 @@ mod start;
 pub(crate) mod tests;
 mod views;
 
-use std::{collections::BTreeMap, path::PathBuf, rc::Rc, sync::Arc, time::Instant};
+use std::{cell::RefCell, collections::BTreeMap, path::PathBuf, rc::Rc, sync::Arc, time::Instant};
 
 use ecad_canvas::Canvas;
 use gpui::{Entity, FocusHandle, KeyBinding, ScrollHandle, Subscription, Task};
@@ -54,7 +56,7 @@ use crate::{
     fanout::Fanning,
     footprint_editor::FootprintEditing,
     keys::{Keys, press::HeldKeys},
-    layout::Frame,
+    layout::{Frame, Panel, Rect},
     net_rules::NetRulesPanel,
     outlines::Outlines,
     overlays::Overlay,
@@ -186,6 +188,8 @@ pub(crate) struct Workspace {
     pub drag: Option<Drag>,
 
     pub frame: Frame,
+    /// Where the buttons at the edges were last drawn, each with the panel it opens.
+    pub strip_places: Rc<RefCell<Vec<(Panel, Rect)>>>,
     pub sliding: Sliding,
 
     pub browser: Browser,

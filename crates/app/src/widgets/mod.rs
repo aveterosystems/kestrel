@@ -6,7 +6,8 @@
 //! - `bars`: how much is used, and where a figure stands among those allowed
 //! - `fields`: text boxes, and buttons that open a list, framed or for a row of the panel; `tooltip`
 //! - `marked`: names with bars and lowered letters
-//! - `sliding`: the mark that slides to what is chosen
+//! - `sideways`: words along the edge of the window
+//! - `sliding`: the mark that slides to what is chosen; `settling`: things in a row that glide to new places in it
 //! - `scrolling`: scroll bars, and bringing what has the keyboard into view
 //! - `drawn`: words, lines and dots in charts and drawings
 //! - `icons`: every icon; `motion`: how things move; `shimmer`: words that are still being worked on; `place`: putting things at a place in the window
@@ -26,7 +27,9 @@ mod place;
 pub(crate) mod rows;
 mod scrolling;
 mod segments;
+mod settling;
 mod shimmer;
+mod sideways;
 mod slider;
 mod sliding;
 mod surface;
@@ -49,7 +52,9 @@ pub(crate) use motion::*;
 pub(crate) use place::*;
 pub(crate) use scrolling::*;
 pub(crate) use segments::*;
+pub(crate) use settling::settling;
 pub(crate) use shimmer::*;
+pub(crate) use sideways::sideways;
 pub(crate) use slider::*;
 pub(crate) use sliding::*;
 pub(crate) use surface::*;
