@@ -60,7 +60,7 @@ mod set;
 mod test_netlist;
 
 pub use covered::{body, covered};
-pub use drawing::{Drawn, drawing, holes};
+pub use drawing::{Copper, CopperKind, Drawn, copper, drawing, holes};
 pub use finding::{Finding, FindingKind};
 pub use image::union;
 pub use options::{Contents, Options, Program};

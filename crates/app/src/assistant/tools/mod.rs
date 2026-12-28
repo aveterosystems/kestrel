@@ -10,7 +10,8 @@
 //! - `simulate`: asking the solver; `results`: its answers in words
 //! - `find_parts`, `symbols`: the parts there are in the libraries, to build with, `alike` for short lists of them;
 //!   `datasheets`: what documents say of them, `passages`: what a maker's server says in place of one
-//! - `picture`: how the board or a sheet looks
+//! - `picture`: how the board or a sheet looks, `copper_picture`: which copper is whose,
+//!   and `solved_picture`: where the current is dense or the board warm
 //! - `window`: questions for the user and the plan, which the window answers
 //! - `workbench`: the draft, with every action of `ecad_actions` as a tool
 //! - `makers`: 3D models made by a second agent beside the work of the first, with the tools in `few`
@@ -19,6 +20,7 @@
 mod alike;
 mod board_setup;
 mod checks;
+mod copper_picture;
 mod datasheets;
 mod distances;
 mod few;
@@ -35,6 +37,7 @@ mod passages;
 mod picture;
 mod results;
 mod simulate;
+mod solved_picture;
 mod steps;
 mod symbols;
 #[cfg(test)]

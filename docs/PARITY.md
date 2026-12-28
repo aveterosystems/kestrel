@@ -307,7 +307,7 @@ Read on 2026-12-27 in what each maker publishes, and not tried side by side. The
 | Reads datasheets | To make and check symbols | No | Browser suite, add-on | Yes. Values name the page they are from | Scanned pages |
 | Makes parts from datasheets | Symbols | No | Browser suite | Yes. Symbols, footprints and 3D models, shown with their pages before they are accepted | A second reading to compare with |
 | Shows its work before it counts | Not stated | No | Open-source editor asks for each change. Browser suite restores the whole project | Yes. On a copy, with errors, voltage drop and heat before and after, to accept or reject as one. Before that it looks at pictures of its sheets and board, and mends what reads or lies badly | Accepting single changes |
-| Simulates its own work | Not stated | No | Browser suite: voltage drop. Open-source editor: SPICE | Yes. Voltage drop and heat | Signals; SPICE |
+| Simulates its own work | Not stated | No | Browser suite: voltage drop. Open-source editor: SPICE | Yes. Voltage drop and heat, with pictures of where the current is densest and the board warmest | Signals; SPICE |
 | Several layouts to choose from | No | No | Layout service | No. One at a time | All of it |
 | Several jobs side by side | Not stated | No | Workspace | No. One conversation at a time; earlier ones are kept | All of it |
 | Decisions kept with the project | Not stated | No | Not stated | Partly. The sources of loads and layout needs are | A list of what was decided and why, which can be changed later |

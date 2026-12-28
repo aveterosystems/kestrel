@@ -111,19 +111,7 @@ fn picture_of_power(power: &Power, net: NetId, ground: bool, current: bool) -> O
         .max_by(|a, b| telling(a).total_cmp(&telling(b)))
         .map(|m| m.layer);
     let (top, highest) = if current {
-        let mut all: Vec<(f64, f64)> = maps
-            .iter()
-            .flat_map(|m| m.squares().map(|s| (s.density, s.covered * s.side * s.side)))
-            .collect();
-        all.sort_by(|a, b| a.0.total_cmp(&b.0));
-        // A few tiny squares beside pads are very dense, and would leave no colour for the rest.
-        let whole: f64 = all.iter().map(|a| a.1).sum();
-        let mut sum = 0.;
-        let stop = all.iter().find(|a| {
-            sum += a.1;
-            sum >= whole * 0.995
-        });
-        (stop?.0, all.last()?.0)
+        densest(maps.iter().copied())?
     } else {
         let hi = maps.iter().flat_map(|m| values(m)).map(of).fold(0., f64::max);
         (hi, hi)
@@ -151,6 +139,22 @@ fn picture_of_power(power: &Power, net: NetId, ground: bool, current: bool) -> O
         },
         busiest,
     })
+}
+
+/// The current density where the colours stop, and the highest there is.
+pub(crate) fn densest<'a>(maps: impl Iterator<Item = &'a Map>) -> Option<(f64, f64)> {
+    let mut all: Vec<(f64, f64)> = maps
+        .flat_map(|m| m.squares().map(|s| (s.density, s.covered * s.side * s.side)))
+        .collect();
+    all.sort_by(|a, b| a.0.total_cmp(&b.0));
+    // A few tiny squares beside pads are very dense, and would leave no colour for the rest.
+    let whole: f64 = all.iter().map(|a| a.1).sum();
+    let mut sum = 0.;
+    let stop = all.iter().find(|a| {
+        sum += a.1;
+        sum >= whole * 0.995
+    });
+    Some((stop?.0, all.last()?.0))
 }
 
 fn picture_of_heat(heat: &Heat) -> Option<Picture> {

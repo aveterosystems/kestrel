@@ -69,6 +69,7 @@ pub(crate) use figures::give_or_take;
 pub(crate) use flow::Needs;
 pub(crate) use lost::lost;
 pub(crate) use part_heat::PartWarmth;
+pub(crate) use picture::densest;
 pub(crate) use worst::{Hottest, Loss, Worst, near, over_heat, worst};
 
 /// The results that can be on show.

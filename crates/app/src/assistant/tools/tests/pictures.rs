@@ -1,11 +1,17 @@
 //! The picture that the agent looks at, held against where things are on the board.
 
+use std::collections::HashMap;
+
 use ecad_assist::Tools;
-use ecad_model::{LayerKind, Point, Rect, Shape, Side, to_mm};
+use ecad_model::{LayerId, LayerKind, Point, Rect, Shape, Side, TrackShape, to_mm};
+use ecad_pdf::CopperLook;
 use gpui::TestAppContext;
 use serde_json::json;
 
-use super::{figure_before, tools};
+use super::{
+    super::picture::{ROOM, piece, program},
+    figure_before, tools,
+};
 
 #[gpui::test]
 fn a_picture_of_the_board_has_each_place_where_it_says(cx: &mut TestAppContext) {
@@ -55,4 +61,71 @@ fn a_picture_of_the_board_has_each_place_where_it_says(cx: &mut TestAppContext) 
         .answer("look_at", &json!({ "of": "schematic", "parts": ["U1"] }))
         .unwrap();
     assert!(sheet.text.starts_with("Page ") && sheet.pictures.len() == 1);
+}
+
+/// How wide a picture is, and the colours of its dots one after the other.
+fn dots(png: &[u8]) -> (usize, Vec<[u8; 3]>) {
+    let mut decoder = png::Decoder::new(std::io::Cursor::new(png));
+    decoder.set_transformations(png::Transformations::ALPHA | png::Transformations::STRIP_16);
+    let mut reader = decoder.read_info().unwrap();
+    let mut pixels = vec![0; reader.output_buffer_size().unwrap()];
+    let frame = reader.next_frame(&mut pixels).unwrap();
+    let dots = pixels.as_chunks::<4>().0.iter().map(|dot| [dot[0], dot[1], dot[2]]);
+    (frame.width as usize, dots.collect())
+}
+
+#[gpui::test]
+fn the_copper_has_the_colours_of_its_nets_where_they_are(cx: &mut TestAppContext) {
+    let (reader, known, _) = tools(cx);
+    let board = &known.design.board;
+    let answer = reader.answer("look_at", &json!({ "of": "copper" })).unwrap();
+    assert!(answer.text.starts_with("F.Cu, then "), "{}", answer.text);
+    let nets = answer.text.split("Nets: ").nth(1).unwrap();
+    let red = nets.split(" red,").next().unwrap();
+
+    let piece = piece(&known, &[]).unwrap().grown(ROOM);
+    let look = CopperLook {
+        layer: LayerId(0),
+        piece,
+        colours: &HashMap::new(),
+        others: [0.0; 4],
+        open: &[],
+        painted: &[],
+        options: ecad_fab::Options::new("", program()),
+    };
+    let whole = look.whole();
+    let (wide, dots) = dots(&answer.pictures[0]);
+    let scale = wide as f64 / (whole.max.x - whole.min.x) as f64;
+    let at = |place: Point| {
+        let [x, y] = [place.x - whole.min.x, place.y - whole.min.y].map(|at| (at as f64 * scale) as usize);
+        dots[y * wide + x]
+    };
+    let tracks = board.tracks.iter().filter(|track| track.layer == LayerId(0));
+    let own = tracks.filter(|track| known.design.net_name(track.net) == red);
+    let middles: Vec<Point> = own
+        .map(|track| match track.shape {
+            TrackShape::Line { start, end } => Point::new(i64::midpoint(start.x, end.x), i64::midpoint(start.y, end.y)),
+            TrackShape::Arc(arc) => arc.mid,
+        })
+        .collect();
+    let is_red = |place: &&Point| matches!(at(**place), [170..=255, 0..=60, 0..=60]);
+    // Letters lie over some of them.
+    let count = middles.iter().filter(is_red).count();
+    assert!(count * 3 > middles.len() * 2, "{count} of {} for {red}", middles.len());
+}
+
+#[gpui::test]
+fn heat_comes_with_a_picture_of_each_layer(cx: &mut TestAppContext) {
+    let (reader, ..) = tools(cx);
+    let answer = reader.answer("simulate", &json!({ "what": "heat" })).unwrap();
+    let key = "The pictures show the temperature in °C on F.Cu, then ";
+    assert!(answer.text.contains(key), "{}", answer.text);
+    assert!(answer.pictures.len() >= 2);
+    // The coldest and the warmest colour that the key names are both on it somewhere.
+    let all: Vec<[u8; 3]> = answer.pictures.iter().flat_map(|png| dots(png).1).collect();
+    let near = |[r, g, b]: [u8; 3]| {
+        let is_near = |dot: &&[u8; 3]| dot[0].abs_diff(r) < 24 && dot[1].abs_diff(g) < 24 && dot[2].abs_diff(b) < 24;
+        all.iter().filter(is_near).count()
+    };
+    assert!(near([0x1b, 0x3a, 0x6e]) > 100 && near([0xfc, 0xd4, 0x6e]) > 10);
 }
