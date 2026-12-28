@@ -55,7 +55,7 @@ pub(super) fn answer(known: &Known, given: &Value) -> Result<Answer, String> {
         let mark = if is_missed(judged) { "NOT MET: " } else { "" };
         format!("- {mark}{}", whole(&design.board, need, judged))
     };
-    let wrong = wrong.iter().map(|one| heading(&design.board, &one.need.ask));
+    let wrong = wrong.iter().map(|one| heading(&design.board, &one.need));
     let wrong = wrong.map(|heading| format!("- Marked as wrong, doesn't count: {heading}"));
     let open = without_limit(&design.board, &needs, &judged).map(|open| format!(" {open}"));
     let lines: Vec<String> = needs.iter().zip(&judged).map(line).chain(wrong).collect();

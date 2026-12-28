@@ -181,7 +181,7 @@ pub(crate) fn run(all: &[Saying], run: &Run) -> Result<Done, String> {
             Saying::Needed(need) => {
                 possible(run.world.rules(), &need.ask, run.length)?;
                 if is_there(&before, need)? {
-                    left.push(format!("Already on the list: {}.", needs::heading(board, &need.ask)));
+                    left.push(format!("Already on the list: {}.", needs::heading(board, need)));
                     continue;
                 }
                 counts[0] += 1;

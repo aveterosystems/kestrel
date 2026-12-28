@@ -5,12 +5,13 @@ use std::sync::Arc;
 use ecad_edit::{Command, New, add_area};
 use ecad_fill::share_on_board;
 use ecad_model::{Board, Keepout, LayerId, LayerSet, MM, NetId, Nm, PadJoin, Point, Rect};
+use ecad_route::World;
 use serde_json::json;
 
 use super::outline::edge;
 use crate::{
-    Action, Done, Kind, Run, given::Given, kept_clear, kept_clear::KeptClear, names::net_name, reached::Reached,
-    words::listed,
+    Action, Done, Kind, Run, given::Given, kept_clear, kept_clear::KeptClear, names::net_name, needs::crowded_antennas,
+    reached::Reached, words::listed,
 };
 
 /// What area to add.
@@ -150,8 +151,12 @@ pub(crate) fn run(options: &AreaOptions, run: &Run) -> Result<Done, String> {
                 None => add_area(board, area),
             };
             let mut done = Done::new(commands, format!("Added an area of {} on {on}.", net_name(board, net)));
+            let filled = filled(&done.commands, run)?;
+            // Any shape can come too close to one, and a list of needs read before that said there was room.
+            done.left.extend(crowded_antennas(filled.board(), run.schematic));
             if options.corners.is_some() {
-                let reached = reached(&done.commands, run)?;
+                let drawn = filled.board().zones.len().saturating_sub(1);
+                let reached = Reached::of(filled.board(), drawn).ok_or("The area couldn't be added.")?;
                 done.said += &format!(" {}", reached.in_words());
                 if !reached.has_copper() {
                     done.left
@@ -213,18 +218,14 @@ fn is_covered(board: &Board, net: NetId, layer: LayerId, edge: Rect) -> bool {
     })
 }
 
-/// The area once it is there and filled.
-fn reached(commands: &[Command], run: &Run) -> Result<Reached, String> {
+/// The board once the area is there and filled. It is the last one.
+fn filled(commands: &[Command], run: &Run) -> Result<Arc<World>, String> {
     let mut with = run.world.board().clone();
     for command in commands {
         with = command.on(&with).map_err(|why| why.to_string())?.board;
     }
-    let filled = run
-        .world
-        .filled(&with, run.watch.stop)
-        .ok_or("Stopped. Nothing was changed.")?;
-    let drawn = with.zones.len().saturating_sub(1);
-    Reached::of(filled.board(), drawn).ok_or_else(|| "The area couldn't be added.".into())
+    let filled = run.world.filled(&with, run.watch.stop);
+    filled.ok_or_else(|| "Stopped. Nothing was changed.".into())
 }
 
 /// The rule area once it is there, with what is in it.

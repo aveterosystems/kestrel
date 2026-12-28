@@ -78,7 +78,7 @@ fn an_antenna_has_its_matching_in_order() {
     let filter = radio.replace("AE1 Device:Antenna", "U2 Lib:Chip").replace("RF=", "IN=");
     assert_eq!(needs(&filter, Kind::Matching), NONE);
     let module = "U1 RF_Module:ESP32-WROOM-32 | VDD=+3V3! GND=GND IO=X";
-    assert_eq!(needs(module, Kind::Antenna), ["U1"]);
+    assert_eq!(needs(module, Kind::Antenna), ["U1", "U1"]);
 }
 
 #[test]

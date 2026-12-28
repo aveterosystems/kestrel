@@ -3,7 +3,7 @@
 use std::sync::Arc;
 
 use ecad_model::{Board, Nm};
-use ecad_needs::{Ask, Judgement, Measured, Need, Origin, PinName, Spot, Sure, part_with};
+use ecad_needs::{Ask, Judgement, Kind, Measured, Need, Origin, PinName, Spot, Sure, part_with};
 
 use crate::words::{counted, listed, mm, trimmed};
 
@@ -21,6 +21,10 @@ pub fn short(board: &Board, need: &Need, judged: &Judgement) -> String {
         Ask::Order { pads } => format!("The signal passes {}: {is}", names.pins(pads)),
         Ask::Together { parts } => format!("{} belong together: {is}", names.parts(parts)),
         Ask::Edge { part } => format!("{} belongs at the board edge: {is} away", names.part(part)),
+        Ask::Apart { part, .. } if need.kind == Kind::Antenna => {
+            let part = names.part(part);
+            format!("The antenna of {part} has {is} clear of copper beside it and in front, and needs {wants}")
+        }
         Ask::Apart { part, from, .. } => {
             format!(
                 "{} is {is} from {}, and needs {wants}",
@@ -80,14 +84,17 @@ pub fn source(origin: &Origin) -> String {
 }
 
 /// What is asked for as a heading: "C4 close to U2.4".
-pub fn heading(board: &Board, ask: &Ask) -> String {
+pub fn heading(board: &Board, need: &Need) -> String {
     let names = Names(board);
-    match ask {
+    match &need.ask {
         Ask::Near { what, to, .. } => format!("{} close to {}", names.spot(what), names.pin(to)),
         Ask::Loop { pads } => format!("Small loop {}", names.pins(pads)),
         Ask::Order { pads } => format!("In order {}", names.pins(pads)),
         Ask::Together { parts } => format!("Together {}", names.parts(parts)),
         Ask::Edge { part } => format!("{} at the board edge", names.part(part)),
+        Ask::Apart { part, .. } if need.kind == Kind::Antenna => {
+            format!("{} antenna clear of copper", names.part(part))
+        }
         Ask::Apart { part, from, .. } => format!("{} away from {}", names.part(part), names.other(from)),
         Ask::SameSide { parts } => format!("On one side {}", names.parts(parts)),
     }

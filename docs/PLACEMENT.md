@@ -53,6 +53,7 @@ If a connector finds no room at the edge, the message after placing names it. Tr
 - **A limit is the furthest a part may be.** Up to a centimetre it's also what placing aims at. A longer one says what no layout may pass, and the part is drawn closer than that.
 - **Some have no limit, as no source gives a figure.** They never count as not met. The answer says how many there are and which part is the furthest from its pin.
 - **An antenna is at the edge itself**, not the courtyard that keeps the room round it clear.
+- **The antenna of a module has room.** No copper on any layer beside it or in front of it for 15 mm, by the figure of the keepout zone in Espressif's hardware design guidelines. Where the board ends sooner, that is enough. Placing doesn't draw the rule area for it, and doesn't keep other parts out of it.
 
 ## High voltage
 

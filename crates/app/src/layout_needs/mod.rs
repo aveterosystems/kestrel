@@ -139,7 +139,7 @@ fn listed(board: &Board, schematic: &Schematic) -> Vec<Listed> {
         parts.sort_unstable();
         parts.dedup();
         Listed {
-            name: heading(board, &one.need.ask),
+            name: heading(board, &one.need),
             is_wrong: one.is_wrong,
             need: one.need,
             judged,
