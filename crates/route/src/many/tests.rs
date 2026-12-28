@@ -1,15 +1,24 @@
 //! What the ways of a net join, and which places are in an area.
 
-use ecad_model::{LayerId, NetId, Point, Rect, mm};
+#[path = "../../../connect/tests/common/sketch.rs"]
+mod sketch;
+
+use std::sync::Arc;
+
+use ecad_model::{DesignSettings, LayerId, NetId, Point, Rect, mm};
+use ecad_rules::Rules;
+use ecad_rules::shape::Strokes;
 
 use super::brushes::Own;
 use super::chain::{Longest, Near, Necks, Since};
 use super::grid::{Grid, Place};
+use super::now::Now;
 use super::pieces::{groups, trim};
 use super::pours::{Pours, rows};
 use super::prices::Prices;
 use super::task::{Line, Nearby, Piece};
 use super::way::{Step, Way};
+use super::{Laid, Watch, World};
 
 /// Two layers of 10 by 10 mm.
 fn grid() -> Grid {
@@ -183,4 +192,25 @@ fn an_area_has_the_places_inside_its_outline() {
     };
     assert!(is_in(2.0, 5.0) && is_in(8.0, 5.0) && is_in(5.0, 8.0));
     assert!(!is_in(5.0, 5.0) && !is_in(0.5, 5.0) && !is_in(5.0, 9.5));
+}
+
+#[test]
+fn new_tracks_that_join_nothing_are_taken_out_again() {
+    let mut board = sketch::board(2, 1);
+    let pads = vec![sketch::pad(1, (0.0, 0.0)), sketch::pad(1, (4.0, 0.0))];
+    board.footprints = Arc::new(vec![Arc::new(sketch::part((0.0, 0.0), pads))]);
+    // One like it that was there before is not ours to take.
+    board.tracks = Arc::new(vec![sketch::track(1, 0, (0.0, 8.0), (1.0, 8.0))]);
+    let world = World::new(Arc::new(Rules::new(&board, &DesignSettings::default(), |_, _, _| {
+        Strokes::default()
+    })));
+    let whole = sketch::track(1, 0, (0.0, 0.0), (4.0, 0.0));
+    let laid = Laid {
+        tracks: vec![sketch::track(1, 0, (0.0, 4.0), (1.0, 4.0)), whole],
+        vias: vec![sketch::via(1, (0, 1), (1.0, 4.0))],
+    };
+    let now = Now::new(&world, &laid, &Watch::default()).unwrap();
+    let (now, kept) = now.without_strays(&world, &laid, &Watch::default()).unwrap();
+    assert_eq!((kept.tracks.as_slice(), kept.vias.len()), (&[whole][..], 0));
+    assert!(now.without_strays(&world, &kept, &Watch::default()).is_none());
 }
