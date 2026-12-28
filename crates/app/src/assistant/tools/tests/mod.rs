@@ -12,6 +12,7 @@ mod making;
 #[cfg(unix)]
 mod modelling;
 mod pictures;
+mod zz_look;
 
 use std::sync::{Arc, Mutex, atomic::AtomicBool};
 
