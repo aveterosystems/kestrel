@@ -14,7 +14,7 @@ use crate::route::Laid;
 use crate::world::World;
 
 /// The board as it grows, and what came on it.
-pub(super) struct Rounds {
+pub(crate) struct Rounds {
     pub world: Arc<World>,
     /// All that has been laid.
     pub laid: Laid,

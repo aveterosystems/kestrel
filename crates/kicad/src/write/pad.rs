@@ -10,6 +10,7 @@ use super::fragment::Fragment;
 use super::fresh_part::{corners, hole, kind_name, shape_name};
 use super::part::Moved;
 use super::points::at;
+use super::pour::zone_connect;
 use super::teardrops::{BEFORE_IN_PAD, write_teardrop};
 use super::{UNSAVED, Writer};
 use crate::board::PAD_USES;
@@ -47,6 +48,10 @@ impl Writer<'_> {
                 used_as: new.used_as,
                 machining: new.machining.clone(),
                 teardrop: new.teardrop,
+                joining: PadJoining {
+                    join: new.joining.join,
+                    ..old.joining
+                },
                 src: new.src,
                 ..old.clone()
             };
@@ -72,6 +77,17 @@ impl Writer<'_> {
         if old.pin_type != new.pin_type {
             let kind = Some(&*new.pin_type).filter(|kind| !kind.is_empty());
             f.word(node, "pintype", &[&after[..], &["pinfunction"]].concat(), kind)?;
+        }
+        if old.joining.join != new.joining.join {
+            node.all("zone_connect").try_for_each(|old| f.remove(old))?;
+            if new.joining.join.is_some() {
+                let before = BEFORE_IN_PAD.iter().take_while(|word| **word != "zone_connect");
+                f.insert(
+                    node,
+                    &before.copied().collect::<Vec<_>>(),
+                    zone_connect(new.joining.join).trim_start(),
+                )?;
+            }
         }
         if old.teardrop != new.teardrop {
             write_teardrop(f, node, BEFORE_IN_PAD, &new.teardrop)?;

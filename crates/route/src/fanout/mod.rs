@@ -14,7 +14,7 @@
 mod escape;
 mod pads;
 mod part;
-mod rounds;
+pub(crate) mod rounds;
 mod spots;
 
 use std::collections::{BTreeMap, HashMap};

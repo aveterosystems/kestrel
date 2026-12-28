@@ -81,6 +81,17 @@ At a limit, the best so far counts. A pad that is shut in costs no more than the
 
 **Time** is 5 minutes unless something else is asked for: under **Time limit** in the popover, or `minutes` for the assistant. The router then finishes the round that it is in, keeps the best so far with every rule kept, and names what is open. Routing again goes on from there.
 
+## Vias at pads
+
+**Add vias at pads** in the Route menu, and `add_pad_vias` for the assistant, takes current and heat straight down to an area on another layer:
+
+- **Beside a pad** goes one via, as near as the rules let it, with a short track. A pad that has a through via or plated hole of its net within 1 mm is left. A via through a 1.6 mm board adds about 1.3 nH (Johnson and Graham, *High-Speed Digital Design*, section 7.1), and a millimetre of track about half of that, so a via further off adds more than its own.
+- **In a pad under a chip** goes a grid, 1.0 to 1.2 mm apart (Texas Instruments SLMA002, section 4). Areas join the pad and its holes solid from then on, as spokes hold the heat back (same section). Spokes that a rule or the pad itself asks for stay.
+
+A via only goes where the area has copper on the other side, and where the planes it passes stay whole. Pads with no room are named. The design rule check has "No thermal vias in exposed pad" for a pad under a chip with an area below it and no via, as a warning.
+
+`cargo test --release -p ecad-actions --test pad_vias_kicad -- --ignored --nocapture` runs it on nine real boards, and KiCad finds nothing new on them.
+
 ## Missing thermal spokes
 
 A pad in an area has a "starved thermal" when tracks or neighbours leave it fewer spokes than the rules ask for. **Add missing thermal spokes** in the Route menu mends all of them on the board, and `add_thermal_spokes` is the same for the assistant. The engine is `crates/route/src/spokes`.

@@ -168,6 +168,25 @@ fn starve(this: &mut Workspace, walls: &[Wall], locked: bool, cx: &mut Context<W
 }
 
 #[gpui::test]
+fn pads_get_vias_of_their_own_as_one_step(cx: &mut TestAppContext) {
+    let file = with_ground_both_sides();
+    let (view, cx) = window(&file, cx);
+    let before = count(&view, cx);
+    run(&view, cx, "padvias");
+    press(cx, "addpadvias");
+    let vias = count(&view, cx).1 - before.1;
+    assert!(vias > 0 && said(&view, cx).starts_with("Added "), "{}", said(&view, cx));
+    view.read_with(cx, |this, _| {
+        assert_eq!(&*this.command_title("undo"), "Undo add vias at pads");
+    });
+    run(&view, cx, "padvias");
+    press(cx, "addpadvias");
+    assert_eq!(count(&view, cx).1 - before.1, vias, "each has its own now");
+    run(&view, cx, "undo");
+    assert_eq!(count(&view, cx), before);
+}
+
+#[gpui::test]
 fn missing_thermal_spokes_are_added_as_one_step(cx: &mut TestAppContext) {
     // The connector is joined to the area.
     let file = super::refilling::with_area();

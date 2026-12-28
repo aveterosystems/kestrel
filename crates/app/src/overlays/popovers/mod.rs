@@ -63,6 +63,7 @@ pub(crate) enum Popover {
     Shield,
     Tidy,
     MatchLengths,
+    PadVias,
     Spokes,
     /// Something the layout needs, which `layout_needs` holds.
     LayoutNeed,
@@ -129,6 +130,7 @@ impl Workspace {
             Popover::Shield => self.via_rows_popover(true, window, cx),
             Popover::Tidy => self.tidy_popover(cx),
             Popover::MatchLengths => self.match_lengths_popover(window, cx),
+            Popover::PadVias => self.pad_vias_popover(cx),
             Popover::Spokes => self.spokes_popover(cx),
             Popover::LayoutNeed => self.layout_need_popover(window, cx),
             Popover::Sourcing => self.sourcing_popover(window, cx),
@@ -159,6 +161,7 @@ impl Workspace {
             Popover::Shield => "Shield with vias",
             Popover::Tidy => "Tidy tracks",
             Popover::MatchLengths => "Match lengths",
+            Popover::PadVias => "Add vias at pads",
             Popover::Spokes => "Add missing thermal spokes",
             Popover::LayoutNeed => "Add a layout need",
             Popover::Sourcing => "Source of a load",

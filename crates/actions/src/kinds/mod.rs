@@ -14,6 +14,7 @@ pub(crate) mod match_lengths;
 pub(crate) mod moving;
 pub(crate) mod net_class;
 pub(crate) mod outline;
+pub(crate) mod pad_vias;
 pub(crate) mod place_names;
 pub(crate) mod placing;
 pub(crate) mod removal;

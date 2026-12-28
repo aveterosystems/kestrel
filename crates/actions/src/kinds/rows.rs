@@ -101,7 +101,7 @@ pub(crate) fn stitch(areas: &[Item], rows: &ViaRows, run: &Run) -> Result<Done, 
 }
 
 /// The board with the copper that an area has only once a via joins it, as the vias are what is to join it.
-fn with_islands(run: &Run) -> Result<Arc<World>, String> {
+pub(crate) fn with_islands(run: &Run) -> Result<Arc<World>, String> {
     let mut board = run.world.board().clone();
     let is_bare = |zone: &Zone| {
         zone.keepout.is_none()

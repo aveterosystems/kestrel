@@ -7,7 +7,7 @@
 //! another board fit. `reshape` gives areas and drawings other corners, and `stack` changes what the board itself is
 //! made of, `nets` the net classes and the colours of nets, `limits` the limits of the board and those of board makers, `check_settings` which findings are accepted and how bad each kind is, `signal_checks` what the checks of return paths and crosstalk ask for, `test_point_checks` what those of test
 //! points ask for, and `drilling` the back drills of holes and which pads are test points. `origin` says where the grid and the files for making the board start. `teardrops` changes
-//! teardrops and what pads and vias ask of them.
+//! teardrops and what pads and vias ask of them, and `join` how areas join pads.
 
 mod add;
 mod area;
@@ -22,6 +22,7 @@ mod drilling;
 mod foreign;
 mod group;
 mod hole;
+mod join;
 mod laying;
 mod lettering;
 mod limits;
@@ -242,6 +243,8 @@ pub enum Command {
         /// Whether teardrops are added, which is what the step is called, or removed.
         adding: bool,
     },
+    /// How areas join pads, given as a footprint and a pad of it. `None` for what the footprint and the area say.
+    JoinPads(Vec<(u32, u32)>, Option<PadJoin>),
 }
 
 /// What items turn about.
@@ -413,6 +416,7 @@ impl Command {
             Self::Page(to) => draft.retitle(to)?,
             Self::Variants(to) => draft.board.variants = to.clone(),
             Self::Teardrops { set, remove, add, .. } => teardrops::change(&mut draft, set, remove, add)?,
+            Self::JoinPads(pads, to) => join::change(&mut draft, pads, *to)?,
         }
         let outcome = draft.finish(board, locked);
         let after = outcome.change.after;
@@ -466,6 +470,7 @@ impl Command {
             Self::Page(_) => page::NAME,
             Self::Variants(_) => "Change variants",
             Self::Teardrops { adding, .. } => teardrops::name(*adding),
+            Self::JoinPads(..) => "Change pad connections",
         }
     }
 }

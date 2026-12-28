@@ -4,9 +4,11 @@
 //!
 //! - `area`: the grid of places inside an area or a shape
 //! - `rows`: the places either side of tracks
+//! - `pads`: a via beside each pad with an area on another layer, and a grid of them under chips
 //! - `placing`: placing a via at each place that has room
 
 mod area;
+mod pads;
 mod placing;
 mod rows;
 
@@ -17,6 +19,7 @@ use ecad_edit::{Command, Item, Laying};
 use ecad_model::{NetId, Nm, Via};
 
 use crate::world::World;
+pub use pads::{PadVias, pad_vias};
 
 /// What vias to place, and how far apart.
 #[derive(Clone, Copy, Debug, PartialEq)]

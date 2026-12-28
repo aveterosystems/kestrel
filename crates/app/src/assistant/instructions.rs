@@ -151,7 +151,8 @@ pub(super) fn instructions() -> String {
          - A pair, such as USB data, gets a class of its own with pair_ohm from its standard, before route_nets, which then \
          lays it side by side. After that match_lengths evens out its halves, or a bus whose datasheet gives a tolerance.\n\
          - A supply or switch node with much current gets an area of its own, with corners_mm round its pads.\n\
-         - Once tracks and areas are all there, add_thermal_spokes mends pads that too few spokes join to their area.\n\
+         - Once tracks and areas are all there, add_pad_vias gives each pad its own via to its plane, and the pads \
+         under chips the vias and the solid join for their heat. Then add_thermal_spokes mends pads that too few spokes join to their area.\n\
          - Then simulate drop and heat, and mend what is over or probably over a limit: wider tracks, more vias, an area, more copper round \
          a hot part, more room between two, or another part for the job. Leave it only if nothing of that helps, and say so. \
          Name the assumed loads when you are done.\n\
