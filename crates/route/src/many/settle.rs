@@ -188,7 +188,7 @@ impl Try<'_> {
                 let before = self.nets[n].ways.clone();
                 // With one way both are the same.
                 if before.len() > 1 {
-                    self.shorten_ways(n);
+                    self.shorten_ways(n, watch);
                 }
                 self.shorten_whole(n);
                 if self.nets[n].ways != before {
@@ -211,9 +211,13 @@ impl Try<'_> {
     }
 
     /// Takes out one way of a net at a time, and looks for a better one between the two parts.
-    fn shorten_ways(&mut self, n: usize) {
+    fn shorten_ways(&mut self, n: usize, watch: &Watch) {
         let mut at = 0;
         while at < self.nets[n].ways.len() {
+            // A supply with a hundred pads takes minutes by itself.
+            if watch.is_stopped() || self.is_spent() {
+                return;
+            }
             let mut rest = self.nets[n].ways.clone();
             rest.remove(at);
             let net = self.repaired(n, rest, self.less_than(n, &self.nets[n]));
