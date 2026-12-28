@@ -1605,6 +1605,7 @@ dependencies = [
  "delaunator",
  "ecad-kicad",
  "ecad-model",
+ "ecad-nets",
  "rayon",
  "rstar",
  "serde_json",
