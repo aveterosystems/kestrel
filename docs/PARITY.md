@@ -171,7 +171,7 @@ Of the 206 rows in sections 1 to 11, Kestrel has 111, part of 50, and not the ot
 | Capability | Altium | KiCad | Kestrel | Still missing |
 |---|---|---|---|---|
 | Draw and refill | Yes, automatic refill as an option | Yes, manual by default | Partly. Draw with straight lines; refills by itself or on command | Arcs in the outline |
-| Priority, thermals, hatch | Yes | Yes, zone manager | Yes. Also islands and corners | Width and gap of the hatch; the size of cut and round corners, and of the islands to remove |
+| Priority, thermals, hatch | Yes | Yes, zone manager | Yes. Also islands and corners, and narrow spokes to small parts with two ends | Width and gap of the hatch; the size of cut and round corners, and of the islands to remove |
 | Switch an area off for now | Shelve | Unconfirmed | No | All of it |
 | Plane layers and splits | Yes | Unconfirmed; uses zones | No. A layer can be marked as a plane, and copper areas fill it | Plane layers with split lines |
 | Keep-out areas | Yes, per object type | Rule areas | Yes. Tracks, vias, pads, copper areas, parts; any copper layers. A part's properties show what its own areas keep clear, and what is in them | – |
