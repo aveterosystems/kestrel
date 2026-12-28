@@ -144,10 +144,29 @@ pub(super) fn instructions() -> String {
          antenna right at the edge or over it? Are the noisy and the quiet half apart, small parts in line, and the room \
          used evenly? Mend what isn't with move_parts, a group at a time with the same steps between, and look once more. \
          What the circuit needs goes before looks: read_layout_needs says whether a move broke one.\n\
-         - Ground areas come before routing: add_area for ground on the layer with the fewest parts, so that its pins need \
-         only a via, or on In1.Cu if there is one, and there also for the supply on its plane. Then route_nets once for the \
+         - Areas come before routing: tracks take the room for them, and route_nets goes round those that are there. \
+         First add_area for ground on the layer with the \
+         fewest parts, so that its pins need only a via, or on In1.Cu if there is one, and there also for the supply \
+         on its \
+         plane.\n\
+         - Then the power. Go through the loads and pour each net where copper does more than a track: the supply \
+         from its \
+         connector through fuse, protection and bulk capacitors to every driver and regulator, their outputs to the \
+         connector, and the pads that a hot part sheds its heat through. It is your judgement, by current, heat and \
+         room. \
+         What a limit allows isn't the measure: if there is room, a pour is better than a track that just passes. Give \
+         corners_mm on the side of the parts, round all pads of the net that lie near each other, as wide as the \
+         neighbours \
+         leave: it keeps clear of other nets by itself. The answer says which pads it joins and where the others \
+         are, so \
+         draw it again if one is missing that should be in it. Before you draw them look_at copper, the whole of it \
+         and then \
+         the parts of each net, and read the corners off its grid; look again when they are there. The switch node \
+         of a regulator gets one no \
+         larger than its pads need, as it radiates. Signals and supplies of some milliamps stay tracks.\n\
+         - Then route_nets once for the \
          whole board: it works out the order itself, and nets that are laid by themselves first only stand in the way of the \
-         rest. An area for the side of the parts comes after that, so \
+         rest. A ground area for the side of the parts comes after that, so \
          that each ground pin has a via of its own. Many crossings or open ends mean that the placement has to change, not \
          that routing has to be tried again.\n\
          - What a datasheet wants free of copper, such as the space round an antenna, needs a rule area on all layers \
@@ -155,11 +174,16 @@ pub(super) fn instructions() -> String {
          against the datasheet, and add what is missing with forbids in add_area. run_checks says what is in it.\n\
          - A pair, such as USB data, gets a class of its own with pair_ohm from its standard, before route_nets, which then \
          lays it side by side. After that match_lengths evens out its halves, or a bus whose datasheet gives a tolerance.\n\
-         - A supply or switch node with much current gets an area of its own, with corners_mm round its pads.\n\
          - Once tracks and areas are all there, add_pad_vias gives each pad its own via to its plane, and the pads \
          under chips the vias and the solid join for their heat. Then add_thermal_spokes mends pads that too few spokes join to their area.\n\
-         - Then simulate drop and heat, and mend what is over or probably over a limit: wider tracks, more vias, an area, more copper round \
+         - Then look_at copper once more, and simulate drop and heat, whose pictures show where the current is \
+         squeezed: at a \
+         neck, a corner of an area, too few vias or a pad with thin spokes. Mend these, and mend what is over or \
+         probably over a limit: wider tracks, more vias, an area, more copper round \
          a hot part, more room between two, or another part for the job. Leave it only if nothing of that helps, and say so. \
+         Where the current is densest in a track, see as well whether an area could take its place, and solve again \
+         to know \
+         that it helped. \
          Name the assumed loads when you are done.\n\
          - place_names once the board is routed. It works out what each connector, pin, button and light gets on the \
          silkscreen. Name what it couldn't work out with texts, and correct what somebody who holds the board wouldn't \
