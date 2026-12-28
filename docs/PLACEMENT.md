@@ -26,7 +26,7 @@ All is in millimetres of track, so that one can be weighed against the other:
 | Two parts closer than their share of the free room | Up to 4 |
 | Two parts closer than the tracks of their pins need, a pitch of 0.4 mm for eight pins on a side | 0.5 for each millimetre |
 | A part inside the drawn body of another | 20 for each millimetre |
-| A part on a text of the silkscreen | 5 for each millimetre, up to 5 |
+| A part on a text of the silkscreen, or where the names of the pins of a connector are to go | 5 for each millimetre, up to 5 |
 | Small parts nearly in line | Up to 0.5, and alike ones side by side get something back |
 | Tracks that need more of the room than there is | The share above 40 %, times the length of all nets (RUDY, [Spindler and Johannes, DATE 2007](https://doi.org/10.1109/DATE.2007.364463)) |
 
@@ -37,6 +37,8 @@ Short nets alone pack the parts as tightly as their courtyards let them and leav
 - **How much:** the largest room round every part with which all parts and their room still fill no more than 80 % of the free area on their side.
 - **At most 1.3 mm.** That is the height of a name with its line and as much again on both sides (KiCad Library Convention F5.1: 1 mm high, 0.15 mm wide). It's also more than the 0.5 mm that IPC-7351B adds between two parts from its nominal courtyards (level B) to its most generous ones (level A).
 - **None between parts that belong together,** such as a capacitor and the chip whose pin it's for.
+
+**Room for the names of pins.** Along the inner side of a connector with one row of pins, the other parts leave a strip free, so that the silkscreen can name each pin beside it ([SILKSCREEN.md](SILKSCREEN.md)). It's as deep as the names at 1 mm, and 0.25 mm from the connector: 1.25 mm where they fit between the pins, or the longest name where they have to be turned. A need wins, and so do much shorter nets. A connector whose nets have no names gets none.
 
 "Extra room between parts" comes on top. It's a distance that is always kept.
 

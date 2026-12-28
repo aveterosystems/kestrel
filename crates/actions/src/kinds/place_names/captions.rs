@@ -10,7 +10,7 @@ use super::wanted::{Entry, Wanted, listed};
 use super::{Lettering, OnSide};
 
 /// How tall letters at pins are, which is what KiCad's library convention F5.1 has for references.
-const HEIGHT: Nm = 1_000_000;
+pub(crate) const HEIGHT: Nm = 1_000_000;
 
 /// A caption, and the markings it is made of.
 pub(super) struct Planned<'a> {

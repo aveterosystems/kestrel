@@ -31,6 +31,8 @@ pub(crate) struct Pose {
     pub boxes: [Vec<Rect>; 2],
     /// What its body covers past that on each side. Others keep off it wherever they can.
     pub drawn: [Vec<Rect>; 2],
+    /// Where texts about it are to go on each side. A part there is in the way of them, as it is on texts of the board.
+    pub texts: [Vec<Rect>; 2],
     /// Round its courtyards and pads, without the marks beside them.
     pub yard: Rect,
     /// Round all of `boxes`. Empty on a side it is not on.
@@ -48,6 +50,7 @@ impl Pose {
         Self {
             boxes: [Vec::new(), Vec::new()],
             drawn: [Vec::new(), Vec::new()],
+            texts: [Vec::new(), Vec::new()],
             yard: Rect::EMPTY,
             whole: [Rect::EMPTY; 2],
             pads: [Vec::new(), Vec::new()],
@@ -125,6 +128,33 @@ impl Body {
         }
     }
 
+    /// Has others keep off a strip along one side of it, on the side of the board that a part of it is on.
+    pub fn keep_free(&mut self, board: &Board, part: u32, faces: f64, depth: Nm) {
+        let Some((_, place)) = self.parts.iter().find(|(p, _)| *p == part) else {
+            return;
+        };
+        let side = usize::from(board.footprints[part as usize].side == Side::Bottom);
+        for (quarter, pose) in (0..).zip(&mut self.poses) {
+            let way = way(faces + place.angle + 90.0 * f64::from(quarter));
+            let by = Point::new(
+                (way.0 * depth as f64).round() as Nm,
+                (way.1 * depth as f64).round() as Nm,
+            );
+            // Only what is beyond its own box, as its own parts have their places.
+            let yard = pose.yard;
+            let beyond = |by: Nm, min: Nm, max: Nm| match by {
+                1.. => (max, max + by),
+                0 => (min, max),
+                _ => (min + by, min),
+            };
+            let (x, y) = (
+                beyond(by.x, yard.min.x, yard.max.x),
+                beyond(by.y, yard.min.y, yard.max.y),
+            );
+            pose.texts[side].push(Rect::around([Point::new(x.0, y.0), Point::new(x.1, y.1)]));
+        }
+    }
+
     /// The angle of its first part after some quarter turns.
     pub fn angle(&self, turn: u8) -> f64 {
         self.parts.first().map_or(0.0, |(_, place)| place.angle) + 90.0 * f64::from(turn)
@@ -171,6 +201,7 @@ fn turned(pose: &Pose, anchor: Point, quarter: u8) -> Pose {
     let round = |list: &Vec<Rect>| list.iter().fold(Rect::EMPTY, |all, r| all.union(*r));
     Pose {
         drawn: [all(&pose.drawn[0]), all(&pose.drawn[1])],
+        texts: [all(&pose.texts[0]), all(&pose.texts[1])],
         yard: if pose.yard.is_empty() {
             pose.yard
         } else {

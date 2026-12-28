@@ -117,6 +117,57 @@ fn a_row_goes_to_the_free_side_and_becomes_a_list_when_neither_is() {
 }
 
 #[test]
+fn pins_that_are_close_together_get_a_row_of_small_letters() {
+    let mut board = with_connector();
+    change(&mut board, 0, |f| {
+        for (n, pad) in (0..).zip(&mut f.pads) {
+            pad.at.x = mm(1.0) * n;
+            pad.size = (mm(0.6), mm(1.5));
+        }
+    });
+    let (names, _) = place(&board, &[caption(Some(0), pins(&["GND", "+3V3", "SDA", "SCL"]))]);
+    let texts = &names.captions[0];
+    assert_eq!(texts.len(), 4);
+    assert!(
+        texts
+            .iter()
+            .all(|text| text.at.y == texts[0].at.y && text.angle == 90.0)
+    );
+}
+
+#[test]
+fn the_texts_of_a_row_do_not_run_together() {
+    // Letters of 0.8 mm fit between the pins one after the other, but with no more than 0.3 mm between two words.
+    let mut board = resistors((20.0, 4.0), &[(4.0, 1.5), (17.0, 2.0)]);
+    change(&mut board, 0, |f| f.pads = with_connector().footprints[0].pads.clone());
+    let (names, _) = place(&board, &[caption(Some(0), pins(&["SCL", "SDA", "+5V", "GND"]))]);
+    let texts = &names.captions[0];
+    assert!(texts.len() < 4 || !is_level(texts), "{texts:?}");
+}
+
+fn is_level(texts: &[Text]) -> bool {
+    texts.iter().all(|text| text.angle == 0.0 && text.at.y == texts[0].at.y)
+}
+
+#[test]
+fn a_row_that_runs_together_does_not_stay() {
+    let board = with_connector();
+    let words = ["SCL", "SDA", "+5V", "GND"];
+    let short = caption(Some(0), pins(&["A", "B", "C", "D"]));
+    let mut now = place(&board, &[short]).0.captions.remove(0);
+    now.iter_mut()
+        .zip(words)
+        .for_each(|(text, word)| text.text = word.into());
+    assert!(is_level(&now));
+    let row = caption(Some(0), pins(&words));
+    let (names, _) = place(&board, &[Caption { now, ..row }]);
+    assert!(
+        names.captions[0].len() == 4 && !is_level(&names.captions[0]),
+        "{names:?}"
+    );
+}
+
+#[test]
 fn a_caption_comes_before_the_name_of_its_part() {
     // Room for one of the two beside the part.
     let board = resistors((9.0, 3.4), &[(2.0, 1.7)]);

@@ -152,7 +152,7 @@ impl<'a> Surroundings<'a> {
             steps += step;
             texts.push(pin[step].clone());
         }
-        let look = Look::of(rules, None, texts, None).filter(|look| is_readable(&look.boxes));
+        let look = Look::of(rules, None, texts, None).filter(is_readable);
         let cost = cost + STAGGERED * steps as f64 / pins.len().max(1) as f64;
         let ways = look.map(|look| (look, vec![(Point::ZERO, cost)]));
         self.look_for(label, ways.into_iter().collect(), MOVED);

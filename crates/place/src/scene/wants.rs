@@ -103,7 +103,9 @@ impl Places {
                 b: body(b)?,
                 distance: *distance,
             },
-            Need::SameSide(_) | Need::OnSide { .. } | Need::Turned { .. } | Need::Alike(_) => return None,
+            Need::Free { .. } | Need::SameSide(_) | Need::OnSide { .. } | Need::Turned { .. } | Need::Alike(_) => {
+                return None;
+            }
         };
         Some(Want {
             wish,

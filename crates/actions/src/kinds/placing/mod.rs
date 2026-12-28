@@ -2,10 +2,12 @@
 //!
 //! - `wishes`: the needs of the circuit as the placer takes them
 //! - `facing`: which way a connector looks out of the board
+//! - `legends`: room beside a connector for what is on its pins
 //! - `effect`: what moving parts by hand did to the layout
 
 mod effect;
 mod facing;
+mod legends;
 #[cfg(test)]
 mod tests;
 mod wishes;
@@ -74,7 +76,8 @@ fn read(given: &Given) -> Result<Action, String> {
 pub(crate) fn run(placing: &Placing, run: &Run) -> Result<Done, String> {
     let board = run.world.board();
     let needs = needs_of(board, run.schematic);
-    let wishes = wishes(board, &needs);
+    let mut wishes = wishes(board, &needs);
+    wishes.extend(legends::room(board, run.schematic));
     let request = Request {
         which: placing.which.clone(),
         wishes: wishes.clone(),

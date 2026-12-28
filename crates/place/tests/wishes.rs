@@ -114,6 +114,31 @@ fn a_connector_faces_out_of_the_board() {
 }
 
 #[test]
+fn others_keep_off_the_room_beside_a_part() {
+    // The small parts hang on the pins along the top of the chip, whatever angle it has been given.
+    for angle in [0.0, 90.0, 180.0] {
+        let mut board = chip_and(3);
+        change(&mut board, 0, |f| f.place.angle = angle);
+        let room = Rect::around([Point::mm(-4.0, -7.0), Point::mm(4.0, -4.0)]);
+        let in_the_way = |wishes: Vec<Wish>| {
+            let (_, after) = placed(&board, wishes);
+            let chip = after.footprints[0].place;
+            let own = |p: Point| (p - chip.at).rotated(-chip.angle);
+            let boxes = (1..=3).map(|n| around(&after, n));
+            let boxes = boxes.map(|r| Rect::around([own(r.min), own(r.max)]));
+            boxes.filter(|r| r.grown(-mm(0.1)).intersects(&room)).count()
+        };
+        assert!(in_the_way(vec![]) > 0);
+        let free = Need::Free {
+            part: 0,
+            faces: 90.0,
+            depth: mm(3.0),
+        };
+        assert_eq!(in_the_way(vec![wish(free)]), 0, "{angle}");
+    }
+}
+
+#[test]
 fn two_parts_keep_apart() {
     let (_, after) = placed(
         &chip_and(2),

@@ -60,6 +60,12 @@ pub enum Need {
         b: u32,
         distance: Nm,
     },
+    /// Room beside a part that others keep off wherever they can, for what is written there. `faces` is as for `Edge`.
+    Free {
+        part: u32,
+        faces: f64,
+        depth: Nm,
+    },
     /// All on the side of the first of them that stays, or else of one with a side of its own, or of the first.
     SameSide(Vec<u32>),
     OnSide {
@@ -94,7 +100,10 @@ impl Need {
             Self::Near { thing: t, to, .. } => vec![thing(t), to.part],
             Self::Loop(pads) => pads.iter().map(|p| p.part).collect(),
             Self::Line { parts, .. } | Self::Together(parts) | Self::SameSide(parts) => parts.clone(),
-            Self::Edge { part, .. } | Self::OnSide { part, .. } | Self::Turned { part, .. } => vec![*part],
+            Self::Edge { part, .. }
+            | Self::Free { part, .. }
+            | Self::OnSide { part, .. }
+            | Self::Turned { part, .. } => vec![*part],
             Self::Apart { a, b, .. } => vec![*a, *b],
             Self::Alike(channels) => channels.concat(),
         }

@@ -3,7 +3,7 @@
 use ecad_model::{Nm, Rect, to_mm};
 
 use super::Anneal;
-use crate::scene::{Body, ROOM_FOR_NAMES, Scene, moved, overlap, separation};
+use crate::scene::{Body, ROOM_FOR_NAMES, Scene, Spot, moved, overlap, separation};
 
 /// Bodies closer than this look as if they belong in one row.
 const ROW: Nm = 1_500_000;
@@ -32,15 +32,22 @@ impl Anneal<'_> {
                 }
             });
         }
+        let others = || (0..self.spots.len()).filter(|other| *other != body && *other != except);
         for &other in &self.scene.drawn_past {
             if other != body && other != except {
                 cost += self.weights.drawn * (self.inside(body, other) + self.inside(other, body));
             }
         }
         if !self.scene.pose(body, self.spots[body]).drawn.iter().all(Vec::is_empty) {
-            let others = (0..self.spots.len()).filter(|other| *other != body && *other != except);
-            let others = others.filter(|other| !self.scene.drawn_past.contains(other));
+            let others = others().filter(|other| !self.scene.drawn_past.contains(other));
             cost += self.weights.drawn * others.map(|other| self.inside(other, body)).sum::<f64>();
+        }
+        for &other in &self.scene.with_texts {
+            if other == body {
+                cost += others().map(|other| self.on_texts_of(other, body)).sum::<f64>();
+            } else if other != except {
+                cost += self.on_texts_of(body, other);
+            }
         }
         let on_text = self.on(body, &self.scene.ground.texts).min(1.0);
         cost + self.weights.over * self.off_board(body) + self.weights.text * on_text
@@ -69,11 +76,14 @@ impl Anneal<'_> {
     /// How far a body is in one that is drawn past its courtyard, in millimetres.
     fn inside(&self, body: usize, drawn: usize) -> f64 {
         let spot = self.spots[drawn];
-        let taken = &self.scene.pose(drawn, spot).drawn;
-        self.on(
-            body,
-            &[0, 1].map(|side| taken[side].iter().map(|r| moved(r, spot.at)).collect()),
-        )
+        self.on(body, &placed(&self.scene.pose(drawn, spot).drawn, spot))
+    }
+
+    /// What it costs that a body is where texts about another are to go.
+    fn on_texts_of(&self, body: usize, other: usize) -> f64 {
+        let spot = self.spots[other];
+        let on_text = self.on(body, &placed(&self.scene.pose(other, spot).texts, spot));
+        self.weights.text * on_text.min(1.0)
     }
 
     /// People look for order: small parts next to each other are to be in line, and those that are alike side by side.
@@ -184,4 +194,8 @@ pub(super) fn halos(scene: &Scene, factor: f64) -> Vec<Nm> {
     }
     let halo = |pins: u32| (f64::from(pins) / 32.0 * 400_000.0 + 50_000.0).min(2_000_000.0) * factor;
     leading.into_iter().map(|pins| halo(pins) as Nm).collect()
+}
+
+fn placed(boxes: &[Vec<Rect>; 2], spot: Spot) -> [Vec<Rect>; 2] {
+    [0, 1].map(|side| boxes[side].iter().map(|r| moved(r, spot.at)).collect())
 }
