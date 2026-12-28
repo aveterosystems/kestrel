@@ -4,12 +4,14 @@
 //!
 //! - `finding`: where it is, and its version; `claude`, `codex` and `gemini`: what each says of its account,
 //!   and how it signs in
+//! - `installing`: getting it with the script of its maker
 //! - `running`: running it for one thing; `links`: which pages to sign in on are to be trusted
 
 mod claude;
 mod codex;
 mod finding;
 mod gemini;
+mod installing;
 mod links;
 mod running;
 #[cfg(test)]
@@ -24,6 +26,7 @@ use std::{
 use crate::Kind;
 use finding::Version;
 pub use finding::find;
+pub use installing::install;
 use running::ask;
 
 /// How long a question about its state may take.

@@ -31,7 +31,13 @@ fn usual_folders(home: Option<&Path>) -> Vec<PathBuf> {
         ".volta/bin",
     ];
     let own = home.into_iter().flat_map(|home| own.map(|folder| home.join(folder)));
+    // Where the installers for Windows put Antigravity and Codex.
+    let local = env::var_os("LOCALAPPDATA").map(PathBuf::from);
+    let windows = local
+        .into_iter()
+        .flat_map(|local| ["agy/bin", "Programs/OpenAI/Codex/bin"].map(|folder| local.join(folder)));
     own.chain(["/opt/homebrew/bin", "/usr/local/bin"].map(PathBuf::from))
+        .chain(windows)
         .collect()
 }
 

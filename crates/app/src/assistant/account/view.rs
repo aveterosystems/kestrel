@@ -66,10 +66,12 @@ impl Workspace {
             _ => grey(in_words(self.agent_kind(), account)?, theme),
         };
         let more = match account {
-            Account::Stands(Standing::Missing | Standing::Unsure(..)) => {
-                let again = button("lookagain", "Check again", theme);
-                vec![again.on_click(cx.listener(|this, _, _, cx| this.look_for_account(true, cx)))]
+            Account::Stands(Standing::Missing) => {
+                let page = self.agent_kind().install_page();
+                let own = button("installpage", "Install it yourself", theme);
+                vec![own.on_click(move |_, _, cx| cx.open_url(page)), self.look_again(cx)]
             }
+            Account::Stands(Standing::Unsure(..)) => vec![self.look_again(cx)],
             Account::SigningIn(signing_in) => signing_in
                 .link
                 .iter()
@@ -79,6 +81,11 @@ impl Workspace {
         };
         let more = (!more.is_empty()).then(|| line().children(more));
         Some(div().child(words.py(px(4.))).children(more))
+    }
+
+    fn look_again(&self, cx: &mut Context<Self>) -> Stateful<Div> {
+        let again = button("lookagain", "Check again", &self.theme);
+        again.on_click(cx.listener(|this, _, _, cx| this.look_for_account(true, cx)))
     }
 
     /// For another browser than the usual one, or a page that was closed.
@@ -111,9 +118,8 @@ impl Workspace {
         let theme = &self.theme;
         match &self.assistant.account {
             Account::Stands(Standing::Missing) => {
-                let kind = self.agent_kind();
-                let get = main_button("getagent", format!("Get {}", kind.name()), theme);
-                Some(get.on_click(cx.listener(move |_, _, _, cx| cx.open_url(kind.install_page()))))
+                let set_up = main_button("installagent", "Set up", theme);
+                Some(set_up.on_click(cx.listener(|this, _, _, cx| this.install_agent(cx))))
             }
             Account::Stands(Standing::TooOld { program, .. }) => {
                 let program = program.clone();
@@ -142,6 +148,7 @@ impl Account {
         let name = kind.name();
         Some(match self {
             Self::Unknown | Self::Looking { .. } => format!("Looking for {name}…"),
+            Self::Installing { .. } => format!("Installing {name}…"),
             Self::Updating { .. } => format!("Updating {name}…"),
             Self::SigningIn(_) | Self::Stands(Standing::SignedOut(_)) => "Sign in first".to_owned(),
             Self::Stands(Standing::Missing) => format!("Needs {name}"),
@@ -155,6 +162,7 @@ impl Account {
 fn state(account: &Account) -> &'static str {
     match account {
         Account::Unknown | Account::Looking { .. } => "Looking…",
+        Account::Installing { .. } => "Installing…",
         Account::Updating { .. } => "Updating…",
         Account::Stands(Standing::SignedIn(_)) => "Signed in",
         Account::Stands(Standing::Unsure(..)) => "Couldn't check",
@@ -175,6 +183,7 @@ fn needs(kind: Kind, account: &Account) -> [Need; 3] {
     let (there, new) = (program(yes, "Installed"), version(yes, "New enough"));
     match account {
         Account::Unknown | Account::Looking { .. } => [program(None, "Looking…"), version(None, ""), user(None, "")],
+        Account::Installing { .. } => [program(None, "Installing…"), version(None, ""), user(None, "")],
         Account::Updating { .. } => [there, version(no, "Updating…"), user(None, "")],
         Account::SigningIn(_) => [there, new, user(no, "Signing in…")],
         Account::Stands(standing) => match standing {
@@ -194,8 +203,17 @@ fn in_words(kind: Kind, account: &Account) -> Option<SharedString> {
         }
         Account::SigningIn(_) => "Your browser is opening. Sign in there, and it goes on here by itself.".into(),
         Account::Stands(Standing::Missing) => {
-            let (name, own) = (kind.name(), kind.account());
-            format!("The assistant runs on {name}, with your own {own}. It isn't installed on this computer.").into()
+            let (name, own, company) = (kind.name(), kind.account(), kind.company());
+            format!(
+                "The assistant runs on {company}'s {name}, with your own {own}. Set up installs it with {company}'s \
+                 installer, and then you sign in in your browser."
+            )
+            .into()
+        }
+        Account::Installing { .. } => {
+            let company = kind.company();
+            format!("It's downloaded from {company}, which can take a few minutes. Then your browser opens to sign in.")
+                .into()
         }
         Account::Stands(Standing::TooOld { has, needs, .. }) => {
             format!("Version {has} is too old. The assistant needs {needs} or newer.").into()

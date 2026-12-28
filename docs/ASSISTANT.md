@@ -197,7 +197,7 @@ When the assistant takes four layers or more, and what goes on the inner ones, i
 
 Nobody should need a terminal or a manual to get the first useful answer.
 
-1. **Found.** Whether the agent is there, new enough, and signed in, with one button for what's missing. "Couldn't check" isn't the same as "signed out".
+1. **Found.** Whether the agent is there, new enough, and signed in, with one button for what's missing. **Set up** installs the agent with its maker's own installer and goes straight on to signing in. "Couldn't check" isn't the same as "signed out".
 2. **What is sent**, and to whom, in one line over the box until something is asked. **Privacy** beside it leads to Settings, where a project can be kept private for good and datasheets may be fetched from the web.
 3. **A first question worth asking**, up to three of them, made from the open design: its errors, its supplies, what is left to route. Earlier conversations stand above them.
 
