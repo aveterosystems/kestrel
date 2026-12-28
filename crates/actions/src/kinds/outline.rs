@@ -97,33 +97,35 @@ pub(crate) fn run(outline: &Outline, run: &Run) -> Result<Done, String> {
     if let Some(edge) = &outline.edge {
         let (new, round) = edge_of(board, edge)?;
         let old = pieces(board);
-        let follow = self::edge(board).and_then(|from| follow(board, from, round));
         said = says(round);
+        commands.extend((!old.is_empty()).then_some(Command::Delete { items: old }));
+        commands.push(Command::Add(new));
+    }
+    let mut with = board.clone();
+    for command in &commands {
+        with = command.on(&with).map_err(|why| why.to_string())?.board;
+    }
+    for cutout in &outline.cutouts {
+        // One at a time, so that two that overlap are refused.
+        let cut = Command::Add(cut(&with, cutout)?);
+        with = cut.on(&with).map_err(|why| why.to_string())?.board;
+        commands.push(cut);
+    }
+    let follow = follow(board, &with);
+    if outline.edge.is_some() {
         said += &follow.as_ref().map_or(String::new(), |(_, count)| match count {
             1 => " The copper area at its edge goes along.".into(),
             count => format!(" The {count} copper areas at its edge go along."),
         });
-        commands.extend(follow.map(|(command, _)| command));
-        commands.extend((!old.is_empty()).then_some(Command::Delete { items: old }));
-        commands.push(Command::Add(new));
     }
     if !outline.cutouts.is_empty() {
-        let mut with = board.clone();
-        for command in &commands {
-            with = command.on(&with).map_err(|why| why.to_string())?.board;
-        }
-        for cutout in &outline.cutouts {
-            // One at a time, so that two that overlap are refused.
-            let cut = Command::Add(cut(&with, cutout)?);
-            with = cut.on(&with).map_err(|why| why.to_string())?.board;
-            commands.push(cut);
-        }
         let count = counted(outline.cutouts.len(), "cut-out");
         said = match said.is_empty() {
             true => format!("Added {count} to the outline."),
             false => format!("{said} It has {count}."),
         };
     }
+    commands.extend(follow.map(|(command, _)| command));
     Ok(Done::new(commands, said))
 }
 

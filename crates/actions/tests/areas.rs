@@ -77,6 +77,104 @@ fn an_area_says_which_pads_it_joins_and_where_the_others_are() {
     assert_eq!(done.left.len(), 1);
 }
 
+/// The small board with parts of two pads on net 2 beside U1: a capacitor, a fuse and a diode with large pads.
+fn with_small_parts() -> Draft {
+    let mut board = common::board();
+    let part = |reference: &str, y: f64, size: f64| {
+        let pad = |number: &str, net, x| Pad {
+            number: number.into(),
+            shape: PadShape::Rect,
+            size: (mm(size), mm(size)),
+            ..sketch::pad(net, (x, 0.))
+        };
+        Arc::new(Footprint {
+            properties: vec![Property {
+                name: "Reference".into(),
+                value: reference.into(),
+                text: None,
+            }],
+            ..sketch::part((0., y), vec![pad("1", 2, -1.), pad("2", 1, 1.)])
+        })
+    };
+    Arc::make_mut(&mut board.footprints).extend([part("C1", -4., 0.9), part("F1", 0., 0.9), part("D1", 4., 1.7)]);
+    Draft::new(of(board)).unwrap()
+}
+
+/// How the first pad of a part is joined, and the width of its spokes.
+fn joined(draft: &Draft, reference: &str) -> (Option<PadJoin>, Option<Nm>) {
+    let parts = &draft.board().footprints;
+    let part = parts.iter().find(|part| part.reference() == reference).unwrap();
+    // The other pad is of another net.
+    assert_eq!(part.pads[1].joining, PadJoining::default());
+    (part.pads[0].joining.join, part.pads[0].joining.spoke_width)
+}
+
+#[test]
+fn small_parts_with_two_ends_get_narrow_spokes_in_every_area() {
+    let narrow = Some(MM / 4);
+    let own = json!({ "net": "2", "layers": "L0", "corners_mm": square((-8., -6.), (0., 6.)) });
+    let mut draft = with_small_parts();
+    take(&mut draft, "add_area", own.clone()).unwrap();
+    assert_eq!(draft.board().zones[0].join, PadJoin::SpokesOnHoles);
+    assert_eq!(joined(&draft, "C1"), (Some(PadJoin::Spokes), narrow));
+    for solid in ["F1", "D1", "U1"] {
+        assert_eq!(joined(&draft, solid), (None, None), "{solid}");
+    }
+    draft.undo().unwrap();
+    assert_eq!(joined(&draft, "C1"), (None, None), "one step");
+
+    // Over the whole board all pads have spokes already.
+    take(&mut draft, "add_area", json!({ "net": "2", "layers": "L0" })).unwrap();
+    assert_eq!(joined(&draft, "C1"), (None, narrow));
+    assert_eq!(joined(&draft, "F1"), (None, None));
+
+    // Nothing for a part on another layer or away from the area.
+    for away in [("L3", (-8., -6.), (0., 6.)), ("L0", (-8., 5.), (0., 9.))] {
+        let mut draft = with_small_parts();
+        let given = json!({ "net": "2", "layers": away.0, "corners_mm": square(away.1, away.2) });
+        take(&mut draft, "add_area", given).unwrap();
+        assert_eq!(joined(&draft, "C1"), (None, None));
+    }
+}
+
+#[test]
+fn what_pads_and_the_rules_of_the_project_say_of_spokes_stays() {
+    let own = json!({ "net": "2", "layers": "L0", "corners_mm": square((-8., -6.), (0., 6.)) });
+    let mut start = of(with_small_parts().board().clone());
+    let part = Arc::make_mut(&mut Arc::make_mut(&mut start.board.footprints)[2]);
+    part.pads[0].joining.join = Some(PadJoin::Solid);
+    part.pads[0].joining.spoke_width = Some(mm(0.4));
+    let mut draft = Draft::new(start).unwrap();
+    take(&mut draft, "add_area", own.clone()).unwrap();
+    assert_eq!(joined(&draft, "C1"), (Some(PadJoin::Solid), Some(mm(0.4))));
+
+    let mut start = of(with_small_parts().board().clone());
+    let rule = "(version 1)\n(rule wide (constraint thermal_spoke_width (opt 0.4mm)))";
+    start.board.custom_rules = Some(rule.into());
+    let mut draft = Draft::new(start).unwrap();
+    take(&mut draft, "add_area", own).unwrap();
+    assert_eq!(joined(&draft, "C1"), (Some(PadJoin::Spokes), None));
+}
+
+#[test]
+fn an_area_over_the_whole_board_stays_inside_its_edge() {
+    let extent = |limit: Option<Nm>| {
+        let mut board = common::board();
+        Arc::make_mut(&mut board.limits).edge_clearance = limit;
+        let mut draft = Draft::new(of(board)).unwrap();
+        take(&mut draft, "add_area", json!({ "net": "2", "layers": "L0" })).unwrap();
+        // One more would lie on the first.
+        let again = take(&mut draft, "add_area", json!({ "net": "2", "layers": "L0" }));
+        assert_eq!(again.unwrap_err(), "2 has an area on L0 already.");
+        let zone = &draft.board().zones[0];
+        assert!(!zone.fills.is_empty());
+        Rect::around(zone.outline[0].iter().copied())
+    };
+    assert_eq!(extent(Some(mm(0.2))).max, Point::mm(9.6, 9.6));
+    assert_eq!(extent(None).min, Point::mm(-9.6, -9.6));
+    assert_eq!(extent(Some(mm(1.5))).max, Point::mm(8.5, 8.5));
+}
+
 #[test]
 fn a_rule_area_keeps_tracks_and_copper_out_and_says_what_is_in_it() {
     let mut draft = draft();

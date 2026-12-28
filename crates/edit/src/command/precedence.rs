@@ -5,11 +5,11 @@ use std::sync::Arc;
 
 use ecad_model::{Board, Point, Rect, Zone};
 
-use super::{AreaSetting, Command, New, Setting};
+use super::{AreaSetting, Command, New, Setting, small_pads::join_gently};
 use crate::Item;
 
 /// Adds a new area with a priority above those it lies in or meets, and lifts those that lie in it above it. The
-/// commands are one step. What comes last adds the area.
+/// pads of small parts in it get narrow spokes. The commands are one step. What comes last adds the area.
 pub fn add_area(board: &Board, new: New) -> Vec<Command> {
     let New::Zone(mut zone) = new else {
         return vec![Command::Add(vec![new])];
@@ -30,7 +30,11 @@ pub fn add_area(board: &Board, new: New) -> Vec<Command> {
         items: vec![Item::Zone(*n)],
         to: Setting::Area(AreaSetting::Priority(other.priority + by)),
     });
-    lifted.chain([Command::Add(vec![New::Zone(zone)])]).collect()
+    let pads = join_gently(board, &zone);
+    lifted
+        .chain(pads)
+        .chain([Command::Add(vec![New::Zone(zone)])])
+        .collect()
 }
 
 /// Whether two areas of different nets want the same copper, going by the boxes round them.

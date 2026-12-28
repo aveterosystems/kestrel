@@ -108,6 +108,15 @@ fn how_areas_join_a_pad_is_saved_and_goes_back() {
         let (_, again) = saved(&loaded, history.board());
         assert_eq!(again.footprints[part as usize].pads[0].joining.join, Some(to));
     }
+    let width = |to| Command::PadSpokes(vec![(part, 0)], to);
+    history.apply(&width(Some(mm(0.25)))).unwrap();
+    let (text, again) = saved(&loaded, history.board());
+    assert_eq!(
+        again.footprints[part as usize].pads[0].joining.spoke_width,
+        Some(mm(0.25))
+    );
+    assert!(text.contains("(thermal_bridge_width 0.25)"));
+    history.apply(&width(None)).unwrap();
     history.apply(&Command::JoinPads(vec![(part, 0)], None)).unwrap();
     let (text, _) = saved(&loaded, history.board());
     assert_eq!(text, std::fs::read_to_string(small()).unwrap());

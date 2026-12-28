@@ -102,6 +102,18 @@ A via only goes where the area has copper on the other side, and where the plane
 
 `cargo test --release -p ecad-actions --test pad_vias_kicad -- --ignored --nocapture` runs it on nine real boards, and KiCad finds nothing new on them.
 
+## How new areas join small parts
+
+A small part with two ends stands up in the oven when the solder at one end melts before that at the other, so both pads need about the same copper ([Eurocircuits on tombstoning](https://www.eurocircuits.com/pcb-assembly-guidelines-tombstoning/)). A new copper area, drawn by hand or with `add_area`, treats the pads of these parts by themselves:
+
+- **Spokes of 0.25 mm** join them, or of the area's least width if that's more. All other pads get the spokes of the area, 0.5 mm. On our trial boards 0402 pads on ground had 1.5 mm of copper across their spokes, and those of KiCad's demos have 0.6 to 0.7 mm. With narrow spokes it's 0.75 mm.
+- **Spokes instead of solid copper**, also in an area with corners of its own, which joins all other surface pads solid for the current.
+- **Which parts**: two ends, both surface-mount, and no pad larger than 2.5 mm², which is that of a 1206 for soldering by hand. Fuses, beads and coils (F, FB and L) don't count, as they carry what a supply gives.
+
+It's written as the pad's own setting, so KiCad fills the same copper. What a pad or footprint says already stays, and so do rules of the project for spokes. Changing the spokes of the area later doesn't change these pads, and parts that come into the area later get its usual spokes.
+
+`cargo test --release -p ecad-actions --test areas_kicad -- --ignored --nocapture` pours the areas of real boards anew and compares narrow spokes with wide ones. On four demos and 16 boards laid out by the assistant KiCad finds nothing new once **Add missing thermal spokes** has run. Before that, narrow spokes miss the copper at three more pads of one demo and at three pads of two of the 16. On six of the 16, 17 pads would have been joined solid.
+
 ## Missing thermal spokes
 
 A pad in an area has a "starved thermal" when tracks or neighbours leave it fewer spokes than the rules ask for. **Add missing thermal spokes** in the Route menu mends all of them on the board, and `add_thermal_spokes` is the same for the assistant. The engine is `crates/route/src/spokes`.
@@ -143,6 +155,8 @@ The third row was measured before tracks were moved to make room. There, connect
 - Copper that joins two nets on purpose (net ties).
 - Lengths, return paths and voltage loss. **Match lengths** in the Route menu evens out lengths afterwards, and the checks and simulations find the rest.
 - Moving tracks that were there before it started.
+- Spokes for a large current. A pad with a hole keeps the spokes of its area, also at a supply connector, where they can carry over 40 A/mm². The current simulation shows them as "Narrow copper area", and nothing widens them.
+- Vias closer than the grid. **Stitch** leaves out a place that has no room and looks for no other near it, so at a pitch of 3 mm a free place can still be 7 mm from the next ground hole.
 
 ## How it's measured
 

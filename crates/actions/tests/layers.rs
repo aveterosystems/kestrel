@@ -332,15 +332,21 @@ fn the_limits_come_from_the_maker_of_the_stackup_or_the_one_named() {
 }
 
 #[test]
-fn a_width_by_impedance_says_whether_copper_beside_it_counts() {
+fn a_width_by_impedance_counts_the_ground_that_is_poured_later() {
     let small = Small::new("beside");
     let mut draft = Draft::new(small.start()).unwrap();
     take(&mut draft, "set_layers", json!({ "copper_layers": 4 })).unwrap();
     let class = json!({ "class": "Clock", "track_ohm": 50 });
-    let without = take(&mut draft, "set_net_class", class.clone()).unwrap().said;
-    assert!(without.contains("without a copper area beside it"), "{without}");
+    let before = take(&mut draft, "set_net_class", class.clone()).unwrap().said;
+    assert!(
+        before.contains("counts ground beside it on F.Cu, 0.2 mm away"),
+        "{before}"
+    );
+    let width = |draft: &Draft| draft.board().net_settings.class("Clock").unwrap().values.track_width;
+    let laid = width(&draft);
     let area = json!({ "net": "GND", "layers": ["F.Cu"], "corners_mm": [[0, 0], [9, 0], [9, 9]] });
     take(&mut draft, "add_area", area).unwrap();
-    let with = take(&mut draft, "set_net_class", class).unwrap().said;
-    assert!(!with.contains("beside"), "{with}");
+    let after = take(&mut draft, "set_net_class", class).unwrap().said;
+    assert!(!after.contains("beside"), "{after}");
+    assert_eq!(width(&draft), laid, "the ground doesn't change what was laid before it");
 }

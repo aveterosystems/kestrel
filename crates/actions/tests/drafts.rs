@@ -382,11 +382,25 @@ fn areas_at_the_edge_of_the_board_go_along_with_it() {
         "{}",
         done.said
     );
-    let corners = [(-10., -10.), (30., -10.), (30., 15.), (-10., 15.)].map(sketch::at);
-    assert_eq!(draft.board().zones[0].outline, vec![corners.to_vec()]);
+    let round = |draft: &Draft| Rect::around(draft.board().zones[0].outline.concat());
+    let expected = Rect::around([(-9.6, -9.6), (29.6, 14.6)].map(sketch::at));
+    assert_eq!(
+        (round(&draft), draft.board().zones[0].outline.concat().len()),
+        (expected, 4)
+    );
+
+    let after = draft.board().clone();
+    // Round corners and cut-outs as well.
+    let mut shaped = Draft::new(of(after.clone())).unwrap();
+    let cutout = json!([[0, 0], [4, 0], [4, 4], [0, 4]]);
+    let to = json!({ "width_mm": 40, "height_mm": 25, "radius_mm": 6, "cutouts_mm": [cutout] });
+    take(&mut shaped, "set_outline", to).unwrap();
+    let outline = &shaped.board().zones[0].outline;
+    assert_eq!((round(&shaped), outline.len()), (expected, 2));
+    let corner = outline[0].iter().map(|p| p.distance(sketch::at((-4., -4.))));
+    assert!((corner.fold(f64::MAX, f64::min) - 5.6e6).abs() < 10e3);
 
     // One that only reaches the left side stays as wide as it was, and a locked one stays.
-    let after = draft.board().clone();
     let strip = |right: f64| {
         vec![
             [(-9.5, -5.), (right, -5.), (right, 0.), (-9.5, 0.)]
