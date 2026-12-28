@@ -14,26 +14,27 @@
 //! - `prepare`: turns parts over, and lays out channels that are alike, before all of that
 //! - `measure` and `layout`: what comes out
 //!
-//! [`place_names`] stands by itself: it finds places for the names of parts on the silkscreen, in `names`.
+//! [`place_names`] stands by itself: it finds places for the names of parts and for captions on the silkscreen, in
+//! `silkscreen`.
 
 mod anneal;
 mod dice;
 mod global;
 mod layout;
 mod measure;
-mod names;
 mod place;
 mod prepare;
 mod request;
 mod room;
 mod scene;
 mod settle;
+mod silkscreen;
 mod tries;
 mod wish;
 
 pub use layout::Layout;
 pub use measure::{Measures, Met, measure};
-pub use names::{Names, place_names};
 pub use place::place;
 pub use request::{Error, Progress, Request, Which};
+pub use silkscreen::{Caption, Captions, Names, Says, place_names};
 pub use wish::{AT_EDGE, Need, PadRef, Run, Thing, Wish};

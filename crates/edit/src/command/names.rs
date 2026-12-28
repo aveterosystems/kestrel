@@ -52,6 +52,19 @@ pub(super) fn put(draft: &mut Draft, places: &[NamePlace]) -> Result<Vec<Item>, 
     Ok(locked)
 }
 
+/// Hides names, which stay where they are.
+pub(super) fn hide(draft: &mut Draft, parts: &[u32]) -> Result<(), Error> {
+    for &part in parts {
+        let Some(Item::Property(_, property)) = name_of_part(&draft.board, part) else {
+            return Err(Error::NoItem(Item::Footprint(part)));
+        };
+        if let Some(text) = &mut draft.part(part).properties[property as usize].text {
+            text.visible = false;
+        }
+    }
+    Ok(())
+}
+
 fn put_one(draft: &mut Draft, item: Item, to: &NamePlace) {
     let text = |draft: &Draft| {
         let place = draft.board.footprints[to.part as usize].place;

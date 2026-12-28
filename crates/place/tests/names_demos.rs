@@ -14,7 +14,7 @@ use bench::demos::{BOARDS, Demo, faults_of};
 use ecad_check::drc::{Checked, Finding, Kind, Progress};
 use ecad_edit::{Command, name_of_part};
 use ecad_model::*;
-use ecad_place::{Names, place_names};
+use ecad_place::{Captions, Names, place_names};
 use ecad_rules::ItemId;
 
 const LARGE: [&str; 3] = [
@@ -49,7 +49,9 @@ fn findings(demo: &Demo, board: &Board) -> (usize, usize) {
 #[test]
 #[ignore = "needs the KiCad corpus and KiCad"]
 fn names_on_real_boards_have_fewer_findings() {
-    println!("board | names, moved, smaller, unclear | engine | ours, all | ours, names | s | KiCad, silkscreen");
+    println!(
+        "board | names, moved, smaller, hidden, unclear | engine | ours, all | ours, names | s | KiCad, silkscreen"
+    );
     let own = std::env::var_os("BOARD");
     let boards: Vec<Demo> = match own {
         Some(file) => vec![Demo::read(file.into())],
@@ -65,19 +67,24 @@ fn names_on_real_boards_have_fewer_findings() {
         let board = demo.loaded.board.clone();
         let rules = demo.rules(&board);
         let started = Instant::now();
-        let names = place_names(&rules, None, &|| true).expect("not stopped");
+        let names = place_names(&rules, None, Captions::default(), &|| true).expect("not stopped");
         let seconds = started.elapsed().as_secs_f64();
         let after = Command::PlaceNames(names.places.clone())
             .on(&board)
             .expect("a board")
             .board;
+        let after = Command::HideNames(names.hidden.clone())
+            .on(&after)
+            .expect("a board")
+            .board;
         let (ours, ours_after) = (findings(&demo, &board), findings(&demo, &after));
         print!(
-            "{} | {} {} {} {} | {:?} | {} {} | {} {} | {seconds:.2} | ",
+            "{} | {} {} {} {} {} | {:?} | {} {} | {} {} | {seconds:.2} | ",
             demo.name,
             names.looked_at,
             names.places.len(),
             smaller(&names),
+            names.hidden.len(),
             names.unclear.len(),
             names.findings,
             ours.0,

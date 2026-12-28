@@ -36,17 +36,22 @@ impl<'a> Silkscreen<'a> {
         self.scene.boundary.has(outline)
     }
 
-    /// How many findings there would be about a text of a part, whose outline this is: on the openings of the solder
-    /// mask, holes, other silkscreen and the edge of the board, or where a rule forbids it. What is `left_out` doesn't
-    /// count.
+    /// Whether the edge of the board, or of a slot in it, is nearer than this.
+    pub fn is_near_edge(&self, outline: &Outline, reach: Nm) -> bool {
+        let mut edges = self.scene.boundary.edges.near(&outline.bounds, reach);
+        edges.any(|edge| outline.nearest(&edge.outline, reach as f64).is_some())
+    }
+
+    /// How many findings there would be about a text, whose outline this is: on the openings of the solder mask, holes,
+    /// other silkscreen and the edge of the board, or where a rule forbids it. What is `left_out` doesn't count.
     pub fn findings(
         &self,
         id: ItemId,
-        (text, part): (&Text, &Footprint),
+        (text, part): (&Text, Option<&Footprint>),
         outline: &Outline,
         left_out: &dyn Fn(ItemId) -> bool,
     ) -> usize {
-        let item = Item::Text(text, Some(part));
+        let item = Item::Text(text, part);
         let near = match self.is_on_board(outline) {
             true => clashes(&self.scene, (id, item), (text.layer, outline), left_out).len(),
             false => 0,

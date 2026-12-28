@@ -201,7 +201,43 @@ fn parts_stay_off_the_texts_of_the_board() {
     let mut board = pulled((8.0, 24.0));
     put(&mut board, 0, 4.0, 4.0);
     change(&mut board, 0, |f| f.locked = true);
-    let text = Text {
+    Arc::make_mut(&mut board.texts).push(mains());
+    let rules = Rules::new(&board, &DesignSettings::default(), one_line);
+    let request = Request {
+        tries: 4,
+        ..Request::new(&rules)
+    };
+    let layout = place(&request, &Progress::default()).unwrap().remove(0);
+    let after = layout.command().on(&board).unwrap().board;
+    // A courtyard reaches 0.25 mm past its part, so that much of it hides nothing.
+    let text = Rect::around([Point::mm(1.75, 9.25), Point::mm(6.25, 9.75)]);
+    for n in 0..4 {
+        assert!(
+            !overlap(&text, &around(&after, n)),
+            "part {n} is on the text: {:?}",
+            around(&after, n)
+        );
+    }
+}
+
+#[test]
+fn a_marking_is_in_nobodys_way() {
+    let mut board = pulled((8.0, 24.0));
+    put(&mut board, 0, 4.0, 9.5);
+    let score = |board: &Board| {
+        let rules = Rules::new(board, &DesignSettings::default(), one_line);
+        measure(&rules, &[]).unwrap().score
+    };
+    let bare = score(&board);
+    Arc::make_mut(&mut board.texts).push(mains());
+    assert!(score(&board) > bare);
+    Arc::make_mut(&mut board.markings).insert(7, ecad_model::MARKING_TAG << 80);
+    assert_eq!(score(&board), bare);
+}
+
+/// A text of the board at (4, 9.5).
+fn mains() -> Text {
+    Text {
         text: "Mains".into(),
         at: Point::mm(4.0, 9.5),
         angle: 0.0,
@@ -220,27 +256,14 @@ fn parts_stay_off_the_texts_of_the_board() {
         knockout: false,
         outlines: None,
         visible: true,
-        src: None,
-    };
-    Arc::make_mut(&mut board.texts).push(text);
-    // One line as long as the text.
-    let rules = Rules::new(&board, &DesignSettings::default(), |_, text, _| Strokes {
+        src: Some(7),
+    }
+}
+
+/// One line as long as the text.
+fn one_line(_: &Board, text: &Text, _: Option<&Footprint>) -> Strokes {
+    Strokes {
         lines: vec![vec![text.at - Point::mm(2.0, 0.0), text.at + Point::mm(2.0, 0.0)]],
         width: mm(1.0),
-    });
-    let request = Request {
-        tries: 4,
-        ..Request::new(&rules)
-    };
-    let layout = place(&request, &Progress::default()).unwrap().remove(0);
-    let after = layout.command().on(&board).unwrap().board;
-    // A courtyard reaches 0.25 mm past its part, so that much of it hides nothing.
-    let text = Rect::around([Point::mm(1.75, 9.25), Point::mm(6.25, 9.75)]);
-    for n in 0..4 {
-        assert!(
-            !overlap(&text, &around(&after, n)),
-            "part {n} is on the text: {:?}",
-            around(&after, n)
-        );
     }
 }

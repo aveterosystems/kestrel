@@ -253,16 +253,16 @@ fn names_are_placed_on_the_silkscreen_and_what_could_not_be_is_said() {
     let given = |parts: Value| json!({ "parts": parts });
     let mut draft = common::draft_with_names();
     let done = take(&mut draft, "place_names", given(json!(["U1"]))).unwrap();
-    assert_eq!(done.said, "Placed 1 name.");
+    assert_eq!(done.said, "Placed 1 reference.");
     let name = |draft: &Draft, part: usize| draft.board().footprints[part].properties[0].text.clone().unwrap();
     assert_ne!(name(&draft, 0), name(&draft, 1));
     assert_eq!(
         take(&mut draft, "place_names", json!({})).unwrap().said,
-        "Placed 1 name."
+        "Placed 1 reference."
     );
     let refused = [
-        (json!({}), "The names are clear already."),
-        (given(json!([])), "parts is empty. Leave it out to place all names."),
+        (json!({}), "The silkscreen is clear already."),
+        (given(json!([])), "parts is empty. Leave it out for all of them."),
         (given(json!(["U9"])), "There is no part U9. There are U1, U2."),
     ];
     for (given, why) in refused {
@@ -272,7 +272,7 @@ fn names_are_placed_on_the_silkscreen_and_what_could_not_be_is_said() {
     let none = take(&mut common::draft(), "place_names", json!({})).unwrap_err();
     assert_eq!(
         none,
-        "No names to place. They're hidden, locked or not on the silkscreen."
+        "Nothing to place. The references are hidden, locked or not on the silkscreen."
     );
 }
 

@@ -18,14 +18,17 @@ pub(super) fn marks(rules: &Rules, f: &Footprint, side: usize) -> Vec<Rect> {
     parts.map(|part| part.bounds().grown(gap)).collect()
 }
 
-/// The texts of the board on both sides.
+/// The texts of the board on both sides. Markings aren't in the way, as they are written anew once the parts stand.
 pub(super) fn texts(rules: &Rules) -> [Vec<Rect>; 2] {
     let board = rules.board();
     [0, 1].map(|side| {
         let Some(layer) = silkscreen(board, side) else {
             return Vec::new();
         };
-        let texts = board.texts.iter().filter(|text| text.layer == layer);
+        let texts = board
+            .texts
+            .iter()
+            .filter(|text| text.layer == layer && !text.src.is_some_and(|src| board.markings.contains_key(&src)));
         let bounds = |text| {
             Rect::around(
                 rules

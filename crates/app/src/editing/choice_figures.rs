@@ -58,6 +58,7 @@ impl Figure {
                     | Self::MatchWithin
                     | Self::PartRoom
                     | Self::RouteMinutes
+                    | Self::MarkingHeight
             )
     }
 }
@@ -89,6 +90,7 @@ impl Workspace {
             Figure::MatchLength => return self.copper_jobs.matching.0.map(|length| length as f64),
             Figure::MatchWithin => self.copper_jobs.matching.1 as f64,
             Figure::PartRoom => self.autoplacing.room as f64,
+            Figure::MarkingHeight => self.silkscreen.height.unwrap_or(ecad_model::MM) as f64,
             _ => return self.laying_figure(figure).or_else(|| self.grid_figure(figure)),
         })
     }
@@ -172,6 +174,7 @@ impl Workspace {
                 _ => return Err("The line width must be greater than 0."),
             },
             Figure::PartRoom => self.autoplacing.set_room(length()?)?,
+            Figure::MarkingHeight => self.silkscreen.set_height(length()?)?,
             Figure::DxfX => self.dxf.offset.x = length()?,
             Figure::DxfY => self.dxf.offset.y = length()?,
             _ => {}

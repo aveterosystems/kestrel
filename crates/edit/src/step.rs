@@ -46,6 +46,7 @@ pub(crate) struct Step {
     made: Arc<Vec<Source>>,
     locked: Arc<HashSet<u32>>,
     free_texts: Arc<HashSet<u32>>,
+    markings: Arc<BTreeMap<u32, u128>>,
     thickness: Nm,
     layers: Arc<Vec<Layer>>,
     stackup: Arc<Vec<StackLayer>>,
@@ -129,6 +130,7 @@ impl Step {
             made: before.made.clone(),
             locked: before.locked.clone(),
             free_texts: before.free_texts.clone(),
+            markings: before.markings.clone(),
             thickness: before.thickness,
             layers: before.layers.clone(),
             stackup: before.stackup.clone(),
@@ -186,6 +188,7 @@ impl Step {
         std::mem::swap(&mut self.made, &mut board.made);
         std::mem::swap(&mut self.locked, &mut board.locked);
         std::mem::swap(&mut self.free_texts, &mut board.free_texts);
+        std::mem::swap(&mut self.markings, &mut board.markings);
         std::mem::swap(&mut self.thickness, &mut board.thickness);
         std::mem::swap(&mut self.layers, &mut board.layers);
         std::mem::swap(&mut self.stackup, &mut board.stackup);

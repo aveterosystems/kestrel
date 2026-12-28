@@ -29,11 +29,11 @@ pub(super) fn tool() -> Tool {
         takes: json!({
             "of": {
                 "type": "string",
-                "description": "A part such as “U3”, the id of a symbol, or the web address of a PDF.",
+                "description": "A part, the id of a symbol or the address of a PDF.",
             },
             "address": {
                 "type": "string",
-                "description": "Another web address to get it from, once its own fails.",
+                "description": "Another, once its own fails.",
             },
             "find": {
                 "type": "array", "items": { "type": "string" },

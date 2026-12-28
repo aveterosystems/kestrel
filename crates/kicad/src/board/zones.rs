@@ -10,6 +10,7 @@ use super::reader::Reader;
 use crate::Node;
 use crate::notes::Notes;
 use crate::values::{first_length, first_raw, first_text, points, shared_text, unquoted};
+use crate::write::uuid_number;
 
 impl<'a> Reader<'a> {
     pub fn zone(&self, node: Node<'a>, items: &mut Items<'a>) {
@@ -116,11 +117,6 @@ fn usual_zone(node: Node) -> Zone {
 }
 
 /// Before KiCad 6 items had a time instead, which is the end of the number.
-fn uuid_number(text: &str) -> u128 {
-    let digits: String = text.chars().filter(|&c| c != '-').collect();
-    u128::from_str_radix(&digits, 16).unwrap_or(0)
-}
-
 fn read_pad_joins<'a>(node: Node<'a>, zone: &mut Zone, notes: &mut Notes<'a>) {
     for word in node.args() {
         match word.word() {

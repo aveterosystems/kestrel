@@ -100,6 +100,7 @@ mod settings_window;
 mod sheet_shapes;
 mod sheet_tools;
 mod shell;
+mod silkscreen;
 mod simulate;
 mod start;
 mod symbol_editor;

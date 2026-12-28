@@ -16,10 +16,7 @@ pub(super) fn tool() -> Tool {
         about: "What the circuit needs of its layout: capacitors at their pins, small current loops, crystals, \
             feedback, protection, connectors at the edge. Each with why, its source and what the board has now.",
         takes: json!({
-            "parts": {
-                "type": "array", "items": { "type": "string" },
-                "description": "Only what is about these.",
-            },
+            "parts": { "type": "array", "items": { "type": "string" } },
         }),
         needs: &[],
         changes: false,

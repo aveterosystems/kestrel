@@ -84,6 +84,8 @@ pub(crate) enum Figure {
     PartRoom,
     /// How long routing nets may take.
     RouteMinutes,
+    /// Of the texts at pins on the silkscreen.
+    MarkingHeight,
 }
 
 /// The boxes that have been on show, each with what is in it.
@@ -140,6 +142,7 @@ impl Figure {
             Self::MatchWithin => "Tolerance",
             Self::PartRoom => "Extra room between parts",
             Self::RouteMinutes => "Time limit, minutes",
+            Self::MarkingHeight => "Text height at pins",
         }
     }
 

@@ -52,6 +52,7 @@ pub use kinds::{
     loads::{LoadFigure, LoadSaying},
     match_lengths::Matching,
     net_class::ClassChange,
+    place_names::{Lettering, OnSide, TextKind, Wording, wordings},
     placing::Placing,
     route_nets::{ROUTE_MINUTES, RouteOptions, USUAL_ROUTE_MINUTES},
 };
