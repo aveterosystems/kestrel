@@ -11,7 +11,7 @@
 pub(super) mod parts;
 mod pins;
 mod saying;
-mod sheet_texts;
+pub(super) mod sheet_texts;
 mod still_open;
 
 use std::sync::Arc;

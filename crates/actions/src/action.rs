@@ -10,7 +10,7 @@ use ecad_route::{FanoutOptions, Tidying, ViaRows, World};
 use crate::{
     Kind, Watch,
     kinds::{
-        areas, arranging, circuit, fan_out, fields, layers, layout_needs, loads, making, match_lengths,
+        areas, arranging, block_diagram, circuit, fan_out, fields, layers, layout_needs, loads, making, match_lengths,
         moving, net_class, net_colours, outline, pad_vias, place_names, placing, removal, repeating, round_corners,
         route_nets, rows, spokes, teardrops, tidy, unroute, update,
     },
@@ -93,6 +93,8 @@ pub enum Action {
     AddArea(areas::AreaOptions),
     /// Adds parts and joins pins on a sheet.
     DrawCircuit(Box<circuit::Circuit>),
+    /// Makes the first sheet a block diagram of the others.
+    DrawBlockDiagram(Box<ecad_arrange::BlockDiagram>),
     /// Puts what is on a sheet in better places, and changes nothing else.
     ArrangeSheet(arranging::Arranging),
     /// Takes parts out of the schematic, by their references.
@@ -196,6 +198,7 @@ impl Action {
             Self::Unroute { .. } => &unroute::KIND,
             Self::AddArea(_) => &areas::KIND,
             Self::DrawCircuit(_) | Self::ArrangeSheet(_) => &circuit::KIND,
+            Self::DrawBlockDiagram(_) => &block_diagram::KIND,
             Self::RemoveFromSheet(_) => &removal::KIND,
             Self::SetFields(_) => &fields::KIND,
             Self::UpdateBoard(_) => &update::KIND,
@@ -245,6 +248,7 @@ impl Action {
             Self::AddArea(options) => areas::run(options, run),
             Self::DrawCircuit(circuit) => circuit::run(circuit, run),
             Self::ArrangeSheet(what) => arranging::run(what, run),
+            Self::DrawBlockDiagram(wanted) => block_diagram::run(wanted, run),
             Self::RemoveFromSheet(parts) => removal::run(parts, run),
             Self::SetFields(all) => fields::run(all, run),
             Self::UpdateBoard(updating) => update::run(updating, run),

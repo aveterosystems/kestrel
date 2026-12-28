@@ -18,7 +18,7 @@ fn with_second_sheet(schematic: &Schematic) -> Schematic {
     add_sheet(schematic, "Second", "second.kicad_sch").unwrap().1
 }
 
-fn everywhere(name: &str, pins: &[&str]) -> Join {
+pub fn everywhere(name: &str, pins: &[&str]) -> Join {
     Join {
         everywhere: true,
         ..Join::of(Some(name), pins)
@@ -37,7 +37,7 @@ fn bus(sheet: u32, chip_name: &str, resistor_name: &str, nets: Vec<Join>) -> Req
 }
 
 /// The pins on the net of one, on all sheets.
-fn all_joined_to(schematic: &Schematic, wanted: &str) -> Vec<String> {
+pub fn all_joined_to(schematic: &Schematic, wanted: &str) -> Vec<String> {
     let nets = Nets::build(schematic);
     let name = |(instance, item): &(u32, Item)| {
         let Item::Pin(n, k) = *item else { return None };

@@ -2,6 +2,7 @@
 
 mod again;
 mod blocks;
+mod diagram;
 mod framing;
 mod open_pins;
 mod parts;

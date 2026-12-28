@@ -3,6 +3,7 @@
 
 pub(crate) mod areas;
 pub(crate) mod arranging;
+pub(crate) mod block_diagram;
 pub(crate) mod circuit;
 pub(crate) mod fan_out;
 pub(crate) mod fields;

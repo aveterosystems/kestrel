@@ -21,7 +21,7 @@ Read [docs/PLAN.md](docs/PLAN.md) first. It holds the architecture, the phases a
 | `crates/fill` | Filling copper areas | model, rules |
 | `crates/edit` | Every change to a board or a schematic as a command, with undo | model, rules, nets, dimension, picture |
 | `crates/update` | Turning accepted differences from the schematic into one step on the board, and from the board into one step on the schematic | model, nets, check, connect, edit |
-| `crates/arrange` | Drawing a readable schematic from parts and what joins them, arranging a sheet that is drawn already, and the frames of its blocks. Its rules are in [docs/SCHEMATIC_STYLE.md](docs/SCHEMATIC_STYLE.md) | model, nets, text, edit |
+| `crates/arrange` | Drawing a readable schematic from parts and what joins them, arranging a sheet that is drawn already, the frames of its blocks, and the block diagram and cover of a project. Its rules are in [docs/SCHEMATIC_STYLE.md](docs/SCHEMATIC_STYLE.md) | model, nets, text, edit |
 | `crates/compare` | What changed between an earlier version of a board or schematic and the one now, by uuid. Saving versions of a project in git, and bringing one back | model, kicad, nets, check, edit |
 | `crates/route` | Laying tracks and vias, by hand or for many nets at once, with every rule kept | model, rules, connect, edit, fill |
 | `crates/place` | Placing the parts of a board by itself, by its rules and by wishes that say what the circuit needs. Placing their names and other texts on the silkscreen | model, text, rules, connect, check, edit |

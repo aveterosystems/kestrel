@@ -1,10 +1,10 @@
 //! What the whole schematic still lacks after a step, so that a circuit can be drawn a block at a time and nobody has to
 //! remember what the other blocks wait for.
 
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 
 use ecad_model::{LabelKind, PinKind, Point, Schematic};
-use ecad_nets::{Item, Net, Nets, Page, is_ground, net_short, pins};
+use ecad_nets::{Item, Net, Nets, Page, is_ground, net_short, pins, unescape};
 
 use crate::{names, words::listed};
 
@@ -18,7 +18,26 @@ pub(super) fn still_open(schematic: &Schematic) -> Vec<String> {
     let nets = Nets::build(schematic);
     let waiting = waiting(schematic, &nets).map(|all| format!("Named for all sheets, but on one so far: {all}"));
     let open = open_pins(schematic, &nets).map(|all| format!("Pins neither joined nor in unused yet: {all}"));
-    waiting.into_iter().chain(open).collect()
+    beside_pins(schematic).into_iter().chain(waiting).chain(open).collect()
+}
+
+/// Names for all sheets that others have as the pins of a block diagram. Those don't join each other by themselves.
+fn beside_pins(schematic: &Schematic) -> Option<String> {
+    let labels = || schematic.sheets.iter().flat_map(|sheet| sheet.labels.iter());
+    let named = |is_it: fn(LabelKind) -> bool| -> BTreeSet<String> {
+        let its = labels().filter(|label| is_it(label.kind));
+        its.map(|label| unescape(&label.text)).collect()
+    };
+    let by_pins = named(|kind| matches!(kind, LabelKind::Hierarchical(_)));
+    let by_name = named(|kind| matches!(kind, LabelKind::Global(_)));
+    let mut both: Vec<&String> = by_name.intersection(&by_pins).collect();
+    both.sort_by(|a, b| names::by_name(a, b));
+    (!both.is_empty()).then(|| {
+        format!(
+            "Not joined to the other sheets until draw_block_diagram is called again: {}",
+            listed(both, MOST)
+        )
+    })
 }
 
 /// Nets with a label for all sheets that only one sheet has. Ground has one where there is no symbol for it, and waits

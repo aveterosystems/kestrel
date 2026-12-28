@@ -3,7 +3,7 @@ Kestrel was checked against its code on 2026-12-28. "Yes" and "Partly" count onl
 
 ## Where Kestrel stands
 
-Of the 207 rows in sections 1 to 11, Kestrel has 112, part of 50, and not the other 45. Counted on 2026-12-28.
+Of the 208 rows in sections 1 to 11, Kestrel has 112, part of 51, and not the other 45. Counted on 2026-12-28.
 
 | Section | Yes | Partly | No |
 |---|---|---|---|
@@ -204,6 +204,7 @@ Of the 207 rows in sections 1 to 11, Kestrel has 112, part of 50, and not the ot
 | Capability | Altium | KiCad | Kestrel | Still missing |
 |---|---|---|---|---|
 | Wires, buses, labels, sheets | Yes | Yes | Yes. Also bus entries, sheet pins and power symbols | – |
+| Block diagram and cover from the sheets of a project | Unconfirmed | Pins of a sheet from its labels; the rest by hand | Partly. The assistant makes both, and the signals go through sheet pins from then on. Nets are compared before and after | A command for it in the window; changing the colour of a box there; signals as buses |
 | Move a wire's corner by its square | Yes, the wire's ends stay | Yes, the other end of each line stays | Yes. The other ends stay, at any angle | – |
 | Signal harnesses | Yes | Bus aliases and groups | No. Bus aliases in KiCad files are read | Harnesses; making bus aliases |
 | Electrical checks | Yes | Yes | Yes. KiCad's list of checks, each an error, a warning or off; run when a project opens and after each edit. One more finds diodes that short a supply, such as a TVS diode the wrong way round | Editing the pin conflict table |

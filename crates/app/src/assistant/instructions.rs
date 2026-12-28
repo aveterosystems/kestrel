@@ -115,8 +115,11 @@ pub(super) fn instructions() -> String {
          address and what a strap selects. Leave out what the drawing shows already, and write Ω, µ, ×, ≤ and °C as such. \
          When a value changes, so does its note. \
          Fill in the title_block with the first block: title, revision and date, and company only if the user named one.\n\
-         - The paper grows by itself. Take a new_sheet, one for each function, only once a sheet would be larger than A3. \
-         Supplies hold on all sheets, and any other net that goes from one to another needs all_sheets on both.\n\
+         - A small circuit stands on one sheet, up to A3. A larger one, from about three functions with a chip each, is a \
+         hierarchy: leave the first sheet empty and give each function a new_sheet, named for what it does. Supplies hold \
+         on all sheets, and any other net that goes from one to another needs all_sheets on both. Once they are drawn, \
+         draw_block_diagram makes the first sheet a block diagram of them, with the signals through sheet pins and a colour \
+         by what each is for, and the cover: what the board does, and its key figures. Then look_at the diagram and the cover.\n\
          - Once the nets are there, give them their colours with set_net_colours. The board takes them over, so that the \
          user can follow a net on both: ground grey, a colour for each supply, and one for each bus or pair. Single \
          signals stay without. Take colours that are far from each other and can be seen on a dark and on a light \
