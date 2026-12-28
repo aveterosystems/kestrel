@@ -5,8 +5,8 @@
 //! - `cover`: what closes the holes of the selected vias; `drilling`: their back drills, and those of a part's holes
 //! - `area`: a copper area and how it is filled; `rule_area`: a rule area and what it keeps out, with the switches
 //!   of both in `area_switches`; `keeps_clear`: what is in rule areas, also those that parts bring
-//! - `board`, `sheet`: a design with nothing selected; `part`, `net`, `drawn`, `many`: what is selected;
-//!   `several`: parts alone, several of them
+//! - `board`, `sheet`: a design with nothing selected, and `standing`: how its checks stand
+//! - `part`, `net`, `drawn`, `many`: what is selected; `several`: parts alone, several of them
 //! - `partners`: the nets that go with one: the other half of a pair, and those through parts in series
 //! - `symbol`: the heading of a symbol, and one that the board does not have yet
 //! - `model_3d`: a part's 3D model, its own or Kestrel's, and how it fits
@@ -51,6 +51,7 @@ mod pins;
 mod rule_area;
 mod several;
 mod sheet;
+mod standing;
 mod symbol;
 mod track;
 mod variant;

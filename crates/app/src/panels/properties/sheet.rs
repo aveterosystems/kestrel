@@ -6,6 +6,7 @@ use ecad_nets::{Item, Page, property};
 use gpui::{AnyElement, Context, IntoElement, ParentElement, Styled, Window, div, prelude::*};
 
 use crate::{
+    checks::Set,
     design::names::by_name,
     panels::{properties::SOME, section::list_line},
     workspace::{Selection, Workspace},
@@ -24,7 +25,7 @@ impl Workspace {
             format!("Sheet {} of {count}", sheet + 1),
             vec![],
         )];
-        out.extend(self.page_sections(window, cx));
+        out.push(self.checks_line(Set::Schematic, cx));
         let parts = self.parts_here();
         let body = if parts.is_empty() {
             vec![
@@ -37,6 +38,7 @@ impl Workspace {
             self.part_rows(&parts, cx)
         };
         out.push(self.section("Parts", parts.len().to_string(), body, window, cx));
+        out.extend(self.page_sections(window, cx));
         out
     }
 
