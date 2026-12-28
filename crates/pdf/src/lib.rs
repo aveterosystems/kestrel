@@ -7,11 +7,13 @@
 //! In reading order:
 //! - `schematic`: every use of a sheet on a page, with bookmarks and links between the pages.
 //! - `board`: layers of a board on one page or several.
+//! - `copper`: the copper of one layer in the colours of its nets, for somebody who has to see what is what.
 //! - `letters`: texts as real text in IBM Plex Sans Condensed.
 //! - `pictures`: pictures from files.
 //! - `shapes` and `ink`: lines and areas as paths of the PDF, and their colours.
 
 mod board;
+mod copper;
 mod ink;
 mod letters;
 mod pictures;
@@ -21,6 +23,7 @@ mod shapes;
 use krilla::metadata::Metadata;
 
 pub use board::{BoardLook, board};
+pub use copper::{CopperLook, copper};
 pub use schematic::{SheetLook, page_order, schematic};
 
 /// What a PDF says about itself.

@@ -40,8 +40,8 @@ const GAP: Nm = 10 * MM;
 
 pub(crate) const KIND: Kind = Kind {
     name: "set_outline",
-    about: "Draws the board outline in place of the one it has: a rectangle, whose top left corner stays, or any \
-            shape by corners_mm. Alone, cutouts_mm adds holes and slots.",
+    about: "Draws the board outline anew: a rectangle, whose top left corner stays, or any shape by corners_mm. \
+            Alone, cutouts_mm adds holes and slots.",
     takes: || {
         let corners = json!({ "type": "array", "items": { "type": "array", "items": { "type": "number" } } });
         let mut cutouts = json!({ "type": "array", "description": "The corners of each." });

@@ -6,7 +6,7 @@ use ecad_assist::{StepWords, Tool};
 use ecad_sim::{Aim, Control, Failure, Setup, Solver, Study};
 use serde_json::{Value, json};
 
-use super::{Answer, Known, results};
+use super::{Answer, Known, results, solved_picture};
 use crate::background::on_few_cores;
 
 pub(super) fn tool() -> Tool {
@@ -66,6 +66,7 @@ pub(super) fn answer(known: &Known, given: &Value) -> Result<Answer, String> {
         false => results::drop(known, &found, &setup),
     };
     answer.text += &results::notes(known, &found, &setup, is_tried);
+    solved_picture::add(known, &found, is_heat, &mut answer)?;
     Ok(answer)
 }
 

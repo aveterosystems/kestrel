@@ -20,18 +20,62 @@ pub enum Drawn {
 /// What is on a layer, from the bottom up. With `true` a thing takes away what was drawn before it.
 pub fn drawing(board: &Board, id: LayerId, options: &Options) -> Vec<(Drawn, bool)> {
     let (marks, _) = marks(board, id, options);
-    let mut out = vec![];
-    for mark in marks {
-        match mark.ink {
-            Ink::Line { start, end, width } => out.push((Drawn::Line { start, end, width }, mark.clear)),
-            Ink::Arc { arc, width } => out.push((Drawn::Arc { arc, width }, mark.clear)),
-            Ink::Region(rings) => out.push((Drawn::Area(rings), mark.clear)),
-            flash @ Ink::Flash { .. } => {
-                out.extend(flash.outline().into_iter().map(|area| (Drawn::Area(area), mark.clear)));
-            }
-        }
+    let out = marks.into_iter().flat_map(|mark| {
+        let clear = mark.clear;
+        drawn(mark.ink).into_iter().map(move |drawn| (drawn, clear))
+    });
+    out.collect()
+}
+
+/// One piece of copper, with whose it is.
+#[derive(Clone, Debug, PartialEq)]
+pub struct Copper<'a> {
+    pub drawn: Vec<Drawn>,
+    /// The whole name of its net, which is empty if it has none.
+    pub net: &'a str,
+    pub kind: CopperKind<'a>,
+}
+
+/// What a piece of copper is.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum CopperKind<'a> {
+    /// A pad on an outer layer.
+    Pad {
+        part: &'a str,
+        number: &'a str,
+    },
+    /// The ring of a via, or a pad on an inner layer.
+    Ring,
+    Track,
+    Area,
+}
+
+/// The copper on a layer.
+pub fn copper<'a>(board: &'a Board, id: LayerId, options: &Options) -> Vec<Copper<'a>> {
+    let (marks, _) = marks(board, id, options);
+    let own = marks.into_iter().filter(|mark| !mark.clear).map(|mark| Copper {
+        net: mark.owner.net.unwrap_or_default(),
+        kind: match (&mark.ink, mark.owner.pin, mark.owner.part) {
+            (_, Some(pin), Some(part)) => CopperKind::Pad {
+                part,
+                number: pin.number,
+            },
+            (Ink::Flash { .. }, ..) => CopperKind::Ring,
+            (Ink::Region(_), ..) => CopperKind::Area,
+            _ => CopperKind::Track,
+        },
+        drawn: drawn(mark.ink),
+    });
+    own.collect()
+}
+
+fn drawn(ink: Ink) -> Vec<Drawn> {
+    match ink {
+        Ink::Line { start, end, width } => vec![Drawn::Line { start, end, width }],
+        Ink::Arc { arc, width } => vec![Drawn::Arc { arc, width }],
+        Ink::Region(rings) => vec![Drawn::Area(rings)],
+        flash @ Ink::Flash { .. } => flash.outline().into_iter().map(Drawn::Area).collect(),
     }
-    out
 }
 
 /// Every hole of the board, without what is drilled out of plated ones again, as a line as wide as the bit, which is a disc where its ends meet.

@@ -16,20 +16,20 @@ use serde_json::{Value, json};
 use super::{Answer, Known, given, steps::named};
 
 /// Room round what is asked for.
-const ROOM: Nm = 3_000_000;
+pub(super) const ROOM: Nm = 3_000_000;
 /// Half of what is shown round the middle of a symbol.
 const ROUND_SYMBOL: Nm = 25_000_000;
 
 pub(super) fn tool() -> Tool {
     Tool {
         name: "look_at",
-        about: "A picture of the board from above, or of a sheet. The bottom is seen through the board, so places are \
-                the same.",
+        about: "A picture of a sheet or of the board, always from above. copper shows each layer with its nets in \
+                colours and named, a grid in mm and what isn't joined.",
         takes: json!({
-            "of": { "type": "string", "enum": ["top", "bottom", "schematic"] },
+            "of": { "type": "string", "enum": ["copper", "top", "bottom", "schematic"] },
             "parts": {
                 "type": "array", "items": { "type": "string" },
-                "description": "Only the area round these, larger.",
+                "description": "Only round these, larger.",
             },
             "page": { "type": "integer", "description": "Of the schematic." },
         }),
@@ -43,6 +43,7 @@ pub(super) fn tool() -> Tool {
                 let all = match given["of"].as_str() {
                     Some("schematic") => "the schematic",
                     Some("bottom") => "the bottom of the board",
+                    Some("copper") => "the copper",
                     _ => "the board",
                 };
                 named(given, "parts", all)
@@ -56,8 +57,9 @@ pub(super) fn answer(known: &Known, given: &Value) -> Result<Answer, String> {
     match given["of"].as_str() {
         Some("top") => board(known, Side::Top, &parts),
         Some("bottom") => board(known, Side::Bottom, &parts),
+        Some("copper") => super::copper_picture::answer(known, &parts),
         Some("schematic") => sheet(known, given["page"].as_u64(), &parts),
-        _ => Err("Say what to look at in of: top, bottom or schematic.".to_owned()),
+        _ => Err("Say what to look at in of: copper, top, bottom or schematic.".to_owned()),
     }
 }
 
@@ -125,7 +127,7 @@ fn without_values(board: &Board) -> Board {
 }
 
 /// A picture doesn't say who made it, but the drawing asks.
-fn program() -> Program {
+pub(super) fn program() -> Program {
     Program {
         vendor: String::new(),
         name: String::new(),
@@ -147,7 +149,7 @@ fn kind_colour(board: &Board, layer: LayerId, side: Side) -> Option<Colour> {
 }
 
 /// The box round some parts, or without any round the board, or round all parts while that has no edge.
-fn piece(known: &Known, parts: &[String]) -> Result<Rect, String> {
+pub(super) fn piece(known: &Known, parts: &[String]) -> Result<Rect, String> {
     let board = &known.design.board;
     let around = |boxes: &mut dyn Iterator<Item = Rect>| boxes.reduce(Rect::union).filter(|all| !all.is_empty());
     if !parts.is_empty() {
