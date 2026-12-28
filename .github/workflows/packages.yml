@@ -3,8 +3,8 @@ name: Packages
 on:
   workflow_call:
     inputs:
-      nightly:
-        description: The version of a nightly. Without it, the program is built as a release.
+      version:
+        description: What the program is to be. Without it, the version in Cargo.toml.
         type: string
         default: ''
 
@@ -34,7 +34,7 @@ jobs:
       - run: scripts/package.sh
         shell: bash
         env:
-          NIGHTLY: ${{ inputs.nightly }}
+          VERSION: ${{ inputs.version }}
       - run: ${{ runner.os == 'Linux' && 'xvfb-run -a' || '' }} scripts/launch-check.sh
         shell: bash
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2

@@ -1,4 +1,5 @@
-# A tag such as v0.1.0 builds the program for each system and publishes it, once all have started. A nightly needs none.
+# A tag such as v0.1.0 on a nightly builds that nightly again as a release, for each system, and publishes it once all
+# have started.
 # The label `preview` on a pull request, or a run by hand, builds the same to try: the packages are on the page of the run.
 # docs/RELEASING.md says how to make a release.
 name: Release
@@ -25,19 +26,26 @@ jobs:
     permissions:
       contents: read
       checks: read
+    outputs:
+      version: ${{ steps.release.outputs.version }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           fetch-depth: 0
           persist-credentials: false
       - if: github.event_name == 'push'
+        id: release
         env:
           GH_TOKEN: ${{ github.token }}
-        run: scripts/release-check.sh "$GITHUB_REF_NAME"
+        run: |
+          scripts/release-check.sh "$GITHUB_REF_NAME"
+          echo "version=${GITHUB_REF_NAME#v}" >>"$GITHUB_OUTPUT"
 
   build:
     needs: check
     uses: ./.github/workflows/packages.yml
+    with:
+      version: ${{ needs.check.outputs.version }}
 
   # Also when a system is missing: the release then stays a draft, and what is missing can be added by hand.
   publish:

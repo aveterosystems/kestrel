@@ -1,16 +1,17 @@
 #!/usr/bin/env bash
 # Builds the program for the system this runs on, and packs it into target/package.
-# CARGO chooses another cargo. NIGHTLY makes it a nightly of that version, with a name, an icon and settings of its own.
+# CARGO chooses another cargo, and VERSION another version than that in Cargo.toml. That of a nightly makes it a second
+# app, with a name, an icon and settings of its own.
 set -euo pipefail
 cd "$(dirname "$0")/.."
 
 name=$(sed -n 's/^const PRODUCT: &str = "\(.*\)";/\1/p' crates/app/src/main.rs)
-version=$(sed -n 's/^version = "\(.*\)"/\1/p' Cargo.toml | head -1)
+version=${VERSION:-$(sed -n 's/^version = "\(.*\)"/\1/p' Cargo.toml | head -1)}
 icon=icon
-if [ -n "${NIGHTLY:-}" ]; then
-    name="$name Nightly" version=$NIGHTLY icon=nightly
-    export ECAD_NAME=$name ECAD_VERSION=$version ECAD_ICON=$icon
+if [[ $version == *-nightly.* ]]; then
+    name="$name Nightly" icon=nightly
 fi
+export ECAD_NAME=$name ECAD_VERSION=$version ECAD_ICON=$icon
 # As in the names of files, which hold no space.
 file=${name// /-}
 command=$(tr '[:upper:]' '[:lower:]' <<<"$file")

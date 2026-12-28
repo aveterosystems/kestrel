@@ -33,7 +33,7 @@ jobs:
     needs: version
     uses: ./.github/workflows/packages.yml
     with:
-      nightly: ${{ needs.version.outputs.version }}
+      version: ${{ needs.version.outputs.version }}
 
   # Also when a system is missing: those who use it wait for the next one.
   publish:
