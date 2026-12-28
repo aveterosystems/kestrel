@@ -1,0 +1,12 @@
+Design a small USB-C powered air sensor board, from nothing to a routed board.
+- ESP32-C3-MINI-1 module, programmed over its native USB from the USB-C connector.
+- 3.3 V from USB with a linear regulator that suits the current of the module.
+- Bosch BME280 sensor on I2C, kept away from what gets warm, and a 4-pin JST SH connector (Qwiic) on the same bus.
+- One addressable RGB LED, WS2812B-2020 or alike, a power LED, and buttons for reset and boot.
+- ESD protection on USB.
+- Two copper layers if that does the job, at most 50 x 35 mm, four M2.5 mounting holes.
+Finish with everything routed and no errors.
+---
+Decide it as you recommend. It's a prototype for indoor use, 0 to 40 C, made by JLCPCB, SMD parts on the top side only.
+===
+pads ESP32-C3-MINI RF_Module:ESP32-C6-MINI-1
