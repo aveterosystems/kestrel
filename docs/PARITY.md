@@ -294,28 +294,32 @@ Found missing while checking the list above. Down to "Set how serious each check
 
 ## 12. Assistant and agents
 
-Read on 2026-12-27 in what each maker publishes, and not tried side by side. The other tools are given by kind: a design suite in the browser, a service that lays out boards, an open-source editor for KiCad files, a workspace for agents beside KiCad, and an add-on that lets agents drive a desktop suite. "Not stated" means their documents don't say.
+Read on 2026-12-27 in what each maker publishes, the agent studio on 2026-12-28, and not tried side by side. The other tools are given by kind: a design suite in the browser, a studio in the browser that the user's own agent can design boards in (the "agent studio", still marked as a beta), a service that lays out boards, an open-source editor for KiCad files, a workspace for agents beside KiCad, and an add-on that lets agents drive a desktop suite. "Not stated" means their documents don't say.
 
 | Capability | Altium | KiCad | Other tools with agents | Kestrel | Still missing |
 |---|---|---|---|---|---|
-| Assistant in the window that knows the open design | No. An agent outside it connects by MCP. Altium's pages disagree on whether that is out yet | No | Browser suite, open-source editor, workspace | Yes | – |
-| Whose AI account | The user's own | – | Workspace and open-source editor start the user's own agents. Browser suite: a choice of models, own account not stated | Yes. The user's own Claude, ChatGPT or Google account, by Claude Code, Codex or Antigravity, with any of their models. Can be changed between two answers | Other agents |
+| Assistant in the window that knows the open design | No. An agent outside it connects by MCP. Altium's pages disagree on whether that is out yet | No | Browser suite, agent studio, open-source editor, workspace | Yes | – |
+| Whose AI account | The user's own | – | Workspace and open-source editor start the user's own agents. Browser suite: a choice of models, own account not stated. Agent studio: the user's own agent on a plan that counts boards, or the studio's on credits, with a choice of models not stated | Yes. The user's own Claude, ChatGPT or Google account, by Claude Code, Codex or Antigravity, with any of their models. Can be changed between two answers | Other agents |
 | Changes the schematic | Experimental, off by default | No | All but the layout service | Yes. It says what is joined, and an engine draws it in framed blocks. The notes in each block say why a value was chosen, with the calculation and the page of the datasheet: [SCHEMATIC_STYLE.md](SCHEMATIC_STYLE.md) | Buses; pins on the boxes of further sheets |
-| Places and routes the board | No | No | Browser suite, layout service. Open-source editor routes, placing not stated | Yes. By the engines the user has too, and it marks up the silkscreen | Circuits that repeat laid out alike: [PLACEMENT.md](PLACEMENT.md#limits) |
-| A board from a written brief | Not stated | No | Browser suite. The add-on in a demonstration | Yes. In an empty project, on two to eight layers | Factory files as the last stage; starting in a project that has something in it |
-| Asks, and agrees on a plan first | Not stated | No | Browser suite | Yes. It stops after each stage unless told not to. Later on it asks for what it needs to know, and for a datasheet that it can't get | – |
-| Reads datasheets | To make and check symbols | No | Browser suite, add-on | Yes. Values name the page they are from | Scanned pages |
-| Makes parts from datasheets | Symbols | No | Browser suite | Yes. Symbols, footprints and 3D models, shown with their pages before they are accepted | A second reading to compare with |
-| Shows its work before it counts | Not stated | No | Open-source editor asks for each change. Browser suite restores the whole project | Yes. On a copy, with errors, voltage drop and heat before and after, to accept or reject as one. Before that it looks at pictures of its sheets and board, and mends what reads or lies badly | Accepting single changes |
-| Simulates its own work | Not stated | No | Browser suite: voltage drop. Open-source editor: SPICE | Yes. Voltage drop and heat, with pictures of where the current is densest and the board warmest | Signals; SPICE |
-| Several layouts to choose from | No | No | Layout service | No. One at a time | All of it |
-| Several jobs side by side | Not stated | No | Workspace | No. One conversation at a time; earlier ones are kept | All of it |
-| Decisions kept with the project | Not stated | No | Not stated | Partly. The sources of loads and layout needs are | A list of what was decided and why, which can be changed later |
-| Factory files and ordering by the agent | No | No | Browser suite | No. The user exports the files | Files; ordering |
-| Outside agents can drive it | MCP, see above | Through its API, by add-ons | Browser suite, open-source editor | No | An MCP server or a command line |
-| Published results | None found | – | Open-source editor: eight tasks of its own, one run each | No. Trials with KiCad's checks as the judge, on briefs of our own | A run of PCB Gym, where the best published is 32.1 %: [ASSISTANT.md](ASSISTANT.md#how-its-measured) |
+| Places and routes the board | No | No | Browser suite, layout service, agent studio. Open-source editor routes, placing not stated | Yes. By the engines the user has too, and it marks up the silkscreen | Circuits that repeat laid out alike: [PLACEMENT.md](PLACEMENT.md#limits) |
+| A board from a written brief | Not stated | No | Browser suite. Agent studio, on two to twelve layers. The add-on in a demonstration | Yes. In an empty project, on two to eight layers | Factory files as the last stage; starting in a project that has something in it |
+| Asks, and agrees on a plan first | Not stated | No | Browser suite. Agent studio: its own agent waits for approval after each of six steps, or goes through them by itself if told to | Yes. It stops after each stage unless told not to. Later on it asks for what it needs to know, and for a datasheet that it can't get | – |
+| Reads datasheets | To make and check symbols | No | Browser suite, add-on. Agent studio, naming the page not stated | Yes. Values name the page they are from | Scanned pages |
+| Makes parts from datasheets | Symbols | No | Browser suite. Agent studio: symbols and footprints, 3D models not stated | Yes. Symbols, footprints and 3D models, shown with their pages before they are accepted | A second reading to compare with |
+| Shows its work before it counts | Not stated | No | Open-source editor asks for each change. Browser suite restores the whole project. Agent studio: changes are made, then approved step by step; versions can be compared and brought back, and its own agent's changes put back one by one | Yes. On a copy, with errors, voltage drop and heat before and after, to accept or reject as one. Before that it looks at pictures of its sheets and board, and mends what reads or lies badly | Accepting single changes |
+| Simulates its own work | Not stated | No | Browser suite: voltage drop. Open-source editor: SPICE. Agent studio: SPICE, voltage drop, heat, signals and an estimate of emissions, each problem with its fix | Yes. Voltage drop and heat, with pictures of where the current is densest and the board warmest | Signals; SPICE |
+| Several layouts to choose from | No | No | Layout service. Agent studio: only branches to try another layout on | No. One at a time | All of it |
+| Several jobs side by side | Not stated | No | Workspace. Agent studio: not stated | No. One conversation at a time; earlier ones are kept | All of it |
+| Decisions kept with the project | Not stated | No | Agent studio says what each part, net and block is there for; a list of decisions not stated. Others: not stated | Partly. The sources of loads and layout needs are | A list of what was decided and why, which can be changed later |
+| Factory files and ordering by the agent | No | No | Browser suite. Agent studio: files only, the user orders from the factory | No. The user exports the files | Files; ordering |
+| Outside agents can drive it | MCP, see above | Through its API, by add-ons | Browser suite, open-source editor. Agent studio, by MCP | No | An MCP server or a command line |
+| Published results | None found | – | Open-source editor: eight tasks of its own, one run each. Agent studio: one board timed with and without it, 21 and 102 minutes, by its own test; neither the board nor how the results were judged is given | No. Trials with KiCad's checks as the judge, on briefs of our own | A run of PCB Gym, where the best published is 32.1 %: [ASSISTANT.md](ASSISTANT.md#how-its-measured) |
 
-So the browser suite is the one to beat. Its agent covers as much of the way from a brief to an order, and ends with files and ordering, which ours doesn't. Ours works in KiCad's own files, on the user's own account, and shows the errors, voltage drop and heat before anything counts. Whose boards are better isn't known, as nobody has measured both on the same task.
+So the browser suite is the one to beat. Its agent covers as much of the way from a brief to an order, and ends with files and ordering, which ours doesn't.
+
+The agent studio comes close behind. It goes from a brief to factory files as well, on the user's own agent if they like, so working on the user's own account no longer sets ours apart. It tests more than ours does, and makes the case and the firmware too. But it imports a KiCad project and exports a new one, while ours works in KiCad's own files. An open board is also worked on at its maker's servers, though its desktop app can route on the user's own computer.
+
+Ours shows the errors, voltage drop and heat before anything counts. Whose boards are better isn't known, as nobody has measured them on the same task.
 
 ## Sources
 
