@@ -115,6 +115,7 @@ impl Workspace {
             settings,
             settings_file: SettingsFile::new(),
             release: Default::default(),
+            nightlies: Default::default(),
             start: Default::default(),
             view,
             split_in_3d: false,

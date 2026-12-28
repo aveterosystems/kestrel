@@ -1,0 +1,3 @@
+Design a small controller for two brushed DC motors from scratch. Supply 7 to 12 V from a 2-pin screw terminal with reverse polarity protection, 5 V for the logic from a buck converter (up to 1 A), a DRV8833 dual H-bridge at up to 1 A for each motor running from the motor supply, one 2-pin screw terminal for each motor, an ATtiny1616 with a UPDI header, and a 4-pin header for I2C. A power LED. 2 layers, about 60 by 45 mm, supply terminal on the left edge and motor terminals on the right. Do the schematic, then the board: placed, routed and checked.
+---
+Decide it as you recommend. The supply is 12 V at most, also at its worst. It's used indoors, 0 to 40 C, and made by JLCPCB.

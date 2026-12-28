@@ -60,7 +60,7 @@ use crate::{
     panels::{browse::Browser, tables::TablesPanel},
     parts::PartBrowser,
     refilling::Refilling,
-    releases::Release,
+    releases::{Nightlies, Release},
     routing::Routing,
     settings::{Settings, Unit, keep::SettingsFile},
     settings_window::{SettingsPage, ShortcutCapture},
@@ -157,6 +157,7 @@ pub(crate) struct Workspace {
     pub theme: Theme,
     /// Whether a newer release of the program is out.
     pub release: Release,
+    pub nightlies: Nightlies,
     pub start: Start,
 
     pub view: View,

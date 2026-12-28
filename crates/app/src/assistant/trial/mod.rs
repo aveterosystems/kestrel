@@ -8,10 +8,12 @@
 //!
 //! `building` gives it a brief instead, to make a board from nothing.
 //!
-//! Each conversation ends with a table of what it took, from `figures`.
+//! Each conversation ends with a table of what it took, from `figures`. `score` holds the boards of many briefs against
+//! KiCad's checks.
 
 pub(crate) mod building;
 mod figures;
+mod score;
 
 use std::{
     cell::RefCell,

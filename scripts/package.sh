@@ -11,7 +11,8 @@ icon=icon
 if [[ $version == *-nightly.* ]]; then
     name="$name Nightly" icon=nightly
 fi
-export ECAD_NAME=$name ECAD_VERSION=$version ECAD_ICON=$icon
+ECAD_CHANGE=$(git log -1 --abbrev=8 --format="%h %s")
+export ECAD_NAME=$name ECAD_VERSION=$version ECAD_ICON=$icon ECAD_CHANGE
 # As in the names of files, which hold no space.
 file=${name// /-}
 command=$(tr '[:upper:]' '[:lower:]' <<<"$file")
