@@ -4,7 +4,7 @@ use std::sync::Arc;
 
 use ecad_model::*;
 
-use super::{GpuPatch, Item, Laying, Light, Painting, Ratsnest, Theme};
+use super::{GpuPatch, Item, Laying, Light, Painting, Ratsnest, Shade, Theme};
 use crate::{
     camera::{Camera, Grid},
     colour::Colour,
@@ -82,6 +82,8 @@ pub struct View {
     pub marks: Vec<Mark>,
     /// Copper that is being laid.
     pub laying: Option<Arc<Laying>>,
+    /// The room that things on the active layer ask it to leave.
+    pub shading: Option<Shade>,
     /// Seconds on any clock, for movement. `None` shows how everything ends up, as reduced motion wants.
     pub time: Option<f64>,
 }
@@ -124,6 +126,7 @@ impl View {
             pulled: Point::ZERO,
             marks: vec![],
             laying: None,
+            shading: None,
             time: None,
         }
     }

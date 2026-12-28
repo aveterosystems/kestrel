@@ -34,6 +34,9 @@ struct Globals {
     palette: array<vec4f, 157>,
     // For painted results: their place among the masks, how strongly they show, and the step between contour lines.
     paint: vec4f,
+    // For the room that things ask of a track: where it is strongest, how far from there it is gone, or 0 for never,
+    // and how strong it is.
+    shade: vec4f,
     ramp: array<vec4f, 5>,
 }
 

@@ -28,7 +28,7 @@ mod direct3d;
 
 pub use board::{
     DARK_COPPER, GpuPatch, GpuScene, Item, LIGHT_COPPER, LayerMode, Laying, Light, Painting, Patch, Pulled, RAMP,
-    Ratsnest, Renderer, Scene, Square, Strengths, Theme, Through, View, copper_colour,
+    Ratsnest, Renderer, Scene, Shade, Shading, Square, Strengths, Theme, Through, View, copper_colour,
 };
 pub use camera::{Camera, Grid};
 pub use colour::{Colour, rgb};

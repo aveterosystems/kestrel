@@ -50,6 +50,8 @@ pub(super) struct Frame {
     pub base: Vec<(usize, Vec<Draws>)>,
     /// How they are shared out among passes.
     pub base_shares: Vec<Share>,
+    /// How many of those passes lie under the room that is shaded, if any is.
+    pub shaded_after: Option<usize>,
     /// Lit layers, lowest first.
     pub lit: Vec<usize>,
     /// How those are, with a place for the glow of all lit copper before them.
@@ -64,6 +66,7 @@ pub(super) enum Pass {
     /// Lit layers, where the glow is the first of all.
     Lit(Share),
     Painted,
+    Shading,
 }
 
 impl Frame {
@@ -91,7 +94,25 @@ impl Frame {
         let shown = copper_mask(&scene.board, layers.collect());
         let base: Vec<_> = base.filter(|(_, all)| all.iter().any(|d| !d.is_empty())).collect();
         let lit = renderer.lit_layers(scene, &order, shown);
-        let mut base_shares = share(base.iter().map(|l| l.0), &renderer.tinted_layers(view));
+        let tinted = renderer.tinted_layers(view);
+        let mut base_shares = share(base.iter().map(|l| l.0), &tinted);
+        let mut shaded_after = None;
+        if view.shading.is_some() {
+            // It lies over what is below the active layer and under its copper, which takes a pass on either side.
+            let active = view.active.0 as usize;
+            let under: Vec<usize> = order.iter().copied().take_while(|&l| l != active).collect();
+            let below = base.partition_point(|l| under.contains(&l.0));
+            base_shares = share(base[..below].iter().map(|l| l.0), &tinted);
+            shaded_after = Some(base_shares.len());
+            base_shares.extend(
+                share(base[below..].iter().map(|l| l.0), &tinted)
+                    .into_iter()
+                    .map(|s| Share {
+                        places: s.places.start + below..s.places.end + below,
+                        ..s
+                    }),
+            );
+        }
         if base_shares.is_empty() {
             base_shares.push(Share::default());
         }
@@ -105,6 +126,7 @@ impl Frame {
             front: renderer.front(view),
             base,
             base_shares,
+            shaded_after,
             lit,
             lit_shares,
             painted: renderer.painted_layers(scene, view, &order),
@@ -118,17 +140,25 @@ impl Frame {
     /// How many masks the fullest pass needs, and how many pictures of coloured copper.
     pub fn masks(&self) -> [usize; 2] {
         let shares = || self.base_shares.iter().chain(&self.lit_shares);
-        let widest = shares().map(|s| s.places.len()).chain([self.painted.len()]).max();
+        let shaded = usize::from(self.shaded_after.is_some());
+        let widest = shares()
+            .map(|s| s.places.len())
+            .chain([self.painted.len(), shaded])
+            .max();
         let tints = shares().map(|s| s.tinted.len()).max();
         [widest.unwrap_or(0).div_ceil(4), tints.unwrap_or(0)]
     }
 
     /// The passes that make the picture, in order.
     pub fn passes(&self) -> Vec<Pass> {
-        let base = self.base_shares.iter().cloned().map(Pass::Base);
+        let mut base: Vec<Pass> = self.base_shares.iter().cloned().map(Pass::Base).collect();
+        if let Some(after) = self.shaded_after {
+            // The first pass brings the ground, which hides whatever comes before it.
+            base.insert(after.max(1), Pass::Shading);
+        }
         let lit = self.lit_shares.iter().cloned().map(Pass::Lit);
         let painted = (!self.painted.is_empty()).then_some(Pass::Painted);
-        base.chain(lit).chain(painted).take(COMPOSITES).collect()
+        base.into_iter().chain(lit).chain(painted).take(COMPOSITES).collect()
     }
 }
 
@@ -184,7 +214,7 @@ impl Renderer {
                 out.set_tints(&share.tinted, 1.0);
                 out
             }
-            Pass::Painted => Composite::default(),
+            Pass::Painted | Pass::Shading => Composite::default(),
         }
     }
 

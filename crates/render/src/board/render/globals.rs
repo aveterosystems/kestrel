@@ -2,7 +2,7 @@
 
 use ecad_model::*;
 
-use super::{Renderer, frame::Frame};
+use super::{Renderer, frame::Frame, shading::numbers};
 use crate::{
     board::{
         RAMP, Scene, View,
@@ -79,6 +79,7 @@ impl Renderer {
             ],
             layers,
             palette,
+            shade: numbers(view),
             ramp: view.painting.as_ref().map_or(RAMP, |p| p.ramp),
             ..seen
         }
