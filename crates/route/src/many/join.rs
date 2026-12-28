@@ -36,12 +36,19 @@ impl Try<'_> {
     /// Joins the pieces of a net one after the other, the nearest first. The net itself must not be on the grid.
     ///
     /// Once it costs too much it is given up, and what is left stays open.
-    pub fn whole(&mut self, n: usize, mut limits: Limits) -> Net {
+    pub fn whole(&mut self, n: usize, limits: Limits) -> Net {
+        self.some(n, (0..self.ground.lines[n].pieces.len()).collect(), limits)
+    }
+
+    /// Joins some of its pieces to the first of them.
+    pub fn some(&mut self, n: usize, mut left: Vec<usize>, mut limits: Limits) -> Net {
         let line = &self.ground.lines[n];
         let grid = self.ground.grid.clone();
         let (mut net, mut necks) = (Net::default(), Necks::default());
-        let mut left: Vec<usize> = (1..line.pieces.len()).collect();
-        let Some(first) = line.pieces.first() else { return net };
+        if left.is_empty() {
+            return net;
+        }
+        let first = &line.pieces[left.remove(0)];
         let mut tree = Spots::default();
         tree.add(first);
         // How far each piece is from what is joined already.
