@@ -10,7 +10,7 @@ use std::{
     time::{Duration, Instant},
 };
 
-use ecad_assist::{Agent, Choice, Event, Failure, Kind, Spent, Start, StepWords, Tool, new_id};
+use ecad_assist::{Agent, Choice, Event, Failure, Kind, Log, Spent, Start, StepWords, Tool, new_id};
 use serde_json::{Value, json};
 
 use super::{Answer, Known, Reader, few::Few, steps::Step};
@@ -75,6 +75,7 @@ pub(in crate::assistant) struct Makers {
     /// What the second agent works with.
     reader: Arc<Reader>,
     shared: Arc<Shared>,
+    log: Option<Log>,
 }
 
 #[derive(Default)]
@@ -112,7 +113,14 @@ impl Makers {
             choice,
             reader: Arc::new(reader),
             shared: Arc::default(),
+            log: None,
         }
+    }
+
+    /// Has the work written down beside that of the first agent.
+    pub fn logged(mut self, log: Option<Log>) -> Self {
+        self.log = log;
+        self
     }
 
     pub fn is_busy(&self) -> bool {
@@ -164,6 +172,7 @@ impl Makers {
                 choice: self.choice.clone(),
                 reader: self.reader.clone(),
                 shared: self.shared.clone(),
+                log: self.log.clone(),
             };
             let started = thread::Builder::new()
                 .name("3D model maker".into())
@@ -215,6 +224,7 @@ struct Maker {
     choice: Choice,
     reader: Arc<Reader>,
     shared: Arc<Shared>,
+    log: Option<Log>,
 }
 
 /// How the work on a model ended.
@@ -257,6 +267,7 @@ impl Maker {
     /// Has an agent of its own make a model.
     fn made(&self, order: &Order) -> End {
         let tools = Arc::new(Few::new(self.reader.clone()));
+        let name = format!("3D model of {}", plain(&order.footprint));
         let (tell, heard) = mpsc::channel();
         let start = Start {
             kind: self.kind,
@@ -267,6 +278,7 @@ impl Maker {
             choice: self.choice.clone(),
             may_search: false,
             home: home(self.kind),
+            log: self.log.as_ref().map(|log| log.beside(name)),
         };
         let agent = match Agent::start(start, move |event| drop(tell.send(event))) {
             Ok(agent) => agent,

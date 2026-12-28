@@ -100,7 +100,9 @@ impl Workspace {
                 NetEdit::Class(class)
             }
         };
-        self.edit_by_key(&Command::Nets(edit), cx);
+        if self.begin_nets(cx) {
+            self.edit_by_key(&Command::Nets(edit), cx);
+        }
     }
 
     /// The same for a colour of the window.

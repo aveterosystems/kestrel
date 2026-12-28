@@ -95,6 +95,8 @@ pub(crate) struct Settings {
     pub web_for: BTreeSet<PathBuf>,
     /// The assistant stops after each stage of its plan, for the user to look at it.
     pub assistant_stops: bool,
+    /// All that the assistant is told, says and does is written into a log on this computer.
+    pub assistant_log: bool,
     /// How tracks and vias are laid.
     pub routing: RoutingChoices,
     /// How copper areas, rule areas and the board's outline are drawn.
@@ -157,6 +159,7 @@ impl Default for Settings {
             assistant_choice: AssistantChoice::default(),
             web_for: BTreeSet::new(),
             assistant_stops: true,
+            assistant_log: false,
             routing: RoutingChoices::default(),
             outlines: OutlineChoices::default(),
             wire_corners: AreaCorners::Ninety,
@@ -221,6 +224,7 @@ impl Settings {
         take(value, "assistant_choice", &mut s.assistant_choice);
         take(value, "web_search_for", &mut s.web_for);
         take(value, "assistant_stops", &mut s.assistant_stops);
+        take(value, "assistant_log", &mut s.assistant_log);
         take(value, "routing", &mut s.routing);
         take(value, "outlines", &mut s.outlines);
         take(value, "wire_corners", &mut s.wire_corners);
@@ -330,6 +334,11 @@ pub(crate) fn examples() -> Option<PathBuf> {
 /// The folder for conversations with the assistant.
 pub(crate) fn conversations() -> Option<PathBuf> {
     beside_settings("conversations")
+}
+
+/// The file with the log of the assistant.
+pub(crate) fn assistant_log() -> Option<PathBuf> {
+    beside_settings("assistant-log.db")
 }
 
 /// The folder that an agent has for its work here, with a login of its own.

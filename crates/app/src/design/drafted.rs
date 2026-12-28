@@ -21,7 +21,7 @@ impl Design {
                 self.schematic.sheets.get(self.schematic.instances[was].sheet)?,
                 schematic.sheets.get(now.sheet)?,
             );
-            if is_same && was == at {
+            if is_same && was == at && self.schematic.wire_hops == schematic.wire_hops {
                 Some(scene.clone())
             } else {
                 patched(scene, schematic, at)

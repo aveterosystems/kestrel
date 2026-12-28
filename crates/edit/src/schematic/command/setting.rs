@@ -51,12 +51,13 @@ pub enum Setting {
     Text(Arc<str>),
     Style(TextStyle),
     Label(LabelKind),
-    /// Of wires and drawn shapes. A width of zero is the usual one.
+    /// Of wires and drawn shapes. A width of zero is the usual one. Child sheets take the colour.
     Line {
         width: Nm,
         style: LineStyle,
         colour: Option<[u8; 4]>,
     },
+    /// Of drawn shapes, cells of tables and child sheets, which take a colour or their usual one.
     Fill(SchFill),
     /// Of one drawing: what it is made of now. Lines and outlines can become each other, and nothing else can.
     Shape(Vec<ShapeKind>),
@@ -281,6 +282,9 @@ fn set_plain(work: &mut Work, picked: &Picked, to: &Setting) -> Result<(), Error
             Setting::InPartsList(on) => child.in_bom = *on,
             Setting::OnBoard(on) => child.on_board = *on,
             Setting::Size(wide, high) => resize(child, *wide, *high)?,
+            Setting::Line { colour, .. } => child.border = *colour,
+            Setting::Fill(SchFill::Colour(colour)) => child.fill = Some(*colour),
+            Setting::Fill(_) => child.fill = None,
             _ => {}
         }
     }

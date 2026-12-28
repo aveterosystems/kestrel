@@ -3,7 +3,7 @@
 use serde_json::Value;
 
 use super::{answers::Asked, lines::SEARCH, spent, trouble::Trouble};
-use crate::agent::{Event, Phase, Spent, models::name_of};
+use crate::agent::{Event, Phase, Spent, models::name_of, protocol::SERVER};
 
 /// What a line from it comes to.
 pub(super) enum Line {
@@ -106,15 +106,30 @@ fn streamed(event: &Value) -> Option<Event> {
         "content_block_start" => match event["content_block"]["type"].as_str()? {
             "text" => Some(Event::Paragraph),
             "thinking" => Some(Event::Phase(Phase::Thinking)),
+            "tool_use" => Some(Event::Calls(plain(event["content_block"]["name"].as_str()?))),
             _ => None,
         },
-        "content_block_delta" => match (delta["text"].as_str(), delta["thinking"].as_str()) {
-            (Some(words), _) => Some(Event::Words(words.to_owned())),
-            (_, Some(thought)) if !thought.is_empty() => Some(Event::Thought(thought.to_owned())),
+        "content_block_delta" => match delta["type"].as_str()? {
+            "text_delta" => Some(Event::Words(delta["text"].as_str()?.to_owned())),
+            "thinking_delta" => {
+                let thought = delta["thinking"].as_str().filter(|thought| !thought.is_empty())?;
+                Some(Event::Thought(thought.to_owned()))
+            }
+            "input_json_delta" => {
+                let letters = delta["partial_json"].as_str()?.chars().count();
+                (letters > 0).then_some(Event::CallGrew(letters))
+            }
             _ => None,
         },
         _ => None,
     }
+}
+
+/// The name of a tool as we know it.
+fn plain(name: &str) -> String {
+    let ours = name.strip_prefix("mcp__").and_then(|name| name.strip_prefix(SERVER));
+    let ours = ours.and_then(|name| name.strip_prefix("__"));
+    ours.unwrap_or(name).to_owned()
 }
 
 /// What became of something that was said to it.

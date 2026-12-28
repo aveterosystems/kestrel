@@ -30,6 +30,8 @@ pub(crate) fn sheets(title: Title) -> Schematic {
         let (x, y) = (EDGE + ((i - 1) % 2) as f64 * 63.5, EDGE + ((i - 1) / 2) as f64 * 44.45);
         let file = sheets[i].file.clone();
         ChildSheet {
+            border: None,
+            fill: None,
             uuid: i.to_string().into(),
             name: SHEETS[i].into(),
             at: Point::mm(x, y),

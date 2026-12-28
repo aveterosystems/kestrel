@@ -154,7 +154,7 @@ impl Workspace {
     }
 
     /// Begins with the empty board of the project's file if there is no other, and gives the design from before.
-    fn begin_board(&mut self, cx: &mut Context<Self>) -> Option<Arc<Design>> {
+    pub(crate) fn begin_board(&mut self, cx: &mut Context<Self>) -> Option<Arc<Design>> {
         let begun = Arc::new(self.design.begun()?);
         let history = History::new(begun.board.clone());
         let was = self.design.clone();

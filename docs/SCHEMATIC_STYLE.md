@@ -25,8 +25,24 @@ A block is a frame with a bold title at its upper left, and a note at its lower 
 | The paper is filled evenly, without gaps between frames | Own | Scored |
 | Mounting holes and other things without signals come last | Own | Scored |
 | The paper is as small as has room for all of it: the sheet's own size first, then A3, A2 and on, or Ledger, C and on | [I] 5.7, [L] | Held |
-| Above A3, each function gets a sheet of its own | [L], [B] | Assistant |
+| Above A3, or from about three functions with a chip each, every function gets a sheet of its own | [L], [B] | Assistant |
 | Blocks that a person has moved stay where they are | Own | Held |
+
+## Several sheets
+
+`draw_block_diagram` makes a hierarchy of them. The first sheet has a box for each of the others, with a line on what it does, and wires for the signals between them. The labels that joined the sheets by a global name become hierarchical ones. It can be drawn again whenever sheets or signals come in.
+
+| Rule | From | How |
+|---|---|---|
+| Signals go from sheet to sheet through the pins of their boxes. Only supplies hold everywhere by their names | [I], Own | Held |
+| The same pins are joined as before. The nets are built again and compared, but for names that the diagram brings together | Own | Held |
+| The sheet that most signals meet at stands in the middle, what feeds it at its left, and what it feeds at its right | [I] 7.1.1 | Scored, against sides of the same height |
+| Signals to the middle run straight. No two wires lie on each other | [P] | Held |
+| Pins say which way the signal goes, by what the pins of the parts do. A way that somebody chose stays | Own | Held |
+| A box has the colour of what its sheet is for: power, control, memory, interface, analogue, radio, drive or other. So does its line on the cover | Own | Held, by what the assistant says of each |
+| Wires hop over those they cross. The first diagram switches that on for the project | Own | Held. Later ones leave the setting alone |
+| The first sheet has no parts | Own | Held. Those that are there can go to a sheet of their own |
+| The cover is page 1 and the diagram page 2. The cover has the title, what the board does, its key figures, and a list of the sheets with their pages | Own | Held where one is asked for |
 
 ## In a block
 
@@ -77,8 +93,12 @@ A block is a frame with a bold title at its upper left, and a note at its lower 
 ## Known limits
 
 - The program finds repeated blocks by their parts, so two channels look alike because the same search gives the same drawing. Channels inside one block aren't compared.
-- A further sheet is joined by global labels. Pins on the box of the sheet, which [I] and many style guides prefer, have to be drawn by hand.
-- Buses are not drawn. Eight data lines are eight labels.
+- Until the block diagram is drawn, sheets are joined by global labels. A sheet added after it is too, until it's drawn again. `draw_circuit` says so.
+- Only sheets that stand on the first one are joined by pins. A signal that goes on on a sheet further down keeps its global label.
+- A signal between boxes that don't stand side by side is joined by a label on the diagram.
+- The diagram is drawn anew each time. Boxes that a person has moved don't stay there. Drawings and pictures on that sheet do.
+- The colours of a box can't be changed in the window yet, only by the assistant and in KiCad.
+- Buses are not drawn. Eight data lines are eight labels, and eight pins on a box.
 - Between many parts, names come sooner than long wires, which cross and are slow to find. Of 79 sheets of KiCad's demos drawn anew in one piece, the slowest took 12 s and half took well under a second. 10 pairs of things still overlapped; as their authors drew them it was 189.
 - Blocks are never drawn across two frames, so a very large block needs large paper.
 - Arranging a sheet with only some of its blocks framed is refused when the loose parts have no room beside the frames. Frame them all, or none.

@@ -5,13 +5,22 @@ use ecad_model::*;
 use super::super::fragment::Fragment;
 use super::super::points::at;
 use super::UNSAVED;
-use super::looks::put;
+use super::looks::{colour, put, stroke};
 use super::sheet::SheetWriter;
 use super::uses::Use;
 use crate::{Error, Node};
 
 fn flags(c: &ChildSheet) -> [(&'static str, bool); 3] {
     [("in_bom", c.in_bom), ("on_board", c.on_board), ("dnp", c.do_not_fit)]
+}
+
+/// The width of the edge of a sheet in KiCad.
+const EDGE: Nm = 152_400;
+
+/// KiCad writes the usual colour of the inside as one that isn't seen.
+fn fill(child: &ChildSheet) -> String {
+    let own = child.fill.map_or("(color 0 0 0 0.0000)".to_owned(), colour);
+    format!("(fill {own})")
 }
 
 impl SheetWriter<'_> {
@@ -24,7 +33,8 @@ impl SheetWriter<'_> {
             out += &words.flag("exclude_from_sim", false);
             out += &flags(child).map(|(name, on)| words.flag(name, on)).concat();
         }
-        out += " (stroke (width 0.1524) (type solid)) (fill (color 0 0 0 0.0000))";
+        let edge = stroke(EDGE, LineStyle::Solid, child.border, "solid");
+        out += &format!(" {edge} {}", fill(child));
         out += &format!(" {}", words.uuid(&child.uuid));
         for (n, field) in child.properties.iter().enumerate() {
             out += &format!(" {}", words.field(field, None, n));
@@ -60,6 +70,7 @@ impl SheetWriter<'_> {
                 )?;
             }
         }
+        change_colours(f, node, (old, new))?;
         self.words
             .change_fields(f, node, (&old.properties, &new.properties), (None, None))?;
         self.change_pins(f, node, (old, new))?;
@@ -95,4 +106,22 @@ impl SheetWriter<'_> {
         }
         Ok(())
     }
+}
+
+/// Only the colours change, so an edge keeps its width and style.
+fn change_colours(f: &mut Fragment, node: Node, (old, new): (&ChildSheet, &ChildSheet)) -> Result<(), Error> {
+    let before = ["at", "size", "exclude_from_sim", "in_bom", "on_board", "dnp"];
+    if old.border != new.border {
+        match node.get("stroke") {
+            Some(edge) => put(f, edge, "color", &["width", "type"], new.border.map(colour).as_deref())?,
+            None => {
+                let edge = stroke(EDGE, LineStyle::Solid, new.border, "solid");
+                put(f, node, "stroke", &before, Some(&edge))?;
+            }
+        }
+    }
+    if old.fill != new.fill {
+        put(f, node, "fill", &[&before[..], &["stroke"]].concat(), Some(&fill(new)))?;
+    }
+    Ok(())
 }

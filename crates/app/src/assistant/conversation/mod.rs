@@ -3,6 +3,7 @@
 //!
 //! - `turns`: what happens to the list as questions are asked and the program answers
 //! - `rows`: what is drawn of it, as a function of the list alone
+//! - `preparing`: what it writes down for a tool
 //! - `questions`: what the assistant asks the user; `plan`: what it means to do, stage by stage; `consulting`: what
 //!   happens to the two; `plan_card`: drawing the plan
 //! - `paced`: text that is shown a paragraph at a time; `words`: its paragraphs, points and names
@@ -17,6 +18,7 @@ mod following;
 mod paced;
 mod plan;
 mod plan_card;
+mod preparing;
 mod questions;
 mod rows;
 #[cfg(test)]
@@ -102,6 +104,8 @@ pub(super) struct Message {
 /// The work that is under way.
 pub(super) struct Run {
     pub phase: Phase,
+    /// What it writes down for the next tool.
+    preparing: Option<preparing::Preparing>,
     /// When the user asked for it to stop.
     pub stopping: Option<Instant>,
 }

@@ -47,6 +47,8 @@ pub(super) fn add(draft: &mut Draft, new: &NewSheet) -> Result<(), Error> {
     let uuid = new_uuid();
     let src = work.new_source();
     work.children.push(ChildSheet {
+        border: None,
+        fill: None,
         uuid: uuid.clone(),
         name: new.name.clone(),
         file: "".into(),

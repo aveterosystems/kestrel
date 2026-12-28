@@ -36,10 +36,12 @@
 //! - `grouping`: which patches stand together under a title, with the texts that belong to them.
 //! - `layout`: where each piece goes on the sheet, by what feeds what and where there is room.
 //! - `writing`: the commands for the schematic.
+//! - `diagram`: the first sheet as a block diagram of the others, and the cover.
 //! - `figures`: how easy a sheet is to read.
 
 mod anchors;
 mod circuit;
+mod diagram;
 mod drawing;
 mod figures;
 mod grouping;
@@ -57,6 +59,9 @@ mod symbols;
 mod ties;
 mod writing;
 
+pub use diagram::{
+    BlockDiagram, BlockKind, COVER, Cover, DrawnDiagram, block_diagram, first_sheet_parts, said_of_sheet,
+};
 pub use drawing::{Drawing, Error, Figures, Progress, Watch};
 pub use figures::figures;
 pub use panels::{add_sheet, block_of, empty_blocks, frame_block};

@@ -6,6 +6,7 @@ use ecad_nets::{Item, Page};
 use super::is_bus;
 use crate::{
     geometry::{self, Solid},
+    schematic::hops,
     schematic::painter::{FADED, LINE, Level, MIL, PEN, Painter, Shade, WIRE, own},
 };
 
@@ -23,11 +24,30 @@ pub fn wire_width(w: &Wire) -> Nm {
 }
 
 /// The colour of a net as a band behind a wire, so that it is seen from afar and the line stays clear.
-fn band(p: &mut Painter, item: Item, (a, b): (Point, Point), width: Nm) {
+fn band(p: &mut Painter, item: Item, path: &[ShapeKind], width: Nm) {
     if let Some(&colour) = p.colours.get(&item) {
-        let r = (width + BAND) as f64 / 2.0;
-        p.add(Level::Band, WIRE, colour | FADED, 0, &[Solid::Line { a, b, r }]);
+        let solids = solids(path, width + BAND, LineStyle::Solid);
+        p.add(Level::Band, WIRE, colour | FADED, 0, &solids);
     }
+}
+
+/// The pieces of a wire as they are drawn. An arc is too short for dashes.
+fn solids(path: &[ShapeKind], width: Nm, style: LineStyle) -> Vec<Solid> {
+    let mut solids = vec![];
+    for piece in path {
+        let is_arc = matches!(piece, ShapeKind::Arc(_));
+        let shape = Shape {
+            kind: piece.clone(),
+            width,
+            style: if is_arc { LineStyle::Solid } else { style },
+            fill: Fill::None,
+            layer: LayerId(0),
+            net: NetId::NONE,
+            src: None,
+        };
+        geometry::shape(&shape, &Placement::default(), &mut solids);
+    }
+    solids
 }
 
 /// The colour of a wire or a bus: its own from the file, or else that of its net.
@@ -41,25 +61,13 @@ pub fn wire_colour(w: &Wire, of_net: Option<u32>) -> u32 {
 }
 
 /// A wire or a bus.
-pub fn wire(p: &mut Painter, w: &Wire, i: u32) {
+pub fn wire(p: &mut Painter, page: &Page, i: u32) {
+    let w = &page.sheet().wires[i as usize];
+    let path = hops::path(page.sheet(), page.schematic.wire_hops, w);
     let colour = wire_colour(w, p.colours.get(&Item::Wire(i)).copied());
     let width = wire_width(w);
-    band(p, Item::Wire(i), (w.start, w.end), width);
-    let line = Shape {
-        kind: ShapeKind::Line {
-            start: w.start,
-            end: w.end,
-        },
-        width,
-        style: w.style,
-        fill: Fill::None,
-        layer: LayerId(0),
-        net: NetId::NONE,
-        src: None,
-    };
-    let mut solids = vec![];
-    geometry::shape(&line, &Placement::default(), &mut solids);
-    p.add(Level::Line, WIRE, colour, 0, &solids);
+    band(p, Item::Wire(i), &path, width);
+    p.add(Level::Line, WIRE, colour, 0, &solids(&path, width, w.style));
     let hit = Solid::Line {
         a: w.start,
         b: w.end,
@@ -71,7 +79,7 @@ pub fn wire(p: &mut Painter, w: &Wire, i: u32) {
 /// The short slanted line from a bus to a wire.
 pub fn bus_entry(p: &mut Painter, (a, b): (Point, Point), i: u32) {
     let colour = p.wire_colour(Item::BusEntry(i), Shade::Wire);
-    band(p, Item::BusEntry(i), (a, b), PEN);
+    band(p, Item::BusEntry(i), &[ShapeKind::Line { start: a, end: b }], PEN);
     p.strokes(WIRE, colour, PEN, &[a, b]);
     p.hit(Item::BusEntry(i), Solid::Line { a, b, r: 0.0 });
 }

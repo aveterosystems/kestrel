@@ -4,7 +4,10 @@ use std::fs::{self, File};
 use std::io::{self, Write};
 use std::path::{Path, PathBuf};
 
+use ecad_model::WireHops;
+
 use super::uuid::Uuids;
+use crate::project::wire_hops_text;
 use crate::{BOARD_VERSION, Error, SCHEMATIC_VERSION};
 
 /// The layers of a new board, with the numbers and names KiCad gives them.
@@ -83,7 +86,7 @@ pub fn new_project(folder: &Path) -> Result<PathBuf, Error> {
     let files = [
         ("kicad_sch", sheet()),
         ("kicad_pcb", board()),
-        ("kicad_pro", settings(name)),
+        ("kicad_pro", new_settings(&place("kicad_pro"), name)?),
     ];
     for (kind, text) in files {
         let written = File::create_new(place(kind)).and_then(|mut file| {
@@ -115,6 +118,11 @@ fn board() -> String {
     )
 }
 
+/// Wires hop over each other from the start, as one that crosses is easily read as one that joins.
+fn new_settings(path: &Path, name: &str) -> Result<String, Error> {
+    wire_hops_text(path, Some(settings(name)), WireHops::Medium)
+}
+
 /// What is left out has the values KiCad starts with.
 pub(crate) fn settings(name: &str) -> String {
     let settings = serde_json::json!({
@@ -143,6 +151,7 @@ mod tests {
             (sheets.schematic.sheets.len(), sheets.schematic.instances.len()),
             (1, 1)
         );
+        assert_eq!(sheets.schematic.wire_hops, WireHops::Medium);
         let board = crate::load_board(&project.with_extension("kicad_pcb")).unwrap();
         assert_eq!(board.board.layers.len(), 20);
         let layers = board.board.stackup.iter().filter(|layer| layer.thickness > 10_000);

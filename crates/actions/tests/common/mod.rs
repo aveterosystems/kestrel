@@ -62,6 +62,25 @@ pub fn of(board: Board) -> Start {
     }
 }
 
+/// The same with a schematic of one empty sheet.
+pub fn with_sheet(board: Board) -> Start {
+    let top = SheetInstance {
+        sheet: 0,
+        parent: None,
+        name: "Top".into(),
+        path: "/top".into(),
+        page: "1".into(),
+    };
+    Start {
+        schematic: Schematic {
+            instances: Arc::new(vec![top]),
+            sheets: vec![Arc::new(Sheet::default())].into(),
+            ..Schematic::default()
+        },
+        ..of(board)
+    }
+}
+
 pub fn draft() -> Draft {
     Draft::new(of(board())).unwrap()
 }
@@ -109,6 +128,37 @@ pub fn name_on(layer: LayerId, says: &str) -> Text {
         visible: true,
         src: None,
     }
+}
+
+const PINS: &str = "number, name, type
+1, VDD, power
+2, SCK, input
+3, VSS, ground
+4, SDI, bidirectional
+5, SDO, bidirectional
+6, INT, output
+7, CSB, input
+8, NC, not connected";
+
+/// A draft with an empty sheet and one kind of chip to draw.
+pub fn draft_with_chip() -> Draft {
+    let mut draft = Draft::new(with_sheet(board())).unwrap();
+    let pads = (1..=8)
+        .map(|n| format!("{n}, {}, 0, 0.5, 1", n * 2))
+        .collect::<Vec<_>>()
+        .join("\n");
+    let footprint = serde_json::json!({ "style": "drawn", "name": "Chip", "source": "a drawing", "body": [16, 2],
+                            "pads": format!("number, x, y, width, height\n{pads}") });
+    take(&mut draft, "make_footprint", footprint).unwrap();
+    let symbol =
+        serde_json::json!({ "name": "Chip", "footprint": "Project_parts:Chip", "source": "a table", "pins": PINS });
+    take(&mut draft, "make_symbol", symbol).unwrap();
+    draft
+}
+
+/// A new part of that kind.
+pub fn chip(reference: &str) -> Value {
+    serde_json::json!({ "reference": reference, "symbol": "Project_parts:Chip", "group": "Sensor" })
 }
 
 /// Takes an action by its name.

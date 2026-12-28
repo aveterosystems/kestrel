@@ -69,10 +69,8 @@ fn lines_become_what_happened() {
     assert_eq!(heard(begins), Some(Event::Model("Opus 5.5".to_owned())));
     let words = heard(part(json!({ "type": "text_delta", "text": "Two " })));
     assert_eq!(words, Some(Event::Words("Two ".to_owned())));
-    assert_eq!(
-        heard(part(json!({ "type": "input_json_delta", "partial_json": "{" }))),
-        None
-    );
+    let grew = |more: &str| heard(part(json!({ "type": "input_json_delta", "partial_json": more })));
+    assert_eq!((grew("{\"Ω"), grew("")), (Some(Event::CallGrew(3)), None));
     assert_eq!(
         heard(json!({ "type": "result", "is_error": false, "result": "Two" })),
         Some(Event::Done { is_stopped: false })
@@ -221,6 +219,9 @@ fn a_message_sent_while_it_works_is_read_between_two_steps() {
         Event::Taken(id(1)),
         Event::Phase(Phase::Asked),
         Event::Phase(Phase::Thinking),
+        Event::Calls("slow".to_owned()),
+        Event::CallGrew(15),
+        Event::CallGrew(2),
         Event::Taken(id(2)),
         Event::Phase(Phase::Asked),
         Event::Phase(Phase::Thinking),
@@ -250,6 +251,7 @@ fn it_is_started_with_the_session_and_the_choice() {
                 effort: None,
             },
             may_search,
+            log: None,
             home: None,
         };
         lines::arguments(&start).join(" ")

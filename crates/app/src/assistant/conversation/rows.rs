@@ -49,6 +49,8 @@ pub(super) enum Live<'a> {
     /// It has asked the user something.
     Asking,
     Writing,
+    /// It writes down what a tool is to be given.
+    Preparing(String),
     Phase(Phase),
 }
 
@@ -176,6 +178,9 @@ fn live<'a>(work: &[&'a Item], talk: &Talk) -> Option<Live<'a>> {
     }
     if matches!(run.phase, Phase::Offline | Phase::Busy) {
         return Some(Live::Phase(run.phase));
+    }
+    if let Some(preparing) = &run.preparing {
+        return Some(Live::Preparing(preparing.in_words()));
     }
     let running = |item: &&&'a Item| item.state == State::Running && matches!(item.what, What::Step(_));
     let now = work.iter().rev().find(running).or(work.last());

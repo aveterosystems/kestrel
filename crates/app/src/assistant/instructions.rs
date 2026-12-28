@@ -97,7 +97,12 @@ pub(super) fn instructions() -> String {
          above its clamping voltage, by the datasheets of both. On a signal: an ESD part for that kind of line at the \
          connector, then a series resistor before the chip where the line allows one. If the user or the kind of cable \
          makes one of these needless, say so in the note of the group.\n\
-         - draw_circuit takes a block at a time, such as a supply or a sensor with its parts. Never give places on a sheet, \
+         - Cut the circuit into blocks before you draw the first: a supply, a sensor with its parts, one interface of a \
+         processor, the decoupling of one of its supplies. Settle which sheet each block goes on and what the nets \
+         between them are called, and tell the user in a few lines. Then draw_circuit takes one block at a time, and \
+         its answer says which nets and pins of the whole schematic still wait for another. Put right what a step got \
+         wrong before the next one. A large chip goes in first, and its pins are joined block by block.\n\
+         - Never give places on a sheet, \
          as that is worked out: each group gets a frame with its title, in the order that signals and supplies flow. The \
          sheet has to read like that of a senior engineer. So a group is one function with all that serves it: a chip with \
          its decoupling, pull-ups, straps and feedback, a connector with its protection. Channels that are alike are a group \
@@ -110,8 +115,15 @@ pub(super) fn instructions() -> String {
          address and what a strap selects. Leave out what the drawing shows already, and write Ω, µ, ×, ≤ and °C as such. \
          When a value changes, so does its note. \
          Fill in the title_block with the first block: title, revision and date, and company only if the user named one.\n\
-         - The paper grows by itself. Take a new_sheet, one for each function, only once a sheet would be larger than A3. \
-         Supplies hold on all sheets, and any other net that goes from one to another needs all_sheets on both.\n\
+         - A small circuit stands on one sheet, up to A3. A larger one, from about three functions with a chip each, is a \
+         hierarchy: leave the first sheet empty and give each function a new_sheet, named for what it does. Supplies hold \
+         on all sheets, and any other net that goes from one to another needs all_sheets on both. Once they are drawn, \
+         draw_block_diagram makes the first sheet a block diagram of them, with the signals through sheet pins and a colour \
+         by what each is for, and the cover: what the board does, and its key figures. Then look_at the diagram and the cover.\n\
+         - Once the nets are there, give them their colours with set_net_colours. The board takes them over, so that the \
+         user can follow a net on both: ground grey, a colour for each supply, and one for each bus or pair. Single \
+         signals stay without. Take colours that are far from each other and can be seen on a dark and on a light \
+         ground.\n\
          - run_checks on the schematic, and mend what it finds, before anything goes to the board.\n\
          - Then look_at each finished sheet once, as a senior engineer who has to sign it. Draw again with redraw what reads \
          badly, and add the notes that are missing: nobody should have to ask why a value is what it is.\n\

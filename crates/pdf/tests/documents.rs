@@ -21,6 +21,8 @@ fn about() -> About {
 /// A top sheet with one child sheet, whose box leads to its page.
 fn two_sheets() -> Schematic {
     let child = ChildSheet {
+        border: None,
+        fill: None,
         uuid: "b".into(),
         name: "Power".into(),
         file: "power.kicad_sch".into(),

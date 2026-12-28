@@ -10,7 +10,7 @@ use ecad_nets::{Item, Owner, Page};
 use super::labels::sheet_pin;
 use crate::{
     geometry::{self, Solid},
-    schematic::painter::{LINE, Level, PEN, Painter, Shade, WIRE},
+    schematic::painter::{LINE, Level, PEN, Painter, Shade, WIRE, own},
 };
 
 /// A child sheet with its names and pins.
@@ -18,9 +18,11 @@ pub fn child(p: &mut Painter, page: &Page, i: usize) {
     let c = &page.sheet().children[i];
     let area = Rect::around([c.at, c.at + Point::new(c.size.0, c.size.1)]);
     let solid = Solid::upright(&area);
-    p.add(Level::Fill, LINE, Shade::Body as u32, 0, std::slice::from_ref(&solid));
+    let inside = c.fill.map_or(Shade::Body as u32, |colour| own(colour, true));
+    let edge = c.border.map_or(Shade::Bus as u32, |colour| own(colour, false));
+    p.add(Level::Fill, LINE, inside, 0, std::slice::from_ref(&solid));
     let [a, b, d, e] = geometry::corners(&area);
-    p.strokes(WIRE, Shade::Bus as u32, PEN, &[a, b, d, e, a]);
+    p.strokes(WIRE, edge, PEN, &[a, b, d, e, a]);
     p.hit(Item::Sheet(i as u32), solid);
     for f in c.properties.iter().filter(|f| f.text.visible) {
         let (name, file) = (&*f.name == "Sheetname", &*f.name == "Sheetfile");

@@ -23,6 +23,8 @@ pub(super) struct Draft<'s> {
     uses_changed: bool,
     /// What the project makes of the findings.
     pub checks: Arc<CheckSettings>,
+    /// How wires cross.
+    pub wire_hops: WireHops,
     /// What was left alone because it is locked.
     pub locked: Vec<SheetItem>,
 }
@@ -37,6 +39,7 @@ impl<'s> Draft<'s> {
             pages: HashMap::new(),
             uses_changed: false,
             checks: before.check_settings.clone(),
+            wire_hops: before.wire_hops,
             locked: Vec::new(),
         }
     }
@@ -129,6 +132,7 @@ impl<'s> Draft<'s> {
         let schematic = if is_same && instances == *old.instances {
             Schematic {
                 check_settings: self.checks,
+                wire_hops: self.wire_hops,
                 ..old.clone()
             }
         } else {
@@ -137,6 +141,7 @@ impl<'s> Draft<'s> {
                 instances: Arc::new(instances),
                 variables: old.variables.clone(),
                 check_settings: self.checks,
+                wire_hops: self.wire_hops,
             }
         };
         let far = schematic

@@ -48,7 +48,7 @@ use std::{
     sync::{Arc, Mutex, atomic::AtomicBool},
 };
 
-use ecad_assist::{Agent, Choice, Model};
+use ecad_assist::{Agent, Choice, Log, Model};
 use gpui::Task;
 
 use crate::{design::Design, layout::Layout, workspace::Selection};
@@ -68,6 +68,8 @@ struct Running {
     _listens: Task<()>,
     choice: Choice,
     may_search: bool,
+    /// Where its work is written down.
+    log: Option<Log>,
     /// Those that make 3D models beside it, and end with it.
     makers: Arc<Makers>,
 }

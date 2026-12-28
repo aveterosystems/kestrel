@@ -9,6 +9,9 @@ use std::sync::Arc;
 use ecad_model::{PinKind, Schematic};
 use ecad_nets::{Item, Net, Nets, Page, pins};
 
+use crate::Error;
+use crate::drawing::unfit;
+
 /// A part, by something that stays when it is moved.
 #[derive(Clone, Debug, PartialEq, Eq, Hash, PartialOrd, Ord)]
 pub(crate) enum Who {
@@ -107,11 +110,11 @@ impl Joins {
         node
     }
 
-    /// Whether the pins of a schematic are joined in just this way. `who` says which part a symbol is, by the use
-    /// of the sheet and the uuid.
-    pub fn hold_in(&self, schematic: &Schematic, nets: &Nets, new: &HashMap<Arc<str>, Who>) -> bool {
+    /// Refuses a schematic whose pins aren't joined in just this way, and names the first that isn't. `new` says which
+    /// part a symbol is, by its uuid.
+    pub fn check(&self, schematic: &Schematic, nets: &Nets, new: &HashMap<Arc<str>, Who>) -> Result<(), Error> {
         let (mut there, mut back) = (HashMap::new(), HashMap::new());
-        let (mut fits, mut count) = (true, 0);
+        let (mut wrong, mut count) = (None, 0);
         each_pin(schematic, |mut key, item| {
             if let Who::Old(uuid) = &key.who
                 && let Some(who) = new.get(uuid)
@@ -119,14 +122,40 @@ impl Joins {
                 key.who = who.clone();
             }
             count += 1;
-            let (Some(wanted), Some(net)) = (self.pin(&key), nets.net(key.instance as usize, item)) else {
-                fits = false;
-                return;
-            };
-            fits &= *there.entry(wanted).or_insert(net) == net && *back.entry(net).or_insert(wanted) == wanted;
+            let net = nets.net(key.instance as usize, item);
+            let fits = self.pin(&key).zip(net).is_some_and(|(wanted, net)| {
+                *there.entry(wanted).or_insert(net) == net && *back.entry(net).or_insert(wanted) == wanted
+            });
+            if !fits && wrong.is_none() {
+                wrong = Some((key.instance, item, net));
+            }
         });
-        fits && count == self.pins.len()
+        if wrong.is_none() && count == self.pins.len() {
+            return Ok(());
+        }
+        let named = wrong.and_then(|(instance, item, net)| {
+            let net = net.map_or(String::new(), |net| {
+                format!(", on {}", ecad_nets::net_short(nets.name(net)))
+            });
+            Some(format!(
+                " The first pin that came out wrong is {}{net}. Try the others without it.",
+                pin_name(schematic, instance, item)?
+            ))
+        });
+        unfit(format!(
+            "Couldn't draw these connections without changing others.{}",
+            named.unwrap_or_default()
+        ))
     }
+}
+
+/// What people call a pin, such as U1.4.
+fn pin_name(schematic: &Schematic, instance: u32, item: Item) -> Option<String> {
+    let Item::Pin(symbol, pin) = item else { return None };
+    let page = Page::new(schematic, instance as usize)?;
+    let symbol = page.sheet().symbols.get(symbol as usize)?;
+    let pin = pins(page.sheet(), symbol, page.unit(symbol)).nth(pin as usize)?;
+    Some(format!("{}.{}", page.reference(symbol), pin.number))
 }
 
 /// Goes over the pins of all parts on every use of every sheet. The pins that name supplies are not among them.

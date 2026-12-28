@@ -22,6 +22,7 @@ fn codex() -> Codex {
             effort: Some("low".to_owned()),
         },
         may_search: false,
+        log: None,
         home: None,
     })
 }

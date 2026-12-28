@@ -1,6 +1,6 @@
 //! The assistant in the Settings window: switching it on, setting up the agent it runs on, and what is kept.
 
-use gpui::{Context, prelude::*};
+use gpui::{Context, ParentElement, Styled, div, prelude::*, px};
 
 use ecad_assist::Kind;
 
@@ -13,6 +13,8 @@ use crate::{
 };
 
 const OFF: &str = "When off, it has no panel, and nothing runs or is sent.";
+const LOGS: &str = "What it was told, each tool it used, the answers and the times. Kept on this computer. Private projects \
+                    are left out. Holds from the next question on.";
 const STOPS: &str = "You look at the circuit, the placement and the routing before it goes on.";
 
 const AGENTS: [(Kind, &str); Kind::ALL.len()] = [
@@ -51,7 +53,7 @@ impl Workspace {
         }
         answers.push(Row::new("Stop after each stage", stop).about(STOPS).found_by("plan"));
         groups.push(Group::new("Answers", answers));
-        groups.extend(self.kept_settings(cx));
+        groups.push(self.kept_settings(cx));
         groups
     }
 
@@ -69,7 +71,7 @@ impl Workspace {
     }
 
     /// Where conversations and datasheets are.
-    fn kept_settings(&self, cx: &mut Context<Self>) -> Option<Group> {
+    fn kept_settings(&self, cx: &mut Context<Self>) -> Group {
         let folder = |name: &'static str, path: Option<std::path::PathBuf>, cx: &mut Context<Self>| {
             // There is nothing to show before the first is kept.
             let path = path.filter(|path| path.is_dir())?;
@@ -82,9 +84,31 @@ impl Workspace {
         let kept = [
             folder("Conversations", crate::settings::conversations(), cx),
             folder("Datasheets", crate::settings::documents(), cx),
+            Some(self.log_row(cx)),
         ];
-        let kept: Vec<_> = kept.into_iter().flatten().collect();
-        (!kept.is_empty()).then(|| Group::new("Kept on this computer", kept))
+        Group::new("Kept on this computer", kept.into_iter().flatten().collect())
+    }
+
+    /// Whether there is a log, and where.
+    fn log_row(&self, cx: &mut Context<Self>) -> Row {
+        let is_on = self.settings.assistant_log;
+        let logs = switch("assistant log", "Log of its work", is_on, &self.theme)
+            .debug_selector(|| "Log of its work".into())
+            .on_click(cx.listener(move |this, _, _, cx| {
+                this.settings.assistant_log = !is_on;
+                this.save_settings_soon(cx);
+                cx.notify();
+            }));
+        let file = crate::settings::assistant_log().filter(|file| file.is_file());
+        let show = file.map(|file| {
+            button("showlog", "Show in folder", &self.theme)
+                .aria_label("Show the log")
+                .on_click(cx.listener(move |_, _, _, cx| cx.reveal_path(&file)))
+        });
+        let ends = div().flex().items_center().gap(px(8.)).children(show).child(logs);
+        Row::new("Log of its work", ends)
+            .about(LOGS)
+            .found_by("debug SQLite database")
     }
 
     /// What holds for the open project alone.

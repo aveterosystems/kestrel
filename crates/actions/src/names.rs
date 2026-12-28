@@ -1,10 +1,10 @@
 //! Parts, nets and layers by what people call them. What isn't there gets an answer that says what is.
 
-use std::{cmp::Ordering, collections::BTreeSet};
+use std::{cmp::Ordering, collections::BTreeSet, sync::Arc};
 
 use ecad_edit::schematic::SheetItem;
 use ecad_model::{Board, LayerId, NetId, Schematic};
-use ecad_nets::{Page, net_short};
+use ecad_nets::{Nets, Page, net_short};
 
 use crate::words::listed;
 
@@ -91,13 +91,37 @@ pub fn nets(board: &Board, name: &str) -> Result<Vec<NetId>, String> {
         .filter(|net| net_name(board, *net).eq_ignore_ascii_case(name))
         .collect();
     match found.is_empty() {
-        true => {
-            let names: BTreeSet<String> = all().map(|net| net_name(board, net)).collect();
-            Err(match &alike(name, names.iter().map(|name| &**name), 5)[..] {
-                [] => format!("There is no net {name}. Use find to look for it."),
-                near => format!("There is no net {name}. Close: {}.", near.join(", ")),
-            })
-        }
+        true => Err(no_net(name, all().map(|net| net_name(board, net)))),
+        false => Ok(found),
+    }
+}
+
+/// Names the nets that are called much the same as one that isn't there.
+fn no_net(name: &str, all: impl Iterator<Item = String>) -> String {
+    let names: BTreeSet<String> = all.collect();
+    match &alike(name, names.iter().map(|name| &**name), 5)[..] {
+        [] => format!("There is no net {name}. Use find to look for it."),
+        near => format!("There is no net {name}. Close: {}.", near.join(", ")),
+    }
+}
+
+/// The whole names of all nets, whether the board has them yet or only the schematic.
+pub(crate) fn all_nets(board: &Board, schematic: &Schematic) -> BTreeSet<Arc<str>> {
+    let drawn = Nets::build(schematic);
+    let on_sheets = drawn.all().map(|net| Arc::from(drawn.name(net)));
+    let all = on_sheets.chain(board.nets.iter().map(|net| net.name.clone()));
+    all.filter(|name| !name.is_empty()).collect()
+}
+
+/// Those of them that go by a name, short or whole, as [`nets`] finds them on a board.
+pub(crate) fn whole_names(all: &BTreeSet<Arc<str>>, name: &str) -> Result<Vec<Arc<str>>, String> {
+    if let Some(whole) = all.get(name) {
+        return Ok(vec![whole.clone()]);
+    }
+    let is_called = |whole: &&Arc<str>| net_short(whole).eq_ignore_ascii_case(name);
+    let found: Vec<Arc<str>> = all.iter().filter(is_called).cloned().collect();
+    match found.is_empty() {
+        true => Err(no_net(name, all.iter().map(|whole| net_short(whole)))),
         false => Ok(found),
     }
 }

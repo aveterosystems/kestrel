@@ -27,6 +27,10 @@ impl Workspace {
         if matches!(heard, Heard::Agent(Event::Failed(Failure::Forgotten))) {
             return self.ask_anew(cx);
         }
+        // They come many times a second while a long call is written. The clock shows them, once a second.
+        if let Heard::Agent(Event::CallGrew(letters)) = heard {
+            return self.assistant.talk.prepared(letters);
+        }
         let now = cx.background_executor().now();
         // The draft is put before the user once its models are there as well.
         if matches!(heard, Heard::Agent(Event::Done { is_stopped: false })) && self.assistant.waits_for_models() {
@@ -41,6 +45,7 @@ impl Workspace {
             // One that comes after the work was stopped is part of what was offered then.
             Heard::Draft(draft) if self.assistant.talk.is_busy() => self.draft_moved(draft, cx),
             Heard::Draft(_) => {}
+            Heard::Unlogged(why) => self.flash(format!("Couldn't write the assistant's log: {why}"), cx),
             heard => self.assistant.hear(heard, now),
         }
         if may_end && !self.assistant.talk.is_busy() && !self.has_proposal() {
@@ -123,7 +128,7 @@ impl Assistant {
             Heard::Step(step, state) => self.talk.step(step, state),
             Heard::Agent(event) => self.hear_event(event, now),
             // Only the window answers these.
-            Heard::Request(..) | Heard::Draft(_) => {}
+            Heard::Request(..) | Heard::Draft(_) | Heard::Unlogged(_) => {}
         }
     }
 
@@ -166,8 +171,10 @@ impl Assistant {
                 }
                 self.documents.found(addresses);
             }
-            // Only trials count it.
+            // Only trials and the log count it.
             Event::Spent(_) => {}
+            Event::Calls(tool) => talk.prepare(&tool),
+            Event::CallGrew(letters) => talk.prepared(letters),
             Event::Done { is_stopped } => talk.end(if is_stopped { State::Stopped } else { State::Done }, now),
             Event::Failed(why) => {
                 talk.end(State::Failed, now);

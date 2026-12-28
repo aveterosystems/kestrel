@@ -30,7 +30,7 @@ use crate::{
         facts::Facts,
         join::{joined, with_nets},
     },
-    drawings::film::Snapshot,
+    drawings::{film::Snapshot, net_colours::of_sheets},
     editing::relayer::under_new_names,
     proposals::{self, Count},
     workspace::Workspace,
@@ -215,6 +215,12 @@ impl Known {
         design.has_board |= draft.board().is_drawn() || layered.is_some();
         if design.has_board {
             design.board = draft.board().clone();
+        } else {
+            design.board.net_settings = draft.board().net_settings.clone();
+            design.board.settle_classes();
+        }
+        if let Some(colours) = &mut design.sheet_style.net_colours {
+            *colours = of_sheets(&design.board.net_settings);
         }
         if draft.is_on_sheets() {
             design.schematic = Arc::new(draft.schematic().clone());

@@ -57,7 +57,7 @@ pub fn one(p: &mut Painter, page: &Page, item: Item) {
             solids.into_iter().for_each(|s| p.hit(item, s));
         }
         Item::Sheet(i) => child::child(p, page, i as usize),
-        Item::Wire(i) => wires::wire(p, &sheet.wires[i as usize], i),
+        Item::Wire(i) => wires::wire(p, page, i),
         Item::BusEntry(i) => wires::bus_entry(p, sheet.bus_entries[i as usize], i),
         Item::Junction(i) => wires::junction(p, page, &sheet.junctions[i as usize], i),
         Item::NoConnect(i) => wires::no_connect(p, sheet.no_connects[i as usize], i),

@@ -24,6 +24,8 @@ pub(super) enum Heard {
     Draft(Option<Snapshot>),
     /// A tool waits for the window or the user.
     Request(Request, Reply),
+    /// The log can't be written, and why.
+    Unlogged(String),
 }
 
 impl Workspace {
@@ -95,6 +97,7 @@ impl Workspace {
                 self.assistant.talk.asked = choice.answerer();
             }
             self.assistant.let_go_of_old_leave();
+            self.assistant.let_go_of_old_log(self.settings.assistant_log);
         }
         self.assistant.talk.say(words, about, id.clone(), now);
         if let Err(why) = self.send_to_agent(&id, &sent, cx) {
@@ -189,7 +192,10 @@ impl Workspace {
         let (send, heard) = async_channel::unbounded();
         let choice = self.settings.assistant_choice.told();
         let kind = self.agent_kind();
-        let makers = Arc::new(Makers::new(kind, program.clone(), choice.clone(), self.reader(&send)));
+        let trouble = send.clone();
+        let log = self.log(move |why| drop(trouble.try_send(Heard::Unlogged(why))));
+        let makers = Makers::new(kind, program.clone(), choice.clone(), self.reader(&send));
+        let makers = Arc::new(makers.logged(log.clone()));
         let reader = Reader {
             makers: Some(makers.clone()),
             ..self.reader(&send)
@@ -205,6 +211,7 @@ impl Workspace {
             choice: choice.clone(),
             may_search,
             home: home(kind),
+            log: log.clone(),
         };
         let agent = Agent::start(start, move |event| drop(send.try_send(Heard::Agent(event))))?;
         let name = new_id();
@@ -234,6 +241,7 @@ impl Workspace {
             _listens,
             choice,
             may_search,
+            log,
             makers,
         })
     }
@@ -283,5 +291,12 @@ impl Assistant {
     fn let_go_of_old_leave(&mut self) {
         let may_search = self.talk.asked.kind.can_search() && self.documents.is_web_allowed();
         self.agent.take_if(|running| running.may_search != may_search);
+    }
+
+    /// And for whether its work is written down.
+    fn let_go_of_old_log(&mut self, is_wanted: bool) {
+        let can_log = self.kept.log.is_some() && self.kept.root.is_some();
+        self.agent
+            .take_if(|running| running.log.is_some() != (is_wanted && can_log));
     }
 }

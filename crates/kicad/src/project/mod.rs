@@ -2,6 +2,7 @@
 //!
 //! - this file: what is in the project file
 //! - [`net_settings`]: the classes, what is in them, and the colours of nets, and [`write`]: writing them back
+//! - [`wire_hops`]: how wires cross on its sheets
 //! - [`limits`]: the limits, read and written, and [`rules`]: both together, as a board has them
 
 mod limits;
@@ -9,13 +10,14 @@ mod net_settings;
 mod rules;
 #[cfg(test)]
 mod tests;
+mod wire_hops;
 mod write;
 
 use std::collections::HashMap;
 use std::path::Path;
 use std::sync::Arc;
 
-use ecad_model::{BusAlias, Limits, NetSettings, Nm, Variant};
+use ecad_model::{BusAlias, Limits, NetSettings, Nm, Variant, WireHops};
 use serde_json::Value;
 
 use crate::Error;
@@ -24,6 +26,7 @@ use crate::json_text::JsonText;
 use crate::save::write_over;
 
 pub use rules::ProjectRules;
+pub use wire_hops::{load_wire_hops, wire_hops_text};
 
 #[derive(Debug, Default)]
 pub(crate) struct Project {
@@ -33,6 +36,7 @@ pub(crate) struct Project {
     /// What `${NAME}` stands for, with the names of the files.
     pub variables: HashMap<Arc<str>, Arc<str>>,
     pub variants: Vec<Variant>,
+    pub wire_hops: WireHops,
 }
 
 fn length(of: &Value, key: &str) -> Option<Nm> {
@@ -77,6 +81,7 @@ impl Project {
             nets: net_settings::read(&json["net_settings"]),
             limits: limits::read(&json["board"]["design_settings"]),
             variants: crate::variants::project_variants(json),
+            wire_hops: wire_hops::read(json),
             ..Default::default()
         };
         for (name, members) in json["schematic"]["bus_aliases"].as_object().into_iter().flatten() {

@@ -3,6 +3,7 @@
 
 pub(crate) mod areas;
 pub(crate) mod arranging;
+pub(crate) mod block_diagram;
 pub(crate) mod circuit;
 pub(crate) mod fan_out;
 pub(crate) mod fields;
@@ -13,6 +14,7 @@ pub(crate) mod making;
 pub(crate) mod match_lengths;
 pub(crate) mod moving;
 pub(crate) mod net_class;
+pub(crate) mod net_colours;
 pub(crate) mod outline;
 pub(crate) mod pad_vias;
 pub(crate) mod place_names;

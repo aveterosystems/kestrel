@@ -4,9 +4,11 @@
 //! goes there, as in KiCad.
 //!
 //! - `rows`: the two sections, with their boxes and lists
+//! - `hops`: how wires cross, on all sheets
 //! - `entered`: what comes of typing in a box
 
 mod entered;
+mod hops;
 mod rows;
 
 use std::time::{Duration, Instant};

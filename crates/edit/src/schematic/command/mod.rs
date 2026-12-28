@@ -144,6 +144,8 @@ pub enum Command {
     },
     /// Accepts findings, or says how bad a kind of them is.
     Checks(CheckEdit),
+    /// How wires cross on every sheet of the project.
+    WireHops(WireHops),
     /// Another command, with fields of symbols that begin so far from their places, as on a sheet that draws them
     /// there. Those that it leaves alone stay at their places.
     Displaced {
@@ -260,6 +262,7 @@ impl Command {
                 }
             }
             Self::Checks(edit) => edit.change(Arc::make_mut(&mut to.checks)),
+            Self::WireHops(hops) => to.wire_hops = *hops,
             Self::Displaced { fields, command } => displaced::carry_out(to, fields, command)?,
         }
         Ok(())
@@ -294,6 +297,7 @@ impl Command {
             Self::SetPage { .. } => "Change page number",
             Self::Page { .. } => page::NAME,
             Self::Checks(edit) => edit.name(),
+            Self::WireHops(_) => "Change wire hops",
             Self::Displaced { command, .. } => command.name(),
         }
     }

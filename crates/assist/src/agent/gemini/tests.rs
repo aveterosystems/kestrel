@@ -48,6 +48,7 @@ fn gemini(choice: Choice) -> Trial {
         session: None,
         choice,
         may_search: false,
+        log: None,
         home: Some(folder.clone()),
     });
     let made = made.unwrap_or_else(|why| panic!("{why:?}"));

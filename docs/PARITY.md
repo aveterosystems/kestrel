@@ -3,7 +3,7 @@ Kestrel was checked against its code on 2026-12-28. "Yes" and "Partly" count onl
 
 ## Where Kestrel stands
 
-Of the 206 rows in sections 1 to 11, Kestrel has 111, part of 50, and not the other 45. Counted on 2026-12-28.
+Of the 208 rows in sections 1 to 11, Kestrel has 112, part of 51, and not the other 45. Counted on 2026-12-28.
 
 | Section | Yes | Partly | No |
 |---|---|---|---|
@@ -204,6 +204,7 @@ Of the 206 rows in sections 1 to 11, Kestrel has 111, part of 50, and not the ot
 | Capability | Altium | KiCad | Kestrel | Still missing |
 |---|---|---|---|---|
 | Wires, buses, labels, sheets | Yes | Yes | Yes. Also bus entries, sheet pins and power symbols | – |
+| Block diagram and cover from the sheets of a project | Unconfirmed | Pins of a sheet from its labels; the rest by hand | Partly. The assistant makes both, and the signals go through sheet pins from then on. Nets are compared before and after | A command for it in the window; changing the colour of a box there; signals as buses |
 | Move a wire's corner by its square | Yes, the wire's ends stay | Yes, the other end of each line stays | Yes. The other ends stay, at any angle | – |
 | Signal harnesses | Yes | Bus aliases and groups | No. Bus aliases in KiCad files are read | Harnesses; making bus aliases |
 | Electrical checks | Yes | Yes | Yes. KiCad's list of checks, each an error, a warning or off; run when a project opens and after each edit. One more finds diodes that short a supply, such as a TVS diode the wrong way round | Editing the pin conflict table |
@@ -268,6 +269,7 @@ Found missing while checking the list above. Down to "Set how serious each check
 | Break a wire or a track | Break Wire, Slice Tracks | Break and Slice | Partly. A click takes 2.54, 5.08 or 10.16 mm, or the whole segment, out of a wire or bus. M B puts a corner in a track, which follows the pointer | Cutting several tracks along a line |
 | Turn a part with its wires | Unconfirmed | While dragging; where it stands it comes off them | Yes. While dragging. Turned or mirrored where it stands it comes off its wires, so half a turn swaps the ends of a diode | – |
 | Wires at 45° or any angle | 90° and 45°; any angle unconfirmed | All three | Yes. Shift+Space steps through 90°, 45° and any angle, Space turns the corner | – |
+| Wires that hop over those they cross | Yes | Yes, since version 10 | Yes, on screen and in the PDF. Six sizes, for all sheets of a project, in the same setting as KiCad's. New projects start with the medium one. Arcs stay apart where wires are close, and in KiCad they run into each other | – |
 | Lines and shapes on a sheet | Yes | Yes, also Béziers | Yes. Lines, arcs, circles, rectangles and polygons, with width, style, colour and fill set before or after. Corners are dragged, added and removed | Béziers and ellipses; the radius of a rectangle's corners |
 | Texts and text boxes on a sheet | Yes | Yes | Yes. Several lines, typed where they stand. Height, bold and italic, also of labels; the alignment of texts; the line and fill of a box. Set before or after placing. Corners of a box are dragged | Fonts, colour and links of texts; the margins of a box |
 | Pictures on a sheet | Yes, also linked files and SVG | Yes | Yes. PNG, JPEG, BMP and GIF, from a file, dropped on the window or pasted from another program. Size set before or after placing, or by dragging a corner. Turned and mirrored. In the PDF too | Other kinds of files; pictures on a board |

@@ -133,6 +133,7 @@ impl Talk {
             choice: Default::default(),
             may_search: documents.is_web_allowed(),
             home: None,
+            log: None,
         };
         documents.let_search(start.may_search);
         let agent = Agent::start(start, move |event| drop(tell.send(event))).unwrap();
@@ -162,6 +163,7 @@ impl Talk {
                 }
                 Event::Spent(spent) => *self.spent.borrow_mut() = spent,
                 Event::Phase(_) | Event::Model(_) | Event::Thought(_) | Event::Taken(_) => {}
+                Event::Calls(_) | Event::CallGrew(_) => {}
                 other => panic!("{other:?}"),
             }
         }

@@ -7,6 +7,7 @@
 //! - `net_colours`: wires in the colours of their nets
 //! - `symbol_style`: symbols the European or the American way
 //! - `draw`: what each thing looks like
+//! - `hops`: wires that hop over others
 //! - `letters`: the font texts are drawn with
 //! - `painter` and `steps`: collect that as lists for the graphics card, and put them in order
 //! - `light`: how light travels along a net's wires
@@ -15,6 +16,7 @@
 //! - `render`: the drawing itself
 
 mod draw;
+mod hops;
 mod letters;
 mod light;
 mod net_colours;

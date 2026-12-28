@@ -200,7 +200,7 @@ impl Workspace {
             }
             Live::Step(step, state) => step.told(*state),
             Live::Asking => "Waiting for you".to_owned(),
-            Live::Thought(words) => words.clone(),
+            Live::Thought(words) | Live::Preparing(words) => words.clone(),
             Live::Writing => "Writing".to_owned(),
             Live::Phase(phase) => phase_in_words(self.assistant.talk.asked.kind, *phase),
         };

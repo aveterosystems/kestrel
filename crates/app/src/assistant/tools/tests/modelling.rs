@@ -31,7 +31,7 @@ fn program(folder: &Project, lines: Option<&str>, says: &str) -> PathBuf {
         "subtype": "mcp_message", "message": { "jsonrpc": "2.0", "id": 1, "method": "tools/call", "params": given },
     } });
     let words = json!({ "type": "stream_event", "event": {
-        "type": "content_block_delta", "delta": { "text": says },
+        "type": "content_block_delta", "delta": { "type": "text_delta", "text": says },
     } });
     let (call, end) = (call.to_string(), json!({ "type": "result", "is_error": false }));
     let use_it = lines.map_or(String::new(), |_| {

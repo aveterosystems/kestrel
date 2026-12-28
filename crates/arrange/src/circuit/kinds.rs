@@ -57,10 +57,15 @@ impl Supplies {
             .split(['_', '-', '.', ' '])
             .any(|word| SIGNALS.contains(&word.trim_end_matches(|c: char| c.is_ascii_digit())));
         let begins = upper.starts_with(['+', '-', 'V']) || upper.starts_with(|c: char| c.is_ascii_digit());
-        let is_usual = SUPPLIES.iter().any(|usual| {
-            let rest = upper.strip_prefix(usual);
-            rest.is_some_and(|rest| rest.len() <= 1 || rest.starts_with(['_', '.']))
-        });
+        // Nobody calls a signal +VSD_IO, though it says no voltage.
+        let is_marked = upper
+            .strip_prefix('+')
+            .is_some_and(|rest| rest.starts_with(char::is_alphabetic));
+        let is_usual = is_marked
+            || SUPPLIES.iter().any(|usual| {
+                let rest = upper.strip_prefix(usual);
+                rest.is_some_and(|rest| rest.len() <= 1 || rest.starts_with(['_', '.']))
+            });
         if self.named(name).is_some() || !is_signal && (is_usual || begins && volts(name).is_some()) {
             NetKind::Supply
         } else {
@@ -92,7 +97,9 @@ mod tests {
     #[test]
     fn supplies_are_known_by_their_names() {
         let supplies = Supplies::default();
-        for name in ["+3V3", "VCC", "VDDA", "VBUS", "3V3", "+BATT", "-12V", "VDD_IO", "5V"] {
+        for name in [
+            "+3V3", "VCC", "VDDA", "VBUS", "3V3", "+BATT", "-12V", "VDD_IO", "5V", "+VSD_IO",
+        ] {
             assert_eq!(supplies.kind(name), NetKind::Supply, "{name}");
         }
         for name in [
@@ -104,6 +111,9 @@ mod tests {
             "VOUT",
             "LEVEL1",
             "VREF",
+            "IN+",
+            "+5V_EN",
+            "+VSD_SENSE",
         ] {
             assert_eq!(supplies.kind(name), NetKind::Signal, "{name}");
         }

@@ -111,8 +111,8 @@ About forty-five in the end, not hundreds. Each does a whole piece of work, take
 | **Simulate** | `set_loads`, `simulate`; `review_signals` | Built; step 2 |
 | **Draft** | `undo_action`, `discard_draft` | Built |
 | **Route** | `route_nets`, `unroute`, `fan_out`, `stitch`, `shield`, `add_teardrops`, `remove_teardrops`, `tidy_tracks`, `round_corners`, `add_pad_vias`, `add_thermal_spokes`, `match_lengths` | Built |
-| **Board** | `set_layers`, `update_board`, `set_outline`, `move_parts`, `repeat_layout`, `place_parts`, `place_names`, `set_net_class`, `add_area`; `remove_from_board` | Built; step 4 |
-| **Schematic** | `draw_circuit`, `set_fields`, `remove_from_sheet` | Built |
+| **Board** | `set_layers`, `update_board`, `set_outline`, `move_parts`, `repeat_layout`, `place_parts`, `place_names`, `set_net_class`, `set_net_colours`, `add_area`; `remove_from_board` | Built; step 4 |
+| **Schematic** | `draw_circuit`, `draw_block_diagram`, `set_fields`, `remove_from_sheet` | Built |
 | **Parts** | `find_parts`, `read_symbols`; `make_symbol`, `make_footprint`, `make_model`, `make_models` | Built |
 | **Documents** | `read_document`; `read_guide` | Built; step 3 |
 | **Window** | `ask_user`, `set_plan`, `finish_stage`; `show` | Built; step 2 |
@@ -142,6 +142,9 @@ About forty-five in the end, not hundreds. Each does a whole piece of work, take
 - **It waits for the user where they're needed**: when the web is off, or neither the maker nor a search gives the document. The panel says why, and the answer goes on by itself once the document is there. Whoever has none lets it go on without. If the user named the part, or no other does the job, it then asks: add the PDF after all, give the figures, or take another part. After ten minutes without an answer, long enough to fetch a PDF, it goes on in the same way. A question like that waits for as long as it takes.
 - **Documents are kept on the computer**, beside the conversations and under their address, so each is fetched once. A document from the user is kept in the same way.
 - **`set_layout_needs`** puts what a datasheet or the user asks on that list, or marks what is wrong there. Each entry has why, and the page of the document it is from. What the assistant thinks right by itself is marked as its own. It goes by parts and pins, such as C4 within 3 mm of U1.6, and refuses what isn't there or what no layout can give. What the user says counts for more than a document, and that for more than what was found. The assistant does this for the layout guidelines it reads before it places parts. The entries are part of the draft and of the proposal, and are saved with the project.
+- **`draw_circuit`** draws one block at a time, with at most 30 new parts. The assistant settles the blocks, their sheets and the names of the nets between them first. Each answer says what the whole schematic still waits for: nets named for all sheets that only one sheet has, and pins that are neither joined nor left open on purpose. So no step has to be large, and none has to remember the others.
+- **`draw_block_diagram`** makes the first sheet a block diagram of the others, with the signals between them through sheet pins, and a cover with a list of the sheets. Each box has the colour of what its sheet is for: [SCHEMATIC_STYLE.md](SCHEMATIC_STYLE.md#several-sheets). It refuses if any other pins would be joined by it. Nets that get another whole name keep their colours and classes. Parts on the first sheet can go to a sheet of their own first, at the same places.
+- **`set_net_colours`** gives nets of the schematic their colours, also before there is a board. The board shows the same ones, as the project keeps them for both.
 - **`set_loads`** says what feeds each net, what each part takes from it and the watts it gives off, each with its source: the page of a document and how the figure follows from it, the user, or an assumption with the reason for it. It refuses to change what the user has set unless they said so. Current that only passes through counts too: a relay's 5 A comes from one connector pin, goes through the contact and is taken at another. The answer names what is still missing, such as a regulator whose input takes nothing or less than it gives. `simulate` then goes by these loads, and says which are assumed and what is over its limit. The loads are part of the draft and of the proposal, and are saved with the project.
 - **Some makers refuse programs**. We say what we are and don't get round it. For Microchip's parts it gets passages from Microchip's own server for AI tools.
 - **`place_names`** marks up the silkscreen: the references, and what connectors, pins, buttons, LEDs and the board are for. That is worked out from the design, so it takes no texts unless some are to be other words, by names such as `J2`, `J2.1`, `J2 warning` or `board`. It takes parts, kinds of text, a height and a side as well, as Mark up silkscreen in the window does. The answer has what was written, whose purpose it couldn't find and what has no room. The rules are in [SILKSCREEN.md](SILKSCREEN.md).
@@ -189,6 +192,7 @@ When the assistant takes four layers or more, and what goes on the inner ones, i
 - **What is selected goes with the question**, and can be taken off.
 - **Names in an answer are links** that select the part or light up the net. A source such as "TPS54202 datasheet, page 14" opens that page in a window.
 - **While it works** there's one line that says what it's doing, and how long it has been at it. Afterwards the work folds to "Worked for 2m 10s", which opens to every step.
+- **What it writes down for a tool is counted in that line**, such as "Preparing the circuit, 12k characters so far", as a large one takes a minute or more before the tool begins. Only Claude Code says how far it is.
 - **A failed step stays quiet**, as agents often fail one and recover. A failure that ends the work says what's wrong and what to do: signed out, limit reached with the time it ends, too old, no network.
 - **What it needs of the user stands in one card over the box**, be it a question or a datasheet. The panel then says "Waiting for you", also when it's folded, and the clock stands still. Typing in the box instead always gets through, and Stop ends the wait.
 - **For a document the card says** why it can't get it, with **Allow the web** or **Choose PDF**, the link for the browser, and **Go on without**. A PDF can be dropped anywhere on the window. With nothing waiting, it's kept for the part that is selected.
@@ -235,6 +239,26 @@ Whole boards from a written brief are tried with `a_board_from_a_brief` in `assi
 Each trial ends with a table divided by tabs, from `assistant/trial/figures.rs`: how long it took, the tokens and the cost of each model as Claude Code reports them, and for each tool its calls, their time and the size of its answers. The cost is at list price, so a subscription isn't charged it.
 
 `scripts/assistant-trials.sh` makes a board from each brief in `assistant/trial/briefs`, a few times each, and scores them in one table: time, cost, calls, refused calls, what KiCad's checks find on the board and in the schematic, open ends, layout needs met, and pads of made footprints that aren't where they belong. A change to what the assistant is told, or to its tools, is run against the version before it on the same briefs. One run says little, as the same brief gives another board each time.
+
+### The log of a conversation
+
+To see where the assistant went wrong on a design of your own, switch on **Log of its work** in Settings > Assistant. It's off until then. The log is one SQLite file, `assistant-log.db` beside Kestrel's settings, and **Show in folder** leads there. On a Mac that's `~/Library/Application Support/Kestrel`, or `Kestrel Nightly`.
+
+It holds what the assistant was told, thought, said and did, with what each tool was given and what it answered in full, and the times of all that. Pictures are only counted. So it holds your design in words: look at it before you give it to anyone. It stays on the computer, deleting a conversation deletes its part of the log, and a private project has none.
+
+| To see | Ask |
+|---|---|
+| Which conversations there are | `SELECT * FROM conversations` |
+| What happened when, and where nothing did | `SELECT * FROM timeline WHERE conversation = '…'` |
+| The longest silences | `SELECT * FROM timeline ORDER BY silence DESC LIMIT 20` |
+| What each tool took, and how often it refused | `SELECT * FROM tools` |
+| Every refusal | `SELECT name, given, text FROM entries WHERE kind = 'call' AND failed` |
+
+What was drawn can be drawn again with a changed engine. This writes the calls of a conversation to a file, and `crates/actions/tests/replay.rs` says how to take them again:
+
+```sh
+sqlite3 assistant-log.db "SELECT json_object('name', name, 'given', json(given), 'failed', json(iif(failed, 'true', 'false'))) FROM entries WHERE kind = 'call' AND conversation = '…' ORDER BY began, id" > calls.jsonl
+```
 
 There is no run of PCB Gym or HWE-Bench yet, so whether we are above the best published isn't known. Until there is one, nothing we write says so. [PARITY.md](PARITY.md#12-assistant-and-agents) compares what other tools say they can do.
 
