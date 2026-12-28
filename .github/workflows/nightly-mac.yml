@@ -1,9 +1,15 @@
 # GitHub often has no Mac free, and a nightly then comes out without a package for macOS. This adds it to the newest one.
+# Each nightly starts it. The timer is for when that fails, as GitHub leaves out many of its runs.
 name: Nightly for macOS
 on:
   schedule:
     - cron: '23 * * * *'
   workflow_dispatch:
+    inputs:
+      tries:
+        description: How many more times to try if it fails
+        type: number
+        default: 5
 
 concurrency:
   group: ${{ github.workflow }}
@@ -54,3 +60,18 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
         run: gh release upload "${{ needs.look.outputs.tag }}" packages/*
+
+  # GitHub gives up after 15 minutes without a Mac, so this doesn't ask too often.
+  again:
+    needs: [look, add]
+    if: ${{ !cancelled() && needs.look.outputs.tag && needs.add.result != 'success' && inputs.tries > 0 }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      actions: write
+    steps:
+      - env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          TRIES: ${{ inputs.tries }}
+        run: gh workflow run nightly-mac.yml --ref "$GITHUB_REF_NAME" -f tries=$((TRIES - 1))
