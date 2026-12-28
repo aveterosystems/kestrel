@@ -25,7 +25,7 @@ pub(super) fn put(f: &mut Fragment, list: Node, name: &str, after: &[&str], text
     }
 }
 
-fn colour([r, g, b, a]: [u8; 4]) -> String {
+pub(super) fn colour([r, g, b, a]: [u8; 4]) -> String {
     // Read back, the opacity has to give the same step of 255.
     format!("(color {r} {g} {b} {})", number((a as f64 / 255.0 * 1e6).round() / 1e6))
 }

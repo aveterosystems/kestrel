@@ -154,6 +154,10 @@ pub struct ChildSheet {
     pub on_board: bool,
     pub do_not_fit: bool,
     pub properties: Vec<SchProperty>,
+    /// The colour of its edge. `None` is the usual one.
+    pub border: Option<[u8; 4]>,
+    /// The colour of its inside. `None` is the usual one.
+    pub fill: Option<[u8; 4]>,
     pub src: Source,
 }
 

@@ -49,6 +49,8 @@ fn sheet() -> Small {
     maker.text.visible = false;
     Arc::make_mut(&mut small.0.symbols)[0].properties.push(maker);
     Arc::make_mut(&mut small.0.children).push(ChildSheet {
+        border: None,
+        fill: None,
         uuid: "child".into(),
         name: "Vdd supply".into(),
         file: "vdd.kicad_sch".into(),

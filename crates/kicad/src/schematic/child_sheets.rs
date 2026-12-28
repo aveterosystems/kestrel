@@ -27,6 +27,7 @@ impl<'a> Reader<'a> {
         let (mut at, mut size, mut pins, mut properties) = (None, None, Vec::new(), Vec::new());
         let mut uuid = Arc::default();
         let (mut in_bom, mut on_board, mut do_not_fit) = (true, true, false);
+        let (mut border, mut fill) = (None, None);
         for word in node.args() {
             match word.word() {
                 b"in_bom" => in_bom = word.is_on(),
@@ -37,15 +38,12 @@ impl<'a> Reader<'a> {
                 b"uuid" => uuid = first_text(word),
                 b"stroke" => {
                     let stroke = stroke(word, &mut self.notes);
-                    if stroke.colour.is_some() || !matches!(stroke.style, None | Some(LineStyle::Solid)) {
+                    border = stroke.colour;
+                    if !matches!(stroke.style, None | Some(LineStyle::Solid)) {
                         self.notes.approximate("the border of a sheet", word);
                     }
                 }
-                b"fill" => {
-                    if word.get("color").and_then(colour).is_some() {
-                        self.notes.approximate("the colour of a sheet", word);
-                    }
-                }
+                b"fill" => fill = word.get("color").and_then(colour),
                 b"property" => {
                     let property = self.sheet_property(word, properties.len());
                     properties.push(property);
@@ -79,6 +77,8 @@ impl<'a> Reader<'a> {
             on_board,
             do_not_fit,
             properties,
+            border,
+            fill,
             src: Some(node.id()),
         };
         Some((child, below))

@@ -6,7 +6,7 @@ use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
 use common::Folder;
-use ecad_kicad::{NoteKind, load_board, load_schematic, load_schematic_copy, load_symbols};
+use ecad_kicad::{NoteKind, load_board, load_schematic, load_schematic_copy, load_symbols, write_schematic};
 use ecad_model::*;
 
 fn file(name: &str) -> PathBuf {
@@ -387,4 +387,31 @@ fn a_symbol_that_extends_another_has_its_drawing() {
         (says(amp2, "Value"), says(amp2, "Datasheet")),
         ("Amp2".into(), "amp2.pdf".into())
     );
+}
+
+/// KiCad keeps a colour of the edge in its stroke, and has one for the inside in every file, which often isn't seen.
+#[test]
+fn the_colours_of_a_sheet_are_written_and_taken_back() {
+    let folder = Folder::new("colours");
+    for name in ["top.kicad_sch", "below.kicad_sch"] {
+        std::fs::copy(file(name), folder.0.join(name)).unwrap();
+    }
+    let top = folder.0.join("top.kicad_sch");
+    let colours = |path: &std::path::Path| {
+        let child = load_schematic(path).unwrap().schematic.sheets[0].children[0].clone();
+        (child.border, child.fill)
+    };
+    assert_eq!(colours(&top), (None, None));
+    let (edge, inside) = (Some([192, 57, 43, 255]), Some([251, 218, 213, 255]));
+    for now in [(edge, inside), (None, inside), (None, None)] {
+        let loaded = load_schematic(&top).unwrap();
+        let mut edited = loaded.schematic.clone();
+        let sheet = Arc::make_mut(&mut Arc::make_mut(&mut edited.sheets)[0]);
+        let child = &mut Arc::make_mut(&mut sheet.children)[0];
+        (child.border, child.fill) = now;
+        for written in write_schematic(&loaded, &edited).unwrap() {
+            std::fs::write(&written.path, written.tree.to_bytes()).unwrap();
+        }
+        assert_eq!(colours(&top), now);
+    }
 }
