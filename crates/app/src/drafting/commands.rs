@@ -106,6 +106,7 @@ impl Workspace {
             "arrange" => self.arrange_sheet(cx),
             "delete" => self.delete_from_sheet(items, cx),
             "move" => self.carry_on_sheet(self.pointer_on_sheet(), false, cx),
+            // Where it stands it comes off its wires, which would be led over each other. Dragged, it keeps them.
             "rotate" | "rotateback" => {
                 let about = pivot(self.drafting.history.schematic(), &items, &self.displaced(&items));
                 let clockwise = id == "rotateback";
@@ -114,7 +115,7 @@ impl Workspace {
                         items,
                         clockwise,
                         about,
-                        wires: FOLLOW,
+                        wires: Wires::Leave,
                     },
                     cx,
                 );
@@ -127,7 +128,7 @@ impl Workspace {
                         items,
                         along,
                         about,
-                        wires: FOLLOW,
+                        wires: Wires::Leave,
                     },
                     cx,
                 );
