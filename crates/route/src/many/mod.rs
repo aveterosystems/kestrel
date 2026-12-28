@@ -16,6 +16,7 @@
 //! - `task`, `pieces`: what has to be joined, and what is by now
 //! - `seek`, `look`, `prices`: the cheapest way between two pieces
 //! - `join`: all pieces of one net
+//! - `passing`: nets that pass a part before they go on
 //! - `rounds`, `settle`: all nets together, and what comes after
 //! - `tries`, `known`: goes with different prices, and what they start from
 //! - `lay`: tracks and vias, measured exactly
@@ -42,6 +43,7 @@ mod necks;
 mod now;
 mod paint;
 mod passes;
+mod passing;
 mod pieces;
 mod pours;
 mod prices;
@@ -72,6 +74,7 @@ use crate::world::World;
 pub use barrels::FewVias;
 pub(crate) use lay::world_with;
 pub use necks::Neck;
+pub use passing::Passing;
 pub use shut::ShutIn;
 
 /// Which nets are routed, and how.
@@ -81,6 +84,9 @@ pub struct ManyOptions {
     pub nets: Vec<NetId>,
     /// The layers that tracks may be laid on, or none for all copper layers.
     pub layers: Vec<LayerId>,
+    /// What nets pass before they go on, one for each net at most. Where there is no way like that, they are joined as
+    /// any other.
+    pub passing: Vec<Passing>,
     /// How many goes with different prices there may be. All but the first are for when that leaves something open.
     pub tries: usize,
     /// How long it may take, or none for as long as it needs. Then the best so far counts, once the round that it is in
@@ -93,6 +99,7 @@ impl Default for ManyOptions {
         Self {
             nets: Vec::new(),
             layers: Vec::new(),
+            passing: Vec::new(),
             tries: 12,
             time: None,
         }

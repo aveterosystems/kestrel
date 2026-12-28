@@ -11,6 +11,7 @@ use ecad_rules::shape::pad_centre;
 use super::brushes::{Brushes, Freedom};
 use super::grid::{self, Grid};
 use super::kept::Kept;
+use super::passing::Passing;
 use super::pours::Pours;
 use super::task::{Line, lines};
 use super::traffic::Reaches;
@@ -40,6 +41,7 @@ impl Ground {
         joined: &Connectivity,
         nets: &[NetId],
         layers: Vec<LayerId>,
+        passing: &[Passing],
         freedom: &BTreeMap<NetId, Freedom>,
     ) -> Self {
         let board = world.board();
@@ -57,7 +59,7 @@ impl Ground {
         let walls = Walls::new(world, &grid, &brushes);
         let reaches = Arc::new(Reaches::new(world, &grid, &brushes));
         let mut pours = Pours::default();
-        let lines = lines(world.rules(), joined, &grid, &brushes, &walls, &mut pours);
+        let lines = lines(world.rules(), joined, &grid, &brushes, &walls, passing, &mut pours);
         let kept = Kept::new(board, &grid);
         Self {
             grid,

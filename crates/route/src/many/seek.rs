@@ -51,6 +51,8 @@ pub(super) struct Errand<'a> {
     pub most: f32,
     /// Where the net's own vias keep another of its vias away, on the first sheet.
     pub no_vias: &'a [Place],
+    /// Where it may not go at all.
+    pub keep_off: &'a [Place],
 }
 
 /// How each place was reached.
@@ -83,6 +85,8 @@ pub(super) struct Seeker {
     /// Where the track may be narrow: the round, and what is there in the lowest two bits.
     narrow: Vec<u32>,
     no_vias: Vec<u32>,
+    /// Empty until something is to be kept off.
+    keep_off: Vec<u32>,
     /// Whether the last search would have gone on past its window. If not, a larger one finds nothing more.
     pub is_cut: bool,
     /// By rank, the lowest first.
@@ -112,6 +116,7 @@ impl Seeker {
             goals: vec![0; grid.len()],
             narrow: vec![0; if has_narrow { grid.len() } else { 0 }],
             no_vias: vec![0; grid.sheet()],
+            keep_off: Vec::new(),
             is_cut: false,
             open: BinaryHeap::new(),
             work: 0,
@@ -134,6 +139,13 @@ impl Seeker {
             .no_vias
             .iter()
             .for_each(|&place| self.no_vias[place as usize] = round);
+        if !errand.keep_off.is_empty() {
+            self.keep_off.resize(on.grid.len(), 0);
+        }
+        errand
+            .keep_off
+            .iter()
+            .for_each(|&place| self.keep_off[place as usize] = round);
         let line = errand.line;
         let has_narrow = line.own.narrow.is_some() && !line.narrow.is_empty();
         if has_narrow {
@@ -206,9 +218,10 @@ impl Seeker {
         self.open.push(Reverse(rank(cost, left, at)));
     }
 
-    /// Whether the track may have that width there: narrow only near its own pads.
+    /// Whether the track may be there with that width: narrow only near its own pads.
     pub fn may_be(&self, state: u32, place: Place) -> bool {
-        state == 0 || self.narrow[place as usize] >> 2 == self.round
+        let is_kept_off = self.keep_off.get(place as usize) == Some(&self.round);
+        !is_kept_off && (state == 0 || self.narrow[place as usize] >> 2 == self.round)
     }
 
     /// What of the net is at a place.

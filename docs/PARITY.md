@@ -129,7 +129,7 @@ Of the 206 rows in sections 1 to 11, Kestrel has 111, part of 50, and not the ot
 | Signal paths through series parts | xSignals | Net groups for totals; more unconfirmed | Partly. Shows the nets, the parts between and the length of all | Rules and tuning for the whole path |
 | Fanout | Automatic, by rule | Unconfirmed | Yes. One part at a time: dog bone or in pad, and escape on inner layers. Says when vias have to be filled and capped | By rule, for several parts at once |
 | Finish or route selected | ActiveRoute | Finish track (F), finish selected | Yes. Finishes the track in hand, Ctrl+Enter; routes the nets of the selected tracks, vias and parts, on the layers you tick | – |
-| Full autorouter | Situs, or ActiveRoute for chosen nets | External, through DSN and SES | Yes. All open nets, or the selected ones, as one step to undo; pairs side by side on the outer layers. Unroute nets takes their tracks away again | Pairs on inner layers; blind and buried vias |
+| Full autorouter | Situs, or ActiveRoute for chosen nets | External, through DSN and SES | Yes. All open nets, or the selected ones, as one step to undo; pairs side by side on the outer layers, lines through their ESD protection first. Unroute nets takes their tracks away again | Pairs on inner layers; blind and buried vias |
 | Tidy existing tracks | Gloss selected | Cleanup; optimise selected v11 | Partly. Removes spare tracks and vias and joins straight ones, with a preview | Smoothing and shortening what is laid (gloss) |
 | Follow an outline | Follow mode | Unconfirmed | No | All of it |
 | Neck down between pads | Automatic, in open beta | By custom rule; automatic unconfirmed | Partly. At pads, with width and length set per net | Between pads along the way |

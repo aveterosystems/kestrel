@@ -1,9 +1,11 @@
 //! Laying tracks and vias for whole nets.
 //!
+//! - `passing`: the nets that pass their protection before they go on
 //! - `pairs`: the pairs among them, which go first, together
 //! - `telling`: what is said of them, and the places to look at
 
 mod pairs;
+mod passing;
 mod telling;
 
 use std::{
@@ -114,7 +116,9 @@ const MOST_PAIRS: usize = 2;
 /// All of it shares the one time limit.
 fn route(options: &RouteOptions, run: &Run, watch: Watch) -> Option<(Many, LaidPairs)> {
     let began = Instant::now();
+    let passing = passing::passing(run.world.board(), run.schematic);
     let in_time = || ManyOptions {
+        passing: passing.clone(),
         time: options.many.time.map(|time| time.saturating_sub(began.elapsed())),
         ..options.many.clone()
     };
