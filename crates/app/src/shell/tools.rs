@@ -149,9 +149,9 @@ impl Workspace {
             .px(px(edge))
             .gap(px(7.))
             .rounded(px(6.))
-            .text_color(if on { theme.ink } else { theme.ink2 })
+            .text_color(if on { theme.gold_text } else { theme.ink2 })
             .when(!ready, |s| s.opacity(0.45))
-            .hover(move |s| s.text_color(over))
+            .when(!on, |s| s.hover(move |s| s.text_color(over)))
             .when(!on, |s| s.child(wash(theme.raised, 6.)))
             .child(icon(icons::tool(id)))
             // Names only for all tools at once, so no tool moves when another is taken up.
