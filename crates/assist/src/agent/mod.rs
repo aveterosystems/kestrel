@@ -53,6 +53,10 @@ pub enum Event {
     Words(String),
     /// The words after this begin a new paragraph.
     Paragraph,
+    /// It begins to write what this tool is to be given, which can take minutes. Only Claude Code says so.
+    Calls(String),
+    /// So many letters more of that.
+    CallGrew(usize),
     /// It searches the web for these words. The id tells the search from others on their way.
     Searches { id: String, words: String },
     /// The addresses that a search gave, as they stand in its answer.

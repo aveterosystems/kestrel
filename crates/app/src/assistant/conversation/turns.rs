@@ -121,7 +121,7 @@ impl Talk {
             self.settle();
         }
         if let Some(run) = &mut self.run {
-            run.phase = phase;
+            (run.phase, run.preparing) = (phase, None);
         }
     }
 
@@ -276,6 +276,9 @@ impl Talk {
         {
             run.phase = Phase::Asked;
         }
+        if let Some(run) = &mut self.run {
+            run.preparing = None;
+        }
         let at = self.end_of_work();
         self.push(state, what);
         self.items[at..].rotate_right(1);
@@ -290,7 +293,11 @@ impl Talk {
 
 impl Run {
     fn new(phase: Phase) -> Self {
-        Self { phase, stopping: None }
+        Self {
+            phase,
+            preparing: None,
+            stopping: None,
+        }
     }
 }
 

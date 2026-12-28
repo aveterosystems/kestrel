@@ -119,6 +119,7 @@ fn uses_our_tool_and_nothing_else(kind: Kind) {
                 Event::Words(more) => said += &more,
                 Event::Done { .. } => return said,
                 Event::Paragraph | Event::Phase(_) | Event::Thought(_) | Event::Taken(_) => {}
+                Event::Calls(_) | Event::CallGrew(_) => {}
                 other => panic!("{other:?}"),
             }
         }

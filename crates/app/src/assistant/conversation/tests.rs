@@ -74,7 +74,7 @@ fn in_words(row: &Row) -> Vec<String> {
         Row::Live(live) => match live {
             Live::Stopping => "* stopping".to_owned(),
             Live::Step(step, state) => format!("* {}", step.told(*state)),
-            Live::Thought(words) => format!("* {words}"),
+            Live::Thought(words) | Live::Preparing(words) => format!("* {words}"),
             Live::Asking => "* asking".to_owned(),
             Live::Writing => "* writing".to_owned(),
             Live::Phase(phase) => format!("* {phase:?}"),
@@ -136,6 +136,32 @@ fn one_row_is_replaced_while_it_works_and_all_folds_afterwards() {
         "It is hot.",
     ];
     assert_eq!(all.seen()[2..], open);
+}
+
+/// Writing down a large circuit takes over a minute, in which the answer before it looked as if it still went on.
+#[test]
+fn what_is_written_for_a_tool_is_told_until_the_tool_begins() {
+    let mut all = Try::new();
+    all.say("Draw it");
+    all.talk.enter(Phase::Asked);
+    all.answer("Now the memory.");
+    assert_eq!(all.seen()[1..], ["Working for 0s", "Now the memory."]);
+    all.talk.prepare("draw_circuit");
+    assert_eq!(all.seen()[2..], ["Now the memory.", "* Preparing the circuit"]);
+    (0..3).for_each(|_| all.talk.prepared(4_100));
+    assert_eq!(all.seen()[3], "* Preparing the circuit, 12k characters so far");
+    let step = all.step("U1");
+    assert_eq!(all.seen()[3], "* Reading U1");
+    all.talk.step(step, State::Done);
+    // What only reads is given little.
+    all.talk.prepare("read_parts");
+    all.talk.prepared(5_000);
+    assert_eq!(all.seen()[3], "* Read U1");
+    // Nothing is left of it once the work is over, or in the next piece of work.
+    all.talk.prepare("draw_circuit");
+    all.talk.end(State::Stopped, all.now());
+    all.say("Go on");
+    assert_eq!(all.seen().last().unwrap(), "* Asked");
 }
 
 #[test]
