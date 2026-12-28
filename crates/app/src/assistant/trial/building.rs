@@ -4,6 +4,8 @@
 //! Lines of `---` divide the brief. What stands after one is the answer to all that the assistant asks, or is said if
 //! there is no proposal yet. Without one it gets what it recommends itself. It goes through its plan without stops.
 //!
+//! If the folder holds a project already, the work begins from that.
+//!
 //! With `TRY_REPLAY=<what an earlier run printed>` the tools are asked the same again, and nobody else is asked.
 //!
 //! With `TRY_DOCUMENTS=<folder>` it may fetch datasheets, which are kept there. Without it the user has none to give.
@@ -14,7 +16,7 @@
 //! a_board_from_a_brief -- --ignored --nocapture`
 
 use std::{
-    path::Path,
+    path::{Path, PathBuf},
     sync::{Arc, Mutex},
     time::Instant,
 };
@@ -70,7 +72,9 @@ impl Tools for Followed {
 #[ignore = "asks Claude, on the account of whoever runs it, and needs KiCad"]
 fn a_board_from_a_brief(cx: &mut TestAppContext) {
     let given = |name: &str| std::env::var(name).unwrap_or_else(|_| panic!("{name} is not set"));
-    let project = ecad_kicad::new_project(Path::new(&given("TRY_FOLDER"))).unwrap();
+    let folder = given("TRY_FOLDER");
+    let project =
+        project_in(Path::new(&folder)).unwrap_or_else(|| ecad_kicad::new_project(Path::new(&folder)).unwrap());
     let (view, cx) = open(open_design(&project).unwrap(), cx);
     let known = view.update(cx, |this, _| {
         this.file = Some(project.clone());
@@ -114,6 +118,16 @@ fn a_board_from_a_brief(cx: &mut TestAppContext) {
     assert!(view.read_with(cx, |this, _| !this.has_changes()), "It wasn't saved.");
     println!("--- {}", figures.join("\n--- "));
     println!("--- saved {}", project.display());
+}
+
+/// The project of a folder that is there already.
+fn project_in(folder: &Path) -> Option<PathBuf> {
+    let files = std::fs::read_dir(folder)
+        .ok()?
+        .filter_map(|entry| Some(entry.ok()?.path()));
+    files
+        .into_iter()
+        .find(|file| file.extension().is_some_and(|ending| ending == "kicad_pro"))
 }
 
 /// Answers questions with these words, and has the plan done in one go.
