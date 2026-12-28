@@ -286,9 +286,10 @@ impl Eye {
         self.camera.pan(self.pixel(by));
     }
 
-    /// Leaves everything where it is in the window, though the middle of the canvas goes somewhere else there.
+    /// Leaves everything where it is in the window, though the middle of the canvas goes somewhere else there. A
+    /// drawing that is all in view stays all in view instead.
     pub(crate) fn stay(&mut self, middle_went: [f64; 2]) {
-        if self.size[0] == 0 {
+        if self.size[0] == 0 || self.held == Held::All {
             return;
         }
         self.stays = true;

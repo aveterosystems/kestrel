@@ -161,7 +161,7 @@ Rules for every screen:
 - **One side to start with.** Design, Properties and Simulation are stacked on the right, and the drawing has the rest. A folded panel is one line that says what is in it. Opening one folds the one used longest ago when there is no room for all.
 - **The Design panel finds, the tables compare.** It has two tabs. Parts are grouped by sheet, with the main ones first and the many small ones folded away. Nets are grouped by what they are for: left to route, power, pairs, buses. Measurements are in the tables below the drawing, which a group of nets filters.
 - **The window is the user's to arrange.** Rounded panels sit apart with small gaps. Drag a panel to another side, drop it on another to make tabs, drag a gap to resize, fold or hide it. Layouts can be named and saved.
-- **The canvas comes first.** One key hides both sides.
+- **The canvas comes first.** One key hides both sides. A drawing that is all in view stays so when a panel opens, and one looked at closely stays where it is.
 - **Commands live in the menu bar**: the system's own on macOS, the title bar on Windows and Linux. The toolbar holds only drawing tools, and the user picks which. Tools that do a like job share a button, which takes the one used last and opens the rest.
 - **One layer at a time without unticking anything.** All, Dim and Only sit above the layer list, and holding a layer shows it alone until let go.
 - **Every change of state moves**: panels slide, menus grow from their button, nets light up along the copper. Nothing takes longer than about 300 ms, and the system's reduced-motion setting turns it off.
