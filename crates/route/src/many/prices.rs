@@ -1,6 +1,6 @@
 //! What makes one way dearer than another.
 
-use super::grid::Grid;
+use super::grid::{Grid, Place};
 use super::way::Way;
 
 /// All in steps of the grid.
@@ -17,8 +17,9 @@ pub(super) struct Prices {
 }
 
 impl Prices {
-    /// What a way costs with nothing in its way, as the search counts it.
-    pub fn of(&self, way: &Way, grid: &Grid) -> f32 {
+    /// What a way costs with nothing in its way, as the search counts it. `kept` says how many times more a step to a
+    /// place costs.
+    pub fn of(&self, way: &Way, grid: &Grid, kept: impl Fn(Place) -> f32) -> f32 {
         let mut price = 0.0;
         let mut before = None;
         for pair in way.0.windows(2) {
@@ -34,7 +35,7 @@ impl Prices {
             }
             let length = (by.0 as f32).hypot(by.1 as f32);
             let times = if pair[0].is_narrow() { self.narrow } else { 1.0 };
-            price += length * times * self.layers[from];
+            price += length * times * self.layers[from] * kept(pair[1].place());
             if before.is_some_and(|before| before != by) {
                 price += self.turn;
             }

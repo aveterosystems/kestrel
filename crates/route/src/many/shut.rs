@@ -164,6 +164,7 @@ impl Try<'_> {
             grid,
             walls: &ground.walls,
             pours: &ground.pours,
+            kept: &ground.kept,
             traffic: &self.traffic,
             prices: &self.prices,
         };
