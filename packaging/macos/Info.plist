@@ -4,7 +4,7 @@
 <dict>
     <key>CFBundleName</key><string>@NAME@</string>
     <key>CFBundleExecutable</key><string>@NAME@</string>
-    <key>CFBundleIdentifier</key><string>com.aveterosystems.@NAME@</string>
+    <key>CFBundleIdentifier</key><string>com.aveterosystems.@FILE@</string>
     <key>CFBundleVersion</key><string>@VERSION@</string>
     <key>CFBundleShortVersionString</key><string>@VERSION@</string>
     <key>CFBundleIconFile</key><string>icon</string>

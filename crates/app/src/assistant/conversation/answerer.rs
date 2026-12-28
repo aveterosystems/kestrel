@@ -57,6 +57,7 @@ pub(in crate::assistant) fn logo(kind: Kind, theme: &Theme) -> impl IntoElement 
     let (picture, colour) = match kind {
         Kind::Claude => (icons::CLAUDE, rgb(0x00d9_7757).into()),
         Kind::Codex => (icons::OPENAI, theme.ink),
+        Kind::Gemini => (icons::GEMINI, rgb(0x0042_85f4).into()),
     };
     div().flex_none().text_color(colour).child(icon(picture).size(px(14.)))
 }

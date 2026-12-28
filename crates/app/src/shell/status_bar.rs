@@ -77,6 +77,12 @@ impl Workspace {
                 },
             )
             .children(self.update_offer(cx))
+            .children(self.release_status().map(|(colour, words)| {
+                status_item("release", words, false, &theme)
+                    .child(state_ring(colour))
+                    .child(div().relative().child(words))
+                    .on_click(cx.listener(|this, _, window, cx| this.run("about", window, cx)))
+            }))
             .children(self.action_status().map(|words| {
                 status_item("acting", "Stop", false, &theme)
                     .child(state_ring(theme.ink3))

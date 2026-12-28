@@ -1,7 +1,8 @@
 //! A conversation with an agent. The program is the user's own, unmodified and signed in by itself: nothing here sees
 //! or keeps a login.
 //!
-//! - `claude` and `codex`: how each of them is talked to
+//! - `claude`, `codex` and `gemini`: how each of them is talked to
+//! - `protocol`: what our tools answer by the Model Context Protocol; `serving`: a server for it
 //! - `failure`: why there is no answer; `models`: which models there are; `spent`: the tokens it took of them
 //! - `asking`: starting a program for a single question
 
@@ -9,7 +10,10 @@ mod asking;
 mod claude;
 pub(crate) mod codex;
 mod failure;
+pub(crate) mod gemini;
 mod models;
+mod protocol;
+mod serving;
 mod spent;
 #[cfg(test)]
 mod tests;
@@ -88,6 +92,8 @@ pub struct Start {
     /// Without one the program keeps nothing of the conversation. It is of no use to one that never does.
     pub session: Option<Session>,
     pub choice: Choice,
+    /// The folder for its own login, of a kind that has one.
+    pub home: Option<PathBuf>,
     /// It may use its own web search. It gets titles and addresses from that, and opens none.
     pub may_search: bool,
 }
@@ -117,11 +123,14 @@ pub fn new_id() -> String {
 
 /// How one kind of agent is talked to, a line of JSON at a time.
 trait Speaker: Send {
-    /// What it is started with, after its name.
-    fn arguments(&self) -> Vec<String>;
+    /// Gives the program what it is started with.
+    fn prepare(&self, command: &mut Command);
 
     /// What is written before anything is asked.
     fn greet(&mut self) -> Vec<Value>;
+
+    /// Where it can write at any time, without having been told something.
+    fn connect(&mut self, _lines: &mpsc::Sender<Value>) {}
 
     fn say(&mut self, id: &str, words: &str) -> Vec<Value>;
 
@@ -138,6 +147,8 @@ enum Heard {
     Reply(Value),
     /// It wants something of our tools. This works out the line that answers it, which can take long.
     Use(Answering),
+    /// It isn't to be talked to any more, and why.
+    Over(Failure),
 }
 
 type Answering = Box<dyn FnOnce(&dyn Tools) -> Value + Send>;
@@ -187,16 +198,16 @@ impl Agent {
         let kept = start.session.as_ref().map(|session| session.folder.clone());
         command.current_dir(kept.unwrap_or_else(std::env::temp_dir));
         let tools = start.tools.clone();
-        let speaker: Box<dyn Speaker> = match start.kind {
+        let mut speaker: Box<dyn Speaker> = match start.kind {
             Kind::Claude => Box::new(claude::Claude::new(start)),
             Kind::Codex => Box::new(codex::Codex::new(start)),
+            Kind::Gemini => Box::new(gemini::Gemini::new(start)?),
         };
-        command.args(speaker.arguments());
+        speaker.prepare(&mut command);
         let (child, input, output, complaints) = open(command)?;
-        let conversation = Arc::new(Mutex::new(Conversation {
-            speaker,
-            lines: writer(input),
-        }));
+        let lines = writer(input);
+        speaker.connect(&lines);
+        let conversation = Arc::new(Mutex::new(Conversation { speaker, lines }));
         // If it is gone already, the thread that listens to it says why.
         let _ = locked(&conversation).and_then(|mut to| to.write(|speaker| speaker.greet()));
         let said = thread::spawn(move || last_words(complaints));
@@ -210,6 +221,7 @@ impl Agent {
                     match heard {
                         Heard::Event(event) => hear(event),
                         Heard::Use(answer) => work_out(answer, to.clone(), tools.clone()),
+                        Heard::Over(why) => return hear(Event::Ended(why)),
                         Heard::Reply(_) => {}
                     }
                 }

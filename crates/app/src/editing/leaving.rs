@@ -12,6 +12,8 @@ pub(crate) enum Then {
     Nothing,
     Close,
     Quit,
+    /// Starts again as the newer build that waits.
+    Restart,
     Open(PathBuf),
     /// Asks where an empty project goes, and opens it.
     New,
@@ -114,6 +116,7 @@ impl Workspace {
             Then::Nothing => {}
             Then::Close => window.remove_window(),
             Then::Quit => cx.quit(),
+            Then::Restart => self.restart(cx),
             Then::New => self.ask_for_new_project(window, cx),
             Then::Open(path) => self.read_file(path, None, window, cx),
             Then::KeepVersion(message) => self.keep_version(message, cx),

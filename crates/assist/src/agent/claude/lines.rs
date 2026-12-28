@@ -4,10 +4,8 @@
 
 use serde_json::{Value, json};
 
-use crate::agent::Start;
+use crate::agent::{Start, protocol::SERVER};
 
-/// What our tools are known by together.
-const SERVER: &str = "ecad";
 /// Its own tool that searches the web.
 pub(super) const SEARCH: &str = "WebSearch";
 

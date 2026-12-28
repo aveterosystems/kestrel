@@ -23,6 +23,8 @@ pub enum Failure {
     Offline,
     /// The model has too much to do.
     Busy,
+    /// It began to use this tool, which it has of its own, though it was started without any. So it was closed.
+    OwnTool(String),
     /// The program ended in the middle of it. With what it said last.
     Ended(String),
     /// Anything else, in the program's own words.

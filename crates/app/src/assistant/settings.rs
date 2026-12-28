@@ -4,7 +4,7 @@ use gpui::{Context, prelude::*};
 
 use ecad_assist::Kind;
 
-use super::start::{DELETES, PRIVATE, sent_to, web};
+use super::start::{DELETES, PRIVATE, sent_to, use_of_it, web};
 use crate::{
     settings::home::from_home,
     settings_window::{Group, Of, Row},
@@ -15,7 +15,11 @@ use crate::{
 const OFF: &str = "When off, it has no panel, and nothing runs or is sent.";
 const STOPS: &str = "You look at the circuit, the placement and the routing before it goes on.";
 
-const AGENTS: [(Kind, &str); Kind::ALL.len()] = [(Kind::Claude, "Claude Code"), (Kind::Codex, "Codex")];
+const AGENTS: [(Kind, &str); Kind::ALL.len()] = [
+    (Kind::Claude, "Claude Code"),
+    (Kind::Codex, "Codex"),
+    (Kind::Gemini, "Antigravity"),
+];
 
 impl Workspace {
     /// What holds for every project.
@@ -59,7 +63,9 @@ impl Workspace {
             set: Self::choose_agent,
         };
         let row = self.seg_row(("agent", "Runs on"), &AGENTS, of, cx);
-        row.about("A program on this computer, on your own account with its maker.")
+        let about = "A program on this computer, on your own account with its maker. Antigravity runs Gemini.";
+        row.about(format!("{about}{}", use_of_it(self.agent_kind())))
+            .found_by("Claude Gemini Google OpenAI ChatGPT Anthropic")
     }
 
     /// Where conversations and datasheets are.

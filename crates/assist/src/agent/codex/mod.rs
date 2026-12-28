@@ -16,6 +16,8 @@ mod tests;
 mod trouble;
 mod turns;
 
+use std::process::Command;
+
 use serde_json::Value;
 
 use super::{Event, Failure, Heard, Speaker, Start, models::name_of};
@@ -47,7 +49,9 @@ impl Codex {
                 Heard::Reply(std::mem::take(&mut self.thread)),
             ],
             (lines::THREAD, None) => self.thread_started(&line["result"]),
-            (lines::HELLO | lines::THREAD | lines::TURN, Some(why)) => {
+            // Without a thread it can be asked nothing, so another try needs it to be started anew.
+            (lines::HELLO | lines::THREAD, Some(why)) => vec![Heard::Over(why)],
+            (lines::TURN, Some(why)) => {
                 let mut heard = self.turns.drop_all();
                 heard.push(Heard::Event(Event::Failed(why)));
                 heard
@@ -95,8 +99,8 @@ impl Codex {
 }
 
 impl Speaker for Codex {
-    fn arguments(&self) -> Vec<String> {
-        vec![lines::SERVER.to_owned()]
+    fn prepare(&self, command: &mut Command) {
+        command.arg(lines::SERVER);
     }
 
     fn greet(&mut self) -> Vec<Value> {

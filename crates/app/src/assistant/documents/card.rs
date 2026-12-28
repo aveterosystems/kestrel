@@ -54,7 +54,7 @@ impl Workspace {
             .px(px(12.))
             .py(px(8.))
             .child(div().font_weight(FontWeight::SEMIBOLD).child(wanted.asked.name.clone()))
-            .child(grey(reason(wanted), theme))
+            .child(grey(reason(wanted, self.agent_kind().can_search()), theme))
             .child(grey("After 10 minutes it looks for another part, or asks you.", theme))
             .child(
                 div()
@@ -77,12 +77,17 @@ impl Workspace {
     }
 }
 
-fn reason(wanted: &Wanted) -> String {
+fn reason(wanted: &Wanted, can_search: bool) -> String {
     let address = wanted.asked.address.as_deref().unwrap_or_default();
     match &wanted.why {
-        Why::WebOff => {
+        Why::WebOff if can_search => {
             "The web is off for this project. Allow it to search for datasheets and fetch them, or drop the PDF in. \
-                        Part names, search words and the addresses of PDFs go out."
+             Part names, search words and the addresses of PDFs go out."
+                .to_owned()
+        }
+        Why::WebOff => {
+            "The web is off for this project. Allow it to fetch datasheets, or drop the PDF in. Only the addresses of \
+             PDFs go out."
                 .to_owned()
         }
         Why::NoAddress => "The symbol has no web address for it. Drop the PDF in.".to_owned(),
