@@ -147,6 +147,9 @@ pub(crate) fn frame_shape(frame: Area) -> SchShape {
     }
 }
 
+/// No line ends between the two words of “p. 26”.
+const PAGE: (&str, &str) = ("p. ", "p.\u{a0}");
+
 /// The notes of a block that is about so many squares wide, with its lines broken to that.
 pub(crate) fn note(text: &str, wide: i32) -> SchText {
     let wide = Nm::from(wide.max(NOTE_WIDTH)) * STEP;
@@ -156,9 +159,9 @@ pub(crate) fn note(text: &str, wide: i32) -> SchText {
         room.max.x - room.min.x <= wide
     };
     let mut lines: Vec<String> = Vec::new();
-    for line in text.trim().lines() {
+    for line in text.trim().replace(PAGE.0, PAGE.1).lines() {
         lines.push(String::new());
-        for word in line.split_whitespace() {
+        for word in line.split_ascii_whitespace() {
             let last = lines.last_mut().expect("one was just added");
             let longer = if last.is_empty() {
                 word.to_owned()
@@ -173,7 +176,7 @@ pub(crate) fn note(text: &str, wide: i32) -> SchText {
         }
     }
     SchText {
-        text: lines.join("\n").into(),
+        text: lines.join("\n").replace(PAGE.1, PAGE.0).into(),
         at: Point::ZERO,
         angle: 0.0,
         style,
@@ -199,5 +202,13 @@ mod tests {
         assert!(narrow.text.lines().count() > 2);
         assert!(size(&narrow).x <= NOTE_WIDTH);
         assert_eq!(note(text, 200).text.lines().count(), 2);
+    }
+
+    #[test]
+    fn a_page_stays_with_its_number() {
+        for words in 1..30 {
+            let text = note(&format!("{}datasheet p. 26", "of ".repeat(words)), 0).text;
+            assert!(!text.contains("p.\n") && text.ends_with("p. 26"), "{text}");
+        }
     }
 }

@@ -17,7 +17,8 @@ A block is a frame with a bold title at its upper left, and a note at its lower 
 | Every connection is exactly as asked. The nets are built again from the drawing and compared | Own | Held |
 | Nothing lies on anything else: no text, symbol, wire or label | [L], [G] | Scored above all else, and drawn a second way if it fails. No trial circuit has one, but very crowded sheets can: see [Known limits](#known-limits) |
 | Each function is a block in a frame, with its title at the upper left | [I] 7.1.5, [G] | Held where the parts have a group |
-| Frames stand on one grid, in rows and columns with their edges in line, 2.54 mm apart | Own, [O] | Held |
+| Frames stand on one grid, in rows and columns 2.54 mm apart, with their upper edges in line | Own, [O] | Held |
+| Lower edges are in line too, unless a frame would get more than twice as high as it needs to be | Own | Held |
 | What comes in stands at the left and the top. Signals and supplies lead to the right and down | [I] 7.1.1, [N], [L] | Scored |
 | Blocks that share signals stand near each other | [L] | Scored |
 | Blocks that are alike have frames of one size, side by side | Own | Scored |
@@ -52,7 +53,7 @@ A block is a frame with a bold title at its upper left, and a note at its lower 
 | A net that leaves its block has a name that says what it does | [I] 7.1.8 | Assistant |
 | A name that tells the reader nothing is left out where a wire shows the net | Own | Held |
 | Notes say what can't be seen: voltage and current of a supply, rating of a contact, I2C address, what a strap selects | [S], [I] 5.19 | Assistant. The note stands at the bottom of the frame |
-| A value that was worked out says how, with the page of the datasheet | [S] | Assistant |
+| Every chosen value says why: what it sets, the calculation with its numbers, the value taken, and the page of the datasheet. What is assumed says so | [S] | Assistant. By hand, in the notes of **Frame as block** |
 | Pins that stay open have a mark that says so | KiCad's own check | Assistant, and the electrical rule check finds the others |
 | Connectors say what goes there, with voltage and current | [G] | Assistant, by the value and the note |
 | The title block has a title, a revision and a date | [I] 5.7.2 | Assistant |

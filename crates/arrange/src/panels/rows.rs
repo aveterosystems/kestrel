@@ -1,5 +1,5 @@
 //! Panels in bands across the paper, each band of stacks side by side. Every band fills the width and every stack the
-//! height of its band, so that all edges are in line and no part of the paper is left over.
+//! height of its band, as far as its panels may grow, so that edges are in line and little of the paper is left over.
 //!
 //! This is a slicing floorplan of two cuts, after R. H. J. M. Otten, "Automatic floorplan design" (Design Automation
 //! Conference 1982).
@@ -11,6 +11,9 @@ pub(super) const APART: i32 = 2;
 /// How much wider and higher than it needs to be a panel may get. A small one in a very large frame looks lost.
 const WIDER: f64 = 1.9;
 const HIGHER: f64 = 1.6;
+/// How much higher one may get to end in line with those beside it. Where that isn't enough, edges out of line look
+/// better than a small drawing in a tall frame.
+const IN_LINE: f64 = 2.0;
 
 /// How a panel comes after the one before it.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -146,9 +149,14 @@ impl Band {
             if spare < 0 {
                 return Err(-spare);
             }
+            let most = if f64::from(size.y + spare) <= IN_LINE * f64::from(size.y) {
+                f64::INFINITY
+            } else {
+                HIGHER
+            };
             let heights: Vec<i32> = stack.iter().map(|&n| least[n].y).collect();
             let mut y = top;
-            for (&n, high) in std::iter::zip(stack, shared(&heights, spare, f64::INFINITY)) {
+            for (&n, high) in std::iter::zip(stack, shared(&heights, spare, most)) {
                 let min = Cell::new(x, y);
                 frames[n] = Area {
                     min,
@@ -210,7 +218,16 @@ mod tests {
             (frames[0].min.x, frames[2].max.x),
             (room.inside.min.x, room.inside.max.x)
         );
-        assert_eq!(frames[0].max.y, frames[1].max.y);
+        assert_eq!(frames[0].min.y, frames[1].min.y);
+    }
+
+    #[test]
+    fn a_low_panel_beside_a_high_one_is_not_pulled_to_its_height() {
+        let room = Room::on((297_000_000, 210_000_000));
+        let rows = Rows(vec![(0, After::InNewBand), (1, After::Beside)]);
+        let frames = rows.frames(&[Cell::new(60, 20), Cell::new(60, 120)], &room).unwrap();
+        assert_eq!(frames[0].min.y, frames[1].min.y);
+        assert!(f64::from(frames[0].size().y) <= 20.0 * HIGHER, "{frames:?}");
     }
 
     #[test]

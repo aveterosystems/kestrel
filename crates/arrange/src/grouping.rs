@@ -22,18 +22,16 @@ const AIR: i32 = 1;
 /// The block of parts that have none of their own, where all others have a frame.
 const OTHER: &str = "Other parts";
 
-/// What to write below the parts of a block: what is asked for, or else what was there.
-fn note_of(reading: &Reading, notes: &[(Arc<str>, Arc<str>)], name: &Arc<str>) -> Option<Arc<str>> {
-    let asked = notes
-        .iter()
-        .rev()
-        .find(|note| note.0 == *name)
-        .map(|note| note.1.clone());
+/// What to write below the parts of a block that is so many squares wide: what is asked for, or else what was there. That
+/// keeps its lines, as breaking them again would leave single words between them.
+fn note_of(reading: &Reading, notes: &[(Arc<str>, Arc<str>)], name: &Arc<str>, wide: i32) -> Option<SchText> {
+    let asked = notes.iter().rev().find(|note| note.0 == *name);
     let was = || {
         let panel = reading.old_panels.iter().find(|panel| panel.name == *name)?;
-        Some(panel.note.as_ref()?.1.clone())
+        Some(panels::note(&panel.note.as_ref()?.1, i32::MAX / 2))
     };
-    asked.or_else(was).filter(|text| !text.trim().is_empty())
+    let note = asked.map(|note| panels::note(&note.1, wide)).or_else(was);
+    note.filter(|note| !note.text.is_empty())
 }
 
 /// Patches that go wherever there is room, each with where that has to be. `page` is the sheet without what is drawn
@@ -105,7 +103,7 @@ pub(crate) fn by_group(
         };
         let is_framed = reading.kept.is_none() || reading.settling.is_some();
         let patch = if is_framed {
-            in_a_frame(title, words, note_of(reading, notes, &name), patches)
+            in_a_frame(title, words, |wide| note_of(reading, notes, &name, wide), patches)
         } else {
             under_title(title, words, patches)
         };
@@ -222,10 +220,10 @@ fn packed(patches: Vec<Patch>) -> Patch {
 }
 
 /// Patches of a group in a frame with its name and its notes.
-fn in_a_frame(title: SchText, words: Words, note: Option<Arc<str>>, patches: Vec<Patch>) -> Patch {
+fn in_a_frame(title: SchText, words: Words, note: impl FnOnce(i32) -> Option<SchText>, patches: Vec<Patch>) -> Patch {
     let mut whole = packed(patches);
     let content = whole.area();
-    let note = note.map(|text| panels::note(&text, content.size().x));
+    let note = note(content.size().x);
     let (frame, title_at, note_at) = panels::around(content, &title, note.as_ref());
     whole.texts.push((words, title_at));
     whole.texts.extend(note.map(|note| (Words::Note(note.text), note_at)));

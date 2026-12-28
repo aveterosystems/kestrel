@@ -94,14 +94,18 @@ pub(super) fn instructions() -> String {
          its decoupling, pull-ups, straps and feedback, a connector with its protection. Channels that are alike are a group \
          each, with their parts in the same order. Name only nets that leave their block or tell the reader something, by \
          what they do. Say in unused which pins stay open.\n\
-         - Give each group that has something to say a note of one to three short lines: the voltage and current of a supply, the \
-         rating of a contact, an I2C address, what a strap selects, how a value was worked out, each with the page it's from. \
+         - Give each group a note of what a reader would have to work out or look up. For each value that was chosen, one \
+         short line with what it sets, the calculation with its numbers, the value taken and the page: “R2 = R3 × (5 V / \
+         0.8 V − 1) = 52.5k, 52.3k taken: 4.98 V. AP3211K p. 9”. Say as well why it was chosen, where that isn't a \
+         calculation, and what you assumed. Then the voltage and current of a supply, the rating of a contact, an I2C \
+         address and what a strap selects. Leave out what the drawing shows already, and write Ω, µ, ×, ≤ and °C as such. \
+         When a value changes, so does its note. \
          Fill in the title_block with the first block: title, revision and date, and company only if the user named one.\n\
          - The paper grows by itself. Take a new_sheet, one for each function, only once a sheet would be larger than A3. \
          Supplies hold on all sheets, and any other net that goes from one to another needs all_sheets on both.\n\
          - run_checks on the schematic, and mend what it finds, before anything goes to the board.\n\
          - Then look_at each finished sheet once, as a senior engineer who has to sign it. Draw again with redraw what reads \
-         badly, and add the notes that are missing.\n\
+         badly, and add the notes that are missing: nobody should have to ask why a value is what it is.\n\
          \n\
          How to lay out a board:\n\
          - The layers, if they aren't set yet. Two do for slow circuits. Take four if the datasheet asks for it, for a \
