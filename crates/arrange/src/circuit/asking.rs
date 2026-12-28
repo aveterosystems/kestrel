@@ -25,6 +25,7 @@ pub(super) struct Asking<'a> {
 impl Asking<'_> {
     pub fn join_all(&mut self) -> Result<(), Error> {
         for instance in self.old.uses() {
+            self.join_cut(instance)?;
             self.add_pieces(instance);
             for join in &self.request.nets {
                 let mut nodes = Vec::new();
@@ -35,6 +36,31 @@ impl Asking<'_> {
                     nodes.push(self.name(instance, name)?);
                 }
                 nodes.windows(2).for_each(|two| self.joins.join(two[0], two[1]));
+            }
+        }
+        Ok(())
+    }
+
+    /// Pins that are cut come off their nets, but not off each other where the part joins them or they are in one place.
+    fn join_cut(&mut self, instance: u32) -> Result<(), Error> {
+        let cut: Vec<(usize, usize)> = self.old.cut(&self.request.cut)?.into_iter().collect();
+        let (page, sheet) = (self.old.page, self.old.page.sheet());
+        for of_symbol in cut.chunk_by(|a, b| a.0 == b.0) {
+            let symbol = &sheet.symbols[of_symbol[0].0];
+            let Some(whole) = symbol.def.and_then(|def| sheet.library.get(def)) else {
+                continue;
+            };
+            let defs: Vec<&PinDef> = pins(sheet, symbol, page.unit(symbol)).collect();
+            let key = |pin: usize| PinKey {
+                instance,
+                who: Who::Old(symbol.uuid.clone()),
+                pin: pin as u32,
+            };
+            for (at, &(_, pin)) in of_symbol.iter().enumerate() {
+                let touches = |other: &&(usize, usize)| joined_inside(whole, defs[pin], defs[other.1]);
+                for &(_, other) in of_symbol[..at].iter().filter(touches) {
+                    self.joins.join_pins(&key(pin), &key(other));
+                }
             }
         }
         Ok(())
@@ -55,7 +81,7 @@ impl Asking<'_> {
                 for (k, _) in defs[..n]
                     .iter()
                     .enumerate()
-                    .filter(|(_, other)| joined_inside(piece, pin, other))
+                    .filter(|(_, other)| joined_inside(&piece.def, pin, other))
                 {
                     self.joins.join_pins(&key(n), &key(k));
                 }
@@ -165,9 +191,9 @@ impl Asking<'_> {
 }
 
 /// Whether two pins of a part are joined without a wire: by the part itself, or since they are in one place.
-fn joined_inside(piece: &Piece, a: &PinDef, b: &PinDef) -> bool {
+fn joined_inside(part: &SymbolDef, a: &PinDef, b: &PinDef) -> bool {
     let touch = a.at == b.at && ![a.kind, b.kind].contains(&PinKind::NoConnect);
-    let one = piece.def.same_numbers_join && a.number == b.number;
+    let one = part.same_numbers_join && a.number == b.number;
     let inside = |all: &Vec<Arc<str>>| all.contains(&a.number) && all.contains(&b.number);
-    touch || one || piece.def.joined_pins.iter().any(inside)
+    touch || one || part.joined_pins.iter().any(inside)
 }

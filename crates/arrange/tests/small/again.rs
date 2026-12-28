@@ -243,3 +243,40 @@ fn a_bold_note_below_a_part_goes_with_it() {
     let part = symbol(&after, "R2").place.at;
     assert!(part.y < note.y && part.distance(note) < 15e6, "{part:?} {note:?}");
 }
+
+/// Memories have many supply pins, of which several stand in one place. They touch there, whatever is cut.
+#[test]
+fn pins_in_one_place_come_off_their_net_together() {
+    let mut chip = ecad_model::SymbolDef::clone(&amplifiers());
+    chip.id = "Chip:Stacked".into();
+    chip.units[0].pins[1].at = chip.units[0].pins[0].at;
+    let numbers = [0, 1].map(|n| format!("U1.{}", chip.units[0].pins[n].number));
+    let [one, other] = numbers.each_ref().map(|name| &**name);
+    let request = Request {
+        parts: vec![NewPart::new(chip.into(), "U1"), NewPart::new(resistor(), "R1")],
+        nets: vec![Join::of(Some("SUPPLY"), &[one, other, "R1.1"])],
+        ..Request::default()
+    };
+    let drawn = draw(&empty(), &request);
+    let mut both = vec![one.to_owned(), other.to_owned()];
+    both.sort();
+    let all = [vec!["R1.1".to_owned()], both.clone()].concat();
+    assert_eq!(joined_to(&drawn.schematic, one), all);
+    let cut = Request {
+        cut: vec![ecad_arrange::Pin::read(one), ecad_arrange::Pin::read(other)],
+        ..Request::default()
+    };
+    let off = draw(&drawn.schematic, &cut);
+    assert_eq!(joined_to(&off.schematic, one), both);
+    assert_eq!(joined_to(&off.schematic, "R1.1"), ["R1.1"]);
+    // They go on another net in the same step as well.
+    let over = Request {
+        nets: vec![Join::of(Some("OTHER"), &[one, "R1.2"])],
+        ..cut
+    };
+    let over = draw(&drawn.schematic, &over);
+    assert_eq!(
+        joined_to(&over.schematic, "R1.2"),
+        [vec!["R1.2".to_owned()], both].concat()
+    );
+}
