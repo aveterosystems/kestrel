@@ -1,68 +1,11 @@
-//! Where the names of parts go on boards made up for it, judged by the design rule checks.
+//! Where the names of parts go, judged by the design rule checks.
 
-mod made;
-
-#[path = "../../check/tests/boards/mod.rs"]
-mod boards;
-
-use std::sync::Arc;
-
-use ecad_check::drc::{Checked, Kind, Progress};
 use ecad_edit::Command;
 use ecad_model::*;
-use ecad_place::{Names, place_names};
-use ecad_rules::Rules;
-use made::{board, change, put, small};
+use ecad_place::{Captions, Names, place_names};
 
-const SILK: LayerId = LayerId(5);
-const MASK: LayerId = LayerId(6);
-const FAB: LayerId = LayerId(7);
-
-/// A board of a width and height in millimetres with resistors at places on it, each with its name on its own pads.
-fn resistors(size: (f64, f64), places: &[(f64, f64)]) -> Board {
-    let named = |n: usize| {
-        let mut part = small(&format!("R{}", n + 1), 1, 2);
-        part.pads.iter_mut().for_each(|pad| pad.layers.insert(MASK));
-        part.properties[0].text = Some(Text {
-            text: part.properties[0].value.clone(),
-            layer: SILK,
-            at: Point::ZERO,
-            angle: 0.0,
-            style: TextStyle {
-                size: (mm(1.0), mm(1.0)),
-                thickness: Some(mm(0.15)),
-                bold: false,
-                italic: false,
-                mirrored: false,
-                h: HAlign::Centre,
-                v: VAlign::Middle,
-                face: None,
-            },
-            room: None,
-            knockout: false,
-            outlines: None,
-            visible: true,
-            src: None,
-        });
-        part
-    };
-    let mut board = board(size, (0..places.len()).map(named).collect());
-    let layer = |name: &str, kind| Layer {
-        name: name.into(),
-        title: None,
-        kind,
-        side: Side::Top,
-    };
-    Arc::make_mut(&mut board.layers).extend([
-        layer("F.SilkS", LayerKind::Silk),
-        layer("F.Mask", LayerKind::Mask),
-        layer("F.Fab", LayerKind::Fab),
-    ]);
-    for (n, &(x, y)) in places.iter().enumerate() {
-        put(&mut board, n, x, y);
-    }
-    board
-}
+use crate::board::{FAB, change_text, findings, resistors, rules, text};
+use crate::made::{change, put};
 
 /// Two rows of three with room between them.
 fn roomy() -> Board {
@@ -79,31 +22,12 @@ fn roomy() -> Board {
     )
 }
 
-fn rules(board: &Board, settings: &DesignSettings) -> Rules {
-    Rules::new(board, settings, boards::draw)
-}
-
-fn text(board: &Board, part: usize) -> &Text {
-    board.footprints[part].properties[0].text.as_ref().unwrap()
-}
-
-fn change_text(board: &mut Board, part: usize, how: impl FnOnce(&mut Text)) {
-    change(board, part, |f| how(f.properties[0].text.as_mut().unwrap()));
-}
-
-/// What the design rule checks find about the silkscreen.
-fn findings(board: &Board, settings: &DesignSettings) -> usize {
-    let checked = Checked::new(rules(board, settings), &Progress::default()).unwrap();
-    let kinds = [Kind::SilkOverMask, Kind::SilkOverlap, Kind::SilkEdge];
-    let is_silk = |kind: Kind| kinds.contains(&kind);
-    checked.findings().into_iter().filter(|f| is_silk(f.kind)).count()
-}
-
 /// Places the names of some parts or all. There can't be more findings than before, and when it looks at all names, the
 /// checks have to count the same as the engine.
 fn place(board: &Board, which: Option<&[u32]>, settings: &DesignSettings) -> (Names, Board) {
-    let names = place_names(&rules(board, settings), which, &|| true).unwrap();
+    let names = place_names(&rules(board, settings), which, Captions::default(), &|| true).unwrap();
     let after = Command::PlaceNames(names.places.clone()).on(board).unwrap().board;
+    let after = Command::HideNames(names.hidden.clone()).on(&after).unwrap().board;
     let counted = (findings(board, settings), findings(&after, settings));
     assert!(counted.1 <= counted.0, "{counted:?}");
     if names.looked_at == board.footprints.len() {
@@ -227,14 +151,16 @@ fn letters_get_smaller_only_where_nothing_else_fits_and_never_below_the_limits()
     let mut settings = DesignSettings::default();
     settings.limits.text_height = Some(mm(0.7));
     settings.limits.text_thickness = Some(mm(0.12));
-    let (names, _) = place(&crowded(), None, &settings);
+    // Names that are asked for can't be hidden.
+    let all: Vec<u32> = (0..24).collect();
+    let (names, _) = place(&crowded(), Some(&all), &settings);
     let letters: Vec<_> = names.places.iter().filter_map(|place| place.letters).collect();
     assert!(!letters.is_empty() && names.findings.1 < names.findings.0, "{names:?}");
     let is_allowed = |&(height, pen): &(Nm, Nm)| (mm(0.7)..mm(1.0)).contains(&height) && pen >= mm(0.12);
     assert!(letters.iter().all(is_allowed), "{letters:?}");
 
     settings.limits.text_height = Some(mm(1.0));
-    let (names, _) = place(&crowded(), None, &settings);
+    let (names, _) = place(&crowded(), Some(&all), &settings);
     assert!(names.places.iter().all(|place| place.letters.is_none()));
 }
 
@@ -244,9 +170,35 @@ fn a_name_without_a_clear_place_is_reported() {
     change(&mut board, 0, |f| {
         f.pads.iter_mut().for_each(|pad| pad.size = (mm(1.4), mm(1.4)))
     });
-    let (names, _) = place_all(&board);
+    let (names, _) = place(&board, Some(&[0]), &DesignSettings::default());
     assert_eq!(names.unclear, [0]);
-    assert!(names.findings.1 > 0);
+    assert!(names.findings.1 > 0 && names.hidden.is_empty());
+}
+
+#[test]
+fn names_of_small_parts_without_a_clear_place_are_hidden_and_others_kept() {
+    let mut board = resistors((3.0, 1.6), &[(1.5, 0.8)]);
+    change(&mut board, 0, |f| {
+        f.pads.iter_mut().for_each(|pad| pad.size = (mm(1.4), mm(1.4)))
+    });
+    let (names, after) = place_all(&board);
+    assert_eq!((names.hidden, names.findings.1), (vec![0], 0));
+    assert!(!text(&after, 0).visible);
+    // A chip isn't found by its value, so it keeps its name.
+    change(&mut board, 0, |f| f.properties[0].value = "U1".into());
+    change_text(&mut board, 0, |text| text.text = "U1".into());
+    assert!(place_all(&board).0.hidden.is_empty());
+}
+
+#[test]
+fn mounting_holes_need_no_name() {
+    let mut board = roomy();
+    change(&mut board, 0, |f| {
+        f.library = "MountingHole:MountingHole_3.2mm_M3".into()
+    });
+    let (names, after) = place_all(&board);
+    assert_eq!((names.hidden, names.looked_at), (vec![0], 5));
+    assert!(!text(&after, 0).visible && text(&after, 1).visible);
 }
 
 #[test]
@@ -278,7 +230,12 @@ fn boards_never_get_worse() {
 #[test]
 fn it_stops_when_told_to() {
     assert_eq!(
-        place_names(&rules(&roomy(), &DesignSettings::default()), None, &|| false),
+        place_names(
+            &rules(&roomy(), &DesignSettings::default()),
+            None,
+            Captions::default(),
+            &|| false
+        ),
         None
     );
 }

@@ -113,6 +113,7 @@ pub(crate) struct Workspace {
     /// The action that is running.
     pub acting: Option<Acting>,
     pub autoplacing: Autoplacing,
+    pub silkscreen: crate::silkscreen::Silkscreen,
     /// The places the last one asks to be looked at.
     pub report: Option<Report>,
     pub autorouting: Autorouting,

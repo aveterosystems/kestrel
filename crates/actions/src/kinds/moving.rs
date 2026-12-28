@@ -46,7 +46,7 @@ pub(crate) const KIND: Kind = Kind {
                 "part": { "type": "string" },
                 "x_mm": { "type": "number" },
                 "y_mm": { "type": "number" },
-                "angle": { "type": "number", "description": "In degrees, anticlockwise." },
+                "angle": { "type": "number", "description": "Anticlockwise." },
                 "side": { "enum": ["front", "back"] },
                 "edge": { "enum": EDGES.map(|(name, _)| name) },
             },

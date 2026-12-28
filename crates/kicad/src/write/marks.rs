@@ -1,5 +1,5 @@
 //! What the model keeps by an item's number: what is locked and which texts turn freely, as its types have no field for
-//! it, and the groups.
+//! it, the groups, and which texts are markings.
 
 use std::collections::{HashMap, HashSet};
 use std::sync::Arc;
@@ -7,6 +7,7 @@ use std::sync::Arc;
 use ecad_model::*;
 
 use super::groups::{is_group, members, name};
+use super::uuid::uuid_number;
 use crate::values::shared_text;
 use crate::{Node, Tree};
 
@@ -47,6 +48,11 @@ pub(crate) fn read_marks(tree: &Tree, board: &mut Board) {
             .collect(),
     );
     board.free_texts = Arc::new(part_texts.iter().copied().flatten().filter(is_free).collect());
+    let marking = |src: u32| {
+        let uuid = uuid_number(&name(node(Some(src))?)?);
+        is_marking(uuid).then_some((src, uuid))
+    };
+    board.markings = Arc::new(board.texts.iter().filter_map(|t| marking(t.src?)).collect());
     board.groups = Arc::new(read_groups(tree, board));
 }
 

@@ -10,7 +10,7 @@
 //! `layout_needs`, the one for the source of a load in `simulate`, the one for comparing with an earlier version in `compare`, the one for saving a version in
 //! `versions`, those for
 //! teardrops, stitching, shielding, tidying and thermal spokes in `copper_jobs`, the one for fanning out a part in
-//! `fanout`, the one for placing parts in `autoplacing`, those for routing and unrouting nets in `autorouting`, the
+//! `fanout`, the one for placing parts in `autoplacing`, that for the silkscreen in `silkscreen`, those for routing and unrouting nets in `autorouting`, the
 //! one for the grid in `grids`, and those for blocks in `blocks`.
 
 mod appearance;
@@ -72,6 +72,8 @@ pub(crate) enum Popover {
     Fanout,
     /// Which parts to place and how close, which `autoplacing` holds.
     Autoplace,
+    /// What to write on the silkscreen, which `silkscreen` holds.
+    Silkscreen,
     /// Which nets to route and on which layers, which `autorouting` holds.
     Autoroute,
     /// Which nets to take the tracks of, which `autorouting` holds as well.
@@ -86,7 +88,12 @@ pub(crate) enum Popover {
 /// Wide enough for the five pages of Customise as tabs, and for what is written in words.
 fn width(pop: Popover) -> f32 {
     match pop {
-        Popover::Customise(_) | Popover::Version | Popover::Repeat | Popover::SaveBlock | Popover::Blocks => 368.,
+        Popover::Customise(_)
+        | Popover::Version
+        | Popover::Repeat
+        | Popover::SaveBlock
+        | Popover::Blocks
+        | Popover::Silkscreen => 368.,
         _ => 252.,
     }
 }
@@ -127,6 +134,7 @@ impl Workspace {
             Popover::Sourcing => self.sourcing_popover(window, cx),
             Popover::Fanout => self.fanout_popover(window, cx),
             Popover::Autoplace => self.autoplace_popover(window, cx),
+            Popover::Silkscreen => self.silkscreen_popover(window, cx),
             Popover::Autoroute => self.autoroute_popover(window, cx),
             Popover::Grid => self.grid_popover(window, cx),
             Popover::SaveBlock => self.save_block_popover(window, cx),
@@ -156,6 +164,7 @@ impl Workspace {
             Popover::Sourcing => "Source of a load",
             Popover::Fanout => "Fan out a part",
             Popover::Autoplace => "Place parts automatically",
+            Popover::Silkscreen => "Mark up silkscreen",
             Popover::Autoroute => "Route nets",
             Popover::Grid => "Grid and origins",
             Popover::SaveBlock => "Save as a block",

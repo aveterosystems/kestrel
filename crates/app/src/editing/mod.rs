@@ -17,7 +17,7 @@
 //!   box shows what the design says, and keeps what is typed; `choice_figures`: boxes for what a tool makes next;
 //!   `entered`: undo straight after Enter in one; `figure_rows`: the same boxes as rows of the panel;
 //!   `moving_to`: where a place that is being typed leads
-//! - `arrays`: pasting what was copied as a grid or round a circle; `names`: placing the names of parts;
+//! - `arrays`: pasting what was copied as a grid or round a circle;
 //!   `repeating`: laying parts out as the selected ones are, or as a block is
 
 pub(crate) mod amount;
@@ -36,7 +36,6 @@ mod figure_rows;
 mod groups;
 mod leaving;
 mod moving_to;
-mod names;
 pub(crate) mod places;
 mod placing;
 pub(crate) mod recovery;

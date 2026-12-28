@@ -31,8 +31,12 @@ impl Writer<'_> {
     /// The text of something that is not in the file yet, with the rank it goes by. `src` makes its names.
     pub fn fresh(&self, thing: &Thing, src: u32) -> Result<Vec<(u8, String)>, Error> {
         let mut count = 0;
+        let marking = self.new.markings.get(&src);
         let mut name = || {
             count += 1;
+            if let Some(uuid) = marking {
+                return self.names.uuid(&uuid_text(*uuid));
+            }
             self.names.uuid(&self.uuids.make(src, count - 1))
         };
         if let Some(dimension) = thing.dimension {

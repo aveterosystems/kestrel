@@ -47,6 +47,8 @@ impl Writer<'_> {
             angle: new.angle,
             layer: new.layer,
             outlines: new.outlines.clone(),
+            // Nothing shows a hidden one again but undoing it, which leads back to the file.
+            visible: old.visible && new.visible,
             style: TextStyle {
                 h: new.style.h,
                 v: new.style.v,
@@ -69,10 +71,22 @@ impl Writer<'_> {
             let mut words = node.args().filter(|w| !w.is_list() && w.raw() != b"locked");
             f.replace(words.nth(skipped).ok_or(UNSAVED)?, &quote(&new.text))?;
         }
+        if old.visible != new.visible {
+            self.hide(f, node)?;
+        }
         change_size(f, node, &old.style, &new.style)?;
         change_justify(f, node, &old.style, &new.style)?;
         change_font(f, node, &old.style, &new.style)?;
         change_outlines(f, node, old, new, moved)
+    }
+
+    /// Since KiCad 8 fields say it themselves, and before that their effects did.
+    fn hide(&self, f: &mut Fragment, node: Node) -> Result<(), Error> {
+        if node.head() == b"property" {
+            return f.insert(node, &["at", "unlocked", "layer"], "(hide yes)");
+        }
+        let effects = node.get("effects").ok_or(UNSAVED)?;
+        f.insert(effects, &["font", "justify"], self.names.flag_text("hide").as_str())
     }
 }
 

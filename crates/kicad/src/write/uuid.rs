@@ -60,6 +60,12 @@ pub(super) fn uuid_text(uuid: u128) -> String {
     .join("-")
 }
 
+/// The number that a uuid stands for, or 0.
+pub(crate) fn uuid_number(text: &str) -> u128 {
+    let digits: String = text.chars().filter(|&c| c != '-').collect();
+    u128::from_str_radix(&digits, 16).unwrap_or(0)
+}
+
 impl Writer<'_> {
     /// Gives a copy names of its own, for the item and everything in it. `text` is the copy as it is so far, and
     /// `own` the name of the item if it has one already.

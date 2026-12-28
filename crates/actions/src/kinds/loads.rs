@@ -49,9 +49,9 @@ pub(crate) const KIND: Kind = Kind {
                 "volts": { "type": "number", "description": "The part feeds the net." },
                 "amps": { "type": "number", "description": "Taken from the net." },
                 "watts": { "type": "number", "description": "Power from the net, or heat if there is no net." },
-                "source": { "type": "string", "description": "Title of the document, user if they said it themselves, else assistant." },
+                "source": { "type": "string", "description": "Title of the document, user or assistant." },
                 "page": { "type": "string" },
-                "why": { "type": "string", "description": "What it rests on, or how it is worked out." },
+                "why": { "type": "string", "description": "How it follows." },
                 "remove": { "type": "boolean" },
             } },
         } })

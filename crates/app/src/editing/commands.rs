@@ -67,6 +67,7 @@ impl Workspace {
             "saveblock",
             "roundcorners",
             "names",
+            "silkscreen",
             "spokes",
             "arrange",
             "resetgrid",

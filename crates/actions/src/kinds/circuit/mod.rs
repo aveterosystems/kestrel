@@ -53,7 +53,7 @@ pub(crate) const KIND: Kind = Kind {
                 "type": "object",
                 "properties": {
                     "reference": { "type": "string" },
-                    "symbol": { "type": "string", "description": "Its id, such as Device:C." },
+                    "symbol": { "type": "string", "description": "Such as Device:C." },
                     "value": { "type": "string" },
                     "footprint": { "type": "string", "description": "Leave it out for the usual one." },
                     "fields": { "type": "object", "additionalProperties": { "type": "string" }, "description": "Such as MPN." },
@@ -72,7 +72,7 @@ pub(crate) const KIND: Kind = Kind {
             } },
             "cut": pins("Pins to take off their nets first."),
             "unused": pins("Pins that stay open on purpose."),
-            "redraw": { "type": "array", "items": { "type": "string" }, "description": "Parts to draw somewhere better, or [\"all\"]." },
+            "redraw": { "type": "array", "items": { "type": "string" }, "description": "Parts to draw somewhere better. [\"all\"] arranges the sheet." },
         })
     },
     needs: &[],
