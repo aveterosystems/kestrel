@@ -237,6 +237,26 @@ Each trial ends with a table divided by tabs, from `assistant/trial/figures.rs`:
 
 `scripts/assistant-trials.sh` makes a board from each brief in `assistant/trial/briefs`, a few times each, and scores them in one table: time, cost, calls, refused calls, what KiCad's checks find on the board and in the schematic, open ends, layout needs met, and pads of made footprints that aren't where they belong. A change to what the assistant is told, or to its tools, is run against the version before it on the same briefs. One run says little, as the same brief gives another board each time.
 
+### The log of a conversation
+
+To see where the assistant went wrong on a design of your own, switch on **Log of its work** in Settings > Assistant. It's off until then. The log is one SQLite file, `assistant-log.db` beside Kestrel's settings, and **Show in folder** leads there. On a Mac that's `~/Library/Application Support/Kestrel`, or `Kestrel Nightly`.
+
+It holds what the assistant was told, thought, said and did, with what each tool was given and what it answered in full, and the times of all that. Pictures are only counted. So it holds your design in words: look at it before you give it to anyone. It stays on the computer, deleting a conversation deletes its part of the log, and a private project has none.
+
+| To see | Ask |
+|---|---|
+| Which conversations there are | `SELECT * FROM conversations` |
+| What happened when, and where nothing did | `SELECT * FROM timeline WHERE conversation = '…'` |
+| The longest silences | `SELECT * FROM timeline ORDER BY silence DESC LIMIT 20` |
+| What each tool took, and how often it refused | `SELECT * FROM tools` |
+| Every refusal | `SELECT name, given, text FROM entries WHERE kind = 'call' AND failed` |
+
+What was drawn can be drawn again with a changed engine. This writes the calls of a conversation to a file, and `crates/actions/tests/replay.rs` says how to take them again:
+
+```sh
+sqlite3 assistant-log.db "SELECT json_object('name', name, 'given', json(given), 'failed', json(iif(failed, 'true', 'false'))) FROM entries WHERE kind = 'call' AND conversation = '…' ORDER BY began, id" > calls.jsonl
+```
+
 There is no run of PCB Gym or HWE-Bench yet, so whether we are above the best published isn't known. Until there is one, nothing we write says so. [PARITY.md](PARITY.md#12-assistant-and-agents) compares what other tools say they can do.
 
 ### One agent or two for 3D models

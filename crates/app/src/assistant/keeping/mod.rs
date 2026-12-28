@@ -9,18 +9,20 @@ mod file;
 mod tests;
 mod view;
 
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 
-use ecad_assist::{Kind, Session, find, forget, new_id};
+use ecad_assist::{Kind, Log, Session, find, forget, new_id};
 use gpui::{AppContext, Context, Task, Window};
 
-use crate::{design::project_file, settings, workspace::Workspace};
+use crate::{VERSION, design::project_file, settings, workspace::Workspace};
 use file::{Entry, Kept};
 
 /// Where the conversation on show is kept, and which others there are.
 pub(super) struct Keeping {
     /// The folder with all of them. Without one none are kept.
     pub root: Option<PathBuf>,
+    /// The log of what is done in them. It is only written if the user wants one.
+    pub log: Option<PathBuf>,
     /// The folder of the one on show.
     folder: Option<PathBuf>,
     /// What the agent knows it by, once it has been started for it. One that keeps no copy has none.
@@ -40,6 +42,7 @@ impl Keeping {
     pub(super) fn new(root: Option<PathBuf>) -> Self {
         Self {
             root,
+            log: None,
             folder: None,
             session: None,
             written: (0, 0, false),
@@ -55,6 +58,7 @@ impl Keeping {
     pub(super) fn next(self) -> Self {
         Self {
             writing: self.writing,
+            log: self.log,
             ..Self::new(self.root)
         }
     }
@@ -64,13 +68,18 @@ impl Keeping {
         if !kind.keeps_conversations() {
             return None;
         }
-        let root = self.root.as_ref()?;
-        let folder = self.folder.get_or_insert_with(|| root.join(new_id())).clone();
+        let folder = self.folder()?;
         // Without the folder it can still answer, and only forgets.
         std::fs::create_dir_all(&folder).ok()?;
         let is_old = self.session.is_some();
         let id = self.session.get_or_insert_with(new_id).clone();
         Some(Session { folder, id, is_old })
+    }
+
+    /// The folder of the one on show, which needn't be there yet.
+    fn folder(&mut self) -> Option<PathBuf> {
+        let root = self.root.as_ref()?;
+        Some(self.folder.get_or_insert_with(|| root.join(new_id())).clone())
     }
 
     /// Whether the agent was there for what has been said, so that it needn't be told again.
@@ -88,7 +97,10 @@ impl Default for Keeping {
     fn default() -> Self {
         // Tests keep nothing among the user's own, unless they are told where.
         let may_keep = !cfg!(test) || std::env::var_os("ECAD_SETTINGS").is_some();
-        Self::new(settings::conversations().filter(|_| may_keep))
+        Self {
+            log: settings::assistant_log().filter(|_| may_keep),
+            ..Self::new(settings::conversations().filter(|_| may_keep))
+        }
     }
 }
 
@@ -104,8 +116,7 @@ impl Workspace {
         if stamp == kept.written || self.assistant.is_private {
             return;
         }
-        let Some(root) = &kept.root else { return };
-        let folder = kept.folder.get_or_insert_with(|| root.join(new_id())).clone();
+        let Some(folder) = kept.folder() else { return };
         let Some(mut file) = Kept::of(talk, project, kept.session.clone(), cx.background_executor().now()) else {
             return;
         };
@@ -123,6 +134,16 @@ impl Workspace {
                 let _ = this.update(cx, |this, cx| this.flash(words, cx));
             }
         }));
+    }
+
+    /// The log for the conversation on show, if the user wants one. `trouble` is told if it can't be written.
+    pub(super) fn log(&mut self, trouble: impl FnOnce(String) + Send + 'static) -> Option<Log> {
+        let project = self.known_as()?;
+        let is_wanted = self.settings.assistant_log && !self.assistant.is_private;
+        let kept = &mut self.assistant.kept;
+        let file = kept.log.clone().filter(|_| is_wanted)?;
+        let conversation = logged_as(&kept.folder()?)?;
+        Some(Log::open(file, conversation, &project, VERSION, trouble))
     }
 
     /// Finds out which conversations there are about the open project.
@@ -201,10 +222,17 @@ impl Workspace {
         let chosen = self.assistant.account.program().cloned();
         let is_chosen = self.agent_kind() == keeper;
         let written = self.assistant.kept.writing.take();
+        let log = self.assistant.kept.log.clone();
         let delete = async move {
             let program = if is_chosen { chosen } else { find(keeper) };
             let mut trouble = None;
-            for folder in which() {
+            let folders = which();
+            // Also if none is written any more, as there may be one from before.
+            let logged: Vec<String> = folders.iter().filter_map(|folder| logged_as(folder)).collect();
+            if let Some(Err(why)) = log.map(|log| Log::forget(&log, &logged)) {
+                trouble = Some(format!("Couldn't delete the conversation from the log: {why}"));
+            }
+            for folder in folders {
                 // Its copy goes by the name of the folder, so it goes first.
                 if let Some(Err(why)) = program.as_ref().map(|program| forget(keeper, program, &folder)) {
                     trouble = Some(why);
@@ -236,4 +264,9 @@ impl Workspace {
     fn known_as(&self) -> Option<PathBuf> {
         self.file.as_deref().map(project_file::beside)
     }
+}
+
+/// What the log calls the conversation that is kept in this folder.
+fn logged_as(folder: &Path) -> Option<String> {
+    Some(folder.file_name()?.to_str()?.to_owned())
 }

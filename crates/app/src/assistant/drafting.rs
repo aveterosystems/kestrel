@@ -58,6 +58,9 @@ impl Workspace {
             self.assistant.bench = Arc::default();
             self.assistant.agent = None;
         }
+        if let Some(log) = self.assistant.agent.as_ref().and_then(|running| running.log.as_ref()) {
+            log.note(&words);
+        }
         self.assistant.decided = Some(match is_accepted {
             true => ACCEPTED,
             false => REJECTED,

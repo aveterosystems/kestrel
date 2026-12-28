@@ -16,7 +16,7 @@ mod protocol;
 mod serving;
 mod spent;
 #[cfg(test)]
-mod tests;
+pub(crate) mod tests;
 
 use std::{
     io::{BufRead, BufReader, Read, Write},
@@ -29,7 +29,7 @@ use std::{
 
 use serde_json::Value;
 
-use crate::{Answer, Kind, Tools};
+use crate::{Answer, Kind, Log, Tools};
 
 pub(crate) use asking::{ask_once, soon};
 pub use failure::Failure;
@@ -100,6 +100,8 @@ pub struct Start {
     pub home: Option<PathBuf>,
     /// It may use its own web search. It gets titles and addresses from that, and opens none.
     pub may_search: bool,
+    /// Where all it is told, says and does is written down.
+    pub log: Option<Log>,
 }
 
 /// Where the program keeps the conversation, to go on with it another time.
@@ -192,11 +194,22 @@ impl Conversation {
 pub struct Agent {
     child: Child,
     conversation: Arc<Mutex<Conversation>>,
+    log: Option<Log>,
 }
 
 impl Agent {
     /// Starts the program. `hear` is told what happens, from a thread of its own.
-    pub fn start(start: Start, hear: impl Fn(Event) + Send + 'static) -> Result<Self, Failure> {
+    pub fn start(mut start: Start, hear: impl Fn(Event) + Send + 'static) -> Result<Self, Failure> {
+        let log = start.log.take();
+        if let Some(log) = &log {
+            log.started(&start);
+            start.tools = log.tools(start.tools);
+        }
+        let heard_by = log.clone();
+        let hear = move |event| {
+            heard_by.iter().for_each(|log| log.heard(&event));
+            hear(event);
+        };
         let mut command = Command::new(&start.program);
         // Away from the project, so that nothing lying there is read as an instruction.
         let kept = start.session.as_ref().map(|session| session.folder.clone());
@@ -232,13 +245,18 @@ impl Agent {
             }
             hear(Event::Ended(Failure::ended(said.join().unwrap_or_default())));
         });
-        Ok(Self { child, conversation })
+        Ok(Self {
+            child,
+            conversation,
+            log,
+        })
     }
 
     /// Says something to it under an id of its own, from `new_id`. `Event::Taken` tells when it was read: at once, or
     /// between two steps while it works, or after its answer if no step follows. If the program is gone,
     /// `Event::Failed` or `Event::Ended` tells why.
     pub fn say(&self, id: &str, words: &str) {
+        self.log.iter().for_each(|log| log.said(words));
         let _ = locked(&self.conversation).and_then(|mut to| to.write(|speaker| speaker.say(id, words)));
     }
 

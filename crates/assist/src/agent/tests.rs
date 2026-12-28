@@ -6,7 +6,7 @@ use super::*;
 use crate::{Answer, StepWords, Tool};
 
 /// Stands in for the tools of the window.
-pub(super) struct Counter;
+pub(crate) struct Counter;
 
 impl Tools for Counter {
     fn list(&self) -> Vec<Tool> {
@@ -53,6 +53,7 @@ fn a_program_that_is_not_there_is_an_error() {
         choice: Choice::default(),
         home: None,
         may_search: false,
+        log: None,
     };
     assert_eq!(Agent::start(start, |_| {}).err(), Some(Failure::Missing));
 }
@@ -71,6 +72,7 @@ fn a_program_that_has_ended_still_says_so() {
         choice: Choice::default(),
         home: None,
         may_search: false,
+        log: None,
     };
     let agent = Agent::start(start, move |event| drop(send.send(event))).unwrap();
     let ended = heard.recv_timeout(Duration::from_secs(10)).unwrap();
@@ -109,6 +111,7 @@ fn uses_our_tool_and_nothing_else(kind: Kind) {
         choice: Choice::default(),
         home: std::env::var_os("ECAD_ANTIGRAVITY").map(PathBuf::from),
         may_search: false,
+        log: None,
     };
     let agent = Agent::start(start, move |event| drop(send.send(event))).unwrap();
     let answer = |words: &str| {

@@ -4,7 +4,7 @@ mod common;
 
 use std::sync::Arc;
 
-use common::{board, draft, of, take};
+use common::{board, draft, of, take, with_sheet};
 use ecad_actions::Draft;
 use ecad_model::*;
 use serde_json::{Value, json};
@@ -75,20 +75,7 @@ fn a_part_is_made_used_and_taken_back() {
 
 /// Begins again with an empty sheet, for what is drawn there.
 fn draft_with_sheet(draft: &mut Draft) {
-    let mut start = of(board());
-    let top = SheetInstance {
-        sheet: 0,
-        parent: None,
-        name: "Top".into(),
-        path: "/top".into(),
-        page: "1".into(),
-    };
-    start.schematic = Schematic {
-        instances: Arc::new(vec![top]),
-        sheets: vec![Arc::new(Sheet::default())].into(),
-        ..Schematic::default()
-    };
-    *draft = Draft::new(start).unwrap();
+    *draft = Draft::new(with_sheet(board())).unwrap();
 }
 
 #[test]

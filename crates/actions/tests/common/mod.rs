@@ -62,6 +62,25 @@ pub fn of(board: Board) -> Start {
     }
 }
 
+/// The same with a schematic of one empty sheet.
+pub fn with_sheet(board: Board) -> Start {
+    let top = SheetInstance {
+        sheet: 0,
+        parent: None,
+        name: "Top".into(),
+        path: "/top".into(),
+        page: "1".into(),
+    };
+    Start {
+        schematic: Schematic {
+            instances: Arc::new(vec![top]),
+            sheets: vec![Arc::new(Sheet::default())].into(),
+            ..Schematic::default()
+        },
+        ..of(board)
+    }
+}
+
 pub fn draft() -> Draft {
     Draft::new(of(board())).unwrap()
 }

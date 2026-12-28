@@ -1,4 +1,7 @@
-use std::{path::PathBuf, time::Duration, time::Instant};
+use std::{
+    path::{Path, PathBuf},
+    time::{Duration, Instant},
+};
 
 use ecad_assist::{Event, Failure, Kind, Standing};
 use gpui::{Context, Entity, Focusable, TestAppContext, VisualTestContext};
@@ -135,6 +138,52 @@ fn it_goes_on_with_the_session_it_was_kept_with(cx: &mut TestAppContext) {
             .filter(|item| matches!(&item.what, What::Message(m) if m.words == "And now?"));
         assert_eq!(asked.count(), 1);
         assert_ne!(this.assistant.kept.session(Kind::Claude).unwrap().id, first.id);
+    });
+}
+
+/// The log is written by a thread of its own, so what is to be in the file, or gone from it, is waited for.
+fn holds(file: &Path, words: &str) -> bool {
+    let holds = |text: Vec<u8>| text.windows(words.len()).any(|part| part == words.as_bytes());
+    std::fs::read(file).is_ok_and(holds)
+}
+
+fn wait_until(is_so: impl Fn() -> bool) {
+    let began = Instant::now();
+    while !is_so() {
+        assert!(began.elapsed() < Duration::from_secs(10), "It never came to that.");
+        std::thread::sleep(Duration::from_millis(10));
+    }
+}
+
+#[gpui::test]
+fn a_log_is_written_only_when_wanted_and_goes_with_its_conversation(cx: &mut TestAppContext) {
+    let (trial, view, cx) = Trial::open("log", cx);
+    let file = trial.root.join("log.db");
+    let note = |this: &mut Workspace, words: &str| {
+        let log = this.log(|why| panic!("{why}"));
+        log.iter().for_each(|log| log.note(words));
+        log.is_some()
+    };
+    let folder = view.update(cx, |this, _| {
+        this.assistant.kept.log = Some(file.clone());
+        assert!(!note(this, "Not wanted"));
+        this.settings.assistant_log = true;
+        assert!(note(this, "Accepted 3 changes"));
+        this.assistant.kept.folder.clone().unwrap()
+    });
+    wait_until(|| holds(&file, "Accepted 3 changes"));
+    assert!(!holds(&file, "Not wanted"));
+    // It goes also when nothing is written any more.
+    view.update(cx, |this, cx| {
+        this.settings.assistant_log = false;
+        this.delete_conversation(folder, cx);
+    });
+    cx.run_until_parked();
+    wait_until(|| !holds(&file, "Accepted 3 changes"));
+    view.update(cx, |this, cx| {
+        this.settings.assistant_log = true;
+        this.keep_private(true, cx);
+        assert!(!note(this, "Private"));
     });
 }
 
