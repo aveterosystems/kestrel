@@ -261,3 +261,27 @@ fn a_net_with_many_pads_is_not_made_shorter_past_the_limit() {
     let (all, cut) = (work(u64::MAX), work(1));
     assert!(cut * 5 < all, "{cut} of {all}");
 }
+
+#[test]
+fn only_an_area_over_most_of_the_board_makes_its_layer_dear() {
+    let price = |size: f64| {
+        let mut board = sketch::board(2, 1);
+        let pads = vec![sketch::pad(1, (0.0, 0.0)), sketch::pad(1, (40.0, 40.0))];
+        board.footprints = Arc::new(vec![Arc::new(sketch::part((0.0, 0.0), pads))]);
+        let mut area = sketch::zone(1, 0, &[]);
+        area.outline = vec![
+            [(0.0, 0.0), (size, 0.0), (size, size), (0.0, size)]
+                .map(sketch::at)
+                .to_vec(),
+        ];
+        board.zones = Arc::new(vec![Arc::new(area)]);
+        let rules = Rules::new(&board, &DesignSettings::default(), |_, _, _| Strokes::default());
+        let world = Arc::new(World::new(Arc::new(rules)));
+        let now = Now::new(&world, &Laid::default(), &Watch::default()).unwrap();
+        let layers = vec![LayerId(0), LayerId(1)];
+        let ground = Ground::new(&world, &now.joined, &[NetId(1)], layers, &[], &Default::default());
+        tries::prices_of(&world, &ground, (12.0, 2.5)).layers
+    };
+    assert_eq!(price(10.0), [1.0, 1.0]);
+    assert_eq!(price(40.0), [2.5, 1.0]);
+}
