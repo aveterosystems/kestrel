@@ -224,7 +224,7 @@ impl Known {
                 false => joined(bare(&design.board), &design.schematic, &design.nets),
             };
         }
-        design.made = draft.made().clone();
+        design.use_made(draft.made().clone());
         design.facts = Arc::new(Facts::new(&design.board, &design.schematic, &design.nets));
         if layered.is_some() {
             // The user is shown this board as it is. Any other goes on from the drawing there is.

@@ -29,8 +29,12 @@ impl Kept {
             .any(|(then, now)| then.is_some_and(|then| now < then))
     }
 
-    fn is_used(&self, design: &Design) -> bool {
-        is_on_board(&self.made, &design.board) || is_on_sheets(&self.made, &design.schematic)
+    /// Whether the design needs the files as they are. One that took the place of a footprint is no longer needed once
+    /// its step is undone, though parts have a footprint of that name still.
+    fn is_used(&self, design: &Design, now: [usize; 2]) -> bool {
+        let is_new = !self.made.all().iter().any(|part| part.replaces);
+        let is_used = is_on_board(&self.made, &design.board) || is_on_sheets(&self.made, &design.schematic);
+        is_used && (is_new || !self.is_undone(now))
     }
 }
 
@@ -66,7 +70,7 @@ impl Workspace {
     /// Lets everything that looks into the libraries find these, which are in no file.
     pub(super) fn use_made(&mut self, made: MadeParts) {
         if !(made.is_empty() && self.design.made.is_empty()) {
-            std::sync::Arc::make_mut(&mut self.design).made = made;
+            std::sync::Arc::make_mut(&mut self.design).use_made(made);
         }
     }
 
@@ -118,7 +122,7 @@ impl Workspace {
         let mut failed = None;
         let mut has_changed = false;
         let mut follow = |kept: &mut Kept, to_be_there: bool| {
-            let is_used = kept.is_used(&self.design);
+            let is_used = kept.is_used(&self.design, now);
             let is_due = match to_be_there {
                 true => !kept.is_there && is_used,
                 false => kept.is_there && !is_used && kept.is_undone(now) && kept.saved == saved,

@@ -43,7 +43,7 @@ const LENGTHS: [(&str, &str, Length); 6] = [
 pub(crate) const KIND: Kind = Kind {
     name: "set_net_class",
     about: "Sets the track width, clearance and vias that nets are routed with. Makes the class if there is \
-            none, and puts the nets in it. Do it before routing: tracks that are there keep their width. \"Default\" is \
+            none. Do it before routing: tracks that are there keep their width. \"Default\" is \
             the class of all other nets. track_ohm and pair_ohm work the widths out from the stackup, such as 90 for USB.",
     takes: || {
         let mut takes = json!({

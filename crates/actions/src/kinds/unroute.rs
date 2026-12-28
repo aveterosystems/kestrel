@@ -8,7 +8,7 @@ use crate::{Action, Done, Kind, Run, given::Given, names::of_nets, words::counte
 
 pub(crate) const KIND: Kind = Kind {
     name: "unroute",
-    about: "Removes the tracks and vias of nets, but for locked ones, to route them again or to make room.",
+    about: "Removes the tracks and vias of nets, but for locked ones.",
     takes: || {
         json!({
             "nets": { "type": "array", "items": { "type": "string" }, "description": "\"*\" for every net." },

@@ -7,6 +7,7 @@
 //! With `TRY_REPLAY=<what an earlier run printed>` the tools are asked the same again, and nobody else is asked.
 //!
 //! With `TRY_DOCUMENTS=<folder>` it may fetch datasheets, which are kept there. Without it the user has none to give.
+//! With `TRY_MAKERS=1` a second agent makes the 3D models beside the work, as in the window. Without it the same one does.
 //! With `TRY_SESSION=<folder>` Claude Code keeps its record of each step.
 //!
 //! `TRY_BRIEF=<text file> TRY_FOLDER=<a new folder> cargo test --release -p ecad-app
@@ -18,7 +19,7 @@ use std::{
     time::Instant,
 };
 
-use ecad_assist::{Answer, Tool, Tools};
+use ecad_assist::{Answer, Standing, Tool, Tools, look};
 use gpui::TestAppContext;
 use serde_json::Value;
 
@@ -28,7 +29,7 @@ use crate::{
         consulting::{begun, finished},
         conversation::{Plan, Questions, Reply},
         documents::Documents,
-        tools::{Known, Reader, Request, Workbench},
+        tools::{Known, Makers, Reader, Request, Step, Workbench},
     },
     design::open::open_design,
     editing::Then,
@@ -144,24 +145,51 @@ fn user_with(answer: Option<String>) -> Box<dyn Fn(Request, Reply) + Send + Sync
 /// Has the assistant work through a brief until it proposes something.
 fn build(brief: &str, followed: Followed, documents: Arc<Documents>, bench: &Mutex<Workbench>) -> Option<Offer> {
     let brief = std::fs::read_to_string(brief).unwrap();
-    let began = followed.began;
+    let (began, makers) = (followed.began, followed.reader.makers.clone());
     let talk = Talk::new(Arc::new(followed), documents);
     brief.split("\n---\n").find_map(|words| {
         println!("\n>>> {words}");
         let said = talk.say(words);
         println!("\n=== after {:.0} s\n{said}", began.elapsed().as_secs_f64());
+        if let Some(makers) = &makers {
+            while makers.is_busy() {
+                std::thread::sleep(std::time::Duration::from_millis(100));
+            }
+            println!("\n=== models after {:.0} s", began.elapsed().as_secs_f64());
+            println!("not made: {:?}\ntook: {:?}", makers.take_notes(), makers.spent());
+        }
         bench.lock().unwrap().offer()
     })
 }
 
 /// The tools, with a user who answers any question with these words, or takes what is recommended.
 fn followed(known: Known, bench: &Arc<Mutex<Workbench>>, answer: Option<String>) -> Followed {
+    let began = Instant::now();
+    let known = Arc::new(Mutex::new(Some(Arc::new(known))));
+    let makers = || {
+        let tell = move |step: Step, state| {
+            println!(
+                "\n[{:.0} s] beside: {}",
+                began.elapsed().as_secs_f64(),
+                step.told(state)
+            );
+        };
+        let its = Reader {
+            tell: Box::new(tell),
+            ..Reader::alone(known.clone(), bench.clone())
+        };
+        let Standing::SignedIn(program) = look(Default::default(), None) else {
+            panic!("needs Claude Code, signed in");
+        };
+        Arc::new(Makers::new(Default::default(), program, Default::default(), its))
+    };
     Followed {
         reader: Reader {
             hand_over: user_with(answer),
-            ..Reader::alone(Arc::new(Mutex::new(Some(Arc::new(known)))), Arc::clone(bench))
+            makers: std::env::var_os("TRY_MAKERS").map(|_| makers()),
+            ..Reader::alone(known.clone(), Arc::clone(bench))
         },
-        began: Instant::now(),
+        began,
     }
 }
 

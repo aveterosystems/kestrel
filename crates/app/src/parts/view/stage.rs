@@ -4,7 +4,7 @@ use std::{cell::Cell, rc::Rc};
 
 use gpui::{
     AnyElement, Context, CursorStyle, Div, IntoElement, MouseButton, MouseDownEvent, MouseMoveEvent, ParentElement,
-    ScrollEvent, Styled, canvas, div, prelude::*, px,
+    ScrollEvent, Stateful, Styled, canvas, div, prelude::*, px,
 };
 
 use crate::{
@@ -58,31 +58,42 @@ impl Workspace {
             Drawing::Footprint => (stage.footprint.clone().into_any_element(), "Footprint"),
             Drawing::Model => (stage.model.clone().into_any_element(), "3D model"),
         };
-        let area = Rc::new(Cell::new(Rect::default()));
-        let seen = area.clone();
-        let measure = canvas(move |b, _, _| seen.set(rect(b)), |_, _, _, _| {});
-        let [moved, pressed, turned] = [area.clone(), area.clone(), area];
         let caption = div().absolute().left(px(11.)).top(px(8.)).child(caption);
-        div()
-            .id(("figure", drawing as usize))
-            .debug_selector(move || format!("figure {drawing:?}"))
+        self.with_pointer((of, drawing), picture, cx)
             .relative()
             .flex_1()
             .min_w_0()
             .min_h_0()
             .rounded(px(RADIUS))
             .bg(theme.ground)
+            .child(caption.text_size(px(12.)).text_color(theme.ink3))
+            .children(missing.map(|text| {
+                let line = div().absolute().left_0().right_0().bottom(px(10.)).text_center();
+                line.text_size(px(12.)).text_color(theme.ink3).child(text)
+            }))
+            .into_any_element()
+    }
+
+    /// A drawing with everything the pointer does on it.
+    pub(crate) fn with_pointer(
+        &self,
+        (of, drawing): (StageOf, Drawing),
+        picture: impl IntoElement,
+        cx: &mut Context<Self>,
+    ) -> Stateful<Div> {
+        let area = Rc::new(Cell::new(Rect::default()));
+        let seen = area.clone();
+        let measure = canvas(move |b, _, _| seen.set(rect(b)), |_, _, _, _| {});
+        let [moved, pressed, turned] = [area.clone(), area.clone(), area];
+        div()
+            .id(("figure", drawing as usize))
+            .debug_selector(move || format!("figure {drawing:?}"))
             .cursor(match drawing {
                 Drawing::Model => CursorStyle::OpenHand,
                 _ => CursorStyle::Arrow,
             })
             .child(measure.absolute().inset_0())
             .child(div().absolute().inset_0().child(picture))
-            .child(caption.text_size(px(12.)).text_color(theme.ink3))
-            .children(missing.map(|text| {
-                let line = div().absolute().left_0().right_0().bottom(px(10.)).text_center();
-                line.text_size(px(12.)).text_color(theme.ink3).child(text)
-            }))
             .on_mouse_move(cx.listener(move |this, e: &MouseMoveEvent, _, cx| {
                 this.point_at_part((of, drawing), e.position, moved.get(), cx);
             }))
@@ -108,7 +119,6 @@ impl Workspace {
             .on_scroll(cx.listener(move |this, e: &ScrollEvent, _, cx| {
                 this.zoom_part((of, drawing), e, turned.get(), cx);
             }))
-            .into_any_element()
     }
 
     /// What is said in place of a drawing that there is not.

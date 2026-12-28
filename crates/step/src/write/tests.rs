@@ -136,3 +136,79 @@ fn solids_that_meet_have_edges_of_their_own() {
     assert_eq!(file.matches("ADVANCED_FACE").count(), 8);
     assert_eq!(file.matches("EDGE_CURVE").count(), 12);
 }
+
+/// A box with a square hole through it, as triangles whose corners don't all meet.
+fn frame() -> Mesh {
+    let mut indices = vec![];
+    let mut vertices = vec![];
+    let mut quad = |corners: [[f32; 3]; 4]| {
+        let first = vertices.len() as u32;
+        vertices.extend(corners.map(|at| Vertex { at, normal: [0.0; 3] }));
+        indices.extend([0, 1, 2, 0, 2, 3].map(|i| first + i));
+    };
+    // Outside 0 to 4, hole 1 to 3, height 0 to 1.
+    let rectangles = [[0., 0., 4., 1.], [0., 3., 4., 4.], [0., 1., 1., 3.], [3., 1., 4., 3.]];
+    for [a, b, c, d] in rectangles {
+        quad([[a, b, 1.], [c, b, 1.], [c, d, 1.], [a, d, 1.]]);
+        quad([[a, d, 0.], [c, d, 0.], [c, b, 0.], [a, b, 0.]]);
+    }
+    let mut wall = |[ax, ay]: [f32; 2], [bx, by]: [f32; 2]| {
+        quad([[ax, ay, 0.], [bx, by, 0.], [bx, by, 1.], [ax, ay, 1.]]);
+    };
+    let outside = [[0., 0.], [4., 0.], [4., 4.], [0., 4.]];
+    let hole = [[1., 1.], [1., 3.], [3., 3.], [3., 1.]];
+    for ring in [outside, hole] {
+        (0..4).for_each(|i| wall(ring[i], ring[(i + 1) % 4]));
+    }
+    let piece = Piece {
+        colour: GREEN,
+        vertices,
+        indices,
+    };
+    Mesh {
+        pieces: vec![piece],
+        faces: 0,
+        failed: 0,
+    }
+}
+
+#[test]
+fn triangles_that_close_become_a_solid_with_whole_faces() {
+    let mut writer = Writer::new("model");
+    let part = writer.part("model");
+    assert!(writer.solid(part, &frame()));
+    writer.place(part, "U1", DAffine3::IDENTITY);
+    let file = writer.finish("model.step", "Test");
+    assert_eq!(file.matches("MANIFOLD_SOLID_BREP").count(), 1);
+    assert_eq!(file.matches("ADVANCED_FACE").count(), 10);
+    assert_eq!(file.matches("EDGE_CURVE").count(), 24);
+    let (low, high, failed) = extent(&file);
+    assert!(failed == 0 && near(low, DVec3::ZERO) && near(high, DVec3::new(4.0, 4.0, 1.0)));
+
+    let mut open = frame();
+    open.pieces[0].indices.truncate(9);
+    let mut writer = Writer::new("model");
+    let part = writer.part("model");
+    assert!(writer.solid(part, &open));
+    assert!(!writer.finish("model.step", "Test").contains("MANIFOLD_SOLID_BREP"));
+}
+
+#[test]
+fn a_turned_solid_is_round_and_stands_where_it_is_put() {
+    let mut writer = Writer::new("model");
+    let part = writer.part("model");
+    // Along x, with a chamfer at its far end.
+    let along = DAffine3::from_mat3_translation(DMat3::from_rotation_y(90f64.to_radians()), DVec3::new(1.0, 0.0, 5.0));
+    assert!(writer.turned(part, GREEN, &[[0.0, 2.0], [3.0, 2.0], [4.0, 1.0]], along));
+    assert!(!writer.turned(part, GREEN, &[[0.0, 2.0]], along));
+    writer.place(part, "U1", DAffine3::IDENTITY);
+    let file = writer.finish("model.step", "Test");
+    assert!(file.contains("CYLINDRICAL_SURFACE") && file.contains("CONICAL_SURFACE"));
+    let (low, high, failed) = extent(&file);
+    assert_eq!(failed, 0);
+    let (low, high) = (low - DVec3::new(1.0, -2.0, 3.0), high - DVec3::new(5.0, 2.0, 7.0));
+    assert!(
+        low.abs().max_element() < 0.02 && high.abs().max_element() < 0.02,
+        "{low} {high}"
+    );
+}

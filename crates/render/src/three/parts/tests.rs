@@ -22,6 +22,7 @@ fn models_are_found_by_every_kind_of_path() {
         ]
         .into(),
         inside: [(Arc::from("in.step"), Arc::from(&b"bad"[..]))].into(),
+        made: Default::default(),
         cache: None,
     };
     let file = |path: &str| match library.find(path) {

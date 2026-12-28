@@ -51,5 +51,8 @@ pub(crate) fn is_kicads_own(file: &Path, kicad: &Path) -> bool {
 
 /// What is said after undo or redo of the step `name`.
 pub(crate) fn step_note(back: bool, name: &str) -> String {
-    format!("{} {}.", if back { "Undid" } else { "Redid" }, name.to_lowercase())
+    let mut letters = name.chars();
+    let first = letters.next().map(|letter| letter.to_ascii_lowercase());
+    let name: String = first.into_iter().chain(letters).collect();
+    format!("{} {name}.", if back { "Undid" } else { "Redid" })
 }

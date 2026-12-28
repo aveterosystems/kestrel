@@ -341,3 +341,34 @@ fn layers() -> Vec<Layer> {
     std::fs::write(&path, "(kicad_pcb (version 20260206))").unwrap();
     Arc::unwrap_or_clone(ecad_kicad::load_board(&path).unwrap().board.layers)
 }
+
+#[test]
+fn a_3d_model_is_added_changed_and_taken_away() {
+    let layers = layers();
+    let model = |path: &str, z: f64| Model3d {
+        path: path.into(),
+        visible: true,
+        opacity: 1.0,
+        offset: [0.0, 0.5, z],
+        scale: [1.0; 3],
+        rotate: [0.0, 0.0, 90.0],
+    };
+    let mut part = read(SOIC, &layers);
+    part.models = vec![model("${KIPRJMOD}/a.step", 0.0), model("b.step", 1.0)];
+    let two = write_footprint(SOIC, &layers, &part).unwrap();
+    assert_eq!(read(&two, &layers).models, part.models);
+    // Everything before the models is as it was.
+    assert!(
+        two.starts_with(SOIC.trim_end().strip_suffix(')').unwrap().trim_end()),
+        "{two}"
+    );
+    let mut part = read(&two, &layers);
+    part.models[0].offset = [1.0, 0.0, 0.0];
+    let changed = write_footprint(&two, &layers, &part).unwrap();
+    assert_eq!(read(&changed, &layers).models, part.models);
+    part.models.clear();
+    assert_eq!(
+        write_footprint(&two, &layers, &part).unwrap().trim_end(),
+        SOIC.trim_end()
+    );
+}

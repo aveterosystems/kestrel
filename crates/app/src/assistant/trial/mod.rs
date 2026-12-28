@@ -95,6 +95,18 @@ fn session() -> Option<Session> {
     Some(Session { folder, id, is_old })
 }
 
+/// One that has no second agent beside it makes the models itself.
+fn instructions_for(tools: &dyn Tools) -> String {
+    let has_makers = tools.list().iter().any(|tool| tool.name == "make_models");
+    let own = "Order models once the parts are settled, all in one call, and go on without waiting.";
+    let instructions = instructions();
+    assert!(instructions.contains(own));
+    match has_makers {
+        true => instructions,
+        false => instructions.replace(own, "").replace("make_models", "make_model"),
+    }
+}
+
 /// An agent, and what is heard from it.
 struct Talk {
     agent: Agent,
@@ -115,7 +127,7 @@ impl Talk {
         let start = Start {
             kind: Default::default(),
             program,
-            instructions: instructions(),
+            instructions: instructions_for(&*tools),
             tools: tools.clone(),
             session: session(),
             choice: Default::default(),

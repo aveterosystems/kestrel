@@ -15,6 +15,8 @@ pub struct Library {
     pub names: HashMap<String, PathBuf>,
     /// Models inside the board file.
     pub inside: HashMap<Arc<str>, Arc<[u8]>>,
+    /// Models that are in no file yet, by their paths as written in the footprints. They win over files.
+    pub made: HashMap<Arc<str>, Arc<[u8]>>,
     /// A folder outside the project that may be emptied at any time. Without one nothing is kept.
     pub cache: Option<PathBuf>,
 }
@@ -36,6 +38,9 @@ impl Library {
 
     /// Finds what a path as written in a footprint stands for.
     pub(super) fn find(&self, path: &str) -> Result<Found, String> {
+        if let Some(data) = self.made.get(path) {
+            return Ok(Found::Inside(data.clone()));
+        }
         for start in ["kicad-embed://", "kicad_embed://"] {
             if let Some(name) = path.strip_prefix(start) {
                 let data = self.inside.get(name).cloned();

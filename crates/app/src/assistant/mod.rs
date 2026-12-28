@@ -58,7 +58,7 @@ pub(crate) use consulting::HINT;
 use conversation::{Following, Talk};
 use documents::Documents;
 use keeping::Keeping;
-use tools::{Known, Step, Workbench};
+use tools::{Known, Makers, Step, Workbench};
 
 /// The agent, what listens to it, and what it was started with.
 struct Running {
@@ -68,6 +68,8 @@ struct Running {
     _listens: Task<()>,
     choice: Choice,
     may_search: bool,
+    /// Those that make 3D models beside it, and end with it.
+    makers: Arc<Makers>,
 }
 
 /// The conversation about the open design.
@@ -105,6 +107,8 @@ pub(crate) struct Assistant {
     open_stages: HashMap<usize, bool>,
     /// What became of the last draft, in words for the agent, until it has been told.
     decided: Option<&'static str>,
+    /// The draft is offered as soon as no tool has it any more.
+    offering: Option<Task<()>>,
     /// The draft is being made again on a board that has changed.
     redoing: Option<Task<()>>,
     /// The design the last question was about, to tell whether it has changed since.
@@ -116,6 +120,8 @@ pub(crate) struct Assistant {
     left_out: Option<Selection>,
     /// The start page is only looked at, and the assistant is still off. The layout without it, and that with it.
     looked_in: Option<Box<(Layout, Layout)>>,
+    /// The agent has given its answer, but 3D models are still being made for its draft.
+    has_answered: bool,
     /// The user wants nothing of this project sent.
     is_private: bool,
 }

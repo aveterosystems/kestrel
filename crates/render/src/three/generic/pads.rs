@@ -7,15 +7,17 @@ use ecad_model::{Footprint, Layer, LayerKind, PadKind, Point, Shape, ShapeKind, 
 
 /// A pad's copper, as a box.
 #[derive(Clone, Debug, PartialEq)]
-pub(super) struct Pad {
+pub struct Pad {
     pub number: Arc<str>,
     pub at: [f64; 2],
+    /// Half its size along x and y.
     pub half: [f64; 2],
+    /// It has a hole.
     pub hole: bool,
 }
 
 /// The pads a package could stand on: those with a number and copper.
-pub(super) fn pads(footprint: &Footprint) -> Vec<Pad> {
+pub fn pads(footprint: &Footprint) -> Vec<Pad> {
     let turn = footprint.place.angle;
     let numbered = footprint
         .pads
@@ -44,14 +46,15 @@ pub(super) fn holes(footprint: &Footprint) -> impl Iterator<Item = [f64; 2]> {
 }
 
 /// The box of the courtyard as a model sees it, `[min, max]`, if the footprint has one.
-pub(super) fn courtyard(footprint: &Footprint, layers: &[Layer]) -> Option<[[f64; 2]; 2]> {
+pub fn courtyard(footprint: &Footprint, layers: &[Layer]) -> Option<[[f64; 2]; 2]> {
     drawn(footprint, layers, LayerKind::Courtyard)
         .map(|s| reach(footprint, s))
         .reduce(union)
 }
 
 /// A body as the fabrication layer shows it from above.
-pub(super) struct Outline {
+pub struct Outline {
+    /// Its corners, in millimetres.
     pub min: [f64; 2],
     pub max: [f64; 2],
     /// It is a circle.
@@ -61,7 +64,7 @@ pub(super) struct Outline {
 /// The body drawn on the fabrication layer, if there is one: the rectangle or circle that covers most of what is
 /// drawn, as leads are drawn there too, or the box around everything. A smaller circle is only the head of a screw.
 /// `whole` always takes everything, for packages whose tab and leads are drawn beside their plastic.
-pub(super) fn outline(footprint: &Footprint, layers: &[Layer], whole: bool) -> Option<Outline> {
+pub fn outline(footprint: &Footprint, layers: &[Layer], whole: bool) -> Option<Outline> {
     let area = |[min, max]: [[f64; 2]; 2]| (max[0] - min[0]) * (max[1] - min[1]);
     let all = || drawn(footprint, layers, LayerKind::Fab);
     let around = all().map(|s| reach(footprint, s)).reduce(union)?;

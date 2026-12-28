@@ -12,7 +12,7 @@ use super::{
     conversation::{Item, Reply, State, What},
     instructions::instructions,
     telling::is_same_design,
-    tools::{Reader, Request, Step},
+    tools::{Makers, Reader, Request, Step},
 };
 use crate::{drawings::film::Snapshot, layout::Panel, workspace::Workspace};
 
@@ -180,15 +180,20 @@ impl Workspace {
             show: Box::new(move |draft| drop(drafts.try_send(Heard::Draft(draft)))),
             hand_over: Box::new(move |request, reply| drop(requests.try_send(Heard::Request(request, reply)))),
             held: self.assistant.held.clone(),
+            makers: None,
         }
     }
 
     fn start_agent(&mut self, cx: &mut Context<Self>) -> Result<Running, Failure> {
         let program = self.assistant.account.program().cloned().ok_or(Failure::SignedOut)?;
         let (send, heard) = async_channel::unbounded();
-        let reader = self.reader(&send);
         let choice = self.settings.assistant_choice.told();
         let kind = self.agent_kind();
+        let makers = Arc::new(Makers::new(kind, program.clone(), choice.clone(), self.reader(&send)));
+        let reader = Reader {
+            makers: Some(makers.clone()),
+            ..self.reader(&send)
+        };
         let may_search = kind.can_search() && self.assistant.documents.is_web_allowed();
         self.assistant.documents.let_search(may_search);
         let start = Start {
@@ -229,6 +234,7 @@ impl Workspace {
             _listens,
             choice,
             may_search,
+            makers,
         })
     }
 
@@ -262,6 +268,9 @@ impl Assistant {
     pub(super) fn stop_working(&self) {
         if let Some(known) = self.known() {
             known.stop();
+        }
+        if let Some(running) = &self.agent {
+            running.makers.stop();
         }
     }
 

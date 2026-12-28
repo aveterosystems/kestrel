@@ -49,6 +49,14 @@ impl Workspace {
         self.has_command(command.id) && (!is_step || self.applies_here(command))
     }
 
+    /// Whether the drawing of the board, or of the footprint in its editor, is the 3D one.
+    pub(crate) fn is_in_3d(&self) -> bool {
+        match self.in_footprint() {
+            true => self.is_body_shown(),
+            false => self.split_in_3d,
+        }
+    }
+
     pub(crate) fn is_available(&self, id: &str) -> bool {
         self.has_command(id)
             && index(id).is_some_and(|i| COMMANDS[i].ready)
@@ -97,8 +105,8 @@ impl Workspace {
             "vsplit" => self.view == View::Split && !layout.twin,
             "vtwin" => self.view == View::Split && layout.twin,
             "vboard" => self.view == View::Board,
-            "d2" => !self.split_in_3d,
-            "d3" => self.split_in_3d,
+            "d2" => !self.is_in_3d(),
+            "d3" => self.is_in_3d(),
             "ortho" => !self.board_3d.options.flat,
             "bodies" => self.board_3d.options.parts,
             "autorefill" => self.settings.refill,

@@ -8,7 +8,7 @@ use glam::DVec3;
 
 /// The colours of the look in `design/mockup/generic-models.html`, chosen so that the 3D view tells metal from
 /// plastic by colour alone (see `shape/stuff.rs`).
-pub(super) mod colour {
+pub mod colour {
     use ecad_step::Colour;
 
     /// Matte black moulding.
@@ -46,8 +46,47 @@ pub(super) mod colour {
 
 /// A shape being built, one piece for each colour.
 #[derive(Default)]
-pub(super) struct Solid {
+pub struct Solid {
     pieces: Vec<Piece>,
+    /// The boxes and cylinders in it as they were asked for.
+    plain: Vec<Plain>,
+}
+
+/// A box or a cylinder by the room it takes, for whoever goes on from a model by hand.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct Plain {
+    pub colour: Colour,
+    pub min: [f64; 3],
+    pub max: [f64; 3],
+    /// The axis it is raised along, from 0 for x to 2 for z.
+    pub along: usize,
+    pub is_round: bool,
+    /// How far its edges are cut back.
+    pub chamfer: f64,
+}
+
+impl Plain {
+    /// It after a turn and a move, or nothing where it no longer lies along the axes.
+    fn put(&self, place: impl Fn([f32; 3]) -> [f32; 3], turn: impl Fn([f32; 3]) -> [f32; 3]) -> Option<Self> {
+        let axis = |of: usize| {
+            let way = turn(std::array::from_fn(|i| if i == of { 1.0 } else { 0.0 }));
+            (0..3).find(|i| way[*i].abs() > 0.9999)
+        };
+        let [_, _, along] = [
+            axis((self.along + 1) % 3)?,
+            axis((self.along + 2) % 3)?,
+            axis(self.along)?,
+        ];
+        // The corners are kept in single precision, which would show in the sizes.
+        let put = |at: [f64; 3]| place(at.map(|v| v as f32)).map(|v| (f64::from(v) * 1e4).round() / 1e4);
+        let (a, b) = (put(self.min), put(self.max));
+        Some(Self {
+            min: std::array::from_fn(|i| a[i].min(b[i])),
+            max: std::array::from_fn(|i| a[i].max(b[i])),
+            along,
+            ..*self
+        })
+    }
 }
 
 impl Solid {
@@ -59,6 +98,11 @@ impl Solid {
             faces,
             failed: 0,
         }
+    }
+
+    /// Its boxes and cylinders. What has another shape is not among them.
+    pub fn plain(&self) -> &[Plain] {
+        &self.plain
     }
 
     /// Each triangle with its colour, for checks.
@@ -80,6 +124,18 @@ impl Solid {
             [max[0] - min[0], max[1] - min[1]],
         );
         self.loft(colour, &[(min[2], ring.clone()), (max[2], ring)], false);
+        self.note(colour, min, max, false, 0.0);
+    }
+
+    fn note(&mut self, colour: Colour, min: [f64; 3], max: [f64; 3], is_round: bool, chamfer: f64) {
+        self.plain.push(Plain {
+            colour,
+            min,
+            max,
+            along: 2,
+            is_round,
+            chamfer,
+        });
     }
 
     /// A moulded body with its top and bottom edges cut back by `bevel`, `size` wide around `centre`.
@@ -98,12 +154,18 @@ impl Solid {
             (z[1], inner),
         ];
         self.loft(colour, &rings, false);
+        let at = |way: f64, z: f64| [centre[0] + way * size[0] / 2.0, centre[1] + way * size[1] / 2.0, z];
+        self.note(colour, at(-1.0, z[0]), at(1.0, z[1]), false, bevel);
     }
 
     /// An upright cylinder, or a cone when the radii differ.
     pub fn cylinder(&mut self, colour: Colour, centre: [f64; 2], radius: [f64; 2], z: [f64; 2]) {
         let rings = [(z[0], circle(centre, radius[0])), (z[1], circle(centre, radius[1]))];
         self.loft(colour, &rings, true);
+        let wide = radius[0].max(radius[1]);
+        let at = |way: f64, z: f64| [centre[0] + way * wide, centre[1] + way * wide, z];
+        let chamfer = (radius[0] - radius[1]).abs().min(z[1] - z[0]);
+        self.note(colour, at(-1.0, z[0]), at(1.0, z[1]), true, chamfer);
     }
 
     /// An upright tube between an inner and an outer radius.
@@ -127,6 +189,12 @@ impl Solid {
         for vertex in self.pieces.iter_mut().flat_map(|p| &mut p.vertices) {
             for (at, by) in vertex.at.iter_mut().zip(by) {
                 *at += by as f32;
+            }
+        }
+        for plain in &mut self.plain {
+            for (axis, by) in by.into_iter().enumerate() {
+                plain.min[axis] += by;
+                plain.max[axis] += by;
             }
         }
         self
@@ -156,6 +224,8 @@ impl Solid {
     /// Adds another shape with its corners put through `place`, which has to turn and move without mirroring, and its
     /// normals through `turn`.
     pub fn add(&mut self, other: Self, place: impl Fn([f32; 3]) -> [f32; 3], turn: impl Fn([f32; 3]) -> [f32; 3]) {
+        self.plain
+            .extend(other.plain.iter().filter_map(|plain| plain.put(&place, &turn)));
         for from in other.pieces {
             let piece = self.piece(from.colour);
             let first = piece.vertices.len() as u32;
@@ -292,14 +362,14 @@ impl Solid {
 }
 
 /// The corners of a rectangle, anticlockwise.
-pub(super) fn rectangle(centre: [f64; 2], size: [f64; 2]) -> Vec<[f64; 2]> {
+pub fn rectangle(centre: [f64; 2], size: [f64; 2]) -> Vec<[f64; 2]> {
     let [x, y] = [size[0] / 2.0, size[1] / 2.0];
     let [cx, cy] = centre;
     vec![[cx - x, cy - y], [cx + x, cy - y], [cx + x, cy + y], [cx - x, cy + y]]
 }
 
 /// A circle as a ring, anticlockwise.
-pub(super) fn circle(centre: [f64; 2], radius: f64) -> Vec<[f64; 2]> {
+pub fn circle(centre: [f64; 2], radius: f64) -> Vec<[f64; 2]> {
     let sides = 24;
     (0..sides)
         .map(|i| {
@@ -350,13 +420,13 @@ pub(super) fn band(piece: &mut Piece, low: &(f64, Vec<[f64; 2]>), high: &(f64, V
     }
 }
 
-/// A flat end, facing down when `way` is below zero.
+/// A flat end, facing down when `way` is below zero. Its ring may have corners that turn in.
 fn cap(piece: &mut Piece, ring: &(f64, Vec<[f64; 2]>), way: f64) {
     let first = piece.vertices.len() as u32;
     piece.vertices.extend(ring.1.iter().map(|p| cap_point(*p, ring.0, way)));
-    for i in 1..ring.1.len().saturating_sub(1) as u32 {
-        let (b, c) = if way > 0.0 { (i, i + 1) } else { (i + 1, i) };
-        piece.indices.extend([first, first + b, first + c]);
+    for [a, b, c] in super::ears::triangles(&ring.1) {
+        let (b, c) = if way > 0.0 { (b, c) } else { (c, b) };
+        piece.indices.extend([a, b, c].map(|i| first + i));
     }
 }
 
