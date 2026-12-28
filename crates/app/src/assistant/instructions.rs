@@ -135,7 +135,7 @@ pub(super) fn instructions() -> String {
          - Give nets with much current a net class with wide enough tracks before you route, by those loads.\n\
          - Then look_at the board, and again once it is routed, as a senior engineer who has to sign it. Does the power go \
          from its connector through fuse, protection and regulator without turning back? Do circuits that are the same \
-         look the same, side by side? Is what a hand works or plugs at an edge, in a row, and free of tall parts? Is an \
+         look the same, side by side, by repeat_layout? Is what a hand works or plugs at an edge, in a row, and free of tall parts? Is an \
          antenna right at the edge or over it? Are the noisy and the quiet half apart, small parts in line, and the room \
          used evenly? Mend what isn't with move_parts, a group at a time with the same steps between, and look once more. \
          What the circuit needs goes before looks: read_layout_needs says whether a move broke one.\n\

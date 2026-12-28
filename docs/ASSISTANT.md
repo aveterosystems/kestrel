@@ -111,7 +111,7 @@ About forty-five in the end, not hundreds. Each does a whole piece of work, take
 | **Simulate** | `set_loads`, `simulate`; `review_signals` | Built; step 2 |
 | **Draft** | `undo_action`, `discard_draft` | Built |
 | **Route** | `route_nets`, `unroute`, `fan_out`, `stitch`, `shield`, `add_teardrops`, `remove_teardrops`, `tidy_tracks`, `round_corners`, `add_pad_vias`, `add_thermal_spokes`, `match_lengths` | Built |
-| **Board** | `set_layers`, `update_board`, `set_outline`, `move_parts`, `place_parts`, `place_names`, `set_net_class`, `add_area`; `remove_from_board` | Built; step 4 |
+| **Board** | `set_layers`, `update_board`, `set_outline`, `move_parts`, `repeat_layout`, `place_parts`, `place_names`, `set_net_class`, `add_area`; `remove_from_board` | Built; step 4 |
 | **Schematic** | `draw_circuit`, `set_fields`, `remove_from_sheet` | Built |
 | **Parts** | `find_parts`, `read_symbols`; `make_symbol`, `make_footprint`, `make_model`, `make_models` | Built |
 | **Documents** | `read_document`; `read_guide` | Built; step 3 |
@@ -144,6 +144,7 @@ About forty-five in the end, not hundreds. Each does a whole piece of work, take
 - **Some makers refuse programs**. We say what we are and don't get round it. For Microchip's parts it gets passages from Microchip's own server for AI tools.
 - **`place_names`** marks up the silkscreen: the references, and what connectors, pins, buttons, LEDs and the board are for. That is worked out from the design, so it takes no texts unless some are to be other words, by names such as `J2`, `J2.1`, `J2 warning` or `board`. It takes parts, kinds of text, a height and a side as well, as Mark up silkscreen in the window does. The answer has what was written, whose purpose it couldn't find and what has no room. The rules are in [SILKSCREEN.md](SILKSCREEN.md).
 - **`place_parts`** works the places out from what the circuit needs. `move_parts` is for what has to be at a certain place. A connector goes there by its edge, and is turned to look out. It answers with what the move did: the estimated length of the tracks and how many cross, before and after, the busiest room, parts that overlap, the needs of the moved parts that aren't met, and the parts still beside the board.
+- **`repeat_layout`** lays circuits that are the same out alike, such as channels, ports or phases: every other set of the same footprints, joined in the same way, gets the arrangement of the one that is done, about its own largest part or about a part that is given a place. It copies no tracks, which **Repeat layout** in the window does.
 
 ### Standard stackups
 
