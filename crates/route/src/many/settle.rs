@@ -86,6 +86,12 @@ impl Try<'_> {
         let line = &self.ground.lines[n];
         let before = self.nets[n].ways.clone();
         self.traffic.remove(&own, &before);
+        // Its ways hang on each other's order, so one alone can't be laid again.
+        if line.passed.is_some() {
+            let net = self.whole(n, limits);
+            self.traffic.add(&own, &before);
+            return net;
+        }
         trim(line, &mut ways, &self.ground.pours);
         limits.most -= self.price_of(n, &ways);
         let mut necks = Necks::new(line, &self.ground.grid, &ways);
@@ -99,7 +105,7 @@ impl Try<'_> {
             let from = main.spots(line, &ways);
             let way = rest
                 .iter()
-                .find_map(|group| self.join(n, &from, &group.spots(line, &ways), limits, (&ways, &necks)));
+                .find_map(|group| self.join(n, &from, &group.spots(line, &ways), limits, (&ways, &necks, &[])));
             let Some(way) = way else { break };
             limits.most -= self.price_of(n, std::slice::from_ref(&way));
             necks.add(line, &self.ground.grid, &way);

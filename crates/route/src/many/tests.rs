@@ -49,6 +49,7 @@ fn line(places: &[Place]) -> Line {
         },
         pieces: places.iter().map(piece).collect(),
         narrow: Vec::new(),
+        passed: None,
         usual: 0,
         priority: 0,
         spread: 0,

@@ -17,6 +17,7 @@ use super::ground::Ground;
 use super::known::Known;
 use super::necks::necks;
 use super::now::Now;
+use super::passing::Passing;
 use super::rounds::{Net, is_over};
 use super::shut::{self, LeftOut};
 use super::task::named;
@@ -44,6 +45,7 @@ pub(super) fn route(world: &World, options: &ManyOptions, watch: &Watch) -> Opti
     many.wanted = now.missing(&left);
     let mut pass = Pass {
         nets: &nets,
+        passing: &options.passing,
         layers: board.copper().filter(|layer| options.allows(*layer)).collect(),
         tries: options.tries,
         watch,
@@ -132,6 +134,7 @@ pub(super) struct Plan {
 /// What a pass starts from.
 struct Pass<'a> {
     nets: &'a [NetId],
+    passing: &'a [Passing],
     layers: Vec<LayerId>,
     tries: usize,
     watch: &'a Watch<'a>,
@@ -206,7 +209,14 @@ impl Pass<'_> {
         let world = &self.base.world;
         let open = self.base.open(self.nets);
         loop {
-            let mut ground = Ground::new(world, &self.base.joined, &open, self.layers.clone(), freedom);
+            let mut ground = Ground::new(
+                world,
+                &self.base.joined,
+                &open,
+                self.layers.clone(),
+                self.passing,
+                freedom,
+            );
             let (mut start, work) = tries::start(world, &ground, known.unwrap_or(&self.known), self.watch, until)?;
             self.work.fetch_add(work, Ordering::Relaxed);
             self.size = self.size.max(work);

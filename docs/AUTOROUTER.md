@@ -51,6 +51,16 @@ With **Lay side by side** on, the two nets of a differential pair are laid first
 - **The answer gives** the width, gap, impedance and the difference in length of each pair.
 - **On a board that's full already**, a pair rarely finds a way. Of ten pairs on finished demo boards, six were laid with all other tracks taken away, and none with them in place. So route pairs first.
 
+## Protection
+
+A line that comes in at a connector goes to its ESD protector first, and everything else on the net starts at the protector's own pad. A stub between the line and the protector lets the voltage rise before the protector takes it ([TI SLVA680](https://www.ti.com/lit/pdf/slva680), page 4). That's `crates/route/src/many/passing.rs`.
+
+- **Which parts are protectors** follows from the circuit, as in [placing](PLACEMENT.md): by the type number or the library, on a line that comes from a connector, also behind a fuse or a series resistor.
+- **It never costs a connection.** Where there's no way past the protector, the line is joined as any other.
+- **Not for** nets with an area, and protectors that stand further from the connector than what they protect. Move the protector first.
+
+On 26 boards that the assistant had drawn, 8 of the 29 protected lines that could be measured had a stub of 2 to 13 mm. Routed again with this rule, none has. No connection was lost, and lengths and vias are about the same.
+
 ## Matching lengths
 
 **Match lengths** in the Route menu bends the tracks of routed nets until they are as long as the longest, or as a length you type, within a tolerance. `match_lengths` is the same for the assistant. The two halves of one pair are matched to each other, and in a group with other nets they get longer together. A bend that breaks a rule or cuts an area apart is taken back. Nets with no room for bends are named with what they lack.

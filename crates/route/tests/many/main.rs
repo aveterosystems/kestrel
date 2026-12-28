@@ -3,6 +3,7 @@
 //! - `barrels`: as many vias as the current asks for
 //! - `crossing`: nets that cross, chosen nets and layers, areas, what cannot be joined, and stopping
 //! - `areas`: tracks beside the areas of other nets
+//! - `passing`: lines that pass their protection before they go on
 //! - `fine_pins`: wide tracks to fine pins, what they leave narrow, and pads that are shut in
 
 mod areas;
@@ -11,6 +12,7 @@ mod barrels;
 mod common;
 mod crossing;
 mod fine_pins;
+mod passing;
 
 use std::sync::Arc;
 

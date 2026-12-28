@@ -1,5 +1,7 @@
 //! Joins the pieces of one net, with vias that keep away from each other.
 
+use ecad_model::Point;
+
 use super::chain::Necks;
 use super::grid::{Grid, Place, Window};
 use super::look::Field;
@@ -24,8 +26,8 @@ impl Default for Limits {
     }
 }
 
-/// The ways that a net has already, and the necks in them.
-pub(super) type Has<'a> = (&'a [Way], &'a Necks);
+/// The ways that a net has already, the necks in them, and what it keeps off.
+pub(super) type Has<'a> = (&'a [Way], &'a Necks, &'a [Place]);
 
 /// How far round the two ends the search looks at first, in nanometres.
 const NEAR: i64 = 3_000_000;
@@ -37,33 +39,48 @@ impl Try<'_> {
     ///
     /// Once it costs too much it is given up, and what is left stays open.
     pub fn whole(&mut self, n: usize, limits: Limits) -> Net {
+        let net = self.passing(n, limits);
+        if let Some(net) = net.filter(|net| net.open.is_empty() || limits.most < f32::MAX) {
+            return net;
+        }
         self.some(n, (0..self.ground.lines[n].pieces.len()).collect(), limits)
     }
 
     /// Joins some of its pieces to the first of them.
-    pub fn some(&mut self, n: usize, mut left: Vec<usize>, mut limits: Limits) -> Net {
+    pub fn some(&mut self, n: usize, mut left: Vec<usize>, limits: Limits) -> Net {
+        if left.is_empty() {
+            return Net::default();
+        }
+        let first = &self.ground.lines[n].pieces[left.remove(0)];
+        self.grow(n, Net::default(), (first.spots(), first.at.clone()), left, limits, &[])
+    }
+
+    /// Joins pieces of a net to some places of it, the nearest first, and keeps off others. `at` is where those are.
+    pub(super) fn grow(
+        &mut self,
+        n: usize,
+        mut net: Net,
+        (mut tree, at): (Spots, Vec<Point>),
+        mut left: Vec<usize>,
+        mut limits: Limits,
+        keep_off: &[Place],
+    ) -> Net {
         let line = &self.ground.lines[n];
         let grid = self.ground.grid.clone();
-        let (mut net, mut necks) = (Net::default(), Necks::default());
-        if left.is_empty() {
-            return net;
-        }
-        let first = &line.pieces[left.remove(0)];
-        let mut tree = Spots::default();
-        tree.add(first);
+        let mut necks = Necks::new(line, &grid, &net.ways);
         // How far each piece is from what is joined already.
-        let near = |piece: usize, to: &[ecad_model::Point]| {
+        let near = |piece: usize, to: &[Point]| {
             let pairs = line.pieces[piece]
                 .at
                 .iter()
                 .flat_map(|a| to.iter().map(|b| a.distance(*b)));
             pairs.fold(f64::MAX, f64::min)
         };
-        let mut far: Vec<f64> = (0..line.pieces.len()).map(|piece| near(piece, &first.at)).collect();
+        let mut far: Vec<f64> = (0..line.pieces.len()).map(|piece| near(piece, &at)).collect();
         while let Some(next) = (0..left.len()).min_by(|&a, &b| far[left[a]].total_cmp(&far[left[b]])) {
             let piece = left.remove(next);
             let to = &line.pieces[piece];
-            let Some(way) = self.join(n, &tree, &to.spots(), limits, (&net.ways, &necks)) else {
+            let Some(way) = self.join(n, &tree, &to.spots(), limits, (&net.ways, &necks, keep_off)) else {
                 net.open.push(piece);
                 if limits.most < f32::MAX {
                     net.open.append(&mut left);
@@ -107,7 +124,7 @@ impl Try<'_> {
         let mut best = None;
         for window in [ends.grown(near, &grid), ends.grown(4 * near, &grid), grid.all()] {
             let Some(way) = self.within(n, &from.places, to, window, limits, has) else {
-                if best.is_none() && !self.may_go_further(n, (from, to), window, limits, has.1) {
+                if best.is_none() && !self.may_go_further(n, (from, to), window, limits, (has.1, has.2)) {
                     break;
                 }
                 continue;
@@ -130,14 +147,16 @@ impl Try<'_> {
         (from, to): (&Spots, &Spots),
         window: Window,
         limits: Limits,
-        necks: &Necks,
+        (necks, keep_off): (&Necks, &[Place]),
     ) -> bool {
         let is_cut = self.seeker.is_cut;
         // With a limit it is what a way costs that ends most searches, and that is quicker to find out as it is.
         if !is_cut || limits.most < f32::MAX || !to.pours.is_empty() || window == self.ground.grid.all() {
             return is_cut;
         }
-        self.within(n, &to.places, from, window, limits, (&[], necks)).is_some() || self.seeker.is_cut
+        self.within(n, &to.places, from, window, limits, (&[], necks, keep_off))
+            .is_some()
+            || self.seeker.is_cut
     }
 
     fn within(
@@ -147,7 +166,7 @@ impl Try<'_> {
         to: &Spots,
         window: Window,
         limits: Limits,
-        (ways, necks): Has,
+        (ways, necks, keep_off): Has,
     ) -> Option<Way> {
         let ground = self.ground;
         let line = &ground.lines[n];
@@ -174,6 +193,7 @@ impl Try<'_> {
                 pressure: limits.pressure,
                 most: limits.most,
                 no_vias: &no_vias,
+                keep_off,
             };
             let way = self.seeker.find(&field, &errand)?;
             let vias: Vec<Place> = way.vias(grid).map(|(spot, _)| spot).collect();

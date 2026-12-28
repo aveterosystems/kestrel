@@ -1,8 +1,9 @@
-//! What is said of the needs of the layout, and in `placing` that placing goes by it.
+//! What is said of the needs of the layout, and in `placing` and `routing` that these go by them.
 
 #[path = "../common/mod.rs"]
 mod common;
 mod placing;
+mod routing;
 
 use std::sync::Arc;
 
