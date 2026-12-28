@@ -3,6 +3,12 @@ on:
   push:
     branches: [main]
   pull_request:
+  # A release calls it for everything in the commit it is made of.
+  workflow_call:
+    inputs:
+      commit:
+        type: string
+        required: true
 
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
@@ -22,6 +28,8 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+        with:
+          ref: ${{ inputs.commit }}
       - run: rustup toolchain install
       - run: cargo fmt --all --check
       - run: scripts/check-file-length.sh
@@ -39,15 +47,18 @@ jobs:
     steps:
       - uses: actions/checkout@v4
         with:
+          ref: ${{ inputs.commit }}
           # The merge commit of a pull request and the main branch it is compared with.
           fetch-depth: 2
       - run: rustup toolchain install
       - name: Find the crates to test
         id: affected
         shell: bash
+        env:
+          COMMIT: ${{ inputs.commit }}
         run: |
           crates=--workspace
-          if [ "$GITHUB_EVENT_NAME" = pull_request ]; then
+          if [ "$GITHUB_EVENT_NAME" = pull_request ] && [ -z "$COMMIT" ]; then
             crates=$(git diff --no-renames --name-only HEAD^1 HEAD | scripts/affected-crates.sh)
           fi
           echo "crates=$crates" | tee -a "$GITHUB_OUTPUT"

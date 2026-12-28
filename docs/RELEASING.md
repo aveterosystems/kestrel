@@ -20,11 +20,11 @@ Kestrel Nightly is a second app beside Kestrel, with a yellow icon, a name and s
 1. **Use the nightly.** About says which one you have and the newest change in it.
 2. **Choose the last pull request that should be in.** The release has everything up to there and nothing after it. If the newest nightly has a problem, choose the last pull request before the one that brought it, or fix it on `main` and use the next nightly first.
 3. **Put the label `release candidate` on it.** Open the merged pull request on GitHub, choose **Labels** on the right, and pick it. Choose another later and its draft replaces this one. It can't be one from a fork, or from before the label existed: take the next one then.
-4. **Wait for the comment** on that pull request, about half an hour. It links to the draft of the release, or says why there is none.
+4. **Wait for the comment** on that pull request, within an hour. It links to the draft of the release, or says why there is none.
 5. **Read the draft.** GitHub lists the titles of all pull requests since the last release under "What's Changed". Choose **Edit** to change any that aren't clear on their own, as [AGENTS.md](../AGENTS.md#pull-request-titles) says. Try the packages at the bottom of the draft if you like.
 6. **Choose Publish release.** Until then nobody else can see it.
 
-The [release workflow](../.github/workflows/release.yml) takes the first nightly that has the pull request. If several were merged close together they share a nightly, so the release has all of them: the comment names the nightly. It stops if there is none yet, or if the tests haven't passed on `main` for it.
+The [release workflow](../.github/workflows/release.yml) takes the first nightly that has the pull request. If several were merged close together they share a nightly, so the release has all of them: the comment names the nightly. It stops if there is none yet. It runs all tests on that commit for Windows and Linux while it builds, and makes no draft if one fails.
 
 **The version** comes from `Cargo.toml`, which holds the version `main` is on its way to. While that is an alpha, such as `0.1.0-alpha.1`, each release takes the next free number. For 0.1.0 itself, set `0.1.0` there in a pull request, and choose that one or a later one. After it is out, set the next one, such as `0.2.0-alpha.1`.
 
