@@ -12,8 +12,11 @@ case $draft in
 none)
     early=()
     case $tag in v0.*) early=(--prerelease) ;; esac
+    # GitHub would list only what came after the last nightly.
+    before=$(gh release list --limit 100 --json tagName --jq 'map(select(.tagName | startswith("v")))[0].tagName // ""')
     gh release create "$tag" --draft --verify-tag --title "Kestrel ${tag#v}" \
-        --notes-file packaging/release-notes.md --generate-notes ${early[@]+"${early[@]}"}
+        --notes-file packaging/release-notes.md --generate-notes ${before:+--notes-start-tag "$before"} \
+        ${early[@]+"${early[@]}"}
     ;;
 false)
     echo "$tag is out already. Make a new version instead of changing one people have."

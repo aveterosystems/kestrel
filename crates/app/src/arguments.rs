@@ -18,6 +18,8 @@ pub(crate) struct Arguments {
     /// Draws the menu bar in the window, as on Windows and Linux.
     pub(crate) menubar: bool,
     pub(crate) measure: bool,
+    /// Installs a package in the place of this program and quits, to try that it can.
+    pub(crate) update_from: Option<PathBuf>,
 }
 
 impl Arguments {
@@ -39,6 +41,7 @@ impl Arguments {
                 }
                 "--menubar" => out.menubar = true,
                 "--measure" => out.measure = true,
+                "--update-from" => out.update_from = args.next().map(PathBuf::from),
                 _ => out.file = Some(a.into()),
             }
         }

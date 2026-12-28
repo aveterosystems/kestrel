@@ -30,7 +30,7 @@ Everything it does happens on a copy. You can watch it being drawn, and at the e
 
 It runs on your own account, with Claude through [Claude Code](https://code.claude.com/docs/en/setup) or with ChatGPT through [Codex](https://developers.openai.com/codex/cli), so what it reads of your design goes to Anthropic or OpenAI. You choose which in Settings. Nothing is sent until you switch the assistant on, and you can mark a project as private to keep it out. [ASSISTANT.md](docs/ASSISTANT.md) has the details.
 
-The assistant isn't in the 0.1.0-alpha.1 download. Until the next release, [build Kestrel from source](#try-it) to use it.
+The assistant isn't in the 0.1.0-alpha.1 download. Until the next release, [try the nightly](#try-it) to use it.
 
 ## Simulation
 
@@ -76,7 +76,9 @@ It also has the things you'd expect from a PCB editor: copper areas, differentia
 
 Download the alpha for macOS, Windows or Linux from the [releases page](https://github.com/aveterosystems/kestrel/releases). It isn't signed yet, so macOS and Windows warn you the first time you open it. The release says how to get past that.
 
-Some of what's described here is newer than 0.1.0-alpha.1: the [assistant](#assistant), **Route nets**, **Place parts automatically**, tracks that follow a part, and the example project. Until the next release, build Kestrel with [Rust](https://rustup.rs) to get them:
+Some of what's described here is newer than 0.1.0-alpha.1: the [assistant](#assistant), **Route nets**, **Place parts automatically**, tracks that follow a part, and the example project. To get them now, try [Kestrel Nightly](https://github.com/aveterosystems/kestrel/releases?q=nightly&expanded=true). It has every change as soon as it's merged, updates itself, and is installed beside Kestrel. Expect rough edges, and keep your projects in version control.
+
+You can also build Kestrel with [Rust](https://rustup.rs):
 
 ```sh
 git clone https://github.com/aveterosystems/kestrel.git

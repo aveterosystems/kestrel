@@ -13,6 +13,6 @@ work=$(mktemp -d)
 trap 'cd "$here"; git worktree remove --force "$work/source"; rm -rf "$work"' EXIT
 git worktree add --quiet --detach "$work/source" "$tag"
 cd "$work/source"
-scripts/package.sh
+VERSION=${tag#v} scripts/package.sh
 scripts/launch-check.sh
 GH_REPO=aveterosystems/kestrel scripts/release-add.sh "$tag" target/package/*
