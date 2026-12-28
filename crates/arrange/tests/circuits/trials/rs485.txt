@@ -1,0 +1,81 @@
+power GND VCC +3V3
+[Power input]
+J1 Connector:Screw_Terminal_01x02 9-30V IN
+D1 Diode:SS16 SS16
+D2 Diode:SMAJ33A SMAJ33A
+C1 Device:C_Polarized 22u 50V
+[3.3 V supply]
+C2 Device:C 2u2 50V X7R
+U1 Regulator_Switching:LMR16006YQ3 LMR16006YQ3
+R1 Device:R 100k
+C3 Device:C 100n 16V
+L1 Device:L 6u8 1.6A
+D3 Diode:SS16 SS16
+C4 Device:C 22u 10V X5R
+[Power input]
+#FLG1 power:PWR_FLAG PWR_FLAG
+#FLG2 power:PWR_FLAG PWR_FLAG
+VIN_RAW = J1.1 D1.2 #FLG1.1
+VIN = D1.1 D2.1 C1.1 C2.1 U1.5 R1.1
+GND = J1.2 D2.2 C1.2 C2.2 U1.2 D3.2 C4.2 #FLG2.1
+BUCK_EN = R1.2 U1.4
+BUCK_CB = U1.1 C3.1
+BUCK_SW = U1.6 C3.2 L1.1 D3.1
++3V3 = L1.2 C4.1 U1.3
+---
+power GND VCC +3V3
+[Microcontroller]
+U2 MCU_ST_STM32G0:STM32G031F6Px STM32G031F6P6
+C5 Device:C 100n
+C6 Device:C 4u7 10V
+C7 Device:C 100n
+J2 Connector_Generic:Conn_01x05 SWD
+[RS-485]
+U3 Interface_UART:ISL3172E ISL3172EIBZ
+C8 Device:C 100n
+R2 Device:R 10k
+R3 Device:R 10k
+R4 Device:R 120R 0.25W
+JP1 Jumper:Jumper_2_Open TERM
+D4 Diode:SM712_SOT23 SM712
+J3 Connector:Screw_Terminal_01x03 RS-485
+[Status and buttons]
+D5 Device:LED green
+D6 Device:LED red
+R5 Device:R 1k
+R6 Device:R 1k
+SW1 Switch:SW_Push BTN1
+SW2 Switch:SW_Push BTN2
+R7 Device:R 10k
+R8 Device:R 10k
+[Mechanical]
+H1 Mechanical:MountingHole MountingHole
+H2 Mechanical:MountingHole MountingHole
+H3 Mechanical:MountingHole MountingHole
+H4 Mechanical:MountingHole MountingHole
++3V3 = U2.4 C5.1 C6.1 J2.1 U3.8 C8.1 R3.1 R7.1 R8.1 D5.2 D6.2
+GND = U2.5 C5.2 C6.2 C7.2 J2.5 U3.5 C8.2 R2.2 D4.3 J3.3 SW1.2 SW2.2
+SWDIO = U2.18 J2.2
+SWCLK = U2.19 J2.3
+NRST = U2.6 J2.4 C7.1
+RS485_TX = U2.9 U3.4
+RS485_RX = U2.10 U3.1 R3.2
+RS485_DE = U2.8 U3.3 U3.2 R2.1
+RS485_A = U3.6 D4.1 J3.1 R4.1
+RS485_B = U3.7 D4.2 J3.2 JP1.2
+TERM = R4.2 JP1.1
+LED1_K = D5.1 R5.1
+LED2_K = D6.1 R6.1
+LED1 = R5.2 U2.11
+LED2 = R6.2 U2.12
+BTN1 = U2.13 R7.2 SW1.1
+BTN2 = U2.14 R8.2 SW2.1
+x = U2.1 U2.2 U2.3 U2.7 U2.15 U2.16 U2.17 U2.20
+---
+power GND VCC
+[Power input]
+#FLG3 power:PWR_FLAG PWR_FLAG
+[3.3 V supply]
+#FLG4 power:PWR_FLAG PWR_FLAG
+_ = #FLG3.1 D1.1
+_ = #FLG4.1 L1.2

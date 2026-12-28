@@ -8,13 +8,15 @@ mod new_parts;
 use std::collections::HashMap;
 use std::sync::Arc;
 
-use ecad_edit::schematic::{Command, New, Outcome};
+use ecad_edit::schematic::{Command, New, Outcome, SheetItem};
 use ecad_model::*;
 
 use crate::Error;
 use crate::circuit::{Origin, Reading, Who};
 use crate::drawing::unfit;
+use crate::panels;
 use crate::patch::{Patch, Words};
+use crate::squares::Area;
 use crate::symbols::{Flag, label_of, letters};
 use crate::ties::shown;
 
@@ -31,6 +33,16 @@ pub(crate) struct Written {
 }
 
 impl Written {
+    /// Nothing done yet.
+    pub fn on(schematic: &Schematic) -> Self {
+        Self {
+            commands: Vec::new(),
+            outcomes: Vec::new(),
+            schematic: schematic.clone(),
+            who: HashMap::new(),
+        }
+    }
+
     pub fn run(&mut self, command: Command) -> Result<(), Error> {
         let outcome = command.on(&self.schematic)?;
         if !outcome.locked.is_empty() {
@@ -45,12 +57,7 @@ impl Written {
 
 /// Puts a drawing on the sheet.
 pub(crate) fn write(sheet: u32, reading: &Reading, drawing: &Patch) -> Result<Written, Error> {
-    let mut written = Written {
-        commands: Vec::new(),
-        outcomes: Vec::new(),
-        schematic: reading.loose.schematic.clone(),
-        who: HashMap::new(),
-    };
+    let mut written = Written::on(&reading.loose.schematic);
     for (command, outcome) in &reading.loose.steps {
         if !outcome.locked.is_empty() {
             return unfit("What's to be drawn again is locked. Unlock it first.");
@@ -69,6 +76,11 @@ pub(crate) fn write(sheet: u32, reading: &Reading, drawing: &Patch) -> Result<Wr
         if let Words::Old(text) = words {
             moved_parts::put_text(&mut written, sheet, *text, *at)?;
         }
+    }
+    let gone = reading.old_panels.iter().flat_map(|panel| panel.items());
+    let gone: Vec<SheetItem> = gone.map(|item| SheetItem { sheet, item }).collect();
+    if !gone.is_empty() {
+        written.run(Command::Delete { items: gone })?;
     }
     let first = written.schematic.sheets[sheet as usize].symbols.len();
     let new = all_new(reading, drawing);
@@ -116,8 +128,14 @@ fn all_new(reading: &Reading, drawing: &Patch) -> Vec<New> {
     }));
     new.extend(drawing.texts.iter().filter_map(|(words, at)| match words {
         Words::Title(text) => Some(New::Text(title(text, *at))),
+        Words::Note(text) => Some(New::Text(SchText {
+            at: *at,
+            ..panels::note(text, i32::MAX / 2)
+        })),
         Words::Old(_) => None,
     }));
+    let frame = |area: &Area| New::Drawing(vec![panels::frame_shape(*area)]);
+    new.extend(drawing.frames.iter().map(frame));
     new
 }
 

@@ -155,7 +155,8 @@ pub(crate) fn solid(page: &Page, reading: &Reading) -> Vec<Rect> {
         all.extend(field_rooms(symbol));
     }
     all.extend(sheet.bus_entries.iter().map(|e| Rect::around([e.0, e.1])));
-    all.extend(sheet.no_connects.iter().map(|&p| Rect::around([p])));
+    // With the arms of the cross on both sides.
+    all.extend(sheet.no_connects.iter().map(|&p| Rect::around([p]).grown(STEP)));
     all.extend(sheet.labels.iter().map(label_room));
     for child in sheet.children.iter() {
         let corner = Point::new(child.size.0, child.size.1);
@@ -180,8 +181,23 @@ pub(crate) fn shapes(page: &Page) -> Vec<Rect> {
     shapes.chain(boxes).chain(pictures).chain(tables).collect()
 }
 
+/// The same, but only the four sides of an empty frame, as there may be something in it.
+pub(crate) fn lines(page: &Page) -> Vec<Rect> {
+    let sheet = page.sheet();
+    let is_frame = |shape: &SchShape| matches!(shape.kind, ShapeKind::Rect { .. }) && shape.fill == SchFill::None;
+    let (frames, others): (Vec<&SchShape>, Vec<&SchShape>) = sheet.shapes.iter().partition(|shape| is_frame(shape));
+    let sides = frames.iter().flat_map(|shape| shape_rooms(&shape.kind)).flat_map(|r| {
+        let (a, b) = (Point::new(r.max.x, r.min.y), Point::new(r.min.x, r.max.y));
+        [[r.min, a], [a, r.max], [r.max, b], [b, r.min]].map(Rect::around)
+    });
+    let boxes = sheet.texts.iter().filter_map(|text| Some((text.at, text.boxed?)));
+    let boxes = boxes.map(|(at, (w, h))| Rect::around([at, at + Point::new(w, h)]));
+    let others = others.iter().flat_map(|shape| shape_rooms(&shape.kind));
+    sides.chain(others).chain(boxes).collect()
+}
+
 /// The room of a shape. An open line only takes that of its pieces.
-fn shape_rooms(shape: &ShapeKind) -> Vec<Rect> {
+pub(crate) fn shape_rooms(shape: &ShapeKind) -> Vec<Rect> {
     match shape {
         ShapeKind::Polygon(rings) if rings.iter().all(|ring| ring.first() != ring.last()) => {
             let pieces = rings.iter().flat_map(|ring| ring.windows(2));

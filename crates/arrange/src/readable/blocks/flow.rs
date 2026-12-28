@@ -7,7 +7,7 @@
 use ecad_model::PinKind;
 
 use super::{Block, Variant};
-use crate::circuit::{Circuit, NetKind};
+use crate::circuit::{Circuit, NetKind, Piece};
 use crate::squares::Way;
 
 /// What a part costs that lies where it should stand, between a signal and a supply.
@@ -37,14 +37,13 @@ pub(super) fn weigh(circuit: &Circuit, blocks: &mut [Block]) {
             let wrong = if is_input {
                 Some(Way::Left)
             } else {
-                flow.wrong_side(&nets)
+                let at_the_end = ends_its_group(circuit, block.pieces[0]).then_some(Way::Right);
+                flow.wrong_side(&nets).or(at_the_end)
             };
-            for variant in block
-                .variants
-                .iter_mut()
-                .filter(|v| ways(v).any(|way| Some(way.1) == wrong))
-            {
-                variant.cost += BACKWARDS;
+            // A reader looks for what comes in at the left first, so the other way isn't even tried.
+            let is_right = |variant: &Variant| !ways(variant).any(|way| Some(way.1) == wrong);
+            if block.variants.iter().any(is_right) {
+                block.variants.retain(is_right);
             }
         } else if let [_, _] = nets[..] {
             let lies = lies(circuit, circuit.pieces[block.pieces[0]].letters(), &nets);
@@ -68,6 +67,26 @@ fn ways(variant: &Variant) -> impl Iterator<Item = (usize, Way)> {
 
 fn is_connector(circuit: &Circuit, block: &Block) -> bool {
     circuit.pieces[block.pieces[0]].is_connector()
+}
+
+/// Whether signals come into the group of a connector from others and none leaves by it, so that it is where they go
+/// out of the board.
+fn ends_its_group(circuit: &Circuit, connector: usize) -> bool {
+    let own = &circuit.pieces[connector];
+    let leads_out = |piece: &Piece| {
+        let nets = piece.pins.iter().filter_map(|pin| pin.net);
+        let mut signals = nets.filter(|&net| circuit.nets[net].kind == NetKind::Signal);
+        signals.any(|net| {
+            let mut others = circuit.pieces.iter().filter(|other| !other.is_with(own));
+            let is_there = |other: &Piece| other.pins.iter().any(|pin| pin.net == Some(net));
+            !circuit.nets[net].islands.is_empty() || others.any(is_there)
+        })
+    };
+    !leads_out(own)
+        && circuit
+            .pieces
+            .iter()
+            .any(|piece| piece.is_with(own) && leads_out(piece))
 }
 
 fn is_upside_down(circuit: &Circuit, variant: &Variant) -> bool {
@@ -126,11 +145,13 @@ impl Flow {
             read: nets_at(circuit, &[PinKind::Input]),
             driven: nets_at(circuit, &[PinKind::Output, PinKind::PowerOut]),
         };
+        let is_input = |block: &Block| circuit.origins.inputs.contains(&block.pieces[0]);
         let connectors = blocks.iter().filter(|block| is_connector(circuit, block));
-        let nets = connectors.map(|block| block.nets.iter().copied().filter(is_signal).collect::<Vec<_>>());
+        let nets = connectors.map(|block| (is_input(block), block.nets.iter().copied().filter(is_signal)));
+        let nets = nets.map(|(is_input, nets)| (is_input, nets.collect::<Vec<_>>()));
         let sources: Vec<usize> = nets
-            .filter(|nets| flow.wrong_side(nets) == Some(Way::Left))
-            .flatten()
+            .filter(|(is_input, nets)| *is_input || flow.wrong_side(nets) == Some(Way::Left))
+            .flat_map(|(_, nets)| nets)
             .collect();
         flow.depths = flow.spread(circuit.nets.len(), &sources, &crossed(circuit));
         flow

@@ -2,7 +2,7 @@
 
 use std::sync::Arc;
 
-use ecad_edit::schematic::{Command, New, NewSheet, SheetSource};
+use ecad_edit::schematic::{Command, New, NewSheet, SheetSource, new_sheet_file};
 use ecad_model::{ChildSheet, HAlign, Label, LabelKind, Nm, Point, PortShape, Rect, TextStyle};
 use ecad_nets::unescape;
 use gpui::{Context, Window};
@@ -148,34 +148,11 @@ impl Workspace {
 
     /// The name of a file for a new sheet, which nothing in the project or on disk has.
     fn new_file(&self, name: &str) -> Arc<str> {
-        let is_free = |file: &str| {
-            let mut sheets = self.design.schematic.sheets.iter();
-            let on_disk = self
-                .design
-                .schematic_file
-                .as_ref()
-                .is_some_and(|f| !f.has_room_for(file));
-            !on_disk && !sheets.any(|sheet| sheet.file.eq_ignore_ascii_case(file))
-        };
-        let plain = file_stem(name);
-        let numbered = (2..1000).map(|n| format!("{plain}_{n}{ENDING}"));
-        let mut names = std::iter::once(format!("{plain}{ENDING}")).chain(numbered);
-        // The engine refuses a name that is taken, should all of them be.
-        names
-            .find(|file| is_free(file))
-            .unwrap_or(format!("{plain}{ENDING}"))
-            .into()
+        let files = self.design.schematic_file.as_ref();
+        new_sheet_file(&self.design.schematic, name, |file| {
+            files.is_some_and(|f| !f.has_room_for(file))
+        })
     }
-}
-
-/// The name of a sheet as that of a file: small letters, figures and lines only.
-fn file_stem(name: &str) -> String {
-    let small = name.trim().to_lowercase();
-    let words = small
-        .split(|c: char| !c.is_alphanumeric())
-        .filter(|word| !word.is_empty());
-    let stem = words.collect::<Vec<_>>().join("_");
-    if stem.is_empty() { "sheet".into() } else { stem }
 }
 
 /// The place on the edge of a sheet that a pin near `at` takes, if it is near enough. The corners are for nobody.
@@ -196,16 +173,4 @@ fn on_edge(child: &ChildSheet, at: Point) -> Option<Point> {
     let (far, place) = edges.into_iter().min_by_key(|(far, _)| *far)?;
     let is_corner = [min.x, max.x].contains(&place.x) && [min.y, max.y].contains(&place.y);
     (far <= EDGE && !is_corner).then_some(place)
-}
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn a_sheet_gets_a_plain_file_name() {
-        assert_eq!(file_stem("Power supply"), "power_supply");
-        assert_eq!(file_stem(" USB-C / 5V "), "usb_c_5v");
-        assert_eq!(file_stem("$%"), "sheet");
-    }
 }

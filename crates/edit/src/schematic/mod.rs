@@ -7,7 +7,7 @@
 //! In reading order:
 //! - `item` is what a command works on, `command` what it does, `change` what it did, and `history` the way back.
 //! - `draft` holds the schematic while a command works on it, `uses` where its sheets are used, and `work` one
-//!   sheet, with `library` for its drawings of symbols and `names` for new uuids.
+//!   sheet, with `library` for its drawings of symbols and `names` for new uuids and files.
 //! - `finding` looks for words in all texts of a schematic, and works out what replaces them.
 //! - `drawn` has the corners of drawn lines and shapes, of text boxes and of pictures, and `pictures` how large those are.
 //!   `tables` puts rows and columns into tables and merges their cells.
@@ -40,5 +40,6 @@ pub use drawn::{drag_drawing, drawing_grips, drawing_of, row, text_box, text_in_
 pub use finding::{Found, Search, Searched, Wanted};
 pub use history::History;
 pub use item::SheetItem;
+pub use names::new_sheet_file;
 pub use tables::{Along, MOST_ROWS, cells_between, merged, new_table, unmerged, with_count, with_line, without_lines};
 pub use wiring::{Corners, elbow, stretch_around};

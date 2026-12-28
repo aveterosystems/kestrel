@@ -14,6 +14,7 @@ workspace = true
 [dependencies]
 async-channel = "2.5"
 ecad-actions = { path = "../actions" }
+ecad-arrange = { path = "../arrange" }
 ecad-assist = { path = "../assist" }
 ecad-blocks = { path = "../blocks" }
 ecad-canvas = { path = "../canvas" }

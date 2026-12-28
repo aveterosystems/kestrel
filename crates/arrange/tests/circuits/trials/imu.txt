@@ -1,0 +1,31 @@
+power GND VCC +3V3
+[Header]
+J1 Connector_Generic:Conn_01x09 SPI/INT 1.27mm
+C5 Device:C 10u
+#FLG01 power:PWR_FLAG PWR_FLAG
+#FLG02 power:PWR_FLAG PWR_FLAG
+[IMU]
+U1 Project_parts:ICM-42688-P ICM-42688-P
+C1 Device:C 100n
+C2 Device:C 100n
+R1 Device:R 10k
+[Barometer]
+U2 Project_parts:BMP390 BMP390
+C3 Device:C 100n
+C4 Device:C 100n
+R2 Device:R 10k
++3V3 = J1.1 C5.1 #FLG01.1 U1.8 U1.5 C1.1 C2.1 R1.1 U2.10 U2.1 C3.1 C4.1 R2.1
+GND = J1.2 C5.2 #FLG02.1 U1.6 C1.2 C2.2 U2.[3,8,9] C3.2 C4.2
+SCK = J1.3 U1.13 U2.2
+MOSI = J1.4 U1.14 U2.4
+MISO = J1.5 U1.1 U2.5
+CS_IMU = J1.6 U1.12 R1.2
+CS_BARO = J1.7 U2.6 R2.2
+INT_IMU = J1.8 U1.4
+INT_BARO = J1.9 U2.7
+x = U1.9
+---
+power GND VCC
+[Mechanical]
+H1 Mechanical:MountingHole M2
+H2 Mechanical:MountingHole M2

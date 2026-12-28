@@ -70,7 +70,11 @@ fn taken_apart(schematic: &Schematic, nets: &Nets, instance: usize) -> Option<Re
         });
         let name = nets.name(net).rsplit('/').next().filter(|_| is_named).map(Into::into);
         if !pins.is_empty() {
-            request.nets.push(Join { name, pins });
+            request.nets.push(Join {
+                name,
+                pins,
+                everywhere: false,
+            });
         }
     }
     Some(request)

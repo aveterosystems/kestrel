@@ -35,7 +35,10 @@ fn what_can_t_be_drawn_is_refused_with_what_can(cx: &mut TestAppContext) {
     let refused = |given| tools.call("draw_circuit", &given).unwrap_err();
     let r1 = json!({ "reference": "R1", "symbol": "Small:R" });
     for (given, why) in [
-        (json!({}), "Say what to draw: parts, nets, cut, unused or redraw."),
+        (
+            json!({}),
+            "Say what to draw: parts, nets, notes, title_block, cut, unused or redraw.",
+        ),
         (
             json!({ "parts": [{ "reference": "R1", "symbol": "Small:X" }] }),
             "There's no symbol Small:X. Look for it with find_parts.",
@@ -167,6 +170,90 @@ fn a_new_project_gets_a_circuit_and_a_board(cx: &mut TestAppContext) {
     view.update(cx, |this, cx| this.step_both(false, false, cx));
     cx.run_until_parked();
     assert_eq!(stand(cx), (Some(2), 2, 2));
+}
+
+/// Notes, the title block and a second sheet go into the draft, and all of it comes and goes in one step.
+#[gpui::test]
+fn a_block_has_a_note_and_goes_on_on_another_sheet(cx: &mut TestAppContext) {
+    let folder = Project::new();
+    let (view, cx) = open(open_design(&empty(&folder)).unwrap(), cx);
+    view.update(cx, |this, _| this.parts.places = folder.places());
+    let (tools, ..) = reader_of(&view, cx);
+    let part = |name: &str, group: &str| json!({ "reference": name, "symbol": "Small:R", "group": group });
+    let call = |given| tools.call("draw_circuit", &given);
+    let said = call(json!({
+        "parts": [part("R1", "Divider"), part("R2", "Divider")],
+        "nets": [{ "name": "MID", "pins": ["R1.2", "R2.1"], "all_sheets": true }],
+        "notes": { "Divider": "Halves the supply." },
+        "title_block": { "title": "Divider", "revision": "A" },
+    }))
+    .unwrap();
+    assert!(said.contains("wrote 1 note, filled in the title block"), "{said}");
+    let refused = call(json!({ "notes": { "Output": "5 V" } })).unwrap_err();
+    assert_eq!(refused, "There's no block called “Output” on this sheet.");
+    let refused = call(json!({ "title_block": { "author": "me" } })).unwrap_err();
+    assert!(
+        refused.starts_with("The title block has no author. It takes title"),
+        "{refused}"
+    );
+    let load = json!({
+        "sheet": "Load", "new_sheet": true,
+        "parts": [part("R3", "Load")],
+        "nets": [{ "name": "MID", "pins": ["R3.1"], "all_sheets": true }],
+    });
+    let said = call(load).unwrap();
+    assert!(said.contains("Added R3") && said.contains("on Load"), "{said}");
+    let again = json!({ "sheet": "Load", "new_sheet": true, "parts": [part("R4", "Load")] });
+    let refused = call(again).unwrap_err();
+    assert!(refused.starts_with("There's a sheet Load already."), "{refused}");
+    let nets = tools.call("read_nets", &json!({ "nets": ["MID"] })).unwrap();
+    assert!(nets.contains("R1.2") && nets.contains("R3.1"), "{nets}");
+
+    let texts = |cx: &gpui::VisualTestContext| {
+        view.read_with(cx, |this, _| {
+            let schematic = &this.design.schematic;
+            let title = schematic.sheets[0].title.title.to_string();
+            (schematic.sheets.len(), schematic.sheets[0].texts.len(), title)
+        })
+    };
+    let offer = tools.bench.lock().unwrap().offer().unwrap();
+    view.update(cx, |this, cx| this.propose(offer, cx));
+    view.update(cx, |this, cx| this.accept_proposal(cx));
+    cx.run_until_parked();
+    // The titles of both blocks of the first sheet, and the note.
+    assert_eq!(texts(cx), (2, 3, "Divider".to_owned()));
+    view.update(cx, |this, cx| this.step_both(true, true, cx));
+    cx.run_until_parked();
+    assert_eq!(texts(cx).1, 0);
+    view.update(cx, |this, cx| this.step_both(false, true, cx));
+    cx.run_until_parked();
+    view.update_in(cx, |this, window, cx| {
+        this.save(crate::editing::Then::Nothing, window, cx)
+    });
+    cx.run_until_parked();
+    let saved = open_design(&folder.path().join("amplifier/amplifier.kicad_pro")).unwrap();
+    assert_eq!(saved.schematic.sheets[1].symbols.len(), 1);
+}
+
+/// A frame with nothing in it says nothing.
+#[gpui::test]
+fn a_block_goes_with_its_last_part(cx: &mut TestAppContext) {
+    let folder = Project::new();
+    let (view, cx) = open(open_design(&empty(&folder)).unwrap(), cx);
+    view.update(cx, |this, _| this.parts.places = folder.places());
+    let (tools, ..) = reader_of(&view, cx);
+    let part = |name: &str| json!({ "reference": name, "symbol": "Small:R", "group": name });
+    let given = json!({ "parts": [part("R1"), part("R2")], "notes": { "R1": "Spare" } });
+    tools.call("draw_circuit", &given).unwrap();
+    tools.call("remove_from_sheet", &json!({ "parts": ["R1"] })).unwrap();
+    let offer = tools.bench.lock().unwrap().offer().unwrap();
+    view.update(cx, |this, cx| this.propose(offer, cx));
+    cx.run_until_parked();
+    let left = view.read_with(cx, |this, _| {
+        let sheet = &this.design.schematic.sheets[0];
+        (sheet.texts.len(), sheet.shapes.len())
+    });
+    assert_eq!(left, (1, 1));
 }
 
 /// Asking for a name that isn't on the sheet would make a second net of it.

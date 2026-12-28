@@ -13,23 +13,25 @@ pub(super) struct Effort {
     pub promising: usize,
     /// How many of those are improved by pairs.
     pub improved: usize,
-    /// How many places are tried with all wires for each block of a pair.
+    /// How many places are tried for a block with all its wires.
+    pub tries: usize,
+    /// The same for each block of a pair.
     pub pair_tries: usize,
 }
 
 impl Effort {
     pub fn on(scene: &Scene) -> Self {
-        let joints: usize = scene.blocks.iter().map(|block| block.variants[0].joints.len()).sum();
-        let (beginnings, promising, improved, pair_tries) = match joints {
-            0..=60 => (8, 8, 4, 8),
-            61..=150 => (8, 3, 2, 3),
-            151..=250 => (4, 3, 2, 3),
-            _ => (4, 2, 1, 2),
+        let (beginnings, promising, improved, tries, pair_tries) = match scene.joints() {
+            0..=60 => (8, 8, 4, 24, 8),
+            61..=150 => (8, 3, 2, 12, 3),
+            151..=250 => (4, 3, 2, 8, 3),
+            _ => (4, 2, 1, 8, 2),
         };
         Self {
             beginnings,
             promising,
             improved,
+            tries,
             pair_tries,
         }
     }

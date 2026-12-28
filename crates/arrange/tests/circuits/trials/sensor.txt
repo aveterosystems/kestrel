@@ -1,0 +1,44 @@
+power GND VCC VBUS +3V3
+[USB-C power input]
+J1 Connector:USB_C_Receptacle_PowerOnly_6P USB-C power
+R1 Device:R 5k1
+R2 Device:R 5k1
+D1 Diode:SD05C-01F SD05C-01F
+#FLG1 power:PWR_FLAG PWR_FLAG
+#FLG2 power:PWR_FLAG PWR_FLAG
+[3.3 V supply]
+U1 Regulator_Linear:AP2112K-3.3 AP2112K-3.3
+C1 Device:C 1u
+C2 Device:C 1u
+VBUS = J1.A9 J1.B9 D1.1 #FLG1.1 U1.1 U1.3 C1.1
+GND = J1.A12 J1.B12 J1.SH R1.2 R2.2 D1.2 #FLG2.1 U1.2 C1.2 C2.2
+CC1 = J1.A5 R1.1
+CC2 = J1.B5 R2.1
++3V3 = U1.5 C2.1
+---
+power GND VCC +3V3
+[Microcontroller]
+U2 MCU_Microchip_ATtiny:ATtiny1614-SS ATtiny1614-SS
+C3 Device:C 100n
+J2 Connector:Conn_01x03_Pin UPDI
+[Status LED]
+D2 Device:LED green
+R3 Device:R 1k
+[Sensor]
+U3 Sensor_Humidity:SHT4x SHT4x
+C4 Device:C 100n
+[I2C]
+R4 Device:R 4k7
+R5 Device:R 4k7
+J3 Connector:Conn_01x04_Pin I2C
++3V3 = U2.1 C3.1 J2.3 U3.3 C4.1 R4.1 R5.1 J3.1
+GND = U2.14 C3.2 J2.1 U3.4 C4.2 J3.4
+UPDI = U2.10 J2.2
+SDA = U2.8 U3.1 R4.2 J3.2
+SCL = U2.9 U3.2 R5.2 J3.3
+LED = U2.2 R3.1
+LED_K = R3.2 D2.2
+x = U2.3 U2.4 U2.5 U2.6 U2.7 U2.11 U2.12 U2.13
+---
+power GND VCC
+GND = D2.1

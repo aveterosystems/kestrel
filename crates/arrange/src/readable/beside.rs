@@ -12,7 +12,8 @@ use super::placing::{Limits, place};
 use super::scene::Scene;
 use super::sketch::{Sketch, Spot};
 use super::standing::{paper, standing};
-use crate::circuit::{Circuit, NetKind, Reading};
+use crate::anchors::Anchors;
+use crate::circuit::{Circuit, Reading};
 use crate::patch::Patch;
 use crate::squares::Cell;
 
@@ -42,13 +43,13 @@ pub(super) fn beside(reading: &Reading, blocks: &[Block], clusters: &mut Vec<Vec
         .filter(|one| belongs(reading, blocks, one))
         .cloned()
         .collect();
-    // Two places on the sheet that only a wire has to join.
-    let is_between = |net: &usize| {
-        let one = &circuit.nets[*net];
-        one.kind == NetKind::Signal && !one.islands.is_empty() && !blocks.iter().any(|block| block.nets.contains(net))
-    };
-    let between: Vec<usize> = (0..circuit.nets.len()).filter(is_between).collect();
-    if small.len() > FEW || small.is_empty() && between.is_empty() {
+    if small.len() > FEW {
+        small.clear();
+    }
+    // Places on the sheet that only need a wire between them, or a name.
+    let is_open = |net: &usize| circuit.nets[*net].islands.iter().any(|island| !island.has_name);
+    let open: Vec<usize> = (0..circuit.nets.len()).filter(is_open).collect();
+    if small.is_empty() && open.is_empty() {
         return Beside::default();
     }
     let page = Page {
@@ -57,8 +58,18 @@ pub(super) fn beside(reading: &Reading, blocks: &[Block], clusters: &mut Vec<Vec
         nets: None,
     };
     let size = paper(ecad_nets::paper(&page.sheet().title.paper));
-    // Supplies that have no room for a sign where they begin.
-    let mut anywhere: BTreeSet<usize> = BTreeSet::new();
+    // A pin that isn't on the grid gets its flag elsewhere.
+    let has_all = |net: &usize| {
+        let mut left = circuit.nets[*net].islands.iter().filter(|island| !island.has_name);
+        left.all(|island| {
+            let anchors = Anchors::of(&page, &reading.nets, island, &reading.loose.chosen);
+            let pins = anchors.pins.iter().map(|pin| pin.0);
+            pins.chain(anchors.wires.iter().map(|wire| wire.0))
+                .any(|at| Cell::at(at).is_some())
+        })
+    };
+    // Supplies that have no room for a sign where they begin, or that need their symbols somewhere.
+    let mut anywhere: BTreeSet<usize> = open.iter().copied().collect();
     loop {
         let there = standing(reading, &page, &anywhere);
         let all: Vec<Block> = blocks.iter().cloned().chain([there]).collect();
@@ -67,7 +78,7 @@ pub(super) fn beside(reading: &Reading, blocks: &[Block], clusters: &mut Vec<Vec
             .chain(small.iter().flatten().copied())
             .collect();
         let scene = Scene::new(circuit, &all, &cluster);
-        let sketch = draw(&scene, size, &between);
+        let sketch = draw(&scene, size, &open);
         let first = small.iter().scan(1, |next, cluster| {
             *next += cluster.len();
             Some(*next - cluster.len())
@@ -82,9 +93,10 @@ pub(super) fn beside(reading: &Reading, blocks: &[Block], clusters: &mut Vec<Vec
         if let Some(sketch) = sketch.filter(|_| joined.iter().all(|joined| *joined)) {
             clusters.retain(|cluster| !small.contains(cluster));
             let nets = small.iter().flatten().flat_map(|&n| blocks[n].nets.iter().copied());
+            let nets = nets.filter(|&net| !scene.is_supply(net) || open.contains(&net));
             return Beside {
                 patch: patch(&scene, &sketch),
-                nets: nets.chain(between).filter(|&net| !scene.is_supply(net)).collect(),
+                nets: nets.chain(open.iter().copied()).filter(|net| has_all(net)).collect(),
             };
         }
         if small.is_empty() {
@@ -100,7 +112,7 @@ pub(super) fn beside(reading: &Reading, blocks: &[Block], clusters: &mut Vec<Vec
         }
         let mut joined = joined.into_iter();
         small.retain(|_| joined.next().unwrap_or(false));
-        if small.is_empty() && between.is_empty() {
+        if small.is_empty() && open.is_empty() {
             return Beside::default();
         }
     }
@@ -130,8 +142,8 @@ fn nets_of_signs(circuit: &Circuit, pieces: impl Iterator<Item = usize>) -> BTre
         .collect()
 }
 
-/// Puts one block after another beside what stands there.
-fn draw(scene: &Scene, size: Cell, between: &[usize]) -> Option<Sketch> {
+/// Puts one block after another beside what stands there, and joins or names what is `open`.
+fn draw(scene: &Scene, size: Cell, open: &[usize]) -> Option<Sketch> {
     let mut sketch = Sketch::new(scene, size);
     let mut floods = Floods::default();
     let spot = Spot {
@@ -146,8 +158,7 @@ fn draw(scene: &Scene, size: Cell, between: &[usize]) -> Option<Sketch> {
         tries: TRIES,
     };
     let all = (1..scene.blocks.len()).all(|block| place(&mut sketch, scene, &mut floods, block, limits));
-    between
-        .iter()
+    open.iter()
         .for_each(|&net| join(&mut sketch, scene, floods.first(), net));
     all.then_some(sketch)
 }

@@ -70,6 +70,7 @@ impl Workspace {
             "silkscreen",
             "spokes",
             "arrange",
+            "frameblock",
             "resetgrid",
             "resetdrill",
         ];

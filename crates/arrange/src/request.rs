@@ -3,6 +3,7 @@
 use std::fmt;
 use std::sync::Arc;
 
+use ecad_edit::TitleLine;
 use ecad_model::SymbolDef;
 
 /// What to draw on one sheet. Everything may be left empty but the sheet: nets alone join parts that are there.
@@ -21,6 +22,11 @@ pub struct Request {
     /// Pins to take off their nets. What only served them goes, and the rest stays joined. A part that is in the
     /// way of that is drawn again.
     pub cut: Vec<Pin>,
+    /// What to write in the frame of a block below its parts, by the name of its group. It takes the place of the notes
+    /// that are there, and an empty text only takes those away.
+    pub notes: Vec<(Arc<str>, Arc<str>)>,
+    /// Lines of the title block.
+    pub title: Vec<(TitleLine, Arc<str>)>,
     /// The symbols that supplies may have, such as `power:GND` and `power:+3V3`. One with the name of the net is
     /// taken first, then any other ground for a ground and any other supply for a supply. Those the sheet has
     /// already are known.
@@ -66,6 +72,8 @@ impl NewPart {
 pub struct Join {
     /// What the net is called. One of that name on the sheet, or a supply of that name anywhere, is joined too.
     pub name: Option<Arc<str>>,
+    /// Whether its name holds on all sheets, for a signal that goes on on another one.
+    pub everywhere: bool,
     pub pins: Vec<Pin>,
 }
 
@@ -74,6 +82,7 @@ impl Join {
     pub fn of(name: Option<&str>, pins: &[&str]) -> Self {
         Self {
             name: name.map(Into::into),
+            everywhere: false,
             pins: pins.iter().map(|pin| Pin::read(pin)).collect(),
         }
     }

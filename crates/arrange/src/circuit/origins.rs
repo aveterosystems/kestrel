@@ -49,7 +49,7 @@ impl Origins {
             _ => begin.map(|begin| begin.1),
         };
         let is_known = |begin: &Option<(Sign, usize)>| begin.is_some_and(|begin| begin.0 > Sign::Use);
-        let is_driven = |begin: &Option<(Sign, usize)>| begin.is_some_and(|begin| begin.0 >= Sign::ThroughFromOutput);
+        let is_driven = |begin: &Option<(Sign, usize)>| begin.is_some_and(|begin| begin.0 >= Sign::CoilFromChip);
         let known = begins.iter().enumerate();
         let known = known.filter(|(net, begin)| is_known(begin) && (is_new(*net) || is_driven(begin)));
         Self {
@@ -71,6 +71,8 @@ enum Sign {
     ConnectorAndUse,
     Connector,
     ThroughFromConnector,
+    /// A coil between a chip and the net, as at the output of a switching supply, whatever its symbol says of the pin.
+    CoilFromChip,
     ThroughFromOutput,
     Output,
 }
@@ -90,12 +92,19 @@ fn sign(circuit: &Circuit, n: usize, net: usize) -> Option<Sign> {
     Some(match () {
         () if !piece.is_connector() && has(piece, net, &OUTPUTS) => Sign::Output,
         () if before.iter().any(has_output) => Sign::ThroughFromOutput,
+        () if piece.letters() == "L" && before.iter().any(|&net| is_switched(circuit, net)) => Sign::CoilFromChip,
         () if before.iter().any(|&net| connector_on(circuit, net).is_some()) => Sign::ThroughFromConnector,
         () if piece.is_connector() && !is_used() => Sign::Connector,
         () if piece.is_connector() => Sign::ConnectorAndUse,
         () if has(piece, net, &[PinKind::PowerIn]) => Sign::Use,
         () => Sign::None,
     })
+}
+
+/// Whether a net is a signal at a chip.
+fn is_switched(circuit: &Circuit, net: usize) -> bool {
+    let is_chip = |piece: &Piece| piece.letters() == "U" && is_on(piece, net);
+    circuit.nets[net].kind == NetKind::Signal && !is_supply(circuit, net) && circuit.pieces.iter().any(is_chip)
 }
 
 /// Whether parts take their supply from a net, whatever it's called.

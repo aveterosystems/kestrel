@@ -9,9 +9,9 @@ use ecad_nets::{Item, Net as OldNet, Nets, Page, pins};
 use super::asking::Asking;
 use super::names::{Given, Namesake, Taken, given, has_name, others};
 use super::{Circuit, Island, Net, NetKind, Origin, Piece, PinKey, Who};
-use crate::Error;
 use crate::drawing::unfit;
 use crate::symbols::Flag;
+use crate::{Error, Join};
 
 impl Asking<'_> {
     /// Sorts what belongs together into nets.
@@ -191,7 +191,9 @@ impl Asking<'_> {
             self.supplies.kind(&name)
         };
         let flag = flag.unwrap_or_else(|| match kind {
-            NetKind::Signal if elsewhere.is_some() => Flag::Label(LabelKind::Global(PortShape::Passive)),
+            NetKind::Signal if elsewhere.is_some() || self.is_everywhere(&name) => {
+                Flag::Label(LabelKind::Global(PortShape::Passive))
+            }
             NetKind::Signal => Flag::Label(LabelKind::Local),
             kind => self.supplies.flag(&name, kind),
         });
@@ -224,6 +226,12 @@ impl Asking<'_> {
                 .iter()
                 .any(|&net| has_name(self.old.page.schematic, self.old.nets, net)),
         })
+    }
+
+    /// Whether the request wants a name to hold on all sheets.
+    fn is_everywhere(&self, name: &str) -> bool {
+        let named = |join: &Join| join.everywhere && join.name.as_deref() == Some(name);
+        self.request.nets.iter().any(named)
     }
 
     /// What the nets of a set were called, but for those that nothing but a pin gave a name.

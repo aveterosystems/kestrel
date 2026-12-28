@@ -88,9 +88,20 @@ pub(super) fn instructions() -> String {
          - Give every chip all it needs: a decoupling capacitor at each supply pin, enable, reset and boot pins at a \
          level, pull-ups on open-drain lines, protection where a cable comes in. Set PWR_FLAG on a supply that comes from a \
          connector.\n\
-         - draw_circuit takes a block at a time, such as a supply or a sensor with its parts. Call nets by what they do. \
-         Say in unused which pins stay open. Never give places on a sheet, as that is worked out.\n\
+         - draw_circuit takes a block at a time, such as a supply or a sensor with its parts. Never give places on a sheet, \
+         as that is worked out: each group gets a frame with its title, in the order that signals and supplies flow. The \
+         sheet has to read like that of a senior engineer. So a group is one function with all that serves it: a chip with \
+         its decoupling, pull-ups, straps and feedback, a connector with its protection. Channels that are alike are a group \
+         each, with their parts in the same order. Name only nets that leave their block or tell the reader something, by \
+         what they do. Say in unused which pins stay open.\n\
+         - Give each group that has something to say a note of one to three short lines: the voltage and current of a supply, the \
+         rating of a contact, an I2C address, what a strap selects, how a value was worked out, each with the page it's from. \
+         Fill in the title_block with the first block: title, revision and date, and company only if the user named one.\n\
+         - The paper grows by itself. Take a new_sheet, one for each function, only once a sheet would be larger than A3. \
+         Supplies hold on all sheets, and any other net that goes from one to another needs all_sheets on both.\n\
          - run_checks on the schematic, and mend what it finds, before anything goes to the board.\n\
+         - Then look_at each finished sheet once, as a senior engineer who has to sign it. Draw again with redraw what reads \
+         badly, and add the notes that are missing.\n\
          \n\
          How to lay out a board:\n\
          - The layers, if they aren't set yet. Two do for slow circuits. Take four if the datasheet asks for it, for a \

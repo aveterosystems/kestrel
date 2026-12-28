@@ -127,7 +127,21 @@ fn overlaps(wires: &[&Wire], page: &Page) -> usize {
             .flatten()
             .any(|room| room.intersects(&wire) && is_level_or_upright(w))
     };
-    pairs + wires.iter().filter(runs_through).count()
+    pairs + wires.iter().filter(runs_through).count() + marks_on_texts(page)
+}
+
+/// No-connect marks with a text or a label on them. The pins that they are on touch them anyway.
+fn marks_on_texts(page: &Page) -> usize {
+    let sheet = page.sheet();
+    let fields = sheet.symbols.iter().flat_map(field_rooms);
+    let texts: Vec<Rect> = fields
+        .chain(sheet.labels.iter().map(label_room))
+        .map(|r| shrunk(r, TOUCH))
+        .collect();
+    let marks = sheet.no_connects.iter().map(|&at| Rect::around([at]).grown(MM / 2));
+    marks
+        .filter(|mark| texts.iter().any(|text| text.intersects(mark)))
+        .count()
 }
 
 fn pins_of(page: &Page) -> HashSet<Point> {

@@ -66,6 +66,8 @@ pub(crate) enum Naming {
     Text(Option<Rect>),
     /// What a text on the sheet or a cell of a table says.
     Words(SheetItem),
+    /// The title of the block that these things are to stand in, with its notes on the lines below.
+    Block(Vec<SheetItem>),
     /// A new text on the board, on a layer.
     BoardText(LayerId),
     /// What a text on the board says.
@@ -83,6 +85,7 @@ impl Naming {
             Self::Pin(..) => "Pin name, then Enter",
             _ if self.is_cell() => "Text, then Tab or Enter",
             Self::Text(_) | Self::Words(_) => "Text, then Enter. Shift+Enter: new line",
+            Self::Block(_) => "Title, then Enter. Shift+Enter: notes below",
             Self::BoardText(_) | Self::BoardWords(_) | Self::Leader(_) => "Text, then Enter",
         }
     }
@@ -91,7 +94,7 @@ impl Naming {
 impl Naming {
     /// Whether what it asks for can have several lines.
     fn has_lines(&self) -> bool {
-        matches!(self, Self::Text(_) | Self::Words(_))
+        matches!(self, Self::Text(_) | Self::Words(_) | Self::Block(_))
     }
 
     fn is_cell(&self) -> bool {
@@ -233,6 +236,7 @@ impl Workspace {
                 Naming::Pin(child, pin) => self.add_sheet_pin(child, pin, &name, cx),
                 Naming::Text(area) => self.add_text(name_box.at, area, &name, cx),
                 Naming::Words(text) => self.reword_text(text, &name, cx),
+                Naming::Block(items) => self.frame_as_block(&items, &name, cx),
                 Naming::BoardText(layer) => self.add_board_text(name_box.at, layer, &name, cx),
                 Naming::BoardWords(item) => self.reword_board_text(item, &name, cx),
                 Naming::Leader(leader) => self.add_leader(*leader, &name, cx),

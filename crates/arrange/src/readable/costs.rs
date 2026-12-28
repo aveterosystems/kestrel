@@ -17,10 +17,37 @@ pub const BESIDE: i32 = 1;
 pub const HELD: i32 = 2;
 /// The symbol of a supply, or a label for one.
 pub const SUPPLY: i32 = 8;
-/// How much more a label costs than the symbol of a supply.
-pub const SUPPLY_LABEL: i32 = 10;
-/// A label. A join by name takes two.
-pub const LABEL: i32 = 18;
+/// What names cost against wires.
+#[derive(Clone, Copy, Debug)]
+pub struct Naming {
+    /// A label. A join by name takes two.
+    pub label: i32,
+    /// How much more a label costs on a net that is all in one drawing, where a wire does.
+    pub local: i32,
+    /// How much more a label costs than the symbol of a supply.
+    pub supply_label: i32,
+    /// The longest wire that a place is chosen for. Beyond that, a name costs about as much.
+    pub worthwhile: i32,
+}
+
+impl Naming {
+    /// Wires wherever a reader can follow them. A label for a supply costs more than the longest way to a symbol, so it
+    /// only comes where no symbol has room at all.
+    pub const SPARE: Self = Self {
+        label: 32,
+        local: 30,
+        supply_label: 2 * REACH,
+        worthwhile: 60,
+    };
+    /// Between many parts long wires cross and are slow to find, so names come sooner.
+    pub const CROWDED: Self = Self {
+        label: 18,
+        local: 0,
+        supply_label: 10,
+        worthwhile: 36,
+    };
+}
+
 /// How much more a label costs on a net that nobody named, as its name tells the reader nothing.
 pub const NAMELESS: i32 = 10;
 /// Text that has to be read from the side.

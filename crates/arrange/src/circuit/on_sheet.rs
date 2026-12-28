@@ -18,6 +18,24 @@ pub(super) fn beginnings(
     again: &[usize],
     supplies: &Supplies,
 ) -> HashMap<OldNet, (usize, usize)> {
+    let (circuit, known) = circuit_of(page, nets, again, supplies);
+    let begin = |(n, &net): (usize, &OldNet)| {
+        let piece = &circuit.pieces[circuit.origins.of[n]?];
+        let Origin::Again(symbol) = piece.origin else {
+            return None;
+        };
+        Some((net, (symbol, piece.pins.iter().position(|pin| pin.net == Some(n))?)))
+    };
+    known.iter().enumerate().filter_map(begin).collect()
+}
+
+/// All that is on a sheet as a circuit, as if every part of it was to be drawn again.
+pub(crate) fn on_page(page: &Page, nets: &Nets) -> Circuit {
+    circuit_of(page, nets, &[], &Supplies::of(&[], page.sheet())).0
+}
+
+/// The circuit of a sheet without some symbols, and which net of the schematic each net of it is.
+fn circuit_of(page: &Page, nets: &Nets, again: &[usize], supplies: &Supplies) -> (Circuit, Vec<OldNet>) {
     let all: Vec<usize> = (0..page.sheet().symbols.len()).filter(|n| !again.contains(n)).collect();
     let mut pieces = pieces_of(&[], &[], page, &all, &HashMap::new(), None);
     let mut known: Vec<OldNet> = Vec::new();
@@ -46,13 +64,5 @@ pub(super) fn beginnings(
             islands: Vec::new(),
         }
     };
-    let circuit = Circuit::new(pieces, known.iter().map(as_net).collect());
-    let begin = |(n, &net): (usize, &OldNet)| {
-        let piece = &circuit.pieces[circuit.origins.of[n]?];
-        let Origin::Again(symbol) = piece.origin else {
-            return None;
-        };
-        Some((net, (symbol, piece.pins.iter().position(|pin| pin.net == Some(n))?)))
-    };
-    known.iter().enumerate().filter_map(begin).collect()
+    (Circuit::new(pieces, known.iter().map(as_net).collect()), known)
 }

@@ -15,6 +15,8 @@ pub(crate) struct Patch {
     /// The corners of each wire.
     pub wires: Vec<Vec<Cell>>,
     pub texts: Vec<(Words, Point)>,
+    /// The frames of its blocks.
+    pub frames: Vec<Area>,
     /// All that it covers.
     pub solid: Vec<Area>,
 }
@@ -24,6 +26,8 @@ pub(crate) struct Patch {
 pub(crate) enum Words {
     /// The title of a group.
     Title(Arc<str>),
+    /// The notes of a group, in lines.
+    Note(Arc<str>),
     /// One of the sheet that has to move, by its place there.
     Old(usize),
 }
@@ -60,6 +64,7 @@ impl Patch {
         self.marks.iter_mut().for_each(|m| m.at = m.at + far);
         self.wires.iter_mut().flatten().for_each(|c| *c = *c + by);
         self.texts.iter_mut().for_each(|t| t.1 = t.1 + far);
+        self.frames.iter_mut().for_each(|a| *a = a.moved(by));
         self.solid.iter_mut().for_each(|a| *a = a.moved(by));
         self
     }
@@ -69,6 +74,7 @@ impl Patch {
         self.marks.extend(other.marks);
         self.wires.extend(other.wires);
         self.texts.extend(other.texts);
+        self.frames.extend(other.frames);
         self.solid.extend(other.solid);
     }
 }

@@ -94,6 +94,11 @@ impl Sketch {
                 let cell = place.cell.unwrap_or(Cell::near(place.at)) + *at + spot.at;
                 self.canvas
                     .put_pin(cell, place.way, pin.net.filter(|_| place.cell.is_some()));
+                if pin.unused {
+                    // The mark on it reaches halfway to the next crossing.
+                    let next = cell.step(place.way, 1);
+                    self.canvas.cover(Area { min: next, max: next });
+                }
             }
         }
         for &(cell, way, net) in &variant.pins {

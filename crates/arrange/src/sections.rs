@@ -75,6 +75,23 @@ impl Sections {
         own
     }
 
+    /// All of the paper in one, for a sheet whose titles all belong to blocks that are drawn again.
+    pub fn open(page: &Page, again: &BTreeSet<usize>) -> Self {
+        let sheet = page.sheet();
+        let mut own = Self {
+            captions: captions(page),
+            ..Self::default()
+        };
+        let size = ecad_nets::paper(&sheet.title.paper);
+        let start = frame(size).0.min;
+        own.rooms.push(own.flood(size, start));
+        own.seeds.push(start);
+        own.tops.push(i32::MIN);
+        own.of = again.iter().map(|&n| (sheet.symbols[n].uuid.clone(), 0)).collect();
+        own.titles = (0..sheet.texts.len()).filter(|&n| own.is_title(sheet, n)).collect();
+        own
+    }
+
     /// The only title of a section that stands above all of its parts is its own. Others belong to groups in it.
     fn sort_titles(&mut self, sheet: &Sheet, parts: &[Rect]) {
         let titles = sheet.texts.iter().enumerate().filter(|(n, _)| self.is_title(sheet, *n));

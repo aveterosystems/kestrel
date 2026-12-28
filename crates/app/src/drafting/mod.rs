@@ -12,6 +12,7 @@
 //!   schematic with them on it; `fresh`: new things that follow each other; `corner`: a corner of a wire by itself
 //! - `words`: what fields, labels and sheets say, in the boxes of the properties panel
 //! - `opened`: empty fields that were opened there to be filled in
+//! - `framing`: a frame with a title and notes around parts
 //! - `marks`: what parts are kept out of, such as the parts list
 //! - `numbering`: giving the parts their numbers
 //! - `repeat`: drawing the last thing once more
@@ -23,6 +24,7 @@ mod catch_up;
 mod chosen;
 mod commands;
 mod corner;
+mod framing;
 mod fresh;
 mod in_hand;
 mod marks;

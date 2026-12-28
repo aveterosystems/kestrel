@@ -7,9 +7,11 @@ use std::collections::BTreeSet;
 use std::sync::Arc;
 
 use ecad_model::*;
+use ecad_nets::Page;
 
-use crate::circuit::read;
+use crate::circuit::{read, titled};
 use crate::drawing::unfit;
+use crate::panels::{Settling, found};
 use crate::run::finished;
 use crate::{Drawing, Error, Request, Watch};
 
@@ -39,9 +41,31 @@ pub fn rearrange(schematic: &Schematic, sheet: u32, only: &[Arc<str>], watch: Wa
         sheet,
         ..Request::default()
     };
-    let mut reading = read(schematic, &request, Some(&chosen))?;
+    if only.is_empty()
+        && locked.is_empty()
+        && let Some(settling) = in_frames(schematic, sheet, &chosen)
+    {
+        let reading = read(schematic, &request, Some(&chosen), Some(settling))?;
+        return finished(schematic, &request, reading, watch);
+    }
+    let mut reading = read(schematic, &request, Some(&chosen), None)?;
     reading.goes_back = !only.is_empty();
     finished(schematic, &request, reading, watch)
+}
+
+/// How a sheet is to be shared by its blocks, if all of it can be in frames: they have some already, or every part
+/// stands under a title and nobody has drawn anything between them.
+fn in_frames(schematic: &Schematic, sheet: u32, chosen: &BTreeSet<usize>) -> Option<Settling> {
+    let instance = schematic.instances.iter().position(|i| i.sheet == sheet as usize)?;
+    let page = Page::new(schematic, instance)?;
+    let here = page.sheet();
+    let found = found(&page);
+    if !found.panels.is_empty() {
+        return found.is_whole().then(|| Settling::anew(&here.title));
+    }
+    let titled = titled(&page, chosen);
+    let is_plain = here.shapes.is_empty() && here.children.is_empty() && here.texts.len() == titled?;
+    is_plain.then(|| Settling::anew(&here.title))
 }
 
 /// Whether a symbol is drawn like a part. One that only names a supply goes with the wires, and a logo stays.

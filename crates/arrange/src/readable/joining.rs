@@ -1,7 +1,7 @@
 //! Joining the parts of a net: by a wire where that is short, and by its name everywhere else.
 
-use super::canvas::Canvas;
-use super::costs::{BEND, BRANCH, REACH, SUPPLY_LABEL, UPRIGHT};
+use super::canvas::{Canvas, steps};
+use super::costs::{BEND, BRANCH, REACH, UPRIGHT};
 use super::flood::{Arrival, Flood};
 use super::scene::{FlagShape, Scene};
 use super::sketch::{Part, Raised, Route, Sketch};
@@ -114,6 +114,7 @@ fn next(
         canvas,
         shapes: &scene.nets[net].flags,
         cost: scene.nets[net].flag_cost + part.hangs,
+        supply_label: scene.naming.supply_label,
     };
     let mut best: Option<Found> = None;
     if may_flag {
@@ -126,12 +127,12 @@ fn next(
                     cost,
                     is_end: false,
                 };
-                flags.keep_better(&start, true, &mut best);
+                flags.keep_better(&start, None, &mut best);
             }
         }
     }
     let limit = if may_flag { REACH } else { most };
-    flood.run(canvas, net, &part.cells, limit, goal, |arrival| {
+    flood.run(canvas, net, &part.cells, limit, goal, |flood, arrival| {
         if best.is_some_and(|best| arrival.cost >= best.cost) {
             return false;
         }
@@ -144,7 +145,7 @@ fn next(
                 });
             }
         } else if may_flag {
-            flags.keep_better(&arrival, false, &mut best);
+            flags.keep_better(&arrival, Some(flood), &mut best);
         }
         true
     });
@@ -201,10 +202,14 @@ struct Flags<'a> {
     canvas: &'a Canvas,
     shapes: &'a [FlagShape],
     cost: i32,
+    /// What a label that stands for the symbol of a supply costs more.
+    supply_label: i32,
 }
 
 impl Flags<'_> {
-    fn keep_better(&self, from: &Arrival, is_start: bool, best: &mut Option<Found>) {
+    /// The wire comes through a flood, or begins here without one.
+    fn keep_better(&self, from: &Arrival, flood: Option<&Flood>, best: &mut Option<Found>) {
+        let is_start = flood.is_none();
         if !is_start && self.canvas.count(from.cell) > 0 {
             return;
         }
@@ -215,7 +220,10 @@ impl Flags<'_> {
             if best.is_some_and(|best| cost >= best.cost) {
                 continue;
             }
-            if let Some(at) = self.fit(from, shape) {
+            if let Some(at) = self
+                .fit(from, shape)
+                .filter(|&at| !runs_through(from, flood, at, shape))
+            {
                 *best = Some(Found {
                     cost,
                     arrival: *from,
@@ -235,7 +243,7 @@ impl Flags<'_> {
             _ if is_back || is_start || shape.is_label => return None,
             _ => BEND,
         };
-        Some(from.cost + self.cost + turn + if shape.is_label { SUPPLY_LABEL } else { 0 })
+        Some(from.cost + self.cost + turn + if shape.is_label { self.supply_label } else { 0 })
     }
 
     /// Where a flag of this shape stands at the end of a wire that has come this far, if it has room there.
@@ -249,6 +257,19 @@ impl Flags<'_> {
     fn is_free(&self, cell: Cell) -> bool {
         self.canvas.is_inside(cell) && self.canvas.is_free(cell)
     }
+}
+
+/// Whether the wire of a flag would run through the flag itself.
+fn runs_through(from: &Arrival, flood: Option<&Flood>, at: Cell, shape: &FlagShape) -> bool {
+    let path = flood.map_or_else(|| vec![from.cell], |flood| flood.path(from));
+    let path = straight_on(path, at, from.way);
+    let mut on_wire = steps(&path).map(|(cell, _)| cell);
+    on_wire.any(|cell| {
+        shape
+            .rooms
+            .iter()
+            .any(|room| room.moved(at).holds(&Area { min: cell, max: cell }))
+    })
 }
 
 /// A place for a label on a level wire of a part, at its left end.

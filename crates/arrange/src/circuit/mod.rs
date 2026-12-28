@@ -2,7 +2,7 @@
 //!
 //! In reading order:
 //! - `pieces`: the parts to draw, one piece for each unit.
-//! - `titles`: which groups they are in.
+//! - `titles`: which groups they are in, and `straps` which go to the group of the chip they serve.
 //! - `loosen`: takes what is drawn again off the sheet, with the wires that only served it.
 //! - `joins`: which pins belong together in the end, whatever is drawn. The proof goes by it too.
 //! - `kinds`: which nets are supplies and which grounds, and the symbols they have.
@@ -27,6 +27,7 @@ mod origins;
 mod pieces;
 mod read;
 mod sets;
+mod straps;
 mod telling;
 mod titles;
 mod wire_looks;
@@ -40,9 +41,10 @@ use crate::symbols::{Flag, Shown};
 pub(crate) use joins::{Joins, PinKey, Who};
 pub(crate) use kept::Kept;
 pub(crate) use notes::Note;
+pub(crate) use on_sheet::on_page;
 pub(crate) use open_pins::marked;
 pub(crate) use origins::Origins;
-pub(crate) use read::{Reading, read};
+pub(crate) use read::{Reading, read, titled, whole_blocks};
 
 /// What is to be drawn on one use of a sheet.
 #[derive(Clone, Debug)]

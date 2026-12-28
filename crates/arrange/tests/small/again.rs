@@ -145,6 +145,10 @@ fn a_sheet_that_is_too_small_is_refused() {
     let mut before = by_hand();
     let mut sheet = Sheet::clone(&before.sheets[0]);
     sheet.title.paper = "User 70 70".into();
+    // Without a frame around everything the sheet is shared as it is.
+    let mut line = sheet.shapes[0].clone();
+    line.kind = ShapeKind::Polygon(vec![vec![Point::ZERO, Point::mm(0.0, 5.0)]]);
+    Arc::make_mut(&mut sheet.shapes).push(line);
     before.sheets = vec![Arc::new(sheet)].into();
     let refused = rearrange(&before, 0, &[], Watch::default()).unwrap_err().to_string();
     assert!(refused.starts_with("No room on this sheet."), "{refused}");

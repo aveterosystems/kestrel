@@ -20,13 +20,14 @@ use crate::{
 const FOLLOW: Wires = Wires::Follow(Corners::Right);
 
 /// The commands that change something about what is selected.
-const ON_SELECTION: [&str; 18] = [
+const ON_SELECTION: [&str; 19] = [
     "cut",
     "copy",
     "delete",
     "move",
     "duplicate",
     "saveblock",
+    "frameblock",
     "rotate",
     "rotateback",
     "mirror",

@@ -1,0 +1,55 @@
+power GND VCC +5V +5VA
+[Supply]
+J1 Connector_Generic:Conn_01x02 5V IN
+#FLG1 power:PWR_FLAG PWR_FLAG
+#FLG2 power:PWR_FLAG PWR_FLAG
+R1 Device:R 10
+C1 Device:C_Polarized 100u 10V
+C2 Device:C 100n
+[Reference]
+R2 Device:R 15k
+R3 Device:R 10k
+C3 Device:C_Polarized 47u 10V
+C4 Device:C 100n
+[Capsule bias]
+R4 Device:R 2k2
+C5 Device:C_Polarized 100u 10V
+R5 Device:R 2k2
+MK1 Device:Microphone_Condenser Electret
+[Preamp]
+C6 Device:C 100n C0G
+R6 Device:R 1M
+C7 Device:C 100p C0G
+U1 Amplifier_Operational:OPA1656ID OPA1656ID
+R7 Device:R 220
+C8 Device:C_Polarized 100u 10V
+R8 Device:R 2k
+RV1 Device:R_Potentiometer_Trim 20k
+C9 Device:C 100p C0G
+[Output]
+R9 Device:R 100
+C10 Device:C_Polarized 10u 16V
+R10 Device:R 100k
+J2 Connector_Audio:AudioJack3 LINE OUT
++5V = J1.1 R1.1 #FLG1.1
+GND = J1.2 #FLG2.1 C1.2 C2.2 U1.4 R3.2 C3.2 C4.2 C5.2 MK1.1 C7.2 C8.2 R10.2 J2.S
++5VA = R1.2 C1.1 C2.1 U1.8 R2.1 R4.1
+VREF = R2.2 R3.1 C3.1 C4.1 R6.2 U1.5 U1.6 U1.7
+BIAS_FILT = R4.2 C5.1 R5.1
+MIC = R5.2 MK1.2 C6.1
+IN_P = C6.2 R6.1 C7.1 U1.3
+FB = U1.2 R7.1 RV1.1 RV1.2 C9.1
+GAIN_RET = R7.2 C8.1
+RV_R8 = RV1.3 R8.1
+OUT_A = U1.1 R8.2 C9.2 R9.1
+OUT_R = R9.2 C10.1
+LINE_OUT = C10.2 R10.1 J2.T J2.R
+---
+power GND VCC
+cut = U1.6 U1.7
+_ = U1.6 U1.7
+---
+power GND VCC
+[Supply]
+#FLG3 power:PWR_FLAG PWR_FLAG
+_ = #FLG3.1 R1.2

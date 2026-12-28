@@ -8,11 +8,10 @@
 use ecad_model::PinKind;
 
 use crate::circuit::{Circuit, NetKind, Piece};
-use crate::patch::Patch;
 
-/// One patch that feeds another, by their places, and how much that says.
+/// One set of parts that feeds another, by their places, and how much that says.
 #[derive(Clone, Copy, Debug)]
-pub(super) struct Link {
+pub(crate) struct Link {
     pub from: usize,
     pub to: usize,
     pub weight: f64,
@@ -23,8 +22,8 @@ const SUPPLY: f64 = 3.0;
 const SIGNAL: f64 = 1.0;
 const BETWEEN_EQUALS: f64 = 0.5;
 
-/// Every net that two patches or more share, from the one that it begins in to each of the others.
-pub(super) fn links(circuit: &Circuit, patches: &[Patch]) -> Vec<Link> {
+/// Every net that two sets of pieces or more share, from the one that it begins in to each of the others.
+pub(crate) fn links(circuit: &Circuit, sets: &[Vec<usize>]) -> Vec<Link> {
     let mut links = Vec::new();
     for (net, _) in circuit
         .nets
@@ -32,17 +31,16 @@ pub(super) fn links(circuit: &Circuit, patches: &[Patch]) -> Vec<Link> {
         .enumerate()
         .filter(|(_, net)| net.kind != NetKind::Ground)
     {
-        let drives = patches.iter().enumerate().filter_map(|(n, patch)| {
-            let pieces: Vec<&Piece> = patch.symbols.iter().map(|s| &circuit.pieces[s.piece]).collect();
+        let drives = sets.iter().enumerate().filter_map(|(n, set)| {
+            let pieces: Vec<&Piece> = set.iter().map(|&piece| &circuit.pieces[piece]).collect();
             Some((n, drives(&pieces, net)?))
         });
         let drives: Vec<(usize, i32)> = drives.collect();
         let is_supply = circuit.is_supply(net);
         let from = if is_supply {
             let origin = circuit.origins.of[net].filter(|_| circuit.origins.known.contains(&net));
-            patches
-                .iter()
-                .position(|patch| patch.symbols.iter().any(|s| Some(s.piece) == origin))
+            sets.iter()
+                .position(|set| set.iter().any(|&piece| Some(piece) == origin))
         } else {
             let most = drives.iter().max_by_key(|(n, drive)| (*drive, std::cmp::Reverse(*n)));
             most.map(|most| most.0)
