@@ -86,6 +86,23 @@ fn placing_has_the_antenna_of_a_module_at_the_edge() {
         .position(|need| need.kind == ecad_needs::Kind::Antenna)
         .unwrap();
     assert_eq!(judged[at].met, Some(true), "{:?}", judged[at]);
+    // A track past its end, on the board or not, is in front of the antenna.
+    let room = &needs[at + 1];
+    assert_eq!(heading(draft.board(), room), "U1 antenna clear of copper");
+    let mut crossed = draft.board().clone();
+    let place = crossed.footprints[0].place;
+    let far = |x: f64| {
+        let at = place.apply(Point::mm(x, -9.0));
+        (ecad_model::to_mm(at.x), ecad_model::to_mm(at.y))
+    };
+    crossed.tracks = Arc::new(vec![sketch::track(5, 0, far(-2.0), far(2.0))]);
+    let judged = ecad_needs::judge(&crossed, std::slice::from_ref(room)).remove(0);
+    assert_eq!(judged.met, Some(false));
+    let said = ecad_actions::needs::short(&crossed, room, &judged);
+    assert!(
+        said.starts_with("The antenna of U1 has 3.") && said.ends_with("needs at least 15 mm"),
+        "{said}"
+    );
 }
 
 #[test]

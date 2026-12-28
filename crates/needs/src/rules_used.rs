@@ -145,5 +145,5 @@ pub(crate) static MODULE_ANTENNA: Rule = Rule {
     title: CRYSTAL_SERIES.title,
     number: CRYSTAL_SERIES.number,
     page: "Positioning a module on a base board",
-    says: "The antenna of the module is at or over the edge of the board, with at least 15 mm clear in all directions.",
+    says: "The antenna of the module is at or over the edge of the board. The figure of its keepout zone has at least 15 mm clear on both sides of it and in front.",
 };

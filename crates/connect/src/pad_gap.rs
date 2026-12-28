@@ -1,6 +1,6 @@
 //! How far it is from the copper of one pad to that of another, and from a part to the edge of the board.
 
-use ecad_model::{Board, Footprint, LayerId, LayerKind, Nm, Pad, Placement, Point, Rect};
+use ecad_model::{Board, Footprint, LayerId, LayerKind, Pad, Placement};
 
 use crate::solid::{self, Solid};
 
@@ -18,37 +18,9 @@ pub fn edge_gap(board: &Board, part: &Footprint) -> Option<f64> {
     gap_to_edge(board, &body)
 }
 
-/// The same from the antenna of a module. That is the end of its body which reaches out furthest past its pads, and it
-/// is measured from the middle there, as a side of the module may well lie at another edge. The body of an antenna that
-/// is a part by itself ends with its pads, and is measured whole.
-pub fn antenna_gap(board: &Board, part: &Footprint) -> Option<f64> {
-    let body = drawn_body(board, part, &Placement::default());
-    let body = body.iter().fold(Rect::EMPTY, |all, solid| all.union(solid.bounds));
-    let pads = Rect::around(part.pads.iter().map(|pad| pad.at));
-    let middle = Point::new((body.min.x + body.max.x) / 2, (body.min.y + body.max.y) / 2);
-    let size = body.max - body.min;
-    // How far it reaches out, and the line from the last pads to the end.
-    let across = |pads: Nm, end: Nm| ((end - pads).abs(), [pads, end].map(|x| Point::new(x, middle.y)));
-    let down = |pads: Nm, end: Nm| ((end - pads).abs(), [pads, end].map(|y| Point::new(middle.x, y)));
-    let ends = [
-        across(pads.min.x, body.min.x),
-        across(pads.max.x, body.max.x),
-        down(pads.min.y, body.min.y),
-        down(pads.max.y, body.max.y),
-    ];
-    let furthest = ends.into_iter().max_by_key(|(out, _)| *out);
-    match furthest.filter(|(out, _)| !body.is_empty() && !pads.is_empty() && out * 5 > size.x.max(size.y)) {
-        Some((_, [from, to])) => {
-            let line = Solid::line(part.place.apply(from), part.place.apply(to), 0.0);
-            gap_to_edge(board, &[line])
-        }
-        None => edge_gap(board, part),
-    }
-}
-
 /// What is drawn on the fabrication layers, or without that all but the courtyard, which keeps other parts off and is
 /// larger than the part.
-fn drawn_body(board: &Board, part: &Footprint, place: &Placement) -> Vec<Solid> {
+pub(crate) fn drawn_body(board: &Board, part: &Footprint, place: &Placement) -> Vec<Solid> {
     let of = |is_in: fn(Option<LayerKind>) -> bool| {
         let mut out = vec![];
         for shape in part.shapes.iter().filter(|shape| is_in(kind(board, shape.layer))) {
@@ -67,7 +39,7 @@ fn kind(board: &Board, layer: LayerId) -> Option<LayerKind> {
     board.layers.get(usize::from(layer.0)).map(|layer| layer.kind)
 }
 
-fn gap_to_edge(board: &Board, body: &[Solid]) -> Option<f64> {
+pub(crate) fn gap_to_edge(board: &Board, body: &[Solid]) -> Option<f64> {
     let mut edge = vec![];
     for shape in board.shapes.iter() {
         if kind(board, shape.layer) == Some(LayerKind::Edge) {
@@ -87,7 +59,7 @@ mod tests {
     use super::*;
     use std::sync::Arc;
 
-    use ecad_model::{Fill, Layer, LineStyle, NetId, PadShape, Shape, ShapeKind, Side, Source, mm};
+    use ecad_model::{Fill, Layer, LineStyle, NetId, PadShape, Point, Shape, ShapeKind, Side, Source, mm};
 
     #[test]
     fn pads_are_as_far_apart_as_their_edges() {
@@ -151,67 +123,5 @@ mod tests {
         board.shapes = Arc::new(vec![line(0.0), line(30.0)]);
         assert_eq!(edge_gap(&board, &part(5.0)), Some(4.5e6));
         assert_eq!(edge_gap(&board, &part(29.8)), Some(0.0));
-    }
-
-    /// A module of 18 mm by 20 mm with its antenna at the top, and a courtyard that keeps 5 mm around that clear.
-    #[test]
-    fn a_module_is_as_far_from_the_edge_as_its_antenna() {
-        let layer = |kind| Layer {
-            name: "".into(),
-            title: None,
-            kind,
-            side: Side::default(),
-        };
-        let shape = |a, b, layer| Shape {
-            kind: ShapeKind::Rect { a, b, radius: 0 },
-            width: 0,
-            style: LineStyle::Solid,
-            fill: Fill::None,
-            layer: LayerId(layer),
-            net: NetId::NONE,
-            src: Source::default(),
-        };
-        let board = Board {
-            layers: Arc::new(
-                [LayerKind::Edge, LayerKind::Fab, LayerKind::Courtyard]
-                    .map(layer)
-                    .to_vec(),
-            ),
-            shapes: Arc::new(vec![shape(Point::ZERO, Point::mm(100.0, 100.0), 0)]),
-            ..Board::default()
-        };
-        let pads = [(-8.5, -5.0), (8.5, -5.0), (0.0, 6.0)].map(|(x, y)| Pad {
-            at: Point::mm(x, y),
-            size: (mm(1.0), mm(1.0)),
-            ..Pad::default()
-        });
-        let module = |x, y, angle| Footprint {
-            place: Placement {
-                at: Point::mm(x, y),
-                angle,
-            },
-            pads: pads.to_vec(),
-            shapes: vec![
-                shape(Point::mm(-9.0, -13.0), Point::mm(9.0, 7.0), 1),
-                shape(Point::mm(-14.0, -18.0), Point::mm(14.0, 7.5), 2),
-            ],
-            ..Footprint::default()
-        };
-        // Its courtyard touches the edge, its antenna is as far inside as that reaches out.
-        assert_eq!(antenna_gap(&board, &module(50.0, 18.0, 0.0)), Some(5e6));
-        assert_eq!(antenna_gap(&board, &module(50.0, 13.0, 0.0)), Some(0.0));
-        assert_eq!(antenna_gap(&board, &module(50.0, 9.0, 0.0)), Some(0.0));
-        // Turned to the left.
-        assert_eq!(antenna_gap(&board, &module(15.0, 50.0, 90.0)), Some(2e6));
-        // Its side is at the edge, and the antenna looks into the board.
-        assert_eq!(edge_gap(&board, &module(9.0, 50.0, 0.0)), Some(0.0));
-        assert_eq!(antenna_gap(&board, &module(9.0, 50.0, 0.0)), Some(9e6));
-        // One whose pads reach to its ends is measured whole.
-        let small = Footprint {
-            pads: vec![pads[0].clone(), pads[1].clone()],
-            shapes: vec![shape(Point::mm(-9.0, -6.0), Point::mm(9.0, -4.0), 1)],
-            ..module(50.0, 18.0, 0.0)
-        };
-        assert_eq!(antenna_gap(&board, &small), Some(12e6));
     }
 }

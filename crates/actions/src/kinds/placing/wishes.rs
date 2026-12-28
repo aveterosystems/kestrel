@@ -64,6 +64,8 @@ impl Parts<'_> {
             Ask::Order { pads } => vec![(self.line(pads)?, ORDER)],
             Ask::Together { parts } => vec![(Wanted::Together(self.all(parts)?), TOGETHER)],
             Ask::Edge { part } => vec![(self.edge(self.part(part)?, need.kind == Kind::Antenna), EDGE)],
+            // About copper. Its place at the edge and its courtyard see to the parts.
+            Ask::Apart { .. } if need.kind == Kind::Antenna => vec![],
             Ask::Apart { part, from, least } => self.apart(self.part(part)?, from.as_deref(), *least)?,
             Ask::SameSide { parts } => vec![(Wanted::SameSide(self.all(parts)?), 1.0)],
         })

@@ -1,6 +1,6 @@
 //! Antennas, and the parts that match them, in order from the antenna to the chip.
 
-use ecad_model::NetId;
+use ecad_model::{NetId, Nm};
 
 use super::{Finder, Near};
 use crate::circuit::{At, Sort};
@@ -25,6 +25,9 @@ const MODULES: &[&str] = &[
 ];
 
 const RADIO_PINS: &[&str] = &["ANT", "RF", "LNA", "NFC", "RFIO", "RFO", "RFI", "RFOUT", "RFIN"];
+
+/// What the figure of the keepout zone has on each side of the antenna of a module, see [`MODULE_ANTENNA`].
+const MODULE_ROOM: Nm = 15_000_000;
 
 /// A matching network has fewer stages than this.
 const MOST_STEPS: usize = 6;
@@ -154,11 +157,15 @@ impl Finder<'_> {
     fn modules(&mut self) {
         let is_module = |p: &usize| MODULES.iter().any(|name| self.circuit.part(*p).about.contains(name));
         for part in self.circuit.all(Sort::Chip).filter(is_module).collect::<Vec<_>>() {
-            let reason = format!(
-                "{} carries its own antenna. At least 15 mm around that stays clear.",
-                self.circuit.name(part)
-            );
+            let reason = format!("{} carries its own antenna.", self.circuit.name(part));
             self.at_edge(part, reason);
+            let ask = Ask::Apart {
+                part: self.circuit.id(part),
+                from: None,
+                least: MODULE_ROOM,
+            };
+            let reason = "Copper beside the antenna, or in front of it, weakens the signal.".to_owned();
+            self.found(Kind::Antenna, ask, reason, Sure::Likely, Some(&MODULE_ANTENNA));
         }
     }
 

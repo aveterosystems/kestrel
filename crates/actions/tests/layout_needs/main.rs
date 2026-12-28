@@ -90,7 +90,7 @@ fn refused(need: Value) -> String {
 
 fn listed(board: &Board) -> Vec<(String, bool)> {
     let all = all_of(board, &Schematic::default()).into_iter();
-    all.map(|Listed { need, is_wrong }| (heading(board, &need.ask), is_wrong))
+    all.map(|Listed { need, is_wrong }| (heading(board, &need), is_wrong))
         .collect()
 }
 

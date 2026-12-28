@@ -281,6 +281,11 @@ impl Item {
             .any(|(on, copper)| on.0 & layers.0 != 0 && copper.touches_solid(&spot))
     }
 
+    /// Whether any of its copper is inside a shape, on whichever layer.
+    pub fn has_copper_in(&self, shape: &Solid) -> bool {
+        self.parts.iter().any(|(_, copper)| copper.touches_solid(shape))
+    }
+
     /// Half as wide as the line that a track is drawn with.
     pub fn half_width(&self) -> f64 {
         match &self.parts[..] {

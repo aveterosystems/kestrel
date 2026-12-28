@@ -16,8 +16,10 @@
 //! - `shorts`: nets that touch
 //! - `length`: how long the copper of a net, or between two pads, is
 //! - `pad_gap`: how far it is from one pad to another, and from a part to the edge
+//! - `antenna`: where the antenna of a module is, and how much room it has
 //! - `signals`: nets joined by parts in series, as Altium's xSignals
 
+mod antenna;
 mod carried;
 mod clusters;
 mod connectivity;
@@ -34,9 +36,10 @@ mod shorts;
 mod signals;
 mod solid;
 
+pub use antenna::{antenna_gap, antenna_room};
 pub use connectivity::{Connectivity, End, Line};
 pub use item::ItemId;
 pub use length::Length;
-pub use pad_gap::{antenna_gap, edge_gap, pad_gap};
+pub use pad_gap::{edge_gap, pad_gap};
 pub use shorts::Short;
 pub use signals::{Signal, signals};

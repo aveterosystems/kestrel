@@ -1,6 +1,6 @@
 //! How well a placed board meets what its circuit needs.
 
-use ecad_connect::{antenna_gap, edge_gap, pad_gap};
+use ecad_connect::{antenna_gap, antenna_room, edge_gap, pad_gap};
 use ecad_model::{Board, Footprint, Pad, Point};
 
 use crate::{Ask, Kind, Need, PinName, Spot, part_with};
@@ -22,7 +22,8 @@ pub struct Judgement {
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub enum Measured {
     /// From pad to pad for [`Ask::Near`] and [`Ask::Apart`], from the part or its antenna to the outline for
-    /// [`Ask::Edge`], and from the first part to the furthest one for [`Ask::Together`].
+    /// [`Ask::Edge`], and from the first part to the furthest one for [`Ask::Together`]. From an antenna that is to be
+    /// apart from all it is to the closest copper beside it, and no more than was asked for.
     Gap(f64),
     /// The area that the middles of the pads enclose, and the way round through them.
     Loop {
@@ -77,6 +78,11 @@ fn measure(board: &Board, ask: &Ask, is_antenna: bool) -> Option<Measured> {
         }
         Ask::Edge { part: id } if is_antenna => Measured::Gap(antenna_gap(board, part(id)?)?),
         Ask::Edge { part: id } => Measured::Gap(edge_gap(board, part(id)?)?),
+        Ask::Apart {
+            part: id,
+            from: None,
+            least,
+        } if is_antenna => Measured::Gap(antenna_room(board, part_with(board, id)?, *least)?),
         Ask::Apart { part: id, from, .. } => {
             let one = part(id)?;
             let others: Vec<&Footprint> = match from {

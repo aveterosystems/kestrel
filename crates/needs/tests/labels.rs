@@ -160,7 +160,9 @@ fn lines(design: &Design, findings: &Findings) -> Vec<Line> {
                 fields.resize(3, String::new());
                 Line::new("esd", fields)
             }
-            (Kind::Antenna, Ask::Edge { part }) => Line::new("antenna", vec![names[part].clone()]),
+            (Kind::Antenna, Ask::Edge { part } | Ask::Apart { part, .. }) => {
+                Line::new("antenna", vec![names[part].clone()])
+            }
             (_, Ask::Edge { part }) => Line::new("edge", vec![names[part].clone()]),
             _ => continue,
         };
