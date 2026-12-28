@@ -15,36 +15,41 @@ Kestrel Nightly is a second app beside Kestrel, with a yellow icon, a name and s
 
 **A release is a nightly that has been used and found good**, built again under its own name. It isn't the newest state of `main`, so what was merged since can't break it.
 
-1. Use the nightly for a while. About says which one you have.
-2. Pick the one to release. If the newest has a problem, take the last one without it, or fix the problem on `main` and use the next nightly first.
-3. Read the titles of the pull requests merged since the last release: GitHub lists them under "What's Changed". Rename any that aren't clear on their own, as [AGENTS.md](../AGENTS.md#pull-request-titles) says. `packaging/release-notes.md` is taken as it was in that nightly, so bring it up to date before.
-4. Tag that nightly with the version of the release:
+1. **Use the nightly.** About says which one you have and the newest change in it.
+2. **Choose the last pull request that should be in.** The release has everything up to there and nothing after it. If the newest nightly has a problem, choose the last pull request before the one that brought it, or fix it on `main` and use the next nightly first.
+3. **Put the label `release candidate` on it.** Open the merged pull request on GitHub, choose **Labels** on the right, and pick it. Choose another later and its draft replaces this one.
+4. **Wait for the comment** on that pull request, about half an hour. It links to the draft of the release, or says why there is none.
+5. **Read the draft.** GitHub lists the titles of all pull requests since the last release under "What's Changed". Choose **Edit** to change any that aren't clear on their own, as [AGENTS.md](../AGENTS.md#pull-request-titles) says. Try the packages at the bottom of the draft if you like.
+6. **Choose Publish release.** Until then nobody else can see it.
 
-   ```sh
-   git fetch origin --tags
-   git tag v0.1.0-alpha.2 nightly-v0.1.0-nightly.20261228.57
-   git push origin v0.1.0-alpha.2
-   ```
+The [release workflow](../.github/workflows/release.yml) takes the first nightly that has the pull request. If several were merged close together they share a nightly, so the release has all of them: the comment names the nightly. It stops if there is none yet, or if the tests haven't passed on `main` for it.
 
-The [release workflow](../.github/workflows/release.yml) then builds that commit for macOS, Windows and Linux, starts each one from its package, and publishes the release. It stops if the commit was never a nightly, isn't on `main`, or hasn't passed the checks there.
-
-`Cargo.toml` holds the version that `main` is on its way to. An alpha of it needs no change there. After the release itself, such as 0.1.0, set the next one in a pull request.
+**The version** comes from `Cargo.toml`, which holds the version `main` is on its way to. While that is an alpha, such as `0.1.0-alpha.1`, each release takes the next free number. For 0.1.0 itself, set `0.1.0` there in a pull request, and choose that one or a later one. After it is out, set the next one, such as `0.2.0-alpha.1`.
 
 ## When GitHub has no Mac
 
-GitHub gives up after about 15 minutes. The release then stays a draft with the other two systems in it. On a Mac with an Apple processor and `gh` signed in, run:
+GitHub gives up after about 15 minutes, and the comment says that macOS is missing from the draft. Run the failed job again from the Actions page. Or on a Mac with an Apple processor and `gh` signed in, run what the comment says:
 
 ```sh
 scripts/release-mac.sh v0.1.0-alpha.2
 ```
 
-It builds the tag in a folder of its own, starts the program, adds it to the draft and publishes the release. Keep the Mac unlocked until it is done, as the window has to draw.
+It builds the same commit in a folder of its own, starts the program and adds it to the draft. Keep the Mac unlocked until it is done, as the window has to draw.
 
 ## Trying a pull request before it's merged
 
-Most changes can be tried in the nightly after they're merged. For a risky one, give the pull request the label `preview`, or run the workflow by hand from the Actions page. The packages are at the bottom of the page of the run for 14 days, and nothing is published. A later push to the pull request builds nothing: take the label off and put it on again.
+Most changes can be tried in the nightly after they're merged. For a risky one, put the label `preview` on the open pull request. The packages are at the bottom of the page of the [Preview](../.github/workflows/preview.yml) run for 14 days, and nothing is published. A later push builds nothing: take the label off and put it on again.
 
 To do the same for the system you are on, run `scripts/package.sh` and `scripts/launch-check.sh`.
+
+## The labels
+
+| Label | Put it on | What happens |
+|---|---|---|
+| `preview` | an open pull request | Builds it for all systems, to download and try |
+| `release candidate` | a merged pull request | Makes the draft of a release with everything up to there |
+
+GitHub's own labels, such as `bug` and `enhancement`, are for sorting only. Nothing here acts on them.
 
 ## If a release is bad
 

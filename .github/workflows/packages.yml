@@ -1,10 +1,14 @@
-# Builds the program for each system and starts it from its package. The release and the nightly both call it.
+# Builds the program for each system and starts it from its package. The nightly, the preview and the release call it.
 name: Packages
 on:
   workflow_call:
     inputs:
       version:
         description: What the program is to be. Without it, the version in Cargo.toml.
+        type: string
+        default: ''
+      commit:
+        description: What to build. Without it, what the run is for.
         type: string
         default: ''
 
@@ -23,6 +27,7 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
+          ref: ${{ inputs.commit }}
           persist-credentials: false
       - run: rustup toolchain install
       - if: runner.os == 'Linux'
