@@ -3,8 +3,9 @@
 # docs/RELEASING.md says how to make a release.
 name: Release
 on:
-  # The pull request is merged, so what runs here is what main has already.
-  pull_request_target:
+  # Not `pull_request_target`, which GitHub blocks in public repositories. This runs as it was when the pull request was
+  # merged, but with the scripts that main has now.
+  pull_request:
     types: [labeled]
 
 concurrency:
