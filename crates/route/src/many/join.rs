@@ -70,7 +70,7 @@ impl Try<'_> {
                 }
                 continue;
             };
-            limits.most -= self.prices.of(&way, &grid);
+            limits.most -= self.price_of(n, std::slice::from_ref(&way));
             // A few of its places stand for all of it.
             let some = way.places().step_by((way.0.len() / 8).max(1));
             let mut added: Vec<_> = some.map(|place| grid.point_of(place)).collect();
@@ -161,6 +161,7 @@ impl Try<'_> {
                 grid,
                 walls: &ground.walls,
                 pours: &ground.pours,
+                kept: &ground.kept,
                 traffic: &self.traffic,
                 prices: &self.prices,
             };

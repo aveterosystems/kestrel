@@ -2,8 +2,10 @@
 //!
 //! - `barrels`: as many vias as the current asks for
 //! - `crossing`: nets that cross, chosen nets and layers, areas, what cannot be joined, and stopping
+//! - `areas`: tracks beside the areas of other nets
 //! - `fine_pins`: wide tracks to fine pins, what they leave narrow, and pads that are shut in
 
+mod areas;
 mod barrels;
 #[path = "../common/mod.rs"]
 mod common;
@@ -34,7 +36,10 @@ fn routed(board: &Board, options: &ManyOptions) -> Many {
 fn after(board: &Board, many: &Many) -> Board {
     let mut history = ecad_edit::History::new(board.clone());
     history.apply(&many.command().unwrap()).unwrap();
-    let mut board = history.board().clone();
+    with_fills(history.board().clone())
+}
+
+fn with_fills(mut board: Board) -> Board {
     let filled = ecad_fill::fill(rules(&board), &Default::default()).unwrap();
     for (n, zone) in Arc::make_mut(&mut board.zones).iter_mut().enumerate() {
         Arc::make_mut(zone).fills = filled.fills(ecad_rules::ItemId::Zone(n as u32));

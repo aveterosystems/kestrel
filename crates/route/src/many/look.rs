@@ -4,6 +4,7 @@ use std::f32::consts::SQRT_2;
 
 use super::chain::Longest;
 use super::grid::{Grid, Place, WAYS, Window};
+use super::kept::Kept;
 use super::pours::Pours;
 use super::prices::Prices;
 use super::seek::{AND_WIDTH, CHANGED, Errand, FROM_LAYER, SMALL_VIA, Seeker};
@@ -15,6 +16,7 @@ pub(super) struct Field<'a> {
     pub grid: &'a Grid,
     pub walls: &'a Walls,
     pub pours: &'a Pours,
+    pub kept: &'a Kept,
     pub traffic: &'a Traffic,
     pub prices: &'a Prices,
 }
@@ -153,8 +155,8 @@ impl<'a> Look<'a> {
             } else {
                 0.0
             };
-            let price =
-                length * lane.times * self.on.prices.layers[layer] * (1.0 + self.on.traffic.history[at]) * crowd;
+            let times = lane.times * self.on.prices.layers[layer] * self.on.kept.times(to, self.me);
+            let price = length * times * (1.0 + self.on.traffic.history[at]) * crowd;
             let cost = cost + price + turn;
             memory.reach(state * all + to, cost, (n as u8, since), self.left((layer, to_x, to_y)));
         }

@@ -100,7 +100,7 @@ fn a_way_costs_its_length_its_turns_and_its_vias() {
         &[(0, 1, 1), (0, 2, 1), (0, 3, 1), (0, 4, 2), (1, 4, 2), (1, 5, 2)],
     );
     let price = 2.0 + 0.5 + std::f32::consts::SQRT_2 + 10.0 + 2.0;
-    assert!((prices.of(&way, &grid) - price).abs() < 1e-4);
+    assert!((prices.of(&way, &grid, |_| 1.0) - price).abs() < 1e-4);
 
     // Down through a small via, narrow for a step, and wide again.
     let at = |layer, x, y, is_narrow| Step::new(grid.place(layer, x, y), is_narrow);
@@ -111,7 +111,7 @@ fn a_way_costs_its_length_its_turns_and_its_vias() {
         at(1, 2, 1, false),
     ];
     let price = (10.0 + 6.0) + 2.0 * 2.0 + 6.0;
-    assert!((prices.of(&Way(steps.to_vec()), &grid) - price).abs() < 1e-4);
+    assert!((prices.of(&Way(steps.to_vec()), &grid, |_| 1.0) - price).abs() < 1e-4);
 }
 
 /// A net that is narrow along a row, with pads at three places of it. The last is as wide as its usual track.

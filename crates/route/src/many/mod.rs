@@ -11,6 +11,7 @@
 //! - `walls`, `paint`: what stays where it is
 //! - `spacing`, `traffic`: how far nets keep apart, and which are where now
 //! - `pours`: the filled areas, which nets are joined to like to a track
+//! - `kept`: the areas of other nets, which tracks keep out of
 //! - `ground`: all of these together
 //! - `task`, `pieces`: what has to be joined, and what is by now
 //! - `seek`, `look`, `prices`: the cheapest way between two pieces
@@ -31,6 +32,7 @@ mod chain;
 mod grid;
 mod ground;
 mod join;
+mod kept;
 mod known;
 mod lay;
 mod look;

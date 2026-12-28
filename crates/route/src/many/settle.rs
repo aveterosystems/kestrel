@@ -8,6 +8,7 @@ use super::chain::Necks;
 use super::join::Limits;
 use super::pieces::{groups, trim};
 use super::rounds::{Net, Try};
+use super::walls::owner;
 use super::way::Way;
 
 /// What each net in the way costs when an open connection is put through others.
@@ -42,11 +43,14 @@ impl Try<'_> {
 
     /// What it all costs, in steps.
     pub fn price(&self) -> f32 {
-        self.nets.iter().map(|net| self.price_of(&net.ways)).sum()
+        (0..self.nets.len()).map(|n| self.price_of(n, &self.nets[n].ways)).sum()
     }
 
-    fn price_of(&self, ways: &[Way]) -> f32 {
-        ways.iter().map(|way| self.prices.of(way, &self.ground.grid)).sum()
+    /// What ways of a net cost, in steps.
+    pub fn price_of(&self, n: usize, ways: &[Way]) -> f32 {
+        let (ground, me) = (self.ground, owner(self.ground.lines[n].own.net));
+        let price = |way| self.prices.of(way, &ground.grid, |place| ground.kept.times(place, me));
+        ways.iter().map(price).sum()
     }
 
     /// Takes out the ways that are too close to others, the worst first.
@@ -83,7 +87,7 @@ impl Try<'_> {
         let before = self.nets[n].ways.clone();
         self.traffic.remove(&own, &before);
         trim(line, &mut ways, &self.ground.pours);
-        limits.most -= self.price_of(&ways);
+        limits.most -= self.price_of(n, &ways);
         let mut necks = Necks::new(line, &self.ground.grid, &ways);
         let mut open = Vec::new();
         loop {
@@ -97,7 +101,7 @@ impl Try<'_> {
                 .iter()
                 .find_map(|group| self.join(n, &from, &group.spots(line, &ways), limits, (&ways, &necks)));
             let Some(way) = way else { break };
-            limits.most -= self.prices.of(&way, &self.ground.grid);
+            limits.most -= self.price_of(n, std::slice::from_ref(&way));
             necks.add(line, &self.ground.grid, &way);
             ways.push(way);
         }
@@ -201,7 +205,7 @@ impl Try<'_> {
         let own = self.ground.lines[n].own;
         let before = self.nets[n].clone();
         self.traffic.remove(&own, &before.ways);
-        let net = self.whole(n, self.less_than(&before));
+        let net = self.whole(n, self.less_than(n, &before));
         self.traffic.add(&own, &before.ways);
         self.take_if_better(n, net);
     }
@@ -212,15 +216,15 @@ impl Try<'_> {
         while at < self.nets[n].ways.len() {
             let mut rest = self.nets[n].ways.clone();
             rest.remove(at);
-            let net = self.repaired(n, rest, self.less_than(&self.nets[n]));
+            let net = self.repaired(n, rest, self.less_than(n, &self.nets[n]));
             at = if self.take_if_better(n, net) { 0 } else { at + 1 };
         }
     }
 
-    fn less_than(&self, net: &Net) -> Limits {
+    fn less_than(&self, n: usize, net: &Net) -> Limits {
         // What is not whole may cost more once it is.
         let most = if net.open.is_empty() {
-            let price = self.price_of(&net.ways);
+            let price = self.price_of(n, &net.ways);
             price - (price * GAIN).clamp(GAINS.0, GAINS.1)
         } else {
             f32::MAX
@@ -230,7 +234,7 @@ impl Try<'_> {
 
     fn take_if_better(&mut self, n: usize, net: Net) -> bool {
         let before = &self.nets[n];
-        let (is, was) = (self.price_of(&net.ways), self.price_of(&before.ways));
+        let (is, was) = (self.price_of(n, &net.ways), self.price_of(n, &before.ways));
         let is_better = net.open.len() < before.open.len() || net.open.len() == before.open.len() && is < was - GAINS.0;
         if is_better {
             self.set(n, net);

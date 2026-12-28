@@ -10,6 +10,7 @@ use ecad_rules::shape::pad_centre;
 
 use super::brushes::{Brushes, Freedom};
 use super::grid::{self, Grid};
+use super::kept::Kept;
 use super::pours::Pours;
 use super::task::{Line, lines};
 use super::traffic::Reaches;
@@ -22,6 +23,7 @@ pub(super) struct Ground {
     pub walls: Walls,
     pub reaches: Arc<Reaches>,
     pub pours: Pours,
+    pub kept: Kept,
     pub lines: Vec<Line>,
 }
 
@@ -56,12 +58,14 @@ impl Ground {
         let reaches = Arc::new(Reaches::new(world, &grid, &brushes));
         let mut pours = Pours::default();
         let lines = lines(world.rules(), joined, &grid, &brushes, &walls, &mut pours);
+        let kept = Kept::new(board, &grid);
         Self {
             grid,
             brushes,
             walls,
             reaches,
             pours,
+            kept,
             lines,
         }
     }
