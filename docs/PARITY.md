@@ -1,9 +1,9 @@
 Altium and KiCad were checked on 2026-12-23 against the Altium Designer documentation (26.12.2) and the KiCad 10 manuals (10.0.8), with KiCad 11 RC1 features marked "v11". "Unconfirmed" means no source was found, not that the feature is missing.
-Kestrel was checked against its code on 2026-12-27. "Yes" and "Partly" count only what can be reached in the window; "shown, not built" means the command is there but does nothing yet.
+Kestrel was checked against its code on 2026-12-28. "Yes" and "Partly" count only what can be reached in the window; "shown, not built" means the command is there but does nothing yet.
 
 ## Where Kestrel stands
 
-Of the 205 rows in sections 1 to 11, Kestrel has 110, part of 50, and not the other 45. Counted on 2026-12-27.
+Of the 206 rows in sections 1 to 11, Kestrel has 111, part of 50, and not the other 45. Counted on 2026-12-28.
 
 | Section | Yes | Partly | No |
 |---|---|---|---|
@@ -11,7 +11,7 @@ Of the 205 rows in sections 1 to 11, Kestrel has 110, part of 50, and not the ot
 | 2. Layers and object display | 12 | 12 | 5 |
 | 3. 3D | 9 | 4 | 11 |
 | 4. Routing | 16 | 7 | 1 |
-| 5. Placement and editing | 13 | 3 | 2 |
+| 5. Placement and editing | 14 | 3 | 2 |
 | 6. Copper areas | 2 | 1 | 2 |
 | 7. Rules, checks, stackup | 10 | 6 | 2 |
 | 8. Schematic, variants, libraries | 12 | 5 | 3 |
@@ -25,7 +25,7 @@ Of the 205 rows in sections 1 to 11, Kestrel has 110, part of 50, and not the ot
   - Editing: swapping two parts, text variables, net class directives, locking and grouping on a sheet, removing unused pads, merging and subtracting areas.
   - Looking: a second window, saved places on the board, outline drawing, see-through layers and parts, saved 3D views, 3D PDF.
 - **Behind Altium alone**: rigid-flex, enclosures and measuring in 3D, supply and price in the parts list, and working on one design with others.
-- **Ahead, as far as their documents say**: heat on the board, the list of what a circuit needs of its layout, and arranging a sheet that is drawn already. Neither has an assistant of its own that lays out a board: see [section 12](#12-assistant-and-agents).
+- **Ahead, as far as their documents say**: heat on the board, the list of what a circuit needs of its layout, arranging a sheet that is drawn already in framed blocks, and writing on the silkscreen what connectors, pins and lights are for. Neither has an assistant of its own that lays out a board: see [section 12](#12-assistant-and-agents).
 
 ## 1. Workspace
 
@@ -298,13 +298,13 @@ Read on 2026-12-27 in what each maker publishes, and not tried side by side. The
 |---|---|---|---|---|---|
 | Assistant in the window that knows the open design | No. An agent outside it connects by MCP. Altium's pages disagree on whether that is out yet | No | Browser suite, open-source editor, workspace | Yes | – |
 | Whose AI account | The user's own | – | Workspace and open-source editor start the user's own agents. Browser suite: a choice of models, own account not stated | Yes. The user's own Claude, ChatGPT or Google account, by Claude Code, Codex or Antigravity, with any of their models. Can be changed between two answers | Other agents |
-| Changes the schematic | Experimental, off by default | No | All but the layout service | Yes. It says what is joined, and an engine draws it | – |
-| Places and routes the board | No | No | Browser suite, layout service. Open-source editor routes, placing not stated | Yes. By the engines the user has too | – |
+| Changes the schematic | Experimental, off by default | No | All but the layout service | Yes. It says what is joined, and an engine draws it in framed blocks. The notes in each block say why a value was chosen, with the calculation and the page of the datasheet: [SCHEMATIC_STYLE.md](SCHEMATIC_STYLE.md) | Buses; pins on the boxes of further sheets |
+| Places and routes the board | No | No | Browser suite, layout service. Open-source editor routes, placing not stated | Yes. By the engines the user has too, and it marks up the silkscreen | Circuits that repeat laid out alike: [PLACEMENT.md](PLACEMENT.md#limits) |
 | A board from a written brief | Not stated | No | Browser suite. The add-on in a demonstration | Yes. In an empty project, on two to eight layers | Factory files as the last stage; starting in a project that has something in it |
-| Asks, and agrees on a plan first | Not stated | No | Browser suite | Yes. It stops after each stage unless told not to | – |
+| Asks, and agrees on a plan first | Not stated | No | Browser suite | Yes. It stops after each stage unless told not to. Later on it asks for what it needs to know, and for a datasheet that it can't get | – |
 | Reads datasheets | To make and check symbols | No | Browser suite, add-on | Yes. Values name the page they are from | Scanned pages |
 | Makes parts from datasheets | Symbols | No | Browser suite | Yes. Symbols, footprints and 3D models, shown with their pages before they are accepted | A second reading to compare with |
-| Shows its work before it counts | Not stated | No | Open-source editor asks for each change. Browser suite restores the whole project | Yes. On a copy, with errors, voltage drop and heat before and after, to accept or reject as one | Accepting single changes |
+| Shows its work before it counts | Not stated | No | Open-source editor asks for each change. Browser suite restores the whole project | Yes. On a copy, with errors, voltage drop and heat before and after, to accept or reject as one. Before that it looks at pictures of its sheets and board, and mends what reads or lies badly | Accepting single changes |
 | Simulates its own work | Not stated | No | Browser suite: voltage drop. Open-source editor: SPICE | Yes. Voltage drop and heat | Signals; SPICE |
 | Several layouts to choose from | No | No | Layout service | No. One at a time | All of it |
 | Several jobs side by side | Not stated | No | Workspace | No. One conversation at a time; earlier ones are kept | All of it |
