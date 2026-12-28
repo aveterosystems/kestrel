@@ -117,6 +117,10 @@ pub(super) fn instructions() -> String {
          Fill in the title_block with the first block: title, revision and date, and company only if the user named one.\n\
          - The paper grows by itself. Take a new_sheet, one for each function, only once a sheet would be larger than A3. \
          Supplies hold on all sheets, and any other net that goes from one to another needs all_sheets on both.\n\
+         - Once the nets are there, give them their colours with set_net_colours. The board takes them over, so that the \
+         user can follow a net on both: ground grey, a colour for each supply, and one for each bus or pair. Single \
+         signals stay without. Take colours that are far from each other and can be seen on a dark and on a light \
+         ground.\n\
          - run_checks on the schematic, and mend what it finds, before anything goes to the board.\n\
          - Then look_at each finished sheet once, as a senior engineer who has to sign it. Draw again with redraw what reads \
          badly, and add the notes that are missing: nobody should have to ask why a value is what it is.\n\

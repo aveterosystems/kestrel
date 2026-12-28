@@ -10,9 +10,9 @@ use ecad_route::{FanoutOptions, Tidying, ViaRows, World};
 use crate::{
     Kind, Watch,
     kinds::{
-        areas, arranging, circuit, fan_out, fields, layers, layout_needs, loads, making, match_lengths, moving,
-        net_class, outline, pad_vias, place_names, placing, removal, repeating, round_corners, route_nets, rows,
-        spokes, teardrops, tidy, unroute, update,
+        areas, arranging, circuit, fan_out, fields, layers, layout_needs, loads, making, match_lengths,
+        moving, net_class, net_colours, outline, pad_vias, place_names, placing, removal, repeating, round_corners,
+        route_nets, rows, spokes, teardrops, tidy, unroute, update,
     },
 };
 
@@ -83,6 +83,8 @@ pub enum Action {
     PlaceNames(Box<place_names::Lettering>),
     /// Makes a net class or changes it, and puts nets in it.
     SetNetClass(net_class::ClassChange),
+    /// Gives nets and net classes the colours they are shown in.
+    SetNetColours(Vec<net_colours::Colouring>),
     /// Takes away the tracks and vias of nets.
     Unroute {
         nets: Vec<NetId>,
@@ -190,6 +192,7 @@ impl Action {
             Self::RepeatLayout(_) => &repeating::KIND,
             Self::PlaceNames(_) => &place_names::KIND,
             Self::SetNetClass(_) => &net_class::KIND,
+            Self::SetNetColours(_) => &net_colours::KIND,
             Self::Unroute { .. } => &unroute::KIND,
             Self::AddArea(_) => &areas::KIND,
             Self::DrawCircuit(_) | Self::ArrangeSheet(_) => &circuit::KIND,
@@ -237,6 +240,7 @@ impl Action {
             Self::RepeatLayout(asked) => repeating::run(asked, run),
             Self::PlaceNames(asked) => place_names::run(asked, run),
             Self::SetNetClass(change) => net_class::run(change, run),
+            Self::SetNetColours(all) => net_colours::run(all, run),
             Self::Unroute { nets } => unroute::run(nets, run),
             Self::AddArea(options) => areas::run(options, run),
             Self::DrawCircuit(circuit) => circuit::run(circuit, run),

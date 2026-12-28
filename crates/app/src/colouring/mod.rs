@@ -37,7 +37,7 @@ pub(crate) enum Coloured {
 }
 
 impl Coloured {
-    /// Whether the board keeps it, so that there has to be one.
+    /// Whether it is saved with the board's file, so that there has to be one.
     fn needs_board(&self) -> bool {
         matches!(self, Self::Nets(_) | Self::ClassOnBoard(_) | Self::ClassOnSheets(_))
     }
@@ -75,7 +75,7 @@ impl Workspace {
         cx: &mut Context<Self>,
     ) -> Stateful<gpui::Div> {
         opens(button, cx, move |this, at: Rect, window, cx| {
-            if what.needs_board() && !this.design.has_board {
+            if what.needs_board() && !this.design.has_board && this.design.file.is_none() {
                 return this.flash(crate::net_classes::NEEDS_BOARD, cx);
             }
             this.open_picker(what.clone(), at, window, cx);

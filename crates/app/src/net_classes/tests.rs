@@ -256,3 +256,43 @@ fn the_list_of_nets_follows_colours_and_classes(cx: &mut TestAppContext) {
     run(&view, cx, "undo");
     assert_eq!(said_of_ddr(cx), "Memory");
 }
+
+const EMPTY: &str = r#"(kicad_pcb (version 20241229) (generator "pcbnew") (generator_version "9.0")
+    (layers (0 "F.Cu" signal) (2 "B.Cu" signal) (25 "Edge.Cuts" user)))"#;
+
+const SHEET: &str = r#"(kicad_sch (version 20250114) (generator "eeschema") (generator_version "9.0")
+    (uuid "5c1f0f2e-0000-4000-8000-000000000001") (paper "A4") (lib_symbols)
+    (wire (pts (xy 50 50) (xy 70 50)) (stroke (width 0) (type default)) (uuid "5c1f0f2e-0000-4000-8000-000000000002"))
+    (global_label "VCC" (shape input) (at 50 50 180) (effects (font (size 1.27 1.27)))
+      (uuid "5c1f0f2e-0000-4000-8000-000000000003"))
+    (sheet_instances (path "/" (page "1"))))"#;
+
+/// A colour belongs to the net on the schematic, and the board takes it over once there is one.
+#[gpui::test]
+fn a_net_gets_its_colour_while_there_is_only_a_schematic(cx: &mut TestAppContext) {
+    let project = Project::of(EMPTY);
+    fs::write(project.0.join("t.kicad_sch"), SHEET).unwrap();
+    let (view, cx) = project.window(cx);
+    let vcc = view.read_with(cx, |this, _| {
+        assert!(!this.design.has_board);
+        let place = this.design.board.nets.iter().position(|net| &*net.name == "VCC");
+        NetId(place.unwrap() as u32)
+    });
+    select(&view, cx, Selection::Net(vcc));
+    press(cx, "netcolour");
+    press(cx, "Red");
+    view.read_with(cx, |this, _| {
+        let settings = &this.design.board.net_settings;
+        assert_eq!(settings.sheet_colour("VCC", "Default"), Some(0xe5484d));
+        assert_eq!(settings.board_colour("VCC", "Default"), Some(0xe5484d));
+        let Selection::Net(net) = this.selection else {
+            panic!("The net stays selected.")
+        };
+        assert_eq!(&*this.design.board.nets[net.0 as usize].name, "VCC");
+    });
+    view.update_in(cx, |this, window, cx| this.save(Then::Nothing, window, cx));
+    cx.run_until_parked();
+    assert!(project.saved().contains(r#""VCC": "rgb(229, 72, 77)""#));
+    let again = open_design(&project.path()).unwrap();
+    assert_eq!(again.board.net_settings.sheet_colour("VCC", "Default"), Some(0xe5484d));
+}

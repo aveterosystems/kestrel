@@ -66,3 +66,24 @@ fn a_step_holds_no_more_than_a_block() {
     assert!(refused.starts_with("31 parts are too many for one step."), "{refused}");
     take(&mut draft, "draw_circuit", json!({ "parts": chips(30) })).unwrap();
 }
+
+/// The board of a net's colour follows the schematic, so it can be given before the parts are on the board.
+#[test]
+fn a_net_of_the_schematic_gets_its_colour_before_the_board_has_it() {
+    let mut draft = draft();
+    let given = json!({
+        "parts": [chip("U1"), chip("U2")],
+        "nets": [{ "name": "SPI_CLOCK", "pins": ["U1.SCK", "U2.SCK"], "all_sheets": true }],
+    });
+    take(&mut draft, "draw_circuit", given).unwrap();
+    assert!(draft.board().nets.iter().all(|net| &*net.name != "SPI_CLOCK"));
+    let colours = json!({ "colours": [{ "nets": ["spi_clock"], "colour": "#3c78d0" }] });
+    let done = take(&mut draft, "set_net_colours", colours).unwrap();
+    assert_eq!(done.said, "Colours: SPI_CLOCK #3c78d0.");
+    let settings = &draft.board().net_settings;
+    assert_eq!(settings.sheet_colour("SPI_CLOCK", "Default"), Some(0x3c78d0));
+    assert_eq!(settings.board_colour("SPI_CLOCK", "Default"), Some(0x3c78d0));
+    let wrong = json!({ "colours": [{ "nets": ["SPI_CLOK"], "colour": "#3c78d0" }] });
+    let refused = take(&mut draft, "set_net_colours", wrong).unwrap_err();
+    assert_eq!(refused, "There is no net SPI_CLOK. Close: SPI_CLOCK.");
+}
