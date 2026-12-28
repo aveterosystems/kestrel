@@ -175,7 +175,8 @@ pub(super) fn instructions() -> String {
          - A pair, such as USB data, gets a class of its own with pair_ohm from its standard, before route_nets, which then \
          lays it side by side. After that match_lengths evens out its halves, or a bus whose datasheet gives a tolerance.\n\
          - Once tracks and areas are all there, add_pad_vias gives each pad its own via to its plane, and the pads \
-         under chips the vias and the solid join for their heat. Then add_thermal_spokes mends pads that too few spokes join to their area.\n\
+         under chips the vias and the solid join for their heat. Then stitch the ground areas every 5 mm, and \
+         with a radio every twentieth of its wavelength in the board, 3 mm at 2.4 GHz. Then add_thermal_spokes mends pads that too few spokes join to their area.\n\
          - Then look_at copper once more, and simulate drop and heat, whose pictures show where the current is \
          squeezed: at a \
          neck, a corner of an area, too few vias or a pad with thin spokes. Mend these, and mend what is over or \
