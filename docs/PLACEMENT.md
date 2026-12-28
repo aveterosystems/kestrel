@@ -46,7 +46,9 @@ Short nets alone pack the parts as tightly as their courtyards let them and leav
 
 What the circuit needs of its layout is under **Checks → Layout needs**: capacitors at their pins, small loops, crystals, connectors and antennas at the edge. Each names its source. Placing goes by that list, so a need you add or mark as not needed counts the next time.
 
-If a connector finds no room at the edge, the message after placing names it. Old tracks are the usual reason: they stay when a part is taken off, and only copper of the pad's own net may lie under a pad.
+If a connector finds no room at the edge, the message after placing names it. Tracks between other parts are the usual reason, as only copper of the pad's own net may lie under a pad.
+
+**Tracks go with the parts.** When parts get a new place, by placing, by `move_parts` or by repeating a layout, the tracks and vias that led to them are taken out, up to where something else joins them. So is what lies too close to a pad now. Locked tracks stay. It's one step to undo together with the move. A part dragged by hand keeps its tracks, as before.
 
 - **A limit is the furthest a part may be.** Up to a centimetre it's also what placing aims at. A longer one says what no layout may pass, and the part is drawn closer than that.
 - **Some have no limit, as no source gives a figure.** They never count as not met. The answer says how many there are and which part is the furthest from its pin.
