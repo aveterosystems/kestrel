@@ -1,6 +1,6 @@
 //! Whether a newer release of the program is out. It asks GitHub for the list of releases, and sends nothing of the
-//! user or the design. A release is downloaded by the user from its page. A nightly, which is built from every change
-//! that is merged, downloads the next one itself and becomes it when it quits.
+//! user or the design. A release is downloaded by the user from its page. A nightly, which is built every few hours
+//! from what was merged, downloads the next one itself and becomes it when it quits.
 //!
 //! - `asking`: getting the list and choosing from it.
 //! - `installing`: downloading a package and putting what is in it in the place of this program.

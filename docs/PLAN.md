@@ -347,7 +347,7 @@ Decided on 2026-12-24: Kestrel has to become a tool that a company can trust wit
 - Saving replaces a file in one step, and a copy of unsaved work survives a crash.
 - A crash leaves a report on the user's own computer. Nothing is sent unless the user sends it. A crash inside a graphics driver leaves none.
 - Every change goes through a pull request with checks on Windows and Linux, and on macOS when GitHub has one free.
-- Every merged change becomes a [nightly](RELEASING.md#the-nightly), an app beside Kestrel that updates itself, so it's used before it's released.
+- Every six hours, what was merged becomes a [nightly](RELEASING.md#the-nightly), an app beside Kestrel that updates itself, so it's used before it's released.
 - Checks, saved files and factory files are compared with KiCad on its demo boards.
 
 **Needed before 1.0**

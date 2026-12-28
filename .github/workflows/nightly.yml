@@ -1,10 +1,13 @@
-# Every change that is merged becomes a nightly: a pre-release that those who run one update to by themselves.
+# What was merged becomes a nightly every six hours: a pre-release that those who run one update to by themselves.
 # docs/RELEASING.md says more.
 name: Nightly
 on:
+  # Each of these only asks whether it is time. GitHub leaves out many runs of a timer, so a merge asks too.
+  schedule:
+    - cron: '11,41 * * * *'
   push:
     branches: [main]
-    paths-ignore: ['docs/**', '*.md']
+  # Makes one at once.
   workflow_dispatch:
 
 concurrency:
@@ -25,12 +28,21 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
+          # With the tags, to compare with the newest nightly.
+          fetch-depth: 0
           persist-credentials: false
       - id: version
-        run: echo "version=$(scripts/nightly-version.sh "$GITHUB_RUN_NUMBER")" | tee -a "$GITHUB_OUTPUT"
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          if [ "$GITHUB_EVENT_NAME" = workflow_dispatch ] || scripts/nightly-due.sh; then
+            echo "version=$(scripts/nightly-version.sh "$GITHUB_RUN_NUMBER")" | tee -a "$GITHUB_OUTPUT"
+          fi
 
   build:
     needs: version
+    if: needs.version.outputs.version
     uses: ./.github/workflows/packages.yml
     with:
       version: ${{ needs.version.outputs.version }}
@@ -38,7 +50,7 @@ jobs:
   # Also when a system is missing.
   publish:
     needs: [version, build]
-    if: ${{ !cancelled() && needs.version.result == 'success' }}
+    if: ${{ !cancelled() && needs.version.outputs.version }}
     runs-on: ubuntu-latest
     timeout-minutes: 15
     permissions:

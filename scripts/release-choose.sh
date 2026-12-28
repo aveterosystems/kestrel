@@ -17,7 +17,7 @@ merged=$(gh pr view "$number" --json mergeCommit --jq '.mergeCommit.oid // ""')
 git merge-base --is-ancestor "$merged" origin/main || refuse "This was merged into another branch than main."
 # The first that has it. Not `head`, which ends the list early and with it the script.
 nightly=$(git tag --contains "$merged" --sort=version:refname --list 'nightly-v*' | sed -n 1p)
-[ -n "$nightly" ] || refuse "No nightly has this yet, so nobody has tried it. Wait for the next one and try it. $again"
+[ -n "$nightly" ] || refuse "No nightly has this yet, so nobody has tried it. Wait for the next one, or start one from the Actions page, and try it. $again"
 commit=$(git rev-parse "$nightly^{commit}")
 
 # An alpha takes the next number that is free. A version without one is released as it is.
