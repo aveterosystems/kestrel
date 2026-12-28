@@ -35,7 +35,7 @@ jobs:
     with:
       version: ${{ needs.version.outputs.version }}
 
-  # Also when a system is missing: those who use it wait for the next one.
+  # Also when a system is missing. `nightly-mac.yml` adds a Mac later.
   publish:
     needs: [version, build]
     if: ${{ !cancelled() && needs.version.result == 'success' }}

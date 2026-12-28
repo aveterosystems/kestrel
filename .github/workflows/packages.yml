@@ -11,6 +11,11 @@ on:
         description: What to build. Without it, what the run is for.
         type: string
         default: ''
+      systems:
+        description: What to build it on.
+        type: string
+        # Ubuntu by its number, as the program needs at least the glibc of the system it is built on.
+        default: '["ubuntu-24.04", "windows-latest", "macos-latest"]'
 
 permissions:
   contents: read
@@ -20,8 +25,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        # Ubuntu by its number, as the program needs at least the glibc of the system it is built on.
-        os: [ubuntu-24.04, windows-latest, macos-latest]
+        os: ${{ fromJSON(inputs.systems) }}
     runs-on: ${{ matrix.os }}
     timeout-minutes: 90
     steps:
