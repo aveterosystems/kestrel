@@ -61,7 +61,10 @@ use std::{
 use ecad_assist::{Tool, Tools};
 use serde_json::Value;
 
-use super::conversation::{Reply, State};
+use super::{
+    conversation::{Reply, State},
+    guides,
+};
 use crate::drawings::film::Snapshot;
 pub(super) use known::Known;
 pub(super) use makers::Makers;
@@ -95,7 +98,7 @@ impl Answer {
 type Asking = fn(&Known, &Value) -> Result<Answer, String>;
 
 /// Every tool that only reads, with who answers it.
-const ALL: [(fn() -> Tool, Asking); 14] = [
+const ALL: [(fn() -> Tool, Asking); 15] = [
     (overview::tool, overview::answer),
     (find::tool, find::answer),
     (parts::tool, parts::answer),
@@ -109,6 +112,7 @@ const ALL: [(fn() -> Tool, Asking); 14] = [
     (find_parts::tool, find_parts::answer),
     (symbols::tool, symbols::answer),
     (datasheets::tool, datasheets::answer),
+    (guides::tool, |_, given| guides::text(given).map(Answer::new)),
     (picture::tool, picture::answer),
 ];
 

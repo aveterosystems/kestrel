@@ -18,6 +18,7 @@ use super::{
     trying,
 };
 use crate::{
+    assistant::guides,
     drawings::film::Snapshot,
     proposals::{Offer, Whole},
 };
@@ -149,6 +150,9 @@ impl Workbench {
         open.read_again();
         let mut text = done.said;
         done.left.iter().for_each(|line| text += &format!("\n- {line}"));
+        if !done.left.is_empty() && matches!(kind.name, "draw_tracks" | "route_nets") {
+            text += &format!("\nIf a supply is in the way, read_guide {}.", guides::CROSSING);
+        }
         text += &format!("\n{}", open.in_words());
         let mut pictures = done.pictures;
         if let Some(piece) = done.look {
