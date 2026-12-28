@@ -1,7 +1,7 @@
 //! Every kind of finding, with KiCad's key for it, which project files use, and KiCad's usual severity.
 //!
 //! The keys are from `pcbnew/drc/drc_item.cpp` and the severities from
-//! `pcbnew/board_design_settings.cpp`. KiCad knows no via spans, vias in pads, stacks of microvias, aspect ratios,
+//! `pcbnew/board_design_settings.cpp`. KiCad knows no via spans, vias in pads, stacks of microvias, aspect ratios, thermal vias,
 //! return paths, crosstalk, back drills that do not fit, test points or how long a neck-down is, so those are our own.
 //! Copyright The KiCad Developers, see AUTHORS.txt for contributors. GPL-3.0-or-later.
 
@@ -123,6 +123,7 @@ kinds! {
     PostMachinedLayer "track_on_post_machined_layer" Error "Track connects to a via at a removed ring",
     ViaSpan "via_span" Error "Via span not allowed",
     ViaInPad "via_in_pad" Error "Via-in-pad not allowed",
+    NoThermalVias "pad_without_thermal_vias" Warning "No thermal vias in exposed pad",
     StackedMicrovias "microvia_stack" Error "Too many stacked microvias",
     AspectRatio "via_aspect_ratio" Error "Via aspect ratio too high",
     OffCentreTrack "track_not_centered_on_via" Ignore "Track not centred on via",

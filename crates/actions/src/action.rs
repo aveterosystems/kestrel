@@ -11,8 +11,8 @@ use crate::{
     Kind, Watch,
     kinds::{
         areas, arranging, circuit, fan_out, fields, layers, layout_needs, loads, making, match_lengths, moving,
-        net_class, outline, place_names, placing, removal, round_corners, route_nets, rows, spokes, teardrops, tidy,
-        unroute, update,
+        net_class, outline, pad_vias, place_names, placing, removal, round_corners, route_nets, rows, spokes,
+        teardrops, tidy, unroute, update,
     },
 };
 
@@ -47,6 +47,10 @@ pub enum Action {
     },
     RemoveTeardrops {
         on: Option<Vec<Item>>,
+    },
+    /// Gives pads vias of their own to the areas of these nets on other layers, or of all nets if there are none.
+    AddPadVias {
+        nets: Vec<NetId>,
     },
     /// Gives pads in areas the thermal spokes they lack, with tracks of other nets moved out of the way or not.
     AddSpokes {
@@ -170,6 +174,7 @@ impl Action {
             Self::Shield { .. } => &rows::SHIELD,
             Self::AddTeardrops { .. } => &teardrops::ADD,
             Self::RemoveTeardrops { .. } => &teardrops::REMOVE,
+            Self::AddPadVias { .. } => &pad_vias::KIND,
             Self::AddSpokes { .. } => &spokes::KIND,
             Self::Tidy(_) => &tidy::KIND,
             Self::RoundCorners { .. } => &round_corners::KIND,
@@ -215,6 +220,7 @@ impl Action {
             Self::Shield { tracks, rows } => rows::shield(tracks, rows, run),
             Self::AddTeardrops { on, setup } => teardrops::add(on.as_deref(), setup, run),
             Self::RemoveTeardrops { on } => teardrops::remove(on.as_deref(), run),
+            Self::AddPadVias { nets } => pad_vias::run(nets, run),
             Self::AddSpokes { move_tracks } => spokes::run(*move_tracks, run),
             Self::Tidy(what) => tidy::run(*what, run),
             Self::RoundCorners { tracks, radius } => round_corners::run(tracks, *radius, run),

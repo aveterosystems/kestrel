@@ -110,7 +110,7 @@ About forty-five in the end, not hundreds. Each does a whole piece of work, take
 | **Checks** | `run_checks`; `explain_rule` | Built; step 2 |
 | **Simulate** | `set_loads`, `simulate`; `review_signals` | Built; step 2 |
 | **Draft** | `undo_action`, `discard_draft` | Built |
-| **Route** | `route_nets`, `unroute`, `fan_out`, `stitch`, `shield`, `add_teardrops`, `remove_teardrops`, `tidy_tracks`, `round_corners`, `add_thermal_spokes`, `match_lengths` | Built |
+| **Route** | `route_nets`, `unroute`, `fan_out`, `stitch`, `shield`, `add_teardrops`, `remove_teardrops`, `tidy_tracks`, `round_corners`, `add_pad_vias`, `add_thermal_spokes`, `match_lengths` | Built |
 | **Board** | `set_layers`, `update_board`, `set_outline`, `move_parts`, `place_parts`, `place_names`, `set_net_class`, `add_area`; `remove_from_board` | Built; step 4 |
 | **Schematic** | `draw_circuit`, `set_fields`, `remove_from_sheet` | Built |
 | **Parts** | `find_parts`, `read_symbols`; `make_symbol`, `make_footprint`, `make_model`, `make_models` | Built |

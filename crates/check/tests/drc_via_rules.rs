@@ -126,3 +126,33 @@ fn a_hole_too_deep_for_its_width_is_found_for_its_kind() {
     assert_eq!(items, [(ItemId::Via(0), Some(1067)), (ItemId::Via(2), Some(533))]);
     assert_eq!(found[0].wanted, Some(ecad_check::drc::Limit::AtMost(1000)));
 }
+
+#[test]
+fn a_pad_under_a_chip_with_an_area_below_has_to_have_a_via() {
+    let at = |n: usize, x: f64, y: f64, size: f64, net: u32| {
+        format!("(pad \"{n}\" smd rect (at {x} {y}) (size {size} {size}) (layers \"F.Cu\") (net {net}))")
+    };
+    let ring = [(-2., -2.), (-2., 2.), (2., 2.), (2., -2.)];
+    let ring: String = ring.iter().zip(1..).map(|(&(x, y), n)| at(n, x, y, 0.4, 2)).collect();
+    let chip = format!(
+        "(footprint \"U\" (layer \"F.Cu\") (at 10 10) (property \"Reference\" \"U1\") {ring}{}{})",
+        at(5, -0.6, 0., 1., 1),
+        at(5, 0.6, 0., 1., 1)
+    );
+    let area = zone(1, &[(5., 5.), (15., 5.), (15., 15.), (5., 15.)]).replace("F.Cu", "B.Cu");
+    let found = |body: &str| {
+        let (board, settings) = Files::new("thermal", body, "", "", "[]").load();
+        of_kind(&full(&board, &settings), Kind::NoThermalVias)
+    };
+    let bare = found(&format!("{chip}{area}"));
+    assert_eq!(bare.len(), 1, "{bare:?}");
+    assert_eq!(bare[0].items, [ItemId::Pad(0, 4)]);
+    assert_eq!(bare[0].note.as_deref(), Some("U1.5 on A"));
+    assert!(found(&chip).is_empty(), "there is nothing to lead the heat to");
+    // One in the second piece does for both.
+    assert!(found(&format!("{chip}{area}{}", via(1, (10.6, 10.0), 0.6, 0.3))).is_empty());
+    assert_eq!(
+        found(&format!("{chip}{area}{}", via(2, (10.6, 10.0), 0.6, 0.3))).len(),
+        1
+    );
+}

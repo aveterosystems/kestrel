@@ -138,6 +138,7 @@ Of the 206 rows in sections 1 to 11, Kestrel has 111, part of 50, and not the ot
 | Via stitching and shielding | Both | v11, with exclusions; free vias before | Yes. A grid over an area or shape, or rows beside tracks | Exclusions; updating them after changes |
 | Teardrops | Yes | Yes | Yes. Add and remove, whole board or selection. Made again when their pad, via or track changes | When nudged with the arrow keys |
 | Pads with too few thermal spokes | Unconfirmed | Found by the check; a track drawn by hand counts as a spoke | Yes. Found by the check, and Add missing thermal spokes lays short tracks for them and moves other tracks out of the way. Routing nets makes up for those it takes | – |
+| A via at each pad, and under chips | By fanout rule; unconfirmed under chips | By hand, or in the footprint | Yes. Add vias at pads gives each pad a via of its own to the area of its net on another layer, and pads under chips a grid. The check finds exposed pads with none | Vias other than through |
 | Blind, buried, micro vias | Via types in the stackup | Yes, without a list of spans | Yes. Spans in the stackup, kept to while routing and checked | – |
 | Pin and gate swap | Yes, also pairs | Yes (v10) | Partly. Swapped units on a board are taken back to the schematic; swapped pins are only listed | A swap tool on the board; pins and pairs |
 

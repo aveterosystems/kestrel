@@ -34,6 +34,7 @@ mod slivers;
 mod spokes;
 mod test_points;
 mod texts;
+mod thermal_vias;
 mod track_angle;
 mod track_size;
 mod tuning_profiles;
@@ -128,6 +129,7 @@ pub(super) const ALL: &[Check] = &[
     variables::VARIABLES,
     via_spans::VIA_SPANS,
     via_in_pad::VIA_IN_PAD,
+    thermal_vias::THERMAL_VIAS,
     microvia_stacks::MICROVIA_STACKS,
     aspect_ratio::ASPECT_RATIO,
     assertions::ASSERTIONS,

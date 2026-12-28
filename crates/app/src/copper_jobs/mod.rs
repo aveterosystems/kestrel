@@ -4,6 +4,7 @@
 //!
 //! - `teardrops`: adding and removing teardrops
 //! - `vias`: stitching and shielding
+//! - `pad_vias`: a via of its own for each pad
 //! - `tidying`: what tidying would change, shown before it is done
 //! - `spokes`: adding the thermal spokes that pads lack
 //! - `rounding`: rounding the corners between tracks, and the radius of arcs
@@ -12,6 +13,7 @@
 
 mod choices;
 mod matching;
+mod pad_vias;
 mod rounding;
 mod spokes;
 mod teardrops;
@@ -76,6 +78,7 @@ impl Workspace {
             "shield" => Popover::Shield,
             "tidy" => Popover::Tidy,
             "matchlengths" => Popover::MatchLengths,
+            "padvias" => Popover::PadVias,
             "spokes" => Popover::Spokes,
             _ => return false,
         };

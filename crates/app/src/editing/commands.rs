@@ -68,6 +68,7 @@ impl Workspace {
             "roundcorners",
             "names",
             "silkscreen",
+            "padvias",
             "spokes",
             "arrange",
             "frameblock",
@@ -158,7 +159,7 @@ impl Workspace {
         match id {
             "undo" if self.editing.history.to_undo().is_none() => Some("Nothing to undo.".into()),
             "redo" if self.editing.history.to_redo().is_none() => Some("Nothing to redo.".into()),
-            "refill" | "refillchosen" | "spokes" => self.why_not_refill(id).map(Into::into),
+            "refill" | "refillchosen" | "spokes" | "padvias" => self.why_not_refill(id).map(Into::into),
             "paste" if self.editing.clipboard.is_none() => Some("Nothing copied yet.".into()),
             "fanout" => self.why_not_fan_out(),
             "roundcorners" => self.why_not_round_corners(),

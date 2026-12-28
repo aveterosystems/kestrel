@@ -39,7 +39,7 @@ pub(super) fn place_all(
         let via = &placed.via;
         let fits = via.at == at
             && joins_layers(world, at, net)
-            && !touches_own_copper(world, via)
+            && !touches_own_copper(world, via, true)
             && keeps_planes_whole(world, via);
         if fits && kept.is_apart(at, apart.max(placed.via.size)) {
             kept.add(placed.via);
@@ -91,13 +91,19 @@ fn joins_layers(world: &World, at: Point, net: NetId) -> bool {
         .is_some()
 }
 
-/// Whether the via touches a track, via or pad of its own net, which the rules let it do, but which leaves a track
-/// end off its middle (KiCad's `track_not_centered_on_via`) or a hole in a pad.
-fn touches_own_copper(world: &World, via: &Via) -> bool {
+/// Whether the via touches a track or via of its own net, or a pad if those count. The rules let it, but it leaves a
+/// track end off its middle (KiCad's `track_not_centered_on_via`) or a hole in a pad.
+pub(super) fn touches_own_copper(world: &World, via: &Via, pads_count: bool) -> bool {
     let disc = Outline::new(vec![Part::new(Core::Point(via.at), via.size as f64 / 2.0)]);
     world.near(via.at, via.at, via.size / 2, world.copper()).any(|n| {
         let thing = world.thing(n);
-        let is_own = thing.kind == Kind::Copper && thing.net == via.net && !matches!(thing.id, ItemId::Zone(_));
+        let is_own = thing.kind == Kind::Copper
+            && thing.net == via.net
+            && match thing.id {
+                ItemId::Zone(_) => false,
+                ItemId::Pad(..) => pads_count,
+                _ => true,
+            };
         is_own && thing.body(world.board()).copper.touches(&disc)
     })
 }
@@ -106,7 +112,7 @@ fn touches_own_copper(world: &World, via: &Via) -> bool {
 /// via wide, so that a grid of them cannot cut a narrow part of a plane through.
 // shortcut: judged by each place alone against the area as last filled; refill and check what stays joined when
 // someone finds a plane cut through all the same.
-fn keeps_planes_whole(world: &World, via: &Via) -> bool {
+pub(super) fn keeps_planes_whole(world: &World, via: &Via) -> bool {
     let board = world.board();
     world.pours_at(via.at).filter(|hit| hit.net != via.net).all(|hit| {
         let zone = &board.zones[hit.zone as usize];

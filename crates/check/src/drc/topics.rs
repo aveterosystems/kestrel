@@ -35,6 +35,7 @@ pub const TOPICS: [(&str, &[Kind]); 6] = [
             AnnularWidth,
             ViaSpan,
             ViaInPad,
+            NoThermalVias,
             StackedMicrovias,
             AspectRatio,
             BackDrill,
