@@ -8,6 +8,7 @@ use ecad_rules::{Item, ItemId, Rules};
 use super::brushes::{Brushes, Own};
 use super::chain::Near;
 use super::grid::{Grid, Place};
+use super::passing::{Passed, Passing};
 use super::pours::{Pour, Pours};
 use super::seek::Spots;
 use super::walls::{FREE, Walls, owner};
@@ -48,6 +49,8 @@ pub(super) struct Line {
     pub pieces: Vec<Piece>,
     /// Where its tracks may be narrow, in the order of the places.
     pub narrow: Vec<Nearby>,
+    /// What it passes before it goes on.
+    pub passed: Option<Passed>,
     /// How wide its tracks usually are, on the layer where they are widest.
     pub usual: Nm,
     /// From 0 to 100, what the net itself asks for. Those with more are laid first.
@@ -113,6 +116,7 @@ pub(super) fn lines(
     grid: &Grid,
     brushes: &Brushes,
     walls: &Walls,
+    passing: &[Passing],
     pours: &mut Pours,
 ) -> Vec<Line> {
     let mut of_net = |own: &Own| {
@@ -131,6 +135,7 @@ pub(super) fn lines(
             priority: rules.board().routing_of(own.net).map_or(0, |own| own.priority),
             narrow: narrow(rules, grid, own, &pieces),
             spread: spread(&pieces),
+            passed: Passed::of(passing, own.net, &pieces, rules, grid),
             pieces,
         };
         line.note_pieces();
@@ -221,7 +226,7 @@ fn middle(item: Item) -> Point {
 }
 
 /// The places whose middle is in an outline.
-fn inside(grid: &Grid, layer: usize, outline: &Outline, places: &mut Vec<Place>) {
+pub(super) fn inside(grid: &Grid, layer: usize, outline: &Outline, places: &mut Vec<Place>) {
     let window = grid.window(outline.bounds);
     for y in window.top..=window.bottom {
         let row = (window.left..=window.right).filter(|&x| outline.contains(grid.point(x, y)));

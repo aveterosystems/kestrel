@@ -67,7 +67,8 @@ impl Design {
                 true => other.scene.clone(),
                 false => Arc::new(Scene::build(&self.fitted(&board))),
             },
-            facts: other.facts.clone(),
+            // The other one may have sheets that this one doesn't.
+            facts: Arc::new(Facts::new(&board, &self.schematic, &self.nets)),
             demands: other.demands.clone(),
             file: other.file.clone(),
             has_board: true,
