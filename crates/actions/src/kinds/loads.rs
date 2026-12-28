@@ -1,5 +1,7 @@
 //! Saying what feeds each net, what parts take from it and the heat they give off, each with where that is from.
 
+use std::collections::BTreeSet;
+
 use ecad_edit::Command;
 use ecad_model::{Board, NetId, Schematic};
 use ecad_needs::{Circuit, Rail};
@@ -102,7 +104,13 @@ fn saying(board: &Board, one: &Value, needs_source: bool) -> Result<LoadSaying, 
     let net = one["net"].as_str().map(|net| names::net(board, net)).transpose()?;
     let is_on = |net| board.footprints[part].pads.iter().any(|pad| pad.net == net);
     if net.is_some_and(|net| !is_on(net)) {
-        return Err("it has no pin there.".to_owned());
+        let own: BTreeSet<String> = board.footprints[part]
+            .pads
+            .iter()
+            .filter(|pad| pad.net != NetId::NONE)
+            .map(|pad| names::net_name(board, pad.net))
+            .collect();
+        return Err(format!("it has no pin there. It is on {}.", listed(own, 12)));
     }
     let figure = figure(one, net.is_some())?;
     let basis = match figure {

@@ -57,6 +57,26 @@ fn no_part<'a>(name: &str, all: impl Iterator<Item = &'a str>) -> String {
     }
 }
 
+/// The names that have the most in common with one that isn't there, the closest first: those that share at least two
+/// fifths of their pairs of letters with it.
+pub(crate) fn alike<'a>(name: &str, all: impl Iterator<Item = &'a str>, most: usize) -> Vec<&'a str> {
+    let pairs = |name: &str| -> BTreeSet<(char, char)> {
+        let letters: Vec<char> = name.to_lowercase().chars().filter(|c| c.is_alphanumeric()).collect();
+        letters.windows(2).map(|pair| (pair[0], pair[1])).collect()
+    };
+    let wanted = pairs(name);
+    let share = |near: &str| {
+        let near = pairs(near);
+        2.0 * wanted.intersection(&near).count() as f64 / (wanted.len() + near.len()).max(1) as f64
+    };
+    let mut near: Vec<(f64, &str)> = all
+        .map(|near| (share(near), near))
+        .filter(|near| near.0 >= 0.4)
+        .collect();
+    near.sort_by(|a, b| b.0.total_cmp(&a.0));
+    near.into_iter().take(most).map(|near| near.1).collect()
+}
+
 /// A net by its short name or its whole one. Sheets can each have one of the same short name.
 pub fn nets(board: &Board, name: &str) -> Result<Vec<NetId>, String> {
     let all = || {
@@ -71,7 +91,13 @@ pub fn nets(board: &Board, name: &str) -> Result<Vec<NetId>, String> {
         .filter(|net| net_name(board, *net).eq_ignore_ascii_case(name))
         .collect();
     match found.is_empty() {
-        true => Err(format!("There is no net {name}. Use find to look for it.")),
+        true => {
+            let names: BTreeSet<String> = all().map(|net| net_name(board, net)).collect();
+            Err(match &alike(name, names.iter().map(|name| &**name), 5)[..] {
+                [] => format!("There is no net {name}. Use find to look for it."),
+                near => format!("There is no net {name}. Close: {}.", near.join(", ")),
+            })
+        }
         false => Ok(found),
     }
 }
@@ -138,5 +164,17 @@ pub fn by_name(a: &str, b: &str) -> Ordering {
             }
             (x, y) = (&x[c.len_utf8()..], &y[d.len_utf8()..]);
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::alike;
+
+    #[test]
+    fn a_name_that_isnt_there_gets_those_like_it() {
+        let nets = ["GND", "SW", "BUCK_OUT", "SW_BUCK", "+5V"];
+        assert_eq!(alike("BUCK_SW", nets.into_iter(), 5), ["SW_BUCK", "BUCK_OUT"]);
+        assert!(alike("SDA", nets.into_iter(), 5).is_empty());
     }
 }

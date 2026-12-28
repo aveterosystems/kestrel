@@ -65,6 +65,13 @@ fn read(given: &Given) -> Result<Action, String> {
         let saying = saying(given, one).map_err(|why| format!("{}: {why}", named(one)))?;
         let key = saying.key();
         let is_same = |other: &Saying| matches!((other.key(), &key), (Some(a), Some(b)) if a.means(b));
+        // “C4 doesn't belong at U1.6 but at U2.3” comes as two, and what is needed says both.
+        if matches!(saying, Saying::Wrong(_)) && said.iter().any(|other| is_same(other) && other.is_needed()) {
+            continue;
+        }
+        if saying.is_needed() {
+            said.retain(|other| !matches!(other, Saying::Wrong(_)) || !is_same(other));
+        }
         if said.iter().any(is_same) {
             return Err(format!(
                 "{}: it is in the list twice. Name single pins, such as C4.1, to have each at another pin.",
@@ -158,6 +165,10 @@ impl Saying {
             Self::Wrong(key) | Self::TakenBack(key) => Some(key.clone()),
         }
     }
+
+    fn is_needed(&self) -> bool {
+        matches!(self, Self::Needed(_))
+    }
 }
 
 pub(crate) fn run(all: &[Saying], run: &Run) -> Result<Done, String> {
@@ -177,7 +188,11 @@ pub(crate) fn run(all: &[Saying], run: &Run) -> Result<Done, String> {
                 said.add(of_the_same_kind(need, &before));
             }
             Saying::Wrong(key) => {
-                on_the_list(&before, key)?;
+                // The rest of what is said still holds.
+                if let Err(why) = on_the_list(&before, key) {
+                    left.push(why);
+                    continue;
+                }
                 counts[1] += 1;
                 said.mark_wrong(key.clone());
             }
@@ -192,7 +207,7 @@ pub(crate) fn run(all: &[Saying], run: &Run) -> Result<Done, String> {
         }
     }
     if counts == [0; 3] {
-        return Err("All of that is on the list already.".into());
+        return Err(left.join(" "));
     }
     let [added, wrong, back] = counts;
     let parts = [

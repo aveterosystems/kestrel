@@ -5,6 +5,7 @@ use std::sync::Arc;
 use ecad_arrange::{NewPart, Pin};
 use ecad_model::{PinKind, Schematic};
 use ecad_nets::stacked;
+use ecad_text::plain;
 
 use crate::{given::Given, names, words::listed};
 
@@ -56,17 +57,14 @@ impl<'a> Pins<'a> {
             |number: &str| *number == *pin || stacked(number).is_some_and(|all| all.iter().any(|one| one == pin));
         let mut found: Vec<&Known> = known.iter().filter(|(number, ..)| is_number(number)).collect();
         if found.is_empty() {
-            found = known
-                .iter()
-                .filter(|(_, name, _)| name.eq_ignore_ascii_case(pin))
-                .collect();
+            found = known.iter().filter(|(_, name, _)| is_called(name, pin)).collect();
         }
         if found.is_empty() {
             let mut all: Vec<&Known> = known.iter().collect();
             all.sort_by(|a, b| names::by_name(&a.0, &b.0));
             let all = all.iter().map(|(number, name, _)| match &**name {
                 "" | "~" => number.to_string(),
-                name => format!("{number} {name}"),
+                name => format!("{number} {}", plain(name)),
             });
             return Err(format!("{part} has no pin {pin}. It has {}.", listed(all, 40)));
         }
@@ -110,4 +108,15 @@ impl<'a> Pins<'a> {
                 .collect(),
         ))
     }
+}
+
+/// By the name in the symbol, or as it is read there: `VDD` for `V_{DD}`.
+fn is_called(name: &str, asked: &str) -> bool {
+    name.eq_ignore_ascii_case(asked) || plain(name).eq_ignore_ascii_case(asked)
+}
+
+#[test]
+fn a_pin_is_called_what_is_read_in_its_symbol() {
+    assert!(is_called("V_{DD}", "VDD") && is_called("V_{DD}", "V_{DD}") && is_called("~{RESET}", "reset"));
+    assert!(!is_called("V_{DD}", "VDDA"));
 }

@@ -4,6 +4,8 @@ use std::{collections::BTreeSet, sync::Arc};
 
 use ecad_model::{Board, Footprint, NetId, Nm, Pad};
 use ecad_needs::{Ask, Key, PinName, Spot, part_id};
+use ecad_nets::is_ground;
+use ecad_text::plain;
 
 use crate::{names, words::listed};
 
@@ -41,6 +43,8 @@ pub fn ask(board: &Board, sort: Sort, of: &[&str], length: Option<Nm>) -> Result
     let parts = || -> Result<Vec<Arc<str>>, String> { of.iter().map(|name| Ok(part_id(part(board, name)?))).collect() };
     Ok(match (sort, of) {
         (Sort::Near, [what, to]) => {
+            let shared = shared_pin(board, what, to)?;
+            let to = shared.as_deref().unwrap_or(to);
             joined(board, what, to)?;
             Ask::Near {
                 what: spot(board, what)?,
@@ -140,7 +144,8 @@ fn pad<'a>(board: &'a Board, name: &str) -> Result<(&'a Footprint, &'a Pad), Str
     let part = part(board, reference)?;
     let number = number.ok_or_else(|| format!("{reference} is a whole part. Name the pin, such as {reference}.1."))?;
     let pads = || part.pads.iter().filter(|pad| !pad.number.is_empty());
-    let called = |pad: &&Pad| pad.function.as_deref() == Some(number);
+    let is_it = |name: &str| name == number || plain(name) == number;
+    let called = |pad: &&Pad| pad.function.as_deref().is_some_and(is_it);
     let mut by_name = pads().filter(called);
     let found = pads().find(|pad| *pad.number == *number);
     let found = found.or_else(|| by_name.next().filter(|_| by_name.next().is_none()));
@@ -150,6 +155,36 @@ fn pad<'a>(board: &'a Board, name: &str) -> Result<(&'a Footprint, &'a Pad), Str
         all.sort_by(|a, b| names::by_name(a, b));
         format!("{reference} has no pin {number}. It has {}.", listed(all, 40))
     })
+}
+
+/// The pin that is meant by a whole part that something is to be near: the one that they share a net at, but for ground.
+/// `None` if a pin was named.
+fn shared_pin(board: &Board, what: &str, to: &str) -> Result<Option<String>, String> {
+    let (reference, None) = split(board, to)? else {
+        return Ok(None);
+    };
+    let (own, own_pin) = split(board, what)?;
+    let own: BTreeSet<NetId> = match own_pin {
+        Some(_) => [pad(board, what)?.1.net].into(),
+        None => nets_of(part(board, own)?).collect(),
+    };
+    let is_shared = |pad: &&Pad| own.contains(&pad.net) && !is_ground(&names::net_name(board, pad.net));
+    let to = part(board, reference)?;
+    let shared: Vec<&Pad> = to.pads.iter().filter(is_shared).collect();
+    let nets: BTreeSet<NetId> = shared.iter().map(|pad| pad.net).collect();
+    match (nets.len(), shared.first()) {
+        (1, Some(pad)) => Ok(Some(format!("{reference}.{}", pad.number))),
+        (0, _) => Err(format!(
+            "{reference} is a whole part. Name the pin, such as {reference}.1."
+        )),
+        _ => {
+            let all = shared.iter().map(|pad| format!("{reference}.{}", pad.number));
+            Err(format!(
+                "{reference} is a whole part, joined at several nets. Name the pin: {}.",
+                listed(all, 12)
+            ))
+        }
+    }
 }
 
 /// Close to a pin belongs what is joined to it, if only through a part with two pins, as in a snubber.
