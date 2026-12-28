@@ -16,7 +16,8 @@ nightlies() {
         --jq 'map(select(.tagName | startswith("nightly-v"))) | sort_by(.publishedAt) | reverse | .[].tagName'
 }
 
-before=$(nightlies | head -1)
+# Not `head`, which ends the list early and with it the script.
+before=$(nightlies | sed -n 1p)
 gh release create "$tag" "$@" --prerelease --target "$(git rev-parse HEAD)" --title "Kestrel Nightly $version" \
     --notes-file packaging/nightly-notes.md --generate-notes ${before:+--notes-start-tag "$before"}
 echo "$tag is out."

@@ -9,7 +9,7 @@ version=$(sed -n 's/^version = "\(.*\)"/\1/p' Cargo.toml | head -1)
 coming=${version%%-*}
 [[ $tag == "v$coming" || $tag == "v$coming"-* ]] || { echo "The tag is $tag, but main is on its way to $coming."; exit 1; }
 git merge-base --is-ancestor HEAD origin/main || { echo "$tag is not on main."; exit 1; }
-nightly=$(git tag --points-at HEAD 'nightly-v*' | head -1)
+nightly=$(git tag --points-at HEAD 'nightly-v*' | sed -n 1p)
 [ -n "$nightly" ] || { echo "$tag is not on a nightly, so nobody has used it. Tag the commit of one."; exit 1; }
 
 # The Mac is left out: GitHub often has none free, and it is tested by hand before each pull request.
