@@ -178,7 +178,7 @@ fn followed(known: Known, bench: &Arc<Mutex<Workbench>>, answer: Option<String>)
             tell: Box::new(tell),
             ..Reader::alone(known.clone(), bench.clone())
         };
-        let Standing::SignedIn(program) = look(Default::default()) else {
+        let Standing::SignedIn(program) = look(Default::default(), None) else {
             panic!("needs Claude Code, signed in");
         };
         Arc::new(Makers::new(Default::default(), program, Default::default(), its))
