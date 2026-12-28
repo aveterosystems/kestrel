@@ -213,3 +213,33 @@ fn what_is_missing_is_said() {
     let both = error(json!({ "style": "chip", "source": "Page 1", "pads": "1, 0, 0, 1, 1" }));
     assert!(both.starts_with("pads go with the style drawn."), "{both}");
 }
+
+/// GCT USB4105, drawing revision B, page 1: slots for the shell, pegs nearer to the pads than KiCad's usual 0.25 mm, and
+/// contacts of both rows on one pad.
+#[test]
+fn a_usb_socket_is_made_as_its_drawing_has_it() {
+    let pads = "A1, -3.2, -2.665, 0.6, 1.15, square\nB12, -3.2, -2.665, 0.6, 1.15, square\n\
+                S1, -4.32, -2.09, 1, 2.1, oval, 0.6x1.7\n, -2.89, -1.59, 0.65, 0.65, round, 0.65";
+    let socket = |pads: &str| {
+        json!({ "style": "drawn", "name": "USB4105", "source": "USB4105 drawing, page 1", "body": [8.94, 7.35],
+            "pads": pads })
+    };
+    let mut board = board();
+    Arc::make_mut(&mut board.limits).hole_clearance = Some(mm(0.25));
+    let mut strict = Draft::new(of(board)).unwrap();
+    let done = take(&mut strict, "make_footprint", socket(pads)).unwrap();
+    assert_eq!(done.said, "Made footprint Project_parts:USB4105, 3 pads.");
+    let left = done.left.join("\n");
+    for said in [
+        "hole without copper at -2.89, -1.59 of 0.65 × 0.65",
+        "S1 at -4.32, -2.09 of 1 × 2.1 with a hole of 0.6 × 1.7",
+        "In one place, so they have to be on one net: Pads A1 and B12",
+        "The land pattern has less than the board's limit, which its maker may allow: Hole too close to copper, pads A1 \
+         and without a number: 0.175 mm, needs 0.25 mm",
+    ] {
+        assert!(left.contains(said), "{said}\n{left}");
+    }
+    let shifted = pads.replace("B12, -3.2", "B12, -3.1");
+    let error = take(&mut draft(), "make_footprint", socket(&shifted)).unwrap_err();
+    assert_eq!(error, "Pads A1 and B12 overlap.");
+}

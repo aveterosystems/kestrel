@@ -159,8 +159,9 @@ pub struct DrawnPad {
     pub at: [f64; 2],
     pub size: [f64; 2],
     pub shape: DrawnShape,
-    /// The diameter of its hole, if it has one.
-    pub hole: f64,
+    /// How wide and high its hole is, if it has one. A hole without a pad number has no copper, as for a locating peg,
+    /// unless the pad is larger.
+    pub hole: [f64; 2],
 }
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]

@@ -41,7 +41,7 @@ pub(super) fn pads(package: &Package, limits: &Limits, notes: &mut Vec<String>) 
         pads.push(Pad {
             kind: PadKind::Through,
             shape,
-            hole: Some(hole),
+            hole: Some([hole; 2]),
             ..Pad::flat(
                 (pads.len() + 1).to_string(),
                 [along(column, columns, pitch_x), along(row, rows, pitch_y)],

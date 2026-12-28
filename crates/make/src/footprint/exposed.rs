@@ -101,7 +101,7 @@ fn vias(
         .map(|at| Pad {
             kind: PadKind::Through,
             shape: PadShape::Circle,
-            hole: Some(hole),
+            hole: Some([hole; 2]),
             stack: Stack::Via,
             is_via: true,
             is_heatsink: true,

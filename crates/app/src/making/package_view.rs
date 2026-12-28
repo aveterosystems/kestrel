@@ -121,8 +121,8 @@ impl Workspace {
         [
             heading("Pads").into_any_element(),
             self.making_hint(
-                "One pad on each line: number, x, y, width, height. Shape and hole can follow. From the middle of the \
-                 body, y down.",
+                "A line for each pad: number, x, y, width, height, shape, hole. A slot is 0.6x1.7. A hole without a \
+                 number has no copper. From the middle of the body, y down.",
             ),
             self.making_table(LINES, window, cx).mb(px(6.)).into_any_element(),
             self.package_tick("Drawn from below", from_below, |form, on| form.from_below = on, cx),

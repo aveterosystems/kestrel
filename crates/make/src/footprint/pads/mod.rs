@@ -44,7 +44,8 @@ pub(super) struct Pad {
     pub shape: PadShape,
     pub at: [f64; 2],
     pub size: [f64; 2],
-    pub hole: Option<f64>,
+    /// How wide and high.
+    pub hole: Option<[f64; 2]>,
     pub stack: Stack,
     pub is_via: bool,
     pub is_heatsink: bool,
@@ -88,7 +89,7 @@ impl Pad {
             shape: self.shape.clone(),
             at: Point::new(exact(self.at[0]), exact(self.at[1])),
             size: (exact(self.size[0]), exact(self.size[1])),
-            drill: self.hole.map(|hole| (exact(hole), exact(hole))),
+            drill: self.hole.map(|[width, height]| (exact(width), exact(height))),
             layers: on,
             joining: PadJoining {
                 // KLC F6.3: heat has to get out of it.

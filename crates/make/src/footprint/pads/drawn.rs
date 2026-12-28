@@ -3,7 +3,7 @@
 use ecad_model::{PadKind, PadShape};
 
 use super::{Pad, rounded};
-use crate::footprint::{DrawnShape, Package};
+use crate::footprint::{DrawnPad, DrawnShape, Package};
 
 /// No package has more.
 const MOST: usize = 3000;
@@ -19,15 +19,21 @@ pub(super) fn pads(package: &Package, notes: &mut Vec<String>) -> Result<Vec<Pad
     let mut pads = vec![];
     for drawn in &package.pads {
         let number = drawn.number.trim();
-        if drawn.at.iter().chain(&drawn.size).any(|figure| !figure.is_finite()) || !(0. ..100.).contains(&drawn.hole) {
+        if drawn.at.iter().chain(&drawn.size).any(|figure| !figure.is_finite())
+            || !drawn.hole.iter().all(|side| (0. ..100.).contains(side))
+        {
             return Err(format!("Pad {number} has a size or place that isn't a number."));
         }
-        if drawn.hole > drawn.size[0].min(drawn.size[1]) {
+        let has_hole = drawn.hole.iter().all(|side| *side > 0.);
+        let is_filled = |axis: usize| drawn.hole[axis] >= drawn.size[axis];
+        if has_hole && number.is_empty() && is_filled(0) && is_filled(1) {
+            pads.push(hole(package, drawn));
+            continue;
+        }
+        if (0..2).any(|axis| drawn.hole[axis] > drawn.size[axis]) {
             return Err(format!("The hole of pad {number} is larger than the pad."));
         }
-        let x = if package.from_below { -drawn.at[0] } else { drawn.at[0] };
         let is_square = drawn.size[0] == drawn.size[1];
-        let has_hole = drawn.hole > 0.;
         pads.push(Pad {
             kind: if has_hole { PadKind::Through } else { PadKind::Smd },
             hole: has_hole.then_some(drawn.hole),
@@ -37,8 +43,27 @@ pub(super) fn pads(package: &Package, notes: &mut Vec<String>) -> Result<Vec<Pad
                 DrawnShape::Round if is_square => PadShape::Circle,
                 DrawnShape::Round => PadShape::Oval,
             },
-            ..Pad::flat(number, [x, drawn.at[1]], drawn.size)
+            ..Pad::flat(number, place(package, drawn), drawn.size)
         });
     }
     Ok(pads)
+}
+
+/// A hole without copper, as for a locating peg.
+fn hole(package: &Package, drawn: &DrawnPad) -> Pad {
+    Pad {
+        kind: PadKind::Unplated,
+        hole: Some(drawn.hole),
+        shape: match drawn.hole[0] == drawn.hole[1] {
+            true => PadShape::Circle,
+            false => PadShape::Oval,
+        },
+        ..Pad::flat("", place(package, drawn), drawn.hole)
+    }
+}
+
+/// Where it is from above.
+fn place(package: &Package, drawn: &DrawnPad) -> [f64; 2] {
+    let [x, y] = drawn.at;
+    [if package.from_below { -x } else { x }, y]
 }
