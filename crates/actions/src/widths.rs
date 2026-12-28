@@ -3,6 +3,7 @@
 
 use std::ops::RangeInclusive;
 
+use crate::kinds::areas::CLEARANCE;
 use ecad_model::{Board, CopperUse, LayerId, LayerKind, MM, NetId, Nm};
 use ecad_rules::usual_class;
 use ecad_sim::{
@@ -19,7 +20,8 @@ const FURTHEST: Nm = MM;
 const THINNEST: Nm = 75_000;
 
 /// The width on a layer for an impedance, and the smallest gap that goes with it for a pair. Ground on the same layer
-/// is taken into account where there is an area of it. An error says what the board lacks, or that no width gives it.
+/// counts: at the clearance of its areas or, on an outer layer without one, at that of the ground poured there later,
+/// which would lower the impedance of tracks that are laid by then. An error says what the board lacks, or that no width gives it.
 pub fn sized(board: &Board, layer: LayerId, ohms: f64, paired: bool, clearance: Option<Nm>) -> Result<Found, String> {
     let stack = Stackup::new(board).map_err(|why| why.first().map_or(String::new(), |why| why.text.clone()))?;
     let (planes, limits) = (planes(board, layer), limits(board, clearance));
@@ -36,8 +38,14 @@ pub fn sized(board: &Board, layer: LayerId, ohms: f64, paired: bool, clearance: 
         .iter()
         .filter(|zone| zone.keepout.is_none() && zone.net != NetId::NONE);
     let on_it = areas.filter(|zone| zone.layers.contains(layer));
+    let is_outer = [board.copper().next(), board.copper().last()].contains(&Some(layer));
+    let later = is_outer.then_some(CLEARANCE);
     let line = Line {
-        beside: on_it.map(|zone| zone.clearance.max(gap)).max(),
+        beside: on_it
+            .map(|zone| zone.clearance)
+            .max()
+            .or(later)
+            .map(|space| space.max(gap)),
         ..line
     };
     fitting(&stack, &line, ohms, None, &limits).map_err(|why| why.text)

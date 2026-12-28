@@ -139,13 +139,16 @@ pub(crate) fn run(change: &ClassChange, run: &Run) -> Result<Done, String> {
         .or_else(|| board.net_settings.class("Default")?.values.clearance);
     let top = board.copper().next().ok_or("The board has no copper layers.")?;
     let on = &board.layers[top.0 as usize].name;
+    let mut ground = None;
     if let Some(ohms) = change.track_ohms {
-        let width = sized(board, top, ohms, false, clearance)?.line.width;
-        values.track_width = Some(width);
-        set.push(format!("track width {} for {ohms} Ω on {on}", mm(width)));
+        let line = sized(board, top, ohms, false, clearance)?.line;
+        values.track_width = Some(line.width);
+        set.push(format!("track width {} for {ohms} Ω on {on}", mm(line.width)));
+        ground = line.beside;
     }
     if let Some(ohms) = change.pair_ohms {
         let line = sized(board, top, ohms, true, clearance)?.line;
+        ground = line.beside;
         values.pair_width = Some(line.width);
         set.push(format!("pair width {}", mm(line.width)));
         if let Arrangement::Pair { gap } = line.arrangement {
@@ -170,8 +173,9 @@ pub(crate) fn run(change: &ClassChange, run: &Run) -> Result<Done, String> {
         .zones
         .iter()
         .any(|zone| zone.keepout.is_none() && zone.layers.contains(top));
-    if (change.track_ohms.is_some() || change.pair_ohms.is_some()) && !has_area {
-        said += &format!(" That's without a copper area beside it. One added on {on} later lowers the impedance.");
+    if let Some(space) = ground.filter(|_| !has_area) {
+        let space = mm(space);
+        said += &format!(" That counts ground beside it on {on}, {space} away. Without it the impedance is higher.");
     }
     Ok(Done::new(edits.into_iter().map(Command::Nets), said))
 }
