@@ -46,6 +46,38 @@ fn an_area_within_a_plane_is_filled_first_whichever_comes_first() {
 }
 
 #[test]
+fn an_area_says_which_pads_it_joins_and_where_the_others_are() {
+    let mut draft = draft();
+    let area = |net: &str, from, to| json!({ "net": net, "layers": "L0", "corners_mm": square(from, to) });
+    let done = take(&mut draft, "add_area", area("3", (3., -5.), (8., -1.))).unwrap();
+    // All of 5 mm by 4 mm, as it has no spokes that would choke a current.
+    assert_eq!(
+        done.said,
+        "Added an area of 3 on L0. It has 20 mm² of copper and joins U2.1. Not joined by it: U1.1 at x -6 mm, y 3 mm."
+    );
+    assert!(done.left.is_empty());
+    assert_eq!(draft.board().zones[0].join, PadJoin::SpokesOnHoles);
+    draft.undo().unwrap();
+    let mut with_spokes = area("3", (3., -5.), (8., -1.));
+    with_spokes["spokes"] = json!(true);
+    take(&mut draft, "add_area", with_spokes).unwrap();
+    assert_eq!(draft.board().zones[0].join, PadJoin::Spokes);
+
+    let done = take(&mut draft, "add_area", area("3", (-1., -8.), (1., -6.))).unwrap();
+    let nothing = "It has 4 mm² of copper and joins no pad of 3. Not joined by it: ";
+    assert!(done.said.contains(nothing), "{}", done.said);
+
+    // Narrower than copper is made.
+    let done = take(&mut draft, "add_area", area("1", (0., 0.), (0.1, 5.))).unwrap();
+    assert!(
+        done.said.contains("It has no copper. Not joined by it: "),
+        "{}",
+        done.said
+    );
+    assert_eq!(done.left.len(), 1);
+}
+
+#[test]
 fn a_rule_area_keeps_tracks_and_copper_out_and_says_what_is_in_it() {
     let mut draft = draft();
     let below = json!({

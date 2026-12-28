@@ -14,6 +14,7 @@
 //! - [`words`]: lengths, counts and lists in what is said
 //! - `following`: copper areas that go along when the edge of the board moves
 //! - [`kept_clear`]: rule areas, also those that footprints bring, and what is in them all the same
+//! - `reached`: the pads that a copper area joins, and those it misses
 //! - [`pairs`]: how alike the halves of a differential pair are, and their impedance
 //! - [`standing`]: how far a part reaches, and which way a connector opens
 //! - [`widths`]: the width and gap that give an impedance
@@ -36,6 +37,7 @@ pub mod names;
 pub mod needs;
 mod own_faults;
 pub mod pairs;
+mod reached;
 pub mod standing;
 mod watch;
 pub mod widths;

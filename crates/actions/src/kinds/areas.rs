@@ -4,11 +4,14 @@ use std::sync::Arc;
 
 use ecad_edit::{Command, New, add_area};
 use ecad_fill::share_on_board;
-use ecad_model::{Board, Keepout, LayerId, LayerSet, MM, NetId, Nm, Point, Rect};
+use ecad_model::{Board, Keepout, LayerId, LayerSet, MM, NetId, Nm, PadJoin, Point, Rect};
 use serde_json::json;
 
 use super::outline::edge;
-use crate::{Action, Done, Kind, Run, given::Given, kept_clear, kept_clear::KeptClear, names::net_name, words::listed};
+use crate::{
+    Action, Done, Kind, Run, given::Given, kept_clear, kept_clear::KeptClear, names::net_name, reached::Reached,
+    words::listed,
+};
 
 /// What area to add.
 #[derive(Clone, Debug, PartialEq)]
@@ -17,6 +20,8 @@ pub struct AreaOptions {
     pub layers: Vec<LayerId>,
     /// `None` for the whole board.
     pub corners: Option<Vec<Point>>,
+    /// How copper joins pads.
+    pub join: PadJoin,
 }
 
 /// What an area is there for.
@@ -46,9 +51,8 @@ const FORBIDDEN: [(&str, Switch); 5] = [
 
 pub(crate) const KIND: Kind = Kind {
     name: "add_area",
-    about: "Adds a copper area over the whole board, or of the shape of corners_mm, such as for a supply. It is filled before the areas it lies in. Add ground planes before routing: route_nets then joins pads \
-            to them with vias. With forbids in place of net it is a \
-            rule area that keeps those out, such as below an antenna.",
+    about: "A copper area over the whole board, or in the shape of corners_mm. It is filled before those it lies in. \
+            With forbids in place of net it keeps those out, such as below an antenna.",
     takes: || {
         json!({
             "net": { "type": "string" },
@@ -57,6 +61,7 @@ pub(crate) const KIND: Kind = Kind {
                             "description": "[x, y] of each, in order." },
             "forbids": { "type": "array", "items": { "enum": FORBIDDEN.map(|(name, _)| name) } },
             "clearance_mm": { "type": "number", "description": "Default 0.2." },
+            "spokes": { "type": "boolean", "description": "On surface pads too. Default without corners_mm." },
             "priority": { "type": "integer", "description": "Leave it out." },
         })
     },
@@ -85,7 +90,17 @@ fn read(given: &Given) -> Result<Action, String> {
     if corners.is_none() && matches!(holds, Holds::None(_)) {
         return Err("A rule area needs corners_mm.".into());
     }
-    Ok(Action::AddArea(AreaOptions { holds, layers, corners }))
+    // An area of a shape of its own is there for a current, which spokes would choke.
+    let join = match given.is_on("spokes", corners.is_none())? {
+        true => PadJoin::Spokes,
+        false => PadJoin::SpokesOnHoles,
+    };
+    Ok(Action::AddArea(AreaOptions {
+        holds,
+        layers,
+        corners,
+        join,
+    }))
 }
 
 fn forbidden(given: &Given) -> Result<Option<Keepout>, String> {
@@ -128,13 +143,22 @@ pub(crate) fn run(options: &AreaOptions, run: &Run) -> Result<Done, String> {
             if let New::Zone(zone) = &mut area {
                 let zone = Arc::make_mut(zone);
                 (zone.clearance, zone.priority) = (clearance, priority.unwrap_or(0));
+                zone.join = options.join;
             }
             let commands = match priority {
                 Some(_) => vec![Command::Add(vec![area])],
                 None => add_area(board, area),
             };
-            let said = format!("Added an area of {} on {on}.", net_name(board, net));
-            Ok(Done::new(commands, said))
+            let mut done = Done::new(commands, format!("Added an area of {} on {on}.", net_name(board, net)));
+            if options.corners.is_some() {
+                let reached = reached(&done.commands, run)?;
+                done.said += &format!(" {}", reached.in_words());
+                if !reached.has_copper() {
+                    done.left
+                        .push("No copper fits there. Draw it wider, or where other nets leave room".into());
+                }
+            }
+            Ok(done)
         }
         Holds::None(keepout) => {
             let command = Command::Add(vec![New::area(layers, NetId::NONE, ring, Some(keepout))]);
@@ -187,6 +211,20 @@ fn is_covered(board: &Board, net: NetId, layer: LayerId, edge: Rect) -> bool {
         let round = Rect::around(zone.outline.iter().flatten().copied()).grown(MM);
         round.contains(edge.min) && round.contains(edge.max)
     })
+}
+
+/// The area once it is there and filled.
+fn reached(commands: &[Command], run: &Run) -> Result<Reached, String> {
+    let mut with = run.world.board().clone();
+    for command in commands {
+        with = command.on(&with).map_err(|why| why.to_string())?.board;
+    }
+    let filled = run
+        .world
+        .filled(&with, run.watch.stop)
+        .ok_or("Stopped. Nothing was changed.")?;
+    let drawn = with.zones.len().saturating_sub(1);
+    Reached::of(filled.board(), drawn).ok_or_else(|| "The area couldn't be added.".into())
 }
 
 /// The rule area once it is there, with what is in it.
