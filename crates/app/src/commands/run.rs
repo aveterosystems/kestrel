@@ -333,6 +333,7 @@ impl Workspace {
                 self.show_table(TableTab::Nets, window, cx);
             }
             "toroute" => self.show_only_nets(TO_ROUTE, window, cx),
+            "frameblock" => self.ask_for_block(window, cx),
             "titleblock" => self.open_title_block(cx),
             "setup" => self.open_setup(None, window, cx),
             "stack" => self.open_setup(Some(SetupPage::Stack), window, cx),

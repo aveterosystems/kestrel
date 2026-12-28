@@ -1,0 +1,45 @@
+power GND VCC VBUS +3V3
+[USB-C input]
+J1 Connector:USB_C_Receptacle_USB2.0_16P USB4105-GF-A
+R1 Device:R 5.1k
+R2 Device:R 5.1k
+D1 Device:D_Zener SMF5V0A
+[Charger]
+U1 Battery_Management:MCP73831-2-MC MCP73831-2-MC
+C1 Device:C 4.7u 10V
+C2 Device:C 4.7u 10V
+R3 Device:R 2.0k
+R4 Device:R 1k
+R5 Device:R 1k
+D2 Device:LED Red CHG
+D3 Device:LED Green FULL
+J2 Connector_Generic_MountingPin:Conn_01x02_MountingPin Cell JST PH
+[Load sharing]
+D4 Diode:PMEG2010EH PMEG2010EH
+Q1 Transistor_FET:AO3401A AO3401A
+R6 Device:R 100k
+[3.3 V supply]
+U2 Regulator_Linear:TLV75533PDBV TLV75533PDBV
+C3 Device:C 4.7u 10V
+C4 Device:C 4.7u 10V
+J3 Connector_Generic:Conn_01x02 3V3 out
+[USB-C input]
+#FLG1 power:PWR_FLAG PWR_FLAG
+#FLG2 power:PWR_FLAG PWR_FLAG
+VBUS = J1.A4 J1.A9 J1.B4 J1.B9 D1.1 U1.1 U1.2 C1.1 R4.1 D4.2 Q1.1 R6.1 #FLG1.1
+GND = J1.A1 J1.A12 J1.B1 J1.B12 J1.SH R1.2 R2.2 D1.2 U1.6 C1.2 C2.2 R3.2 D3.1 J2.2 R6.2 U2.2 C3.2 C4.2 J3.2 #FLG2.1
+CC1 = J1.A5 R1.1
+CC2 = J1.B5 R2.1
+VBAT = U1.3 U1.4 C2.1 J2.1 Q1.3
+PROG = U1.8 R3.1
+STAT = U1.5 D2.1 R5.1
+LED_CHG = R4.2 D2.2
+LED_FULL = R5.2 D3.2
+VSYS = D4.1 Q1.2 U2.1 U2.3 C3.1
++3V3 = U2.5 C4.1 J3.1
+x = J1.A6 J1.B6 J1.A7 J1.B7 J1.A8 J1.B8 J2.MP
+---
+power GND VCC
+[Load sharing]
+#FLG4 power:PWR_FLAG PWR_FLAG
+VSYS = #FLG4.1

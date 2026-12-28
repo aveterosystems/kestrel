@@ -20,8 +20,8 @@ const FOOTPRINTS: usize = 8;
 pub(super) fn tool() -> Tool {
     Tool {
         name: "read_symbols",
-        about: "The pins of parts in the libraries, by the ids that find_parts gives: number, name and type, with the \
-                footprints that fit and the datasheet. Read it before you connect a part.",
+        about: "Pins of library parts by the ids that find_parts gives: number, name and type, with the footprints \
+                that fit and the datasheet. Read it before you connect a part.",
         takes: json!({
             "symbols": { "type": "array", "items": { "type": "string" }, "description": "Ids, such as “Device:R”." },
             "functions": {

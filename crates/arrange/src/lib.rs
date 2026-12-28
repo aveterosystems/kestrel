@@ -32,6 +32,7 @@
 //! - `anchors`: where what is on the sheet can be joined.
 //! - `sections`: the parts of a sheet that lines and frames on it divide.
 //! - `ties`: short wires for nets with several names.
+//! - `panels`: blocks in frames with their titles and notes, and how they share the sheet.
 //! - `grouping`: which patches stand together under a title, with the texts that belong to them.
 //! - `layout`: where each piece goes on the sheet, by what feeds what and where there is room.
 //! - `writing`: the commands for the schematic.
@@ -43,6 +44,7 @@ mod drawing;
 mod figures;
 mod grouping;
 mod layout;
+mod panels;
 mod patch;
 mod plain;
 mod readable;
@@ -57,6 +59,7 @@ mod writing;
 
 pub use drawing::{Drawing, Error, Figures, Progress, Watch};
 pub use figures::figures;
+pub use panels::{add_sheet, block_of, empty_blocks, frame_block};
 pub use rearrange::rearrange;
 pub use request::{Join, NewPart, Pin, Request};
 pub use run::arrange;

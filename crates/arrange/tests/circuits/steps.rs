@@ -7,14 +7,29 @@ use ecad_arrange::{Request, Watch, arrange};
 
 use crate::common::Folder;
 use crate::read_back::{asked, draw, erc, ours, picture, save, theirs};
+use crate::style::{blocks_of, style};
 use crate::words::request;
 
-const BOARDS: &[(&str, &str)] = &[("motors", MOTORS), ("humidity", HUMIDITY), ("lamp", LAMP)];
+const BOARDS: &[(&str, &str)] = &[
+    ("motors", MOTORS),
+    ("humidity", HUMIDITY),
+    ("lamp", LAMP),
+    ("esp", include_str!("trials/esp.txt")),
+    ("amp", include_str!("trials/amp.txt")),
+    ("charger", include_str!("trials/charger.txt")),
+    ("imu", include_str!("trials/imu.txt")),
+    ("motor", include_str!("trials/motor.txt")),
+    ("sensor", include_str!("trials/sensor.txt")),
+    ("rs485", include_str!("trials/rs485.txt")),
+];
 
 /// Everything that several requests ask for in one.
 fn at_once(steps: &[Request]) -> Request {
     let mut all = Request::default();
     for step in steps {
+        for net in &mut all.nets {
+            net.pins.retain(|pin| !step.cut.contains(pin));
+        }
         all.parts.extend(step.parts.iter().cloned());
         all.nets.extend(step.nets.iter().cloned());
         all.unused.extend(step.unused.iter().cloned());
@@ -23,13 +38,19 @@ fn at_once(steps: &[Request]) -> Request {
     all
 }
 
-/// The pins that a request joins, without those of KiCad's own symbols.
+/// The pins that a request joins, without those of KiCad's own symbols, and each of several under one number.
 fn wanted(request: &Request) -> BTreeSet<BTreeSet<String>> {
+    let each = |pin: String| {
+        let (part, number) = pin.split_once('.').unwrap();
+        let several = ecad_nets::stacked(number);
+        several.map_or(vec![pin.clone()], |all| {
+            all.iter().map(|one| format!("{part}.{one}")).collect()
+        })
+    };
     let sets = asked(request).into_iter();
     let sets = sets.map(|set| {
-        set.into_iter()
-            .filter(|pin| !pin.starts_with('#'))
-            .collect::<BTreeSet<_>>()
+        let parts = set.into_iter().filter(|pin| !pin.starts_with('#'));
+        parts.flat_map(each).collect::<BTreeSet<_>>()
     });
     sets.filter(|set| set.len() > 1).collect()
 }
@@ -38,6 +59,7 @@ fn wanted(request: &Request) -> BTreeSet<BTreeSet<String>> {
 #[ignore = "needs KiCad and its libraries"]
 fn boards_are_joined_as_asked_step_by_step_and_at_once() {
     let only = std::env::var("ONLY").unwrap_or_default();
+    let mut overlapping = Vec::new();
     for (name, text) in BOARDS.iter().filter(|board| board.0.contains(&only)) {
         let steps: Vec<Request> = text.split("---").map(request).collect();
         let all = at_once(&steps);
@@ -52,17 +74,42 @@ fn boards_are_joined_as_asked_step_by_step_and_at_once() {
                 loaded = ecad_kicad::load_schematic(&save(&loaded, &drawing)).unwrap();
                 drawing = arrange(&loaded.schematic, step, Watch::default()).unwrap();
             }
-            println!("{name}: {:?} in {:?}", drawing.figures, start.elapsed());
+            let took = start.elapsed().as_secs_f64();
+            println!(
+                "{name} | {} | {took:.1} s",
+                style(&drawing.schematic, &blocks_of(steps))
+            );
             let path = save(&loaded, &drawing);
             picture(&name, &path);
             assert_eq!(ours(&drawing.schematic), wanted(&all), "{name}");
             let kicads = theirs(&path).into_values().filter(|pins| pins.len() > 1).collect();
             assert_eq!(wanted(&all), kicads, "{name} in KiCad");
-            assert_eq!(drawing.figures.overlaps, 0, "{name}");
+            overlapping.extend((drawing.figures.overlaps > 0).then_some(name.clone()));
             let texts = &drawing.schematic.sheets[0].texts;
             let titles: BTreeSet<_> = texts.iter().map(|title| &title.text).collect();
             assert_eq!(titles.len(), texts.len(), "{name} has a title twice");
             println!("    {:?}", erc(&path));
+        }
+    }
+    assert!(
+        overlapping.is_empty(),
+        "Something lies on something else in {overlapping:?}"
+    );
+}
+
+/// The same figures for schematics in a folder, `esp.kicad_sch` for the board `esp`.
+#[test]
+#[ignore = "needs a folder with schematics in MEASURE"]
+fn sheets_are_measured() {
+    let Some(folder) = std::env::var_os("MEASURE").map(std::path::PathBuf::from) else {
+        return;
+    };
+    for (name, text) in BOARDS {
+        let path = folder.join(format!("{name}.kicad_sch"));
+        if path.exists() {
+            let steps: Vec<Request> = text.split("---").map(request).collect();
+            let loaded = ecad_kicad::load_schematic(&path).unwrap();
+            println!("{name} | {}", style(&loaded.schematic, &blocks_of(&steps)));
         }
     }
 }

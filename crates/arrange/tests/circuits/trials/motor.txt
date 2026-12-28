@@ -1,0 +1,80 @@
+power GND VCC +5V
+[Supply input]
+J1 Connector:Screw_Terminal_01x02 7-12V IN
+Q1 Transistor_FET:Si2319CDS Si2319CDS
+R1 Device:R 10k
+C1 Device:C_Polarized 100u 25V
+#FLG01 power:PWR_FLAG PWR_FLAG
+#FLG02 power:PWR_FLAG PWR_FLAG
+#FLG03 power:PWR_FLAG PWR_FLAG
+[5 V buck]
+U1 Regulator_Switching:AP3211K AP3211K
+C2 Device:C 10u 25V
+C3 Device:C 100n
+C4 Device:C 10n
+L1 Device:L 6.8u 2A
+D1 Diode:SS34 SS34
+R2 Device:R 52k3
+R3 Device:R 10k
+R4 Device:R 100k
+C5 Device:C 22u 10V
+C6 Device:C 22u 10V
+[Power LED]
+R5 Device:R 1k
+D2 Device:LED green
+VIN_RAW = J1.1 Q1.3 #FLG01.1
+GND = J1.2 R1.2 C1.2 #FLG02.1 U1.2 C2.2 C3.2 D1.2 R3.2 C5.2 C6.2 D2.1
+Q1_GATE = Q1.1 R1.1
+VM = Q1.2 C1.1 #FLG03.1 U1.5 C2.1 C3.1 R4.1
+BUCK_EN = U1.4 R4.2
+BUCK_SW = U1.6 C4.2 L1.1 D1.1
+BUCK_BS = U1.1 C4.1
++5V = L1.2 R2.1 C5.1 C6.1 R5.1
+BUCK_FB = U1.3 R2.2 R3.1
+LED_A = R5.2 D2.2
+---
+power GND VCC +5V
+[Motor driver]
+U2 Driver_Motor:DRV8848 DRV8848PWPR
+C7 Device:C 10u 25V
+C8 Device:C 100n 25V
+C9 Device:C 2u2 6V3
+R6 Device:R 0R5 0.75W
+R7 Device:R 0R5 0.75W
+R8 Device:R 10k
+J2 Connector:Screw_Terminal_01x02 MOTOR A
+J3 Connector:Screw_Terminal_01x02 MOTOR B
+[Microcontroller]
+U3 MCU_Microchip_ATtiny:ATtiny1616-S ATtiny1616-SN
+C10 Device:C 100n
+C11 Device:C 1u
+J4 Connector_Generic:Conn_01x03 UPDI
+[I2C header]
+J5 Connector_Generic:Conn_01x04 I2C
+R9 Device:R 4k7
+R10 Device:R 4k7
+VM = U2.12 C7.1 C8.1
+GND = U2.13 U2.17 C7.2 C8.2 C9.2 R6.2 R7.2 U3.20 C10.2 C11.2 J4.3 J5.2
+DRV_VINT = U2.14 U2.11 C9.1
+AISEN = U2.3 R6.1
+BISEN = U2.6 R7.1
+MOTA_1 = U2.2 J2.1
+MOTA_2 = U2.4 J2.2
+MOTB_1 = U2.7 J3.1
+MOTB_2 = U2.5 J3.2
++5V = R8.1 U3.1 C10.1 C11.1 J4.2 J5.1 R9.1 R10.1
+NFAULT = U2.8 R8.2 U3.5
+NSLEEP = U2.1 U3.4
+AIN1 = U2.16 U3.2
+AIN2 = U2.15 U3.3
+BIN1 = U2.9 U3.19
+BIN2 = U2.10 U3.9
+UPDI = U3.16 J4.1
+SDA = U3.10 R9.2 J5.3
+SCL = U3.11 R10.2 J5.4
+x = U3.17 U3.18 U3.8 U3.7 U3.6 U3.12 U3.13 U3.14 U3.15
+---
+power GND VCC +5V
+[5 V buck]
+#FLG04 power:PWR_FLAG PWR_FLAG
++5V = #FLG04.1

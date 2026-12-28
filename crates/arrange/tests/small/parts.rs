@@ -201,7 +201,12 @@ pub fn joined_to(schematic: &Schematic, wanted: &str) -> Vec<String> {
         Some(format!("{}.{}", page.reference(symbol), pin.number)).filter(|name| !name.starts_with('#'))
     };
     let sets = nets.all().map(|net| {
-        let mut set: Vec<String> = nets.items(net).iter().filter_map(|item| name(item.1)).collect();
+        let mut set: Vec<String> = nets
+            .items(net)
+            .iter()
+            .filter(|item| item.0 == 0)
+            .filter_map(|item| name(item.1))
+            .collect();
         set.sort();
         set
     });

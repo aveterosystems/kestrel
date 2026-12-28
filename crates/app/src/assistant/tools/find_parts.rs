@@ -15,9 +15,8 @@ const MOST_NEAR: usize = 10;
 pub(super) fn tool() -> Tool {
     Tool {
         name: "find_parts",
-        about: "Searches the symbol libraries of the project and of KiCad for parts to build with. Gives the id, \
-                description, number of pins and usual footprint. Use the words of a library: “LDO 3.3V”, \
-                “USB_C_Receptacle”, “Device:R”.",
+        about: "Searches the symbol libraries for parts to build with. Gives the id, description, number of pins and \
+                usual footprint. Use the words of a library: “LDO 3.3V”, “USB_C_Receptacle”, “Device:R”.",
         takes: json!({
             "words": { "type": "string", "description": "Two or three work best." },
         }),

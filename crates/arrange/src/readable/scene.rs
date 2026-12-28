@@ -1,10 +1,13 @@
 //! One cluster of blocks to draw, and what its nets need.
 
 use super::blocks::Block;
-use super::costs::{FORBIDDEN, LABEL, NAMELESS, SUPPLY};
+use super::costs::{FORBIDDEN, NAMELESS, Naming, SUPPLY};
 use crate::circuit::{Circuit, NetKind};
 use crate::squares::{Area, Cell, STEP, Way};
 use crate::symbols::{Flag, SUPPLY_LABEL};
+
+/// How many joints make a drawing crowded.
+const CROWDED: usize = 60;
 
 /// What a drawing is made from, and what never changes while it is made.
 #[derive(Clone, Debug)]
@@ -13,6 +16,8 @@ pub(super) struct Scene<'a> {
     pub blocks: Vec<&'a Block>,
     /// In the order of [`Circuit::nets`].
     pub nets: Vec<SceneNet>,
+    /// What names cost against wires here.
+    pub naming: Naming,
 }
 
 #[derive(Clone, Debug)]
@@ -50,6 +55,11 @@ pub(super) struct FlagShape {
 impl<'a> Scene<'a> {
     pub fn new(circuit: &'a Circuit, all: &'a [Block], cluster: &[usize]) -> Self {
         let blocks: Vec<&Block> = cluster.iter().map(|&n| &all[n]).collect();
+        let naming = if joints(&blocks) > CROWDED {
+            Naming::CROWDED
+        } else {
+            Naming::SPARE
+        };
         let has_sheet = blocks.iter().any(|block| block.is_standing());
         let nets = (0..circuit.nets.len()).map(|net| {
             let one = &circuit.nets[net];
@@ -69,8 +79,10 @@ impl<'a> Scene<'a> {
                 },
                 flag_cost: match one.kind {
                     _ if one.is_wired => FORBIDDEN,
-                    NetKind::Signal if one.is_named => LABEL,
-                    NetKind::Signal => LABEL + NAMELESS,
+                    NetKind::Signal => {
+                        let is_local = !goes_on && one.islands.is_empty();
+                        naming.label + if one.is_named { 0 } else { NAMELESS } + if is_local { naming.local } else { 0 }
+                    }
                     _ => SUPPLY,
                 },
                 blocks: here,
@@ -80,7 +92,13 @@ impl<'a> Scene<'a> {
             nets: nets.collect(),
             circuit,
             blocks,
+            naming,
         }
+    }
+
+    /// How many ends of nets its blocks have, which is what drawing takes time for.
+    pub fn joints(&self) -> usize {
+        joints(&self.blocks)
     }
 
     /// Whether a net gets the symbol of a supply, or a label that stands for one.
@@ -96,6 +114,10 @@ impl<'a> Scene<'a> {
         let side = 2 * f64::from(all).sqrt() as i32 + widest + 90;
         Cell::new(side, side)
     }
+}
+
+fn joints(blocks: &[&Block]) -> usize {
+    blocks.iter().map(|block| block.variants[0].joints.len()).sum()
 }
 
 /// A pin that is not on the grid gets its flag right at its end, as no wire of ours comes there.

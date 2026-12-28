@@ -2,12 +2,14 @@
 //! texts that belong to its parts.
 
 use std::collections::BTreeMap;
+use std::sync::Arc;
 
 use ecad_model::{Point, Rect, SchText};
 use ecad_nets::Page;
 
 use crate::circuit::{Group, Note, Origin, Reading};
 use crate::layout::{Spot, body_rooms};
+use crate::panels;
 use crate::patch::{Patch, Words};
 use crate::squares::{Area, Cell};
 use crate::symbols::extent;
@@ -17,9 +19,29 @@ use crate::writing::title;
 /// How far a note keeps from everything.
 const AIR: i32 = 1;
 
+/// The block of parts that have none of their own, where all others have a frame.
+const OTHER: &str = "Other parts";
+
+/// What to write below the parts of a block that is so many squares wide: what is asked for, or else what was there. That
+/// keeps its lines, as breaking them again would leave single words between them.
+fn note_of(reading: &Reading, notes: &[(Arc<str>, Arc<str>)], name: &Arc<str>, wide: i32) -> Option<SchText> {
+    let asked = notes.iter().rev().find(|note| note.0 == *name);
+    let was = || {
+        let panel = reading.old_panels.iter().find(|panel| panel.name == *name)?;
+        Some(panels::note(&panel.note.as_ref()?.1, i32::MAX / 2))
+    };
+    let note = asked.map(|note| panels::note(&note.1, wide)).or_else(was);
+    note.filter(|note| !note.text.is_empty())
+}
+
 /// Patches that go wherever there is room, each with where that has to be. `page` is the sheet without what is drawn
-/// again.
-pub(crate) fn by_group(reading: &Reading, page: &Page, mut patches: Vec<Patch>) -> Vec<(Patch, Spot)> {
+/// again, and `notes` are those that are asked for, by the names of their groups.
+pub(crate) fn by_group(
+    reading: &Reading,
+    page: &Page,
+    notes: &[(Arc<str>, Arc<str>)],
+    mut patches: Vec<Patch>,
+) -> Vec<(Patch, Spot)> {
     add_notes(reading, page, &mut patches);
     let mut order: Vec<(Option<Group>, usize)> = Vec::new();
     let mut groups: BTreeMap<(Option<Group>, usize), Vec<Patch>> = BTreeMap::new();
@@ -32,11 +54,25 @@ pub(crate) fn by_group(reading: &Reading, page: &Page, mut patches: Vec<Patch>) 
         }
         groups.entry(group).or_default().push(patch);
     }
+    let names: Vec<Arc<str>> = order
+        .iter()
+        .filter_map(|key| Some(key.0.as_ref()?.name.clone()))
+        .collect();
     let mut all = Vec::new();
     for key in order {
         let patches = groups.remove(&key).unwrap_or_default();
         let (group, section) = key;
-        let there = |near| Spot { near, section };
+        let there = |near| Spot {
+            near,
+            section,
+            ..Spot::default()
+        };
+        // Every part of a sheet in frames has to be in one.
+        let other = || Group {
+            name: OTHER.into(),
+            title: None,
+        };
+        let group = group.or_else(|| reading.settling.is_some().then(other));
         let Some(group) = group else {
             let (alone, patches) = lonely(reading, patches);
             all.extend(
@@ -48,19 +84,41 @@ pub(crate) fn by_group(reading: &Reading, page: &Page, mut patches: Vec<Patch>) 
             continue;
         };
         let near = reading.standing.get(&group.name).filter(|_| group.title.is_none());
+        if near.is_some() && reading.settling.is_some() {
+            let spot = Spot {
+                into: Some(group.name),
+                ..there(None)
+            };
+            all.push((spot, packed(patches)));
+            continue;
+        }
         if near.is_some() {
             all.extend(patches.into_iter().map(|patch| (there(near.copied()), patch)));
             continue;
         }
+        let name = group.name.clone();
         let (title, words) = match group.title {
             Some(n) => (page.sheet().texts[n].clone(), Words::Old(n)),
             None => (title(&group.name, Point::ZERO), Words::Title(group.name)),
         };
-        let patch = under_title(title, words, patches);
+        let is_framed = reading.kept.is_none() || reading.settling.is_some();
+        let patch = if is_framed {
+            in_a_frame(title, words, |wide| note_of(reading, notes, &name, wide), patches)
+        } else {
+            under_title(title, words, patches)
+        };
         all.push((there(old_place(reading, page, &patch)), patch));
     }
-    let ties = ties::patches(&reading.circuit).into_iter();
-    all.extend(ties.map(|(section, patch)| (Spot { near: None, section }, patch)));
+    let into = names.into_iter().next().filter(|_| reading.settling.is_some());
+    let ties = ties::patches(&reading.circuit).into_iter().map(|(section, patch)| {
+        let spot = Spot {
+            section,
+            into: into.clone(),
+            ..Spot::default()
+        };
+        (spot, patch)
+    });
+    all.extend(ties);
     all.into_iter().map(|(spot, patch)| (patch, spot)).collect()
 }
 
@@ -158,6 +216,19 @@ fn packed(patches: Vec<Patch>) -> Patch {
         corner.x += size.x + APART;
         high = high.max(size.y);
     }
+    whole
+}
+
+/// Patches of a group in a frame with its name and its notes.
+fn in_a_frame(title: SchText, words: Words, note: impl FnOnce(i32) -> Option<SchText>, patches: Vec<Patch>) -> Patch {
+    let mut whole = packed(patches);
+    let content = whole.area();
+    let note = note(content.size().x);
+    let (frame, title_at, note_at) = panels::around(content, &title, note.as_ref());
+    whole.texts.push((words, title_at));
+    whole.texts.extend(note.map(|note| (Words::Note(note.text), note_at)));
+    whole.frames.push(frame);
+    whole.solid.push(frame);
     whole
 }
 

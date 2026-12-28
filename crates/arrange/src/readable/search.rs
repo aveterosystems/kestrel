@@ -24,8 +24,6 @@ const NEIGHBOURS: usize = 5;
 /// Two blocks with more joints than this make no pair: the others go by them.
 const ANCHOR: usize = 8;
 
-/// How many places are tried for a block with all its wires.
-const TRIES: usize = 8;
 /// How much too dear a place may seem before its wires are drawn.
 const UNSURE: i32 = 12;
 /// How many steps from something that moved others may find a better place.
@@ -84,7 +82,7 @@ fn from_beginning<'a>(scene: &'a Scene, steps: &Steps, beginning: usize) -> Resu
     let limits = Limits {
         air: AIR[beginning % AIR.len()],
         most: i32::MAX,
-        tries: TRIES,
+        tries: Effort::on(scene).tries,
     };
     for block in work.order.clone() {
         steps.step(1)?;
@@ -178,7 +176,7 @@ impl Work<'_> {
             tries: if blocks.len() > 1 {
                 Effort::on(self.scene).pair_tries
             } else {
-                TRIES
+                Effort::on(self.scene).tries
             },
         };
         let mut place = |&block| place(&mut self.sketch, self.scene, &mut self.floods, block, limits);
@@ -219,16 +217,16 @@ impl Work<'_> {
         self.make_room();
     }
 
-    /// Where a flag found no room, its net goes first and the one that is in its way after it.
+    /// The flags that lie on something else, by their nets and places.
+    fn forced(&self) -> BTreeSet<(usize, Cell)> {
+        let forced = self.sketch.flags.iter().filter(|flag| flag.cost >= FORCED);
+        forced.map(|flag| (flag.net, flag.at)).collect()
+    }
+
+    /// Where a flag found no room, its net goes first and the one that is in its way after it. If that isn't enough, a
+    /// block beside it goes somewhere else.
     fn make_room(&mut self) {
-        let forced: BTreeSet<(usize, Cell)> = self
-            .sketch
-            .flags
-            .iter()
-            .filter(|flag| flag.cost >= FORCED)
-            .map(|flag| (flag.net, flag.at))
-            .collect();
-        for (net, at) in forced {
+        for (net, at) in self.forced() {
             let is_near = |cell: Cell| (cell.x - at.x).abs() + (cell.y - at.y).abs() <= IN_THE_WAY;
             let flags = self.sketch.flags.iter().map(|flag| (flag.net, flag.at));
             let corners = self.sketch.routes.iter();
@@ -240,6 +238,41 @@ impl Work<'_> {
                 self.lay_again(&[net, other]);
             }
         }
+        for (net, at) in self.forced() {
+            let there = Area { min: at, max: at };
+            let gap = |&block: &usize| self.areas(&[block]).iter().map(|area| area.gap(&there)).min();
+            let near = (0..self.scene.blocks.len()).filter(|block| gap(block).is_some_and(|gap| gap <= IN_THE_WAY));
+            let mut near: Vec<usize> = near.collect();
+            // The smallest first, as it finds another place most easily.
+            near.sort_by_key(|&block| self.scene.blocks[block].variants[0].joints.len());
+            near.into_iter().any(|block| self.give_way(net, block));
+        }
+    }
+
+    /// Takes a block off, joins a net while there is room, and then places the block again.
+    fn give_way(&mut self, net: usize, block: usize) -> bool {
+        let before = self.sketch.now();
+        let areas = self.areas(&[block]);
+        self.sketch.clear(self.scene, net);
+        let nets = self.sketch.lift(self.scene, block);
+        for net in [net].into_iter().chain(nets.into_iter().filter(|&other| other != net)) {
+            join(&mut self.sketch, self.scene, self.floods.first(), net);
+        }
+        let limits = Limits {
+            air: 0,
+            most: i32::MAX,
+            tries: Effort::on(self.scene).tries,
+        };
+        if !place(&mut self.sketch, self.scene, &mut self.floods, block, limits) {
+            self.sketch.back_to(before);
+            return false;
+        }
+        let is_better = self.keep_better(before);
+        if is_better {
+            let areas = [areas, self.areas(&[block])].concat();
+            self.note_change(&[block], &areas);
+        }
+        is_better
     }
 
     /// Lays the wires of some nets again, one net after another.

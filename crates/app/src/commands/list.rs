@@ -306,6 +306,9 @@ pub(crate) const COMMANDS: &[Command] = &[
     cmd("arrange", "Arrange sheet", "")
         .sch()
         .also("tidy clean up redraw schematic layout selected parts symbols"),
+    cmd("frameblock", "Frame as block", "")
+        .sch()
+        .also("box title notes section group rename block"),
     cmd("library", "Parts library", ""),
     cmd("datasheet", "Open datasheet", "").also("pdf manual maker data sheet"),
     cmd("adddatasheet", "Add datasheet", "").also("pdf choose keep data sheet"),

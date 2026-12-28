@@ -10,6 +10,7 @@ mod made;
 mod read_back;
 mod same_circuit;
 mod steps;
+mod style;
 mod words;
 
 #[path = "../../../kicad/tests/common/mod.rs"]

@@ -8,6 +8,13 @@ use crate::readable::costs::UPRIGHT;
 use crate::squares::{Cell, Way};
 use crate::symbols::{Outline, Turn, outlines};
 
+/// What it costs to draw a symbol so that its signals run from right to left.
+const BACK: i32 = 16;
+/// What it costs to draw a connector with its first pin at the bottom.
+const HEAD: i32 = 3;
+/// The most pins of a small connector.
+const SMALL: usize = 4;
+
 pub(super) fn variants(circuit: &Circuit, n: usize) -> Vec<Variant> {
     let piece = &circuit.pieces[n];
     let mut all: Vec<Variant> = Vec::new();
@@ -53,15 +60,20 @@ fn turns(piece: &Piece) -> Vec<(Turn, i32)> {
     let upside_down = turn(2, true);
     let is_free = piece.pins.len() <= 2 || matches!(piece.letters(), "RV" | "FB" | "Y" | "SW");
     match piece.letters() {
+        // Readers look for the first pin at the top, so a small one stands on its head only where that saves a crossing.
+        _ if piece.is_connector() && piece.pins.len() <= SMALL => {
+            vec![plain, (mirrored, 0), (upside_down, HEAD), (turn(2, false), HEAD)]
+        }
         _ if piece.is_connector() => vec![plain, (mirrored, 0)],
         _ if is_free => Turn::ALL.map(|turn| (turn, 0)).to_vec(),
         "Q" | "T" => {
-            let cost = |turn: Turn| i32::from(turn.quarters % 2 == 1) * 2 * UPRIGHT + i32::from(leads_back(turn)) * 6;
+            let cost =
+                |turn: Turn| i32::from(turn.quarters % 2 == 1) * 2 * UPRIGHT + i32::from(leads_back(turn)) * BACK;
             Turn::ALL.map(|turn| (turn, cost(turn))).to_vec()
         }
         "U" | "IC" if piece.pins.len() > 5 => vec![plain],
         "U" | "IC" => vec![plain, (upside_down, 3)],
-        _ => vec![plain, (mirrored, 4), (upside_down, 3), (turn(2, false), 6)],
+        _ => vec![plain, (mirrored, BACK), (upside_down, 3), (turn(2, false), BACK + 3)],
     }
 }
 

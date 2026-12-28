@@ -1,0 +1,85 @@
+power GND VCC VBUS +3V3
+[USB-C input]
+J1 Connector:USB_C_Receptacle_USB2.0_16P USB-C
+R1 Device:R 5k1
+R2 Device:R 5k1
+U2 Power_Protection:USBLC6-2SC6 USBLC6-2SC6
+[3.3 V supply]
+U3 Regulator_Linear:AZ1117CH2-3.3 AZ1117CH2-3.3
+C1 Device:C 10u
+C2 Device:C 22u
+[USB-C input]
+#FLG1 power:PWR_FLAG PWR_FLAG
+#FLG2 power:PWR_FLAG PWR_FLAG
+VBUS = J1.A4 J1.A9 J1.B4 J1.B9 U2.5 U3.1 C1.1 #FLG1.1
+GND = J1.A1 J1.A12 J1.B1 J1.B12 J1.SH U2.2 U3.2 C1.2 C2.2 R1.2 R2.2 #FLG2.1
++3V3 = U3.3 C2.1
+CC1 = J1.A5 R1.1
+CC2 = J1.B5 R2.1
+x = J1.A8 J1.B8
+---
+power GND VCC +3V3
+[Wi-Fi module]
+U1 RF_Module:ESP32-C3-WROOM-02 ESP32-C3-WROOM-02-N4
+C3 Device:C 10u
+C4 Device:C 100n
+[Reset and boot]
+R3 Device:R 10k
+C5 Device:C 1u
+SW1 Switch:SW_Push RESET
+SW2 Switch:SW_Push BOOT
+R4 Device:R 10k
+R5 Device:R 10k
+R6 Device:R 10k
++3V3 = U1.1 C3.1 C4.1 R3.1 R4.1 R5.1 R6.1
+GND = U1.9 U1.19 C3.2 C4.2 C5.2 SW1.2 SW2.2
+EN = U1.2 R3.2 C5.1 SW1.1
+BOOT = U1.8 R4.2 SW2.1
+IO2_PU = U1.16 R5.2
+IO8_PU = U1.7 R6.2
+USB_DP = U1.14 J1.A6 J1.B6 U2.1 U2.6
+USB_DN = U1.13 J1.A7 J1.B7 U2.3 U2.4
+x = U1.18 U1.17 U1.15 U1.5 U1.6 U1.10 U1.11 U1.12
+---
+power GND VCC VBUS
+[Relay 1]
+K1 Relay:G2RL-1 G2RL-1 DC5
+Q1 Transistor_BJT:MMBT3904 MMBT3904
+D1 Diode:1N4148W 1N4148W
+R7 Device:R 470
+R8 Device:R 10k
+R9 Device:R 1k
+D2 Device:LED green
+J2 Connector:Screw_Terminal_01x03 RELAY1
+[Relay 2]
+K2 Relay:G2RL-1 G2RL-1 DC5
+Q2 Transistor_BJT:MMBT3904 MMBT3904
+D3 Diode:1N4148W 1N4148W
+R10 Device:R 470
+R11 Device:R 10k
+R12 Device:R 1k
+D4 Device:LED green
+J3 Connector:Screw_Terminal_01x03 RELAY2
+VBUS = K1.A1 D1.1 R9.1 K2.A1 D3.1 R12.1
+RLY1_COIL = K1.A2 D1.2 Q1.3 D2.1
+LED1_A = R9.2 D2.2
+RLY1_B = Q1.1 R7.2 R8.1
+RLY1 = U1.3 R7.1
+GND = Q1.2 R8.2 Q2.2 R11.2
+K1_COM = K1.11 J2.1
+K1_NO = K1.14 J2.2
+K1_NC = K1.12 J2.3
+RLY2_COIL = K2.A2 D3.2 Q2.3 D4.1
+LED2_A = R12.2 D4.2
+RLY2_B = Q2.1 R10.2 R11.1
+RLY2 = U1.4 R10.1
+K2_COM = K2.11 J3.1
+K2_NO = K2.14 J3.2
+K2_NC = K2.12 J3.3
+---
+power GND VCC
+[Mounting]
+H1 Mechanical:MountingHole MountingHole
+H2 Mechanical:MountingHole MountingHole
+H3 Mechanical:MountingHole MountingHole
+H4 Mechanical:MountingHole MountingHole

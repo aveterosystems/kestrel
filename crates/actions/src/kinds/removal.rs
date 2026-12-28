@@ -1,8 +1,8 @@
 //! Taking parts out of the schematic.
 
-use std::sync::Arc;
+use std::{collections::BTreeSet, sync::Arc};
 
-use ecad_arrange::{Pin, Request, arrange};
+use ecad_arrange::{Pin, Request, arrange, empty_blocks};
 use ecad_edit::schematic::{Command, SheetItem};
 use serde_json::json;
 
@@ -56,7 +56,19 @@ pub(crate) fn run(parts: &[Arc<str>], run: &Run) -> Result<Done, String> {
     for part in parts {
         items.extend(names::symbols(&schematic, part)?);
     }
-    commands.push(Command::Delete { items });
+    let sheets: BTreeSet<u32> = items.iter().map(|item| item.sheet).collect();
+    let without = Command::Delete { items };
+    let left = without.on(&schematic).map_err(|why| why.to_string())?.schematic;
+    commands.push(without);
+    // A block that has lost its last part has nothing to be a frame of.
+    let empty = |sheet: &u32| {
+        let had = empty_blocks(&schematic, *sheet).len();
+        empty_blocks(&left, *sheet).into_iter().filter(move |_| had == 0)
+    };
+    let frames: Vec<SheetItem> = sheets.iter().flat_map(empty).collect();
+    if !frames.is_empty() {
+        commands.push(Command::Delete { items: frames });
+    }
     let said = format!("Removed {} from the schematic.", listed(parts, 12));
     Ok(Done::on_sheets(commands, said))
 }

@@ -13,8 +13,8 @@ use super::{Answer, Known, given, steps::named};
 pub(super) fn tool() -> Tool {
     Tool {
         name: "read_layout_needs",
-        about: "What the circuit needs of its layout: capacitors at their pins, small current loops, crystals, \
-            feedback, protection, connectors at the edge. Each with why, its source and what the board has now.",
+        about: "What the circuit needs of its layout, such as capacitors at their pins and small current loops. Each \
+                with why, its source and what the board has now.",
         takes: json!({
             "parts": { "type": "array", "items": { "type": "string" } },
         }),

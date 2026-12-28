@@ -1,6 +1,6 @@
 //! Which blocks are drawn as one connected piece.
 //!
-//! Blocks of one group that share signals belong together. Where that makes more than fits a reader's eye, it is
+//! Blocks of one group that share signals belong together. Where a group makes more than fits a reader's eye, it is
 //! split where few nets cross: A. Clauset, M. E. J. Newman and C. Moore, "Finding community structure in very large
 //! networks" (Physical Review E 70, 2004), join the two sets whose nets gain most over chance until none gain.
 
@@ -25,7 +25,11 @@ pub(super) fn clusters(circuit: &Circuit, blocks: &[Block], most: usize) -> Vec<
         ends.sum()
     };
     join_wired(circuit, blocks, &mut sets);
-    let is_small = size(blocks, &(0..blocks.len()).collect()) <= most;
+    let is_small = |set: &BTreeSet<usize>| {
+        let own = set.first().map(|&n| first(circuit, blocks, n));
+        let group = (0..blocks.len()).filter(|&n| own.is_some_and(|own| first(circuit, blocks, n).is_with(own)));
+        size(blocks, &group.collect()) <= most
+    };
     loop {
         let mut best: Option<(f64, usize, usize)> = None;
         let degrees: Vec<f64> = sets.iter().map(degree).collect();
@@ -33,7 +37,7 @@ pub(super) fn clusters(circuit: &Circuit, blocks: &[Block], most: usize) -> Vec<
             if size(blocks, &sets[a]) + size(blocks, &sets[b]) > most {
                 continue;
             }
-            let chance = if is_small {
+            let chance = if is_small(&sets[a]) {
                 0.0
             } else {
                 degrees[a] * degrees[b] / (2.0 * total)

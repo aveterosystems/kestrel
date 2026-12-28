@@ -22,7 +22,7 @@ impl Workspace {
         if let Some(name_box) = &tools.naming {
             return match name_box.what {
                 Naming::Sheet(area) | Naming::Text(Some(area)) => vec![boxed(area)],
-                Naming::Words(_) => vec![],
+                Naming::Words(_) | Naming::Block(_) => vec![],
                 _ => vec![Mark::Dot(name_box.at, Tone::Gold)],
             };
         }

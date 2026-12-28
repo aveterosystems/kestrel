@@ -67,8 +67,8 @@ impl Flood {
         )
     }
 
-    /// Spreads from `from`, cheapest first, no further than `most`, and only where a goal is still in reach. `visit` sees each arrival once and says
-    /// whether to go on. Ends are only told of where `from` doesn't reach itself.
+    /// Spreads from `from`, cheapest first, no further than `most`, and only where a goal is still in reach. `visit` sees each arrival once, with the
+    /// ways so far, and says whether to go on. Ends are only told of where `from` doesn't reach itself.
     pub fn run(
         &mut self,
         canvas: &Canvas,
@@ -76,7 +76,7 @@ impl Flood {
         from: &[Cell],
         most: i32,
         goal: Option<Area>,
-        mut visit: impl FnMut(Arrival) -> bool,
+        mut visit: impl FnMut(&Self, Arrival) -> bool,
     ) {
         self.clear(canvas);
         self.goal = goal;
@@ -113,7 +113,7 @@ impl Flood {
                     cost,
                     is_end,
                 };
-                if !visit(arrival) {
+                if !visit(self, arrival) {
                     return;
                 }
                 if !is_end {
@@ -204,7 +204,7 @@ mod tests {
     fn way_between(canvas: &Canvas, from: Cell) -> Option<(Vec<Cell>, i32)> {
         let mut flood = Flood::default();
         let mut end = None;
-        flood.run(canvas, 0, &[from], 60, None, |arrival| {
+        flood.run(canvas, 0, &[from], 60, None, |_, arrival| {
             end = arrival.is_end.then_some(arrival);
             end.is_none()
         });

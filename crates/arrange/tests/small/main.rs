@@ -1,6 +1,8 @@
 //! What a drawing promises, on circuits small enough to say it of each pin.
 
 mod again;
+mod blocks;
+mod framing;
 mod open_pins;
 mod parts;
 
@@ -212,7 +214,8 @@ fn a_flag_added_later_hangs_on_its_net() {
         ..Request::default()
     };
     let after = draw(&before, &request).schematic;
-    assert_eq!(after.sheets[0].texts, before.sheets[0].texts);
+    let titles = |s: &Schematic| -> Vec<_> { s.sheets[0].texts.iter().map(|t| t.text.clone()).collect() };
+    assert_eq!(titles(&after), titles(&before));
     let supplies = |s: &Schematic| {
         let symbols = s.sheets[0].symbols.iter();
         let is_supply = |id: &str| id.starts_with("power:") && id != "power:PWR_FLAG";

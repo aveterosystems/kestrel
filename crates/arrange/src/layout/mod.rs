@@ -9,6 +9,7 @@ mod flow;
 mod paper;
 
 use std::collections::BTreeSet;
+use std::sync::Arc;
 
 use ecad_model::{Nm, Rect};
 use ecad_nets::Page;
@@ -21,15 +22,18 @@ use crate::squares::{Area, Cell, STEP};
 use columns::{Wanted, columns};
 use paper::{APART, CLOSE, Paper};
 
-pub(crate) use paper::{body_rooms, field_rooms, frame, shapes, solid};
+pub(crate) use flow::{Link, links};
+pub(crate) use paper::{body_rooms, field_rooms, frame, lines, shape_rooms, shapes, solid};
 
 /// Where a patch may go.
-#[derive(Clone, Copy, Debug, Default, PartialEq)]
+#[derive(Clone, Debug, Default, PartialEq)]
 pub(crate) struct Spot {
     /// What it belongs to, and goes as near to as can be.
     pub near: Option<Area>,
     /// The section of the sheet.
     pub section: usize,
+    /// The block in a frame on the sheet that it is to be part of.
+    pub into: Option<Arc<str>>,
 }
 
 /// Patches that want a place on the sheet.
@@ -47,7 +51,9 @@ impl Places<'_> {
     /// How far to move each patch on paper of this size.
     pub fn on(&self, own: (Nm, Nm)) -> Result<Vec<Cell>, Error> {
         let areas: Vec<Area> = self.patches.iter().map(Patch::area).collect();
-        let links = flow::links(self.circuit, self.patches);
+        let pieces = |patch: &Patch| patch.symbols.iter().map(|s| s.piece).collect();
+        let sets: Vec<Vec<usize>> = self.patches.iter().map(pieces).collect();
+        let links = links(self.circuit, &sets);
         let ranks = flow::ranks(self.patches.len(), &links);
         let wanted = Wanted::new(&areas, &links, &ranks);
         let mut full = match self.on_paper(&wanted, own) {
@@ -135,6 +141,17 @@ impl Places<'_> {
         let first = parts.map(|piece| &*piece.reference).min().unwrap_or("some parts");
         Error::Hemmed(first.into())
     }
+}
+
+/// Corners for things of some sizes on paper with others that stay, beside and below those, and `apart` from each other.
+pub(crate) fn fit_in(inside: Area, title: Area, standing: &[Area], sizes: &[Cell], apart: i32) -> Option<Vec<Cell>> {
+    let whole = |&size: &Cell| Area {
+        min: Cell::default(),
+        max: size - Cell::new(1, 1),
+    };
+    let areas: Vec<Area> = sizes.iter().map(whole).collect();
+    let paper = Paper::new(inside, standing, [title], true).apart(apart);
+    paper.first_fit(&areas, &(0..sizes.len()).collect::<Vec<_>>())
 }
 
 /// The room that everything on a sheet takes, but what is drawn again. Lines and boxes are left to the sections where

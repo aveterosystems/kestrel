@@ -15,8 +15,8 @@ use crate::design::{
 pub(super) fn tool() -> Tool {
     Tool {
         name: "read_parts",
-        about: "Everything known of the parts named: value, footprint, fields, sheet, place on the board, how far it \
-                reaches and which way it opens, and each pin with its name, type and net.",
+        about: "Everything known of the parts named: value, footprint, fields, sheet, place, how far it reaches, \
+                which way it opens, and the name, type and net of each pin.",
         takes: json!({
             "parts": { "type": "array", "items": { "type": "string" }, "description": "References, such as U3." },
             "pins": {

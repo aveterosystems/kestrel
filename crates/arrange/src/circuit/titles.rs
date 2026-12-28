@@ -12,6 +12,7 @@ use ecad_nets::{Item, Nets, Page};
 use super::Group;
 use super::notes::{Note, notes};
 use crate::layout::body_rooms;
+use crate::panels::{Found, Panel};
 use crate::sections::Sections;
 use crate::squares::Area;
 use crate::symbols::extent;
@@ -34,7 +35,7 @@ pub(super) struct Groups {
 impl Groups {
     /// The groups of the parts in `again`. With `sections` everything on the sheet has to be kept, so titles that
     /// others wrote count too, and texts beside parts go with them.
-    pub fn of(page: &Page, nets: &Nets, again: &BTreeSet<usize>, sections: Option<&Sections>) -> Self {
+    pub fn of(page: &Page, nets: &Nets, again: &BTreeSet<usize>, sections: Option<&Sections>, found: &Found) -> Self {
         let sheet = page.sheet();
         let is_ours = |text: &SchText| text.style.bold && text.style.size.1 == TITLE && text.boxed.is_none();
         let ours = || (0..sheet.texts.len()).filter(|&n| is_ours(&sheet.texts[n])).collect();
@@ -48,7 +49,7 @@ impl Groups {
         }
         let is_part = |n: &usize| sheet.symbols[*n].def.is_some_and(|def| !is_supply(&sheet.library[def]));
         let parts: Vec<usize> = (0..sheet.symbols.len()).filter(is_part).collect();
-        let under = assign(page, nets, &titles, &parts);
+        let under = assign(page, nets, &titles, &parts, found);
         let is_whole = |title: &usize| {
             let part = |part: &usize| &*sheet.symbols[*part].uuid;
             let mut sections = under
@@ -59,7 +60,11 @@ impl Groups {
                 .next()
                 .is_some_and(|first| sections.any(|other| other != first));
             let mut here = parts.iter().filter(|part| under.get(part) == Some(title)).peekable();
-            !is_apart && here.peek().is_some() && here.all(|part| again.contains(part))
+            let is_open = |panel: &Panel| panel.title != *title || !panel.has_more();
+            !is_apart
+                && found.panels.iter().all(is_open)
+                && here.peek().is_some()
+                && here.all(|part| again.contains(part))
         };
         let (titles, others): (Vec<usize>, Vec<usize>) = titles.into_iter().partition(is_whole);
         let named = under.iter().filter(|(part, _)| again.contains(part));
@@ -92,12 +97,17 @@ pub(super) fn is_supply(def: &SymbolDef) -> bool {
     def.power && pins.all(|pin| pin.kind == PinKind::PowerIn)
 }
 
-/// The title of each part that has one.
-fn assign(page: &Page, nets: &Nets, titles: &[usize], parts: &[usize]) -> BTreeMap<usize, usize> {
+/// The title of each part that has one. In a frame that is the title of the frame.
+fn assign(page: &Page, nets: &Nets, titles: &[usize], parts: &[usize], found: &Found) -> BTreeMap<usize, usize> {
     let sheet = page.sheet();
     let at = |title: usize| sheet.texts[title].at;
     let is_before = |a: Point, b: Point| a.x <= b.x && a.y <= b.y;
     let candidates = |part: usize| -> Vec<usize> {
+        if let Some(panel) = found.of(part) {
+            return titles.iter().copied().filter(|&title| title == panel.title).collect();
+        }
+        let is_loose = |&title: &usize| !found.panels.iter().any(|panel| panel.title == title);
+        let titles: Vec<usize> = titles.iter().copied().filter(is_loose).collect();
         let place = sheet.symbols[part].place.at;
         let before: Vec<usize> = titles.iter().copied().filter(|&t| is_before(at(t), place)).collect();
         let is_nearest = |&t: &usize| !before.iter().any(|&other| other != t && is_before(at(t), at(other)));

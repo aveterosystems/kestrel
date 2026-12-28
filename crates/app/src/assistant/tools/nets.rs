@@ -22,8 +22,8 @@ use crate::{
 pub(super) fn tool() -> Tool {
     Tool {
         name: "read_nets",
-        about: "Everything known of the nets named: the pins on them, their class, the rules that count for them, tracks, vias, length, \
-                what is still to route, and how much current the tracks carry by IPC-2221.",
+        about: "Everything known of the nets named: pins, class, rules, tracks, vias, length, what is still to route, \
+                and the current the tracks carry by IPC-2221.",
         takes: json!({
             "nets": { "type": "array", "items": { "type": "string" }, "description": "Names, such as +3V3 or SDA." },
         }),

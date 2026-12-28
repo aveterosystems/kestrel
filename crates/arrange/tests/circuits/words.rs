@@ -8,7 +8,8 @@
 //! _ = U1.1 R1.2
 //! x = U1.7
 //! ```
-//! A group is in brackets, a net has its name or `_` before its pins, and `x` lists pins that stay open.
+//! A group is in brackets, a net has its name or `_` before its pins, `x` lists pins that stay open, and `cut` those that
+//! come off their nets first.
 
 use std::collections::HashMap;
 use std::path::Path;
@@ -26,8 +27,13 @@ pub fn symbol(id: &str) -> Arc<SymbolDef> {
     let (library, name) = id.split_once(':').unwrap();
     let mut known = KNOWN.lock().unwrap();
     let loaded = known.entry(library.to_owned()).or_insert_with(|| {
-        let file = Path::new("symbols").join(format!("{library}.kicad_sym"));
-        Arc::new(load_symbols(&installed().join(file)).unwrap())
+        let file = format!("{library}.kicad_sym");
+        // Parts that a trial made itself.
+        let own = Path::new(env!("CARGO_MANIFEST_DIR"))
+            .join("tests/circuits/trials")
+            .join(&file);
+        let installed = || installed().join("symbols").join(&file);
+        Arc::new(load_symbols(&if own.exists() { own } else { installed() }).unwrap())
     });
     let is_it = |s: &SymbolDef| s.id.rsplit(':').next() == Some(name);
     let at = loaded
@@ -53,6 +59,7 @@ pub fn request(text: &str) -> Request {
             let pins: Vec<&str> = pins.split_whitespace().collect();
             match name {
                 "x" => request.unused.extend(pins.iter().map(|pin| Pin::read(pin))),
+                "cut" => request.cut.extend(pins.iter().map(|pin| Pin::read(pin))),
                 "_" => request.nets.push(Join::of(None, &pins)),
                 name => request.nets.push(Join::of(Some(name), &pins)),
             }

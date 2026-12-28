@@ -12,8 +12,6 @@ use super::sketch::{Sketch, Spot};
 use crate::circuit::NetKind;
 use crate::squares::{Area, Cell};
 
-/// The longest wire that a place is chosen for. Beyond that, a name costs about as much.
-const WORTHWHILE: i32 = 36;
 /// How far from the rest a block may stand, besides its own size.
 const AROUND: i32 = 12;
 
@@ -80,9 +78,11 @@ fn spread(sketch: &Sketch, scene: &Scene, floods: &mut Floods, block: usize, mos
                 .hangs
                 .filter(|hangs| hangs.net == net)
                 .map_or(0, |hangs| hangs.cost);
-            let furthest = (furthest(scene, net) + hangs).min(most).clamp(0, WORTHWHILE);
+            let furthest = (furthest(scene, net) + hangs)
+                .min(most)
+                .clamp(0, scene.naming.worthwhile);
             let flood = floods.at(known.len());
-            flood.run(&sketch.canvas, net, &cells, furthest, None, |_| true);
+            flood.run(&sketch.canvas, net, &cells, furthest, None, |_, _| true);
             known.push(net);
         }
     }

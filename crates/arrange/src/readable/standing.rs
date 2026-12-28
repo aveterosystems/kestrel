@@ -8,7 +8,7 @@ use ecad_nets::{Item, Page};
 use super::blocks::{Block, Joint, Variant};
 use crate::anchors::Anchors;
 use crate::circuit::{NetKind, Reading};
-use crate::layout::{frame, shapes, solid};
+use crate::layout::{frame, lines, solid};
 use crate::squares::{Area, Cell, Way};
 use crate::symbols::Body;
 
@@ -21,7 +21,7 @@ pub(super) fn standing(reading: &Reading, page: &Page, anywhere: &BTreeSet<usize
     let mut variant = Variant {
         solid: solid(page, reading)
             .into_iter()
-            .chain(shapes(page))
+            .chain(lines(page))
             .map(Area::under)
             .collect(),
         area: Some(inside),

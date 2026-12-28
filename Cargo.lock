@@ -1468,6 +1468,7 @@ dependencies = [
  "async-channel",
  "crc32fast",
  "ecad-actions",
+ "ecad-arrange",
  "ecad-assist",
  "ecad-blocks",
  "ecad-canvas",

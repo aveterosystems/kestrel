@@ -393,7 +393,14 @@ For any other part, a 3D model is made from the sizes in its drawing, by the ass
 - A list of the parts on the board without a proper 3D model, missing ones first, then doubtful general shapes with the reason: assumed height, a lead that misses its pad, a body outside the courtyard. It uses what Properties works out already, and one button asks the assistant for all.
 - A setting for the assistant, "Make missing 3D models": Ask, Always or Never, with one question for all of them near the end. It counts missing ones only.
 
-Where each stands on 2026-12-27. [PARITY.md](PARITY.md) says what is still missing in each.
+Next for the assistant, as [ASSISTANT.md](ASSISTANT.md#steps) and the limits in [PLACEMENT.md](PLACEMENT.md#limits) have it:
+
+- Circuits that repeat laid out alike, small parts in line, and buttons and connectors at the edge without being asked.
+- Fabrication files as the last stage, and accepting single changes of a proposal.
+- Several layouts side by side to choose from, and several jobs at once.
+- A run of PCB Gym, to know where it stands against the best published.
+
+Where each stands on 2026-12-28. [PARITY.md](PARITY.md) says what is still missing in each.
 
 | Wave | Built | Still to do |
 |---|---|---|
@@ -404,7 +411,7 @@ Where each stands on 2026-12-27. [PARITY.md](PARITY.md) says what is still missi
 
 **Next: edit as Altium and KiCad do.** Decided on 2026-12-26: schematic and layout editing has to match both. Read what both do before building a gesture, and take Altium's way where they differ. In this order:
 
-1. Schematic: built. Wires at 45° and any angle, breaking a wire, repeating the last item, find and replace, and arranging a drawn sheet or the selected parts.
+1. Schematic: built. Wires at 45° and any angle, breaking a wire, repeating the last item, find and replace, and arranging a drawn sheet or the selected parts, in blocks with frames ([SCHEMATIC_STYLE.md](SCHEMATIC_STYLE.md)).
 2. Board: built. Parts keep their tracks when moved, and are placed from the selection in the schematic.
 3. Tracks: built. Breaking a track, dragging arcs, rounding corners and typing their radius, dimensions, and placing test points.
 4. Checks: built. Accepting a violation with a reason, and setting how serious each check is.
