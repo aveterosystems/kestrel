@@ -26,8 +26,9 @@ pub(super) struct Grid {
 }
 
 impl Grid {
-    /// Covers `bounds` in steps of `finest` or less, with as many of the pads as can be in the middle of a place.
-    pub fn new(bounds: Rect, finest: Nm, pads: &[Point], layers: Vec<LayerId>) -> Self {
+    /// Covers `bounds` in steps of `finest` or less, so that places lie on as many as can be of the columns (`x`) and
+    /// rows (`y`) that are asked for.
+    pub fn new(bounds: Rect, finest: Nm, [x, y]: &[Vec<Nm>; 2], layers: Vec<LayerId>) -> Self {
         let mut step = STEP;
         while 2 * step <= finest.min(WIDEST_STEP) {
             step *= 2;
@@ -39,8 +40,7 @@ impl Grid {
         while count(step) > MOST_PLACES {
             step *= 2;
         }
-        let x = usual_rest(pads.iter().map(|p| p.x), step);
-        let y = usual_rest(pads.iter().map(|p| p.y), step);
+        let (x, y) = (usual_rest(x, step), usual_rest(y, step));
         let start = |least: Nm, rest: Nm| (least - rest).div_euclid(step) * step + rest;
         let origin = Point::new(start(bounds.min.x, x), start(bounds.min.y, y));
         let cells = |from: Nm, to: Nm| ((to - from) / step + 2) as i32;
@@ -167,7 +167,7 @@ impl Window {
 }
 
 /// What most lengths leave when they are divided by the step.
-fn usual_rest(lengths: impl Iterator<Item = Nm>, step: Nm) -> Nm {
+fn usual_rest(lengths: &[Nm], step: Nm) -> Nm {
     let mut counts = std::collections::BTreeMap::new();
     for length in lengths {
         *counts.entry(length.rem_euclid(step)).or_insert(0_usize) += 1;
@@ -195,7 +195,7 @@ mod tests {
     use super::*;
 
     fn grid() -> Grid {
-        let pads = [Point::new(1_020_000, 510_000), Point::new(2_020_000, 760_000)];
+        let pads = [vec![1_020_000, 2_020_000], vec![510_000, 760_000]];
         Grid::new(
             Rect::around([Point::new(0, 0), Point::new(3_000_000, 1_000_000)]),
             STEP,
@@ -235,13 +235,13 @@ mod tests {
     fn a_large_board_gets_a_wider_step() {
         let large = Rect::around([Point::new(0, 0), Point::mm(400.0, 400.0)]);
         let layers = vec![LayerId(0), LayerId(1), LayerId(2)];
-        assert!(Grid::new(large, STEP, &[], layers).step > STEP);
+        assert!(Grid::new(large, STEP, &Default::default(), layers).step > STEP);
     }
 
     #[test]
     fn wide_tracks_get_a_wider_step() {
         let bounds = Rect::around([Point::new(0, 0), Point::mm(10.0, 10.0)]);
-        let step = |finest| Grid::new(bounds, finest, &[], vec![LayerId(0)]).step;
+        let step = |finest| Grid::new(bounds, finest, &Default::default(), vec![LayerId(0)]).step;
         assert_eq!(
             [50_000, 99_999, 100_000, 5_000_000].map(step),
             [STEP, STEP, 2 * STEP, WIDEST_STEP]

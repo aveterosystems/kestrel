@@ -127,6 +127,27 @@ fn a_pad_that_nothing_can_leave_is_told_with_what_shuts_it_in() {
 }
 
 #[test]
+fn pins_with_no_room_to_spare_are_reached_beside_many_pads_off_their_grid() {
+    let mut board = common::with_edge();
+    // A track of 0.2 mm has exactly 0.2 mm to both sides when it leaves a pin along its middle.
+    let pins = (0..5).map(|n| Pad {
+        shape: PadShape::Rect,
+        size: (mm(0.8), mm(0.2)),
+        ..sketch::pad(n + 1, (0.0, 0.4 * f64::from(n) - 0.8))
+    });
+    let far = (0..10).map(|n| {
+        sketch::pad(
+            n % 5 + 1,
+            (if n < 5 { -3.625 } else { 3.625 }, 1.4 * f64::from(n % 5) - 2.775),
+        )
+    });
+    board.footprints = Arc::new(vec![part(pins.collect()), part(far.collect())]);
+    let many = routed(&board, &few());
+    assert_eq!(many.open, []);
+    assert_eq!(faults(&after(&board, &many)), []);
+}
+
+#[test]
 fn pads_that_are_shut_in_together_do_not_keep_the_rest_of_their_net_open() {
     let mut board = common::with_edge();
     let wall = |place, size: At| Pad {
