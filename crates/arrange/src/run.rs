@@ -10,7 +10,6 @@ use ecad_nets::{Item, Nets, Page};
 
 use crate::anchors;
 use crate::circuit::{Reading, marked, read, whole_blocks};
-use crate::drawing::unfit;
 use crate::figures::figures;
 use crate::grouping::by_group;
 use crate::layout::{self, Places, Spot};
@@ -262,9 +261,6 @@ fn finish(request: &Request, reading: &Reading, beside: Beside, patches: Vec<Pat
             written.run(command)?;
         }
     }
-    if reading.joins.hold_in(&written.schematic, &nets, &written.who) {
-        Ok((written, nets))
-    } else {
-        unfit("Couldn't draw these connections without changing others.")
-    }
+    reading.joins.check(&written.schematic, &nets, &written.who)?;
+    Ok((written, nets))
 }
