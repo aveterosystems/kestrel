@@ -11,8 +11,8 @@ use crate::{
     Kind, Watch,
     kinds::{
         areas, arranging, circuit, fan_out, fields, layers, layout_needs, loads, making, match_lengths, moving,
-        net_class, outline, pad_vias, place_names, placing, removal, round_corners, route_nets, rows, spokes,
-        teardrops, tidy, unroute, update,
+        net_class, outline, pad_vias, place_names, placing, removal, repeating, round_corners, route_nets, rows,
+        spokes, teardrops, tidy, unroute, update,
     },
 };
 
@@ -77,6 +77,8 @@ pub enum Action {
     PlaceParts(placing::Placing),
     /// Puts parts at places, turned and on a side as asked.
     MoveParts(Vec<moving::Spot>),
+    /// Lays the other sets of parts that are joined as these are out like them.
+    RepeatLayout(repeating::Repeating),
     /// Writes what the silkscreen has to say, with the references of the parts, where it can be read.
     PlaceNames(Box<place_names::Lettering>),
     /// Makes a net class or changes it, and puts nets in it.
@@ -185,6 +187,7 @@ impl Action {
             Self::SetLoads(_) => &loads::KIND,
             Self::PlaceParts(_) => &placing::KIND,
             Self::MoveParts(_) => &moving::KIND,
+            Self::RepeatLayout(_) => &repeating::KIND,
             Self::PlaceNames(_) => &place_names::KIND,
             Self::SetNetClass(_) => &net_class::KIND,
             Self::Unroute { .. } => &unroute::KIND,
@@ -231,6 +234,7 @@ impl Action {
             Self::SetLoads(all) => loads::run(all, run),
             Self::PlaceParts(placing) => placing::run(placing, run),
             Self::MoveParts(spots) => moving::run(spots, run),
+            Self::RepeatLayout(asked) => repeating::run(asked, run),
             Self::PlaceNames(asked) => place_names::run(asked, run),
             Self::SetNetClass(change) => net_class::run(change, run),
             Self::Unroute { nets } => unroute::run(nets, run),

@@ -66,8 +66,8 @@ impl Block {
         Some(block.about(main))
     }
 
-    /// The same with another main part.
-    fn about(mut self, main: u32) -> Self {
+    /// The same with another main part, by which the copies are placed then.
+    pub fn about(mut self, main: u32) -> Self {
         if let Some(at) = self.parts.iter().position(|&part| part == main) {
             self.parts[..=at].rotate_right(1);
         }

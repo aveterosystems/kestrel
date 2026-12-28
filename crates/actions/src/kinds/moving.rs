@@ -66,13 +66,17 @@ pub(crate) const KIND: Kind = Kind {
 
 fn read(given: &Given) -> Result<Action, String> {
     let all = given.given["parts"].as_array().ok_or("parts has to be a list.")?;
-    let spots: Result<Vec<Spot>, String> = all.iter().map(|one| spot(one, given.board)).collect();
+    Ok(Action::MoveParts(spots(all, given.board)?))
+}
+
+pub(super) fn spots(all: &[Value], board: &Board) -> Result<Vec<Spot>, String> {
+    let spots: Result<Vec<Spot>, String> = all.iter().map(|one| spot(one, board)).collect();
     let spots = spots?;
     let different: BTreeSet<usize> = spots.iter().map(|spot| spot.part).collect();
     if different.len() < spots.len() {
         return Err("Each part can be in the list once only.".into());
     }
-    Ok(Action::MoveParts(spots))
+    Ok(spots)
 }
 
 fn spot(given: &Value, board: &Board) -> Result<Spot, String> {
@@ -144,26 +148,12 @@ fn at_edge(part: &str, edge: &Value, given: (Option<f64>, Option<f64>, Option<f6
 
 pub(crate) fn run(spots: &[Spot], run: &Run) -> Result<Done, String> {
     let board = run.world.board();
-    let outline = match outline::edge(board) {
-        None if spots.iter().any(|spot| spot.edge.is_some()) => {
-            return Err("The board has no outline. Draw one with set_outline.".into());
-        }
-        found => found.unwrap_or_else(|| Rect::around([])),
-    };
     let reference = |spot: &Spot| board.footprints[spot.part].reference().to_owned();
     let (locked, free): (Vec<&Spot>, Vec<&Spot>) = spots.iter().partition(|spot| item(spot).is_locked(board));
     let moved_parts: Vec<String> = free.iter().copied().map(reference).collect();
     let parts: Vec<usize> = free.iter().map(|spot| spot.part).collect();
     let mut history = History::new(board.clone());
-    let mut commands = Vec::new();
-    for spot in free {
-        for step in [turned_over, turned, moved] {
-            if let Some(command) = step(history.board(), spot, outline) {
-                history.apply(&command).map_err(|why| why.to_string())?;
-                commands.push(command);
-            }
-        }
-    }
+    let commands = put(&mut history, free)?;
     let rules = run.world.rules();
     let (effect, wrong) = match commands.is_empty() {
         true => Default::default(),
@@ -176,6 +166,28 @@ pub(crate) fn run(spots: &[Spot], run: &Run) -> Result<Done, String> {
     }
     done.left.extend(wrong);
     Ok(done)
+}
+
+/// Puts parts that aren't locked at their places, and gives the steps that took.
+pub(super) fn put<'a>(
+    history: &mut History,
+    spots: impl IntoIterator<Item = &'a Spot>,
+) -> Result<Vec<Command>, String> {
+    let outline = outline::edge(history.board());
+    let mut commands = Vec::new();
+    for spot in spots {
+        if spot.edge.is_some() && outline.is_none() {
+            return Err("The board has no outline. Draw one with set_outline.".into());
+        }
+        let outline = outline.unwrap_or_else(|| Rect::around([]));
+        for step in [turned_over, turned, moved] {
+            if let Some(command) = step(history.board(), spot, outline) {
+                history.apply(&command).map_err(|why| why.to_string())?;
+                commands.push(command);
+            }
+        }
+    }
+    Ok(commands)
 }
 
 fn item(spot: &Spot) -> Item {
