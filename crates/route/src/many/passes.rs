@@ -108,6 +108,9 @@ pub(super) fn route(world: &World, options: &ManyOptions, watch: &Watch) -> Opti
     }
     many.is_out_of_time = !left.is_empty() && is_over(pass.until);
     many.work = pass.work.into_inner();
+    if let Some(without) = now.without_strays(world, &many.laid, watch) {
+        (now, many.laid) = without;
+    }
     many.few_vias = barrels::add(world, &mut now, &mut many.laid, watch);
     many.necks = necks(&now.world, &now.joined, &many.laid);
     many.open = left.iter().flat_map(|&net| now.open_on(net)).collect();

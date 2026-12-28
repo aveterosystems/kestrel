@@ -1,5 +1,6 @@
 //! The board as it is once something is laid.
 
+use std::collections::BTreeSet;
 use std::sync::Arc;
 
 use ecad_connect::{Connectivity, ItemId as Joined};
@@ -26,6 +27,29 @@ impl Now {
         }
         let joined = Connectivity::new(world.board());
         Some(Self { world, joined })
+    }
+
+    /// Without the new tracks and vias that are joined to nothing but each other. They led to a piece of an area that is
+    /// gone since the areas were filled round what was laid after them. `None` when there are none, or it was stopped.
+    pub fn without_strays(&self, world: &World, laid: &Laid, watch: &Watch) -> Option<(Self, Laid)> {
+        let old = world.board();
+        let is_new = |item: &Joined| match *item {
+            Joined::Track(n) => n >= old.tracks.len(),
+            Joined::Via(n) => n >= old.vias.len(),
+            _ => false,
+        };
+        let nets = (1..old.nets.len() as u32).map(NetId);
+        let strays = nets.flat_map(|net| self.joined.clusters(net));
+        let strays: BTreeSet<Joined> = strays.filter(|items| items.iter().all(is_new)).flatten().collect();
+        if strays.is_empty() {
+            return None;
+        }
+        let mut kept = laid.clone();
+        let (mut tracks, mut vias) = (old.tracks.len().., old.vias.len()..);
+        let stays = |item: Option<Joined>| item.is_none_or(|item| !strays.contains(&item));
+        kept.tracks.retain(|_| stays(tracks.next().map(Joined::Track)));
+        kept.vias.retain(|_| stays(vias.next().map(Joined::Via)));
+        Some((Self::new(world, &kept, watch)?, kept))
     }
 
     /// Those of the nets with connections left to make.
