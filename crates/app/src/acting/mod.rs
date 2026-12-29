@@ -55,6 +55,8 @@ impl Drop for Acting {
 enum Selects {
     New,
     Arcs,
+    /// The tracks in place of those that were selected.
+    Tracks,
     /// Hundreds of selected tracks would hide what was laid.
     AsBefore,
     /// A track of each net that was selected, as the bends of one are in place of the selected track.
@@ -87,6 +89,7 @@ impl Workspace {
             Action::RouteNets(_) | Action::PlaceParts(_) => Selects::AsBefore,
             Action::MatchLengths(_) => Selects::SameNets,
             Action::RoundCorners { .. } => Selects::Arcs,
+            Action::SmoothTracks { .. } => Selects::Tracks,
             _ => Selects::New,
         };
         let (revision, ready) = (self.editing.revision, self.ready_world(cx));
@@ -191,6 +194,7 @@ impl Workspace {
             match selects {
                 Selects::New => {}
                 Selects::Arcs => self.select_new_arcs(&change, cx),
+                Selects::Tracks => self.select_smoothed(selection, &change, cx),
                 Selects::AsBefore => self.select(selection, false, cx),
                 Selects::SameNets => {
                     let tracks = &self.design.board.tracks;

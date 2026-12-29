@@ -286,6 +286,9 @@ pub(crate) const COMMANDS: &[Command] = &[
         .board()
         .also("rip up delete remove tracks vias of nets"),
     cmd("tidy", "Tidy tracks", "").board().also("cleanup tracks and vias"),
+    cmd("smooth", "Smooth tracks", "")
+        .board()
+        .also("gloss selected straighten jogs kinks corners shorten"),
     cmd("roundcorners", "Round corners", "")
         .board()
         .also("fillet tracks arcs"),

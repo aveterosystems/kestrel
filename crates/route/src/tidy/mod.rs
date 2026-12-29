@@ -11,6 +11,7 @@ mod spread;
 mod tighten;
 
 pub(crate) use round::{LONGEST, SHARP, TRIES, rounded, tangent, turn_at};
+pub(crate) use spread::shifted;
 pub(crate) use tighten::price;
 
 use ecad_model::Nm;

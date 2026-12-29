@@ -15,7 +15,7 @@ mod watched;
 use std::sync::Arc;
 use std::sync::atomic::AtomicBool;
 
-use ecad_model::{Board, LayerSet, NetId, Nm, Point, Rect};
+use ecad_model::{Board, LayerSet, NetId, Nm, Point, Rect, Track};
 use ecad_rules::{BoardEdge, Item, Rules};
 
 use crate::shape::on_leg;
@@ -31,7 +31,8 @@ pub struct World {
     things: Vec<Thing>,
     index: Index,
     watched: Watched,
-    pours: Pours,
+    /// Shared by worlds with the same areas, as outlines that were asked for are kept in it.
+    pours: Arc<Pours>,
     copper: LayerSet,
     /// `None` when nothing tells what is board and what is not.
     edge: Option<BoardEdge>,
@@ -47,10 +48,22 @@ impl World {
             index: Index::new(&things, copper),
             things,
             watched: Watched::new(&rules),
-            pours: Pours::new(board),
+            pours: Arc::new(Pours::new(board)),
             copper,
             edge: Some(BoardEdge::new(board)).filter(BoardEdge::is_whole),
             rules,
+        }
+    }
+
+    /// The same with a board on which other tracks lie, and the areas are as they were.
+    pub(crate) fn with_tracks(&self, tracks: Vec<Track>) -> Self {
+        let board = Board {
+            tracks: Arc::new(tracks),
+            ..self.board().clone()
+        };
+        Self {
+            pours: self.pours.clone(),
+            ..Self::new(Arc::new(self.rules.after(&board)))
         }
     }
 

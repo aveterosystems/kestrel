@@ -8,7 +8,7 @@ use crate::{
     kinds::{
         areas, block_diagram, circuit, fan_out, fields, layers, layout_needs, loads, making, match_lengths, moving,
         net_class, net_colours, outline, pad_vias, place_names, placing, removal, repeating, round_corners, route_nets,
-        rows, spokes, teardrops, tidy, unroute, update,
+        rows, smooth, spokes, teardrops, tidy, unroute, update,
     },
 };
 
@@ -31,7 +31,7 @@ pub struct Kind {
 }
 
 /// Every kind, in the order a design is made.
-pub static ALL: [Kind; 31] = [
+pub static ALL: [Kind; 32] = [
     making::FOOTPRINT,
     making::SYMBOL,
     making::MODEL,
@@ -59,6 +59,7 @@ pub static ALL: [Kind; 31] = [
     pad_vias::KIND,
     spokes::KIND,
     tidy::KIND,
+    smooth::KIND,
     match_lengths::KIND,
     round_corners::KIND,
     teardrops::ADD,

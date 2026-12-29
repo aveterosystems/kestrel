@@ -3,7 +3,7 @@ Kestrel was checked against its code on 2026-12-28. "Yes" and "Partly" count onl
 
 ## Where Kestrel stands
 
-Of the 208 rows in sections 1 to 11, Kestrel has 112, part of 51, and not the other 45. Counted on 2026-12-28.
+Of the 208 rows in sections 1 to 11, Kestrel has 113, part of 50, and not the other 45. Counted on 2026-12-28.
 
 | Section | Yes | Partly | No |
 |---|---|---|---|
@@ -130,7 +130,7 @@ Of the 208 rows in sections 1 to 11, Kestrel has 112, part of 51, and not the ot
 | Fanout | Automatic, by rule | Unconfirmed | Yes. One part at a time: dog bone or in pad, and escape on inner layers. Says when vias have to be filled and capped | By rule, for several parts at once |
 | Finish or route selected | ActiveRoute | Finish track (F), finish selected | Yes. Finishes the track in hand, Ctrl+Enter; routes the nets of the selected tracks, vias and parts, on the layers you tick | – |
 | Full autorouter | Situs, or ActiveRoute for chosen nets | External, through DSN and SES | Yes. All open nets, or the selected ones, as one step to undo; pairs side by side on the outer layers, lines through their ESD protection first. Unroute nets takes their tracks away again | Pairs on inner layers; blind and buried vias |
-| Tidy existing tracks | Gloss selected | Cleanup; optimise selected v11 | Partly. Removes spare tracks and vias and joins straight ones, with a preview | Smoothing and shortening what is laid (gloss) |
+| Tidy existing tracks | Gloss selected | Cleanup; optimise selected v11 | Yes. Smooth tracks takes out needless corners, jogs and right angles, shortens, and centres tracks on pads, for the selected tracks, a net or the whole board. Tidy tracks removes spare tracks and vias and joins straight ones, with a preview | Smoothing pairs and arcs |
 | Follow an outline | Follow mode | Unconfirmed | No | All of it |
 | Neck down between pads | Automatic, in open beta | By custom rule; automatic unconfirmed | Partly. At pads, with width and length set per net | Between pads along the way |
 | Drag tracks | Yes, with the obstacle modes | Yes, with the router modes | Yes. Tracks, corners, arcs and vias, with the router modes | Arcs pushing others aside; tracks in a group |
