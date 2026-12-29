@@ -59,7 +59,7 @@ impl Size {
 }
 
 /// Whether a place is on a pad or a via, where nobody sees a corner.
-fn is_on_pad(world: &World, at: Point, layer: LayerId) -> bool {
+pub(super) fn is_on_pad(world: &World, at: Point, layer: LayerId) -> bool {
     let place = Outline::new(vec![Part::new(Core::Point(at), 1.0)]);
     let mut near = world.near(at, at, 1, only(layer)).map(|thing| world.thing(thing));
     near.any(|thing| {

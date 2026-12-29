@@ -39,6 +39,13 @@ impl Stretch {
         tracks.map(|&track| ItemId::Track(track)).collect()
     }
 
+    /// The ends that one other track goes on from.
+    pub fn goes_on_at(&self) -> Vec<Point> {
+        let ends = self.ends.iter().zip([self.points.first(), self.points.last()]);
+        let goes_on = ends.filter(|(end, _)| end.goes_on_to.is_some());
+        goes_on.filter_map(|(_, at)| at.copied()).collect()
+    }
+
     /// The other way round.
     fn turned(mut self) -> Self {
         self.points.reverse();
@@ -102,7 +109,7 @@ fn end(joints: &Joints, knot: usize, last: usize) -> End {
         _ => None,
     };
     let goes_on = match others[..] {
-        [other] => (!at.is_held).then_some(&joints.pieces[other]),
+        [other] => (!at.is_held || at.is_on && !at.is_covered).then_some(&joints.pieces[other]),
         _ => None,
     };
     End {

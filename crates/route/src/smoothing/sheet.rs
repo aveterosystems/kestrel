@@ -29,6 +29,8 @@ pub(super) struct Change {
     pub pieces: Vec<usize>,
     /// The new cut in a straight track, with a piece of it and its two ends. Each track has two of these in a row.
     pub trunks: Vec<(usize, [Point; 3])>,
+    /// Where one other stretch goes on from it. Which way that goes counts for both.
+    pub goes_on_at: Vec<Point>,
 }
 
 impl Change {
@@ -86,7 +88,7 @@ impl Work {
             if !is_chosen || is_stopped() || self.is_done(&way) || self.is_meant(own, &stretch) {
                 continue;
             }
-            let new_room = || Room::new(world.clone(), Tool::Track(stretch.pen), Corners::FortyFive);
+            let new_room = || Room::new(world.clone(), Tool::Track(stretch.pen), Corners::FortyFive).off_ties();
             let room = rooms.entry(stretch.pen.width).or_insert_with(new_room);
             room.leave_out(stretch.tracks(&joints));
             let mut judge = Judge {
@@ -98,6 +100,7 @@ impl Work {
             match judge.better() {
                 Some(points) => changes.push(Change {
                     trunks: slid(&joints, &stretch, &points),
+                    goes_on_at: stretch.goes_on_at(),
                     way,
                     points,
                     pieces: stretch.pieces,

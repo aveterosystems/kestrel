@@ -10,6 +10,7 @@ use super::grid::onto_grid;
 use super::grounds::{through, uncovered};
 use super::jogs::without_jogs;
 use super::joints::Joints;
+use super::size::is_on_pad;
 use super::stretch::{End, Stretch};
 use crate::own::OwnCopper;
 use crate::room::Room;
@@ -171,7 +172,7 @@ impl Judge<'_> {
             && self.touched(new, slid).is_subset(&self.touched(old, slid))
     }
 
-    /// How many corners turn by a right angle or more, with those to the tracks that it goes on to.
+    /// How many corners outside pads turn by a right angle or more, with those to the tracks that it goes on to.
     fn square_corners(&self, path: &Path) -> usize {
         let [start, end] = [path.start(), path.end()];
         let before = start.and_then(|start| self.before(start));
@@ -179,9 +180,13 @@ impl Judge<'_> {
             .goes_on_to
             .zip(end)
             .map(|(to, at)| Heading::of(at, to));
-        let legs = path.legs().map(|(a, b)| Heading::of(a, b));
-        let all: Vec<Heading> = before.into_iter().chain(legs).chain(on).collect();
-        all.windows(2).filter(|pair| pair[0].turn(pair[1]) > 89.0).count()
+        let legs = path.legs().map(|(a, b)| (a, Heading::of(a, b)));
+        let before = before.zip(start).map(|(way, at)| (at, way));
+        let all: Vec<(Point, Heading)> = before.into_iter().chain(legs).chain(end.zip(on)).collect();
+        let square = all.windows(2).filter(|pair| pair[0].1.turn(pair[1].1) > 89.0);
+        square
+            .filter(|pair| !is_on_pad(self.own.world, pair[1].0, self.stretch.pen.layer))
+            .count()
     }
 
     /// Whether it goes on from arcs as it did.

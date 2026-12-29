@@ -154,14 +154,17 @@ impl Work {
     }
 }
 
-/// The changes that don't take the same track as one before them.
+/// The changes that don't take the same track as one before them, nor go on from it.
 fn apart_from_each_other(sheets: &[Sheet]) -> Vec<At> {
     let mut laid = Vec::new();
     for (n, sheet) in sheets.iter().enumerate() {
         let mut used = HashSet::new();
+        let mut ends: HashSet<Point> = HashSet::new();
         for (m, change) in sheet.changes.iter().enumerate() {
-            if change.all_pieces().all(|piece| !used.contains(&piece)) {
+            let is_free = change.all_pieces().all(|piece| !used.contains(&piece));
+            if is_free && change.goes_on_at.iter().all(|end| !ends.contains(end)) {
                 used.extend(change.all_pieces());
+                ends.extend(&change.goes_on_at);
                 laid.push((n, m));
             }
         }

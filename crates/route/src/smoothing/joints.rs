@@ -34,8 +34,10 @@ pub(super) struct Knot {
     pub pieces: Vec<usize>,
     /// Whether something other than tracks needs it where it is.
     pub is_held: bool,
-    /// Whether it's on a pad or via, which what ends there must not leave.
+    /// Whether it touches a pad, a via or a copper shape, which what ends there must not leave.
     pub is_on: bool,
+    /// Whether its middle is on a pad or via, where nobody sees a corner.
+    pub is_covered: bool,
     /// The long pad that it's in.
     pub pad: Option<PadEnd>,
 }
@@ -167,7 +169,10 @@ impl Joints {
             let mut on: Vec<usize> = on.map(|(end, _)| end).collect();
             on.sort_unstable();
             on.dedup();
-            on.iter().for_each(|&knot| self.knots[knot].is_on = true);
+            for &knot in &on {
+                self.knots[knot].is_on = true;
+                self.knots[knot].is_covered |= one.middle.is_some() && is_at(own, one.thing, self.knots[knot].at, 0);
+            }
             // Of places on it that tracks join to each other there, one is enough.
             let mut local = Groups::of(on.len());
             for piece in pieces {

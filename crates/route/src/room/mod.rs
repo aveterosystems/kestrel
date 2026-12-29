@@ -51,6 +51,8 @@ pub(crate) struct Room {
     without: HashSet<ItemId>,
     /// When it is given, nothing else is in the way.
     only: Option<HashSet<ItemId>>,
+    /// Whether net ties are kept off like anything else.
+    keeps_off_ties: bool,
     /// Other nets whose copper is not in the way either, as they are laid together: the other half of a pair, or the
     /// rest of a bus.
     mates: Vec<NetId>,
@@ -83,6 +85,7 @@ impl Room {
             reach: tool.half() + farthest,
             without: HashSet::new(),
             only: None,
+            keeps_off_ties: false,
             mates: Vec::new(),
             has_bans: world.rules().has_custom(Constraint::Disallow),
             needs: vec![None; world.len()],
@@ -107,6 +110,14 @@ impl Room {
     pub fn only(self, items: impl IntoIterator<Item = ItemId>) -> Self {
         Self {
             only: Some(items.into_iter().collect()),
+            ..self
+        }
+    }
+
+    /// The room there is when net ties are kept off like anything else, for whoever must not go nearer to one than before.
+    pub fn off_ties(self) -> Self {
+        Self {
+            keeps_off_ties: true,
             ..self
         }
     }
