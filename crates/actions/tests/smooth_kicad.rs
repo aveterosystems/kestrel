@@ -16,8 +16,9 @@ use ecad_model::Board;
 use kicad_trial::{Trial, faults, new_faults};
 use serde_json::json;
 
-/// Boards by people, of two to eight copper layers.
-const BOARDS: [&str; 27] = [
+/// Boards by people, of two to eight copper layers. issue22475 isn't here, as KiCad counts 164 to 166 shorts on the same
+/// file of it.
+const BOARDS: [&str; 26] = [
     "demos/complex_hierarchy/complex_hierarchy",
     "demos/pic_programmer/pic_programmer",
     "demos/interf_u/interf_u",
@@ -44,7 +45,6 @@ const BOARDS: [&str; 27] = [
     "qa/data/pcbnew/issue14559",
     "qa/data/pcbnew/issue22536",
     "qa/data/pcbnew/issue21482/issue21482",
-    "qa/data/pcbnew/issue22475/issue22475",
 ];
 
 #[test]
