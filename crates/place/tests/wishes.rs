@@ -90,6 +90,36 @@ fn a_group_stays_together() {
 }
 
 #[test]
+fn parts_go_to_the_area_that_is_theirs() {
+    // The nets draw them to the chip, and the areas lie away from it on either side.
+    let board = chip_and(6);
+    let areas = [((2.0, 28.0), (16.0, 38.0)), ((34.0, 2.0), (48.0, 12.0))];
+    let area = |n: usize| {
+        Rect::around([
+            Point::mm(areas[n].0.0, areas[n].0.1),
+            Point::mm(areas[n].1.0, areas[n].1.1),
+        ])
+    };
+    let own = [vec![1, 2, 3], vec![4, 5, 6]];
+    let wishes = [0, 1].map(|n| {
+        wish(Need::Within {
+            parts: own[n].clone(),
+            area: area(n),
+            firm: true,
+        })
+    });
+    let (layout, after) = placed(&board, wishes.to_vec());
+    for n in 0..2 {
+        let is_inside = |part: &u32| {
+            let around = around(&after, *part as usize);
+            area(n).contains(around.min) && area(n).contains(around.max)
+        };
+        assert!(own[n].iter().all(is_inside), "{n}");
+    }
+    assert!(layout.measures.wishes.iter().all(|wish| wish.off == 0));
+}
+
+#[test]
 fn a_connector_faces_out_of_the_board() {
     // Whatever angle it has been given, its plug is on the left in its own drawing.
     for angle in [0.0, 90.0, 180.0] {

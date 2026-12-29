@@ -1,13 +1,13 @@
 //! What no layout of a board can give.
 
-use ecad_model::{Footprint, Nm, Pad, Rect};
+use ecad_model::{Footprint, Nm, Pad, Rect, Side};
 use ecad_needs::{Ask, Spot, part_with};
 use ecad_rules::{Rules, shape};
 
 use crate::kinds::outline;
 
-/// Refuses what no layout can give: two pads closer than the courtyards of their parts let them, or two parts further
-/// apart than the board is large.
+/// Refuses what no layout can give: two pads closer than the courtyards of their parts let them, two parts further apart
+/// than the board is large, or an area that its parts don't fit in.
 pub(crate) fn possible(rules: &Rules, ask: &Ask, length: &dyn Fn(Nm) -> String) -> Result<(), String> {
     let board = rules.board();
     let with = |id: &str| part_with(board, id).map(|at| &*board.footprints[at]);
@@ -57,8 +57,40 @@ pub(crate) fn possible(rules: &Rules, ask: &Ask, length: &dyn Fn(Nm) -> String) 
                 false => Ok(()),
             }
         }
+        Ask::Within { parts, area, .. } => fits(rules, parts.iter().filter_map(|id| with(id)), area, length),
         _ => Ok(()),
     }
+}
+
+/// Whether the part of an area that is on the board has room for the courtyards of some parts, on each side.
+fn fits<'a>(
+    rules: &Rules,
+    parts: impl Iterator<Item = &'a Footprint>,
+    area: &Rect,
+    length: &dyn Fn(Nm) -> String,
+) -> Result<(), String> {
+    let edge = outline::edge(rules.board()).unwrap_or(*area);
+    let size = |low: Nm, high: Nm| (high - low).max(0);
+    let across = size(area.min.x.max(edge.min.x), area.max.x.min(edge.max.x));
+    let down = size(area.min.y.max(edge.min.y), area.max.y.min(edge.max.y));
+    if across == 0 || down == 0 {
+        return Err("The area is off the board.".into());
+    }
+    let mut taken = [0.0; 2];
+    for part in parts {
+        if let Some(own) = rules.courtyards(part).on(part.side).map(|outline| outline.bounds) {
+            let room = (own.max.x - own.min.x) as f64 * (own.max.y - own.min.y) as f64;
+            taken[usize::from(part.side == Side::Bottom)] += room;
+        }
+    }
+    if taken[0].max(taken[1]) > across as f64 * down as f64 {
+        return Err(format!(
+            "The parts don't fit in {} by {}. Make the area larger.",
+            length(across),
+            length(down)
+        ));
+    }
+    Ok(())
 }
 
 /// How far the outermost of some pads of a part lies inside its courtyard. Nothing for a part that isn't square to the

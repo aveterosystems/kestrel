@@ -2,7 +2,7 @@
 
 use std::{collections::BTreeSet, sync::Arc};
 
-use ecad_model::{Board, Footprint, NetId, Nm, Pad};
+use ecad_model::{Board, Footprint, NetId, Nm, Pad, Rect};
 use ecad_needs::{Ask, Key, PinName, Spot, part_id};
 use ecad_nets::is_ground;
 use ecad_text::plain;
@@ -19,11 +19,12 @@ pub enum Sort {
     Edge,
     Apart,
     SameSide,
+    Within,
 }
 
 impl Sort {
     /// All of them, by those names.
-    pub const ALL: [(&str, Self); 7] = [
+    pub const ALL: [(&str, Self); 8] = [
         ("near", Self::Near),
         ("loop", Self::Loop),
         ("order", Self::Order),
@@ -31,6 +32,7 @@ impl Sort {
         ("edge", Self::Edge),
         ("apart", Self::Apart),
         ("same_side", Self::SameSide),
+        ("within", Self::Within),
     ];
 }
 
@@ -80,6 +82,20 @@ pub fn ask(board: &Board, sort: Sort, of: &[&str], length: Option<Nm>) -> Result
             }
         }
         (Sort::Apart, _) => return Err("apart takes one part, or two.".into()),
+        (Sort::Within, _) => return Err("within needs area, two corners of it across from each other.".into()),
+    })
+}
+
+/// Parts in an area of the board that is theirs. When it isn't firm they go there if they can.
+pub fn within(board: &Board, of: &[&str], area: Rect, firm: bool) -> Result<Ask, String> {
+    if of.is_empty() {
+        return Err("within takes one part or more.".into());
+    }
+    let parts: Result<_, String> = of.iter().map(|name| Ok(part_id(part(board, name)?))).collect();
+    Ok(Ask::Within {
+        parts: different(of, parts?)?,
+        area,
+        firm,
     })
 }
 
@@ -101,6 +117,7 @@ pub(crate) fn key(board: &Board, sort: Sort, of: &[&str]) -> Result<Key, String>
             Key::Apart(first_part()?, other.transpose()?)
         }
         Sort::SameSide => Key::SameSide(first_part()?),
+        Sort::Within => Key::Within(first_part()?),
     })
 }
 

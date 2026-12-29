@@ -40,6 +40,6 @@ pub use antenna::{antenna_gap, antenna_room};
 pub use connectivity::{Connectivity, End, Line};
 pub use item::ItemId;
 pub use length::Length;
-pub use pad_gap::{edge_gap, pad_gap};
+pub use pad_gap::{edge_gap, pad_gap, part_box};
 pub use shorts::Short;
 pub use signals::{Signal, signals};

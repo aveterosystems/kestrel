@@ -1,7 +1,9 @@
 //! How well a placed board meets what its circuit needs.
 
-use ecad_connect::{antenna_gap, antenna_room, edge_gap, pad_gap};
-use ecad_model::{Board, Footprint, Pad, Point};
+use std::sync::Arc;
+
+use ecad_connect::{antenna_gap, antenna_room, edge_gap, pad_gap, part_box};
+use ecad_model::{Board, Footprint, Nm, Pad, Point, Rect};
 
 use crate::{Ask, Kind, Need, PinName, Spot, part_with};
 
@@ -39,6 +41,8 @@ pub enum Measured {
     Sides {
         same: bool,
     },
+    /// How far the parts reach out of the area that is theirs, by the one that reaches the furthest.
+    Outside(f64),
     /// A part or a pin of it is not on the board, or the board has no outline.
     Missing,
 }
@@ -59,6 +63,7 @@ fn one(board: &Board, need: &Need) -> Judgement {
         (Measured::Gap(gap), Ask::Apart { least, .. }) => Some(gap >= *least as f64),
         (Measured::Order { in_order, .. }, _) => Some(in_order),
         (Measured::Sides { same }, _) => Some(same),
+        (Measured::Outside(out), Ask::Within { firm, .. }) => (*firm || out <= 0.0).then_some(out <= 0.0),
         _ => None,
     };
     Judgement { measured, met }
@@ -101,6 +106,11 @@ fn measure(board: &Board, ask: &Ask, is_antenna: bool) -> Option<Measured> {
                     .fold(f64::MAX, f64::min),
             )
         }
+        Ask::Within { parts, area, .. } => {
+            let out = |id: &Arc<str>| Some(outside(&part_box(board, part(id)?)?, area));
+            let all: Option<Vec<f64>> = parts.iter().map(out).collect();
+            Measured::Outside(all?.into_iter().fold(0.0, f64::max))
+        }
         Ask::SameSide { parts } => {
             let sides: Option<Vec<_>> = parts.iter().map(|id| Some(part(id)?.side)).collect();
             Measured::Sides {
@@ -108,6 +118,17 @@ fn measure(board: &Board, ask: &Ask, is_antenna: bool) -> Option<Measured> {
             }
         }
     })
+}
+
+/// How far a box reaches out of an area, on the side where it does so the most.
+fn outside(own: &Rect, area: &Rect) -> f64 {
+    let sides = [
+        area.min.x - own.min.x,
+        area.min.y - own.min.y,
+        own.max.x - area.max.x,
+        own.max.y - area.max.y,
+    ];
+    sides.into_iter().fold(0, Nm::max) as f64
 }
 
 fn pads<'a>(part: &'a Footprint, number: &'a str) -> impl Iterator<Item = &'a Pad> {

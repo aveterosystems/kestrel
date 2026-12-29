@@ -35,7 +35,7 @@ fn needs(lines: &str, kind: super::Kind) -> Vec<String> {
     let text = |ask: &Ask| match ask {
         Ask::Near { what, to, .. } => format!("{} {}", spot(what), pin(to)),
         Ask::Loop { pads } | Ask::Order { pads } => pads.iter().map(pin).collect::<Vec<_>>().join(" "),
-        Ask::Together { parts } | Ask::SameSide { parts } => {
+        Ask::Together { parts } | Ask::SameSide { parts } | Ask::Within { parts, .. } => {
             parts.iter().map(|p| part(p)).collect::<Vec<_>>().join(" ")
         }
         Ask::Edge { part: id } | Ask::Apart { part: id, .. } => part(id),

@@ -109,6 +109,7 @@ fn is_whole(ask: &Ask) -> bool {
         Ask::Together { parts } | Ask::SameSide { parts } => parts.len() > 1,
         Ask::Apart { least, .. } => *least > 0,
         Ask::Edge { .. } => true,
+        Ask::Within { parts, area, .. } => !parts.is_empty() && area.min.x < area.max.x && area.min.y < area.max.y,
     }
 }
 
@@ -133,6 +134,26 @@ pub(crate) mod millimetres {
     }
 }
 
+/// Two corners of an area across from each other, each as x and y in the board file.
+pub(crate) mod corners {
+    use ecad_model::{Point, Rect, to_mm};
+
+    use super::*;
+
+    pub(crate) fn serialize<S: Serializer>(area: &Rect, to: S) -> Result<S::Ok, S::Error> {
+        [area.min, area.max].map(|at| [to_mm(at.x), to_mm(at.y)]).serialize(to)
+    }
+
+    pub(crate) fn deserialize<'de, D: Deserializer<'de>>(from: D) -> Result<Rect, D::Error> {
+        let corners = <[[f64; 2]; 2]>::deserialize(from)?;
+        // Boards lie anywhere on their page, and KiCad's reach 2 m either way.
+        if corners.iter().flatten().any(|at| !(at.abs() <= LONGEST_MM)) {
+            return Err(serde::de::Error::custom("a corner that is on no board"));
+        }
+        Ok(Rect::around(corners.map(|[x, y]| Point::mm(x, y))))
+    }
+}
+
 /// A length that need not be there.
 pub(crate) mod some_millimetres {
     use ecad_model::Nm;
@@ -150,6 +171,8 @@ pub(crate) mod some_millimetres {
 
 #[cfg(test)]
 mod tests {
+    use ecad_model::{Point, Rect};
+
     use super::*;
     use crate::{PinName, Spot};
 
@@ -181,6 +204,11 @@ mod tests {
             from: None,
             least: 15_000_000,
         };
+        let area = Ask::Within {
+            parts: vec!["/a".into(), "/b".into()],
+            area: Rect::around([Point::mm(-1.5, 2.0), Point::mm(30.0, 40.25)]),
+            firm: true,
+        };
         Corrections {
             wrong: vec![
                 Key::Near(Spot::Pin(pin("/a", "1"))),
@@ -190,6 +218,7 @@ mod tests {
             needs: vec![
                 need(near, Origin::Document(document)),
                 need(apart, Origin::User),
+                need(area, Origin::User),
                 need(
                     Ask::Loop {
                         pads: vec![pin("/a", "1"), pin("/b", "1"), pin("/b", "2")],
@@ -228,6 +257,10 @@ mod tests {
             serde_json::json!({"ask": "near", "kind": "bulk", "what": "/c", "to": {"part": "/u", "number": "1"},
                 "limit_mm": 1e300, "weight": 0.5}),
             serde_json::json!({"ask": "loop", "kind": "hot_loop", "pads": []}),
+            serde_json::json!({"ask": "within", "kind": "other", "parts": ["/a"], "corners_mm": [[1, 1], [1, 9]],
+                "firm": true}),
+            serde_json::json!({"ask": "within", "kind": "other", "parts": ["/a"], "corners_mm": [[1, 1], [1e300, 9]],
+                "firm": true}),
             3.into(),
         ];
         part[NEEDS].as_array_mut().unwrap().extend(odd.clone());
@@ -235,7 +268,7 @@ mod tests {
         assert_eq!((&read, skipped), (&corrections(), odd.len()));
         read.write(&mut part).unwrap();
         assert_eq!(part[NEEDS][0]["seen"], "2026");
-        assert_eq!(part[NEEDS].as_array().unwrap()[3..], odd);
+        assert_eq!(part[NEEDS].as_array().unwrap()[4..], odd);
         // The user took everything back, and what was not understood is still not ours to throw away.
         Corrections::default().write(&mut part).unwrap();
         assert_eq!(part[NEEDS].as_array().unwrap()[..], odd);
