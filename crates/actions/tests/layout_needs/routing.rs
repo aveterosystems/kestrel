@@ -79,7 +79,9 @@ fn a_line_goes_through_its_protection() {
         let routed = |diode: &str| {
             let mut draft = Draft::new(of(line(diode, resistor))).unwrap();
             let done = take(&mut draft, "route_nets", json!({ "nets": ["RC"], "layers": ["L0"] })).unwrap();
-            assert!(done.left.is_empty(), "{:?}", done.left);
+            // The board has a ground net and no area for it.
+            let about_nets = |line: &&String| !line.starts_with("No ground layer");
+            assert_eq!(done.left.iter().find(about_nets), None);
             goes_round(draft.board(), from)
         };
         assert!(routed("Diode_SMD:D"), "or this shows nothing");
