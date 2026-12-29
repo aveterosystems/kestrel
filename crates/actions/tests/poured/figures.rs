@@ -92,6 +92,12 @@ impl Figures {
                 self.name, self.faults, before.faults
             ));
         }
+        if self.lost.is_none() && before.lost.is_some() {
+            worse.push(format!(
+                "{}: a load isn't joined to its supply, and was before",
+                self.name
+            ));
+        }
         worse
     }
 }

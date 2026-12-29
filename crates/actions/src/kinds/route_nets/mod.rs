@@ -15,6 +15,7 @@ use std::{
     time::{Duration, Instant},
 };
 
+use ecad_model::NetId;
 use ecad_route::{Many, ManyOptions, Watch, route_nets};
 use serde_json::json;
 
@@ -56,14 +57,14 @@ pub struct RouteOptions {
     pub many: ManyOptions,
     /// Whether the halves of differential pairs are laid side by side.
     pub pairs: bool,
-    /// Whether the supplies get copper areas first, unless that leaves more open. Only when all nets are routed.
+    /// Whether the supplies get copper areas first, unless that leaves more open or a supply that tracks join. Only when all nets are routed.
     pub supply_areas: bool,
 }
 
-/// Tracks that were laid, and how many connections they leave open.
+/// Tracks that were laid, and the net of each connection they leave open.
 struct Tracks {
     done: Done,
-    open: usize,
+    open: Vec<NetId>,
 }
 
 /// Writes a length in the unit of whoever reads it.
@@ -126,7 +127,7 @@ fn tracks(options: &RouteOptions, run: &Run) -> Result<Tracks, String> {
         places: told.places,
         ..Done::default()
     };
-    let open = many.open.len();
+    let open = many.open.iter().map(|open| open.net).collect();
     Ok(Tracks { done, open })
 }
 

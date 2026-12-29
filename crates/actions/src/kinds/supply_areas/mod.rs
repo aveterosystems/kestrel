@@ -93,6 +93,12 @@ pub(crate) fn run(options: &SupplyOptions, run: &Run) -> Result<Done, String> {
     Ok(Done::new(commands, added.trim_end().to_owned()))
 }
 
+/// The nets that would get an area, with or without room for it.
+pub(super) fn nets(run: &Run) -> Vec<NetId> {
+    let supplies = which::supplies(run.world.board(), run.schematic, &[]);
+    supplies.into_iter().map(|supply| supply.net).collect()
+}
+
 fn commands(board: &Board, areas: &[SupplyArea], clearance: Nm) -> Result<Vec<Command>, String> {
     let mut history = History::new(board.clone());
     let mut commands = Vec::new();

@@ -106,11 +106,9 @@ impl Bench {
             Err(why) => println!("  {name}: {why}"),
         };
         step("add_area", json!({ "net": ground, "layers": [layer(1)] }));
-        if arm != Arm::Tracks {
-            step("add_supply_areas", json!({}));
-        }
         // By its work and not by its time, so that a busy computer comes to the same tracks.
-        step("route_nets", json!({ "minutes": 120 }));
+        let given = json!({ "minutes": 120, "supply_areas": arm != Arm::Tracks });
+        step("route_nets", given);
         for outer in [0, copper.len() - 1] {
             step("add_area", json!({ "net": ground, "layers": [layer(outer)] }));
         }

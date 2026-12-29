@@ -1,5 +1,5 @@
 //! What pouring the supplies of placed boards does to them: each board is routed by the program alone, without and with
-//! `add_supply_areas`. Needs KiCad and the corpus:
+//! `supply_areas` of `route_nets`. Needs KiCad and the corpus:
 //! `cargo test --release -p ecad-actions --test supply_areas_kicad -- --ignored --nocapture`.
 //!
 //! - `SUPPLIES_ON` names other boards, divided by commas. Loads are read from the simulation file beside a board. One

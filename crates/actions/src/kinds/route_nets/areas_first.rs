@@ -1,6 +1,9 @@
-//! Areas for the supplies first, and everything else round them. They give way where that leaves more open.
+//! Areas for the supplies first, and everything else round them. They give way where that leaves more open, or a supply that tracks
+//! join.
 
 use std::time::Instant;
+
+use ecad_model::NetId;
 
 use super::{RouteOptions, Tracks, tracks};
 use crate::{
@@ -20,10 +23,10 @@ pub(super) fn run(options: &RouteOptions, run: &Run) -> Result<Done, String> {
     };
     let world = filled(&areas.commands, run)?;
     let with = tracks(options, &Run { world: &world, ..*run })?;
-    if with.open > 0 {
+    if !with.open.is_empty() {
         let mut rest = options.clone();
         rest.many.time = options.many.time.map(|time| time.saturating_sub(began.elapsed()));
-        if let Some(done) = given_way(with.open, tracks(&rest, run)?) {
+        if let Some(done) = given_way(&with.open, tracks(&rest, run)?, &supply_areas::nets(run)) {
             return Ok(done);
         }
     }
@@ -33,11 +36,17 @@ pub(super) fn run(options: &RouteOptions, run: &Run) -> Result<Done, String> {
     Ok(done)
 }
 
-/// The tracks without areas, if they leave less open than so many connections.
-fn given_way(open_with_areas: usize, without: Tracks) -> Option<Done> {
-    let more = open_with_areas.checked_sub(without.open).filter(|more| *more > 0)?;
+/// The tracks without areas, if with areas more connections are open, or more of those of the supplies.
+fn given_way(open_with_areas: &[NetId], without: Tracks, supplies: &[NetId]) -> Option<Done> {
+    let of_supplies = |open: &[NetId]| open.iter().filter(|net| supplies.contains(net)).count();
+    let more = |with: usize, without: usize| with.checked_sub(without).filter(|more| *more > 0);
+    let more = more(open_with_areas.len(), without.open.len())
+        .map(|more| counted(more, "connection"))
+        .or_else(|| {
+            more(of_supplies(open_with_areas), of_supplies(&without.open))
+                .map(|more| counted(more, "supply connection"))
+        })?;
     let mut done = without.done;
-    let more = counted(more, "connection");
     done.said += &format!(" Supplies are laid as tracks: areas for them leave {more} more open.");
     Some(done)
 }
@@ -46,15 +55,32 @@ fn given_way(open_with_areas: usize, without: Tracks) -> Option<Done> {
 mod tests {
     use super::*;
 
-    #[test]
-    fn areas_give_way_only_where_they_leave_more_open() {
-        let without = |open| Tracks {
+    const SUPPLY: NetId = NetId(1);
+    const SIGNAL: NetId = NetId(2);
+
+    fn said(with_areas: &[NetId], without: &[NetId]) -> Option<String> {
+        let without = Tracks {
             done: Done::new(Vec::new(), "Routed 9 connections.".into()),
-            open,
+            open: without.to_vec(),
         };
-        let said = |open_with_areas, open| given_way(open_with_areas, without(open)).map(|done| done.said);
+        given_way(with_areas, without, &[SUPPLY]).map(|done| done.said)
+    }
+
+    #[test]
+    fn areas_give_way_where_they_leave_more_open() {
         let why = "Routed 9 connections. Supplies are laid as tracks: areas for them leave 2 connections more open.";
-        assert_eq!(said(3, 1).as_deref(), Some(why));
-        assert_eq!((said(1, 1), said(1, 2)), (None, None));
+        assert_eq!(said(&[SIGNAL; 3], &[SIGNAL]).as_deref(), Some(why));
+        assert_eq!(
+            (said(&[SIGNAL], &[SIGNAL]), said(&[SIGNAL], &[SIGNAL; 2])),
+            (None, None)
+        );
+    }
+
+    #[test]
+    fn areas_give_way_where_they_leave_a_supply_open_that_tracks_join() {
+        let why =
+            "Routed 9 connections. Supplies are laid as tracks: areas for them leave 1 supply connection more open.";
+        assert_eq!(said(&[SUPPLY], &[SIGNAL, SIGNAL]).as_deref(), Some(why));
+        assert_eq!((said(&[SUPPLY], &[SUPPLY]), said(&[SIGNAL], &[SUPPLY])), (None, None));
     }
 }
