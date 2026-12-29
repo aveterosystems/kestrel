@@ -97,3 +97,38 @@ pub(super) fn said(circuit: &Circuit, drawing: &Drawing, before: &Schematic) -> 
     }
     words
 }
+
+#[cfg(test)]
+mod tests {
+    use ecad_arrange::Figures;
+
+    use super::*;
+
+    #[test]
+    fn a_name_without_room_is_told_with_a_pin_of_its_part() {
+        let request = Request {
+            nets: vec![
+                Join::of(Some("BUCK_BST"), &["#FLG01.1", "U1.1", "C4.1"]),
+                Join::of(Some("BUCK_SW"), &["U1.2"]),
+            ],
+            ..Request::default()
+        };
+        let mut drawing = Drawing {
+            commands: Vec::new(),
+            outcomes: Vec::new(),
+            schematic: Schematic::default(),
+            references: Vec::new(),
+            moved: Vec::new(),
+            unnamed: vec!["BUCK_BST".into()],
+            marked: Vec::new(),
+            figures: Figures::default(),
+        };
+        let told = without_names(&request, &drawing).unwrap();
+        assert!(
+            told.starts_with("No room for these names.") && told.ends_with(": BUCK_BST at U1.1"),
+            "{told}"
+        );
+        drawing.unnamed.clear();
+        assert_eq!(without_names(&request, &drawing), None);
+    }
+}
