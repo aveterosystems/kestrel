@@ -112,6 +112,8 @@ fn ours(gpu: &mut gpu::Gpu, scene: &GpuScene, layer: LayerId, camera: Camera, si
     view.theme = Arc::new(Theme {
         // KiCad draws holes on every layer or on none, so they are left out.
         hole: [0.0; 4],
+        via_hole: [0.0; 4],
+        via_rim: [0.0; 4],
         ground: [0.0; 4],
         board: black,
         ring: white,
@@ -122,6 +124,7 @@ fn ours(gpu: &mut gpu::Gpu, scene: &GpuScene, layer: LayerId, camera: Camera, si
     });
     view.active = layer;
     view.mode = LayerMode::Only;
+    view.exact = true;
     view.strengths = Strengths {
         areas: 1.0,
         outlines: 0.0,

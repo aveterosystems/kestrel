@@ -30,6 +30,13 @@ pub(crate) fn towards(from: Colour, to: Colour, by: f32) -> Colour {
     [mix(0), mix(1), mix(2), from[3]]
 }
 
+/// The same colour with only this much of what sets it apart from grey.
+pub(crate) fn quieter(colour: Colour, kept: f32) -> Colour {
+    let [r, g, b, a] = colour;
+    let grey = 0.3 * r + 0.59 * g + 0.11 * b;
+    towards([grey, grey, grey, a], colour, kept)
+}
+
 /// How well one colour can be told from another, from 1 to 21, as WCAG 2 has it.
 pub(crate) fn contrast(a: Colour, b: Colour) -> f32 {
     let light = |[r, g, b, _]: Colour| {

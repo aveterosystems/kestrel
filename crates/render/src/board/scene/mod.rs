@@ -30,6 +30,7 @@ use crate::{
     serial::Serial,
 };
 pub(crate) use chunks::Chunk;
+pub(crate) use copper::is_small;
 pub(crate) use owners::{Hidden, Owner, Owners, without};
 
 /// Corners that stray less than this are dropped, in nanometres, for each level of detail.

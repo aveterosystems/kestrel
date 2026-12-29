@@ -10,13 +10,13 @@ use crate::{
 /// Colours of copper layers: the top one, those inside, and the bottom one. The first six inside are strong and the next
 /// six pale, so that boards of up to 14 layers have no colour twice.
 pub const DARK_COPPER: [u32; 14] = [
-    0xf5211d, 0x18c964, 0x9d5cff, 0x12c4e8, 0xf03fb4, 0xb5cc18, 0xf58a1f, 0xa4ebc3, 0xcdb0ff, 0xa6dbe8, 0xffb0de,
-    0xe9efa6, 0xe0b48c, 0x2f62ff,
+    0xea3427, 0x2fae62, 0x9a74ee, 0x2fb0cd, 0xdd57a8, 0xa9b832, 0xe58a35, 0xa4ebc3, 0xcdb0ff, 0xa6dbe8, 0xffb0de,
+    0xe9efa6, 0xe0b48c, 0x3a68f0,
 ];
 /// The same on a light board, where the second six are dull instead.
 pub const LIGHT_COPPER: [u32; 14] = [
-    0xd3261c, 0x0a8140, 0x7a35d0, 0x007f9e, 0xba2a80, 0x667800, 0xb85200, 0x3c5f4a, 0x55407a, 0x365a66, 0x73405a,
-    0x55592f, 0x74503a, 0x1450d2,
+    0xd92e22, 0x1f8a4c, 0x7c4fd2, 0x1587a3, 0xbb3c88, 0x717f14, 0xbd6416, 0x3c5f4a, 0x55407a, 0x365a66, 0x73405a,
+    0x55592f, 0x74503a, 0x2350d6,
 ];
 
 /// The stock colour of a copper layer, counted from the top. The last one has the bottom's colour on boards of any size,
@@ -40,9 +40,15 @@ pub struct Theme {
     pub faint: Colour,
     /// Rings of pads that go through the board.
     pub ring: Colour,
-    /// Rings of vias, which are quieter as there are so many.
+    /// Rings of vias while no copper layer is in front, which would give them its colour.
     pub via: Colour,
     pub hole: Colour,
+    /// A darker line round vias, as they have the colour of the copper around them.
+    pub via_rim: Colour,
+    /// Holes of vias, which can so be told from those that parts go into.
+    pub via_hole: Colour,
+    /// The names and layers on vias.
+    pub via_name: Colour,
     /// Lit pads and whatever is selected.
     pub gold: Colour,
     pub error: Colour,
@@ -60,18 +66,21 @@ pub struct Theme {
 }
 
 impl Theme {
-    /// Bright copper on a board that is almost black.
+    /// Flat copper on charcoal.
     pub fn dark(board: &Board) -> Self {
         const USER: [u32; 6] = [0xc9b27c, 0x7fb3a6, 0xa9a0d8, 0xd29a8a, 0x8fb0d6, 0xb4b98a];
         Self {
-            ground: rgb(0x121418),
-            board: rgb(0x060709),
-            grid: rgb(0x3a3e44),
+            ground: rgb(0x4b4c4f),
+            board: rgb(0x2e2f32),
+            grid: rgb(0x5c5e63),
             ink: rgb(0xedeef0),
             faint: rgb(0x90949a),
             ring: rgb(0xb4b9bf),
             via: rgb(0x7d838a),
-            hole: rgb(0x060709),
+            hole: rgb(0x1d1e20),
+            via_rim: faded(0x2e2f32, 0.55),
+            via_hole: rgb(0x63642f),
+            via_name: rgb(0xf3e27a),
             gold: rgb(0xf0b93a),
             error: rgb(0xff7f6b),
             warning: rgb(0xf0a552),
@@ -84,7 +93,7 @@ impl Theme {
                 &DARK_COPPER,
                 &USER,
                 rgb(0xedeef0),
-                faded(0xffe34d, 0.9),
+                faded(0xd6d5cb, 0.8),
                 rgb(0xb65cff),
                 rgb(0x90949a),
             ),
@@ -95,7 +104,7 @@ impl Theme {
     pub fn light(board: &Board) -> Self {
         const USER: [u32; 6] = [0x8a6d24, 0x2f7a6a, 0x6a5fae, 0x9c5240, 0x3f6ca0, 0x6c7236];
         Self {
-            ground: rgb(0xfbfcfe),
+            ground: rgb(0xdfe2e6),
             board: rgb(0xffffff),
             grid: rgb(0xc4c9d0),
             ink: rgb(0x16181c),
@@ -103,6 +112,9 @@ impl Theme {
             ring: rgb(0x7b828a),
             via: rgb(0xa2a9b1),
             hole: rgb(0xffffff),
+            via_rim: faded(0xffffff, 0.55),
+            via_hole: rgb(0x7d782f),
+            via_name: rgb(0xfff3c4),
             gold: rgb(0xd99a00),
             error: rgb(0xc8321c),
             warning: rgb(0x9a4b00),
@@ -115,7 +127,7 @@ impl Theme {
                 &LIGHT_COPPER,
                 &USER,
                 rgb(0x16181c),
-                faded(0x8a6d00, 0.9),
+                faded(0x7c8088, 0.8),
                 rgb(0x8e3fd0),
                 rgb(0x6d7278),
             ),

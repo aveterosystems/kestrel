@@ -4,6 +4,7 @@ use ecad_model::*;
 
 use super::{
     Labels, PadName,
+    letters::Word,
     writer::{Hand, Writer},
 };
 use crate::{
@@ -105,20 +106,33 @@ impl Labels {
         }
     }
 
-    /// The number, with the name of the net below it once there is room for two lines.
+    /// The number and the name of the net, on one line or on two, whichever is easier to read. The number alone where
+    /// there is no room for both.
     fn write_flat(&self, p: &PadName, room: &Room, colour: Palette, writer: &mut Writer) {
         let (number, name) = (&self.words[p.number as usize], &self.words[p.net as usize]);
-        let two = p.net != 0 && !name.letters.is_empty() && room.short > 26.0 * writer.ratio;
-        let (share, off) = if two { (0.34, room.short * 0.2) } else { (0.62, 0.0) };
-        let high = (room.short * share).min(room.most).min(room.long * 0.85 / number.width);
-        if high < room.least || !writer.write(number, room.below(-off), room.hand(high, colour)) {
-            return;
-        }
-        let high = (room.short * 0.3)
-            .min(room.long * 0.88 / name.width.max(0.1))
-            .min(room.most);
-        if two && high >= room.least {
-            writer.write(name, room.below(off), room.hand(high, colour));
+        let fits = |word: &Word, share: f32| {
+            let wide = room.long * 0.88 / word.width.max(0.1);
+            (room.short * share).min(room.most).min(wide)
+        };
+        let has_name = p.net != 0 && !name.letters.is_empty();
+        let one = has_name.then(|| number.clone().then(&self.words[self.colon as usize]).then(name));
+        let (along, below) = (one.as_ref().map_or(0.0, |one| fits(one, 0.62)), fits(name, 0.3));
+        match one {
+            Some(one) if along >= room.least && along >= below => {
+                writer.write(&one, room.at, room.hand(along, colour));
+            }
+            Some(_) if below >= room.least => {
+                let off = room.short * 0.2;
+                if writer.write(number, room.below(-off), room.hand(fits(number, 0.34), colour)) {
+                    writer.write(name, room.below(off), room.hand(below, colour));
+                }
+            }
+            _ => {
+                let high = fits(number, 0.62);
+                if high >= room.least {
+                    writer.write(number, room.at, room.hand(high, colour));
+                }
+            }
         }
     }
 }

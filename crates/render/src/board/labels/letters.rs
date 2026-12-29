@@ -24,6 +24,19 @@ pub(super) struct Word {
     pub width: f32,
 }
 
+impl Word {
+    /// Adds another behind it.
+    pub fn then(mut self, next: &Self) -> Self {
+        let by = self.width;
+        self.letters
+            .extend(next.letters.iter().map(|&(cell, x)| (cell, x + by)));
+        self.bars
+            .extend(next.bars.iter().map(|&(from, to)| (from + by, to + by)));
+        self.width += next.width;
+        self
+    }
+}
+
 /// Where each letter is in the picture: left, top, width and height.
 pub(super) struct Letters {
     cells: HashMap<char, [u16; 4]>,

@@ -42,8 +42,25 @@ impl Workspace {
             },
             cx,
         );
+        let exact = self.switch_row(
+            "Exact shapes",
+            Of {
+                now: self.settings.exact_shapes,
+                usual: false,
+                set: |this, exact, cx| {
+                    this.settings.exact_shapes = exact;
+                    this.keep_setting(cx);
+                },
+            },
+            cx,
+        );
         let mut layers = self.layers_at_first(cx);
         layers.push(colours.found_by("ratsnest"));
+        layers.push(
+            exact
+                .about("Off draws pads with square corners and thin silkscreen. The files for the board maker are the same.")
+                .found_by("rounded square pad corners silkscreen width"),
+        );
         vec![
             Group::new("Display", layers),
             Group::new("Copper areas", vec![refill.found_by("zone pour")]),

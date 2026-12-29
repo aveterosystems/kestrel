@@ -4,8 +4,19 @@ fn mask_vertex(@builtin(vertex_index) vertex: u32, prim: Prim) -> Shape {
     return mask_shape(vertex, prim);
 }
 
+// Printed lines are thinner than they are until there is room to look at them, so that they leave the copper in front.
+fn slim(prim: Prim, least: f32) -> Prim {
+    var out = prim;
+    let kind = prim.bits & 3u;
+    if least < 0.0 && (kind == LINE || kind == ARC) {
+        out.r *= mix(-least, 1.0, smoothstep(4.0, 9.0, prim.r * g.scale / g.ratio));
+    }
+    return out;
+}
+
 fn mask_shape(vertex: u32, prim: Prim) -> Shape {
-    var out = cover(vertex, prim, 0.0, strength(prim.bits, prim.mask), max(0.5, g.layers[(prim.bits >> 8u) & 255u].w));
+    let least = g.layers[(prim.bits >> 8u) & 255u].w;
+    var out = cover(vertex, slim(prim, least), 0.0, strength(prim.bits, prim.mask), max(0.5, least));
     // How much stronger the edge of an opening is than its inside.
     let edge = select(1.0, 1.0 / g.classes[1].z, ((prim.bits >> 2u) & 7u) == OPENING);
     out.paint = vec4f(g.layers[(prim.bits >> 8u) & 255u].x, edge, 0.0, 0.0);

@@ -21,6 +21,9 @@ pub enum LayerMode {
     Only,
 }
 
+/// How much is left of areas while a track is laid, as it goes through them and what it has to leave shows there.
+const UNDER_WAY: f32 = 0.28;
+
 /// How strongly each kind of copper shows on the active layer, from 0 to 1.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct Strengths {
@@ -38,7 +41,7 @@ impl Default for Strengths {
             tracks: 1.0,
             pads: 1.0,
             vias: 1.0,
-            areas: 0.24,
+            areas: 0.86,
             outlines: 0.5,
         }
     }
@@ -56,6 +59,9 @@ pub struct View {
     pub active: LayerId,
     pub mode: LayerMode,
     pub strengths: Strengths,
+    /// Everything has the shape it is made in. Without it pads have square corners and printed lines are thin from
+    /// afar, which is easier to read.
+    pub exact: bool,
     pub theme: Arc<Theme>,
     /// The colours of nets, in place of those of the layers and of the connections still to route.
     pub net_colours: Option<NetColours>,
@@ -112,6 +118,7 @@ impl View {
             active: copper.unwrap_or(LayerId(0)),
             mode: LayerMode::Dim(0.26),
             strengths: Strengths::default(),
+            exact: false,
             theme: Arc::new(Theme::dark(board)),
             net_colours: None,
             grid: None,
@@ -167,6 +174,7 @@ impl View {
         match self.mode {
             LayerMode::Only if l == self.active => (1.0, (self.strengths.areas * 1.6).min(1.0)),
             LayerMode::Only => (0.0, 0.0),
+            _ if l == self.active && self.shading.is_some() => (1.0, self.strengths.areas * UNDER_WAY),
             _ if l == self.active || partner => (1.0, self.strengths.areas),
             LayerMode::All => (0.8, self.strengths.areas * 0.3),
             LayerMode::Dim(to) => (to, 0.0),

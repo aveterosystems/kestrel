@@ -1,0 +1,53 @@
+//! The layers that vias join, and the names of their nets.
+
+use ecad_model::*;
+
+use super::{
+    Labels, ViaName,
+    writer::{Hand, Writer},
+};
+use crate::{
+    board::{Scene, View, layers::is_copper, scene::Owner},
+    flat::palette::Palette,
+};
+
+/// Interface pixels from the middle of a via to its edge from which on there is room for its names.
+const ROOM: f32 = 13.0;
+
+impl Labels {
+    pub(super) fn write_vias(&self, scene: &Scene, view: &View, shown: &impl Fn(Owner) -> bool, writer: &mut Writer) {
+        if !view.names || view.strengths.vias <= 0.0 || !is_copper(&scene.board, view.active) {
+            return;
+        }
+        for v in &self.vias {
+            let radius = v.radius * writer.scale;
+            if radius < ROOM * writer.ratio {
+                break;
+            }
+            let at = writer.to_pixel(v.at);
+            let is_lit = view.light.as_ref().is_none_or(|l| l.nets.contains(&NetId(v.net)));
+            if is_lit && v.layers.contains(view.active) && writer.sees(at, radius) && shown(v.of) {
+                self.write_via(v, at, radius, writer);
+            }
+        }
+    }
+
+    /// The layers above the middle and the net below it.
+    fn write_via(&self, v: &ViaName, at: [f32; 2], radius: f32, writer: &mut Writer) {
+        for (word, down) in [(v.span, -0.34), (v.net, 0.34)] {
+            let word = &self.words[word as usize];
+            // As wide as the via is there, less a little.
+            let high = (radius * 0.5).min(radius * 1.75 / word.width).min(15.0 * writer.ratio);
+            if word.letters.is_empty() || high < 5.0 * writer.ratio {
+                continue;
+            }
+            let hand = Hand {
+                turn: [1.0, 0.0],
+                high,
+                colour: Palette::ViaName,
+                halo: 0.0,
+            };
+            writer.write(word, [at[0], at[1] + down * radius], hand);
+        }
+    }
+}

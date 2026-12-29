@@ -4,12 +4,15 @@ use std::sync::Arc;
 
 use ecad_model::*;
 
-use super::{Renderer, outlines::around};
+use super::{
+    Renderer,
+    outlines::{around, class_of},
+};
 use crate::{
     board::{Fault, Patch, Scene, View, items::solids},
     flat::{
         palette::Palette,
-        prims::{Class, Ink, Prim},
+        prims::{Ink, Prim},
     },
     geometry::Solid,
     serial::Serial,
@@ -66,7 +69,7 @@ fn stripe(board: &Board, origin: Point, fault: &Fault, ratio: f32, out: &mut Vec
     let shapes = solids(board, fault.item);
     let is_outline = shapes.iter().any(|solid| matches!(solid, Solid::Poly(_)));
     for solid in shapes.iter().filter(|_| !is_outline) {
-        out.extend(Prim::new(solid, Class::Graphic, 0, origin).map(|prim| Ink {
+        out.extend(Prim::new(solid, class_of(fault.item), 0, origin).map(|prim| Ink {
             prim,
             colour: colour as u32,
             dash: -STRIPES * ratio,

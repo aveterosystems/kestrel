@@ -109,7 +109,8 @@ impl Workspace {
                 areas: areas * usual.areas,
                 outlines: usual.outlines,
             },
-            theme: Arc::new(self.theme_of_board(&design.board, &design.facts.copper)),
+            exact: self.settings.exact_shapes,
+            theme: Arc::new(self.flat_theme(&design.board, &design.facts.copper)),
             net_colours: self.net_colours(),
             grid: Some(Grid {
                 step: grid.step,
@@ -151,14 +152,28 @@ impl Workspace {
         self.theme_of_board(&self.design.board, &self.design.facts.copper)
     }
 
-    /// The colours of any board. `copper` are its copper layers from the top.
-    pub(crate) fn theme_of_board(&self, board: &Board, copper: &[LayerId]) -> Theme {
-        let theme = &self.theme;
-        let mut to = if theme.dark {
+    /// The same for the drawing people work on, which has a ground of its own that copper stands out from.
+    fn flat_theme(&self, board: &Board, copper: &[LayerId]) -> Theme {
+        let Theme { ground, grid, .. } = self.stock_theme(board);
+        Theme {
+            ground,
+            grid,
+            ..self.theme_of_board(board, copper)
+        }
+    }
+
+    fn stock_theme(&self, board: &Board) -> Theme {
+        if self.theme.dark {
             Theme::dark(board)
         } else {
             Theme::light(board)
-        };
+        }
+    }
+
+    /// The colours of any board. `copper` are its copper layers from the top.
+    pub(crate) fn theme_of_board(&self, board: &Board, copper: &[LayerId]) -> Theme {
+        let theme = &self.theme;
+        let mut to = self.stock_theme(board);
         to.ground = colour(theme.ground);
         to.grid = colour(theme.frame);
         to.ink = colour(theme.ink);

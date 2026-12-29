@@ -213,9 +213,12 @@ fn layers_that_are_dimmed_do_not_mix_where_they_cross() {
             <[u8; 3]>::try_from(&picture.data[at..at + 3]).unwrap()
         };
         let far = |a: [u8; 3], b: [u8; 3]| (0..3).map(|k| a[k].abs_diff(b[k])).max().unwrap();
-        // A sixth of what is below may shine through.
-        assert!(far(pixel(20.0, 12.0), pixel(8.0, 12.0)) < 16);
-        assert!(far(pixel(20.0, 12.0), pixel(20.0, 5.0)) > 20);
+        // A little of what is below may shine through, much less than what tells the two apart.
+        let (through, apart) = (
+            far(pixel(20.0, 12.0), pixel(8.0, 12.0)),
+            far(pixel(20.0, 12.0), pixel(20.0, 5.0)),
+        );
+        assert!(through < 16 && apart > 2 * through, "{through} {apart}");
     });
 }
 
@@ -435,7 +438,8 @@ fn lines_are_exact_at_the_closest_zoom_and_never_vanish_at_the_furthest() {
         let p = gpu.draw(&scene, &v, size);
         for x in 1..255 {
             let sum: f64 = (0..256).map(|y| f64::from(red(&p, x, y)) - ground).sum();
-            assert!((60.0..130.0).contains(&sum), "{sum} at {x}");
+            let covered = sum / (track - ground);
+            assert!((0.25..0.6).contains(&covered), "{covered} at {x}");
         }
     });
 }

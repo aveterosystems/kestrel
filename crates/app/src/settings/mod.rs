@@ -75,6 +75,8 @@ pub(crate) struct Settings {
     /// How the copper layers that aren't worked on show when a board is opened, and how strongly if they are dimmed.
     pub other_layers: OtherLayers,
     pub dimmed: f32,
+    /// Pads keep their round corners and printed lines their width, which are otherwise drawn easier to read.
+    pub exact_shapes: bool,
     pub pointing: Pointing,
     /// Schematics are drawn with KiCad's strokes in place of the program's own letters.
     pub kicad_letters: bool,
@@ -149,6 +151,7 @@ impl Default for Settings {
             symbol_grid: GRID,
             other_layers: OtherLayers::Dim,
             dimmed: 0.26,
+            exact_shapes: false,
             pointing: Pointing::default(),
             kicad_letters: false,
             symbol_style: SymbolStyle::default(),
@@ -208,6 +211,7 @@ impl Settings {
         }
         take(value, "other_layers", &mut s.other_layers);
         take(value, "dimmed", &mut s.dimmed);
+        take(value, "exact_shapes", &mut s.exact_shapes);
         s.dimmed = if s.dimmed.is_finite() {
             s.dimmed.clamp(0.05, 1.)
         } else {

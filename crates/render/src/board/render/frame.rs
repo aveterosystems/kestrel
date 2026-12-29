@@ -206,7 +206,7 @@ impl Renderer {
                 out
             }
             Pass::Lit(share) => {
-                let palette = palette(view);
+                let palette = palette(board, view);
                 let layers = frame.lit.iter().map(|&l| weaker(palette[l], self.lit_by));
                 let all = [weaker(view.theme.glow, 0.9 * self.lit_by)].into_iter().chain(layers);
                 let colours: Vec<Colour> = all.skip(share.places.start).take(share.places.len()).collect();

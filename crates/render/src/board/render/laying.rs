@@ -92,7 +92,7 @@ pub(super) fn draw(board: &Board, origin: Point, view: &View, out: &mut Vec<Ink>
     }
     for via in &laying.vias {
         out.extend(ink(&disc(via, via.size), VIAS, via.net));
-        out.extend(ink(&disc(via, via.drill), Palette::Hole as usize, NetId::NONE));
+        out.extend(ink(&disc(via, via.drill), Palette::ViaHole as usize, NetId::NONE));
     }
 }
 

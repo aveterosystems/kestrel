@@ -31,6 +31,7 @@ pub(crate) struct Globals {
     pub palette: [Colour; PALETTE],
     pub paint: [f32; 4],
     pub shade: [f32; 4],
+    pub look: [f32; 4],
     pub ramp: [Colour; 5],
 }
 

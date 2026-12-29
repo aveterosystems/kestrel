@@ -2,10 +2,14 @@
 
 use ecad_model::*;
 
-use super::{Scene, collect::collect, edge::edge_rings, pack::pack};
+use super::{
+    Scene,
+    collect::collect,
+    edge::edge_rings,
+    pack::{is_hole, pack},
+};
 use crate::{
     board::{Item, index::Index, labels::Labels},
-    flat::palette::Palette,
     serial::Serial,
 };
 
@@ -47,7 +51,7 @@ impl Scene {
             mesh_chunks: lists.mesh_chunks,
             parts: lists.parts,
             fills: lists.fills,
-            spans: lists.marks.partition_point(|m| m.colour != Palette::Hole as u32) as u32,
+            spans: lists.marks.partition_point(|m| !is_hole(m)) as u32,
             marks: lists.marks,
             mark_chunks: lists.mark_chunks,
             owners: lists.owners,

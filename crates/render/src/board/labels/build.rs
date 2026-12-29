@@ -5,13 +5,13 @@ use std::{cmp::Reverse, collections::HashMap};
 use ecad_model::*;
 use rayon::prelude::*;
 
-use super::{Labels, PadName, PartName, TrackName, letters::letters};
+use super::{Labels, PadName, PartName, TrackName, ViaName, letters::letters};
 use crate::{
     board::{
         Item,
         index::Index,
         items::{bounds, pad_solids, solids},
-        scene::Owner,
+        scene::{Owner, is_small},
     },
     geometry,
     mesh::local,
@@ -43,6 +43,8 @@ impl Labels {
             parts.extend(part_name(i, f, board, origin, &mut names));
             pad_names(i, f, board, origin, &mut names, &mut pads);
         }
+        let vias = via_names(board, origin, &mut names);
+        let colon = names.place(" : ");
         parts.sort_by_key(|p| Reverse(p.pads));
         pads.sort_by(|a, b| b.size[0].min(b.size[1]).total_cmp(&a.size[0].min(a.size[1])));
 
@@ -54,7 +56,9 @@ impl Labels {
             words: names.all.iter().map(|n| set.set(n)).collect(),
             tracks: track_names(board, index, origin),
             pads,
+            vias,
             parts,
+            colon,
             origin,
         }
     }
@@ -64,7 +68,8 @@ impl Labels {
 fn net_names(board: &Board) -> Vec<String> {
     let mut used = vec![false; board.nets.len()];
     let pads = board.footprints.iter().flat_map(|f| &f.pads).map(|p| p.net);
-    for net in board.tracks.iter().map(|t| t.net).chain(pads) {
+    let vias = board.vias.iter().map(|v| v.net);
+    for net in board.tracks.iter().map(|t| t.net).chain(pads).chain(vias) {
         if let Some(used) = used.get_mut(net.0 as usize) {
             *used = true;
         }
@@ -126,7 +131,7 @@ fn pad_names(i: u32, f: &Footprint, board: &Board, origin: Point, names: &mut Na
     }
     for (k, p) in f.pads.iter().enumerate() {
         let r = boxes[k];
-        if p.kind == PadKind::Unplated || p.number.is_empty() || r.is_empty() {
+        if p.kind == PadKind::Unplated || p.number.is_empty() || r.is_empty() || is_small(p) {
             continue;
         }
         let same = &same[&*p.number];
@@ -164,6 +169,22 @@ fn pad_names(i: u32, f: &Footprint, board: &Board, origin: Point, names: &mut Na
             });
         }
     }
+}
+
+/// Largest first.
+fn via_names(board: &Board, origin: Point, names: &mut Names) -> Vec<ViaName> {
+    let number = |l: LayerId| board.copper().position(|c| c == l).map_or(0, |i| i + 1);
+    let name = |(i, v): (u32, &Via)| ViaName {
+        of: Owner::of(Item::Via(i)),
+        at: local(v.at, origin),
+        radius: v.size as f32 / 2.0,
+        layers: v.pads,
+        span: names.place(&format!("{}-{}", number(v.span.0), number(v.span.1))),
+        net: v.net.0,
+    };
+    let mut out: Vec<ViaName> = (0..).zip(board.vias.iter()).map(name).collect();
+    out.sort_by(|a, b| b.radius.total_cmp(&a.radius));
+    out
 }
 
 /// By layer, widest first.

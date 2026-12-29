@@ -84,13 +84,21 @@ pub(super) fn around(
             let edges = rings.iter().flat_map(|r| geometry::edges(r));
             edges.for_each(|(a, b)| line(a, b, origin, colour, width, 0.0, out));
         }
-        out.extend(Prim::new(s, Class::Graphic, 0, origin).map(|prim| Ink {
+        out.extend(Prim::new(s, class_of(item), 0, origin).map(|prim| Ink {
             prim,
             colour: colour as u32,
             grow: off,
             line: width,
             dash: 0.0,
         }));
+    }
+}
+
+/// Pads have a class of their own, as their corners may be drawn square.
+pub(super) fn class_of(item: Item) -> Class {
+    match item {
+        Item::Pad(..) => Class::Pad,
+        _ => Class::Graphic,
     }
 }
 

@@ -28,6 +28,7 @@ fn settings_come_back_as_they_were_saved() {
         symbol_grid: 635_000,
         other_layers: OtherLayers::Hide,
         dimmed: 0.5,
+        exact_shapes: true,
         pointing: Pointing {
             wheel: Scrolling::Moves,
             reversed: true,
