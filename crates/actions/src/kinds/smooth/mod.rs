@@ -17,10 +17,8 @@ use crate::{Action, Done, Kind, Run, given::Given, words::counted};
 
 pub(crate) const KIND: Kind = Kind {
     name: "smooth_tracks",
-    about: "Lays tracks that are there already as a designer would: needless corners and small jogs go, right angles \
-            become 45 degrees, and tracks leave long pads straight, evenly apart where there is room. It keeps every \
-            rule and makes no track longer. Locked tracks, arcs, pairs and tuned nets stay. \
-            route_nets does it for what it lays, so use it on tracks drawn otherwise.",
+    about: "Straightens tracks that are there: fewer corners and jogs, 45 degrees for right angles, clear of \
+            their neighbours. Breaks no rule. route_nets does it for its own.",
     takes: || {
         json!({
             "nets": { "type": "array", "items": { "type": "string" }, "description": "Default all." },
