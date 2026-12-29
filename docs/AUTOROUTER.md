@@ -165,13 +165,14 @@ Locked tracks, arcs, pairs, guard tracks, bends made for length and nets with a 
 
 | Board | Corners outside pads | Right angles outside pads | Length saved | Time |
 |---|---|---|---|---|
-| Four layouts of one motor board, by the router and by the assistant | 235 → 188 | 15 → 2 | 25.4 mm of 1,574 mm | 1 s each |
+| Four layouts of one motor board, by the router and by the assistant | 235 → 188 | 15 → 2 | 20.3 mm of 1,574 mm | 1 s each |
 | pic_programmer | 240 → 148 | 2 → 1 | 87.0 mm | 1 s |
-| kit-dev-coldfire | 2,042 → 1,699 | 42 → 11 | 65.9 mm | 3 s |
-| video | 5,392 → 3,959 | 209 → 27 | 357.5 mm | 6 s |
-| jetson-agx-thor-baseboard, 22,000 tracks | 11,772 → 10,032 | 162 → 153 | 337.8 mm | 33 s |
+| kit-dev-coldfire | 2,042 → 1,699 | 42 → 11 | 65.8 mm | 2 s |
+| video | 5,392 → 3,959 | 209 → 27 | 353.3 mm | 4 s |
+| jetson-agx-thor-baseboard, 22,000 tracks | 11,772 → 10,006 | 162 → 153 | 342.2 mm | 17 s |
+| vme-wren, 27,000 tracks | 13,354 → 11,598 | 41 → 27 | 388.1 mm | 97 s |
 
-The motor boards had 263 tracks under 0.3 mm, now 155. Routed anew, `route_nets` lays 552 tracks on them with smoothing and 752 without, with the same vias, connections and violations.
+The motor boards had 263 tracks under 0.3 mm, now 157. Routed anew, `route_nets` lays 557 tracks on them with smoothing and 752 without, with the same vias, connections and violations.
 
 `cargo test --release -p ecad-actions --test smooth_kicad -- --ignored` smooths 25 boards by people and checks that KiCad's design rule check finds nothing new and that a second run changes nothing.
 

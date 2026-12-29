@@ -42,8 +42,8 @@ pub(super) struct Work {
     refused: HashSet<Way>,
     /// Nets that several better ways together took apart. One is laid in each round from then on.
     careful: HashSet<NetId>,
-    /// How many better ways were laid.
-    pub laid: usize,
+    /// Every better way that was laid, with what it took the place of. None is laid twice, so that it comes to an end.
+    pub laid: HashSet<(Way, Vec<Point>)>,
 }
 
 impl Work {
@@ -67,7 +67,7 @@ impl Work {
             settled: HashSet::new(),
             refused: HashSet::new(),
             careful: HashSet::new(),
-            laid: 0,
+            laid: HashSet::new(),
         }
     }
 
@@ -130,7 +130,8 @@ impl Work {
             (world, about, _) = self.with(&sheets, &laid);
         }
         self.unsettle(laid.iter().map(of));
-        self.laid += laid.len();
+        self.laid
+            .extend(laid.iter().map(|at| (of(at).way.clone(), of(at).points.clone())));
         (self.world, self.about) = (world, about);
         true
     }
@@ -138,6 +139,10 @@ impl Work {
     /// The changes to lay in one round.
     fn choose(&self, sheets: &[Sheet], take_turns: bool) -> Vec<At> {
         let mut chosen = apart_from_each_other(sheets);
+        chosen.retain(|&(n, m)| {
+            let change = &sheets[n].changes[m];
+            !self.laid.contains(&(change.way.clone(), change.points.clone()))
+        });
         if take_turns {
             self.keep_first_of_near(sheets, &mut chosen);
         }

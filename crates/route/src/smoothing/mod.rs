@@ -70,7 +70,7 @@ pub fn smooth_tracks(
     let is_stopped = || stop.is_some_and(|stop| stop.load(Ordering::Relaxed));
     let mut work = Work::new(world, tracks, keep);
     for _ in 0..FILLINGS {
-        let laid = work.laid;
+        let laid = work.laid.len();
         for round in 0..ROUNDS {
             if !work.round(round >= TURNS, &is_stopped) {
                 break;
@@ -79,7 +79,7 @@ pub fn smooth_tracks(
         if is_stopped() {
             return None;
         }
-        if work.laid == laid {
+        if work.laid.len() == laid {
             break;
         }
         work.refill(stop)?;

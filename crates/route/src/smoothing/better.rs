@@ -91,7 +91,8 @@ impl Judge<'_> {
         }
         // Tracks that go on in a line are one. The end of another track can cut the line without making it two.
         let legs = old.points().len().saturating_sub(1);
-        let is_split = legs > 0 && self.stretch.tracks(self.joints).len() > legs;
+        let is_cut = legs > 0 && old.points().len() < self.stretch.points.len();
+        let is_split = is_cut && self.stretch.tracks(self.joints).len() > legs;
         best.or_else(|| is_split.then(|| old.points().to_vec()))
     }
 
