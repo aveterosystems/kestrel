@@ -1,6 +1,6 @@
 //! Where the antenna of a module is, how far it is from the edge of the board, and how much room it has.
 
-use ecad_model::{Board, Footprint, LayerSet, Nm, Placement, Point, Rect};
+use ecad_model::{Board, Footprint, LayerSet, Nm, Placement, Point, Polygon, Rect};
 
 use crate::item::{Item, ItemId};
 use crate::pad_gap::{drawn_body, edge_gap, gap_to_edge};
@@ -55,6 +55,14 @@ pub fn antenna_room(board: &Board, part: usize, most: Nm) -> Option<f64> {
     Some(free as f64)
 }
 
+/// The space round the antenna of a module that copper stays out of, with so much room beside and in front of it.
+/// Nothing for a part without such an antenna.
+pub fn antenna_space(board: &Board, part: usize, room: Nm) -> Option<Polygon> {
+    let footprint = board.footprints.get(part)?;
+    let corners = Antenna::of(board, footprint)?.corners(room);
+    Some(vec![corners.map(|corner| footprint.place.apply(corner)).to_vec()])
+}
+
 impl Antenna {
     fn of(board: &Board, part: &Footprint) -> Option<Self> {
         let on_paper = Placement::default();
@@ -89,6 +97,14 @@ impl Antenna {
 
     /// The antenna on the board with so much room on each side but that of the pads.
     fn with_room(&self, part: &Footprint, room: Nm) -> Solid {
+        Solid::area(
+            vec![self.corners(room).map(|corner| part.place.apply(corner)).to_vec()],
+            0.0,
+        )
+    }
+
+    /// The same in the drawing of its part.
+    fn corners(&self, room: Nm) -> [Point; 4] {
         let Rect { mut min, mut max } = self.place.grown(room);
         let less = room + FEED;
         match (self.inward.x, self.inward.y) {
@@ -97,8 +113,7 @@ impl Antenna {
             (_, 1) => max.y -= less,
             _ => min.y += less,
         }
-        let corners = [min, Point::new(max.x, min.y), max, Point::new(min.x, max.y)];
-        Solid::area(vec![corners.map(|corner| part.place.apply(corner)).to_vec()], 0.0)
+        [min, Point::new(max.x, min.y), max, Point::new(min.x, max.y)]
     }
 }
 
@@ -215,6 +230,12 @@ mod tests {
         // Turned to the left, with a track along the side that is above it now.
         let turned = room(90.0, Some((Point::mm(38.0, 36.9), Point::mm(41.0, 36.9))));
         assert!((turned - 4e6).abs() < 2e3, "{turned}");
+        // The space kept free ends a millimetre before the pads.
+        let mut with_module = board.clone();
+        with_module.footprints = Arc::new(vec![Arc::new(module(50.0, 50.0, 0.0))]);
+        let corners = [(40.0, 36.0), (60.0, 36.0), (60.0, 43.5), (40.0, 43.5)];
+        let space = vec![corners.map(|(x, y)| Point::mm(x, y)).to_vec()];
+        assert_eq!(antenna_space(&with_module, 0, mm(1.0)), Some(space));
         // One whose pads reach to its ends is measured whole.
         let small = Footprint {
             pads: vec![pads[0].clone(), pads[1].clone()],
@@ -225,5 +246,6 @@ mod tests {
         let mut board = board.clone();
         board.footprints = Arc::new(vec![Arc::new(small)]);
         assert_eq!(antenna_room(&board, 0, mm(15.0)), None);
+        assert_eq!(antenna_space(&board, 0, mm(1.0)), None);
     }
 }
