@@ -6,7 +6,9 @@
 //! - `tied`: what may be near the parts that join nets on purpose
 //! - `rings`: where a leg can pass things
 //! - `nearest`: the nearest place with room
+//! - `beside`: how much more room a leg has than it needs
 
+mod beside;
 mod demand;
 mod hits;
 mod nearest;

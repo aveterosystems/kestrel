@@ -41,6 +41,7 @@
 //! - `stitching`: vias on a grid over an area, in rows beside tracks, or at pads
 //! - `spokes`: tracks for the spokes that pads in areas lack
 //! - `cleanup`: tidying tracks: what is spare goes, and what goes on in a line is joined
+//! - `smoothing`: lays tracks that are there already as a designer would
 //! - `push`: pushes tracks and vias of other nets aside
 //! - `search`: finds a way through what is on the board
 //! - `tidy`: makes it one that a designer would lay
@@ -69,6 +70,7 @@ mod rounding;
 pub mod route;
 mod search;
 mod shape;
+mod smoothing;
 mod spokes;
 mod stitching;
 mod stranded;
@@ -93,6 +95,7 @@ pub use route::{
     Fixed, Laid, Mode, Options, Preview, Refusal, Route, Through, USUAL_VIA, USUAL_WIDTH, Unfinished, Widths,
 };
 pub use shape::Corners;
+pub use smoothing::{Size, Smoothed, smooth_tracks};
 pub use spokes::{Cleared, Spokes, Starved, add_spokes, clear_for};
 pub use stitching::{NoStitch, PadVias, Stitched, ViaRows, pad_vias, shield_tracks, stitch_vias};
 pub use stranded::stranded;
