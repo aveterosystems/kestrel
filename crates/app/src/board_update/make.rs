@@ -7,7 +7,7 @@ use std::{
 
 use ecad_check::parity::Difference;
 use ecad_edit::{Command, History, Item, Update};
-use ecad_model::{LibraryFootprints, NetClasses, Rect};
+use ecad_model::{LibraryFootprints, NetClasses, NetId, Rect};
 use ecad_update::Kind;
 use gpui::{AppContext, Context, Window};
 
@@ -92,6 +92,7 @@ impl Workspace {
             self.go_to_board(Arc::new(begun), history, cx);
         }
         let (added, removes) = (update.add.len(), !update.remove.is_empty());
+        let pin = self.pin_of_selected_net();
         if self.edit(&Command::Update(Arc::new(update)), cx).is_none() {
             return;
         }
@@ -105,8 +106,24 @@ impl Workspace {
         } else if removes {
             // All that got another number is selected otherwise.
             self.select(Selection::Nothing, true, cx);
+        } else if let Some(net) = pin.and_then(|(part, pad)| self.net_of_pin(part, pad)) {
+            // With another name it is another net, and the one that was selected has no copper any more.
+            self.select(Selection::Net(net), false, cx);
         }
         self.flash(words, cx);
+    }
+
+    /// A part and a pad of it that are on the net selected as such.
+    fn pin_of_selected_net(&self) -> Option<(usize, usize)> {
+        let Selection::Net(net) = self.selection else {
+            return None;
+        };
+        self.design.net(net).pins.first().copied()
+    }
+
+    fn net_of_pin(&self, part: usize, pad: usize) -> Option<NetId> {
+        let net = self.design.board.footprints.get(part)?.pads.get(pad)?.net;
+        (net != NetId::NONE).then_some(net)
     }
 
     /// Selects the new parts, to be dragged onto the board, and brings them into view.

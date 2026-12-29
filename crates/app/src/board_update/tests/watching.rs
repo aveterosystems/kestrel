@@ -276,5 +276,20 @@ fn a_net_named_on_the_board_waits_for_the_update(cx: &mut TestAppContext) {
         let net = this.selected_net().unwrap();
         assert_eq!(this.design.net_name(net), "Net-(R1-Pad2)");
     });
-    assert!(is_shown("in the schematic", cx) && !is_shown("box Net name", cx));
+    assert!(is_shown("update for name", cx) && !is_shown("box Net name", cx));
+    click("update for name", cx);
+    let r2 = view.read_with(cx, |this, _| {
+        let review = this.board_update.review.as_ref().expect("the button opens the update");
+        review.accepted().any(|proposal| proposal.subject == "R2")
+    });
+    assert!(r2, "R2 is new on the board");
+    click("accept R2", cx);
+    click("make changes", cx);
+    // The selection goes with the copper.
+    view.read_with(cx, |this, _| {
+        let net = this.selected_net().unwrap();
+        assert_eq!(this.design.net_name(net), "MIDDLE");
+        assert!(!this.design.net(net).pins.is_empty());
+    });
+    assert!(!is_shown("update for name", cx));
 }

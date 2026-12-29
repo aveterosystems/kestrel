@@ -31,12 +31,10 @@ impl Workspace {
             return None;
         }
         if self.design.nets.named(name).is_none() {
-            let row = row("In the schematic", self.name_in_schematic(net)?);
-            let button = div()
-                .debug_selector(|| "in the schematic".into())
-                .flex()
-                .mt(px(6.))
-                .child(self.command_button("update", "Update board", cx));
+            let row = row("Schematic", self.name_in_schematic(net)?);
+            let button = self.command_button("update", "Update board", cx);
+            let button = button.debug_selector(|| "update for name".into());
+            let button = div().flex().mt(px(6.)).child(button);
             let body = vec![pairs(&self.theme, vec![row]), button.into_any_element()];
             return Some(self.section("Net", "", body, window, cx));
         }
