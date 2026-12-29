@@ -206,6 +206,7 @@ Of the 213 rows in sections 1 to 11, Kestrel has 118, part of 50, and not the ot
 | Capability | Altium | KiCad | Kestrel | Still missing |
 |---|---|---|---|---|
 | Wires, buses, labels, sheets | Yes | Yes | Yes. Also bus entries, sheet pins and power symbols | – |
+| Names for nets that nobody named | Unconfirmed | A label placed by hand | Yes. Listed under Without a name. A name typed in the properties becomes a label where there's room | – |
 | Block diagram and cover from the sheets of a project | Unconfirmed | Pins of a sheet from its labels; the rest by hand | Partly. The assistant makes both, and the signals go through sheet pins from then on. Nets are compared before and after | A command for it in the window; changing the colour of a box there; signals as buses |
 | Move a wire's corner by its square | Yes, the wire's ends stay | Yes, the other end of each line stays | Yes. The other ends stay, at any angle | – |
 | Signal harnesses | Yes | Bus aliases and groups | No. Bus aliases in KiCad files are read | Harnesses; making bus aliases |
