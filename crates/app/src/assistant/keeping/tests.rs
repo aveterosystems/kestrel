@@ -94,7 +94,7 @@ fn a_conversation_is_kept_listed_opened_and_deleted(cx: &mut TestAppContext) {
         let items = &this.assistant.talk.items;
         assert!(items.iter().all(|item| item.state == State::Done));
         assert!(matches!(&items[0].what, What::Message(m) if m.words == "How many\nparts?" && m.about.is_some()));
-        assert!(matches!(&items[1].what, What::PastStep { words, .. } if words == "Read the design"));
+        assert!(matches!(&items[1].what, What::PastStep(past) if past.words == "Read the design"));
         assert!(matches!(&items[2].what, What::Answer(text) if text.text == "Two **parts**."));
         assert_eq!(this.assistant.documents.sources(), [source()]);
         assert!(!this.assistant.talk.is_busy());

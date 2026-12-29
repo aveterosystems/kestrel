@@ -13,7 +13,7 @@ use std::{
 use ecad_assist::{Agent, Choice, Event, Failure, Kind, Log, Spent, Start, StepWords, Tool, new_id};
 use serde_json::{Value, json};
 
-use super::{Answer, Known, Reader, few::Few, steps::Step};
+use super::{Answer, Exchange, Known, Reader, few::Few, steps::Step};
 use crate::assistant::{account::home, conversation::State, instructions::maker_instructions};
 
 pub(super) const NAME: &str = "make_models";
@@ -245,11 +245,13 @@ impl Maker {
                 next
             };
             let Some(order) = next else { return };
-            let step = Step::of(WORDS, plain(&order.footprint));
+            let mut step = Step::of(WORDS, plain(&order.footprint));
+            step.exchange = Exchange::of("make_model", &order.brief.as_str().into());
             (self.reader.tell)(step.clone(), State::Running);
             let state = match self.made(&order) {
                 End::Made => State::Done,
                 End::NotMade(why) => {
+                    step.exchange.answer(&why);
                     let note = format!("No 3D model of {}. {why}", plain(&order.footprint));
                     self.shared.lock().notes.push(note);
                     State::Failed

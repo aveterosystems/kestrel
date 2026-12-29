@@ -126,6 +126,10 @@ impl Talk {
     }
 
     pub(in crate::assistant) fn think(&mut self, more: &str, now: Instant) {
+        // The rest of what was stopped, which nothing would ever finish.
+        if self.run.is_none() {
+            return;
+        }
         if !matches!(self.running(), Some(What::Thought(_))) {
             self.settle();
             self.add(State::Running, What::Thought(Paced::default()));
@@ -137,6 +141,9 @@ impl Talk {
 
     /// Adds to the answer that is being given, or begins one.
     pub(in crate::assistant) fn answer(&mut self, more: &str, now: Instant) {
+        if self.run.is_none() {
+            return;
+        }
         if !matches!(self.running(), Some(What::Answer(_))) {
             self.settle();
             self.add(State::Running, What::Answer(Paced::default()));

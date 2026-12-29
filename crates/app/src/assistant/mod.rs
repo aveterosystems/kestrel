@@ -117,6 +117,8 @@ pub(crate) struct Assistant {
     asked_about: Option<Arc<Design>>,
     /// The messages whose work is unfolded.
     open_work: HashSet<u64>,
+    /// The steps and thoughts that are opened to be read in full.
+    open_steps: HashSet<u64>,
     following: Following,
     /// What is selected stays out of the next question, until something else is selected.
     left_out: Option<Selection>,
