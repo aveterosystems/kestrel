@@ -3,7 +3,7 @@
 use std::sync::Arc;
 
 use ecad_model::{LayerId, LayerKind, Side};
-use ecad_render::{LayerMode, rgb, three::Face};
+use ecad_render::{LayerMode, Theme, rgb, three::Face};
 use gpui::{AnyElement, App, Context, IntoElement, ParentElement, Styled, div};
 
 use crate::{
@@ -18,6 +18,9 @@ use crate::{
     },
     workspace::{View, Workspace},
 };
+
+/// What the board stands before, in dark and in light. Black parts and the edge of the board stand out from both.
+const BACKDROP: [u32; 2] = [0x8d8887, 0xd9d7d6];
 
 impl Workspace {
     /// Changes how the board in 3D is drawn or looked at, and draws it again.
@@ -91,7 +94,10 @@ impl Workspace {
                 OtherLayers::Hide => LayerMode::Only,
                 _ => LayerMode::All,
             },
-            theme: Arc::new(self.board_theme()),
+            theme: Arc::new(Theme {
+                ground: rgb(if self.theme.dark { BACKDROP[0] } else { BACKDROP[1] }),
+                ..self.board_theme()
+            }),
             mask: options.colour.and_then(|i| MASKS.get(i)).map(|m| rgb(m.1)),
             paste: on("paste"),
             parts: options.parts,

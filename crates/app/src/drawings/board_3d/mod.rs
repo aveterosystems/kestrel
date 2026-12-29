@@ -6,7 +6,8 @@
 //! - `pointer`: what is under the pointer, which turning and zooming hold on to
 //! - `picture`: saving the view as a picture
 //! - `view`: keeping it up to date with the design and what is selected
-//! - `controls`: the bar, the cutting slider and the names of parts that float over it
+//! - `controls`: the cutting slider and the names of layers that float over it
+//! - `names`: the names of parts that float over them
 //! - `cube`: the cube in the corner that shows and changes the direction
 //! - `alone`: a part by itself, for the part browser; `portrait`: a board by itself, for the opening screen
 
@@ -16,6 +17,7 @@ mod cube;
 mod draw;
 mod eye;
 mod follow;
+mod names;
 mod picture;
 mod pointer;
 pub(crate) mod portrait;

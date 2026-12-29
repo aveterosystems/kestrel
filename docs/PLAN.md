@@ -431,9 +431,9 @@ All six are built.
 5. The schematic: built. Wavy lines under what is wrong, with what to do about it beside the pointer; where labels go on; the rules of pairs beside their wires; power and ground in colours of their own; the whole net under the pointer; and all else faded beside a lit net.
 6. Rules: built. The list beside the board with what each rule covers and where it's broken, the clearance grids by class and by object, and which rule holds between two objects.
 7. Settings: built. One window for the program and the board, with a search over both, drawings that follow the values, choices as drawings, and figures typed where they are measured.
-8. 3D: a pale backdrop, copper that shows through the mask, and references.
+8. 3D: built. A pale backdrop, copper that shows through the mask, brighter gold, and the names of the same parts as in 2D, floating over them.
 
-After that comes the list in "Where Kestrel goes beyond KiCad" from the top. Beside it stand the things that both Altium and KiCad have and Kestrel lacks, listed in [PARITY.md](PARITY.md#where-kestrel-stands).
+All eight are built. After that comes the list in "Where Kestrel goes beyond KiCad" from the top. Beside it stand the things that both Altium and KiCad have and Kestrel lacks, listed in [PARITY.md](PARITY.md#where-kestrel-stands).
 
 ## Sources
 

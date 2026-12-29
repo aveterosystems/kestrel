@@ -1,9 +1,9 @@
-use std::{f64::consts::PI, time::Instant};
+use std::{collections::BTreeSet, f64::consts::PI, time::Instant};
 
-use ecad_model::{Point, Rect};
+use ecad_model::{LayerId, LayerSet, Point, Rect, Side};
 use ecad_render::{
-    Camera as Flat2,
-    three::{Axis, Camera, Face, LENS, Library, Scene as Scene3},
+    Camera as Flat2, LayerMode,
+    three::{Axis, Camera, Cut, Face, LENS, Library, Scene as Scene3, Volume},
 };
 use gpui::{App, Bounds, Modifiers, MouseButton, TestAppContext, point, px, size};
 
@@ -16,6 +16,7 @@ use crate::{
             cube::{FACES, cube, inside},
             draw::{Look3d, Stage},
             eye::Eye3d,
+            names::{Named, names_in_view},
             portrait::cut_out,
         },
         eye::MARGIN,
@@ -259,4 +260,114 @@ fn a_board_is_cut_out_of_its_ground() {
         r > 253 && [g, b] == [0, 0] && (127..=129).contains(&a),
         "{r} {g} {b} {a}"
     );
+}
+
+/// A part on the example's board, from its middle in shares of the board and its sizes in nanometres.
+fn named(eye: &Eye3d, name: &str, side: Side, at: [f64; 2], wide: [f64; 2], tall: f64) -> Named {
+    let volume = &eye.volume;
+    let middle = [0, 1].map(|i| volume.min[i] + (volume.max[i] - volume.min[i]) * at[i]);
+    let face = eye.faces[usize::from(side == Side::Bottom)];
+    let heights = if side == Side::Top {
+        [face, face + tall]
+    } else {
+        [face - tall, face]
+    };
+    Named {
+        name: name.into(),
+        uuid: name.into(),
+        side,
+        placed: true,
+        room: Volume {
+            min: [middle[0] - wide[0] / 2., middle[1] - wide[1] / 2., heights[0]],
+            max: [middle[0] + wide[0] / 2., middle[1] + wide[1] / 2., heights[1]],
+        },
+        printed: None,
+    }
+}
+
+#[test]
+fn names_float_over_the_parts_that_can_be_seen() {
+    let mut d = drawing();
+    let look_at = |d: &mut Board3dDraw, face| d.eye.camera = Camera::fit(&d.eye.volume, face, SIZE, 40., 0.);
+    let long = d.eye.volume.max[0] - d.eye.volume.min[0];
+    let (large, small) = (long / 8., long / 200.);
+    let part = |name, side, at, wide: f64| named(&d.eye, name, side, at, [wide; 2], 1e6);
+    let mut names = [
+        part("U1", Side::Top, [0.3, 0.3], large),
+        part("U2", Side::Top, [0.7, 0.7], large),
+        // Over the first one.
+        part("U3", Side::Top, [0.301, 0.3], large * 0.9),
+        part("U4", Side::Bottom, [0.3, 0.7], large),
+        part("R1", Side::Top, [0.5, 0.5], small),
+    ];
+    let none = BTreeSet::new();
+    let shown = |d: &Board3dDraw, names: &[Named], unnamed: &BTreeSet<_>| {
+        let list = names_in_view(names, unnamed, &d.look, &d.eye);
+        list.iter().map(|n| n.name.to_string()).collect::<Vec<_>>()
+    };
+    look_at(&mut d, Face::Top);
+    assert_eq!(shown(&d, &names, &none), ["U1", "U2"]);
+    let first = &names_in_view(&names, &none, &d.look, &d.eye)[0];
+    let over = [names[0].room.min, names[0].room.max].map(|p| d.eye.camera.to_pixel(p, SIZE).unwrap()[0]);
+    assert!(
+        (first.middle[0] - (over[0] + over[1]) / 2.).abs() < 0.01,
+        "{first:?} {over:?}"
+    );
+    assert_eq!(shown(&d, &names, &BTreeSet::from(["U2".into()])), ["U1"]);
+    look_at(&mut d, Face::Bottom);
+    assert_eq!(shown(&d, &names, &none), ["U4"]);
+
+    look_at(&mut d, Face::Top);
+    // A name that can be read in print is not written again, unless the printing is hidden.
+    names[0].printed = Some((LayerId(5), 3e6));
+    d.look.visible.insert(LayerId(5));
+    assert_eq!(shown(&d, &names[..2], &none), ["U2"]);
+    d.look.visible = LayerSet::default();
+    assert_eq!(shown(&d, &names[..2], &none), ["U1", "U2"]);
+
+    // The part that is cut away takes its name with it.
+    let middle = (d.eye.volume.min[0] + d.eye.volume.max[0]) / 2.;
+    d.look.cut = Some(Cut {
+        axis: Axis::X,
+        at: middle as i64,
+    });
+    let left = d.eye.camera.nearer(Axis::X) > 0.;
+    assert_eq!(shown(&d, &names[..2], &none), [if left { "U1" } else { "U2" }]);
+    d.look.cut = None;
+
+    // With the layers apart it goes up with its part, and comes nearer to the viewer.
+    look_at(&mut d, Face::Front);
+    d.eye.camera.look(0., 0.8, d.eye.camera.centre);
+    let height = |d: &Board3dDraw| names_in_view(&names[..1], &none, &d.look, &d.eye)[0].middle[1];
+    let before = height(&d);
+    d.eye.reach = 5e6;
+    let by = 5e6 * d.eye.camera.scale * 0.8_f64.sin();
+    assert!((before - height(&d) - by).abs() < 0.01, "{before} {by}");
+    d.look.mode = LayerMode::Only;
+    assert!(shown(&d, &names, &none).is_empty());
+}
+
+#[test]
+fn a_name_behind_a_tall_part_is_left_out() {
+    let mut d = drawing();
+    d.eye.camera = Camera::fit(&d.eye.volume, Face::Corner, SIZE, 40., LENS);
+    let long = d.eye.volume.max[0] - d.eye.volume.min[0];
+    let wide = [long / 8.; 2];
+    // y points down, so the one further down is nearer to the viewer.
+    let behind = named(&d.eye, "U1", Side::Top, [0.5, 0.35], wide, 1e6);
+    let mut before = named(&d.eye, "J1", Side::Top, [0.5, 0.35], wide, long / 3.);
+    let nearer = d.eye.camera.axes()[2];
+    for i in 0..2 {
+        let by = nearer[i].signum() * long / 8.;
+        (before.room.min[i], before.room.max[i]) = (before.room.min[i] + by, before.room.max[i] + by);
+    }
+    let shown = |d: &Board3dDraw, names: &[Named]| names_in_view(names, &BTreeSet::new(), &d.look, &d.eye).len();
+    let mut both = [behind, before];
+    assert_eq!(shown(&d, &both), 1);
+    // Names can be read through a part that isn't placed, and one that isn't shown.
+    both[1].placed = false;
+    assert_eq!(shown(&d, &both), 2);
+    both[1].placed = true;
+    d.look.parts = false;
+    assert_eq!(shown(&d, &both), 2);
 }

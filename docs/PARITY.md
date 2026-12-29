@@ -88,7 +88,7 @@ Of the 215 rows in sections 1 to 11, Kestrel has 124, part of 47, and not the ot
 
 | Capability | Altium | KiCad | Kestrel | Still missing |
 |---|---|---|---|---|
-| 3D view with selection | In the same editor, keys 1, 2, 3 | Separate viewer | Yes. Tilts from 2D; click to select | – |
+| 3D view with selection | In the same editor, keys 1, 2, 3 | Separate viewer | Yes. Tilts from 2D; click to select; the names chosen in 2D float over their parts | – |
 | View presets | 0, 8, 9 and number pad: six sides, isometric | Six-sided navigator widget | Yes. Six sides on a cube, and an angled view | – |
 | Orthographic or perspective | Both | Both | Yes. Both | – |
 | Turn about a chosen point | At the cursor, hold Shift | Space sets it | Yes. About the place under the pointer | – |
