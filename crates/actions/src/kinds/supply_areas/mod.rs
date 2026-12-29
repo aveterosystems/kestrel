@@ -8,6 +8,8 @@
 mod layers;
 mod which;
 
+pub use layers::has_power_layer;
+
 use std::sync::Arc;
 
 use ecad_connect::antenna_space;

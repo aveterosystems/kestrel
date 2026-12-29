@@ -144,18 +144,19 @@ fn supplies_get_areas_on_the_layer_and_with_the_clearance_that_are_chosen(cx: &m
 }
 
 #[gpui::test]
-fn routing_everything_adds_areas_for_supplies_first_unless_that_is_off(cx: &mut TestAppContext) {
+fn routing_everything_adds_areas_for_supplies_first_if_that_is_on(cx: &mut TestAppContext) {
     let project = fed();
     let (view, cx) = project.window(cx);
     run(&view, cx, "auto");
     press(cx, "autoroutenow");
     let (areas, _, tracks) = copper(&view, cx);
-    assert!(areas == 1 && tracks > 0, "{}", said(&view, cx));
+    assert!(areas == 0 && tracks > 0, "no layer is for power: {}", said(&view, cx));
     run(&view, cx, "undo");
-    assert_eq!(copper(&view, cx), (0, 0, 0), "one step");
     run(&view, cx, "auto");
     press(cx, "autosupplies");
     press(cx, "autoroutenow");
     let (areas, _, tracks) = copper(&view, cx);
-    assert!(areas == 0 && tracks > 0, "{}", said(&view, cx));
+    assert!(areas == 1 && tracks > 0, "{}", said(&view, cx));
+    run(&view, cx, "undo");
+    assert_eq!(copper(&view, cx), (0, 0, 0), "one step");
 }

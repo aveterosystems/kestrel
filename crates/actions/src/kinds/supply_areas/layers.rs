@@ -30,6 +30,12 @@ pub(super) fn for_power(board: &Board) -> Option<LayerId> {
         .find(|&layer| !has_area(layer))
 }
 
+/// Whether routing everything adds areas for the supplies first, unless it's told otherwise: where a layer is there for
+/// them. On a side that signals share, the areas drive signals through the ground on the other side.
+pub fn has_power_layer(board: &Board) -> bool {
+    for_power(board).is_some()
+}
+
 /// How a power layer is shared: the net that gets all of it, as it has most pads, and those that get islands in it.
 pub(super) fn shared(board: &Board, nets: &[SupplyNet]) -> (Option<NetId>, Vec<SupplyNet>) {
     let far = nets.iter().filter(|net| !is_close(board, net.net));

@@ -41,8 +41,8 @@ Letters in brackets are the [sources](#sources). *Own* means that we chose the f
 
 | Rule | From | How |
 |---|---|---|
-| An area is there for current, heat or a return path, never as decoration | [P] | Tool: supplies of 0.25 A or more get one. The assistant decides on others |
-| Supplies that cross the board run in areas on the inner layer for power, if there is one, and the outer layers are left to signals | own | Tool: **Add supply areas**, and Route nets does it first. The layer has to be marked for power |
+| An area is there for current, heat or a return path, never as decoration | [P] | Tool: **Add supply areas**, for supplies of 0.25 A or more. The assistant decides on others |
+| Supplies that cross the board run in areas on the inner layer for power, if there is one, and the outer layers are left to signals | own | Tool: Route nets does it first where a layer is marked for power |
 | Small supply areas come first, ground fills what is left | [P] | Tool |
 | Pads have spokes, vias are joined solidly | [P], [R] | Tool |
 | More room to tracks with an impedance than the rule asks for | [P], [R] | Not yet |

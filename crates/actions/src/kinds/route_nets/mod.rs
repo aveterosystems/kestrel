@@ -20,6 +20,7 @@ use ecad_route::{Many, ManyOptions, Watch, route_nets};
 use serde_json::json;
 
 use self::pairs::LaidPairs;
+use super::supply_areas::has_power_layer;
 use crate::{Action, Done, Kind, Run, given::Given, kinds::spokes, watch::routed_so_far, words::counted};
 
 /// How many minutes routing may take unless something else is asked for. Boards of the usual kinds need less.
@@ -40,7 +41,7 @@ pub(crate) const KIND: Kind = Kind {
             "layers": { "type": "array", "items": { "type": "string" },
                 "description": "Default all." },
             "pairs": { "type": "boolean", "description": "False lays pairs as single nets." },
-            "supply_areas": { "type": "boolean", "description": "Does add_supply_areas first. Only without nets." },
+            "supply_areas": { "type": "boolean", "description": "add_supply_areas first. Default with a power layer and no nets." },
             "minutes": { "type": "number", "description": "Then the best so far counts. Default 5." },
         })
     },
@@ -80,7 +81,7 @@ fn read(given: &Given) -> Result<Action, String> {
             ..ManyOptions::default()
         },
         pairs: given.is_on("pairs", true)?,
-        supply_areas: given.is_on("supply_areas", false)?,
+        supply_areas: given.is_on("supply_areas", has_power_layer(given.board))?,
     }))
 }
 

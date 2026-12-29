@@ -95,7 +95,7 @@ At a limit, the best so far counts. A pad that is shut in costs no more than the
 
 ## Areas for supplies
 
-**Add supply areas** in the Route menu, and `add_supply_areas` for the assistant, works out copper areas for the supplies of a placed board, before it's routed. **Route nets** does it first when it routes all open nets, unless **Add copper areas first** is off. For the assistant that's `supply_areas` of `route_nets`. The engine is `crates/route/src/supplies`, and the choice of nets and layers is in `crates/actions/src/kinds/supply_areas`.
+**Add supply areas** in the Route menu, and `add_supply_areas` for the assistant, works out copper areas for the supplies of a placed board, before it's routed. **Route nets** does it first when it routes all open nets and an inner layer is there for power. **Add copper areas first** turns that on or off for any board. For the assistant that's `supply_areas` of `route_nets`. Without such a layer it's off, as the areas take the side that the signals need and drive them through the ground on the other side. The engine is `crates/route/src/supplies`, and the choice of nets and layers is in `crates/actions/src/kinds/supply_areas`.
 
 **Which nets.** Those that carry 0.25 A or more by the loads that are set. Without loads, all supplies that the design names and that feed parts. Left out are ground, nets with an area or tracks already, and nets that switch, such as the output of a motor driver: a large area of those radiates. A net that is chosen gets one whatever it carries.
 

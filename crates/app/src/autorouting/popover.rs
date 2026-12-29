@@ -54,17 +54,17 @@ impl Workspace {
             let areas = tick(
                 "autosupplies",
                 "Add copper areas first",
-                !self.autorouting.supplies_as_tracks,
+                self.adds_supply_areas(),
                 &theme,
             )
             .debug_selector(|| "autosupplies".into())
             .tooltip(tip(
                 &theme,
-                "For those that carry 0.25 A or more, or all if no loads are set. Tracks if areas leave more open.",
+                "For those that carry 0.25 A or more, or all if no loads are set. On by itself where a layer is for power.",
                 String::new(),
             ))
             .on_click(cx.listener(|this, _, _, cx| {
-                this.autorouting.supplies_as_tracks ^= true;
+                this.autorouting.supply_areas = Some(!this.adds_supply_areas());
                 cx.notify();
             }));
             rows.push(div().mt(px(4.)).flex().child(areas).into_any_element());

@@ -220,7 +220,12 @@ fn routing_a_whole_board_can_add_them_first() {
         (0, 0),
         "all of it is one step"
     );
-    // Tracks are what was asked for otherwise.
+    // Without a layer for power they are only added if asked for.
     take(&mut draft, "route_nets", json!({})).unwrap();
     assert_eq!(areas(&draft), []);
+    let mut layered = board();
+    Arc::make_mut(&mut layered.layers)[2].kind = LayerKind::Copper(CopperUse::Power);
+    let mut draft = self::draft(layered, &LOADS);
+    take(&mut draft, "route_nets", json!({})).unwrap();
+    assert_eq!(areas(&draft).len(), 2);
 }

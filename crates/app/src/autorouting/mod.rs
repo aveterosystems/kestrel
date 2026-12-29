@@ -6,7 +6,7 @@ mod unrouting;
 
 use std::time::Duration;
 
-use ecad_actions::{Action, ROUTE_MINUTES, RouteOptions, USUAL_ROUTE_MINUTES};
+use ecad_actions::{Action, ROUTE_MINUTES, RouteOptions, USUAL_ROUTE_MINUTES, has_power_layer};
 use ecad_edit::Item;
 use ecad_model::{LayerSet, NetId};
 use ecad_route::ManyOptions;
@@ -26,8 +26,8 @@ pub(crate) struct Autorouting {
     pub without: LayerSet,
     /// Differential pairs are laid as single nets.
     pub pairs_apart: bool,
-    /// All nets are routed without areas for the supplies first.
-    pub supplies_as_tracks: bool,
+    /// Whether the supplies get areas first when all nets are routed, or as the layers of the board suggest.
+    pub supply_areas: Option<bool>,
     /// After so many minutes the best so far counts.
     pub minutes: f64,
 }
@@ -38,7 +38,7 @@ impl Default for Autorouting {
             all: false,
             without: LayerSet::default(),
             pairs_apart: false,
-            supplies_as_tracks: false,
+            supply_areas: None,
             minutes: USUAL_ROUTE_MINUTES,
         }
     }
@@ -100,9 +100,14 @@ impl Workspace {
         let options = RouteOptions {
             many,
             pairs: !self.autorouting.pairs_apart,
-            supply_areas: self.autorouting.all && !self.autorouting.supplies_as_tracks,
+            supply_areas: self.autorouting.all && self.adds_supply_areas(),
         };
         self.act(Action::RouteNets(options), cx);
+    }
+
+    fn adds_supply_areas(&self) -> bool {
+        let usual = || has_power_layer(&self.design.board);
+        self.autorouting.supply_areas.unwrap_or_else(usual)
     }
 
     /// Takes the minutes that were typed.
