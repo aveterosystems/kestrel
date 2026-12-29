@@ -5,10 +5,11 @@ use gpui::{Context, Window};
 use super::{Group, Row, rows::Of};
 use crate::{
     commands::groups::{BOARD_TOOLS, SHEET_TOOLS},
-    layout::Part,
+    figures::{self, SmallWindow},
+    layout::{Part, Side},
     overlays::FOOT,
     panels::tables::TABS,
-    workspace::Workspace,
+    workspace::{View, Workspace},
 };
 
 const STACKED: [(bool, &str); 2] = [(false, "Side by side"), (true, "Stacked")];
@@ -27,15 +28,41 @@ impl Workspace {
         let layouts = self.layouts_to_choose(window, cx).into_iter();
         let layouts = layouts.map(|row| Row::whole("Layouts Standard Two sides Routing Review Focus", row));
         let tabs = TABS.map(|(_, name)| (name, name));
+        let draw = |lit: figures::Part| {
+            let window = SmallWindow {
+                lit,
+                ..self.window_as_it_is()
+            };
+            figures::window(&self.inks(), window)
+        };
+        use figures::Part::{Foot, None, Panels, Table, Tools};
         vec![
             Group::new("Layout", layouts.collect()),
-            Group::new("Arrangement", self.arrangement_settings(cx)),
-            Group::new("Panels", named(self.panel_ticks(cx))),
-            Group::new("Board tools", named(self.tool_ticks(BOARD_TOOLS, cx))),
-            Group::new("Schematic tools", named(self.tool_ticks(SHEET_TOOLS, cx))),
-            Group::new("Tables", of_part(Part::Tables, &tabs, cx)),
-            Group::new("Foot of the window", of_part(Part::Foot, &FOOT, cx)),
+            Group::new("Arrangement", self.arrangement_settings(cx)).drawn(draw(None)),
+            Group::new("Panels", named(self.panel_ticks(cx))).drawn(draw(Panels)),
+            Group::new("Board tools", named(self.tool_ticks(BOARD_TOOLS, cx))).drawn(draw(Tools)),
+            Group::new("Schematic tools", named(self.tool_ticks(SHEET_TOOLS, cx))).drawn(draw(Tools)),
+            Group::new("Tables", of_part(Part::Tables, &tabs, cx)).drawn(draw(Table)),
+            Group::new("Foot of the window", of_part(Part::Foot, &FOOT, cx)).drawn(draw(Foot)),
         ]
+    }
+
+    /// The window as it is arranged now, for the drawings of it.
+    fn window_as_it_is(&self) -> SmallWindow {
+        let layout = &self.settings.layout;
+        let is_on = |side: Side| !layout.off[side as usize];
+        SmallWindow {
+            panels: if is_on(Side::Right) {
+                layout.groups(Side::Right).len()
+            } else {
+                0
+            },
+            table: is_on(Side::Bottom) && !layout.groups(Side::Bottom).is_empty(),
+            tool_names: layout.tool_names,
+            compact: layout.compact,
+            two: (self.view == View::Split).then_some(layout.stack),
+            ..Default::default()
+        }
     }
 
     fn arrangement_settings(&self, cx: &mut Context<Self>) -> Vec<Row> {

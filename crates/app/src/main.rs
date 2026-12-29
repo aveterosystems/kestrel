@@ -30,7 +30,8 @@
 //! - `blocks`: pieces of circuits with their layouts, saved to use again
 //! - `sheet_shapes`: lines and shapes drawn on a sheet, how they look, and their corners
 //! - `title_block`: the size of the page and what its title block says, of the board and of each sheet
-//! - `board_setup`: the layers of the board, and the rules its copper keeps to
+//! - `settings_window`: how the program looks and works, with the pages of the board in the same window;
+//!   `board_setup`: those pages, for its layers and the rules its copper keeps to; `figures`: the drawings beside them
 //!
 //! What is on screen:
 //! - `shell`: the title bar, toolbar, status bar and messages
@@ -78,6 +79,7 @@ mod example;
 mod export;
 mod fanout;
 mod faults;
+mod figures;
 mod find_text;
 mod fonts;
 mod footprint_editor;

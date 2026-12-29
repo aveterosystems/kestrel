@@ -6,6 +6,7 @@ use gpui::{AnyElement, Context, Div, IntoElement, ParentElement, Styled, Window,
 
 use crate::{
     checks::{Kind, Set},
+    figures,
     panels::section::scroller,
     widgets::{Seg, choice, heading, link, seg},
     workspace::Workspace,
@@ -86,6 +87,7 @@ impl Workspace {
             .items_center()
             .gap(px(12.))
             .h(px(35.))
+            .child(figures::check_mark(&self.inks(), figures::mark_of(kind)).show(30.))
             .child(div().flex_1().min_w_0().truncate().child(kind.title()))
             .children(reset)
             .child(div().debug_selector(move || kind.key().into()).child(choices))

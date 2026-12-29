@@ -47,6 +47,7 @@ Of the 215 rows in sections 1 to 11, Kestrel has 124, part of 47, and not the ot
 | Split view | Vertical or horizontal, any two documents | Unconfirmed | Partly. Schematic and board, or 2D and 3D; side by side or stacked | Any two documents, such as two sheets |
 | Two views of one board | Unconfirmed | Unconfirmed | Partly. 2D beside 3D | – |
 | Dark and light themes | Unconfirmed | Follows Windows setting (v10) | Yes. Both, or following the system, with schemes and your own colours | – |
+| Drawings beside settings | Yes, on many rule and preference pages | On some pages of Board Setup and in track and via dialogs | Yes. They follow the values, mark what the pointer is on, and are typed on for limits and checks | Drawings for rule areas, length and pairs |
 | Mouse, trackpad, 3D mouse settings | 3D mouse; touch controls | Mouse, trackpad and SpaceMouse pages | Partly. What the wheel and two fingers do, which way and how fast | 3D mouse |
 
 ## 2. Layers and object display

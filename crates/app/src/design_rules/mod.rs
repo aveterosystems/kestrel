@@ -3,7 +3,8 @@
 //!
 //! - `list`: every rule in its order; `card`: what is said of the one that is chosen; `words`: what a rule asks for, in
 //!   words
-//! - `grid`: clearances by class and by object, also a page of the board setup; `typing`: its boxes
+//! - `grid`: clearances by class and by object, also a page of the board setup; `typing`: its boxes; `sides`:
+//!   the names of the two sides, and a drawing of them
 //! - `applies`: the rules between two objects; `pair`: picking the two and measuring the gap
 //! - `light`: lighting what a rule covers on the board
 
@@ -13,6 +14,7 @@ mod grid;
 mod light;
 mod list;
 mod pair;
+mod sides;
 #[cfg(test)]
 mod tests;
 mod typing;

@@ -14,7 +14,13 @@ use ecad_rules::limits_in_force;
 use gpui::{AnyElement, Context, Div, Hsla, IntoElement, ParentElement, Role, Styled, Window, div, prelude::*, px};
 
 use super::grid::{Page, line};
-use crate::{editing::typed::TypedBoxes, panels::section::scroller, widgets::link, workspace::Workspace};
+use crate::{
+    editing::typed::TypedBoxes,
+    figures::{self, LIMITS_WIDE, LimitLengths},
+    panels::section::scroller,
+    widgets::link,
+    workspace::Workspace,
+};
 
 /// The boxes of the page.
 #[derive(Default)]
@@ -26,17 +32,23 @@ impl Workspace {
     pub(super) fn limits_view(&mut self, window: &mut Window, cx: &mut Context<Self>) -> Div {
         let scroll = self.scroll("setup");
         let whose = MakerLimits::on(&self.design.board);
-        let boxes = Limit::ALL.map(|limit| (limit, self.limit_box(limit, window, cx)));
+        let boxes = Limit::ALL.map(|limit| (limit.title(), self.limit_box(limit, window, cx).into_any_element()));
+        let drawing = figures::limits(&self.inks(), &self.limit_lengths()).with_boxes(LIMITS_WIDE, boxes.into());
         let page = Page {
             theme: &self.theme,
             unit: self.unit(),
         };
         let mut titles = vec!["Smallest", page.unit.name()];
         titles.extend(whose.iter().map(|(maker, _)| maker.maker));
-        let mut table = div().id("grid").role(Role::Grid).px(px(9.));
+        let mut table = div().id("grid").role(Role::Grid);
         table = table.child(line(titles, 1).text_color(self.theme.ink3));
-        for (limit, field) in boxes {
-            let mut row = vec![limit.title().into_any_element(), field.into_any_element()];
+        let own = &self.design.board.limits;
+        for limit in Limit::ALL {
+            let is_own = limit.of(own).is_some();
+            let figure = page.show(limit.of(own).or(usual(limit)));
+            let ink = if is_own { self.theme.ink } else { self.theme.ink3 };
+            let figure = div().text_color(ink).child(figure);
+            let mut row = vec![limit.title().into_any_element(), figure.into_any_element()];
             if let Some((maker, others)) = &whose {
                 let ink = if others.contains(&limit) {
                     self.theme.ink
@@ -46,9 +58,19 @@ impl Workspace {
                 let figure = page.show(limit.of(&maker.limits()));
                 row.push(div().text_color(ink).child(figure).into_any_element());
             }
-            table = table.child(line(row, 1));
+            let over = move |this: &mut Self, over: &bool, _: &mut Window, cx: &mut Context<Self>| {
+                this.point_at_setting(limit.title(), *over, cx);
+            };
+            table = table.child(line(row, 1).id(limit.title()).on_hover(cx.listener(over)));
         }
-        let mut body = vec![table.into_any_element()];
+        let both = div()
+            .flex()
+            .flex_wrap()
+            .gap(px(16.))
+            .pl(px(9.))
+            .pt(px(8.))
+            .child(drawing);
+        let mut body = vec![both.child(table).into_any_element()];
         if let Some(why) = self.limits_page.boxes.first_wrong() {
             body.push(told(why.to_owned(), self.theme.err));
         }
@@ -63,6 +85,20 @@ impl Workspace {
         }
         let list = div().id("page").overflow_x_scroll().pl(px(16.)).pr(px(24.)).pb(px(16.));
         scroller("setupPage", &scroll, list.children(body))
+    }
+
+    fn limit_lengths(&self) -> LimitLengths {
+        let of = |limit: Limit| limit.of(&self.design.board.limits).or(usual(limit)).unwrap_or(0);
+        LimitLengths {
+            clearance: of(Limit::Clearance),
+            track: of(Limit::TrackWidth),
+            via: of(Limit::ViaSize),
+            ring: of(Limit::AnnularRing),
+            hole: of(Limit::Hole),
+            hole_to_hole: of(Limit::HoleToHole),
+            hole_to_copper: of(Limit::HoleToCopper),
+            edge: of(Limit::CopperToEdge),
+        }
     }
 
     /// Whose figures they are, what has been changed since, and where they are from.

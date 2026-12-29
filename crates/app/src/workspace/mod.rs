@@ -198,6 +198,10 @@ pub(crate) struct Workspace {
     pub kept_clear: Option<crate::panels::properties::Kept>,
     pub setup_page: SetupPage,
     pub settings_page: SettingsPage,
+    /// The window of settings shows a page of the board, and not one of the program.
+    pub on_board_page: bool,
+    /// The setting under the pointer, which its drawing marks.
+    pub pointed_setting: Option<&'static str>,
     pub stack_page: StackPage,
     pub classes_page: ClassesPage,
     pub limits_page: LimitsPage,

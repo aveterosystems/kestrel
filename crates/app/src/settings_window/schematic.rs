@@ -5,6 +5,7 @@ use gpui::Context;
 use super::{Group, Row, rows::Of};
 use crate::{
     drawings::schematic::{STYLES, Signs},
+    figures,
     outlines::AREA_CORNERS,
     settings::Settings,
     sheet_tools::LENGTHS,
@@ -57,10 +58,19 @@ impl Workspace {
             },
             cx,
         );
+        let (inks, signs) = (self.inks(), &settings.signs);
         vec![
-            Group::new("Drawing", vec![symbols, letters.found_by("font stroke text")]),
-            Group::new("Nets", self.sign_settings(cx)),
-            Group::new("Wires and buses", vec![corners.found_by("bend angle"), gap]),
+            Group::new("Symbols", vec![symbols]).drawn(figures::symbols(&inks, settings.symbol_style)),
+            Group::new("Lettering", vec![letters.found_by("font stroke text")])
+                .drawn(figures::lettering(&inks, settings.kicad_letters)),
+            Group::new("Nets", self.sign_settings(cx)).drawn(figures::net_signs(&inks, signs.power, signs.elsewhere)),
+            Group::new("Wires and buses", vec![corners.found_by("bend angle")])
+                .drawn(figures::wires(&inks, settings.wire_corners)),
+            Group::new("Break wire", vec![gap]).drawn(figures::wire_gap(
+                &inks,
+                settings.wire_gap,
+                self.gap_name(settings.wire_gap),
+            )),
         ]
     }
 

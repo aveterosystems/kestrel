@@ -2,7 +2,7 @@
 //!
 //! - `buttons`: things to press; `highlight`: what lights up under the pointer
 //! - `surface`: what floats over the window, and headings on it; `rows`: names with their figures, and columns; `compared`: figures before and after
-//! - `chips`: small buttons that stay pressed; `segments`: a row of choices with one marked; `tabs`; `ticks`: a switch with a name; `slider`; `colour`: a colour to choose, and the picker for it
+//! - `chips`: small buttons that stay pressed; `segments`: a row of choices with one marked; `tiles`: choices that are drawn; `tabs`; `ticks`: a switch with a name; `slider`; `colour`: a colour to choose, and the picker for it
 //! - `bars`: how much is used, and where a figure stands among those allowed
 //! - `fields`: text boxes, and buttons that open a list, framed or for a row of the panel; `tooltip`
 //! - `marked`: names with bars and lowered letters
@@ -32,6 +32,7 @@ mod sliding;
 mod surface;
 mod tabs;
 mod ticks;
+mod tiles;
 mod tooltip;
 
 pub(crate) use bars::*;
@@ -54,4 +55,5 @@ pub(crate) use sliding::*;
 pub(crate) use surface::*;
 pub(crate) use tabs::*;
 pub(crate) use ticks::*;
+pub(crate) use tiles::*;
 pub(crate) use tooltip::*;

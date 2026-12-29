@@ -3,11 +3,12 @@
 use gpui::Context;
 
 use super::{
-    Row,
+    Group, Row,
     rows::{Of, sliding},
 };
 use crate::{
     drawings::seeing::{RESTS, Seeing, Style},
+    figures,
     widgets::slider,
     workspace::Workspace,
 };
@@ -16,11 +17,12 @@ use crate::{
 const FROM_AFAR: [(bool, &str); 2] = [(false, "Turn solid"), (true, "Keep the style")];
 
 impl Workspace {
-    pub(super) fn net_settings(&self, cx: &mut Context<Self>) -> Vec<Row> {
+    pub(super) fn net_settings(&self, cx: &mut Context<Self>) -> [Group; 3] {
         let (now, usual) = (self.settings.seeing, Seeing::default());
-        let style = self.seg_row(
-            ("netStyle", "Net colour style"),
+        let style = self.tile_row(
+            ("netStyle", "Style"),
             &Style::ALL,
+            figures::net_style,
             Of {
                 now: now.net_style,
                 usual: usual.net_style,
@@ -72,12 +74,19 @@ impl Workspace {
             now.rest != usual.rest,
             cx.listener(move |this, _, _, cx| this.see(cx, |seeing| seeing.rest = usual.rest)),
         );
-        vec![
-            style.found_by("pattern"),
-            afar.found_by("far net colour style"),
-            traces.found_by("highlight hover trace"),
-            rest.found_by("mask highlight"),
-            strength.found_by("mask fade opacity"),
+        let inks = self.inks();
+        let mut chosen = vec![rest.found_by("mask highlight"), strength.found_by("mask fade opacity")];
+        chosen.push(traces.found_by("highlight hover trace"));
+        [
+            Group::new("Net colour style", vec![style.found_by("pattern")]),
+            Group::new("Net colours from afar", vec![afar.found_by("far net colour style")])
+                .drawn(figures::from_afar(&inks, now.keeps_style)),
+            Group::new("Selected net", chosen).drawn(figures::selected_net(
+                &inks,
+                now.grey_rest,
+                1. - now.rest_drawn().by,
+                now.traces_nets,
+            )),
         ]
     }
 }

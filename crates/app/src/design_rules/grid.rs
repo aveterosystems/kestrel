@@ -23,7 +23,7 @@ pub(super) struct Grid {
     by_object: bool,
     names: Vec<String>,
     /// Each row up to the column of its own name, as the rest would say the same again.
-    rows: Vec<Vec<(Sides, Between)>>,
+    pub(super) rows: Vec<Vec<(Sides, Between)>>,
 }
 
 /// How wide the names and the values are. All kinds of copper fit in the panel at its usual width, and the names of classes
@@ -149,7 +149,10 @@ impl Workspace {
             return;
         }
         let names: Vec<String> = match by_object {
-            true => CopperKind::ALL.iter().map(|kind| kind_name(*kind).to_owned()).collect(),
+            true => CopperKind::ALL
+                .iter()
+                .map(|kind| super::sides::kind_name(*kind).to_owned())
+                .collect(),
             false => rules
                 .board()
                 .classes
@@ -238,18 +241,6 @@ impl Workspace {
             .into_any_element()
     }
 
-    /// Such as "USB_DIFF to Default".
-    pub(super) fn sides_in_words(&self, sides: Sides) -> String {
-        let class = |n: u32| {
-            let class = self.design.board.classes.get(n as usize);
-            class.map_or("Default".to_owned(), |class| class.name.to_string())
-        };
-        match sides {
-            Sides::Classes(a, b) => format!("{} to {}", class(a), class(b)),
-            Sides::Kinds(a, b) => format!("{} to {}", kind_name(a), kind_name(b).to_lowercase()),
-        }
-    }
-
     /// The gaps that don't depend on the kind of copper, which are limits of the board.
     fn whole_board(&self, rules: &Rules, cx: &mut Context<Self>) -> AnyElement {
         let limits = limits_in_force(&rules.board().limits);
@@ -276,13 +267,4 @@ fn line() -> Div {
 
 fn cell(wide: f32) -> Div {
     div().flex_none().w(px(wide)).px(px(1.))
-}
-
-fn kind_name(kind: CopperKind) -> &'static str {
-    match kind {
-        CopperKind::Track => "Track",
-        CopperKind::Pad => "Pad",
-        CopperKind::Via => "Via",
-        CopperKind::Area => "Area",
-    }
 }

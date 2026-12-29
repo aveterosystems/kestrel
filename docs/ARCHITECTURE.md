@@ -381,6 +381,7 @@ All paths are below `crates/app/src`.
 | The width for a wanted impedance | `simulate/signals/width.rs`, `simulate/panel/width.rs` |
 | The figures in the panels | `simulate/panel/` |
 | **Board setup** | |
+| Its pages, which are listed in the Settings window under "This board" | `board_setup/mod.rs`, `settings_window/side.rs` |
 | The layer stack: the drawing and the table | `board_setup/stack/section.rs`, `board_setup/stack/layers.rs` |
 | Its figures typed in, and materials with their figures | `board_setup/stack/figures.rs`, `board_setup/stack/materials.rs` |
 | The width of each impedance on every layer | `board_setup/stack/impedance.rs`, `board_setup/stack/widths.rs` |
@@ -400,6 +401,7 @@ All paths are below `crates/app/src`.
 | Small windows under a button: layouts, filter, layer colours | `overlays/popovers/` |
 | **Looks and settings** | |
 | The Settings window: its pages, searching them, the shortcuts | `settings_window/`; the page of the assistant is `assistant/settings.rs` |
+| The drawings beside settings, which follow the values, and choices as drawings | `figures/`, `widgets/tiles.rs` |
 | Colours of the window, and layer colours of the user's own | `theme/` |
 | Choosing a colour for the accent, a layer, nets, a class or a shape on a sheet | `colouring/`, with the picker itself in `widgets/colour/` |
 | Colours of the board drawing, and how it is seen in the app | `board/theme.rs` in `crates/render/src`, `drawings/board/look.rs` |

@@ -10,9 +10,10 @@ use gpui::{AnyElement, Context, Div, IntoElement, ParentElement, Styled, TextAli
 use crate::{
     design::project_file,
     editing::{amount, typed::TypedBoxes, typed::new_box},
-    panels::section::scroller,
+    figures,
     settings::Unit,
-    widgets::{heading, tick},
+    settings_window::{Group, Row, WIDE},
+    widgets::tick,
     workspace::{Selection, Workspace},
 };
 
@@ -36,8 +37,6 @@ const CHECKS: [(&str, &str); 3] = [
     ("crosstalk", "Crosstalk from neighbouring nets"),
 ];
 
-const FIGURES: [Figure; 3] = [Figure::Distance, Figure::Limit, Figure::Rise];
-
 impl Figure {
     fn name(self) -> &'static str {
         match self {
@@ -47,12 +46,30 @@ impl Figure {
         }
     }
 
-    /// Its line on the page, with the unit it is typed in.
-    fn label(self, unit: Unit) -> String {
+    /// Its name in the drawings.
+    fn key(self) -> &'static str {
         match self {
-            Self::Distance => format!("Max distance to return via or capacitor, {}", unit.name()),
-            Self::Limit => "Max crosstalk, in %".into(),
-            Self::Rise => "Fastest rise time, in ps".into(),
+            Self::Distance => "Distance",
+            Self::Limit => "Limit",
+            Self::Rise => "Rise",
+        }
+    }
+
+    /// Its line on the page.
+    fn label(self) -> &'static str {
+        match self {
+            Self::Distance => "Max distance to return via or capacitor",
+            Self::Limit => "Max crosstalk",
+            Self::Rise => "Fastest rise time",
+        }
+    }
+
+    fn with_unit(self, checks: &SignalChecks, unit: Unit) -> String {
+        let shown = self.shown(checks, unit);
+        match self {
+            Self::Distance => format!("{shown} {}", unit.name()),
+            Self::Limit => format!("{shown} %"),
+            Self::Rise => format!("{shown} ps"),
         }
     }
 
@@ -79,49 +96,62 @@ impl Figure {
 
 impl Workspace {
     pub(super) fn signals_view(&mut self, window: &mut Window, cx: &mut Context<Self>) -> Div {
-        let scroll = self.scroll("setup");
-        let theme = self.theme.clone();
         let checks = self.design.board.signal_checks.clone();
-        let mut body: Vec<AnyElement> = vec![heading("Checks").into_any_element()];
-        body.extend(
-            CHECKS
-                .iter()
-                .map(|&(key, name)| self.check_tick(key, name, &checks, cx)),
-        );
-        body.push(heading("Net classes").into_any_element());
-        body.extend(self.class_ticks(&checks, cx));
-        body.push(heading("Limits").into_any_element());
-        for figure in FIGURES {
-            let name = figure.label(self.unit());
-            let field = self.signal_box(figure, window, cx).w(px(96.));
-            let line = div()
-                .flex()
-                .items_center()
-                .justify_between()
-                .h(px(32.))
-                .child(name)
-                .child(field);
-            body.push(line.into_any_element());
+        let inks = self.inks();
+        let [gaps, changes, crosstalk] = CHECKS.map(|(key, name)| {
+            let tick = self.check_tick(key, name, &checks, cx);
+            Row::whole(name, tick)
+        });
+        let classes = self.class_ticks(&checks, cx);
+        let note = |words: String| div().pt(px(10.)).text_color(self.theme.ink3).child(words);
+        let notes = [note(SOURCES.into()), note(self.kept_beside_board())];
+        let classes = classes.into_iter().map(|tick| Row::whole("Net classes", tick));
+        let groups = vec![
+            Group::new("Net classes to check", classes.collect()),
+            Group::new("Gaps in planes", vec![gaps]).drawn(figures::plane_gap(&inks, checks.gaps)),
+            self.signal_group(
+                ("Return path", vec![changes]),
+                Figure::Distance,
+                figures::layer_change(&inks, checks.return_distance),
+                window,
+                cx,
+            ),
+            self.signal_group(
+                ("Crosstalk", vec![crosstalk]),
+                Figure::Limit,
+                figures::crosstalk(&inks, checks.crosstalk_limit),
+                window,
+                cx,
+            ),
+            self.signal_group(
+                ("Rise time", vec![]),
+                Figure::Rise,
+                figures::rise_time(&inks, checks.rise_time),
+                window,
+                cx,
+            ),
+            Group::new("Method", notes.map(|note| Row::whole("Method", note)).into()),
+        ];
+        self.setting_lines("setup", groups)
+    }
+
+    /// What belongs to one figure, which is typed on its drawing.
+    fn signal_group(
+        &mut self,
+        (name, mut rows): (&'static str, Vec<Row>),
+        figure: Figure,
+        drawing: figures::Figure,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) -> Group {
+        let field = self.signal_box(figure, window, cx).into_any_element();
+        let now = figure.with_unit(&self.design.board.signal_checks, self.unit());
+        rows.push(Row::new(figure.label(), now).marks(figure.key(), cx));
+        if let Some(why) = self.signals_page.boxes.wrong(&figure) {
+            let why = div().text_color(self.theme.err).child(why.to_owned());
+            rows.push(Row::whole(name, why));
         }
-        let note = |text: String| div().pt(px(10.)).text_color(theme.ink3).child(text).into_any_element();
-        if let Some(why) = self.signals_page.boxes.first_wrong() {
-            body.push(
-                div()
-                    .pt(px(10.))
-                    .text_color(theme.err)
-                    .child(why.to_owned())
-                    .into_any_element(),
-            );
-        }
-        body.push(note(SOURCES.into()));
-        body.push(note(self.kept_beside_board()));
-        let page = div()
-            .id("page")
-            .pl(px(16.))
-            .pr(px(24.))
-            .pb(px(16.))
-            .child(div().max_w(px(460.)).children(body));
-        scroller("setupPage", &scroll, page)
+        Group::new(name, rows).beside(drawing.with_boxes(WIDE, vec![(figure.key(), field)]))
     }
 
     fn check_tick(

@@ -188,6 +188,11 @@ impl Workspace {
         }
     }
 
+    /// What the board lies on in the drawing.
+    pub(crate) fn ground_of_board(&self) -> Hsla {
+        shown(self.stock_theme(&self.design.board).ground)
+    }
+
     fn stock_theme(&self, board: &Board) -> Theme {
         if self.theme.dark {
             Theme::dark(board)

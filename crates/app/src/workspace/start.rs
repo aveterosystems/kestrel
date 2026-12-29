@@ -139,6 +139,8 @@ impl Workspace {
             kept_clear: None,
             setup_page: SetupPage::default(),
             settings_page: Default::default(),
+            on_board_page: false,
+            pointed_setting: None,
             stack_page: StackPage::default(),
             classes_page: ClassesPage::default(),
             limits_page: LimitsPage::default(),

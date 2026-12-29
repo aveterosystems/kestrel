@@ -81,7 +81,6 @@ impl Workspace {
             overlay.what,
             OverlayContent::Export
                 | OverlayContent::Update
-                | OverlayContent::Setup
                 | OverlayContent::Settings
                 | OverlayContent::Parts
                 | OverlayContent::Making
@@ -97,7 +96,6 @@ impl Workspace {
             // These stand in the middle, as they are as high as what is in them.
             OverlayContent::Export
             | OverlayContent::Update
-            | OverlayContent::Setup
             | OverlayContent::Settings
             | OverlayContent::Parts
             | OverlayContent::Making
@@ -176,7 +174,6 @@ impl Workspace {
             Some(OverlayContent::Palette(_)) => self.palette_view(cx),
             Some(OverlayContent::About) => self.about_view(cx),
             Some(OverlayContent::Update) => self.update_view(window, cx),
-            Some(OverlayContent::Setup) => self.setup_view(window, cx),
             Some(OverlayContent::Settings) => self.settings_view(window, cx),
             Some(OverlayContent::Export) => self.export_view(window, cx),
             Some(OverlayContent::Parts) => self.parts_window(window, cx),

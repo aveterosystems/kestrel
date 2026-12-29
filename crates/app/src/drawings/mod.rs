@@ -18,7 +18,7 @@
 mod bar;
 pub(crate) mod board;
 pub(crate) mod board_3d;
-mod card;
+pub(crate) mod card;
 pub(crate) mod eye;
 pub(crate) mod film;
 mod movement;

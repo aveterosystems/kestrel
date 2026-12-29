@@ -49,8 +49,6 @@ pub(crate) enum OverlayContent {
     Update,
     /// The window of `export`.
     Export,
-    /// The window of `board_setup`.
-    Setup,
     /// The window of `settings_window`.
     Settings,
     /// The window of `parts`.
@@ -97,8 +95,7 @@ impl Workspace {
             }
             let keeps = matches!(
                 o.what,
-                OverlayContent::Setup
-                    | OverlayContent::Settings
+                OverlayContent::Settings
                     | OverlayContent::Making
                     | OverlayContent::Popover(
                         Popover::Dxf
@@ -155,10 +152,10 @@ impl Workspace {
         open.is_some_and(|o| matches!(o.what, OverlayContent::Update))
     }
 
-    /// Whether the window of `board_setup` is open and not on its way out. It may be under one of its menus.
+    /// Whether a page of `board_setup` is open and not on its way out. It may be under one of its menus.
     pub(crate) fn shows_setup(&self) -> bool {
         let open = self.overlay.as_ref().filter(|o| o.closing.is_none());
-        let is_setup = |o: &Overlay| matches!(o.what, OverlayContent::Setup);
+        let is_setup = |o: &Overlay| self.on_board_page && matches!(o.what, OverlayContent::Settings);
         open.is_some_and(|o| is_setup(o) || o.under.as_deref().is_some_and(is_setup))
     }
 

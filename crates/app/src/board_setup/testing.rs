@@ -3,12 +3,13 @@
 
 use ecad_edit::{Command, test_point_checks_fit};
 use ecad_model::TestPointChecks;
-use gpui::{AnyElement, Context, Div, IntoElement, ParentElement, Styled, TextAlign, Window, div, prelude::*, px};
+use gpui::{Context, Div, IntoElement, ParentElement, Styled, TextAlign, Window, div, prelude::*, px};
 
 use crate::{
     editing::{amount, typed::TypedBoxes, typed::new_box},
-    panels::section::scroller,
-    widgets::{heading, tick},
+    figures,
+    settings_window::{Group, Row, WIDE},
+    widgets::tick,
     workspace::{Selection, Workspace},
 };
 
@@ -22,7 +23,7 @@ pub(crate) enum Distance {
 /// The boxes of the page.
 #[derive(Default)]
 pub(crate) struct TestingPage {
-    boxes: TypedBoxes<Distance>,
+    pub(super) boxes: TypedBoxes<Distance>,
 }
 
 /// Which check a tick switches.
@@ -57,6 +58,14 @@ impl Distance {
         }
     }
 
+    /// Its name in the drawing.
+    fn key(self) -> &'static str {
+        match self {
+            Self::Spacing => "Spacing",
+            Self::ToParts => "ToParts",
+        }
+    }
+
     fn value(self, checks: &TestPointChecks) -> f64 {
         match self {
             Self::Spacing => checks.spacing as f64,
@@ -67,42 +76,39 @@ impl Distance {
 
 impl Workspace {
     pub(super) fn testing_view(&mut self, window: &mut Window, cx: &mut Context<Self>) -> Div {
-        let scroll = self.scroll("setup");
-        let theme = self.theme.clone();
         let checks = self.design.board.test_points.clone();
-        let mut body: Vec<AnyElement> = vec![heading("Checks").into_any_element()];
+        let mut rows = vec![];
         for (switch, key, name) in CHECKS {
             let on = *switch.slot(&mut (*checks).clone());
-            let row = tick(key, name, on, &theme).debug_selector(move || key.into());
+            let row = tick(key, name, on, &self.theme).debug_selector(move || key.into());
             let row = row.on_click(
                 cx.listener(move |this, _, _, cx| this.change_test_points(cx, |checks| *switch.slot(checks) = !on)),
             );
-            body.push(row.into_any_element());
+            rows.push(Row::whole(name, row));
         }
-        body.push(heading("Distances").into_any_element());
-        for distance in [Distance::Spacing, Distance::ToParts] {
-            let name = match distance {
-                Distance::Spacing => format!("Test point spacing, centre to centre, {}", self.unit().name()),
-                Distance::ToParts => format!("Test point to part, {}", self.unit().name()),
-            };
-            let field = self.testing_box(distance, window, cx).w(px(96.));
-            let line = div().flex().items_center().justify_between().h(px(32.));
-            body.push(line.child(name).child(field).into_any_element());
+        let mut boxes = vec![];
+        for (distance, name) in [
+            (Distance::Spacing, "Spacing, centre to centre"),
+            (Distance::ToParts, "Test point to part"),
+        ] {
+            let now = self.unit().full(distance.value(&checks), 3);
+            rows.push(Row::new(name, now).marks(distance.key(), cx));
+            let field = self.testing_box(distance, window, cx);
+            boxes.push((distance.key(), field.into_any_element()));
         }
+        let theme = &self.theme;
         if let Some(why) = self.testing_page.boxes.first_wrong() {
-            body.push(
-                div()
-                    .pt(px(10.))
-                    .text_color(theme.err)
-                    .child(why.to_owned())
-                    .into_any_element(),
-            );
+            let why = div().text_color(theme.err).child(why.to_owned());
+            rows.push(Row::whole("Test points", why));
         }
-        let note = |text: String| div().pt(px(10.)).text_color(theme.ink3).child(text).into_any_element();
-        body.push(note(USUAL.into()));
-        body.push(note(self.kept_beside_board()));
-        let page = div().id("page").pl(px(16.)).pr(px(24.)).pb(px(16.));
-        scroller("setupPage", &scroll, page.child(div().max_w(px(460.)).children(body)))
+        let note = |words: String| div().pt(px(10.)).text_color(theme.ink3).child(words);
+        let notes = [note(USUAL.into()), note(self.kept_beside_board())];
+        let drawing = figures::test_points(&self.inks(), checks.spacing, checks.part_distance);
+        let groups = vec![
+            Group::new("Test points", rows).beside(drawing.with_boxes(WIDE, boxes)),
+            Group::new("Method", notes.map(|note| Row::whole("Method", note)).into()),
+        ];
+        self.setting_lines("setup", groups)
     }
 
     fn testing_box(&mut self, distance: Distance, window: &mut Window, cx: &mut Context<Self>) -> Div {

@@ -1,39 +1,21 @@
 //! A setting on a line of its own: what it is called, what can be chosen, and the way back to what it was.
 
-use gpui::{AnyElement, App, ClickEvent, Context, Div, IntoElement, SharedString, Styled, Window, div, prelude::*, px};
+use gpui::{
+    AnyElement, App, ClickEvent, Context, Div, ElementId, IntoElement, SharedString, Styled, Window, div, prelude::*,
+    px,
+};
 
 use crate::{
+    figures::{Figure, Inks},
     layout::Rect,
     overlays::{MenuLine, OverlayContent},
     theme::Theme,
-    widgets::{Seg, boxed_chooser, choice, heading, link, opens, seg, switch},
+    widgets::{Seg, TILE, boxed_chooser, choice, link, opens, seg, switch, tiles},
     workspace::Workspace,
 };
 
 type Pressed = Box<dyn Fn(&ClickEvent, &mut Window, &mut App)>;
-
-/// Settings that belong together, under one heading.
-pub(crate) struct Group {
-    pub(super) name: SharedString,
-    pub(super) rows: Vec<Row>,
-}
-
-impl Group {
-    pub(crate) fn new(name: impl Into<SharedString>, rows: Vec<Row>) -> Self {
-        Self {
-            name: name.into(),
-            rows,
-        }
-    }
-
-    pub(super) fn view(self, theme: &Theme) -> AnyElement {
-        div()
-            .pb(px(6.))
-            .child(heading(self.name))
-            .children(self.rows.into_iter().map(|row| row.view(theme)))
-            .into_any_element()
-    }
-}
+type PointedAt = Box<dyn Fn(&bool, &mut Window, &mut App)>;
 
 /// One setting, or something else that takes the whole width.
 pub(crate) struct Row {
@@ -44,6 +26,10 @@ pub(crate) struct Row {
     reset: Option<Pressed>,
     control: AnyElement,
     is_whole: bool,
+    /// Below its name, and not beside it.
+    is_below: bool,
+    /// Its name in the drawing, and what says that the pointer is over it.
+    marks: Option<(&'static str, PointedAt)>,
 }
 
 impl Row {
@@ -56,6 +42,8 @@ impl Row {
             reset: None,
             control: control.into_any_element(),
             is_whole: false,
+            is_below: false,
+            marks: None,
         }
     }
 
@@ -65,6 +53,13 @@ impl Row {
             is_whole: true,
             ..Self::new(name, control)
         }
+    }
+
+    /// Marks the dimension of this name in the drawing beside it while the pointer is over it.
+    pub(crate) fn marks(mut self, name: &'static str, cx: &mut Context<Workspace>) -> Self {
+        let over = cx.listener(move |this, over: &bool, _, cx| this.point_at_setting(name, *over, cx));
+        self.marks = Some((name, Box::new(over)));
+        self
     }
 
     /// A line below it, where the name doesn't say enough.
@@ -89,7 +84,7 @@ impl Row {
         self
     }
 
-    fn view(self, theme: &Theme) -> AnyElement {
+    pub(super) fn view(self, theme: &Theme) -> AnyElement {
         if self.is_whole {
             return self.control;
         }
@@ -106,12 +101,19 @@ impl Row {
             .gap(px(12.))
             .min_h(px(35.))
             .child(div().flex_1().min_w_0().truncate().child(self.name))
-            .children(reset)
-            .child(self.control);
+            .children(reset);
+        let line = match self.is_below {
+            false => line.child(self.control),
+            true => div().pb(px(6.)).child(line).child(self.control),
+        };
         let about = self
             .about
             .map(|about| div().pb(px(6.)).pr(px(60.)).text_color(theme.ink3).child(about));
-        div().child(line).children(about).into_any_element()
+        let row = div().child(line).children(about);
+        match self.marks {
+            Some((key, over)) => row.id(ElementId::from(key)).on_hover(over).into_any_element(),
+            None => row.into_any_element(),
+        }
     }
 }
 
@@ -147,7 +149,32 @@ impl Workspace {
         });
         let words: Vec<_> = all.iter().map(|(_, name)| *name).collect();
         Row::new(name, div().flex_none().debug_selector(|| id.into()).child(buttons))
+            .marks(id, cx)
             .found_by(&words.join(" "))
+            .reset(now != usual, cx.listener(move |this, _, _, cx| set(this, usual, cx)))
+    }
+
+    /// All choices as drawings below the name, for what is easier seen than said.
+    pub(super) fn tile_row<T: Copy + PartialEq + 'static>(
+        &self,
+        (id, name): (&'static str, &'static str),
+        all: &'static [(T, &'static str)],
+        draw: fn(&Inks, T) -> Figure,
+        of: Of<T>,
+        cx: &mut Context<Self>,
+    ) -> Row {
+        let Of { now, usual, set } = of;
+        let inks = self.inks();
+        let on = all.iter().position(|(one, _)| *one == now);
+        let list = all
+            .iter()
+            .map(|(one, name)| (draw(&inks, *one).show(TILE), SharedString::from(*name)));
+        let pick = move |this: &mut Self, i: usize, _: &mut Window, cx: &mut Context<Self>| set(this, all[i].0, cx);
+        let choices = tiles(id, list.collect(), on, &self.theme, cx, pick);
+        let words: Vec<_> = all.iter().map(|(_, name)| *name).collect();
+        let mut row = Row::new(name, choices);
+        row.is_below = true;
+        row.found_by(&words.join(" "))
             .reset(now != usual, cx.listener(move |this, _, _, cx| set(this, usual, cx)))
     }
 
@@ -174,8 +201,20 @@ impl Workspace {
             this.open_overlay(OverlayContent::Menu(lines, None), at, window, cx);
         });
         Row::new(name, div().flex_none().w(px(168.)).child(button))
+            .marks(id, cx)
             .found_by(&words.join(" "))
             .reset(now != usual, cx.listener(move |this, _, _, cx| set(this, usual, cx)))
+    }
+
+    /// Has the dimension of this name marked in the drawing, or no longer.
+    pub(crate) fn point_at_setting(&mut self, name: &'static str, over: bool, cx: &mut Context<Self>) {
+        // The pointer may have come to the next one before it leaves this one.
+        if over {
+            self.pointed_setting = Some(name);
+        } else if self.pointed_setting == Some(name) {
+            self.pointed_setting = None;
+        }
+        cx.notify();
     }
 
     /// Keeps a setting that nothing on show depends on until it is used.

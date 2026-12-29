@@ -66,7 +66,7 @@ impl Workspace {
     pub(super) fn sent_line(&self, cx: &mut Context<Self>) -> Div {
         let theme = &self.theme;
         let privacy = link("privacy", "Privacy", theme).on_click(cx.listener(|this, _, window, cx| {
-            this.open_settings(Some(SettingsPage::Project), window, cx);
+            this.open_settings(Some(SettingsPage::Assistant), window, cx);
         }));
         let kind = self.agent_kind();
         // Whoever asks should know it before, and not only in Settings.

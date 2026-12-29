@@ -4,6 +4,7 @@ use gpui::{Context, IntoElement, Window, div, prelude::*, px};
 
 use super::{Group, Row, rows::Of};
 use crate::{
+    figures::{self, SmallWindow},
     settings::Settings,
     theme::Mode,
     widgets::{Seg, choice, quiet, seg},
@@ -55,12 +56,16 @@ impl Workspace {
             layers.push(div().flex().mt(px(4.)).ml(px(-9.)).child(reset).into_any_element());
         }
         let layers: Vec<_> = layers.into_iter().map(|row| Row::whole("copper", row)).collect();
+        let inks = self.inks();
+        let theme = figures::window(&inks, SmallWindow::default());
+        let less = self.settings.less_motion;
         let mut groups = vec![
-            Group::new("Theme", scheme),
-            Group::new("Motion", vec![motion.found_by("animation reduce")]),
+            Group::new("Theme", scheme).drawn(theme),
+            Group::new("Motion", vec![motion.found_by("animation reduce")]).drawn(figures::motion(&inks, less)),
         ];
         if !layers.is_empty() {
-            groups.push(Group::new("Layer colours", layers));
+            let count = self.design.facts.copper.len();
+            groups.push(Group::new("Layer colours", layers).drawn(figures::copper_layers(&inks, count)));
         }
         groups
     }

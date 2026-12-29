@@ -63,7 +63,7 @@ pub(crate) use layers::PIXELS_FOR_A_LAYER;
 use pair::PairTrack;
 pub(crate) use picture::drawn;
 use ready::Wish;
-pub(crate) use shading::CLEARANCES;
+pub(crate) use shading::{CLEARANCES, ClearanceShown};
 use tune::Tuning;
 use way::Track;
 
