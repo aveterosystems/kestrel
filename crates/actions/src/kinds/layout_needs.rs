@@ -1,7 +1,7 @@
 //! Saying what the layout needs beyond what is found in the circuit, and what of that is wrong.
 
 use ecad_edit::Command;
-use ecad_model::Nm;
+use ecad_model::{Board, Nm, Point, Rect};
 use ecad_needs::{Ask, Corrections, Document, Key, Kind as Subject, Need, Origin, Sure};
 use serde_json::{Value, json};
 
@@ -34,9 +34,15 @@ pub(crate) const KIND: Kind = Kind {
                 "of": {
                     "type": "array", "items": { "type": "string" },
                     "description": "near: part or pin, then the pin it belongs at. loop, order: pins along the current or \
-                                    signal, a loop from its capacitor. together: main part first. apart: one part, or two.",
+                                    signal, a loop from its capacitor. together: main part first. apart: one part, or two. \
+                                    within: the parts of a circuit.",
                 },
                 "mm": { "type": "number", "description": "near: at most, if there is a figure. apart: at least." },
+                "area": {
+                    "type": "array", "items": { "type": "array", "items": { "type": "number" } },
+                    "description": "within: two corners across from each other, [[x, y], [x, y]] in mm.",
+                },
+                "firm": { "type": "boolean", "description": "within: false if they may go elsewhere. Default true." },
                 "why": { "type": "string" },
                 "source": { "type": "string", "description": "Title of the document, user or assistant." },
                 "page": { "type": "string" },
@@ -51,7 +57,7 @@ pub(crate) const KIND: Kind = Kind {
     read,
 };
 
-const FIELDS: [&str; 7] = ["ask", "of", "mm", "why", "source", "page", "is"];
+const FIELDS: [&str; 9] = ["ask", "of", "mm", "area", "firm", "why", "source", "page", "is"];
 const LONGEST: f64 = 1000.0;
 /// Stands for a document where the assistant goes by what it knows. It counts as one, so the user's word stays above it.
 const ASSISTANT: &str = "the assistant";
@@ -102,7 +108,7 @@ fn saying(given: &Given, one: &Value) -> Result<Saying, String> {
     match one["is"].as_str().unwrap_or("needed") {
         "needed" => Ok(Saying::Needed(Need {
             kind: Subject::Other,
-            ask: needs::ask(given.board, *sort, &of, length(one)?)?,
+            ask: ask(given.board, *sort, &of, one)?,
             reason: sentence(text(one, "why").ok_or("why is missing.")?),
             sure: Sure::Certain,
             origin: origin(one)?,
@@ -110,6 +116,34 @@ fn saying(given: &Given, one: &Value) -> Result<Saying, String> {
         "wrong" => Ok(Saying::Wrong(needs::key(given.board, *sort, &of)?)),
         "taken_back" => Ok(Saying::TakenBack(needs::key(given.board, *sort, &of)?)),
         other => Err(format!("is has to be needed, wrong or taken_back, and is {other}.")),
+    }
+}
+
+fn ask(board: &Board, sort: Sort, of: &[&str], one: &Value) -> Result<Ask, String> {
+    let has_area = ["area", "firm"].iter().any(|field| !one[*field].is_null());
+    match area(one)? {
+        Some(_) if sort == Sort::Within && !one["mm"].is_null() => Err("Only near and apart take mm.".into()),
+        Some(area) if sort == Sort::Within => {
+            let firm = one["firm"].as_bool().or(one["firm"].is_null().then_some(true));
+            needs::within(board, of, area, firm.ok_or("firm has to be true or false.")?)
+        }
+        _ if sort != Sort::Within && has_area => Err("Only within takes area and firm.".into()),
+        _ => needs::ask(board, sort, of, length(one)?),
+    }
+}
+
+fn area(one: &Value) -> Result<Option<Rect>, String> {
+    if one["area"].is_null() {
+        return Ok(None);
+    }
+    let corners: Option<[[f64; 2]; 2]> = serde_json::from_value(one["area"].clone()).ok();
+    let is_on_a_page = |corners: &[[f64; 2]; 2]| corners.iter().flatten().all(|at| at.abs() < 2.0 * LONGEST);
+    let corners = corners.filter(is_on_a_page);
+    let corners = corners.ok_or("area takes two corners as [x, y] in mm, such as [[10, 10], [40, 25]].")?;
+    let area = Rect::around(corners.map(|[x, y]| Point::mm(x, y)));
+    match area.min.x == area.max.x || area.min.y == area.max.y {
+        true => Err("area has two corners on one line.".into()),
+        false => Ok(Some(area)),
     }
 }
 
@@ -184,6 +218,7 @@ pub(crate) fn run(all: &[Saying], run: &Run) -> Result<Done, String> {
                     left.push(format!("Already on the list: {}.", needs::heading(board, need)));
                     continue;
                 }
+                one_room_each(board, need, &said)?;
                 counts[0] += 1;
                 said.add(of_the_same_kind(need, &before));
             }
@@ -234,6 +269,23 @@ fn is_there(before: &[Listed], need: &Need) -> Result<bool, String> {
     }
     // Something found that may be wrong is worth saying again.
     Ok(is_repeated && same.need.sure != Sure::Unsure)
+}
+
+/// A part can't be in two rooms.
+fn one_room_each(board: &Board, need: &Need, said: &Corrections) -> Result<(), String> {
+    let Ask::Within { parts, .. } = &need.ask else {
+        return Ok(());
+    };
+    let is_other = |other: &&Need| matches!(other.ask, Ask::Within { .. }) && other.ask.key() != need.ask.key();
+    for other in said.needs.iter().filter(is_other) {
+        if other.ask.parts().iter().any(|part| parts.contains(part)) {
+            return Err(format!(
+                "Some of these are in another room already: {}. Remove that one first.",
+                needs::heading(board, other)
+            ));
+        }
+    }
+    Ok(())
 }
 
 fn about_the_same<'a>(before: &'a [Listed], need: &Need) -> Option<&'a Listed> {

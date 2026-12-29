@@ -4,9 +4,9 @@
 
 use ecad_actions::{
     Action, Saying,
-    needs::{Sort, ask},
+    needs::{Sort, ask, within},
 };
-use ecad_model::Nm;
+use ecad_model::{Nm, Point, Rect as Area};
 use ecad_needs::{Kind, Need, Origin, Sure};
 use gpui::{AnyElement, AppContext, Context, Entity, IntoElement, Styled, Subscription, Window, div, prelude::*, px};
 use gpui_base::input::{InputEvent, InputState};
@@ -177,11 +177,12 @@ impl Workspace {
             true => first.split([' ', ',']).filter(|name| !name.is_empty()).collect(),
             false => Some(&*first).filter(|name| !name.is_empty()).into_iter().collect(),
         };
-        if names.is_empty() || second.is_empty() && sort == Sort::Near {
+        if names.is_empty() || second.is_empty() && matches!(sort, Sort::Near | Sort::Within) {
             return Err(boxes.missing.into());
         }
         // What was typed for another sort doesn't count.
-        names.extend(Some(&*second).filter(|name| boxes.second.is_some() && !name.is_empty()));
+        let has_second = boxes.second.is_some() && sort != Sort::Within;
+        names.extend(Some(&*second).filter(|name| has_second && !name.is_empty()));
         let length = match boxes.length {
             Some((name, _)) => self.length_of_need(name, &length)?,
             None => None,
@@ -189,13 +190,33 @@ impl Workspace {
         if sort == Sort::Apart && length.is_none() {
             return Err("Enter how far apart they have to be at least.".into());
         }
+        let board = &self.design.board;
         Ok(Need {
             kind: Kind::Other,
-            ask: ask(&self.design.board, sort, &names, length)?,
+            ask: match sort {
+                Sort::Within => within(board, &names, self.area_of_need(&second)?, true)?,
+                _ => ask(board, sort, &names, length)?,
+            },
             reason,
             sure: Sure::Certain,
             origin: Origin::User,
         })
+    }
+
+    /// Two corners, measured from where all places are.
+    fn area_of_need(&self, typed: &str) -> Result<Area, String> {
+        let figures = typed.split([' ', ',']).filter(|figure| !figure.is_empty());
+        let figures: Vec<Nm> = figures
+            .map(|figure| amount::length(figure, self.unit()))
+            .collect::<Result<_, _>>()?;
+        let [left, top, right, bottom] = figures[..] else {
+            return Err("Enter two corners as four figures: left, top, right, bottom.".into());
+        };
+        let area = Area::around([Point::new(left, top), Point::new(right, bottom)].map(|at| at + self.measured_from()));
+        match left == right || top == bottom {
+            true => Err("The room needs a width and a height.".into()),
+            false => Ok(area),
+        }
     }
 
     fn length_of_need(&self, name: &str, typed: &str) -> Result<Option<Nm>, String> {

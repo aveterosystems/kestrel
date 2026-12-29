@@ -1,6 +1,6 @@
 //! How far it is from the copper of one pad to that of another, and from a part to the edge of the board.
 
-use ecad_model::{Board, Footprint, LayerId, LayerKind, Pad, Placement};
+use ecad_model::{Board, Footprint, LayerId, LayerKind, Pad, Placement, Rect};
 
 use crate::solid::{self, Solid};
 
@@ -13,9 +13,19 @@ pub fn pad_gap(one: (&Pad, &Placement), other: (&Pad, &Placement)) -> f64 {
 /// The least distance between the body of a part, pads included, and the outline of the board, in nanometres. Zero when
 /// the part reaches over the edge, and nothing when the board has no outline.
 pub fn edge_gap(board: &Board, part: &Footprint) -> Option<f64> {
+    gap_to_edge(board, &whole_body(board, part))
+}
+
+/// The box round the body of a part, pads included. Nothing for a part without either.
+pub fn part_box(board: &Board, part: &Footprint) -> Option<Rect> {
+    let boxes = whole_body(board, part).into_iter().map(|piece| piece.bounds);
+    boxes.reduce(|all, own| all.union(own))
+}
+
+fn whole_body(board: &Board, part: &Footprint) -> Vec<Solid> {
     let mut body: Vec<Solid> = part.pads.iter().flat_map(|pad| solid::pad(pad, &part.place)).collect();
     body.extend(drawn_body(board, part, &part.place));
-    gap_to_edge(board, &body)
+    body
 }
 
 /// What is drawn on the fabrication layers, or without that all but the courtyard, which keeps other parts off and is

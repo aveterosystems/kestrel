@@ -34,7 +34,7 @@ pub(crate) const BOARD_TOOLS: &[Tools] = &[
     Tools::new("Route", ROUTE),
     Tools::new("Via", &["via"]),
     Tools::new("Copper", &["zone", "rulearea", "keepout", "", "stitch", "shield"]),
-    Tools::new("Part", &["part"]),
+    Tools::new("Part", &["part", "partroom"]),
     Tools::new("Draw", &["text", "shape", "dim", "outline", "", "hole", "testpoint"]),
     Tools::new("Measure", &["measure"]),
 ];
@@ -111,6 +111,7 @@ pub(crate) const ARRANGE: Ids = &[
     "layoutblock",
     "gather",
     "placeparts",
+    "partroom",
     "autoplace",
 ];
 pub(crate) const ASSEMBLY: Ids = &["dnp", "nobom", "nopos", "noboard"];
@@ -141,6 +142,7 @@ pub(crate) fn short_name(id: &str) -> Option<&'static str> {
         "via" => "Via",
         "part" | "symbol" => "Part",
         "keepout" => "Keep-out",
+        "partroom" => "Room for parts",
         "nc" => "No-connect",
         "note" => "Text",
         "textbox" => "Text box",

@@ -2,7 +2,7 @@
 
 use std::sync::Arc;
 
-use ecad_model::{Board, Nm};
+use ecad_model::{Board, Nm, Point, to_mm};
 use ecad_needs::{Ask, Judgement, Kind, Measured, Need, Origin, PinName, Spot, Sure, part_with};
 
 use crate::words::{counted, listed, mm, trimmed};
@@ -33,6 +33,11 @@ pub fn short(board: &Board, need: &Need, judged: &Judgement) -> String {
             )
         }
         Ask::SameSide { parts } => format!("{} belong on one side: {is}", names.parts(parts)),
+        Ask::Within { parts, area, .. } => {
+            let at = |at: Point| format!("[{}, {}]", trimmed(to_mm(at.x), 2), trimmed(to_mm(at.y), 2));
+            let (from, to) = (at(area.min), at(area.max));
+            format!("{} belong {wants}, from {from} to {to}: {is}", names.parts(parts))
+        }
     }
 }
 
@@ -97,6 +102,7 @@ pub fn heading(board: &Board, need: &Need) -> String {
         }
         Ask::Apart { part, from, .. } => format!("{} away from {}", names.part(part), names.other(from)),
         Ask::SameSide { parts } => format!("On one side {}", names.parts(parts)),
+        Ask::Within { parts, .. } => format!("Room of {}", names.parts(parts)),
     }
 }
 
@@ -110,6 +116,11 @@ pub fn wanted(ask: &Ask, length: Length) -> String {
         Ask::Order { .. } => "in order".to_owned(),
         Ask::Edge { .. } => "at the edge".to_owned(),
         Ask::SameSide { .. } => "one side".to_owned(),
+        Ask::Within { area, firm, .. } => {
+            let size = area.max - area.min;
+            let if_possible = if *firm { "" } else { " if possible" };
+            format!("within {} by {}{if_possible}", length(size.x), length(size.y))
+        }
     }
 }
 
@@ -123,6 +134,8 @@ pub fn figure(measured: &Measured, length: Length) -> String {
         Measured::Order { in_order: false, .. } => "not in this order".to_owned(),
         Measured::Sides { same: true } => "they are".to_owned(),
         Measured::Sides { same: false } => "they aren't".to_owned(),
+        Measured::Outside(0.0) => "inside".to_owned(),
+        Measured::Outside(out) => format!("{} outside", length((*out as Nm + 9_999) / 10_000 * 10_000)),
         Measured::Missing => "missing".to_owned(),
     }
 }

@@ -12,7 +12,7 @@ use ecad_model::{Board, Schematic};
 use ecad_needs::{Ask, Corrections, Judgement, Kind, Need, find, judge, merge};
 
 pub(crate) use asks::key;
-pub use asks::{Sort, ask};
+pub use asks::{Sort, ask, within};
 pub(crate) use limits::possible;
 pub use words::{figure, heading, short, source, wanted, whole, without_limit};
 

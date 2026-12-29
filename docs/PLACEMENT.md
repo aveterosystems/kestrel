@@ -70,6 +70,17 @@ If a connector finds no room at the edge, the message after placing names it. Tr
 - **An antenna is at the edge itself**, not the courtyard that keeps the room round it clear.
 - **The antenna of a module has room.** No copper on any layer beside it or in front of it for 15 mm, by the figure of the keepout zone in Espressif's hardware design guidelines. Where the board ends sooner, that is enough. Placing doesn't draw the rule area for it, and doesn't keep other parts out of it.
 
+## Rooms
+
+A room is an area of the board kept for the parts of one circuit, as in Altium. Select the parts, choose **Place → Room for selected parts** and click two corners. Placing then puts them in it.
+
+- **It's a layout need** like the others, so it's listed under **Checks → Layout needs**, saved in the `.kestrel` file, and taken by the assistant as `within` in `set_layout_needs`.
+- **Whole bodies are inside**, courtyards included, while parts are placed. The list measures the parts themselves, without the courtyard.
+- **"Allow outside"** makes a room a preference. Its sides are dashed, and parts outside it don't count as a fault.
+- **Drawing again for the same parts moves the room.** A part can be in one room only.
+- **Refused:** a room smaller than the courtyards of its parts, or one off the board.
+- Rooms are boxes. Other parts may still be placed in them, and moving a part out by hand is only reported in the list.
+
 ## High voltage
 
 Courtyards keep parts apart, but by less than a clearance of several millimetres between two nets. Where the rules ask for more than 0.5 mm between two nets, their pads keep that distance from each other as well. It goes by the nets, so a rule for one area or one layer of the board isn't seen.
