@@ -7,10 +7,9 @@ mod harmless;
 
 use ecad_edit::{Groups, Item};
 use ecad_model::Nm;
-use ecad_route::Smoothed;
 use serde_json::json;
 
-pub(crate) use harmless::smooth;
+pub(crate) use harmless::{Harmless, smooth};
 
 use crate::{Action, Done, Kind, Run, given::Given, words::counted};
 
@@ -52,13 +51,14 @@ pub(crate) fn run(tracks: &[u32], run: &Run) -> Result<Done, String> {
     if done.commands.is_empty() {
         return Err("These tracks are smooth already.".into());
     }
-    Ok(Done::new(done.commands, said(&done.smoothed, run.length)))
+    let said = said(&done, run.length);
+    Ok(Done::new(done.commands, said))
 }
 
 /// Such as "Smoothed 45 tracks. Corners: 49, now 45. Right angles: 8, now 2. 4 mm shorter."
-fn said(smoothed: &Smoothed, length: &dyn Fn(Nm) -> String) -> String {
-    let (before, after) = (smoothed.before, smoothed.after);
-    let mut said = format!("Smoothed {}.", counted(smoothed.changed.len(), "track"));
+fn said(done: &Harmless, length: &dyn Fn(Nm) -> String) -> String {
+    let (before, after) = (done.before, done.after);
+    let mut said = format!("Smoothed {}.", counted(done.changed, "track"));
     let counts = [
         ("Corners", before.corners, after.corners),
         ("Right angles", before.sharp, after.sharp),

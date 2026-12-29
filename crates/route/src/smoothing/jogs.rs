@@ -1,5 +1,6 @@
-//! Takes out small steps to the side: two legs go on until they meet, and what lay between them goes. Tightening alone
-//! doesn't find that, as it only goes from one corner that is there to another.
+//! Takes out small steps to the side: two legs go on until they meet, and what lay between them goes. At an end, a leg
+//! moves sideways as a whole until it starts there, such as in the middle of a pad. Tightening alone doesn't find that,
+//! as it only goes from one corner that is there to another.
 
 use ecad_model::{Nm, Point};
 
@@ -48,7 +49,23 @@ fn shorter(points: &[Point]) -> Vec<Path> {
             all.push(Path::through(kept.copied()));
         }
     }
+    all.extend(onto_start(points));
+    let back: Vec<Point> = points.iter().rev().copied().collect();
+    let onto_end = onto_start(&back).into_iter();
+    all.extend(onto_end.map(|path| Path::through(path.points().iter().rev().copied())));
     all
+}
+
+/// The path without its first leg or two, where the next one moves sideways to start where the path does.
+fn onto_start(points: &[Point]) -> Vec<Path> {
+    let start = points[0];
+    let moved = (1..points.len().saturating_sub(2).min(3)).filter_map(|n| {
+        let leg = (start, start + (points[n + 1] - points[n]));
+        let corner = meeting(leg, (points[n + 1], points[n + 2]))?;
+        let kept = [start, corner].into_iter().chain(points[n + 2..].iter().copied());
+        Some(Path::through(kept))
+    });
+    moved.collect()
 }
 
 /// Where two legs meet when the first goes on for longer or shorter and the second starts earlier or later.
@@ -78,6 +95,9 @@ mod tests {
         let points = [p(0, 0), p(100, 0), p(110, 10), p(200, 10), p(300, 110)];
         let found = shorter(&points);
         assert!(found.iter().any(|path| path.points().contains(&p(190, 0))), "{found:?}");
+        // The level leg after the slanted one moves down to where the path starts from its other end.
+        let back: Vec<Point> = points[1..].iter().rev().copied().collect();
+        assert_eq!(onto_start(&back)[0].points(), [p(300, 110), p(100, 110), p(100, 0)]);
         // The slant can't start before the first leg does.
         assert_eq!(meeting((p(0, 0), p(100, 0)), (p(20, 50), p(20, 100))), Some(p(20, 0)));
         assert_eq!(meeting((p(0, 0), p(100, 0)), (p(-20, 50), p(-20, 100))), None);

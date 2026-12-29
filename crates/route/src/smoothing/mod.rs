@@ -13,11 +13,13 @@
 //! - `stretch`: what lies between two of those
 //! - `better`: a better way for one stretch
 //! - `jogs`: small steps to the side taken out
+//! - `grid`: legs between others put back on the router's grid
 //! - `grounds`: the areas that a stretch passes
 //! - `lay`: what of a round can be laid together
 //! - `size`: how many corners there are, and how long it all is
 
 mod better;
+mod grid;
 mod grounds;
 mod jogs;
 mod joints;
@@ -48,8 +50,6 @@ pub struct Smoothed {
     /// All tracks of the nets that it was about, before and after.
     pub before: Size,
     pub after: Size,
-    /// The board with the new tracks, and its areas filled round them.
-    pub world: Arc<World>,
 }
 
 /// So many rounds are more than it takes. Most boards are done after five.
@@ -88,6 +88,5 @@ pub fn smooth_tracks(
             add: add.into_iter().map(New::Track).collect(),
         }),
         changed: remove,
-        world: work.world,
     })
 }

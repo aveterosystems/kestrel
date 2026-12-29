@@ -6,6 +6,7 @@ use ecad_model::{Nm, Point};
 use ecad_rules::shape::{Core, Outline, Part};
 use ecad_rules::{Constraint, Item, ItemId};
 
+use super::grid::onto_grid;
 use super::grounds::{through, uncovered};
 use super::jogs::without_jogs;
 use super::joints::Joints;
@@ -25,6 +26,8 @@ const CROWDED: f64 = 0.25;
 const LEAST_GAIN: f64 = 0.1;
 /// So much further over a gap in an area is within how it's measured.
 const HAIR: f64 = 100_000.0;
+/// So much longer a stretch may be when it has fewer corners, as a run that goes onto the middle line of a pad can get.
+const SIDEWAYS: f64 = 50_000.0;
 /// From how many of its places on a branch looks for a better way to its trunk.
 const SLIDES: usize = 3;
 
@@ -77,6 +80,7 @@ impl Judge<'_> {
             // Moving off from others can make it longer than it may be, and then it stays as near to them.
             for (start, spare) in [(&start, self.spare()), (&plain, self.spare()), (&plain, 0)] {
                 let new = tidy(self.room, start.clone(), before, &cost, spare);
+                let new = onto_grid(self.room, new, &old);
                 let costs = self.costs(&new);
                 if costs < most && self.is_allowed(&old, &new, slid) {
                     most = costs;
@@ -84,7 +88,9 @@ impl Judge<'_> {
                 }
             }
         }
-        best
+        // Tracks that go on in a line are one.
+        let is_split = old.points().len() > 1 && old.points().len() < self.stretch.points.len();
+        best.or_else(|| is_split.then(|| old.points().to_vec()))
     }
 
     /// The end of a piece of the trunk that is away from an end of the stretch.
@@ -144,13 +150,19 @@ impl Judge<'_> {
         own + CROWDED * crowded
     }
 
-    /// Whether a new way is no longer than the old one, with no more right angles, over no more gaps in the areas beside
+    /// Whether a new way is no longer than the old one or hardly, with no more right angles, over no more gaps in the areas beside
     /// it, through no more areas of other nets, and joined to nothing that the old one wasn't.
     fn is_allowed(&self, old: &Path, new: &Path, slid: [bool; 2]) -> bool {
         let (world, pen) = (self.own.world, self.stretch.pen);
         let of_area = (pen.net, pen.layer);
         new.points().len() > 1
-            && new.length() <= old.length() + 1.0
+            && new.length()
+                <= old.length()
+                    + if new.points().len() < old.points().len() {
+                        SIDEWAYS
+                    } else {
+                        1.0
+                    }
             && self.square_corners(new) <= self.square_corners(old)
             && self.meets_arcs(old, new)
             && self.keeps_leg_lengths(new)
