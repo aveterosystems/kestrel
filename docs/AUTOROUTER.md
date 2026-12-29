@@ -8,11 +8,11 @@ The method is known: nets bargain for places until no two want the same one ([Pa
 
 1. **Grid.** Every copper layer becomes a grid with a step of 0.05 mm, shifted so that as many pads as can be lie on it. Where pins are so close that a track can only leave them along their middle, only those count. The step doubles where tracks are wide and far apart, and on boards too large for the memory.
 2. **Walls.** For each kind of net (width, clearance, via), every place is open, shut, or open to one net only. The rules engine answers this, so custom rules count. A track that keeps its distance at both ends of a step and not between them can't take that step.
-3. **First round.** Every net takes its cheapest way, even through others. Length, vias, turns, narrow tracks and layers with an area over more than half the board each have a price. A track over an inner layer marked for power costs ten times as much, so it's the last resort. So does a track of another net through an area that covers less than half the board, such as one for a supply, as it would cut the area apart. A net with no way at all, even through others, may be narrower for longer and take a smaller via (see [Necks](#necks)). If that doesn't help either, the pad is shut in: it's left out, and the answer says what is round it. Where a net falls apart into groups like this, the largest is laid first and the others in the passes after it.
-4. **Bargaining.** Where nets meet, the place gets dearer, and the nets there are laid again. The price of meeting rises by 60 % each round. It ends when nets no longer meet, or after 15 rounds that weren't clearly calmer.
+3. **First round.** Every net takes its cheapest way, even through others. Length, vias, turns, narrow tracks and layers with an area over more than half the board each have a price. A wide track counts more than a thin one, by its width, so supplies go straight and signals go round them. A right angle costs three times as much as half of one, and a sharper turn eight times. Tracks leave a pad from its middle, where there's room. On a layer that is kept whole a track costs ten times as much, so it's the last resort, and then as short as can be (see [The ground layer](#the-ground-layer)). So does a track of another net through an area that covers less than half the board, such as one for a supply, as it would cut the area apart. A net with no way at all, even through others, may be narrower for longer and take a smaller via (see [Necks](#necks)). If that doesn't help either, the pad is shut in: it's left out, and the answer says what is round it. Where a net falls apart into groups like this, the largest is laid first and the others in the passes after it.
+4. **Bargaining.** Where nets meet, the place gets dearer, and the nets there are laid again. The price of meeting rises by 60 % each round. It ends when nets no longer meet, or after 15 rounds that weren't clearly calmer. Until then each search heads straight for its goal and takes a good way, not the best, as nets are laid again anyway. Of a net with many pads, only the ways that meet others are laid again. Shortening then finds the best.
 5. **Settling.** What still meets is taken out and joined again round everything else. If need be it goes through what is in the way, which is then laid again, and so on for up to 30 nets in a row. That only counts if fewer connections are open at the end.
 6. **More goes.** Where something is still open, the router goes on from what it has, with narrower tracks and smaller vias allowed for the nets that are open. Then up to eleven goes with other prices follow, four at a time, for as long as they leave less open.
-7. **Shortening.** In the best three, each net is laid again beside all others as long as that makes it at least 1 % cheaper. Only nets near a change are tried again. A via counts as much as 8 mm of track here, and that's what keeps vias few.
+7. **Shortening.** In the best three, each net is laid again beside all others as long as that makes it at least 1 % cheaper. Only nets near a change are tried again. A via counts as much as 8 mm of track here, and that's what keeps vias few. A turn costs ten times as much as before, so tracks lose corners that they don't need.
 8. **Exact check.** The tracks are measured by the exact shapes and rules, not by the grid. A net with something too close is left out and tried again round the rest.
 9. **Necks.** Each narrow part gets as wide as it has room for.
 10. **Areas.** Areas are filled again round the new tracks. If that cut one apart or left a pad without its area, the router goes on from there. Its own tracks may move for that, except those of nets with areas.
@@ -23,6 +23,36 @@ The method is known: nets bargain for places until no two want the same one ([Pa
 A net with an area is joined to it by a track and a via beside the pad. Holes stay out of a net's own solder pads, and 0.25 mm from their edges where there's room, so that solder mask keeps the solder on the pad ([Eurocircuits](https://www.eurocircuits.com/pcb-assembly-guidelines-tombstoning/)). In a crowded place a hole may come nearer, but never into the pad. Only the pad under a part, or one marked as a heatsink, may have holes in it. Neither holds where the board has its vias filled and capped.
 
 On 14 boards stripped of their tracks, holes nearer than 0.25 mm to a pad of a part with two ends fell from 191 to 12, and to other solder pads from 240 to 32. The same 1893 of 1975 connections were joined, with 8 % fewer vias, the same length and 6 % more places looked at.
+
+## The ground layer
+
+The current of every track and supply comes back in the copper beneath it. A track that cuts this copper sends the current round it, and the loop that it makes radiates (Ott, *Electromagnetic Compatibility Engineering*, 2009, chapter 16). So the router keeps one layer whole where it can. That's `crates/route/src/many/whole.rs`:
+
+- **On four layers or more**, each inner layer that's mostly ground, that's marked for power or that has an area over more than half the board.
+- **On two**, the side that's ground, unless it has more pads than the other. So draw ground there before routing, usually on B.Cu.
+
+Tracks drop to it only to pass beneath something, for as short a way as they can. If something is left open, the goes with other prices may use more of it.
+
+**Ground pads go down first.** Each ground pad gets its own way to the layer that's kept whole while there's still room for a via. Another ground area on the outside doesn't count for that, as tracks cut it apart later and leave pads without a way. If more nets have tracks already than are open, ground pads that an area joins are left as they are.
+
+**A ground via counts as 2 mm of track at most**, instead of 8 mm. A via through a board of 1.6 mm has about 1.3 nH (Johnson and Graham, *High-Speed Digital Design*, 1993, chapter 7), which 2 mm of thin track above a plane on the far side has too. A longer track would be the worse way to ground.
+
+On 18 real boards with their designer's placement and none of their tracks, one go each, against the router before it:
+
+| | Before | Now |
+|---|---|---|
+| Nets complete, of 1869 | 1749 | 1743 |
+| Open connections, a ground net counting once for each part | 212 | 168 |
+| Tracks of other nets in the ground | 9.8 m | 5.0 m |
+| Longest cut, median | 50 mm | 17 mm |
+| Right angles and sharper | 849 | 310 |
+| Pieces of track under 0.3 mm | 10,944 | 4,435 |
+| Vias | 3318 | 5255 |
+
+- **It takes more vias**, as a track that only passes beneath something needs two each time, and as ground pads get their own.
+- **Fewer ground pads are left open, but a few more signals are** on boards that are too full to finish. There the ground still gets cut. The fullest, with 371 nets on four layers, has 90 connections open and more track in its ground than before.
+- **One board of two layers is worse in connections**: 2 of 275 stay open where there were none. In return the ground has 0.13 m of other tracks instead of 0.92 m. With all goes 1 stays open.
+- **Most boards took between a quarter and three times as long.** Two small ones took six to eight times as long, such as 46 s instead of 6 s.
 
 ## Necks
 

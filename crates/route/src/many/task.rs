@@ -18,8 +18,10 @@ use super::walls::{FREE, Walls, owner};
 pub(super) struct Piece {
     pub has_pad: bool,
     pub items: Vec<Joined>,
-    /// Where a track may start or end on it.
+    /// Where a track has room on it, in order. The other tracks of a net that passes a part keep off these.
     pub places: Vec<Place>,
+    /// Those of them where a track may start or end, in order. In a pad it is the one nearest its middle.
+    pub starts: Vec<Place>,
     /// The filled areas in it, where a track may end as well.
     pub pours: Vec<Pour>,
     /// Where it is, for finding what is nearest.
@@ -38,7 +40,7 @@ impl Piece {
     /// Whether what ends at a place is joined to it.
     pub fn holds(&self, place: Place, pours: &Pours) -> bool {
         let pour = pours.at(place);
-        pour != 0 && self.pours.contains(&pour) || self.places.binary_search(&place).is_ok()
+        pour != 0 && self.pours.contains(&pour) || self.starts.binary_search(&place).is_ok()
     }
 }
 
@@ -93,7 +95,7 @@ impl Line {
         let mut pieces: Vec<(Place, usize)> = Vec::new();
         if !self.narrow.is_empty() {
             let of_pieces = self.pieces.iter().enumerate();
-            pieces.extend(of_pieces.flat_map(|(n, piece)| piece.places.iter().map(move |&place| (place, n))));
+            pieces.extend(of_pieces.flat_map(|(n, piece)| piece.starts.iter().map(move |&place| (place, n))));
             pieces.sort_unstable();
         }
         let ends: Vec<bool> = (0..self.pieces.len()).map(|n| self.ends_necks(n)).collect();
@@ -114,21 +116,22 @@ pub(super) fn lines(
     rules: &Rules,
     joined: &Connectivity,
     grid: &Grid,
-    brushes: &Brushes,
+    all: &Brushes,
     walls: &Walls,
     passing: &[Passing],
     pours: &mut Pours,
 ) -> Vec<Line> {
     let mut of_net = |own: &Own| {
+        let brushes = [own.track(false), own.track(true)];
+        let is_open = |place: Place| {
+            let by = brushes.map(|brush| walls.tracks[brush].owner[place as usize]);
+            by.into_iter().any(|by| by == FREE || by == owner(own.net))
+        };
         let pieces = joined
             .clusters(own.net)
-            .filter_map(|items| piece(rules, grid, items, pours));
+            .filter_map(|items| piece(rules, grid, items, pours, is_open));
         let pieces = worth_joining(pieces.collect(), pours);
-        let pieces: Vec<Piece> = pieces
-            .into_iter()
-            .map(|piece| open_part(piece, grid, own, walls))
-            .collect();
-        let widths = brushes.tracks[own.wide].widths.iter();
+        let widths = all.tracks[own.wide].widths.iter();
         let mut line = Line {
             own: *own,
             usual: widths.copied().max().unwrap_or(0),
@@ -141,7 +144,7 @@ pub(super) fn lines(
         line.note_pieces();
         line
     };
-    brushes.of.iter().map(&mut of_net).collect()
+    all.of.iter().map(&mut of_net).collect()
 }
 
 /// The pieces with pads, and the largest area of the net even if nothing leads to it yet, as it is there to be used.
@@ -157,31 +160,21 @@ fn worth_joining(mut pieces: Vec<Piece>, pours: &Pours) -> Vec<Piece> {
     pieces
 }
 
-/// Those places of a piece where a track has room.
-fn open_part(mut piece: Piece, grid: &Grid, own: &Own, walls: &Walls) -> Piece {
-    let brushes = [own.track(false), own.track(true)];
-    let me = owner(own.net);
-    let is_open = |brush: usize, place: Place| {
-        let by = walls.tracks[brush].owner[place as usize];
-        by == FREE || by == me
-    };
-    piece
-        .places
-        .retain(|&place| brushes.iter().any(|&brush| is_open(brush, place)));
-    piece.places.sort_unstable();
-    piece.places.dedup();
-    debug_assert!(piece.places.iter().all(|&place| (place as usize) < grid.len()));
-    piece
-}
-
-fn piece(rules: &Rules, grid: &Grid, items: Vec<Joined>, pours: &mut Pours) -> Option<Piece> {
+/// A piece with the places of it where a track has room.
+fn piece(
+    rules: &Rules,
+    grid: &Grid,
+    items: Vec<Joined>,
+    pours: &mut Pours,
+    is_open: impl Fn(Place) -> bool,
+) -> Option<Piece> {
     let board = rules.board();
     let mut piece = Piece::default();
     for &item in &items {
         let Some(id) = named(item) else {
             if let Some((pour, places)) = pours.add(board, grid, item) {
                 piece.pours.push(pour);
-                piece.places.extend(places);
+                piece.starts.extend(places.into_iter().filter(|&place| is_open(place)));
             }
             continue;
         };
@@ -193,9 +186,22 @@ fn piece(rules: &Rules, grid: &Grid, items: Vec<Joined>, pours: &mut Pours) -> O
         piece.at.push(middle(found));
         for (n, &layer) in grid.layers.iter().enumerate() {
             if found.layers(board).contains(layer) {
-                inside(grid, n, &rules.outline(found, layer), &mut piece.places);
+                let outline = rules.outline(found, layer);
+                let mut places = inside(grid, n, &outline);
+                places.retain(|&place| is_open(place));
+                match found {
+                    // From its middle a track leaves it straight, and has as much room on both sides as there is.
+                    Item::Pad(..) => piece.starts.extend(nearest(grid, &places, middle(found))),
+                    _ => piece.starts.extend(&places),
+                }
+                piece.places.extend(places);
             }
         }
+    }
+    piece.places.extend(&piece.starts);
+    for places in [&mut piece.places, &mut piece.starts] {
+        places.sort_unstable();
+        places.dedup();
     }
     piece.items = items;
     // A stray track alone is nothing that a net needs joined.
@@ -225,13 +231,23 @@ fn middle(item: Item) -> Point {
     }
 }
 
+/// The one of some places on a layer that is nearest to a point.
+fn nearest(grid: &Grid, places: &[Place], to: Point) -> Option<Place> {
+    places.iter().copied().min_by(|&a, &b| {
+        let far = |place| grid.point_of(place).distance(to);
+        far(a).total_cmp(&far(b))
+    })
+}
+
 /// The places whose middle is in an outline.
-pub(super) fn inside(grid: &Grid, layer: usize, outline: &Outline, places: &mut Vec<Place>) {
+pub(super) fn inside(grid: &Grid, layer: usize, outline: &Outline) -> Vec<Place> {
     let window = grid.window(outline.bounds);
+    let mut places = Vec::new();
     for y in window.top..=window.bottom {
         let row = (window.left..=window.right).filter(|&x| outline.contains(grid.point(x, y)));
         places.extend(row.map(|x| grid.place(layer, x, y)));
     }
+    places
 }
 
 /// The places near the pads of a net, on their layers.
@@ -247,7 +263,7 @@ fn narrow(rules: &Rules, grid: &Grid, own: &Own, pieces: &[Piece]) -> Vec<Nearby
         let Some(pad) = id.find(board) else { continue };
         for (n, &layer) in grid.layers.iter().enumerate() {
             if pad.layers(board).contains(layer) {
-                inside(grid, n, &rules.outline(pad, layer).grown(far), &mut places);
+                places.extend(inside(grid, n, &rules.outline(pad, layer).grown(far)));
             }
         }
     }

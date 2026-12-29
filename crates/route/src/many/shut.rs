@@ -150,7 +150,7 @@ impl Try<'_> {
     fn round_it(&mut self, n: usize, piece: &Piece, others: &Spots) -> Option<Vec<(usize, Point)>> {
         let ground = self.ground;
         let (line, grid) = (&ground.lines[n], &ground.grid);
-        if piece.places.is_empty() {
+        if piece.starts.is_empty() {
             let layers = 0..grid.layers.len();
             return Some(layers.flat_map(|n| piece.at.iter().map(move |&at| (n, at))).collect());
         }
@@ -158,7 +158,7 @@ impl Try<'_> {
         if others.places.is_empty() && others.pours.is_empty() {
             return None;
         }
-        let window = grid.round(piece.places.iter().copied());
+        let window = grid.round(piece.starts.iter().copied());
         let window = window.grown((AROUND / grid.step) as i32, grid);
         let field = Field {
             grid,
@@ -171,11 +171,12 @@ impl Try<'_> {
         let errand = Errand {
             line,
             necks: &Necks::default(),
-            from: &piece.places,
+            from: &piece.starts,
             to: others,
             window,
             pressure: None,
             most: f32::MAX,
+            most_work: u64::MAX,
             keep_off: &[],
             no_vias: &ground.walls.own_vias[n],
             near_pads: &[],

@@ -12,6 +12,7 @@
 //! - `spacing`, `traffic`: how far nets keep apart, and which are where now
 //! - `pours`: the filled areas, which nets are joined to like to a track
 //! - `kept`: the areas of other nets, which tracks keep out of
+//! - `whole`: the layers that tracks keep off, so that currents can come back beneath what they feed
 //! - `ground`: all of these together
 //! - `task`, `pieces`: what has to be joined, and what is by now
 //! - `seek`, `look`, `prices`: the cheapest way between two pieces
@@ -60,6 +61,7 @@ mod tries;
 mod walls;
 mod way;
 mod web;
+mod whole;
 
 use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, Ordering};

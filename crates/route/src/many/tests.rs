@@ -2,7 +2,7 @@
 
 use std::sync::Arc;
 
-use ecad_model::{DesignSettings, LayerId, NetId, Point, Rect, mm};
+use ecad_model::{DesignSettings, Layer, LayerId, LayerKind, NetId, Point, Rect, Side, Zone, mm};
 use ecad_rules::Rules;
 use ecad_rules::shape::Strokes;
 
@@ -10,6 +10,7 @@ use super::brushes::Own;
 use super::chain::{Longest, Near, Necks, Since};
 use super::grid::{Grid, Place};
 use super::ground::Ground;
+use super::join::Limits;
 use super::known::Known;
 use super::now::Now;
 use super::pieces::{groups, trim};
@@ -37,16 +38,19 @@ fn line(places: &[Place]) -> Line {
     let piece = |&place| Piece {
         has_pad: true,
         places: vec![place],
+        starts: vec![place],
         ..Piece::default()
     };
     Line {
         own: Own {
+            weight: 1.0,
             net: NetId(1),
             wide: 0,
             narrow: None,
             longest: None,
             via: 0,
             small_via: None,
+            via_worth: None,
         },
         pieces: places.iter().map(piece).collect(),
         narrow: Vec::new(),
@@ -103,7 +107,7 @@ fn a_way_costs_its_length_its_turns_and_its_vias() {
         &[(0, 1, 1), (0, 2, 1), (0, 3, 1), (0, 4, 2), (1, 4, 2), (1, 5, 2)],
     );
     let price = 2.0 + 0.5 + std::f32::consts::SQRT_2 + 10.0 + 2.0;
-    assert!((prices.of(&way, &grid, |_| 1.0) - price).abs() < 1e-4);
+    assert!((prices.of(&line(&[]).own, &way, &grid, |_| 1.0) - price).abs() < 1e-4);
 
     // Down through a small via, narrow for a step, and wide again.
     let at = |layer, x, y, is_narrow| Step::new(grid.place(layer, x, y), is_narrow);
@@ -114,7 +118,7 @@ fn a_way_costs_its_length_its_turns_and_its_vias() {
         at(1, 2, 1, false),
     ];
     let price = (10.0 + 6.0) + 2.0 * 2.0 + 6.0;
-    assert!((prices.of(&Way(steps.to_vec()), &grid, |_| 1.0) - price).abs() < 1e-4);
+    assert!((prices.of(&line(&[]).own, &Way(steps.to_vec()), &grid, |_| 1.0) - price).abs() < 1e-4);
 }
 
 /// A net that is narrow along a row, with pads at three places of it. The last is as wide as its usual track.
@@ -262,26 +266,127 @@ fn a_net_with_many_pads_is_not_made_shorter_past_the_limit() {
     assert!(cut * 5 < all, "{cut} of {all}");
 }
 
+/// What a step costs on each layer of a board with a surface pad in each of two corners, and square areas from the one
+/// corner on some layers.
+fn prices_with_areas(layers: u8, areas: &[(u8, f64)]) -> Vec<f32> {
+    let mut board = sketch::board(layers, 1);
+    let pads = vec![sketch::pad(1, (0.0, 0.0)), sketch::pad(1, (40.0, 40.0))];
+    board.footprints = Arc::new(vec![Arc::new(sketch::part((0.0, 0.0), pads))]);
+    let areas = areas.iter().map(|&(layer, size)| {
+        let corners = [(0.0, 0.0), (size, 0.0), (size, size), (0.0, size)];
+        Arc::new(Zone {
+            outline: vec![corners.map(sketch::at).to_vec()],
+            ..sketch::zone(1, layer, &[])
+        })
+    });
+    board.zones = Arc::new(areas.collect());
+    Arc::make_mut(&mut board.nets)[1].name = "GND".into();
+    Arc::make_mut(&mut board.layers).push(Layer {
+        name: "Edge.Cuts".into(),
+        title: None,
+        kind: LayerKind::Edge,
+        side: Side::Top,
+    });
+    board.shapes = Arc::new(vec![sketch::line(layers, 0, (0.0, 0.0), (40.0, 40.0))]);
+    let rules = Rules::new(&board, &DesignSettings::default(), |_, _, _| Strokes::default());
+    let world = Arc::new(World::new(Arc::new(rules)));
+    let now = Now::new(&world, &Laid::default(), &Watch::default()).unwrap();
+    let ground = Ground::new(
+        &world,
+        &now.joined,
+        &[NetId(1)],
+        board.copper().collect(),
+        &[],
+        &Default::default(),
+    );
+    tries::prices_of(&world, &ground, (12.0, 2.5), 10.0).layers
+}
+
 #[test]
-fn only_an_area_over_most_of_the_board_makes_its_layer_dear() {
-    let price = |size: f64| {
-        let mut board = sketch::board(2, 1);
-        let pads = vec![sketch::pad(1, (0.0, 0.0)), sketch::pad(1, (40.0, 40.0))];
-        board.footprints = Arc::new(vec![Arc::new(sketch::part((0.0, 0.0), pads))]);
-        let mut area = sketch::zone(1, 0, &[]);
-        area.outline = vec![
-            [(0.0, 0.0), (size, 0.0), (size, size), (0.0, size)]
-                .map(sketch::at)
-                .to_vec(),
-        ];
-        board.zones = Arc::new(vec![Arc::new(area)]);
-        let rules = Rules::new(&board, &DesignSettings::default(), |_, _, _| Strokes::default());
-        let world = Arc::new(World::new(Arc::new(rules)));
-        let now = Now::new(&world, &Laid::default(), &Watch::default()).unwrap();
-        let layers = vec![LayerId(0), LayerId(1)];
-        let ground = Ground::new(&world, &now.joined, &[NetId(1)], layers, &[], &Default::default());
-        tries::prices_of(&world, &ground, (12.0, 2.5)).layers
-    };
-    assert_eq!(price(10.0), [1.0, 1.0]);
-    assert_eq!(price(40.0), [2.5, 1.0]);
+fn a_side_is_kept_whole_that_has_an_area_over_most_of_the_board_and_fewer_pads() {
+    assert_eq!(prices_with_areas(2, &[(1, 10.0)]), [1.0, 1.0]);
+    assert_eq!(prices_with_areas(2, &[(1, 40.0)]), [1.0, 10.0]);
+    // On the side with the pads the tracks have to be, whatever is filled round them.
+    assert_eq!(prices_with_areas(2, &[(0, 40.0)]), [2.5, 1.0]);
+    assert_eq!(prices_with_areas(2, &[(0, 40.0), (1, 40.0)]), [2.5, 10.0]);
+}
+
+#[test]
+fn an_inner_plane_is_kept_whole_and_the_sides_need_not_be() {
+    assert_eq!(prices_with_areas(4, &[(1, 40.0), (3, 40.0)]), [1.0, 10.0, 1.0, 2.5]);
+}
+
+#[test]
+fn a_right_angle_costs_more_than_two_half_ones_and_a_sharp_turn_more_again() {
+    use super::prices::sharp;
+    let along = (1, 0);
+    let turns = [(1, 0), (1, 1), (0, 1), (-1, 1), (-1, 0)].map(|to| sharp(along, to));
+    assert_eq!(turns[0], 0.0);
+    assert!(2.0 * turns[1] < turns[2] && 2.0 * turns[2] < turns[3], "{turns:?}");
+    assert_eq!(turns[3], turns[4]);
+}
+
+#[test]
+fn a_way_is_found_again_when_it_may_cost_just_what_it_costs() {
+    // What is still to pay is never put too high, or the way would be given up before it is done.
+    for (x, y) in [(6.0, 0.0), (6.0, 2.0), (4.0, 4.0), (1.0, 7.0)] {
+        for layer in [0, 1] {
+            let mut board = sketch::board(2, 1);
+            let mut far = sketch::pad(1, (x, y));
+            far.layers = [LayerId(layer)].into_iter().collect();
+            let part = sketch::part((0.0, 0.0), vec![sketch::pad(1, (0.0, 0.0)), far]);
+            board.footprints = Arc::new(vec![Arc::new(part)]);
+            let rules = Rules::new(&board, &DesignSettings::default(), |_, _, _| Strokes::default());
+            let world = Arc::new(World::new(Arc::new(rules)));
+            let now = Now::new(&world, &Laid::default(), &Watch::default()).unwrap();
+            let layers = vec![LayerId(0), LayerId(1)];
+            let ground = Ground::new(&world, &now.joined, &[NetId(1)], layers, &[], &Default::default());
+            let prices = tries::prices_of(&world, &ground, (12.0, 2.5), 10.0);
+            let mut one = Try::new(&ground, prices, Most::ANY);
+            let first = one.whole(0, Limits::default());
+            let most = one.price_of(0, &first.ways) + 0.1;
+            let again = one.whole(
+                0,
+                Limits {
+                    most,
+                    ..Limits::default()
+                },
+            );
+            assert_eq!((first.ways.len(), again.ways.len()), (1, 1), "{x}, {y} on {layer}");
+        }
+    }
+}
+
+/// A task with pads of the first net on a board of two layers, and tracks of the second.
+fn between(pads: &[(f64, f64)], walls: &[ecad_model::Track]) -> (Arc<World>, Ground) {
+    let mut board = sketch::board(2, 2);
+    let pads = pads.iter().map(|&at| sketch::pad(1, at)).collect();
+    board.footprints = Arc::new(vec![Arc::new(sketch::part((0.0, 0.0), pads))]);
+    board.tracks = Arc::new(walls.to_vec());
+    let rules = Rules::new(&board, &DesignSettings::default(), |_, _, _| Strokes::default());
+    let world = Arc::new(World::new(Arc::new(rules)));
+    let now = Now::new(&world, &Laid::default(), &Watch::default()).unwrap();
+    let layers = vec![LayerId(0), LayerId(1)];
+    let ground = Ground::new(&world, &now.joined, &[NetId(1)], layers, &[], &Default::default());
+    (world, ground)
+}
+
+#[test]
+fn a_pad_in_a_pocket_is_given_up_without_a_look_at_the_whole_board() {
+    // The pocket is larger than the windows that are looked at first, and the board much larger than the pocket.
+    let corners = [
+        (-15.0, -15.0),
+        (15.0, -15.0),
+        (15.0, 15.0),
+        (-15.0, 15.0),
+        (-15.0, -15.0),
+    ];
+    let side = |ends: &[(f64, f64)]| [0, 1].map(|layer| sketch::track(2, layer, ends[0], ends[1]));
+    let walls: Vec<_> = corners.windows(2).flat_map(side).collect();
+    let (world, ground) = between(&[(17.0, 0.0), (0.0, 0.0), (120.0, 100.0)], &walls);
+    let mut one = Try::new(&ground, tries::prices_of(&world, &ground, (12.0, 2.5), 10.0), Most::ANY);
+    let net = one.whole(0, Limits::default());
+    assert_eq!((net.ways.len(), net.open.len()), (1, 1));
+    let share = one.work() as f64 / ground.grid.len() as f64;
+    assert!(share < 0.5, "{share}");
 }

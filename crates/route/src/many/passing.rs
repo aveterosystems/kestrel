@@ -48,7 +48,7 @@ impl Passed {
             for pad in pads.iter().filter_map(|pad| pad.find(board)) {
                 for (n, &layer) in grid.layers.iter().enumerate() {
                     if pad.layers(board).contains(layer) {
-                        inside(grid, n, &rules.outline(pad, layer), &mut places);
+                        places.extend(inside(grid, n, &rules.outline(pad, layer)));
                     }
                 }
             }
@@ -110,7 +110,13 @@ impl Try<'_> {
         let sides = passed.split(&line.pieces)?;
         let of = |pieces: &[usize]| pieces.iter().map(|&piece| &line.pieces[piece]).collect::<Vec<&Piece>>();
         let grid = self.ground.grid.clone();
-        let spots = |places: Vec<Place>| {
+        let is_start = |place: &Place| {
+            line.pieces
+                .iter()
+                .any(|piece| piece.starts.binary_search(place).is_ok())
+        };
+        let spots = |places: &[Place]| {
+            let places: Vec<Place> = places.iter().copied().filter(is_start).collect();
             let at = places.iter().map(|&place| grid.point_of(place)).collect();
             let pours = Vec::new();
             (Spots { places, pours }, at)
@@ -122,7 +128,7 @@ impl Try<'_> {
             pads.extend(passed.entry.iter().filter(is_joined));
             pads.sort_unstable();
             let keep_off = self.beside(line, &joined, &[], &pads);
-            self.grow(n, Net::default(), spots(pads), sides.coming.clone(), limits, &keep_off)
+            self.grow(n, Net::default(), spots(&pads), sides.coming.clone(), limits, &keep_off)
         } else {
             self.some(n, [&sides.coming[..], &sides.at].concat(), limits)
         };
@@ -132,7 +138,7 @@ impl Try<'_> {
         }
         limits.most -= self.price_of(n, &net.ways);
         let mut came = of(&sides.coming);
-        let (mut from, at) = spots(passed.places.clone());
+        let (mut from, at) = spots(&passed.places);
         if sides.goes_on {
             of(&sides.at).into_iter().for_each(|piece| from.add(piece));
         } else {

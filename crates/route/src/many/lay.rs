@@ -151,12 +151,16 @@ fn copper(world: &World, ground: &Ground, n: usize, net: &Net) -> Copper {
             *spots.entry(spot).or_default() |= is_small;
         }
         let tracks = tracks(ground, line, way, &stops);
-        copper
-            .ends
-            .extend(tracks.first().and_then(|(pen, a, b)| end(world, line, *pen, *b, *a)));
-        copper
-            .ends
-            .extend(tracks.last().and_then(|(pen, a, b)| end(world, line, *pen, *a, *b)));
+        copper.ends.extend(
+            tracks
+                .first()
+                .and_then(|(pen, a, b)| end(world, ground.grid.step, line, *pen, *b, *a)),
+        );
+        copper.ends.extend(
+            tracks
+                .last()
+                .and_then(|(pen, a, b)| end(world, ground.grid.step, line, *pen, *a, *b)),
+        );
         copper
             .laid
             .tracks
@@ -202,8 +206,8 @@ fn tracks(ground: &Ground, line: &Line, way: &Way, stops: &BTreeSet<Place>) -> V
     tracks
 }
 
-/// The end of a track, when it is in a pad of the net but not in its middle.
-fn end(world: &World, line: &Line, pen: Pen, before: Point, at: Point) -> Option<End> {
+/// The end of a track, when it is in a pad of the net but not at its middle.
+fn end(world: &World, step: Nm, line: &Line, pen: Pen, before: Point, at: Point) -> Option<End> {
     let board = world.board();
     let items = line.pieces.iter().flat_map(|piece| &piece.items);
     let pads = items.filter_map(|item| match *item {
@@ -218,7 +222,8 @@ fn end(world: &World, line: &Line, pen: Pen, before: Point, at: Point) -> Option
         // The copper of a pad may be beside its middle, where a track would lead to nothing.
         (outline.contains(at) && outline.contains(middle)).then_some(middle)
     })?;
-    (middle != at).then_some(End {
+    // Less than a step of the grid off it is as good, and has no corner.
+    (middle.distance(at) > step as f64).then_some(End {
         pen,
         before,
         at,

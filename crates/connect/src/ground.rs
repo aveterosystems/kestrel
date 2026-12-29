@@ -1,5 +1,7 @@
 //! Which copper layers are the ground of a board: the ones that its currents go back in.
 
+use std::collections::BTreeSet;
+
 use ecad_model::{Board, LayerId, LayerKind, NetId, Nm, Point, Rect, Track, TrackShape, Zone};
 use ecad_nets::is_ground;
 
@@ -35,6 +37,13 @@ pub fn ground_layers(board: &Board) -> Vec<LayerId> {
     let other = |layer: &LayerId| other_copper(board, *layer);
     let best = grounded.iter().rev().min_by(|a, b| other(a).total_cmp(&other(b)));
     best.copied().into_iter().collect()
+}
+
+/// The ground nets with an area on one of these layers.
+pub fn grounds_on(board: &Board, layers: &[LayerId]) -> BTreeSet<NetId> {
+    let is_there = |zone: &Zone| zone.keepout.is_none() && layers.iter().any(|&layer| zone.layers.contains(layer));
+    let nets = board.zones.iter().filter(|zone| is_there(zone)).map(|zone| zone.net);
+    nets.filter(|&net| is_ground(name(board, net))).collect()
 }
 
 /// What the outlines of the copper areas on a layer add up to, of grounds or of all other nets.

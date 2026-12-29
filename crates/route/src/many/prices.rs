@@ -1,5 +1,6 @@
 //! What makes one way dearer than another.
 
+use super::brushes::Own;
 use super::grid::{Grid, Place};
 use super::way::Way;
 
@@ -9,6 +10,7 @@ pub(super) struct Prices {
     pub via: f32,
     /// What a step costs on each layer.
     pub layers: Vec<f32>,
+    /// What a turn by 45 degrees costs.
     pub turn: f32,
     /// How many times more a narrow step costs.
     pub narrow: f32,
@@ -19,10 +21,16 @@ pub(super) struct Prices {
 }
 
 impl Prices {
+    /// What a via of a net costs.
+    pub fn via_of(&self, own: &Own, grid: &Grid) -> f32 {
+        let most = own.via_worth.map_or(f32::MAX, |most| most as f32 / grid.step as f32);
+        self.via.min(most)
+    }
+
     /// What a way costs with nothing in its way, as the search counts it. `kept` says how many times more a step to a
     /// place costs.
-    pub fn of(&self, way: &Way, grid: &Grid, kept: impl Fn(Place) -> f32) -> f32 {
-        let mut price = 0.0;
+    pub fn of(&self, own: &Own, way: &Way, grid: &Grid, kept: impl Fn(Place) -> f32) -> f32 {
+        let (mut price, via) = (0.0, self.via_of(own, grid));
         let mut before = None;
         for pair in way.0.windows(2) {
             let ((from, ax, ay), (to, bx, by)) = (grid.split(pair[0].place()), grid.split(pair[1].place()));
@@ -31,18 +39,28 @@ impl Prices {
                 let is_via = from != to;
                 let is_change = pair[0].is_narrow() != pair[1].is_narrow();
                 let changes = u8::from(is_change) + u8::from(is_via && pair[1].is_through_small());
-                price += f32::from(changes) * self.change + if is_via { self.via } else { 0.0 };
+                price += f32::from(changes) * self.change + if is_via { via } else { 0.0 };
                 before = None;
                 continue;
             }
             let length = (by.0 as f32).hypot(by.1 as f32);
             let times = if pair[0].is_narrow() { self.narrow } else { 1.0 };
             price += length * times * self.layers[from] * kept(pair[1].place());
-            if before.is_some_and(|before| before != by) {
-                price += self.turn;
-            }
+            price += before.map_or(0.0, |before| self.turn * sharp(before, by));
             before = Some(by);
         }
         price
+    }
+}
+
+/// How many times the price of a turn by 45 degrees one costs: a right angle costs more than two of those, and a sharp
+/// one, which traps acid when the board is etched, more again.
+pub(super) fn sharp(from: (i32, i32), to: (i32, i32)) -> f32 {
+    let along = from.0 * to.0 + from.1 * to.1;
+    match along.signum() {
+        _ if from == to => 0.0,
+        1 => 1.0,
+        0 => 3.0,
+        _ => 8.0,
     }
 }
