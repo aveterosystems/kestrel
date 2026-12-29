@@ -5,6 +5,7 @@ use std::sync::Arc;
 use ecad_model::*;
 
 use super::{
+    dimension::dimension,
     palette::Palette,
     prims::{Class, Ink, Prim},
 };
@@ -27,7 +28,7 @@ pub enum Mark {
     Origin(Point),
     /// The place of what is wrong and looked at.
     Spot(Point),
-    /// A distance that matters, from edge to edge. One that is wrong glows.
+    /// A distance that matters, from edge to edge, as a dimension beside it. [`gap_side`] says where its words go.
     Gap(Point, Point, Tone),
     /// A few words beside a place.
     Words(Point, Arc<str>),
@@ -83,26 +84,12 @@ pub(crate) fn draw(all: &[Mark], camera: &Camera, ratio: f32, origin: Point, out
                     }));
                 }
             }
-            Mark::Gap(a, b, t) => gap([a, b], tone(t), ratio, origin, out),
+            Mark::Gap(a, b, t) => dimension([a, b], tone(t), camera, ratio, origin, out),
             Mark::Target(at, from) => target(at, from, ratio, origin, out),
             Mark::Origin(at) => cross(at, camera, ratio, origin, out),
             Mark::Spot(at) => spot(at, ratio, origin, out),
             Mark::Words(at, ref words) => write(words, at, camera, ratio, origin, out),
             Mark::Box { area, touching } => selection(area, touching, ratio, origin, out),
-        }
-    }
-}
-
-/// A line with a dot at each end, with ground round it and for an error a glow round its middle.
-fn gap([a, b]: [Point; 2], colour: Palette, ratio: f32, origin: Point, out: &mut Vec<Ink>) {
-    let middle = a + Point::new((b.x - a.x) / 2, (b.y - a.y) / 2);
-    if matches!(colour, Palette::Error) {
-        line(middle, middle, origin, Palette::FlagGlow, 36.0 * ratio, 0.0, out);
-    }
-    for (colour, wide, dot) in [(Palette::Ground, 5.0, 8.0), (colour, 2.0, 5.0)] {
-        line(a, b, origin, colour, wide * ratio, 0.0, out);
-        for end in [a, b] {
-            line(end, end, origin, colour, dot * ratio, 0.0, out);
         }
     }
 }
@@ -161,18 +148,24 @@ fn write(words: &str, at: Point, camera: &Camera, ratio: f32, origin: Point, out
         let by = [(13.0 + x * HIGH) * flip, y * HIGH - 9.0].map(|pixels| (pixels * nanometres).round() as Nm);
         at + Point::new(by[0], by[1])
     };
+    let (strokes, _) = strokes(words);
+    for (colour, width) in [(Palette::Ground, 5.0), (Palette::Ink, 1.5)] {
+        for &[a, b] in &strokes {
+            line(place(a), place(b), origin, colour, width * ratio, 0.0, out);
+        }
+    }
+}
+
+/// The lines that letters are made of, on one line and one high, and how wide they are together.
+pub(crate) fn strokes(words: &str) -> (Vec<[[f64; 2]; 2]>, f64) {
     let (mut strokes, mut along) = (vec![], 0.0);
     for letter in words.chars() {
         let glyph = ecad_text::glyph(letter);
         let lines = ecad_text::segments(&glyph.strokes);
-        strokes.extend(lines.map(|(a, b)| [a, b].map(|p| place([p[0] + along, p[1]]))));
+        strokes.extend(lines.map(|(a, b)| [a, b].map(|p| [p[0] + along, p[1]])));
         along += glyph.width;
     }
-    for (colour, width) in [(Palette::Ground, 5.0), (Palette::Ink, 1.5)] {
-        for &[a, b] in &strokes {
-            line(a, b, origin, colour, width * ratio, 0.0, out);
-        }
-    }
+    (strokes, along)
 }
 
 /// The box that selects.

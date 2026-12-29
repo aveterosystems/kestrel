@@ -1,5 +1,6 @@
 //! What holds the tracks on their way: the thing that they lie against, the gap, and the rule that asks for it.
 
+use ecad_model::Point;
 use ecad_render::{Item, Mark, Tone};
 use ecad_route::{ClashKind, Hold, held_by};
 use gpui::{Div, ParentElement, Styled, div};
@@ -33,14 +34,29 @@ impl Workspace {
         Some((drawn(hold.kept.item?), hold.kept.gap))
     }
 
-    /// The gap between the two.
-    pub(super) fn hold_mark(&self) -> Option<Mark> {
+    /// Both edges of the gap between the two.
+    pub(crate) fn hold_gap(&self) -> Option<[Point; 2]> {
         let hold = self.hold().filter(|hold| hold.found > 0)?;
-        Some(Mark::Gap(hold.from, hold.to, Tone::Gold))
+        Some([hold.from, hold.to])
+    }
+
+    pub(super) fn hold_mark(&self) -> Option<Mark> {
+        let [from, to] = self.hold_gap()?;
+        Some(Mark::Gap(from, to, Tone::Gold))
+    }
+
+    /// The words for the note at the pointer, when there is no gap that they could stand beside.
+    pub(super) fn hold_lines(&self) -> Vec<Div> {
+        if self.hold_gap().is_some() {
+            return vec![];
+        }
+        let colours = [self.theme.gold_text, self.theme.ink3];
+        let line = |(words, colour)| div().text_color(colour).child(words);
+        self.hold_words().into_iter().zip(colours).map(line).collect()
     }
 
     /// The same in words: how far from what, and who asks for that.
-    pub(crate) fn hold_lines(&self) -> Vec<Div> {
+    pub(crate) fn hold_words(&self) -> Vec<String> {
         let Some(hold) = self.hold() else { return vec![] };
         let show = |length| self.unit().full(length as f64, 3);
         let what = match hold.kept.kind {
@@ -54,15 +70,12 @@ impl Workspace {
             .as_ref()
             .map(|(_, world)| world.rules().explain(hold.kept.reason));
         let who = who.unwrap_or_default();
-        let words = match hold.kept.kind {
+        match hold.kept.kind {
             ClashKind::Forbidden => vec!["At the edge of a rule area".to_owned()],
             _ => vec![
                 format!("{} to {what}", show(hold.found)),
                 format!("Clearance {}, {who}", show(hold.kept.gap)),
             ],
-        };
-        let colours = [self.theme.gold_text, self.theme.ink3];
-        let line = |(words, colour)| div().text_color(colour).child(words);
-        words.into_iter().zip(colours).map(line).collect()
+        }
     }
 }

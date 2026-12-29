@@ -3,6 +3,7 @@
 //! - `look`: what is drawn, in which colours, and what is lit
 //! - `shown`: what of the board is on the graphics card, and what has changed since
 //! - `showing`: opening a board, bringing things into view and turning it over
+//! - `gap_note`: the words beside a gap that is wrong, or that holds a track
 //! - `filming`: the board being made, drawn in place of the board
 //! - `pointer`: what a click, a box or the pointer means here
 //! - `alone`: a part by itself, for the part browser
@@ -11,6 +12,7 @@
 mod alone;
 mod edited;
 mod filming;
+mod gap_note;
 mod look;
 pub(crate) mod pointer;
 mod showing;
@@ -24,8 +26,8 @@ use ecad_canvas::{Canvas, Draw, FORMAT, Fade, Frame, wgpu};
 use ecad_edit::Change;
 use ecad_model::{LayerId, LayerSet, Point, Rect};
 use ecad_render::{
-    Camera, Flags, GpuScene, Grid, Item, LayerMode, Laying, Light, Mark, NetColours, Painting, Ratsnest, Renderer,
-    Scene, Shade, Strengths, Theme, View, three,
+    Camera, Fault, Flags, GpuScene, Grid, Item, LayerMode, Laying, Light, Mark, NetColours, Painting, Ratsnest,
+    Renderer, Scene, Shade, Strengths, Theme, View, three,
 };
 use gpui::{App, AppContext, Entity};
 
@@ -62,6 +64,8 @@ struct BoardLook {
     /// The user wants to see what is still to route.
     pub shows_ratsnest: bool,
     pub flags: Arc<Flags>,
+    /// With the numbers of that version too.
+    pub faults: Arc<Vec<Fault>>,
     /// How far the ends of connections on what is carried are from where they were worked out.
     pub pulled: Point,
     pub marks: Vec<Mark>,
@@ -168,6 +172,7 @@ impl BoardDraw {
             ratsnest: Arc::default(),
             shows_ratsnest: false,
             flags: Arc::default(),
+            faults: Arc::default(),
             pulled: Point::ZERO,
             marks: vec![],
             laying: None,
@@ -251,6 +256,10 @@ impl BoardDraw {
             hovered: look.hovered,
             ratsnest: look.ratsnest.clone(),
             flags: look.flags.clone(),
+            faults: match self.shown.version() == Some(look.version) {
+                true => look.faults.clone(),
+                false => Arc::default(),
+            },
             pulled: look.pulled,
             marks: look.marks.clone(),
             laying: self.laying(),

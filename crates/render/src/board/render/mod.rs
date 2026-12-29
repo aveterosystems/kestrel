@@ -7,12 +7,13 @@
 //! - `passes` and `painted`: the drawing itself, plain and lit, and of results
 //! - `pieces`: what has changed since the scene was made
 //! - `names`: names of nets, pads and parts
-//! - `outlines`: what is selected
+//! - `outlines`: what is selected; `faults`: what something is wrong with
 //! - `laying`: copper that is being laid
 //! - `shading`: the room that things ask a track to leave
 //! - `tints`: copper in the colours of its nets
 //! - `ratsnest`: the connections still to route
 
+mod faults;
 mod frame;
 mod globals;
 mod laying;
@@ -35,9 +36,15 @@ use ecad_model::Point;
 
 use crate::{
     board::{Scene, View},
-    flat::{Flat, flags::Flagged, marks, palette::LAYERS},
+    flat::{
+        Flat,
+        flags::{Flagged, Sight},
+        marks,
+        palette::LAYERS,
+    },
     gpu::{Stream, begin},
 };
+use faults::Striped;
 use frame::{Frame, Pass};
 use names::Names;
 use outlines::Marked;
@@ -49,6 +56,9 @@ use tints::Tinted;
 use upload::GpuLight;
 pub(crate) use upload::GpuPainting;
 pub use upload::GpuScene;
+
+/// Interface pixels to the millimetre from which on the stripes on things can be told apart.
+const STRIPES_READ: f64 = 34.0;
 
 /// Draws views of a scene. It remembers the last one so that changes can settle softly, so keep one
 /// for each canvas, and give each `draw` a `submit` of its own.
@@ -72,6 +82,8 @@ pub struct Renderer {
     /// How strongly the connections still to route show, so they can come and go softly.
     ratsnest_by: f32,
     flagged: Flagged,
+    faults: Stream,
+    striped: Option<Striped>,
     shading: Option<GpuShading>,
     painting: Option<GpuPainting>,
     /// How strongly the painting shows, so it can come and go softly.
@@ -102,6 +114,8 @@ impl Renderer {
             ratsnest: None,
             ratsnest_by: 0.0,
             flagged: Flagged::default(),
+            faults: Stream::new(device),
+            striped: None,
             shading: None,
             painting: None,
             painted_by: 0.0,
@@ -138,9 +152,15 @@ impl Renderer {
         let frame = Frame::new(self, scene, view, size);
         let passes = frame.passes();
         self.write_ratsnest(device, queue, scene, view);
-        let drawing = std::ptr::from_ref(scene) as usize;
-        self.flagged
-            .write(device, &view.flags, drawing, scene.origin, view.pixel_ratio);
+        let sight = Sight {
+            drawing: std::ptr::from_ref(scene) as usize,
+            origin: scene.origin,
+            ratio: view.pixel_ratio,
+            camera: view.camera,
+            close: STRIPES_READ,
+        };
+        self.flagged.write(device, &view.flags, sight);
+        self.write_faults(device, queue, scene, view, sight.is_from_afar());
         self.write_outlines(device, queue, scene, view);
         self.write_names(device, queue, gpu, view, size);
         self.write_numbers(device, queue, scene, view, size, &frame, &passes);
@@ -252,6 +272,7 @@ impl Renderer {
     /// What lies over all layers: holes, connections still to route, outlines, names and marks in progress.
     fn draw_over(&self, pass: &mut wgpu::RenderPass, gpu: &GpuScene, view: &View, frame: &Frame) {
         self.draw_all_marks(pass, gpu, view, frame, |s| s.spans..s.marks.len() as u32);
+        self.flat.draw_inks(pass, &self.faults);
         self.draw_ratsnest(pass);
         pass.set_bind_group(0, &self.still_globals.1, &[]);
         self.flat.draw_inks(pass, &self.still);

@@ -195,6 +195,15 @@ impl Finding {
         [found, format!("{sign}{wanted}")]
     }
 
+    /// The same as they stand beside the gap. `None` when one of them is missing.
+    pub(crate) fn figures_in_words(&self, unit: Unit) -> Option<[String; 2]> {
+        let wanted = self.wanted.filter(|_| self.found.is_some())?;
+        let [found, asked] = self.figures(unit);
+        let asked = asked.trim_start_matches(['≥', '≤', ' ']);
+        let what = if wanted.least { "required" } else { "allowed" };
+        Some([format!("{found} now"), format!("{asked} {what}")])
+    }
+
     /// The things it is about in one line. Long lists are cut short, as a net can have hundreds of pads.
     pub(crate) fn between_words(&self) -> String {
         const MOST: usize = 4;

@@ -425,7 +425,7 @@ All six are built.
 **Next: the look of the board, the schematic and the settings.** Decided on 2026-12-28: all of the [mockup](../design/next-look/README.md) goes in, a piece at a time. In this order:
 
 1. While routing: clearance shading, what holds the track and by how much, look-ahead, the heads-up display and the length gauge.
-2. Errors: stripes on the objects at fault, the gap as a dimension, the rule beside the error, and errors grouped when zoomed out.
+2. Errors: built. Stripes on the objects at fault, the gap as a dimension, the rule beside the error, and errors grouped when zoomed out.
 3. The board: flat copper on charcoal, solid areas, square pads on the screen only, pin and net on one line, layers on vias, and quieter silkscreen.
 4. What shows: see through, grey and single-tone layers, the net at a glance, net colours in the style the user chooses, and part names by sheet, block, kind or one by one.
 5. The schematic: wavy underlines, rules on the wire, power in its own colours, and no glow on a lit net. Wires that hop are built.

@@ -13,6 +13,7 @@
 //! - `patch`: what has changed since a scene was made
 //! - `render`: the drawing itself
 
+mod fault;
 mod index;
 pub(crate) mod items;
 mod labels;
@@ -29,6 +30,7 @@ mod shading;
 mod theme;
 mod view;
 
+pub use fault::Fault;
 pub use items::Item;
 pub use laying::Laying;
 pub use light::Light;

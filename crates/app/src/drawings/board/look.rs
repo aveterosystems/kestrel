@@ -40,8 +40,10 @@ impl Workspace {
             failed = failed.or(self.board_3d.canvas.read(cx).drawer().failed().map(str::to_owned));
         }
         let mut list = vec![self.board_canvas.clone().into_any_element()];
+        let is_flat = solid.is_none();
         list.extend(solid.map(|s| s.0));
         list.extend(self.result_marks(on, cx));
+        list.extend(self.gap_note().filter(|_| is_flat));
         self.drawing_view(on, list, failed, cx)
     }
 
@@ -132,6 +134,10 @@ impl Workspace {
             flags: match self.view {
                 View::Simulate => Arc::default(),
                 _ => self.flags_on(DrawingId::Board),
+            },
+            faults: match self.view {
+                View::Simulate => Arc::default(),
+                _ => self.faults(),
             },
             marks,
             laying: self.laying(),

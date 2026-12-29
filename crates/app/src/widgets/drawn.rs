@@ -19,6 +19,11 @@ fn shaped(text: &str, size: f32, ink: Hsla, window: &Window) -> gpui::ShapedLine
     window.text_system().shape_line(text, px(size), &[run], None)
 }
 
+/// How wide words are, in interface pixels.
+pub(crate) fn width_of(text: &str, size: f32, window: &Window) -> f32 {
+    shaped(text, size, gpui::black(), window).width.into()
+}
+
 /// Writes with its middle at a place.
 pub(crate) fn write(text: &str, middle: Point<Pixels>, size: f32, ink: Hsla, window: &mut Window, cx: &mut App) {
     let line = shaped(text, size, ink, window);

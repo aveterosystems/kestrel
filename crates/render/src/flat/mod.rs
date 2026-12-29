@@ -10,10 +10,12 @@
 //! - `composite`: how layers are put together, and the grid
 //! - `masks`: the pictures layers are drawn into first
 //! - `marks`: things in progress, over everything else
+//! - `dimension`: a gap between two things, drawn beside it
 //! - `flags`: places where something is wrong
 //! - `pipelines` and `shaders`: the programs themselves
 
 pub(crate) mod composite;
+pub(crate) mod dimension;
 pub(crate) mod flags;
 pub(crate) mod globals;
 pub(crate) mod marks;

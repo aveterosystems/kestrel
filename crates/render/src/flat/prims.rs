@@ -63,7 +63,8 @@ pub(crate) struct Ink {
     pub grow: f32,
     /// Pixels wide when only the outline is wanted. Zero fills it.
     pub line: f32,
-    /// Pixels in a dash and the gap after it. Zero is solid.
+    /// Pixels in a dash and the gap after it. Zero is solid, and below zero are the pixels from one slanted stripe to the
+    /// next.
     pub dash: f32,
 }
 

@@ -19,7 +19,14 @@ use super::{
     steps::{Hidden, Step},
 };
 use crate::{
-    flat::{Flat, composite::Composite, flags::Flagged, globals::Globals, marks, seen::Seen},
+    flat::{
+        Flat,
+        composite::Composite,
+        flags::{Flagged, Sight},
+        globals::Globals,
+        marks,
+        seen::Seen,
+    },
     gpu::{Stream, begin_clear, bind, numbers},
     settle::{self, Settle},
 };
@@ -28,6 +35,9 @@ use outlines::{outlines, wires};
 use pictures::Pictures;
 pub use upload::GpuSheet;
 use upload::{GpuDrawing, GpuSheetLight};
+
+/// Interface pixels to the millimetre from which on the marks of two pins beside each other are apart.
+const PINS_APART: f64 = 5.0;
 
 /// Draws views of a sheet, as [`Renderer`](crate::Renderer) does of a board. Keep one for each canvas,
 /// and give each `draw` a `submit` of its own.
@@ -145,9 +155,14 @@ impl SheetRenderer {
         outlines(scene, view, &mut inks);
         self.selected.write(device, queue, &wires(scene, view));
         marks::draw(&view.marks, &view.camera, view.pixel_ratio, scene.origin, &mut inks);
-        let drawing = std::ptr::from_ref(scene) as usize;
-        self.flagged
-            .write(device, &view.flags, drawing, scene.origin, view.pixel_ratio);
+        let sight = Sight {
+            drawing: std::ptr::from_ref(scene) as usize,
+            origin: scene.origin,
+            ratio: view.pixel_ratio,
+            camera: view.camera,
+            close: PINS_APART,
+        };
+        self.flagged.write(device, &view.flags, sight);
         self.flat.moving.write(device, queue, &inks);
         self.pictures.write(device, queue, &self.flat, scene);
         self.flat.make_room(device, size, [0, 0]);

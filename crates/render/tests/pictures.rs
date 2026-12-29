@@ -341,6 +341,7 @@ fn what_is_wrong_is_marked() {
         v.flags = Arc::new(Flags {
             errors: on(&[(4.0, 4.0), (24.0, 20.0)]),
             warnings: on(&[(28.0, 4.0), (28.0, 20.0)]),
+            shown_by_things: vec![],
         });
         v.marks = vec![
             Mark::Gap(Point::mm(8.0, 8.0), Point::mm(11.0, 8.0), Tone::Error),
@@ -348,6 +349,51 @@ fn what_is_wrong_is_marked() {
             Mark::Spot(Point::mm(20.0, 20.0)),
         ];
     });
+}
+
+#[test]
+fn things_at_fault_are_striped() {
+    check("faults", PADS, [880, 380], |_, v| {
+        // Near enough for stripes.
+        (v.camera.centre, v.camera.scale) = ([20e6, 6e6], 40e-6);
+        let fault = |item, is_error| Fault { item, is_error };
+        v.faults = Arc::new(vec![
+            fault(Item::Pad(0, 1), true),
+            fault(Item::Pad(0, 2), true),
+            fault(Item::Pad(0, 3), false),
+            fault(Item::Pad(0, 7), true),
+        ]);
+        v.flags = Arc::new(Flags {
+            shown_by_things: vec![(Point::mm(16.5, 4.0), true)],
+            ..Flags::default()
+        });
+        v.marks = vec![Mark::Gap(Point::mm(14.9, 4.0), Point::mm(18.5, 4.0), Tone::Error)];
+    });
+}
+
+#[test]
+fn errors_from_afar_are_told_together() {
+    for flipped in [false, true] {
+        let name = if flipped {
+            "flags-grouped-flipped"
+        } else {
+            "flags-grouped"
+        };
+        check(name, PADS, [480, 300], |_, v| {
+            v.camera.flipped = flipped;
+            let row = |x: f64, y: f64, count: usize| (0..count).map(move |n| Point::mm(x + n as f64 * 0.05, y));
+            v.flags = Arc::new(Flags {
+                errors: row(4.0, 4.0, 12).chain(row(30.0, 12.0, 1)).collect(),
+                warnings: row(5.0, 4.5, 2).chain(row(14.0, 20.0, 3)).collect(),
+                shown_by_things: row(24.0, 5.0, 2).map(|at| (at, true)).collect(),
+            });
+            // The counts stand for these.
+            v.faults = Arc::new(vec![Fault {
+                item: Item::Pad(0, 6),
+                is_error: true,
+            }]);
+        });
+    }
 }
 
 #[test]

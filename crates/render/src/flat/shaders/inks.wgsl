@@ -52,6 +52,16 @@ fn ink_fragment(s: Shape) -> @location(0) vec4f {
         let along = m.y * length(s.b - s.a) / s.paint.z;
         alpha *= clamp((0.5 - abs(fract(along * 0.5) * 2.0 - 0.5)) * s.paint.z + 0.5, 0.0, 1.0);
     }
+    if s.paint.z < 0.0 {
+        // Stripes at a slant, which stay where they are on the thing as the view moves.
+        let at = (s.pos.xy - g.half) / vec2f(g.flip, 1.0) - s.a;
+        // On a line that runs their way they would look like lines along it, so there they lean the other way.
+        let run = s.b - s.a;
+        let is_along = (s.bits & 3u) == LINE && run.x * run.y < -0.2 * dot(run, run);
+        let across = at.x + select(at.y, -at.y, is_along);
+        let off = abs(fract(across * 0.7071 / -s.paint.z) - 0.5) * -s.paint.z;
+        alpha *= mix(0.2, 1.0, clamp(off - s.paint.z * -0.3 + 0.5, 0.0, 1.0));
+    }
     var colour = g.palette[u32(s.paint.x)];
     if s.paint.x == ROUTE || s.paint.x == LIT_ROUTE {
         let own = net_colour(s.bits >> 16u);

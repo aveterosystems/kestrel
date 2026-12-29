@@ -189,7 +189,7 @@ Of the 213 rows in sections 1 to 11, Kestrel has 119, part of 49, and not the ot
 | Form-based rule editor | Yes | Yes (v10) | Partly. Forms for classes, single nets, stackup, vias, board limits with those of board makers, test points, signal checks and how serious each check is | Forms for lengths by group and other rules. The page Length and pairs is still empty |
 | Rules by area | Rooms | Rule areas | Partly. Draw areas and choose what is kept out; KiCad's rules by area are kept to | Own widths and clearance for an area |
 | Live checks | Yes | On demand; router stops violations | Yes. After each edit | – |
-| Full check and list | Yes | Yes | Yes. Board and schematic, with each check as an error, a warning or off | – |
+| Full check and list | Yes | Yes | Yes. Board and schematic, with each check as an error, a warning or off. On the board, things at fault are striped, the gap is dimensioned with the rule beside it, and errors are grouped when zoomed out | – |
 | Accept a violation | Waive | Exclude | Yes. On the board and the schematic, one or all of a kind, with a reason, kept in KiCad's project file | KiCad shows some again, where it measures the place differently. Not in files from before KiCad 6 that have no UUIDs, until KiCad has saved them |
 | Creepage | Yes | Yes, by custom rule | Yes. By KiCad's custom rule | Setting the rule in the window |
 | Return path check | Yes | Unconfirmed | Yes. Gaps, layer changes and crosstalk; off by default | – |

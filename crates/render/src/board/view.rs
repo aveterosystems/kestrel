@@ -4,7 +4,7 @@ use std::sync::Arc;
 
 use ecad_model::*;
 
-use super::{GpuPatch, Item, Laying, Light, Painting, Ratsnest, Shade, Theme};
+use super::{Fault, GpuPatch, Item, Laying, Light, Painting, Ratsnest, Shade, Theme};
 use crate::{
     camera::{Camera, Grid},
     colour::Colour,
@@ -77,6 +77,8 @@ pub struct View {
     pub ratsnest: Arc<Ratsnest>,
     /// Where something is wrong.
     pub flags: Arc<Flags>,
+    /// What is wrong there, each thing once.
+    pub faults: Arc<Vec<Fault>>,
     /// How far the moving ends of the connections still to route are from their places.
     pub pulled: Point,
     pub marks: Vec<Mark>,
@@ -123,6 +125,7 @@ impl View {
             hovered: None,
             ratsnest: Arc::default(),
             flags: Arc::default(),
+            faults: Arc::default(),
             pulled: Point::ZERO,
             marks: vec![],
             laying: None,
