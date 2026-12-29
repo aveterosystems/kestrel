@@ -1,9 +1,11 @@
 //! Laying tracks and vias for whole nets.
 //!
+//! - `areas_first`: areas for the supplies before that, if asked for
 //! - `passing`: the nets that pass their protection before they go on
 //! - `pairs`: the pairs among them, which go first, together
 //! - `telling`: what is said of them, and the places to look at
 
+mod areas_first;
 mod pairs;
 mod passing;
 mod telling;
@@ -37,6 +39,7 @@ pub(crate) const KIND: Kind = Kind {
             "layers": { "type": "array", "items": { "type": "string" },
                 "description": "Default all." },
             "pairs": { "type": "boolean", "description": "False lays pairs as single nets." },
+            "supply_areas": { "type": "boolean", "description": "Does add_supply_areas first. Only without nets." },
             "minutes": { "type": "number", "description": "Then the best so far counts. Default 5." },
         })
     },
@@ -53,6 +56,14 @@ pub struct RouteOptions {
     pub many: ManyOptions,
     /// Whether the halves of differential pairs are laid side by side.
     pub pairs: bool,
+    /// Whether the supplies get copper areas first, unless that leaves more open. Only when all nets are routed.
+    pub supply_areas: bool,
+}
+
+/// Tracks that were laid, and how many connections they leave open.
+struct Tracks {
+    done: Done,
+    open: usize,
 }
 
 /// Writes a length in the unit of whoever reads it.
@@ -68,10 +79,18 @@ fn read(given: &Given) -> Result<Action, String> {
             ..ManyOptions::default()
         },
         pairs: given.is_on("pairs", true)?,
+        supply_areas: given.is_on("supply_areas", false)?,
     }))
 }
 
 pub(crate) fn run(options: &RouteOptions, run: &Run) -> Result<Done, String> {
+    match options.supply_areas && options.many.nets.is_empty() {
+        true => areas_first::run(options, run),
+        false => Ok(tracks(options, run)?.done),
+    }
+}
+
+fn tracks(options: &RouteOptions, run: &Run) -> Result<Tracks, String> {
     const STOPPED: &str = "Stopped. Nothing was routed.";
     let followed = run.watch;
     let watch = Watch {
@@ -100,13 +119,15 @@ pub(crate) fn run(options: &RouteOptions, run: &Run) -> Result<Done, String> {
     told.left.extend(apart.iter().map(|place| place.text.clone()));
     told.places.extend(apart);
     told.left.extend(as_pairs.into_iter().skip(MOST_PAIRS));
-    Ok(Done {
+    let done = Done {
         commands: many.command().into_iter().collect(),
         said: said + &told.said,
         left: told.left,
         places: told.places,
         ..Done::default()
-    })
+    };
+    let open = many.open.len();
+    Ok(Tracks { done, open })
 }
 
 /// More pairs than this are listed below what is said.

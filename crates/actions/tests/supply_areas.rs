@@ -5,7 +5,7 @@ mod common;
 use std::sync::Arc;
 
 use common::{of, sketch, take};
-use ecad_actions::Draft;
+use ecad_actions::{Draft, Size};
 use ecad_model::*;
 use serde_json::json;
 
@@ -202,4 +202,25 @@ fn a_whole_power_layer_stays_off_the_antenna_of_a_module() {
         left.max.x > mm(9.) && left.max.y > mm(9.),
         "the rest of the board has it"
     );
+}
+
+#[test]
+fn routing_a_whole_board_can_add_them_first() {
+    let mut draft = draft(board(), &LOADS);
+    let done = take(&mut draft, "route_nets", json!({ "supply_areas": true })).unwrap();
+    assert!(
+        done.said.starts_with("Added areas of +5V on L0, +3V3 on L0. Routed "),
+        "{}",
+        done.said
+    );
+    assert_eq!((areas(&draft).len(), Size::of(draft.board()).open), (2, 0));
+    draft.undo().unwrap();
+    assert_eq!(
+        (areas(&draft).len(), draft.board().tracks.len()),
+        (0, 0),
+        "all of it is one step"
+    );
+    // Tracks are what was asked for otherwise.
+    take(&mut draft, "route_nets", json!({})).unwrap();
+    assert_eq!(areas(&draft), []);
 }
