@@ -3,7 +3,7 @@ Kestrel was checked against its code on 2026-12-28. "Yes" and "Partly" count onl
 
 ## Where Kestrel stands
 
-Of the 208 rows in sections 1 to 11, Kestrel has 112, part of 51, and not the other 45. Counted on 2026-12-28.
+Of the 208 rows in sections 1 to 11, Kestrel has 113, part of 50, and not the other 45. Counted on 2026-12-28.
 
 | Section | Yes | Partly | No |
 |---|---|---|---|
