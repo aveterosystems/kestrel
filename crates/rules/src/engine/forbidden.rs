@@ -75,7 +75,7 @@ fn kind_of(item: Item) -> Kinds {
     }
 }
 
-fn kinds_in(keepout: &Keepout) -> Kinds {
+pub(crate) fn kinds_in(keepout: &Keepout) -> Kinds {
     let pairs = [
         (keepout.tracks, Kinds::TRACKS),
         (keepout.vias, Kinds::VIAS),

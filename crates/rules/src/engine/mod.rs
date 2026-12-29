@@ -37,6 +37,7 @@ use crate::facts::{Courtyards, Facts, Pair};
 use crate::shape::{DrawText, Outline, Strokes};
 use crate::{Constraint, Item, net};
 pub use answer::{Answer, ClassPart, Reason};
+pub(crate) use forbidden::kinds_in;
 
 /// Clearances above this are cut down to it, as in KiCad.
 const LARGEST_CLEARANCE: Nm = 500_000_000;
@@ -309,7 +310,7 @@ impl Rules {
     }
 
     /// The custom demands that hold, the strongest first.
-    fn fitting<'a>(&'a self, question: &'a Question) -> impl Iterator<Item = (u32, &'a Demand)> {
+    pub(crate) fn fitting<'a>(&'a self, question: &'a Question) -> impl Iterator<Item = (u32, &'a Demand)> {
         let demands = self.by_constraint[question.constraint as usize].iter().rev();
         demands.filter_map(move |&(n, demand)| {
             let rule = &self.custom[n as usize];

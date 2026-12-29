@@ -21,7 +21,7 @@ pub(super) const NECK: &str = ", neck-down";
 const JOIN: (&str, Constraint) = ("zone_connection", Constraint::ZoneConnection);
 
 /// The rule file while the settings of nets in it are changed.
-pub(super) struct File<'a> {
+pub(crate) struct File<'a> {
     pub text: String,
     /// The rules in the text, read again after each change.
     blocks: Vec<Block>,
@@ -173,7 +173,28 @@ impl<'a> File<'a> {
         self.insert(&rule, None);
     }
 
-    fn insert(&mut self, rule: &str, clearance: Option<Nm>) {
+    /// Takes rules out, and puts another where the first of them was. Without any, it goes before all others, so that it
+    /// is the weakest.
+    pub fn replace(&mut self, old: Vec<Range<usize>>, new: Option<&str>) {
+        for (n, at) in old.iter().enumerate().rev() {
+            match new {
+                Some(new) if n == 0 => {
+                    let new = new.replace('\n', text::line_end(&self.text));
+                    self.text.replace_range(at.clone(), &new);
+                }
+                _ => text::cut_rule(&mut self.text, at.clone()),
+            }
+        }
+        if let (Some(new), []) = (new, &old[..]) {
+            self.start();
+            let version = self.blocks.first().map_or(0, |block| block.at.end);
+            text::add_rule(&mut self.text, version, new);
+        }
+        self.read_again();
+    }
+
+    /// Every file starts with its version.
+    fn start(&mut self) {
         if self.blocks.is_empty() {
             let end = text::line_end(&self.text);
             if !self.text.is_empty() && !self.text.ends_with('\n') {
@@ -182,6 +203,10 @@ impl<'a> File<'a> {
             self.text.push_str("(version 1)");
             self.read_again();
         }
+    }
+
+    fn insert(&mut self, rule: &str, clearance: Option<Nm>) {
+        self.start();
         let after = self
             .blocks
             .get(self.place(clearance).saturating_sub(1))
