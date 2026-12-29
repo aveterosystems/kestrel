@@ -181,3 +181,21 @@ fn of_several_the_worst_and_then_the_nearest_to_the_end_holds_it() {
     let too_close = track(1, 0, (-2.6, 0.0), (-2.6, 1.0));
     assert!(held(&[edge, too_close], (1.0, 4.4)).unwrap().2);
 }
+
+/// The router leaves more room than it has to where there is some, and only then does nothing hold the track.
+#[test]
+fn a_track_that_can_go_no_nearer_is_held() {
+    let mut board = with_edge();
+    board.vias = vec![via(2, (0, 3), (0.0, 0.0))].into();
+    let kept = kept(&board, &asking(&[1], TOP));
+    let mut route = start_with(&board, (4.0, 0.0), Options::on(TOP));
+    let mut held = |x: f64| {
+        let preview = route.move_to(at((x, 0.0)));
+        assert!(preview.clashes.is_empty(), "{:?}", preview.clashes);
+        let hold = held_by(&kept, &preview.head.tracks, preview.end)?;
+        Some((hold.kept.item?, hold.is_too_close()))
+    };
+    assert_eq!(held(2.0), None, "it hasn't come to the via");
+    assert_eq!(held(0.1), Some((ItemId::Via(0), false)), "the pointer is on the via");
+    assert_eq!(held(-2.0), None, "it went past with room to spare");
+}

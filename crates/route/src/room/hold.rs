@@ -1,12 +1,12 @@
 //! What a track lies against: the thing that keeps it from going nearer to where it is wanted.
 
-use ecad_model::{Nm, Point, Track};
+use ecad_model::{Nm, Point, Rect, Track};
 use ecad_rules::shape::{self, Near, Outline};
 
 use super::Kept;
 
 /// A track that could go nearer to a thing by less than this lies against it.
-const AGAINST: Nm = 20_000;
+const AGAINST: Nm = 50_000;
 /// Whole nanometres cannot say exactly where a slanted track is, so a gap may lack this much.
 const ROUNDING: Nm = 2;
 
@@ -31,7 +31,11 @@ impl Hold<'_> {
 /// close to, or else the one that they touch nearest to `end`. What gets pushed aside holds nothing.
 pub fn held_by<'a>(kept: &'a [Kept], tracks: &[Track], end: Point) -> Option<Hold<'a>> {
     let outlines: Vec<(Outline, Nm)> = tracks.iter().map(|t| (shape::track(t), t.width / 2)).collect();
-    let holds = kept.iter().filter(|kept| kept.item.is_some()).flat_map(|kept| {
+    let all = outlines.iter().map(|(track, _)| track.bounds).reduce(Rect::union)?;
+    // Most of a board is nowhere near.
+    let is_near = |kept: &&Kept| all.grown(kept.gap + AGAINST).intersects(&kept.outline.bounds);
+    let near = kept.iter().filter(|kept| kept.item.is_some()).filter(is_near);
+    let holds = near.flat_map(|kept| {
         let holds = outlines.iter().filter_map(move |(track, half)| {
             let near = track.nearest(&kept.outline, (kept.gap + AGAINST) as f64)?;
             Some(hold(kept, near, *half))
