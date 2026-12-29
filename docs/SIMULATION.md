@@ -2,7 +2,7 @@
 
 `crates/sim` works out DC voltage drop and temperature on the real copper of a board. This page says how, how far the answers can be trusted, and what they leave out.
 
-The impedance and loss of tracks have [their own section](#impedance-of-tracks) at the end.
+The impedance and loss of tracks have [their own section](#impedance-of-tracks) at the end. The inductance of the loops that converters switch has [its own page](SWITCHING_LOOPS.md).
 
 ## Method
 

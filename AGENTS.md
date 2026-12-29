@@ -33,8 +33,8 @@ Read [docs/PLAN.md](docs/PLAN.md) first. It holds the architecture, the phases a
 | `crates/panel` | Manufacturing panels of several copies of a board, as a KiCad board | model, kicad, fab |
 | `crates/parts` | All symbols and footprints a project can use: the index, the search, whether a part fits together, importing parts, and the library of a project's own that made parts go to | model, kicad, nets |
 | `crates/make` | Making footprints from the sizes of a package and symbols from a list of pins, by IPC-7351 and KiCad's library convention, and 3D bodies from the sizes in a drawing | model, kicad, text, nets, edit, parts, render, step |
-| `crates/sim` | Power, heat and later signals | model |
-| `crates/needs` | What a circuit needs of its layout, each need with its source, what the user corrects of that, and how well a placed board meets it. What its silkscreen has to say | model, nets, text, connect, sim |
+| `crates/sim` | Power, heat, signals, and the inductance of switching loops (`loops`) | model |
+| `crates/needs` | What a circuit needs of its layout, each need with its source, what the user corrects of that, and how well a placed board meets it. Which switching loops it has. What its silkscreen has to say | model, nets, text, connect, sim |
 | `crates/assist` | Talking to the agent program installed on this computer, and answering what it asks of our tools. Knows nothing about boards. | nothing here |
 | `crates/documents` | Datasheets and application notes: getting them, their text by page, and pictures of pages | nothing here |
 | `crates/canvas` | Showing wgpu pictures inside a GPUI window. Knows nothing about boards. | GPUI |
