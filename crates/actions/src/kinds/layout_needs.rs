@@ -218,6 +218,7 @@ pub(crate) fn run(all: &[Saying], run: &Run) -> Result<Done, String> {
                     left.push(format!("Already on the list: {}.", needs::heading(board, need)));
                     continue;
                 }
+                one_room_each(board, need, &said)?;
                 counts[0] += 1;
                 said.add(of_the_same_kind(need, &before));
             }
@@ -268,6 +269,23 @@ fn is_there(before: &[Listed], need: &Need) -> Result<bool, String> {
     }
     // Something found that may be wrong is worth saying again.
     Ok(is_repeated && same.need.sure != Sure::Unsure)
+}
+
+/// A part can't be in two rooms.
+fn one_room_each(board: &Board, need: &Need, said: &Corrections) -> Result<(), String> {
+    let Ask::Within { parts, .. } = &need.ask else {
+        return Ok(());
+    };
+    let is_other = |other: &&Need| matches!(other.ask, Ask::Within { .. }) && other.ask.key() != need.ask.key();
+    for other in said.needs.iter().filter(is_other) {
+        if other.ask.parts().iter().any(|part| parts.contains(part)) {
+            return Err(format!(
+                "Some of these are in another room already: {}. Remove that one first.",
+                needs::heading(board, other)
+            ));
+        }
+    }
+    Ok(())
 }
 
 fn about_the_same<'a>(before: &'a [Listed], need: &Need) -> Option<&'a Listed> {

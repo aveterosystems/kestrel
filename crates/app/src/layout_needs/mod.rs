@@ -5,12 +5,14 @@
 //!
 //! - `choosing`: looking at one of them, and saying that it isn't needed
 //! - `adding`: the popover for adding one by hand, and `sorts`: which boxes it has for each sort
+//! - `rooms`: the areas kept for the parts of a circuit, drawn on the board
 //! - `section`: those of a part in Properties
 //!
 //! The table of all of them is in `panels::tables`.
 
 mod adding;
 mod choosing;
+mod rooms;
 mod section;
 mod sorts;
 #[cfg(test)]

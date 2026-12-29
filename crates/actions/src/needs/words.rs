@@ -2,7 +2,7 @@
 
 use std::sync::Arc;
 
-use ecad_model::{Board, Nm};
+use ecad_model::{Board, Nm, Point, to_mm};
 use ecad_needs::{Ask, Judgement, Kind, Measured, Need, Origin, PinName, Spot, Sure, part_with};
 
 use crate::words::{counted, listed, mm, trimmed};
@@ -33,7 +33,11 @@ pub fn short(board: &Board, need: &Need, judged: &Judgement) -> String {
             )
         }
         Ask::SameSide { parts } => format!("{} belong on one side: {is}", names.parts(parts)),
-        Ask::Within { parts, .. } => format!("{} belong {wants}: {is}", names.parts(parts)),
+        Ask::Within { parts, area, .. } => {
+            let at = |at: Point| format!("[{}, {}]", trimmed(to_mm(at.x), 2), trimmed(to_mm(at.y), 2));
+            let (from, to) = (at(area.min), at(area.max));
+            format!("{} belong {wants}, from {from} to {to}: {is}", names.parts(parts))
+        }
     }
 }
 
@@ -98,7 +102,7 @@ pub fn heading(board: &Board, need: &Need) -> String {
         }
         Ask::Apart { part, from, .. } => format!("{} away from {}", names.part(part), names.other(from)),
         Ask::SameSide { parts } => format!("On one side {}", names.parts(parts)),
-        Ask::Within { parts, .. } => format!("Area of {}", names.parts(parts)),
+        Ask::Within { parts, .. } => format!("Room of {}", names.parts(parts)),
     }
 }
 
@@ -113,9 +117,9 @@ pub fn wanted(ask: &Ask, length: Length) -> String {
         Ask::Edge { .. } => "at the edge".to_owned(),
         Ask::SameSide { .. } => "one side".to_owned(),
         Ask::Within { area, firm, .. } => {
-            let [left, top, right, bottom] = [area.min.x, area.min.y, area.max.x, area.max.y].map(length);
+            let size = area.max - area.min;
             let if_possible = if *firm { "" } else { " if possible" };
-            format!("within {left}, {top} to {right}, {bottom}{if_possible}")
+            format!("within {} by {}{if_possible}", length(size.x), length(size.y))
         }
     }
 }

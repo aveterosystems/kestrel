@@ -92,11 +92,10 @@ pub fn within(board: &Board, of: &[&str], area: Rect, firm: bool) -> Result<Ask,
         return Err("within takes one part or more.".into());
     }
     let parts: Result<_, String> = of.iter().map(|name| Ok(part_id(part(board, name)?))).collect();
-    Ok(Ask::Within {
-        parts: different(of, parts?)?,
-        area,
-        firm,
-    })
+    let mut parts = different(of, parts?)?;
+    // It is known by its first part, so the same parts have to come out as the same room however they are named.
+    parts.sort();
+    Ok(Ask::Within { parts, area, firm })
 }
 
 /// What a need of the list is known by, from the names it begins with.
@@ -117,7 +116,10 @@ pub(crate) fn key(board: &Board, sort: Sort, of: &[&str]) -> Result<Key, String>
             Key::Apart(first_part()?, other.transpose()?)
         }
         Sort::SameSide => Key::SameSide(first_part()?),
-        Sort::Within => Key::Within(first_part()?),
+        Sort::Within => {
+            let parts: Result<Vec<_>, String> = of.iter().map(|name| Ok(part_id(part(board, name)?))).collect();
+            Key::Within(parts?.into_iter().min().ok_or("within takes one part or more.")?)
+        }
     })
 }
 

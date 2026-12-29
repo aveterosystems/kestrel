@@ -40,7 +40,7 @@ fn placing_puts_a_circuit_in_its_area() {
         let judged = ecad_needs::judge(draft.board(), &needs);
         (short(draft.board(), &needs[0], &judged[0]), judged[0].met.unwrap())
     };
-    let before = "R1, C2 belong within -1 mm, -7 mm to 7 mm, -2 mm: 10.5 mm outside";
+    let before = "R1, C2 belong within 8 mm by 5 mm, from [-1, -7] to [7, -2]: 10.5 mm outside";
     assert_eq!(judged(&draft), (before.to_owned(), false));
     take(&mut draft, "place_parts", json!({ "parts": ["*"] })).unwrap();
     assert!(judged(&draft).1, "{}", judged(&draft).0);
@@ -63,6 +63,15 @@ fn an_area_that_makes_no_sense_is_refused() {
     let missing = "within R1, C2: within needs area, two corners of it across from each other.";
     assert_eq!(one(Value::Null), missing);
     let mut near = from_the_sheet("near", &["C1", "U2.2"]);
+    let mut both = draft();
+    set(&mut both, json!([area(&["C2", "R1"], json!([[-1, -7], [7, -2]]))])).unwrap();
+    // The same parts in another order are the same room.
+    set(&mut both, json!([area(&["R1", "C2"], json!([[-1, -7], [7, -1]]))])).unwrap();
+    assert_eq!(Corrections::on(both.board()).needs.len(), 1);
+    assert_eq!(
+        set(&mut both, json!([area(&["C1", "C2"], json!([[-8, -7], [-1, 2]]))])).unwrap_err(),
+        "Some of these are in another room already: Room of C2, R1. Remove that one first."
+    );
     near["firm"] = true.into();
     assert_eq!(refused(near), "near C1, U2.2: Only within takes area and firm.");
 }

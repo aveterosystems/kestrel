@@ -174,7 +174,7 @@ impl OutlineChoices {
                 EdgeShape::Arcs => Some(Bend::Arc),
             },
             "shape" | SHEET_SHAPE => self.shape_of(tool).clicks().is_none().then_some(areas),
-            "text" | "hole" | "dim" | "gridorigin" | "drillorigin" => None,
+            "text" | "hole" | "dim" | "partroom" | "gridorigin" | "drillorigin" => None,
             _ => Some(areas),
         }
     }

@@ -88,6 +88,7 @@ pub(crate) fn tool(id: &str) -> &'static str {
         "fanout" => r#"<path d="M6 6h4v4H6zM6 6 2.5 2.5M10 6l3.5-3.5M6 10l-3.5 3.5M10 10l3.5 3.5"/>"#,
         "auto" => r#"<path d="M9 2 4 9h3.5L7 14l5-7H8.5z"/>"#,
         "rulearea" => r#"<path d="M3 3h10v10H3zM5.5 8.2l1.8 1.8 3.4-3.8"/>"#,
+        "partroom" => r#"<path d="M2.5 5V2.5H5M11 2.5h2.5V5M13.5 11v2.5H11M5 13.5H2.5V11M6 6h4v4H6z"/>"#,
         "keepout" => r#"<path d="M8 2.5a5.5 5.5 0 1 0 0 11 5.5 5.5 0 0 0 0-11M4.2 4.2l7.6 7.6"/>"#,
         "stitch" => r#"<path d="M4 4h.1M8 4h.1M12 4h.1M4 8h.1M8 8h.1M12 8h.1M4 12h.1M8 12h.1M12 12h.1"/>"#,
         "shield" => r#"<path d="M2 8h12M4 4.5h.1M8 4.5h.1M12 4.5h.1M4 11.5h.1M8 11.5h.1M12 11.5h.1"/>"#,

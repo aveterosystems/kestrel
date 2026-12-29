@@ -15,7 +15,8 @@ use crate::{
 impl Workspace {
     /// A click with a tool that makes what it makes once it has enough of them.
     pub(super) fn point_pressed(&mut self, at: Point, window: &mut Window, cx: &mut Context<Self>) {
-        if self.outlines.points.is_empty() {
+        // A room is for what is selected.
+        if self.outlines.points.is_empty() && self.tool != "partroom" {
             self.select(Selection::Nothing, false, cx);
         }
         if self.tool == "dim" && self.outlines.points[..] == [at] {
@@ -29,6 +30,7 @@ impl Workspace {
         let points = std::mem::take(&mut self.outlines.points);
         match (self.tool, &points[..]) {
             ("outline", &[a, b]) => self.edge_box(a, b, cx),
+            ("partroom", &[a, b]) => self.add_room([a, b], cx),
             ("hole", &[at]) => self.place_hole(at, cx),
             ("gridorigin" | "drillorigin", &[at]) => self.origin_clicked(at, cx),
             ("text", &[at]) => self.ask_for_board_text(at, window, cx),
