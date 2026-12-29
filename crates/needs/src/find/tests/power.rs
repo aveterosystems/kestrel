@@ -93,6 +93,12 @@ fn a_boost_converter_switches_at_its_output() {
 }
 
 #[test]
+fn a_loop_comes_back_by_a_pin_named_ground() {
+    let sensed = BUCK.replace("GND=GND PGND=GND\n    L1", "RTN=GND EN=GND GND=GND\n    L1");
+    assert_eq!(needs(&sensed, Kind::HotLoop), ["C1.1 U1.VIN U1.GND C1.2", "U1 L1"]);
+}
+
+#[test]
 fn a_buck_boost_converter_has_two_switch_nodes_and_two_loops() {
     let both = "
         U1 Lib:BuckBoost | VIN=+5V! LX1=LXA LX2=LXB VOUT=+3V3^ PGND=GND

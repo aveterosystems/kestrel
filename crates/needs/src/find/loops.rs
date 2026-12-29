@@ -78,7 +78,12 @@ impl Finder<'_> {
     fn ground_of(&self, part: usize) -> Option<At> {
         let pins = &self.circuit.part(part).pins;
         let grounds = (0..pins.len()).filter(|&k| self.circuit.is_ground(pins[k].net));
-        let best = grounds.min_by_key(|&k| !pins[k].says(&["PGND", "GNDP"]))?;
+        // An address, enable or sense pin at ground carries none.
+        let best = grounds.min_by_key(|&k| match &pins[k] {
+            pin if pin.says(&["PGND", "GNDP"]) => 0,
+            pin if pin.says(&["GND", "EP", "VSS"]) => 1,
+            _ => 2,
+        })?;
         Some((part, best))
     }
 }
