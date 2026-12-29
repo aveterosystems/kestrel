@@ -55,6 +55,7 @@ use gpui::Task;
 
 pub(super) use follow::{Followed, Look};
 pub(super) use judge::{Fault, Judged, Place, is_off, ohms};
+pub(super) use marks::{Marks, Stroke};
 pub(super) use pairs::{signal_name, signals};
 pub(super) use running::{Course, Running, SECONDS};
 pub(super) use typing::USUAL_TOLERANCE;

@@ -3,21 +3,21 @@ Kestrel was checked against its code on 2026-12-28. "Yes" and "Partly" count onl
 
 ## Where Kestrel stands
 
-Of the 211 rows in sections 1 to 11, Kestrel has 116, part of 50, and not the other 45. Counted on 2026-12-28.
+Of the 212 rows in sections 1 to 11, Kestrel has 117, part of 50, and not the other 45. Counted on 2026-12-29.
 
 | Section | Yes | Partly | No |
 |---|---|---|---|
 | 1. Workspace | 7 | 6 | 4 |
 | 2. Layers and object display | 12 | 12 | 5 |
 | 3. 3D | 9 | 4 | 11 |
-| 4. Routing | 16 | 7 | 1 |
+| 4. Routing | 18 | 6 | 1 |
 | 5. Placement and editing | 14 | 3 | 2 |
-| 6. Copper areas | 2 | 1 | 2 |
-| 7. Rules, checks, stackup | 10 | 6 | 2 |
-| 8. Schematic, variants, libraries | 12 | 5 | 3 |
+| 6. Copper areas | 3 | 1 | 2 |
+| 7. Rules, checks, stackup | 11 | 6 | 2 |
+| 8. Schematic, variants, libraries | 12 | 6 | 3 |
 | 9. Outputs and documents | 5 | 2 | 1 |
 | 10. Simulation, teamwork, automation | 4 | 2 | 8 |
-| 11. Everyday editing | 20 | 2 | 6 |
+| 11. Everyday editing | 22 | 2 | 6 |
 
 - **Closest**: routing, placement, and drawing a schematic.
 - **Behind both**: circuit simulation, importing from other tools, scripts and plug-ins, looking at finished Gerbers, and database libraries.
@@ -193,6 +193,7 @@ Of the 211 rows in sections 1 to 11, Kestrel has 116, part of 50, and not the ot
 | Accept a violation | Waive | Exclude | Yes. On the board and the schematic, one or all of a kind, with a reason, kept in KiCad's project file | KiCad shows some again, where it measures the place differently. Not in files from before KiCad 6 that have no UUIDs, until KiCad has saved them |
 | Creepage | Yes | Yes, by custom rule | Yes. By KiCad's custom rule | Setting the rule in the window |
 | Return path check | Yes | Unconfirmed | Yes. Gaps, layer changes and crosstalk; off by default | – |
+| How whole the ground layer is | Unconfirmed | No | Yes. Tracks on it, cuts, and how much further return currents go, after each change | – |
 | 3D part spacing rule | Yes | Unconfirmed | No | All of it |
 | Edit the stackup | Yes, materials library | Yes, in Board Setup | Yes. Thickness, common materials, layers in pairs, standard stackups of board makers | A materials library of your own |
 | Impedance to width and gap | Simbeor solver | Calculated in tuning profiles | Yes. A table for every layer, single and pair | – |

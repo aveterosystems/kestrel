@@ -94,6 +94,11 @@ impl BoardEdge {
         Rect::around(self.rings.iter().flat_map(|(ring, _)| ring.sides()).map(|side| side.0))
     }
 
+    /// The outermost rings, without the cut-outs in them.
+    pub fn outer(&self) -> impl Iterator<Item = &Area> {
+        self.rings.iter().filter(|(_, outer)| *outer == 0).map(|(ring, _)| ring)
+    }
+
     /// Whether it encloses the whole board. It does not when a line is loose outside of every ring, as the
     /// rings may then be only the cut-outs.
     pub fn is_whole(&self) -> bool {

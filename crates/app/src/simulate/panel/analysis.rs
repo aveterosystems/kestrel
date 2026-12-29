@@ -11,11 +11,12 @@ use crate::{
 };
 
 /// What can be simulated, by the names the user sees.
-const ANALYSES: [(ResultKind, &str); 4] = [
-    (ResultKind::Drop, "Voltage drop"),
+const ANALYSES: [(ResultKind, &str); 5] = [
+    (ResultKind::Drop, "Drop"),
     (ResultKind::Current, "Current"),
     (ResultKind::Heat, "Heat"),
     (ResultKind::Signals, "Signals"),
+    (ResultKind::Ground, "Ground"),
 ];
 
 impl Workspace {
@@ -26,7 +27,7 @@ impl Workspace {
             .then(|| ANALYSES.iter().position(|a| a.0 == self.result_kind))
             .flatten();
         let names = ANALYSES.iter().map(|a| choice(a.1)).collect();
-        // Shared out across the panel, so all four fit at its narrowest.
+        // Shared out across the panel, so all five fit at its narrowest.
         let pick = seg("analyses", Seg::Wide, names, on, &self.theme, cx, |this, i, _, cx| {
             this.set_view(View::Simulate, cx);
             this.simulate(ANALYSES[i].0, cx);

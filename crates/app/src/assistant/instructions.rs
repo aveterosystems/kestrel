@@ -184,6 +184,9 @@ pub(super) fn instructions() -> String {
          rest. A ground area for the side of the parts comes after that, so \
          that each ground pin has a via of its own. Many crossings or open ends mean that the placement has to change, not \
          that routing has to be tried again.\n\
+         - Keep the ground layer in one piece, above all with two layers: what has to cross goes down for a few \
+         millimetres and comes up again. route_nets says what runs there, and simulate ground where its cuts are. Move a \
+         part or lay the nets of the longest cuts anew while that makes them shorter.\n\
          - What a datasheet wants free of copper, such as the space round an antenna, needs a rule area on all layers \
          before you route. Many modules bring one in their footprint, which read_parts gives with its place: hold it \
          against the datasheet, and add what is missing with forbids in add_area. run_checks says what is in it.\n\

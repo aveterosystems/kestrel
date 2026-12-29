@@ -18,11 +18,13 @@
 //! - `pad_gap`: how far it is from one pad to another, and from a part to the edge
 //! - `antenna`: where the antenna of a module is, and how much room it has
 //! - `signals`: nets joined by parts in series, as Altium's xSignals
+//! - `ground`: which layers are the ground of a board
 
 mod antenna;
 mod carried;
 mod clusters;
 mod connectivity;
+mod ground;
 mod item;
 mod items;
 mod kept;
@@ -38,6 +40,7 @@ mod solid;
 
 pub use antenna::{antenna_gap, antenna_room, antenna_space};
 pub use connectivity::{Connectivity, End, Line};
+pub use ground::ground_layers;
 pub use item::ItemId;
 pub use length::Length;
 pub use pad_gap::{edge_gap, pad_gap, part_box};

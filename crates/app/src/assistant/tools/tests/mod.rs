@@ -402,3 +402,13 @@ fn the_list_of_tools_is_short(cx: &mut TestAppContext) {
     let names: std::collections::BTreeSet<_> = list.iter().map(|tool| tool.name).collect();
     assert_eq!(names.len(), list.len());
 }
+
+#[gpui::test]
+fn the_ground_needs_no_loads(cx: &mut TestAppContext) {
+    let (reader, known, steps) = tools(cx);
+    let text = reader.call("simulate", &json!({ "what": "ground" })).unwrap();
+    let lines = ecad_check::ground::lines(&known.design.board);
+    assert!(text.starts_with(&lines.join("\n")), "{text}");
+    let told = steps.lock().unwrap();
+    assert_eq!(told[0].0.told(told[0].1), "Solving the ground");
+}

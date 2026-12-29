@@ -51,8 +51,9 @@ impl Workspace {
         let held = held.filter(|s| self.simulation.lines.verdicts.contains_key(s));
         rows.extend(held.map(|s| self.signal_line(*s, false, cx)));
         rows.extend(self.review_line(cx));
+        let ground = self.ground_health(cx);
         if !rows.is_empty() {
-            return Self::wide_rows(rows);
+            return Self::wide_rows(rows.into_iter().chain(ground).collect());
         }
         let note = if !self.design.has_board {
             "No board to simulate.".to_owned()
@@ -61,10 +62,12 @@ impl Workspace {
         } else {
             "Choose what to simulate.".to_owned()
         };
-        div().text_color(self.theme.ink3).child(note).into_any_element()
+        let ground = ground.map(|line| Self::wide_rows(vec![line]).into_any_element());
+        let note = div().text_color(self.theme.ink3).child(note);
+        div().child(note).children(ground).into_any_element()
     }
 
-    /// The largest loss of a supply, or else the hottest point, for the header of the folded panel.
+    /// The largest loss of a supply, or else the hottest point or how whole the ground is, for the header of the folded panel.
     pub(crate) fn results_in_short(&self) -> String {
         let simulation = &self.simulation;
         if simulation.step.is_some() {
@@ -86,7 +89,10 @@ impl Workspace {
         match hot {
             Some(h) => show(ResultKind::Heat, h.celsius),
             None if simulation.is_only_tried() => "Assumed loads".to_owned(),
-            None => "Not run".to_owned(),
+            // It needs nothing from the user, so it is there before anything was run.
+            None => self.ground_in_short().map_or("Not run".to_owned(), |ground| {
+                format!("Ground {}", ground.replace(" longer", ""))
+            }),
         }
     }
 

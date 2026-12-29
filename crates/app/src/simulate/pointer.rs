@@ -106,7 +106,7 @@ impl Workspace {
                     self.show_net_results(net, cx);
                 }
             }
-            (ResultKind::Heat, None) => {}
+            (ResultKind::Heat, None) | (ResultKind::Ground, _) => {}
         }
         cx.notify();
     }

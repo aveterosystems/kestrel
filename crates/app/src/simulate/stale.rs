@@ -14,6 +14,7 @@ impl Workspace {
         (simulation.step, simulation.power, simulation.heat) = (None, None, None);
         simulation.problems.clear();
         simulation.lines.are_old(&self.design.board);
+        simulation.ground.is_old = true;
         if simulation.shown.is_some() || simulation.painting.is_some() {
             self.leave_results(cx);
         }

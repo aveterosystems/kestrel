@@ -101,6 +101,7 @@ impl Workspace {
                 }
                 // After an edit they follow once the board has settled.
                 if is_first {
+                    this.look_at_ground(cx);
                     this.check_all(cx);
                 }
             });

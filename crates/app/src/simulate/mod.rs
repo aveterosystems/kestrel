@@ -17,12 +17,14 @@
 //! - `pointer`: what the pointer finds on the painted board, and clicks on it
 //! - `panel`: the figures, in the properties panel
 //! - `signals`: impedance along lines, which has a solver, colours and marks of its own
+//! - `ground`: how whole the ground is
 
 mod cables;
 mod chips;
 mod fields;
 mod figures;
 mod flow;
+mod ground;
 mod heatsinks;
 mod lost;
 mod panel;
@@ -79,6 +81,7 @@ pub(crate) enum ResultKind {
     Current,
     Heat,
     Signals,
+    Ground,
 }
 
 /// A net passes while it loses no more than this share of its voltage.
@@ -173,6 +176,7 @@ pub(crate) struct Simulation {
     power: Option<Answer>,
     heat: Option<Answer>,
     lines: signals::Lines,
+    ground: ground::GroundFound,
     problems: Vec<Problem>,
     shown: Option<ShownResult>,
     painting: Option<Task<()>>,
@@ -256,6 +260,7 @@ impl Simulation {
             power: None,
             heat: None,
             lines: signals::Lines::new(),
+            ground: Default::default(),
             problems: vec![],
             shown: None,
             painting: None,
@@ -292,7 +297,7 @@ impl Simulation {
             ResultKind::Drop | ResultKind::Current => powered.then_some(Study::Power),
             ResultKind::Heat if powered => Some(Study::Both),
             ResultKind::Heat => warm.then_some(Study::Heat),
-            ResultKind::Signals => None,
+            ResultKind::Signals | ResultKind::Ground => None,
         }
     }
 
@@ -300,7 +305,7 @@ impl Simulation {
         match what {
             ResultKind::Drop | ResultKind::Current => self.power.as_ref(),
             ResultKind::Heat => self.heat.as_ref(),
-            ResultKind::Signals => None,
+            ResultKind::Signals | ResultKind::Ground => None,
         }
     }
 

@@ -67,8 +67,8 @@ pub(crate) fn seg<V: 'static>(
                 .h(px(23.))
                 .rounded(px(6.))
                 .justify_center()
-                // A little room at the sides, so a long name never touches the plate under it.
-                .when(wide, |s| s.flex_1().px(px(6.)))
+                // Just enough at the sides for five names in the narrowest panel. In any other they have more.
+                .when(wide, |s| s.flex_1().px(px(2.)))
                 .when(!wide, |s| s.px(px(10.)))
                 .text_color(if me { theme.ink } else { theme.ink3 })
                 .when(me, |s| s.font_weight(FontWeight::MEDIUM))

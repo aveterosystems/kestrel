@@ -816,3 +816,83 @@ On CM5 Minima, with its 100 Ω, 90 Ω and 50 Ω classes checked, there are 8 cha
 - Nets are chosen by class only. There is no mark on a single net.
 - Crosstalk between layers, and from tracks that cross, is not looked at.
 - Electromagnetic emission is not checked.
+
+## How whole the ground is
+
+`crates/check/src/ground` says what cuts the ground of a board and how much further the return currents go for it. The checks above judge one piece of track at a time, on the net classes that somebody chose. This looks at the whole board, needs nothing set, and runs by itself after each change. It is under Simulation, Ground, and the assistant gets it with `simulate` and with every answer of `route_nets`.
+
+### What it measures
+
+- **Ground layers.** `ecad_connect::ground_layers` takes a board and gives them. Ground areas have to cover half of the box round the board's edge. On four layers and more it is every such inner layer with no more track of other nets than the layers have on average. Else it is the one with the least other copper: on two layers usually the one without the parts, even if both have a ground area. It goes by the outlines of the areas, so it can be asked before a board is routed or filled.
+- **Tracks on the ground layer.** Tracks of one net that meet end to end are one run.
+- **Cuts.** The board is laid out in squares of 0.1 mm, larger above 200 cm². Each opening in the ground with nothing but ground round it is one cut, however many tracks, vias and pads made it. So tracks side by side with no ground between them are one wide cut, and so are rows of vias whose clear rings touch. Its length is from one end to the other. The strip that ground keeps from the edge is no cut.
+- **Ways back.** The return current of a fast edge runs in the ground right under its track. Where a signal has no ground beneath, the shortest way through the ground from one side to the other is looked for, on every layer that vias and plated holes join, pulled straight round corners. Going round two cuts at once counts where that makes the loop shorter. A supply's current often runs in an area, so it is followed from the ground pad of each part to that of the nearest one, straight against the shortest way.
+- **One figure to compare layouts by:** how much longer the ways through the ground are than straight ones, on average between neighbouring places in 12 columns and 10 rows. It doesn't depend on what the nets are. The sum of all detours is given too, and says what the nets as they lie now pay. It is small for a badly cut ground that few tracks happen to cross.
+
+### Why length, and why there is no limit
+
+A slot adds inductance by its length and hardly by its width. Johnson and Graham (*High-Speed Digital Design*, 1993, ch. 5) give about 5 · D · ln(D/W) nH for a slot of D inches and a track of W inches, as quoted in lecture notes of the University of Utah (ECE 5320, lecture 39). We haven't checked it against the book. The area of the loop is given as well, but a thin slot encloses next to none.
+
+Texas Instruments asks for a whole ground in several notes:
+
+- *PCB Design Guidelines for Reduced EMI*, SZZA009, §2.1.5: avoid tracks buried in the ground plane; one round the edge is better than one across, and none is best. A row of holes is much better than a long slot.
+- *Best Practices for Board Layout of Motor Drivers*, SLVA959B, §1.2: one layer as a continuous ground gives each signal the shortest return path, and vias are kept apart so that they don't break the plane.
+- *High-Speed Layout Guidelines*, SCAA082A: a slot sends the return current round it, and the larger the loop, the more it radiates.
+
+None of them gives a length that is still safe, and neither does anything else we could read. So nothing here passes or fails.
+
+### Exact cases
+
+| Case | Truth | Found |
+|---|---|---|
+| Slot of 20 × 1 mm, crossed in the middle | 20 mm further | within 0.3 mm |
+| The same, 5 mm from its end | 10 mm further | within 0.3 mm |
+| Slot of 30 mm in from the edge, crossed in the middle | 30 mm further | within 0.3 mm |
+| Slot bridged by ground on the other side with a via at each end | 10.7 mm and twice through the board | within 0.3 mm |
+| The same with a via at one end only | no bridge, 20 mm further | within 0.3 mm |
+| Supply between two parts 40 mm apart, across the slot | 4.8 mm further | within 0.3 mm |
+| Two tracks side by side with no ground between | one cut, 30.1 mm | within 0.3 mm |
+| Ground in two halves | no way back | none |
+| Whole ground | nothing | nothing |
+
+These are in `crates/check/tests/ground.rs`, those of the ground layers in `crates/connect/tests/ground.rs`.
+
+### On real boards
+
+Four layouts of one two-layer motor driver board of 60 × 45 mm, from tidy to badly cut:
+
+| Layout | Tracks on B.Cu | Longest | Longest cut | Ways longer | Detours of all nets |
+|---|---|---|---|---|---|
+| A | 35 mm | 13 mm | 10 mm | 2.2 % | 26 mm |
+| B | 65 mm | 18 mm | 19 mm | 5.6 % | 39 mm |
+| C | 99 mm | 18 mm | 18 mm | 10.3 % | 29 mm |
+| D | 123 mm | 36 mm | 27 mm | 13.4 % | 38 mm |
+
+A rough script of our own gave the same tracks and nearly the same cuts. With other numbers of places the figures for C and D change by up to 13 points, and with fewer than 12 × 10 places they can swap. A and B keep their order throughout. So a small difference between two layouts says nothing.
+
+Boards from KiCad's demo and test projects, on an M-series Mac with 14 cores that was busy with other builds (load about 60). The four layouts above took 68 to 75 ms.
+
+| Board | Ground layers | Tracks on them | Longest cut | Ways longer | Detours of all nets | Time |
+|---|---|---|---|---|---|---|
+| CM5 Minima | In1, In4 | none | 15 mm | 1.2 % | 6 mm | 41 ms |
+| StickHub | F | 267 mm | 26 mm | 86 % | 150 mm | 78 ms |
+| One Air Max | In2 | 238 mm | 96 mm | 26 % | 447 mm, 4 nets with no way back | 146 ms |
+| Tiny Tapeout demo | In1, In2 | 3 mm | 7 mm | 3.8 % | 137 mm | 195 ms |
+| Video | In1 | 608 mm | 231 mm | 6.0 % | 2066 mm | 198 ms |
+| VME WREN | In1, In3, In8, In10 | 13 mm | 22 mm | 0.2 % | 79 mm | 402 ms |
+| Jetson Thor baseboard | In1, In3, In6, In8 | none | 7 mm | 0.2 % | 72 mm | 410 ms |
+| Multichannel mixer | F | 192 mm | 99 mm | 31 % | 510 mm | 576 ms |
+| ColdFire kit | In1 | 2591 mm | 101 mm | 26 % | 1709 mm, 2 nets with no way back | 944 ms |
+| pic_programmer | B | 1391 mm | 163 mm | 182 % | 225 mm | 1 s |
+| interf_u | B | 2682 mm | 110 mm | 89 % | 1802 mm | 1 s |
+| issue6284 | B | 3807 mm | 114 mm | 112 % | 2525 mm | 10 s |
+
+The last one is too slow. It has two layers and 90 nets that go round cuts in a ground with nearly 4 m of track in it. The time goes into ways round many cuts at once. In the window that work runs beside the drawing, and a second look waits for the first.
+
+### What you must know
+
+- Copper and gaps narrower than a square can be lost, and lengths are good to about 0.3 mm.
+- Only the way along the ground is compared. Where a signal changes layer, its return is for the [checks above](#return-paths-and-crosstalk-as-checks) and the review of signals.
+- Supply planes don't count as ground, so a signal over one is held against the nearest ground layer.
+- Neither how strong nor how quick a current is counts.
+- A supply is followed from part to part. What it really does with its current is for the voltage drop.

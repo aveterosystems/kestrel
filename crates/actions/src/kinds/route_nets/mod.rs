@@ -16,7 +16,9 @@ use std::{
     time::{Duration, Instant},
 };
 
-use ecad_model::NetId;
+use ecad_check::ground;
+use ecad_model::{Board, NetId};
+use ecad_nets::is_ground;
 use ecad_route::{Many, ManyOptions, Watch, World, route_nets};
 use serde_json::json;
 
@@ -40,7 +42,7 @@ pub(crate) const KIND: Kind = Kind {
     about: "Routes nets with tracks and vias by the design rules. Tracks already there stay. Without nets, all \
             that are open. The answer names necks too long for their heat, places with too few vias, and open \
             connections with what shuts them in: move parts, unroute what is in the way or lower the clearance, \
-            then route again. A pair runs side by side if its class has pair_ohm or a pair gap.",
+            then route again. It says how whole the ground is too. A pair runs side by side if its class has pair_ohm or a pair gap.",
     takes: || {
         json!({
             "nets": { "type": "array", "items": { "type": "string" } },
@@ -107,7 +109,7 @@ fn tracks(options: &RouteOptions, run: &Run) -> Result<Tracks, String> {
     };
     let (mut many, pairs) = route(options, run, watch).ok_or(STOPPED)?;
     // The new tracks may have taken the place of spokes.
-    let (mut kept, mut starved) = (0, Vec::new());
+    let (mut kept, mut starved, mut ground) = (0, Vec::new(), Vec::new());
     if many.command().is_some() {
         let mended = spokes::after(&many.laid, run).ok_or(STOPPED)?;
         (many.laid.tracks, many.laid.vias) = mended.since(run.world.board());
@@ -116,6 +118,7 @@ fn tracks(options: &RouteOptions, run: &Run) -> Result<Tracks, String> {
         let tracks = smoothed.board().tracks.iter();
         many.laid.tracks = tracks.skip(run.world.board().tracks.len()).cloned().collect();
         many.measure(&smoothed);
+        ground = of_ground(smoothed.board());
     }
     let mut said = telling::routed(&many, &options.many, run);
     if kept > 0 {
@@ -130,6 +133,7 @@ fn tracks(options: &RouteOptions, run: &Run) -> Result<Tracks, String> {
     told.left.extend(apart.iter().map(|place| place.text.clone()));
     told.places.extend(apart);
     told.left.extend(as_pairs.into_iter().skip(MOST_PAIRS));
+    told.left.extend(ground);
     let done = Done {
         commands: many.command().into_iter().collect(),
         said: said + &told.said,
@@ -146,6 +150,14 @@ fn smooth_new(world: &Arc<World>, run: &Run) -> Option<Arc<World>> {
     let old = run.world.board().tracks.len() as u32;
     let new: Vec<u32> = (old..world.board().tracks.len() as u32).collect();
     Some(smooth(world, &new, &(0..old).collect(), run.watch)?.world)
+}
+
+/// How whole the ground is with the new tracks, as nobody asks for it by themselves. Nothing without a ground net.
+fn of_ground(board: &Board) -> Vec<String> {
+    match board.nets.iter().any(|net| is_ground(&net.name)) {
+        true => ground::lines(board),
+        false => Vec::new(),
+    }
 }
 
 /// More pairs than this are listed below what is said.
