@@ -27,5 +27,5 @@ mod region;
 
 pub use control::Control;
 pub use filling::{Filled, fill, refill};
-pub use inset::board_inset;
+pub use inset::{board_inset, cut_out};
 pub use inside::{copper_inside, share_on_board};
