@@ -1,5 +1,9 @@
 //! What makes one way dearer than another.
 
+use std::collections::BTreeSet;
+
+use ecad_model::NetId;
+
 use super::brushes::Own;
 use super::grid::{Grid, Place};
 use super::way::Way;
@@ -10,6 +14,8 @@ pub(super) struct Prices {
     pub via: f32,
     /// What a step costs on each layer.
     pub layers: Vec<f32>,
+    /// The grounds that a layer is kept whole for, and what a step of theirs costs on each layer.
+    pub grounds: (BTreeSet<NetId>, Vec<f32>),
     /// What a turn by 45 degrees costs.
     pub turn: f32,
     /// How many times more a narrow step costs.
@@ -21,6 +27,12 @@ pub(super) struct Prices {
 }
 
 impl Prices {
+    /// What a step of a net costs on each layer.
+    pub fn layers_of(&self, net: NetId) -> &[f32] {
+        let (grounds, layers) = &self.grounds;
+        if grounds.contains(&net) { layers } else { &self.layers }
+    }
+
     /// What a via of a net costs.
     pub fn via_of(&self, own: &Own, grid: &Grid) -> f32 {
         let most = own.via_worth.map_or(f32::MAX, |most| most as f32 / grid.step as f32);
@@ -45,7 +57,7 @@ impl Prices {
             }
             let length = (by.0 as f32).hypot(by.1 as f32);
             let times = if pair[0].is_narrow() { self.narrow } else { 1.0 };
-            price += length * times * self.layers[from] * kept(pair[1].place());
+            price += length * times * self.layers_of(own.net)[from] * kept(pair[1].place());
             price += before.map_or(0.0, |before| self.turn * sharp(before, by));
             before = Some(by);
         }

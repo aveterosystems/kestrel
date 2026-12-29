@@ -6,6 +6,7 @@ use std::sync::Arc;
 use ecad_connect::{Connectivity, ItemId as Joined};
 use ecad_model::{Board, LayerId, NetId, Zone};
 
+use super::whole::is_outside;
 use super::{OpenConnection, Watch, lay};
 use crate::route::Laid;
 use crate::world::World;
@@ -34,18 +35,23 @@ impl Now {
     pub fn with_ground_beneath(&self) -> Self {
         let board = self.world.board();
         let beneath = ecad_connect::ground_layers(board);
-        let nets = ecad_connect::grounds_on(board, &beneath);
-        let (top, bottom) = (board.copper().next(), board.copper().last());
-        let is_cut = |layer: LayerId| [top, bottom].contains(&Some(layer)) && !beneath.contains(&layer);
+        self.without_areas(&ecad_connect::grounds_on(board, &beneath), |layer| {
+            is_outside(board, layer) && !beneath.contains(&layer)
+        })
+    }
+
+    /// As if these nets had no areas on some layers.
+    pub fn without_areas(&self, nets: &BTreeSet<NetId>, is_gone: impl Fn(LayerId) -> bool) -> Self {
+        let board = self.world.board();
         if nets.is_empty() {
             return self.clone();
         }
         let zones = board.zones.iter().map(|zone| {
-            if !nets.contains(&zone.net) || zone.teardrop || !zone.fills.iter().any(|fill| is_cut(fill.layer)) {
+            if !nets.contains(&zone.net) || zone.teardrop || !zone.fills.iter().any(|fill| is_gone(fill.layer)) {
                 return zone.clone();
             }
             let mut zone = Zone::clone(zone);
-            zone.fills.retain(|fill| !is_cut(fill.layer));
+            zone.fills.retain(|fill| !is_gone(fill.layer));
             Arc::new(zone)
         });
         let board = Board {

@@ -14,6 +14,7 @@
 //! - `kept`: the areas of other nets, which tracks keep out of
 //! - `whole`: the layers that tracks keep off, so that currents can come back beneath what they feed
 //! - `ground`: all of these together
+//! - `islands`: ground that tracks may cut apart, routed like other nets
 //! - `task`, `pieces`: what has to be joined, and what is by now
 //! - `seek`, `look`, `prices`: the cheapest way between two pieces
 //! - `join`: all pieces of one net
@@ -34,6 +35,7 @@ mod brushes;
 mod chain;
 mod grid;
 mod ground;
+mod islands;
 mod join;
 mod kept;
 mod known;

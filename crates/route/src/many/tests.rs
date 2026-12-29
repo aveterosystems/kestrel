@@ -96,6 +96,7 @@ fn a_way_costs_its_length_its_turns_and_its_vias() {
     let prices = Prices {
         via: 10.0,
         layers: vec![1.0, 2.0],
+        grounds: Default::default(),
         turn: 0.5,
         narrow: 2.0,
         change: 6.0,
@@ -245,6 +246,7 @@ fn a_net_with_many_pads_is_not_made_shorter_past_the_limit() {
         let prices = Prices {
             via: 10.0,
             layers: vec![1.0; 2],
+            grounds: Default::default(),
             turn: 0.3,
             narrow: 2.0,
             change: 6.0,
@@ -268,7 +270,7 @@ fn a_net_with_many_pads_is_not_made_shorter_past_the_limit() {
 
 /// What a step costs on each layer of a board with a surface pad in each of two corners, and square areas from the one
 /// corner on some layers.
-fn prices_with_areas(layers: u8, areas: &[(u8, f64)]) -> Vec<f32> {
+fn prices_with_areas(layers: u8, areas: &[(u8, f64)]) -> Prices {
     let mut board = sketch::board(layers, 1);
     let pads = vec![sketch::pad(1, (0.0, 0.0)), sketch::pad(1, (40.0, 40.0))];
     board.footprints = Arc::new(vec![Arc::new(sketch::part((0.0, 0.0), pads))]);
@@ -299,21 +301,26 @@ fn prices_with_areas(layers: u8, areas: &[(u8, f64)]) -> Vec<f32> {
         &[],
         &Default::default(),
     );
-    tries::prices_of(&world, &ground, (12.0, 2.5), 10.0).layers
+    tries::prices_of(&world, &ground, (12.0, 2.5), 10.0)
 }
 
 #[test]
 fn a_side_is_kept_whole_that_has_an_area_over_most_of_the_board_and_fewer_pads() {
-    assert_eq!(prices_with_areas(2, &[(1, 10.0)]), [1.0, 1.0]);
-    assert_eq!(prices_with_areas(2, &[(1, 40.0)]), [1.0, 10.0]);
+    assert_eq!(prices_with_areas(2, &[(1, 10.0)]).layers, [1.0, 1.0]);
+    assert_eq!(prices_with_areas(2, &[(1, 40.0)]).layers, [1.0, 10.0]);
+    // Ground itself is no more there than a piece of its area.
+    assert_eq!(prices_with_areas(2, &[(1, 40.0)]).layers_of(NetId(1)), [1.0, 0.1]);
     // On the side with the pads the tracks have to be, whatever is filled round them.
-    assert_eq!(prices_with_areas(2, &[(0, 40.0)]), [2.5, 1.0]);
-    assert_eq!(prices_with_areas(2, &[(0, 40.0), (1, 40.0)]), [2.5, 10.0]);
+    assert_eq!(prices_with_areas(2, &[(0, 40.0)]).layers, [2.5, 1.0]);
+    assert_eq!(prices_with_areas(2, &[(0, 40.0), (1, 40.0)]).layers, [2.5, 10.0]);
 }
 
 #[test]
 fn an_inner_plane_is_kept_whole_and_the_sides_need_not_be() {
-    assert_eq!(prices_with_areas(4, &[(1, 40.0), (3, 40.0)]), [1.0, 10.0, 1.0, 2.5]);
+    assert_eq!(
+        prices_with_areas(4, &[(1, 40.0), (3, 40.0)]).layers,
+        [1.0, 10.0, 1.0, 2.5]
+    );
 }
 
 #[test]

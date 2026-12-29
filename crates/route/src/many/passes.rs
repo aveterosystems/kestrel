@@ -14,6 +14,7 @@ use ecad_rules::ItemId;
 
 use super::brushes::Freedom;
 use super::ground::Ground;
+use super::islands::{grounds_outside, without_spare};
 use super::known::Known;
 use super::necks::necks;
 use super::now::Now;
@@ -54,6 +55,11 @@ pub(super) fn route(world: &World, options: &ManyOptions, watch: &Watch) -> Opti
         tries: options.tries,
         watch,
         until: options.time.and_then(|time| Instant::now().checked_add(time)),
+        outside: grounds_outside(board)
+            .into_iter()
+            .filter(|net| is_new && nets.contains(net))
+            .collect(),
+        is_cut: false,
         base: if is_new { now.with_ground_beneath() } else { now.clone() },
         fixed: Laid::default(),
         known: Known::default(),
@@ -118,6 +124,11 @@ pub(super) fn route(world: &World, options: &ManyOptions, watch: &Watch) -> Opti
     if let Some(without) = now.without_strays(world, &many.laid, watch) {
         (now, many.laid) = without;
     }
+    if pass.is_cut
+        && let Some(without) = without_spare(world, (&now, &many.laid), &pass.outside, watch)
+    {
+        (now, many.laid) = without;
+    }
     many.few_vias = barrels::add(world, &mut now, &mut many.laid, watch);
     many.necks = necks(&now.world, &now.joined, &many.laid);
     many.open = left.iter().flat_map(|&net| now.open_on(net)).collect();
@@ -146,6 +157,10 @@ struct Pass<'a> {
     /// When the time is up.
     until: Option<Instant>,
     base: Now,
+    /// The grounds that tracks may cut apart.
+    outside: BTreeSet<NetId>,
+    /// Whether they did, so that these are routed as if they had no areas.
+    is_cut: bool,
     /// What the passes before have laid and this one leaves where it is.
     fixed: Laid,
     /// The rest of it, which may move.
@@ -163,6 +178,13 @@ impl Pass<'_> {
         let until = self.until.filter(|_| self.work.load(Ordering::Relaxed) > 0);
         let mut plan = self.plan(&mut freedom, None, until)?;
         let mut done = vec![self.goes(&plan).first()?];
+        if !self.is_cut && self.known.is_empty() && self.cuts_ground(&plan, &done[0]) {
+            self.is_cut = true;
+            self.base = self.base.without_areas(&self.outside, |_| true);
+            freedom.clear();
+            plan = self.plan(&mut freedom, None, None)?;
+            done = vec![self.goes(&plan).first()?];
+        }
         for _ in 0..AGAIN {
             if done[0].open == 0 || self.is_spent() {
                 break;
@@ -186,6 +208,25 @@ impl Pass<'_> {
         }
         let best = self.goes(&plan).best(done, &self.known)?;
         Some((plan, best))
+    }
+
+    /// Whether the areas of a ground join less once the tracks of a go are laid than the go takes them to.
+    fn cuts_ground(&self, plan: &Plan, go: &Outcome) -> bool {
+        if self.outside.is_empty() {
+            return false;
+        }
+        let lines = plan.ground.lines.iter().zip(&go.nets);
+        let own = lines.filter(|(line, _)| self.outside.contains(&line.own.net));
+        let open = own.map(|(_, net)| net.open.len()).sum::<usize>() + plan.left_out.count;
+        let (laid, _) = lay::lay(&self.base.world, &plan.ground, &go.nets);
+        let now = Now::new(&self.base.world, &joined(&self.fixed, &laid), self.watch);
+        let missing = |now: Now| {
+            self.outside
+                .iter()
+                .map(|&net| now.joined.missing_on(net))
+                .sum::<usize>()
+        };
+        now.is_some_and(|now| missing(now) > open)
     }
 
     fn is_spent(&self) -> bool {

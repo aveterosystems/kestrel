@@ -35,6 +35,22 @@ Tracks drop to it only to pass beneath something, for as short a way as they can
 
 **Ground pads go down first.** Each ground pad gets its own way to the layer that's kept whole while there's still room for a via. Another ground area on the outside doesn't count for that, as tracks cut it apart later and leave pads without a way. If more nets have tracks already than are open, ground pads that an area joins are left as they are.
 
+**Ground on the outer layers only** can be cut into islands, as tracks have to be there too. After the first go the areas are filled round its tracks. If they join less ground than before, ground is routed again like any other net, as if it had no areas, so the other nets leave it a way. A step of it on the side that's ground costs a tenth, as it's no more than a piece of the area there. At the end the areas are filled, the ground tracks that they make unnecessary go, and what is left of the others ends where it joins the area. That's `crates/route/src/many/islands.rs`.
+
+Six real boards have two layers and ground areas. Against the router before it, all goes:
+
+| | Our placement, before | Now | The designer's, before | Now |
+|---|---|---|---|---|
+| Open connections, StickHub | 12 | 2 | 0 | 0 |
+| Open connections, interf_u | 23 | 15 | 14 | 7 |
+| Open connections, the other four | 0 | 0 | 1 | 1 |
+| Nets complete, of 414 | 404 | 403 | 411 | 408 |
+| Vias | 481 | 533 | 443 | 420 |
+| Tracks, m | 10.0 | 10.2 | 12.4 | 11.9 |
+| Time, s | 610 | 608 | 605 | 642 |
+
+What stays open is now mostly single signals, no longer ground. On a board as full as interf_u that costs a few of them.
+
 **A ground via counts as 2 mm of track at most**, instead of 8 mm. A via through a board of 1.6 mm has about 1.3 nH (Johnson and Graham, *High-Speed Digital Design*, 1993, chapter 7), which 2 mm of thin track above a plane on the far side has too. A longer track would be the worse way to ground.
 
 On 18 real boards with their designer's placement and none of their tracks, one go each, against the router before it:
