@@ -15,9 +15,9 @@ Read [docs/PLAN.md](docs/PLAN.md) first. It holds the architecture, the phases a
 | `crates/step` | Turning the solids in STEP files into coloured triangles, and writing STEP files | nothing here |
 | `crates/picture` | Pictures on a sheet, such as logos and photographs: reading their files as KiCad does, their pixels, and turning them | model |
 | `crates/render` | Drawing on the GPU with wgpu, 2D and 3D | model, nets, text, step, picture |
-| `crates/connect` | Which copper is joined, and the ratsnest of what is not | model |
+| `crates/connect` | Which copper is joined, the ratsnest of what is not, and which layers are ground | model, nets |
 | `crates/rules` | What the design rules ask for between two things, and what single nets ask for themselves. The one place that answers it. | model |
-| `crates/check` | Design rule checks (`drc`) and electrical rule checks (`erc`) | model, nets, connect, rules, sim |
+| `crates/check` | Design rule checks (`drc`) and electrical rule checks (`erc`), and how whole the ground is (`ground`) | model, nets, connect, rules, sim |
 | `crates/fill` | Filling copper areas | model, rules |
 | `crates/edit` | Every change to a board or a schematic as a command, with undo | model, rules, nets, dimension, picture |
 | `crates/update` | Turning accepted differences from the schematic into one step on the board, and from the board into one step on the schematic | model, nets, check, connect, edit |
