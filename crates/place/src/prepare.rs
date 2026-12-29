@@ -1,4 +1,4 @@
-//! What is settled before anything is placed: sides, turns that are asked for, and channels that are alike.
+//! What is settled before anything is placed: sides, and turns that are asked for.
 
 use std::collections::HashMap;
 
@@ -7,8 +7,6 @@ use ecad_model::*;
 use ecad_rules::Rules;
 
 use crate::request::{Error, Request};
-use crate::scene::{Scene, Spot, Unit};
-use crate::tries::{Limit, tries};
 use crate::wish::{Need, Wish};
 
 /// The parts of each unit that moves, by the units that hold them.
@@ -87,67 +85,4 @@ pub(crate) fn sides_and_turns(request: &Request, moving: &Moving) -> Result<Rule
     let mut places: Vec<PartPlace> = wanted.into_values().collect();
     places.sort_by_key(|place| place.part);
     Ok(request.rules.after(&Command::Place(places).on(board)?.board))
-}
-
-/// Lays out the first of the channels that are alike by itself, gives the others the same shape, and makes one unit
-/// of each.
-pub(crate) fn channels(request: &Request, rules: Rules, units: &mut Vec<Unit>, limit: &Limit) -> Result<Rules, Error> {
-    let mut rules = rules;
-    for wish in &request.wishes {
-        let Need::Alike(channels) = &wish.need else { continue };
-        let is_free = |part: &u32| units.iter().any(|unit| unit.moves && unit.parts == [*part]);
-        // One that is partly fixed cannot look like the others.
-        let whole = |channel: &&Vec<u32>| !channel.is_empty() && channel.iter().all(is_free);
-        let free: Vec<&Vec<u32>> = channels.iter().filter(whole).collect();
-        let Some(shape) = free.first().and_then(|first| shape(request, &rules, first, limit)) else {
-            continue;
-        };
-        let placed = Command::Place(copies(rules.board(), &free, &shape))
-            .on(rules.board())?
-            .board;
-        rules = rules.after(&placed);
-        units.retain(|unit| !free.iter().any(|channel| channel.contains(&unit.parts[0])));
-        units.extend(free.iter().map(|channel| Unit {
-            parts: channel.to_vec(),
-            moves: true,
-            turns: false,
-        }));
-    }
-    Ok(rules)
-}
-
-/// Where the parts of a channel go when nothing else is there.
-fn shape(request: &Request, rules: &Rules, channel: &[u32], limit: &Limit) -> Option<Vec<Placement>> {
-    let own: Vec<Unit> = channel.iter().map(|&part| Unit::of(part)).collect();
-    let scene = Scene::new(request, rules, &own, None);
-    let best = tries(&scene, request.seed, 4, limit, |_| ()).into_iter().next()?;
-    Some(placements(&scene, &best.spots))
-}
-
-/// Every channel in the shape of the first, with its first part where that is now.
-fn copies(board: &Board, channels: &[&Vec<u32>], shape: &[Placement]) -> Vec<PartPlace> {
-    let mut places = Vec::new();
-    for channel in channels {
-        let by = board.footprints[channel[0] as usize].place.at - shape[0].at;
-        for ((&part, &like), place) in channel.iter().zip(channels[0]).zip(shape) {
-            places.push(PartPlace {
-                part,
-                place: Placement {
-                    at: place.at + by,
-                    angle: place.angle,
-                },
-                side: board.footprints[like as usize].side,
-            });
-        }
-    }
-    places
-}
-
-/// Where the part of each body is, for bodies of one part.
-fn placements(scene: &Scene, spots: &[Spot]) -> Vec<Placement> {
-    let bodies = scene.bodies.iter().zip(spots);
-    bodies
-        .filter_map(|(body, &spot)| body.places(spot).next())
-        .map(|(_, place)| place)
-        .collect()
 }

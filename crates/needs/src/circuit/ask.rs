@@ -8,6 +8,9 @@ use crate::{PinName, part_id};
 /// A pin, as the place of its part and its place on that.
 pub(crate) type At = (usize, usize);
 
+/// More than any sheet is wide.
+const ACROSS_FRAMES: Nm = 2_000_000_000;
+
 impl Part {
     /// Whether its names or its description have this in them.
     pub fn says(&self, word: &str) -> bool {
@@ -105,10 +108,12 @@ impl Circuit<'_> {
         matches!(self.sort(part), Sort::Resistor | Sort::Capacitor)
     }
 
-    /// How far apart two pins are drawn, if they are on the same sheet.
+    /// How far apart two pins are drawn, if they are on the same sheet. A frame holds one circuit, so what is in
+    /// another is further away than anything in the same.
     pub(crate) fn drawn_apart(&self, one: At, other: At) -> Option<Nm> {
         let (one, other) = (self.pin(one).drawn?, self.pin(other).drawn?);
-        (one.0 == other.0).then(|| one.1.distance(other.1) as Nm)
+        let across = if one.frame == other.frame { 0 } else { ACROSS_FRAMES };
+        (one.page == other.page).then(|| one.at.distance(other.at) as Nm + across)
     }
 
     /// How a reason names a part.

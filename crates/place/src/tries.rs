@@ -41,12 +41,23 @@ impl Limit<'_> {
 const FIRST_STEPS: usize = 40;
 const STEPS: usize = 100;
 const MOVES: usize = 30;
+/// How many wires a part has on usual boards, ones that are poured left out.
+const OF_A_PART: f64 = 2.5;
+/// The most heat for a start that is good already.
+const PLANNED: f64 = 0.05;
 
-/// The layouts that were found, the best first. Each is given to `tell` as soon as there is one.
-pub(crate) fn tries(scene: &Scene, seed: u64, count: usize, limit: &Limit, tell: impl Fn(&Found) + Sync) -> Vec<Found> {
+/// The layouts that were found, the best first. Most tries begin from one of `starts` if there are any. Each is given to
+/// `tell` as soon as there is one.
+pub(crate) fn tries(
+    scene: &Scene,
+    seed: u64,
+    count: usize,
+    starts: &[Vec<Spot>],
+    limit: &Limit,
+    tell: impl Fn(&Found) + Sync,
+) -> Vec<Found> {
     let count = count.max(1);
-    let kept = count.div_ceil(4);
-    limit.progress.begin(count + kept);
+    let kept = kept(count);
     let first: Vec<Option<Found>> = (0..count as u64)
         .into_par_iter()
         .map(|n| {
@@ -54,7 +65,8 @@ pub(crate) fn tries(scene: &Scene, seed: u64, count: usize, limit: &Limit, tell:
             if limit.progress.is_stopped() || n > 0 && !limit.goes_on() {
                 return None;
             }
-            let found = first_round(scene, Dice::new(seed, n), limit);
+            let start = starts.get(n as usize % (starts.len() + starts.len() / 3).max(1));
+            let found = first_round(scene, start, Dice::new(seed, n), limit);
             found.iter().for_each(&tell);
             limit.progress.step();
             found
@@ -80,32 +92,48 @@ pub(crate) fn tries(scene: &Scene, seed: u64, count: usize, limit: &Limit, tell:
     first
 }
 
+fn kept(count: usize) -> usize {
+    count.div_ceil(4)
+}
+
+/// How many steps of the progress so many tries are.
+pub(crate) fn steps(count: usize) -> usize {
+    let count = count.max(1);
+    count + kept(count)
+}
+
 fn in_order(found: &mut [Found]) {
     found.sort_by(|a, b| a.cost.total_cmp(&b.cost));
 }
 
-fn first_round(scene: &Scene, mut dice: Dice, limit: &Limit) -> Option<Found> {
+fn first_round(scene: &Scene, start: Option<&Vec<Spot>>, mut dice: Dice, limit: &Limit) -> Option<Found> {
     let weights = Weights {
         crossing: USUAL.crossing * dice.between(0.3, 2.0),
         ..USUAL
     };
     // Half of the room between two bodies is round each.
-    let spare = to_mm(scene.spare.most()) / 2.0;
+    let spare = to_mm(scene.spare.inside()) / 2.0;
     let settings = Settings {
         crossing: weights.crossing,
         halo: dice.between(0.0, 0.5).max(spare * dice.between(0.5, 1.0)),
     };
     // Some designs come out better from anywhere than from where the pull of the wires leads.
-    let spots = if dice.below(4) == 0 {
+    let spots = if let Some(start) = start {
+        start.clone()
+    } else if dice.below(4) == 0 {
         scattered(scene, &mut dice)
     } else {
         global(scene, settings, &mut dice, || limit.goes_on())
     };
     // Between only bettering the start and nearly forgetting it.
-    let heat = dice.unit();
+    let heat = if start.is_some() {
+        dice.between(0.0, PLANNED)
+    } else {
+        dice.unit()
+    };
     let schedule = Schedule {
-        from: 0.7 * 15f64.powf(heat),
-        to: 0.03,
+        from: 0.7 * 15f64.powf(heat) * scale(scene),
+        to: 0.03 * scale(scene),
         steps: FIRST_STEPS,
         moves: MOVES,
         soft: 0.3 * 0.03f64.powf(heat),
@@ -125,7 +153,7 @@ fn scattered(scene: &Scene, dice: &mut Dice) -> Vec<Spot> {
         let mut within = |length: Nm| (length as f64 * dice.between(0.25, 0.75)) as Nm;
         let by = Point::new(within(size.x), within(size.y));
         spots[body] = Spot {
-            at: scene.on_grid(bounds.min + by),
+            at: scene.on_grid(body, bounds.min + by),
             turn: dice.below(scene.bodies[body].poses.len()) as u8,
         };
     }
@@ -135,14 +163,27 @@ fn scattered(scene: &Scene, dice: &mut Dice) -> Vec<Spot> {
 fn second_round(scene: &Scene, found: &Found, dice: Dice, limit: &Limit) -> Option<Found> {
     let mut anneal = Anneal::new(scene, found.spots.clone(), USUAL, 1.0, dice);
     let schedule = Schedule {
-        from: 0.7,
-        to: 0.02,
+        from: 0.7 * scale(scene),
+        to: 0.02 * scale(scene),
         steps: STEPS,
         moves: MOVES * 2,
         soft: 0.3,
     };
     anneal.run(schedule, || limit.goes_on());
     finished(scene, anneal, limit)
+}
+
+/// How much more there is to a move than on a board of single parts, as a block has many wires. They need more heat to
+/// get past each other: S. White, "Concepts of scale in simulated annealing", ICCD 1984.
+fn scale(scene: &Scene) -> f64 {
+    let wires = |&b: &usize| {
+        scene.wires_of[b]
+            .iter()
+            .filter(|&&n| !scene.wires[n as usize].is_poured)
+            .count()
+    };
+    let each = scene.movable.iter().map(wires).sum::<usize>() as f64 / scene.movable.len().max(1) as f64;
+    (each / OF_A_PART).max(1.0)
 }
 
 /// Takes the last overlaps out and makes the best of what is left, without making new ones.

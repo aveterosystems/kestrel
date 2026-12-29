@@ -54,16 +54,24 @@ impl Strict {
             let whole = body.poses[spot.turn as usize].whole[side];
             (!whole.is_empty()).then(|| moved(&whole, spot.at))
         };
-        let is_near = |(one, other)| separation(&one, &other) < self.most;
-        if !whole(a, spot_a).zip(whole(b, spot_b)).is_some_and(is_near) {
+        let is_near = |one: &Rect, other: &Rect| separation(one, other) < self.most;
+        let Some((all_a, all_b)) = whole(a, spot_a).zip(whole(b, spot_b)) else {
+            return 0;
+        };
+        if !is_near(&all_a, &all_b) {
             return 0;
         }
-        let others: Vec<(NetId, Rect)> = pads(b, spot_b, side).collect();
+        // Only what is close to the other body can be too close to one of its pads.
+        let others: Vec<(NetId, Rect)> = pads(b, spot_b, side).filter(|pad| is_near(&pad.1, &all_a)).collect();
         let mut most = 0;
-        for (net, own) in pads(a, spot_a, side) {
+        for (net, own) in pads(a, spot_a, side).filter(|pad| is_near(&pad.1, &all_b)) {
             for (near, other) in &others {
-                let least = self.pairs.get(&(net, *near)).copied().unwrap_or(0);
-                most = most.max(least - separation(&own, other).max(0));
+                let apart = separation(&own, other).max(0);
+                // Most pads are far enough apart for any pair of nets, and that is quicker to tell than which these are.
+                if self.most - apart > most {
+                    let least = self.pairs.get(&(net, *near)).copied().unwrap_or(0);
+                    most = most.max(least - apart);
+                }
             }
         }
         most

@@ -83,7 +83,7 @@ impl Demo {
             let letters: String = f.reference().chars().take_while(|c| c.is_ascii_alphabetic()).collect();
             let is_joined = |pad: &Pad| pad.net != NetId::NONE && !board.is_unconnected(pad.net);
             ["J", "P", "CN", "CON", "USB", "BUS"].contains(&&*letters)
-                || f.library.starts_with("Connector")
+                || f.library.starts_with("Connector") && letters != "JP"
                 || f.library.contains("MountingHole")
                 || !f.pads.iter().any(is_joined)
         };

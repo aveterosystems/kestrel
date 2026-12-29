@@ -5,6 +5,7 @@ use std::collections::HashMap;
 use ecad_model::{Nm, Point, Rect, to_mm};
 
 use super::body::moved;
+use super::spare::FILLED;
 use super::wires::{PinAt, half_round};
 use super::{Body, Scene, Spot};
 use crate::wish::{AT_EDGE, Need, PadRef, Run, Thing, Wish};
@@ -29,6 +30,7 @@ pub(crate) enum Kind {
         run: Run,
     },
     Together(Vec<u32>),
+    Block(Vec<u32>),
     /// The direction out of the board before any turn.
     Edge {
         body: u32,
@@ -69,11 +71,12 @@ impl Places {
     pub fn want(&self, wish: usize, Wish { need, weight }: &Wish, bodies: &[Body]) -> Option<Want> {
         let body = |part: &u32| self.parts.get(part).copied();
         let pin = |pad: &PadRef| self.pads.get(pad).copied();
-        let all = |parts: &[u32]| {
+        let some = |parts: &[u32]| {
             let mut found: Vec<u32> = parts.iter().filter_map(body).collect();
             found.dedup();
-            (found.len() > 1).then_some(found)
+            found
         };
+        let all = |parts: &[u32]| Some(some(parts)).filter(|found| found.len() > 1);
         let kind = match need {
             Need::Near { thing, to, distance } => Kind::Near {
                 from: match thing {
@@ -89,6 +92,7 @@ impl Places {
                 run: *run,
             },
             Need::Together(parts) => Kind::Together(all(parts)?),
+            Need::Block(parts) => Kind::Block(some(parts)),
             Need::Edge { part, faces, overhang } => {
                 let b = body(part)?;
                 let own = bodies[b as usize].parts.iter().find(|(n, _)| n == part)?;
@@ -137,7 +141,7 @@ impl Want {
         let mut bodies = match &self.kind {
             Kind::Near { from, to, .. } => vec![from.0, to.0],
             Kind::Loop(pins) => pins.iter().map(|pin| pin.0).collect(),
-            Kind::Line { bodies, .. } | Kind::Together(bodies) => bodies.clone(),
+            Kind::Line { bodies, .. } | Kind::Together(bodies) | Kind::Block(bodies) => bodies.clone(),
             Kind::Edge { body, .. } => vec![*body],
             Kind::Apart { a, b, .. } => vec![*a, *b],
         };
@@ -173,12 +177,17 @@ impl Want {
                     Run::Any => across().min(down()),
                 }
             }
-            Kind::Together(bodies) => {
-                let boxes = || bodies.iter().map(|&b| body(b));
+            Kind::Together(bodies) | Kind::Block(bodies) => {
+                // A block may take the room round its parts that there is for each.
+                let (room, spread) = match &self.kind {
+                    Kind::Block(_) => (scene.spare.inside() / 2, 1.0 / FILLED),
+                    // A square with a third of its area left for tracks.
+                    _ => (0, 1.5),
+                };
+                let boxes = || bodies.iter().map(|&b| body(b).grown(room));
                 let area: f64 = boxes().map(|r| super::body::area(&r)).sum();
                 let round = half_round(boxes().flat_map(|r| [r.min, r.max]));
-                // A square with a third of its area left for tracks.
-                (round - 2.0 * (area * 1.5).sqrt()).max(0.0) * nm
+                (round - 2.0 * (area * spread).sqrt()).max(0.0) * nm
             }
             Kind::Edge {
                 body: b,
@@ -195,12 +204,18 @@ impl Want {
         }
     }
 
-    /// Whether it has a limit that is not kept. A plug does not reach a connector that is not at the edge.
+    /// Whether it has a limit that is not kept. A plug does not reach a connector that is not at the edge, and a part
+    /// that guards another does not when a pulse gets to it last.
     pub fn is_missed(&self, scene: &Scene, spots: &[Spot]) -> bool {
         let is_off = |most: f64| self.off(scene, spots) > most;
-        match self.kind {
-            Kind::Near { distance, .. } | Kind::Apart { distance, .. } => distance > 0 && is_off(0.0),
+        let middle = |&b: &u32| middle(&scene.around(b as usize, spots[b as usize]));
+        match &self.kind {
+            Kind::Near { distance, .. } | Kind::Apart { distance, .. } => *distance > 0 && is_off(0.0),
             Kind::Edge { .. } => is_off(to_mm(AT_EDGE)),
+            Kind::Line { bodies, .. } => {
+                let from_first: Vec<f64> = bodies.iter().map(|b| middle(b).distance(middle(&bodies[0]))).collect();
+                !from_first.is_sorted()
+            }
             _ => false,
         }
     }

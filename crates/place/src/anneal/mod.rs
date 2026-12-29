@@ -3,6 +3,7 @@
 //! of Solid-State Circuits 20(2), 1985) bodies may overlap at a price that rises, and are moved less far as it cools.
 //!
 //! - `moves`: what is tried
+//! - `blocks`: the moves of a whole block
 //! - `lining`: the moves that make rows
 //! - `attempt`: taking a move or leaving it
 //! - `near`: what bodies next to each other cost
@@ -10,6 +11,7 @@
 //! - `boxes`: finding what is close by
 
 mod attempt;
+mod blocks;
 mod boxes;
 mod crossing;
 mod lining;
@@ -34,6 +36,8 @@ pub(crate) struct Weights {
     pub halo: f64,
     /// Nothing left between two bodies of the most room they could have. It falls with the square of what is there.
     pub room: f64,
+    /// The same for two that are not in one block.
+    pub apart: f64,
     /// A millimetre into a body that is drawn past its courtyard.
     pub drawn: f64,
     /// A millimetre on a text of the silkscreen.
@@ -82,6 +86,8 @@ pub(crate) struct Anneal<'a> {
     dice: Dice,
     /// How far a body is moved at most.
     window: f64,
+    /// The finest grid that a body is on.
+    finest: f64,
 }
 
 /// As many moves are made for fewer bodies than this, as they are quick and each has as many places to go.
@@ -124,6 +130,7 @@ impl<'a> Anneal<'a> {
             lines: Lines::default(),
             links_of: Vec::new(),
             window: (bounds.max.x - bounds.min.x).max(bounds.max.y - bounds.min.y) as f64 / 2.0,
+            finest: scene.grids.iter().copied().min().unwrap_or(1) as f64,
             scene,
             weights,
             spots,
@@ -154,7 +161,7 @@ impl<'a> Anneal<'a> {
             // As J. Lam and J.-M. Delosme found best, about 44 % of the moves are to be taken: "Performance of a new
             // annealing schedule", Design Automation Conference, 1988.
             let share = taken as f64 / count.max(1) as f64;
-            self.window = (self.window * (1.0 + share - 0.44)).clamp(2.0 * self.scene.grid as f64, 1e9);
+            self.window = (self.window * (1.0 + share - 0.44)).clamp(2.0 * self.finest, 1e9);
             self.join_anew();
         }
         self.weights.over = price;
@@ -209,7 +216,7 @@ impl<'a> Anneal<'a> {
 
     /// What it all costs.
     pub fn cost(&self) -> f64 {
-        let near: f64 = (0..self.spots.len()).map(|body| self.near(body, usize::MAX)).sum();
+        let near: f64 = (0..self.spots.len()).map(|body| self.near(body, |_| false)).sum();
         // Each pair was counted from both.
         near / 2.0
             + self.wire_cost.iter().sum::<f64>()

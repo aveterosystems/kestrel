@@ -20,6 +20,7 @@
 mod found;
 mod framing;
 mod further;
+mod listed;
 mod put;
 mod reading;
 mod rows;
@@ -40,6 +41,7 @@ pub use found::empty_blocks;
 pub(crate) use found::{Found, found};
 pub use framing::{block_of, frame_block};
 pub use further::add_sheet;
+pub use listed::{Block, blocks};
 pub(crate) use settle::{Settling, settle};
 pub(crate) use spread::spread;
 
