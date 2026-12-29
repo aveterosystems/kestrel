@@ -5,8 +5,10 @@
 //!
 //! - this file: which nets have no name yet, and what they were asked to be called
 //! - `places`: where there is room for a name
+//! - `alone`: whether a request asks for nothing but names
 //! - `by_hand`: a name that somebody types for a net without one
 
+mod alone;
 mod by_hand;
 mod places;
 
@@ -18,6 +20,7 @@ use ecad_nets::{Group, Item, Nets, Page};
 use crate::Error;
 use crate::circuit::{PinKey, Reading, Who, has_name};
 use crate::writing::Written;
+pub(crate) use alone::is_only_names;
 pub use by_hand::name_net;
 use places::Taken;
 

@@ -17,7 +17,7 @@ const PAST: Nm = 2;
 /// What it costs to read a name from the side, in the same steps.
 const UPRIGHT: Nm = 12;
 /// The longest wire that is drawn for a name alone. After that nobody sees at a glance what it belongs to.
-const LONGEST: i32 = 6;
+const LONGEST: i32 = 8;
 
 /// How much air a name should have to parts and texts. Where there is none, one that just fits is still better than no
 /// name.
