@@ -40,13 +40,14 @@ pub(crate) fn is_settled(scene: &Scene, spots: &[Spot]) -> bool {
 /// The closest place for a body among those in `there`, looked for in ever smaller steps.
 pub(crate) fn closest(scene: &Scene, body: usize, wanted: Spot, spots: &[Spot], there: &[usize]) -> Option<Spot> {
     let start = Spot {
-        at: scene.on_grid(wanted.at),
+        at: scene.on_grid(body, wanted.at),
         ..wanted
     };
     let fits = |spot: Spot| scene.fits(body, spot, spots, there.iter().copied());
     if fits(start) {
         return Some(start);
     }
+    let grid = scene.grids[body];
     let around = scene.around(
         body,
         Spot {
@@ -55,11 +56,11 @@ pub(crate) fn closest(scene: &Scene, body: usize, wanted: Spot, spots: &[Spot], 
         },
     );
     let size = around.max - around.min;
-    let step = |parts: Nm| (size.x.min(size.y) / parts / scene.grid).max(1) * scene.grid;
+    let step = |parts: Nm| (size.x.min(size.y) / parts / grid).max(1) * grid;
     let mut steps = [step(4), step(16), step(64)].to_vec();
     steps.dedup();
     let found = steps.into_iter().find_map(|step| on_rings(scene, start, step, fits))?;
-    Some(nearer(scene.grid, start.at, found, fits))
+    Some(nearer(grid, start.at, found, fits))
 }
 
 /// The first place that fits on squares of places round the start, each a step larger than the last.

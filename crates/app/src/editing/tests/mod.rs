@@ -57,6 +57,7 @@ mod recovery;
 mod refilling;
 mod relayering;
 mod repeating;
+mod rooms;
 mod router_drags;
 mod routing_choices;
 mod several;

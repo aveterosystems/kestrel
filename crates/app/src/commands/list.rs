@@ -257,6 +257,9 @@ pub(crate) const COMMANDS: &[Command] = &[
     cmd("group", "Group", "").board(),
     cmd("ungroup", "Ungroup", "").board(),
     cmd("keepout", "Keep-out area", "").board(),
+    cmd("partroom", "Room for selected parts", "")
+        .board()
+        .also("region area block circuit zone floor plan placement"),
     cmd("hole", "Mounting hole", "").board(),
     cmd("text", "Text", "").board(),
     cmd("dim", "Dimension", "")

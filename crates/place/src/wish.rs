@@ -1,6 +1,6 @@
 //! What the circuit needs of a layout, as plain data.
 
-use ecad_model::Nm;
+use ecad_model::{Nm, Rect};
 
 /// Parts are put on a grid, so one that is this far from the edge is at it.
 pub const AT_EDGE: Nm = 300_000;
@@ -47,6 +47,8 @@ pub enum Need {
     },
     /// Close to each other, with nothing in between that need not be.
     Together(Vec<u32>),
+    /// A circuit of its own: its parts as close as they can be, and further from all others than from each other.
+    Block(Vec<u32>),
     /// At the edge of the board. `faces` is the direction out of the board in the part's own drawing, in degrees
     /// anticlockwise from its right, and `overhang` how far its body sticks out.
     Edge {
@@ -80,6 +82,12 @@ pub enum Need {
     /// Channels of a circuit that is there several times, each with its parts in the same order. All are laid out like
     /// the first, and turned the same way where there is room for that.
     Alike(Vec<Vec<u32>>),
+    /// With all of their bodies inside an area. `firm` is whether a layout that has them outside is a bad one.
+    Within {
+        parts: Vec<u32>,
+        area: Rect,
+        firm: bool,
+    },
 }
 
 /// A need and how much it counts: 1 is as much as a millimetre of wire for each millimetre it is off.
@@ -99,13 +107,16 @@ impl Need {
         match self {
             Self::Near { thing: t, to, .. } => vec![thing(t), to.part],
             Self::Loop(pads) => pads.iter().map(|p| p.part).collect(),
-            Self::Line { parts, .. } | Self::Together(parts) | Self::SameSide(parts) => parts.clone(),
+            Self::Line { parts, .. } | Self::Together(parts) | Self::Block(parts) | Self::SameSide(parts) => {
+                parts.clone()
+            }
             Self::Edge { part, .. }
             | Self::Free { part, .. }
             | Self::OnSide { part, .. }
             | Self::Turned { part, .. } => vec![*part],
             Self::Apart { a, b, .. } => vec![*a, *b],
             Self::Alike(channels) => channels.concat(),
+            Self::Within { parts, .. } => parts.clone(),
         }
     }
 

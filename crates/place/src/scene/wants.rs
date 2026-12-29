@@ -5,6 +5,7 @@ use std::collections::HashMap;
 use ecad_model::{Nm, Point, Rect, to_mm};
 
 use super::body::moved;
+use super::spare::FILLED;
 use super::wires::{PinAt, half_round};
 use super::{Body, Scene, Spot};
 use crate::wish::{AT_EDGE, Need, PadRef, Run, Thing, Wish};
@@ -29,6 +30,7 @@ pub(crate) enum Kind {
         run: Run,
     },
     Together(Vec<u32>),
+    Block(Vec<u32>),
     /// The direction out of the board before any turn.
     Edge {
         body: u32,
@@ -39,6 +41,11 @@ pub(crate) enum Kind {
         a: u32,
         b: u32,
         distance: Nm,
+    },
+    Within {
+        bodies: Vec<u32>,
+        area: Rect,
+        firm: bool,
     },
 }
 
@@ -69,11 +76,12 @@ impl Places {
     pub fn want(&self, wish: usize, Wish { need, weight }: &Wish, bodies: &[Body]) -> Option<Want> {
         let body = |part: &u32| self.parts.get(part).copied();
         let pin = |pad: &PadRef| self.pads.get(pad).copied();
-        let all = |parts: &[u32]| {
+        let some = |parts: &[u32]| {
             let mut found: Vec<u32> = parts.iter().filter_map(body).collect();
             found.dedup();
-            (found.len() > 1).then_some(found)
+            found
         };
+        let all = |parts: &[u32]| Some(some(parts)).filter(|found| found.len() > 1);
         let kind = match need {
             Need::Near { thing, to, distance } => Kind::Near {
                 from: match thing {
@@ -89,6 +97,7 @@ impl Places {
                 run: *run,
             },
             Need::Together(parts) => Kind::Together(all(parts)?),
+            Need::Block(parts) => Kind::Block(some(parts)),
             Need::Edge { part, faces, overhang } => {
                 let b = body(part)?;
                 let own = bodies[b as usize].parts.iter().find(|(n, _)| n == part)?;
@@ -102,6 +111,11 @@ impl Places {
                 a: body(a)?,
                 b: body(b)?,
                 distance: *distance,
+            },
+            Need::Within { parts, area, firm } => Kind::Within {
+                bodies: some(parts),
+                area: *area,
+                firm: *firm,
             },
             Need::Free { .. } | Need::SameSide(_) | Need::OnSide { .. } | Need::Turned { .. } | Need::Alike(_) => {
                 return None;
@@ -137,7 +151,9 @@ impl Want {
         let mut bodies = match &self.kind {
             Kind::Near { from, to, .. } => vec![from.0, to.0],
             Kind::Loop(pins) => pins.iter().map(|pin| pin.0).collect(),
-            Kind::Line { bodies, .. } | Kind::Together(bodies) => bodies.clone(),
+            Kind::Line { bodies, .. } | Kind::Together(bodies) | Kind::Block(bodies) | Kind::Within { bodies, .. } => {
+                bodies.clone()
+            }
             Kind::Edge { body, .. } => vec![*body],
             Kind::Apart { a, b, .. } => vec![*a, *b],
         };
@@ -173,12 +189,17 @@ impl Want {
                     Run::Any => across().min(down()),
                 }
             }
-            Kind::Together(bodies) => {
-                let boxes = || bodies.iter().map(|&b| body(b));
+            Kind::Together(bodies) | Kind::Block(bodies) => {
+                // A block may take the room round its parts that there is for each.
+                let (room, spread) = match &self.kind {
+                    Kind::Block(_) => (scene.spare.inside() / 2, 1.0 / FILLED),
+                    // A square with a third of its area left for tracks.
+                    _ => (0, 1.5),
+                };
+                let boxes = || bodies.iter().map(|&b| body(b).grown(room));
                 let area: f64 = boxes().map(|r| super::body::area(&r)).sum();
                 let round = half_round(boxes().flat_map(|r| [r.min, r.max]));
-                // A square with a third of its area left for tracks.
-                (round - 2.0 * (area * 1.5).sqrt()).max(0.0) * nm
+                (round - 2.0 * (area * spread).sqrt()).max(0.0) * nm
             }
             Kind::Edge {
                 body: b,
@@ -192,15 +213,23 @@ impl Want {
                 edge.map_or(1000.0, |edge| (edge - front).abs() * nm)
             }
             Kind::Apart { a, b, distance } => (*distance as f64 - apart(&body(*a), &body(*b))).max(0.0) * nm,
+            Kind::Within { bodies, area, .. } => bodies.iter().map(|&b| outside(&body(b), area)).sum::<f64>() * nm,
         }
     }
 
-    /// Whether it has a limit that is not kept. A plug does not reach a connector that is not at the edge.
+    /// Whether it has a limit that is not kept. A plug does not reach a connector that is not at the edge, and a part
+    /// that guards another does not when a pulse gets to it last.
     pub fn is_missed(&self, scene: &Scene, spots: &[Spot]) -> bool {
         let is_off = |most: f64| self.off(scene, spots) > most;
-        match self.kind {
-            Kind::Near { distance, .. } | Kind::Apart { distance, .. } => distance > 0 && is_off(0.0),
+        let middle = |&b: &u32| middle(&scene.around(b as usize, spots[b as usize]));
+        match &self.kind {
+            Kind::Near { distance, .. } | Kind::Apart { distance, .. } => *distance > 0 && is_off(0.0),
             Kind::Edge { .. } => is_off(to_mm(AT_EDGE)),
+            Kind::Within { firm, .. } => *firm && is_off(0.0),
+            Kind::Line { bodies, .. } => {
+                let from_first: Vec<f64> = bodies.iter().map(|b| middle(b).distance(middle(&bodies[0]))).collect();
+                !from_first.is_sorted()
+            }
             _ => false,
         }
     }
@@ -211,6 +240,12 @@ pub(crate) fn apart(a: &Rect, b: &Rect) -> f64 {
     let x = (b.min.x - a.max.x).max(a.min.x - b.max.x).max(0) as f64;
     let y = (b.min.y - a.max.y).max(a.min.y - b.max.y).max(0) as f64;
     x.hypot(y)
+}
+
+/// How far a box sticks out of an area, across and down together, so that each step towards it counts.
+fn outside(own: &Rect, area: &Rect) -> f64 {
+    let out = |low: Nm, high: Nm| (low.max(0) + high.max(0)) as f64;
+    out(area.min.x - own.min.x, own.max.x - area.max.x) + out(area.min.y - own.min.y, own.max.y - area.max.y)
 }
 
 /// The side of a square as large as a loop, in millimetres. The inductance of a loop grows with its area (Maxwell),
@@ -274,6 +309,15 @@ mod tests {
         let row = [(0, 0), (5, 1), (3, 0)].map(|(x, y)| Point::new(x, y));
         assert_eq!(out_of_line(&row, |p| (p.x, p.y)), 2.0 + 2.0);
         assert_eq!(out_of_line(&row[..1], |p| (p.x, p.y)), 0.0);
+    }
+
+    #[test]
+    fn a_box_is_outside_by_what_sticks_out_on_any_side() {
+        let area = Rect::around([Point::ZERO, Point::new(100, 50)]);
+        let at = |x: Nm, y: Nm| Rect::around([Point::new(x, y), Point::new(x + 20, y + 10)]);
+        assert_eq!(outside(&at(0, 40), &area), 0.0);
+        assert_eq!(outside(&at(90, 45), &area), 10.0 + 5.0);
+        assert_eq!(outside(&at(-30, 0), &area), 30.0);
     }
 
     #[test]

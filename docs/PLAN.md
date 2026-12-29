@@ -393,9 +393,11 @@ For any other part, a 3D model is made from the sizes in its drawing, by the ass
 - A list of the parts on the board without a proper 3D model, missing ones first, then doubtful general shapes with the reason: assumed height, a lead that misses its pad, a body outside the courtyard. It uses what Properties works out already, and one button asks the assistant for all.
 - A setting for the assistant, "Make missing 3D models": Ask, Always or Never, with one question for all of them near the end. It counts missing ones only.
 
+Next for layouts: what [LAYOUT_STYLE.md](LAYOUT_STYLE.md) lists as not yet. Those are the rules that placing, routing and pouring go by.
+
 Next for the assistant, as [ASSISTANT.md](ASSISTANT.md#steps) and the limits in [PLACEMENT.md](PLACEMENT.md#limits) have it:
 
-- Circuits that repeat laid out alike, small parts in line, and buttons and connectors at the edge without being asked.
+- Buttons and connectors at the edge without being asked.
 - Fabrication files as the last stage, and accepting single changes of a proposal.
 - Several layouts side by side to choose from, and several jobs at once.
 - A run of PCB Gym, to know where it stands against the best published.

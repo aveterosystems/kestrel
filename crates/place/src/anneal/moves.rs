@@ -5,14 +5,20 @@ use ecad_model::{Nm, Point};
 use super::Anneal;
 use crate::scene::{Kind, PinAt, Spot, middle};
 
-/// One or two bodies and where they go.
-pub(super) type Moves = ([(usize, Spot); 2], usize);
+/// Bodies and where they go: mostly one or two.
+pub(super) type Moves = Vec<(usize, Spot)>;
+
+/// How many of the moves are of a whole block.
+const OF_BLOCKS: f64 = 0.04;
 
 impl Anneal<'_> {
     pub(super) fn pick_move(&mut self) -> Option<Moves> {
         let scene = self.scene;
+        if !scene.blocks.is_empty() && self.dice.unit() < OF_BLOCKS {
+            return self.block_moved();
+        }
         let body = *self.dice.pick(&scene.movable)?;
-        let one = |spot: Spot| Some(([(body, spot); 2], 1));
+        let one = |spot: Spot| Some(vec![(body, spot)]);
         match self.dice.unit() {
             u if u < 0.4 => one(self.shifted(body)),
             u if u < 0.55 => one(self.turned(body)?),
@@ -33,7 +39,7 @@ impl Anneal<'_> {
             _ => {}
         }
         Spot {
-            at: self.scene.on_grid(at + by),
+            at: self.scene.on_grid(body, at + by),
             turn,
         }
     }
@@ -45,10 +51,10 @@ impl Anneal<'_> {
         (turns > 1).then(|| self.with_middle(body, turn as u8, self.middle_of(body)))
     }
 
-    fn with_middle(&self, body: usize, turn: u8, at: Point) -> Spot {
+    pub(super) fn with_middle(&self, body: usize, turn: u8, at: Point) -> Spot {
         let own = middle(&self.scene.around(body, Spot { at: Point::ZERO, turn }));
         Spot {
-            at: self.scene.on_grid(at - own),
+            at: self.scene.on_grid(body, at - own),
             turn,
         }
     }
@@ -65,7 +71,7 @@ impl Anneal<'_> {
             // Alike parts swap exactly, so rows stay rows.
             (own, self.with_middle(own, turn, self.middle_of(to)))
         };
-        Some(([place(body, other), place(other, body)], 2))
+        Some(vec![place(body, other), place(other, body)])
     }
 
     /// One of its pins next to a pin it is to be joined with.
@@ -78,7 +84,7 @@ impl Anneal<'_> {
         let mut near = || (self.dice.between(-1.0, 1.0) * reach) as Nm;
         let by = Point::new(near(), near());
         Some(Spot {
-            at: self.scene.on_grid(there - here + by),
+            at: self.scene.on_grid(body, there - here + by),
             turn,
         })
     }

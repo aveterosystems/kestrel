@@ -5,10 +5,11 @@ Kestrel places the parts of a board by itself: the ones you choose, those off th
 ## How it works
 
 1. **The board.** Each part becomes a few boxes: its courtyard, the pads and marks that reach out of it, and the areas where it forbids others. Holes, areas and copper that stay are in the way. A part whose body is drawn past its courtyard gives a second box that others keep off wherever they can.
-2. **All at once.** Parts spread like charges that push each other away while the nets pull them together: ePlace ([Lu et al., ACM TODAES 20(2), 2015](https://doi.org/10.1145/2699873)), carried over to boards with turns and crossings as in Cypress (Zhang et al., ISPD 2025).
-3. **One by one.** Simulated annealing then moves, turns and swaps one or two parts at a time, on the exact measures. A connector that goes to an edge pushes another one there aside.
-4. **Settling.** The last overlaps are taken out, each part going to the closest free place.
-5. **Many tries.** Sixteen of these run on all cores, each with other settings. The best quarter goes on for longer, and the best of all counts.
+2. **The floor plan.** Where the schematic has [blocks](#blocks), each is laid out by itself first. Then the blocks are placed as wholes, once to see which way circuits that are the same should face and once for good. The parts start from the best four of sixteen such plans. Chips are planned the same way ([Kahng, Varadarajan and Wang, *RTL-MP*, ISPD 2022](https://doi.org/10.1145/3505170.3506731)).
+3. **All at once.** Without blocks, and in a quarter of the tries with them, parts spread like charges that push each other away while the nets pull them together: ePlace ([Lu et al., ACM TODAES 20(2), 2015](https://doi.org/10.1145/2699873)), carried over to boards with turns and crossings as in Cypress (Zhang et al., ISPD 2025).
+4. **One by one.** Simulated annealing then moves, turns and swaps one or two parts at a time, on the exact measures. A connector that goes to an edge pushes another one there aside. A [block](#blocks) is also moved, turned and swapped as a whole.
+5. **Settling.** The last overlaps are taken out, each part going to the closest free place.
+6. **Many tries.** Sixteen of these run on all cores, each with other settings. The best quarter goes on for longer, and the best of all counts.
 
 The same board and choices give the same layout on every computer. It can be stopped at any time.
 
@@ -22,13 +23,27 @@ All is in millimetres of track, so that one can be weighed against the other:
 | Two nets that cross | 1.5 |
 | A part away from where a [need](#needs) wants it | Its distance times the weight of the need |
 | A limit that is missed | 1 more while it searches, and 30 when layouts are compared, each times the weight |
+| A block that is wider or taller than a square with room for its parts | 12 for each millimetre |
+| A protector that isn't between its connector and what it guards | 30 more times the weight when layouts are compared |
 | A connector more than 0.3 mm from the edge it belongs at | 30 more times the weight, also while it searches |
-| Two parts closer than their share of the free room | Up to 4 |
+| Two parts closer than their share of the free room | Up to 4 with nothing between them |
+| The same for parts of two blocks | 60 at 1.3 mm less than their share, growing with the square |
 | Two parts closer than the tracks of their pins need, a pitch of 0.4 mm for eight pins on a side | 0.5 for each millimetre |
 | A part inside the drawn body of another | 20 for each millimetre |
 | A part on a text of the silkscreen, or where the names of the pins of a connector are to go | 5 for each millimetre, up to 5 |
-| Small parts nearly in line | Up to 0.5, and alike ones side by side get something back |
+| Small parts nearly in line | Up to 2, and alike ones side by side get something back |
 | Tracks that need more of the room than there is | The share above 40 %, times the length of all nets (RUDY, [Spindler and Johannes, DATE 2007](https://doi.org/10.1109/DATE.2007.364463)) |
+
+## Blocks
+
+A tidy board shows its circuits, so each one gets a place of its own. The rules behind this are in [LAYOUT_STYLE.md](LAYOUT_STYLE.md).
+
+- **A block is a frame in the schematic.** What the assistant draws has them. By hand, select parts and choose **Frame as block**. Without frames nothing here applies.
+- **Its parts stay together, apart from other blocks.** Parts in a block get up to 0.8 mm of room, and what's left of the free area goes round the blocks, up to 4 mm.
+- **Capacitors drawn in a block of their own** go with the chip they serve.
+- **Circuits that are the same look the same.** Blocks with the same footprints, joined in the same way, get one shape and one direction. Parts that belong at the edge aren't in it, and neither are those that stay where they are in one of them. Where the shapes don't fit, the blocks may be turned.
+
+**The grid is 0.5 mm.** A part that has to be close to a pin is on 0.25 mm, and a connector at an edge on 0.1 mm. Where parts don't fit that way, or would have less than 0.25 mm of room between them, all are placed on 0.1 mm.
 
 ## The room between parts
 
@@ -55,6 +70,17 @@ If a connector finds no room at the edge, the message after placing names it. Tr
 - **An antenna is at the edge itself**, not the courtyard that keeps the room round it clear.
 - **The antenna of a module has room.** No copper on any layer beside it or in front of it for 15 mm, by the figure of the keepout zone in Espressif's hardware design guidelines. Where the board ends sooner, that is enough. Placing doesn't draw the rule area for it, and doesn't keep other parts out of it.
 
+## Rooms
+
+A room is an area of the board kept for the parts of one circuit, as in Altium. Select the parts, choose **Place → Room for selected parts** and click two corners. Placing then puts them in it.
+
+- **It's a layout need** like the others, so it's listed under **Checks → Layout needs**, saved in the `.kestrel` file, and taken by the assistant as `within` in `set_layout_needs`.
+- **Whole bodies are inside**, courtyards included, while parts are placed. The list measures the parts themselves, without the courtyard.
+- **"Allow outside"** makes a room a preference. Its sides are dashed, and parts outside it don't count as a fault.
+- **Drawing again for the same parts moves the room.** A part can be in one room only.
+- **Refused:** a room smaller than the courtyards of its parts, or one off the board.
+- Rooms are boxes. Other parts may still be placed in them, and moving a part out by hand is only reported in the list.
+
 ## High voltage
 
 Courtyards keep parts apart, but by less than a clearance of several millimetres between two nets. Where the rules ask for more than 0.5 mm between two nets, their pads keep that distance from each other as well. It goes by the nets, so a rule for one area or one layer of the board isn't seen.
@@ -64,8 +90,9 @@ Courtyards keep parts apart, but by less than a clearance of several millimetres
 - Areas that relax a rule, and rules for one layer, only count in the check afterwards.
 - Copper that is already on the board stays, and parts keep off it.
 - It estimates tracks and doesn't lay them. A chip with many pins can end up right next to the connector its bus goes to, with too little room for the bus. Place such a chip yourself, then place the rest with **Off the board**.
-- Circuits that are on the board several times, such as two pump channels, aren't laid out alike. Copying the layout of one to the other as a block was tried on a board of 34 parts with two channels of five. The shape of one channel gave 13 crossings instead of 9 and tracks 7% longer. That of the other gave 7 crossings, also 7% longer, but one terminal block ended up 11 mm from the edge. Moving the parts of all channels together while it searches, as chip placers keep pairs symmetric (Lin, Chang and Lin, *Analog Placement Based on Symmetry-Island Formulation*, IEEE TCAD 28(6), 2009), hasn't been tried. Until then, line up the channels by hand.
-- Small parts next to each other are only drawn into line, for half a millimetre of track each. A short net or a need wins, so a group of resistors can still be uneven.
+- A block that has to keep a part where it is starts without a floor plan of its own, unless others are like it.
+- Circuits that are the same are found by the frames of the schematic. Two channels in one frame aren't lined up with each other, and neither is one whose parts are partly locked.
+- Small parts next to each other are only drawn into line, for two millimetres of track each. A short net or a need wins, so a group of resistors can still be uneven.
 - Buttons and pin headers that stand upright aren't taken to the edge, and buttons aren't lined up. Mark them under **Checks → Layout needs → Add** if they belong there.
 - Placing never changes the outline or adds layers. If the parts don't fit, it says how much room they need.
 

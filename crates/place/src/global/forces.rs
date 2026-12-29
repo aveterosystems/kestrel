@@ -38,6 +38,7 @@ impl Global<'_> {
                     ..
                 } => self.shorten(&[(*b, *pin), *to], want.weight, &mut slopes),
                 Kind::Loop(pins) => self.shorten(pins, want.weight, &mut slopes),
+                Kind::Block(bodies) => self.gather(bodies, want.weight, &mut slopes),
                 _ => {}
             }
         }
@@ -52,6 +53,17 @@ impl Global<'_> {
             // As smooth as the squares of the field are coarse (ePlace, section 5).
             pull::wire(&along, self.square[axis], weight, |n, by| {
                 slopes.add(pins[n].0, axis, by)
+            });
+        }
+    }
+
+    /// Draws the middles of some bodies together.
+    fn gather(&self, bodies: &[u32], weight: f64, slopes: &mut Slopes) {
+        let places: Vec<Place> = bodies.iter().map(|&b| self.middle(b, &slopes.numbers)).collect();
+        for axis in 0..2 {
+            let along: Vec<f64> = places.iter().map(|p| p[axis]).collect();
+            pull::wire(&along, self.square[axis], weight, |n, by| {
+                slopes.add(bodies[n], axis, by)
             });
         }
     }
@@ -76,6 +88,16 @@ impl Global<'_> {
                 }
             }
         }
+    }
+
+    fn middle(&self, b: u32, numbers: &[usize]) -> Place {
+        if let Some(at) = self.at.get(numbers[b as usize]) {
+            return *at;
+        }
+        let spot = self.spots[b as usize];
+        let middle = round(&self.scene.bodies[b as usize], spot.turn).1;
+        let from = spot.at - self.scene.ground.bounds.min;
+        [from.x as f64 * NM + middle[0], from.y as f64 * NM + middle[1]]
     }
 
     /// Where a pin is.

@@ -11,12 +11,14 @@ const ROW: Nm = 1_500_000;
 const ROW_OF_ALIKE: Nm = 2_500_000;
 /// Sizes that differ by less are one.
 const SAME: Nm = 10_000;
+/// Closer to one line than this is in line.
+const IN_LINE: Nm = 50_000;
 /// From here on two bodies look apart on purpose instead of nearly in line.
 const OUT_OF_LINE: Nm = 600_000;
 
 impl Anneal<'_> {
-    /// What a body costs with all the others where they are, but for one.
-    pub(super) fn near(&self, body: usize, except: usize) -> f64 {
+    /// What a body costs with all the others where they are, but for some.
+    pub(super) fn near(&self, body: usize, is_left_out: impl Fn(usize) -> bool) -> f64 {
         let mut cost = 0.0;
         for side in 0..2 {
             let own = self.boxes[side][body];
@@ -27,14 +29,14 @@ impl Anneal<'_> {
                 let r = &self.boxes[side][other];
                 let across = (r.min.x - own.max.x).max(own.min.x - r.max.x);
                 let down = (r.min.y - own.max.y).max(own.min.y - r.max.y);
-                if across.max(down) < self.reach && other != body && other != except {
+                if across.max(down) < self.reach && other != body && !is_left_out(other) {
                     cost += self.pair(body, other, side, (across, down));
                 }
             });
         }
-        let others = || (0..self.spots.len()).filter(|other| *other != body && *other != except);
+        let others = || (0..self.spots.len()).filter(|other| *other != body && !is_left_out(*other));
         for &other in &self.scene.drawn_past {
-            if other != body && other != except {
+            if other != body && !is_left_out(other) {
                 cost += self.weights.drawn * (self.inside(body, other) + self.inside(other, body));
             }
         }
@@ -45,7 +47,7 @@ impl Anneal<'_> {
         for &other in &self.scene.with_texts {
             if other == body {
                 cost += others().map(|other| self.on_texts_of(other, body)).sum::<f64>();
-            } else if other != except {
+            } else if !is_left_out(other) {
                 cost += self.on_texts_of(body, other);
             }
         }
@@ -70,7 +72,12 @@ impl Anneal<'_> {
         let crowded = self.weights.halo * to_mm(halo.max(0));
         let short = self.scene.spare.between(a, b, side) - (apart - gap);
         let short = to_mm(short.max(0)) / to_mm(ROOM_FOR_NAMES);
-        crowded + self.weights.room * short * short + self.out_of_row(a, b, side, (across, down))
+        let room = if self.scene.spare.in_one_block(a, b) {
+            self.weights.room
+        } else {
+            self.weights.apart
+        };
+        crowded + room * short * short + self.out_of_row(a, b, side, (across, down))
     }
 
     /// How far a body is in one that is drawn past its courtyard, in millimetres.
@@ -102,7 +109,7 @@ impl Anneal<'_> {
         } else {
             off(low.x, high.x, low.x + high.x)
         };
-        let off = (off - self.scene.grid).clamp(0, OUT_OF_LINE);
+        let off = (off - IN_LINE).clamp(0, OUT_OF_LINE);
         let size = one.max - one.min;
         let angle = |body: usize| self.scene.bodies[body].angle(self.spots[body].turn);
         // Half a turn does not show.

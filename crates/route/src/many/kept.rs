@@ -1,7 +1,7 @@
 //! The areas drawn for one net in a part of the board, such as a supply or a switch node. A track of another net through
 //! one cuts it, and its current then has to get by what is left.
 
-use ecad_model::{Board, Nm};
+use ecad_model::{Board, Nm, Zone};
 use ecad_rules::shape::twice_area;
 
 use super::grid::{Grid, Place};
@@ -17,6 +17,13 @@ const PLANE: f64 = 0.5;
 /// A track beside an area takes some of its copper too, so its middle stays away by the clearance and about this.
 const HALF_TRACK: Nm = 100_000;
 
+/// Whether an area takes most of the board.
+pub(super) fn is_plane(zone: &Zone, grid: &Grid) -> bool {
+    let most = PLANE * grid.sheet() as f64 * (grid.step as f64).powi(2);
+    let outline = zone.outline.first();
+    outline.is_none_or(|ring| twice_area(ring).abs() / 2.0 > most)
+}
+
 #[derive(Debug, Default)]
 pub(super) struct Kept {
     /// The net of the area at each place or just beside it. Empty when there is none anywhere.
@@ -25,14 +32,9 @@ pub(super) struct Kept {
 
 impl Kept {
     pub fn new(board: &Board, grid: &Grid) -> Self {
-        let most = PLANE * grid.sheet() as f64 * (grid.step as f64).powi(2);
         let mut kept = Self::default();
         for zone in board.zones.iter() {
-            let is_plane = zone
-                .outline
-                .first()
-                .is_none_or(|ring| twice_area(ring).abs() / 2.0 > most);
-            if is_plane || zone.keepout.is_some() || zone.teardrop {
+            if is_plane(zone, grid) || zone.keepout.is_some() || zone.teardrop {
                 continue;
             }
             for fill in &zone.fills {

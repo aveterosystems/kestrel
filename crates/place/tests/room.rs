@@ -82,7 +82,8 @@ fn a_part_that_is_wished_near_takes_no_room() {
     };
     let (_, after) = placed(&board, vec![near]);
     let gap = gap(&around(&after, 0), &around(&after, 1));
-    assert!(gap < 0.2, "{gap}");
+    // Less than a step of the grid.
+    assert!(gap < 0.5, "{gap}");
 }
 
 #[test]

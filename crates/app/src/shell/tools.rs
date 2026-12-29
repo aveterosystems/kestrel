@@ -101,7 +101,8 @@ impl Workspace {
         let Some(tools) = BOARD_TOOLS.iter().chain(SHEET_TOOLS).find(|tools| tools.has(id)) else {
             return;
         };
-        if self.tool_in(tools) == id {
+        // A room needs selected parts, so its button would be dead most of the time.
+        if self.tool_in(tools) == id || id == "partroom" {
             return;
         }
         let last = &mut self.settings.layout.last_tools;

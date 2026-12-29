@@ -33,10 +33,11 @@ pub(crate) use marks::{gold, pieces};
 use crate::{drawings::DrawingId, sheet_shapes::SHEET_SHAPE, workspace::Workspace};
 
 /// The tools that draw on the board by clicks.
-const TOOLS: [&str; 10] = [
+const TOOLS: [&str; 11] = [
     "zone",
     "rulearea",
     "keepout",
+    "partroom",
     "outline",
     "shape",
     "text",
@@ -92,6 +93,11 @@ impl Outlines {
         self.is_dragging() || self.is_lassoing()
     }
 
+    /// Has the next click be the second again.
+    pub(crate) fn begin_at(&mut self, at: Point) {
+        self.points = vec![at];
+    }
+
     /// Lets go of a corner without moving it.
     pub(crate) fn end_drag(&mut self) {
         self.grip = None;
@@ -121,6 +127,9 @@ impl Workspace {
         }
         if !self.design.has_board {
             return Some("No board open.".into());
+        }
+        if id == "partroom" && self.selected_parts().is_empty() {
+            return Some("Select the parts first, then draw their room.".into());
         }
         let has_copper = !self.design.facts.copper.is_empty();
         (ON_COPPER.contains(&id) && !has_copper).then(|| "The board has no copper layers.".into())

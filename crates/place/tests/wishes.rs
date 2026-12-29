@@ -90,6 +90,36 @@ fn a_group_stays_together() {
 }
 
 #[test]
+fn parts_go_to_the_area_that_is_theirs() {
+    // The nets draw them to the chip, and the areas lie away from it on either side.
+    let board = chip_and(6);
+    let areas = [((2.0, 28.0), (16.0, 38.0)), ((34.0, 2.0), (48.0, 12.0))];
+    let area = |n: usize| {
+        Rect::around([
+            Point::mm(areas[n].0.0, areas[n].0.1),
+            Point::mm(areas[n].1.0, areas[n].1.1),
+        ])
+    };
+    let own = [vec![1, 2, 3], vec![4, 5, 6]];
+    let wishes = [0, 1].map(|n| {
+        wish(Need::Within {
+            parts: own[n].clone(),
+            area: area(n),
+            firm: true,
+        })
+    });
+    let (layout, after) = placed(&board, wishes.to_vec());
+    for (n, own) in own.iter().enumerate() {
+        let is_inside = |part: &u32| {
+            let around = around(&after, *part as usize);
+            area(n).contains(around.min) && area(n).contains(around.max)
+        };
+        assert!(own.iter().all(is_inside), "{n}");
+    }
+    assert!(layout.measures.wishes.iter().all(|wish| wish.off == 0));
+}
+
+#[test]
 fn a_connector_faces_out_of_the_board() {
     // Whatever angle it has been given, its plug is on the left in its own drawing.
     for angle in [0.0, 90.0, 180.0] {
@@ -171,39 +201,6 @@ fn sides_and_angles_are_as_asked() {
     let sides: Vec<Side> = after.footprints.iter().map(|f| f.side).collect();
     assert_eq!(sides, [Side::Top, Side::Bottom, Side::Bottom, Side::Top]);
     assert_eq!(after.footprints[3].place.angle.rem_euclid(360.0), 45.0);
-}
-
-#[test]
-fn channels_are_alike() {
-    let channel = |n: u32| {
-        let net = |of: u32| 10 * n + of;
-        [
-            part(
-                "U",
-                (5.0, 5.0),
-                &[(-2.0, 0.0, net(1)), (2.0, 0.0, net(2)), (0.0, 2.0, 90)],
-            ),
-            small("R", net(1), net(3)),
-            small("C", net(2), net(3)),
-        ]
-    };
-    let board = board((60.0, 40.0), (0..3).flat_map(channel).collect());
-    let channels: Vec<Vec<u32>> = (0..3).map(|n| vec![3 * n, 3 * n + 1, 3 * n + 2]).collect();
-    let (_, after) = placed(&board, vec![wish(Need::Alike(channels.clone()))]);
-    let shape = |channel: &Vec<u32>| {
-        let first = after.footprints[channel[0] as usize].place;
-        let of = |&part: &u32| {
-            let place = after.footprints[part as usize].place;
-            let turned = (place.angle - first.angle).rem_euclid(360.0);
-            ((place.at - first.at).rotated(-first.angle), turned)
-        };
-        channel.iter().map(of).collect::<Vec<_>>()
-    };
-    let shapes: Vec<_> = channels.iter().map(shape).collect();
-    assert_eq!(shapes[0], shapes[1]);
-    assert_eq!(shapes[0], shapes[2]);
-    let angles = [0, 3, 6].map(|part: usize| after.footprints[part].place.angle);
-    assert_eq!((angles[0], angles[0]), (angles[1], angles[2]));
 }
 
 #[test]

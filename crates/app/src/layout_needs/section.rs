@@ -1,5 +1,6 @@
 //! What the circuit needs of a part, in Properties.
 
+use ecad_needs::Ask;
 use gpui::{AnyElement, Context, FontWeight, IntoElement, ParentElement, Styled, Window, div, prelude::*, px};
 
 use super::{Listed, choosing::Word};
@@ -81,6 +82,23 @@ impl Workspace {
         .on_click(cx.listener(move |this, _, _, cx| this.choose_need(row, cx)))
     }
 
+    /// For a room: whether its parts have to stay in it.
+    fn firm_link(&self, one: &Listed, cx: &mut Context<Self>) -> Option<AnyElement> {
+        let Ask::Within { firm, .. } = one.need.ask else {
+            return None;
+        };
+        let (name, key) = (if firm { "Allow outside" } else { "Keep inside" }, one.need.ask.key());
+        let link = link("roomfirm", name, &self.theme).debug_selector(|| "roomfirm".into());
+        let link = link.on_click(cx.listener(move |this, _, _, cx| {
+            let list = this.layout_needs.list.clone();
+            let is_it = |one: &&Listed| one.need.ask.key() == key;
+            if let Some(room) = list.iter().flat_map(|list| list.iter()).find(is_it) {
+                this.change_room(room, cx);
+            }
+        }));
+        (!one.is_wrong).then(|| link.into_any_element())
+    }
+
     fn need_in_full(&self, one: &Listed, cx: &mut Context<Self>) -> AnyElement {
         let theme = &self.theme;
         let [actual, needs] = one.figures(self.unit());
@@ -110,7 +128,14 @@ impl Workspace {
             .when(!one.need.reason.is_empty(), |s| {
                 s.child(div().mt(px(4.)).child(one.need.reason.clone()))
             })
-            .child(div().mt(px(4.)).flex().child(say))
+            .child(
+                div()
+                    .mt(px(4.))
+                    .flex()
+                    .gap(px(12.))
+                    .child(say)
+                    .children(self.firm_link(one, cx)),
+            )
             .into_any_element()
     }
 }

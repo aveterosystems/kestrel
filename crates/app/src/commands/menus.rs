@@ -255,6 +255,7 @@ const PLACE_BOARD: &[&str] = &[
     "zone",
     "rulearea",
     "keepout",
+    "partroom",
     "",
     "text",
     "dim",

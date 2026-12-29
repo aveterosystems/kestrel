@@ -23,6 +23,7 @@ mod global;
 mod layout;
 mod measure;
 mod place;
+mod plan;
 mod prepare;
 mod request;
 mod room;

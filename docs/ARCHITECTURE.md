@@ -252,6 +252,7 @@ All paths are below `crates/app/src`.
 | Placing selected parts one by one, and gathering them | `editing/placing.rs`; where gathered parts go: `packing.rs` in `crates/edit` |
 | Placing parts automatically: which parts, and the room between them | `autoplacing/`; the work is `kinds/placing/` in `crates/actions` |
 | Adding a layout need, with the boxes of each sort | `layout_needs/adding.rs`, `layout_needs/sorts.rs` |
+| Rooms for the parts of a circuit, drawn on the board | `layout_needs/rooms.rs`, with the clicks in `outlines/placed.rs` |
 | Repeating a layout | `editing/repeating.rs`; finding the matching parts: `repeat/` in `crates/edit`, and laying them out: `command/repeat.rs` there |
 | Teardrops kept up with every step | `editing/steps.rs`; which ones: `crates/route/src/teardrops/renew.rs` |
 | When a command that edits can run, and what it does | `editing/commands.rs` |
