@@ -12,6 +12,7 @@
 //! - `power` finds the currents and `heat` the temperatures, painted as a `map`.
 //! - [`impedance`] works out what signals meet along a track, apart from all this.
 //! - [`signals`] looks for what harms signals on their way.
+//! - [`loops`] works out the inductance of the loop that a converter switches its current in.
 //! - `session` ties them together, watched through a `control`.
 //! - `sets` is a small tool for finding what belongs together.
 
@@ -21,6 +22,7 @@ mod equations;
 mod heat;
 mod holes;
 pub mod impedance;
+pub mod loops;
 mod map;
 mod mesh;
 mod outline;
