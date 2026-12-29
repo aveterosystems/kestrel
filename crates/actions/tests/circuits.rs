@@ -75,7 +75,9 @@ fn nets_without_a_name_are_told_until_they_have_one() {
         ["Nets without a name. Give each one in nets, with one of its pins: U1.1 to U2.1"]
     );
     let name = json!({ "nets": [{ "name": "SENSE", "pins": ["U1.1"] }] });
-    assert!(open(&mut draft, name).is_empty());
+    let done = take(&mut draft, "draw_circuit", name).unwrap();
+    assert_eq!(done.said, "Named SENSE.");
+    assert!(done.left.is_empty(), "{:?}", done.left);
 }
 
 #[test]

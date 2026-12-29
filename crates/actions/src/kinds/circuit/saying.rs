@@ -58,10 +58,19 @@ pub(super) fn said(circuit: &Circuit, drawing: &Drawing, before: &Schematic) -> 
             listed(request.cut.iter().map(Pin::to_string), 6)
         ));
     }
-    let pins: usize = request.nets.iter().map(|net| net.pins.len()).sum();
+    // A name with one pin joins nothing by itself.
+    let is_name = |net: &&Join| net.name.is_some() && net.pins.len() == 1;
+    let (names, joins): (Vec<&Join>, Vec<&Join>) = request.nets.iter().partition(is_name);
+    let pins: usize = joins.iter().map(|net| net.pins.len()).sum();
     if pins > 0 {
-        let nets = counted(request.nets.len(), "net");
+        let nets = counted(joins.len(), "net");
         did.push(format!("joined {} in {nets}", counted(pins, "pin")));
+    }
+    if !names.is_empty() {
+        did.push(format!(
+            "named {}",
+            listed(names.iter().filter_map(|net| net.name.as_ref()), 12)
+        ));
     }
     if !drawing.marked.is_empty() {
         did.push(format!("marked {} as open", counted(drawing.marked.len(), "pin")));

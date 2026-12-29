@@ -47,9 +47,9 @@ pub struct Circuit {
 pub(crate) const KIND: Kind = Kind {
     name: "draw_circuit",
     about: "Builds in the schematic: adds parts, joins pins, or takes pins off their nets first. One block at a time, \
-            each part with its group, and each net with a name: the answer says what is still open on all sheets. Nets named like supplies (GND, +3V3, VBUS) get power symbols. A pin is \
-            U1.4 or U1.VIN. A name that several pins have means all of them. Put power:PWR_FLAG on a supply that only \
-            a connector feeds.",
+            each part with its group, and each net with a name: the answer says what is still open on all sheets. \
+            Nets named like supplies (GND, +3V3, VBUS) get power symbols. A pin is U1.4 or U1.VIN. A name that \
+            several pins have means all of them. Put power:PWR_FLAG on a supply that only a connector feeds.",
     takes: || {
         let pins = |about: &str| json!({ "type": "array", "items": { "type": "string" }, "description": about });
         json!({
