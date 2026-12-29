@@ -9,7 +9,11 @@ use serde_json::{Value, json};
 /// What is told as still open after a step.
 fn open(draft: &mut Draft, given: Value) -> Vec<String> {
     let done = take(draft, "draw_circuit", given).unwrap();
-    let is_open = |line: &String| line.starts_with("Named for all") || line.starts_with("Pins neither");
+    let is_open = |line: &String| {
+        ["Named for all", "Nets without", "Pins neither"]
+            .iter()
+            .any(|start| line.starts_with(start))
+    };
     done.left.into_iter().filter(is_open).collect()
 }
 
@@ -56,6 +60,24 @@ fn each_step_says_what_the_whole_schematic_waits_for() {
         )
         .is_empty()
     );
+}
+
+#[test]
+fn nets_without_a_name_are_told_until_they_have_one() {
+    let mut draft = draft();
+    let first = json!({
+        "parts": [chip("U1"), chip("U2")],
+        "nets": [{ "pins": ["U1.1", "U2.1"] }, { "name": "ALERT", "pins": ["U1.5", "U2.5"] }],
+        "unused": ["U1.2", "U1.3", "U1.4", "U1.6", "U1.7", "U1.8", "U2.2", "U2.3", "U2.4", "U2.6", "U2.7", "U2.8"],
+    });
+    assert_eq!(
+        open(&mut draft, first),
+        ["Nets without a name. Give each one in nets, with one of its pins: U1.1 to U2.1"]
+    );
+    let name = json!({ "nets": [{ "name": "SENSE", "pins": ["U1.1"] }] });
+    let done = take(&mut draft, "draw_circuit", name).unwrap();
+    assert_eq!(done.said, "Named SENSE.");
+    assert!(done.left.is_empty(), "{:?}", done.left);
 }
 
 #[test]

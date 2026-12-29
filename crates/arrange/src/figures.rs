@@ -80,7 +80,7 @@ fn bends(wires: &[&Wire], page: &Page) -> usize {
 }
 
 /// The room of everything that should lie free, by the thing it is part of.
-fn rooms(page: &Page) -> Vec<Vec<Rect>> {
+pub(crate) fn rooms(page: &Page) -> Vec<Vec<Rect>> {
     let sheet = page.sheet();
     let mut all: Vec<Vec<Rect>> = Vec::new();
     for symbol in sheet.symbols.iter() {
@@ -96,11 +96,16 @@ fn rooms(page: &Page) -> Vec<Vec<Rect>> {
             .labels
             .iter()
             .filter(|l| l.kind != LabelKind::Directive)
-            .map(|l| vec![shrunk(label_room(l), TOUCH)]),
+            .map(|l| vec![label_box(l)]),
     );
     let texts = sheet.texts.iter().filter(|t| t.visible && t.boxed.is_none());
     all.extend(texts.map(|t| vec![shrunk(extent(&t.text, t.at, t.angle, &t.style), TOUCH)]));
     all
+}
+
+/// What of a label nothing else may reach into. It stands on its wire without touching it.
+pub(crate) fn label_box(label: &Label) -> Rect {
+    shrunk(label_room(label), TOUCH)
 }
 
 fn shrunk(r: Rect, most: Nm) -> Rect {
@@ -138,13 +143,25 @@ fn marks_on_texts(page: &Page) -> usize {
         .chain(sheet.labels.iter().map(label_room))
         .map(|r| shrunk(r, TOUCH))
         .collect();
-    let marks = sheet.no_connects.iter().map(|&at| Rect::around([at]).grown(MM / 2));
-    marks
+    marks(page)
         .filter(|mark| texts.iter().any(|text| text.intersects(mark)))
         .count()
 }
 
-fn pins_of(page: &Page) -> HashSet<Point> {
+/// The room of the no-connect marks.
+pub(crate) fn marks(page: &Page) -> impl Iterator<Item = Rect> {
+    let marks = page.sheet().no_connects.iter();
+    marks.map(|&at| Rect::around([at]).grown(MM / 2))
+}
+
+/// The room of the wires, without what is close to their pins.
+pub(crate) fn runs(page: &Page, pins: &HashSet<Point>) -> impl Iterator<Item = Rect> {
+    let wires = page.sheet().wires.iter().filter(|wire| wire.kind == WireKind::Wire);
+    wires.map(|wire| between_pins(wire, pins))
+}
+
+/// The places of all pins.
+pub(crate) fn pins_of(page: &Page) -> HashSet<Point> {
     let symbols = page.sheet().symbols.iter();
     symbols
         .flat_map(|s| pins(page.sheet(), s, page.unit(s)).map(|pin| s.apply(pin.at)))

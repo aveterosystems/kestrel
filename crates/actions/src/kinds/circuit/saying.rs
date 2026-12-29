@@ -21,16 +21,16 @@ pub(super) fn larger_paper(circuit: &Circuit, before: &Schematic, drawing: &Draw
     (now != of(before)).then(|| format!("The sheet is {now} now, as the blocks had no room.{advice}"))
 }
 
-/// Names that aren't on the sheet, each with a pin to go by, as asking for such a name again would make another net.
+/// Names that had no room on the sheet, each with a pin to go by, as asking for such a name again would make another net.
 pub(super) fn without_names(request: &Request, drawing: &Drawing) -> Option<String> {
     let is_left_out = |net: &&Join| net.name.as_ref().is_some_and(|name| drawing.unnamed.contains(name));
     // Flags have no number to be called by.
     let pin = |net: &Join| net.pins.iter().find(|pin| !pin.part.starts_with('#')).cloned();
     let nets = request.nets.iter().filter(is_left_out);
     let all: Vec<String> = nets
-        .filter_map(|net| Some(format!("{} (use {})", net.name.as_ref()?, pin(net)?)))
+        .filter_map(|net| Some(format!("{} at {}", net.name.as_ref()?, pin(net)?)))
         .collect();
-    let what = "Names left off the sheet, as a wire shows the net. To join more to one, give a pin of it";
+    let what = "No room for these names. Give them again with a part beside them in redraw";
     (!all.is_empty()).then(|| format!("{what}: {}", listed(all, 30)))
 }
 
@@ -58,10 +58,19 @@ pub(super) fn said(circuit: &Circuit, drawing: &Drawing, before: &Schematic) -> 
             listed(request.cut.iter().map(Pin::to_string), 6)
         ));
     }
-    let pins: usize = request.nets.iter().map(|net| net.pins.len()).sum();
+    // A name with one pin joins nothing by itself.
+    let is_name = |net: &&Join| net.name.is_some() && net.pins.len() == 1;
+    let (names, joins): (Vec<&Join>, Vec<&Join>) = request.nets.iter().partition(is_name);
+    let pins: usize = joins.iter().map(|net| net.pins.len()).sum();
     if pins > 0 {
-        let nets = counted(request.nets.len(), "net");
+        let nets = counted(joins.len(), "net");
         did.push(format!("joined {} in {nets}", counted(pins, "pin")));
+    }
+    if !names.is_empty() {
+        did.push(format!(
+            "named {}",
+            listed(names.iter().filter_map(|net| net.name.as_ref()), 12)
+        ));
     }
     if !drawing.marked.is_empty() {
         did.push(format!("marked {} as open", counted(drawing.marked.len(), "pin")));
@@ -87,4 +96,39 @@ pub(super) fn said(circuit: &Circuit, drawing: &Drawing, before: &Schematic) -> 
         words.replace_range(..1, &first);
     }
     words
+}
+
+#[cfg(test)]
+mod tests {
+    use ecad_arrange::Figures;
+
+    use super::*;
+
+    #[test]
+    fn a_name_without_room_is_told_with_a_pin_of_its_part() {
+        let request = Request {
+            nets: vec![
+                Join::of(Some("BUCK_BST"), &["#FLG01.1", "U1.1", "C4.1"]),
+                Join::of(Some("BUCK_SW"), &["U1.2"]),
+            ],
+            ..Request::default()
+        };
+        let mut drawing = Drawing {
+            commands: Vec::new(),
+            outcomes: Vec::new(),
+            schematic: Schematic::default(),
+            references: Vec::new(),
+            moved: Vec::new(),
+            unnamed: vec!["BUCK_BST".into()],
+            marked: Vec::new(),
+            figures: Figures::default(),
+        };
+        let told = without_names(&request, &drawing).unwrap();
+        assert!(
+            told.starts_with("No room for these names.") && told.ends_with(": BUCK_BST at U1.1"),
+            "{told}"
+        );
+        drawing.unnamed.clear();
+        assert_eq!(without_names(&request, &drawing), None);
+    }
 }

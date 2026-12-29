@@ -8,7 +8,10 @@ use ecad_model::Pad;
 use gpui::{TestAppContext, VisualTestContext};
 
 use super::{BOARD, PARTS, Project, click, is_shown, parts, sheet};
-use crate::{design::join::drawn_pads, workspace::View};
+use crate::{
+    design::join::drawn_pads,
+    workspace::{Selection, View},
+};
 
 /// Long enough for the files to be seen changed, and to be still.
 fn wait(cx: &mut VisualTestContext) {
@@ -245,4 +248,48 @@ fn a_net_goes_from_the_list_with_the_edit_that_brought_it(cx: &mut TestAppContex
     cx.simulate_keystrokes("ctrl-z");
     cx.run_until_parked();
     assert_eq!(nets(cx), ["A", "B"]);
+}
+
+/// The copper has the old name until then, so the net with it stays selected.
+#[gpui::test]
+fn a_net_named_on_the_board_waits_for_the_update(cx: &mut TestAppContext) {
+    let project = Project::new(Some(&BOARD.replace("(net \"/B\")", "(net \"Net-(R1-Pad2)\")")));
+    // A wire joins the two instead of the labels, so only a pin gives the net its name.
+    let (first, second) = (50.8, 50.8 + 10.16);
+    let label = |y: f64, n: usize| format!(r#"(label "B" (at 53.34 {y} 0) (uuid "lb{n}"))"#);
+    let wire = format!(r#"(wire (pts (xy 53.34 {first}) (xy 53.34 {second})) (uuid "w"))"#);
+    let joined = sheet(&[("R1", "1k"), ("R2", "22k")]);
+    let joined = joined.replace(&label(first, 0), &wire).replace(&label(second, 1), "");
+    project.write("t.kicad_sch", &joined);
+    let (view, cx) = project.window(cx);
+    view.update(cx, |this, cx| {
+        let net = this.design.board.net("Net-(R1-Pad2)").unwrap();
+        this.select(Selection::Net(net), false, cx);
+    });
+    cx.run_until_parked();
+    click("box Net name", cx);
+    cx.simulate_input("MIDDLE");
+    cx.simulate_keystrokes("enter");
+    cx.run_until_parked();
+    view.read_with(cx, |this, _| {
+        assert!(this.design.nets.named("/MIDDLE").is_some());
+        let net = this.selected_net().unwrap();
+        assert_eq!(this.design.net_name(net), "Net-(R1-Pad2)");
+    });
+    assert!(is_shown("update for name", cx) && !is_shown("box Net name", cx));
+    click("update for name", cx);
+    let r2 = view.read_with(cx, |this, _| {
+        let review = this.board_update.review.as_ref().expect("the button opens the update");
+        review.accepted().any(|proposal| proposal.subject == "R2")
+    });
+    assert!(r2, "R2 is new on the board");
+    click("accept R2", cx);
+    click("make changes", cx);
+    // The selection goes with the copper.
+    view.read_with(cx, |this, _| {
+        let net = this.selected_net().unwrap();
+        assert_eq!(this.design.net_name(net), "MIDDLE");
+        assert!(!this.design.net(net).pins.is_empty());
+    });
+    assert!(!is_shown("update for name", cx));
 }

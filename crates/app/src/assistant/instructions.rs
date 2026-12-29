@@ -106,8 +106,8 @@ pub(super) fn instructions() -> String {
          as that is worked out: each group gets a frame with its title, in the order that signals and supplies flow. The \
          sheet has to read like that of a senior engineer. So a group is one function with all that serves it: a chip with \
          its decoupling, pull-ups, straps and feedback, a connector with its protection. Channels that are alike are a group \
-         each, with their parts in the same order. Name only nets that leave their block or tell the reader something, by \
-         what they do. Say in unused which pins stay open.\n\
+         each, with their parts in the same order. Give every net a name that says what \
+         it does, such as BUCK_SW or LED_A, also inside a block, so that none is left as Net-(U1-Pad3). Say in unused which pins stay open.\n\
          - Give each group a note of what a reader would have to work out or look up. For each value that was chosen, one \
          short line with what it sets, the calculation with its numbers, the value taken and the page: “R2 = R3 × (5 V / \
          0.8 V − 1) = 52.5k, 52.3k taken: 4.98 V. AP3211K p. 9”. Say as well why it was chosen, where that isn't a \

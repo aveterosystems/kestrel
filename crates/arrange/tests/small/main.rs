@@ -4,6 +4,7 @@ mod again;
 mod blocks;
 mod diagram;
 mod framing;
+mod names;
 mod open_pins;
 mod parts;
 mod sheets;
@@ -97,14 +98,6 @@ fn a_new_part_gets_the_next_number_and_joins_what_is_there() {
     assert_eq!(after.references, [("R?".into(), "R3".into())]);
     assert_eq!(joined_to(&after.schematic, "R3.1"), ["R1.2", "R2.1", "R3.1", "U1.2"]);
     assert_eq!(joined_to(&after.schematic, "R3.2"), ["R1.1", "R3.2", "U1.1"]);
-}
-
-#[test]
-fn a_name_that_tells_nothing_is_left_out_and_reported() {
-    let drawing = draw(&empty(), &amplifier());
-    let labels: Vec<_> = drawing.schematic.sheets[0].labels.iter().map(|l| &*l.text).collect();
-    assert_eq!(drawing.unnamed.iter().map(|n| &**n).collect::<Vec<_>>(), ["OUT"]);
-    assert_eq!(labels, ["IN"]);
 }
 
 #[test]

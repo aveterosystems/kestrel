@@ -11,6 +11,7 @@ use std::{
 
 use ecad_edit::{Change, Item, Touched};
 use ecad_model::{NetId, Point};
+use ecad_nets::{net_changes, net_short};
 use ecad_render::{Patch, Scene};
 use gpui::{AppContext, Context};
 
@@ -120,6 +121,7 @@ impl Workspace {
         let names = self
             .selected_names()
             .filter(|(parts, _)| again.parts.is_some() || parts.is_empty());
+        let names = names.map(|(parts, net)| (parts, net.map(|net| self.net_called_now(&again).unwrap_or(net))));
         match again.parts {
             Some(parts) => self.editing.replace_board(parts),
             None => self.editing.add_nets(again.new_nets),
@@ -151,6 +153,26 @@ impl Workspace {
         self.light_sheet(None, cx);
         self.rules_changed(cx);
         self.follow_sheet_style(cx);
+    }
+
+    /// The new name of the net that is selected, when an edit of the schematic gave it one. On a board its copper has the
+    /// old one until the board is updated, so that stays selected there.
+    fn net_called_now(&self, again: &SheetsAgain) -> Option<String> {
+        let design = &self.design;
+        if again.parts.is_none() && !self.sheet_active() {
+            return None;
+        }
+        let Selection::Net(net) = self.selection else {
+            return None;
+        };
+        let name = &*design.board.nets.get(net.0 as usize)?.name;
+        let net = design.nets.named(name).filter(|_| again.nets.named(name).is_none())?;
+        let changes = net_changes((&design.schematic, &design.nets), (&again.schematic, &again.nets));
+        let its = changes.iter().find(|change| change.before.contains(&net));
+        match its.map(|change| &change.after[..]) {
+            Some([after]) => Some(net_short(again.nets.name(*after))),
+            _ => None,
+        }
     }
 
     /// The names of the parts or the net that are selected as such. `None` for anything else.

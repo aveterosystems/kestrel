@@ -112,3 +112,68 @@ fn a_text_stands_where_it_was_clicked(cx: &mut TestAppContext) {
     run(&view, cx, "undo");
     assert!(sheet(&view, cx).texts.is_empty());
 }
+
+/// What the panel says of the selected net, and where its label is.
+fn net_shown(view: &Entity<Workspace>, cx: &VisualTestContext) -> String {
+    view.read_with(cx, |this, _| {
+        this.selected_net()
+            .map_or(String::new(), |net| this.design.net_name(net).to_string())
+    })
+}
+
+#[gpui::test]
+fn a_net_without_a_name_gets_one_in_its_properties(cx: &mut TestAppContext) {
+    let project = Project::new();
+    let (view, cx) = window(&project, cx);
+    // Without the label and the sheet, only a pin gives the net between the resistors its name.
+    for at in [(65., 57.8), (115., 60.)] {
+        click(&view, cx, at);
+        press(cx, "delete");
+    }
+    assert!(labels(&view, cx).is_empty());
+    let done = steps(&view, cx);
+    click(&view, cx, (76.2, 58.42));
+    assert!(net_shown(&view, cx).starts_with("Net-("), "{}", net_shown(&view, cx));
+
+    // The name of another net would join the two.
+    fill(cx, "box Net name", "+5V");
+    let wrong = |view: &Entity<Workspace>, cx: &VisualTestContext| {
+        view.read_with(cx, |this, _| {
+            this.editing.words.wrong(&"Net name").map(|why| why.to_string())
+        })
+    };
+    assert!(wrong(&view, cx).is_some_and(|why| why.starts_with("Another net is called +5V.")));
+    assert_eq!(steps(&view, cx), done);
+
+    // The keyboard is still in the box, and what is typed next takes the place of that.
+    enter(cx, "HALF");
+    assert_eq!((labels(&view, cx).len(), steps(&view, cx)), (1, done + 1));
+    assert_eq!(net_shown(&view, cx), "HALF");
+    assert!(cx.debug_bounds("box Net name").is_none());
+    run(&view, cx, "save");
+    assert!(ecad_nets::Nets::build(&project.saved()).named("/HALF").is_some());
+
+    run(&view, cx, "undo");
+    assert!(labels(&view, cx).is_empty() && net_shown(&view, cx).starts_with("Net-("));
+}
+
+#[gpui::test]
+fn a_net_from_the_list_stays_selected_with_its_new_name(cx: &mut TestAppContext) {
+    let project = Project::new();
+    let (view, cx) = window(&project, cx);
+    click(&view, cx, (65., 57.8));
+    press(cx, "delete");
+    click(&view, cx, (115., 60.));
+    press(cx, "delete");
+    view.update(cx, |this, cx| {
+        let nets = this.design.facts.net_list.iter().copied();
+        let net = nets
+            .into_iter()
+            .find(|net| this.design.net_name(*net).starts_with("Net-("))
+            .unwrap();
+        this.select(Selection::Net(net), true, cx);
+    });
+    cx.run_until_parked();
+    fill(cx, "box Net name", "HALF");
+    assert_eq!(net_shown(&view, cx), "HALF");
+}

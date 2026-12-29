@@ -17,7 +17,7 @@
 //! - `lettering`: texts on the board, and whether drawings are filled
 //! - `heading`: the top of it: a picture, the name, a line about it and the buttons
 //! - `heat`: how warm a part gets against the limit
-//! - `naming`: the reference and value of a part on the board
+//! - `naming`: the reference and value of a part on the board; `net_name`: a name for a net that has none
 //! - `variant`: the variant chosen: how a part differs in it, and its name
 
 mod adding;
@@ -44,6 +44,7 @@ mod many;
 mod model_3d;
 mod naming;
 mod net;
+mod net_name;
 mod part;
 mod partners;
 mod pins;

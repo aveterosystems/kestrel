@@ -40,6 +40,7 @@ use crate::symbols::{Flag, Shown};
 
 pub(crate) use joins::{Joins, PinKey, Who};
 pub(crate) use kept::Kept;
+pub(crate) use names::has_name;
 pub(crate) use notes::Note;
 pub(crate) use on_sheet::on_page;
 pub(crate) use open_pins::marked;
@@ -175,8 +176,8 @@ pub(crate) struct Net {
     pub flag: Flag,
     /// Whether somebody gave it this name.
     pub is_named: bool,
-    /// Whether that name tells the reader more than the drawing does. One that doesn't is left out where a wire
-    /// joins the whole net.
+    /// Whether that name tells the reader more than the drawing does. Nothing makes room for one that doesn't where a
+    /// wire joins the whole net.
     pub is_telling: bool,
     /// Whether only wires may join it, as a label would give it another name on the board.
     pub is_wired: bool,

@@ -370,3 +370,19 @@ fn how_long_a_big_design_takes(cx: &mut TestAppContext) {
         });
     }
 }
+
+/// Also the one behind a resistor, which would be among those through series parts otherwise.
+#[test]
+fn all_nets_without_a_name_are_in_one_group() {
+    let mut design = example::design();
+    let through = grouped_nets(&design)
+        .into_iter()
+        .find(|group| group.name == "Through series parts")
+        .expect("some are through series parts");
+    let net = through.entries[0].id;
+    std::sync::Arc::make_mut(&mut design.board.nets)[net as usize].name = "Net-(U1-Pad3)".into();
+    let groups = grouped_nets(&design);
+    let nameless = groups.iter().find(|group| group.name == "Without a name").unwrap();
+    assert!(nameless.entries.iter().any(|entry| entry.id == net));
+    assert_eq!(every_id(&groups), all_nets(&design));
+}

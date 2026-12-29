@@ -279,9 +279,9 @@ fn a_block_goes_with_its_last_part(cx: &mut TestAppContext) {
     assert_eq!(left, (1, 1));
 }
 
-/// Asking for a name that isn't on the sheet would make a second net of it.
+/// A name that isn't on the sheet would make a second net the next time.
 #[gpui::test]
-fn a_name_that_is_left_out_comes_with_a_pin_to_go_by(cx: &mut TestAppContext) {
+fn a_later_step_joins_a_net_by_its_name_alone(cx: &mut TestAppContext) {
     let folder = Project::new();
     // A wire needs pins on the grid.
     let library = std::fs::read_to_string(folder.path().join("Small.kicad_sym")).unwrap();
@@ -293,11 +293,16 @@ fn a_name_that_is_left_out_comes_with_a_pin_to_go_by(cx: &mut TestAppContext) {
     let part = |name: &str| json!({ "reference": name, "symbol": "Small:R", "group": "Divider" });
     let given = json!({ "parts": [part("R1"), part("R2")], "nets": [{ "name": "MID", "pins": ["R1.2", "R2.1"] }] });
     let said = tools.call("draw_circuit", &given).unwrap();
-    assert!(said.contains("give a pin of it: MID (use R1.2)"), "{said}");
-    let more = json!({ "parts": [part("R3")], "nets": [{ "name": "MID", "pins": ["R1.2", "R3.1"] }] });
+    assert!(
+        !said.contains("No room for") && !said.contains("without a name"),
+        "{said}"
+    );
+    let more = json!({ "parts": [part("R3")], "nets": [{ "name": "MID", "pins": ["R3.1"] }] });
     tools.call("draw_circuit", &more).unwrap();
     let nets = tools.call("read_parts", &json!({ "parts": ["R3"] })).unwrap();
-    assert!(nets.contains("R1.2") || nets.contains("MID"), "{nets}");
+    assert!(nets.contains("MID"), "{nets}");
+    let net = tools.call("read_nets", &json!({ "nets": ["MID"] })).unwrap();
+    assert!(["R1.2", "R2.1", "R3.1"].iter().all(|pin| net.contains(pin)), "{net}");
 }
 
 #[gpui::test]

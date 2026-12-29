@@ -15,6 +15,7 @@ use crate::grouping::by_group;
 use crate::layout::{self, Places, Spot};
 use crate::panels::{self, Settling, found};
 use crate::patch::Patch;
+use crate::quiet_names::{is_only_names, name_wires};
 use crate::readable::Beside;
 use crate::squares::Cell;
 use crate::writing::{Written, write};
@@ -41,6 +42,16 @@ pub fn arrange(schematic: &Schematic, request: &Request, watch: Watch) -> Result
         .iter()
         .position(|i| i.sheet == request.sheet as usize);
     let before = instance.map_or(0, |instance| figures(schematic, &nets, instance).overlaps);
+    if is_only_names(schematic, &nets, request) {
+        // The blocks stay as they are, unless a name has no room or joins something after all.
+        let drawing = after(Written::on(schematic), request, None, watch);
+        let is_quiet = |drawing: &Drawing| {
+            drawing.unnamed.is_empty() && drawing.commands.len() <= 1 && drawing.figures.overlaps <= before
+        };
+        if let Some(drawing) = drawing.ok().filter(is_quiet) {
+            return Ok(drawing);
+        }
+    }
     let drawing = once(schematic, request, watch)?;
     if drawing.figures.overlaps <= before {
         return Ok(drawing);
@@ -244,6 +255,7 @@ fn finish(request: &Request, reading: &Reading, beside: Beside, patches: Vec<Pat
             to: PageSetting::Line(*line, text.clone()),
         })?;
     }
+    name_wires(&mut written, request.sheet, reading)?;
     let nets = Nets::build(&written.schematic);
     if let Some(kept) = &reading.kept {
         let page = Page {
