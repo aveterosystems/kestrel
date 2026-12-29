@@ -221,8 +221,12 @@ impl Workspace {
         }
     }
 
-    /// The nets to light: the one that is selected, or those on a bus that is.
+    /// The nets to light: those that are being laid side by side, the one that is selected, or those on a bus that is.
     pub(crate) fn lit_nets(&self) -> Vec<NetId> {
+        let laid = self.routing.nets_side_by_side();
+        if !laid.is_empty() {
+            return laid;
+        }
         let design = &self.design;
         let net = |n: ecad_nets::Net| design.facts.net_of.get(n.0 as usize).copied();
         let nets: Vec<NetId> = match &self.selection {

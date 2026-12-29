@@ -116,7 +116,7 @@ Of the 213 rows in sections 1 to 11, Kestrel has 119, part of 49, and not the ot
 
 | Capability | Altium | KiCad | Kestrel | Still missing |
 |---|---|---|---|---|
-| Interactive routing | Yes | Yes | Yes. With vias and layer changes on the way | – |
+| Interactive routing | Yes, with look-ahead and a heads-up display | Yes | Yes. With vias and layer changes on the way. What the next click lays is striped, and the last leg stays on the pointer unless you turn that off, and a heads-up display shows the net, place, layer, sizes and length | Keeping the last leg for pairs and several nets |
 | Obstacle modes | Ignore, stop, walk around, push, hug and push | Highlight, walk around, shove | Yes. Walk around, push, stop, mark clashes | Hug and push |
 | Push and shove | Yes | Yes, vias too | Yes. Tracks and vias | Rounded corners while pushing |
 | Show clearance while routing | Ctrl+W | Yes | Yes. Shaded round everything on the layer, near the pointer or everywhere, for tracks, pairs and several nets. What holds the track is outlined, with the gap and the rule | For tracks being dragged |
@@ -124,7 +124,7 @@ Of the 213 rows in sections 1 to 11, Kestrel has 119, part of 49, and not the ot
 | Route differential pairs | Yes | Yes; dragging whole pairs v11 | Yes. At the pair's width and gap; dragging one half takes the other along | Rounded corners |
 | Route several nets together | Interactive multi-routing | One after another; together unconfirmed | Partly. A box over the pads or clicks on them, then all tracks side by side at one gap, round what is in the way or pushing it, through rows of vias, onto pads in the same order | Bringing nets into another order, arcs at the corners, pads whose way out is blocked |
 | Length tuning | Accordion, trombone, sawtooth | Single, pair, skew | Yes. Accordion, trombone, sawtooth; single, pair, skew. Several nets matched in one step | – |
-| Live length target | Gauge while tuning | Pop-up by the cursor | Yes. Length now and target, and the bends stop there | – |
+| Live length target | Gauge while tuning | Pop-up by the cursor | Yes. A gauge while routing a track or pair, with the limits and the target; length now and target while tuning, and the bends stop there | – |
 | Delay (time) rules | Yes, with pin-package delay | Yes, tuning profiles (v10) | Partly. Tuning and checks follow a delay rule from KiCad's custom rules | Setting one in the window; pin-package delay |
 | Signal paths through series parts | xSignals | Net groups for totals; more unconfirmed | Partly. Shows the nets, the parts between and the length of all | Rules and tuning for the whole path |
 | Fanout | Automatic, by rule | Unconfirmed | Yes. One part at a time: dog bone or in pad, and escape on inner layers. Says when vias have to be filled and capped | By rule, for several parts at once |

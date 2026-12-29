@@ -66,6 +66,7 @@ fn a_box_over_pads_starts_and_all_tracks_are_one_step(cx: &mut TestAppContext) {
     );
     box_over_first(&view, cx);
     assert!(is_under_way(&view, cx), "{}", said(&view, cx));
+    view.read_with(cx, |this, _| assert_eq!(this.lit_nets().len(), 4));
     hover(&view, cx, 110., 85.5);
     click(&view, cx, 110., 85.5);
     // Between two pads, further from both than a click reaches.
@@ -76,6 +77,7 @@ fn a_box_over_pads_starts_and_all_tracks_are_one_step(cx: &mut TestAppContext) {
         "arriving on the pads ends it: {}",
         said(&view, cx)
     );
+    view.read_with(cx, |this, _| assert!(this.lit_nets().is_empty()));
     assert_eq!(missing(&view, cx), open - 4);
     view.read_with(cx, |this, _| {
         assert_eq!(this.command_title("undo"), "Undo route nets together");

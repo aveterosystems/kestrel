@@ -5,7 +5,7 @@ use std::sync::Arc;
 use ecad_edit::{Change, Command, Item as Gone, Laying as Step, Outcome};
 use ecad_model::{Board, Nm, Point};
 use ecad_render::{Item, Laying, Mark, Tone};
-use ecad_route::{Clash, Laid};
+use ecad_route::{Clash, Laid, Preview};
 use ecad_rules::ItemId;
 
 use super::UnderWay;
@@ -37,8 +37,16 @@ pub(super) fn picture(laid: &[&Laid], gap: Nm, in_the_way: &[Clash]) -> Laying {
         vias: laid.iter().flat_map(|laid| laid.vias.iter().cloned()).collect(),
         gap,
         in_the_way: things.collect(),
-        held_by: None,
+        ..Laying::default()
     }
+}
+
+/// The same of what a click is still to lay in part.
+fn under_way(preview: &Preview, gap: Nm, in_the_way: &[Clash]) -> Laying {
+    let mut picture = picture(&[&preview.fixed, &preview.pushed], gap, in_the_way);
+    picture.vias.extend(preview.head.vias.iter().cloned());
+    picture.coming = preview.head.tracks.clone();
+    picture
 }
 
 impl Workspace {
@@ -53,22 +61,16 @@ impl Workspace {
                 } else {
                     track.route.clearance()
                 };
-                picture(
-                    &[&preview.fixed, &preview.head, &preview.pushed],
-                    gap,
-                    &track.in_the_way,
-                )
+                let mut picture = under_way(preview, gap, &track.in_the_way);
+                if !self.settings.routing.lay_last_leg && track.route.leaves_last_leg() {
+                    picture.ahead.extend(picture.coming.pop());
+                }
+                picture
             }
             Some(UnderWay::Search(search)) => picture(&[&search.fixed], 0, &[]),
             Some(UnderWay::Drag(dragging)) => picture(&[&dragging.now.laid], 0, &dragging.in_the_way),
-            Some(UnderWay::Pair(pair)) => {
-                let preview = &pair.preview;
-                picture(&[&preview.fixed, &preview.head, &preview.pushed], 0, &preview.clashes)
-            }
-            Some(UnderWay::Bus(bus)) => {
-                let preview = &bus.preview;
-                picture(&[&preview.fixed, &preview.head, &preview.pushed], 0, &preview.clashes)
-            }
+            Some(UnderWay::Pair(pair)) => under_way(&pair.preview, 0, &pair.preview.clashes),
+            Some(UnderWay::Bus(bus)) => under_way(&bus.preview, 0, &bus.preview.clashes),
             Some(UnderWay::Tune(tuning)) => picture(&[&tuning.now.laid], 0, &tuning.now.clashes),
             None => match &self.editing.carried {
                 Some(carried) if !carried.brought.laid.tracks.is_empty() => picture(&[&carried.brought.laid], 0, &[]),
@@ -139,7 +141,7 @@ fn follow_one(change: &Change, item: Item) -> Option<Item> {
 }
 
 /// The thing on the board that something in the way is drawn with.
-pub(super) fn drawn(item: ItemId) -> Item {
+pub(crate) fn drawn(item: ItemId) -> Item {
     match item {
         ItemId::Track(n) => Item::Track(n),
         ItemId::Via(n) => Item::Via(n),

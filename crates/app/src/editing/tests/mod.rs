@@ -40,6 +40,7 @@ mod copper_jobs;
 mod dimensions;
 mod drawing;
 mod grouping;
+mod heads_up;
 mod hints;
 mod keeping;
 mod laying;

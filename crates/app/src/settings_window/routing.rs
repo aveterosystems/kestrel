@@ -45,6 +45,15 @@ impl Workspace {
             },
             cx,
         );
+        let last_leg = self.switch_row(
+            "Keep the last leg on the pointer",
+            Of {
+                now: !now.lay_last_leg,
+                usual: !usual.lay_last_leg,
+                set: |this, stays, cx| this.choose_routing(cx, |choices| choices.lay_last_leg = !stays),
+            },
+            cx,
+        );
         let through = self.list_row::<Through>(
             ("viaKind", "New vias"),
             THROUGH.map(|(through, name)| (through, name.to_owned())).into(),
@@ -81,12 +90,40 @@ impl Workspace {
                 vec![
                     mode.found_by("push shove walk around"),
                     corners.found_by("bend angle"),
+                    last_leg.found_by("look ahead click segment"),
                     follow.found_by("drag follow"),
                 ],
             ),
             Group::new("Clearance while routing", self.clearance_settings(cx)),
+            Group::new("Heads-up display", self.heads_up_settings(cx)),
             Group::new("Vias", vec![through.found_by("blind buried")]),
             Group::new("Length tuning", vec![style.found_by("meander serpentine"), tuned]),
+        ]
+    }
+
+    fn heads_up_settings(&self, cx: &mut Context<Self>) -> Vec<Row> {
+        let (now, usual) = (self.settings.routing, RoutingChoices::default());
+        let shown = self.switch_row(
+            "Show while routing",
+            Of {
+                now: !now.hide_heads_up,
+                usual: !usual.hide_heads_up,
+                set: |this, shows, cx| this.choose_routing(cx, |choices| choices.hide_heads_up = !shows),
+            },
+            cx,
+        );
+        let gauge = self.switch_row(
+            "Length gauge",
+            Of {
+                now: !now.hide_gauge,
+                usual: !usual.hide_gauge,
+                set: |this, shows, cx| this.choose_routing(cx, |choices| choices.hide_gauge = !shows),
+            },
+            cx,
+        );
+        vec![
+            shown.found_by("hud heads up display corner net layer width"),
+            gauge.found_by("target limits match delay"),
         ]
     }
 

@@ -9,6 +9,10 @@ use super::Item;
 pub struct Laying {
     pub tracks: Vec<Track>,
     pub vias: Vec<Via>,
+    /// Tracks that the next click lays, which are striped until then.
+    pub coming: Vec<Track>,
+    /// Tracks that it will not lay yet, which are drawn hollow.
+    pub ahead: Vec<Track>,
     /// The distance they ask others to keep, which a thin line shows.
     pub gap: Nm,
     /// Things that are in the way, each with the distance they ask for.

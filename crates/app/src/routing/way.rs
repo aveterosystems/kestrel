@@ -90,8 +90,13 @@ impl Workspace {
     fn fix_track(&mut self, at: Point, cx: &mut Context<Self>) {
         self.follow_pointer(at, cx);
         let mut fixed = Fixed::Nothing;
+        let lays_all = self.settings.routing.lay_last_leg;
         self.change_track(cx, |route| {
-            fixed = route.fix();
+            fixed = if lays_all {
+                route.fix()
+            } else {
+                route.fix_but_last_leg()
+            };
             if fixed == Fixed::GoesOn {
                 route.move_to(at);
             }

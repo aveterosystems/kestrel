@@ -61,6 +61,7 @@ impl Workspace {
             hidden: None,
         };
         self.routing.now = Some(UnderWay::Pair(Box::new(pair)));
+        self.light_selected(Some(at), cx);
         self.show_layer_of_track();
         self.follow_pointer(at, cx);
     }

@@ -1,8 +1,6 @@
 //! Bends that make a track or a pair longer, to what the rules ask for: they follow the pointer from the track that
 //! was clicked, and the next click lays them as one step.
 
-use std::sync::Arc;
-
 use ecad_edit::Outcome;
 use ecad_model::{Nm, Point};
 use ecad_route::{Measure, NoTune, Tune, TuneOptions, Tuned, World};
@@ -160,7 +158,7 @@ impl Workspace {
 }
 
 /// How long a net is now, and how long its signal takes, as the checks measure them.
-fn measure(world: &Arc<World>, connections: &Connections, net: ecad_model::NetId) -> Measure {
+pub(super) fn measure(world: &World, connections: &Connections, net: ecad_model::NetId) -> Measure {
     let rules = world.rules();
     let delay = |track: &ecad_model::Track| rules.track_delay(net, track.layer, track.width);
     Measure {

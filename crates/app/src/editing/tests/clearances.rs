@@ -79,7 +79,7 @@ fn what_holds_the_track_is_outlined(cx: &mut TestAppContext) {
             let is_gap = |mark: &Mark| matches!(mark, Mark::Gap(..));
             let gaps = this.routing_marks().iter().filter(|mark| is_gap(mark)).count();
             assert_eq!(gaps, usize::from(laying.held_by.is_some()));
-            assert_eq!(this.hold_lines().len(), 2 * gaps, "the gap, and who asks for it");
+            assert_eq!(this.hold_words().len(), 2 * gaps, "the gap, and who asks for it");
             assert!(gaps == 0 || laying.in_the_way.is_empty(), "one or the other is said");
             laying.held_by.map(|(item, _)| item)
         })

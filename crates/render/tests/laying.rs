@@ -46,8 +46,7 @@ fn copper_that_is_being_laid_goes_over_the_rest() {
         ],
         vias: vec![via],
         gap: MM / 2,
-        in_the_way: vec![],
-        held_by: None,
+        ..Laying::default()
     };
     check("laying", PADS, [480, 300], |_, v| {
         v.laying = Some(Arc::new(laying.clone()));
@@ -62,6 +61,17 @@ fn copper_that_is_being_laid_goes_over_the_rest() {
             in_the_way,
             ..laying.clone()
         }));
+    });
+    check("laying-ahead", PADS, [480, 300], |_, v| {
+        let mut laying = Laying {
+            gap: 0,
+            ..laying.clone()
+        };
+        laying.ahead.extend(laying.tracks.pop());
+        laying.coming.extend(laying.tracks.pop());
+        // One that runs the way that stripes lean.
+        laying.coming.push(track(0, [(22.0, 8.0), (26.0, 4.0)]));
+        v.laying = Some(Arc::new(laying));
     });
     check("laying-held", PADS, [480, 300], |_, v| {
         v.laying = Some(Arc::new(Laying {

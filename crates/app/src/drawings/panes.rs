@@ -130,6 +130,7 @@ impl Workspace {
                 self.results_scale()
                     .filter(|_| what == PaneContent::Board && self.view == View::Simulate),
             )
+            .children(self.heads_up().filter(|_| what == PaneContent::Board && !solid))
             .when(self.board_3d.pane == i, |s| s.children(self.board_3d_tools(cx)))
             .child(self.drawing_bar(i, what, cx))
             .when(what == PaneContent::Schematic, |s| {
