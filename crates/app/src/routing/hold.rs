@@ -45,11 +45,14 @@ impl Workspace {
         Some(Mark::Gap(from, to, Tone::Gold))
     }
 
-    /// The words for the note at the pointer, when there is no gap that they could stand beside.
+    /// Whether its words stand beside the gap. They join the note at the pointer where there is one, or no gap: the
+    /// pointer is close to the gap, and two notes would lie over each other.
+    pub(crate) fn is_hold_beside_gap(&self) -> bool {
+        self.hold_gap().is_some() && self.lines_at_pointer().is_empty()
+    }
+
+    /// The words for the note at the pointer.
     pub(super) fn hold_lines(&self) -> Vec<Div> {
-        if self.hold_gap().is_some() {
-            return vec![];
-        }
         let colours = [self.theme.gold_text, self.theme.ink3];
         let line = |(words, colour)| div().text_color(colour).child(words);
         self.hold_words().into_iter().zip(colours).map(line).collect()

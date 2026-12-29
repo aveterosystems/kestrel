@@ -13,16 +13,10 @@ const MOST_CLASHES: usize = 3;
 impl Workspace {
     /// The note for what is on its way, or for the via to come. `None` when there is nothing to say.
     pub(crate) fn routing_note(&self) -> Option<AnyElement> {
-        let lines = match &self.routing.now {
-            Some(UnderWay::Track(track)) => self.track_lines(track),
-            Some(UnderWay::Search(_)) => vec![div().child("Finding a route… Esc to stop.")],
-            Some(UnderWay::Drag(dragging)) => self.drag_lines(dragging),
-            Some(UnderWay::Pair(pair)) => self.pair_lines(pair),
-            Some(UnderWay::Bus(bus)) => self.bus_lines(bus),
-            Some(UnderWay::Tune(tuning)) => self.tune_lines(tuning),
-            None if !self.routing.picked.is_empty() => self.picked_lines(),
-            None => self.via_lines()?,
-        };
+        let mut lines = self.lines_at_pointer();
+        if !self.is_hold_beside_gap() {
+            lines.extend(self.hold_lines());
+        }
         if lines.is_empty() {
             return None;
         }
@@ -43,6 +37,20 @@ impl Workspace {
         Some(gpui::deferred(note).into_any_element())
     }
 
+    /// The lines of that note, without what holds the track.
+    pub(super) fn lines_at_pointer(&self) -> Vec<Div> {
+        match &self.routing.now {
+            Some(UnderWay::Track(track)) => self.track_lines(track),
+            Some(UnderWay::Search(_)) => vec![div().child("Finding a route… Esc to stop.")],
+            Some(UnderWay::Drag(dragging)) => self.drag_lines(dragging),
+            Some(UnderWay::Pair(pair)) => self.pair_lines(pair),
+            Some(UnderWay::Bus(bus)) => self.bus_lines(bus),
+            Some(UnderWay::Tune(tuning)) => self.tune_lines(tuning),
+            None if !self.routing.picked.is_empty() => self.picked_lines(),
+            None => self.via_lines().unwrap_or_default(),
+        }
+    }
+
     fn track_lines(&self, track: &Track) -> Vec<Div> {
         let (route, preview) = (&track.route, &track.preview);
         let head = self.width_on(route.width(), route.layer());
@@ -55,7 +63,6 @@ impl Workspace {
             lines.push(self.wrong("No route found. Try another layer."));
         }
         lines.extend(self.clash_lines(&track.in_the_way));
-        lines.extend(self.hold_lines());
         lines
     }
 
@@ -127,7 +134,6 @@ impl Workspace {
             lines.push(self.wrong("No room for both tracks. Try another layer."));
         }
         lines.extend(self.clash_lines(&preview.clashes));
-        lines.extend(self.hold_lines());
         lines
     }
 
@@ -173,7 +179,6 @@ impl Workspace {
             lines.push(self.wrong("No room to go on. Try another layer."));
         }
         lines.extend(self.clash_lines(&preview.clashes));
-        lines.extend(self.hold_lines());
         lines
     }
 

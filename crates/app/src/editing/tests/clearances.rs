@@ -98,6 +98,39 @@ fn what_holds_the_track_is_outlined(cx: &mut TestAppContext) {
     assert_eq!(held(112., 110.), None);
 }
 
+/// The words beside the gap would lie under the note at the pointer, so they join it where there is one.
+#[gpui::test]
+fn what_holds_the_track_is_said_in_one_note(cx: &mut TestAppContext) {
+    let file = with_area();
+    let (view, cx) = window(&file, cx);
+    press(cx, "p t");
+    click(&view, cx, 121., 110.);
+    let mut beside = |hide: bool| {
+        view.update(cx, |this, _| {
+            this.settings.routing.hide_heads_up = hide;
+            this.set_grid_for_test(ecad_model::MM / 20);
+        });
+        let mut found = vec![];
+        // Every place on the grid at the corner of the via of the other net at 105, 110.
+        for (x, y) in (0..14).flat_map(|x| (0..14).map(move |y| (x, y))) {
+            let at = spot(&view, cx, 105. + f64::from(x) * 0.05, 110. + f64::from(y) * 0.05);
+            cx.simulate_mouse_move(at, None, NONE);
+            cx.run_until_parked();
+            view.read_with(cx, |this, _| {
+                found.extend(this.hold_gap().map(|_| this.is_hold_beside_gap()));
+            });
+        }
+        found
+    };
+    let alone = beside(false);
+    assert!(alone.contains(&true), "{alone:?}");
+    let with_figures = beside(true);
+    assert!(
+        !with_figures.is_empty() && !with_figures.contains(&true),
+        "{with_figures:?}"
+    );
+}
+
 #[gpui::test]
 fn the_clearance_shows_for_a_pair(cx: &mut TestAppContext) {
     let file = with_pair();

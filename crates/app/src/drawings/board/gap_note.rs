@@ -55,7 +55,7 @@ impl Workspace {
     }
 
     fn note_of_hold(&self) -> Option<GapNote> {
-        let ends = self.hold_gap()?;
+        let ends = self.hold_gap().filter(|_| self.is_hold_beside_gap())?;
         let colours = [self.theme.gold_text, self.theme.ink2];
         Some(GapNote {
             ends,
