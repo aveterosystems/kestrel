@@ -32,7 +32,10 @@ struct GapNote {
 impl Workspace {
     /// The note of the finding that is looked at, or of what holds the track on its way.
     pub(super) fn gap_note(&self) -> Option<AnyElement> {
-        let note = self.note_of_hold().or_else(|| self.note_of_finding())?;
+        let note = self
+            .note_of_hold()
+            .or_else(|| self.note_of_finding())
+            .or_else(|| self.note_of_pair())?;
         let (theme, board) = (self.theme.clone(), self.board_canvas.clone());
         let drawn = canvas(
             |_, _, _| {},
@@ -72,6 +75,21 @@ impl Workspace {
             ends: chosen.gap.map_or([at; 2], |gap| [gap.from, gap.to]),
             lines: self.words_beside(finding).into_iter().zip(colours).collect(),
             edge: theme.err,
+        })
+    }
+
+    /// That of the two objects whose rules are looked at.
+    fn note_of_pair(&self) -> Option<GapNote> {
+        let (gap, words, is_too_close) = self.pair_note()?;
+        let theme = &self.theme;
+        let (ink, edge) = match is_too_close {
+            true => (theme.err, theme.err),
+            false => (theme.gold_text, theme.gold),
+        };
+        Some(GapNote {
+            ends: [gap.from, gap.to],
+            lines: words.into_iter().zip([ink, theme.ink2]).collect(),
+            edge,
         })
     }
 

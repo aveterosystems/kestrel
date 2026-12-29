@@ -150,7 +150,7 @@ fn opening_a_design_checks_it(cx: &mut TestAppContext) {
             close
                 .rule
                 .as_ref()
-                .is_some_and(|(rule, page)| rule.contains("Default") && *page == SetupPage::Classes),
+                .is_some_and(|(rule, page)| rule.contains("Default") && *page == Some(SetupPage::Classes)),
             "{:?}",
             close.rule
         );

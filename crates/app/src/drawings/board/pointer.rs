@@ -66,6 +66,9 @@ impl Workspace {
             cx.notify();
             return;
         }
+        if self.picks_for_rules() && !add {
+            return self.pick_for_rules(thing, cx);
+        }
         let pick = match thing {
             // Adding is always about parts and copper, never a whole net.
             Some(i) if add => self.with_groups(Selection::of([editable(i)])),

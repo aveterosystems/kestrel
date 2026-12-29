@@ -160,7 +160,8 @@ pub(crate) const COMMANDS: &[Command] = &[
     cmd("setup", "Board setup", ""),
     cmd("titleblock", "Title block and page size", "D O")
         .also("paper sheet revision company date document options wire hops crossing jump"),
-    cmd("rules", "Design rules", "D R"),
+    cmd("rules", "Design rules", "D R").also("clearance matrix priority order which rule applies"),
+    cmd("classes", "Net classes", "").also("track width via size clearance"),
     cmd("zone", "Copper area", "P G").board(),
     cmd("rulearea", "Rule area", "").board(),
     cmd("side", "Flip to the other side", "").board(),

@@ -93,7 +93,7 @@ fn a_shortcut_is_kept_when_the_page_is_left_right_after_its_key(cx: &mut TestApp
 fn without_a_project_its_page_offers_to_open_one(cx: &mut TestAppContext) {
     let (view, cx) = open(Design::nothing(), cx);
     cx.simulate_resize(size(px(1480.), px(872.)));
-    for command in ["setup", "stack", "rules", "crosstalk"] {
+    for command in ["setup", "stack", "classes", "crosstalk"] {
         view.update_in(cx, |this, window, cx| {
             assert!(!this.is_available(command), "{command}");
             this.run(command, window, cx);

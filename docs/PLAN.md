@@ -429,7 +429,7 @@ All six are built.
 3. The board: built. Flat copper on charcoal, solid areas, square pads on the screen only, pin and net on one line, layers on vias, and quieter silkscreen.
 4. What shows: built. See through, grey and single-tone layers, the net at a glance, net colours in the style the user chooses, and part names by sheet, block, kind or one by one.
 5. The schematic: built. Wavy lines under what is wrong, with what to do about it beside the pointer; where labels go on; the rules of pairs beside their wires; power and ground in colours of their own; the whole net under the pointer; and all else faded beside a lit net.
-6. Rules: a list beside the board, the clearance grid, and which rule holds between two objects.
+6. Rules: built. The list beside the board with what each rule covers and where it's broken, the clearance grids by class and by object, and which rule holds between two objects.
 7. Settings and Board setup in one window, with drawings that follow the values.
 8. 3D: a pale backdrop, copper that shows through the mask, and references.
 

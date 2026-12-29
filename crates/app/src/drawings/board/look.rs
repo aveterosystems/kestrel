@@ -92,6 +92,7 @@ impl Workspace {
         marks.extend(self.origin_marks());
         marks.extend(self.routing_marks());
         marks.extend(self.outline_marks(cx));
+        marks.extend(self.pair_mark());
         marks.extend(self.comparison_marks());
         marks.extend(self.proposal_marks());
         BoardLook {
@@ -125,7 +126,10 @@ impl Workspace {
             part_names: on("refs"),
             unnamed: self.part_names.unnamed(),
             flipped: shows.flipped,
-            selected: Arc::new(self.outlined().into_iter().chain(self.picked_pads()).collect()),
+            selected: {
+                let outlined = self.outlined().into_iter().chain(self.picked_pads());
+                Arc::new(outlined.chain(self.pair_for_rules()).collect())
+            },
             hovered: match self.pointer.over {
                 Some(Thing::Board(i)) => Some(i),
                 _ => None,

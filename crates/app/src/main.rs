@@ -20,6 +20,7 @@
 //! - `variants`: the ways one design is built, and which of them is shown and made
 //! - `net_classes`: which class nets are in, and the colours of nets and classes
 //! - `net_rules`: what single nets ask for themselves, such as widths, layers and how they are routed
+//! - `design_rules`: the rules beside the board: their order, the clearances, and which one holds between two objects
 //! - `footprint_editor`: one footprint of a library by itself, in a view of its own
 //! - `symbol_editor`: one symbol of a library by itself, in a view of its own
 //! - `library_editor`: what those two editors share
@@ -67,6 +68,7 @@ mod compare;
 mod copper_jobs;
 mod datasheets;
 mod design;
+mod design_rules;
 mod dimensions;
 mod drafting;
 mod drawings;

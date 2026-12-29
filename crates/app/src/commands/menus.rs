@@ -185,6 +185,7 @@ pub(crate) const MENUS: [(&str, &[&str]); 10] = [
             "setup",
             "stack",
             "rules",
+            "classes",
             "",
             "update",
             "back",

@@ -8,7 +8,7 @@ fn the_window_opens_on_what_was_asked_for_and_every_page_can_be_seen(cx: &mut Te
     let (view, cx) = open(example::design(), cx);
     cx.simulate_resize(size(px(1480.), px(872.)));
     for (command, page) in [
-        ("rules", SetupPage::Classes),
+        ("classes", SetupPage::Classes),
         ("setup", SetupPage::Classes),
         ("stack", SetupPage::Stack),
     ] {

@@ -255,6 +255,15 @@ fn the_pads_of_some_parts_light_and_the_rest_steps_back() {
 }
 
 #[test]
+fn some_things_light_whatever_nets_they_are_on() {
+    check("things-lit", &planes(), [320, 200], |scene, v| {
+        // One that is not there, and one without copper, change nothing.
+        let things = [Item::Zone(0), Item::Track(1), Item::Track(99), Item::Text(0)];
+        v.light = Some(Arc::new(scene.light_items(&things)));
+    });
+}
+
+#[test]
 fn the_board_steps_back_for_a_part_without_pads() {
     let size = [320, 200];
     with_gpu(|gpu| {

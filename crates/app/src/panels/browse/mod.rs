@@ -29,12 +29,13 @@ use crate::{
     workspace::Workspace,
 };
 
-/// The two tabs of the panel.
+/// The tabs of the panel.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub(crate) enum BrowseTab {
     #[default]
     Parts,
     Nets,
+    Rules,
 }
 
 /// What the panel lists.
@@ -42,6 +43,8 @@ pub(crate) enum BrowseTab {
 pub(crate) enum BrowseKind {
     Parts,
     Nets,
+    /// The design rules, which are drawn in `design_rules`.
+    Rules,
     /// What the footprint open in the footprint editor holds.
     Footprint,
     /// What the symbol open in the symbol editor holds.
@@ -55,8 +58,8 @@ pub(crate) type Place = (String, Option<u32>);
 /// The state of the panel.
 pub(crate) struct Browser {
     pub tab: BrowseTab,
-    /// The groups of each tab.
-    pub groups: [Vec<Group>; 2],
+    /// The groups of each tab. The rules have none.
+    pub groups: [Vec<Group>; 3],
     /// The rows on show. In a library editor there are none, as its rows are those of the editor.
     pub rows: Vec<Row>,
     /// The rows of a library editor that match what was typed, by their number there.
@@ -68,7 +71,7 @@ pub(crate) struct Browser {
     /// What was on show and which groups were turned, for each project.
     pub kept: Kept,
     /// The groups that are open because they hold what is selected, for each tab.
-    pub opened: [Vec<String>; 2],
+    pub opened: [Vec<String>; 3],
     /// The row the user went to last.
     pub cursor: Option<Place>,
     /// What the search field last asked for.

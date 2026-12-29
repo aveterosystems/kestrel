@@ -242,6 +242,7 @@ impl Workspace {
             let design = self.design.edited(self.editing.history.board().clone(), change);
             self.design = Arc::new(design);
             self.selection = self.selected_after(change, &self.design.board);
+            self.pair_follows(change);
         }
         self.find_groups();
         if changes.iter().any(|change| change.restacked) {

@@ -3,7 +3,7 @@ Kestrel was checked against its code on 2026-12-28. "Yes" and "Partly" count onl
 
 ## Where Kestrel stands
 
-Of the 214 rows in sections 1 to 11, Kestrel has 122, part of 48, and not the other 44. Counted on 2026-12-29.
+Of the 215 rows in sections 1 to 11, Kestrel has 124, part of 47, and not the other 44. Counted on 2026-12-29.
 
 | Section | Yes | Partly | No |
 |---|---|---|---|
@@ -13,7 +13,7 @@ Of the 214 rows in sections 1 to 11, Kestrel has 122, part of 48, and not the ot
 | 4. Routing | 19 | 5 | 1 |
 | 5. Placement and editing | 14 | 3 | 2 |
 | 6. Copper areas | 3 | 1 | 2 |
-| 7. Rules, checks, stackup | 11 | 6 | 2 |
+| 7. Rules, checks, stackup | 13 | 5 | 2 |
 | 8. Schematic, variants, libraries | 12 | 6 | 3 |
 | 9. Outputs and documents | 5 | 2 | 1 |
 | 10. Simulation, teamwork, automation | 5 | 2 | 8 |
@@ -183,7 +183,8 @@ Of the 214 rows in sections 1 to 11, Kestrel has 122, part of 48, and not the ot
 |---|---|---|---|---|
 | Net classes | Yes | Yes, several per net | Yes. Add, edit, rename; several per net | – |
 | Rules of a single net | Yes, by a rule that names it | By custom rule, typed as text | Yes. In the net's properties, for one net or many at once | – |
-| Clearance table, class against class | Constraint Manager, spreadsheet style | Custom rules or form editor; table unconfirmed | Partly. A table to read; it shows the larger class clearance | Setting a clearance between two classes |
+| Clearance table, class against class | Constraint Manager, spreadsheet style | Custom rules or form editor; table unconfirmed | Yes. A grid of the classes, and one of tracks, pads, vias and areas, beside the board and in the board setup. Click a value to change it. It's saved as a KiCad custom rule | – |
+| Order of rules, and which one holds | Priorities; Applicable Rules for one or two objects | Order in the rule file; Clearance Resolution report | Yes. The Rules list shows every rule from the strongest on, what it covers and where it's broken, and arrows move the project's own up and down. **What applies** measures the gap between two objects and names the rule that holds | For more than the gap, such as widths and holes |
 | Rules set from the schematic | Yes, shared with the board | Net classes and directives | Partly. A net's class and rules can be set with the net selected on a sheet | Directives placed on the sheet |
 | Rules by query or expression | Yes | Yes | Partly. KiCad's custom rules and the name patterns of classes are kept to | Writing such rules and patterns in the window |
 | Form-based rule editor | Yes | Yes (v10) | Partly. Forms for classes, single nets, stackup, vias, board limits with those of board makers, test points, signal checks and how serious each check is | Forms for lengths by group and other rules. The page Length and pairs is still empty |

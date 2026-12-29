@@ -1,31 +1,11 @@
-//! The pages of design rules.
+//! The page of rule areas.
 
-use ecad_model::{Board, NetClass};
+use ecad_model::Board;
 use gpui::AnyElement;
 
 use super::grid::Page;
 
 impl Page<'_> {
-    pub(super) fn between_classes(&self, classes: &[NetClass]) -> Vec<AnyElement> {
-        let mut titles = vec![""];
-        titles.extend(classes.iter().map(|c| &*c.name));
-        let rows = classes.iter().enumerate().map(|(i, a)| {
-            let mut row = vec![a.name.to_string()];
-            row.extend(classes.iter().enumerate().map(|(j, b)| {
-                if j > i {
-                    String::new()
-                } else {
-                    self.show(a.clearance.max(b.clearance))
-                }
-            }));
-            row
-        });
-        vec![
-            self.grid(&titles, 1, rows.collect()),
-            self.note("Each value is the larger clearance of the two classes. They follow from the net classes."),
-        ]
-    }
-
     pub(super) fn areas(&self, board: &Board) -> Vec<AnyElement> {
         let areas: Vec<_> = board.zones.iter().filter(|zone| zone.keepout.is_some()).collect();
         if areas.is_empty() {

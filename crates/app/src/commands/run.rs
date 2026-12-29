@@ -338,7 +338,8 @@ impl Workspace {
             "titleblock" => self.open_title_block(cx),
             "setup" => self.open_setup(None, window, cx),
             "stack" => self.open_setup(Some(SetupPage::Stack), window, cx),
-            "rules" => self.open_setup(Some(SetupPage::Classes), window, cx),
+            "rules" => self.show_rules(cx),
+            "classes" => self.open_setup(Some(SetupPage::Classes), window, cx),
             "crosstalk" => self.open_setup(Some(SetupPage::Signals), window, cx),
             "parts" | "bom" => {
                 self.tables.grouped = id == "bom";

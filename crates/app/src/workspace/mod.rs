@@ -39,6 +39,7 @@ use crate::{
     colouring::Coloured,
     copper_jobs::CopperJobs,
     design::{Design, connections::Connections},
+    design_rules::DesignRules,
     drafting::Drafting,
     drawings::SoloLayer,
     drawings::{
@@ -201,6 +202,7 @@ pub(crate) struct Workspace {
     pub classes_page: ClassesPage,
     pub limits_page: LimitsPage,
     pub net_rules: NetRulesPanel,
+    pub design_rules: DesignRules,
     pub signals_page: SignalsPage,
     pub testing_page: TestingPage,
     pub tables: TablesPanel,

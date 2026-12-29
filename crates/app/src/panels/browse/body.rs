@@ -12,11 +12,22 @@ use crate::{
     workspace::Workspace,
 };
 
+impl BrowseTab {
+    /// Where else to look for what was typed.
+    pub(super) fn other(self) -> Self {
+        match self {
+            Self::Parts => Self::Nets,
+            Self::Nets | Self::Rules => Self::Parts,
+        }
+    }
+}
+
 impl BrowseKind {
     fn name(self) -> &'static str {
         match self {
             Self::Parts => "Parts",
             Self::Nets => "Nets",
+            Self::Rules => "Rules",
             Self::Footprint => "Footprint",
             Self::Symbol => "Symbol",
         }
@@ -27,6 +38,7 @@ impl BrowseKind {
         match self {
             Self::Parts => "Find a part",
             Self::Nets => "Find a net",
+            Self::Rules => "",
             Self::Footprint => "Find in the footprint",
             Self::Symbol => "Find in the symbol",
         }
@@ -37,6 +49,7 @@ impl BrowseKind {
         match self {
             Self::Parts => "No parts.",
             Self::Nets => "No nets.",
+            Self::Rules => "",
             Self::Footprint | Self::Symbol => "Nothing drawn yet.",
         }
     }
@@ -44,6 +57,9 @@ impl BrowseKind {
 
 impl Workspace {
     pub(in crate::panels) fn browse_body(&mut self, window: &mut Window, cx: &mut Context<Self>) -> AnyElement {
+        if self.browse_kind() == BrowseKind::Rules {
+            return self.design_rules_body(window, cx);
+        }
         let search = self.browser.searching.then(|| self.search_line(window, cx));
         let is_empty = self.browse_len() == 0;
         let empty = is_empty.then(|| {
@@ -74,10 +90,8 @@ impl Workspace {
             let input = self.inputs.browse.clone();
             input.update(cx, |i, cx| i.set_placeholder(kind.ask(), window, cx));
         }
-        let (other, name) = match self.browser.tab {
-            BrowseTab::Parts => (BrowseTab::Nets, "Nets"),
-            BrowseTab::Nets => (BrowseTab::Parts, "Parts"),
-        };
+        let other = self.browser.tab.other();
+        let name = if other == BrowseTab::Nets { "Nets" } else { "Parts" };
         let elsewhere = (self.browser.elsewhere > 0).then(|| {
             link(
                 "elsewhere",
@@ -147,13 +161,15 @@ impl Workspace {
     pub(in crate::panels) fn browse_tabs(&mut self, cx: &mut Context<Self>) -> Div {
         let kind = self.browse_kind();
         let (names, on) = match kind {
-            BrowseKind::Parts | BrowseKind::Nets => (vec!["Parts", "Nets"], self.browser.tab as usize),
+            BrowseKind::Parts | BrowseKind::Nets | BrowseKind::Rules => {
+                (vec!["Parts", "Nets", "Rules"], self.browser.tab as usize)
+            }
             // What a library editor holds has one list.
             BrowseKind::Footprint | BrowseKind::Symbol => (vec![kind.name()], 0),
         };
         let pick = |this: &mut Self, i: usize, _: &mut Window, cx: &mut Context<Self>| {
             if !this.in_library_editor() {
-                this.show_browse_tab([BrowseTab::Parts, BrowseTab::Nets][i], cx);
+                this.show_browse_tab([BrowseTab::Parts, BrowseTab::Nets, BrowseTab::Rules][i], cx);
             }
         };
         let tabs = tabs("lists", "Lists", names, Some(on), &self.theme, cx, pick);
@@ -172,15 +188,17 @@ impl Workspace {
             .min_w_0()
             .items_center()
             .child(tabs.flex_1().min_w_0())
-            .child(search)
+            // The rules are few and stand in an order of their own.
+            .children((kind != BrowseKind::Rules).then_some(search))
     }
 
-    pub(super) fn show_browse_tab(&mut self, tab: BrowseTab, cx: &mut Context<Self>) {
+    pub(crate) fn show_browse_tab(&mut self, tab: BrowseTab, cx: &mut Context<Self>) {
         self.browser.tab = tab;
         self.browser.cursor = None;
         self.keep_browse(cx);
         self.list_rows(cx);
         self.show_browse_row();
+        self.rules_follow(cx);
     }
 
     fn open_search(&mut self, window: &mut Window, cx: &mut Context<Self>) {

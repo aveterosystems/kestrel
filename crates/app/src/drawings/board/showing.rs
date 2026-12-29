@@ -89,17 +89,20 @@ impl Workspace {
         }
     }
 
-    /// Lights the net that is selected, or the parts to place while the board is built. It goes out from a place if there is one.
+    /// Lights the net that is selected, the parts to place while the board is built, or what the rules on show cover. It
+    /// goes out from a place if there is one.
     pub(crate) fn light_selected(&mut self, from: Option<Point>, cx: &mut Context<Self>) {
         self.lighting = None;
         let (nets, parts) = (self.lit_nets(), self.parts_to_light());
-        if nets.is_empty() && parts.is_empty() {
+        let items = self.items_of_rules().unwrap_or_default();
+        if nets.is_empty() && parts.is_empty() && items.is_empty() {
             self.light_board(None, cx);
             return;
         }
         let scene = self.design.scene.clone();
         let made = cx.background_spawn(async move {
             let what = Arc::new(match parts[..] {
+                [] if nets.is_empty() => scene.light_items(&items),
                 [] => scene.light(&nets, from),
                 _ => scene.light_parts(&parts),
             });

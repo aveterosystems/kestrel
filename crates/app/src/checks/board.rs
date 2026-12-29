@@ -175,15 +175,15 @@ fn from_engine(found: &drc::Finding, design: &Design, rules: &Rules) -> Finding 
             .filter(|_| has_figures)
             .map(|limit| Wanted::new(limit, amount)),
         rule: match found.kind {
-            drc::Kind::ViaSpan => Some(("Layer stack".into(), SetupPage::Stack)),
+            drc::Kind::ViaSpan => Some(("Layer stack".into(), Some(SetupPage::Stack))),
             drc::Kind::ReferenceGap | drc::Kind::ReferenceChange | drc::Kind::Crosstalk => {
-                Some(("Signal checks".into(), SetupPage::Signals))
+                Some(("Signal checks".into(), Some(SetupPage::Signals)))
             }
             drc::Kind::UntestedNet | drc::Kind::TestPointSpacing | drc::Kind::TestPointNearPart => {
-                Some(("Test points".into(), SetupPage::Testing))
+                Some(("Test points".into(), Some(SetupPage::Testing)))
             }
             drc::Kind::ViaInPad | drc::Kind::StackedMicrovias | drc::Kind::AspectRatio => {
-                Some(("Via rules".into(), SetupPage::Stack))
+                Some(("Via rules".into(), Some(SetupPage::Stack)))
             }
             _ => (found.reason != Reason::Nothing).then(|| (capital(&rule), page_of(found.reason))),
         },
@@ -206,12 +206,13 @@ pub(super) fn found_amount(
     }
 }
 
-/// Where the board setup shows what somebody asks for. The project's own rules have no page yet.
-fn page_of(reason: Reason) -> SetupPage {
+/// Where the board setup shows what somebody asks for. The project's own rules have no page there.
+fn page_of(reason: Reason) -> Option<SetupPage> {
     match reason {
-        Reason::Board => SetupPage::Limits,
-        Reason::Keepout(_) => SetupPage::Areas,
-        _ => SetupPage::Classes,
+        Reason::Rule(_) => None,
+        Reason::Board => Some(SetupPage::Limits),
+        Reason::Keepout(_) => Some(SetupPage::Areas),
+        _ => Some(SetupPage::Classes),
     }
 }
 

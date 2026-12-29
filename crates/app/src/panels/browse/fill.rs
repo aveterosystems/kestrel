@@ -25,7 +25,7 @@ impl Workspace {
             pairs: &self.browser.pairs,
             signals: &self.browser.signals,
         };
-        self.browser.groups = [part_groups(&self.design), net_groups(&self.design, &known)];
+        self.browser.groups = [part_groups(&self.design), net_groups(&self.design, &known), vec![]];
         self.fill_to_route(cx);
         self.fill_part_names();
     }
@@ -44,7 +44,7 @@ impl Workspace {
     pub(crate) fn list_rows(&mut self, cx: &mut Context<Self>) {
         let ask = self.browse_ask(cx);
         let browser = &self.browser;
-        let (tab, other) = (browser.tab as usize, 1 - browser.tab as usize);
+        let tab = browser.tab as usize;
         let (mut shown, mut things, mut elsewhere) = (vec![], vec![], 0);
         if self.in_library_editor() {
             let all = 0..self.library_row_count() as u32;
@@ -52,7 +52,7 @@ impl Workspace {
         } else {
             shown = rows(&browser.groups[tab], &ask, |key| self.is_group_open(key));
             if !ask.is_empty() {
-                elsewhere = matches(&browser.groups[other], &ask);
+                elsewhere = matches(&browser.groups[browser.tab.other() as usize], &ask);
             }
         }
         (self.browser.rows, self.browser.things, self.browser.elsewhere) = (shown, things, elsewhere);
@@ -75,6 +75,7 @@ impl Workspace {
             _ if self.in_symbol() => BrowseKind::Symbol,
             BrowseTab::Parts => BrowseKind::Parts,
             BrowseTab::Nets => BrowseKind::Nets,
+            BrowseTab::Rules => BrowseKind::Rules,
         }
     }
 

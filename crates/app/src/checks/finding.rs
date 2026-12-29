@@ -124,8 +124,9 @@ pub(crate) struct Finding {
     pub place: Place,
     pub found: Option<Amount>,
     pub wanted: Option<Wanted>,
-    /// Who asks for it, and the page of the board setup that says so.
-    pub rule: Option<(String, SetupPage)>,
+    /// Who asks for it, and the page of the board setup that says so. The project's own rules stand in the list beside
+    /// the board instead.
+    pub rule: Option<(String, Option<SetupPage>)>,
 }
 
 /// What was asked for: at least or at most this much.

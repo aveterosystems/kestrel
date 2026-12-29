@@ -38,6 +38,17 @@ pub(super) fn between(finding: &Finding, layer: Option<LayerId>, rules: &Rules) 
     ways.flatten().find(fits).map(|(_, gap)| gap)
 }
 
+/// How far two things are from each other, and between which spots unless they touch. `None` when one of them is nothing on
+/// the layer.
+pub(crate) fn gap_of_two(items: [Item; 2], layer: Option<LayerId>, rules: &Rules) -> Option<(f64, Option<Gap>)> {
+    /// Further than any board is wide.
+    const FAR: f64 = 1e12;
+    let [[a, _], [b, _]] = items.map(|item| outlines(item, layer, rules));
+    let is_there = !a.is_empty() && !b.is_empty();
+    let apart = shortest(&a, &b, FAR).map(|(distance, gap)| (distance, Some(gap)));
+    is_there.then(|| apart.unwrap_or((0., None)))
+}
+
 /// What an item looks like whole, and its hole.
 fn outlines(item: Item, layer: Option<LayerId>, rules: &Rules) -> [Outline; 2] {
     let on = |layer| rules.outline(item, layer);

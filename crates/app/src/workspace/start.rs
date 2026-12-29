@@ -11,6 +11,7 @@ use crate::{
     bom::Bom,
     checks::Checks,
     design::Design,
+    design_rules::DesignRules,
     drafting::Drafting,
     drawings::{
         board::{self, SharedBoardOnCard},
@@ -142,6 +143,7 @@ impl Workspace {
             classes_page: ClassesPage::default(),
             limits_page: LimitsPage::default(),
             net_rules: NetRulesPanel::default(),
+            design_rules: DesignRules::default(),
             signals_page: SignalsPage::default(),
             testing_page: TestingPage::default(),
             tables: TablesPanel::default(),

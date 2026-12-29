@@ -340,7 +340,7 @@ fn settings_of_nets_are_one_step_and_only_rules_make_areas_old() {
     assert!(h.apply(&nets(None)).unwrap().change.is_empty());
     h.apply(&nets(Some("(version 1)"))).unwrap();
     assert!(!h.is_filled());
-    assert_eq!(h.to_undo(), Some("Change net settings"));
+    assert_eq!(h.to_undo(), Some("Change design rules"));
     assert!(h.undo().unwrap().reruled && h.is_filled());
     assert_eq!((h.board().custom_rules.clone(), h.board().net_routing.len()), (None, 1));
     h.undo().unwrap();

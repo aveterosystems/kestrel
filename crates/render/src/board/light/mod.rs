@@ -25,7 +25,8 @@ pub(crate) use field::Field;
 use pieces::Pieces;
 use travel::Ways;
 
-/// Lit nets or parts, ready to draw. Make one with [`Scene::light`] or [`Scene::light_parts`] away from the drawing thread.
+/// Lit nets, parts or things, ready to draw. Make one with [`Scene::light`], [`Scene::light_parts`] or
+/// [`Scene::light_items`] away from the drawing thread.
 #[derive(Debug, Default)]
 pub struct Light {
     pub nets: Vec<NetId>,
@@ -82,6 +83,38 @@ impl Scene {
             ..Default::default()
         };
         out.add_pieces(self, &Pieces::new(self, parts.iter().flat_map(pads)), |_, _| 0.0);
+        out
+    }
+
+    /// Lights some of the tracks, vias, pads and areas all at once, whatever nets they are on. Nothing else has copper to
+    /// light.
+    pub fn light_items(&self, items: &[Item]) -> Light {
+        let board = &self.board;
+        let has_copper = |item: &Item| match *item {
+            Item::Track(n) => (n as usize) < board.tracks.len(),
+            Item::Via(n) => (n as usize) < board.vias.len(),
+            Item::Pad(part, pad) => {
+                let part = board.footprints.get(part as usize);
+                part.is_some_and(|part| (pad as usize) < part.pads.len())
+            }
+            _ => false,
+        };
+        let is_area = |item: &Item| match *item {
+            Item::Zone(n) => Some(n),
+            _ => None,
+        };
+        let areas: HashSet<u32> = items.iter().filter_map(is_area).collect();
+        let fills: Vec<usize> = (0..self.fills.len())
+            .filter(|&fill| areas.contains(&self.fills[fill].zone.0))
+            .collect();
+        let field = Areas::new(self, &fills).map(|areas| areas.finish(|_, _| 0.0));
+        let mut out = Light {
+            fills: (self.serial, fills),
+            field,
+            ..Default::default()
+        };
+        let pieces = Pieces::new(self, items.iter().copied().filter(has_copper));
+        out.add_pieces(self, &pieces, |_, _| 0.0);
         out
     }
 }

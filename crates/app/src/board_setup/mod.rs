@@ -1,6 +1,6 @@
 //! The window for how the board is made: its layers, and the rules its copper keeps to.
 //!
-//! - `stack`: the page of the layer stack; `classes`: that of net classes; `limits`: that of the limits of the board; `rules`: the pages of the other design rules; `signals`: the page of signal checks;
+//! - `stack`: the page of the layer stack; `classes`: that of net classes; `limits`: that of the limits of the board; `rules`: that of rule areas; `signals`: the page of signal checks;
 //!   `testing`: the page of test point checks; `severity`: that of how bad each kind of finding is
 //! - `grid`: the tables and notes on a page; `steps`: undo and redo while one is open
 
@@ -39,7 +39,7 @@ pub(crate) enum SetupPage {
     #[default]
     Stack,
     Classes,
-    BetweenClasses,
+    Clearances,
     Areas,
     Pairs,
     Limits,
@@ -51,7 +51,7 @@ pub(crate) enum SetupPage {
 pub(crate) const PAGES: [(SetupPage, &str); 9] = [
     (SetupPage::Stack, "Layer stack"),
     (SetupPage::Classes, "Net classes"),
-    (SetupPage::BetweenClasses, "Between classes"),
+    (SetupPage::Clearances, "Clearances"),
     (SetupPage::Areas, "Rule areas"),
     (SetupPage::Pairs, "Length and pairs"),
     (SetupPage::Limits, "Board limits"),
@@ -77,6 +77,7 @@ impl Workspace {
             SetupPage::Signals => self.signals_view(window, cx),
             SetupPage::Testing => self.testing_view(window, cx),
             SetupPage::Severity => self.severity_view(cx),
+            SetupPage::Clearances => self.clearances_view(window, cx),
             _ => self.rules_view(),
         };
         let whole = self
@@ -107,6 +108,14 @@ impl Workspace {
         scroller("setupPage", &scroll, page)
     }
 
+    /// The same grid as in the panel beside the board.
+    fn clearances_view(&mut self, window: &mut Window, cx: &mut Context<Self>) -> Div {
+        let scroll = self.scroll("setup");
+        let page = div().pl(px(12.)).pr(px(24.)).pb(px(16.));
+        let page = page.children(self.clearances(true, window, cx));
+        scroller("setupPage", &scroll, page)
+    }
+
     fn rules_body(&self) -> Vec<AnyElement> {
         let design = &self.design;
         let page = Page {
@@ -117,13 +126,13 @@ impl Workspace {
             // They have views of their own, as they can be changed.
             SetupPage::Stack
             | SetupPage::Classes
+            | SetupPage::Clearances
             | SetupPage::Limits
             | SetupPage::Signals
             | SetupPage::Testing
             | SetupPage::Severity => {
                 vec![]
             }
-            SetupPage::BetweenClasses => page.between_classes(&design.board.classes),
             SetupPage::Areas => page.areas(&design.board),
             SetupPage::Pairs => vec![page.note("Length targets and pair matching aren't read from the design yet.")],
         }
