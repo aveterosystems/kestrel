@@ -22,6 +22,10 @@ pub(crate) const PAUSE: &str = r#"<path d="M5.8 4.2v7.6M10.2 4.2v7.6" stroke-wid
 pub(crate) const STOP: &str = r#"<path d="M5 5h6v6H5z"/>"#;
 pub(crate) const TABLE: &str = r#"<path d="M3 3.5h10v9H3zM3 6.5h10M3 9.5h10M6.5 6.5v6"/>"#;
 pub(crate) const CHECK: &str = r#"<path d="M3 8.5l2 2 3.5-4M9.5 11h4M10.5 6h3"/>"#;
+pub(crate) const THOUGHT: &str = r#"<path d="M8 3.9a1.9 1.9 0 0 0-3.7.4A2 2 0 0 0 3 7.4a2 2 0 0 0 .9 3.2A2.1 2.1 0 0 0 8 11.9M8 3.9a1.9 1.9 0 0 1 3.7.4A2 2 0 0 1 13 7.4a2 2 0 0 1-.9 3.2A2.1 2.1 0 0 1 8 11.9M8 3.6v8.7M5.6 7.6c.9 0 1.4-.4 1.6-1M10.4 7.6c-.9 0-1.4-.4-1.6-1"/>"#;
+pub(crate) const GLOBE: &str =
+    r#"<circle cx="8" cy="8" r="5.5"/><path d="M2.5 8h11M8 2.5c-3.4 3.4-3.4 7.6 0 11M8 2.5c3.4 3.4 3.4 7.6 0 11"/>"#;
+pub(crate) const DOCUMENT: &str = r#"<path d="M4 2.5h5.5L12 5v8.5H4zM9.3 2.6v2.6H12M6 8h4M6 10.5h4"/>"#;
 pub(crate) const FILTER: &str = r#"<path d="M2.5 3h11L9.5 8v5l-3-1.5V8z"/>"#;
 
 /// Pictures of a piece of track and of a via, heavy enough to carry the colour of a layer.

@@ -2,12 +2,14 @@
 //! item, and the panel draws nothing else.
 //!
 //! - `turns`: what happens to the list as questions are asked and the program answers
-//! - `rows`: what is drawn of it, as a function of the list alone
+//! - `rows`: what is drawn of it, as a function of the list alone; `work`: the same for the work on one message
 //! - `preparing`: what it writes down for a tool
 //! - `questions`: what the assistant asks the user; `plan`: what it means to do, stage by stage; `consulting`: what
 //!   happens to the two; `plan_card`: drawing the plan
 //! - `paced`: text that is shown a paragraph at a time; `words`: its paragraphs, points and names
-//! - `view`: drawing the rows; `answer`: the text of an answer; `answerer`: who gave it; `failure`: why there is none, and what helps
+//! - `view`: drawing the rows; `work_view`: the work and how it folds; `step_view`: a step or a thought that opens;
+//!   `step_icon`: the icon of a tool; `thought`: what is shown of a thought that isn't opened
+//! - `answer`: the text of an answer; `answerer`: who gave it; `failure`: why there is none, and what helps
 //! - `following`: where the conversation is scrolled to
 
 mod answer;
@@ -21,18 +23,23 @@ mod plan_card;
 mod preparing;
 mod questions;
 mod rows;
+mod step_icon;
+mod step_view;
 #[cfg(test)]
 mod tests;
+mod thought;
 mod turns;
 mod view;
 mod words;
+mod work;
+mod work_view;
 
 use std::time::{Duration, Instant};
 
 use ecad_assist::{Failure, Kind, Phase};
 use serde::{Deserialize, Serialize};
 
-use super::tools::Step;
+use super::tools::{Exchange, Step};
 pub(super) use answerer::{Answerer, effort_name, logo};
 pub(super) use failure::in_words;
 pub(super) use following::Following;
@@ -68,10 +75,7 @@ pub(super) enum What {
     /// Something it looked up or worked out.
     Step(Step),
     /// A step in a conversation that was kept.
-    PastStep {
-        words: String,
-        figure: String,
-    },
+    PastStep(PastStep),
     /// What it asks the user. It runs until they are answered.
     Questions(Questions),
     /// It stands with the message that is worked on, until it is over.
@@ -82,6 +86,13 @@ pub(super) enum What {
     Failure(Kind, Failure),
     /// The same in a conversation that was kept, when nothing can be done about it any more.
     PastFailure(String),
+}
+
+/// What is left of a step once the conversation has been put away.
+pub(super) struct PastStep {
+    pub words: String,
+    pub figure: String,
+    pub exchange: Exchange,
 }
 
 /// What the user said. Its state is that of the work on it, which are the items after it.

@@ -2,8 +2,11 @@
 
 use std::time::{Duration, Instant};
 
-use gpui::{App, Bounds, ElementId, Pixels, Window, point, size};
-use gpui_base::motion::{Easing, Transition, transition};
+use gpui::{
+    AnyElement, App, Bounds, Context, Div, ElementId, IntoElement, ParentElement, Pixels, SharedString, Styled, Task,
+    Window, div, point, px, size,
+};
+use gpui_base::motion::{Easing, MotionReveal, Transition, transition};
 
 /// How panels settle, how highlights glide, and how windows pop, as in the mockup.
 pub(crate) const EASE: Easing = bezier(0.2, 0.8, 0.2, 1.);
@@ -39,6 +42,48 @@ pub(crate) fn progress(since: Instant, time: u64, window: &Window, cx: &App) -> 
     }
     window.request_animation_frame();
     t
+}
+
+/// Has something new come up into its place and fade in, from when it is first drawn under this name.
+pub(crate) fn arriving(name: &str, what: Div, window: &mut Window, cx: &mut App) -> Div {
+    let key = SharedString::from(format!("arrives {name}"));
+    let since = *window.use_keyed_state(key, cx, |_, _| Instant::now()).read(cx);
+    let there = EASE.sample(progress(since, 220, window, cx)).clamp(0., 1.);
+    what.relative().top(px(6. * (1. - there))).opacity(there)
+}
+
+/// Opens and shuts what is under a line, from the height it has. `None` while it is shut, when nothing of it is made.
+pub(crate) fn unfolding<V: 'static>(
+    name: &str,
+    is_open: bool,
+    window: &mut Window,
+    cx: &mut Context<V>,
+    inside: impl FnOnce(&mut Window, &mut Context<V>) -> AnyElement,
+) -> Option<MotionReveal> {
+    let key = |what: &str| SharedString::from(format!("{what} {name}"));
+    let open = eased(key("unfolds"), f32::from(u8::from(is_open)), 260, EASE, window, cx);
+    (open > 0.).then(|| {
+        // Without a width of its own it would be as wide as its longest line, and cut off.
+        let inside = div().w_full().child(inside(window, cx));
+        MotionReveal::new(key("fold"), open, inside.into_any_element())
+    })
+}
+
+/// Draws the view again after a rest, for what moves so calmly that it needs fewer pictures than the screen can show.
+pub(crate) fn again_after(rest: Duration, key: &'static str, window: &mut Window, cx: &mut App) {
+    let rests = window.use_keyed_state(key, cx, |_, _| None::<Task<()>>);
+    rests.update(cx, |task, cx| {
+        if task.is_none() {
+            *task = Some(cx.spawn(async move |rests, cx| {
+                cx.background_executor().timer(rest).await;
+                // Fails only once nothing moves any more.
+                let _ = rests.update(cx, |task, cx| {
+                    *task = None;
+                    cx.notify();
+                });
+            }));
+        }
+    });
 }
 
 pub(crate) fn mix(a: Bounds<Pixels>, bounds: Bounds<Pixels>, t: f32) -> Bounds<Pixels> {

@@ -167,6 +167,7 @@ impl Assistant {
             Event::Found { id, addresses } => {
                 if let Some(mut step) = self.searches.remove(&id) {
                     step.figure = counted(addresses.len(), "page");
+                    step.exchange.answer(&addresses.join("\n"));
                     talk.step(step, State::Done);
                 }
                 self.documents.found(addresses);

@@ -16,7 +16,7 @@
 //! - `window`: questions for the user and the plan, which the window answers
 //! - `workbench`: the draft, with every action of `ecad_actions` as a tool
 //! - `makers`: 3D models made by a second agent beside the work of the first, with the tools in `few`
-//! - `steps`: one use of a tool, as the panel shows it
+//! - `steps`: one use of a tool, as the panel shows it; `exchange`: what it was given and what it answered
 
 mod alike;
 mod board_setup;
@@ -24,6 +24,7 @@ mod checks;
 mod copper_picture;
 mod datasheets;
 mod distances;
+mod exchange;
 mod few;
 mod find;
 mod find_parts;
@@ -62,6 +63,7 @@ use serde_json::Value;
 
 use super::conversation::{Reply, State};
 use crate::drawings::film::Snapshot;
+pub(super) use exchange::Exchange;
 pub(super) use known::Known;
 pub(super) use makers::Makers;
 pub(super) use steps::Step;
@@ -115,6 +117,15 @@ const ALL: [(fn() -> Tool, Asking); 13] = [
 pub(super) fn tool(name: &str) -> Tool {
     let mut all = ALL.iter().map(|(tool, _)| tool());
     all.find(|tool| tool.name == name).unwrap()
+}
+
+/// Every tool whose use is a step of the work.
+#[cfg(test)]
+pub(super) fn names() -> Vec<&'static str> {
+    let reading = ALL.iter().map(|(tool, _)| tool().name);
+    let changing = ecad_actions::ALL.iter().map(|kind| kind.name);
+    let of_draft = workbench::TOOLS.map(|tool| tool().name);
+    reading.chain(changing).chain(of_draft).chain([makers::NAME]).collect()
 }
 
 /// Answers the agent from the design as it was at the last question, or from its own draft of it.
@@ -182,8 +193,12 @@ impl Tools for Reader {
             true => Err("The user looks at this stage before anything else is done. End your turn now.".to_owned()),
             false => self.ask(name, given, &known, &self.followed(&step)),
         };
-        if let Ok(answer) = &answer {
-            step.figure.clone_from(&answer.figure);
+        match &answer {
+            Ok(answer) => {
+                step.figure.clone_from(&answer.figure);
+                step.exchange.answer(&answer.text);
+            }
+            Err(why) => step.exchange.answer(why),
         }
         (self.tell)(step, if answer.is_ok() { State::Done } else { State::Failed });
         answer.map(|answer| ecad_assist::Answer {

@@ -1,9 +1,10 @@
 //! Scroll bars, and bringing what has the keyboard into view.
 
 use gpui::{
-    Div, IntoElement, ParentElement, Pixels, Point, ScrollHandle, Stateful, StatefulInteractiveElement, Styled, canvas,
-    px,
+    App, Div, IntoElement, ParentElement, Pixels, Point, ScrollEvent, ScrollHandle, SharedString, Stateful, Styled,
+    Window, canvas, div, prelude::*, px,
 };
+use gpui_base::Scrollbar;
 
 /// Asks what it scrolls in to show its parent once the keyboard gets there. The clear text
 /// background is how the parent says so, as GPUI tells children nothing else of it.
@@ -18,6 +19,38 @@ pub(super) fn asks_for_sight() -> impl IntoElement {
     )
     .absolute()
     .inset_0()
+}
+
+/// As high as what is in it, up to a height from which on it scrolls. The wheel goes on to what is around it at its ends.
+pub(crate) fn scrolling_box(
+    name: SharedString,
+    most: Pixels,
+    body: impl IntoElement,
+    window: &mut Window,
+    cx: &mut App,
+) -> Div {
+    let scroll = window
+        .use_keyed_state(name.clone(), cx, |_, _| ScrollHandle::new())
+        .read(cx)
+        .clone();
+    let own = scroll.clone();
+    let page = div()
+        .id(name)
+        .max_h(most)
+        .overflow_y_scroll()
+        .track_scroll(&scroll)
+        .child(body);
+    let page = page.on_scroll(move |event: &ScrollEvent, window, cx| {
+        let by = event.delta.pixel_delta(window.line_height()).y;
+        let (at, end) = (own.offset().y, -own.max_offset().y);
+        if (by > px(0.) && at < px(0.)) || (by < px(0.) && at > end) {
+            cx.stop_propagation();
+        }
+    });
+    div()
+        .relative()
+        .child(page)
+        .child(div().absolute().inset_0().child(Scrollbar::vertical(&scroll)))
 }
 
 /// Fills something that scrolls, and moves it when the keyboard goes to a control out of sight.

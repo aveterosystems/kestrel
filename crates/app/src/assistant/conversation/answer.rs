@@ -12,9 +12,9 @@ use crate::{
 };
 
 impl Workspace {
-    /// The text of the item `id`.
-    pub(super) fn text(&self, id: u64, words: &Words, cx: &mut Context<Self>) -> Div {
-        let blocks = words.blocks.iter().enumerate();
+    /// The text of the item `id`, or a part of it.
+    pub(super) fn text(&self, id: u64, blocks: &[Block], cx: &mut Context<Self>) -> Div {
+        let blocks = blocks.iter().enumerate();
         div()
             .flex()
             .flex_col()
