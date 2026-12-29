@@ -63,6 +63,7 @@ mod several;
 mod several_nets;
 mod signal_checks;
 mod sizes;
+mod smoothing;
 mod test_points;
 mod title_block;
 mod track_shapes;
