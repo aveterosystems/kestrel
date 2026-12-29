@@ -1,4 +1,5 @@
-//! Which names are worth a label on a wire that already joins all of its net.
+//! Which names are worth making room for on a wire that already joins all of its net. The others get what is left:
+//! `quiet_names`.
 //!
 //! The rule is our own, and follows what designers do in KiCad's demo projects. Of the nets that one wire joins there,
 //! 72 % have a label if a connector is on them, 36 % if one IC and small parts are, and 22 % if there are only small
@@ -25,6 +26,10 @@ pub(super) fn tells(circuit: &Circuit, net: usize) -> bool {
         circuit.pieces.iter().filter(is_on).partition(|piece| piece.is_sign());
     // The name only says which net on the sheet a flag is for.
     if !signs.is_empty() && pieces.is_empty() {
+        return false;
+    }
+    // A name for a net that is there already moves nothing.
+    if pieces.is_empty() && circuit.nets[net].islands.len() == 1 {
         return false;
     }
     // It's there for something still to come.

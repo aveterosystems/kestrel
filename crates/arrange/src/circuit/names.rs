@@ -58,7 +58,7 @@ pub(super) fn others(all: Vec<Given>, first: (&str, &Flag)) -> Vec<(Arc<str>, Fl
 }
 
 /// Whether anything but a pin names a net, on any sheet.
-pub(super) fn has_name(schematic: &Schematic, nets: &Nets, net: Net) -> bool {
+pub(crate) fn has_name(schematic: &Schematic, nets: &Nets, net: Net) -> bool {
     nets.groups_of(net).iter().any(|&g| {
         let group = &nets.groups()[g as usize];
         let page = Page::new(schematic, group.instance as usize);

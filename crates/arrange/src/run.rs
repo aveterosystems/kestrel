@@ -15,6 +15,7 @@ use crate::grouping::by_group;
 use crate::layout::{self, Places, Spot};
 use crate::panels::{self, Settling, found};
 use crate::patch::Patch;
+use crate::quiet_names::name_wires;
 use crate::readable::Beside;
 use crate::squares::Cell;
 use crate::writing::{Written, write};
@@ -244,6 +245,7 @@ fn finish(request: &Request, reading: &Reading, beside: Beside, patches: Vec<Pat
             to: PageSetting::Line(*line, text.clone()),
         })?;
     }
+    name_wires(&mut written, request.sheet, reading)?;
     let nets = Nets::build(&written.schematic);
     if let Some(kept) = &reading.kept {
         let page = Page {

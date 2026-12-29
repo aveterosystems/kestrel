@@ -36,6 +36,7 @@
 //! - `grouping`: which patches stand together under a title, with the texts that belong to them.
 //! - `layout`: where each piece goes on the sheet, by what feeds what and where there is room.
 //! - `writing`: the commands for the schematic.
+//! - `quiet_names`: names for the nets that a wire joins already, where there is room for them.
 //! - `diagram`: the first sheet as a block diagram of the others, and the cover.
 //! - `figures`: how easy a sheet is to read.
 
@@ -49,6 +50,7 @@ mod layout;
 mod panels;
 mod patch;
 mod plain;
+mod quiet_names;
 mod readable;
 mod rearrange;
 mod request;
@@ -65,6 +67,7 @@ pub use diagram::{
 pub use drawing::{Drawing, Error, Figures, Progress, Watch};
 pub use figures::figures;
 pub use panels::{Block, add_sheet, block_of, blocks, empty_blocks, frame_block};
+pub use quiet_names::name_net;
 pub use rearrange::rearrange;
 pub use request::{Join, NewPart, Pin, Request};
 pub use run::arrange;

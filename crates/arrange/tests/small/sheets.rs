@@ -79,7 +79,7 @@ fn a_net_goes_on_on_another_sheet_later() {
         &empty(),
         &bus(0, "U1", "R1", vec![Join::of(Some("SDA"), &["U1.3", "R1.1"])]),
     );
-    assert_eq!(wired.unnamed.len(), 1);
+    assert!(wired.unnamed.is_empty());
     let later = Request {
         nets: vec![everywhere("SDA", &["U1.3"])],
         ..Request::default()
