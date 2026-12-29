@@ -13,12 +13,16 @@ const MOST: usize = 12;
 /// A part with more open pins than this is told by their number.
 const FEW: usize = 4;
 
-/// A line for the nets that go on on a sheet that doesn't have them yet, and one for pins that nothing was said of.
+/// A line for the nets that go on on a sheet that doesn't have them yet, one for nets that nobody named, and one for pins
+/// that nothing was said of.
 pub(super) fn still_open(schematic: &Schematic) -> Vec<String> {
     let nets = Nets::build(schematic);
     let waiting = waiting(schematic, &nets).map(|all| format!("Named for all sheets, but on one so far: {all}"));
+    let nameless = nameless(schematic, &nets)
+        .map(|all| format!("Nets without a name. Give each one in nets, with one of its pins: {all}"));
     let open = open_pins(schematic, &nets).map(|all| format!("Pins neither joined nor in unused yet: {all}"));
-    beside_pins(schematic).into_iter().chain(waiting).chain(open).collect()
+    let first = beside_pins(schematic).into_iter().chain(waiting);
+    first.chain(nameless).chain(open).collect()
 }
 
 /// Names for all sheets that others have as the pins of a block diagram. Those don't join each other by themselves.
@@ -65,6 +69,26 @@ fn waiting(schematic: &Schematic, nets: &Nets) -> Option<String> {
     };
     let all: Vec<String> = by_sheet.into_iter().map(on_sheet).collect();
     (!all.is_empty()).then(|| all.join("; "))
+}
+
+/// Nets of several parts that only a pin gives a name, each by two of its pins, such as "D1.2 to R3.1".
+fn nameless(schematic: &Schematic, nets: &Nets) -> Option<String> {
+    let pin_of = |&(instance, item): &(u32, Item)| {
+        let Item::Pin(symbol, pin) = item else { return None };
+        let page = Page::new(schematic, instance as usize)?;
+        let symbol = page.sheet().symbols.get(symbol as usize)?;
+        let pin = pins(page.sheet(), symbol, page.unit(symbol)).nth(pin as usize)?;
+        Some(format!("{}.{}", page.reference(symbol), pin.number)).filter(|pin| !pin.starts_with('#'))
+    };
+    let made_up = nets.all().filter(|net| nets.name(*net).starts_with("Net-("));
+    let ends = made_up.filter_map(|net| {
+        let mut all: Vec<String> = nets.items(net).iter().filter_map(pin_of).collect();
+        all.sort_by(|a, b| names::by_name(a, b));
+        Some(format!("{} to {}", all.first()?, all.last().filter(|_| all.len() > 1)?))
+    });
+    let mut ends: Vec<String> = ends.collect();
+    ends.sort_by(|a, b| names::by_name(a, b));
+    (!ends.is_empty()).then(|| listed(ends, MOST))
 }
 
 /// Such as "U1 312 pins, U2.4, U2.5".

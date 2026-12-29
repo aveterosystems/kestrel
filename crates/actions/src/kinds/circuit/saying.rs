@@ -21,16 +21,16 @@ pub(super) fn larger_paper(circuit: &Circuit, before: &Schematic, drawing: &Draw
     (now != of(before)).then(|| format!("The sheet is {now} now, as the blocks had no room.{advice}"))
 }
 
-/// Names that aren't on the sheet, each with a pin to go by, as asking for such a name again would make another net.
+/// Names that had no room on the sheet, each with a pin to go by, as asking for such a name again would make another net.
 pub(super) fn without_names(request: &Request, drawing: &Drawing) -> Option<String> {
     let is_left_out = |net: &&Join| net.name.as_ref().is_some_and(|name| drawing.unnamed.contains(name));
     // Flags have no number to be called by.
     let pin = |net: &Join| net.pins.iter().find(|pin| !pin.part.starts_with('#')).cloned();
     let nets = request.nets.iter().filter(is_left_out);
     let all: Vec<String> = nets
-        .filter_map(|net| Some(format!("{} (use {})", net.name.as_ref()?, pin(net)?)))
+        .filter_map(|net| Some(format!("{} at {}", net.name.as_ref()?, pin(net)?)))
         .collect();
-    let what = "Names left off the sheet, as a wire shows the net. To join more to one, give a pin of it";
+    let what = "No room for these names. Give them again with a part beside them in redraw";
     (!all.is_empty()).then(|| format!("{what}: {}", listed(all, 30)))
 }
 

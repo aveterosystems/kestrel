@@ -66,8 +66,8 @@ A block is a frame with a bold title at its upper left, and a note at its lower 
 
 | Rule | From | How |
 |---|---|---|
-| A net that leaves its block has a name that says what it does | [I] 7.1.8 | Assistant |
-| A name that tells the reader nothing is left out where a wire shows the net | Own | Held |
+| Every net has a name that says what it does | [I] 7.1.8 for those that leave their block, Own for the others | Assistant. Each answer lists those without one |
+| Where a wire shows the net already, its name only takes room that is left: beside the wire, or at the end of a short one | Own | Held |
 | Notes say what can't be seen: voltage and current of a supply, rating of a contact, I2C address, what a strap selects | [S], [I] 5.19 | Assistant. The note stands at the bottom of the frame |
 | Every chosen value says why: what it sets, the calculation with its numbers, the value taken, and the page of the datasheet. What is assumed says so | [S] | Assistant. By hand, in the notes of **Frame as block** |
 | Pins that stay open have a mark that says so | KiCad's own check | Assistant, and the electrical rule check finds the others |
