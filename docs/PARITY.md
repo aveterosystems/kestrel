@@ -3,11 +3,11 @@ Kestrel was checked against its code on 2026-12-28. "Yes" and "Partly" count onl
 
 ## Where Kestrel stands
 
-Of the 215 rows in sections 1 to 11, Kestrel has 124, part of 47, and not the other 44. Counted on 2026-12-29.
+Of the 216 rows in sections 1 to 11, Kestrel has 125, part of 47, and not the other 44. Counted on 2026-12-29.
 
 | Section | Yes | Partly | No |
 |---|---|---|---|
-| 1. Workspace | 7 | 6 | 4 |
+| 1. Workspace | 8 | 6 | 4 |
 | 2. Layers and object display | 14 | 11 | 4 |
 | 3. 3D | 9 | 4 | 11 |
 | 4. Routing | 19 | 5 | 1 |
