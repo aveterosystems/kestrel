@@ -3,7 +3,7 @@ Kestrel was checked against its code on 2026-12-28. "Yes" and "Partly" count onl
 
 ## Where Kestrel stands
 
-Of the 212 rows in sections 1 to 11, Kestrel has 117, part of 50, and not the other 45. Counted on 2026-12-29.
+Of the 213 rows in sections 1 to 11, Kestrel has 118, part of 50, and not the other 45. Counted on 2026-12-29.
 
 | Section | Yes | Partly | No |
 |---|---|---|---|
@@ -16,7 +16,7 @@ Of the 212 rows in sections 1 to 11, Kestrel has 117, part of 50, and not the ot
 | 7. Rules, checks, stackup | 11 | 6 | 2 |
 | 8. Schematic, variants, libraries | 12 | 6 | 3 |
 | 9. Outputs and documents | 5 | 2 | 1 |
-| 10. Simulation, teamwork, automation | 4 | 2 | 8 |
+| 10. Simulation, teamwork, automation | 5 | 2 | 8 |
 | 11. Everyday editing | 22 | 2 | 6 |
 
 - **Closest**: routing, placement, and drawing a schematic.
@@ -247,6 +247,7 @@ Of the 212 rows in sections 1 to 11, Kestrel has 117, part of 50, and not the ot
 | Circuit simulation | Yes | Yes, ngspice | No. Shown, not built | All of it |
 | Signal analysis | Reflections, crosstalk | Unconfirmed on the board | Yes. Impedance, loss, crosstalk, an edge along the track | – |
 | Voltage drop | Add-on by Keysight | Unconfirmed | Yes. Also current density, and the source of each load | – |
+| Inductance of switching loops | Unconfirmed | Unconfirmed | Yes. Each input capacitor alone and together, with the current over the board, after each change | – |
 | Heat on the board | Unconfirmed | Unconfirmed | Yes. With heatsinks, wind, cables and measured temperatures | – |
 | Emissions | Unconfirmed | Unconfirmed | No. Shown, not built | All of it |
 | Git | Commit and update inside the app | Status; panel with common commands v11 | Partly. Save, list and bring back versions | Push, pull, branches |

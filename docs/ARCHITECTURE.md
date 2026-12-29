@@ -377,6 +377,7 @@ All paths are below `crates/app/src`.
 | Whether a line passes, and its worst places | `simulate/signals/judge.rs` |
 | Impedance on the board, and marks where the return path is missing | `simulate/signals/squares.rs`, `simulate/signals/marks.rs` |
 | How whole the ground is: working it out after each change, its marks and its lists | `simulate/ground/`, `simulate/panel/ground.rs`; the work is `ground/` in `crates/check/src`, and which layers are ground `ground.rs` in `crates/connect/src` |
+| The inductance of switching loops: working it out after each change, its colours and marks, and its lists | `simulate/loops/`, `simulate/panel/loops.rs`; the work is `loops/` in `crates/sim/src`, and which loops there are `loops.rs` in `crates/needs/src` |
 | The width for a wanted impedance | `simulate/signals/width.rs`, `simulate/panel/width.rs` |
 | The figures in the panels | `simulate/panel/` |
 | **Board setup** | |

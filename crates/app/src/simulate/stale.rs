@@ -15,6 +15,7 @@ impl Workspace {
         simulation.problems.clear();
         simulation.lines.are_old(&self.design.board);
         simulation.ground.is_old = true;
+        simulation.loops.are_old();
         if simulation.shown.is_some() || simulation.painting.is_some() {
             self.leave_results(cx);
         }

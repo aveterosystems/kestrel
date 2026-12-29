@@ -52,7 +52,9 @@ fn every_command_draws_with_any_design(cx: &mut TestAppContext) {
                 // With everything selected, deleting would leave the rest nothing to draw. The test's system cannot show
                 // a file, such as a report that whoever runs it has, and no test asks GitHub anything.
                 let left_out = ["quit", "open", "csv", "all", "onlayer", "report", "newrelease"];
-                for c in COMMANDS.iter().filter(|c| !left_out.contains(&c.id)) {
+                // The loops of a whole board take half a minute each time. Small boards are tried in their own tests.
+                let is_quick = |id: &str| id != "simloops" || n < 2;
+                for c in COMMANDS.iter().filter(|c| !left_out.contains(&c.id) && is_quick(c.id)) {
                     view.update_in(cx, |this, window, cx| {
                         this.run(start, window, cx);
                         this.run(c.id, window, cx);

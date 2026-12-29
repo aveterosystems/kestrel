@@ -412,3 +412,15 @@ fn the_ground_needs_no_loads(cx: &mut TestAppContext) {
     let told = steps.lock().unwrap();
     assert_eq!(told[0].0.told(told[0].1), "Solving the ground");
 }
+
+#[gpui::test]
+fn the_switching_loops_come_with_a_picture_of_the_largest(cx: &mut TestAppContext) {
+    let (reader, ..) = tools_for(crate::simulate::tests_loops::converters(), cx);
+    let answer = reader.answer("simulate", &json!({ "what": "loops" })).unwrap();
+    let line = |name: &str| answer.text.lines().find(|line| line.starts_with(name)).unwrap();
+    let [near, far] = ["- U1: ", "- U2: "].map(|name| figure_before(line(name), "\u{a0}nH"));
+    assert!(near < far, "{}", answer.text);
+    assert!(line("- U1: ").contains("C1 with 100 % of the current"));
+    assert!(answer.text.contains("the loop at U2 runs on F.Cu"), "{}", answer.text);
+    assert!(!answer.pictures.is_empty());
+}

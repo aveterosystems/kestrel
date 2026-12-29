@@ -11,6 +11,7 @@
 //! - `corrections`: what documents and the user say, and how that wins over what was found
 //! - `file`: corrections as the project's own file has them
 //! - `judge`: how well a board meets its needs
+//! - `loops`: the loops of converters, for the simulation of their inductance
 //! - `markings`: what the silkscreen has to say of the circuit
 
 mod circuit;
@@ -18,6 +19,7 @@ mod corrections;
 mod file;
 mod find;
 mod judge;
+mod loops;
 mod markings;
 mod need;
 mod rails;
@@ -27,6 +29,7 @@ pub use circuit::Circuit;
 pub use corrections::{Corrections, merge};
 pub use find::{Findings, Hot, Supply, find};
 pub use judge::{Judgement, Measured, judge};
+pub use loops::switching_loops;
 pub use markings::{Identity, Marking, MarkingAbout, MarkingKind, Markings, markings};
 pub use need::{Ask, Document, Key, Kind, Need, Origin, PinName, Rule, Spot, Sure, part_id, part_with};
 pub use rails::{Rail, is_connector};

@@ -30,6 +30,9 @@ impl Workspace {
         if self.result_kind == ResultKind::Ground {
             return self.ground_heading();
         }
+        if self.result_kind == ResultKind::Loops {
+            return self.loop_heading(cx);
+        }
         let simulation = &self.simulation;
         if !simulation.problems.is_empty() {
             return self.heading("Not solved", "Fix this and it will run again.", vec![]);
@@ -155,7 +158,7 @@ fn before_solving(kind: ResultKind) -> (&'static str, &'static str) {
             "Heat",
             "Enter a power for at least one part, or a load on a net, to see temperatures.",
         ),
-        ResultKind::Drop | ResultKind::Signals | ResultKind::Ground => (
+        ResultKind::Drop | ResultKind::Signals | ResultKind::Ground | ResultKind::Loops => (
             "Voltage drop",
             "Enter a current for at least one part to see the voltage drop.",
         ),

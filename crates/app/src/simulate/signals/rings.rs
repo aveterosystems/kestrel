@@ -2,7 +2,7 @@
 
 use ecad_model::{LayerId, Point};
 use ecad_sim::signals::{LayerChange, Signal};
-use gpui::{App, Bounds, Corners, Pixels, Window, fill, point, px, size};
+use gpui::{App, Bounds, Corners, Hsla, Pixels, Window, fill, point, px, size};
 
 use crate::{simulate::signals::Scope, theme::Theme, widgets::write, workspace::Workspace};
 
@@ -10,10 +10,11 @@ use crate::{simulate::signals::Scope, theme::Theme, widgets::write, workspace::W
 const RING: f32 = 15.;
 const LETTER: f32 = 5.8;
 
-pub(super) struct Ring {
-    layer: LayerId,
-    at: Point,
-    label: String,
+pub(in crate::simulate) struct Ring {
+    pub layer: LayerId,
+    pub at: Point,
+    pub label: String,
+    pub ink: Hsla,
 }
 
 impl Workspace {
@@ -32,6 +33,7 @@ impl Workspace {
                 } else {
                     format!("{most:.0} %")
                 },
+                ink: self.theme.warn,
             })
         };
         let lines = &self.simulation.lines;
@@ -52,25 +54,28 @@ pub(super) fn draw(
     window: &mut Window,
     cx: &mut App,
 ) {
-    let mut taken: Vec<Bounds<Pixels>> = vec![];
-    for ring in rings {
-        let Some(at) = to(ring.at, ring.layer, cx) else {
-            continue;
-        };
-        for (across, wide, ink) in [(RING + 1.5, 4.5, theme.ground), (RING, 2., theme.warn)] {
+    let seen = rings
+        .iter()
+        .filter_map(|ring| Some((ring, to(ring.at, ring.layer, cx)?)));
+    let seen: Vec<_> = seen.collect();
+    let around = |at| Bounds::centered_at(at, size(px(RING), px(RING)));
+    let mut taken: Vec<Bounds<Pixels>> = seen.iter().map(|(_, at)| around(*at)).collect();
+    for (ring, at) in seen {
+        for (across, wide, ink) in [(RING + 1.5, 4.5, theme.ground), (RING, 2., ring.ink)] {
             let round = Bounds::centered_at(at, size(px(across), px(across)));
             let quad = fill(round, gpui::transparent_black()).corner_radii(px(across / 2.));
             window.paint_quad(quad.border_widths(px(wide)).border_color(ink));
         }
         let wide = ring.label.chars().count() as f32 * LETTER + 10.;
-        let middle = at + point(px(RING / 2. + 4. + wide / 2.), px(0.));
-        let label = Bounds::centered_at(middle, size(px(wide), px(17.)));
-        // The worse one keeps its label. The other shows once there is room.
-        if taken.iter().any(|t| t.intersects(&label)) {
+        let away = px(RING / 2. + 4. + wide / 2.);
+        let sides = [away, -away].map(|x| Bounds::centered_at(at + point(x, px(0.)), size(px(wide), px(17.))));
+        // No label lies on a ring or on the label of a worse one. It goes to the left, or shows once there is room.
+        let is_free = |label: &Bounds<Pixels>| !taken.iter().any(|t| t.intersects(label));
+        let Some(label) = sides.into_iter().find(is_free) else {
             continue;
-        }
+        };
         taken.push(label);
-        window.paint_quad(fill(label, theme.warn).corner_radii(Corners::all(px(8.5))));
-        write(&ring.label, middle, 11., theme.ground, window, cx);
+        window.paint_quad(fill(label, ring.ink).corner_radii(Corners::all(px(8.5))));
+        write(&ring.label, label.center(), 11., theme.ground, window, cx);
     }
 }

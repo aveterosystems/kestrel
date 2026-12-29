@@ -4,6 +4,7 @@ use std::sync::Arc;
 
 use ecad_connect::{antenna_gap, antenna_room, edge_gap, pad_gap, part_box};
 use ecad_model::{Board, Footprint, Nm, Pad, Point, Rect};
+use ecad_sim::loops::hull;
 
 use crate::{Ask, Kind, Need, PinName, Spot, part_with};
 
@@ -192,25 +193,7 @@ fn around(points: &[Point]) -> Measured {
 /// The area inside a string pulled tight around the points. Their order can cross itself, and that would count some of
 /// it against the rest.
 fn hull_area(points: &[Point]) -> f64 {
-    let mut points = points.to_vec();
-    points.sort_unstable_by_key(|p| (p.x, p.y));
-    points.dedup();
-    let turn = |a: Point, b: Point, c: Point| {
-        (b.x - a.x) as i128 * (c.y - a.y) as i128 - (b.y - a.y) as i128 * (c.x - a.x) as i128
-    };
-    let half = |points: &mut dyn Iterator<Item = Point>| {
-        let mut side: Vec<Point> = vec![];
-        for p in points {
-            while side.len() > 1 && turn(side[side.len() - 2], side[side.len() - 1], p) <= 0 {
-                side.pop();
-            }
-            side.push(p);
-        }
-        side.pop();
-        side
-    };
-    let mut ring = half(&mut points.iter().copied());
-    ring.extend(half(&mut points.iter().rev().copied()));
+    let ring = hull(points.to_vec());
     let twice: i128 = ring
         .iter()
         .zip(ring.iter().skip(1).chain(ring.first()))

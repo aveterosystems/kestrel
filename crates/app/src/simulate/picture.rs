@@ -50,6 +50,9 @@ impl Workspace {
         if self.result_kind == ResultKind::Signals {
             return self.paint_signal(cx);
         }
+        if self.result_kind == ResultKind::Loops {
+            return self.paint_loop(cx);
+        }
         let (what, s) = (self.result_kind, &self.simulation);
         let results = s.answer(what).map(|a| a.results.clone());
         let net = s.net.unwrap_or_default();
@@ -143,16 +146,19 @@ fn picture_of_power(power: &Power, net: NetId, ground: bool, current: bool) -> O
 
 /// The current density where the colours stop, and the highest there is.
 pub(crate) fn densest<'a>(maps: impl Iterator<Item = &'a Map>) -> Option<(f64, f64)> {
-    let mut all: Vec<(f64, f64)> = maps
-        .flat_map(|m| m.squares().map(|s| (s.density, s.covered * s.side * s.side)))
-        .collect();
-    all.sort_by(|a, b| a.0.total_cmp(&b.0));
+    let all = maps.flat_map(|m| m.squares().map(|s| (s.density, s.covered * s.side * s.side)));
     // A few tiny squares beside pads are very dense, and would leave no colour for the rest.
+    most_and_stop(all.collect(), 0.995)
+}
+
+/// The same from the density of each square and its weight, with this part of the weight below the stop.
+pub(super) fn most_and_stop(mut all: Vec<(f64, f64)>, below: f64) -> Option<(f64, f64)> {
+    all.sort_by(|a, b| a.0.total_cmp(&b.0));
     let whole: f64 = all.iter().map(|a| a.1).sum();
     let mut sum = 0.;
     let stop = all.iter().find(|a| {
         sum += a.1;
-        sum >= whole * 0.995
+        sum >= whole * below
     });
     Some((stop?.0, all.last()?.0))
 }

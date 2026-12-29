@@ -57,6 +57,7 @@ pub(super) use follow::{Followed, Look};
 pub(super) use judge::{Fault, Judged, Place, is_off, ohms};
 pub(super) use marks::{Marks, Stroke};
 pub(super) use pairs::{signal_name, signals};
+pub(super) use rings::Ring;
 pub(super) use running::{Course, Running, SECONDS};
 pub(super) use typing::USUAL_TOLERANCE;
 pub(super) use voltage::volts_of;
@@ -130,13 +131,13 @@ impl Lines {
 }
 
 /// Work on another thread. It stops when this is let go, and its answer is then never heard.
-struct Work {
+pub(super) struct Work {
     stop: Arc<AtomicBool>,
     _answer: Task<()>,
 }
 
 impl Work {
-    fn new(make: impl FnOnce(Arc<AtomicBool>) -> Task<()>) -> Self {
+    pub(super) fn new(make: impl FnOnce(Arc<AtomicBool>) -> Task<()>) -> Self {
         let stop = Arc::new(AtomicBool::new(false));
         Self {
             _answer: make(stop.clone()),

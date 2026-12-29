@@ -55,25 +55,17 @@ pub(in crate::simulate) struct Marks {
 
 impl Workspace {
     /// Marks over the drawing that shows the board.
-    pub(crate) fn signal_marks(&self, drawing: DrawingId, cx: &mut Context<Self>) -> Option<AnyElement> {
-        let is_ground = self.result_kind == ResultKind::Ground;
-        if self.view != View::Simulate || !is_ground && self.result_kind != ResultKind::Signals {
+    pub(crate) fn result_marks(&self, drawing: DrawingId, cx: &mut Context<Self>) -> Option<AnyElement> {
+        if self.view != View::Simulate {
             return None;
         }
         let seen: Vec<LayerId> = self.layers_on_show();
-        // The voltage of an edge is hard to see under anything else.
-        let is_running = self.edge_on_board().is_some();
-        let marks = match self.simulation.lines.scope {
-            _ if is_ground => self.ground_marks(),
-            Scope::Line if !is_running => self.marks().unwrap_or_default(),
-            _ => Marks::default(),
+        let (marks, rings, labels) = match self.result_kind {
+            ResultKind::Signals => self.signal_marks(&seen),
+            ResultKind::Ground => (self.ground_marks(), vec![], vec![]),
+            ResultKind::Loops => (Marks::default(), self.loop_rings(&seen), vec![]),
+            _ => return None,
         };
-        let rings = if is_running || is_ground {
-            vec![]
-        } else {
-            self.rings(&seen)
-        };
-        let labels = if is_ground { vec![] } else { self.pin_labels(&seen) };
         let theme = self.theme.clone();
         let (flat, solid) = (self.board_canvas.clone(), self.board_3d.canvas.clone());
         // Fades in with the board.
@@ -111,6 +103,17 @@ impl Workspace {
                 .child(drawn.size_full())
                 .into_any_element(),
         )
+    }
+
+    fn signal_marks(&self, seen: &[LayerId]) -> (Marks, Vec<rings::Ring>, Vec<pins::PinLabel>) {
+        // The voltage of an edge is hard to see under anything else.
+        let is_running = self.edge_on_board().is_some();
+        let marks = match self.simulation.lines.scope {
+            Scope::Line if !is_running => self.marks().unwrap_or_default(),
+            _ => Marks::default(),
+        };
+        let rings = if is_running { vec![] } else { self.rings(seen) };
+        (marks, rings, self.pin_labels(seen))
     }
 
     /// Copper layers that show on the flat board.

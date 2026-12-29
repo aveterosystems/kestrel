@@ -205,6 +205,7 @@ impl Workspace {
             return;
         }
         if self.view == View::Simulate {
+            self.ask_for_loops(cx);
             self.paint_results(cx);
         }
         self.look_at_ground(cx);
