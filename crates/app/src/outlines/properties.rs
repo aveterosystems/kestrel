@@ -160,6 +160,7 @@ impl Workspace {
         let lines = self.draws_shape() && self.draws_lines();
         let shown: &[usize] = match self.tool {
             "text" | "gridorigin" | "drillorigin" => &[],
+            "partroom" => &[4],
             "hole" => &[1],
             _ if self.draws_box() => &[1, 4],
             _ => &[0, 1, 2, 3, 4],

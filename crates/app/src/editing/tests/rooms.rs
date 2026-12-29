@@ -36,6 +36,8 @@ fn a_room_is_drawn_for_the_selected_parts(cx: &mut TestAppContext) {
     let area = |a: (f64, f64), b: (f64, f64)| Rect::around([Point::mm(a.0, a.1), Point::mm(b.0, b.1)]);
     assert_eq!(rooms(&view, cx), [(area((120., 85.), (140., 100.)), true)]);
     view.read_with(cx, |this, _| assert_eq!(this.tool, "select"));
+    let is_kept = |this: &Workspace, _: &gpui::App| this.settings.layout.last_tools.contains("partroom");
+    assert!(!view.read_with(cx, is_kept), "the button still opens the parts");
     // Four sides and the names of the parts.
     assert_eq!(marks(cx), 5);
     // Drawn again it is the same room in another place.

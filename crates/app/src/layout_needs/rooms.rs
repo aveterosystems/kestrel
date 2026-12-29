@@ -1,17 +1,17 @@
 //! Rooms: the areas of a board that are kept for the parts of a circuit. Drawing one with two clicks, and what shows of
 //! them on the board.
 
+use std::sync::Arc;
+
 use ecad_actions::{Action, Saying, needs::within};
 use ecad_model::{Board, Point, Rect, to_mm};
-use ecad_needs::{Ask, Corrections, Kind, Need, Origin, Sure};
+use ecad_needs::{Ask, Corrections, Kind, Need, Origin, Sure, part_with};
 use ecad_render::{Mark, Tone};
 use gpui::Context;
 
 use super::Listed;
 use crate::workspace::Workspace;
 
-/// How many parts are named on the board. Properties and the table have them all.
-const NAMED: usize = 3;
 /// How long the dashes round a room are that parts may leave, and the gaps between them.
 const DASH: i64 = 1_000_000;
 
@@ -52,7 +52,7 @@ impl Workspace {
         }
     }
 
-    /// The rooms of a board, with the names of their parts. The one looked at is gold.
+    /// The rooms of a board, each named after its main part. The one looked at is gold.
     pub(crate) fn room_marks(&self, board: &Board) -> Vec<Mark> {
         if board.layout_needs.is_none() || !self.board_shows.extras.contains("rooms") {
             return vec![];
@@ -72,7 +72,7 @@ impl Workspace {
                 false => dashes(side),
             });
             marks.extend(lines.map(|(from, to)| Mark::Line(from, to, tone)));
-            marks.push(Mark::Words(area.min, names(board, parts).into()));
+            marks.push(Mark::Words(area.min, name(board, parts).into()));
         }
         marks
     }
@@ -88,13 +88,16 @@ fn by_hand(ask: Ask) -> Need {
     }
 }
 
-/// Such as "U1, C4, C5 and 6 more".
-fn names(board: &Board, parts: &[std::sync::Arc<str>]) -> String {
-    let named = parts.iter().filter_map(|id| ecad_needs::part_with(board, id));
-    let named: Vec<&str> = named.map(|part| board.footprints[part].reference()).collect();
-    match named.len().saturating_sub(NAMED) {
-        0 => named.join(", "),
-        more => format!("{} and {more} more", named[..NAMED].join(", ")),
+/// Such as "U1 and 6 more", after the part with the most pins. Properties and the table have them all.
+fn name(board: &Board, parts: &[Arc<str>]) -> String {
+    let named = parts.iter().filter_map(|id| part_with(board, id));
+    let main = named
+        .map(|part| &board.footprints[part])
+        .max_by_key(|part| part.pads.len());
+    let main = main.map_or("Parts", |part| part.reference());
+    match parts.len() {
+        0 | 1 => main.to_owned(),
+        count => format!("{main} and {} more", count - 1),
     }
 }
 

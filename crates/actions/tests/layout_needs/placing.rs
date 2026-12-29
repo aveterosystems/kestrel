@@ -40,7 +40,7 @@ fn placing_puts_a_circuit_in_its_area() {
         let judged = ecad_needs::judge(draft.board(), &needs);
         (short(draft.board(), &needs[0], &judged[0]), judged[0].met.unwrap())
     };
-    let before = "R1, C2 belong within 8 mm by 5 mm, from [-1, -7] to [7, -2]: 10.5 mm outside";
+    let before = "C2, R1 belong within 8 mm by 5 mm, from [-1, -7] to [7, -2]: 10.5 mm outside";
     assert_eq!(judged(&draft), (before.to_owned(), false));
     take(&mut draft, "place_parts", json!({ "parts": ["*"] })).unwrap();
     assert!(judged(&draft).1, "{}", judged(&draft).0);

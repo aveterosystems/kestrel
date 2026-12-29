@@ -228,7 +228,7 @@ impl OutlineChoices {
             SHEET_SHAPE if self.sheet_shape.clicks().is_none() => vec![Chooser::SheetShape, Chooser::Corners],
             SHEET_SHAPE => vec![Chooser::SheetShape],
             "hole" => vec![Chooser::HoleSize, Chooser::HoleKind],
-            "text" | "gridorigin" | "drillorigin" => vec![],
+            "text" | "partroom" | "gridorigin" | "drillorigin" => vec![],
             "dim" => vec![Chooser::Dimension],
             _ => vec![Chooser::Corners],
         }
