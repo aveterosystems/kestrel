@@ -16,9 +16,9 @@ use ecad_model::Board;
 use kicad_trial::{Trial, faults, new_faults};
 use serde_json::json;
 
-/// Boards by people, of two to eight copper layers. issue22475 isn't here, as KiCad counts 164 to 166 shorts on the same
-/// file of it.
-const BOARDS: [&str; 26] = [
+/// Boards by people, of two to eight copper layers. KiCad can't judge two others: it counts 164 to 166 shorts on the
+/// same file of issue22475, and stops at 499 clearance faults on issue832.
+const BOARDS: [&str; 25] = [
     "demos/complex_hierarchy/complex_hierarchy",
     "demos/pic_programmer/pic_programmer",
     "demos/interf_u/interf_u",
@@ -33,7 +33,6 @@ const BOARDS: [&str; 26] = [
     "demos/sonde xilinx/sonde xilinx",
     "demos/jetson-agx-thor-baseboard/jetson-agx-thor-baseboard",
     "demos/vme-wren/vme-wren",
-    "qa/data/pcbnew/issue832",
     "qa/data/pcbnew/issue3812",
     "qa/data/pcbnew/issue5093",
     "qa/data/pcbnew/issue5102",

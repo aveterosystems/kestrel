@@ -159,21 +159,21 @@ The third row was measured before tracks were moved to make room. There, connect
 - Tracks go further from their neighbours where there's room to spare. Other runs that move stay on the 0.05 mm grid.
 - A branch slides along a straight trunk if that makes it shorter.
 
-It works on stretches between pads, vias and branches, so with one track selected the whole stretch changes. A new way counts only if it keeps every rule, is no longer (0.05 mm at most, for a run that goes onto a pad's middle), has no more right angles, runs over no more gaps in the areas beside it and crosses no more of a smaller area of another net. Then the areas are filled and the design rule check runs. Tracks near anything that got worse, such as a pad with a spoke less, stay as they were. A second run changes nothing.
+It works on stretches between pads, vias and branches, so with one track selected the whole stretch changes. A new way counts only if it keeps every rule, is no longer (0.05 mm at most, for a run that goes onto a pad's middle), has no more right angles, runs over no more gaps in the areas beside it and crosses no more of a smaller area of another net. Then the areas are filled and the design rule check runs. Tracks near anything that got worse, such as a pad with a spoke less, stay as they were. It repeats until it finds nothing more, so a second run changes nothing.
 
 Locked tracks, arcs, pairs, guard tracks, bends made for length and nets with a length rule stay. So does everything at net ties.
 
 | Board | Corners outside pads | Right angles outside pads | Length saved | Time |
 |---|---|---|---|---|
-| Four layouts of one motor board, by the router and by the assistant | 235 → 188 | 15 → 2 | 20.3 mm of 1,574 mm | 1 s each |
-| pic_programmer | 240 → 148 | 0 → 0 | 87.0 mm | 2 s |
-| kit-dev-coldfire | 2,042 → 1,707 | 42 → 19 | 62.0 mm | 15 s |
-| video | 5,392 → 3,959 | 209 → 27 | 353.3 mm | 9 s |
+| Four layouts of one motor board, by the router and by the assistant | 235 → 188 | 15 → 2 | 25.4 mm of 1,574 mm | 1 s each |
+| pic_programmer | 240 → 148 | 2 → 1 | 87.0 mm | 1 s |
+| kit-dev-coldfire | 2,042 → 1,699 | 42 → 11 | 65.9 mm | 3 s |
+| video | 5,392 → 3,959 | 209 → 27 | 357.5 mm | 6 s |
 | jetson-agx-thor-baseboard, 22,000 tracks | 11,772 → 10,032 | 162 → 153 | 337.8 mm | 33 s |
 
-The motor boards had 263 tracks under 0.3 mm, now 157. Routed anew, `route_nets` lays 577 tracks on them with smoothing and 752 without, with the same vias, connections and violations.
+The motor boards had 263 tracks under 0.3 mm, now 155. Routed anew, `route_nets` lays 552 tracks on them with smoothing and 752 without, with the same vias, connections and violations.
 
-`cargo test --release -p ecad-actions --test smooth_kicad -- --ignored` smooths 26 boards by people and checks that KiCad's design rule check finds nothing new and that a second run changes nothing.
+`cargo test --release -p ecad-actions --test smooth_kicad -- --ignored` smooths 25 boards by people and checks that KiCad's design rule check finds nothing new and that a second run changes nothing.
 
 ## What it doesn't do yet
 
