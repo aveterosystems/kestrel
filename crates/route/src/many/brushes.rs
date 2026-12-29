@@ -3,6 +3,7 @@
 
 use std::collections::{BTreeMap, BTreeSet};
 
+use ecad_connect::{ground_layers, grounds_on};
 use ecad_model::{LayerId, NetId, Nm, ViaKind};
 use ecad_rules::{Constraint, Item};
 
@@ -14,6 +15,10 @@ use crate::world::World;
 
 /// How far from its pads a track may be narrower, for nets that do not say it themselves and that need no more.
 const USUAL_NECK: Nm = 1_000_000;
+
+/// A via through a board of 1.6 mm has 1.3 nH (Johnson and Graham, *High-Speed Digital Design*, 1993, chapter 7), and so
+/// have about 2 mm of a thin track over a plane on the far side.
+const GROUND_VIA: Nm = 2_000_000;
 
 /// How freely a net may be narrow. It gets more only where it has no way otherwise.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, PartialOrd, Ord)]
@@ -65,6 +70,10 @@ pub(super) struct Own {
     pub via: usize,
     /// The smaller via that it may have where its track may be narrow.
     pub small_via: Option<usize>,
+    /// The most that a via may count, in track. Ground that lies beneath is reached by one, not by a long track.
+    pub via_worth: Option<Nm>,
+    /// How many times more its way counts than that of the thinnest net.
+    pub weight: f32,
 }
 
 impl Own {
@@ -95,6 +104,7 @@ impl Brushes {
     pub fn new(world: &World, nets: &[NetId], layers: &[LayerId], freedom: &BTreeMap<NetId, Freedom>) -> Self {
         let mut all = Self::default();
         let mut alike: (Vec<Likeness>, Vec<Likeness>) = Default::default();
+        let grounds = grounds_on(world.board(), &ground_layers(world.board()));
         let (copper, smallest) = (neck::copper(world.board()), smallest_via(world));
         for &net in nets {
             let like = likeness(world, net, nets, layers);
@@ -130,8 +140,17 @@ impl Brushes {
                 longest: (thin != full && freedom < Freedom::AnyLength).then_some(longest),
                 via,
                 small_via,
+                via_worth: grounds.contains(&net).then_some(GROUND_VIA),
+                weight: 1.0,
             });
         }
+        let width = |own: &Own| all.tracks[own.wide].widths.iter().copied().max().unwrap_or(1).max(1);
+        let thinnest = all.of.iter().map(width).min().unwrap_or(1) as f32;
+        let weights: Vec<f32> = all.of.iter().map(|own| width(own) as f32 / thinnest).collect();
+        all.of
+            .iter_mut()
+            .zip(weights)
+            .for_each(|(own, weight)| own.weight = weight);
         all
     }
 

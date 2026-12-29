@@ -6,7 +6,7 @@ use super::chain::Longest;
 use super::grid::{Grid, Place, WAYS, Window};
 use super::kept::Kept;
 use super::pours::Pours;
-use super::prices::Prices;
+use super::prices::{Prices, sharp};
 use super::seek::{AND_WIDTH, CHANGED, Errand, FROM_LAYER, SMALL_VIA, Seeker};
 use super::traffic::Traffic;
 use super::walls::{FREE, Owner, Walls, owner};
@@ -48,6 +48,10 @@ pub(super) struct Look<'a> {
     /// Whether a layer has none of the goals, so that at least one via is still to come.
     is_off: Vec<bool>,
     least: f32,
+    via_price: f32,
+    /// The least that a turn costs. A change of width hides one.
+    turn: f32,
+    weight: f32,
     /// How long the necks of the net may be, if that counts.
     longest: Option<Longest>,
 }
@@ -83,19 +87,52 @@ impl<'a> Look<'a> {
             goal: errand.to.window(on.grid, on.pours),
             is_off,
             least: on.prices.layers.iter().copied().fold(f32::MAX, f32::min),
+            turn: if own.narrow.is_some() {
+                on.prices.turn.min(on.prices.change)
+            } else {
+                on.prices.turn
+            },
             longest: Longest::of(errand.line, on.grid),
+            weight: own.weight,
+            via_price: on.prices.via_of(own, on.grid),
             on,
         }
     }
 
-    /// The least that is still to pay from a place on.
-    pub fn left(&self, (layer, x, y): (usize, i32, i32)) -> f32 {
+    /// The least that is still to pay from a place on that was reached like this. The closer it is, the fewer places
+    /// a search looks at.
+    pub fn left(&self, (layer, x, y): (usize, i32, i32), came: u8) -> f32 {
         let beside = |at: i32, least: i32, most: i32| (least - at).max(at - most).max(0) as f32;
         let across = beside(x, self.goal.left, self.goal.right);
         let down = beside(y, self.goal.top, self.goal.bottom);
         let straight = (across - down).abs() + SQRT_2 * across.min(down);
-        let via = if self.is_off[layer] { self.on.prices.via } else { 0.0 };
-        straight * self.least + via
+        // After a via it may go on in any direction.
+        let elsewhere = self.via_price + straight * self.least;
+        if self.is_off[layer] {
+            return elsewhere;
+        }
+        let turn = if self.is_ahead((x, y), came) { 0.0 } else { self.turn };
+        elsewhere.min(straight * self.on.prices.layers[layer] + turn)
+    }
+
+    /// Whether the goals may be reached without a turn.
+    fn is_ahead(&self, (x, y): (i32, i32), came: u8) -> bool {
+        let goal = &self.goal;
+        // How far on it is between two edges, along one axis.
+        let within = |at: i32, way: i32, least: i32, most: i32| match way {
+            1 => (least - at, most - at),
+            -1 => (at - most, at - least),
+            _ if (least..=most).contains(&at) => (0, i32::MAX),
+            _ => (0, -1),
+        };
+        let leads = |&(dx, dy): &(i32, i32)| {
+            let (across, down) = (
+                within(x, dx, goal.left, goal.right),
+                within(y, dy, goal.top, goal.bottom),
+            );
+            across.0.max(down.0).max(0) <= across.1.min(down.1)
+        };
+        WAYS.get(came as usize).map_or_else(|| WAYS.iter().any(leads), leads)
     }
 
     fn is_open(&self, owner: Owner) -> bool {
@@ -105,7 +142,7 @@ impl<'a> Look<'a> {
     /// How many times more a place costs with that many others there. `None` when they are walls.
     fn crowd(&self, others: u16) -> Option<f32> {
         match self.pressure {
-            Some(pressure) => Some(1.0 + pressure * f32::from(others)),
+            Some(pressure) => Some(1.0 + pressure / self.weight * f32::from(others)),
             None => (others == 0).then_some(1.0),
         }
     }
@@ -116,7 +153,7 @@ impl<'a> Look<'a> {
         if !self.is_open(lane.owner[n]) || !memory.may_be(state, place) {
             return None;
         }
-        Some(self.on.traffic.history[n] + self.crowd(lane.others[n])? - 1.0)
+        Some(self.on.traffic.history[n] / self.weight + self.crowd(lane.others[n])? - 1.0)
     }
 
     pub fn go_on(&self, memory: &mut Seeker, state: u32, at: (usize, i32, i32), cost: f32, has_narrow: bool) {
@@ -134,7 +171,7 @@ impl<'a> Look<'a> {
                 continue;
             }
             if !self.window.has(to_x, to_y) {
-                memory.cut(cost + self.left((layer, to_x, to_y)));
+                memory.cut(cost + self.left((layer, to_x, to_y), n as u8));
                 continue;
             }
             let to = grid.place(layer, to_x, to_y);
@@ -150,22 +187,32 @@ impl<'a> Look<'a> {
                 continue;
             };
             let length = if n < 4 { 1.0 } else { SQRT_2 };
-            let turn = if came < 8 && came != n as u8 {
-                self.on.prices.turn
+            let turn = if came < 8 {
+                self.on.prices.turn * sharp(WAYS[came as usize], (dx, dy))
             } else {
                 0.0
             };
             let times = lane.times * self.on.prices.layers[layer] * self.on.kept.times(to, self.me);
-            let price = length * times * (1.0 + self.on.traffic.history[at]) * crowd;
+            let price = length * times * (1.0 + self.on.traffic.history[at] / self.weight) * crowd;
             let cost = cost + price + turn;
-            memory.reach(state * all + to, cost, (n as u8, since), self.left((layer, to_x, to_y)));
+            memory.reach(
+                state * all + to,
+                cost,
+                (n as u8, since),
+                self.left((layer, to_x, to_y), n as u8),
+            );
         }
         if has_narrow
             && came != CHANGED
             && let Some(crowd) = self.room_for_track(memory, 1 - state, place)
         {
             let cost = cost + self.on.prices.change * crowd;
-            memory.reach((1 - state) * all + place, cost, (CHANGED, since), self.left(at));
+            memory.reach(
+                (1 - state) * all + place,
+                cost,
+                (CHANGED, since),
+                self.left(at, CHANGED),
+            );
         }
         self.change_layer(memory, state, at, cost, has_narrow);
     }
@@ -194,7 +241,7 @@ impl<'a> Look<'a> {
             .map(|layer| self.on.traffic.history[(layer * sheet + spot) as usize])
             .sum();
         let prices = self.on.prices;
-        let times = 1.0 + history / layers as f32;
+        let times = 1.0 + history / self.weight / layers as f32;
         let near_pad = if memory.is_near_pad(spot) { prices.near_pad } else { 0.0 };
         for layer in (0..layers).filter(|&layer| layer != from) {
             let to = layer * sheet + spot;
@@ -207,8 +254,8 @@ impl<'a> Look<'a> {
             let is_change = to_state != state;
             let is_near_pad = has_narrow && (memory.may_be(1, place) || memory.may_be(1, to));
             let vias = [
-                (usual, prices.via, 0),
-                (small.filter(|_| is_near_pad), prices.via + prices.change, SMALL_VIA),
+                (usual, self.via_price, 0),
+                (small.filter(|_| is_near_pad), self.via_price + prices.change, SMALL_VIA),
             ];
             for (crowd, price, kind) in vias {
                 let Some(crowd) = crowd else { continue };
@@ -219,7 +266,7 @@ impl<'a> Look<'a> {
                     to_state * grid.len() as u32 + to,
                     cost,
                     (came, since),
-                    self.left((layer as usize, x, y)),
+                    self.left((layer as usize, x, y), came),
                 );
             }
         }

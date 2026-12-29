@@ -15,6 +15,8 @@ pub(super) struct Limits {
     /// How much more each other net in the way costs. `None` when others are walls.
     pub pressure: Option<f32>,
     pub most: f32,
+    /// How many places a search looks at before it gives up.
+    pub most_work: u64,
 }
 
 impl Default for Limits {
@@ -22,6 +24,7 @@ impl Default for Limits {
         Self {
             pressure: None,
             most: f32::MAX,
+            most_work: u64::MAX,
         }
     }
 }
@@ -33,6 +36,8 @@ pub(super) type Has<'a> = (&'a [Way], &'a Necks, &'a [Place]);
 const NEAR: i64 = 3_000_000;
 /// So often a way is looked for again when its own vias are too close to each other.
 const VIA_TRIES: usize = 4;
+/// So many places are looked at round either end at first when a way is looked for on the whole board.
+const POCKET: u64 = 25_000;
 
 impl Try<'_> {
     /// Joins the pieces of a net one after the other, the nearest first. The net itself must not be on the grid.
@@ -122,9 +127,22 @@ impl Try<'_> {
             grid.round(from.places.iter().copied())
         };
         let mut best = None;
+        let mut limits = limits;
         for window in [ends.grown(near, &grid), ends.grown(4 * near, &grid), grid.all()] {
-            let Some(way) = self.within(n, &from.places, to, window, limits, has) else {
-                if best.is_none() && !self.may_go_further(n, (from, to), window, limits, (has.1, has.2)) {
+            // A way through others is laid again anyway, so it isn't worth a look at the whole board.
+            if best.is_some() && window == grid.all() {
+                break;
+            }
+            let found = if window == grid.all() && limits.pressure.is_none() && to.pours.is_empty() {
+                self.on_whole_board(n, (from, to), limits, has)
+            } else {
+                self.within(n, &from.places, to, window, limits, has)
+            };
+            let Some(way) = found else {
+                if window == grid.all()
+                    || best.is_some() && !self.seeker.is_cut()
+                    || best.is_none() && !self.may_go_further(n, (from, to), window, limits, (has.1, has.2))
+                {
                     break;
                 }
                 continue;
@@ -132,10 +150,11 @@ impl Try<'_> {
             let own = &self.ground.lines[n].own;
             let is_clear = limits.pressure.is_none() || self.traffic.clashes(own, &way, 0).next().is_none();
             best = Some(way);
-            // Through others there may be a way round in a larger window.
-            if is_clear {
+            // Through others there may be a way round in a larger window, but only a cheaper one is of use.
+            if is_clear || self.seeker.is_cheapest() {
                 break;
             }
+            limits.most = self.seeker.cost;
         }
         best
     }
@@ -149,14 +168,38 @@ impl Try<'_> {
         limits: Limits,
         (necks, keep_off): (&Necks, &[Place]),
     ) -> bool {
-        let is_cut = self.seeker.is_cut;
+        let is_cut = self.seeker.is_cut();
         // With a limit it is what a way costs that ends most searches, and that is quicker to find out as it is.
-        if !is_cut || limits.most < f32::MAX || !to.pours.is_empty() || window == self.ground.grid.all() {
+        if !is_cut || limits.most < f32::MAX || !to.pours.is_empty() {
             return is_cut;
         }
         self.within(n, &to.places, from, window, limits, (&[], necks, keep_off))
             .is_some()
-            || self.seeker.is_cut
+            || self.seeker.is_cut()
+    }
+
+    /// A way on the whole board beside all others. Most that are looked for this far don't exist, as one end is in a
+    /// pocket. So both ends are looked round in turn, further each time, until one of them shows it.
+    fn on_whole_board(&mut self, n: usize, (from, to): (&Spots, &Spots), limits: Limits, has: Has) -> Option<Way> {
+        let window = self.ground.grid.all();
+        let mut most_work = POCKET;
+        loop {
+            let capped = Limits { most_work, ..limits };
+            let way = self.within(n, &from.places, to, window, capped, has);
+            if way.is_some() || !self.seeker.has_given_up {
+                return way;
+            }
+            if self
+                .within(n, &to.places, from, window, capped, (&[], has.1, has.2))
+                .is_some()
+            {
+                return self.within(n, &from.places, to, window, limits, has);
+            }
+            if !self.seeker.has_given_up {
+                return None;
+            }
+            most_work *= 4;
+        }
     }
 
     fn within(
@@ -192,6 +235,7 @@ impl Try<'_> {
                 window,
                 pressure: limits.pressure,
                 most: limits.most,
+                most_work: limits.most_work,
                 no_vias: &no_vias,
                 near_pads: &ground.walls.near_pads[n],
                 keep_off,

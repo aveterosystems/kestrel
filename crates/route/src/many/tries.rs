@@ -6,15 +6,14 @@ use std::sync::Mutex;
 use std::sync::atomic::{AtomicU64, AtomicUsize, Ordering};
 use std::time::Instant;
 
-use ecad_model::{CopperUse, LayerKind, Nm};
+use ecad_model::{LayerId, Nm};
 
 use super::ground::Ground;
-use super::kept::is_plane;
 use super::known::Known;
 use super::passes::Plan;
 use super::prices::Prices;
 use super::rounds::{Most, Net, Try, is_over};
-use super::{Progress, Watch};
+use super::{Progress, Watch, whole};
 use crate::world::World;
 
 /// What a via costs, in steps, and how many times more a step on a layer with a large area costs.
@@ -35,9 +34,12 @@ const PRICES: [(f32, f32); 12] = [
 /// What a via is worth in track when results are compared and made shorter. With so much there are about as many vias
 /// as designers put on the same boards, and less track.
 const VIA_WORTH: Nm = 8_000_000;
-/// How many times more a step on a plane costs. A track there cuts the way back of every signal beside the plane, so it
-/// is the last resort.
-const ON_PLANE: f32 = 10.0;
+/// How many times more a step costs on a layer that is kept whole. A track there cuts the way back of every signal
+/// beside it, so it is the last resort, and then as short as can be.
+const ON_WHOLE: f32 = 10.0;
+/// What a turn by 45 degrees costs, in steps: while nets bargain for places, and when results are compared and made
+/// shorter. With the higher one from the start there are too many ways to look at, and large boards don't get done.
+const TURN: (f32, f32) = (1.0, 10.0);
 /// So many are tried at once with other prices, and more only while that leaves less open. On 32 boards on which the
 /// first go got stuck none of the eleven others ever got further.
 const AT_ONCE: usize = 4;
@@ -77,7 +79,11 @@ pub(super) fn start(
     watch: &Watch,
     until: Option<Instant>,
 ) -> Option<(Vec<Net>, u64)> {
-    let mut one = Try::new(ground, prices_of(world, ground, PRICES[0]), Most { until, ..Most::ANY });
+    let mut one = Try::new(
+        ground,
+        prices_of(world, ground, PRICES[0], ON_WHOLE),
+        Most { until, ..Most::ANY },
+    );
     one.start(known, watch).then(|| (one.nets.clone(), one.work()))
 }
 
@@ -130,7 +136,7 @@ impl Goes<'_> {
         done.truncate(FINALISTS);
         self.watch.tell(Progress::Shortening);
         let mut finals = each(ground, 0..done.len(), |n| {
-            let prices = prices_of(self.world, ground, (via_worth(ground), 1.5));
+            let prices = last_prices(self.world, ground, 1.5);
             let mut one = Try::new(ground, prices, self.at_most(SHORTER));
             one.go_back_to(done[n].nets.clone());
             let is_new = |n: &usize| known.of(ground, *n) != Some(&one.nets[*n].ways);
@@ -159,7 +165,9 @@ impl Goes<'_> {
         // One of them stands for all in what is told.
         let first = which.start;
         let done = each(ground, which, |n| {
-            let prices = prices_of(self.world, ground, PRICES[n]);
+            // The others are only for what the first left open, so they may use more of it.
+            let on_whole = if n == 0 { ON_WHOLE } else { PRICES[n].1 };
+            let prices = prices_of(self.world, ground, PRICES[n], on_whole);
             let mut one = Try::new(ground, prices, most);
             let watch = Watch {
                 progress: self.watch.progress.filter(|_| n == first),
@@ -188,11 +196,19 @@ impl Goes<'_> {
     }
 }
 fn outcome(mut one: Try, world: &World) -> Outcome {
-    one.prices = prices_of(world, one.ground, (via_worth(one.ground), 1.0));
+    one.prices = last_prices(world, one.ground, 1.0);
     Outcome {
         open: one.open(),
         price: one.price(),
         nets: one.nets,
+    }
+}
+
+/// What results are compared and made shorter by.
+fn last_prices(world: &World, ground: &Ground, on_area: f32) -> Prices {
+    Prices {
+        turn: TURN.1,
+        ..prices_of(world, ground, (via_worth(ground), on_area), ON_WHOLE)
     }
 }
 
@@ -246,25 +262,20 @@ fn memory(ground: &Ground) -> usize {
     all * (states * 12 + 16 + 2 * brushes.tracks.len()) + sheet * (4 + 2 * brushes.vias.len())
 }
 
-pub(super) fn prices_of(world: &World, ground: &Ground, (via, on_area): (f32, f32)) -> Prices {
-    let board = world.board();
-    let price = |&layer: &ecad_model::LayerId| {
-        let layer_use = board.layers.get(layer.0 as usize).map(|layer| layer.kind);
-        let is_power = layer_use == Some(LayerKind::Copper(CopperUse::Power));
-        // On the outside there are pads and tracks in any case, whatever the layer is marked as.
-        let is_outside = board.copper().next() == Some(layer) || board.copper().last() == Some(layer);
-        if is_power && !is_outside {
-            return ON_PLANE;
-        }
-        // A small one only costs those that go through it.
-        let mut areas = board.zones.iter().filter(|zone| zone.layers.contains(layer));
-        let has_plane = areas.any(|zone| zone.keepout.is_none() && !zone.teardrop && is_plane(zone, &ground.grid));
-        if is_power || has_plane { on_area } else { 1.0 }
+/// `on_whole` is how many times more a step costs on a layer that is kept whole.
+pub(super) fn prices_of(world: &World, ground: &Ground, (via, on_area): (f32, f32), on_whole: f32) -> Prices {
+    let (board, grid) = (world.board(), &ground.grid);
+    let whole = whole::layers(board, grid);
+    let price = |&layer: &LayerId| match () {
+        () if whole::is_marked(board, layer) => ON_WHOLE,
+        () if whole.contains(&layer) => on_whole,
+        () if whole::has_plane(board, grid, layer) => on_area,
+        () => 1.0,
     };
     Prices {
         via,
-        layers: ground.grid.layers.iter().map(price).collect(),
-        turn: 0.3,
+        layers: grid.layers.iter().map(price).collect(),
+        turn: TURN.0,
         narrow: 2.0,
         change: 6.0,
         near_pad: via / 2.0,

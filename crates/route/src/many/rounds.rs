@@ -68,6 +68,8 @@ const MOST_ROUNDS: usize = 150;
 const PATIENCE: usize = 15;
 /// How much calmer is clearly calmer.
 const CALMER: f64 = 0.8;
+/// Of a net with more ways than this only those that meet others are laid again. Ground can have hundreds.
+const FEW: usize = 4;
 /// Nets this near to where others meet are laid again as well.
 const NEIGHBOUR: i64 = 1_500_000;
 
@@ -154,7 +156,12 @@ impl<'a> Try<'a> {
                 if watch.is_stopped() || self.work() > most_work() {
                     return false;
                 }
-                if !self.is_spent() {
+                if self.is_spent() {
+                    continue;
+                }
+                if self.nets[n].ways.len() > FEW {
+                    self.lay_clashes_again(n, pressure);
+                } else {
                     self.lay_again(n, Some(pressure));
                 }
             }
@@ -216,6 +223,19 @@ impl<'a> Try<'a> {
         };
         self.nets[n] = self.whole(n, limits);
         self.traffic.add(own, &self.nets[n].ways);
+    }
+
+    /// Lays only the ways of a net again that are too close to others.
+    fn lay_clashes_again(&mut self, n: usize, pressure: f32) {
+        let own = &self.ground.lines[n].own;
+        let mut ways = self.nets[n].ways.clone();
+        ways.retain(|way| self.traffic.clashes(own, way, 1).next().is_none());
+        let limits = Limits {
+            pressure: Some(pressure),
+            ..Limits::default()
+        };
+        let net = self.repaired(n, ways, limits);
+        self.set(n, net);
     }
 
     /// For each net that is too close to others, the places where.

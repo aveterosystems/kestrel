@@ -18,7 +18,7 @@ pub(super) struct Group {
 impl Group {
     /// Everywhere in it that a track can start from.
     pub fn spots(&self, line: &Line, ways: &[Way]) -> Spots {
-        let of_pieces = self.pieces.iter().flat_map(|&n| line.pieces[n].places.iter().copied());
+        let of_pieces = self.pieces.iter().flat_map(|&n| line.pieces[n].starts.iter().copied());
         Spots {
             places: of_pieces
                 .chain(self.ways.iter().flat_map(|&n| ways[n].places()))

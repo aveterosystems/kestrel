@@ -32,7 +32,7 @@ impl Spots {
     }
 
     pub fn add(&mut self, piece: &Piece) {
-        self.places.extend(&piece.places);
+        self.places.extend(&piece.starts);
         self.pours.extend(&piece.pours);
     }
 }
@@ -49,6 +49,8 @@ pub(super) struct Errand<'a> {
     pub pressure: Option<f32>,
     /// Nothing dearer than this is looked for.
     pub most: f32,
+    /// How many places are looked at before it gives up.
+    pub most_work: u64,
     /// Where the net's own vias keep another of its vias away, on the first sheet.
     pub no_vias: &'a [Place],
     /// Where one costs more, as it is near a pad of the net.
@@ -83,6 +85,8 @@ pub(super) struct Seeker {
     round: u32,
     /// The most that a way may cost.
     most: f32,
+    /// How many times what is still to go counts in what comes first.
+    haste: f32,
     goals: Vec<u32>,
     /// Where the track may be narrow: the round, and what is there in the lowest two bits.
     narrow: Vec<u32>,
@@ -90,14 +94,21 @@ pub(super) struct Seeker {
     near_pads: Vec<u32>,
     /// Empty until something is to be kept off.
     keep_off: Vec<u32>,
-    /// Whether the last search would have gone on past its window. If not, a larger one finds nothing more.
-    pub is_cut: bool,
+    /// The least that a way past the window of the last search would cost. What costs less isn't found in a larger one.
+    past: f32,
+    /// Whether the last search gave up before it had looked everywhere.
+    pub has_given_up: bool,
+    /// What the last way that was found cost.
+    pub cost: f32,
     /// By rank, the lowest first.
     open: BinaryHeap<Reverse<u64>>,
     /// How many places were looked at in all, which is the same on every machine.
     pub work: u64,
 }
 
+/// While nets still bargain for places, any good way will do, as it is laid again anyway. So what is still to go counts
+/// this many times, and the search runs straight for the goal. In the end each way is made as short as can be.
+const HASTE: f32 = 1.6;
 /// More than there are states, so that the lowest digits of a rank hold one.
 const AT: u64 = 1 << 27;
 
@@ -116,12 +127,15 @@ impl Seeker {
             states: vec![State::default(); states],
             round: 0,
             most: 0.0,
+            haste: 1.0,
             goals: vec![0; grid.len()],
             narrow: vec![0; if has_narrow { grid.len() } else { 0 }],
             no_vias: vec![0; grid.sheet()],
             near_pads: vec![0; grid.sheet()],
             keep_off: Vec::new(),
-            is_cut: false,
+            past: f32::MAX,
+            cost: 0.0,
+            has_given_up: false,
             open: BinaryHeap::new(),
             work: 0,
         }
@@ -132,7 +146,10 @@ impl Seeker {
         self.round += 1;
         self.open.clear();
         self.most = errand.most;
-        self.is_cut = false;
+        self.haste = errand.pressure.map_or(1.0, |_| HASTE);
+        self.past = f32::MAX;
+        self.has_given_up = false;
+        let most_work = self.work.saturating_add(errand.most_work);
         let round = self.round;
         errand
             .to
@@ -168,7 +185,7 @@ impl Seeker {
         for &place in errand.from {
             let spot = on.grid.split(place);
             if !errand.window.has(spot.1, spot.2) {
-                self.cut(look.left(spot));
+                self.cut(look.left(spot, START));
                 continue;
             }
             let since = Since {
@@ -177,7 +194,7 @@ impl Seeker {
             };
             for state in 0..=u32::from(has_narrow) {
                 if let Some(price) = look.start(place, state, self) {
-                    self.reach(state * all + place, price, (START, since), look.left(spot));
+                    self.reach(state * all + place, price, (START, since), look.left(spot, START));
                 }
             }
         }
@@ -185,9 +202,9 @@ impl Seeker {
             let at = (next & (AT - 1)) as u32;
             let place = at % all;
             let spot = on.grid.split(place);
-            let cost = self.states[at as usize].cost;
+            let State { cost, came, .. } = self.states[at as usize];
             // It was reached for less since it was put there.
-            if next > rank(cost, look.left(spot), at) {
+            if next > rank(cost, self.haste * look.left(spot, came), at) {
                 continue;
             }
             let pour = on.pours.at(place);
@@ -197,7 +214,12 @@ impl Seeker {
             };
             let is_goal = self.goals[place as usize] == round && longest.is_none_or(is_short);
             if is_goal || pour != 0 && errand.to.pours.contains(&pour) {
+                self.cost = cost;
                 return Some(self.way_to(on.grid, at));
+            }
+            if self.work >= most_work {
+                self.has_given_up = true;
+                return None;
             }
             self.work += 1;
             look.go_on(self, at / all, spot, cost, has_narrow);
@@ -207,7 +229,17 @@ impl Seeker {
 
     /// Notes that a place outside the window was left out, from which a way would cost so much at least.
     pub fn cut(&mut self, least: f32) {
-        self.is_cut |= least <= self.most;
+        self.past = self.past.min(least);
+    }
+
+    /// Whether the last search would have gone on past its window. If not, a larger one finds nothing more.
+    pub fn is_cut(&self) -> bool {
+        self.past <= self.most
+    }
+
+    /// Whether the way that was found last is as cheap as any past its window.
+    pub fn is_cheapest(&self) -> bool {
+        self.cost <= self.past
     }
 
     /// Notes that a state can be reached for so much, unless it was for less.
@@ -223,7 +255,7 @@ impl Seeker {
             since,
             came,
         };
-        self.open.push(Reverse(rank(cost, left, at)));
+        self.open.push(Reverse(rank(cost, self.haste * left, at)));
     }
 
     /// Whether the track may be there with that width: narrow only near its own pads.

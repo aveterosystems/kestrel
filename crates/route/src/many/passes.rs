@@ -3,7 +3,7 @@
 //! The tracks of the passes before may still move, so that a pad that they have shut in gets out again. Only those of
 //! nets with areas stay, as their areas are filled round them.
 
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 use std::sync::Arc;
 use std::sync::atomic::{AtomicU64, Ordering};
 use std::time::Instant;
@@ -43,6 +43,9 @@ pub(super) fn route(world: &World, options: &ManyOptions, watch: &Watch) -> Opti
     let mut now = Now::new(world, &many.laid, watch)?;
     let mut left = now.open(&nets);
     many.wanted = now.missing(&left);
+    let has_tracks: BTreeSet<NetId> = board.tracks.iter().map(|track| track.net).collect();
+    // Where most is routed already, ground pads that an area joins are left as they are.
+    let is_new = left.len() > nets.iter().filter(|net| has_tracks.contains(net)).count();
     let mut pass = Pass {
         nets: &nets,
         passing: &options.passing,
@@ -50,7 +53,7 @@ pub(super) fn route(world: &World, options: &ManyOptions, watch: &Watch) -> Opti
         tries: options.tries,
         watch,
         until: options.time.and_then(|time| Instant::now().checked_add(time)),
-        base: now.clone(),
+        base: if is_new { now.with_ground_beneath() } else { now.clone() },
         fixed: Laid::default(),
         known: Known::default(),
         size: 0,

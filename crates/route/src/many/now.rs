@@ -4,7 +4,7 @@ use std::collections::BTreeSet;
 use std::sync::Arc;
 
 use ecad_connect::{Connectivity, ItemId as Joined};
-use ecad_model::{NetId, Zone};
+use ecad_model::{Board, LayerId, NetId, Zone};
 
 use super::{OpenConnection, Watch, lay};
 use crate::route::Laid;
@@ -27,6 +27,34 @@ impl Now {
         }
         let joined = Connectivity::new(world.board());
         Some(Self { world, joined })
+    }
+
+    /// As if ground had no areas on the outer layers but on the one that serves as ground. Tracks cut those apart, so
+    /// each ground pad gets its own way down before that, while there is still room for a via.
+    pub fn with_ground_beneath(&self) -> Self {
+        let board = self.world.board();
+        let beneath = ecad_connect::ground_layers(board);
+        let nets = ecad_connect::grounds_on(board, &beneath);
+        let (top, bottom) = (board.copper().next(), board.copper().last());
+        let is_cut = |layer: LayerId| [top, bottom].contains(&Some(layer)) && !beneath.contains(&layer);
+        if nets.is_empty() {
+            return self.clone();
+        }
+        let zones = board.zones.iter().map(|zone| {
+            if !nets.contains(&zone.net) || zone.teardrop || !zone.fills.iter().any(|fill| is_cut(fill.layer)) {
+                return zone.clone();
+            }
+            let mut zone = Zone::clone(zone);
+            zone.fills.retain(|fill| !is_cut(fill.layer));
+            Arc::new(zone)
+        });
+        let board = Board {
+            zones: Arc::new(zones.collect()),
+            ..board.clone()
+        };
+        let world = Arc::new(World::new(Arc::new(self.world.rules().after(&board))));
+        let joined = Connectivity::new(world.board());
+        Self { world, joined }
     }
 
     /// Without the new tracks and vias that are joined to nothing but each other. They led to a piece of an area that is

@@ -189,3 +189,21 @@ fn once_stopped_there_is_no_answer() {
     let board = crossing();
     assert_eq!(route_nets(&common::world(&board), &few(), watch), None);
 }
+
+#[test]
+fn a_track_to_a_pad_beside_the_grid_has_no_stub_in_the_pad() {
+    let mut board = common::with_edge();
+    let pads = vec![sketch::pad(1, (-3.98, 0.03)), sketch::pad(1, (3.97, 1.02))];
+    board.footprints = Arc::new(vec![Arc::new(sketch::part((0.0, 0.0), pads))]);
+    let many = routed(&board, &few());
+    assert_eq!(faults(&after(&board, &many)), []);
+    let lengths = many.laid.tracks.iter().map(|track| {
+        let (a, b) = common::ends(track);
+        a.distance(b)
+    });
+    assert!(
+        lengths.clone().all(|length| length > mm(0.2) as f64),
+        "{:?}",
+        lengths.collect::<Vec<_>>()
+    );
+}

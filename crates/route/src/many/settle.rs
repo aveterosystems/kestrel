@@ -43,18 +43,22 @@ impl Try<'_> {
 
     /// What it all costs, in steps.
     pub fn price(&self) -> f32 {
-        (0..self.nets.len()).map(|n| self.price_of(n, &self.nets[n].ways)).sum()
+        (0..self.nets.len())
+            .map(|n| self.ground.lines[n].own.weight * self.price_of(n, &self.nets[n].ways))
+            .sum()
     }
 
     /// What ways of a net cost, in steps.
     pub fn price_of(&self, n: usize, ways: &[Way]) -> f32 {
-        let (ground, me) = (self.ground, owner(self.ground.lines[n].own.net));
+        let (ground, own) = (self.ground, &self.ground.lines[n].own);
+        let me = owner(own.net);
         let near = &ground.walls.near_pads[n];
         let price = |way: &Way| {
             let near = way
                 .vias(&ground.grid)
                 .filter(|(spot, _)| near.binary_search(spot).is_ok());
-            self.prices.of(way, &ground.grid, |place| ground.kept.times(place, me))
+            self.prices
+                .of(own, way, &ground.grid, |place| ground.kept.times(place, me))
                 + near.count() as f32 * self.prices.near_pad
         };
         ways.iter().map(price).sum()
@@ -88,7 +92,7 @@ impl Try<'_> {
 
     /// A net with its open pieces joined to these ways, as far as can be. The net itself is taken off the grid for
     /// that and put back as it was.
-    fn repaired(&mut self, n: usize, mut ways: Vec<Way>, mut limits: Limits) -> Net {
+    pub(super) fn repaired(&mut self, n: usize, mut ways: Vec<Way>, mut limits: Limits) -> Net {
         let own = self.ground.lines[n].own;
         let line = &self.ground.lines[n];
         let before = self.nets[n].ways.clone();
@@ -103,6 +107,8 @@ impl Try<'_> {
         limits.most -= self.price_of(n, &ways);
         let mut necks = Necks::new(line, &self.ground.grid, &ways);
         let mut open = Vec::new();
+        // What had no way at any price has none either once another group is joined.
+        let mut shut_in: BTreeSet<usize> = BTreeSet::new();
         loop {
             let groups = groups(line, &ways, &self.ground.pours);
             let Some((main, rest)) = groups.split_first() else {
@@ -110,9 +116,17 @@ impl Try<'_> {
             };
             open = rest.iter().filter_map(|group| group.pieces.first().copied()).collect();
             let from = main.spots(line, &ways);
-            let way = rest
-                .iter()
-                .find_map(|group| self.join(n, &from, &group.spots(line, &ways), limits, (&ways, &necks, &[])));
+            let way = rest.iter().find_map(|group| {
+                let first = group.pieces.first();
+                if first.is_some_and(|first| shut_in.contains(first)) {
+                    return None;
+                }
+                let way = self.join(n, &from, &group.spots(line, &ways), limits, (&ways, &necks, &[]));
+                if way.is_none() && limits.most == f32::MAX {
+                    shut_in.extend(first);
+                }
+                way
+            });
             let Some(way) = way else { break };
             limits.most -= self.price_of(n, std::slice::from_ref(&way));
             necks.add(line, &self.ground.grid, &way);
@@ -246,7 +260,10 @@ impl Try<'_> {
         } else {
             f32::MAX
         };
-        Limits { pressure: None, most }
+        Limits {
+            most,
+            ..Limits::default()
+        }
     }
 
     fn take_if_better(&mut self, n: usize, net: Net) -> bool {

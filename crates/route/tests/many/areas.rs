@@ -61,3 +61,49 @@ fn a_track_goes_through_the_area_of_another_net_when_there_is_no_way_round() {
     assert!(many.open.is_empty());
     assert!(is_through(&many, 4.0));
 }
+
+/// Four layers with ground over the whole of the top and another, three ground pads and two of the second net on top.
+fn with_ground_on(other: u8, others: [(f64, f64); 2]) -> Board {
+    let mut board = common::with_edge();
+    Arc::make_mut(&mut board.nets)[1].name = "GND".into();
+    let grounds = [(-3.0, 3.0), (3.0, 3.0), (0.0, -3.0)].map(|place| sketch::pad(1, place));
+    let others = others.map(|place| sketch::pad(2, place));
+    let pads = grounds.into_iter().chain(others).collect();
+    board.footprints = Arc::new(vec![Arc::new(sketch::part((0.0, 0.0), pads))]);
+    let corners = [(-4.9, -4.9), (4.9, -4.9), (4.9, 4.9), (-4.9, 4.9)];
+    let area = |layer| Zone {
+        outline: vec![corners.map(at).to_vec()],
+        clearance: mm(0.2),
+        min_width: mm(0.2),
+        join: PadJoin::Solid,
+        ..sketch::zone(1, layer, &[])
+    };
+    board.zones = Arc::new([0, other].map(|layer| Arc::new(area(layer))).to_vec());
+    with_fills(board)
+}
+
+fn ground_vias(many: &Many) -> usize {
+    many.laid.vias.iter().filter(|via| via.net == NetId(1)).count()
+}
+
+#[test]
+fn each_ground_pad_goes_down_before_tracks_cut_the_area_that_joins_it() {
+    let (inner, bottom) = (1, 3);
+    for layer in [inner, bottom] {
+        let board = with_ground_on(layer, [(-4.0, 0.0), (4.0, 0.0)]);
+        let many = routed(&board, &few());
+        assert_eq!((many.open.len(), ground_vias(&many)), (0, 3));
+        assert_eq!(faults(&after(&board, &many)), []);
+    }
+}
+
+#[test]
+fn ground_pads_stay_as_they_are_where_most_is_routed() {
+    let mut board = with_ground_on(1, [(-1.0, 0.0), (1.0, 0.0)]);
+    board.tracks = Arc::new(vec![
+        sketch::track(3, 3, (-4.0, 4.0), (4.0, 4.0)),
+        sketch::track(4, 3, (-4.0, -4.0), (4.0, -4.0)),
+    ]);
+    let many = routed(&board, &few());
+    assert_eq!((many.open.len(), ground_vias(&many)), (0, 0));
+}
