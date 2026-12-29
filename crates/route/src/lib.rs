@@ -40,6 +40,7 @@
 //! - `teardrops`: teardrops where tracks run out of pads and vias
 //! - `stitching`: vias on a grid over an area, in rows beside tracks, or at pads
 //! - `spokes`: tracks for the spokes that pads in areas lack
+//! - `supplies`: outlines of copper areas for supplies, before anything is routed
 //! - `cleanup`: tidying tracks: what is spare goes, and what goes on in a line is joined
 //! - `push`: pushes tracks and vias of other nets aside
 //! - `search`: finds a way through what is on the board
@@ -69,9 +70,13 @@ mod rounding;
 pub mod route;
 mod search;
 mod shape;
+#[cfg(test)]
+#[path = "../../connect/tests/common/sketch.rs"]
+mod sketch;
 mod spokes;
 mod stitching;
 mod stranded;
+mod supplies;
 mod teardrops;
 mod test_point;
 mod tidy;
@@ -96,6 +101,7 @@ pub use shape::Corners;
 pub use spokes::{Cleared, Spokes, Starved, add_spokes, clear_for};
 pub use stitching::{NoStitch, PadVias, Stitched, ViaRows, pad_vias, shield_tracks, stitch_vias};
 pub use stranded::stranded;
+pub use supplies::{SupplyArea, SupplyNet, SupplyRoom, supply_areas};
 pub use teardrops::{Teardrops, add_teardrops, remove_teardrops, renew_teardrops};
 pub use test_point::{NoTestPoint, PlacedTestPoint, TestPointOptions, place_test_point};
 pub use tune::{Gauge, Judge, Lengthened, Measure, NoTune, Style, Target, Tune, TuneOptions, Tuned, Tuning, lengthen};

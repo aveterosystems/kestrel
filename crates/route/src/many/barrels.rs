@@ -15,7 +15,7 @@ use super::Watch;
 use super::brushes::beside;
 use super::lay::{first_clashes, world_with};
 use super::narrow::usual;
-use super::neck;
+
 use super::necks::nearest_pad;
 use super::now::Now;
 use super::task::named;
@@ -127,7 +127,7 @@ fn sides(now: &Now, via: usize) -> Sides {
     let mut sides = Sides::new();
     let mut add = |layer: LayerId, width: Nm| {
         let is_outside = [first, last].contains(&Some(layer));
-        let amps = current::of_track(width, neck::copper_of(board, layer), is_outside);
+        let amps = current::of_track(width, current::copper_of(board, layer), is_outside);
         let side = sides.entry(layer).or_default();
         side.amps = side.amps.max(amps);
         side.width = side.width.max(width);
