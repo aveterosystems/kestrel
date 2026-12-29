@@ -30,6 +30,7 @@ impl BoardDraw {
             pulled: Point::ZERO,
             marks: vec![],
             laying: None,
+            shading: None,
             ratsnest: match self.look.shows_ratsnest {
                 true => reel.ratsnest(),
                 false => Default::default(),

@@ -25,7 +25,7 @@ use ecad_edit::Change;
 use ecad_model::{LayerId, LayerSet, Point, Rect};
 use ecad_render::{
     Camera, Flags, GpuScene, Grid, Item, LayerMode, Laying, Light, Mark, NetColours, Painting, Ratsnest, Renderer,
-    Scene, Strengths, Theme, View, three,
+    Scene, Shade, Strengths, Theme, View, three,
 };
 use gpui::{App, AppContext, Entity};
 
@@ -69,6 +69,8 @@ struct BoardLook {
     pub laying: Option<Arc<Laying>>,
     /// What was laid last, and the version of the board that has it. It is drawn until that is on show.
     pub landed: Option<(u64, Arc<Laying>)>,
+    /// The room that things ask the tracks on their way to leave.
+    pub shading: Option<Shade>,
     /// Reduced motion: everything is where it ends up at once.
     pub still: bool,
 }
@@ -170,6 +172,7 @@ impl BoardDraw {
             marks: vec![],
             laying: None,
             landed: None,
+            shading: None,
             still: false,
         };
         Self {
@@ -251,6 +254,7 @@ impl BoardDraw {
             pulled: look.pulled,
             marks: look.marks.clone(),
             laying: self.laying(),
+            shading: self.shading(),
             time: self.eye.time(),
         }
     }
@@ -263,13 +267,23 @@ impl BoardDraw {
             let is_missing = |version: u64| drawn.is_some_and(|drawn| drawn < version);
             return look.landed.as_ref().filter(|l| is_missing(l.0)).map(|l| l.1.clone());
         };
-        if drawn == Some(look.version) || laying.in_the_way.is_empty() {
+        if drawn == Some(look.version) || (laying.in_the_way.is_empty() && laying.held_by.is_none()) {
             return Some(laying.clone());
         }
         Some(Arc::new(Laying {
             in_the_way: vec![],
+            held_by: None,
             ..(**laying).clone()
         }))
+    }
+
+    /// How far it shows is in interface pixels until here.
+    fn shading(&self) -> Option<Shade> {
+        let mut shading = self.look.shading.clone()?;
+        if let Some((_, reach)) = &mut shading.near {
+            *reach *= self.eye.ratio() as f32;
+        }
+        Some(shading)
     }
 
     /// The copper at a place, the likeliest first.

@@ -3,7 +3,7 @@
 use std::{collections::BTreeMap, sync::Arc};
 
 use ecad_model::{Point, Severity};
-use ecad_render::{Flags, Mark};
+use ecad_render::{Flags, Mark, Tone};
 use gpui::{Div, Styled, div, px};
 
 use super::{
@@ -95,7 +95,10 @@ impl Workspace {
         };
         let middle = Point::new((gap.from.x + gap.to.x) / 2, (gap.from.y + gap.to.y) / 2);
         let [actual, _] = finding.figures(self.unit());
-        vec![Mark::Gap(gap.from, gap.to), Mark::Words(middle, actual.into())]
+        vec![
+            Mark::Gap(gap.from, gap.to, Tone::Error),
+            Mark::Words(middle, actual.into()),
+        ]
     }
 }
 

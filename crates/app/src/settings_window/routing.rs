@@ -3,9 +3,13 @@
 use ecad_route::Through;
 use gpui::Context;
 
-use super::{Group, rows::Of};
+use super::{
+    Group, Row,
+    rows::{Of, sliding},
+};
 use crate::{
-    routing::{CORNERS, MODES, RoutingChoices, STYLES, THROUGH, TUNED},
+    routing::{CLEARANCES, CORNERS, MODES, RoutingChoices, STYLES, THROUGH, TUNED},
+    widgets::slider,
     workspace::Workspace,
 };
 
@@ -80,8 +84,48 @@ impl Workspace {
                     follow.found_by("drag follow"),
                 ],
             ),
+            Group::new("Clearance while routing", self.clearance_settings(cx)),
             Group::new("Vias", vec![through.found_by("blind buried")]),
             Group::new("Length tuning", vec![style.found_by("meander serpentine"), tuned]),
+        ]
+    }
+
+    fn clearance_settings(&self, cx: &mut Context<Self>) -> Vec<Row> {
+        let (now, usual) = (self.settings.routing.clearance, RoutingChoices::default().clearance);
+        let shown = self.seg_row(
+            ("clearanceShown", "Show"),
+            &CLEARANCES,
+            Of {
+                now: now.shown,
+                usual: usual.shown,
+                set: |this, shown, cx| this.choose_routing(cx, |choices| choices.clearance.shown = shown),
+            },
+            cx,
+        );
+        let set = |this: &mut Self, strength: f32, cx: &mut Context<Self>| {
+            this.choose_routing(cx, |choices| choices.clearance.strength = strength.max(0.05));
+        };
+        let theme = &self.theme;
+        let strength = slider(
+            "clearanceStrength",
+            "Strength",
+            now.strength,
+            true,
+            theme,
+            cx,
+            move |this, v, _, cx| {
+                set(this, v, cx);
+            },
+        );
+        let strength = Row::new("Strength", sliding(strength)).reset(
+            now.strength != usual.strength,
+            cx.listener(move |this, _, _, cx| set(this, usual.strength, cx)),
+        );
+        vec![
+            shown
+                .about("Shades how far tracks have to stay from everything on their layer.")
+                .found_by("boundaries hints shading"),
+            strength.found_by("opacity"),
         ]
     }
 }

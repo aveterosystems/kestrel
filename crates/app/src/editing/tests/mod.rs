@@ -11,6 +11,7 @@
 //! - `keeping`: saving, and asking before anything is lost; `recovery`: what is kept when the program stops
 //! - `refilling`: the copper of areas, which follows every edit
 //! - `laying`: tracks and vias; `router_drags`: dragging them with the router
+//! - `clearances`: the clearance that is shaded while a track is laid
 //! - `tracks_along`: parts that take their tracks along
 //! - `placing`: parts selected on the schematic, placed one after the other or gathered
 //! - `repeating`: parts laid out as the selected ones are
@@ -34,6 +35,7 @@ mod autoplacing;
 mod autorouting;
 mod changing;
 mod changing_layer;
+mod clearances;
 mod copper_jobs;
 mod dimensions;
 mod drawing;

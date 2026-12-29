@@ -37,6 +37,7 @@ pub(super) fn picture(laid: &[&Laid], gap: Nm, in_the_way: &[Clash]) -> Laying {
         vias: laid.iter().flat_map(|laid| laid.vias.iter().cloned()).collect(),
         gap,
         in_the_way: things.collect(),
+        held_by: None,
     }
 }
 
@@ -46,9 +47,15 @@ impl Workspace {
         let mut picture = match &self.routing.now {
             Some(UnderWay::Track(track)) => {
                 let preview = &track.preview;
+                // One of the two is enough: round the track, or round everything else.
+                let gap = if self.shades_clearance() {
+                    0
+                } else {
+                    track.route.clearance()
+                };
                 picture(
                     &[&preview.fixed, &preview.head, &preview.pushed],
-                    track.route.clearance(),
+                    gap,
                     &track.in_the_way,
                 )
             }
@@ -68,10 +75,12 @@ impl Workspace {
                 _ => self.via_to_come()?,
             },
         };
+        picture.held_by = self.held_by();
         if let Some(hidden) = self.routing.hidden() {
             // Without what is dragged, the rest has other numbers.
             let has_number = |(item, gap)| Some((follow_one(&hidden.change, item)?, gap));
             picture.in_the_way = picture.in_the_way.into_iter().filter_map(has_number).collect();
+            picture.held_by = picture.held_by.and_then(has_number);
         }
         Some(Arc::new(picture))
     }
@@ -107,8 +116,9 @@ impl Workspace {
 
     /// The end of the track, and where its net is still open.
     pub(crate) fn routing_marks(&self) -> Vec<Mark> {
+        let hold = self.hold_mark();
         let Some(track) = self.routing.track() else {
-            return vec![];
+            return hold.into_iter().collect();
         };
         let end = track.preview.end;
         let has_arrived = |at: &Point| track.preview.on.is_some() && track.preview.arrives && *at == end;
@@ -120,7 +130,7 @@ impl Workspace {
             .into_iter()
             .enumerate()
             .map(|(n, at)| Mark::Target(at, is_near(n)));
-        marks.chain([Mark::Dot(end, Tone::Gold)]).collect()
+        marks.chain(hold).chain([Mark::Dot(end, Tone::Gold)]).collect()
     }
 }
 

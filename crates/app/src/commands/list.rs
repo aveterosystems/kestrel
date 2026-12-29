@@ -20,6 +20,9 @@ pub(crate) const COMMANDS: &[Command] = &[
     cmd("corners", "Next corner or bend style", "Shift+Space").routing(),
     cmd("mode", "Next obstacle mode", "Shift+R").routing(),
     cmd("viakind", "Next via type", "6").routing(),
+    cmd("clearances", "Next clearance display", "")
+        .routing()
+        .also("show shade hints boundaries while routing"),
     cmd("takeback", "Undo last corner", "Backspace").routing(),
     cmd("endhere", "End the track here", "Enter").routing(),
     cmd("finish", "Finish track automatically", "Ctrl+Enter").routing(),

@@ -148,6 +148,7 @@ pub(crate) const MENUS: [(&str, &[&str]); 10] = [
             "mark",
             "corners",
             "viakind",
+            "clearances",
             "follow",
             "",
             "fanout",

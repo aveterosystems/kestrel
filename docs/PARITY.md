@@ -3,14 +3,14 @@ Kestrel was checked against its code on 2026-12-28. "Yes" and "Partly" count onl
 
 ## Where Kestrel stands
 
-Of the 213 rows in sections 1 to 11, Kestrel has 118, part of 50, and not the other 45. Counted on 2026-12-29.
+Of the 213 rows in sections 1 to 11, Kestrel has 119, part of 49, and not the other 45. Counted on 2026-12-29.
 
 | Section | Yes | Partly | No |
 |---|---|---|---|
 | 1. Workspace | 7 | 6 | 4 |
 | 2. Layers and object display | 12 | 12 | 5 |
 | 3. 3D | 9 | 4 | 11 |
-| 4. Routing | 18 | 6 | 1 |
+| 4. Routing | 19 | 5 | 1 |
 | 5. Placement and editing | 14 | 3 | 2 |
 | 6. Copper areas | 3 | 1 | 2 |
 | 7. Rules, checks, stackup | 11 | 6 | 2 |
@@ -119,7 +119,7 @@ Of the 213 rows in sections 1 to 11, Kestrel has 118, part of 50, and not the ot
 | Interactive routing | Yes | Yes | Yes. With vias and layer changes on the way | – |
 | Obstacle modes | Ignore, stop, walk around, push, hug and push | Highlight, walk around, shove | Yes. Walk around, push, stop, mark clashes | Hug and push |
 | Push and shove | Yes | Yes, vias too | Yes. Tracks and vias | Rounded corners while pushing |
-| Show clearance while routing | Ctrl+W | Yes | Partly. Outline round a single track, and the figure | For pairs, several nets and tracks being dragged |
+| Show clearance while routing | Ctrl+W | Yes | Yes. Shaded round everything on the layer, near the pointer or everywhere, for tracks, pairs and several nets. What holds the track is outlined, with the gap and the rule | For tracks being dragged |
 | Corner styles, any angle | Five styles | 45 and 90, arcs; free angle in highlight mode | Yes. 45°, rounded, 90°, any angle | Rounded for pairs and several nets |
 | Route differential pairs | Yes | Yes; dragging whole pairs v11 | Yes. At the pair's width and gap; dragging one half takes the other along | Rounded corners |
 | Route several nets together | Interactive multi-routing | One after another; together unconfirmed | Partly. A box over the pads or clicks on them, then all tracks side by side at one gap, round what is in the way or pushing it, through rows of vias, onto pads in the same order | Bringing nets into another order, arcs at the corners, pads whose way out is blocked |

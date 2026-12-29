@@ -57,6 +57,7 @@ impl Workspace {
             lines.push(self.wrong("No route found. Try another layer."));
         }
         lines.extend(self.clash_lines(&track.in_the_way));
+        lines.extend(self.hold_lines());
         lines
     }
 
@@ -119,6 +120,7 @@ impl Workspace {
             lines.push(self.wrong("No room for both tracks. Try another layer."));
         }
         lines.extend(self.clash_lines(&preview.clashes));
+        lines.extend(self.hold_lines());
         lines
     }
 
@@ -169,6 +171,7 @@ impl Workspace {
             lines.push(self.wrong("No room to go on. Try another layer."));
         }
         lines.extend(self.clash_lines(&preview.clashes));
+        lines.extend(self.hold_lines());
         lines
     }
 

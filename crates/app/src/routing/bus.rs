@@ -174,6 +174,7 @@ impl Workspace {
             self.patch_board(cx);
         }
         self.show_layer_of_track();
+        self.work_out_kept(cx);
         cx.notify();
     }
 

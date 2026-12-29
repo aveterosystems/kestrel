@@ -136,6 +136,7 @@ impl Workspace {
             marks,
             laying: self.laying(),
             landed: self.landed(),
+            shading: self.clearance_shade(),
             still: cx.reduce_motion(),
         }
     }

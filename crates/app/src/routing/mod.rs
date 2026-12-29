@@ -10,6 +10,7 @@
 //! - `choices`: what is chosen for tracks; `choosers`: where that is shown and changed
 //! - `commands`: the commands of the tools, and their keys
 //! - `follow`: the tracks of parts that are carried, which stay joined to them
+//! - `kept`: what everything on the layer asks for; `shading`: that on the board; `hold`: what holds the track
 //! - `picture`: what is drawn; `readout`: the note at the pointer; `words`: what is in the way, in words
 //! - `properties`: the panel; `size_boxes`: the sizes and layers in it; `chosen`: those chosen for what is laid next
 
@@ -22,12 +23,15 @@ mod commands;
 pub(crate) mod drag;
 mod end;
 pub(crate) mod follow;
+mod hold;
+mod kept;
 mod layers;
 mod pair;
 mod picture;
 mod properties;
 mod readout;
 mod ready;
+mod shading;
 mod size_boxes;
 mod start;
 mod test_points;
@@ -51,9 +55,11 @@ pub(crate) use choices::{CORNERS, MODES, RoutingChoices, STYLES, THROUGH, TUNED,
 use chosen::Chosen;
 use drag::Dragging;
 use follow::Following;
+use kept::KeptClear;
 pub(crate) use layers::PIXELS_FOR_A_LAYER;
 use pair::PairTrack;
 use ready::Wish;
+pub(crate) use shading::CLEARANCES;
 use tune::Tuning;
 use way::Track;
 
@@ -81,6 +87,7 @@ pub(crate) struct Routing {
     /// A net to say how much is left of, once that is known.
     tell: Option<NetId>,
     chosen: Chosen,
+    kept: KeptClear,
     /// How far the wheel has turned towards the next layer, as a trackpad turns it a little at a time.
     wheel: f32,
 }

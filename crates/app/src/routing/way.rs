@@ -65,6 +65,7 @@ impl Workspace {
                 self.aim_test_point(at, cx);
             }
         }
+        self.work_out_kept(cx);
         cx.notify();
     }
 
@@ -154,6 +155,7 @@ impl Workspace {
             track.in_the_way = track.route.in_the_way();
             self.hide_pushed(&before, cx);
             self.show_layer_of_track();
+            self.work_out_kept(cx);
             cx.notify();
         }
     }
