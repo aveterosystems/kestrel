@@ -48,6 +48,7 @@ use head::Head;
 use neck::Neck;
 pub use options::{Mode, Options, Through};
 pub(crate) use pushing::part_of;
+pub(crate) use result::length_of;
 pub use result::{Laid, Preview};
 pub use sizes::{USUAL_VIA, USUAL_WIDTH, Widths};
 pub(crate) use sizes::{clearance, drill, span_to, widths};

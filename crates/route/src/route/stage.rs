@@ -67,6 +67,50 @@ impl Route {
         Fixed::GoesOn
     }
 
+    /// Fixes the head up to its last leg, which goes on from there with the pointer. A lone leg is fixed as a whole,
+    /// as is a head that ends on something or with a via.
+    pub fn fix_but_last_leg(&mut self) -> Fixed {
+        if let Some(head) = self.head_but_last_leg() {
+            self.head = head;
+        }
+        self.fix()
+    }
+
+    /// Whether [`fix_but_last_leg`](Self::fix_but_last_leg) would leave a leg on the pointer.
+    pub fn leaves_last_leg(&self) -> bool {
+        self.way_but_last_leg().is_some()
+    }
+
+    /// `None` when it has to be fixed as a whole.
+    fn head_but_last_leg(&mut self) -> Option<Head> {
+        let (path, shapes) = self.way_but_last_leg()?;
+        let pushed = match self.head.pushed {
+            Some(_) => Some(self.pushed_along(&path)?),
+            None => None,
+        };
+        let head = self.head.clone();
+        Some(Head {
+            path,
+            shapes,
+            pushed,
+            ..head
+        })
+    }
+
+    fn way_but_last_leg(&self) -> Option<(Path, Vec<TrackShape>)> {
+        let head = &self.head;
+        if self.is_done || self.next.is_some() || head.on.is_some() || !head.entry.is_empty() {
+            return None;
+        }
+        let (TrackShape::Line { start, .. }, before) = head.shapes.split_last()? else {
+            return None;
+        };
+        let (_, corners) = head.path.points().split_last()?;
+        // Behind a round corner, the last leg starts where the arc ends.
+        let path = Path::through(corners.iter().copied().chain([*start]));
+        (!before.is_empty()).then(|| (path, before.to_vec()))
+    }
+
     fn push(&mut self, head: Head, changes: Option<Next>) {
         let at = head.path.end().unwrap_or(self.start_of_head());
         let via = self.drill().filter(|_| head.has_via);
