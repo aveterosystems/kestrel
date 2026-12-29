@@ -62,6 +62,19 @@ impl AssistantChoice {
         }
     }
 
+    /// The agent says what the model it was asked for with `asked` is called now. A choice such as "opus" goes over to
+    /// each newer one, and its name with it. True if it was called something else.
+    pub(super) fn called(&mut self, asked: &Choice, name: &str) -> bool {
+        let of = self.of_agent_mut();
+        match &mut of.model {
+            Some((value, old)) if Some(&*value) == asked.model.as_ref() && old != name => {
+                name.clone_into(old);
+                true
+            }
+            _ => false,
+        }
+    }
+
     /// Who answers the next question, as far as that is chosen.
     pub(super) fn answerer(&self) -> Answerer {
         let of = self.of_agent();
@@ -174,6 +187,10 @@ impl Workspace {
         window: &mut Window,
         cx: &mut Context<Self>,
     ) {
+        let asked = self.settings.assistant_choice.told();
+        if let Some(model) = found.iter().find(|model| Some(&model.value) == asked.model.as_ref()) {
+            self.name_model(&asked, &model.name.clone(), cx);
+        }
         self.assistant.models = Some(found);
         if window.focused(cx).as_ref() == focus {
             self.open_models(at, window, cx);
@@ -213,6 +230,14 @@ impl Workspace {
         lines.extend([None, Some(MenuLine::head("Effort")), line(None)]);
         lines.extend(efforts.iter().cloned().map(|effort| line(Some(effort))));
         lines
+    }
+
+    /// Shows the name that a model has now, also the next time the program is opened.
+    pub(super) fn name_model(&mut self, asked: &Choice, name: &str, cx: &mut Context<Self>) {
+        if self.settings.assistant_choice.called(asked, name) {
+            self.save_settings_soon(cx);
+            cx.notify();
+        }
     }
 
     /// It holds from the next question on.
@@ -255,6 +280,26 @@ mod tests {
         assert_eq!(choice.in_words(), "Haiku 5.5");
         choice.claude.choose(&standard);
         assert_eq!(choice, AssistantChoice::default());
+    }
+
+    #[test]
+    fn a_choice_takes_the_name_of_the_newer_model_it_stands_for() {
+        let old = r#"{"model":["opus","Opus 5.5"],"effort":"medium"}"#;
+        let mut choice: AssistantChoice = serde_json::from_str(old).unwrap();
+        let asked = choice.told();
+        assert!(choice.called(&asked, "Opus 5.6"));
+        assert_eq!(choice.in_words(), "Opus 5.6, medium effort");
+        assert_eq!(choice.told(), asked, "it is still the same choice");
+        assert!(!choice.called(&asked, "Opus 5.6"), "nothing new to write down");
+        // The answer under way is from the one before, and says nothing about what was chosen since.
+        choice.claude.model = Some(("haiku".to_owned(), "Haiku 5.5".to_owned()));
+        assert!(!choice.called(&asked, "Opus 5.6"));
+        assert_eq!(choice.in_words(), "Haiku 5.5, medium effort");
+        let mut left_open = AssistantChoice::default();
+        assert!(
+            !left_open.called(&Choice::default(), "Opus 5.6"),
+            "that is up to the agent"
+        );
     }
 
     #[test]

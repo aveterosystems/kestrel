@@ -31,6 +31,10 @@ impl Workspace {
         if let Heard::Agent(Event::CallGrew(letters)) = heard {
             return self.assistant.talk.prepared(letters);
         }
+        if let (Heard::Agent(Event::Model(name)), Some(running)) = (&heard, &self.assistant.agent) {
+            let asked = running.choice.clone();
+            self.name_model(&asked, name, cx);
+        }
         let now = cx.background_executor().now();
         // The draft is put before the user once its models are there as well.
         if matches!(heard, Heard::Agent(Event::Done { is_stopped: false })) && self.assistant.waits_for_models() {
