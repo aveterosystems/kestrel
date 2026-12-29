@@ -91,13 +91,14 @@ pub(super) fn short(name: &str) -> String {
 
 fn part_name(i: u32, f: &Footprint, board: &Board, origin: Point, names: &mut Names) -> Option<PartName> {
     let area = part_area(f, board);
-    if area.is_empty() || f.pads.len() < 2 || f.reference().is_empty() {
+    if area.is_empty() || f.pads.is_empty() || f.reference().is_empty() {
         return None;
     }
     let field = f.properties.iter().find(|p| &*p.name == "Reference");
     let printed = field.and_then(|p| p.text.as_ref()).filter(|t| t.visible);
     Some(PartName {
         of: Owner::of(Item::Footprint(i)),
+        uuid: f.uuid.clone(),
         min: local(area.min, origin),
         max: local(area.max, origin),
         side: f.side,

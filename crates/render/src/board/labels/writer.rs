@@ -13,6 +13,9 @@ use crate::{
     mesh::Local,
 };
 
+/// Interface pixels of halo round letters on copper of several colours.
+pub(super) const HALO: f32 = 1.5;
+
 /// Places are in pixels from the middle of the picture.
 pub(super) struct Writer<'a> {
     pub ratio: f32,
@@ -82,7 +85,7 @@ impl<'a> Writer<'a> {
         }
         if self.painted && hand.halo == 0.0 {
             // Results go from dark to bright, and only letters with a halo can be read on all of it.
-            (hand.colour, hand.halo) = (Palette::Ink, 1.5 * self.ratio);
+            (hand.colour, hand.halo) = (Palette::Ink, HALO * self.ratio);
         }
         // A bar needs room above the letters, so they get smaller and move down.
         let (high, bar) = if word.bars.is_empty() {

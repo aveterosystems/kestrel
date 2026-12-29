@@ -31,6 +31,7 @@ use crate::{
     bom::BomSettings,
     drawings::net_colours::NetColourMode,
     drawings::schematic::GRID,
+    drawings::seeing::Seeing,
     drawings::shows::OtherLayers,
     export::Choices,
     grids::Grids,
@@ -38,6 +39,7 @@ use crate::{
     layout::Layout,
     outlines::{AreaCorners, OutlineChoices},
     panels::browse::Kept,
+    part_names::Turned,
     parts::KeptParts,
     routing::RoutingChoices,
     sheet_tools::USUAL_GAP,
@@ -77,6 +79,8 @@ pub(crate) struct Settings {
     pub dimmed: f32,
     /// Pads keep their round corners and printed lines their width, which are otherwise drawn easier to read.
     pub exact_shapes: bool,
+    /// What is drawn so that one thing can be seen among many.
+    pub seeing: Seeing,
     pub pointing: Pointing,
     /// Schematics are drawn with KiCad's strokes in place of the program's own letters.
     pub kicad_letters: bool,
@@ -120,6 +124,8 @@ pub(crate) struct Settings {
     pub glances: BTreeMap<PathBuf, Glance>,
     /// How the lists of parts and nets were left, by the file of the project.
     pub browse: BTreeMap<PathBuf, Kept>,
+    /// The names of parts that were turned on or off, by the file of the project.
+    pub part_names: BTreeMap<PathBuf, Turned>,
     /// Left, top, width and height of the window.
     pub window: Option<[f32; 4]>,
 }
@@ -152,6 +158,7 @@ impl Default for Settings {
             other_layers: OtherLayers::Dim,
             dimmed: 0.26,
             exact_shapes: false,
+            seeing: Seeing::default(),
             pointing: Pointing::default(),
             kicad_letters: false,
             symbol_style: SymbolStyle::default(),
@@ -174,6 +181,7 @@ impl Default for Settings {
             placed: BTreeMap::new(),
             glances: BTreeMap::new(),
             browse: BTreeMap::new(),
+            part_names: BTreeMap::new(),
             window: None,
         }
     }
@@ -212,6 +220,8 @@ impl Settings {
         take(value, "other_layers", &mut s.other_layers);
         take(value, "dimmed", &mut s.dimmed);
         take(value, "exact_shapes", &mut s.exact_shapes);
+        take(value, "seeing", &mut s.seeing);
+        s.seeing = s.seeing.checked();
         s.dimmed = if s.dimmed.is_finite() {
             s.dimmed.clamp(0.05, 1.)
         } else {
@@ -255,6 +265,7 @@ impl Settings {
             let good = |(file, kept): (&String, &Value)| Some((file.into(), Kept::deserialize(kept).ok()?));
             s.browse = all.iter().filter_map(good).collect();
         }
+        take(value, "part_names", &mut s.part_names);
         take(value, "window", &mut s.window);
         if let Some(l) = value.get("recent") {
             take_list(l, &mut s.recent);

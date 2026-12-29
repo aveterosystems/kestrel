@@ -9,6 +9,7 @@
 //! - `pointer`: following the pointer over a drawing, clicks and boxes
 //! - `shows`: what the user asked the drawings to show
 //! - `net_colours`: the colours of nets, and what takes them
+//! - `seeing`: seeing one thing among many: through a layer, a lit net beside the rest, and the style of net colours
 //! - `small_footprint`: small pictures of footprints in panels and lists
 //! - `small_symbol`: the same of a symbol, as it stands on its sheet
 //! - `card`: getting a scene onto the graphics card
@@ -25,6 +26,7 @@ pub(crate) mod net_colours;
 mod panes;
 pub(crate) mod pointer;
 pub(crate) mod schematic;
+pub(crate) mod seeing;
 pub(crate) mod shows;
 pub(crate) mod small_footprint;
 mod small_symbol;

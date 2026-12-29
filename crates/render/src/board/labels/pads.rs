@@ -5,7 +5,7 @@ use ecad_model::*;
 use super::{
     Labels, PadName,
     letters::Word,
-    writer::{Hand, Writer},
+    writer::{HALO, Hand, Writer},
 };
 use crate::{
     board::{Scene, View, scene::Owner},
@@ -21,6 +21,8 @@ struct Room {
     /// The smallest and the largest height letters may have.
     least: f32,
     most: f32,
+    /// Pixels round the letters, on copper of several colours.
+    halo: f32,
 }
 
 impl Room {
@@ -29,7 +31,7 @@ impl Room {
             turn: if self.up { [0.0, -1.0] } else { [1.0, 0.0] },
             high,
             colour,
-            halo: 0.0,
+            halo: self.halo,
         }
     }
 
@@ -71,16 +73,20 @@ impl Labels {
                 up: p.size[1] > p.size[0] * 1.15,
                 least,
                 most: 15.0 * writer.ratio,
+                halo: 0.0,
             };
             let on = p.layers.0 & copper.0;
             // On several copper layers a pad has the colour of rings.
             let ring = p.hole > 0.0 || on & on.wrapping_sub(1) != 0;
-            let own = view.copper_of(p.net).map(|own| theme.letters_on(own));
-            let colour = match &view.light {
-                Some(l) if !l.nets.contains(&NetId(p.net)) && !l.parts.contains(&p.of) => Palette::Aside,
-                Some(_) if ring => own.unwrap_or(letters_on_lit),
-                _ if ring => own.unwrap_or(letters_on_ring),
-                _ => own.unwrap_or(letters_on_layer),
+            let (colour, has_halo) = match &view.light {
+                Some(l) if !l.nets.contains(&NetId(p.net)) && !l.parts.contains(&p.of) => (Palette::Aside, false),
+                Some(_) if ring => view.letters_on_net(p.net, letters_on_lit),
+                _ if ring => view.letters_on_net(p.net, letters_on_ring),
+                _ => view.letters_on_net(p.net, letters_on_layer),
+            };
+            let room = Room {
+                halo: if has_halo { HALO * writer.ratio } else { 0.0 },
+                ..room
             };
             if p.hole > 0.0 {
                 self.write_drilled(p, &room, colour, writer);

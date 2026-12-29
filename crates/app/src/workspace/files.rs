@@ -180,6 +180,7 @@ impl Workspace {
         self.file = file;
         self.forget_assistant(is_same_project);
         self.browse_opened();
+        self.names_opened();
         self.selection = Selection::Nothing;
         self.tables.only = None;
         self.tool = "select";

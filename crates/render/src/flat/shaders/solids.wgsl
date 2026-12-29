@@ -40,6 +40,9 @@ struct Globals {
     shade: vec4f,
     // Whether pads with rounded corners have square ones. The rest is unused.
     look: vec4f,
+    // How copper in the colours of its nets is drawn: which style, the pixels until it repeats, and where the board's
+    // origin lies in that.
+    pattern: vec4f,
     ramp: array<vec4f, 5>,
 }
 

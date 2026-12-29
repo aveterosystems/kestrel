@@ -26,7 +26,8 @@ impl Renderer {
     pub(super) fn write_outlines(&mut self, device: &wgpu::Device, queue: &wgpu::Queue, scene: &Scene, view: &View) {
         let from = (
             view.selected.clone(),
-            view.hovered,
+            // The line round whole nets takes the place of that round it.
+            view.hovered.filter(|_| view.traced.is_empty()),
             scene.serial,
             view.pixel_ratio,
             view.patch.as_ref().map(|p| p.patch.clone()),
@@ -42,7 +43,7 @@ impl Renderer {
         let ratio = view.pixel_ratio;
         let board = from.4.as_ref().map_or(&scene.board, |p| &p.board);
         let mut out = vec![];
-        if let Some(h) = view.hovered.filter(|h| !view.selected.contains(h)) {
+        if let Some(h) = from.1.filter(|h| !view.selected.contains(h)) {
             around(board, scene.origin, h, Palette::Ink, 2.5 * ratio, 1.2 * ratio, &mut out);
         }
         for &s in view.selected.iter() {

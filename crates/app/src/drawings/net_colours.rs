@@ -60,6 +60,8 @@ impl Workspace {
         Some(NetColours {
             of: Arc::new(of_board(&self.design.board)?),
             on_copper: mode == NetColourMode::Copper,
+            style: self.settings.seeing.net_style.drawn(),
+            keeps_style: self.settings.seeing.keeps_style,
         })
     }
 }

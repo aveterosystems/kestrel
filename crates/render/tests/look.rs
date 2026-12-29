@@ -8,6 +8,9 @@ mod reader;
 #[path = "support/small.rs"]
 mod small;
 
+use std::sync::Arc;
+
+use ecad_model::NetId;
 use ecad_render::*;
 use small::{PADS, board, check, view};
 
@@ -42,7 +45,7 @@ fn rounded_pads_are_square_unless_shapes_are_exact() {
 fn names_have_a_line_or_two_and_vias_say_their_layers() {
     check("names", NAMED, SIZE, |_, _| {});
     check("names-light", NAMED, SIZE, |scene, v| {
-        v.theme = std::sync::Arc::new(Theme::light(&scene.board));
+        v.theme = Arc::new(Theme::light(&scene.board));
     });
 }
 
@@ -65,5 +68,58 @@ fn printed_lines_are_thin_from_afar_and_true_close_up() {
         near(printed(gpu, false, 20e-6), 0.65);
         near(printed(gpu, true, 20e-6), 1.0);
         near(printed(gpu, false, 120e-6), 1.0);
+    });
+}
+
+#[test]
+fn other_layers_go_grey_or_take_one_tone() {
+    for (name, mode) in [
+        ("layers-grey", LayerMode::Grey(0.26)),
+        ("layers-mono", LayerMode::Mono(0.26)),
+    ] {
+        check(name, NAMED, SIZE, |_, v| v.mode = mode);
+    }
+}
+
+#[test]
+fn what_is_under_the_front_layer_shows_through_it() {
+    check("see-through", NAMED, SIZE, |_, v| v.front = 0.6);
+}
+
+/// The rest loses its colour, and the lit net keeps its own.
+#[test]
+fn the_rest_of_the_board_goes_grey_beside_a_lit_net() {
+    check("rest-grey", NAMED, SIZE, |scene, v| {
+        v.light = Some(Arc::new(scene.light(&[NetId(2)], None)));
+        v.rest = Rest { grey: true, by: 0.4 };
+        v.traced = vec![NetId(2)];
+    });
+}
+
+#[test]
+fn a_line_goes_round_a_whole_net() {
+    check("traced", NAMED, SIZE, |_, v| {
+        (v.traced, v.hovered) = (vec![NetId(1)], Some(Item::Via(0)));
+    });
+}
+
+#[test]
+fn parts_can_do_without_their_name() {
+    gpu::with_gpu(|gpu| {
+        let named = NAMED.replacen(
+            "(at 0 0)",
+            r#"(at 0 0) (uuid "one") (property "Reference" "U1" (at 0 0) (layer "F.Fab"))"#,
+            1,
+        );
+        let scene = gpu.upload(Scene::build(&board(&named)));
+        let mut draw = |change: &dyn Fn(&mut View)| {
+            let mut v = view(&scene.scene, SIZE, false);
+            change(&mut v);
+            gpu.draw(&scene, &v, SIZE).data
+        };
+        let none = draw(&|v| v.part_names = false);
+        assert!(draw(&|_| {}) != none);
+        assert!(draw(&|v| v.unnamed = Arc::new(["other".into()].into())) != none);
+        assert!(draw(&|v| v.unnamed = Arc::new(["one".into()].into())) == none);
     });
 }

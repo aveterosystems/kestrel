@@ -4,12 +4,13 @@
 //!
 //! - `rows`: a setting on its line, with the way back to what it was; `search`: finding one on any page
 //! - a file for each page: `general`, `appearance`, `layout`, `schematic`, `board`, `routing`, `pointing`, `shortcuts`
-//!   and `project`. That of the assistant is in `assistant::settings`
+//!   and `project`. `nets` is the group of the board's page on how nets are drawn. That of the assistant is in `assistant::settings`
 
 mod appearance;
 mod board;
 mod general;
 mod layout;
+mod nets;
 mod pointing;
 mod project;
 mod routing;

@@ -426,8 +426,8 @@ All six are built.
 
 1. While routing: built. Clearance shading, what holds the track and by how much, look-ahead, stripes until a click lays it, the heads-up display and the length gauge.
 2. Errors: built. Stripes on the objects at fault, the gap as a dimension, the rule beside the error, and errors grouped when zoomed out.
-3. The board: flat copper on charcoal, solid areas, square pads on the screen only, pin and net on one line, layers on vias, and quieter silkscreen.
-4. What shows: see through, grey and single-tone layers, the net at a glance, net colours in the style the user chooses, and part names by sheet, block, kind or one by one.
+3. The board: built. Flat copper on charcoal, solid areas, square pads on the screen only, pin and net on one line, layers on vias, and quieter silkscreen.
+4. What shows: built. See through, grey and single-tone layers, the net at a glance, net colours in the style the user chooses, and part names by sheet, block, kind or one by one.
 5. The schematic: wavy underlines, rules on the wire, power in its own colours, and no glow on a lit net. Wires that hop are built.
 6. Rules: a list beside the board, the clearance grid, and which rule holds between two objects.
 7. Settings and Board setup in one window, with drawings that follow the values.

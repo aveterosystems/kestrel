@@ -19,6 +19,7 @@ pub(crate) const MASK: wgpu::TextureFormat = wgpu::TextureFormat::Rgba8Unorm;
 pub(crate) const SHADER: &str = concat!(
     include_str!("shaders/solids.wgsl"),
     include_str!("shaders/masks.wgsl"),
+    include_str!("shaders/styles.wgsl"),
     include_str!("shaders/inks.wgsl"),
     include_str!("shaders/outlines.wgsl"),
     include_str!("shaders/pages.wgsl"),
@@ -26,6 +27,7 @@ pub(crate) const SHADER: &str = concat!(
     include_str!("shaders/letters.wgsl"),
     include_str!("shaders/layers.wgsl"),
     include_str!("shaders/shading.wgsl"),
+    include_str!("shaders/trace.wgsl"),
     include_str!("shaders/paint.wgsl"),
 );
 
@@ -88,6 +90,9 @@ pub(crate) struct Pipelines {
     /// The room that things ask a track to leave: into a mask, and that mask onto the picture.
     pub shade: Solids,
     pub shading: wgpu::RenderPipeline,
+    /// The line round a whole net, in the same two steps.
+    pub trace: Solids,
+    pub tracing: wgpu::RenderPipeline,
     /// Results, seen through a mask.
     pub paint: wgpu::RenderPipeline,
 }
@@ -192,6 +197,9 @@ impl Pipelines {
             recipe(["shade_vertex", "shade_fragment"], PRIM, None, mask),
             recipe(["shade_area_vertex", "shade_area_fragment"], CORNER, None, mask),
             recipe(["sheet_vertex", "shading_fragment"], &[], composite, screen),
+            recipe(["trace_vertex", "trace_fragment"], PRIM, None, mask),
+            recipe(["shade_area_vertex", "trace_area_fragment"], CORNER, None, mask),
+            recipe(["sheet_vertex", "tracing_fragment"], &[], composite, screen),
             recipe(["paint_vertex", "paint_fragment"], TILE, composite, screen),
         ];
         let [
@@ -213,6 +221,9 @@ impl Pipelines {
             shade,
             shade_area,
             shading,
+            trace,
+            trace_area,
+            tracing,
             paint,
         ] = together(recipes, |recipe| make(device, module, layouts, recipe));
         let solids = |prims, areas| Solids { prims, areas };
@@ -230,6 +241,8 @@ impl Pipelines {
             composite,
             shade: solids(shade, shade_area),
             shading,
+            trace: solids(trace, trace_area),
+            tracing,
             paint,
         }
     }

@@ -35,6 +35,8 @@ pub struct Theme {
     pub ground: Colour,
     pub board: Colour,
     pub grid: Colour,
+    /// Of all layers but the active one, when they show in one tone.
+    pub tone: Colour,
     /// The board's edge, connections still to route, part names.
     pub ink: Colour,
     pub faint: Colour,
@@ -72,6 +74,7 @@ impl Theme {
         Self {
             ground: rgb(0x4b4c4f),
             board: rgb(0x2e2f32),
+            tone: rgb(0x7d8a99),
             grid: rgb(0x5c5e63),
             ink: rgb(0xedeef0),
             faint: rgb(0x90949a),
@@ -106,6 +109,7 @@ impl Theme {
         Self {
             ground: rgb(0xdfe2e6),
             board: rgb(0xffffff),
+            tone: rgb(0x8794a3),
             grid: rgb(0xc4c9d0),
             ink: rgb(0x16181c),
             faint: rgb(0x6d7278),
@@ -127,7 +131,7 @@ impl Theme {
                 &LIGHT_COPPER,
                 &USER,
                 rgb(0x16181c),
-                faded(0x7c8088, 0.8),
+                faded(0x3f434a, 0.85),
                 rgb(0x8e3fd0),
                 rgb(0x6d7278),
             ),

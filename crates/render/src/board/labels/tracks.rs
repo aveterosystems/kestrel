@@ -4,7 +4,7 @@ use ecad_model::*;
 
 use super::{
     Labels, TrackName,
-    writer::{Hand, Writer},
+    writer::{HALO, Hand, Writer},
 };
 use crate::{
     board::{Scene, View, scene::Owner},
@@ -31,14 +31,13 @@ impl Labels {
                     break;
                 }
                 if lit.is_none_or(|l| l.nets.contains(&NetId(t.net))) && shown(t.of) {
-                    let own = view.copper_of(t.net).map(|own| view.theme.letters_on(own));
-                    self.write_track(t, high, own.unwrap_or(colour), writer);
+                    self.write_track(t, high, view.letters_on_net(t.net, colour), writer);
                 }
             }
         }
     }
 
-    fn write_track(&self, t: &TrackName, high: f32, colour: Palette, writer: &mut Writer) {
+    fn write_track(&self, t: &TrackName, high: f32, (colour, has_halo): (Palette, bool), writer: &mut Writer) {
         let word = &self.words[t.net as usize];
         let need = (word.width + 1.0) * high;
         let (a, b) = (writer.to_pixel(t.a), writer.to_pixel(t.b));
@@ -57,7 +56,7 @@ impl Labels {
             turn,
             high,
             colour,
-            halo: 0.0,
+            halo: if has_halo { HALO * writer.ratio } else { 0.0 },
         };
         for &(from, to) in &t.free {
             let span = (to - from) * len;

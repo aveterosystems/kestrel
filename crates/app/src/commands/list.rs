@@ -84,7 +84,15 @@ pub(crate) const COMMANDS: &[Command] = &[
     cmd("others", "Cycle layer mode: all, dim, only", "Shift+S").board(),
     cmd("lall", "All layers", "").board().quiet(),
     cmd("ldim", "Dim other layers", "").board().quiet(),
+    cmd("lgrey", "Other layers in grey", "").board().quiet(),
+    cmd("lmono", "Other layers in one tone", "").board().quiet(),
     cmd("lonly", "Only this layer", "").board().quiet(),
+    cmd("seethrough", "See through the current layer", "")
+        .board()
+        .also("transparent translucent opacity"),
+    cmd("partname", "Show name on the board", "")
+        .board()
+        .also("hide reference designator part names"),
     cmd("dimmore", "Dim other layers more", "[").board(),
     cmd("dimless", "Dim other layers less", "]").board(),
     // As Altium's key for them.

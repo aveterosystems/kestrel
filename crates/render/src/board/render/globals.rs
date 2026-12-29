@@ -11,6 +11,7 @@ use crate::{
     colour::{Colour, quieter, towards, weaker},
     flat::{
         globals::Globals,
+        net_colours::pattern,
         palette::{BOARD, LAYERS, LIT, PALETTE, Palette, THROUGH, VIAS},
     },
 };
@@ -53,7 +54,7 @@ impl Renderer {
             palette[place as usize] = colour;
         }
         for (place, side) in [(Palette::CrossTop, Side::Top), (Palette::CrossBottom, Side::Bottom)] {
-            let beside = 1.0 - 0.8 * self.back(frame.front);
+            let beside = 1.0 - 0.8 * self.back(view, frame.front);
             palette[place as usize] = weaker(view.theme.ink, self.strength_of(&scene.board, side) * beside);
         }
         let t = &view.theme;
@@ -87,6 +88,9 @@ impl Renderer {
             palette,
             shade: numbers(view),
             look: [f32::from(u8::from(!view.exact)), 0.0, 0.0, 0.0],
+            pattern: view
+                .on_copper()
+                .map_or([0.0; 4], |own| pattern(own, &view.camera, view.pixel_ratio)),
             ramp: view.painting.as_ref().map_or(RAMP, |p| p.ramp),
             ..seen
         }
@@ -95,15 +99,25 @@ impl Renderer {
     /// The colours of a view, with all copper and printing nearer to the bare board while something is picked out.
     fn stepped_back(&self, board: &Board, view: &View, front: f32) -> [Colour; PALETTE] {
         let mut palette = palette(board, view);
-        if matches!(view.mode, LayerMode::Dim(_)) {
-            for far in board.copper().filter(|&l| l != view.active) {
-                palette[far.0 as usize] = quieter(palette[far.0 as usize], FAR_COLOUR);
-            }
+        for far in board.copper().filter(|&l| l != view.active) {
+            let own = &mut palette[far.0 as usize];
+            *own = match view.mode {
+                LayerMode::Dim(_) => quieter(*own, FAR_COLOUR + (1.0 - FAR_COLOUR) * view.nearer()),
+                LayerMode::Grey(_) => quieter(*own, 0.0),
+                LayerMode::Mono(_) => view.theme.tone,
+                LayerMode::All | LayerMode::Only => *own,
+            };
         }
-        let by = self.back(front);
-        let printed = (0..THROUGH).chain([THROUGH, VIAS, Palette::Faint as usize]);
+        let (by, kept) = (self.back(view, front), 1.0 - self.greyed(view, front));
+        let printed = (0..THROUGH).chain([
+            THROUGH,
+            VIAS,
+            Palette::Faint as usize,
+            Palette::ViaRim as usize,
+            Palette::ViaHole as usize,
+        ]);
         for place in printed {
-            palette[place] = towards(palette[place], view.theme.board, by);
+            palette[place] = towards(quieter(palette[place], kept), view.theme.board, by);
         }
         palette[Palette::Name as usize] = weaker(view.theme.ink, 1.0 - 0.8 * by);
         palette

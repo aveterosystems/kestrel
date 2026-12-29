@@ -18,6 +18,8 @@ mod tracks;
 mod vias;
 mod writer;
 
+use std::sync::Arc;
+
 use ecad_model::*;
 
 use super::{
@@ -65,6 +67,7 @@ struct ViaName {
 
 struct PartName {
     of: Owner,
+    uuid: Arc<str>,
     min: Local,
     max: Local,
     side: Side,

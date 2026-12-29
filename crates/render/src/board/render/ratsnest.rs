@@ -111,7 +111,7 @@ impl Renderer {
     pub(super) fn ratsnest_colours(&self, view: &View, front: f32) -> [(Palette, Colour); 3] {
         let (ink, ground) = (view.theme.ink, view.theme.ground);
         // They step back just as the copper under them does.
-        let kept = self.ratsnest_by * (1.0 - self.back(front));
+        let kept = self.ratsnest_by * (1.0 - self.back(view, front));
         let line = self.ratsnest.as_ref().map_or(0.0, |r| r.strength(view));
         let pulled = !view.ratsnest.pulled().is_empty();
         let lit = self.ratsnest_by * if pulled { 1.0 } else { self.lit_by };

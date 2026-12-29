@@ -36,6 +36,7 @@ const SECTIONS: [(&str, &[&str]); 5] = [
         &[
             "Routing",
             "Copper by layer",
+            "Part names",
             "Rules of missing nets",
             "Parts",
             "Title block",
@@ -62,6 +63,7 @@ const SECTIONS: [(&str, &[&str]); 5] = [
             "Sheets",
             "Connects",
             "Carries",
+            "Rest of the board",
         ],
     ),
     (

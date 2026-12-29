@@ -152,6 +152,7 @@ fn lit_area_fragment(v: Area, @builtin(front_facing) front: bool) -> @location(0
 }
 
 // Copper once more in the colours of its nets, each layer in a picture of its own. What has no colour stays out of it.
+// `styles.wgsl` has the ways it is drawn.
 @group(0) @binding(3) var net_colours: texture_2d<f32>;
 
 fn net_colour(net: u32) -> vec4f {
@@ -180,8 +181,7 @@ fn tint_vertex(@builtin(vertex_index) vertex: u32, prim: Prim) -> Shape {
 
 @fragment
 fn tint_fragment(s: Shape) -> @location(0) vec4f {
-    let alpha = clamp(0.5 - measure(s).x - s.paint.z, 0.0, 1.0) * s.more.w;
-    return vec4f(net_colour(s.bits >> 16u).rgb, 1.0) * alpha;
+    return styled(s, measure(s).x, net_colour(s.bits >> 16u).rgb) * s.more.w;
 }
 
 @vertex
@@ -193,7 +193,7 @@ fn tint_area_vertex(v: Corner) -> Area {
 
 @fragment
 fn tint_area_fragment(v: Area, @builtin(front_facing) front: bool) -> @location(0) vec4f {
-    return vec4f(net_colour(v.net).rgb, 1.0) * select(v.paint.y, 0.0, inside_out(front));
+    return styled_area(v, net_colour(v.net).rgb) * select(v.paint.y, 0.0, inside_out(front));
 }
 
 @vertex
@@ -207,8 +207,7 @@ fn lit_tint_vertex(@builtin(vertex_index) vertex: u32, prim: Prim) -> Shape {
 @fragment
 fn lit_tint_fragment(s: Shape) -> @location(0) vec4f {
     let m = measure(s);
-    let alpha = clamp(0.5 - m.x - s.paint.z, 0.0, 1.0) * s.more.w * light_on(s, m.y);
-    return vec4f(net_colour(s.bits >> 16u).rgb, 1.0) * alpha;
+    return styled(s, m.x, net_colour(s.bits >> 16u).rgb) * s.more.w * light_on(s, m.y);
 }
 
 @vertex
@@ -220,5 +219,6 @@ fn lit_tint_area_vertex(v: Corner) -> Area {
 
 @fragment
 fn lit_tint_area_fragment(v: Area, @builtin(front_facing) front: bool) -> @location(0) vec4f {
-    return vec4f(net_colour(v.net).rgb, 1.0) * select(v.paint.y, 0.0, inside_out(front)) * light_on_area(v);
+    let alpha = select(v.paint.y, 0.0, inside_out(front)) * light_on_area(v);
+    return styled_area(v, net_colour(v.net).rgb) * alpha;
 }

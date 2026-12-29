@@ -58,6 +58,7 @@ use crate::{
     outlines::Outlines,
     overlays::Overlay,
     panels::{browse::Browser, tables::TablesPanel},
+    part_names::PartNames,
     parts::PartBrowser,
     refilling::Refilling,
     releases::{Nightlies, Release},
@@ -187,6 +188,7 @@ pub(crate) struct Workspace {
     pub sliding: Sliding,
 
     pub browser: Browser,
+    pub part_names: PartNames,
     pub solo: Option<SoloLayer>,
     pub all_pins: bool,
     /// What a colour is being chosen for.

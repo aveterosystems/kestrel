@@ -27,6 +27,7 @@ impl Workspace {
         };
         self.browser.groups = [part_groups(&self.design), net_groups(&self.design, &known)];
         self.fill_to_route(cx);
+        self.fill_part_names();
     }
 
     /// Lists again what is left to route, which changes with every track.

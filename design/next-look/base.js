@@ -80,7 +80,7 @@ const COLOURS = {
   },
   next: {
     dark: { ground: '#4b4c4f', board: '#2e2f32', hole: '#1d1e20', copper: ['#ea3427', '#2fae62', '#9a74ee', '#2fb0cd', '#dd57a8', '#a9b832', '#e58a35', '#3a68f0'], silk: '#d6d5cb', label: '#f3e27a' },
-    light: { ground: '#dfe2e6', board: '#ffffff', hole: '#ffffff', copper: ['#d92e22', '#1f8a4c', '#7c4fd2', '#1587a3', '#bb3c88', '#717f14', '#bd6416', '#2350d6'], silk: '#7c8088', label: '#5a4500' },
+    light: { ground: '#dfe2e6', board: '#ffffff', hole: '#ffffff', copper: ['#d92e22', '#1f8a4c', '#7c4fd2', '#1587a3', '#bb3c88', '#717f14', '#bd6416', '#2350d6'], silk: '#3f434a', label: '#5a4500' },
   },
 };
 const rgb = h => [1, 3, 5].map(i => parseInt(h.slice(i, i + 2), 16));

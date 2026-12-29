@@ -34,6 +34,7 @@
 //! What is on screen:
 //! - `shell`: the title bar, toolbar, status bar and messages
 //! - `layout`, `panels`: where the panels go, and what is in them
+//! - `part_names`: which parts show their name on the board
 //! - `drawings`: the board, the schematic and the board in 3D
 //! - `checks`: what is wrong with the board and the schematic
 //! - `simulate`: voltage drop, current and heat over the board, and the impedance of its tracks
@@ -90,6 +91,7 @@ mod net_rules;
 mod outlines;
 mod overlays;
 mod panels;
+mod part_names;
 mod parts;
 mod proposals;
 mod refilling;

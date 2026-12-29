@@ -12,6 +12,7 @@
 //! - `shading`: the room that things ask a track to leave
 //! - `tints`: copper in the colours of its nets
 //! - `ratsnest`: the connections still to route
+//! - `trace`: the line round a whole net
 
 mod faults;
 mod frame;
@@ -28,6 +29,7 @@ mod seen;
 mod settle;
 mod shading;
 mod tints;
+mod trace;
 mod upload;
 
 use std::ops::Range;
@@ -53,6 +55,7 @@ use ratsnest::GpuRatsnest;
 pub(crate) use seen::Draws;
 use shading::GpuShading;
 use tints::Tinted;
+use trace::GpuTrace;
 use upload::GpuLight;
 pub(crate) use upload::GpuPainting;
 pub use upload::GpuScene;
@@ -85,6 +88,7 @@ pub struct Renderer {
     faults: Stream,
     striped: Option<Striped>,
     shading: Option<GpuShading>,
+    trace: Option<GpuTrace>,
     painting: Option<GpuPainting>,
     /// How strongly the painting shows, so it can come and go softly.
     painted_by: f32,
@@ -117,6 +121,7 @@ impl Renderer {
             faults: Stream::new(device),
             striped: None,
             shading: None,
+            trace: None,
             painting: None,
             painted_by: 0.0,
             painted: vec![],
@@ -149,6 +154,7 @@ impl Renderer {
         let busy = self.settle(device, queue, scene, view);
         self.flat.net_table.write(queue, view.net_colours.as_ref());
         self.find_tinted(scene, view);
+        self.find_trace(device, scene, view);
         let frame = Frame::new(self, scene, view, size);
         let passes = frame.passes();
         self.write_ratsnest(device, queue, scene, view);
@@ -178,6 +184,9 @@ impl Renderer {
             }
             if matches!(pass, Pass::Shading) {
                 self.draw_shading(&mut on);
+            }
+            if matches!(pass, Pass::Trace) {
+                self.draw_trace(&mut on);
             }
             let is_base = |pass: &Pass| matches!(pass, Pass::Base(_));
             let last_base = is_base(pass) && !passes[i + 1..].iter().any(is_base);
@@ -222,6 +231,7 @@ impl Renderer {
         self.flat.make_room(device, size, frame.masks());
         self.flat.write_globals(queue, &self.flat.globals, &globals);
         self.write_shading(device, queue, &globals, view, size);
+        self.write_trace(queue, &globals, view, size);
         let still = self.moved(&globals, view, scene.origin + view.moved, size);
         self.flat.write_globals(queue, &self.still_globals.0, &still);
         for (room, piece) in self.rooms.iter().zip(pieces(view)) {
@@ -266,6 +276,7 @@ impl Renderer {
             }
             Pass::Painted => self.paint_masks(encoder, gpu, frame),
             Pass::Shading => self.mask_shading(encoder, gpu, frame),
+            Pass::Trace => self.mask_trace(encoder),
         }
     }
 

@@ -123,8 +123,9 @@ impl Workspace {
     pub(crate) fn describe_on_board(&self, item: Item) -> Option<UnderPointer> {
         let design = &self.design;
         let unit = self.unit();
-        let net = design.net_name(item.net(&design.board));
-        let (name, about) = match item {
+        let id = item.net(&design.board);
+        let net = design.net_name(id);
+        let (name, mut about) = match item {
             Item::Track(i) => {
                 let t = design.board.tracks.get(i as usize)?;
                 let about = format!("{}, {} wide", design.layer_name(t.layer), unit.full(t.width as f64, 3));
@@ -160,7 +161,21 @@ impl Workspace {
             }
             _ => (net, "Copper area".to_owned()),
         };
+        if matches!(item, Item::Track(_) | Item::Via(_) | Item::Pad(..)) && id != NetId::NONE {
+            about = format!("{about}\n{}", self.net_in_short(id));
+        }
         Some(UnderPointer { name, about })
+    }
+
+    /// How long a net is, what it has and its class, for the note beside the pointer.
+    fn net_in_short(&self, id: NetId) -> String {
+        let net = self.design.net(id);
+        let many = |n: usize, one: &str| format!("{n} {one}{}", if n == 1 { "" } else { "s" });
+        let long = self.connections.as_ref().map(|c| c.length_of(id).total() as f64);
+        let long = long.map(|long| self.unit().full(long, 2));
+        let has = [many(net.vias, "via"), many(net.pins.len(), "pin")];
+        let figures: Vec<_> = long.into_iter().chain(has).collect();
+        format!("{}\n{} class", figures.join(", "), self.design.class_name(id))
     }
 }
 

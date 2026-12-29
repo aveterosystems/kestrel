@@ -15,9 +15,11 @@ use crate::{
     workspace::Workspace,
 };
 
-const OTHERS: [(OtherLayers, &str); 3] = [
+const OTHERS: [(OtherLayers, &str); 5] = [
     (OtherLayers::Show, "Show"),
     (OtherLayers::Dim, "Dim"),
+    (OtherLayers::Grey, "Grey"),
+    (OtherLayers::Mono, "Mono"),
     (OtherLayers::Hide, "Hide"),
 ];
 
@@ -55,14 +57,16 @@ impl Workspace {
             cx,
         );
         let mut layers = self.layers_at_first(cx);
-        layers.push(colours.found_by("ratsnest"));
         layers.push(
             exact
                 .about("Off draws pads with square corners and thin silkscreen. The files for the board maker are the same.")
                 .found_by("rounded square pad corners silkscreen width"),
         );
+        let mut nets = vec![colours.found_by("ratsnest")];
+        nets.extend(self.net_settings(cx));
         vec![
             Group::new("Display", layers),
+            Group::new("Nets", nets),
             Group::new("Copper areas", vec![refill.found_by("zone pour")]),
             Group::new("New outlines and holes", self.outline_settings(cx)),
         ]
@@ -92,7 +96,7 @@ impl Workspace {
         };
         let dimmed = slider(
             "dimmed",
-            "Dimmed layers",
+            "Other layers",
             settings.dimmed,
             true,
             &self.theme,
@@ -101,7 +105,7 @@ impl Workspace {
                 set(this, v, cx);
             },
         );
-        let dimmed = Row::new("Strength of dimmed layers", sliding(dimmed)).reset(
+        let dimmed = Row::new("Strength of other layers", sliding(dimmed)).reset(
             settings.dimmed != usual.dimmed,
             cx.listener(move |this, _, _, cx| set(this, usual.dimmed, cx)),
         );

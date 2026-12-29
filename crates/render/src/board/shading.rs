@@ -23,6 +23,11 @@ impl Shading {
     /// Each solid with everything that is no further from it than its distance in nanometres. `origin` is a place
     /// near them all.
     pub fn new(origin: Point, solids: impl IntoIterator<Item = (Solid, f64)>) -> Self {
+        Self::of(Class::Graphic, origin, solids)
+    }
+
+    /// The same for solids of a class, as the corners of pads may be drawn square.
+    pub(crate) fn of(class: Class, origin: Point, solids: impl IntoIterator<Item = (Solid, f64)>) -> Self {
         let mut out = Self {
             origin,
             prims: vec![],
@@ -30,12 +35,12 @@ impl Shading {
             indices: vec![],
         };
         for (solid, by) in solids {
-            out.add(solid, by);
+            out.add(class, solid, by);
         }
         out
     }
 
-    fn add(&mut self, solid: Solid, by: f64) {
+    fn add(&mut self, class: Class, solid: Solid, by: f64) {
         let grown = match solid {
             Solid::Line { a, b, r } => Solid::Line { a, b, r: r + by },
             Solid::Box { c, half, r, angle } => Solid::Box {
@@ -52,7 +57,7 @@ impl Shading {
                 arc
             }
         };
-        self.prims.extend(Prim::new(&grown, Class::Graphic, 0, self.origin));
+        self.prims.extend(Prim::new(&grown, class, 0, self.origin));
     }
 
     /// The inside as triangles, and a wide line along every side.

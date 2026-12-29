@@ -2,7 +2,7 @@
 
 use std::sync::Arc;
 
-use ecad_model::{Board, LayerId, LayerKind, Side};
+use ecad_model::{Board, LayerId, LayerKind, NetId, Side};
 use ecad_render::{Grid, Item, LayerMode, Mark, Strengths, Theme};
 use gpui::{AnyElement, App, Context, Hsla, IntoElement};
 
@@ -100,6 +100,8 @@ impl Workspace {
             mode: match shows.others {
                 OtherLayers::Show => LayerMode::All,
                 OtherLayers::Dim => LayerMode::Dim(dim),
+                OtherLayers::Grey => LayerMode::Grey(dim),
+                OtherLayers::Mono => LayerMode::Mono(dim),
                 OtherLayers::Hide => LayerMode::Only,
             },
             strengths: Strengths {
@@ -110,6 +112,8 @@ impl Workspace {
                 outlines: usual.outlines,
             },
             exact: self.settings.exact_shapes,
+            front: self.settings.seeing.front_now(),
+            rest: self.settings.seeing.rest_drawn(),
             theme: Arc::new(self.flat_theme(&design.board, &design.facts.copper)),
             net_colours: self.net_colours(),
             grid: Some(Grid {
@@ -119,12 +123,14 @@ impl Workspace {
             }),
             names: on("names"),
             part_names: on("refs"),
+            unnamed: self.part_names.unnamed(),
             flipped: shows.flipped,
             selected: Arc::new(self.outlined().into_iter().chain(self.picked_pads()).collect()),
             hovered: match self.pointer.over {
                 Some(Thing::Board(i)) => Some(i),
                 _ => None,
             },
+            traced: self.traced_nets(),
             version: self.editing.version,
             pulled: self.editing.pulled,
             ratsnest: match &self.connections {
@@ -146,6 +152,22 @@ impl Workspace {
             shading: self.clearance_shade(),
             still: cx.reduce_motion(),
         }
+    }
+
+    /// The nets with a line round all of their copper: the one that is lit, and the one the pointer is over unless
+    /// something is being done to the board.
+    fn traced_nets(&self) -> Vec<NetId> {
+        let mut nets: Vec<_> = self.selected_net().into_iter().collect();
+        let is_free = self.tool == "select" && self.editing.carried.is_none() && self.view != View::Simulate;
+        if self.settings.seeing.traces_nets
+            && is_free
+            && let Some(Thing::Board(item @ (Item::Track(_) | Item::Via(_) | Item::Pad(..)))) = self.pointer.over
+        {
+            nets.push(item.net(&self.design.board));
+        }
+        nets.retain(|net| *net != NetId::NONE);
+        nets.dedup();
+        nets
     }
 
     pub(crate) fn board_theme(&self) -> Theme {

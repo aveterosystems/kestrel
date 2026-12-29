@@ -28,7 +28,7 @@ mod direct3d;
 
 pub use board::{
     DARK_COPPER, Fault, GpuPatch, GpuScene, Item, LIGHT_COPPER, LayerMode, Laying, Light, Painting, Patch, Pulled,
-    RAMP, Ratsnest, Renderer, Scene, Shade, Shading, Square, Strengths, Theme, Through, View, copper_colour,
+    RAMP, Ratsnest, Renderer, Rest, Scene, Shade, Shading, Square, Strengths, Theme, Through, View, copper_colour,
 };
 pub use camera::{Camera, Grid};
 pub use colour::{Colour, rgb};
@@ -36,7 +36,7 @@ pub use flat::{
     dimension::gap_side,
     flags::Flags,
     marks::{Mark, Tone},
-    net_colours::NetColours,
+    net_colours::{NetColours, NetStyle},
 };
 pub use geometry::Solid;
 pub use gpu::TooLarge;

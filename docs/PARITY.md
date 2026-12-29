@@ -3,12 +3,12 @@ Kestrel was checked against its code on 2026-12-28. "Yes" and "Partly" count onl
 
 ## Where Kestrel stands
 
-Of the 213 rows in sections 1 to 11, Kestrel has 119, part of 49, and not the other 45. Counted on 2026-12-29.
+Of the 213 rows in sections 1 to 11, Kestrel has 121, part of 48, and not the other 44. Counted on 2026-12-29.
 
 | Section | Yes | Partly | No |
 |---|---|---|---|
 | 1. Workspace | 7 | 6 | 4 |
-| 2. Layers and object display | 12 | 12 | 5 |
+| 2. Layers and object display | 14 | 11 | 4 |
 | 3. 3D | 9 | 4 | 11 |
 | 4. Routing | 19 | 5 | 1 |
 | 5. Placement and editing | 14 | 3 | 2 |
@@ -56,10 +56,10 @@ Of the 213 rows in sections 1 to 11, Kestrel has 119, part of 49, and not the ot
 | Layer list with eye and colour | All layer types, grouped, eye per group | All layers in one list | Partly. A tab for each copper layer, and one each for silk, courtyards, outlines, mask and paste | One list of all layers, with top and bottom apart |
 | Mask, paste, outline and user layers | Yes | Yes | Partly. Mask, paste and outlines of the side that faces you, a switch for each; drawings and notes as one | Each side and each user layer by itself; adhesive and margin layers |
 | Change layer colour | Click swatch; colour profiles | Double-click swatch; needs custom theme | Partly. Every copper layer, in Settings or from the View menu | Colours of the other layers; colour profiles |
-| Single layer mode | Shift+S cycles enabled modes | Ctrl+H cycles normal, dim, hide | Yes. All, Dim or Only, Shift+S; hold a layer to see it alone | – |
-| Grey and one-grey (monochrome) modes | Both | Unconfirmed; dim only | No | Both modes |
+| Single layer mode | Shift+S cycles enabled modes | Ctrl+H cycles normal, dim, hide | Yes. All, Dim, Grey, Mono or Only, Shift+S; hold a layer to see it alone | – |
+| Grey and one-grey (monochrome) modes | Both | Unconfirmed; dim only | Yes. Under the board and in the View menu | – |
 | Keep a chosen layer shown in single mode | Yes, visibility set to permanent | Unconfirmed | No | All of it |
-| Adjust dim strength | Sliders for dimmed, masked, highlighted; [ and ] keys | v11 slider for outside a group; general setting unconfirmed | Yes. Slider, and the [ and ] keys | Separate strengths for masked and highlighted |
+| Adjust dim strength | Sliders for dimmed, masked, highlighted; [ and ] keys | v11 slider for outside a group; general setting unconfirmed | Yes. Slider, and the [ and ] keys; another for the rest of the board beside a selected net | – |
 | Single layer in 3D | Yes | Layers can be hidden one by one | Yes. Follows the layer mode | – |
 | Built-in layer presets | All, Signal, Plane, NonSignal, Mechanical | Several | Yes. All, Signals, Ground, Outer | Mechanical and similar sets |
 | User layer presets | Save, rename, delete, import, export | Save and delete, kept in the project | Partly. Save, use, delete | Rename, import and export; presets kept with the project |
@@ -67,13 +67,13 @@ Of the 213 rows in sections 1 to 11, Kestrel has 119, part of 49, and not the ot
 | Quick preset switch | Button by the layer tabs | Hold Ctrl, press Tab | Partly. From the View list | A key or button to step through them |
 | Whole-view settings | Stores visibility, transparency and 3D settings | 3D viewer presets | Partly. Saved with the view, without the 3D settings | 3D settings in a saved view |
 | Saved viewports | Location markers saved with the board | Named viewports, Shift+Tab | No | Named places on the board |
-| Show or hide by object type | Eye for each type | Objects tab | Partly. Silk, references, names, courtyards, outlines, mask, paste, notes, marks, ratsnest; copper by sliders | One list with an eye for every type |
+| Show or hide by object type | Eye for each type | Objects tab | Partly. Silk, references by sheet, block, kind or one by one, names, courtyards, outlines, mask, paste, notes, marks, ratsnest; copper by sliders | One list with an eye for every type |
 | Hide tracks, vias, pads or areas | Yes | Yes | Yes. Sliders down to 0% | – |
-| Transparency by object type | Slider per type, 0 to 100% | Sliders for tracks, vias, pads, zones | Yes. Tracks, pads, vias, areas | Other types |
+| Transparency by object type | Slider per type, 0 to 100% | Sliders for tracks, vias, pads, zones | Yes. Tracks, pads, vias, areas, and the whole current layer | Other types |
 | Transparency by object and layer | Grid of types against layers | Object opacity times layer opacity | No | All of it |
 | Outline (draft) drawing | Per object type | Pads, vias, tracks | No | All of it |
-| Net colours | Per net, on tracks too; F5 toggles | Per net and class; all copper, ratsnest or none | Yes. Per net and class, on schematic and board; F5 steps through all copper, ratsnest, off | – |
-| Net highlight | Live on hover, or Ctrl+click | Backtick key, or from a net list | Partly. On click, on schematic and board | Highlight while hovering |
+| Net colours | Per net, on tracks too; F5 toggles | Per net and class; all copper, ratsnest or none | Yes. Per net and class, on schematic and board; F5 steps through all copper, ratsnest, off; solid, checks, stripes, outline or centre line | – |
+| Net highlight | Live on hover, or Ctrl+click | Backtick key, or from a net list | Yes. On click, on schematic and board; an outline of the whole net while hovering on the board | – |
 | Ratsnest | Colour can show start and end layers | Hide per net; visible layers only | Yes. On or off for all, or for one net | Colours for the layers at each end; lines of visible layers only |
 | Flip board | Ctrl+F, also swaps drawing order | Menu or panel; layer order unchanged | Yes. 2D and 3D | – |
 | Layer tabs along the canvas | Yes, coloured | Unconfirmed | Yes. Coloured, under the board | – |

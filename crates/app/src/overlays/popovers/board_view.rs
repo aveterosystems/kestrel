@@ -1,10 +1,11 @@
 //! What the board shows: presets of layers, saved views, how strongly each kind of thing is drawn, and the 3D parts.
 
-use gpui::{AnyElement, Context, IntoElement, Styled, Window, div, prelude::*, px};
+use gpui::{AnyElement, Context, Div, IntoElement, Styled, Window, div, prelude::*, px};
 
 use crate::{
     drawings::net_colours::NetColourMode,
-    drawings::shows::{EXTRAS, PRINTED_LAYERS, STRENGTHS},
+    drawings::seeing::{Style, WEAKEST_FRONT},
+    drawings::shows::{EXTRAS, OtherLayers, PRINTED_LAYERS, STRENGTHS},
     widgets::{Seg, button, choice, heading, seg, slide_row, slider, tick},
     workspace::Workspace,
 };
@@ -42,6 +43,7 @@ impl Workspace {
         out.push(self.save_row(&self.inputs.view, "Save", save, window, cx));
         out.push(heading("Strength").into_any_element());
         out.extend((0..STRENGTHS.len()).map(|i| self.strength_slider(i, cx)));
+        out.extend(self.see_through_rows(cx));
         out.push(heading("Show").into_any_element());
         // The printed layers have their tabs in the strip under the board.
         let others = EXTRAS.into_iter().filter(|e| PRINTED_LAYERS.iter().all(|p| p.0 != e.0));
@@ -57,10 +59,59 @@ impl Workspace {
             this.set_net_colours(NetColourMode::ALL[i].0, cx);
         });
         out.push(modes.into_any_element());
+        if self.settings.net_colours == NetColourMode::Copper {
+            let names = Style::ALL.map(|(_, name)| choice(name)).into();
+            let on = Style::ALL.iter().position(|s| s.0 == self.settings.seeing.net_style);
+            let styles = seg("netstyle", Seg::Wide, names, on, theme, cx, |this, i, _, cx| {
+                this.see(cx, |seeing| seeing.net_style = Style::ALL[i].0);
+            });
+            out.push(div().pt(px(6.)).child(styles).into_any_element());
+        }
         if self.board_3d.shown {
             out.extend(self.board_3d_options(cx));
         }
         out
+    }
+
+    /// Whether what is under the current layer shows through it, and how strong it then is. With the others hidden there
+    /// is nothing to see there.
+    fn see_through_rows(&self, cx: &mut Context<Self>) -> Vec<AnyElement> {
+        let theme = &self.theme;
+        let seeing = self.settings.seeing;
+        let is_alone = self.board_shows.others == OtherLayers::Hide;
+        let through = tick("through", "See through the current layer", seeing.through, theme)
+            .debug_selector(|| "through".into())
+            .when(is_alone, |s| s.opacity(0.5))
+            .on_click(cx.listener(|this, _, _, cx| this.see(cx, |seeing| seeing.through = !seeing.through)));
+        let mut out = vec![through.into_any_element()];
+        if is_alone && seeing.through {
+            let why = div()
+                .text_color(theme.ink3)
+                .child("No effect while the other layers are hidden.");
+            out.push(why.into_any_element());
+        } else if seeing.through {
+            let room = 1. - WEAKEST_FRONT;
+            let at = (seeing.front - WEAKEST_FRONT) / room;
+            let front = slider("front", "Current layer", at, true, theme, cx, move |this, v, _, cx| {
+                this.see(cx, |seeing| seeing.front = WEAKEST_FRONT + v * room);
+            });
+            out.push(
+                slide_row("Current", front)
+                    .child(self.per_cent(seeing.front))
+                    .into_any_element(),
+            );
+        }
+        out
+    }
+
+    /// A share at the end of a slider's row.
+    pub(crate) fn per_cent(&self, share: f32) -> Div {
+        div()
+            .w(px(40.))
+            .text_right()
+            .text_size(px(12.))
+            .text_color(self.theme.ink3)
+            .child(format!("{:.0}%", share * 100.))
     }
 
     /// Shows a whole kind of copper layers at once.
@@ -121,14 +172,7 @@ impl Workspace {
                 cx.notify();
             }),
         )
-        .child(
-            div()
-                .w(px(40.))
-                .text_right()
-                .text_size(px(12.))
-                .text_color(theme.ink3)
-                .child(format!("{:.0}%", v * 100.)),
-        )
+        .child(self.per_cent(v))
         .into_any_element()
     }
 }
