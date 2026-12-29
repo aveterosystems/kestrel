@@ -98,7 +98,7 @@ impl Try<'_> {
         let mut most: Vec<usize> = (0..count).filter(|piece| !open.contains(piece)).collect();
         let (mut left, mut groups) = (open.to_vec(), usize::from(most.len() > 1));
         while left.len() > 1 {
-            let open = self.some(n, left.clone(), Limits::default()).open;
+            let open = self.search().some(n, left.clone(), Limits::default()).open;
             left.retain(|piece| !open.contains(piece));
             groups += usize::from(left.len() > 1);
             if left.len() > most.len() {
@@ -167,6 +167,7 @@ impl Try<'_> {
             kept: &ground.kept,
             traffic: &self.traffic,
             prices: &self.prices,
+            own: None,
         };
         let errand = Errand {
             line,

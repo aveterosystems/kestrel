@@ -1,12 +1,20 @@
 //! Joins the pieces of one net, with vias that keep away from each other.
 
+use std::collections::BTreeSet;
+
 use ecad_model::Point;
 
 use super::chain::Necks;
 use super::grid::{Grid, Place, Window};
+use super::ground::Ground;
 use super::look::Field;
-use super::rounds::{Net, Try};
-use super::seek::{Errand, Spots};
+use super::pieces::{groups, trim};
+use super::prices::Prices;
+use super::reach::Marks;
+use super::rounds::Net;
+use super::seek::{Errand, Seeker, Spots};
+use super::settle::price_of;
+use super::traffic::Traffic;
 use super::way::Way;
 
 /// What a way may cost, and whether it may go through others.
@@ -39,7 +47,20 @@ const VIA_TRIES: usize = 4;
 /// So many places are looked at round either end at first when a way is looked for on the whole board.
 const POCKET: u64 = 25_000;
 
-impl Try<'_> {
+/// What it takes to look for the ways of one net, which changes nothing on the grid. So several can look at once, each
+/// with a memory of its own.
+pub(super) struct Search<'a> {
+    pub ground: &'a Ground,
+    pub prices: &'a Prices,
+    pub traffic: &'a Traffic,
+    /// Round the places of its own vias, for each via brush.
+    pub beside: &'a [Vec<(i32, i32)>],
+    pub seeker: &'a mut Seeker,
+    /// Where the net itself is, if it is still on the grid.
+    pub own: Option<&'a Marks>,
+}
+
+impl Search<'_> {
     /// Joins the pieces of a net one after the other, the nearest first. The net itself must not be on the grid.
     ///
     /// Once it costs too much it is given up, and what is left stays open.
@@ -107,6 +128,46 @@ impl Try<'_> {
         net
     }
 
+    /// A net with its open pieces joined to these ways, as far as can be. It must not be on the grid itself.
+    pub(super) fn repaired(&mut self, n: usize, mut ways: Vec<Way>, mut limits: Limits) -> Net {
+        let line = &self.ground.lines[n];
+        // Its ways hang on each other's order, so one alone can't be laid again.
+        if line.passed.is_some() {
+            return self.whole(n, limits);
+        }
+        trim(line, &mut ways, &self.ground.pours);
+        limits.most -= self.price_of(n, &ways);
+        let mut necks = Necks::new(line, &self.ground.grid, &ways);
+        let mut open = Vec::new();
+        // What had no way at any price has none either once another group is joined.
+        let mut shut_in: BTreeSet<usize> = BTreeSet::new();
+        loop {
+            let groups = groups(line, &ways, &self.ground.pours);
+            let Some((main, rest)) = groups.split_first() else {
+                break;
+            };
+            open = rest.iter().filter_map(|group| group.pieces.first().copied()).collect();
+            let from = main.spots(line, &ways);
+            let way = rest.iter().find_map(|group| {
+                let first = group.pieces.first();
+                if first.is_some_and(|first| shut_in.contains(first)) {
+                    return None;
+                }
+                let way = self.join(n, &from, &group.spots(line, &ways), limits, (&ways, &necks, &[]));
+                if way.is_none() && limits.most == f32::MAX {
+                    shut_in.extend(first);
+                }
+                way
+            });
+            let Some(way) = way else { break };
+            limits.most -= self.price_of(n, std::slice::from_ref(&way));
+            necks.add(line, &self.ground.grid, &way);
+            ways.push(way);
+        }
+        trim(line, &mut ways, &self.ground.pours);
+        Net { ways, open }
+    }
+
     /// A way between two groups of places, looked for near them first.
     pub fn join(&mut self, n: usize, a: &Spots, b: &Spots, limits: Limits, has: Has) -> Option<Way> {
         // An area is only looked for, as starting from every place in it would take too long.
@@ -126,37 +187,19 @@ impl Try<'_> {
         } else {
             grid.round(from.places.iter().copied())
         };
-        let mut best = None;
-        let mut limits = limits;
         for window in [ends.grown(near, &grid), ends.grown(4 * near, &grid), grid.all()] {
-            // A way through others is laid again anyway, so it isn't worth a look at the whole board.
-            if best.is_some() && window == grid.all() {
-                break;
-            }
-            let found = if window == grid.all() && limits.pressure.is_none() && to.pours.is_empty() {
+            let is_all = window == grid.all();
+            let found = if is_all && limits.pressure.is_none() && to.pours.is_empty() {
                 self.on_whole_board(n, (from, to), limits, has)
             } else {
                 self.within(n, &from.places, to, window, limits, has)
             };
-            let Some(way) = found else {
-                if window == grid.all()
-                    || best.is_some() && !self.seeker.is_cut()
-                    || best.is_none() && !self.may_go_further(n, (from, to), window, limits, (has.1, has.2))
-                {
-                    break;
-                }
-                continue;
-            };
-            let own = &self.ground.lines[n].own;
-            let is_clear = limits.pressure.is_none() || self.traffic.clashes(own, &way, 0).next().is_none();
-            best = Some(way);
-            // Through others there may be a way round in a larger window, but only a cheaper one is of use.
-            if is_clear || self.seeker.is_cheapest() {
-                break;
+            // A way through others isn't the cheapest there is, but it is laid again anyway.
+            if found.is_some() || is_all || !self.may_go_further(n, (from, to), window, limits, (has.1, has.2)) {
+                return found;
             }
-            limits.most = self.seeker.cost;
         }
-        best
+        None
     }
 
     /// Whether a larger window may have a way where this one had none. It has none if either end is shut in within it.
@@ -202,6 +245,11 @@ impl Try<'_> {
         }
     }
 
+    /// What ways of a net cost, in steps.
+    pub(super) fn price_of(&self, n: usize, ways: &[Way]) -> f32 {
+        price_of(self.ground, self.prices, n, ways)
+    }
+
     fn within(
         &mut self,
         n: usize,
@@ -224,8 +272,9 @@ impl Try<'_> {
                 walls: &ground.walls,
                 pours: &ground.pours,
                 kept: &ground.kept,
-                traffic: &self.traffic,
-                prices: &self.prices,
+                traffic: self.traffic,
+                prices: self.prices,
+                own: self.own,
             };
             let errand = Errand {
                 line,

@@ -152,6 +152,11 @@ impl Window {
         (self.left..=self.right).contains(&x) && (self.top..=self.bottom).contains(&y)
     }
 
+    /// Whether two have any place in common.
+    pub fn meets(&self, other: Self) -> bool {
+        self.left <= other.right && other.left <= self.right && self.top <= other.bottom && other.top <= self.bottom
+    }
+
     pub fn size(&self) -> i64 {
         i64::from(self.right - self.left + 1) * i64::from(self.bottom - self.top + 1)
     }

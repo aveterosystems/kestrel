@@ -9,6 +9,7 @@ use std::time::Instant;
 use ecad_connect::grounds_on;
 use ecad_model::{LayerId, Nm};
 
+use super::batches::BATCH;
 use super::ground::Ground;
 use super::known::Known;
 use super::passes::Plan;
@@ -60,12 +61,12 @@ const FINALISTS: usize = 3;
 const FIRST: u64 = 300;
 const OTHERS: u64 = 100;
 const SHORTER: u64 = 100;
-/// More than so many places none of them looks at, however large the board. Of 88 goes that joined everything on real
-/// boards the longest took 180 million.
-const MOST_WORK: u64 = 250_000_000;
+/// More than so many places none of them looks at, however large the board. On crowded boards with 100 to 200 nets the
+/// rounds take 450 to 720 million until next to nothing meets any more.
+const MOST_WORK: u64 = 750_000_000;
 /// Once so many places were looked at in all, no new go begins. That is some minutes on a large board, and small ones
 /// never come near it.
-const MOST_IN_ALL: u64 = 1_000_000_000;
+const MOST_IN_ALL: u64 = 2_000_000_000;
 
 /// What came out of one.
 pub(super) struct Outcome {
@@ -169,6 +170,8 @@ impl Goes<'_> {
         let ground = &self.plan.ground;
         let least_work = AtomicU64::new(u64::MAX);
         let limit = || least_work.load(Ordering::Relaxed).saturating_mul(MORE_WORK);
+        // The goes share the cores and the memory.
+        let at_once = (most_at_once(ground) / which.len().max(1)).clamp(1, BATCH);
         // One of them stands for all in what is told.
         let first = which.start;
         let done = each(ground, which, |n| {
@@ -176,6 +179,7 @@ impl Goes<'_> {
             let on_whole = if n == 0 { ON_WHOLE } else { PRICES[n].1 };
             let prices = prices_of(self.world, ground, PRICES[n], on_whole);
             let mut one = Try::new(ground, prices, most);
+            one.at_once = at_once;
             // The others begin with nothing again, which looks like a step back.
             one.showing = self.showing.filter(|_| n == 0);
             let watch = Watch {
@@ -236,8 +240,7 @@ fn by_worth(a: &Outcome, b: &Outcome) -> std::cmp::Ordering {
 
 /// What `work` gives for each number, in that order, as many at once as the cores and the memory allow.
 fn each<T: Send>(ground: &Ground, numbers: Range<usize>, work: impl Fn(usize) -> Option<T> + Sync) -> Vec<T> {
-    let cores = std::thread::available_parallelism().map_or(1, usize::from);
-    let at_once = (MOST_MEMORY / memory(ground).max(1)).clamp(1, cores.min(numbers.len()).max(1));
+    let at_once = most_at_once(ground).min(numbers.len());
     let (next, done) = (AtomicUsize::new(numbers.start), Mutex::new(Vec::new()));
     std::thread::scope(|scope| {
         for _ in 0..at_once {
@@ -259,6 +262,12 @@ fn each<T: Send>(ground: &Ground, numbers: Range<usize>, work: impl Fn(usize) ->
     done.into_iter().map(|(_, one)| one).collect()
 }
 
+/// How many searches the cores and the memory allow at once.
+fn most_at_once(ground: &Ground) -> usize {
+    let cores = std::thread::available_parallelism().map_or(1, usize::from);
+    (MOST_MEMORY / memory(ground).max(1)).clamp(1, cores.max(1))
+}
+
 /// About what one go needs, in bytes.
 fn memory(ground: &Ground) -> usize {
     let (all, sheet) = (ground.grid.len(), ground.grid.sheet());
@@ -268,7 +277,7 @@ fn memory(ground: &Ground) -> usize {
     } else {
         1
     };
-    all * (states * 12 + 16 + 2 * brushes.tracks.len()) + sheet * (4 + 2 * brushes.vias.len())
+    all * (states * 16 + 16 + 2 * brushes.tracks.len()) + sheet * (12 + 2 * brushes.vias.len())
 }
 
 /// `on_whole` is how many times more a step costs on a layer that is kept whole.

@@ -5,32 +5,10 @@
 
 use std::sync::Arc;
 
-use ecad_model::{LayerId, NetId, Nm};
-
-use super::brushes::{Brushes, Own, Track, Via, apart};
-use super::grid::{Grid, Place};
-use super::spacing::{Spacing, Squares, Stays};
-use super::way::{Step, Way};
-use crate::tool::{Drill, Tool};
-use crate::world::World;
-
-/// How far a brush keeps others away.
-struct Reach {
-    /// For each track brush and layer.
-    tracks: Vec<Vec<Disc>>,
-    /// For each via brush, on each layer where this is laid.
-    vias: Vec<Vec<Disc>>,
-}
-
-/// The places round one, row by row: how far down, and how far to each side.
-#[derive(Clone, Debug, Default)]
-struct Disc(Vec<(i32, i32)>);
-
-/// How far each brush keeps each other away. The same for all tries.
-pub(super) struct Reaches {
-    tracks: Vec<Reach>,
-    vias: Vec<Reach>,
-}
+use super::brushes::Own;
+use super::grid::{Grid, Place, Window};
+use super::reach::{Marks, Reaches};
+use super::way::Way;
 
 pub(super) struct Traffic {
     grid: Arc<Grid>,
@@ -44,72 +22,6 @@ pub(super) struct Traffic {
     /// Which places the net at hand has marked already.
     marked: Vec<u32>,
     round: u32,
-}
-
-impl Disc {
-    fn new(squares: Squares) -> Self {
-        let most = (f64::from(squares).sqrt().ceil()) as i32;
-        let rows = (-most..=most).filter_map(|y| {
-            let widest = (0..=most).rev().find(|x| x * x + y * y < squares)?;
-            Some((y, widest))
-        });
-        Self(rows.collect())
-    }
-}
-
-enum Kind<'a> {
-    Track(&'a Track),
-    Via(&'a Via),
-}
-
-impl Kind<'_> {
-    fn tool(&self, layer: usize, layers: &[LayerId], net: NetId) -> Tool {
-        match self {
-            Self::Track(track) => Tool::Track(track.pen(layer, layers, net)),
-            Self::Via(via) => Tool::Via(Drill { net, ..via.drill }),
-        }
-    }
-
-    fn stays(&self) -> Stays {
-        match self {
-            Self::Track(_) => Stays::No,
-            Self::Via(_) => Stays::Yes,
-        }
-    }
-}
-
-impl Reaches {
-    pub fn new(world: &World, grid: &Grid, brushes: &Brushes) -> Self {
-        let mut spacing = Spacing::default();
-        let mut disc = |apart: Nm, a, b| Disc::new(spacing.squares(apart, grid.step, a, b));
-        let layers = 0..grid.layers.len();
-        let track = |n: usize| (brushes.tracks[n].nets.as_slice(), Kind::Track(&brushes.tracks[n]));
-        let via = |n: usize| (brushes.vias[n].nets.as_slice(), Kind::Via(&brushes.vias[n]));
-        let all: Vec<_> = (0..brushes.tracks.len())
-            .map(track)
-            .chain((0..brushes.vias.len()).map(via))
-            .collect();
-        let mut to = |(nets, own): &(&[NetId], Kind), (other_nets, other): &(&[NetId], Kind)| {
-            // What the rules ask is between two nets, so a net that both are of does not stand for both.
-            let pairs = nets.iter().flat_map(|&a| other_nets.iter().map(move |&b| (a, b)));
-            let Some((a, b)) = pairs.clone().find(|(a, b)| a != b).or_else(|| pairs.clone().next()) else {
-                return Vec::new();
-            };
-            let disc = layers.clone().map(|layer| {
-                let (one, two) = (own.tool(layer, &grid.layers, a), other.tool(layer, &grid.layers, b));
-                disc(apart(world, &one, &two, grid.layers[layer]), own.stays(), other.stays())
-            });
-            disc.collect::<Vec<Disc>>()
-        };
-        let mut reach_of = |own: &(&[NetId], Kind)| {
-            let mut discs: Vec<_> = all.iter().map(|other| to(own, other)).collect();
-            let vias = discs.split_off(brushes.tracks.len());
-            Reach { tracks: discs, vias }
-        };
-        let mut tracks: Vec<Reach> = all.iter().map(&mut reach_of).collect();
-        let vias = tracks.split_off(brushes.tracks.len());
-        Self { tracks, vias }
-    }
 }
 
 impl Traffic {
@@ -137,71 +49,100 @@ impl Traffic {
     }
 
     pub fn add(&mut self, own: &Own, ways: &[Way]) {
-        self.mark(own, ways, |count| *count += 1);
+        self.mark(own, ways, &[], |count| *count += 1);
     }
 
     pub fn remove(&mut self, own: &Own, ways: &[Way]) {
-        self.mark(own, ways, |count| *count -= 1);
+        self.mark(own, ways, &[], |count| *count -= 1);
     }
 
-    /// Marks each place once for the net, however many of its tracks are near.
-    fn mark(&mut self, own: &Own, ways: &[Way], change: impl Fn(&mut u16)) {
-        let (grid, reaches) = (self.grid.clone(), self.reaches.clone());
-        let sheet = grid.sheet() as u32;
-        for other in 0..self.tracks.len() + self.vias.len() {
-            let on_via = other.checked_sub(self.tracks.len());
-            self.round += 1;
-            let mut paint = |place: Place, disc: &Disc, onto: usize| {
-                let (_, x, y) = grid.split(place);
-                for &(down, across) in &disc.0 {
-                    let row = y + down;
-                    if !(0..grid.height).contains(&row) {
-                        continue;
-                    }
-                    let (from, to) = ((x - across).max(0), (x + across).min(grid.width - 1));
-                    let start = grid.place(onto, from, row) as usize;
-                    let cells = start..start + (to - from + 1) as usize;
-                    let counts = match on_via {
-                        Some(via) => &mut self.vias[via][cells.clone()],
-                        None => &mut self.tracks[other][cells.clone()],
-                    };
-                    for (count, marked) in counts.iter_mut().zip(&mut self.marked[cells]) {
-                        if *marked != self.round {
-                            *marked = self.round;
-                            change(count);
-                        }
-                    }
-                }
-            };
-            for way in ways {
-                for (n, &step) in way.0.iter().enumerate() {
-                    // Where nothing leads on over a layer, the via alone counts.
-                    let place = step.place();
-                    let is_same_spot =
-                        |other: Option<&Step>| other.is_some_and(|other| other.place() % sheet == place % sheet);
-                    let before = n.checked_sub(1).and_then(|n| way.0.get(n));
-                    if is_same_spot(before) && is_same_spot(way.0.get(n + 1)) {
-                        continue;
-                    }
-                    let layer = (place / sheet) as usize;
-                    let reach = &reaches.tracks[own.track(step.is_narrow())];
-                    match on_via {
-                        Some(via) => paint(place, &reach.vias[via][layer], 0),
-                        None => paint(place, &reach.tracks[other][layer], layer),
-                    }
-                }
-                for (spot, is_small) in way.vias(&grid) {
-                    let reach = &reaches.vias[own.via(is_small)];
-                    match on_via {
-                        Some(via) => reach.vias[via].iter().for_each(|disc| paint(spot, disc, 0)),
-                        None => {
-                            let layers = reach.tracks[other].iter().enumerate();
-                            layers.for_each(|(layer, disc)| paint(spot, disc, layer));
-                        }
-                    }
-                }
-            }
+    /// Puts other ways of a net in the place of those that it has.
+    pub fn change(&mut self, own: &Own, before: &[Way], after: &[Way]) {
+        let (gone, new): (Vec<&Way>, Vec<&Way>) = (
+            before.iter().filter(|way| !after.contains(way)).collect(),
+            after.iter().filter(|way| !before.contains(way)).collect(),
+        );
+        if gone.is_empty() && new.is_empty() {
+            return;
         }
+        let grid = self.grid.clone();
+        let changed = gone.iter().chain(&new);
+        let boxes: Vec<Window> = changed
+            .map(|way| grid.round(way.places()).grown(2 * self.reaches.most, &grid))
+            .collect();
+        let near: Vec<Way> = before
+            .iter()
+            .filter(|way| {
+                after.contains(way) && {
+                    let own = grid.round(way.places());
+                    boxes.iter().any(|one| one.meets(own))
+                }
+            })
+            .cloned()
+            .collect();
+        let owned = |ways: Vec<&Way>| ways.into_iter().cloned().collect::<Vec<Way>>();
+        self.mark(own, &owned(gone), &near, |count| *count -= 1);
+        self.mark(own, &owned(new), &near, |count| *count += 1);
+    }
+
+    /// Marks each place once for the net, however many of its tracks are near, but for those near others that stay.
+    fn mark(&mut self, own: &Own, ways: &[Way], stay: &[Way], change: impl Fn(&mut u16)) {
+        let (grid, reaches) = (self.grid.clone(), self.reaches.clone());
+        for other in 0..self.tracks.len() + self.vias.len() {
+            self.round += 1;
+            let round = self.round;
+            let marked = &mut self.marked;
+            reaches.cover(&grid, own, stay, other, &mut |cells| marked[cells].fill(round));
+            let counts = match other.checked_sub(self.tracks.len()) {
+                Some(via) => &mut self.vias[via],
+                None => &mut self.tracks[other],
+            };
+            reaches.cover(&grid, own, ways, other, &mut |cells| {
+                for (count, marked) in counts[cells.clone()].iter_mut().zip(&mut marked[cells]) {
+                    if *marked != round {
+                        *marked = round;
+                        change(count);
+                    }
+                }
+            });
+        }
+    }
+
+    /// Marks where a net itself is, for its own brushes.
+    pub fn mark_own(&self, own: &Own, ways: &[Way], marks: &mut Marks) {
+        marks.round += 1;
+        let round = marks.round;
+        let vias = [own.via(false), own.via(true)].map(|via| via + self.tracks.len());
+        let all = [own.track(false), own.track(true), vias[0], vias[1]];
+        for (brush, on) in all.into_iter().zip(&mut marks.on) {
+            let is_via = brush >= self.tracks.len();
+            on.resize(if is_via { self.grid.sheet() } else { self.grid.len() }, 0);
+            self.reaches
+                .cover(&self.grid, own, ways, brush, &mut |cells| on[cells].fill(round));
+        }
+    }
+
+    /// How many others are in the way of a net, summed over its places. Without marks of its own it is on the grid.
+    pub fn met(&self, own: &Own, ways: &[Way], marks: Option<&Marks>) -> u64 {
+        let others = |all: &[u16], at: usize, brush: usize| {
+            let is_own = marks.is_none_or(|marks| marks.on[brush][at] == marks.round);
+            u64::from(all[at] - u16::from(is_own))
+        };
+        let of_way = |way: &Way| {
+            let tracks = way.0.iter().map(|step| {
+                let is_narrow = step.is_narrow();
+                others(
+                    &self.tracks[own.track(is_narrow)],
+                    step.place() as usize,
+                    usize::from(is_narrow),
+                )
+            });
+            let vias = way.vias(&self.grid).map(|(spot, is_small)| {
+                others(&self.vias[own.via(is_small)], spot as usize, 2 + usize::from(is_small))
+            });
+            tracks.sum::<u64>() + vias.sum::<u64>()
+        };
+        ways.iter().map(of_way).sum()
     }
 
     /// The places of a way where it is too close to others, `own_marks` being how often the net itself is marked

@@ -9,7 +9,7 @@ The method is known: nets bargain for places until no two want the same one ([Pa
 1. **Grid.** Every copper layer becomes a grid with a step of 0.05 mm, shifted so that as many pads as can be lie on it. Where pins are so close that a track can only leave them along their middle, only those count. The step doubles where tracks are wide and far apart, and on boards too large for the memory.
 2. **Walls.** For each kind of net (width, clearance, via), every place is open, shut, or open to one net only. The rules engine answers this, so custom rules count. A track that keeps its distance at both ends of a step and not between them can't take that step.
 3. **First round.** Every net takes its cheapest way, even through others. Length, vias, turns, narrow tracks and layers with an area over more than half the board each have a price. A wide track counts more than a thin one, by its width, so supplies go straight and signals go round them. A right angle costs three times as much as half of one, and a sharper turn eight times. Tracks leave a pad from its middle, where there's room. On a layer that is kept whole a track costs ten times as much, so it's the last resort, and then as short as can be (see [The ground layer](#the-ground-layer)). So does a track of another net through an area that covers less than half the board, such as one for a supply, as it would cut the area apart. A net with no way at all, even through others, may be narrower for longer and take a smaller via (see [Necks](#necks)). If that doesn't help either, the pad is shut in: it's left out, and the answer says what is round it. Where a net falls apart into groups like this, the largest is laid first and the others in the passes after it.
-4. **Bargaining.** Where nets meet, the place gets dearer, and the nets there are laid again. The price of meeting rises by 60 % each round. It ends when nets no longer meet, or after 15 rounds that weren't clearly calmer. Until then each search heads straight for its goal and takes a good way, not the best, as nets are laid again anyway. Of a net with many pads, only the ways that meet others are laid again. Shortening then finds the best.
+4. **Bargaining.** Where nets meet, the place gets dearer, and the nets there are laid again. The price of meeting rises by 30 % each round. It ends when nets no longer meet, or after 15 rounds that weren't clearly calmer. Until then each search takes a good way, not the best, as nets are laid again anyway, and only the ways that meet others are. A coarse map leads it round what is in the way, and several nets are looked for at once (see [Crowded boards](#crowded-boards)). Shortening then finds the best.
 5. **Settling.** What still meets is taken out and joined again round everything else. If need be it goes through what is in the way, which is then laid again, and so on for up to 30 nets in a row. That only counts if fewer connections are open at the end.
 6. **More goes.** Where something is still open, the router goes on from what it has, with narrower tracks and smaller vias allowed for the nets that are open. Then up to eleven goes with other prices follow, four at a time, for as long as they leave less open.
 7. **Shortening.** In the best three, each net is laid again beside all others as long as that makes it at least 1 % cheaper. Only nets near a change are tried again. A via counts as much as 8 mm of track here, and that's what keeps vias few. A turn costs ten times as much as before, so tracks lose corners that they don't need.
@@ -69,6 +69,34 @@ On 18 real boards with their designer's placement and none of their tracks, one 
 - **Fewer ground pads are left open, but a few more signals are** on boards that are too full to finish. There the ground still gets cut. The fullest, with 371 nets on four layers, has 90 connections open and more track in its ground than before.
 - **One board of two layers is worse in connections**: 2 of 275 stay open where there were none. In return the ground has 0.13 m of other tracks instead of 0.92 m. With all goes 1 stays open.
 - **Most boards took between a quarter and three times as long.** Two small ones took six to eight times as long, such as 46 s instead of 6 s.
+
+## Crowded boards
+
+A search that goes by the straight distance to its goal learns of what is in the way only by running into it. On a full board it looked at over a million places for one net, and the bargaining came to its limit after two to five rounds. It needs a few dozen.
+
+**A coarse map first** (`guide.rs`). For a way of 2 mm or more the board is taken in squares of eight by eight places. A square costs what the best of its rows and columns does, with its walls, the nets that are there now and those that have met there. From the goal back this gives about what is still to pay from each square, and the search goes by that. It's a guess, so the way may not be the cheapest. It only leads while nets bargain.
+
+**Eight nets at a time** (`batches.rs`). Each is looked for as if only it moved, and then they're put on the board one after the other. A net that finds another of its eight in its new way is looked for again, which happens to about one in four. So the tracks are the same however many cores there are.
+
+On 18 real boards without their tracks, all goes, against the router before it:
+
+| | The designers' placement, before | Now | Our placement, before | Now |
+|---|---|---|---|---|
+| Open connections | 160 | 92 | 314 | 199 |
+| Nets complete, of 1869 and 1870 | 1742 | 1796 | 1651 | 1726 |
+| Vias | 5249 | 4393 | 5043 | 4760 |
+| Tracks, m | 72.5 | 72.6 | 60.0 | 62.2 |
+| Tracks of other nets in the ground, m | 4.8 | 3.9 | 4.3 | 4.4 |
+| Errors in copper and holes that KiCad finds | 92 | 88 | 105 | 105 |
+| Time, min | 61 | 78 | 52 | 78 |
+
+With a limit of 5 minutes the four most crowded of them have 94 connections open instead of 171, and 238 instead of 302.
+
+- **One board is worse:** with six layers and 94 nets, one connection stays open where there was none.
+- **The largest is still far from done.** With 371 nets on four layers, 73 connections stay open in the designer's placement and 175 in ours.
+- **Most of the extra time goes to three boards**, each of which takes over ten minutes without a limit.
+- **Currents have further to go round cuts** in our placements: 17.8 m in all instead of 12.6 m, most of it on the largest board.
+- **On two boards more ground pads have too few spokes**, 6 more in all. Three others have 6 fewer.
 
 ## Necks
 
@@ -133,8 +161,8 @@ Two things end a run that can't join everything: its work and its time. Work cou
 | The first go | 300 first rounds |
 | Each go with other prices | 100 first rounds, and three times the work of the first that joins everything |
 | Shortening | 100 first rounds |
-| Any of these | 250 million places, a minute or more. The longest go that joined everything on the boards below took 180 million |
-| All of them | 1,000 million places, then only shortening is left. A board with hundreds of connections and no way for some can take over ten minutes |
+| Any of these | 750 million places, one to three minutes |
+| All of them | 2,000 million places, then only shortening is left. A board with hundreds of connections and no way for some can take over ten minutes |
 
 At a limit, the best so far counts. A pad that is shut in costs no more than the first round.
 
@@ -282,6 +310,7 @@ The motor boards had 263 tracks under 0.3 mm, now 157. Routed anew, `route_nets`
 
 ## What it doesn't do yet
 
+- Keep off drawings on the solder mask. A track or a via beneath a logo that's left free of mask is bare.
 - Differential pairs on inner layers.
 - Blind, buried and microvias. Only vias through the whole board.
 - The order that a net's own setting asks for (daisy chain, star).
