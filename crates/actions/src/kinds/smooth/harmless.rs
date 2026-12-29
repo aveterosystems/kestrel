@@ -28,7 +28,7 @@ pub(crate) struct Harmless {
 const FIRST_REACH: Nm = 500_000;
 /// After so many times it's farther than any board.
 const TIMES: u32 = 12;
-/// What stayed near something may get better once the rest is laid, but hardly more often than this.
+/// Another look finds what the last one left for the sake of something else, but hardly more often than this.
 const PASSES: usize = 5;
 /// A figure may be worse by this share of its limit, as crosstalk is no exact figure.
 const TOLERANCE: f64 = 0.02;
@@ -60,9 +60,6 @@ pub(crate) fn smooth(world: &Arc<World>, tracks: &[u32], keep: &HashSet<u32>, wa
             .iter()
             .filter_map(|&n| step.outcome.change.follow(Item::Track(n)));
         tracks = still.chain(added).filter_map(track_number).collect();
-        if step.is_last {
-            break;
-        }
     }
     let now: HashSet<TrackPlace> = done.world.board().tracks.iter().map(place).collect();
     let old = world.board().tracks.iter();
@@ -116,8 +113,6 @@ struct Step {
     commands: Vec<Command>,
     outcome: Outcome,
     world: Arc<World>,
-    /// Whether another pass can find nothing: nothing had to stay for the sake of something else, and no teardrop is new.
-    is_last: bool,
 }
 
 /// Smooths, and does it again with more left as it was until nothing is worse. `None` in it when nothing gets better.
@@ -140,13 +135,11 @@ fn once(
             return None;
         }
         if worse.is_empty() {
-            let has_teardrops = commands.len() > 1;
             return Some(Some(Step {
                 smoothed,
                 commands,
                 outcome,
                 world: after,
-                is_last: keep.len() == kept.len() && !has_teardrops,
             }));
         }
         keep.extend(near(world.board(), &smoothed.changed, &worse, FIRST_REACH << time));
@@ -181,7 +174,10 @@ fn worse(old_board: &Board, before: &[Finding], new_board: &Board, after: &[Find
         known.entry(key(old_board, finding)).or_default().push(finding);
     }
     let mut worse = Vec::new();
-    for finding in after.iter().filter(|finding| finding.severity > Severity::Excluded) {
+    let mut after: Vec<&Finding> = after.iter().filter(|f| f.severity > Severity::Excluded).collect();
+    // The worst go first, as the milder ones can do with any that is left.
+    after.sort_by(|a, b| excess(b).total_cmp(&excess(a)));
+    for finding in after {
         let mut like = known.get_mut(&key(new_board, finding));
         let same = like.iter().flat_map(|all| all.iter().enumerate());
         let same = same.filter(|(_, old)| excess(finding) <= excess(old) + TOLERANCE);

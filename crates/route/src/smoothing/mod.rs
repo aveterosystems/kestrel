@@ -53,8 +53,10 @@ pub struct Smoothed {
 }
 
 /// So many rounds are more than it takes. Most boards are done after five.
-const ROUNDS: usize = 30;
-/// The areas are filled so often at most. Most boards are done after two.
+const ROUNDS: usize = 200;
+/// From this round on neighbours take turns.
+const TURNS: usize = 10;
+/// The areas are filled so often at most, after which what was refused is tried again. Most boards are done after two.
 const FILLINGS: usize = 5;
 
 /// Smooths each stretch that has one of these tracks in it, on a board whose areas are filled. `keep` are tracks that
@@ -67,13 +69,17 @@ pub fn smooth_tracks(
 ) -> Option<Smoothed> {
     let is_stopped = || stop.is_some_and(|stop| stop.load(Ordering::Relaxed));
     let mut work = Work::new(world, tracks, keep);
-    let has_areas = world.board().zones.iter().any(|zone| zone.keepout.is_none());
     for _ in 0..FILLINGS {
-        let rounds = (0..ROUNDS).take_while(|_| work.round(&is_stopped)).count();
+        let laid = work.laid;
+        for round in 0..ROUNDS {
+            if !work.round(round >= TURNS, &is_stopped) {
+                break;
+            }
+        }
         if is_stopped() {
             return None;
         }
-        if rounds == 0 || !has_areas {
+        if work.laid == laid {
             break;
         }
         work.refill(stop)?;

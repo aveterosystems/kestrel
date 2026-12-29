@@ -57,3 +57,20 @@ fn says_why_nothing_can_be_done() {
         "No tracks to smooth."
     );
 }
+
+/// Three gaps at one via are too small, two as much as each other and the one between them less.
+#[test]
+fn faults_that_were_there_before_do_not_stop_it() {
+    let mut board = draft(false).board().clone();
+    let gaps = [
+        ((4., 8.55), (6., 8.55)),
+        ((4.41, 7.5), (4.41, 8.3)),
+        ((5.55, 7.5), (5.55, 8.3)),
+    ];
+    let near = gaps.map(|(start, end)| sketch::track(1, 0, start, end));
+    Arc::make_mut(&mut board.tracks).extend(near);
+    board.vias = Arc::new(vec![sketch::via(3, (0, 3), (5., 8.))]);
+    let mut draft = Draft::new(of(board)).unwrap();
+    let done = take(&mut draft, "smooth_tracks", json!({ "nets": ["2"] })).unwrap();
+    assert!(done.said.starts_with("Smoothed 5 tracks."), "{}", done.said);
+}

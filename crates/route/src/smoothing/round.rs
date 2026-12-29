@@ -40,6 +40,10 @@ pub(super) struct Work {
     settled: HashSet<Way>,
     /// Those whose better way took something apart.
     refused: HashSet<Way>,
+    /// Nets that several better ways together took apart. One is laid in each round from then on.
+    careful: HashSet<NetId>,
+    /// How many better ways were laid.
+    pub laid: usize,
 }
 
 impl Work {
@@ -62,6 +66,8 @@ impl Work {
             nets,
             settled: HashSet::new(),
             refused: HashSet::new(),
+            careful: HashSet::new(),
+            laid: 0,
         }
     }
 
@@ -96,16 +102,18 @@ impl Work {
     pub fn refill(&mut self, stop: Option<&AtomicBool>) -> Option<()> {
         self.world = self.world.filled(self.board(), stop)?;
         self.settled.clear();
+        self.refused.clear();
         Some(())
     }
 
-    /// Lays each stretch that has a better way. Whether any had.
-    pub fn round(&mut self, is_stopped: &(dyn Fn() -> bool + Sync)) -> bool {
+    /// Lays each stretch that has a better way, or only one of those near each other when they take turns. False
+    /// when there's nothing left to try.
+    pub fn round(&mut self, take_turns: bool, is_stopped: &(dyn Fn() -> bool + Sync)) -> bool {
         let mut sheets = self.look(is_stopped);
         for sheet in &mut sheets {
             self.settled.extend(sheet.settled.drain(..));
         }
-        let mut laid = apart_from_each_other(&sheets);
+        let mut laid = self.choose(&sheets, take_turns);
         if laid.is_empty() || is_stopped() {
             return false;
         }
@@ -117,15 +125,39 @@ impl Work {
         let of = |&(n, m): &At| &sheets[n].changes[m];
         let apart = self.taken_apart(world.board(), laid.iter().map(|at| of(at).way.0.net).collect());
         if !apart.is_empty() {
-            let is_apart = |at: &At| apart.contains(&of(at).way.0.net);
-            let refused = laid.iter().filter(|at| is_apart(at)).map(|at| of(at).way.clone());
-            self.refused.extend(refused);
-            laid.retain(|at| !is_apart(at));
+            self.refuse(&apart, laid.iter().map(|at| &of(at).way));
+            laid.retain(|at| !apart.contains(&of(at).way.0.net));
             (world, about, _) = self.with(&sheets, &laid);
         }
         self.unsettle(laid.iter().map(of));
+        self.laid += laid.len();
         (self.world, self.about) = (world, about);
         true
+    }
+
+    /// The changes to lay in one round.
+    fn choose(&self, sheets: &[Sheet], take_turns: bool) -> Vec<At> {
+        let mut chosen = apart_from_each_other(sheets);
+        if take_turns {
+            self.keep_first_of_near(sheets, &mut chosen);
+        }
+        let mut had_one = HashSet::new();
+        chosen.retain(|&(n, m)| {
+            let net = sheets[n].changes[m].way.0.net;
+            !self.careful.contains(&net) || had_one.insert(net)
+        });
+        chosen
+    }
+
+    /// Remembers which way took a net apart, or that it takes one at a time to find out.
+    fn refuse<'a>(&mut self, apart: &BTreeSet<NetId>, ways: impl Iterator<Item = &'a Way> + Clone) {
+        for &net in apart {
+            let mut ways = ways.clone().filter(|way| way.0.net == net);
+            match (ways.next(), ways.next()) {
+                (Some(only), None) => _ = self.refused.insert(only.clone()),
+                _ => _ = self.careful.insert(net),
+            }
+        }
     }
 
     /// The nets that miss more connections or have more loose ends than at first.
@@ -140,18 +172,39 @@ impl Work {
 
     /// Has the stretches near what changed looked at again.
     fn unsettle<'a>(&mut self, changes: impl Iterator<Item = &'a Change>) {
-        let place = |change: &Change| {
-            let both = change.points.iter().chain(&change.way.1).copied();
-            (change.way.0.layer, Rect::around(both).grown(change.way.0.width / 2))
-        };
         let places: Vec<(LayerId, Rect)> = changes.map(place).collect();
         let most = self.world.rules().largest(Constraint::Clearance);
         self.settled.retain(|(pen, points)| {
             let reach = Rect::around(points.iter().copied()).grown(3 * most + pen.width);
-            let is_near = |(layer, place): &(LayerId, Rect)| *layer == pen.layer && place.intersects(&reach);
-            !places.iter().any(is_near)
+            !places.iter().any(|place| is_near(place, pen.layer, &reach))
         });
     }
+
+    /// Leaves out the changes near one before them. Two neighbours that go by where the other one was could go to and
+    /// fro for ever.
+    fn keep_first_of_near(&self, sheets: &[Sheet], laid: &mut Vec<At>) {
+        let most = self.world.rules().largest(Constraint::Clearance);
+        let mut places: Vec<(LayerId, Rect)> = Vec::new();
+        laid.retain(|&(n, m)| {
+            let (layer, own) = place(&sheets[n].changes[m]);
+            let reach = own.grown(3 * most);
+            let is_free = !places.iter().any(|place| is_near(place, layer, &reach));
+            if is_free {
+                places.push((layer, own));
+            }
+            is_free
+        });
+    }
+}
+
+/// Where a stretch was and where it goes.
+fn place(change: &Change) -> (LayerId, Rect) {
+    let both = change.points.iter().chain(&change.way.1).copied();
+    (change.way.0.layer, Rect::around(both).grown(change.way.0.width / 2))
+}
+
+fn is_near((layer, place): &(LayerId, Rect), on: LayerId, reach: &Rect) -> bool {
+    *layer == on && place.intersects(reach)
 }
 
 /// The changes that don't take the same track as one before them, nor go on from it.
