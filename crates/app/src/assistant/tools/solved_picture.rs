@@ -1,4 +1,5 @@
-//! What `simulate` found as pictures: where the current is densest, or how warm the board gets, on each layer.
+//! What `simulate` found as pictures: where the current is densest, how warm the board gets, or where
+//! the current of a switching loop runs, on each layer.
 
 use std::collections::{BTreeMap, HashMap};
 
@@ -6,7 +7,10 @@ use ecad_fab::Options;
 use ecad_model::{LayerId, Nm, Point, Rect};
 use ecad_pdf::CopperLook;
 use ecad_render::{Colour, RAMP};
-use ecad_sim::{Map, Results};
+use ecad_sim::{
+    Map, Results,
+    loops::{Loop, LoopResult},
+};
 
 use super::{
     Answer, Known,
@@ -14,7 +18,7 @@ use super::{
     picture::{ROOM, piece, program},
     writing::trimmed,
 };
-use crate::simulate::densest;
+use crate::simulate::{FAINT, densest, densest_of, loop_name, part_name};
 
 /// Steps of colour, which nobody can tell from a smooth run.
 const STEPS: usize = 32;
@@ -24,8 +28,6 @@ const NAMES: [&str; 5] = ["dark blue", "violet", "pink", "orange", "yellow"];
 // shortcut: squares aren't cut along the copper, so slanting tracks get steps where the mesh is coarse; cut them if the
 // assistant takes one net for another there
 const COVERED: f64 = 0.3;
-/// Copper with less of the highest current density than this stays grey, so that the way of the current stands out.
-const FAINT: f64 = 0.04;
 
 /// A picture for each layer that has something to show, and what its colours mean.
 pub(super) fn add(known: &Known, found: &Results, is_heat: bool, answer: &mut Answer) -> Result<(), String> {
@@ -37,11 +39,60 @@ pub(super) fn add(known: &Known, found: &Results, is_heat: bool, answer: &mut An
     let Some((low, top)) = range(maps, is_heat) else {
         return Ok(());
     };
-    let board = &known.design.board;
     let piece = piece(known, &[])?.grown(ROOM);
+    let painted = |layer| painted(maps, layer, is_heat, (low, top));
+    let names = add_layers(known, piece, painted, answer)?;
+    answer.text += &format!(
+        "\nThe pictures show {} on {names}, seen from above, with x and y in mm: {}{}.",
+        if is_heat {
+            "the temperature in °C"
+        } else {
+            "the current density in A/mm²"
+        },
+        key(low, top, 1),
+        if is_heat { "" } else { STOP }
+    );
+    Ok(())
+}
+
+/// The same for the current in a switching loop, close up.
+pub(super) fn add_loop(known: &Known, asked: &Loop, found: &LoopResult, answer: &mut Answer) -> Result<(), String> {
+    let Some((top, _)) = densest_of(found) else {
+        return Ok(());
+    };
+    let board = &known.design.board;
+    let parts = asked.switches.iter().chain(&asked.capacitors);
+    let parts: Vec<String> = parts.map(|p| part_name(board, p).to_owned()).collect();
+    let piece = piece(known, &parts)?.grown(ROOM);
+    let painted = |layer| {
+        let maps = found.maps.iter().filter(|map| map.layer == layer);
+        let squares = maps.flat_map(|map| map.squares.iter().map(|s| (s.min, map.side, s.density / top)));
+        by_colour(squares.filter(|square| square.2 >= FAINT))
+    };
+    let names = add_layers(known, piece, painted, answer)?;
+    answer.text += &format!(
+        "\nThe pictures show where the current of the loop at {} runs on {names}, in A per mm of width for 1 A, seen from \
+         above, with x and y in mm: {}{STOP}.",
+        loop_name(board, asked),
+        key(0.0, top, 2)
+    );
+    Ok(())
+}
+
+/// What stands after the key when the colours stop below the highest figure and begin above the lowest.
+const STOP: &str = " and more. Next to none is grey";
+
+/// Draws a piece of each layer that has anything painted. Gives the names of those layers.
+fn add_layers(
+    known: &Known,
+    piece: Rect,
+    painted: impl Fn(LayerId) -> Vec<(Colour, Vec<Rect>)>,
+    answer: &mut Answer,
+) -> Result<String, String> {
+    let board = &known.design.board;
     let mut names = vec![];
     for layer in shown(board) {
-        let painted = painted(maps, layer, is_heat, (low, top));
+        let painted = painted(layer);
         if painted.is_empty() {
             continue;
         }
@@ -57,23 +108,14 @@ pub(super) fn add(known: &Known, found: &Results, is_heat: bool, answer: &mut An
         answer.pictures.push(drawn(known, &look)?);
         names.push(board.layers[layer.0 as usize].name.to_string());
     }
-    let figure = |step: usize| trimmed(low + (top - low) * step as f64 / (NAMES.len() - 1) as f64, 1);
-    let key: Vec<String> = (0..)
-        .zip(NAMES)
-        .map(|(step, name)| format!("{name} {}", figure(step)))
-        .collect();
-    answer.text += &format!(
-        "\nThe pictures show {} on {}, seen from above, with x and y in mm: {}{}.",
-        if is_heat {
-            "the temperature in °C"
-        } else {
-            "the current density in A/mm²"
-        },
-        names.join(", then "),
-        key.join(", "),
-        if is_heat { "" } else { " and more. Next to none is grey" }
-    );
-    Ok(())
+    Ok(names.join(", then "))
+}
+
+/// Which colour stands for which figure.
+fn key(low: f64, top: f64, digits: usize) -> String {
+    let figure = |step: usize| trimmed(low + (top - low) * step as f64 / (NAMES.len() - 1) as f64, digits);
+    let all = (0..).zip(NAMES).map(|(step, name)| format!("{name} {}", figure(step)));
+    all.collect::<Vec<_>>().join(", ")
 }
 
 /// The figures where the colours begin and end.
@@ -90,32 +132,37 @@ fn range(maps: &[Map], is_heat: bool) -> Option<(f64, f64)> {
 fn painted(maps: &[Map], layer: LayerId, is_heat: bool, (low, top): (f64, f64)) -> Vec<(Colour, Vec<Rect>)> {
     let mut all = vec![];
     for map in maps.iter().filter(|map| map.layer == layer) {
-        let mut by_step: BTreeMap<usize, Vec<Rect>> = BTreeMap::new();
-        for square in map.squares().filter(|square| square.covered > COVERED) {
+        let squares = map.squares().filter(|square| square.covered > COVERED);
+        let shares = squares.map(|square| {
             let figure = if is_heat {
                 square.values.iter().sum::<f64>() / 4.0
             } else {
                 square.density
             };
-            let share = ((figure - low) / (top - low)).clamp(0.0, 1.0);
-            if !is_heat && share < FAINT {
-                continue;
-            }
-            let [x, y] = square.min.map(|at| at as Nm);
-            // A little over the next one, so that no gaps show between them.
-            let side = (square.side * 1.02) as Nm;
-            by_step.entry((share * STEPS as f64) as usize).or_default().push(Rect {
-                min: Point::new(x, y),
-                max: Point::new(x + side, y + side),
-            });
-        }
-        all.extend(
-            by_step
-                .into_iter()
-                .map(|(step, squares)| (colour(step as f32 / STEPS as f32), squares)),
-        );
+            (square.min, square.side, (figure - low) / (top - low))
+        });
+        all.extend(by_colour(shares.filter(|square| is_heat || square.2 >= FAINT)));
     }
     all
+}
+
+/// Squares by their colour: where each begins, how long its side is, and how far up the colours it is.
+fn by_colour(squares: impl Iterator<Item = ([f64; 2], f64, f64)>) -> Vec<(Colour, Vec<Rect>)> {
+    let mut by_step: BTreeMap<usize, Vec<Rect>> = BTreeMap::new();
+    for (min, side, share) in squares {
+        let [x, y] = min.map(|at| at as Nm);
+        // A little over the next one, so that no gaps show between them.
+        let side = (side * 1.02) as Nm;
+        let step = (share.clamp(0.0, 1.0) * STEPS as f64) as usize;
+        by_step.entry(step).or_default().push(Rect {
+            min: Point::new(x, y),
+            max: Point::new(x + side, y + side),
+        });
+    }
+    let coloured = by_step.into_iter();
+    coloured
+        .map(|(step, squares)| (colour(step as f32 / STEPS as f32), squares))
+        .collect()
 }
 
 /// The colour at a share of [`RAMP`].

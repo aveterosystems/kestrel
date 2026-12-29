@@ -1,12 +1,12 @@
 //! `simulate`: voltage drop and heat over the board, with the loads that are set or others given for the
-//! question, and how whole its ground is.
+//! question, how whole its ground is, and its switching loops.
 
 use ecad_actions::loads::tried;
 use ecad_assist::{StepWords, Tool};
 use ecad_sim::{Aim, Control, Failure, Setup, Solver, Study};
 use serde_json::{Value, json};
 
-use super::{Answer, Known, ground, results, solved_picture};
+use super::{Answer, Known, ground, loops, results, solved_picture};
 use crate::background::on_few_cores;
 
 pub(super) fn tool() -> Tool {
@@ -14,9 +14,9 @@ pub(super) fn tool() -> Tool {
         name: "simulate",
         about: "Solves the board's copper for voltage drop and current, or for temperature, with the loads that are \
                 set. ground needs none: tracks on the ground layer, the cuts they make in it and how much further \
-                return currents go for them.",
+                return currents go for them. loops needs none: the inductance of each switching loop.",
         takes: json!({
-            "what": { "enum": ["drop", "heat", "ground"] },
+            "what": { "enum": ["drop", "heat", "ground", "loops"] },
             "loads": {
                 "type": "array",
                 "items": { "type": "object" },
@@ -33,6 +33,7 @@ pub(super) fn tool() -> Tool {
                 match given["what"].as_str() {
                     Some("heat") => "heat",
                     Some("ground") => "the ground",
+                    Some("loops") => "switching loops",
                     _ => "voltage drop",
                 }
                 .to_owned()
@@ -47,6 +48,9 @@ pub(super) fn answer(known: &Known, given: &Value) -> Result<Answer, String> {
     }
     if given["what"] == "ground" {
         return Ok(ground::answer(known));
+    }
+    if given["what"] == "loops" {
+        return loops::answer(known);
     }
     let is_heat = given["what"] == "heat";
     let mut setup = known.setup.clone();
@@ -87,7 +91,7 @@ fn study(setup: &Setup, is_heat: bool) -> Result<Study, String> {
     }
 }
 
-fn why(failure: Failure) -> String {
+pub(super) fn why(failure: Failure) -> String {
     match failure {
         Failure::Stopped => "The simulation was stopped.".to_owned(),
         Failure::NotSolved => "The solver didn't converge, so there is no figure.".to_owned(),

@@ -203,6 +203,7 @@ pub(super) fn instructions() -> String {
          Where the current is densest in a track, see as well whether an area could take its place, and solve again \
          to know \
          that it helped. \
+         With a switching converter, simulate loops too, and keep what makes them smaller. \
          Name the assumed loads when you are done.\n\
          - place_names once the board is routed. It works out what each connector, pin, button and light gets on the \
          silkscreen. Name what it couldn't work out with texts, and correct what somebody who holds the board wouldn't \
