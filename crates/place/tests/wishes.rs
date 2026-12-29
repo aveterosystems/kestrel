@@ -109,12 +109,12 @@ fn parts_go_to_the_area_that_is_theirs() {
         })
     });
     let (layout, after) = placed(&board, wishes.to_vec());
-    for n in 0..2 {
+    for (n, own) in own.iter().enumerate() {
         let is_inside = |part: &u32| {
             let around = around(&after, *part as usize);
             area(n).contains(around.min) && area(n).contains(around.max)
         };
-        assert!(own[n].iter().all(is_inside), "{n}");
+        assert!(own.iter().all(is_inside), "{n}");
     }
     assert!(layout.measures.wishes.iter().all(|wish| wish.off == 0));
 }

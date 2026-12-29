@@ -147,7 +147,7 @@ pub(crate) mod corners {
     pub(crate) fn deserialize<'de, D: Deserializer<'de>>(from: D) -> Result<Rect, D::Error> {
         let corners = <[[f64; 2]; 2]>::deserialize(from)?;
         // Boards lie anywhere on their page, and KiCad's reach 2 m either way.
-        if corners.iter().flatten().any(|at| !(at.abs() <= LONGEST_MM)) {
+        if corners.iter().flatten().any(|at| at.is_nan() || at.abs() > LONGEST_MM) {
             return Err(serde::de::Error::custom("a corner that is on no board"));
         }
         Ok(Rect::around(corners.map(|[x, y]| Point::mm(x, y))))
