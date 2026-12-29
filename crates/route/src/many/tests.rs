@@ -350,9 +350,9 @@ fn a_way_is_found_again_when_it_may_cost_just_what_it_costs() {
             let ground = Ground::new(&world, &now.joined, &[NetId(1)], layers, &[], &Default::default());
             let prices = tries::prices_of(&world, &ground, (12.0, 2.5), 10.0);
             let mut one = Try::new(&ground, prices, Most::ANY);
-            let first = one.whole(0, Limits::default());
+            let first = one.search().whole(0, Limits::default());
             let most = one.price_of(0, &first.ways) + 0.1;
-            let again = one.whole(
+            let again = one.search().whole(
                 0,
                 Limits {
                     most,
@@ -392,7 +392,7 @@ fn a_pad_in_a_pocket_is_given_up_without_a_look_at_the_whole_board() {
     let walls: Vec<_> = corners.windows(2).flat_map(side).collect();
     let (world, ground) = between(&[(17.0, 0.0), (0.0, 0.0), (120.0, 100.0)], &walls);
     let mut one = Try::new(&ground, tries::prices_of(&world, &ground, (12.0, 2.5), 10.0), Most::ANY);
-    let net = one.whole(0, Limits::default());
+    let net = one.search().whole(0, Limits::default());
     assert_eq!((net.ways.len(), net.open.len()), (1, 1));
     let share = one.work() as f64 / ground.grid.len() as f64;
     assert!(share < 0.5, "{share}");

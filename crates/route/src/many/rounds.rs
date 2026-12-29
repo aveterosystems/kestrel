@@ -8,11 +8,14 @@ use std::cmp::Reverse;
 use std::collections::BTreeSet;
 use std::time::Instant;
 
+use ecad_model::Nm;
+
 use super::grid::Place;
 use super::ground::Ground;
-use super::join::Limits;
+use super::join::{Limits, Search};
 use super::known::Known;
 use super::prices::Prices;
+use super::reach::Marks;
 use super::seek::Seeker;
 use super::showing::Showing;
 use super::spacing::{Spacing, Stays};
@@ -26,12 +29,15 @@ pub(super) struct Try<'a> {
     pub prices: Prices,
     pub traffic: Traffic,
     pub seeker: Seeker,
+    /// How many may look at the same time, and their memories.
+    pub at_once: usize,
+    pub(super) seekers: Vec<(Seeker, Marks)>,
     pub nets: Vec<Net>,
     /// Round the places of its own vias, for each via brush.
     pub beside: Vec<Vec<(i32, i32)>>,
     /// Who is shown the nets while they are laid, if anyone.
     pub showing: Option<Showing<'a>>,
-    most: Most,
+    pub most: Most,
 }
 
 /// How much a go may do. Then what it has is brought in order, and that counts.
@@ -63,7 +69,8 @@ pub(super) struct Net {
 }
 
 /// What being where another net is costs at first, how many times more each round, and at most.
-const PRESSURE: (f32, f32, f32) = (0.5, 1.6, 1000.0);
+/// Raised slowly, as a net that is pushed hard goes far out of its way before the others had time to make room.
+const PRESSURE: (f32, f32, f32) = (0.5, 1.3, 50.0);
 /// What a place costs more after each round in which nets met there.
 const HISTORY: f32 = 0.3;
 const MOST_ROUNDS: usize = 150;
@@ -71,10 +78,8 @@ const MOST_ROUNDS: usize = 150;
 const PATIENCE: usize = 15;
 /// How much calmer is clearly calmer.
 const CALMER: f64 = 0.8;
-/// Of a net with more ways than this only those that meet others are laid again. Ground can have hundreds.
-const FEW: usize = 4;
 /// Nets this near to where others meet are laid again as well.
-const NEIGHBOUR: i64 = 1_500_000;
+const NEIGHBOUR: Nm = 1_500_000;
 
 impl<'a> Try<'a> {
     pub fn new(ground: &'a Ground, prices: Prices, most: Most) -> Self {
@@ -90,6 +95,8 @@ impl<'a> Try<'a> {
         Self {
             traffic: Traffic::new(grid.clone(), ground.reaches.clone()),
             seeker: Seeker::new(grid, has_narrow),
+            at_once: 1,
+            seekers: Vec::new(),
             nets: vec![Net::default(); ground.lines.len()],
             beside: beside.collect(),
             prices,
@@ -100,7 +107,7 @@ impl<'a> Try<'a> {
     }
 
     pub fn work(&self) -> u64 {
-        self.seeker.work
+        self.seeker.work + self.seekers.iter().map(|(seeker, _)| seeker.work).sum::<u64>()
     }
 
     pub fn show(&self) {
@@ -163,19 +170,8 @@ impl<'a> Try<'a> {
         let mut calmest: Option<(usize, Vec<Net>)> = None;
         let mut waits = (usize::MAX, 0);
         for round in 0..MOST_ROUNDS {
-            for &n in &todo {
-                if watch.is_stopped() || self.work() > most_work() {
-                    return false;
-                }
-                if self.is_spent() {
-                    continue;
-                }
-                if self.nets[n].ways.len() > FEW {
-                    self.lay_clashes_again(n, pressure);
-                } else {
-                    self.lay_again(n, Some(pressure));
-                }
-                self.show();
+            if !self.lay_clashes_again(std::mem::take(&mut todo), pressure, watch, most_work) {
+                return false;
             }
             let met: Vec<(usize, Vec<Place>)> = self.meetings();
             watch.tell(Progress::Meeting(met.len()));
@@ -220,8 +216,7 @@ impl<'a> Try<'a> {
     /// Takes a net off the grid and puts it there in another way.
     pub fn set(&mut self, n: usize, net: Net) {
         let own = &self.ground.lines[n].own;
-        self.traffic.remove(own, &self.nets[n].ways);
-        self.traffic.add(own, &net.ways);
+        self.traffic.change(own, &self.nets[n].ways, &net.ways);
         self.nets[n] = net;
     }
 
@@ -233,21 +228,20 @@ impl<'a> Try<'a> {
             pressure,
             ..Limits::default()
         };
-        self.nets[n] = self.whole(n, limits);
+        self.nets[n] = self.search().whole(n, limits);
         self.traffic.add(own, &self.nets[n].ways);
     }
 
-    /// Lays only the ways of a net again that are too close to others.
-    fn lay_clashes_again(&mut self, n: usize, pressure: f32) {
-        let own = &self.ground.lines[n].own;
-        let mut ways = self.nets[n].ways.clone();
-        ways.retain(|way| self.traffic.clashes(own, way, 1).next().is_none());
-        let limits = Limits {
-            pressure: Some(pressure),
-            ..Limits::default()
-        };
-        let net = self.repaired(n, ways, limits);
-        self.set(n, net);
+    /// What it takes to look for the ways of one net.
+    pub fn search(&mut self) -> Search<'_> {
+        Search {
+            ground: self.ground,
+            prices: &self.prices,
+            traffic: &self.traffic,
+            beside: &self.beside,
+            seeker: &mut self.seeker,
+            own: None,
+        }
     }
 
     /// For each net that is too close to others, the places where.

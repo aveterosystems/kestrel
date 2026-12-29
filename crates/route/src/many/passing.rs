@@ -9,8 +9,8 @@ use ecad_model::NetId;
 use ecad_rules::{ItemId, Rules};
 
 use super::grid::{Grid, Place};
-use super::join::Limits;
-use super::rounds::{Net, Try};
+use super::join::{Limits, Search};
+use super::rounds::Net;
 use super::seek::Spots;
 use super::task::{Line, Piece, inside, named};
 use super::way::Way;
@@ -102,7 +102,7 @@ struct Sides {
     goes_on: bool,
 }
 
-impl Try<'_> {
+impl Search<'_> {
     /// Joins a net up to the part that it passes, and then all else from there. `None` when it passes nothing.
     pub(super) fn passing(&mut self, n: usize, mut limits: Limits) -> Option<Net> {
         let line = &self.ground.lines[n];

@@ -4,12 +4,23 @@ use std::f32::consts::SQRT_2;
 
 use super::chain::Longest;
 use super::grid::{Grid, Place, WAYS, Window};
+use super::guide::{CoarseGrid, Guide, SIDE, Toll};
 use super::kept::Kept;
+use super::lanes::{Bore, Lane, Others};
 use super::pours::Pours;
 use super::prices::{Prices, sharp};
+use super::reach::Marks;
 use super::seek::{AND_WIDTH, CHANGED, Errand, FROM_LAYER, SMALL_VIA, Seeker};
 use super::traffic::Traffic;
 use super::walls::{FREE, Owner, Walls, owner};
+
+/// While nets still bargain for places, any good way will do, as it is laid again anyway. So what is still to go counts
+/// this many times, and the search runs straight for the goal. In the end each way is made as short as can be.
+const HASTE: f32 = 1.6;
+/// A way at least this long, in places, is worth a guide.
+const FAR: i32 = 40;
+/// What a step costs in the guide where there is no way. Some squares only look shut, as a track may bend in them.
+const WALL: f32 = 20.0;
 
 /// What a search looks at and does not change.
 pub(super) struct Field<'a> {
@@ -19,21 +30,8 @@ pub(super) struct Field<'a> {
     pub kept: &'a Kept,
     pub traffic: &'a Traffic,
     pub prices: &'a Prices,
-}
-
-/// One brush of the net, wide or narrow.
-struct Lane<'a> {
-    owner: &'a [Owner],
-    ways: &'a [u8],
-    others: &'a [u16],
-    /// How many times more a step costs.
-    times: f32,
-}
-
-/// A via of the net, the usual one or the small one.
-struct Bore<'a> {
-    owner: &'a [Owner],
-    others: &'a [u16],
+    /// Where the net itself is, if it is still on the grid.
+    pub own: Option<&'a Marks>,
 }
 
 pub(super) struct Look<'a> {
@@ -56,20 +54,31 @@ pub(super) struct Look<'a> {
     weight: f32,
     /// How long the necks of the net may be, if that counts.
     longest: Option<Longest>,
+    /// What says about how much is still to pay, for a long way through others.
+    pub guide: Option<Guide<'a>>,
+    /// How many times what is still to pay counts in what comes first.
+    haste: f32,
 }
 
 impl<'a> Look<'a> {
     pub fn new(on: &'a Field<'a>, errand: &Errand) -> Self {
         let own = &errand.line.own;
-        let lane = |brush: usize, times: f32| Lane {
+        let marks = |n: usize| on.own.map(|own| (&own.on[n][..], own.round));
+        let lane = |brush: usize, times: f32, n: usize| Lane {
             owner: &on.walls.tracks[brush].owner,
             ways: &on.walls.tracks[brush].ways,
-            others: on.traffic.on_track(brush),
+            others: Others {
+                all: on.traffic.on_track(brush),
+                own: marks(n),
+            },
             times,
         };
-        let bore = |brush: usize| Bore {
+        let bore = |brush: usize, n: usize| Bore {
             owner: &on.walls.vias[brush],
-            others: on.traffic.on_via(brush),
+            others: Others {
+                all: on.traffic.on_via(brush),
+                own: marks(n),
+            },
         };
         let mut is_off = vec![true; on.grid.layers.len()];
         errand
@@ -83,9 +92,12 @@ impl<'a> Look<'a> {
             window: errand.window,
             pressure: errand.pressure,
             me: owner(own.net),
-            lanes: [lane(own.track(false), 1.0), lane(own.track(true), on.prices.narrow)],
-            via: bore(own.via),
-            small_via: own.small_via.map(bore),
+            lanes: [
+                lane(own.track(false), 1.0, 0),
+                lane(own.track(true), on.prices.narrow, 1),
+            ],
+            via: bore(own.via, 2),
+            small_via: own.small_via.map(|via| bore(via, 3)),
             goal: errand.to.window(on.grid, on.pours),
             is_off,
             layers: on.prices.layers_of(own.net),
@@ -98,8 +110,65 @@ impl<'a> Look<'a> {
             longest: Longest::of(errand.line, on.grid),
             weight: own.weight,
             via_price: on.prices.via_of(own, on.grid),
+            guide: None,
+            haste: errand.pressure.map_or(1.0, |_| HASTE),
             on,
         }
+    }
+
+    /// With a guide, if the way is long and leads through others.
+    pub fn with_guide(mut self, errand: &Errand) -> Self {
+        let goal = &self.goal;
+        let away = |&place: &Place| {
+            let (_, x, y) = self.on.grid.split(place);
+            (goal.left - x)
+                .max(x - goal.right)
+                .max(goal.top - y)
+                .max(y - goal.bottom)
+        };
+        let is_far = errand.from.iter().map(away).min().is_some_and(|away| away >= FAR);
+        if self.pressure.is_some() && errand.to.pours.is_empty() && is_far {
+            let squares = CoarseGrid::new(self.on.grid, self.window);
+            let toll = |layer: usize, square: Window| self.toll(layer, square);
+            self.guide = Some(Guide::new(squares, errand.from, &errand.to.places, toll));
+            self.haste = 1.0;
+        }
+        self
+    }
+
+    /// What it costs to go through a square: along the best of its rows and of its columns.
+    fn toll(&self, layer: usize, square: Window) -> Toll {
+        let (grid, lane) = (self.on.grid, &self.lanes[0]);
+        let mut rows = [0.0_f32; SIDE as usize];
+        let mut columns = [0.0_f32; SIDE as usize];
+        let mut via = f32::MAX;
+        for (row, y) in rows.iter_mut().zip(square.top..=square.bottom) {
+            for (column, x) in columns.iter_mut().zip(square.left..=square.right) {
+                let at = grid.place(layer, x, y) as usize;
+                let crowd = self.crowd(lane.others.at(at)).filter(|_| self.is_open(lane.owner[at]));
+                let met_before = 1.0 + self.on.traffic.history[at] / self.weight;
+                let price = crowd.map_or(WALL, |crowd| self.layers[layer] * met_before * crowd);
+                *row += price;
+                *column += price;
+                if let Some(crowd) = self.room_for(&self.via, grid.place(0, x, y)) {
+                    via = via.min(crowd * self.via_price);
+                }
+            }
+        }
+        let (across, down) = (square.right - square.left + 1, square.bottom - square.top + 1);
+        let least = |all: &[f32], count: i32| all[..count as usize].iter().copied().fold(f32::MAX, f32::min);
+        Toll {
+            across: least(&rows, down) / across as f32,
+            down: least(&columns, across) / down as f32,
+            via,
+        }
+    }
+
+    /// The least that is still to pay, and what is guessed for it to say what comes first.
+    pub fn lefts(&self, at: (usize, i32, i32), came: u8) -> (f32, f32) {
+        let least = self.left(at, came);
+        let guess = self.guide.as_ref().map_or(least, |guide| guide.left(at).max(least));
+        (least, guess * self.haste)
     }
 
     /// The least that is still to pay from a place on that was reached like this. The closer it is, the fewer places
@@ -156,7 +225,7 @@ impl<'a> Look<'a> {
         if !self.is_open(lane.owner[n]) || !memory.may_be(state, place) {
             return None;
         }
-        Some(self.on.traffic.history[n] / self.weight + self.crowd(lane.others[n])? - 1.0)
+        Some(self.on.traffic.history[n] / self.weight + self.crowd(lane.others.at(n))? - 1.0)
     }
 
     pub fn go_on(&self, memory: &mut Seeker, state: u32, at: (usize, i32, i32), cost: f32, has_narrow: bool) {
@@ -182,7 +251,7 @@ impl<'a> Look<'a> {
             if !self.is_open(lane.owner[at]) || !memory.may_be(state, to) {
                 continue;
             }
-            let Some(crowd) = self.crowd(lane.others[at]) else {
+            let Some(crowd) = self.crowd(lane.others.at(at)) else {
                 continue;
             };
             let along = |longest: Longest| longest.after(since, state == 1, n >= 4, (near, memory.near(to)));
@@ -202,7 +271,7 @@ impl<'a> Look<'a> {
                 state * all + to,
                 cost,
                 (n as u8, since),
-                self.left((layer, to_x, to_y), n as u8),
+                self.lefts((layer, to_x, to_y), n as u8),
             );
         }
         if has_narrow
@@ -214,7 +283,7 @@ impl<'a> Look<'a> {
                 (1 - state) * all + place,
                 cost,
                 (CHANGED, since),
-                self.left(at, CHANGED),
+                self.lefts(at, CHANGED),
             );
         }
         self.change_layer(memory, state, at, cost, has_narrow);
@@ -269,7 +338,7 @@ impl<'a> Look<'a> {
                     to_state * grid.len() as u32 + to,
                     cost,
                     (came, since),
-                    self.left((layer as usize, x, y), came),
+                    self.lefts((layer as usize, x, y), came),
                 );
             }
         }
@@ -277,12 +346,12 @@ impl<'a> Look<'a> {
 
     fn room_for(&self, via: &Bore, spot: Place) -> Option<f32> {
         let at = spot as usize;
-        self.crowd(via.others[at]).filter(|_| self.is_open(via.owner[at]))
+        self.crowd(via.others.at(at)).filter(|_| self.is_open(via.owner[at]))
     }
 
     fn room_for_track(&self, memory: &Seeker, state: u32, place: Place) -> Option<f32> {
         let (lane, at) = (&self.lanes[state as usize], place as usize);
-        self.crowd(lane.others[at])
+        self.crowd(lane.others.at(at))
             .filter(|_| self.is_open(lane.owner[at]) && memory.may_be(state, place))
     }
 }

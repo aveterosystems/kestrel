@@ -85,8 +85,6 @@ pub(super) struct Seeker {
     round: u32,
     /// The most that a way may cost.
     most: f32,
-    /// How many times what is still to go counts in what comes first.
-    haste: f32,
     goals: Vec<u32>,
     /// Where the track may be narrow: the round, and what is there in the lowest two bits.
     narrow: Vec<u32>,
@@ -98,17 +96,12 @@ pub(super) struct Seeker {
     past: f32,
     /// Whether the last search gave up before it had looked everywhere.
     pub has_given_up: bool,
-    /// What the last way that was found cost.
-    pub cost: f32,
     /// By rank, the lowest first.
     open: BinaryHeap<Reverse<u64>>,
     /// How many places were looked at in all, which is the same on every machine.
     pub work: u64,
 }
 
-/// While nets still bargain for places, any good way will do, as it is laid again anyway. So what is still to go counts
-/// this many times, and the search runs straight for the goal. In the end each way is made as short as can be.
-const HASTE: f32 = 1.6;
 /// More than there are states, so that the lowest digits of a rank hold one.
 const AT: u64 = 1 << 27;
 
@@ -127,14 +120,12 @@ impl Seeker {
             states: vec![State::default(); states],
             round: 0,
             most: 0.0,
-            haste: 1.0,
             goals: vec![0; grid.len()],
             narrow: vec![0; if has_narrow { grid.len() } else { 0 }],
             no_vias: vec![0; grid.sheet()],
             near_pads: vec![0; grid.sheet()],
             keep_off: Vec::new(),
             past: f32::MAX,
-            cost: 0.0,
             has_given_up: false,
             open: BinaryHeap::new(),
             work: 0,
@@ -146,7 +137,6 @@ impl Seeker {
         self.round += 1;
         self.open.clear();
         self.most = errand.most;
-        self.haste = errand.pressure.map_or(1.0, |_| HASTE);
         self.past = f32::MAX;
         self.has_given_up = false;
         let most_work = self.work.saturating_add(errand.most_work);
@@ -178,7 +168,8 @@ impl Seeker {
                 .iter()
                 .for_each(|nearby| self.narrow[nearby.place as usize] = round << 2 | nearby.near as u32);
         }
-        let look = Look::new(on, errand);
+        let look = Look::new(on, errand).with_guide(errand);
+        self.work += look.guide.as_ref().map_or(0, |guide| guide.work);
         let longest = Longest::of(line, on.grid);
         let already = |place: Place| longest.map_or(0, |_| errand.necks.at(line, place));
         let all = on.grid.len() as u32;
@@ -194,7 +185,7 @@ impl Seeker {
             };
             for state in 0..=u32::from(has_narrow) {
                 if let Some(price) = look.start(place, state, self) {
-                    self.reach(state * all + place, price, (START, since), look.left(spot, START));
+                    self.reach(state * all + place, price, (START, since), look.lefts(spot, START));
                 }
             }
         }
@@ -204,7 +195,7 @@ impl Seeker {
             let spot = on.grid.split(place);
             let State { cost, came, .. } = self.states[at as usize];
             // It was reached for less since it was put there.
-            if next > rank(cost, self.haste * look.left(spot, came), at) {
+            if next > rank(cost, look.lefts(spot, came).1, at) {
                 continue;
             }
             let pour = on.pours.at(place);
@@ -214,7 +205,6 @@ impl Seeker {
             };
             let is_goal = self.goals[place as usize] == round && longest.is_none_or(is_short);
             if is_goal || pour != 0 && errand.to.pours.contains(&pour) {
-                self.cost = cost;
                 return Some(self.way_to(on.grid, at));
             }
             if self.work >= most_work {
@@ -237,13 +227,8 @@ impl Seeker {
         self.past <= self.most
     }
 
-    /// Whether the way that was found last is as cheap as any past its window.
-    pub fn is_cheapest(&self) -> bool {
-        self.cost <= self.past
-    }
-
     /// Notes that a state can be reached for so much, unless it was for less.
-    pub fn reach(&mut self, at: u32, cost: f32, (came, since): (u8, Since), left: f32) {
+    pub fn reach(&mut self, at: u32, cost: f32, (came, since): (u8, Since), (left, guess): (f32, f32)) {
         let state = &mut self.states[at as usize];
         if cost + left > self.most || state.round == self.round && state.cost <= cost {
             return;
@@ -255,7 +240,7 @@ impl Seeker {
             since,
             came,
         };
-        self.open.push(Reverse(rank(cost, self.haste * left, at)));
+        self.open.push(Reverse(rank(cost, guess, at)));
     }
 
     /// Whether the track may be there with that width: narrow only near its own pads.

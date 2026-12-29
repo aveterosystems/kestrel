@@ -4,9 +4,9 @@
 use std::collections::{BTreeSet, VecDeque};
 
 use super::Watch;
-use super::chain::Necks;
+use super::ground::Ground;
 use super::join::Limits;
-use super::pieces::{groups, trim};
+use super::prices::Prices;
 use super::rounds::{Net, Try};
 use super::walls::owner;
 use super::way::Way;
@@ -50,18 +50,7 @@ impl Try<'_> {
 
     /// What ways of a net cost, in steps.
     pub fn price_of(&self, n: usize, ways: &[Way]) -> f32 {
-        let (ground, own) = (self.ground, &self.ground.lines[n].own);
-        let me = owner(own.net);
-        let near = &ground.walls.near_pads[n];
-        let price = |way: &Way| {
-            let near = way
-                .vias(&ground.grid)
-                .filter(|(spot, _)| near.binary_search(spot).is_ok());
-            self.prices
-                .of(own, way, &ground.grid, |place| ground.kept.times(place, me))
-                + near.count() as f32 * self.prices.near_pad
-        };
-        ways.iter().map(price).sum()
+        price_of(self.ground, &self.prices, n, ways)
     }
 
     /// Takes out the ways that are too close to others, the worst first.
@@ -92,49 +81,12 @@ impl Try<'_> {
 
     /// A net with its open pieces joined to these ways, as far as can be. The net itself is taken off the grid for
     /// that and put back as it was.
-    pub(super) fn repaired(&mut self, n: usize, mut ways: Vec<Way>, mut limits: Limits) -> Net {
-        let own = self.ground.lines[n].own;
-        let line = &self.ground.lines[n];
-        let before = self.nets[n].ways.clone();
-        self.traffic.remove(&own, &before);
-        // Its ways hang on each other's order, so one alone can't be laid again.
-        if line.passed.is_some() {
-            let net = self.whole(n, limits);
-            self.traffic.add(&own, &before);
-            return net;
-        }
-        trim(line, &mut ways, &self.ground.pours);
-        limits.most -= self.price_of(n, &ways);
-        let mut necks = Necks::new(line, &self.ground.grid, &ways);
-        let mut open = Vec::new();
-        // What had no way at any price has none either once another group is joined.
-        let mut shut_in: BTreeSet<usize> = BTreeSet::new();
-        loop {
-            let groups = groups(line, &ways, &self.ground.pours);
-            let Some((main, rest)) = groups.split_first() else {
-                break;
-            };
-            open = rest.iter().filter_map(|group| group.pieces.first().copied()).collect();
-            let from = main.spots(line, &ways);
-            let way = rest.iter().find_map(|group| {
-                let first = group.pieces.first();
-                if first.is_some_and(|first| shut_in.contains(first)) {
-                    return None;
-                }
-                let way = self.join(n, &from, &group.spots(line, &ways), limits, (&ways, &necks, &[]));
-                if way.is_none() && limits.most == f32::MAX {
-                    shut_in.extend(first);
-                }
-                way
-            });
-            let Some(way) = way else { break };
-            limits.most -= self.price_of(n, std::slice::from_ref(&way));
-            necks.add(line, &self.ground.grid, &way);
-            ways.push(way);
-        }
-        trim(line, &mut ways, &self.ground.pours);
-        self.traffic.add(&own, &before);
-        Net { ways, open }
+    fn repaired(&mut self, n: usize, ways: Vec<Way>, limits: Limits) -> Net {
+        let own = &self.ground.lines[n].own;
+        self.traffic.remove(own, &self.nets[n].ways);
+        let net = self.search().repaired(n, ways, limits);
+        self.traffic.add(own, &self.nets[n].ways);
+        net
     }
 
     /// Puts open connections through what is in their way, and lays that again beside them.
@@ -233,7 +185,8 @@ impl Try<'_> {
         let own = self.ground.lines[n].own;
         let before = self.nets[n].clone();
         self.traffic.remove(&own, &before.ways);
-        let net = self.whole(n, self.less_than(n, &before));
+        let limits = self.less_than(n, &before);
+        let net = self.search().whole(n, limits);
         self.traffic.add(&own, &before.ways);
         self.take_if_better(n, net);
     }
@@ -276,4 +229,18 @@ impl Try<'_> {
         }
         is_better
     }
+}
+
+/// What ways of a net cost, in steps.
+pub(super) fn price_of(ground: &Ground, prices: &Prices, n: usize, ways: &[Way]) -> f32 {
+    let own = &ground.lines[n].own;
+    let me = owner(own.net);
+    let near = &ground.walls.near_pads[n];
+    let price = |way: &Way| {
+        let near = way
+            .vias(&ground.grid)
+            .filter(|(spot, _)| near.binary_search(spot).is_ok());
+        prices.of(own, way, &ground.grid, |place| ground.kept.times(place, me)) + near.count() as f32 * prices.near_pad
+    };
+    ways.iter().map(price).sum()
 }
