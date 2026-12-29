@@ -4,7 +4,8 @@
 //! - `patch`: the same after an edit, with only what changed drawn anew
 //! - `view` and `theme`: how it is looked at, and its colours
 //! - `style`: what the user chooses about how it is drawn
-//! - `net_colours`: wires in the colours of their nets
+//! - `net_signs`: the colours of nets, where their labels go on, and which wires make a pair
+//! - `fault`: things that something is wrong with
 //! - `symbol_style`: symbols the European or the American way
 //! - `draw`: what each thing looks like
 //! - `hops`: wires that hop over others
@@ -16,10 +17,11 @@
 //! - `render`: the drawing itself
 
 mod draw;
+mod fault;
 mod hops;
 mod letters;
 mod light;
-mod net_colours;
+mod net_signs;
 mod painter;
 mod patch;
 mod pick;
@@ -32,12 +34,13 @@ mod symbol_style;
 mod theme;
 mod view;
 
+pub use fault::SheetFault;
 pub use letters::{Lettering, Placed};
 pub use light::SheetLight;
 pub use print::{Printed, PrintedText, SheetPrint};
 pub use render::{GpuSheet, SheetRenderer};
 pub use scene::SheetScene;
-pub use style::SheetStyle;
+pub use style::{PairRule, PairRules, SheetStyle};
 pub use symbol_style::SymbolStyle;
 pub use theme::SheetTheme;
 pub use view::SheetView;

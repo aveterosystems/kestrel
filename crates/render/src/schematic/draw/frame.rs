@@ -57,10 +57,23 @@ fn ring(p: &mut Painter, a: Point, b: Point) {
     geometry::edges(&corners).for_each(|(a, b)| line(p, a, b));
 }
 
+/// How large the squares are that the marks along the frame make.
+const SQUARE: Nm = 50 * MM;
+
+/// The square of the frame that a place is in, such as `B3`.
+pub fn square(at: Point) -> String {
+    let within = |v: Nm| (v - 10 * MM).max(0) / SQUARE;
+    format!("{}{}", letter(within(at.y)), within(at.x) + 1)
+}
+
+fn letter(row: Nm) -> char {
+    char::from_u32('A' as u32 + row as u32).unwrap_or('?')
+}
+
 /// Marks along the frame every 50 mm, with numbers across and letters down between them.
 fn zones(p: &mut Painter, area: &Area) {
     let &Area { w, h } = area;
-    let (step, tick) = (mm(50.0), mm(2.0));
+    let (step, tick) = (SQUARE, mm(2.0));
     let marks = |long: Nm| (1..=30).map(move |i| i * step).take_while(move |&x| x <= long);
     for x in marks(w) {
         line(p, area.at(x, 0), area.at(x, tick));
@@ -87,7 +100,7 @@ fn zones(p: &mut Painter, area: &Area) {
         }
     }
     for (i, y) in middles(h).enumerate() {
-        let letter = char::from_u32('A' as u32 + i as u32).unwrap_or('?').to_string();
+        let letter = letter(i as Nm).to_string();
         for x in [mm(1.0), w - mm(1.0)] {
             name(&letter, area.at(x, y), HAlign::Centre);
         }
@@ -134,5 +147,18 @@ fn title_words(p: &mut Painter, page: &Page, area: &Area) {
         if !words.contains("${") {
             p.words(Shade::Quiet as u32, &words, area.low(x, y), 0.0, &style);
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn squares_are_counted_from_the_corner_of_the_frame() {
+        let at = |x, y| square(Point::mm(x, y));
+        assert_eq!([at(11.0, 11.0), at(59.9, 60.1), at(130.0, 75.0)], ["A1", "B1", "B3"]);
+        // Something in the margin still has one.
+        assert_eq!(at(2.0, 3.0), "A1");
     }
 }

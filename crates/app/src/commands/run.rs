@@ -372,7 +372,7 @@ impl Workspace {
             "simloops" => sim(self, ResultKind::Loops, cx),
             "units" => {
                 self.settings.unit = if self.unit() == Unit::Mm { Unit::Mil } else { Unit::Mm };
-                self.save_settings_soon(cx);
+                self.sheet_style_changed(cx);
             }
             "letters" => self.switch_lettering(cx),
             "symbols-drawn" => self.set_symbol_style(SymbolStyle::AsDrawn, cx),

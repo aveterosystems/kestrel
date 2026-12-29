@@ -428,7 +428,7 @@ All six are built.
 2. Errors: built. Stripes on the objects at fault, the gap as a dimension, the rule beside the error, and errors grouped when zoomed out.
 3. The board: built. Flat copper on charcoal, solid areas, square pads on the screen only, pin and net on one line, layers on vias, and quieter silkscreen.
 4. What shows: built. See through, grey and single-tone layers, the net at a glance, net colours in the style the user chooses, and part names by sheet, block, kind or one by one.
-5. The schematic: wavy underlines, rules on the wire, power in its own colours, and no glow on a lit net. Wires that hop are built.
+5. The schematic: built. Wavy lines under what is wrong, with what to do about it beside the pointer; where labels go on; the rules of pairs beside their wires; power and ground in colours of their own; the whole net under the pointer; and all else faded beside a lit net.
 6. Rules: a list beside the board, the clearance grid, and which rule holds between two objects.
 7. Settings and Board setup in one window, with drawings that follow the values.
 8. 3D: a pale backdrop, copper that shows through the mask, and references.

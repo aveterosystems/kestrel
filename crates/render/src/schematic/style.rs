@@ -2,7 +2,7 @@
 
 use std::sync::Arc;
 
-use ecad_model::NetSettings;
+use ecad_model::{NetSettings, Nm};
 
 use super::{Lettering, SymbolStyle};
 
@@ -17,4 +17,31 @@ pub struct SheetStyle {
     pub variant: Option<Arc<str>>,
     /// What gives nets the colours that their wires are drawn in. `None` draws them all alike.
     pub net_colours: Option<Arc<NetSettings>>,
+    /// Supplies and grounds have colours of their own and stronger wires, unless `net_colours` gives them others.
+    pub power: bool,
+    /// Labels say where on the other sheets their net goes on.
+    pub elsewhere: bool,
+    /// What the rules ask of differential pairs, to stand beside their wires. `None` leaves it out.
+    pub pairs: Option<PairRules>,
+}
+
+/// What the rules ask of differential pairs.
+#[derive(Clone, Debug, Default, PartialEq)]
+pub struct PairRules {
+    /// Lengths are written in mils, and not in millimetres.
+    pub in_mils: bool,
+    pub of: Arc<Vec<PairRule>>,
+}
+
+/// What the rules ask of one differential pair.
+#[derive(Clone, Debug, PartialEq)]
+pub struct PairRule {
+    /// The names of its nets.
+    pub nets: [Arc<str>; 2],
+    /// That of their net class.
+    pub class: Arc<str>,
+    /// How wide its tracks are.
+    pub width: Option<Nm>,
+    /// How far they are apart.
+    pub gap: Option<Nm>,
 }

@@ -2,9 +2,9 @@
 
 use std::sync::Arc;
 
-use ecad_nets::Item;
+use ecad_nets::{Item, Net};
 
-use super::{SheetLight, SheetTheme};
+use super::{SheetFault, SheetLight, SheetTheme};
 use crate::{
     camera::{Camera, Grid},
     flat::{flags::Flags, marks::Mark},
@@ -23,8 +23,12 @@ pub struct SheetView {
     pub light: Option<Arc<SheetLight>>,
     pub selected: Arc<Vec<Item>>,
     pub hovered: Option<Item>,
+    /// The net whose wires and pins stand out, for the one under the pointer. One that is lit already stays so.
+    pub traced: Option<Net>,
     /// Where something is wrong.
     pub flags: Arc<Flags>,
+    /// What has a wavy line under it once the sheet is near enough.
+    pub faults: Arc<Vec<SheetFault>>,
     pub marks: Vec<Mark>,
     /// Seconds on any clock, for movement. `None` shows how everything ends up, as reduced motion wants.
     pub time: Option<f64>,
@@ -41,7 +45,9 @@ impl SheetView {
             light: None,
             selected: Arc::default(),
             hovered: None,
+            traced: None,
             flags: Arc::default(),
+            faults: Arc::default(),
             marks: vec![],
             time: None,
         }

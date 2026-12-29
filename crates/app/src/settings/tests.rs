@@ -7,6 +7,7 @@ use ecad_render::SymbolStyle;
 
 use crate::{
     drawings::{
+        schematic::Signs,
         seeing::{Seeing, Style},
         shows::OtherLayers,
     },
@@ -44,6 +45,10 @@ fn settings_come_back_as_they_were_saved() {
         },
         look_for_releases: false,
         symbol_style: SymbolStyle::American,
+        signs: Signs {
+            power: false,
+            ..Default::default()
+        },
         key_set: KeySet::Orcad,
         wire_gap: None,
         ..Default::default()

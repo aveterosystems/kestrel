@@ -102,9 +102,11 @@ fn marks_can_be_hidden(cx: &mut TestAppContext) {
         assert!(!this.faults().is_empty());
         // Two loose pins and a part without a footprint.
         let sheet = this.flags_on(DrawingId::Sheet);
-        assert_eq!((sheet.errors.len(), sheet.warnings.len()), (2, 1));
+        let errors = sheet.shown_by_things.iter().filter(|(_, is_error)| *is_error);
+        assert_eq!((errors.count(), sheet.shown_by_things.len()), (2, 3));
+        assert_eq!(this.faults_on_sheet().len(), 3);
         this.show_extra("marks", cx);
-        assert!(this.faults().is_empty());
+        assert!(this.faults().is_empty() && this.faults_on_sheet().is_empty());
         assert!(this.flags_on(DrawingId::Board).is_empty() && this.flags_on(DrawingId::Sheet).is_empty());
     });
 }

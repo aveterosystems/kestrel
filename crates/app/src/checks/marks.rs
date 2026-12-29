@@ -8,7 +8,8 @@ use std::{
 
 use ecad_check::drc;
 use ecad_model::Severity;
-use ecad_render::{Fault, Flags, Item, Mark, Tone};
+use ecad_nets::Item as Drawn;
+use ecad_render::{Fault, Flags, Item, Mark, SheetFault, Tone};
 use gpui::{Div, Styled, div, px};
 
 use super::{
@@ -36,6 +37,8 @@ pub(crate) struct Marked {
     faults: Arc<Vec<Fault>>,
     /// By the use of a sheet.
     sheets: BTreeMap<usize, Arc<Flags>>,
+    /// What has a line under it there.
+    sheet_faults: BTreeMap<usize, Arc<Vec<SheetFault>>>,
 }
 
 impl Marked {
@@ -45,6 +48,7 @@ impl Marked {
         let mut board = Flags::default();
         let mut faults: HashMap<Item, bool> = HashMap::new();
         let mut sheets: BTreeMap<usize, Flags> = BTreeMap::new();
+        let mut sheet_faults: BTreeMap<usize, Vec<SheetFault>> = BTreeMap::new();
         for finding in findings {
             let is_error = match finding.severity {
                 Severity::Error => true,
@@ -55,12 +59,17 @@ impl Marked {
             for &item in &striped {
                 *faults.entry(item).or_default() |= is_error;
             }
+            let lined = to_line(finding, is_error);
+            let is_shown = !striped.is_empty() || !lined.is_empty();
             let (flags, at) = match finding.place {
                 Place::Board { at, .. } => (&mut board, at),
-                Place::Sheet { sheet, at } => (sheets.entry(sheet).or_default(), at),
+                Place::Sheet { sheet, at } => {
+                    add_faults(sheet_faults.entry(sheet).or_default(), lined);
+                    (sheets.entry(sheet).or_default(), at)
+                }
             };
             match is_error {
-                _ if !striped.is_empty() => flags.shown_by_things.push((at, is_error)),
+                _ if is_shown => flags.shown_by_things.push((at, is_error)),
                 true => flags.errors.push(at),
                 false => flags.warnings.push(at),
             }
@@ -72,6 +81,10 @@ impl Marked {
             sheets: sheets
                 .into_iter()
                 .map(|(sheet, flags)| (sheet, Arc::new(flags)))
+                .collect(),
+            sheet_faults: sheet_faults
+                .into_iter()
+                .map(|(sheet, faults)| (sheet, Arc::new(faults)))
                 .collect(),
         }
     }
@@ -91,7 +104,62 @@ fn to_stripe(finding: &Finding) -> Vec<Item> {
         .collect()
 }
 
+/// What a finding on a sheet is about there.
+fn to_line(finding: &Finding, is_error: bool) -> Vec<SheetFault> {
+    let Place::Sheet { sheet, at } = finding.place else {
+        return vec![];
+    };
+    let here = finding.symbols.iter().filter(|(on, _)| *on as usize == sheet);
+    here.map(|&(_, item)| SheetFault { item, at, is_error }).collect()
+}
+
+/// Adds things to those that have a line, each once and as the worst it has.
+fn add_faults(all: &mut Vec<SheetFault>, more: Vec<SheetFault>) {
+    for fault in more {
+        // A wire can be wrong in several places.
+        let is_same = |old: &&mut SheetFault| {
+            old.item == fault.item && (old.at == fault.at || !matches!(fault.item, Drawn::Wire(_)))
+        };
+        match all.iter_mut().find(is_same) {
+            Some(old) => old.is_error |= fault.is_error,
+            None => all.push(fault),
+        }
+    }
+}
+
 impl Workspace {
+    /// What has a line under it on this sheet, for as long as its marks show. After an edit the numbers may stand for
+    /// other things, so the lines go until the schematic is checked again.
+    pub(crate) fn faults_on_sheet(&self) -> Arc<Vec<SheetFault>> {
+        let faults = self.checks.marked.sheet_faults.get(&self.sheet);
+        let is_shown = self.knows_sheet_faults() && !self.flags_on(DrawingId::Sheet).is_empty();
+        faults.filter(|_| is_shown).cloned().unwrap_or_default()
+    }
+
+    /// Whether the last findings are about the schematic as it is.
+    fn knows_sheet_faults(&self) -> bool {
+        let checked = self.checks.schematic.as_ref();
+        checked.is_some_and(|checked| Arc::ptr_eq(checked, &self.design.schematic))
+    }
+
+    /// The worst that is marked on something on this sheet, and how many more there are.
+    pub(crate) fn finding_under(&self, item: Drawn) -> Option<(&Finding, usize)> {
+        if self.faults_on_sheet().iter().all(|fault| fault.item != item) {
+            return None;
+        }
+        let here = (self.sheet as u32, item);
+        let findings = &self.checks.of(Set::Schematic).findings.as_ref()?.all;
+        let is_marked = |finding: &&Finding| {
+            let is_open = matches!(finding.severity, Severity::Error | Severity::Warning);
+            let is_warning = finding.severity == Severity::Warning;
+            is_open && !(is_warning && finding.kind.is_about_library()) && finding.symbols.contains(&here)
+        };
+        let mut found = findings.iter().filter(is_marked);
+        // The worst kinds come first.
+        let worst = found.next()?;
+        Some((worst, found.count()))
+    }
+
     /// What is striped on the board, for as long as its marks show.
     pub(crate) fn faults(&self) -> Arc<Vec<Fault>> {
         if self.flags_on(DrawingId::Board).is_empty() {

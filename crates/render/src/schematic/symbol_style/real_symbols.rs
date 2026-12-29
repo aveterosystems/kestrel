@@ -192,15 +192,13 @@ fn no_text_of_real_schematics_lies_on_a_new_body() {
             let sheet_style = SheetStyle {
                 lettering,
                 symbols: style,
-                variant: None,
-                net_colours: None,
+                ..Default::default()
             };
             let scene = SheetScene::styled(&loaded.schematic, 0, &nets, sheet_style.clone()).unwrap();
             let plain = SheetStyle {
                 lettering,
                 symbols: AsDrawn,
-                variant: None,
-                net_colours: None,
+                ..Default::default()
             };
             let own = SheetScene::styled(&loaded.schematic, 0, &nets, plain).unwrap();
             let sheet = own.sheet();

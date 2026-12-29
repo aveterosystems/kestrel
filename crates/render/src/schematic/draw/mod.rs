@@ -4,11 +4,13 @@
 //! - `symbols` and `pins`: symbols with all that is on them
 //! - `labels` and `child`: labels and child sheets
 //! - `shapes` and `words`: drawn shapes and texts
+//! - `pair_flags`: what the rules ask of differential pairs, beside their wires
 //! - `frame`: the frame of the page and its title block
 
 mod child;
 mod frame;
 mod labels;
+mod pair_flags;
 mod pins;
 mod shapes;
 mod symbols;
@@ -20,8 +22,9 @@ use ecad_nets::{Item, Owner, Page};
 
 use super::painter::{LINE, PEN, Painter, Shade};
 use crate::geometry::{self, Solid};
-pub use frame::frame;
+pub use frame::{frame, square};
 pub use labels::{label, sheet_pin};
+pub use pair_flags::pair_flags;
 pub use pins::pin_ends;
 pub use shapes::shape;
 pub use symbols::symbol;
@@ -45,6 +48,7 @@ pub fn sheet(p: &mut Painter, page: &Page) {
         .chain(each(&sheet.texts, Item::Text))
         .chain(each(&sheet.pictures, Item::Picture))
         .for_each(|item| one(p, page, item));
+    labels::elsewhere(p, page);
 }
 
 /// One thing that is on the sheet, with all its parts.

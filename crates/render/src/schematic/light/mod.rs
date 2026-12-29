@@ -28,6 +28,14 @@ pub struct SheetLight {
 }
 
 impl SheetScene {
+    /// The wires and pins of a net here, as straight lines. None before the nets are known.
+    pub(super) fn lines_of(&self, net: Net) -> Vec<(Point, Point)> {
+        let found = Found::on(&self.page(), &[net]);
+        let pins = found.pins.iter().filter(|pin| pin.visible);
+        let wires = found.wires.iter().map(|&(a, b, _)| (a, b));
+        wires.chain(pins.map(|pin| (pin.at, pin.end))).collect()
+    }
+
     /// Lights nets from the place that was clicked, or from any pin when there was none.
     /// It covers this sheet: make one for the scene of each other sheet the net is on.
     pub fn light(&self, nets: &[Net], from: Option<Point>) -> SheetLight {

@@ -29,6 +29,7 @@ pub fn symbol(p: &mut Painter, page: &Page, i: usize) {
         symbol,
         def: symbol.def.and_then(|d| sheet.library.get(d)).map(|d| &**d),
         faded: if symbol.do_not_fit { FADED } else { 0 },
+        of_net: p.signs.colours.get(&Item::Symbol(i as u32)).copied(),
     };
     let body = one.body(p);
     let whole = body.union(one.pins(p));
@@ -50,9 +51,16 @@ struct One<'a> {
     def: Option<&'a SymbolDef>,
     /// What to add to colours, as for a part that is not fitted.
     faded: u32,
+    /// The colour of its net, for one that names a net with one.
+    of_net: Option<u32>,
 }
 
 impl One<'_> {
+    /// The colour of its lines.
+    fn line(&self) -> u32 {
+        self.of_net.unwrap_or(Shade::Line as u32) | self.faded
+    }
+
     fn unit(&self) -> u32 {
         self.page.unit(self.symbol)
     }
@@ -63,7 +71,7 @@ impl One<'_> {
         let mut body = Rect::EMPTY;
         for unit in bodies(self.page.sheet(), self.symbol, self.unit()) {
             for drawn in &unit.shapes {
-                let solids = shape(p, drawn, go, Shade::Line as u32, self.faded);
+                let solids = shape(p, drawn, go, self.of_net.unwrap_or(Shade::Line as u32), self.faded);
                 body = solids.iter().fold(body, |r, s| r.union(s.bounds()));
             }
             for text in unit.texts.iter().filter(|t| t.visible) {
@@ -77,7 +85,7 @@ impl One<'_> {
     fn text(&self, p: &mut Painter, t: &SchText) {
         let go = |q: Point| self.symbol.apply(q);
         let words = self.page.shown(Owner::Symbol(self.i), &t.text);
-        let colour = Shade::Line as u32 | self.faded;
+        let colour = self.line();
         let (angle, style) = self.turned(t);
         match t.boxed {
             Some((w, h)) => {
@@ -133,7 +141,7 @@ impl One<'_> {
             // A hidden pin still joins things, but nothing shows where to click it.
             if pin.visible {
                 let item = Item::Pin(self.i as u32, k as u32);
-                pin_lines(p, pin, from, to, self.faded);
+                pin_lines(p, pin, from, to, self.line());
                 if let Some(def) = self.def {
                     pin_words(p, def, pin, from, to, self.faded);
                 }
@@ -152,12 +160,12 @@ impl One<'_> {
                 "Reference" => self.page.full_reference(self.symbol).into(),
                 _ => self.page.shown(Owner::Symbol(self.i), &t.text),
             };
-            let shade = match &*field.name {
-                "Reference" => Shade::Ink,
-                "Value" if power => Shade::Ink,
-                _ => Shade::Quiet,
+            let colour = match &*field.name {
+                "Reference" => Shade::Ink as u32,
+                "Value" if power => self.of_net.unwrap_or(Shade::Ink as u32),
+                _ => Shade::Quiet as u32,
             };
-            if let Some(area) = p.words(shade as u32 | self.faded, &words, t.at, t.angle, &t.style) {
+            if let Some(area) = p.words(colour | self.faded, &words, t.at, t.angle, &t.style) {
                 p.hit(Item::Field(self.i as u32, k as u32), area);
             }
         }

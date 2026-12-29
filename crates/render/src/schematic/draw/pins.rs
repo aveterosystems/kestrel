@@ -35,8 +35,7 @@ fn towards(from: Point, to: Point) -> Point {
 }
 
 /// The line of a pin and the marks that say what kind it is.
-pub fn pin_lines(p: &mut Painter, pin: &PinDef, at: Point, end: Point, faded: u32) {
-    let colour = Shade::Line as u32 | faded;
+pub fn pin_lines(p: &mut Painter, pin: &PinDef, at: Point, end: Point, colour: u32) {
     let spot = Spot {
         end,
         out: towards(end, at),

@@ -58,7 +58,9 @@ impl SheetDraw {
             theme: look.theme.clone(),
             selected: look.selected.clone(),
             hovered: look.hovered,
+            traced: None,
             flags: Arc::default(),
+            faults: Arc::default(),
             marks: look.marks.clone(),
         }
     }

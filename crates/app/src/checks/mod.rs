@@ -40,7 +40,7 @@ use std::sync::{Arc, Mutex};
 
 use ecad_check::drc::{Checked, Progress};
 use ecad_kicad::FootprintFiles;
-use ecad_model::{Board, Exclusion};
+use ecad_model::{Board, Exclusion, Schematic};
 use ecad_nets::Nets;
 use gpui::Task;
 
@@ -95,6 +95,8 @@ pub(crate) struct Checks {
     footprint_files: Arc<Mutex<FootprintFiles>>,
     /// The board the findings are of. After an edit their numbers may stand for other things.
     board: Option<Board>,
+    /// The same for the schematic.
+    schematic: Option<Arc<Schematic>>,
     /// The nets of the schematic that board was compared with. They follow a change of the sheets.
     compared: Option<Arc<Nets>>,
     chosen: Option<Chosen>,

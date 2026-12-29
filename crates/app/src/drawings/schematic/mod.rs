@@ -3,6 +3,7 @@
 //! - `look`: what is drawn, in which colours, and what is lit
 //! - `filming`: a sheet being drawn, in place of the sheet
 //! - `style`: the letters and the symbols that the user wants on every sheet
+//! - `signs`: what the sheets show of their nets
 //! - `sheets`: going from sheet to sheet, and bringing things into view
 //! - `pointer`: what a click, a box or the pointer means here
 //! - `describe`: what is said of a thing on a sheet
@@ -16,6 +17,7 @@ mod filming;
 mod look;
 mod pointer;
 mod sheets;
+mod signs;
 mod style;
 #[cfg(test)]
 mod tests;
@@ -24,12 +26,15 @@ use std::sync::Arc;
 
 use ecad_canvas::{Canvas, Draw, FORMAT, Fade, Frame, wgpu};
 use ecad_model::{Nm, Point, Rect};
-use ecad_nets::Item;
-use ecad_render::{Flags, GpuSheet, Grid, Mark, SheetLight, SheetRenderer, SheetScene, SheetTheme, SheetView};
+use ecad_nets::{Item, Net};
+use ecad_render::{
+    Flags, GpuSheet, Grid, Mark, SheetFault, SheetLight, SheetRenderer, SheetScene, SheetTheme, SheetView,
+};
 use gpui::{App, AppContext, Entity};
 
 pub(crate) use describe::thing_name;
 pub(crate) use edited::EditedSheetLook;
+pub(crate) use signs::{Signs, follow_board};
 pub(crate) use style::STYLES;
 
 use crate::drawings::{
@@ -50,7 +55,10 @@ struct SheetLook {
     pub(super) theme: Arc<SheetTheme>,
     pub(super) selected: Arc<Vec<Item>>,
     pub(super) hovered: Option<Item>,
+    /// The net under the pointer, when all of it is to stand out.
+    traced: Option<Net>,
     flags: Arc<Flags>,
+    faults: Arc<Vec<SheetFault>>,
     marks: Vec<Mark>,
 }
 
@@ -91,7 +99,9 @@ impl SheetDraw {
             light: self.light.clone(),
             selected: look.selected.clone(),
             hovered: look.hovered,
+            traced: look.traced,
             flags: look.flags.clone(),
+            faults: look.faults.clone(),
             marks: look.marks.clone(),
             time: self.eye.time(),
         }
@@ -174,7 +184,9 @@ pub(crate) fn canvas(scene: Option<Arc<SheetScene>>, cx: &mut App) -> Entity<Can
                 theme: Arc::new(SheetTheme::dark()),
                 selected: Arc::default(),
                 hovered: None,
+                traced: None,
                 flags: Arc::default(),
+                faults: Arc::default(),
                 marks: vec![],
             },
             light: None,

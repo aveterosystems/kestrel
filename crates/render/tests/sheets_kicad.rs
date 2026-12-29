@@ -93,6 +93,8 @@ fn ours(gpu: &mut gpu::Gpu, scene: SheetScene, scale: f64, size: [u32; 2]) -> Ve
         body: none,
         wire: ink,
         bus: ink,
+        supply: ink,
+        earth: ink,
         gold: ink,
         error: ink,
         warning: ink,

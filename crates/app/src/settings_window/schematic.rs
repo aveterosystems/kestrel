@@ -2,9 +2,13 @@
 
 use gpui::Context;
 
-use super::{Group, rows::Of};
+use super::{Group, Row, rows::Of};
 use crate::{
-    drawings::schematic::STYLES, outlines::AREA_CORNERS, settings::Settings, sheet_tools::LENGTHS, workspace::Workspace,
+    drawings::schematic::{STYLES, Signs},
+    outlines::AREA_CORNERS,
+    settings::Settings,
+    sheet_tools::LENGTHS,
+    workspace::Workspace,
 };
 
 impl Workspace {
@@ -55,7 +59,43 @@ impl Workspace {
         );
         vec![
             Group::new("Drawing", vec![symbols, letters.found_by("font stroke text")]),
+            Group::new("Nets", self.sign_settings(cx)),
             Group::new("Wires and buses", vec![corners.found_by("bend angle"), gap]),
+        ]
+    }
+
+    /// What the sheets show of their nets.
+    fn sign_settings(&self, cx: &mut Context<Self>) -> Vec<Row> {
+        let (now, usual) = (self.settings.signs, Signs::default());
+        let power = Of {
+            now: now.power,
+            usual: usual.power,
+            set: |this: &mut Self, on, cx: &mut Context<Self>| this.sign(cx, |signs| signs.power = on),
+        };
+        let elsewhere = Of {
+            now: now.elsewhere,
+            usual: usual.elsewhere,
+            set: |this: &mut Self, on, cx: &mut Context<Self>| this.sign(cx, |signs| signs.elsewhere = on),
+        };
+        let pairs = Of {
+            now: now.pairs,
+            usual: usual.pairs,
+            set: |this: &mut Self, on, cx: &mut Context<Self>| this.sign(cx, |signs| signs.pairs = on),
+        };
+        let traces = Of {
+            now: now.traces_nets,
+            usual: usual.traces_nets,
+            set: |this: &mut Self, on, cx: &mut Context<Self>| this.sign(cx, |signs| signs.traces_nets = on),
+        };
+        vec![
+            self.switch_row("Colour power and ground", power, cx)
+                .found_by("supply rail VCC GND"),
+            self.switch_row("Show where labels go on", elsewhere, cx)
+                .found_by("cross reference sheet"),
+            self.switch_row("Show the rules of differential pairs", pairs, cx)
+                .found_by("class width gap directive"),
+            self.switch_row("Highlight the whole net under the pointer", traces, cx)
+                .found_by("hover trace"),
         ]
     }
 }

@@ -4,6 +4,7 @@
 //! own check would report. It needs the nets of the same schematic and what the project asks for.
 //!
 //! - `kind`: every kind of finding and how much it matters.
+//! - `advice`: what to do about each kind.
 //! - `checker`: the schematic laid out for the checks, and where findings go.
 //! - `topics`: the kinds by what they are about.
 //! - `accepted`: what tells a finding from others, for those the project accepts.
@@ -25,6 +26,7 @@
 //! - `symbol_copies`: whether a symbol is still as its library has it.
 
 mod accepted;
+mod advice;
 mod buses;
 mod checker;
 mod diodes;

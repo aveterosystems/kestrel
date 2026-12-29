@@ -30,7 +30,7 @@ use crate::{
     assistant::AssistantChoice,
     bom::BomSettings,
     drawings::net_colours::NetColourMode,
-    drawings::schematic::GRID,
+    drawings::schematic::{GRID, Signs},
     drawings::seeing::Seeing,
     drawings::shows::OtherLayers,
     export::Choices,
@@ -86,6 +86,8 @@ pub(crate) struct Settings {
     pub kicad_letters: bool,
     /// How resistors and the like are drawn in schematics. It has no part in any design or its files.
     pub symbol_style: SymbolStyle,
+    /// What the sheets show of their nets.
+    pub signs: Signs,
     /// What is drawn in the colours of its nets.
     pub net_colours: NetColourMode,
     /// Copper areas are filled again after each edit.
@@ -162,6 +164,7 @@ impl Default for Settings {
             pointing: Pointing::default(),
             kicad_letters: false,
             symbol_style: SymbolStyle::default(),
+            signs: Signs::default(),
             net_colours: NetColourMode::default(),
             refill: true,
             look_for_releases: true,
@@ -230,6 +233,7 @@ impl Settings {
         take(value, "pointing", &mut s.pointing);
         take(value, "kicad_letters", &mut s.kicad_letters);
         take(value, "symbol_style", &mut s.symbol_style);
+        take(value, "signs", &mut s.signs);
         take(value, "net_colours", &mut s.net_colours);
         take(value, "refill", &mut s.refill);
         take(value, "look_for_releases", &mut s.look_for_releases);

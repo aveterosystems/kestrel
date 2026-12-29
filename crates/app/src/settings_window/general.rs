@@ -30,6 +30,7 @@ impl Workspace {
                     usual: usual.unit,
                     set: |this, unit, cx| {
                         this.settings.unit = unit;
+                        this.follow_sheet_style(cx);
                         this.keep_setting(cx);
                     },
                 },

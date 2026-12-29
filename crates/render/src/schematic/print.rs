@@ -9,6 +9,7 @@ use ecad_nets::{Nets, Page};
 use super::{
     draw,
     letters::{self, Lettering, Placed, Set},
+    net_signs::NetSigns,
     painter::{Level, Painter},
     style::SheetStyle,
 };
@@ -58,10 +59,11 @@ impl SheetPrint {
         };
         let (w, h) = ecad_nets::paper(&page.sheet().title.paper);
         let mut p = Painter::new(Point::new(w / 2, h / 2), style.lettering);
-        p.colours = style.wire_colours(&page);
+        p.signs = NetSigns::of(&style, &page);
         p.printed = Some(vec![]);
         draw::frame(&mut p, &page);
         draw::sheet(&mut p, &page);
+        draw::pair_flags(&mut p, &page);
         let mut marks = p.printed.take().unwrap_or_default();
         // The screen puts what lies over what in the same order.
         marks.sort_by_key(|(level, _)| *level);
