@@ -155,9 +155,13 @@ impl Workspace {
         self.follow_sheet_style(cx);
     }
 
-    /// The new name of the net that is selected, when an edit of the schematic gave it one.
+    /// The new name of the net that is selected, when an edit of the schematic gave it one. On a board its copper has the
+    /// old one until the board is updated, so that stays selected there.
     fn net_called_now(&self, again: &SheetsAgain) -> Option<String> {
         let design = &self.design;
+        if again.parts.is_none() && !self.sheet_active() {
+            return None;
+        }
         let Selection::Net(net) = self.selection else {
             return None;
         };
