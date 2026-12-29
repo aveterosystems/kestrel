@@ -10,7 +10,7 @@ use std::sync::Arc;
 use common::{of, sketch, take};
 use ecad_actions::{
     Draft,
-    needs::{Listed, Sort, all_of, ask, heading, needs_of, source, without_limit},
+    needs::{Listed, Sort, all_of, ask, heading, needs_of, short, source, without_limit},
 };
 use ecad_edit::History;
 use ecad_model::*;
@@ -241,7 +241,7 @@ fn a_need_that_can_not_be_is_refused_with_what_can() {
         ),
         (
             from_the_sheet("beside", &["C1"]),
-            "beside C1: ask has to be one of near, loop, order, together, edge, apart, same_side.",
+            "beside C1: ask has to be one of near, loop, order, together, edge, apart, same_side, within.",
         ),
         (
             json!({ "ask": "edge", "of": ["U1"], "why": "The case." }),
@@ -261,7 +261,7 @@ fn a_need_that_can_not_be_is_refused_with_what_can() {
         ),
         (
             json!({ "ask": "edge", "of": ["U1"], "limit": 3 }),
-            "edge U1: There is no limit. It takes ask, of, mm, why, source, page, is.",
+            "edge U1: There is no limit. It takes ask, of, mm, area, firm, why, source, page, is.",
         ),
     ] {
         assert_eq!(refused(need), why);

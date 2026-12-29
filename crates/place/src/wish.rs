@@ -1,6 +1,6 @@
 //! What the circuit needs of a layout, as plain data.
 
-use ecad_model::Nm;
+use ecad_model::{Nm, Rect};
 
 /// Parts are put on a grid, so one that is this far from the edge is at it.
 pub const AT_EDGE: Nm = 300_000;
@@ -82,6 +82,12 @@ pub enum Need {
     /// Channels of a circuit that is there several times, each with its parts in the same order. All are laid out like
     /// the first, and turned the same way where there is room for that.
     Alike(Vec<Vec<u32>>),
+    /// With all of their bodies inside an area. `firm` is whether a layout that has them outside is a bad one.
+    Within {
+        parts: Vec<u32>,
+        area: Rect,
+        firm: bool,
+    },
 }
 
 /// A need and how much it counts: 1 is as much as a millimetre of wire for each millimetre it is off.
@@ -110,6 +116,7 @@ impl Need {
             | Self::Turned { part, .. } => vec![*part],
             Self::Apart { a, b, .. } => vec![*a, *b],
             Self::Alike(channels) => channels.concat(),
+            Self::Within { parts, .. } => parts.clone(),
         }
     }
 

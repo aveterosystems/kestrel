@@ -66,6 +66,14 @@ impl Boxes {
                 ("Parts", "U1 C4 C5"),
                 "Enter two parts or more, such as U1 C4.",
             ),
+            Sort::Within => Self {
+                second: Some(("Corners", "10 10 40 25")),
+                ..many(
+                    "In a room",
+                    ("Parts", "U1 L1 C4"),
+                    "Enter the parts and two corners, such as 10 10 40 25.",
+                )
+            },
         }
     }
 }

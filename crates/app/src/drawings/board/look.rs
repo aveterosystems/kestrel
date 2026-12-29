@@ -78,7 +78,8 @@ impl Workspace {
         let usual = Strengths::default();
         // Results are about the copper that is there.
         let shows_ratsnest = on("ratsnest") && self.view != View::Simulate;
-        let mut marks = self.chosen_marks(DrawingId::Board);
+        let mut marks = self.room_marks(&design.board);
+        marks.extend(self.chosen_marks(DrawingId::Board));
         marks.extend(self.first_pad_marks());
         if let Some((a, b, _)) = self.measured_span().filter(|_| self.tool == "measure") {
             marks.push(Mark::Measure(a, b));

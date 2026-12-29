@@ -252,14 +252,16 @@ All paths are below `crates/app/src`.
 | Placing selected parts one by one, and gathering them | `editing/placing.rs`; where gathered parts go: `packing.rs` in `crates/edit` |
 | Placing parts automatically: which parts, and the room between them | `autoplacing/`; the work is `kinds/placing/` in `crates/actions` |
 | Adding a layout need, with the boxes of each sort | `layout_needs/adding.rs`, `layout_needs/sorts.rs` |
+| Rooms for the parts of a circuit, drawn on the board | `layout_needs/rooms.rs`, with the clicks in `outlines/placed.rs` |
 | Repeating a layout | `editing/repeating.rs`; finding the matching parts: `repeat/` in `crates/edit`, and laying them out: `command/repeat.rs` there |
 | Teardrops kept up with every step | `editing/steps.rs`; which ones: `crates/route/src/teardrops/renew.rs` |
 | When a command that edits can run, and what it does | `editing/commands.rs` |
 | Figures typed in the panel, with units and sums | `editing/boxes.rs`, `editing/amount.rs` |
 | Laying tracks: following the pointer, clicks, going back | `routing/way.rs`, with the start in `start.rs` and the end in `end.rs` |
 | Rounding the corners between tracks, and the radius of arcs | `copper_jobs/rounding.rs`; the work is in `rounding/` of `crates/route` |
+| How laid tracks are smoothed | `smoothing/` in `crates/route`; `kinds/smooth/` in `crates/actions` checks that nothing gets worse |
 | Placing a via, dragging or breaking a track with the router, finishing by itself | `routing/vias.rs`, `routing/drag.rs`, `routing/by_itself.rs` |
-| Fan out, routing whole nets, stitching, shielding, teardrops, tidying, vias at pads, missing thermal spokes: running it, the progress, landing it | `acting/`, with each one in `kinds/` in `crates/actions` |
+| Fan out, routing whole nets, stitching, shielding, teardrops, tidying, smoothing, vias at pads, missing thermal spokes: running it, the progress, landing it | `acting/`, with each one in `kinds/` in `crates/actions` |
 | The choices of these | `fanout/`, `autorouting/`, `copper_jobs/` |
 | How whole nets are routed | `many/` in `crates/route` |
 | Where a track can stand for a missing thermal spoke | `spokes/` in `crates/route`, and which pads lack one in `drc/checks/spokes.rs` in `crates/check` |

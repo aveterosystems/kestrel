@@ -42,6 +42,11 @@ pub(crate) enum Kind {
         b: u32,
         distance: Nm,
     },
+    Within {
+        bodies: Vec<u32>,
+        area: Rect,
+        firm: bool,
+    },
 }
 
 /// Where parts and pads are among the bodies.
@@ -107,6 +112,11 @@ impl Places {
                 b: body(b)?,
                 distance: *distance,
             },
+            Need::Within { parts, area, firm } => Kind::Within {
+                bodies: some(parts),
+                area: *area,
+                firm: *firm,
+            },
             Need::Free { .. } | Need::SameSide(_) | Need::OnSide { .. } | Need::Turned { .. } | Need::Alike(_) => {
                 return None;
             }
@@ -141,7 +151,9 @@ impl Want {
         let mut bodies = match &self.kind {
             Kind::Near { from, to, .. } => vec![from.0, to.0],
             Kind::Loop(pins) => pins.iter().map(|pin| pin.0).collect(),
-            Kind::Line { bodies, .. } | Kind::Together(bodies) | Kind::Block(bodies) => bodies.clone(),
+            Kind::Line { bodies, .. } | Kind::Together(bodies) | Kind::Block(bodies) | Kind::Within { bodies, .. } => {
+                bodies.clone()
+            }
             Kind::Edge { body, .. } => vec![*body],
             Kind::Apart { a, b, .. } => vec![*a, *b],
         };
@@ -201,6 +213,7 @@ impl Want {
                 edge.map_or(1000.0, |edge| (edge - front).abs() * nm)
             }
             Kind::Apart { a, b, distance } => (*distance as f64 - apart(&body(*a), &body(*b))).max(0.0) * nm,
+            Kind::Within { bodies, area, .. } => bodies.iter().map(|&b| outside(&body(b), area)).sum::<f64>() * nm,
         }
     }
 
@@ -212,6 +225,7 @@ impl Want {
         match &self.kind {
             Kind::Near { distance, .. } | Kind::Apart { distance, .. } => *distance > 0 && is_off(0.0),
             Kind::Edge { .. } => is_off(to_mm(AT_EDGE)),
+            Kind::Within { firm, .. } => *firm && is_off(0.0),
             Kind::Line { bodies, .. } => {
                 let from_first: Vec<f64> = bodies.iter().map(|b| middle(b).distance(middle(&bodies[0]))).collect();
                 !from_first.is_sorted()
@@ -226,6 +240,12 @@ pub(crate) fn apart(a: &Rect, b: &Rect) -> f64 {
     let x = (b.min.x - a.max.x).max(a.min.x - b.max.x).max(0) as f64;
     let y = (b.min.y - a.max.y).max(a.min.y - b.max.y).max(0) as f64;
     x.hypot(y)
+}
+
+/// How far a box sticks out of an area, across and down together, so that each step towards it counts.
+fn outside(own: &Rect, area: &Rect) -> f64 {
+    let out = |low: Nm, high: Nm| (low.max(0) + high.max(0)) as f64;
+    out(area.min.x - own.min.x, own.max.x - area.max.x) + out(area.min.y - own.min.y, own.max.y - area.max.y)
 }
 
 /// The side of a square as large as a loop, in millimetres. The inductance of a loop grows with its area (Maxwell),
@@ -289,6 +309,15 @@ mod tests {
         let row = [(0, 0), (5, 1), (3, 0)].map(|(x, y)| Point::new(x, y));
         assert_eq!(out_of_line(&row, |p| (p.x, p.y)), 2.0 + 2.0);
         assert_eq!(out_of_line(&row[..1], |p| (p.x, p.y)), 0.0);
+    }
+
+    #[test]
+    fn a_box_is_outside_by_what_sticks_out_on_any_side() {
+        let area = Rect::around([Point::ZERO, Point::new(100, 50)]);
+        let at = |x: Nm, y: Nm| Rect::around([Point::new(x, y), Point::new(x + 20, y + 10)]);
+        assert_eq!(outside(&at(0, 40), &area), 0.0);
+        assert_eq!(outside(&at(90, 45), &area), 10.0 + 5.0);
+        assert_eq!(outside(&at(-30, 0), &area), 30.0);
     }
 
     #[test]

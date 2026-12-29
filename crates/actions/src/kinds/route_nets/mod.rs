@@ -1,26 +1,36 @@
 //! Laying tracks and vias for whole nets.
 //!
+//! - `areas_first`: areas for the supplies before that, if asked for
 //! - `passing`: the nets that pass their protection before they go on
 //! - `pairs`: the pairs among them, which go first, together
 //! - `telling`: what is said of them, and the places to look at
 
+mod areas_first;
 mod pairs;
 mod passing;
 mod telling;
 
 use std::{
     ops::RangeInclusive,
+    sync::Arc,
     time::{Duration, Instant},
 };
 
 use ecad_check::ground;
-use ecad_model::Board;
+use ecad_model::{Board, NetId};
 use ecad_nets::is_ground;
-use ecad_route::{Many, ManyOptions, Watch, route_nets};
+use ecad_route::{Many, ManyOptions, Watch, World, route_nets};
 use serde_json::json;
 
 use self::pairs::LaidPairs;
-use crate::{Action, Done, Kind, Run, given::Given, kinds::spokes, watch::routed_so_far, words::counted};
+use super::supply_areas::has_power_layer;
+use crate::{
+    Action, Done, Kind, Run,
+    given::Given,
+    kinds::{smooth::smooth, spokes},
+    watch::routed_so_far,
+    words::counted,
+};
 
 /// How many minutes routing may take unless something else is asked for. Boards of the usual kinds need less.
 pub const USUAL_ROUTE_MINUTES: f64 = 5.0;
@@ -29,17 +39,17 @@ pub const ROUTE_MINUTES: RangeInclusive<f64> = 0.5..=120.0;
 
 pub(crate) const KIND: Kind = Kind {
     name: "route_nets",
-    about: "Routes nets with tracks and vias, keeping every design rule. Tracks already there stay. Give nets, or \
-            none for all that are open. The answer names necks too long for their heat, places with too few vias, and \
-            connections with no way and what shuts them in: move parts, unroute what is in the way or lower the \
-            clearance, then route again. It says how whole the ground is too. A pair, such as D+ and D-, runs side by side if its class has pair_ohm or a \
-            pair gap.",
+    about: "Routes nets with tracks and vias by the design rules. Tracks already there stay. Without nets, all \
+            that are open. The answer names necks too long for their heat, places with too few vias, and open \
+            connections with what shuts them in: move parts, unroute what is in the way or lower the clearance, \
+            then route again. It says how whole the ground is too. A pair runs side by side if its class has pair_ohm or a pair gap.",
     takes: || {
         json!({
             "nets": { "type": "array", "items": { "type": "string" } },
             "layers": { "type": "array", "items": { "type": "string" },
                 "description": "Default all." },
             "pairs": { "type": "boolean", "description": "False lays pairs as single nets." },
+            "supply_areas": { "type": "boolean", "description": "add_supply_areas first. Default with a power layer and no nets." },
             "minutes": { "type": "number", "description": "Then the best so far counts. Default 5." },
         })
     },
@@ -56,6 +66,14 @@ pub struct RouteOptions {
     pub many: ManyOptions,
     /// Whether the halves of differential pairs are laid side by side.
     pub pairs: bool,
+    /// Whether the supplies get copper areas first, unless that leaves more open or a supply that tracks join. Only when all nets are routed.
+    pub supply_areas: bool,
+}
+
+/// Tracks that were laid, and the net of each connection they leave open.
+struct Tracks {
+    done: Done,
+    open: Vec<NetId>,
 }
 
 /// Writes a length in the unit of whoever reads it.
@@ -71,10 +89,18 @@ fn read(given: &Given) -> Result<Action, String> {
             ..ManyOptions::default()
         },
         pairs: given.is_on("pairs", true)?,
+        supply_areas: given.is_on("supply_areas", has_power_layer(given.board))?,
     }))
 }
 
 pub(crate) fn run(options: &RouteOptions, run: &Run) -> Result<Done, String> {
+    match options.supply_areas && options.many.nets.is_empty() {
+        true => areas_first::run(options, run),
+        false => Ok(tracks(options, run)?.done),
+    }
+}
+
+fn tracks(options: &RouteOptions, run: &Run) -> Result<Tracks, String> {
     const STOPPED: &str = "Stopped. Nothing was routed.";
     let followed = run.watch;
     let watch = Watch {
@@ -82,19 +108,21 @@ pub(crate) fn run(options: &RouteOptions, run: &Run) -> Result<Done, String> {
         progress: Some(&|progress| followed.tell(routed_so_far(progress))),
     };
     let (mut many, pairs) = route(options, run, watch).ok_or(STOPPED)?;
-    let mut said = telling::routed(&many, &options.many, run);
     // The new tracks may have taken the place of spokes.
-    let mut starved = Vec::new();
-    let mut ground = Vec::new();
+    let (mut kept, mut starved, mut ground) = (0, Vec::new(), Vec::new());
     if many.command().is_some() {
         let mended = spokes::after(&many.laid, run).ok_or(STOPPED)?;
         (many.laid.tracks, many.laid.vias) = mended.since(run.world.board());
-        many.measure(&mended.world);
-        if mended.mended > 0 {
-            said += &format!(" Kept the thermal spokes of {}.", counted(mended.mended, "pad"));
-        }
-        starved = spokes::lacking(&mended);
-        ground = of_ground(mended.world.board());
+        (kept, starved) = (mended.mended, spokes::lacking(&mended));
+        let smoothed = smooth_new(&mended.world, run).ok_or(STOPPED)?;
+        let tracks = smoothed.board().tracks.iter();
+        many.laid.tracks = tracks.skip(run.world.board().tracks.len()).cloned().collect();
+        many.measure(&smoothed);
+        ground = of_ground(smoothed.board());
+    }
+    let mut said = telling::routed(&many, &options.many, run);
+    if kept > 0 {
+        said += &format!(" Kept the thermal spokes of {}.", counted(kept, "pad"));
     }
     let (as_pairs, apart) = pairs.said(many.command().as_ref(), run);
     as_pairs
@@ -106,13 +134,22 @@ pub(crate) fn run(options: &RouteOptions, run: &Run) -> Result<Done, String> {
     told.places.extend(apart);
     told.left.extend(as_pairs.into_iter().skip(MOST_PAIRS));
     told.left.extend(ground);
-    Ok(Done {
+    let done = Done {
         commands: many.command().into_iter().collect(),
         said: said + &told.said,
         left: told.left,
         places: told.places,
         ..Done::default()
-    })
+    };
+    let open = many.open.iter().map(|open| open.net).collect();
+    Ok(Tracks { done, open })
+}
+
+/// The board with its new tracks smoothed, which come after those that were there and stay.
+fn smooth_new(world: &Arc<World>, run: &Run) -> Option<Arc<World>> {
+    let old = run.world.board().tracks.len() as u32;
+    let new: Vec<u32> = (old..world.board().tracks.len() as u32).collect();
+    Some(smooth(world, &new, &(0..old).collect(), run.watch)?.world)
 }
 
 /// How whole the ground is with the new tracks, as nobody asks for it by themselves. Nothing without a ground net.

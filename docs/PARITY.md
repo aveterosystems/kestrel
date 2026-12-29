@@ -3,16 +3,16 @@ Kestrel was checked against its code on 2026-12-28. "Yes" and "Partly" count onl
 
 ## Where Kestrel stands
 
-Of the 211 rows in sections 1 to 11, Kestrel has 115, part of 51, and not the other 45. Counted on 2026-12-29.
+Of the 212 rows in sections 1 to 11, Kestrel has 117, part of 50, and not the other 45. Counted on 2026-12-29.
 
 | Section | Yes | Partly | No |
 |---|---|---|---|
 | 1. Workspace | 7 | 6 | 4 |
 | 2. Layers and object display | 12 | 12 | 5 |
 | 3. 3D | 9 | 4 | 11 |
-| 4. Routing | 17 | 7 | 1 |
+| 4. Routing | 18 | 6 | 1 |
 | 5. Placement and editing | 14 | 3 | 2 |
-| 6. Copper areas | 2 | 1 | 2 |
+| 6. Copper areas | 3 | 1 | 2 |
 | 7. Rules, checks, stackup | 11 | 6 | 2 |
 | 8. Schematic, variants, libraries | 12 | 6 | 3 |
 | 9. Outputs and documents | 5 | 2 | 1 |
@@ -130,7 +130,7 @@ Of the 211 rows in sections 1 to 11, Kestrel has 115, part of 51, and not the ot
 | Fanout | Automatic, by rule | Unconfirmed | Yes. One part at a time: dog bone or in pad, and escape on inner layers. Says when vias have to be filled and capped | By rule, for several parts at once |
 | Finish or route selected | ActiveRoute | Finish track (F), finish selected | Yes. Finishes the track in hand, Ctrl+Enter; routes the nets of the selected tracks, vias and parts, on the layers you tick | – |
 | Full autorouter | Situs, or ActiveRoute for chosen nets | External, through DSN and SES | Yes. All open nets, or the selected ones, as one step to undo; pairs side by side on the outer layers, lines through their ESD protection first. Unroute nets takes their tracks away again | Pairs on inner layers; blind and buried vias |
-| Tidy existing tracks | Gloss selected | Cleanup; optimise selected v11 | Partly. Removes spare tracks and vias and joins straight ones, with a preview | Smoothing and shortening what is laid (gloss) |
+| Tidy existing tracks | Gloss selected | Cleanup; optimise selected v11 | Yes. Smooth tracks takes out needless corners, jogs and right angles, shortens, and centres tracks on pads, for the selected tracks, a net or the whole board. Tidy tracks removes spare tracks and vias and joins straight ones, with a preview | Smoothing pairs and arcs |
 | Follow an outline | Follow mode | Unconfirmed | No | All of it |
 | Neck down between pads | Automatic, in open beta | By custom rule; automatic unconfirmed | Partly. At pads, with width and length set per net | Between pads along the way |
 | Drag tracks | Yes, with the obstacle modes | Yes, with the router modes | Yes. Tracks, corners, arcs and vias, with the router modes | Arcs pushing others aside; tracks in a group |
@@ -151,8 +151,8 @@ Of the 211 rows in sections 1 to 11, Kestrel has 115, part of 51, and not the ot
 | Align and space evenly | Yes | Yes | Yes | – |
 | Push other parts away | Yes, also avoid mode | Unconfirmed | No | Pushing and avoiding other parts |
 | Place from the schematic selection | Yes, by cross-select | Yes, pack and move | Yes. One by one in the order they were selected, or gathered into a block. Tab skips a part | – |
-| Arrange in an area or room | Yes | Pack and move; auto-place | Partly. Chosen parts are gathered side by side; new parts are set down packed beside the board | Arranging parts inside a drawn area or by sheet |
-| Place parts automatically | Unconfirmed | Yes, selected or off the board | Yes. The selected parts, those off the board, or all but locked ones, spread over the free room on a 0.5 mm grid, by the list of layout needs. Each framed block of the schematic gets a place of its own, and circuits that are the same look the same. One step to undo | Placing inside a drawn area; a side to keep to |
+| Arrange in an area or room | Yes | Pack and move; auto-place | Partly. A room drawn for chosen parts keeps them in it when they're placed automatically. Chosen parts are gathered side by side; new parts are set down packed beside the board | Rooms made from the sheets; moving a room with its parts |
+| Place parts automatically | Unconfirmed | Yes, selected or off the board | Yes. The selected parts, those off the board, or all but locked ones, spread over the free room on a 0.5 mm grid, by the list of layout needs. Rooms keep the parts of a circuit in an area you draw. Each framed block of the schematic gets a place of its own, and circuits that are the same look the same. One step to undo | A side to keep to. Rooms are boxes only, and don't keep other parts out |
 | Place part names clear of pads and each other | Partly. A chosen position at each part, not checked for what is there | With plugins | Yes. For chosen parts or all, clear of pads, holes, the board edge, other silkscreen and each other | – |
 | Write what connectors, pins, buttons, LEDs, polarity, dangerous voltages and the board are for on the silkscreen | Unconfirmed | Unconfirmed | Yes. Worked out from nets, values, loads and the title block, placed together with the names, and any text can be corrected: [SILKSCREEN.md](SILKSCREEN.md) | Texts that move with their part; rows at connectors that aren't at a right angle |
 | List of what the circuit needs of the placement, met or not | Unconfirmed | Unconfirmed | Yes. Found in the schematic, or from a datasheet or the user, each with its source. Any can be marked as not needed, and every sort added by hand | – |
@@ -174,6 +174,7 @@ Of the 211 rows in sections 1 to 11, Kestrel has 115, part of 51, and not the ot
 | Priority, thermals, hatch | Yes | Yes, zone manager | Yes. Also islands and corners, and narrow spokes to small parts with two ends | Width and gap of the hatch; the size of cut and round corners, and of the islands to remove |
 | Switch an area off for now | Shelve | Unconfirmed | No | All of it |
 | Plane layers and splits | Yes | Unconfirmed; uses zones | No. A layer can be marked as a plane, and copper areas fill it | Plane layers with split lines |
+| Areas for supplies worked out by the program | Unconfirmed | Unconfirmed | Yes. **Add supply areas** picks the supplies by their loads, the layer and the shape before routing, and Route nets does it first where a layer is for power | A choice of shape by solved voltage; several areas for one net |
 | Keep-out areas | Yes, per object type | Rule areas | Yes. Tracks, vias, pads, copper areas, parts; any copper layers. A part's properties show what its own areas keep clear, and what is in them | – |
 
 ## 7. Rules, checks, stackup

@@ -18,6 +18,8 @@ pub enum Laying {
     Shield,
     /// What is spare of tracks and vias taken away, and what goes on in a line joined.
     Tidy,
+    /// Tracks laid again without needless corners.
+    Smooth,
     /// A short track and a via for each pad of a part, with the ways that carry them out from under it.
     FanOut,
     /// Tracks and vias for several nets at once.
@@ -33,7 +35,7 @@ pub enum Laying {
 }
 
 impl Laying {
-    const ALL: [Self; 15] = [
+    const ALL: [Self; 16] = [
         Self::Route,
         Self::Pair,
         Self::Bus,
@@ -43,6 +45,7 @@ impl Laying {
         Self::Stitch,
         Self::Shield,
         Self::Tidy,
+        Self::Smooth,
         Self::FanOut,
         Self::Nets,
         Self::Break,
@@ -62,6 +65,7 @@ impl Laying {
             Self::Stitch => "Stitch with vias",
             Self::Shield => "Shield with vias",
             Self::Tidy => "Tidy tracks",
+            Self::Smooth => "Smooth tracks",
             Self::FanOut => "Fan out",
             Self::Nets => "Route nets",
             Self::Break => "Break track",

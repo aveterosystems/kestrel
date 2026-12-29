@@ -166,7 +166,10 @@ pub(super) fn instructions() -> String {
          connector through fuse, protection and bulk capacitors to every driver and regulator, their outputs to the \
          connector, and the pads that a hot part sheds its heat through. It is your judgement, by current, heat and \
          room. \
-         What a limit allows isn't the measure: if there is room, a pour is better than a track that just passes. Give \
+         What a limit allows isn't the measure: if there is room, a pour is better than a track that just passes. Once \
+         the loads are set, add_supply_areas works such areas out by itself: one connected shape for each supply that \
+         carries 0.25 A or more. Look at them, keep those that are as you would draw them, and undo or draw the others \
+         yourself. For one of your own give \
          corners_mm on the side of the parts, round all pads of the net that lie near each other, as wide as the \
          neighbours \
          leave: it keeps clear of other nets by itself. The answer says which pads it joins and where the others \

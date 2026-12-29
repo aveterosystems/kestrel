@@ -55,6 +55,8 @@ impl Drop for Acting {
 enum Selects {
     New,
     Arcs,
+    /// The tracks in place of those that were selected.
+    Tracks,
     /// Hundreds of selected tracks would hide what was laid.
     AsBefore,
     /// A track of each net that was selected, as the bends of one are in place of the selected track.
@@ -82,11 +84,14 @@ impl Workspace {
         };
         let (board, schematic) = (self.editing.history().board().clone(), self.design.schematic.clone());
         let doing = action.doing(&board);
+        // Its last command only says how pads are joined.
+        let name = matches!(action, Action::AddSupplyAreas(_)).then_some("Add supply areas");
         let is_placing = matches!(action, Action::PlaceParts(_));
         let selects = match action {
-            Action::RouteNets(_) | Action::PlaceParts(_) => Selects::AsBefore,
+            Action::RouteNets(_) | Action::PlaceParts(_) | Action::AddSupplyAreas(_) => Selects::AsBefore,
             Action::MatchLengths(_) => Selects::SameNets,
             Action::RoundCorners { .. } => Selects::Arcs,
+            Action::SmoothTracks { .. } => Selects::Tracks,
             _ => Selects::New,
         };
         let (revision, ready) = (self.editing.revision, self.ready_world(cx));
@@ -105,7 +110,7 @@ impl Workspace {
                 return this.flash("The board changed in the meantime. Try again.", cx);
             }
             let shows_needs = is_placing && !done.left.is_empty() && !this.is_trying();
-            this.land_action(done, selects, cx);
+            this.land_action(done, name, selects, cx);
             // The list says which needs the new places miss.
             if shows_needs {
                 this.keep_table(Some(TableTab::Needs), cx);
@@ -181,16 +186,22 @@ impl Workspace {
         })
     }
 
-    fn land_action(&mut self, done: Done, selects: Selects, cx: &mut Context<Self>) {
+    /// As a step called `name`, or else as its last command is called.
+    fn land_action(&mut self, done: Done, name: Option<&'static str>, selects: Selects, cx: &mut Context<Self>) {
         let (selection, nets) = (self.selection.clone(), self.nets_selected());
         let before = self.snapshot();
-        if let Some(change) = self.edit_all(&done.commands, cx)
+        let change = match name {
+            Some(name) => self.edit_as(&done.commands, name, cx),
+            None => self.edit_all(&done.commands, cx),
+        };
+        if let Some(change) = change
             && !change.is_empty()
         {
             self.film_from(&before, cx);
             match selects {
                 Selects::New => {}
                 Selects::Arcs => self.select_new_arcs(&change, cx),
+                Selects::Tracks => self.select_smoothed(selection, &change, cx),
                 Selects::AsBefore => self.select(selection, false, cx),
                 Selects::SameNets => {
                     let tracks = &self.design.board.tracks;

@@ -71,6 +71,8 @@ pub(crate) enum Figure {
     TeardropWidest,
     /// From one stitching or shielding via to the next.
     Pitch,
+    /// Between the area of a supply and the copper of others.
+    SupplyClearance,
     /// The grid, and where it and the drill files start.
     GridStep,
     GridX,
@@ -102,7 +104,7 @@ impl Figure {
             Self::ViaSize => "Diameter",
             Self::ViaHole => "Hole",
             Self::BackDrillTop | Self::BackDrillBottom => "Drill width",
-            Self::Clearance => "Clearance",
+            Self::Clearance | Self::SupplyClearance => "Clearance",
             Self::SmallestWidth => "Min width",
             Self::SpokeGap => "Spoke gap",
             Self::SpokeWidth => "Spoke width",

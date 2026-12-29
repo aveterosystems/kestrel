@@ -239,7 +239,7 @@ fn is_covered(board: &Board, net: NetId, layer: LayerId, edge: Rect) -> bool {
 }
 
 /// The board once the area is there and filled. It is the last one.
-fn filled(commands: &[Command], run: &Run) -> Result<Arc<World>, String> {
+pub(crate) fn filled(commands: &[Command], run: &Run) -> Result<Arc<World>, String> {
     let mut with = run.world.board().clone();
     for command in commands {
         with = command.on(&with).map_err(|why| why.to_string())?.board;

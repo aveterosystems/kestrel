@@ -38,11 +38,11 @@ mod shorts;
 mod signals;
 mod solid;
 
-pub use antenna::{antenna_gap, antenna_room};
+pub use antenna::{antenna_gap, antenna_room, antenna_space};
 pub use connectivity::{Connectivity, End, Line};
 pub use ground::ground_layers;
 pub use item::ItemId;
 pub use length::Length;
-pub use pad_gap::{edge_gap, pad_gap};
+pub use pad_gap::{edge_gap, pad_gap, part_box};
 pub use shorts::Short;
 pub use signals::{Signal, signals};

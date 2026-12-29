@@ -51,7 +51,7 @@ impl Table<'_> {
 /// What the figures are sorted by.
 fn size(measured: &Measured) -> f64 {
     match measured {
-        Measured::Gap(gap) => *gap,
+        Measured::Gap(gap) | Measured::Outside(gap) => *gap,
         Measured::Loop { area, .. } => *area,
         Measured::Order { in_order: true, .. } | Measured::Sides { same: true } => 0.,
         Measured::Order { .. } | Measured::Sides { .. } => 1.,

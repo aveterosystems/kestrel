@@ -258,6 +258,9 @@ pub(crate) const COMMANDS: &[Command] = &[
     cmd("group", "Group", "").board(),
     cmd("ungroup", "Ungroup", "").board(),
     cmd("keepout", "Keep-out area", "").board(),
+    cmd("partroom", "Room for selected parts", "")
+        .board()
+        .also("region area block circuit zone floor plan placement"),
     cmd("hole", "Mounting hole", "").board(),
     cmd("text", "Text", "").board(),
     cmd("dim", "Dimension", "")
@@ -284,6 +287,9 @@ pub(crate) const COMMANDS: &[Command] = &[
         .board()
         .also("rip up delete remove tracks vias of nets"),
     cmd("tidy", "Tidy tracks", "").board().also("cleanup tracks and vias"),
+    cmd("smooth", "Smooth tracks", "")
+        .board()
+        .also("gloss selected straighten jogs kinks corners shorten"),
     cmd("roundcorners", "Round corners", "")
         .board()
         .also("fillet tracks arcs"),
@@ -291,6 +297,9 @@ pub(crate) const COMMANDS: &[Command] = &[
         .board()
         .also("length matching equalise skew tune several nets"),
     cmd("tear", "Teardrops", "").board(),
+    cmd("supplyareas", "Add supply areas", "")
+        .board()
+        .also("pour power polygon copper plane rail"),
     cmd("padvias", "Add vias at pads", "")
         .board()
         .also("thermal vias exposed pad ground capacitor plane"),

@@ -14,17 +14,15 @@
 //! Physik 306, 1900). So in a neck of several widths each piece takes its own share of the longest neck there may be,
 //! and together they may take the whole of it.
 
-use ecad_model::{Board, LayerId, Nm, StackKind, StackLayer};
+use ecad_model::{Board, Nm, StackKind};
 
-use crate::current::{self, RISE};
+use crate::current::{self, RISE, USUAL_COPPER};
 
 /// Of copper at 20 °C, in ohm metres and in watts for each metre and kelvin.
 const RESISTIVITY: f64 = 1.72e-8;
 const CONDUCTIVITY: f64 = 390.0;
 /// Where `u / 2 + u² / 8` is one: the wide track's end and the middle of the neck together add its rise once more.
 const ONCE_MORE: f64 = 1.464_101_615;
-/// The usual copper, for a board that doesn't say.
-const USUAL_COPPER: Nm = 35_000;
 
 /// How long a neck in a wide track may be.
 pub(super) fn longest(narrow: Nm, wide: Nm, thickness: Nm) -> Nm {
@@ -42,13 +40,6 @@ pub(super) fn copper(board: &Board) -> Nm {
         .filter(|sheet| matches!(sheet.kind, StackKind::Copper(_)));
     let known = copper.map(|sheet| sheet.thickness).filter(|&thickness| thickness > 0);
     known.min().unwrap_or(USUAL_COPPER)
-}
-
-/// How thick the copper of a layer is.
-pub(super) fn copper_of(board: &Board, layer: LayerId) -> Nm {
-    let is_it = |sheet: &&StackLayer| sheet.kind == StackKind::Copper(layer);
-    let known = board.stackup.iter().find(is_it).map(|sheet| sheet.thickness);
-    known.filter(|&thickness| thickness > 0).unwrap_or(USUAL_COPPER)
 }
 
 #[cfg(test)]

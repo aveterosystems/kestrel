@@ -12,7 +12,7 @@ use crate::{
     kinds::{
         areas, arranging, block_diagram, circuit, fan_out, fields, layers, layout_needs, loads, making, match_lengths,
         moving, net_class, net_colours, outline, pad_vias, place_names, placing, removal, repeating, round_corners,
-        route_nets, rows, spokes, teardrops, tidy, unroute, update,
+        route_nets, rows, smooth, spokes, supply_areas, teardrops, tidy, unroute, update,
     },
 };
 
@@ -58,6 +58,10 @@ pub enum Action {
     },
     /// Takes away what is spare of tracks and vias.
     Tidy(Tidying),
+    /// Lays tracks anew without needless corners, along the whole stretch between two pads or branches.
+    SmoothTracks {
+        tracks: Vec<u32>,
+    },
     /// Turns corners between tracks into arcs. With a radius, the arcs among them get it too.
     RoundCorners {
         tracks: Vec<u32>,
@@ -91,6 +95,8 @@ pub enum Action {
     },
     /// Adds a copper area over the whole board.
     AddArea(areas::AreaOptions),
+    /// Works out copper areas for the supplies of a placed board.
+    AddSupplyAreas(supply_areas::SupplyOptions),
     /// Adds parts and joins pins on a sheet.
     DrawCircuit(Box<circuit::Circuit>),
     /// Makes the first sheet a block diagram of the others.
@@ -183,6 +189,7 @@ impl Action {
             Self::AddPadVias { .. } => &pad_vias::KIND,
             Self::AddSpokes { .. } => &spokes::KIND,
             Self::Tidy(_) => &tidy::KIND,
+            Self::SmoothTracks { .. } => &smooth::KIND,
             Self::RoundCorners { .. } => &round_corners::KIND,
             Self::MatchLengths(_) => &match_lengths::KIND,
             Self::SetLayers(_) => &layers::KIND,
@@ -197,6 +204,7 @@ impl Action {
             Self::SetNetColours(_) => &net_colours::KIND,
             Self::Unroute { .. } => &unroute::KIND,
             Self::AddArea(_) => &areas::KIND,
+            Self::AddSupplyAreas(_) => &supply_areas::KIND,
             Self::DrawCircuit(_) | Self::ArrangeSheet(_) => &circuit::KIND,
             Self::DrawBlockDiagram(_) => &block_diagram::KIND,
             Self::RemoveFromSheet(_) => &removal::KIND,
@@ -232,6 +240,7 @@ impl Action {
             Self::AddPadVias { nets } => pad_vias::run(nets, run),
             Self::AddSpokes { move_tracks } => spokes::run(*move_tracks, run),
             Self::Tidy(what) => tidy::run(*what, run),
+            Self::SmoothTracks { tracks } => smooth::run(tracks, run),
             Self::RoundCorners { tracks, radius } => round_corners::run(tracks, *radius, run),
             Self::MatchLengths(matching) => match_lengths::run(matching, run),
             Self::SetLayers(layers) => layers::run(layers, run),
@@ -246,6 +255,7 @@ impl Action {
             Self::SetNetColours(all) => net_colours::run(all, run),
             Self::Unroute { nets } => unroute::run(nets, run),
             Self::AddArea(options) => areas::run(options, run),
+            Self::AddSupplyAreas(options) => supply_areas::run(options, run),
             Self::DrawCircuit(circuit) => circuit::run(circuit, run),
             Self::ArrangeSheet(what) => arranging::run(what, run),
             Self::DrawBlockDiagram(wanted) => block_diagram::run(wanted, run),

@@ -65,7 +65,7 @@ impl Workspace {
         let mut points = self.outlines.points.clone();
         points.push(at);
         let mut marks = match (self.tool, &points[..]) {
-            ("outline", &[a, b]) => gold(pieces(&ShapeKind::Rect { a, b, radius: 0 })),
+            ("outline" | "partroom", &[a, b]) => gold(pieces(&ShapeKind::Rect { a, b, radius: 0 })),
             ("hole", _) => {
                 let hole = self.settings.outlines.hole();
                 let pad = if hole.kind == ecad_edit::HoleKind::PlatedWithRing {

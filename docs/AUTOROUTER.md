@@ -18,6 +18,7 @@ The method is known: nets bargain for places until no two want the same one ([Pa
 10. **Areas.** Areas are filled again round the new tracks. If that cut one apart or left a pad without its area, the router goes on from there. Its own tracks may move for that, except those of nets with areas.
 11. **Vias for the current.** Where one via is too few for its tracks, more go beside it (see [Vias by current](#vias-by-current)).
 12. **Thermal spokes.** Pads that the new tracks took spokes from get them back as short tracks into the area, on another side. Where there's no room, its own new tracks are moved for that.
+13. **Smoothing.** The new tracks lose needless corners and small jogs (see [Smoothing tracks](#smoothing-tracks)).
 
 A net with an area is joined to it by a track and a via beside the pad. Holes stay out of a net's own solder pads, and 0.25 mm from their edges where there's room, so that solder mask keeps the solder on the pad ([Eurocircuits](https://www.eurocircuits.com/pcb-assembly-guidelines-tombstoning/)). In a crowded place a hole may come nearer, but never into the pad. Only the pad under a part, or one marked as a heatsink, may have holes in it. Neither holds where the board has its vias filled and capped.
 
@@ -93,6 +94,60 @@ At a limit, the best so far counts. A pad that is shut in costs no more than the
 
 **Time** is 5 minutes unless something else is asked for: under **Time limit** in the popover, or `minutes` for the assistant. The router then finishes the round that it is in, keeps the best so far with every rule kept, and names what is open. Routing again goes on from there.
 
+## Areas for supplies
+
+**Add supply areas** in the Route menu, and `add_supply_areas` for the assistant, works out copper areas for the supplies of a placed board, before it's routed. **Route nets** does it first when it routes all open nets and an inner layer is there for power. **Add copper areas first** turns that on or off for any board. For the assistant that's `supply_areas` of `route_nets`. Without such a layer it's off, as the areas take the side that the signals need and drive them through the ground on the other side. The engine is `crates/route/src/supplies`, and the choice of nets and layers is in `crates/actions/src/kinds/supply_areas`.
+
+**Which nets.** Those that carry 0.25 A or more by the loads that are set. Without loads, all supplies that the design names and that feed parts. Left out are ground, nets with an area or tracks already, and nets that switch, such as the output of a motor driver: a large area of those radiates. A net that is chosen gets one whatever it carries.
+
+**Which layer.** An inner layer that is marked or named for power and has no area yet. The net with most pads gets all of it, and others get islands in it. A net whose pads all lie within 15 mm stays outside, and so does everything where there's no such layer. There it's the side with most pads of the supplies.
+
+**What shape.** The steps follow SPROUT ([Bairamkulov, Roy, Nagarajan, Srinivas and Friedman, DAC 2021](https://doi.org/10.1109/DAC18074.2021.9586128)): free space becomes a grid, the cheapest ways between the pads are the seed, and that grows. SPROUT grows cell by cell where a solved voltage says it helps most. Here it grows in boxes of an even width, so the edges stay straight, and no voltage is solved.
+
+1. **Grid.** Cells of 0.5 mm. Not free are those near the copper of others, outside the board, in rule areas and round the antenna of a module.
+2. **Ways.** From the pad that feeds the net to those that take 10 % of its current or more, the nearest first. Turns, narrow places, the inside of other chips and crossing the open connections of others each have a price. A pad is left to tracks if the way to it is over a quarter and 5 mm longer than along the grid.
+3. **Width.** Three times what the current needs by IPC-2221B at 10 K, from 2 to 6 mm, where there is room. Nowhere is it narrower than the current needs or than the net's tracks, except at the pad itself.
+4. **Pads.** Others of the net within 4 mm are taken in. Gaps up to 2 mm are filled, and small steps in the edge are straightened.
+5. **Spokes.** Small parts with two ends get narrow ones, as in every new area. Where the current has to go through such a pad, it's joined solid, as spokes would choke it.
+
+Route nets then goes round the areas and joins the pads that they leave. If more connections stay open with the areas than without, or more of those of the supplies, it lays the supplies as tracks and says so.
+
+**What it gives.** Three designs of our own, placed and then routed by the engine alone with the same loads. Nothing is open and KiCad finds no error in any of them. "Marked" has the last inner layer marked for power. The worst load is the largest drop at a part, as a share of its supply.
+
+| Board | Supplies as | Worst load | Lost in copper | Tracks, mm | Vias without ground |
+|---|---|---|---|---|---|
+| Two motor drivers, 2 layers | Tracks | 0.52 %, 26 mV | 0.130 W | 511 | 18 |
+| | Areas | 0.29 %, 15 mV | 0.120 W | 386 | 21 |
+| Two motor drivers, 4 layers | Tracks | 0.38 %, 19 mV | 0.162 W | 494 | 14 |
+| | Areas | 0.38 %, 19 mV | 0.115 W | 382 | 17 |
+| | Areas, marked | 0.22 %, 11 mV | 0.082 W | 413 | 15 |
+| USB with a radio module, 2 layers | Tracks | 0.47 %, 16 mV | 0.011 W | 428 | 14 |
+| | Areas | 0.48 %, 16 mV | 0.010 W | 426 | 13 |
+| USB with a radio module, 4 layers | Tracks | 0.21 %, 7 mV | 0.004 W | 429 | 15 |
+| | Areas | 0.26 %, 9 mV | 0.005 W | 424 | 17 |
+| | Areas, marked | 0.09 %, 3 mV | 0.002 W | 395 | 14 |
+| Battery charger, 2 layers | Tracks | 0.16 %, 8 mV | 0.009 W | 218 | 4 |
+| | Areas | 0.16 %, 8 mV | 0.008 W | 178 | 6 |
+| Battery charger, 4 layers | Tracks | 0.15 %, 7 mV | 0.008 W | 205 | 4 |
+| | Areas | 0.12 %, 6 mV | 0.007 W | 166 | 6 |
+| | Areas, marked | 0.13 %, 7 mV | 0.008 W | 165 | 6 |
+
+Areas help most where the current is large or a layer is marked for power. On a small current they change little, and on the 4-layer USB board without a marked layer the tracks were slightly better. On a side that signals share they cost signal vias: 15 instead of 2 on the 2-layer motor board.
+
+Two of KiCad's demos, without their tracks and with 1 A assumed from each supply. The router doesn't finish either of them, with areas or without:
+
+| Board | Supplies as | Open | KiCad errors | Worst load | Lost in copper |
+|---|---|---|---|---|---|
+| StickHub, 2 layers | Tracks | 2 | 8 | 2.62 %, 131 mV | 0.139 W |
+| | Areas | 1 | 7 | 0.85 %, 42 mV | 0.044 W |
+| RoyalBlue54L Feather, 8 layers | Tracks | 28 | 69 | 1.50 %, 75 mV | 0.203 W |
+| | Areas, given way | 28 | 69 | 1.50 %, 75 mV | 0.203 W |
+| | Areas, marked | 24 | 65 | 1.37 %, 68 mV | 0.161 W |
+
+On the Feather, one supply pin that tracks join stayed open with the areas, so they gave way. Errors include open connections, and leave out those of silkscreen, courtyards, libraries and loose ends of tracks.
+
+`cargo test --release -p ecad-actions --test supply_areas_kicad -- --ignored --nocapture` measures it. `SUPPLIES_ON` names other boards and `SUPPLIES_OUT` a folder to save them in.
+
 ## Vias at pads
 
 **Add vias at pads** in the Route menu, and `add_pad_vias` for the assistant, takes current and heat straight down to an area on another layer:
@@ -149,6 +204,32 @@ What it doesn't do, and why:
 
 The third row was measured before tracks were moved to make room. There, connections, vias and the routed tracks are the same as without it. The spokes add 0 to 6.4 mm of track. `cargo test --release -p ecad-actions --test spokes_kicad -- --ignored` repeats the first row.
 
+## Smoothing tracks
+
+**Smooth tracks** in the Route menu and in the right-click menu of tracks lays tracks anew as a designer would: the selected ones, the selected net, or the whole board with nothing selected. `smooth_tracks` is the same for the assistant. It works on tracks that were routed, drawn by hand or drawn by the assistant. The engine is `crates/route/src/smoothing`.
+
+- Needless corners and small jogs go, and right angles become 45 degrees.
+- Tracks leave long pads along them. A run beside the middle of a pad moves sideways onto it, where there's room.
+- Tracks go further from their neighbours where there's room to spare. Other runs that move stay on the 0.05 mm grid.
+- A branch slides along a straight trunk if that makes it shorter.
+
+It works on stretches between pads, vias and branches, so with one track selected the whole stretch changes. A new way counts only if it keeps every rule, is no longer (0.05 mm at most, for a run that goes onto a pad's middle), has no more right angles, runs over no more gaps in the areas beside it and crosses no more of a smaller area of another net. Then the areas are filled and the design rule check runs. Tracks near anything that got worse, such as a pad with a spoke less, stay as they were. It repeats until it finds nothing more, so a second run changes nothing.
+
+Locked tracks, arcs, pairs, guard tracks, bends made for length and nets with a length rule stay. So does everything at net ties.
+
+| Board | Corners outside pads | Right angles outside pads | Length saved | Time |
+|---|---|---|---|---|
+| Four layouts of one motor board, by the router and by the assistant | 235 → 188 | 15 → 2 | 20.3 mm of 1,574 mm | 1 s each |
+| pic_programmer | 240 → 148 | 2 → 1 | 87.0 mm | 1 s |
+| kit-dev-coldfire | 2,042 → 1,699 | 42 → 11 | 65.8 mm | 2 s |
+| video | 5,392 → 3,959 | 209 → 27 | 353.3 mm | 4 s |
+| jetson-agx-thor-baseboard, 22,000 tracks | 11,772 → 10,006 | 162 → 153 | 342.2 mm | 17 s |
+| vme-wren, 27,000 tracks | 13,354 → 11,598 | 41 → 27 | 388.1 mm | 97 s |
+
+The motor boards had 263 tracks under 0.3 mm, now 157. Routed anew, `route_nets` lays 557 tracks on them with smoothing and 752 without, with the same vias, connections and violations.
+
+`cargo test --release -p ecad-actions --test smooth_kicad -- --ignored` smooths 25 boards by people and checks that KiCad's design rule check finds nothing new and that a second run changes nothing.
+
 ## What it doesn't do yet
 
 - Differential pairs on inner layers.
@@ -156,7 +237,8 @@ The third row was measured before tracks were moved to make room. There, connect
 - The order that a net's own setting asks for (daisy chain, star).
 - Copper that joins two nets on purpose (net ties).
 - Lengths, return paths and voltage loss. **Match lengths** in the Route menu evens out lengths afterwards, and the checks and simulations find the rest.
-- Moving tracks that were there before it started.
+- Moving tracks that were there before it started. **Smooth tracks** does that when you ask for it.
+- Areas for supplies by solved voltage: the width goes by a formula. A net gets one area, and what lies further off is joined by tracks.
 - Spokes for a large current. A pad with a hole keeps the spokes of its area, also at a supply connector, where they can carry over 40 A/mm². The current simulation shows them as "Narrow copper area", and nothing widens them.
 - Vias closer than the grid. **Stitch** leaves out a place that has no room and looks for no other near it, so at a pitch of 3 mm a free place can still be 7 mm from the next ground hole.
 
