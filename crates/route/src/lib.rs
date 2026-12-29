@@ -110,5 +110,7 @@ pub use stranded::stranded;
 pub use supplies::{SupplyArea, SupplyNet, SupplyRoom, supply_areas};
 pub use teardrops::{Teardrops, add_teardrops, remove_teardrops, renew_teardrops};
 pub use test_point::{NoTestPoint, PlacedTestPoint, TestPointOptions, place_test_point};
-pub use tune::{Gauge, Judge, Lengthened, Measure, NoTune, Style, Target, Tune, TuneOptions, Tuned, Tuning, lengthen};
+pub use tune::{
+    Gauge, Judge, Lengthened, Measure, NoTune, Style, Target, Tune, TuneOptions, Tuned, Tuning, gauge_with, lengthen,
+};
 pub use world::World;

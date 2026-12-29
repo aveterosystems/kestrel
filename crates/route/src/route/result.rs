@@ -22,13 +22,17 @@ pub struct Laid {
 impl Laid {
     /// How long the tracks are along their middle, in nanometres.
     pub fn length(&self) -> f64 {
-        let length = |track: &Track| match track.shape {
-            TrackShape::Line { start, end } => start.distance(end),
-            TrackShape::Arc(arc) => arc
-                .sweep()
-                .map_or(arc.start.distance(arc.end), |sweep| sweep.radius * sweep.by.abs()),
-        };
-        self.tracks.iter().map(length).sum()
+        self.tracks.iter().map(length_of).sum()
+    }
+}
+
+/// How long a track is along its middle, in nanometres.
+pub(crate) fn length_of(track: &Track) -> f64 {
+    match track.shape {
+        TrackShape::Line { start, end } => start.distance(end),
+        TrackShape::Arc(arc) => arc
+            .sweep()
+            .map_or(arc.start.distance(arc.end), |sweep| sweep.radius * sweep.by.abs()),
     }
 }
 
