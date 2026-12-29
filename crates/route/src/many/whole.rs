@@ -34,8 +34,12 @@ pub(super) fn layers(board: &Board, grid: &Grid) -> Vec<LayerId> {
 /// Whether it is an inner layer that is marked for power. On the outside there are pads and tracks in any case.
 pub(super) fn is_marked(board: &Board, layer: LayerId) -> bool {
     let layer_use = board.layers.get(layer.0 as usize).map(|layer| layer.kind);
-    let is_outside = board.copper().next() == Some(layer) || board.copper().last() == Some(layer);
-    layer_use == Some(LayerKind::Copper(CopperUse::Power)) && !is_outside
+    layer_use == Some(LayerKind::Copper(CopperUse::Power)) && !is_outside(board, layer)
+}
+
+/// Whether it is the first or the last copper layer.
+pub(super) fn is_outside(board: &Board, layer: LayerId) -> bool {
+    board.copper().next() == Some(layer) || board.copper().last() == Some(layer)
 }
 
 /// Whether an area covers most of the board there. A small one only costs those that go through it.

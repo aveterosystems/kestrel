@@ -47,6 +47,8 @@ pub(super) struct Look<'a> {
     goal: Window,
     /// Whether a layer has none of the goals, so that at least one via is still to come.
     is_off: Vec<bool>,
+    /// What a step costs on each layer.
+    layers: &'a [f32],
     least: f32,
     via_price: f32,
     /// The least that a turn costs. A change of width hides one.
@@ -86,7 +88,8 @@ impl<'a> Look<'a> {
             small_via: own.small_via.map(bore),
             goal: errand.to.window(on.grid, on.pours),
             is_off,
-            least: on.prices.layers.iter().copied().fold(f32::MAX, f32::min),
+            layers: on.prices.layers_of(own.net),
+            least: on.prices.layers_of(own.net).iter().copied().fold(f32::MAX, f32::min),
             turn: if own.narrow.is_some() {
                 on.prices.turn.min(on.prices.change)
             } else {
@@ -112,7 +115,7 @@ impl<'a> Look<'a> {
             return elsewhere;
         }
         let turn = if self.is_ahead((x, y), came) { 0.0 } else { self.turn };
-        elsewhere.min(straight * self.on.prices.layers[layer] + turn)
+        elsewhere.min(straight * self.layers[layer] + turn)
     }
 
     /// Whether the goals may be reached without a turn.
@@ -192,7 +195,7 @@ impl<'a> Look<'a> {
             } else {
                 0.0
             };
-            let times = lane.times * self.on.prices.layers[layer] * self.on.kept.times(to, self.me);
+            let times = lane.times * self.layers[layer] * self.on.kept.times(to, self.me);
             let price = length * times * (1.0 + self.on.traffic.history[at] / self.weight) * crowd;
             let cost = cost + price + turn;
             memory.reach(

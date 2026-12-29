@@ -107,3 +107,32 @@ fn ground_pads_stay_as_they_are_where_most_is_routed() {
     let many = routed(&board, &few());
     assert_eq!((many.open.len(), ground_vias(&many)), (0, 0));
 }
+
+#[test]
+fn a_track_through_a_gap_leaves_ground_a_way_beside_it() {
+    let gap = 0.45;
+    let mut board = with_ground_on(3, [(0.0, 4.0), (2.0, -3.0)]);
+    let wall = |a: (f64, f64), b: (f64, f64)| {
+        Arc::new(Zone {
+            keepout: Some(Keepout {
+                tracks: true,
+                vias: true,
+                copper: true,
+                ..Keepout::default()
+            }),
+            outline: vec![[a, (b.0, a.1), b, (a.0, b.1)].map(at).to_vec()],
+            ..sketch::zone(0, 0, &[])
+        })
+    };
+    let zones = Arc::make_mut(&mut board.zones);
+    zones.truncate(1);
+    zones.extend([wall((-5.0, -0.5), (-gap, 0.5)), wall((gap, -0.5), (5.0, 0.5))]);
+    let board = with_fills(board);
+    let only_top = ManyOptions {
+        layers: vec![LayerId(0)],
+        ..few()
+    };
+    let many = routed(&board, &only_top);
+    assert!(many.open.is_empty(), "{:?}", many.open);
+    assert_eq!(faults(&after(&board, &many)), []);
+}

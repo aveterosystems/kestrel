@@ -6,6 +6,7 @@ use std::sync::Mutex;
 use std::sync::atomic::{AtomicU64, AtomicUsize, Ordering};
 use std::time::Instant;
 
+use ecad_connect::grounds_on;
 use ecad_model::{LayerId, Nm};
 
 use super::ground::Ground;
@@ -38,6 +39,8 @@ const VIA_WORTH: Nm = 8_000_000;
 /// How many times more a step costs on a layer that is kept whole. A track there cuts the way back of every signal
 /// beside it, so it is the last resort, and then as short as can be.
 const ON_WHOLE: f32 = 10.0;
+/// The same on an outer layer for the ground that it is for, whose track there is no more than a piece of its area.
+const ON_OWN: f32 = 0.1;
 /// What a turn by 45 degrees costs, in steps: while nets bargain for places, and when results are compared and made
 /// shorter. With the higher one from the start there are too many ways to look at, and large boards don't get done.
 const TURN: (f32, f32) = (1.0, 10.0);
@@ -278,9 +281,14 @@ pub(super) fn prices_of(world: &World, ground: &Ground, (via, on_area): (f32, f3
         () if whole::has_plane(board, grid, layer) => on_area,
         () => 1.0,
     };
+    let own_price = |layer: &LayerId| match whole.contains(layer) && whole::is_outside(board, *layer) {
+        true => ON_OWN,
+        false => price(layer),
+    };
     Prices {
         via,
         layers: grid.layers.iter().map(price).collect(),
+        grounds: (grounds_on(board, &whole), grid.layers.iter().map(own_price).collect()),
         turn: TURN.0,
         narrow: 2.0,
         change: 6.0,
