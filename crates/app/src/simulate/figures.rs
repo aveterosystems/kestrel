@@ -116,6 +116,7 @@ pub(crate) fn show(what: ResultKind, v: f64) -> String {
         ResultKind::Heat => format!("{v:.1} °C"),
         ResultKind::Current => format!("{v:.1} A/mm²"),
         ResultKind::Signals => format!("{v:.1} Ω"),
+        ResultKind::Ground => format!("{v:.1} % longer"),
         ResultKind::Drop => millivolts(v),
     }
 }

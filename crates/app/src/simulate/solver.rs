@@ -20,6 +20,9 @@ impl Workspace {
         } else {
             self.simulation.lines.rest();
         }
+        if what == ResultKind::Ground {
+            self.bring_up_ground(cx);
+        }
         self.ask_solver(cx);
         self.paint_results(cx);
         cx.notify();

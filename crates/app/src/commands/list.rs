@@ -205,6 +205,7 @@ pub(crate) const COMMANDS: &[Command] = &[
     cmd("simcurrent", "Current density", ""),
     cmd("simheat", "Heat", ""),
     cmd("simsig", "Signals", ""),
+    cmd("simground", "Ground layer", "").also("return path plane cut slot"),
     cmd("units", "Switch units", "Q"),
     cmd("letters", "KiCad's lettering", "").also("font stroke text schematic"),
     cmd("symbols-drawn", "Symbols as drawn", ""),

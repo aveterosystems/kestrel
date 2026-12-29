@@ -7,6 +7,7 @@
 //! - `heat`: temperatures; `chips`: what data sheets say of the parts; `surroundings`: the air
 //! - `heatsinks`: what stands on the parts; `cables`: what leaves the board by wire
 //! - `readings`: what was measured on the real board
+//! - `ground`: how whole the ground is, and what cuts it
 //! - `copper`: how thick the outer copper counts
 //! - `board_signals`: what signals lose where they change layer, and the list of them all
 //! - `speed`: how fast one signal is; `protocols`: what each net class carries, and the user's own protocols
@@ -27,6 +28,7 @@ mod cross_section;
 mod edge;
 mod edge_chart;
 mod edge_ends;
+mod ground;
 mod heading;
 mod heat;
 mod heatsinks;
@@ -89,6 +91,10 @@ impl Workspace {
         }
         if self.result_kind == ResultKind::Signals {
             out.extend(self.signal_sections(window, cx));
+            return out;
+        }
+        if self.result_kind == ResultKind::Ground {
+            out.extend(self.ground_sections(window, cx));
             return out;
         }
         out.extend(self.holes_section(window, cx));

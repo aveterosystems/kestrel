@@ -207,6 +207,7 @@ impl Workspace {
         if self.view == View::Simulate {
             self.paint_results(cx);
         }
+        self.look_at_ground(cx);
         if std::mem::take(&mut self.refilling.check_after) {
             self.run_checks(Set::Board, cx);
         } else {

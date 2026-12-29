@@ -24,28 +24,31 @@ use crate::{
 const BADGE: f32 = 17.;
 
 /// How a way back that is not whole is drawn. The dashes differ as much as the colours do.
-#[derive(Clone, Copy, PartialEq)]
-enum Broken {
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub(in crate::simulate) enum Stroke {
     Missing,
     Partial,
+    /// The way that a current goes instead.
+    Round,
 }
 
-impl Broken {
-    /// Pixels wide, the dashes and the colour.
+impl Stroke {
+    /// Pixels wide, the dashes and the colour. No dashes make a whole line.
     fn stroke(self, theme: &Theme) -> (f32, [f32; 2], Hsla) {
         match self {
             Self::Missing => (3., [7., 4.], theme.err),
             Self::Partial => (2.2, [2.2, 3.6], theme.ink),
+            Self::Round => (2.2, [0., 0.], theme.act),
         }
     }
 }
 
 /// Everything to draw, on the board and not yet on the screen.
 #[derive(Default)]
-struct Marks {
-    lines: Vec<(Broken, LayerId, Vec<Point>)>,
+pub(in crate::simulate) struct Marks {
+    pub(in crate::simulate) lines: Vec<(Stroke, LayerId, Vec<Point>)>,
     /// The number a place has in the list, the worst first.
-    places: Vec<(LayerId, Point)>,
+    pub(in crate::simulate) places: Vec<(LayerId, Point)>,
     /// Both ends of the cut across the line.
     cut: Option<(LayerId, [Point; 2])>,
 }
@@ -53,18 +56,24 @@ struct Marks {
 impl Workspace {
     /// Marks over the drawing that shows the board.
     pub(crate) fn signal_marks(&self, drawing: DrawingId, cx: &mut Context<Self>) -> Option<AnyElement> {
-        if self.view != View::Simulate || self.result_kind != ResultKind::Signals {
+        let is_ground = self.result_kind == ResultKind::Ground;
+        if self.view != View::Simulate || !is_ground && self.result_kind != ResultKind::Signals {
             return None;
         }
         let seen: Vec<LayerId> = self.layers_on_show();
         // The voltage of an edge is hard to see under anything else.
         let is_running = self.edge_on_board().is_some();
         let marks = match self.simulation.lines.scope {
+            _ if is_ground => self.ground_marks(),
             Scope::Line if !is_running => self.marks().unwrap_or_default(),
             _ => Marks::default(),
         };
-        let rings = if is_running { vec![] } else { self.rings(&seen) };
-        let labels = self.pin_labels(&seen);
+        let rings = if is_running || is_ground {
+            vec![]
+        } else {
+            self.rings(&seen)
+        };
+        let labels = if is_ground { vec![] } else { self.pin_labels(&seen) };
         let theme = self.theme.clone();
         let (flat, solid) = (self.board_canvas.clone(), self.board_3d.canvas.clone());
         // Fades in with the board.
@@ -118,11 +127,11 @@ impl Workspace {
     fn marks(&self) -> Option<Marks> {
         let lines = &self.simulation.lines;
         let found = lines.found.as_ref()?;
-        let mut broken: Vec<(Broken, LayerId, Vec<Point>)> = vec![];
+        let mut broken: Vec<(Stroke, LayerId, Vec<Point>)> = vec![];
         for p in found.along.iter().flat_map(|a| &a.1.pieces) {
             let how = match p.path {
-                Return::Missing => Broken::Missing,
-                Return::Partial => Broken::Partial,
+                Return::Missing => Stroke::Missing,
+                Return::Partial => Stroke::Partial,
                 _ => continue,
             };
             match broken.last_mut() {
@@ -154,31 +163,39 @@ impl Workspace {
     /// What the lines over the tracks mean, if there are any.
     pub(in crate::simulate) fn marks_legend(&self) -> Vec<Div> {
         let judged = &self.simulation.lines.judged;
+        if self.result_kind == ResultKind::Ground && self.shows_way_back() {
+            return vec![
+                self.line_sample(Stroke::Missing, "No ground beneath"),
+                self.line_sample(Stroke::Round, "Way back"),
+            ];
+        }
         if self.result_kind != ResultKind::Signals
             || self.simulation.lines.scope == Scope::Board
             || self.edge_on_board().is_some()
         {
             return vec![];
         }
-        let line = |how: Broken, name: &'static str| {
-            let theme = self.theme.clone();
-            let sample = canvas(
-                |_, _, _| {},
-                move |b, (), window, _| {
-                    let y = b.center().y;
-                    dashed(&[point(b.left(), y), point(b.right(), y)], how, &theme, window);
-                },
-            );
-            div()
-                .flex()
-                .items_center()
-                .gap(px(7.))
-                .child(sample.w(px(22.)).h(px(10.)))
-                .child(name)
-        };
-        let missing = (judged.missing > 0.).then(|| line(Broken::Missing, "No return path"));
-        let partial = (judged.partial > 0.).then(|| line(Broken::Partial, "Partial return path"));
+        let missing = (judged.missing > 0.).then(|| self.line_sample(Stroke::Missing, "No return path"));
+        let partial = (judged.partial > 0.).then(|| self.line_sample(Stroke::Partial, "Partial return path"));
         missing.into_iter().chain(partial).collect()
+    }
+
+    /// One line of the legend.
+    fn line_sample(&self, how: Stroke, name: &'static str) -> Div {
+        let theme = self.theme.clone();
+        let sample = canvas(
+            |_, _, _| {},
+            move |b, (), window, _| {
+                let y = b.center().y;
+                dashed(&[point(b.left(), y), point(b.right(), y)], how, &theme, window);
+            },
+        );
+        div()
+            .flex()
+            .items_center()
+            .gap(px(7.))
+            .child(sample.w(px(22.)).h(px(10.)))
+            .child(name)
     }
 }
 
@@ -244,11 +261,14 @@ fn cut_line(a: gpui::Point<Pixels>, b: gpui::Point<Pixels>, theme: &Theme, windo
     }
 }
 
-fn dashed(points: &[gpui::Point<Pixels>], how: Broken, theme: &Theme, window: &mut Window) {
+fn dashed(points: &[gpui::Point<Pixels>], how: Stroke, theme: &Theme, window: &mut Window) {
     let (wide, dashes, ink) = how.stroke(theme);
     let mut under = PathBuilder::stroke(px(wide + 1.6));
     under.add_polygon(points, false);
-    let mut path = PathBuilder::stroke(px(wide)).dash_array(&dashes.map(px));
+    let mut path = PathBuilder::stroke(px(wide));
+    if dashes[1] > 0. {
+        path = path.dash_array(&dashes.map(px));
+    }
     path.add_polygon(points, false);
     for (path, ink) in [(under, theme.ground.opacity(0.75)), (path, ink)] {
         // A line without length has no path, and nothing to show.
