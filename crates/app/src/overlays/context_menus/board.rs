@@ -81,7 +81,7 @@ impl Workspace {
         first.extend(self.route_line(at, cx).map(Some));
         first.push(self.command_item("drag").map(|line| line.named("Drag")));
         first.extend(self.break_line(at).map(Some));
-        first.extend(self.usable_lines(&["roundcorners"]));
+        first.extend(self.usable_lines(&["smooth", "roundcorners"]));
         first.extend(self.whole_net_line().map(Some));
         let arrange = sections([self.usable_lines(MOVE), self.arrange_lines()]);
         self.menu_of_things(first, arrange, None)
