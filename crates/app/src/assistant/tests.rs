@@ -45,7 +45,7 @@ fn said(this: &Workspace) -> Vec<String> {
         What::Notice(words) => format!("Notice: {words}"),
         What::Questions(questions) => format!("Asked: {}", questions.in_words()),
         What::Plan(plan) => plan.in_words(),
-        What::PastStep { words, .. } => format!("Step: {words}"),
+        What::PastStep(past) => format!("Step: {}", past.words),
         What::Failure(_, why) => format!("Failure: {why:?}"),
         What::PastFailure(words) => format!("Failure: {words}"),
     };

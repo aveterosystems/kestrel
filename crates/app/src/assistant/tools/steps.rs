@@ -5,7 +5,7 @@ use std::sync::atomic::{AtomicU64, Ordering};
 use ecad_assist::{StepWords, Tool};
 use serde_json::Value;
 
-use super::given;
+use super::{Exchange, given};
 use crate::{assistant::conversation::State, checks::Set};
 
 static COUNT: AtomicU64 = AtomicU64::new(0);
@@ -29,6 +29,8 @@ pub(crate) struct Step {
     pub figure: String,
     /// The checks it ran, whose table shows the same.
     pub checked: Option<Set>,
+    /// What it was given and what it answered.
+    pub exchange: Exchange,
 }
 
 impl Step {
@@ -39,6 +41,7 @@ impl Step {
         }
         Self {
             checked: (tool.name == "run_checks").then(|| super::checks::set(given)),
+            exchange: Exchange::of(tool.name, given),
             ..Self::of(tool.words, what)
         }
     }
@@ -51,12 +54,16 @@ impl Step {
             what,
             figure: String::new(),
             checked: None,
+            exchange: Exchange::default(),
         }
     }
 
     /// The agent's own search of the web, which is none of our tools.
     pub(in crate::assistant) fn search(words: &str) -> Self {
-        Self::of(SEARCH, words.to_owned())
+        Self {
+            exchange: Exchange::of("search", &words.into()),
+            ..Self::of(SEARCH, words.to_owned())
+        }
     }
 
     /// "Reading U3", and once it is over "Read U3" or "Couldn't read U3".

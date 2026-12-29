@@ -5,7 +5,7 @@ use std::time::{Duration, Instant};
 
 use gpui::{Context, Div, FontWeight, ParentElement, Stateful, Styled, Window, div, prelude::*, px};
 
-use super::{Plan, Stands, rows::lasted, view::dot};
+use super::{Plan, Stands, view::dot, work::lasted};
 use crate::{
     assistant::start::grey,
     panels::section::caret,

@@ -10,8 +10,11 @@ use std::{
 use serde::{Deserialize, Serialize};
 
 use crate::assistant::{
-    conversation::{Answerer, Item, Message, Paced, Plan, Questions, Stage, Stands, State, Talk, What, in_words},
+    conversation::{
+        Answerer, Item, Message, Paced, PastStep, Plan, Questions, Stage, Stands, State, Talk, What, in_words,
+    },
     documents::Source,
+    tools::Exchange,
 };
 
 const NAME: &str = "conversation.json";
@@ -74,6 +77,9 @@ enum KeptWhat {
     Step {
         words: String,
         figure: String,
+        /// Older ones don't say.
+        #[serde(default)]
+        exchange: Exchange,
     },
     /// Each with its answer, if there was one.
     Questions {
@@ -198,10 +204,12 @@ fn keep(item: &Item, now: Instant) -> KeptItem {
         What::Step(step) => KeptWhat::Step {
             words: step.told(item.state),
             figure: step.figure.clone(),
+            exchange: step.exchange.clone(),
         },
-        What::PastStep { words, figure } => KeptWhat::Step {
-            words: words.clone(),
-            figure: figure.clone(),
+        What::PastStep(past) => KeptWhat::Step {
+            words: past.words.clone(),
+            figure: past.figure.clone(),
+            exchange: past.exchange.clone(),
         },
         What::Questions(questions) => KeptWhat::Questions {
             asked: questions
@@ -277,7 +285,15 @@ fn bring_back(what: KeptWhat, now: Instant) -> What {
         }
         KeptWhat::Answer { text } => What::Answer(whole(text)),
         KeptWhat::Thought { text } => What::Thought(whole(text)),
-        KeptWhat::Step { words, figure } => What::PastStep { words, figure },
+        KeptWhat::Step {
+            words,
+            figure,
+            exchange,
+        } => What::PastStep(PastStep {
+            words,
+            figure,
+            exchange,
+        }),
         KeptWhat::Questions { asked } => What::Questions(Questions::past(asked)),
         KeptWhat::Plan { stages } => What::Plan(Plan::of(stages.into_iter().map(stage).collect())),
         KeptWhat::Notice { words } => What::Notice(words),
