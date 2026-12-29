@@ -18,6 +18,7 @@ The method is known: nets bargain for places until no two want the same one ([Pa
 10. **Areas.** Areas are filled again round the new tracks. If that cut one apart or left a pad without its area, the router goes on from there. Its own tracks may move for that, except those of nets with areas.
 11. **Vias for the current.** Where one via is too few for its tracks, more go beside it (see [Vias by current](#vias-by-current)).
 12. **Thermal spokes.** Pads that the new tracks took spokes from get them back as short tracks into the area, on another side. Where there's no room, its own new tracks are moved for that.
+13. **Smoothing.** The new tracks lose needless corners and small jogs (see [Smoothing tracks](#smoothing-tracks)).
 
 A net with an area is joined to it by a track and a via beside the pad. Holes stay out of a net's own solder pads, and 0.25 mm from their edges where there's room, so that solder mask keeps the solder on the pad ([Eurocircuits](https://www.eurocircuits.com/pcb-assembly-guidelines-tombstoning/)). In a crowded place a hole may come nearer, but never into the pad. Only the pad under a part, or one marked as a heatsink, may have holes in it. Neither holds where the board has its vias filled and capped.
 
@@ -149,6 +150,31 @@ What it doesn't do, and why:
 
 The third row was measured before tracks were moved to make room. There, connections, vias and the routed tracks are the same as without it. The spokes add 0 to 6.4 mm of track. `cargo test --release -p ecad-actions --test spokes_kicad -- --ignored` repeats the first row.
 
+## Smoothing tracks
+
+**Smooth tracks** in the Route menu and in the right-click menu of tracks lays tracks anew as a designer would: the selected ones, the selected net, or the whole board with nothing selected. `smooth_tracks` is the same for the assistant. It works on tracks that were routed, drawn by hand or drawn by the assistant. The engine is `crates/route/src/smoothing`.
+
+- Needless corners and small jogs go, and right angles become 45 degrees.
+- Tracks leave long pads along them. A run beside the middle of a pad moves sideways onto it, where there's room.
+- Tracks go further from their neighbours where there's room to spare. Other runs that move stay on the 0.05 mm grid.
+- A branch slides along a straight trunk if that makes it shorter.
+
+It works on stretches between pads, vias and branches, so with one track selected the whole stretch changes. A new way counts only if it keeps every rule, is no longer (0.05 mm at most, for a run that goes onto a pad's middle), has no more right angles, runs over no more gaps in the areas beside it and crosses no more of a smaller area of another net. Then the areas are filled and the design rule check runs. Tracks near anything that got worse, such as a pad with a spoke less, stay as they were. A second run changes nothing.
+
+Locked tracks, arcs, pairs, guard tracks, bends made for length and nets with a length rule stay. So does everything at net ties.
+
+| Board | Corners outside pads | Right angles outside pads | Length saved | Time |
+|---|---|---|---|---|
+| Four layouts of one motor board, by the router and by the assistant | 235 → 188 | 15 → 2 | 20.3 mm of 1,574 mm | 1 s each |
+| pic_programmer | 240 → 148 | 0 → 0 | 87.0 mm | 2 s |
+| kit-dev-coldfire | 2,042 → 1,707 | 42 → 19 | 62.0 mm | 15 s |
+| video | 5,392 → 3,959 | 209 → 27 | 353.3 mm | 9 s |
+| jetson-agx-thor-baseboard, 22,000 tracks | 11,772 → 10,032 | 162 → 153 | 337.8 mm | 33 s |
+
+The motor boards had 263 tracks under 0.3 mm, now 157. Routed anew, `route_nets` lays 577 tracks on them with smoothing and 752 without, with the same vias, connections and violations.
+
+`cargo test --release -p ecad-actions --test smooth_kicad -- --ignored` smooths 26 boards by people and checks that KiCad's design rule check finds nothing new and that a second run changes nothing.
+
 ## What it doesn't do yet
 
 - Differential pairs on inner layers.
@@ -156,7 +182,7 @@ The third row was measured before tracks were moved to make room. There, connect
 - The order that a net's own setting asks for (daisy chain, star).
 - Copper that joins two nets on purpose (net ties).
 - Lengths, return paths and voltage loss. **Match lengths** in the Route menu evens out lengths afterwards, and the checks and simulations find the rest.
-- Moving tracks that were there before it started.
+- Moving tracks that were there before it started. **Smooth tracks** does that when you ask for it.
 - Spokes for a large current. A pad with a hole keeps the spokes of its area, also at a supply connector, where they can carry over 40 A/mm². The current simulation shows them as "Narrow copper area", and nothing widens them.
 - Vias closer than the grid. **Stitch** leaves out a place that has no room and looks for no other near it, so at a pitch of 3 mm a free place can still be 7 mm from the next ground hole.
 

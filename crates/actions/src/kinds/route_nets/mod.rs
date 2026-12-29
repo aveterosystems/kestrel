@@ -10,14 +10,21 @@ mod telling;
 
 use std::{
     ops::RangeInclusive,
+    sync::Arc,
     time::{Duration, Instant},
 };
 
-use ecad_route::{Many, ManyOptions, Watch, route_nets};
+use ecad_route::{Many, ManyOptions, Watch, World, route_nets};
 use serde_json::json;
 
 use self::pairs::LaidPairs;
-use crate::{Action, Done, Kind, Run, given::Given, kinds::spokes, watch::routed_so_far, words::counted};
+use crate::{
+    Action, Done, Kind, Run,
+    given::Given,
+    kinds::{smooth::smooth, spokes},
+    watch::routed_so_far,
+    words::counted,
+};
 
 /// How many minutes routing may take unless something else is asked for. Boards of the usual kinds need less.
 pub const USUAL_ROUTE_MINUTES: f64 = 5.0;
@@ -79,17 +86,20 @@ pub(crate) fn run(options: &RouteOptions, run: &Run) -> Result<Done, String> {
         progress: Some(&|progress| followed.tell(routed_so_far(progress))),
     };
     let (mut many, pairs) = route(options, run, watch).ok_or(STOPPED)?;
-    let mut said = telling::routed(&many, &options.many, run);
     // The new tracks may have taken the place of spokes.
-    let mut starved = Vec::new();
+    let (mut kept, mut starved) = (0, Vec::new());
     if many.command().is_some() {
         let mended = spokes::after(&many.laid, run).ok_or(STOPPED)?;
         (many.laid.tracks, many.laid.vias) = mended.since(run.world.board());
-        many.measure(&mended.world);
-        if mended.mended > 0 {
-            said += &format!(" Kept the thermal spokes of {}.", counted(mended.mended, "pad"));
-        }
-        starved = spokes::lacking(&mended);
+        (kept, starved) = (mended.mended, spokes::lacking(&mended));
+        let smoothed = smooth_new(&mended.world, run).ok_or(STOPPED)?;
+        let tracks = smoothed.board().tracks.iter();
+        many.laid.tracks = tracks.skip(run.world.board().tracks.len()).cloned().collect();
+        many.measure(&smoothed);
+    }
+    let mut said = telling::routed(&many, &options.many, run);
+    if kept > 0 {
+        said += &format!(" Kept the thermal spokes of {}.", counted(kept, "pad"));
     }
     let (as_pairs, apart) = pairs.said(many.command().as_ref(), run);
     as_pairs
@@ -107,6 +117,13 @@ pub(crate) fn run(options: &RouteOptions, run: &Run) -> Result<Done, String> {
         places: told.places,
         ..Done::default()
     })
+}
+
+/// The board with its new tracks smoothed, which come after those that were there and stay.
+fn smooth_new(world: &Arc<World>, run: &Run) -> Option<Arc<World>> {
+    let old = run.world.board().tracks.len() as u32;
+    let new: Vec<u32> = (old..world.board().tracks.len() as u32).collect();
+    Some(smooth(world, &new, &(0..old).collect(), run.watch)?.world)
 }
 
 /// More pairs than this are listed below what is said.

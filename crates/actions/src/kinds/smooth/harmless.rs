@@ -33,8 +33,8 @@ const PASSES: usize = 5;
 /// A figure may be worse by this share of its limit, as crosstalk is no exact figure.
 const TOLERANCE: f64 = 0.02;
 
-/// Smooths tracks of a board. `None` when it was stopped.
-pub(crate) fn smooth(world: &Arc<World>, tracks: &[u32], watch: Watch) -> Option<Harmless> {
+/// Smooths tracks of a board, whose first tracks can be kept as they are. `None` when it was stopped.
+pub(crate) fn smooth(world: &Arc<World>, tracks: &[u32], keep: &HashSet<u32>, watch: Watch) -> Option<Harmless> {
     let world = world.filled(world.board(), watch.stop)?;
     let mut checks = Checks::default();
     let mut done = Harmless {
@@ -46,7 +46,7 @@ pub(crate) fn smooth(world: &Arc<World>, tracks: &[u32], watch: Watch) -> Option
     };
     let mut tracks = tracks.to_vec();
     for pass in 0..PASSES {
-        let Some(step) = once(&done.world, &tracks, &mut checks, watch)? else {
+        let Some(step) = once(&done.world, &tracks, keep, &mut checks, watch)? else {
             break;
         };
         if pass == 0 {
@@ -121,8 +121,14 @@ struct Step {
 }
 
 /// Smooths, and does it again with more left as it was until nothing is worse. `None` in it when nothing gets better.
-fn once(world: &Arc<World>, tracks: &[u32], checks: &mut Checks, watch: Watch) -> Option<Option<Step>> {
-    let mut keep = HashSet::new();
+fn once(
+    world: &Arc<World>,
+    tracks: &[u32],
+    kept: &HashSet<u32>,
+    checks: &mut Checks,
+    watch: Watch,
+) -> Option<Option<Step>> {
+    let mut keep = kept.clone();
     for time in 0..TIMES {
         let smoothed = smooth_tracks(world, tracks, &keep, watch.stop)?;
         let Some((commands, outcome)) = steps(world, &smoothed) else {
@@ -140,7 +146,7 @@ fn once(world: &Arc<World>, tracks: &[u32], checks: &mut Checks, watch: Watch) -
                 commands,
                 outcome,
                 world: after,
-                is_last: keep.is_empty() && !has_teardrops,
+                is_last: keep.len() == kept.len() && !has_teardrops,
             }));
         }
         keep.extend(near(world.board(), &smoothed.changed, &worse, FIRST_REACH << time));

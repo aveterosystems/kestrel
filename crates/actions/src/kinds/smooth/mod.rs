@@ -5,6 +5,8 @@
 
 mod harmless;
 
+use std::collections::HashSet;
+
 use ecad_edit::{Groups, Item};
 use ecad_model::Nm;
 use serde_json::json;
@@ -17,7 +19,8 @@ pub(crate) const KIND: Kind = Kind {
     name: "smooth_tracks",
     about: "Lays tracks that are there already as a designer would: needless corners and small jogs go, right angles \
             become 45 degrees, and tracks leave long pads straight, evenly apart where there is room. It keeps every \
-            rule and makes no track longer. Locked tracks, arcs, pairs and tuned nets stay. Do it once all is routed.",
+            rule and makes no track longer. Locked tracks, arcs, pairs and tuned nets stay. \
+            route_nets does it for what it lays, so use it on tracks drawn otherwise.",
     takes: || {
         json!({
             "nets": { "type": "array", "items": { "type": "string" }, "description": "Default all." },
@@ -47,7 +50,7 @@ pub(crate) fn run(tracks: &[u32], run: &Run) -> Result<Done, String> {
     if tracks.iter().all(|&n| groups.is_locked(Item::Track(n))) {
         return Err("These tracks are locked. Unlock them first.".into());
     }
-    let done = smooth(run.world, tracks, run.watch).ok_or("Stopped. Nothing was changed.")?;
+    let done = smooth(run.world, tracks, &HashSet::new(), run.watch).ok_or("Stopped. Nothing was changed.")?;
     if done.commands.is_empty() {
         return Err("These tracks are smooth already.".into());
     }
