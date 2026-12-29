@@ -1,4 +1,4 @@
-//! What is typed in the boxes of the teardrop, stitching, shielding and matching popovers.
+//! What is typed in the boxes of the supply area, teardrop, stitching, shielding and matching popovers.
 
 use ecad_model::MM;
 
@@ -9,6 +9,8 @@ use crate::{
 
 /// The bounds of a pitch between vias.
 const PITCHES: std::ops::RangeInclusive<i64> = MM / 5..=50 * MM;
+/// The bounds of what an area for a supply keeps from other copper.
+const CLEARANCES: std::ops::RangeInclusive<i64> = MM / 20..=5 * MM;
 /// The bounds of the longest or widest a teardrop may be.
 const TEARDROP_SIZES: std::ops::RangeInclusive<i64> = 0..=100 * MM;
 
@@ -30,6 +32,10 @@ impl Workspace {
         match figure {
             Figure::Pitch => {
                 self.copper_jobs.pitch = length(PITCHES, "The pitch must be 0.2 to 50 mm.")?;
+                return Ok(Some(()));
+            }
+            Figure::SupplyClearance => {
+                self.copper_jobs.supplies.clearance = length(CLEARANCES, "The clearance must be 0.05 to 5 mm.")?;
                 return Ok(Some(()));
             }
             Figure::MatchLength | Figure::MatchWithin => return self.set_matching(figure, words).map(Some),

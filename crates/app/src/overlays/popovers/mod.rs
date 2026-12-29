@@ -58,6 +58,7 @@ pub(crate) enum Popover {
     /// What to call the next version, which `versions` holds.
     Version,
     /// The jobs over much copper, which `copper_jobs` holds.
+    SupplyAreas,
     Teardrops,
     Stitch,
     Shield,
@@ -125,6 +126,7 @@ impl Workspace {
             Popover::Dxf => self.dxf_popover(window, cx),
             Popover::Compare => self.compare_popover(cx),
             Popover::Version => self.version_popover(window, cx),
+            Popover::SupplyAreas => self.supply_areas_popover(window, cx),
             Popover::Teardrops => self.teardrops_popover(window, cx),
             Popover::Stitch => self.via_rows_popover(false, window, cx),
             Popover::Shield => self.via_rows_popover(true, window, cx),
@@ -156,6 +158,7 @@ impl Workspace {
             Popover::Dxf => "Import a DXF drawing",
             Popover::Compare => "Compare with earlier version",
             Popover::Version => "Save a version",
+            Popover::SupplyAreas => "Add supply areas",
             Popover::Teardrops => "Teardrops",
             Popover::Stitch => "Stitch with vias",
             Popover::Shield => "Shield with vias",

@@ -26,6 +26,8 @@ pub(crate) struct Autorouting {
     pub without: LayerSet,
     /// Differential pairs are laid as single nets.
     pub pairs_apart: bool,
+    /// All nets are routed without areas for the supplies first.
+    pub supplies_as_tracks: bool,
     /// After so many minutes the best so far counts.
     pub minutes: f64,
 }
@@ -36,6 +38,7 @@ impl Default for Autorouting {
             all: false,
             without: LayerSet::default(),
             pairs_apart: false,
+            supplies_as_tracks: false,
             minutes: USUAL_ROUTE_MINUTES,
         }
     }
@@ -94,8 +97,12 @@ impl Workspace {
             time: Some(Duration::from_secs_f64(self.autorouting.minutes * 60.)),
             ..ManyOptions::default()
         };
-        let pairs = !self.autorouting.pairs_apart;
-        self.act(Action::RouteNets(RouteOptions { many, pairs }), cx);
+        let options = RouteOptions {
+            many,
+            pairs: !self.autorouting.pairs_apart,
+            supply_areas: self.autorouting.all && !self.autorouting.supplies_as_tracks,
+        };
+        self.act(Action::RouteNets(options), cx);
     }
 
     /// Takes the minutes that were typed.

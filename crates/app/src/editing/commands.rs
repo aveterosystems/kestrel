@@ -68,6 +68,7 @@ impl Workspace {
             "roundcorners",
             "names",
             "silkscreen",
+            "supplyareas",
             "padvias",
             "spokes",
             "arrange",
