@@ -8,7 +8,10 @@ use super::{
     asking::Heard,
     tests::{ask, talk},
 };
-use crate::workspace::{View, Workspace};
+use crate::{
+    drawings::film::Snapshot,
+    workspace::{View, Workspace},
+};
 
 /// Has a tool do something the way it does while the agent works, and hears what it tells the window.
 fn use_tool(view: &Entity<Workspace>, name: &str, given: serde_json::Value, cx: &mut VisualTestContext) {
@@ -54,6 +57,36 @@ fn the_draft_is_watched_while_it_grows(cx: &mut TestAppContext) {
     use_tool(&view, "undo_action", json!({}), cx);
     use_tool(&view, "undo_action", json!({}), cx);
     view.update(cx, |this, cx| assert!(this.watched().is_none() && !film(this, cx)));
+}
+
+#[gpui::test]
+fn tracks_are_seen_before_the_routing_is_done(cx: &mut TestAppContext) {
+    let (view, cx) = talk(cx);
+    view.update(cx, |this, cx| {
+        this.renew_known();
+        ask(this, "Route VDD again", cx);
+    });
+    use_tool(&view, "unroute", json!({ "nets": "VDD" }), cx);
+    let (send, heard) = async_channel::unbounded();
+    let reader = view.read_with(cx, |this, _| this.reader(&send));
+    reader.call("route_nets", &json!({})).unwrap();
+    let boards: Vec<_> = std::iter::from_fn(|| heard.try_recv().ok())
+        .filter_map(|heard| match heard {
+            Heard::Draft(draft) => draft,
+            _ => None,
+        })
+        .collect();
+    let (last, on_the_way) = boards.split_last().unwrap();
+    let missing = |draft: &Snapshot| draft.connections.as_ref().unwrap().missing;
+    assert!(!on_the_way.is_empty() && missing(&on_the_way[0]) >= missing(last));
+    // One that fails leaves the draft as it was, so that is shown again.
+    assert!(reader.call("route_nets", &json!({ "nets": "NOPE" })).is_err());
+    let shown = std::iter::from_fn(|| heard.try_recv().ok()).filter_map(|heard| match heard {
+        Heard::Draft(draft) => draft,
+        _ => None,
+    });
+    let shown = shown.last().unwrap();
+    assert_eq!(shown.design.board.tracks.len(), last.design.board.tracks.len());
 }
 
 #[gpui::test]

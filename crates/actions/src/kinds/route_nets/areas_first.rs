@@ -23,12 +23,14 @@ pub(super) fn run(options: &RouteOptions, run: &Run) -> Result<Done, String> {
     };
     let world = filled(&areas.commands, run)?;
     let with = tracks(options, &Run { world: &world, ..*run })?;
-    if !with.open.is_empty() {
-        let mut rest = options.clone();
-        rest.many.time = options.many.time.map(|time| time.saturating_sub(began.elapsed()));
-        if let Some(done) = given_way(&with.open, tracks(&rest, run)?, &supply_areas::nets(run)) {
-            return Ok(done);
-        }
+    let mut rest = options.clone();
+    rest.many.time = options.many.time.map(|time| time.saturating_sub(began.elapsed()));
+    // Without any time left another go would only be a poor one that takes long all the same.
+    if !with.open.is_empty()
+        && rest.many.time.is_none_or(|time| !time.is_zero())
+        && let Some(done) = given_way(&with.open, tracks(&rest, run)?, &supply_areas::nets(run))
+    {
+        return Ok(done);
     }
     let mut done = with.done;
     done.commands.splice(..0, areas.commands);

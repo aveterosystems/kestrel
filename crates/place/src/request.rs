@@ -75,6 +75,7 @@ pub struct Progress<'a> {
     stopped: AtomicBool,
     also_stopped: Option<&'a AtomicBool>,
     told: Option<&'a (dyn Fn(f32) + Sync)>,
+    shown: Option<&'a (dyn Fn(&Layout) + Sync)>,
     done: AtomicUsize,
     all: AtomicUsize,
     best: Mutex<Option<Layout>>,
@@ -87,6 +88,14 @@ impl<'a> Progress<'a> {
             also_stopped: stop,
             told: Some(told),
             ..Self::default()
+        }
+    }
+
+    /// Shows each layout that is better than those before it to `shown` as well.
+    pub fn showing(self, shown: &'a (dyn Fn(&Layout) + Sync)) -> Self {
+        Self {
+            shown: Some(shown),
+            ..self
         }
     }
 
@@ -129,6 +138,10 @@ impl<'a> Progress<'a> {
                 .is_none_or(|best| layout.measures.score < best.measures.score)
         {
             *best = Some(layout.clone());
+            // Within the lock, so that they are shown in this order.
+            if let Some(show) = self.shown {
+                show(layout);
+            }
         }
     }
 }

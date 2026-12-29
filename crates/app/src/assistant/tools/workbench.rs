@@ -119,13 +119,15 @@ impl Workbench {
         Ok(open.known.clone())
     }
 
-    /// Takes an action on the draft, which begins with it if there is none. `so_far` is told how far it is.
+    /// Takes an action on the draft, which begins with it if there is none. `so_far` is told how far it is, and `show` is
+    /// given the draft as it stands in the middle of that.
     pub(super) fn take(
         &mut self,
         kind: &'static Kind,
         given: &Value,
         asked: &Arc<Known>,
         so_far: &(dyn Fn(String) + Sync),
+        show: &(dyn Fn(Option<Snapshot>) + Sync),
     ) -> Result<Answer, String> {
         self.reading(asked)?;
         let mut open = match self.0.take() {
@@ -136,7 +138,12 @@ impl Workbench {
             self.keep(open);
             return Err("There is no board yet. Bring the parts over with update_board first.".to_owned());
         }
-        let done = open.draft.take(kind, given, watch(asked, Some(so_far)));
+        let known = open.known.clone();
+        let watch = Watch {
+            board: Some(&|board| show(Some(known.snapshot().with(board)))),
+            ..watch(asked, Some(so_far))
+        };
+        let done = open.draft.take(kind, given, watch);
         let done = match done {
             Ok(done) => done,
             Err(why) => {
@@ -271,5 +278,6 @@ fn watch<'a>(asked: &'a Known, so_far: Option<&'a (dyn Fn(String) + Sync)>) -> W
     Watch {
         stop: Some(&asked.stop),
         so_far,
+        board: None,
     }
 }

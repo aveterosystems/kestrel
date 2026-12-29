@@ -19,10 +19,11 @@ use super::necks::necks;
 use super::now::Now;
 use super::passing::Passing;
 use super::rounds::{Net, is_over};
+use super::showing::Showing;
 use super::shut::{self, LeftOut};
 use super::task::named;
 use super::tries::{self, Goes, Outcome};
-use super::{Many, ManyOptions, Watch, barrels, lay};
+use super::{Many, ManyOptions, Progress, Watch, barrels, lay};
 use crate::route::Laid;
 use crate::world::World;
 
@@ -66,6 +67,7 @@ pub(super) fn route(world: &World, options: &ManyOptions, watch: &Watch) -> Opti
             break;
         }
         let Some((plan, best)) = pass.best() else { break };
+        watch.tell(Progress::Checking);
         let (laid, wrong) = lay::lay(&pass.base.world, &plan.ground, &best.nets);
         let all = joined(&pass.fixed, &laid);
         let Some(next) = Now::new(world, &all, watch) else {
@@ -196,9 +198,15 @@ impl Pass<'_> {
             plan,
             size: self.size,
             watch: self.watch,
+            showing: self.showing(),
             work: &self.work,
             until: self.until,
         }
+    }
+
+    fn showing(&self) -> Option<Showing<'_>> {
+        let (world, fixed) = (&*self.base.world, &self.fixed);
+        self.watch.viewer.map(|viewer| Showing { viewer, world, fixed })
     }
 
     /// The task, from the ways that are known. Nets that have no way at all are looked at again with more freedom.
@@ -220,7 +228,8 @@ impl Pass<'_> {
                 self.passing,
                 freedom,
             );
-            let (mut start, work) = tries::start(world, &ground, known.unwrap_or(&self.known), self.watch, until)?;
+            let known = known.unwrap_or(&self.known);
+            let (mut start, work) = tries::start(world, &ground, known, (self.watch, self.showing()), until)?;
             self.work.fetch_add(work, Ordering::Relaxed);
             self.size = self.size.max(work);
             if !give_more(freedom, &ground, &start) {
@@ -260,7 +269,7 @@ fn give_more(freedom: &mut BTreeMap<NetId, Freedom>, ground: &Ground, nets: &[Ne
     has_more
 }
 
-fn joined(fixed: &Laid, laid: &Laid) -> Laid {
+pub(super) fn joined(fixed: &Laid, laid: &Laid) -> Laid {
     let mut all = fixed.clone();
     all.tracks.extend(laid.tracks.iter().cloned());
     all.vias.extend(laid.vias.iter().cloned());

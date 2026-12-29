@@ -68,6 +68,17 @@ pub(super) fn lay(world: &World, ground: &Ground, nets: &[Net]) -> (Laid, BTreeS
     }
 }
 
+/// The tracks and vias of all nets as they stand, however close they are to each other.
+pub(super) fn unchecked(world: &World, ground: &Ground, nets: &[Net]) -> Laid {
+    let mut laid = Laid::default();
+    for (n, net) in nets.iter().enumerate() {
+        let own = copper(world, ground, n, net).laid;
+        laid.tracks.extend(own.tracks);
+        laid.vias.extend(own.vias);
+    }
+    laid
+}
+
 /// The board once this is laid, with its areas as they were.
 pub(crate) fn world_with(world: &World, laid: &Laid) -> Arc<World> {
     let board = world.board();

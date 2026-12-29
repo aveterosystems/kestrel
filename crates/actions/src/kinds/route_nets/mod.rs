@@ -19,7 +19,7 @@ use std::{
 use ecad_check::ground;
 use ecad_model::{Board, NetId};
 use ecad_nets::is_ground;
-use ecad_route::{Many, ManyOptions, Watch, World, route_nets};
+use ecad_route::{Laid, Many, ManyOptions, Viewer, Watch, World, route_nets};
 use serde_json::json;
 
 use self::pairs::LaidPairs;
@@ -106,11 +106,14 @@ fn tracks(options: &RouteOptions, run: &Run) -> Result<Tracks, String> {
     let watch = Watch {
         stop: followed.stop,
         progress: Some(&|progress| followed.tell(routed_so_far(progress))),
+        viewer: None,
     };
     let (mut many, pairs) = route(options, run, watch).ok_or(STOPPED)?;
     // The new tracks may have taken the place of spokes.
     let (mut kept, mut starved, mut ground) = (0, Vec::new(), Vec::new());
     if many.command().is_some() {
+        followed.show(pairs::with(run.world.board(), &many.laid));
+        followed.tell("tidying tracks".to_owned());
         let mended = spokes::after(&many.laid, run).ok_or(STOPPED)?;
         (many.laid.tracks, many.laid.vias) = mended.since(run.world.board());
         (kept, starved) = (mended.mended, spokes::lacking(&mended));
@@ -160,6 +163,9 @@ fn of_ground(board: &Board) -> Vec<String> {
     }
 }
 
+/// How often the tracks are shown while they are laid.
+const OFTEN: Duration = Duration::from_secs(1);
+
 /// More pairs than this are listed below what is said.
 const MOST_PAIRS: usize = 2;
 
@@ -173,10 +179,22 @@ fn route(options: &RouteOptions, run: &Run, watch: Watch) -> Option<(Many, LaidP
         time: options.many.time.map(|time| time.saturating_sub(began.elapsed())),
         ..options.many.clone()
     };
-    let mut pairs = pairs::lay(run.world, options, watch);
-    let mut many = route_nets(&pairs.world, &in_time(), watch)?;
-    if pairs.connections > 0 && !many.open.is_empty() {
-        let single = route_nets(run.world, &in_time(), watch)?;
+    let followed = run.watch;
+    let nets = |world: &Arc<World>| {
+        let show = |laid: Laid| followed.show(pairs::with(world.board(), &laid));
+        let viewer = Viewer::new(OFTEN, &show);
+        let watch = Watch {
+            viewer: followed.board.is_some().then_some(&viewer),
+            ..watch
+        };
+        route_nets(world, &in_time(), watch)
+    };
+    let mut pairs = pairs::lay(run.world, options, watch, &|board| followed.show(board));
+    let mut many = nets(&pairs.world)?;
+    // Without any time left another go would only be a poor one that takes long all the same.
+    let has_time = in_time().time.is_none_or(|time| !time.is_zero());
+    if pairs.connections > 0 && !many.open.is_empty() && has_time {
+        let single = nets(run.world)?;
         if single.open.len() < many.open.len() {
             pairs.give_up(many.open.len() - single.open.len());
             return Some((single, pairs));

@@ -94,7 +94,7 @@ pub(crate) fn run(matching: &Matching, run: &Run) -> Result<Done, String> {
     let open_before = open(board, run);
     let watch = Watch {
         stop: run.watch.stop,
-        progress: None,
+        ..Watch::default()
     };
     let mut world: Arc<World> = run.world.clone();
     let mut commands: Vec<Command> = Vec::new();

@@ -229,12 +229,13 @@ impl Reader {
         // One that failed has left no half of a draft.
         let mut bench = self.bench.lock().unwrap_or_else(PoisonError::into_inner);
         let changed = match ecad_actions::find(name) {
-            Some(kind) => Some(bench.take(kind, given, asked, so_far)),
+            Some(kind) => Some(bench.take(kind, given, asked, so_far, &*self.show)),
             None => bench.use_tool(name, self.makers.is_some()),
         };
         if let Some(answer) = changed {
-            let mut answer = answer?;
+            // Also after one that failed, as it may have shown how far it got.
             (self.show)(bench.snapshot());
+            let mut answer = answer?;
             if name == "draw_circuit" {
                 answer.text += &datasheets::unread(&*bench.reading(asked)?);
             }

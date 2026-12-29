@@ -1,13 +1,13 @@
 //! Nets that cross on a small board.
 
-use std::sync::Arc;
 use std::sync::atomic::AtomicBool;
+use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
 use ecad_check::drc::Kind;
 use ecad_connect::Connectivity;
 use ecad_model::*;
-use ecad_route::{ManyOptions, Watch, route_nets};
+use ecad_route::{Laid, ManyOptions, Viewer, Watch, route_nets};
 
 use crate::common::sketch::{self, at};
 use crate::common::{self, BOTTOM, TOP};
@@ -184,7 +184,7 @@ fn once_stopped_there_is_no_answer() {
     let stop = AtomicBool::new(true);
     let watch = Watch {
         stop: Some(&stop),
-        progress: None,
+        ..Watch::default()
     };
     let board = crossing();
     assert_eq!(route_nets(&common::world(&board), &few(), watch), None);
@@ -206,4 +206,21 @@ fn a_track_to_a_pad_beside_the_grid_has_no_stub_in_the_pad() {
         "{:?}",
         lengths.collect::<Vec<_>>()
     );
+}
+
+#[test]
+fn tracks_are_shown_while_they_are_laid_and_come_out_the_same() {
+    let shown = Mutex::new(Vec::new());
+    let show = |laid: Laid| shown.lock().unwrap().push(laid.tracks.len());
+    let viewer = Viewer::new(Duration::ZERO, &show);
+    let watch = Watch {
+        viewer: Some(&viewer),
+        ..Watch::default()
+    };
+    let board = crossing();
+    let many = route_nets(&common::world(&board), &few(), watch).unwrap();
+    assert_eq!(many, routed(&board, &few()));
+    let shown = shown.into_inner().unwrap();
+    // The first of the two nets is there before the other.
+    assert!(shown.len() > 2 && shown[0] > 0 && shown[0] < shown[1], "{shown:?}");
 }

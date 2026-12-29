@@ -2,6 +2,7 @@
 
 use std::sync::atomic::{AtomicBool, Ordering};
 
+use ecad_model::Board;
 use ecad_route::Progress;
 
 /// For stopping an action and following it from another thread.
@@ -10,6 +11,8 @@ pub struct Watch<'a> {
     pub stop: Option<&'a AtomicBool>,
     /// Told how far it is, in a word or two, each time that changes.
     pub so_far: Option<&'a (dyn Fn(String) + Sync)>,
+    /// Shown the board now and then as it stands in the middle of the work, by those that take long.
+    pub board: Option<&'a (dyn Fn(Board) + Sync)>,
 }
 
 impl Watch<'_> {
@@ -22,6 +25,12 @@ impl Watch<'_> {
             tell(so_far);
         }
     }
+
+    pub(crate) fn show(&self, board: Board) {
+        if let Some(show) = self.board {
+            show(board);
+        }
+    }
 }
 
 /// Such as "3 in the way", and nothing once none are.
@@ -30,5 +39,6 @@ pub(crate) fn routed_so_far(progress: Progress) -> String {
         Progress::Meeting(0) => String::new(),
         Progress::Meeting(nets) => format!("{nets} in the way"),
         Progress::Shortening => "shortening tracks".to_owned(),
+        Progress::Checking => "checking clearances".to_owned(),
     }
 }

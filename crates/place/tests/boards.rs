@@ -278,6 +278,19 @@ fn a_layout_is_one_step_to_undo() {
 }
 
 #[test]
+fn each_better_layout_is_shown_as_it_is_found() {
+    let board = chain(20, (50.0, 50.0));
+    let rules = rules(&board);
+    let shown = std::sync::Mutex::new(Vec::new());
+    let show = |layout: &Layout| shown.lock().unwrap().push(layout.measures.score);
+    let progress = Progress::followed(None, &|_| ()).showing(&show);
+    let layouts = place(&Request::new(&rules), &progress).unwrap();
+    let shown = shown.into_inner().unwrap();
+    assert!(shown.windows(2).all(|two| two[1] < two[0]), "{shown:?}");
+    assert_eq!(shown.last(), Some(&layouts[0].measures.score));
+}
+
+#[test]
 fn it_can_be_stopped_and_heard() {
     let board = chain(60, (80.0, 80.0));
     let rules = rules(&board);

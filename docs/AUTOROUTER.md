@@ -122,7 +122,11 @@ Two things end a run that can't join everything: its work and its time. Work cou
 
 At a limit, the best so far counts. A pad that is shut in costs no more than the first round.
 
-**Time** is 5 minutes unless something else is asked for: under **Time limit** in the popover, or `minutes` for the assistant. The router then finishes the round that it is in, keeps the best so far with every rule kept, and names what is open. Routing again goes on from there.
+**Time** is 5 minutes unless something else is asked for: under **Time limit** in the popover, or `minutes` for the assistant. The router then finishes the round that it is in, keeps the best so far with every rule kept, and names what is open. Routing again goes on from there. It takes longer than the limit by its last step, the tidying of tracks and thermal spokes: 13 s on a board with 208 connections and a limit of 1 minute.
+
+## Seen while it works
+
+The board shows the tracks while they're laid, about once a second. It's the first go that is shown, and in the first rounds tracks of different nets still cross. The status bar says how many are in the way. A switch goes between **Live** and **Now**, the board as it is. Nothing is changed until the end: **Stop** leaves the board as it was, and what is laid is one step to undo. What is shown has no influence on the result. Placing shows each better layout in the same way.
 
 ## Areas for supplies
 

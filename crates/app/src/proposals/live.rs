@@ -1,5 +1,6 @@
-//! Watching the assistant at work. Its draft is shown on the drawings as it grows, in place of the design, which stays
-//! as it is until the user accepts what came of the draft.
+//! Watching work on the design while it goes on: the assistant's, or an action of the user's own that takes long. Its
+//! draft is shown on the drawings as it grows, in place of the design, which stays as it is until the user accepts what
+//! came of the draft, or the action is done.
 
 use std::sync::Arc;
 
@@ -15,7 +16,10 @@ use crate::{
 /// Why nothing can be changed while the draft is on show.
 const WATCHING: &str = "The assistant is working here. Go back to Now to edit.";
 
-/// The draft while the assistant works on it.
+/// The same while an action of the user's own is.
+const ACTING: &str = "The board is being worked on. Click the status bar to stop, or go back to Now to edit.";
+
+/// The draft while it is worked on.
 #[derive(Default)]
 pub(crate) struct Live {
     snapshot: Option<Snapshot>,
@@ -23,6 +27,8 @@ pub(crate) struct Live {
     is_left: bool,
     /// Whether the last change was to the board and not to the schematic.
     was_on_board: Option<bool>,
+    /// It is what an action of the user's own does, and not the assistant.
+    is_own: bool,
 }
 
 impl Workspace {
@@ -57,7 +63,10 @@ impl Workspace {
         if self.is_trying() {
             return Some(TRYING);
         }
-        self.watched().map(|_| WATCHING)
+        self.watched().map(|_| match self.proposals.live.is_own {
+            true => ACTING,
+            false => WATCHING,
+        })
     }
 
     /// Shows the user's own design again. True if a proposal or the draft of one was on show in its place, which is no
@@ -74,6 +83,23 @@ impl Workspace {
         is_watched
     }
 
+    /// How far an action of the user's own has come. The assistant's draft goes before it.
+    pub(crate) fn action_moved(&mut self, snapshot: Snapshot, cx: &mut Context<Self>) {
+        if !self.is_live() || self.proposals.live.is_own {
+            self.draft_moved(Some(snapshot), cx);
+            self.proposals.live.is_own = true;
+        }
+    }
+
+    /// What was last seen of an action of the user's own, which is over. `None` if nobody watched.
+    pub(crate) fn end_action(&mut self, cx: &mut Context<Self>) -> Option<Snapshot> {
+        let seen = self.watched().filter(|_| self.proposals.live.is_own).cloned();
+        if self.proposals.live.is_own {
+            self.stop_watching(cx);
+        }
+        seen
+    }
+
     /// The assistant has changed its draft, or has none any more.
     pub(crate) fn draft_moved(&mut self, snapshot: Option<Snapshot>, cx: &mut Context<Self>) {
         let Some(snapshot) = snapshot else {
@@ -85,6 +111,7 @@ impl Workspace {
             self.proposals.live.is_left = self.in_hand() || self.holds_board();
         }
         self.proposals.live.snapshot = Some(snapshot.clone());
+        self.proposals.live.is_own = false;
         if self.proposals.live.is_left {
             return cx.notify();
         }
