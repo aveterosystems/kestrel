@@ -5,7 +5,7 @@ use ecad_model::{Cover, LayerId, LayerSet, NetId, Nm, Point, Track, TrackShape, 
 use crate::world::World;
 
 /// A track to be laid.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub(crate) struct Pen {
     pub net: NetId,
     pub width: Nm,

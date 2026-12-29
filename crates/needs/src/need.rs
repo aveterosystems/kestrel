@@ -2,10 +2,10 @@
 
 use std::sync::Arc;
 
-use ecad_model::{Board, Footprint, Nm};
+use ecad_model::{Board, Footprint, Nm, Rect};
 use serde::{Deserialize, Serialize};
 
-use crate::file::{millimetres, some_millimetres};
+use crate::file::{corners, millimetres, some_millimetres};
 
 /// One thing that a circuit needs of its layout.
 #[derive(Clone, Debug, PartialEq)]
@@ -90,6 +90,13 @@ pub enum Ask {
     },
     /// Parts on one side of the board.
     SameSide { parts: Vec<Arc<str>> },
+    /// Parts in an area of the board that is theirs. When it isn't firm they go there if they can.
+    Within {
+        parts: Vec<Arc<str>>,
+        #[serde(rename = "corners_mm", with = "corners")]
+        area: Rect,
+        firm: bool,
+    },
 }
 
 /// A part or one of its pins.
@@ -162,6 +169,7 @@ pub enum Key {
     Edge(Arc<str>),
     Apart(Arc<str>, Option<Arc<str>>),
     SameSide(Arc<str>),
+    Within(Arc<str>),
 }
 
 impl Ask {
@@ -170,7 +178,7 @@ impl Ask {
         match self {
             Self::Near { what, to, .. } => vec![what.part(), &to.part],
             Self::Loop { pads } | Self::Order { pads } => pads.iter().map(|pad| &pad.part).collect(),
-            Self::Together { parts } | Self::SameSide { parts } => parts.iter().collect(),
+            Self::Together { parts } | Self::SameSide { parts } | Self::Within { parts, .. } => parts.iter().collect(),
             Self::Edge { part } => vec![part],
             Self::Apart { part, from, .. } => from.iter().chain([part]).collect(),
         }
@@ -186,6 +194,7 @@ impl Ask {
             Self::Edge { part } => Key::Edge(part.clone()),
             Self::Apart { part, from, .. } => Key::Apart(part.clone(), from.clone()),
             Self::SameSide { parts } => Key::SameSide(parts.first()?.clone()),
+            Self::Within { parts, .. } => Key::Within(parts.first()?.clone()),
         })
     }
 }

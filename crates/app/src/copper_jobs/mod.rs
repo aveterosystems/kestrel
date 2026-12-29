@@ -1,5 +1,5 @@
 //! Work over much copper at once: areas for supplies, teardrops on pads and vias, stitching an area with vias, shielding tracks with
-//! rows of vias, tidying tracks, rounding their corners and matching lengths. Most are chosen in a small popover, and
+//! rows of vias, tidying and smoothing tracks, rounding their corners and matching lengths. Most are chosen in a small popover, and
 //! each is one step to undo. What it does is up to `ecad_actions`.
 //!
 //! - `supply_areas`: areas for the supplies, before routing
@@ -8,6 +8,7 @@
 //! - `pad_vias`: a via of its own for each pad
 //! - `tidying`: what tidying would change, shown before it is done
 //! - `spokes`: adding the thermal spokes that pads lack
+//! - `smoothing`: laying tracks anew without needless corners
 //! - `rounding`: rounding the corners between tracks, and the radius of arcs
 //! - `matching`: making nets as long as each other
 //! - `choices`: what is typed in their boxes
@@ -16,6 +17,7 @@ mod choices;
 mod matching;
 mod pad_vias;
 mod rounding;
+mod smoothing;
 mod spokes;
 mod supply_areas;
 mod teardrops;
@@ -73,10 +75,16 @@ impl Default for CopperJobs {
 impl Workspace {
     /// Runs a command of these jobs. False when it is not one.
     pub(crate) fn run_copper_job(&mut self, id: &str, window: &mut Window, cx: &mut Context<Self>) -> bool {
-        if id == "roundcorners" {
-            self.round_selected_corners(cx);
-            return true;
+        match id {
+            "smooth" => self.smooth_chosen_tracks(cx),
+            "roundcorners" => self.round_selected_corners(cx),
+            _ => return self.open_copper_job(id, window, cx),
         }
+        true
+    }
+
+    /// Opens the popover of one of these jobs. False when it has none.
+    fn open_copper_job(&mut self, id: &str, window: &mut Window, cx: &mut Context<Self>) -> bool {
         let popover = match id {
             "supplyareas" => Popover::SupplyAreas,
             "tear" => Popover::Teardrops,

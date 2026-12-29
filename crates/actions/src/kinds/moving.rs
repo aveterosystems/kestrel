@@ -38,11 +38,11 @@ const EDGES: [(&str, f64); 4] = [("right", 0.), ("top", 90.), ("left", 180.), ("
 
 pub(crate) const KIND: Kind = Kind {
     name: "move_parts",
-    about: "Puts parts at places, turned and on a side as you say. Give all at once. x goes right and y goes down, as \
-            read_parts gives them. For a connector give edge instead of an angle: it looks out there, right at the \
-            edge, with y_mm or x_mm for its middle along it, or neither for the middle. It answers what overlaps, which \
-            layout needs aren't met, and the estimated tracks and crossings before and after. Tracks that led to them or \
-            are in their way go, so route after. Locked parts stay.",
+    about: "Puts parts at places, turned and on a side. Give all at once. x goes right and y down, as in \
+            read_parts. A connector takes edge instead of an angle: it looks out there, with y_mm or x_mm for \
+            its middle along the edge, or neither for the middle. Answers with overlaps, layout needs that \
+            aren't met, and estimated tracks and crossings before and after. Tracks that led to them or are in \
+            their way go, so route after. Locked parts stay.",
     takes: || {
         json!({ "parts": { "type": "array", "items": {
             "type": "object",

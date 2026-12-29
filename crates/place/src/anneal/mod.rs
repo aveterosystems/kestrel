@@ -99,11 +99,11 @@ const SMALL: Nm = 6_000_000;
 /// 80 to 200 parts this met more of the needs than none did, for wires 2 % longer; see `docs/PLACEMENT.md`.
 pub(crate) const MISSED: f64 = 30.0;
 
-/// What it counts for during the search. At the full price for all, wires were 2.5 % longer. Only the edge has it:
-/// otherwise a connector leaves the edge for shorter wires, and every layout that is compared misses it.
+/// What it counts for during the search. At the full price for all, wires were 2.5 % longer. Only the edge and firm areas have it:
+/// otherwise a part leaves them for shorter wires, and every layout that is compared misses it.
 pub(crate) fn price_of_missing(want: &Want) -> f64 {
     match want.kind {
-        Kind::Edge { .. } => MISSED,
+        Kind::Edge { .. } | Kind::Within { firm: true, .. } => MISSED,
         _ => 1.0,
     }
 }

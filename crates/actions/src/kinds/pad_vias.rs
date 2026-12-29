@@ -14,10 +14,9 @@ use crate::{
 
 pub(crate) const KIND: Kind = Kind {
     name: "add_pad_vias",
-    about: "Gives each surface-mount pad a via of its own, right beside it, to the copper area of its net on another \
-            layer, and a pad under a chip a grid of vias for its heat and a solid join, which mends \"No thermal vias in \
-            exposed pad\". Pads with a via within 1 mm are left, and those with no room named. Do it once tracks and \
-            areas are there.",
+    about: "Gives each surface-mount pad a via beside it to the area of its net on another layer, and a pad \
+            under a chip a grid of vias for its heat, which mends \"No thermal vias in exposed pad\". Pads with \
+            a via within 1 mm are left. Do it once tracks and areas are there.",
     takes: || {
         json!({ "nets": { "type": "array", "items": { "type": "string" },
             "description": "Default all with an area on another layer than the pad." } })

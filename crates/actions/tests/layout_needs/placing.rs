@@ -25,6 +25,57 @@ fn placing_goes_by_what_was_said() {
     assert!(gap(&mut told));
 }
 
+fn area(of: &[&str], corners: Value) -> Value {
+    json!({ "ask": "within", "of": of, "area": corners, "why": "The filter goes here", "source": "user" })
+}
+
+#[test]
+fn placing_puts_a_circuit_in_its_area() {
+    let mut draft = draft();
+    let done = set(&mut draft, json!([area(&["R1", "C2"], json!([[7, -7], [-1, -2]]))])).unwrap();
+    assert_eq!(done.said, "Added 1 layout need.");
+    let judged = |draft: &Draft| {
+        let mut needs = needs(draft.board());
+        needs.retain(|need| matches!(need.ask, Ask::Within { .. }));
+        let judged = ecad_needs::judge(draft.board(), &needs);
+        (short(draft.board(), &needs[0], &judged[0]), judged[0].met.unwrap())
+    };
+    let before = "C2, R1 belong within 8 mm by 5 mm, from [-1, -7] to [7, -2]: 10.5 mm outside";
+    assert_eq!(judged(&draft), (before.to_owned(), false));
+    take(&mut draft, "place_parts", json!({ "parts": ["*"] })).unwrap();
+    assert!(judged(&draft).1, "{}", judged(&draft).0);
+}
+
+#[test]
+fn an_area_that_makes_no_sense_is_refused() {
+    let one = |corners: Value| refused(area(&["R1", "C2"], corners));
+    assert_eq!(
+        one(json!([[0, 0], [2, 2]])),
+        "The parts don't fit in 2 mm by 2 mm. Make the area larger."
+    );
+    assert_eq!(one(json!([[500, 0], [600, 90]])), "The area is off the board.");
+    assert_eq!(
+        one(json!([[0, 0], [0, 9]])),
+        "within R1, C2: area has two corners on one line."
+    );
+    let corners = "within R1, C2: area takes two corners as [x, y] in mm, such as [[10, 10], [40, 25]].";
+    assert_eq!(one(json!([[0, 0]])), corners);
+    let missing = "within R1, C2: within needs area, two corners of it across from each other.";
+    assert_eq!(one(Value::Null), missing);
+    let mut near = from_the_sheet("near", &["C1", "U2.2"]);
+    let mut both = draft();
+    set(&mut both, json!([area(&["C2", "R1"], json!([[-1, -7], [7, -2]]))])).unwrap();
+    // The same parts in another order are the same room.
+    set(&mut both, json!([area(&["R1", "C2"], json!([[-1, -7], [7, -1]]))])).unwrap();
+    assert_eq!(Corrections::on(both.board()).needs.len(), 1);
+    assert_eq!(
+        set(&mut both, json!([area(&["C1", "C2"], json!([[-8, -7], [-1, 2]]))])).unwrap_err(),
+        "Some of these are in another room already: Room of C2, R1. Remove that one first."
+    );
+    near["firm"] = true.into();
+    assert_eq!(refused(near), "near C1, U2.2: Only within takes area and firm.");
+}
+
 /// No source says how far in a connector may be, so its need can't be missed, and it used to pass without a word.
 #[test]
 fn a_part_that_finds_no_room_at_the_edge_is_named() {

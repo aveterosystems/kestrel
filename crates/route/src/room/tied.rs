@@ -19,7 +19,7 @@ impl Room {
             Some(Item::Pad(part, pad)) => (part, Some(pad)),
             _ => return false,
         };
-        if part.net_ties.is_empty() || net == NetId::NONE {
+        if self.keeps_off_ties || part.net_ties.is_empty() || net == NetId::NONE {
             return false;
         }
         let half = self.tool.half() as f64;

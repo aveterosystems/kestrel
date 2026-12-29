@@ -14,6 +14,9 @@ const NEAR: f64 = 5.0;
 const EDGE: f64 = 5.0;
 const LOOP: f64 = 3.0;
 const APART: f64 = 3.0;
+/// A part that leaves its room alone is no longer near the others of its circuit. More than they can hold it by.
+const WITHIN: f64 = 50.0;
+const PREFERRED: f64 = 5.0;
 const ORDER: f64 = 1.0;
 const TOGETHER: f64 = 0.3;
 
@@ -68,6 +71,11 @@ impl Parts<'_> {
             Ask::Apart { .. } if need.kind == Kind::Antenna => vec![],
             Ask::Apart { part, from, least } => self.apart(self.part(part)?, from.as_deref(), *least)?,
             Ask::SameSide { parts } => vec![(Wanted::SameSide(self.all(parts)?), 1.0)],
+            Ask::Within { parts, area, firm } => {
+                let (parts, area, firm) = (self.all(parts)?, *area, *firm);
+                let weight = if firm { WITHIN } else { PREFERRED };
+                vec![(Wanted::Within { parts, area, firm }, weight)]
+            }
         })
     }
 

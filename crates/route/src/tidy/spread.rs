@@ -68,7 +68,7 @@ fn turns_back([a, b, c, d]: [Point; 4]) -> bool {
 
 /// The middle leg moved sideways, with its corners kept on the lines of the legs beside it. `None` when that
 /// would use up one of those.
-fn shifted([a, b, c, d]: [Point; 4], by: f64) -> Option<(Point, Point)> {
+pub(crate) fn shifted([a, b, c, d]: [Point; 4], by: f64) -> Option<(Point, Point)> {
     // The room that is left of the legs beside it, so that no tiny legs remain.
     const LEFT: f64 = 0.25;
     let square = square_to(b, c);

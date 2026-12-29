@@ -1,5 +1,5 @@
 use ecad_actions::needs::Sort;
-use ecad_model::{Board, Schematic, mm};
+use ecad_model::{Board, Point, Schematic, mm, to_mm};
 use ecad_needs::{Ask, Corrections, Document, Measured, Origin, Spot};
 use gpui::{Entity, TestAppContext, VisualTestContext};
 
@@ -140,6 +140,7 @@ fn every_sort_of_need_can_be_added(cx: &mut TestAppContext) {
         (Sort::SameSide, [&*both, "", "", "Heatsink"]),
         (Sort::Edge, [&*part, "", "", ""]),
         (Sort::Apart, [&*part, &*chip, "3", ""]),
+        (Sort::Within, [&*both, "10 10, 40 40", "", "Supply"]),
     ];
     for (n, (sort, words)) in cases.into_iter().enumerate() {
         let add = |words: [&str; 4], cx: &mut VisualTestContext| {
@@ -157,6 +158,48 @@ fn every_sort_of_need_can_be_added(cx: &mut TestAppContext) {
         assert_eq!(needs.len(), n + 1, "{sort:?}");
         assert_eq!(needs[n].reason, words[3]);
     }
+}
+
+#[gpui::test]
+fn the_parts_of_a_room_may_be_let_out(cx: &mut TestAppContext) {
+    let (view, cx) = window(cx);
+    let (_, part, _) = first_near(&view, cx);
+    let add = |corners: &str, cx: &mut VisualTestContext| {
+        run(&view, "addneed", cx);
+        view.update_in(cx, |this, window, cx| {
+            let words = [&part, corners, "", "Supply"].map(str::to_owned);
+            this.choose_need_sort(Sort::Within, words, window, cx);
+            this.add_layout_need(window, cx);
+        });
+        cx.run_until_parked();
+    };
+    for corners in ["", "10 10 40", "10 10 10 40", "a b c d"] {
+        add(corners, cx);
+        assert!(refused(&view, cx).is_some(), "{corners}");
+    }
+    let (from, to) = view.read_with(cx, |this, _| {
+        let part = this.design.board.footprints.iter().find(|one| one.reference() == part);
+        let at = part.unwrap().place.at - this.measured_from();
+        (at - Point::mm(5., 5.), at + Point::mm(5., 5.))
+    });
+    let corners = [from.x, from.y, to.x, to.y].map(|at| to_mm(at).to_string());
+    add(&corners.join(" "), cx);
+    let firm = |cx: &VisualTestContext| {
+        view.read_with(cx, |this, _| match &Corrections::on(&this.design.board).needs[..] {
+            [need] => matches!(need.ask, Ask::Within { firm: true, .. }) && need.reason == "Supply",
+            all => panic!("{all:?}"),
+        })
+    };
+    assert!(firm(cx));
+    view.update(cx, |this, cx| {
+        let list = this.layout_needs.list.clone().unwrap();
+        let room = list.iter().find(|one| one.name.starts_with("Room of")).unwrap();
+        this.change_room(room, cx);
+    });
+    cx.run_until_parked();
+    assert!(!firm(cx));
+    run(&view, "undo", cx);
+    assert!(firm(cx));
 }
 
 #[gpui::test]

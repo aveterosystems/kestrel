@@ -56,7 +56,7 @@ panel ── crates/assist ── starts ──→ the user's Claude Code, Codex
 
 ## One list of actions
 
-The window and the assistant must be able to do the same things in the same way. So each piece of work that Kestrel can do is written once, in `crates/actions`. Setting the copper layers, routing nets, fanning out, stitching, shielding, teardrops, tidying, adding missing thermal spokes, unrouting, moving and placing parts, drawing the outline and areas, net classes, updating the board, and drawing circuits are there. The window runs the first seven from it.
+The window and the assistant must be able to do the same things in the same way. So each piece of work that Kestrel can do is written once, in `crates/actions`. Setting the copper layers, routing nets, fanning out, stitching, shielding, teardrops, tidying, smoothing tracks, adding missing thermal spokes, unrouting, moving and placing parts, drawing the outline and areas, net classes, updating the board, and drawing circuits are there. The window runs the first seven from it.
 
 | It has | For the window | For the assistant |
 |---|---|---|
@@ -110,7 +110,7 @@ About forty-five in the end, not hundreds. Each does a whole piece of work, take
 | **Checks** | `run_checks`; `explain_rule` | Built; step 2 |
 | **Simulate** | `set_loads`, `simulate`; `review_signals` | Built; step 2 |
 | **Draft** | `undo_action`, `discard_draft` | Built |
-| **Route** | `route_nets`, `unroute`, `fan_out`, `stitch`, `shield`, `add_teardrops`, `remove_teardrops`, `tidy_tracks`, `round_corners`, `add_pad_vias`, `add_thermal_spokes`, `match_lengths` | Built |
+| **Route** | `route_nets`, `unroute`, `fan_out`, `stitch`, `shield`, `add_teardrops`, `remove_teardrops`, `tidy_tracks`, `smooth_tracks`, `round_corners`, `add_pad_vias`, `add_thermal_spokes`, `match_lengths` | Built |
 | **Board** | `set_layers`, `update_board`, `set_outline`, `move_parts`, `repeat_layout`, `place_parts`, `place_names`, `set_net_class`, `set_net_colours`, `add_area`, `add_supply_areas`; `remove_from_board` | Built; step 4 |
 | **Schematic** | `draw_circuit`, `draw_block_diagram`, `set_fields`, `remove_from_sheet` | Built |
 | **Parts** | `find_parts`, `read_symbols`; `make_symbol`, `make_footprint`, `make_model`, `make_models` | Built |

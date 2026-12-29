@@ -132,3 +132,24 @@ fn groups_sides_and_distances() {
     board.footprints = Arc::new(parts);
     assert_eq!(judged(&board, side).met, Some(false));
 }
+
+#[test]
+fn parts_are_inside_their_area_or_as_far_out_as_the_furthest() {
+    // The pads of C1 and R1 are 0.5 mm wide and reach from 9.75 mm to 21.25 mm down.
+    let within = |bottom: f64, firm| Ask::Within {
+        parts: vec![id("C1"), id("R1")],
+        area: Rect::around([Point::mm(-5.0, 5.0), Point::mm(5.0, bottom)]),
+        firm,
+    };
+    let of = |ask| {
+        let judged = judged(&placed(), ask);
+        (judged.measured, judged.met)
+    };
+    assert_eq!(of(within(30.0, true)), (Measured::Outside(0.0), Some(true)));
+    let (Measured::Outside(out), met) = of(within(20.0, true)) else {
+        panic!()
+    };
+    assert!((0.2e6..2.0e6).contains(&out) && met == Some(false), "{out}");
+    // They may go elsewhere, so that is no fault.
+    assert_eq!(of(within(20.0, false)), (Measured::Outside(out), None));
+}

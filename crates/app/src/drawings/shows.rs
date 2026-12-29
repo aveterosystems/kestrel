@@ -22,7 +22,7 @@ pub(crate) enum OtherLayers {
 }
 
 /// Things the board can show besides copper, with whether each starts on.
-pub(crate) const EXTRAS: [(&str, &str, bool); 10] = [
+pub(crate) const EXTRAS: [(&str, &str, bool); 11] = [
     ("silk", "Silkscreen", true),
     ("refs", "Part names", true),
     ("names", "Net names on copper", true),
@@ -31,6 +31,7 @@ pub(crate) const EXTRAS: [(&str, &str, bool); 10] = [
     ("mask", "Mask openings", false),
     ("paste", "Paste stencil", false),
     ("notes", "Drawings and notes", false),
+    ("rooms", "Rooms", true),
     ("marks", "Errors", true),
     ("ratsnest", "Connections to route", true),
 ];

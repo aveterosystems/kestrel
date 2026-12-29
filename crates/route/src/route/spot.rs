@@ -121,7 +121,7 @@ pub(crate) fn ends(track: &Track) -> (Point, Point) {
     }
 }
 
-fn long_axis(pad: &Pad) -> Option<PadEnd> {
+pub(crate) fn long_axis(pad: &Pad) -> Option<PadEnd> {
     let (w, h) = pad.size;
     let is_long = w.max(h) * 10 > w.min(h) * 13;
     if !is_long || matches!(pad.shape, PadShape::Circle | PadShape::Custom { .. }) {
