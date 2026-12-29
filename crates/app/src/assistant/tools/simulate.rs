@@ -1,21 +1,22 @@
 //! `simulate`: voltage drop and heat over the board, with the loads that are set or others given for the
-//! question.
+//! question, and how whole its ground is.
 
 use ecad_actions::loads::tried;
 use ecad_assist::{StepWords, Tool};
 use ecad_sim::{Aim, Control, Failure, Setup, Solver, Study};
 use serde_json::{Value, json};
 
-use super::{Answer, Known, results, solved_picture};
+use super::{Answer, Known, ground, results, solved_picture};
 use crate::background::on_few_cores;
 
 pub(super) fn tool() -> Tool {
     Tool {
         name: "simulate",
         about: "Solves the board's copper for voltage drop and current, or for temperature, with the loads that are \
-                set.",
+                set. ground needs none: tracks on the ground layer, the cuts they make in it and how much further \
+                return currents go for them.",
         takes: json!({
-            "what": { "enum": ["drop", "heat"] },
+            "what": { "enum": ["drop", "heat", "ground"] },
             "loads": {
                 "type": "array",
                 "items": { "type": "object" },
@@ -29,10 +30,10 @@ pub(super) fn tool() -> Tool {
             done: "Solved",
             failed: "Couldn't solve",
             what: |given| {
-                if given["what"] == "heat" {
-                    "heat"
-                } else {
-                    "voltage drop"
+                match given["what"].as_str() {
+                    Some("heat") => "heat",
+                    Some("ground") => "the ground",
+                    _ => "voltage drop",
                 }
                 .to_owned()
             },
@@ -43,6 +44,9 @@ pub(super) fn tool() -> Tool {
 pub(super) fn answer(known: &Known, given: &Value) -> Result<Answer, String> {
     if !known.design.has_board {
         return Err("There is no board to simulate yet.".to_owned());
+    }
+    if given["what"] == "ground" {
+        return Ok(ground::answer(known));
     }
     let is_heat = given["what"] == "heat";
     let mut setup = known.setup.clone();

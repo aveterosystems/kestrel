@@ -7,7 +7,7 @@
 //! - `parts`, `nets`, `distances`, `board_setup`: what is known of it
 //! - `layout_needs`: what the circuit needs of its layout, and whether the board gives it
 //! - `checks`: asking for the checks
-//! - `simulate`: asking the solver; `results`: its answers in words
+//! - `simulate`: asking the solver; `results`: its answers in words, and `ground`: how whole the ground is
 //! - `find_parts`, `symbols`: the parts there are in the libraries, to build with, `alike` for short lists of them;
 //!   `datasheets`: what documents say of them, `passages`: what a maker's server says in place of one
 //! - `picture`: how the board or a sheet looks, `copper_picture`: which copper is whose,
@@ -27,6 +27,7 @@ mod few;
 mod find;
 mod find_parts;
 mod given;
+mod ground;
 mod known;
 mod layout_needs;
 mod makers;
