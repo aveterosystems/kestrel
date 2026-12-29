@@ -49,6 +49,7 @@ impl Figure {
                     | Self::TeardropWidth
                     | Self::TeardropWidest
                     | Self::Pitch
+                    | Self::SupplyClearance
                     | Self::GridStep
                     | Self::GridX
                     | Self::GridY
@@ -86,6 +87,7 @@ impl Workspace {
             Figure::TeardropWidth => self.teardrop_setup().round.width_ratio,
             Figure::TeardropWidest => self.teardrop_setup().round.max_width as f64,
             Figure::Pitch => self.copper_jobs.pitch as f64,
+            Figure::SupplyClearance => self.copper_jobs.supplies.clearance as f64,
             Figure::RouteMinutes => self.autorouting.minutes,
             Figure::MatchLength => return self.copper_jobs.matching.0.map(|length| length as f64),
             Figure::MatchWithin => self.copper_jobs.matching.1 as f64,

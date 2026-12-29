@@ -26,6 +26,7 @@ pub(crate) mod route_nets;
 pub(crate) mod rows;
 pub(crate) mod smooth;
 pub(crate) mod spokes;
+pub(crate) mod supply_areas;
 pub(crate) mod teardrops;
 pub(crate) mod tidy;
 pub(crate) mod unroute;

@@ -1,7 +1,8 @@
-//! Work over much copper at once: teardrops on pads and vias, stitching an area with vias, shielding tracks with
+//! Work over much copper at once: areas for supplies, teardrops on pads and vias, stitching an area with vias, shielding tracks with
 //! rows of vias, tidying and smoothing tracks, rounding their corners and matching lengths. Most are chosen in a small popover, and
 //! each is one step to undo. What it does is up to `ecad_actions`.
 //!
+//! - `supply_areas`: areas for the supplies, before routing
 //! - `teardrops`: adding and removing teardrops
 //! - `vias`: stitching and shielding
 //! - `pad_vias`: a via of its own for each pad
@@ -18,13 +19,14 @@ mod pad_vias;
 mod rounding;
 mod smoothing;
 mod spokes;
+mod supply_areas;
 mod teardrops;
 #[cfg(test)]
 mod tests;
 mod tidying;
 mod vias;
 
-use ecad_actions::Matching;
+use ecad_actions::{Matching, SupplyOptions};
 use ecad_model::{DesignSettings, MM, NetId, Nm, TeardropSetup};
 use ecad_route::{Tidy, Tidying};
 use gpui::{Context, Task, Window};
@@ -33,6 +35,8 @@ use crate::{overlays::Popover, workspace::Workspace};
 
 /// What is chosen for each job.
 pub(crate) struct CopperJobs {
+    /// The layer and the clearance of areas for supplies. The nets are those that are selected.
+    pub supplies: SupplyOptions,
     /// `None` until something is changed, which takes the board's own setup.
     pub teardrops: Option<TeardropSetup>,
     /// From the middle of one via to the next.
@@ -54,6 +58,7 @@ pub(crate) struct CopperJobs {
 impl Default for CopperJobs {
     fn default() -> Self {
         Self {
+            supplies: SupplyOptions::default(),
             teardrops: None,
             pitch: 2 * MM,
             net: None,
@@ -81,6 +86,7 @@ impl Workspace {
     /// Opens the popover of one of these jobs. False when it has none.
     fn open_copper_job(&mut self, id: &str, window: &mut Window, cx: &mut Context<Self>) -> bool {
         let popover = match id {
+            "supplyareas" => Popover::SupplyAreas,
             "tear" => Popover::Teardrops,
             "stitch" => Popover::Stitch,
             "shield" => Popover::Shield,
@@ -96,6 +102,9 @@ impl Workspace {
         }
         if popover == Popover::Tidy {
             self.look_at_tidying(cx);
+        }
+        if popover == Popover::SupplyAreas {
+            self.autorouting.all = self.nets_selected().is_empty();
         }
         self.open_popover(popover, None, window, cx);
         true

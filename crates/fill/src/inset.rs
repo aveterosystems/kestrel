@@ -2,7 +2,11 @@
 
 use ecad_model::{Board, Nm, Polygon};
 
-use crate::{edge::board_edge, items::CURVE, region::Corner};
+use crate::{
+    edge::board_edge,
+    items::CURVE,
+    region::{Corner, Region, ring_area, turned_out},
+};
 
 /// How far the line may be from the true curve, as an area that is worked on by hand should have few corners.
 const STRAY: Nm = 5_000;
@@ -15,6 +19,17 @@ pub fn board_inset(board: &Board, by: Nm) -> Option<Polygon> {
         return None;
     };
     Some(piece.rings.clone())
+}
+
+/// The outline of an area with these spaces cut out. Where that leaves several pieces, it's the largest.
+pub fn cut_out(outline: &Polygon, spaces: &[Polygon]) -> Polygon {
+    let whole = Region { rings: outline.clone() };
+    let left = whole.without(&turned_out(spaces.iter().flatten().cloned()));
+    let largest = left.pieces().into_iter().max_by(|a, b| {
+        let area = |rings: &Polygon| rings.iter().map(|ring| ring_area(ring)).sum::<f64>();
+        area(&a.rings).total_cmp(&area(&b.rings))
+    });
+    largest.map(|piece| piece.rings.clone()).unwrap_or_default()
 }
 
 #[cfg(test)]
@@ -86,6 +101,24 @@ mod tests {
         });
         assert!((0.394e6..0.406e6).contains(&from_hole), "{from_hole}");
         assert!((0.394e6..0.406e6).contains(&from_corner), "{from_corner}");
+    }
+
+    #[test]
+    fn a_space_at_the_edge_is_cut_out_and_the_largest_piece_stays() {
+        let square = |from: (f64, f64), to: (f64, f64)| {
+            let corners = [from, (to.0, from.1), to, (from.0, to.1)];
+            vec![corners.map(|(x, y)| Point::mm(x, y)).to_vec()]
+        };
+        let board = square((0., 0.), (30., 20.));
+        let area = |outline: &Polygon| outline.iter().map(|ring| ring_area(ring)).sum::<f64>() / 1e12;
+        let notched = cut_out(&board, &[square((10., 15.), (20., 25.))]);
+        assert_eq!((notched.len(), area(&notched)), (1, 550.));
+        // Drawn the other way round, and right across the board.
+        let mut across = square((10., -5.), (15., 25.));
+        across[0].reverse();
+        let right = cut_out(&board, &[across]);
+        assert_eq!((right.len(), area(&right)), (1, 300.));
+        assert_eq!(area(&cut_out(&board, &[])), 600.);
     }
 
     #[test]

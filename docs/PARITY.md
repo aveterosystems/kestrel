@@ -3,7 +3,7 @@ Kestrel was checked against its code on 2026-12-28. "Yes" and "Partly" count onl
 
 ## Where Kestrel stands
 
-Of the 208 rows in sections 1 to 11, Kestrel has 113, part of 50, and not the other 45. Counted on 2026-12-28.
+Of the 211 rows in sections 1 to 11, Kestrel has 116, part of 50, and not the other 45. Counted on 2026-12-28.
 
 | Section | Yes | Partly | No |
 |---|---|---|---|
@@ -174,6 +174,7 @@ Of the 208 rows in sections 1 to 11, Kestrel has 113, part of 50, and not the ot
 | Priority, thermals, hatch | Yes | Yes, zone manager | Yes. Also islands and corners, and narrow spokes to small parts with two ends | Width and gap of the hatch; the size of cut and round corners, and of the islands to remove |
 | Switch an area off for now | Shelve | Unconfirmed | No | All of it |
 | Plane layers and splits | Yes | Unconfirmed; uses zones | No. A layer can be marked as a plane, and copper areas fill it | Plane layers with split lines |
+| Areas for supplies worked out by the program | Unconfirmed | Unconfirmed | Yes. **Add supply areas** picks the supplies by their loads, the layer and the shape before routing, and Route nets does it first where a layer is for power | A choice of shape by solved voltage; several areas for one net |
 | Keep-out areas | Yes, per object type | Rule areas | Yes. Tracks, vias, pads, copper areas, parts; any copper layers. A part's properties show what its own areas keep clear, and what is in them | – |
 
 ## 7. Rules, checks, stackup

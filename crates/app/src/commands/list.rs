@@ -296,6 +296,9 @@ pub(crate) const COMMANDS: &[Command] = &[
         .board()
         .also("length matching equalise skew tune several nets"),
     cmd("tear", "Teardrops", "").board(),
+    cmd("supplyareas", "Add supply areas", "")
+        .board()
+        .also("pour power polygon copper plane rail"),
     cmd("padvias", "Add vias at pads", "")
         .board()
         .also("thermal vias exposed pad ground capacitor plane"),

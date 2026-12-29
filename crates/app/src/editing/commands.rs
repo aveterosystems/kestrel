@@ -69,6 +69,7 @@ impl Workspace {
             "smooth",
             "names",
             "silkscreen",
+            "supplyareas",
             "padvias",
             "spokes",
             "arrange",

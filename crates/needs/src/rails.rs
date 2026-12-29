@@ -4,7 +4,7 @@ use std::collections::HashSet;
 
 use ecad_model::{NetId, PinKind};
 
-use crate::circuit::Circuit;
+use crate::circuit::{Circuit, Sort};
 
 /// A net that carries power, as far as the design itself says.
 #[derive(Clone, Debug, PartialEq)]
@@ -74,6 +74,16 @@ impl Circuit<'_> {
                 .collect();
         }
         None
+    }
+
+    /// Whether a net swings between its supply and ground, such as the switch node of a converter or the output of a
+    /// motor driver: a chip, a coil or two transistors are on it, no capacitor to ground holds it still, and it
+    /// supplies no chip.
+    pub fn is_switched(&self, net: NetId) -> bool {
+        let count = |sort| self.of_sort(net, sort).count();
+        let is_driven = count(Sort::Chip) > 0 || count(Sort::Coil) > 0 || count(Sort::Transistor) > 1;
+        let supplies = self.on(net).any(|at| self.pin(at).kind == PinKind::PowerIn);
+        is_driven && !supplies && !self.is_ground(net) && self.capacitors_to_ground(net).next().is_none()
     }
 
     /// The nets that supply something, out of `likely`, with the grounds: those that power symbols name, and those
@@ -151,5 +161,31 @@ impl Circuit<'_> {
         };
         let gives = gives.first().map(|&g| switches(g).unwrap_or(g));
         gives.or_else(coil).or_else(|| FEEDS.iter().find_map(feed))
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::circuit::sketch::board;
+
+    #[test]
+    fn a_net_swings_if_it_is_driven_and_nothing_holds_it_still() {
+        let board = board(
+            "U1 Regulator:Buck AP63205 | IN=VM! GND=GND SW=SW OUT=+5V
+             C1 Device:C 10u | 1=VM 2=GND
+             L1 Device:L 4u7 | 1=SW 2=+5V
+             C2 Device:C 22u | 1=+5V 2=GND
+             J1 Conn:Screw 2 | 1=VIN 2=GND
+             F1 Device:Fuse 5A | 1=VIN 2=VM
+             U2 Regulator:LDO 1117 | IN=+5V! GND=GND OUT=+3V3
+             U3 Logic:74 08 | VCC=+3V3! GND=GND",
+        );
+        let circuit = Circuit::read(&board, &ecad_model::Schematic::default());
+        let is_switched = |net: &str| circuit.is_switched(board.net(net).unwrap());
+        assert!(is_switched("SW"));
+        for still in ["VM", "+5V", "+3V3", "GND", "VIN"] {
+            assert!(!is_switched(still), "{still}");
+        }
     }
 }

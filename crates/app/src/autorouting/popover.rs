@@ -48,6 +48,27 @@ impl Workspace {
                 cx.notify();
             }));
         rows.push(div().mt(px(4.)).flex().child(pairs).into_any_element());
+        // For some nets it is those that were chosen, and nothing round them.
+        if self.autorouting.all {
+            rows.push(heading("Supplies").into_any_element());
+            let areas = tick(
+                "autosupplies",
+                "Add copper areas first",
+                self.adds_supply_areas(),
+                &theme,
+            )
+            .debug_selector(|| "autosupplies".into())
+            .tooltip(tip(
+                &theme,
+                "For those that carry 0.25 A or more, or all if no loads are set. On by itself where a layer is for power.",
+                String::new(),
+            ))
+            .on_click(cx.listener(|this, _, _, cx| {
+                this.autorouting.supply_areas = Some(!this.adds_supply_areas());
+                cx.notify();
+            }));
+            rows.push(div().mt(px(4.)).flex().child(areas).into_any_element());
+        }
         let limit = self.figure_boxes(&[Figure::RouteMinutes], window, cx);
         rows.push(div().mt(px(8.)).child(limit).into_any_element());
         let has_layer = layers.iter().any(|&layer| !self.autorouting.without.contains(layer));
@@ -67,7 +88,7 @@ impl Workspace {
     }
 
     /// Whether it is for the nets that are selected or for all. With none selected it only says so.
-    pub(super) fn which_nets(
+    pub(crate) fn which_nets(
         &self,
         selected: usize,
         all: &'static str,

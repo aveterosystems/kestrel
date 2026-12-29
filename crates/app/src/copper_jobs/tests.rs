@@ -1,7 +1,7 @@
-//! Matching the lengths of nets in the popover, with clicks and keys.
+//! Matching the lengths of nets and adding areas for supplies in their popovers, with clicks and keys.
 
 use ecad_edit::Item;
-use ecad_model::NetId;
+use ecad_model::{LayerId, NetId};
 use gpui::{TestAppContext, VisualTestContext};
 
 use crate::{
@@ -56,4 +56,107 @@ fn nets_are_made_as_long_as_the_longest_or_as_typed(cx: &mut TestAppContext) {
             said(&view, cx)
         );
     }
+}
+
+/// J1 feeds U1 with 5 V, which has a capacitor. Both have a signal too.
+fn fed() -> Project {
+    let part = |reference: &str, x: f64, pads: &[(f64, &str, &str)]| {
+        let pad = |(n, (y, net, kind)): (usize, &(f64, &str, &str))| {
+            format!(
+                "(pad \"{}\" smd rect (at 0 {y}) (size 1 1) (layers \"F.Cu\" \"F.Mask\") (net \"{net}\") (pintype \"{kind}\"))",
+                n + 1
+            )
+        };
+        let pads: String = pads.iter().enumerate().map(pad).collect();
+        format!(
+            "(footprint \"{reference}\" (layer \"F.Cu\") (uuid \"{reference}\") (at {x} 15) \
+             (property \"Reference\" \"{reference}\" (at 0 0) (layer \"F.SilkS\")) {pads})"
+        )
+    };
+    let parts = [
+        part(
+            "J1",
+            6.,
+            &[(-3., "+5V", "passive"), (0., "GND", "passive"), (3., "SDA", "passive")],
+        ),
+        part("C1", 24., &[(-3., "+5V", "passive"), (0., "GND", "passive")]),
+        part(
+            "U1",
+            30.,
+            &[
+                (-3., "+5V", "power_in"),
+                (0., "GND", "power_in"),
+                (3., "SDA", "bidirectional"),
+            ],
+        ),
+    ];
+    Project::of(&format!(
+        r#"(kicad_pcb (version 20260206) (generator "pcbnew") (generator_version "10.0")
+        (layers (0 "F.Cu" signal) (2 "B.Cu" signal) (1 "F.Mask" user) (5 "F.SilkS" user) (25 "Edge.Cuts" user))
+        (gr_rect (start 0 0) (end 40 30) (stroke (width 0.1) (type solid)) (fill no) (layer "Edge.Cuts") (uuid "e"))
+        {})"#,
+        parts.concat()
+    ))
+}
+
+/// How many areas there are on the top and on the bottom, and how many tracks.
+fn copper(view: &gpui::Entity<crate::workspace::Workspace>, cx: &VisualTestContext) -> (usize, usize, usize) {
+    view.read_with(cx, |this, _| {
+        let board = &this.design.board;
+        let on = |layer: u8| {
+            let areas = board.zones.iter().filter(|zone| zone.layers.contains(LayerId(layer)));
+            areas.count()
+        };
+        (on(0), on(31), board.tracks.len())
+    })
+}
+
+#[gpui::test]
+fn supplies_get_areas_on_the_layer_and_with_the_clearance_that_are_chosen(cx: &mut TestAppContext) {
+    let project = fed();
+    let (view, cx) = project.window(cx);
+    run(&view, cx, "supplyareas");
+    press(cx, "addsupplyareas");
+    assert_eq!(said(&view, cx), "Added areas of +5V on F.Cu.");
+    assert_eq!(copper(&view, cx), (1, 0, 0));
+    view.read_with(cx, |this, _| {
+        assert_eq!(&*this.command_title("undo"), "Undo add supply areas");
+    });
+    run(&view, cx, "undo");
+    assert_eq!(copper(&view, cx), (0, 0, 0), "one step");
+
+    run(&view, cx, "supplyareas");
+    press(cx, "supplylayer");
+    cx.simulate_keystrokes("down down down enter");
+    view.update(cx, |this, _| {
+        assert_eq!(this.copper_jobs.supplies.layer, this.design.board.copper().last());
+        assert!(this.set_copper_choice(Figure::SupplyClearance, "9").is_err());
+        this.set_copper_choice(Figure::SupplyClearance, "0.35").unwrap();
+    });
+    press(cx, "addsupplyareas");
+    view.read_with(cx, |this, _| {
+        let zone = &this.design.board.zones[0];
+        assert_eq!(
+            (zone.clearance, zone.layers.iter().next()),
+            (350_000, this.design.board.copper().last())
+        );
+    });
+}
+
+#[gpui::test]
+fn routing_everything_adds_areas_for_supplies_first_if_that_is_on(cx: &mut TestAppContext) {
+    let project = fed();
+    let (view, cx) = project.window(cx);
+    run(&view, cx, "auto");
+    press(cx, "autoroutenow");
+    let (areas, _, tracks) = copper(&view, cx);
+    assert!(areas == 0 && tracks > 0, "no layer is for power: {}", said(&view, cx));
+    run(&view, cx, "undo");
+    run(&view, cx, "auto");
+    press(cx, "autosupplies");
+    press(cx, "autoroutenow");
+    let (areas, _, tracks) = copper(&view, cx);
+    assert!(areas == 1 && tracks > 0, "{}", said(&view, cx));
+    run(&view, cx, "undo");
+    assert_eq!(copper(&view, cx), (0, 0, 0), "one step");
 }

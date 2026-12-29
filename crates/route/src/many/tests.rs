@@ -1,8 +1,5 @@
 //! What the ways of a net join, and which places are in an area.
 
-#[path = "../../../connect/tests/common/sketch.rs"]
-mod sketch;
-
 use std::sync::Arc;
 
 use ecad_model::{DesignSettings, LayerId, NetId, Point, Rect, mm};
@@ -22,6 +19,7 @@ use super::rounds::{Most, Try};
 use super::task::{Line, Nearby, Piece};
 use super::way::{Step, Way};
 use super::{Laid, Watch, World, tries};
+use crate::sketch;
 
 /// Two layers of 10 by 10 mm.
 fn grid() -> Grid {
