@@ -253,7 +253,7 @@ fn what_is_stopped_changes_nothing() {
     let stop = AtomicBool::new(true);
     let watch = Watch {
         stop: Some(&stop),
-        so_far: None,
+        ..Watch::default()
     };
     let area = json!({ "net": "2", "layers": "L0" });
     let why = draft.take(find("add_area").unwrap(), &area, watch).unwrap_err();

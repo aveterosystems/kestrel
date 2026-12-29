@@ -213,7 +213,14 @@ fn lay_again(
         tries: GOES,
         ..ManyOptions::default()
     };
-    let many = route_nets(&kept, &options, Watch { stop, progress: None })?;
+    let many = route_nets(
+        &kept,
+        &options,
+        Watch {
+            stop,
+            ..Watch::default()
+        },
+    )?;
     let open: usize = nets.iter().map(|&net| joined.missing_on(net)).sum();
     let is_worse = many.open.len() > open || many.necks.iter().any(|neck| neck.is_too_long());
     (!is_worse).then_some(Cleared {

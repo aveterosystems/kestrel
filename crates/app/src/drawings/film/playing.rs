@@ -2,6 +2,7 @@
 
 use std::sync::Arc;
 
+use ecad_connect::Connectivity;
 use ecad_edit::schematic::Change;
 use ecad_model::Board;
 use gpui::Context;
@@ -28,6 +29,17 @@ pub(crate) struct Changes {
 }
 
 impl Snapshot {
+    /// The same with its board as it stands in the middle of some work, and what is left to route on that.
+    pub(crate) fn with(self, board: Board) -> Self {
+        let connections = Connections::new(Connectivity::new(&board), &board);
+        let mut design = Design::clone(&self.design);
+        design.board = board;
+        Self {
+            design: Arc::new(design),
+            connections: Some(Arc::new(connections)),
+        }
+    }
+
     pub(crate) fn changes_to(&self, after: &Self) -> Changes {
         let (from, to) = (&self.design, &after.design);
         let sheets = match Arc::ptr_eq(&from.schematic, &to.schematic) {

@@ -36,7 +36,7 @@ pub(super) struct LaidPair {
 
 /// Lays the pairs among the nets that are to be routed. Only those whose class gives a pair its own width and gap are,
 /// as names such as V+ and V− alone don't make one.
-pub(super) fn lay(world: &Arc<World>, options: &RouteOptions, watch: Watch) -> LaidPairs {
+pub(super) fn lay(world: &Arc<World>, options: &RouteOptions, watch: Watch, show: &dyn Fn(Board)) -> LaidPairs {
     let mut found = LaidPairs {
         world: world.clone(),
         laid: Laid::default(),
@@ -56,6 +56,7 @@ pub(super) fn lay(world: &Arc<World>, options: &RouteOptions, watch: Watch) -> L
                 nets.map(|net| joined.missing_on(net)).into_iter().sum::<usize>()
             };
             found.connections += missing(found.world.board()).saturating_sub(missing(&board));
+            show(board.clone());
             found.world = Arc::new(World::new(Arc::new(found.world.rules().after(&board))));
             found.laid.tracks.extend(whole.laid.tracks);
             found.laid.vias.extend(whole.laid.vias);
@@ -85,7 +86,8 @@ fn chosen(world: &World, among: &[NetId]) -> Vec<[NetId; 2]> {
         .collect()
 }
 
-fn with(board: &Board, laid: &Laid) -> Board {
+/// The board with these tracks and vias as well.
+pub(super) fn with(board: &Board, laid: &Laid) -> Board {
     let tracks = board.tracks.iter().chain(&laid.tracks).cloned().collect();
     let vias = board.vias.iter().chain(&laid.vias).cloned().collect();
     Board {

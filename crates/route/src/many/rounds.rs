@@ -14,6 +14,7 @@ use super::join::Limits;
 use super::known::Known;
 use super::prices::Prices;
 use super::seek::Seeker;
+use super::showing::Showing;
 use super::spacing::{Spacing, Stays};
 use super::traffic::Traffic;
 use super::way::Way;
@@ -28,6 +29,8 @@ pub(super) struct Try<'a> {
     pub nets: Vec<Net>,
     /// Round the places of its own vias, for each via brush.
     pub beside: Vec<Vec<(i32, i32)>>,
+    /// Who is shown the nets while they are laid, if anyone.
+    pub showing: Option<Showing<'a>>,
     most: Most,
 }
 
@@ -91,12 +94,19 @@ impl<'a> Try<'a> {
             beside: beside.collect(),
             prices,
             ground,
+            showing: None,
             most,
         }
     }
 
     pub fn work(&self) -> u64 {
         self.seeker.work
+    }
+
+    pub fn show(&self) {
+        if let Some(showing) = &self.showing {
+            showing.show(self.ground, &self.nets);
+        }
     }
 
     /// Whether it has done as much as it may. What it has then is what counts.
@@ -127,6 +137,7 @@ impl<'a> Try<'a> {
             if !is_beside {
                 self.lay_again(n, Some(PRESSURE.0));
             }
+            self.show();
         }
         true
     }
@@ -164,6 +175,7 @@ impl<'a> Try<'a> {
                 } else {
                     self.lay_again(n, Some(pressure));
                 }
+                self.show();
             }
             let met: Vec<(usize, Vec<Place>)> = self.meetings();
             watch.tell(Progress::Meeting(met.len()));

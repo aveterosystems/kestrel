@@ -26,6 +26,7 @@
 //! - `shut`: pads that nothing can lead to, and why
 //! - `barrels`: more vias where one is too few for the current
 //! - `now`: the board once something is laid
+//! - `showing`: the tracks so far, for whoever watches
 //! - `passes`: all of it, and again for what the new tracks cut off from its area
 
 mod barrels;
@@ -51,6 +52,7 @@ mod prices;
 mod rounds;
 mod seek;
 mod settle;
+mod showing;
 mod shut;
 mod spacing;
 mod task;
@@ -77,6 +79,7 @@ pub use barrels::FewVias;
 pub(crate) use lay::world_with;
 pub use necks::Neck;
 pub use passing::Passing;
+pub use showing::Viewer;
 pub use shut::ShutIn;
 
 /// Which nets are routed, and how.
@@ -115,6 +118,8 @@ pub enum Progress {
     Meeting(usize),
     /// None does any more, and the tracks are made shorter.
     Shortening,
+    /// The tracks are measured against the rules, and the areas are filled round them.
+    Checking,
 }
 
 /// For stopping it and following it from another thread.
@@ -122,6 +127,8 @@ pub enum Progress {
 pub struct Watch<'a> {
     pub stop: Option<&'a AtomicBool>,
     pub progress: Option<&'a (dyn Fn(Progress) + Sync)>,
+    /// Is shown the tracks as they stand now and then.
+    pub viewer: Option<&'a Viewer<'a>>,
 }
 
 impl Watch<'_> {

@@ -94,7 +94,13 @@ pub(crate) fn run(placing: &Placing, run: &Run) -> Result<Done, String> {
     };
     let watch = run.watch;
     let tell = move |done: f32| watch.tell(format!("{:.0}%", done * 100.));
-    let layouts = place(&request, &Progress::followed(run.watch.stop, &tell)).map_err(|why| match why {
+    let show = |layout: &Layout| {
+        if let Ok(edited) = layout.command().on(board) {
+            watch.show(edited.board);
+        }
+    };
+    let progress = Progress::followed(run.watch.stop, &tell).showing(&show);
+    let layouts = place(&request, &progress).map_err(|why| match why {
         ecad_place::Error::NothingToMove if placing.which == Which::Outside => {
             "No parts off the board. Choose the ones to place again.".to_owned()
         }

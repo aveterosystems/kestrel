@@ -13,6 +13,7 @@ use super::known::Known;
 use super::passes::Plan;
 use super::prices::Prices;
 use super::rounds::{Most, Net, Try, is_over};
+use super::showing::Showing;
 use super::{Progress, Watch, whole};
 use crate::world::World;
 
@@ -76,7 +77,7 @@ pub(super) fn start(
     world: &World,
     ground: &Ground,
     known: &Known,
-    watch: &Watch,
+    (watch, showing): (&Watch, Option<Showing>),
     until: Option<Instant>,
 ) -> Option<(Vec<Net>, u64)> {
     let mut one = Try::new(
@@ -84,6 +85,7 @@ pub(super) fn start(
         prices_of(world, ground, PRICES[0], ON_WHOLE),
         Most { until, ..Most::ANY },
     );
+    one.showing = showing;
     one.start(known, watch).then(|| (one.nets.clone(), one.work()))
 }
 
@@ -94,6 +96,7 @@ pub(super) struct Goes<'a> {
     /// How many places the first round of the board took, which is what its size is measured by.
     pub size: u64,
     pub watch: &'a Watch<'a>,
+    pub showing: Option<Showing<'a>>,
     /// How many places all of them looked at.
     pub work: &'a AtomicU64,
     /// When the time is up.
@@ -138,6 +141,7 @@ impl Goes<'_> {
         let mut finals = each(ground, 0..done.len(), |n| {
             let prices = last_prices(self.world, ground, 1.5);
             let mut one = Try::new(ground, prices, self.at_most(SHORTER));
+            one.showing = self.showing.filter(|_| n == 0);
             one.go_back_to(done[n].nets.clone());
             let is_new = |n: &usize| known.of(ground, *n) != Some(&one.nets[*n].ways);
             let new: BTreeSet<usize> = (0..one.nets.len()).filter(is_new).collect();
@@ -169,6 +173,8 @@ impl Goes<'_> {
             let on_whole = if n == 0 { ON_WHOLE } else { PRICES[n].1 };
             let prices = prices_of(self.world, ground, PRICES[n], on_whole);
             let mut one = Try::new(ground, prices, most);
+            // The others begin with nothing again, which looks like a step back.
+            one.showing = self.showing.filter(|_| n == 0);
             let watch = Watch {
                 progress: self.watch.progress.filter(|_| n == first),
                 ..*self.watch

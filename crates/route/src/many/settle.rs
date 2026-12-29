@@ -218,6 +218,7 @@ impl Try<'_> {
                     self.shorten_ways(n, watch);
                 }
                 self.shorten_whole(n);
+                self.show();
                 if self.nets[n].ways != before {
                     // Only where one has gone is there room for others that was not there before.
                     next.extend(self.nets_near(before.iter().flat_map(Way::places)));

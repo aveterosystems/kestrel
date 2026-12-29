@@ -241,11 +241,12 @@ pub(crate) fn watch_again(
     cx.background_spawn(async move {
         for (name, given) in asked(&earlier) {
             clock.timer(pause).await;
-            if !matches!(name, "ask_user" | "read_document") {
+            if !matches!(name, "ask_user" | "read_document" | "place_parts" | "route_nets") {
                 let _ = reader.answer(name, &given);
                 continue;
             }
-            // These wait for a click, and here the window has the thread that they would wait on.
+            // These wait for a click or are watched while they work, and here the window has the thread that they would
+            // be on.
             let (done, is_done) = async_channel::bounded::<()>(1);
             let (reader, given) = (reader.clone(), given.clone());
             let name = name.to_owned();

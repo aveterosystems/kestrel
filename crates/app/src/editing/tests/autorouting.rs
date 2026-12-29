@@ -52,6 +52,36 @@ fn stopping_leaves_the_board_as_it_was(cx: &mut TestAppContext) {
 }
 
 #[gpui::test]
+fn the_board_is_watched_while_it_is_routed(cx: &mut TestAppContext) {
+    let file = Copy::new();
+    let (view, cx) = window(&file, cx);
+    let before = tracks(&view, cx);
+    let bare = |this: &Workspace| {
+        let mut board = this.design.board.clone();
+        board.tracks = Default::default();
+        this.snapshot().with(board)
+    };
+    view.update_in(cx, |this, window, cx| {
+        this.action_moved(bare(this), cx);
+        assert!(this.watched().unwrap().design.board.tracks.is_empty() && !this.can_edit());
+        assert!(this.why_locked().unwrap().contains("Click the status bar to stop"));
+        // An undo only takes the user back to their own board, and they are left there.
+        this.run("undo", window, cx);
+        this.action_moved(bare(this), cx);
+        assert!(this.watched().is_none() && this.can_edit());
+        assert!(this.end_action(cx).is_none());
+        this.action_moved(bare(this), cx);
+        assert!(this.end_action(cx).is_some() && this.watched().is_none());
+        // The assistant's draft goes before it.
+        this.draft_moved(Some(this.snapshot()), cx);
+        this.action_moved(bare(this), cx);
+        assert_eq!(this.watched().unwrap().design.board.tracks.len(), before);
+        assert!(this.end_action(cx).is_none() && this.watched().is_some());
+    });
+    assert_eq!(tracks(&view, cx), before);
+}
+
+#[gpui::test]
 fn nothing_is_laid_on_a_board_that_changed_meanwhile(cx: &mut TestAppContext) {
     let file = super::refilling::with_area();
     let (view, cx) = window(&file, cx);

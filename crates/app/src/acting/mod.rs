@@ -23,6 +23,7 @@ pub(crate) use report::Report;
 
 use crate::{
     background::in_background,
+    drawings::film::Snapshot,
     layout::TableTab,
     workspace::{Selection, Workspace},
 };
@@ -43,6 +44,8 @@ pub(crate) struct Acting {
 struct Along {
     stop: AtomicBool,
     so_far: Mutex<String>,
+    /// The board as it stands, if it wasn't shown yet.
+    stands: Mutex<Option<Snapshot>>,
 }
 
 impl Drop for Acting {
@@ -130,11 +133,12 @@ impl Workspace {
         // What the one before had to say may be out of date by the time this one lands.
         self.report = None;
         let along = Arc::<Along>::default();
-        let theirs = along.clone();
+        let (theirs, before) = (along.clone(), self.snapshot());
         let work = move || {
             work(Watch {
                 stop: Some(&theirs.stop),
                 so_far: Some(&|so_far| theirs.tell(so_far)),
+                board: Some(&|board| theirs.show(before.clone().with(board))),
             })
         };
         let done = in_background(work, cx);
@@ -149,6 +153,7 @@ impl Workspace {
                     Some(Err(why)) => this.flash(why, cx),
                     None => this.flash("Internal error. Nothing was changed.", cx),
                 }
+                this.end_action(cx);
             });
         });
         self.acting = Some(Acting {
@@ -177,6 +182,10 @@ impl Workspace {
                         (acting.so_far, acting.is_shown) = (now, true);
                         cx.notify();
                     }
+                    let stands = acting.along.stands.lock().ok().and_then(|mut stands| stands.take());
+                    if let Some(stands) = stands {
+                        this.action_moved(stands, cx);
+                    }
                     true
                 });
                 if !is_on.unwrap_or(false) {
@@ -189,7 +198,8 @@ impl Workspace {
     /// As a step called `name`, or else as its last command is called.
     fn land_action(&mut self, done: Done, name: Option<&'static str>, selects: Selects, cx: &mut Context<Self>) {
         let (selection, nets) = (self.selection.clone(), self.nets_selected());
-        let before = self.snapshot();
+        // Whoever watched sees only what comes after that.
+        let before = self.end_action(cx).unwrap_or_else(|| self.snapshot());
         let change = match name {
             Some(name) => self.edit_as(&done.commands, name, cx),
             None => self.edit_all(&done.commands, cx),
@@ -223,6 +233,7 @@ impl Workspace {
     /// Stops the action. What was found by then is thrown away.
     pub(crate) fn stop_action(&mut self, cx: &mut Context<Self>) {
         if self.acting.take().is_some() {
+            self.end_action(cx);
             self.flash("Stopped. Nothing was changed.", cx);
         }
     }
@@ -238,6 +249,12 @@ impl Along {
     fn tell(&self, so_far: String) {
         if let Ok(mut last) = self.so_far.lock() {
             *last = so_far;
+        }
+    }
+
+    fn show(&self, snapshot: Snapshot) {
+        if let Ok(mut stands) = self.stands.lock() {
+            *stands = Some(snapshot);
         }
     }
 }
