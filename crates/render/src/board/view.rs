@@ -30,7 +30,7 @@ pub enum LayerMode {
 }
 
 /// How much is left of areas while a track is laid, as it goes through them and what it has to leave shows there.
-const UNDER_WAY: f32 = 0.28;
+pub const UNDER_WAY: f32 = 0.28;
 
 /// What becomes of everything else while a net or a part is lit.
 #[derive(Clone, Copy, Debug, PartialEq)]

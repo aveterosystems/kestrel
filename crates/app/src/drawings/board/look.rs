@@ -3,7 +3,7 @@
 use std::sync::Arc;
 
 use ecad_model::{Board, LayerId, LayerKind, NetId, Side};
-use ecad_render::{Grid, Item, LayerMode, Mark, Strengths, Theme};
+use ecad_render::{Grid, Item, LayerMode, Mark, Strengths, Theme, UNDER_WAY};
 use gpui::{AnyElement, App, Context, Hsla, IntoElement};
 
 use crate::{
@@ -75,7 +75,7 @@ impl Workspace {
         let shows = &self.board_shows;
         let design = self.drawn_design();
         let on = |id| shows.extras.contains(id);
-        let [tracks, pads, vias, areas, dim] = shows.strength;
+        let [tracks, pads, vias, _, dim] = shows.strength;
         let grid = self.grid();
         let usual = Strengths::default();
         // Results are about the copper that is there.
@@ -109,7 +109,7 @@ impl Workspace {
                 tracks,
                 pads,
                 vias,
-                areas: areas * usual.areas,
+                areas: self.areas_on_show(),
                 outlines: usual.outlines,
             },
             exact: self.settings.exact_shapes,
@@ -156,6 +156,14 @@ impl Workspace {
             shading: self.clearance_shade(),
             still: cx.reduce_motion(),
         }
+    }
+
+    /// How strong copper areas are. While the board is watched as it is routed they step back, as they do for a track
+    /// laid by hand: they are filled anew only at the end, and would hide the tracks laid through them until then.
+    pub(crate) fn areas_on_show(&self) -> f32 {
+        let [_, _, _, areas, _] = self.board_shows.strength;
+        let left = if self.watched().is_some() { UNDER_WAY } else { 1. };
+        areas * Strengths::default().areas * left
     }
 
     /// The nets with a line round all of their copper: the one that is lit, and the one the pointer is over unless
