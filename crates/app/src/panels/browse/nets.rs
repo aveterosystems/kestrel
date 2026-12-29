@@ -70,13 +70,14 @@ pub(super) fn net_groups(design: &Design, known: &Known) -> Vec<Group> {
     }
     left.retain(|net| !bundled.contains(net));
 
+    // Taken out before the series parts, so that all that still need a name are found in one place.
+    let nameless = take(&mut left, |net| !is_named(name(net)));
     let series = in_series(design, known.signals, &mut left);
     groups.push(Group::new("series", "Through series parts", Of::Nets, series));
 
-    let named = take(&mut left, |net| is_named(name(net)));
-    let named = named.into_iter().map(plain).collect();
-    groups.push(Group::new("rest", "Other nets", Of::Nets, named));
-    let nameless = left.into_iter().map(plain).collect();
+    let rest = left.into_iter().map(plain).collect();
+    groups.push(Group::new("rest", "Other nets", Of::Nets, rest));
+    let nameless = nameless.into_iter().map(plain).collect();
     groups.push(Group::new("nameless", "Without a name", Of::Nets, nameless));
 
     groups.retain(|group| !group.entries.is_empty());
