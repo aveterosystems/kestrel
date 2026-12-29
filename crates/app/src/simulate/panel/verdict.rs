@@ -52,6 +52,8 @@ impl Workspace {
         rows.extend(held.map(|s| self.signal_line(*s, false, cx)));
         rows.extend(self.review_line(cx));
         let ground = self.ground_health(cx);
+        let loops = self.simulation.loops.found.as_ref().map_or(0, Vec::len);
+        rows.extend((0..loops).filter_map(|i| self.loop_line(i, cx)));
         if !rows.is_empty() {
             return Self::wide_rows(rows.into_iter().chain(ground).collect());
         }

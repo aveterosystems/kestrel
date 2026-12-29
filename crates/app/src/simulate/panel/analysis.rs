@@ -23,9 +23,12 @@ impl Workspace {
     /// The whole panel. Outside Simulate it offers the choice, and choosing opens Simulate.
     pub(crate) fn simulation_body(&mut self, window: &mut Window, cx: &mut Context<Self>) -> AnyElement {
         let simulating = self.view == View::Simulate;
-        let on = simulating
-            .then(|| ANALYSES.iter().position(|a| a.0 == self.result_kind))
-            .flatten();
+        // Both are about where current is dense.
+        let tab = match self.result_kind {
+            ResultKind::Loops => ResultKind::Current,
+            kind => kind,
+        };
+        let on = simulating.then(|| ANALYSES.iter().position(|a| a.0 == tab)).flatten();
         let names = ANALYSES.iter().map(|a| choice(a.1)).collect();
         // Shared out across the panel, so all five fit at its narrowest.
         let pick = seg("analyses", Seg::Wide, names, on, &self.theme, cx, |this, i, _, cx| {
@@ -35,6 +38,7 @@ impl Workspace {
         let mut list = vec![div().px(px(10.)).pb(px(10.)).child(pick).into_any_element()];
         if simulating {
             list.extend(self.signal_scope(cx));
+            list.extend(self.current_scope(cx));
             list.extend(self.results_properties(window, cx));
         } else {
             list.push(div().px(px(14.)).child(self.results_health(cx)).into_any_element());
@@ -42,6 +46,26 @@ impl Workspace {
         let scroll = self.scroll("simulation");
         let body = div().flex().flex_col().pb(px(10.)).children(list);
         scroller("simulation", &scroll, body).into_any_element()
+    }
+
+    /// Current is looked at as the supplies carry it all the time, or in the instant that a converter switches.
+    fn current_scope(&self, cx: &mut Context<Self>) -> Option<AnyElement> {
+        const SCOPES: [ResultKind; 2] = [ResultKind::Current, ResultKind::Loops];
+        let on = SCOPES.iter().position(|s| *s == self.result_kind);
+        if on.is_none() || !self.design.has_board {
+            return None;
+        }
+        let names = vec![choice("Supplies"), choice("Switching loops")];
+        let pick = seg(
+            "current scope",
+            Seg::Wide,
+            names,
+            on,
+            &self.theme,
+            cx,
+            |this, i, _, cx| this.simulate(SCOPES[i], cx),
+        );
+        Some(div().px(px(10.)).pb(px(10.)).child(pick).into_any_element())
     }
 
     /// Signals are looked at all together or one by one.

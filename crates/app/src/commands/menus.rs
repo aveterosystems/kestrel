@@ -217,6 +217,7 @@ pub(crate) const MENUS: [(&str, &[&str]); 10] = [
             "simheat",
             "simsig",
             "simground",
+            "simloops",
             "",
             "circuit",
             "crosstalk",

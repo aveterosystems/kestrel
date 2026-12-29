@@ -9,6 +9,7 @@
 //! - `readings`: what was measured on the real board
 //! - `ground`: how whole the ground is, and what cuts it
 //! - `copper`: how thick the outer copper counts
+//! - `loops`: the inductance of switching loops
 //! - `board_signals`: what signals lose where they change layer, and the list of them all
 //! - `speed`: how fast one signal is; `protocols`: what each net class carries, and the user's own protocols
 //! - `in_properties`: the protocol and the impedance of a net, in the properties of that net
@@ -33,6 +34,7 @@ mod heading;
 mod heat;
 mod heatsinks;
 mod in_properties;
+mod loops;
 mod places;
 mod power;
 mod protocols;
@@ -75,7 +77,11 @@ impl Workspace {
                 won't be saved.";
             out.push(div().mb(px(12.)).text_color(theme.err).child(why).into_any_element());
         }
-        let problems = self.simulation.problems.iter().take(SOME).enumerate();
+        let problems = match self.result_kind {
+            ResultKind::Loops => self.simulation.loops.problems(),
+            _ => &self.simulation.problems,
+        };
+        let problems = problems.iter().take(SOME).enumerate();
         let problems: Vec<AnyElement> = problems
             .map(|(i, p)| {
                 let place = p.at.map(|at| {
@@ -95,6 +101,10 @@ impl Workspace {
         }
         if self.result_kind == ResultKind::Ground {
             out.extend(self.ground_sections(window, cx));
+            return out;
+        }
+        if self.result_kind == ResultKind::Loops {
+            out.extend(self.loop_sections(window, cx));
             return out;
         }
         out.extend(self.holes_section(window, cx));
