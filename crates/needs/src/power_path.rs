@@ -81,7 +81,9 @@ impl Circuit<'_> {
     }
 
     fn is_for_power(&self, at: At) -> bool {
-        matches!(self.pin(at).kind, PinKind::PowerIn | PinKind::PowerOut)
+        // Many symbols call the input of a regulator no more than an input.
+        let pin = self.pin(at);
+        matches!(pin.kind, PinKind::PowerIn | PinKind::PowerOut) || self.net(pin.net).volts.is_some()
     }
 
     /// The chips that make a supply for others, linear ones too.
@@ -187,7 +189,7 @@ mod tests {
     fn the_bypass_of_a_linear_regulator_is_not_on_the_main_path() {
         let board = board(
             "J1 Conn:Screw 2 | 1=+5V 2=GND
-             U1 Regulator:MIC5219 | IN=+5V! GND=GND BYP=LDO_BYP OUT=+3V3^
+             U1 Regulator:MIC5219 | IN=+5V GND=GND BYP=LDO_BYP OUT=+3V3^
              C1 Device:C 470p | 1=LDO_BYP 2=GND
              C2 Device:C 10u | 1=+3V3 2=GND
              U2 MCU:STM32 F4 | VDD=+3V3! VSS=GND",

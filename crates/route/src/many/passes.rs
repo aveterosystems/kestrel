@@ -34,6 +34,9 @@ const PASSES: usize = 8;
 const MOST_IN_VAIN: usize = 3;
 /// So often a go is continued that left something open, before others are tried.
 const AGAIN: usize = 3;
+/// This part of the time is kept for making short and wide what was found. Otherwise the search for the last open
+/// connection takes all of it, and the rest of the board looks as it did when that began.
+const FOR_THE_END: u32 = 4;
 
 pub(super) fn route(world: &World, options: &ManyOptions, watch: &Watch) -> Option<Many> {
     let board = world.board();
@@ -161,8 +164,9 @@ struct Pass<'a> {
     layers: Vec<LayerId>,
     tries: usize,
     watch: &'a Watch<'a>,
-    /// When the time is up.
+    /// When the time to look for ways is up, and when all of it is.
     until: Option<Instant>,
+    end: Option<Instant>,
     base: Now,
     /// The grounds that tracks may cut apart.
     outside: BTreeSet<NetId>,
@@ -180,7 +184,7 @@ struct Pass<'a> {
 impl<'a> Pass<'a> {
     /// The first one, on a board where some of the nets are `left` to join.
     fn new(options: &'a ManyOptions, watch: &'a Watch<'a>, (now, left): (&Now, &[NetId]), nets: &'a [NetId]) -> Self {
-        let board = now.world.board();
+        let (board, began) = (now.world.board(), Instant::now());
         let has_tracks: BTreeSet<NetId> = board.tracks.iter().map(|track| track.net).collect();
         // Where most is routed already, ground pads that an area joins are left as they are.
         let is_new = left.len() > nets.iter().filter(|net| has_tracks.contains(net)).count();
@@ -190,7 +194,10 @@ impl<'a> Pass<'a> {
             layers: board.copper().filter(|layer| options.allows(*layer)).collect(),
             tries: options.tries,
             watch,
-            until: options.time.and_then(|time| Instant::now().checked_add(time)),
+            until: options
+                .time
+                .and_then(|time| began.checked_add(time - time / FOR_THE_END)),
+            end: options.time.and_then(|time| began.checked_add(time)),
             outside: grounds_outside(board)
                 .into_iter()
                 .filter(|net| is_new && nets.contains(net))
@@ -277,6 +284,7 @@ impl Pass<'_> {
             showing: self.showing(),
             work: &self.work,
             until: self.until,
+            end: self.end,
         }
     }
 

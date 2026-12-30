@@ -113,8 +113,9 @@ pub(super) struct Goes<'a> {
     pub showing: Option<Showing<'a>>,
     /// How many places all of them looked at.
     pub work: &'a AtomicU64,
-    /// When the time is up.
+    /// When the time to look for ways is up, and when all of it is.
     pub until: Option<Instant>,
+    pub end: Option<Instant>,
 }
 
 impl Goes<'_> {
@@ -161,7 +162,11 @@ impl Goes<'_> {
         self.watch.tell(Progress::Shortening);
         let mut finals = each(ground, 0..done.len(), |n| {
             let prices = last_prices(self.world, ground, 1.5);
-            let mut one = Try::new(ground, prices, self.at_most(SHORTER));
+            let most = Most {
+                until: self.end,
+                ..self.at_most(SHORTER)
+            };
+            let mut one = Try::new(ground, prices, most);
             one.showing = self.showing.filter(|_| n == 0);
             one.go_back_to(done[n].nets.clone());
             let is_new = |n: &usize| known.of(ground, *n) != Some(&one.nets[*n].ways);

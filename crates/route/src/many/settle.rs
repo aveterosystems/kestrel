@@ -170,7 +170,10 @@ impl Try<'_> {
         };
         for _ in 0..passes {
             let mut next = BTreeSet::new();
-            for n in todo {
+            // Those that were laid narrower than they want to be come first, while there is room for them.
+            let wide = |n: &usize| self.ground.lines[*n].own.is_narrow_anywhere();
+            let (first, rest): (Vec<usize>, Vec<usize>) = todo.into_iter().partition(wide);
+            for n in first.into_iter().chain(rest) {
                 if watch.is_stopped() || self.is_spent() {
                     return;
                 }
