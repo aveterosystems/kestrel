@@ -9,10 +9,10 @@ mod overlaps;
 use ecad_model::{Nm, mm};
 use ecad_rules::{BoardEdge, Rules};
 
-use crate::anneal::{Anneal, Line, MISSED, Weights, crossings, price_of_missing};
-use crate::dice::Dice;
 use crate::request::{Error, Request, Which};
 use crate::scene::{Scene, Spot, Unit, Wire, half_round, units};
+use crate::search::anneal::{Anneal, Line, MISSED, Weights, crossings, price_of_missing};
+use crate::search::dice::Dice;
 use crate::wish::Wish;
 pub(crate) use crowding::Tracks;
 pub use overlaps::clashes;
@@ -65,7 +65,7 @@ const ROOMY: f64 = 0.4;
 
 /// Measures the board as it is, with all its parts, to compare a layout with it.
 pub fn measure(rules: &Rules, wishes: &[Wish]) -> Result<Measures, Error> {
-    crate::prepare::check(rules.board(), wishes)?;
+    crate::steps::sides::check(rules.board(), wishes)?;
     Ok(Measures {
         overlaps: overlaps(rules, |_| true),
         ..measured(rules, wishes)

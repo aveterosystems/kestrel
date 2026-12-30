@@ -114,6 +114,27 @@ The copper of areas follows from the rest of the board, so it is not part of wha
 - Copies of the project ask as saving does. A recovery copy is written with the copper as it is and a note when that is old, and then the areas are filled once it has been restored.
 - Areas are never filled when the project's rules or parts of the board could not be read, as the copper could then touch what it should not.
 
+### From a circuit to a finished layout
+
+What the layout engine does, in the order of a designer's work. Each step has a place of its own, and hands the next one plain data.
+
+| | Step | Where |
+|---|---|---|
+| 1 | **The circuit:** what each part is for, and what it needs of the layout | `ecad_needs::find`, in `crates/needs/src/find` |
+| 2 | **Wishes:** these needs as distances, lines and blocks | `kinds/placing/` in `crates/actions/src` |
+| 3 | **Sides and turns** that are asked for | `steps/sides.rs` in `crates/place/src` |
+| 4 | **The floor plan:** where each circuit goes, before any part is placed by itself | `steps/floor_plan.rs` |
+| 5 | **Parts:** each one near what it's for, by many tries | `steps/parts.rs`, which looks with `search/` |
+| 6 | **The last overlaps** | `steps/overlaps.rs` |
+| 7 | **Choosing:** the router has a short go at the layout, and at others if something stays open | `kinds/placing/easiest.rs` in `crates/actions/src` |
+| 8 | **Power first:** areas for the supplies | `kinds/route_nets/areas_first.rs`, with their shapes from `supplies/` in `crates/route/src` |
+| 9 | **Pairs** | `kinds/route_nets/pairs.rs`, with `pair/` |
+| 10 | **All other nets,** each by the cheapest way and then all together until none is in the way of another | `many/`: `board/`, `nets/`, `widths/`, `search/`, `bargain/`, `lay/` |
+| 11 | **Spokes and smoothing** | `spokes/`, `smoothing/` |
+| 12 | **The silkscreen** | `silkscreen/` in `crates/place/src` |
+
+Steps 1 to 7 are the action `place_parts`, 8 to 11 `route_nets` and 12 `place_names`. A step that is missing here is missing in the engine too.
+
 ### How tracks are laid
 
 `ecad_route` decides which way a track goes and what is allowed. `routing/` in the app follows the pointer with it and shows what it says.
@@ -129,7 +150,7 @@ The copper of areas follows from the rest of the board, so it is not part of wha
 `ecad_place::place` takes the `Rules` of a board, which parts may move, and wishes such as a capacitor near its pin. The action `place_parts` runs it for the window and the assistant. [PLACEMENT.md](PLACEMENT.md) has the methods, their papers and what a layout costs.
 
 - **Overlaps, forbidden areas and the edge** are asked of `rules` as the check does, on the board as it would be. While it searches it uses a few boxes for each part, which cover a little more than the part.
-- **Many tries on all cores**, each with other settings. A try starts from `global/`, where all parts move at once, or from anywhere. Then `anneal/` moves one or two parts at a time on the exact measures, and `settle.rs` takes the last overlaps out. The better quarter goes on.
+- **Many tries on all cores**, each with other settings. A try starts from `search/global/`, where all parts move at once, or from anywhere. Then `search/anneal/` moves one or two parts at a time on the exact measures, and `steps/overlaps.rs` takes the last overlaps out. The better quarter goes on.
 - **`scene/` is the board as the search sees it**: what each part takes (`taken`, `printed`), the free room shared out between the parts (`spare`) and nets of a high voltage (`strict`).
 - **One score** compares layouts: millimetres of wire, with a price for crossings, wishes that are missed, crowding and disorder. `measure` gives the same figures for any board.
 - **The same request gives the same layouts** on any number of threads. Only a time limit or stopping it changes that.
@@ -265,7 +286,7 @@ All paths are below `crates/app/src`.
 | Placing a via, dragging or breaking a track with the router, finishing by itself | `routing/vias.rs`, `routing/drag.rs`, `routing/by_itself.rs` |
 | Fan out, routing whole nets, stitching, shielding, teardrops, tidying, smoothing, vias at pads, missing thermal spokes: running it, the progress, landing it | `acting/`, with each one in `kinds/` in `crates/actions` |
 | The choices of these | `fanout/`, `autorouting/`, `copper_jobs/` |
-| How whole nets are routed | `many/` in `crates/route` |
+| How whole nets are routed | `many/` in `crates/route`, with the order of the work in `many/passes.rs` |
 | Where a track can stand for a missing thermal spoke | `spokes/` in `crates/route`, and which pads lack one in `drc/checks/spokes.rs` in `crates/check` |
 | The note at the pointer and the panel while routing | `routing/readout.rs`, `routing/properties.rs` |
 | Placing test points | `routing/test_points.rs`; where they go is `test_point.rs` in `crates/route` |

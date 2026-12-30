@@ -5,73 +5,24 @@
 //! and made shorter. Where that leaves something open, several goes with other prices follow at once. The best is laid
 //! and measured exactly.
 //!
-//! - `grid`, `way`: places on the board, and ways over them
-//! - `brushes`, `neck`: how wide the tracks of each net are, how long they may be narrow at a pad, and its vias
-//! - `chain`: how long the necks of a net are along the copper, over pads and branches
-//! - `walls`, `paint`: what stays where it is
-//! - `spacing`, `reach`, `traffic`: how far nets keep apart, and which are where now
-//! - `pours`: the filled areas, which nets are joined to like to a track
-//! - `kept`: the areas of other nets, which tracks keep out of
-//! - `whole`: the layers that tracks keep off, so that currents can come back beneath what they feed
-//! - `ground`: all of these together
-//! - `islands`: ground that tracks may cut apart, routed like other nets
-//! - `task`, `pieces`: what has to be joined, and what is by now
-//! - `seek`, `look`, `lanes`, `prices`: the cheapest way between two pieces
-//! - `guide`: about how much of a way is still to go, which leads the search round what is in the way
-//! - `join`: all pieces of one net
-//! - `passing`: nets that pass a part before they go on
-//! - `rounds`, `settle`: all nets together, and what comes after
-//! - `batches`: several nets looked for at the same time
-//! - `tries`, `known`: goes with different prices, and what they start from
-//! - `lay`: tracks and vias, measured exactly
-//! - `narrow`: where these are narrower than usual, made as wide as there is room for
-//! - `necks`, `web`: what is still narrower once all is laid, measured along the copper
-//! - `shut`: pads that nothing can lead to, and why
-//! - `barrels`: more vias where one is too few for the current
-//! - `now`: the board once something is laid
-//! - `showing`: the tracks so far, for whoever watches
-//! - `passes`: all of it, and again for what the new tracks cut off from its area
+//! In the order of the work:
+//! - `board`: the board as a grid, with what is in the way
+//! - `nets`: what has to be joined
+//! - `widths`: how wide the tracks of each net are
+//! - `search`: the cheapest way for one net
+//! - `bargain`: all nets together, until none is in the way of another
+//! - `lay`: the tracks on the board, measured exactly
+//! - `passes`: all of these one after the other, and again for what the new tracks cut off from its area
 
-mod barrels;
-mod batches;
-mod brushes;
-mod chain;
-mod grid;
-mod ground;
-mod guide;
-mod islands;
-mod join;
-mod kept;
-mod known;
-mod lanes;
+mod bargain;
+mod board;
 mod lay;
-mod look;
-mod narrow;
-mod neck;
-mod necks;
-mod now;
-mod paint;
+mod nets;
 mod passes;
-mod passing;
-mod pieces;
-mod pours;
-mod prices;
-mod reach;
-mod rounds;
-mod seek;
-mod settle;
-mod showing;
-mod shut;
-mod spacing;
-mod task;
+mod search;
 #[cfg(test)]
 mod tests;
-mod traffic;
-mod tries;
-mod walls;
-mod way;
-mod web;
-mod whole;
+mod widths;
 
 use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, Ordering};
@@ -83,12 +34,12 @@ use ecad_model::{LayerId, NetId, Nm};
 
 use crate::route::Laid;
 use crate::world::World;
-pub use barrels::FewVias;
-pub(crate) use lay::world_with;
-pub use necks::Neck;
-pub use passing::Passing;
-pub use showing::Viewer;
-pub use shut::ShutIn;
+pub(crate) use lay::exact::world_with;
+pub use lay::showing::Viewer;
+pub use nets::passing::Passing;
+pub use nets::shut::ShutIn;
+pub use widths::barrels::FewVias;
+pub use widths::necks::Neck;
 
 /// Which nets are routed, and how.
 #[derive(Clone, Debug, PartialEq)]
@@ -196,12 +147,12 @@ impl Many {
 
     /// Measures the necks anew, on a board where all of it is laid last and the areas are filled round it.
     pub fn measure(&mut self, world: &World) {
-        self.necks = necks::necks(world, &Connectivity::new(world.board()), &self.laid);
+        self.necks = widths::necks::necks(world, &Connectivity::new(world.board()), &self.laid);
     }
 
     /// How long the new tracks are, and how many vias there are.
     pub fn size(&self) -> (Nm, usize) {
-        lay::measure(&self.laid)
+        lay::exact::measure(&self.laid)
     }
 }
 

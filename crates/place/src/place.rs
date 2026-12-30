@@ -8,12 +8,12 @@ use ecad_rules::{BoardEdge, Rules};
 
 use crate::layout::Layout;
 use crate::measure::{Measures, measured, overlaps};
-use crate::plan::{Places, plan, spots};
-use crate::prepare;
 use crate::request::{Error, Progress, Request};
-use crate::room;
 use crate::scene::{Scene, Spot, Unit, units};
-use crate::tries::{Found, Limit, steps, tries};
+use crate::steps::floor_plan::{Places, plan, spots};
+use crate::steps::parts::{Found, Limit, steps, tries};
+use crate::steps::room;
+use crate::steps::sides as prepare;
 
 /// How much finer the grid gets when the parts don't fit on the one asked for.
 const FINER: Nm = 5;

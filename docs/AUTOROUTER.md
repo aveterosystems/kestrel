@@ -26,7 +26,7 @@ On 14 boards stripped of their tracks, holes nearer than 0.25 mm to a pad of a p
 
 ## The ground layer
 
-The current of every track and supply comes back in the copper beneath it. A track that cuts this copper sends the current round it, and the loop that it makes radiates (Ott, *Electromagnetic Compatibility Engineering*, 2009, chapter 16). So the router keeps one layer whole where it can. That's `crates/route/src/many/whole.rs`:
+The current of every track and supply comes back in the copper beneath it. A track that cuts this copper sends the current round it, and the loop that it makes radiates (Ott, *Electromagnetic Compatibility Engineering*, 2009, chapter 16). So the router keeps one layer whole where it can. That's `crates/route/src/many/board/whole.rs`:
 
 - **On four layers or more**, each inner layer that's mostly ground, that's marked for power or that has an area over more than half the board.
 - **On two**, the side that's ground, unless it has more pads than the other. So draw ground there before routing, usually on B.Cu.
@@ -35,7 +35,7 @@ Tracks drop to it only to pass beneath something, for as short a way as they can
 
 **Ground pads go down first.** Each ground pad gets its own way to the layer that's kept whole while there's still room for a via. Another ground area on the outside doesn't count for that, as tracks cut it apart later and leave pads without a way. If more nets have tracks already than are open, ground pads that an area joins are left as they are.
 
-**Ground on the outer layers only** can be cut into islands, as tracks have to be there too. After the first go the areas are filled round its tracks. If they join less ground than before, ground is routed again like any other net, as if it had no areas, so the other nets leave it a way. A step of it on the side that's ground costs a tenth, as it's no more than a piece of the area there. At the end the areas are filled, the ground tracks that they make unnecessary go, and what is left of the others ends where it joins the area. That's `crates/route/src/many/islands.rs`.
+**Ground on the outer layers only** can be cut into islands, as tracks have to be there too. After the first go the areas are filled round its tracks. If they join less ground than before, ground is routed again like any other net, as if it had no areas, so the other nets leave it a way. A step of it on the side that's ground costs a tenth, as it's no more than a piece of the area there. At the end the areas are filled, the ground tracks that they make unnecessary go, and what is left of the others ends where it joins the area. That's `crates/route/src/many/nets/islands.rs`.
 
 Six real boards have two layers and ground areas. Against the router before it, all goes:
 
@@ -130,7 +130,7 @@ With **Lay side by side** on, the two nets of a differential pair are laid first
 
 ## Protection
 
-A line that comes in at a connector goes to its ESD protector first, and everything else on the net starts at the protector's own pad. A stub between the line and the protector lets the voltage rise before the protector takes it ([TI SLVA680](https://www.ti.com/lit/pdf/slva680), page 4). That's `crates/route/src/many/passing.rs`.
+A line that comes in at a connector goes to its ESD protector first, and everything else on the net starts at the protector's own pad. A stub between the line and the protector lets the voltage rise before the protector takes it ([TI SLVA680](https://www.ti.com/lit/pdf/slva680), page 4). That's `crates/route/src/many/nets/passing.rs`.
 
 - **Which parts are protectors** follows from the circuit, as in [placing](PLACEMENT.md): by the type number or the library, on a line that comes from a connector, also behind a fuse or a series resistor.
 - **It gives way.** Where there's no way past the protector, the line is joined as any other.
