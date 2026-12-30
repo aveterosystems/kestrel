@@ -23,7 +23,7 @@ fn every_action_is_found_by_its_name_and_takes_what_it_needs() {
 fn what_an_action_doesn_t_know_is_refused_by_name() {
     assert_eq!(
         refused("route_nets", json!({ "net": "1" })),
-        "route_nets has no net. It takes layers, minutes, nets, pairs, supply_areas."
+        "route_nets has no net. It takes layers, minutes, nets, pairs, path_areas, supply_areas, supply_mm."
     );
     assert_eq!(
         refused("add_teardrops", json!({ "nets": ["1"] })),

@@ -276,18 +276,20 @@ fn teardrops_that_are_there_are_not_added_again() {
 
 #[test]
 fn names_are_placed_on_the_silkscreen_and_what_could_not_be_is_said() {
-    let given = |parts: Value| json!({ "parts": parts });
+    let given = |parts: Value| json!({ "parts": parts, "references": "shown" });
     let mut draft = common::draft_with_names();
     let done = take(&mut draft, "place_names", given(json!(["U1"]))).unwrap();
     assert_eq!(done.said, "Placed 1 reference.");
     let name = |draft: &Draft, part: usize| draft.board().footprints[part].properties[0].text.clone().unwrap();
     assert_ne!(name(&draft, 0), name(&draft, 1));
     assert_eq!(
-        take(&mut draft, "place_names", json!({})).unwrap().said,
+        take(&mut draft, "place_names", json!({ "references": "shown" }))
+            .unwrap()
+            .said,
         "Placed 1 reference."
     );
     let refused = [
-        (json!({}), "The silkscreen is clear already."),
+        (json!({ "references": "shown" }), "The silkscreen is clear already."),
         (given(json!([])), "parts is empty. Leave it out for all of them."),
         (given(json!(["U9"])), "There is no part U9. There are U1, U2."),
     ];

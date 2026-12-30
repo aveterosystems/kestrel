@@ -89,7 +89,17 @@ impl Try<'_> {
         for &(n, _) in &others {
             self.set(n, Net::default());
         }
-        let crowd = demand.spread(grid.layers.len());
+        let mut crowd = demand.spread(grid.layers.len());
+        // zz: what wants through on other layers counts too
+        let squares = (demand.width * demand.height) as usize;
+        let cross = crate::zz("cross", 0.0) as f32;
+        for square in 0..squares {
+            let all: f32 = (0..grid.layers.len()).map(|l| crowd[l * squares + square]).sum();
+            for l in 0..grid.layers.len() {
+                let own = crowd[l * squares + square];
+                crowd[l * squares + square] = own + cross * (all - own);
+            }
+        }
         let price = CROWD * crate::zz("crowd", 1.0) as f32;
         let turn = std::mem::replace(&mut self.prices.turn, TURN.1 * crate::zz("turn", 1.0) as f32);
         for &n in &supplies {
@@ -109,6 +119,28 @@ impl Try<'_> {
         }
         self.traffic.history.fill(0.0);
         self.prices.turn = turn;
+        if let Ok(path) = std::env::var("ZZ_PLAN") {
+            use std::fmt::Write;
+            let mut out = String::new();
+            for (kind, n, net) in supplies
+                .iter()
+                .map(|&n| ("S", n, &self.nets[n]))
+                .chain(others.iter().map(|(n, net)| ("O", *n, net)))
+            {
+                for way in &net.ways {
+                    let _ = write!(out, "{kind} {n}");
+                    for step in &way.0 {
+                        let (l, x, y) = grid.split(step.place());
+                        let p = grid.point_of(step.place());
+                        let _ = (x, y);
+                        let _ = write!(out, " {l},{},{},{}", p.x, p.y, u8::from(step.is_narrow()));
+                    }
+                    out.push('\n');
+                }
+            }
+            let _ = std::fs::write(path, out);
+            std::process::exit(0);
+        }
         for (n, net) in others {
             self.set(n, net);
         }

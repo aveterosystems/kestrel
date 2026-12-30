@@ -6,7 +6,7 @@ mod sketch;
 use std::sync::Arc;
 
 use ecad_check::drc::{Checked, Finding, Kind, Limit, Progress};
-use ecad_model::{Board, MM, NeckDown, NetId, Track, mm};
+use ecad_model::{Board, MM, NeckDown, NetId, Nm, Track, mm};
 use ecad_rules::{ItemId, NetRange};
 use sketch::*;
 
@@ -21,6 +21,10 @@ fn part(reference: &str, x: f64) -> String {
 
 /// Net A with at least 0.3 mm, and 0.15 mm for up to 1 mm from a pad.
 fn checked(body: &str, min: Option<f64>) -> Checked {
+    checked_to(body, min, MM)
+}
+
+fn checked_to(body: &str, min: Option<f64>, longest: Nm) -> Checked {
     let (mut board, settings) = Files::new("necks", body, "", "", "[]").load();
     let rules = ecad_rules::Rules::new(&board, &settings, no_text);
     let mut own = rules.net_rules(NetId(1));
@@ -31,7 +35,7 @@ fn checked(body: &str, min: Option<f64>) -> Checked {
     };
     own.routing.neck = Some(NeckDown {
         width: mm(NARROW),
-        longest: MM,
+        longest,
     });
     let done = rules.change_nets(&[(NetId(1), own)]).unwrap();
     (board.custom_rules, board.net_routing) = (done.custom_rules, done.net_routing);
@@ -64,6 +68,8 @@ fn a_neck_may_be_as_long_as_it_says_and_no_longer() {
     // A track of the width of a neck-down is one without a least width too.
     assert_eq!(said(&checked(&neck(1.6), None)), [too_long(0, 0, 1.1)]);
     assert_eq!(said(&checked(&neck(1.5), None)), []);
+    // One of any length is never too long.
+    assert_eq!(said(&checked_to(&neck(8.0), Some(0.3), Nm::MAX)), []);
 }
 
 #[test]
