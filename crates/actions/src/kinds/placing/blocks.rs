@@ -15,6 +15,9 @@ use super::wishes::pad;
 const TOGETHER: f64 = 12.0;
 /// The same for a millimetre that the main chip is from the middle of the board.
 const MIDDLE: f64 = 2.5;
+/// And for a millimetre from a circuit of the supply to the edge that all of them are along. They take few tracks and
+/// block many, so P. Salmony has them in a strip there, and the middle free for signals.
+const SUPPLY_EDGE: f64 = 4.0;
 /// And for a millimetre more than [`STEP`] from one circuit that the supply comes in through to the next.
 const WAY_IN: f64 = 2.0;
 const STEP: Nm = 5_000_000;
@@ -53,6 +56,17 @@ pub(super) fn modules(board: &Board, schematic: &Schematic, needs: &[ecad_needs:
         need: Need::Middle { part: part as u32 },
         weight: MIDDLE,
     });
+    let is_loose = |part: &u32| !taken.contains(part);
+    let supply: Vec<u32> = circuit
+        .supply_parts()
+        .into_iter()
+        .map(|part| part as u32)
+        .filter(is_loose)
+        .collect();
+    let supply = (!supply.is_empty()).then_some(Wish {
+        need: Need::AtOneEdge(supply),
+        weight: SUPPLY_EDGE,
+    });
     // Whoever framed a circuit in the schematic wants its parts together, and those outside of it apart.
     let block = |part: &u32| {
         wishes
@@ -83,6 +97,7 @@ pub(super) fn modules(board: &Board, schematic: &Schematic, needs: &[ecad_needs:
     // Last, as they may have to give way.
     middle
         .into_iter()
+        .chain(supply)
         .chain(way_in)
         .chain(modules.into_iter().flat_map(in_blocks).map(wish))
         .collect()

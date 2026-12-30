@@ -82,6 +82,8 @@ pub enum Need {
     Middle {
         part: u32,
     },
+    /// All along one edge of the board, whichever suits.
+    AtOneEdge(Vec<u32>),
     /// All on the side of the first of them that stays, or else of one with a side of its own, or of the first.
     SameSide(Vec<u32>),
     OnSide {
@@ -123,6 +125,7 @@ impl Need {
             Self::Loop(pads) => pads.iter().map(|p| p.part).collect(),
             Self::Line { parts, .. }
             | Self::Module(parts)
+            | Self::AtOneEdge(parts)
             | Self::Together(parts)
             | Self::Block(parts)
             | Self::SameSide(parts) => parts.clone(),

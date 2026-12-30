@@ -5,8 +5,8 @@ use std::collections::{BTreeSet, HashSet};
 
 use ecad_model::{NetId, PinKind};
 
-use crate::PinName;
 use crate::circuit::{At, Circuit, Sort, is_supply_name};
+use crate::{PinName, part_with};
 
 /// A common mode choke has more: what it passes on are signals.
 const MOST_NETS: usize = 3;
@@ -84,6 +84,22 @@ impl Circuit<'_> {
         // Many symbols call the input of a regulator no more than an input.
         let pin = self.pin(at);
         matches!(pin.kind, PinKind::PowerIn | PinKind::PowerOut) || self.net(pin.net).volts.is_some()
+    }
+
+    /// The chips that make a supply for others, linear ones too, and the parts that the supply comes in through. What
+    /// the board is about isn't among them, though it may make a supply of its own.
+    pub fn supply_parts(&self) -> BTreeSet<usize> {
+        let main = self.main_part();
+        let way_in = self
+            .way_in()
+            .into_iter()
+            .filter_map(|[from, _]| part_with(self.board, &from.part));
+        let is_connector = |part: &usize| self.sort(*part) == Sort::Connector;
+        let all = self
+            .regulators()
+            .into_iter()
+            .chain(way_in.filter(|part| !is_connector(part)));
+        all.filter(|&part| Some(part) != main).collect()
     }
 
     /// The chips that make a supply for others, linear ones too.

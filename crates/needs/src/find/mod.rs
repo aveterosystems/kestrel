@@ -183,8 +183,26 @@ impl Finder<'_> {
 
     /// How far from a part a pin is drawn. As far as it goes when they are on different sheets.
     fn drawn_from(&self, part: usize, at: At) -> Nm {
-        let own = 0..self.circuit.part(part).pins.len();
-        let gaps = own.filter_map(|k| self.circuit.drawn_apart((part, k), at));
-        gaps.min().unwrap_or(Nm::MAX)
+        let own = || 0..self.circuit.part(part).pins.len();
+        let gaps = own().filter_map(|k| self.circuit.drawn_apart((part, k), at));
+        gaps.min().unwrap_or_else(|| {
+            let is_drawn = own().any(|k| self.circuit.pin((part, k)).drawn.is_some());
+            // Many designers number the parts of a sheet from the same hundred, which tells the sheets of a board that
+            // came without its schematic.
+            let numbers = [part, at.0].map(|part| hundred(self.circuit.name(part)));
+            match !is_drawn && numbers[0].is_some() && numbers[0] == numbers[1] {
+                true => ON_ONE_SHEET,
+                false => Nm::MAX,
+            }
+        })
     }
+}
+
+/// Stands for how far apart two parts are drawn that seem to be on one sheet.
+const ON_ONE_SHEET: Nm = 100_000_000;
+
+/// The hundred that the number of a part is in, such as 2 for C214. `None` below 100, where numbers run on over all sheets.
+fn hundred(reference: &str) -> Option<u32> {
+    let number = reference.trim_start_matches(|c: char| !c.is_ascii_digit());
+    number.parse::<u32>().ok().map(|n| n / 100).filter(|&n| n > 0)
 }
