@@ -16,6 +16,7 @@ use super::passing::Passing;
 use super::pours::Pours;
 use super::reach::Reaches;
 use super::task::{Line, lines};
+use super::trunks::Trunks;
 use super::walls::Walls;
 use crate::world::World;
 
@@ -31,6 +32,7 @@ pub(super) struct Ground {
     pub pours: Pours,
     pub kept: Kept,
     pub lines: Vec<Line>,
+    pub trunks: Trunks,
 }
 
 /// So many steps are at least between the middles of two tracks side by side, so that hardly any room is lost.
@@ -46,7 +48,7 @@ impl Ground {
         joined: &Connectivity,
         nets: &[NetId],
         layers: Vec<LayerId>,
-        passing: &[Passing],
+        (passing, trunks): (&[Passing], &[NetId]),
         freedom: &BTreeMap<NetId, Freedom>,
     ) -> Self {
         let board = world.board();
@@ -56,7 +58,8 @@ impl Ground {
         let parts = board.footprints.iter();
         let own = parts.flat_map(|part| &part.pads).filter(|pad| nets.contains(&pad.net));
         let least_pad = own.map(|pad| pad.size.0.min(pad.size.1)).min();
-        let brushes = Brushes::new(world, nets, &layers, freedom);
+        let trunks = Trunks::new(board, &layers, trunks);
+        let brushes = Brushes::new(world, nets, &layers, (freedom, &trunks));
         let closest = brushes.closest(world, &layers);
         let finest = (closest / STEPS_APART).min(least_pad.unwrap_or(0) / STEPS_ACROSS);
         let lines_of_pads = lines_of_pads(board, nets, closest + SPARE);
@@ -78,6 +81,7 @@ impl Ground {
             pours,
             kept,
             lines,
+            trunks,
         }
     }
 }

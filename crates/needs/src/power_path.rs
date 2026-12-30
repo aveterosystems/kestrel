@@ -42,7 +42,8 @@ impl Circuit<'_> {
         let regulators = self.regulators();
         let is_main = |net: &NetId| {
             self.on(*net).any(|at| match self.sort(at.0) {
-                Sort::Chip => regulators.contains(&at.0),
+                // The bypass pin of a linear regulator carries nothing.
+                Sort::Chip => regulators.contains(&at.0) && (self.is_for_power(at) || self.is_converter(at.0)),
                 Sort::Bead => false,
                 _ => self.passes_on(at),
             })
@@ -77,6 +78,10 @@ impl Circuit<'_> {
             found.extend(next.map(|to| [from, to].map(|at| self.pin_name(at))));
         }
         found
+    }
+
+    fn is_for_power(&self, at: At) -> bool {
+        matches!(self.pin(at).kind, PinKind::PowerIn | PinKind::PowerOut)
     }
 
     /// The chips that make a supply for others, linear ones too.
@@ -176,5 +181,22 @@ mod tests {
             .map(|pins| pins.each_ref().map(|pin| &pin.part[3..]).join(" "))
             .collect();
         assert_eq!(way, ["Q1 J1", "FB1 U1", "L1 U1"]);
+    }
+
+    #[test]
+    fn the_bypass_of_a_linear_regulator_is_not_on_the_main_path() {
+        let board = board(
+            "J1 Conn:Screw 2 | 1=+5V 2=GND
+             U1 Regulator:MIC5219 | IN=+5V! GND=GND BYP=LDO_BYP OUT=+3V3^
+             C1 Device:C 470p | 1=LDO_BYP 2=GND
+             C2 Device:C 10u | 1=+3V3 2=GND
+             U2 MCU:STM32 F4 | VDD=+3V3! VSS=GND",
+        );
+        let circuit = Circuit::read(&board, &ecad_model::Schematic::default());
+        let net = |name: &str| board.net(name).unwrap();
+        let supplies = || ["+5V", "+3V3"].map(net);
+        assert!(circuit.power_path(supplies()).contains(&net("LDO_BYP")));
+        assert!(!circuit.main_path(supplies()).contains(&net("LDO_BYP")));
+        assert!(circuit.main_path(supplies()).contains(&net("+5V")));
     }
 }

@@ -314,9 +314,11 @@ pub(super) fn prices_of(world: &World, ground: &Ground, (via, on_area): (f32, f3
         true => ON_OWN,
         false => price(layer),
     };
+    let layers: Vec<f32> = grid.layers.iter().map(price).collect();
     Prices {
         via,
-        layers: grid.layers.iter().map(price).collect(),
+        trunks: ground.trunks.prices(board, grid, &layers),
+        layers,
         grounds: (grounds_on(board, &whole), grid.layers.iter().map(own_price).collect()),
         turn: TURN.0,
         askew: 1.0,

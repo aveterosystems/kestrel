@@ -195,8 +195,10 @@ const MOST_PAIRS: usize = 2;
 fn route(options: &RouteOptions, run: &Run, watch: Watch) -> Option<(Many, LaidPairs)> {
     let began = Instant::now();
     let passing = passing::passing(run.world.board(), run.schematic);
+    let trunks = wide_supplies::trunks(run);
     let in_time = || ManyOptions {
         passing: passing.clone(),
+        trunks: trunks.clone(),
         time: options.many.time.map(|time| time.saturating_sub(began.elapsed())),
         ..options.many.clone()
     };

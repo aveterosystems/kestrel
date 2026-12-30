@@ -8,6 +8,7 @@ use ecad_model::{LayerId, NetId, Nm, ViaKind};
 use ecad_rules::{Constraint, Item};
 
 use super::neck;
+use super::trunks::{BROADER, Trunks};
 use crate::room::{BESIDE, NOWHERE};
 use crate::route::{drill, widths};
 use crate::tool::{Drill, Pen, Tool, half_up};
@@ -106,7 +107,12 @@ type Likeness = Vec<Nm>;
 
 impl Brushes {
     /// Nets that `freedom` says nothing of have the least.
-    pub fn new(world: &World, nets: &[NetId], layers: &[LayerId], freedom: &BTreeMap<NetId, Freedom>) -> Self {
+    pub fn new(
+        world: &World,
+        nets: &[NetId],
+        layers: &[LayerId],
+        (freedom, trunks): (&BTreeMap<NetId, Freedom>, &Trunks),
+    ) -> Self {
         let mut all = Self::default();
         let mut alike: (Vec<Likeness>, Vec<Likeness>) = Default::default();
         let grounds = grounds_on(world.board(), &ground_layers(world.board()));
@@ -114,7 +120,11 @@ impl Brushes {
         for &net in nets {
             let like = likeness(world, net, nets, layers);
             let sizes: Vec<_> = layers.iter().map(|&layer| widths(world, net, layer, NOWHERE)).collect();
-            let full: Vec<Nm> = sizes.iter().map(|size| size.usual).collect();
+            let broad = |(size, &layer): (&crate::route::Widths, &LayerId)| match trunks.is_broad(net, layer) {
+                true => size.usual * BROADER,
+                false => size.usual,
+            };
+            let full: Vec<Nm> = sizes.iter().zip(layers).map(broad).collect();
             let neck = world.board().neck_of(net);
             let least =
                 |(n, size): (usize, &crate::route::Widths)| neck.map_or(size.least, |neck| neck.width).min(full[n]);
@@ -145,7 +155,7 @@ impl Brushes {
                 longest: (thin != full && freedom < Freedom::AnyLength && longest < Nm::MAX).then_some(longest),
                 via,
                 small_via,
-                via_worth: grounds.contains(&net).then_some(GROUND_VIA),
+                via_worth: (grounds.contains(&net) || trunks.has(net)).then_some(GROUND_VIA),
                 weight: 1.0,
             });
         }

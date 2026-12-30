@@ -157,7 +157,7 @@ pub(super) struct Plan {
 /// What a pass starts from.
 struct Pass<'a> {
     nets: &'a [NetId],
-    passing: &'a [Passing],
+    passing: (&'a [Passing], &'a [NetId]),
     layers: Vec<LayerId>,
     tries: usize,
     watch: &'a Watch<'a>,
@@ -186,7 +186,7 @@ impl<'a> Pass<'a> {
         let is_new = left.len() > nets.iter().filter(|net| has_tracks.contains(net)).count();
         Self {
             nets,
-            passing: &options.passing,
+            passing: (&options.passing, &options.trunks),
             layers: board.copper().filter(|layer| options.allows(*layer)).collect(),
             tries: options.tries,
             watch,

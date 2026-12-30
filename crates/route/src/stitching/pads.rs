@@ -41,9 +41,18 @@ pub struct PadVias {
 
 /// Gives vias to the pads of these nets, or of all nets if there are none. The areas of the world have to be filled.
 pub fn pad_vias(world: &Arc<World>, nets: &[NetId]) -> PadVias {
+    vias(world, nets, &[true, false])
+}
+
+/// The same for the pads under chips alone.
+pub fn vias_under_chips(world: &Arc<World>) -> PadVias {
+    vias(world, &[], &[true])
+}
+
+fn vias(world: &Arc<World>, nets: &[NetId], under: &[bool]) -> PadVias {
     let mut done = PadVias::default();
     let mut rounds = Rounds::new(world.clone());
-    for under in [true, false] {
+    for &under in under {
         let jobs = jobs(&rounds.world, nets, under);
         for (job, result) in rounds.run(jobs, |world, job| job.lay(world)) {
             match result {

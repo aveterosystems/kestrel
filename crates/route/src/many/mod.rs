@@ -72,6 +72,7 @@ mod task;
 mod tests;
 mod traffic;
 mod tries;
+mod trunks;
 mod walls;
 mod way;
 mod web;
@@ -104,6 +105,8 @@ pub struct ManyOptions {
     /// What nets pass before they go on, one for each net at most. Where there is no way like that, they are joined as
     /// any other.
     pub passing: Vec<Passing>,
+    /// Supplies that many parts take. With a ground inside the board they run broad on the side with fewer pads.
+    pub trunks: Vec<NetId>,
     /// How many goes with different prices there may be. All but the first are for when that leaves something open.
     pub tries: usize,
     /// How long it may take, or none for as long as it needs. Then the best so far counts, once the round that it is in
@@ -117,6 +120,7 @@ impl Default for ManyOptions {
             nets: Vec::new(),
             layers: Vec::new(),
             passing: Vec::new(),
+            trunks: Vec::new(),
             tries: 12,
             time: None,
         }

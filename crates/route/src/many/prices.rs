@@ -16,6 +16,8 @@ pub(super) struct Prices {
     pub layers: Vec<f32>,
     /// The grounds that a layer is kept whole for, and what a step of theirs costs on each layer.
     pub grounds: (BTreeSet<NetId>, Vec<f32>),
+    /// The supplies with a side of their own, and what a step of theirs costs on each layer.
+    pub trunks: (BTreeSet<NetId>, Vec<f32>),
     /// What a turn by 45 degrees costs.
     pub turn: f32,
     /// How many times more a narrow step costs.
@@ -34,8 +36,10 @@ pub(super) struct Prices {
 impl Prices {
     /// What a step of a net costs on each layer.
     pub fn layers_of(&self, net: NetId) -> &[f32] {
-        let (grounds, layers) = &self.grounds;
-        if grounds.contains(&net) { layers } else { &self.layers }
+        let own = [&self.grounds, &self.trunks]
+            .into_iter()
+            .find(|(nets, _)| nets.contains(&net));
+        own.map_or(&self.layers, |(_, layers)| layers)
     }
 
     /// Whether a net has only its narrower track for now.

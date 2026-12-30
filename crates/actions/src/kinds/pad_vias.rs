@@ -2,7 +2,7 @@
 
 use ecad_edit::{Command, Laying, New};
 use ecad_model::{Footprint, NetId, PadJoin, Zone};
-use ecad_route::{World, pad_vias};
+use ecad_route::{Laid, World, pad_vias, vias_under_chips};
 use ecad_rules::{Reason, is_under_part, shape};
 use serde_json::json;
 
@@ -98,17 +98,38 @@ pub(crate) fn run(nets: &[NetId], run: &Run) -> Result<Done, String> {
     let (tracks, vias) = spokes::after(&done.laid, board.zones.len(), run)
         .ok_or(STOPPED)?
         .since(board);
-    let add = tracks.into_iter().map(New::Track).chain(vias.into_iter().map(New::Via));
-    let command = Command::Route {
-        what: Laying::PadVias,
-        remove: Vec::new(),
-        add: add.collect(),
-    };
+    let command = laying(Laid { tracks, vias });
     Ok(Done {
         left,
         places,
         ..Done::new(solid.into_iter().chain([command]), said)
     })
+}
+
+/// The grids under chips alone, for before the board is routed: afterwards tracks are in their way.
+pub(super) fn under_chips(run: &Run) -> Result<Done, String> {
+    let board = run.world.board();
+    let spoked = spoked_under_chips(run.world, &[]);
+    let has_spokes = !spoked.is_empty();
+    let solid = Command::JoinPads(spoked, Some(PadJoin::Solid));
+    let joined = solid.on(board).map_err(|why| why.to_string())?.board;
+    let world = run.world.filled(&joined, run.watch.stop).ok_or(STOPPED)?;
+    let done = vias_under_chips(&with_islands(&Run { world: &world, ..*run })?);
+    if done.laid.vias.is_empty() {
+        return Err("No chip has a pad under it with an area on another layer.".into());
+    }
+    let vias = counted(done.laid.vias.len(), "via");
+    let commands = has_spokes.then_some(solid).into_iter().chain([laying(done.laid)]);
+    Ok(Done::new(commands, format!("Added {vias} under chips.")))
+}
+
+fn laying(laid: Laid) -> Command {
+    let tracks = laid.tracks.into_iter().map(New::Track);
+    Command::Route {
+        what: Laying::PadVias,
+        remove: Vec::new(),
+        add: tracks.chain(laid.vias.into_iter().map(New::Via)).collect(),
+    }
 }
 
 /// The pads under chips, with the holes in them, that an area of their net joins with spokes. Those hold the heat back,

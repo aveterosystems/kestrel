@@ -1,0 +1,107 @@
+//! Supplies that many parts take. Where the ground has a layer inside the board, they run on the side with fewer pads,
+//! broad and with a via at each part, so that the other side is for the signals. P. Salmony lays out the four-layer
+//! boards of Phil's Lab like that.
+
+use std::collections::BTreeSet;
+
+use ecad_model::{Board, LayerId, NetId, Nm};
+
+use super::grid::Grid;
+use super::whole;
+
+/// So many times as wide as elsewhere they are on their own side, where next to no pads narrow them.
+pub(super) const BROADER: Nm = 2;
+/// How many times more a step of theirs costs on any other layer.
+const ELSEWHERE: f32 = 3.0;
+
+#[derive(Clone, Debug, Default, PartialEq)]
+pub(super) struct Trunks {
+    nets: BTreeSet<NetId>,
+    /// Their side.
+    side: Option<LayerId>,
+}
+
+impl Trunks {
+    /// None on a board whose ground is not inside it, as both sides are for signals and ground then.
+    pub fn new(board: &Board, grid_layers: &[LayerId], nets: &[NetId]) -> Self {
+        let copper: Vec<LayerId> = board.copper().collect();
+        let [top, inner @ .., bottom] = &copper[..] else {
+            return Self::default();
+        };
+        let has_ground = ecad_connect::ground_layers(board)
+            .iter()
+            .any(|layer| inner.contains(layer));
+        let pads = |layer: LayerId| {
+            let all = board.footprints.iter().flat_map(|part| &part.pads);
+            all.filter(|pad| pad.drill.is_none() && pad.layers.contains(layer))
+                .count()
+        };
+        // With as many parts on both sides neither has more room.
+        let side = match (2 * pads(*bottom) < pads(*top), 2 * pads(*top) < pads(*bottom)) {
+            (true, _) => Some(*bottom),
+            (_, true) => Some(*top),
+            _ => None,
+        };
+        let side = side.filter(|side| has_ground && grid_layers.contains(side));
+        Self {
+            nets: side.iter().flat_map(|_| nets.iter().copied()).collect(),
+            side,
+        }
+    }
+
+    pub fn has(&self, net: NetId) -> bool {
+        self.nets.contains(&net)
+    }
+
+    /// Whether a net is one of them, on a layer that is theirs.
+    pub fn is_broad(&self, net: NetId, layer: LayerId) -> bool {
+        self.side == Some(layer) && self.has(net)
+    }
+
+    /// What a step of theirs costs on each layer, by what one of any other net does.
+    pub fn prices(&self, board: &Board, grid: &Grid, usual: &[f32]) -> (BTreeSet<NetId>, Vec<f32>) {
+        let of = |(&layer, &price): (&LayerId, &f32)| match () {
+            () if self.side == Some(layer) => 1.0,
+            () if whole::is_outside(board, layer) => price.max(1.0) * ELSEWHERE,
+            () => price,
+        };
+        (self.nets.clone(), grid.layers.iter().zip(usual).map(of).collect())
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use std::sync::Arc;
+
+    use super::*;
+    use crate::sketch;
+
+    /// What of net 1 is a trunk on a board with two surface pads on top, by the layer the ground has.
+    fn trunks(layers: u8, ground: u8) -> Trunks {
+        let mut board = sketch::board(layers, 2);
+        let pads = vec![sketch::pad(1, (0.0, 0.0)), sketch::pad(1, (40.0, 40.0))];
+        board.footprints = Arc::new(vec![Arc::new(sketch::part((0.0, 0.0), pads))]);
+        Arc::make_mut(&mut board.nets)[2].name = "GND".into();
+        let corners = [(0.0, 0.0), (40.0, 0.0), (40.0, 40.0), (0.0, 40.0)];
+        board.zones = Arc::new(vec![Arc::new(ecad_model::Zone {
+            outline: vec![corners.map(sketch::at).to_vec()],
+            ..sketch::zone(2, ground, &[])
+        })]);
+        let copper: Vec<LayerId> = board.copper().collect();
+        Trunks::new(&board, &copper, &[NetId(1)])
+    }
+
+    #[test]
+    fn a_supply_runs_broad_on_the_side_without_parts_where_the_ground_is_inside() {
+        let found = trunks(4, 1);
+        assert!(found.is_broad(NetId(1), LayerId(3)));
+        assert!(!found.is_broad(NetId(1), LayerId(0)));
+        assert!(!found.is_broad(NetId(2), LayerId(3)));
+    }
+
+    #[test]
+    fn a_side_that_is_the_ground_itself_stays_whole() {
+        assert_eq!(trunks(2, 1), Trunks::default());
+        assert_eq!(trunks(4, 3), Trunks::default());
+    }
+}

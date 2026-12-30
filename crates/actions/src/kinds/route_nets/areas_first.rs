@@ -1,4 +1,4 @@
-//! Areas for the supplies first, and everything else round them. They give way where that leaves more open, or a supply that tracks
+//! Areas for the supplies and the vias under chips first, and everything else round them. They give way where that leaves more open, or a supply that tracks
 //! join.
 
 use std::time::Instant;
@@ -10,6 +10,7 @@ use crate::{
     Done, Run,
     kinds::{
         areas::filled,
+        pad_vias,
         supply_areas::{self, SupplyOptions},
     },
     words::counted,
@@ -36,6 +37,7 @@ pub(super) fn run(options: &RouteOptions, run: &Run) -> Result<Done, String> {
     if options.path_areas {
         add(&supply_areas::along_the_path)?;
     }
+    add(&pad_vias::under_chips)?;
     if commands.is_empty() {
         return Ok(tracks(options, old_zones, run)?.done);
     }

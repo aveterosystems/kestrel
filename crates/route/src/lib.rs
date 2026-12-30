@@ -106,7 +106,7 @@ pub use route::{
 pub use shape::Corners;
 pub use smoothing::{Size, Smoothed, smooth_tracks};
 pub use spokes::{Cleared, Spokes, Starved, add_spokes, clear_for};
-pub use stitching::{NoStitch, PadVias, Stitched, ViaRows, pad_vias, shield_tracks, stitch_vias};
+pub use stitching::{NoStitch, PadVias, Stitched, ViaRows, pad_vias, shield_tracks, stitch_vias, vias_under_chips};
 pub use stranded::stranded;
 pub use supplies::{SupplyArea, SupplyNet, SupplyRoom, supply_areas};
 pub use teardrops::{Teardrops, add_teardrops, remove_teardrops, renew_teardrops};

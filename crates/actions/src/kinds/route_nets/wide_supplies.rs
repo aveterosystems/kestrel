@@ -10,6 +10,22 @@ use ecad_route::{USUAL_WIDTH, World};
 
 use crate::Run;
 
+/// A supply with this many pads or more goes to parts all over the board.
+const MANY_PADS: usize = 8;
+
+/// The supplies that many parts take.
+pub(super) fn trunks(run: &Run) -> Vec<NetId> {
+    let board = run.world.board();
+    let pads = |net: NetId| {
+        let all = board.footprints.iter().flat_map(|part| &part.pads);
+        all.filter(|pad| pad.net == net).count()
+    };
+    let supplies = ecad_needs::find(board, run.schematic).supplies.into_iter();
+    let nets = supplies.map(|supply| supply.net);
+    nets.filter(|&net| !is_ground(&board.nets[net.0 as usize].name) && pads(net) >= MANY_PADS)
+        .collect()
+}
+
 /// The board as it is to be routed. Nets that were put in a class keep its width, as somebody chose that.
 pub(super) fn with_width(width: Nm, run: &Run) -> Arc<World> {
     let board = run.world.board();

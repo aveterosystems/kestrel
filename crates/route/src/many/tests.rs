@@ -98,6 +98,7 @@ fn a_way_costs_its_length_its_turns_and_its_vias() {
         via: 10.0,
         layers: vec![1.0, 2.0],
         grounds: Default::default(),
+        trunks: Default::default(),
         turn: 0.5,
         narrow: 2.0,
         change: 6.0,
@@ -241,7 +242,7 @@ fn a_net_with_many_pads_is_not_made_shorter_past_the_limit() {
         &now.joined,
         &now.open(&[NetId(1)]),
         layers,
-        &[],
+        (&[], &[]),
         &Default::default(),
     );
     let (nets, _) = tries::start(&world, &ground, &Known::default(), (&Watch::default(), None), None).unwrap();
@@ -250,6 +251,7 @@ fn a_net_with_many_pads_is_not_made_shorter_past_the_limit() {
             via: 10.0,
             layers: vec![1.0; 2],
             grounds: Default::default(),
+            trunks: Default::default(),
             turn: 0.3,
             narrow: 2.0,
             change: 6.0,
@@ -303,7 +305,7 @@ fn prices_with_areas(layers: u8, areas: &[(u8, f64)]) -> Prices {
         &now.joined,
         &[NetId(1)],
         board.copper().collect(),
-        &[],
+        (&[], &[]),
         &Default::default(),
     );
     tries::prices_of(&world, &ground, (12.0, 2.5), 10.0)
@@ -352,7 +354,14 @@ fn a_way_is_found_again_when_it_may_cost_just_what_it_costs() {
             let world = Arc::new(World::new(Arc::new(rules)));
             let now = Now::new(&world, &Laid::default(), &Watch::default()).unwrap();
             let layers = vec![LayerId(0), LayerId(1)];
-            let ground = Ground::new(&world, &now.joined, &[NetId(1)], layers, &[], &Default::default());
+            let ground = Ground::new(
+                &world,
+                &now.joined,
+                &[NetId(1)],
+                layers,
+                (&[], &[]),
+                &Default::default(),
+            );
             let prices = tries::prices_of(&world, &ground, (12.0, 2.5), 10.0);
             let mut one = Try::new(&ground, prices, Most::ANY);
             let first = one.search().whole(0, Limits::default());
@@ -379,7 +388,14 @@ fn between(pads: &[(f64, f64)], walls: &[ecad_model::Track]) -> (Arc<World>, Gro
     let world = Arc::new(World::new(Arc::new(rules)));
     let now = Now::new(&world, &Laid::default(), &Watch::default()).unwrap();
     let layers = vec![LayerId(0), LayerId(1)];
-    let ground = Ground::new(&world, &now.joined, &[NetId(1)], layers, &[], &Default::default());
+    let ground = Ground::new(
+        &world,
+        &now.joined,
+        &[NetId(1)],
+        layers,
+        (&[], &[]),
+        &Default::default(),
+    );
     (world, ground)
 }
 
