@@ -48,7 +48,7 @@ impl Anneal<'_> {
         let tracks = if self.dice.below(2) == 0 {
             0
         } else {
-            self.halo[body] + self.halo[other]
+            self.channels[body] + self.channels[other]
         };
         let gap = scene.gap(body, other) + tracks;
         let (is_across, is_after, line) = (self.dice.below(2) == 0, self.dice.below(2) == 0, self.dice.below(4));

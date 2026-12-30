@@ -9,9 +9,9 @@
 
 use std::collections::{BTreeMap, HashSet};
 
-use ecad_model::{Nm, Point, Rect};
+use ecad_model::{Nm, Point};
 
-use super::{Kind, Scene, moved};
+use super::{Kind, Scene};
 
 /// Room for the name of a part between it and the next: letters 1 mm high, with lines of 0.15 mm (KiCad Library
 /// Convention F5.1), and as much again on both sides. It is also more than the 0.5 mm between two parts that IPC-7351B
@@ -62,8 +62,13 @@ impl Spare {
         }
     }
 
+    /// Whether they are to be close to each other.
+    pub fn belong_together(&self, a: usize, b: usize) -> bool {
+        self.joined.contains(&(a as u32, b as u32))
+    }
+
     pub fn between(&self, a: usize, b: usize, side: usize) -> Nm {
-        if self.joined.contains(&(a as u32, b as u32)) {
+        if self.belong_together(a, b) {
             0
         } else if self.in_one_block(a, b) {
             self.wanted[side]
@@ -100,12 +105,7 @@ struct Room {
 impl Room {
     /// The most when all bodies get the same, and what is then left for each block.
     fn on(scene: &Scene, side: usize, blocks: &[Option<u32>]) -> Self {
-        let starts = scene.starts();
-        let staying = scene.bodies.iter().zip(&starts).filter(|(body, _)| !body.moves);
-        let taken: Vec<Rect> = staying
-            .flat_map(|(body, spot)| body.poses[0].boxes[side].iter().map(|r| moved(r, spot.at)))
-            .collect();
-        let free = scene.ground.free_area(side, &taken) * FILLED;
+        let free = scene.free(side) * FILLED;
         let moving = scene
             .movable
             .iter()

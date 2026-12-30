@@ -20,15 +20,16 @@ All is in millimetres of track, so that one can be weighed against the other:
 | What | Cost |
 |---|---|
 | Length of a net | Half the way round its pins |
-| Two nets that cross | 1.5 |
-| A part away from where a [need](#needs) wants it | Its distance times the weight of the need |
+| Two nets that cross | 3.75 |
+| A part away from where a [need](#needs) wants it | 2.5 times its distance, times the weight of the need |
 | A limit that is missed | 1 more while it searches, and 30 when layouts are compared, each times the weight |
 | A block that is wider or taller than a square with room for its parts | 12 for each millimetre |
 | A protector that isn't between its connector and what it guards | 30 more times the weight when layouts are compared |
 | A connector more than 0.3 mm from the edge it belongs at | 30 more times the weight, also while it searches |
 | Two parts closer than their share of the free room | Up to 4 with nothing between them |
 | The same for parts of two blocks | 60 at 1.3 mm less than their share, growing with the square |
-| Two parts closer than the tracks of their pins need, a pitch of 0.4 mm for eight pins on a side | 0.5 for each millimetre |
+| Two parts with less than the [room for their tracks](#the-room-for-tracks) between them | For each millimetre, 0.5 and 1 more for each track |
+| A part less than 1.5 mm from one with 16 pins or more | 10 for each millimetre |
 | A part inside the drawn body of another | 20 for each millimetre |
 | A part on a text of the silkscreen, or where the names of the pins of a connector are to go | 5 for each millimetre, up to 5 |
 | Small parts nearly in line | Up to 2, and alike ones side by side get something back |
@@ -54,6 +55,17 @@ Short nets alone pack the parts as tightly as their courtyards let them and leav
 - **None between parts that belong together,** such as a capacitor and the chip whose pin it's for.
 
 **Room for the names of pins.** Along the inner side of a connector with one row of pins, the other parts leave a strip free, so that the silkscreen can name each pin beside it ([SILKSCREEN.md](SILKSCREEN.md)). It's as deep as the names at 1 mm, and 0.25 mm from the connector: 1.25 mm where they fit between the pins, or the longest name where they have to be turned. A need wins, and so do much shorter nets. A connector whose nets have no names gets none.
+
+### The room for tracks
+
+A chip with many pins needs space beside it for the tracks that lead away. Otherwise the pull of its nets pushes it right against the connector that its bus goes to.
+
+- **How wide:** on each side of a part, a quarter of its pins with a net, times the pitch of the tracks, shared out among the signal layers. Pins joined by a copper area don't count.
+- **Never more than there is room for.** Where all parts with their full width would fill more than 80 % of the free area, all get the same smaller share of it. One in four tries leaves no such room at all, as the parts may not fit on a full board otherwise.
+- **None between parts that belong together.**
+- **1.5 mm round parts with 16 pins or more**, for the vias right at the pins. This counts for the capacitors of the chip too: on the 18 boards, 390 needs are met with this mix and 391 without it.
+
+These widths and the prices of crossings and needs are the mix that routed five crowded boards best. On the 18 boards of [the measure](#the-measure) they leave 135 connections open instead of 199. Most of that is one board of 189 parts, from 175 to 115. Of the others three got better, by one to six connections, and three worse, by one to four.
 
 "Extra room between parts" comes on top. It's a distance that is always kept.
 
@@ -89,7 +101,7 @@ Courtyards keep parts apart, but by less than a clearance of several millimetres
 
 - Areas that relax a rule, and rules for one layer, only count in the check afterwards.
 - Copper that is already on the board stays, and parts keep off it.
-- It estimates tracks and doesn't lay them. A chip with many pins can end up right next to the connector its bus goes to, with too little room for the bus. Place such a chip yourself, then place the rest with **Off the board**.
+- It estimates tracks and doesn't lay them. The room for tracks goes by the number of pins, not by where each bus runs, so a full board can still be too tight between a chip and its connector. Place such a chip yourself, then place the rest with **Off the board**.
 - A block that has to keep a part where it is starts without a floor plan of its own, unless others are like it.
 - Circuits that are the same are found by the frames of the schematic. Two channels in one frame aren't lined up with each other, and neither is one whose parts are partly locked.
 - Small parts next to each other are only drawn into line, for two millimetres of track each. A short net or a need wins, so a group of resistors can still be uneven.
@@ -98,4 +110,4 @@ Courtyards keep parts apart, but by less than a clearance of several millimetres
 
 ## The measure
 
-`cargo test --release -p ecad-actions --test placing_kicad -- --ignored --nocapture` takes ten real boards of 81 to 309 parts from KiCad's corpus, places all their parts anew, and routes the designer's layout and ours with the same router. KiCad checks both. It prints the nets joined, the length, the vias, the faults, the gaps between parts, how evenly they lie, the needs that are met and the time. `WHO=start` saves each board with its parts beside it, for somebody else to place, and `WHO=saved:<name>` judges what they made of it in the same way.
+`cargo test --release -p ecad-actions --test placing_kicad -- --ignored --nocapture` takes 18 real boards of 25 to 309 parts from KiCad's corpus, places all their parts anew, and routes the designer's layout and ours with the same router. KiCad checks both. It prints the nets joined, the length, the vias, the faults, the gaps between parts, how evenly they lie, the needs that are met and the time. `WHO=start` saves each board with its parts beside it, for somebody else to place, and `WHO=saved:<name>` judges what they made of it in the same way.

@@ -30,7 +30,7 @@ use laid_out::{Figures, only_large_areas};
 use serde_json::json;
 
 /// By the folder of the corpus they are in, the smallest first.
-const BOARDS: [&str; 10] = [
+const BOARDS: [&str; 18] = [
     "qa/data/pcbnew/connect/connect",
     "qa/data/pcbnew/issue5102",
     "demos/stickhub/StickHub",
@@ -41,6 +41,14 @@ const BOARDS: [&str; 10] = [
     "demos/video/video",
     "qa/data/pcbnew/issue8909",
     "demos/tiny_tapeout/tinytapeout-demo",
+    "demos/pic_programmer/pic_programmer",
+    "demos/interf_u/interf_u",
+    "demos/complex_hierarchy/complex_hierarchy",
+    "qa/data/pcbnew/issue7325",
+    "demos/royalblue54L_feather/RoyalBlue54L-Feather",
+    "demos/openair-max/One-Air-Max",
+    "qa/data/pcbnew/issue6039",
+    "qa/data/pcbnew/issue14559",
 ];
 
 #[test]
