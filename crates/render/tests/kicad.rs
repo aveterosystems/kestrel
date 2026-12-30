@@ -113,11 +113,9 @@ fn ours(gpu: &mut gpu::Gpu, scene: &GpuScene, layer: LayerId, camera: Camera, si
         // KiCad draws holes on every layer or on none, so they are left out.
         hole: [0.0; 4],
         via_hole: [0.0; 4],
-        via_rim: [0.0; 4],
         ground: [0.0; 4],
         board: black,
         ring: white,
-        via: white,
         faint: black,
         layers: board.layers.iter().map(edge).collect(),
         ..Theme::dark(board)

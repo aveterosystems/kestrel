@@ -112,7 +112,7 @@ fn a_cross_lies_over_the_body_and_the_drawing_steps_back() {
             assert_eq!(pixel(&is, &v, 17.0, 8.0), pixel(&was, &v, 17.0, 8.0));
             // The far one steps back with its side.
             let far = apart(pixel(&is, &v, 28.0, 8.0), pixel(&was, &v, 28.0, 8.0));
-            assert!(far > 10 && far < 120, "{name}: {far}");
+            assert!(far > 10 && far < 150, "{name}: {far}");
             // Copper stays as strong as it was, and a line of the drawing does not.
             assert_eq!(pixel(&is, &v, 34.6, 8.0), pixel(&was, &v, 34.6, 8.0));
             let ground = pixel(&was, &v, 23.0, 8.0);

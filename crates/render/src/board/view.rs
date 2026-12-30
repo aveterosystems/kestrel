@@ -20,7 +20,8 @@ use crate::{
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub enum LayerMode {
     All,
-    /// Others keep only this much of their strength, and lose their filled areas.
+    /// Others keep only this much of their strength, and lose their filled areas but for the layer next to the active
+    /// one, whose areas show faintly in the gaps.
     Dim(f32),
     /// The same in shades of grey, or all in one tone. Their filled areas show faintly.
     Grey(f32),
@@ -52,6 +53,8 @@ impl Default for Rest {
 const GREY: f32 = 1.6;
 const MONO: f32 = 1.4;
 const FLAT_AREAS: f32 = 0.08;
+/// How strong the layer next to the active one is for each part of what the other dimmed ones are.
+const NEXT_AREAS: f32 = 1.5;
 
 /// How strongly each kind of copper shows on the active layer, from 0 to 1.
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -230,9 +233,31 @@ impl View {
             _ if l == self.active && self.shading.is_some() => (1.0, self.strengths.areas * UNDER_WAY),
             _ if l == self.active || partner => (1.0, self.strengths.areas),
             LayerMode::All => (0.8, self.strengths.areas * 0.3),
-            LayerMode::Dim(to) => (to + (1.0 - to) * self.nearer(), 0.0),
+            LayerMode::Dim(to) => {
+                let by = to + (1.0 - to) * self.nearer();
+                if self.is_next(board, l) {
+                    let areas = (by * NEXT_AREAS).min(1.0);
+                    (areas, areas * self.strengths.areas)
+                } else {
+                    (by, 0.0)
+                }
+            }
             LayerMode::Grey(_) | LayerMode::Mono(_) => (self.others(), FLAT_AREAS),
         }
+    }
+
+    /// Whether this is the copper layer next to the active one, on the way into the board.
+    pub(crate) fn is_next(&self, board: &Board, l: LayerId) -> bool {
+        let copper: Vec<LayerId> = board.copper().collect();
+        let Some(at) = copper.iter().position(|&c| c == self.active) else {
+            return false;
+        };
+        let next = if at + 1 == copper.len() {
+            at.checked_sub(1)
+        } else {
+            Some(at + 1)
+        };
+        next.is_some_and(|next| copper[next] == l)
     }
 
     /// How strongly rings show when they are not on the active layer.
@@ -249,5 +274,42 @@ impl View {
     /// How much nearer dimmed layers come to their full colour, as they are seen through the one in front.
     pub(crate) fn nearer(&self) -> f32 {
         ((1.0 - self.front) * 1.6).clamp(0.0, 0.9)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn only_the_next_dimmed_layer_shows_its_areas() {
+        let layer = |name: &str, side| Layer {
+            name: name.into(),
+            title: None,
+            kind: LayerKind::Copper(CopperUse::Signal),
+            side,
+        };
+        let board = Board {
+            layers: vec![
+                layer("F.Cu", Side::Top),
+                layer("In1.Cu", Side::Inner),
+                layer("In2.Cu", Side::Inner),
+                layer("B.Cu", Side::Bottom),
+            ]
+            .into(),
+            ..Board::default()
+        };
+        let mut view = View::new(
+            &board,
+            Camera::fit(Rect::around([Point::ZERO, Point::mm(1.0, 1.0)]), [100, 100], 0.0, false),
+        );
+        for (active, next) in [(0, 1), (1, 2), (3, 2)] {
+            view.active = LayerId(active);
+            for l in (0..4).filter(|&l| l != active) {
+                let (items, areas) = view.level(&board, LayerId(l));
+                assert_eq!(areas > 0.0, l == next, "{l} below {active}");
+                assert!(items >= areas && items < 1.0);
+            }
+        }
     }
 }

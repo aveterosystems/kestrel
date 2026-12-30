@@ -85,7 +85,11 @@ impl Labels {
                 _ => view.letters_on_net(p.net, letters_on_layer),
             };
             let room = Room {
-                halo: if has_halo { HALO * writer.ratio } else { 0.0 },
+                halo: if has_halo || p.has_vias {
+                    HALO * writer.ratio
+                } else {
+                    0.0
+                },
                 ..room
             };
             if p.hole > 0.0 {
