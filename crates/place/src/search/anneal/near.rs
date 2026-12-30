@@ -117,7 +117,7 @@ impl Anneal<'_> {
     /// People look for order: small parts next to each other are to be in line, and those that are alike side by side.
     fn out_of_row(&self, a: usize, b: usize, side: usize, (across, down): (Nm, Nm)) -> f64 {
         let is_alike = self.sizes[a] == self.sizes[b];
-        let is_far = across.max(down) >= if is_alike { ROW_OF_ALIKE } else { ROW };
+        let is_far = across.max(down) >= if is_alike { self.scene.row } else { ROW };
         // Two that lie corner to corner are in no row.
         if is_far || across.min(down) >= 0 || !(is_alike || self.is_small[a] && self.is_small[b]) {
             return 0.0;

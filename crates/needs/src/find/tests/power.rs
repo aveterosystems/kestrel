@@ -306,3 +306,13 @@ fn a_capacitor_at_a_supply_has_a_limit_where_a_source_gives_one() {
         C1 Device:C 22u | 1=+3V3 2=GND";
     assert_eq!(limits(entry), of(&[("C1", None)]));
 }
+
+#[test]
+fn without_a_drawing_a_capacitor_belongs_to_the_chip_numbered_from_the_same_hundred() {
+    let circuit = "
+        U200 Lib:Micro | VCC=+3V3! SDA=SDA GND=GND
+        U300 Lib:Codec | VCC=+3V3! SDA=SDA GND=GND
+        C301 Device:C 100n | 1=+3V3 2=GND
+        C201 Device:C 100n | 1=+3V3 2=GND";
+    assert_eq!(needs(circuit, Kind::Decoupling), ["C201 U200.VCC", "C301 U300.VCC"]);
+}

@@ -364,6 +364,35 @@ fn two_connectors_share_an_edge() {
 }
 
 #[test]
+fn the_circuits_of_a_supply_are_along_one_edge() {
+    // Each hangs on a connector at another edge, which alone would draw them apart.
+    let mut parts = vec![
+        part("J1", (3.0, 6.0), &[(0.0, 0.0, 1)]),
+        part("J2", (3.0, 6.0), &[(0.0, 0.0, 2)]),
+    ];
+    parts.extend([small("U1", 1, 10), small("U2", 2, 10)]);
+    let mut board = board((60.0, 40.0), parts);
+    made::put(&mut board, 0, 3.0, 20.0);
+    made::put(&mut board, 1, 57.0, 20.0);
+    let from_edges = |board: &Board| {
+        let at = [2, 3].map(|part| board.footprints[part].place.at);
+        let gaps = [
+            at.map(|p| p.x),
+            at.map(|p| mm(60.0) - p.x),
+            at.map(|p| p.y),
+            at.map(|p| mm(40.0) - p.y),
+        ];
+        gaps.into_iter().map(|gaps| gaps[0].max(gaps[1])).min().unwrap()
+    };
+    let without = from_edges(&placed(&board, vec![]).1);
+    let with = from_edges(&placed(&board, vec![wish(Need::AtOneEdge(vec![2, 3]))]).1);
+    assert!(
+        with < mm(3.0) && with < without,
+        "{with} and {without} without the wish"
+    );
+}
+
+#[test]
 fn the_parts_of_a_module_stay_together_and_the_main_part_stands_in_the_middle() {
     // Each small part has its net on a pin at another end of a long connector, which alone would draw them apart.
     let pins: Vec<_> = (0..4).map(|n| (0.0, 9.0 * f64::from(n) - 13.5, n + 1)).collect();

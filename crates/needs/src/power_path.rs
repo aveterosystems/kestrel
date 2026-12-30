@@ -217,4 +217,23 @@ mod tests {
         assert!(!circuit.main_path(supplies()).contains(&net("LDO_BYP")));
         assert!(circuit.main_path(supplies()).contains(&net("+5V")));
     }
+
+    #[test]
+    fn the_parts_of_the_supply_are_its_regulators_and_what_it_comes_in_through() {
+        let board = board(
+            "J1 Conn:Screw 2 | 1=VIN 2=GND
+             F1 Device:Fuse 2A | 1=VIN 2=+5V
+             U1 Regulator:MIC5219 | IN=+5V! GND=GND OUT=+3V3^
+             C1 Device:C 10u | 1=+3V3 2=GND
+             U2 MCU:STM32 F4 | VDD=+3V3! VSS=GND SDA=SDA SCL=SCL A=A B=B
+             U3 Sensor:BME280 | VDD=+3V3! GND=GND SDA=SDA SCL=SCL",
+        );
+        let circuit = Circuit::read(&board, &ecad_model::Schematic::default());
+        let parts: Vec<&str> = circuit
+            .supply_parts()
+            .into_iter()
+            .map(|part| circuit.name(part))
+            .collect();
+        assert_eq!(parts, ["F1", "U1"]);
+    }
 }

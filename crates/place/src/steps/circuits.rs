@@ -24,7 +24,9 @@ pub(crate) fn stand(request: &Request, rules: Rules, units: &mut Vec<Unit>, limi
         _ => None,
     });
     let modules: Vec<Vec<u32>> = modules.filter(|parts: &Vec<u32>| parts.len() > 1).collect();
-    limit.progress.begin(modules.len() * steps(SHAPES));
+    limit
+        .progress
+        .begin(modules.len() * steps(crate::zz("shapes", SHAPES as f64) as usize));
     let shapes: Vec<Places> = modules
         .par_iter()
         .map(|parts| shaped(request, &rules, parts, limit))
@@ -43,17 +45,24 @@ pub(crate) fn stand(request: &Request, rules: Rules, units: &mut Vec<Unit>, limi
 
 fn shaped(request: &Request, rules: &Rules, parts: &[u32], limit: &Limit) -> Places {
     let mut request = Request {
-        grid: request.grid / 2,
+        grid: (request.grid as f64 * crate::zz("grid", 0.5)) as i64,
         ..request.clone()
     };
     // Its wires alone leave gaps, as the pins to ground pull nothing.
     request.wishes.push(Wish {
         need: Need::Together(parts.to_vec()),
-        weight: COMPACT,
+        weight: crate::zz("compact", COMPACT),
     });
     let own: Vec<Unit> = parts.iter().map(|&part| Unit::of(part)).collect();
     let scene = Scene::of_module(&request, rules, &own);
-    let found = tries(&scene, request.seed, SHAPES, &[], limit, |_| ());
+    let found = tries(
+        &scene,
+        request.seed,
+        crate::zz("shapes", SHAPES as f64) as usize,
+        &[],
+        limit,
+        |_| (),
+    );
     found
         .first()
         .map_or(Vec::new(), |best| places(&scene, &best.spots, rules.board()))

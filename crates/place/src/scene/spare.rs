@@ -25,7 +25,6 @@ const STEP: Nm = 50_000;
 /// The most room round the parts of a block, and round the block.
 const IN_BLOCK: Nm = 800_000;
 const ROUND_BLOCK: Nm = 4_000_000;
-const IN_MODULE: Nm = 250_000;
 /// The most room round a module. They are smaller than blocks, and there are more of them.
 const ROUND_MODULE: Nm = 3_000_000;
 
@@ -76,11 +75,17 @@ impl Spare {
 
     /// For the parts of a module by themselves.
     pub fn in_module(scene: &Scene) -> Self {
+        let room = (crate::zz("in", 0.25) * 1e6) as Nm;
+        let joined = if crate::zz("joined", 0.0) > 0.0 {
+            Self::of(scene).joined
+        } else {
+            HashSet::new()
+        };
         Self {
-            wanted: [IN_MODULE; 2],
-            between_blocks: [IN_MODULE; 2],
+            wanted: [room; 2],
+            between_blocks: [room; 2],
             blocks: vec![None; scene.bodies.len()],
-            joined: HashSet::new(),
+            joined,
         }
     }
 

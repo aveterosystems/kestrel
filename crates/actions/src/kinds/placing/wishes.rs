@@ -74,9 +74,11 @@ impl Parts<'_> {
                 limit,
                 weight,
             } => {
-                let near = |limit: Nm| Some((self.near(what, to, limit)?, NEAR * weight));
+                let near = |limit: Nm| Some((self.near(what, to, limit)?, ecad_place::zz("near", NEAR) * weight));
                 let closest = match limit {
-                    Some(_) if need.kind == Kind::Decoupling => CLOSE,
+                    Some(_) if need.kind == Kind::Decoupling => {
+                        (ecad_place::zz("close", CLOSE as f64 / 1e6) * 1e6) as Nm
+                    }
                     Some(limit) if *limit < FAR => *limit,
                     _ => 0,
                 };

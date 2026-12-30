@@ -32,3 +32,15 @@ pub use request::{Error, Progress, Request, Which};
 pub use scene::is_connector;
 pub use silkscreen::{Caption, Captions, Names, Says, place_names};
 pub use wish::{AT_EDGE, Need, PadRef, Run, Thing, Wish};
+
+/// ZZ trial only: numbers from the environment, as `in=0.1,row=1.5`.
+pub fn zz(name: &str, usual: f64) -> f64 {
+    static ALL: std::sync::LazyLock<std::collections::HashMap<String, f64>> = std::sync::LazyLock::new(|| {
+        let all = std::env::var("ZZ_K").unwrap_or_default();
+        all.split(',')
+            .filter_map(|one| one.split_once('='))
+            .map(|(k, v)| (k.to_owned(), v.parse().unwrap()))
+            .collect()
+    });
+    ALL.get(name).copied().unwrap_or(usual)
+}
