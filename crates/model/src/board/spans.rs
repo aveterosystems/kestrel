@@ -104,6 +104,8 @@ mod tests {
             permittivity: None,
             loss_tangent: None,
             roughness: None,
+            spec_frequency: None,
+            dielectric_model: Default::default(),
         };
         let cu = |n| sheet(StackKind::Copper(LayerId(n)), 35_000);
         let stack = vec![

@@ -73,6 +73,8 @@ fn board(sheets: &[Sheet]) -> Board {
                 Sheet::Copper(_, rough) => Some(mm(rough * 1e-3)),
                 _ => None,
             },
+            spec_frequency: None,
+            dielectric_model: Default::default(),
         });
     }
     Board {

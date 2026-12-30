@@ -57,6 +57,8 @@ fn a_stack_from_the_file_is_kept() {
         permittivity: None,
         loss_tangent: None,
         roughness: None,
+        spec_frequency: None,
+        dielectric_model: Default::default(),
     };
     b.stackup = Arc::new(vec![
         of("L0", StackKind::Copper(LayerId(0)), 70_000, None),

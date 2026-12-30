@@ -21,6 +21,8 @@ fn draft(limits: Limits) -> Draft {
         permittivity: None,
         loss_tangent: None,
         roughness: None,
+        spec_frequency: None,
+        dielectric_model: Default::default(),
     };
     let board = Board {
         stackup: Arc::new((0..4).map(sheet).collect()),
