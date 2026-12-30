@@ -24,6 +24,10 @@ const TOGETHER: f64 = 0.3;
 /// drawn to its pin inside it as well.
 const FAR: Nm = 10_000_000;
 
+/// So close a capacitor is drawn to its supply pin, however much further its limit is. Anywhere inside that, those of
+/// one supply crowd round one pin and leave another without.
+const CLOSE: Nm = 1_000_000;
+
 /// Parts by their ids, with the places they have on a board.
 struct Parts<'a> {
     board: &'a Board,
@@ -64,9 +68,13 @@ impl Parts<'_> {
                 limit,
                 weight,
             } => {
-                let closest = (*limit).filter(|limit| *limit < FAR).unwrap_or(0);
-                let furthest = (*limit).filter(|limit| *limit >= FAR);
                 let near = |limit: Nm| Some((self.near(what, to, limit)?, NEAR * weight));
+                let closest = match limit {
+                    Some(_) if need.kind == Kind::Decoupling => CLOSE,
+                    Some(limit) if *limit < FAR => *limit,
+                    _ => 0,
+                };
+                let furthest = limit.filter(|limit| *limit > closest);
                 let near = std::iter::once(closest).chain(furthest).map(near);
                 near.collect::<Option<_>>()?
             }
