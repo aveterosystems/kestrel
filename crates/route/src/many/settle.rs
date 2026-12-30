@@ -18,8 +18,12 @@ const THROUGH: f32 = 30.0;
 const CHAIN: usize = 30;
 /// What a place costs more after each time that nets have met there.
 const MET_AGAIN: f32 = 1.0;
-/// So often all open connections are tried, and so often everything is laid shorter.
+/// So often all open connections are tried.
 const PASSES: usize = 4;
+/// So often everything is laid shorter, and then again in bundles. More of either takes longer and changes next to
+/// nothing.
+const SHORTER: usize = 1;
+const TOGETHER: usize = 2;
 /// What a net has to get cheaper by to be worth a change: this share of its price, and at least and at most so many
 /// steps. Less only moves things about, and everything near is tried again each time.
 const GAIN: f32 = 0.01;
@@ -159,7 +163,8 @@ impl Try<'_> {
     /// Lays nets again beside all others, as long as that makes them cheaper, and then those near them. It may be
     /// stopped, as nothing is too close to anything at any time.
     pub fn shorten(&mut self, mut todo: BTreeSet<usize>, watch: &Watch) {
-        for _ in 0..PASSES {
+        let passes = if self.traffic.bundles.is_empty() { SHORTER } else { TOGETHER };
+        for _ in 0..passes {
             let mut next = BTreeSet::new();
             for n in todo {
                 if watch.is_stopped() || self.is_spent() {
