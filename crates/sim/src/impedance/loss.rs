@@ -4,6 +4,7 @@
 use std::f64::consts::{PI, TAU};
 
 use super::field::Field;
+use super::laminate::{REFERENCE, spread};
 use super::stackup::skin_resistance;
 use super::{MAGNETIC, RESISTIVITY};
 
@@ -27,8 +28,10 @@ pub struct Wave {
 pub(super) struct Losses {
     inductance: f64,
     capacitance: f64,
-    /// Siemens per metre for each radian per second.
+    /// Siemens per metre for each radian per second, of insulation that is the same at every frequency.
     leakage: f64,
+    /// Farads per metre for each neper of the spread of laminates that change with frequency.
+    dispersion: f64,
     /// Resistance of the tracks to steady current.
     direct: f64,
     /// Times the resistance of a square of skin, for each roughness of copper.
@@ -54,6 +57,7 @@ impl Losses {
             inductance,
             capacitance,
             leakage: field.leakage.between(volts, volts),
+            dispersion: field.dispersion.between(volts, volts),
             direct: direct.iter().zip(currents).map(|(r, i)| r * i * i).sum(),
             tracks: part(true),
             returns: part(false),
@@ -84,9 +88,21 @@ impl Losses {
         self.inductance + skin_resistance(hertz) * (tracks + sum(&self.returns)) / (TAU * hertz)
     }
 
+    /// Farads per metre, and siemens per metre for each radian per second. A laminate that changes with
+    /// frequency moves both by its [`spread`], measured from [`REFERENCE`], at which the field was solved.
+    fn insulation(&self, hertz: f64) -> (f64, f64) {
+        let (real, imaginary) = spread(hertz);
+        let moved = real - spread(REFERENCE).0;
+        (
+            self.capacitance + self.dispersion * moved,
+            self.leakage - self.dispersion * imaginary,
+        )
+    }
+
     pub fn at(&self, hertz: f64) -> Wave {
         let turn = TAU * hertz;
-        let (l, c) = (self.inductance(hertz) * turn, self.capacitance * turn);
+        let (capacitance, leakage) = self.insulation(hertz);
+        let (l, c) = (self.inductance(hertz) * turn, capacitance * turn);
         // The decay and the turn of a wave: the root of (r + jl)(g + jc).
         let travel = |r: f64, g: f64| {
             let real = r * g - l * c;
@@ -95,7 +111,7 @@ impl Losses {
             // Written so that a small loss is not the difference of two large numbers.
             (DECIBELS * turning / (2.0 * phase), phase)
         };
-        let (r, g) = (self.resistance(hertz), self.leakage * turn);
+        let (r, g) = (self.resistance(hertz), leakage * turn);
         let (loss, phase) = travel(r, g);
         Wave {
             impedance: (r.hypot(l) / g.hypot(c)).sqrt(),

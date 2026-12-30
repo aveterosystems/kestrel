@@ -22,6 +22,9 @@ pub(super) struct Field {
     pub in_air: Square,
     /// What insulation loses, in siemens per metre for each radian per second.
     pub leakage: Square,
+    /// How capacitance grows with the spread of laminates that change with frequency, in farads per metre for each
+    /// neper of [`spread`](super::laminate::spread).
+    pub dispersion: Square,
     pub crowding: Vec<Crowding>,
 }
 
@@ -42,7 +45,7 @@ pub(super) fn solve(shape: &Shape, fineness: f64) -> Option<Field> {
     let mut all = panels(shape, fineness);
     all.sort_by_key(|p| !is_copper(shape, p));
     let copper = &all[..all.partition_point(|p| is_copper(shape, p))];
-    let [charges, lost, air_charges] = charges(shape, &all, copper.len())?;
+    let [charges, lost, swayed, air_charges] = charges(shape, &all, copper.len())?;
     let track = |p: &Panel| match shape.edges[p.edge].face {
         Face::Copper { track, outside, .. } => Some((track?, outside)),
         Face::Insulation { .. } => None,
@@ -61,8 +64,12 @@ pub(super) fn solve(shape: &Shape, fineness: f64) -> Option<Field> {
     };
     // Only the free charge counts, which is the whole charge times the dielectric constant.
     let capacitance = sum(&all, &|drive, k, m| m.permittivity * charges.0[drive][k]);
+    // Each is how capacitance changes when every dielectric constant moves by its own share.
     let leakage = sum(&all, &|drive, k, m| {
         m.permittivity * (m.loss_tangent * charges.0[drive][k] + lost.0[drive][k])
+    });
+    let dispersion = sum(&all, &|drive, k, m| {
+        m.slope * charges.0[drive][k] + m.permittivity * swayed.0[drive][k]
     });
     let in_air = sum(copper, &|drive, k, _| air_charges.0[drive][k]);
     let crowding = crowding(shape, copper, &air_charges, &in_air)?;
@@ -70,6 +77,7 @@ pub(super) fn solve(shape: &Shape, fineness: f64) -> Option<Field> {
         capacitance,
         in_air,
         leakage,
+        dispersion,
         crowding,
     })
 }
@@ -78,9 +86,9 @@ fn is_copper(shape: &Shape, panel: &Panel) -> bool {
     matches!(shape.edges[panel.edge].face, Face::Copper { .. })
 }
 
-/// The charges, how they change along with each dielectric constant times its loss tangent, and
-/// those on copper alone in air.
-fn charges(shape: &Shape, panels: &[Panel], copper: usize) -> Option<[Charges; 3]> {
+/// The charges, how they change along with each dielectric constant times its loss tangent, the same
+/// along with the slope of each laminate, and those on copper alone in air.
+fn charges(shape: &Shape, panels: &[Panel], copper: usize) -> Option<[Charges; 4]> {
     let factors = Factors::new(equations(shape, panels, copper), copper + 1)?;
     // The far voltage stands between the charges on copper and those on insulation.
     let solve = |mut right: Vec<f64>| {
@@ -89,16 +97,20 @@ fn charges(shape: &Shape, panels: &[Panel], copper: usize) -> Option<[Charges; 3
         found.remove(copper);
         found
     };
-    let mut out = [const { Charges(vec![]) }; 3];
+    let mut out = [const { Charges(vec![]) }; 4];
     for drive in 0..shape.direct.len() {
         let at_one_volt = |p: &Panel| match shape.edges[p.edge].face {
             Face::Copper { track, .. } if track == Some(drive) => 1.0,
             _ => 0.0,
         };
         let found = solve(panels.iter().map(at_one_volt).collect());
-        let change = |(p, charge): (&Panel, &f64)| -charge * loss_change(shape, p);
-        out[1].0.push(solve(panels.iter().zip(&found).map(change).collect()));
-        out[2].0.push(solve(panels[..copper].iter().map(at_one_volt).collect()));
+        let change = |along: fn(f64, Medium) -> f64| {
+            let one = |(p, charge): (&Panel, &f64)| -charge * moved(shape, p, along);
+            solve(panels.iter().zip(&found).map(one).collect())
+        };
+        out[1].0.push(change(|e, m| e * m.loss_tangent));
+        out[2].0.push(change(|_, m| m.slope));
+        out[3].0.push(solve(panels[..copper].iter().map(at_one_volt).collect()));
         out[0].0.push(found);
     }
     Some(out)
@@ -111,13 +123,14 @@ fn sides(left: Medium, right: Medium) -> (f64, f64) {
     if (l - r).abs() < 1e-6 { (l + 1e-6, r) } else { (l, r) }
 }
 
-/// How the equation of a panel changes with loss, for a charge of one on it.
-fn loss_change(shape: &Shape, panel: &Panel) -> f64 {
+/// How the equation of a panel changes, for a charge of one on it, when each dielectric constant
+/// moves by `along` of it.
+fn moved(shape: &Shape, panel: &Panel, along: fn(f64, Medium) -> f64) -> f64 {
     let Face::Insulation { left, right } = shape.edges[panel.edge].face else {
         return 0.0;
     };
     let (l, r) = sides(left, right);
-    let (dl, dr) = (l * left.loss_tangent, r * right.loss_tangent);
+    let (dl, dr) = (along(l, left), along(r, right));
     // The field across the face follows from the charge, by the equation of the face itself.
     (dl + dr) / 2.0 - (dl - dr) * (l + r) / (2.0 * (l - r))
 }

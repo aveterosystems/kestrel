@@ -6,6 +6,7 @@ mod care;
 mod edge;
 mod exact;
 mod formulas;
+mod laminate;
 mod losses;
 mod openings;
 mod published;
