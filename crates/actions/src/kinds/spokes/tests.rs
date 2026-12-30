@@ -40,11 +40,15 @@ fn with_run<T>(board: &Board, what: impl FnOnce(&Run) -> T) -> T {
 
 /// How many pads get back what the tracks take from them, and how many tracks there are then.
 fn after(board: &Board, tracks: &[Track]) -> (usize, usize) {
+    after_areas(board, board.zones.len(), tracks)
+}
+
+fn after_areas(board: &Board, old_zones: usize, tracks: &[Track]) -> (usize, usize) {
     let laid = Laid {
         tracks: tracks.to_vec(),
         ..Laid::default()
     };
-    let mended = with_run(board, |run| super::after(&laid, run).unwrap());
+    let mended = with_run(board, |run| super::after(&laid, old_zones, run).unwrap());
     (mended.mended, mended.since(board).0.len())
 }
 
@@ -59,7 +63,10 @@ fn what_a_step_takes_from_a_pad_is_made_up_for_and_no_more() {
     let mut starved = board;
     Arc::make_mut(&mut starved.tracks).extend(across);
     let far = sketch::track(2, 0, (3., -3.), (4., -3.));
-    assert_eq!(after(&filled(&starved), &[far]), (0, 1));
+    let starved = filled(&starved);
+    assert_eq!(after(&starved, std::slice::from_ref(&far)), (0, 1));
+    // But for one in an area of the same step.
+    assert_eq!(after_areas(&starved, 0, &[far]), (1, 2));
 }
 
 /// A track of the other net from pad to pad, round the first pad but for one corner.

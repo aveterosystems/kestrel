@@ -53,7 +53,7 @@ impl Workspace {
             rows.push(heading("Supplies").into_any_element());
             let areas = tick(
                 "autosupplies",
-                "Add copper areas first",
+                "Areas for all supplies",
                 self.adds_supply_areas(),
                 &theme,
             )

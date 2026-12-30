@@ -119,14 +119,16 @@ pub(crate) fn pad_names(board: &Board, pads: &[(u32, u32)]) -> Vec<String> {
 }
 
 /// The board after new tracks and vias are laid, with the spokes that these take from pads or leave them without. The
-/// new ones themselves may move for that. `None` when it was stopped.
-pub(crate) fn after(laid: &Laid, run: &Run) -> Option<Mended> {
+/// new ones themselves may move for that. What the first `old_zones` areas lacked before stays as it is. `None` when it
+/// was stopped.
+pub(crate) fn after(laid: &Laid, old_zones: usize, run: &Run) -> Option<Mended> {
     let before = run.world;
     let mut board = before.board().clone();
     Arc::make_mut(&mut board.tracks).extend(laid.tracks.iter().cloned());
     Arc::make_mut(&mut board.vias).extend(laid.vias.iter().cloned());
     let world = before.filled(&board, run.watch.stop)?;
-    let known = starved(before);
+    let mut known = starved(before);
+    known.retain(|pad| (pad.zone as usize) < old_zones);
     let new: Vec<Starved> = starved(&world).into_iter().filter(|pad| !known.contains(pad)).collect();
     let old = (before.board().tracks.len(), before.board().vias.len());
     let is_new = |item: Item| match item {

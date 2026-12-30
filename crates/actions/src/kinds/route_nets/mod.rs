@@ -116,11 +116,12 @@ pub(crate) fn run(options: &RouteOptions, run: &Run) -> Result<Done, String> {
     let has_areas = options.supply_areas || options.path_areas;
     match has_areas && options.many.nets.is_empty() {
         true => areas_first::run(options, run),
-        false => Ok(tracks(options, run)?.done),
+        false => Ok(tracks(options, run.world.board().zones.len(), run)?.done),
     }
 }
 
-fn tracks(options: &RouteOptions, run: &Run) -> Result<Tracks, String> {
+/// Areas after the first `old_zones` are new too.
+fn tracks(options: &RouteOptions, old_zones: usize, run: &Run) -> Result<Tracks, String> {
     const STOPPED: &str = "Stopped. Nothing was routed.";
     let followed = run.watch;
     let watch = Watch {
@@ -134,7 +135,7 @@ fn tracks(options: &RouteOptions, run: &Run) -> Result<Tracks, String> {
     if many.command().is_some() {
         followed.show(pairs::with(run.world.board(), &many.laid));
         followed.tell("tidying tracks".to_owned());
-        let mended = spokes::after(&many.laid, run).ok_or(STOPPED)?;
+        let mended = spokes::after(&many.laid, old_zones, run).ok_or(STOPPED)?;
         (many.laid.tracks, many.laid.vias) = mended.since(run.world.board());
         (kept, starved) = (mended.mended, spokes::lacking(&mended));
         let smoothed = smooth_new(&mended.world, run).ok_or(STOPPED)?;

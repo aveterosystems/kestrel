@@ -175,7 +175,7 @@ The board shows the tracks while they're laid, about once a second. It's the fir
 
 ## Areas for supplies
 
-**Add supply areas** in the Route menu, and `add_supply_areas` for the assistant, works out copper areas for the supplies of a placed board, before it's routed. **Route nets** does it first when it routes all open nets and an inner layer is there for power. **Add copper areas first** turns that on or off for any board. For the assistant that's `supply_areas` of `route_nets`. Without such a layer it's off, as the areas take the side that the signals need and drive them through the ground on the other side. The engine is `crates/route/src/supplies`, and the choice of nets and layers is in `crates/actions/src/kinds/supply_areas`.
+**Add supply areas** in the Route menu, and `add_supply_areas` for the assistant, works out copper areas for the supplies of a placed board, before it's routed. **Route nets** does it first when it routes all open nets and an inner layer is there for power. **Areas for all supplies** turns that on or off for any board. For the assistant that's `supply_areas` of `route_nets`. Without such a layer it's off, as the areas take the side that the signals need and drive them through the ground on the other side. The engine is `crates/route/src/supplies`, and the choice of nets and layers is in `crates/actions/src/kinds/supply_areas`.
 
 **Along the power path** Route nets adds areas on every board, on the side of the parts: from the plug over fuses, diodes, transistors and coils to the converter, and at its output. Of a net with more than 8 pads only those within 8 mm of what feeds it are joined, and tracks do the rest. **Areas along the power path** turns that off, and `path_areas` for the assistant.
 

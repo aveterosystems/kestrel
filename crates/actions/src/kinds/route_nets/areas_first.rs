@@ -18,6 +18,7 @@ use crate::{
 /// Areas and tracks in one step, or tracks alone where there is nothing to pour.
 pub(super) fn run(options: &RouteOptions, run: &Run) -> Result<Done, String> {
     let began = Instant::now();
+    let old_zones = run.world.board().zones.len();
     let mut world = run.world.clone();
     let (mut commands, mut said) = (Vec::new(), Vec::new());
     let mut add = |areas: &dyn Fn(&Run) -> Result<Done, String>| {
@@ -36,15 +37,15 @@ pub(super) fn run(options: &RouteOptions, run: &Run) -> Result<Done, String> {
         add(&supply_areas::along_the_path)?;
     }
     if commands.is_empty() {
-        return Ok(tracks(options, run)?.done);
+        return Ok(tracks(options, old_zones, run)?.done);
     }
-    let with = tracks(options, &Run { world: &world, ..*run })?;
+    let with = tracks(options, old_zones, &Run { world: &world, ..*run })?;
     let mut rest = options.clone();
     rest.many.time = options.many.time.map(|time| time.saturating_sub(began.elapsed()));
     // Without any time left another go would only be a poor one that takes long all the same.
     if !with.open.is_empty()
         && rest.many.time.is_none_or(|time| !time.is_zero())
-        && let Some(done) = given_way(&with.open, tracks(&rest, run)?, &supply_areas::nets(run))
+        && let Some(done) = given_way(&with.open, tracks(&rest, old_zones, run)?, &supply_areas::nets(run))
     {
         return Ok(done);
     }
