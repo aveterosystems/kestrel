@@ -95,6 +95,17 @@ fn the_second_row_stands_behind_the_first_and_one_in_the_way_goes_elsewhere() {
 }
 
 #[test]
+fn a_board_without_room_for_rows_is_placed_all_the_same() {
+    let (mut board, wish) = at_a_connector(vec![vec![1, 2, 3, 4]]);
+    // The connector moves, and with the row it is wider than the board.
+    made::put(&mut board, 0, -100.0, -100.0);
+    board.shapes = Arc::new(vec![rect(Point::ZERO, Point::mm(6.6, 20.0), EDGE)]);
+    let (_, after) = placed(&board, vec![wish]);
+    let outline = Rect::around([Point::ZERO, Point::mm(6.6, 20.0)]);
+    assert!((0..5).all(|n| outline.contains(after.footprints[n].place.at)));
+}
+
+#[test]
 fn parts_wider_than_their_pins_stand_beside_each_other() {
     let (mut board, wish) = at_a_connector(vec![vec![1, 2, 3, 4]]);
     made::change(&mut board, 0, |f| {

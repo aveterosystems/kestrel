@@ -12,7 +12,7 @@ use ecad_rules::shape::pad_centre;
 use crate::measure::clashes;
 use crate::request::{Error, Request};
 use crate::scene::{Body, Unit, moved, reach, way};
-use crate::wish::{Need, PadRef};
+use crate::wish::{Need, PadRef, Wish};
 
 /// Between the connector and the parts, and between two rows of them.
 const GAP: Nm = 100_000;
@@ -64,6 +64,21 @@ pub(crate) fn stand(request: &Request, rules: Rules, units: &mut Vec<Unit>) -> R
         units.retain(|unit| !taken(unit));
     }
     Ok((rules, stay))
+}
+
+pub(crate) fn is_row(wish: &Wish) -> bool {
+    matches!(&wish.need, Need::InFront { rows, .. } if !rows.is_empty())
+}
+
+/// The same request with nothing in front of connectors. The wishes keep their numbers.
+pub(crate) fn without_rows<'a>(request: &Request<'a>) -> Request<'a> {
+    let mut request = request.clone();
+    for wish in &mut request.wishes {
+        if let Need::InFront { rows, .. } = &mut wish.need {
+            rows.clear();
+        }
+    }
+    request
 }
 
 /// The parts of each row beside each other, each as close to its pin as the others let it.
