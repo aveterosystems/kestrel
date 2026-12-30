@@ -9,10 +9,12 @@ use crate::request::{Error, Request};
 use crate::scene::{Scene, Unit};
 use crate::steps::floor_plan::{Places, places};
 use crate::steps::parts::{Limit, steps, tries};
-use crate::wish::Need;
+use crate::wish::{Need, Wish};
 
 /// How many times a module is laid out.
 const SHAPES: usize = 16;
+/// What it counts that a circuit is a millimetre wider or taller than it need be.
+const COMPACT: f64 = 2.0;
 
 /// The board with every module in its shape, and each of them one unit.
 pub(crate) fn stand(request: &Request, rules: Rules, units: &mut Vec<Unit>, limit: &Limit) -> Result<Rules, Error> {
@@ -40,10 +42,15 @@ pub(crate) fn stand(request: &Request, rules: Rules, units: &mut Vec<Unit>, limi
 }
 
 fn shaped(request: &Request, rules: &Rules, parts: &[u32], limit: &Limit) -> Places {
-    let request = Request {
+    let mut request = Request {
         grid: request.grid / 2,
         ..request.clone()
     };
+    // Its wires alone leave gaps, as the pins to ground pull nothing.
+    request.wishes.push(Wish {
+        need: Need::Together(parts.to_vec()),
+        weight: COMPACT,
+    });
     let own: Vec<Unit> = parts.iter().map(|&part| Unit::of(part)).collect();
     let scene = Scene::of_module(&request, rules, &own);
     let found = tries(&scene, request.seed, SHAPES, &[], limit, |_| ());
