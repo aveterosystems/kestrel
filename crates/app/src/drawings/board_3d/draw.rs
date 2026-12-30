@@ -19,6 +19,7 @@ use crate::drawings::{
     board_3d::{
         eye::{Eye3d, corner},
         follow::{Next, on_card},
+        names::{Named, names_of},
     },
     card::{Card, Loaded, clear},
     eye::Held,
@@ -114,6 +115,8 @@ pub(crate) struct Made {
     whole: bool,
     /// How many models could not be shown.
     missing: usize,
+    /// The parts that have a name, once all models are there.
+    pub(super) names: Vec<Named>,
 }
 
 impl Made {
@@ -122,6 +125,7 @@ impl Made {
             solid,
             whole: false,
             missing: 0,
+            names: vec![],
         }
     }
 
@@ -130,6 +134,9 @@ impl Made {
         if !self.whole {
             let progress = self.solid.progress();
             (self.whole, self.missing) = (progress.waiting == 0, progress.failed.len());
+            if self.whole {
+                self.names = names_of(&self.solid);
+            }
         }
         self.whole
     }

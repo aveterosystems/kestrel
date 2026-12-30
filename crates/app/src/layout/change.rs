@@ -22,6 +22,7 @@ impl Workspace {
                 layout.make_room_for(opened, high);
             }
         }
+        self.rules_follow(cx);
         self.leave_start_page(&was);
         self.slide_to_layout(cx);
     }

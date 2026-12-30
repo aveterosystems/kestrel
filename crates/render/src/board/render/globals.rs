@@ -2,15 +2,16 @@
 
 use ecad_model::*;
 
-use super::{Renderer, frame::Frame};
+use super::{Renderer, frame::Frame, shading::numbers};
 use crate::{
     board::{
-        RAMP, Scene, View,
-        layers::{copper_mask, is_edge},
+        LayerMode, RAMP, Scene, View,
+        layers::{copper_mask, is_copper},
     },
-    colour::{Colour, towards, weaker},
+    colour::{Colour, quieter, towards, weaker},
     flat::{
         globals::Globals,
+        net_colours::pattern,
         palette::{BOARD, LAYERS, LIT, PALETTE, Palette, THROUGH, VIAS},
     },
 };
@@ -20,6 +21,12 @@ const BESIDE_CHOSEN: f32 = 0.14;
 
 /// How strongly lit areas show on layers other than the active one.
 const LIT_AREAS: f32 = 0.16;
+
+/// How much of their colour dimmed layers keep.
+const FAR_COLOUR: f32 = 0.55;
+
+/// How much of their width printed lines keep from afar.
+const PRINTED: f32 = 0.65;
 
 /// How strongly the drawing of a part shows that is not placed.
 const UNPLACED: f32 = 0.35;
@@ -35,19 +42,19 @@ impl Renderer {
             .iter()
             .map(|s| frame.base[s.places.clone()].iter().enumerate());
         for (i, (l, _)) in shares.flatten() {
-            let least = if is_edge(&scene.board, LayerId((*l).min(255) as u8)) {
-                0.75 * view.pixel_ratio
-            } else {
-                0.0
+            let least = match scene.board.layers.get(*l).map(|layer| layer.kind) {
+                Some(LayerKind::Edge) => 0.75 * view.pixel_ratio,
+                Some(LayerKind::Silk) if !view.exact => -PRINTED,
+                _ => 0.0,
             };
             layers[*l] = [(i % 4) as f32, self.levels[*l][0], self.levels[*l][1], least];
         }
-        let mut palette = self.stepped_back(view, frame.front);
+        let mut palette = self.stepped_back(&scene.board, view, frame.front);
         for (place, colour) in self.ratsnest_colours(view, frame.front) {
             palette[place as usize] = colour;
         }
         for (place, side) in [(Palette::CrossTop, Side::Top), (Palette::CrossBottom, Side::Bottom)] {
-            let beside = 1.0 - 0.8 * self.back(frame.front);
+            let beside = 1.0 - 0.8 * self.back(view, frame.front);
             palette[place as usize] = weaker(view.theme.ink, self.strength_of(&scene.board, side) * beside);
         }
         let t = &view.theme;
@@ -79,18 +86,38 @@ impl Renderer {
             ],
             layers,
             palette,
+            shade: numbers(view),
+            look: [f32::from(u8::from(!view.exact)), 0.0, 0.0, 0.0],
+            pattern: view
+                .on_copper()
+                .map_or([0.0; 4], |own| pattern(own, &view.camera, view.pixel_ratio)),
             ramp: view.painting.as_ref().map_or(RAMP, |p| p.ramp),
             ..seen
         }
     }
 
     /// The colours of a view, with all copper and printing nearer to the bare board while something is picked out.
-    fn stepped_back(&self, view: &View, front: f32) -> [Colour; PALETTE] {
-        let mut palette = palette(view);
-        let by = self.back(front);
-        let printed = (0..THROUGH).chain([THROUGH, VIAS, Palette::Faint as usize]);
+    fn stepped_back(&self, board: &Board, view: &View, front: f32) -> [Colour; PALETTE] {
+        let mut palette = palette(board, view);
+        for far in board.copper().filter(|&l| l != view.active) {
+            let own = &mut palette[far.0 as usize];
+            *own = match view.mode {
+                LayerMode::Dim(_) => quieter(*own, FAR_COLOUR + (1.0 - FAR_COLOUR) * view.nearer()),
+                LayerMode::Grey(_) => quieter(*own, 0.0),
+                LayerMode::Mono(_) => view.theme.tone,
+                LayerMode::All | LayerMode::Only => *own,
+            };
+        }
+        let (by, kept) = (self.back(view, front), 1.0 - self.greyed(view, front));
+        let printed = (0..THROUGH).chain([
+            THROUGH,
+            VIAS,
+            Palette::Faint as usize,
+            Palette::ViaRim as usize,
+            Palette::ViaHole as usize,
+        ]);
         for place in printed {
-            palette[place] = towards(palette[place], view.theme.board, by);
+            palette[place] = towards(quieter(palette[place], kept), view.theme.board, by);
         }
         palette[Palette::Name as usize] = weaker(view.theme.ink, 1.0 - 0.8 * by);
         palette
@@ -115,10 +142,10 @@ impl Renderer {
     }
 
     /// For the lit copper and for marks in progress, which keep their colours.
-    pub(super) fn lit_globals(&self, base: &Globals, view: &View, frame: &Frame) -> Globals {
+    pub(super) fn lit_globals(&self, base: &Globals, board: &Board, view: &View, frame: &Frame) -> Globals {
         let mut g = *base;
         g.front = frame.front;
-        g.palette = palette(view);
+        g.palette = palette(board, view);
         g.classes = [1.0; 8];
         g.layers = [[0.0; 4]; LAYERS];
         let field = self.light.as_ref().and_then(|l| l.light.field.as_ref());
@@ -160,18 +187,23 @@ fn openings(board: &Board, view: &View) -> f32 {
 }
 
 /// The colours of a view, by their place in the palette.
-pub(super) fn palette(view: &View) -> [Colour; PALETTE] {
+pub(super) fn palette(board: &Board, view: &View) -> [Colour; PALETTE] {
     let t = &view.theme;
+    let in_front = t.layers.get(view.active.0 as usize).copied();
+    let own = in_front.filter(|_| is_copper(board, view.active));
     let mut out = [t.faint; PALETTE];
     for (to, from) in out.iter_mut().zip(t.layers.iter().take(THROUGH)) {
         *to = *from;
     }
     for (place, colour) in [
         (THROUGH, t.ring),
-        (VIAS, t.via),
+        (VIAS, own.unwrap_or(t.via)),
         (BOARD, t.board),
         (LIT, t.gold),
         (Palette::Hole as usize, t.hole),
+        (Palette::ViaRim as usize, t.via_rim),
+        (Palette::ViaHole as usize, t.via_hole),
+        (Palette::ViaName as usize, t.via_name),
         (Palette::Ink as usize, t.ink),
         (Palette::Ground as usize, t.ground),
         (Palette::Gold as usize, t.gold),

@@ -22,6 +22,9 @@ pub struct SheetTheme {
     pub body: Colour,
     pub wire: Colour,
     pub bus: Colour,
+    /// Wires, symbols and labels of nets that bring power, and of grounds.
+    pub supply: Colour,
+    pub earth: Colour,
     /// Lit nets, and whatever is selected.
     pub gold: Colour,
     /// Crosses over parts that are not fitted.
@@ -48,6 +51,8 @@ impl SheetTheme {
             body: rgb(0x201e1a),
             wire: rgb(0x57c785),
             bus: rgb(0x7f9cf5),
+            supply: rgb(0xf08d6a),
+            earth: rgb(0x98a3b3),
             gold: rgb(0xf0b93a),
             error: rgb(0xff7f6b),
             warning: rgb(0xf0a552),
@@ -70,6 +75,8 @@ impl SheetTheme {
             body: rgb(0xfff8d6),
             wire: rgb(0x177245),
             bus: rgb(0x2f45b5),
+            supply: rgb(0xb3411a),
+            earth: rgb(0x5a6675),
             gold: rgb(0xe0a21a),
             error: rgb(0xb3261e),
             warning: rgb(0x9a4b00),
@@ -105,8 +112,9 @@ impl SheetTheme {
         Some([grey, grey, grey, 1.0])
     }
 
-    fn shade(&self, place: u32) -> Colour {
-        let shades = [
+    /// The colour of each place that the painter hands out.
+    pub(super) fn shades(&self) -> [(Shade, Colour); 13] {
+        [
             (Shade::Frame, self.frame),
             (Shade::Zone, self.zone),
             (Shade::Quiet, self.quiet),
@@ -118,8 +126,13 @@ impl SheetTheme {
             (Shade::Bus, self.bus),
             (Shade::Error, self.error),
             (Shade::Gold, self.gold),
-        ];
-        let found = shades.into_iter().find(|(shade, _)| *shade as u32 == place);
+            (Shade::Supply, self.supply),
+            (Shade::Earth, self.earth),
+        ]
+    }
+
+    fn shade(&self, place: u32) -> Colour {
+        let found = self.shades().into_iter().find(|(shade, _)| *shade as u32 == place);
         found.map_or(self.ink, |(_, colour)| colour)
     }
 

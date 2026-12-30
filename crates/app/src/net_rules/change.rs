@@ -27,6 +27,11 @@ impl Workspace {
         Ok(self.net_rules.ready.insert(ready))
     }
 
+    /// The rules of the board as it is now.
+    pub(crate) fn rules_now(&mut self) -> Result<Arc<Rules>, String> {
+        Ok(self.ready_net_rules()?.rules.clone())
+    }
+
     /// What these nets ask for and what counts for them.
     pub(super) fn shown_net_rules(&mut self, nets: &[NetId]) -> Result<Arc<Shown>, String> {
         let rules = self.ready_net_rules()?.rules.clone();
@@ -70,7 +75,8 @@ impl Workspace {
         }
     }
 
-    pub(super) fn take_in(&mut self, change: NetChange, cx: &mut Context<Self>) {
+    /// Goes over to other rules, as one step.
+    pub(crate) fn take_in(&mut self, change: NetChange, cx: &mut Context<Self>) {
         let note = in_short(&change.notes);
         // What is on its way with the pointer was worked out for the rules as they are.
         self.put_back(cx);

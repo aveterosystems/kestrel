@@ -168,8 +168,9 @@ fn coppers_of(stack: &Stack, view: &View, moved: &[f64]) -> ([[f32; 4]; COPPERS]
 fn paints(stack: &Stack, view: &View) -> [[f32; 4]; 10] {
     let theme = &view.theme;
     let mask = |i: usize| linear(view.mask.unwrap_or(stack.mask[i]));
+    let silk = |i: usize| printed(linear(stack.silk[i]), mask(i));
     let finish = match stack.finish {
-        Finish::Gold => [0.97, 0.65, 0.25, 0.24],
+        Finish::Gold => [1.0, 0.70, 0.24, 0.22],
         Finish::Tin => [0.58, 0.585, 0.59, 0.38],
         Finish::Silver => [0.74, 0.73, 0.70, 0.30],
         Finish::Copper => COPPER,
@@ -177,8 +178,8 @@ fn paints(stack: &Stack, view: &View) -> [[f32; 4]; 10] {
     [
         mask(0),
         mask(1),
-        linear(stack.silk[0]),
-        linear(stack.silk[1]),
+        silk(0),
+        silk(1),
         finish,
         COPPER,
         linear(LAMINATE),
@@ -186,6 +187,16 @@ fn paints(stack: &Stack, view: &View) -> [[f32; 4]; 10] {
         linear(theme.action),
         linear(theme.ink),
     ]
+}
+
+/// The colour of the printing. White on a white mask could not be read, so makers print those boards in black.
+fn printed(silk: [f32; 4], mask: [f32; 4]) -> [f32; 4] {
+    let is_pale = |c: [f32; 4]| c[0] * 0.25 + c[1] * 0.6 + c[2] * 0.15 > 0.4;
+    if is_pale(silk) && is_pale(mask) {
+        linear(rgb(0x1a1d1f))
+    } else {
+        silk
+    }
 }
 
 /// Light is added up, so colours have to be as strong as they look.
@@ -198,4 +209,18 @@ fn linear([r, g, b, a]: Colour) -> [f32; 4] {
         }
     };
     [one(r), one(g), one(b), a]
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_white_mask_is_printed_in_black() {
+        let [white, black, green] = [0xdfe3e2, 0x1a1d1f, 0x0b5a33].map(|c| linear(rgb(c)));
+        assert_eq!(printed(white, white), black);
+        assert_eq!(printed(white, green), white);
+        assert_eq!(printed(black, white), black);
+        assert_eq!(printed(black, green), black);
+    }
 }

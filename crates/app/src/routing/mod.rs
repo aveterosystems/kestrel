@@ -10,7 +10,8 @@
 //! - `choices`: what is chosen for tracks; `choosers`: where that is shown and changed
 //! - `commands`: the commands of the tools, and their keys
 //! - `follow`: the tracks of parts that are carried, which stay joined to them
-//! - `picture`: what is drawn; `readout`: the note at the pointer; `words`: what is in the way, in words
+//! - `kept`: what everything on the layer asks for; `shading`: that on the board; `hold`: what holds the track
+//! - `picture`: what is drawn; `readout`, `tune_note`: the note at the pointer; `heads_up`: the display in the corner; `gauge`: the length in it, against its rule; `words`: what is in the way, in words
 //! - `properties`: the panel; `size_boxes`: the sizes and layers in it; `chosen`: those chosen for what is laid next
 
 mod bus;
@@ -22,16 +23,22 @@ mod commands;
 pub(crate) mod drag;
 mod end;
 pub(crate) mod follow;
+mod gauge;
+mod heads_up;
+mod hold;
+mod kept;
 mod layers;
 mod pair;
 mod picture;
 mod properties;
 mod readout;
 mod ready;
+mod shading;
 mod size_boxes;
 mod start;
 mod test_points;
 mod tune;
+mod tune_note;
 mod vias;
 mod way;
 mod words;
@@ -51,9 +58,12 @@ pub(crate) use choices::{CORNERS, MODES, RoutingChoices, STYLES, THROUGH, TUNED,
 use chosen::Chosen;
 use drag::Dragging;
 use follow::Following;
+use kept::KeptClear;
 pub(crate) use layers::PIXELS_FOR_A_LAYER;
 use pair::PairTrack;
+pub(crate) use picture::drawn;
 use ready::Wish;
+pub(crate) use shading::{CLEARANCES, ClearanceShown};
 use tune::Tuning;
 use way::Track;
 
@@ -81,6 +91,7 @@ pub(crate) struct Routing {
     /// A net to say how much is left of, once that is known.
     tell: Option<NetId>,
     chosen: Chosen,
+    kept: KeptClear,
     /// How far the wheel has turned towards the next layer, as a trackpad turns it a little at a time.
     wheel: f32,
 }
@@ -119,6 +130,15 @@ impl Routing {
         match &self.now {
             Some(UnderWay::Bus(bus)) => Some(bus),
             _ => None,
+        }
+    }
+
+    /// The nets of a pair or of several tracks on their way, which are lit together.
+    pub(crate) fn nets_side_by_side(&self) -> Vec<NetId> {
+        match &self.now {
+            Some(UnderWay::Pair(pair)) => pair.route.nets().to_vec(),
+            Some(UnderWay::Bus(bus)) => bus.route.nets().to_vec(),
+            _ => vec![],
         }
     }
 

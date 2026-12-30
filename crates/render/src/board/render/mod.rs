@@ -7,11 +7,14 @@
 //! - `passes` and `painted`: the drawing itself, plain and lit, and of results
 //! - `pieces`: what has changed since the scene was made
 //! - `names`: names of nets, pads and parts
-//! - `outlines`: what is selected
+//! - `outlines`: what is selected; `faults`: what something is wrong with
 //! - `laying`: copper that is being laid
+//! - `shading`: the room that things ask a track to leave
 //! - `tints`: copper in the colours of its nets
 //! - `ratsnest`: the connections still to route
+//! - `trace`: the line round a whole net
 
+mod faults;
 mod frame;
 mod globals;
 mod laying;
@@ -24,7 +27,9 @@ mod pieces;
 mod ratsnest;
 mod seen;
 mod settle;
+mod shading;
 mod tints;
+mod trace;
 mod upload;
 
 use std::ops::Range;
@@ -33,19 +38,30 @@ use ecad_model::Point;
 
 use crate::{
     board::{Scene, View},
-    flat::{Flat, flags::Flagged, marks, palette::LAYERS},
+    flat::{
+        Flat,
+        flags::{Flagged, Sight},
+        marks,
+        palette::LAYERS,
+    },
     gpu::{Stream, begin},
 };
+use faults::Striped;
 use frame::{Frame, Pass};
 use names::Names;
 use outlines::Marked;
 use pieces::{Room, pieces};
 use ratsnest::GpuRatsnest;
 pub(crate) use seen::Draws;
+use shading::GpuShading;
 use tints::Tinted;
+use trace::GpuTrace;
 use upload::GpuLight;
 pub(crate) use upload::GpuPainting;
 pub use upload::GpuScene;
+
+/// Interface pixels to the millimetre from which on the stripes on things can be told apart.
+const STRIPES_READ: f64 = 34.0;
 
 /// Draws views of a scene. It remembers the last one so that changes can settle softly, so keep one
 /// for each canvas, and give each `draw` a `submit` of its own.
@@ -69,6 +85,10 @@ pub struct Renderer {
     /// How strongly the connections still to route show, so they can come and go softly.
     ratsnest_by: f32,
     flagged: Flagged,
+    faults: Stream,
+    striped: Option<Striped>,
+    shading: Option<GpuShading>,
+    trace: Option<GpuTrace>,
     painting: Option<GpuPainting>,
     /// How strongly the painting shows, so it can come and go softly.
     painted_by: f32,
@@ -98,6 +118,10 @@ impl Renderer {
             ratsnest: None,
             ratsnest_by: 0.0,
             flagged: Flagged::default(),
+            faults: Stream::new(device),
+            striped: None,
+            shading: None,
+            trace: None,
             painting: None,
             painted_by: 0.0,
             painted: vec![],
@@ -130,12 +154,19 @@ impl Renderer {
         let busy = self.settle(device, queue, scene, view);
         self.flat.net_table.write(queue, view.net_colours.as_ref());
         self.find_tinted(scene, view);
+        self.find_trace(device, scene, view);
         let frame = Frame::new(self, scene, view, size);
         let passes = frame.passes();
         self.write_ratsnest(device, queue, scene, view);
-        let drawing = std::ptr::from_ref(scene) as usize;
-        self.flagged
-            .write(device, &view.flags, drawing, scene.origin, view.pixel_ratio);
+        let sight = Sight {
+            drawing: std::ptr::from_ref(scene) as usize,
+            origin: scene.origin,
+            ratio: view.pixel_ratio,
+            camera: view.camera,
+            close: STRIPES_READ,
+        };
+        self.flagged.write(device, &view.flags, sight);
+        self.write_faults(device, queue, scene, view, sight.is_from_afar());
         self.write_outlines(device, queue, scene, view);
         self.write_names(device, queue, gpu, view, size);
         self.write_numbers(device, queue, scene, view, size, &frame, &passes);
@@ -151,7 +182,14 @@ impl Renderer {
             if matches!(pass, Pass::Painted) {
                 self.draw_painted(&mut on, &frame.painted);
             }
-            let last_base = matches!(pass, Pass::Base(_)) && !matches!(passes.get(i + 1), Some(Pass::Base(_)));
+            if matches!(pass, Pass::Shading) {
+                self.draw_shading(&mut on);
+            }
+            if matches!(pass, Pass::Trace) {
+                self.draw_trace(&mut on);
+            }
+            let is_base = |pass: &Pass| matches!(pass, Pass::Base(_));
+            let last_base = is_base(pass) && !passes[i + 1..].iter().any(is_base);
             if last_base {
                 self.draw_all_marks(&mut on, gpu, view, &frame, |s| 0..s.spans);
             }
@@ -192,6 +230,8 @@ impl Renderer {
         let globals = self.globals(scene, view, size, frame);
         self.flat.make_room(device, size, frame.masks());
         self.flat.write_globals(queue, &self.flat.globals, &globals);
+        self.write_shading(device, queue, &globals, view, size);
+        self.write_trace(queue, &globals, view, size);
         let still = self.moved(&globals, view, scene.origin + view.moved, size);
         self.flat.write_globals(queue, &self.still_globals.0, &still);
         for (room, piece) in self.rooms.iter().zip(pieces(view)) {
@@ -203,7 +243,7 @@ impl Renderer {
             .map(|p| self.composite(p, &scene.board, view, &globals, frame));
         self.flat.write_composites(queue, &composites.collect::<Vec<_>>());
         self.write_painted(device, queue, &globals, scene, view, &frame.painted);
-        let lit = self.lit_globals(&globals, view, frame);
+        let lit = self.lit_globals(&globals, &scene.board, view, frame);
         self.flat.write_globals(queue, &self.flat.lit_globals, &lit);
     }
 
@@ -235,12 +275,15 @@ impl Renderer {
                 }
             }
             Pass::Painted => self.paint_masks(encoder, gpu, frame),
+            Pass::Shading => self.mask_shading(encoder, gpu, frame),
+            Pass::Trace => self.mask_trace(encoder),
         }
     }
 
     /// What lies over all layers: holes, connections still to route, outlines, names and marks in progress.
     fn draw_over(&self, pass: &mut wgpu::RenderPass, gpu: &GpuScene, view: &View, frame: &Frame) {
         self.draw_all_marks(pass, gpu, view, frame, |s| s.spans..s.marks.len() as u32);
+        self.flat.draw_inks(pass, &self.faults);
         self.draw_ratsnest(pass);
         pass.set_bind_group(0, &self.still_globals.1, &[]);
         self.flat.draw_inks(pass, &self.still);

@@ -19,6 +19,10 @@ impl Workspace {
         let from = self.pointer.clicked.take();
         self.pointer.last_click = from.or(self.pointer.last_click);
         self.leave_finding(cx);
+        // The first press of Escape leaves what is selected, and the next one the rule.
+        if pick == Selection::Nothing && self.selection == Selection::Nothing {
+            self.leave_rule(cx);
+        }
         if pick == self.selection {
             // It may be the only thing in a group that was gone into.
             return self.find_groups();

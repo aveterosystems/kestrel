@@ -39,6 +39,7 @@ use crate::{
     colouring::Coloured,
     copper_jobs::CopperJobs,
     design::{Design, connections::Connections},
+    design_rules::DesignRules,
     drafting::Drafting,
     drawings::SoloLayer,
     drawings::{
@@ -58,6 +59,7 @@ use crate::{
     outlines::Outlines,
     overlays::Overlay,
     panels::{browse::Browser, tables::TablesPanel},
+    part_names::PartNames,
     parts::PartBrowser,
     refilling::Refilling,
     releases::{Nightlies, Release},
@@ -187,6 +189,7 @@ pub(crate) struct Workspace {
     pub sliding: Sliding,
 
     pub browser: Browser,
+    pub part_names: PartNames,
     pub solo: Option<SoloLayer>,
     pub all_pins: bool,
     /// What a colour is being chosen for.
@@ -195,10 +198,15 @@ pub(crate) struct Workspace {
     pub kept_clear: Option<crate::panels::properties::Kept>,
     pub setup_page: SetupPage,
     pub settings_page: SettingsPage,
+    /// The window of settings shows a page of the board, and not one of the program.
+    pub on_board_page: bool,
+    /// The setting under the pointer, which its drawing marks.
+    pub pointed_setting: Option<&'static str>,
     pub stack_page: StackPage,
     pub classes_page: ClassesPage,
     pub limits_page: LimitsPage,
     pub net_rules: NetRulesPanel,
+    pub design_rules: DesignRules,
     pub signals_page: SignalsPage,
     pub testing_page: TestingPage,
     pub tables: TablesPanel,

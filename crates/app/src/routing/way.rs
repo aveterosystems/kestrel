@@ -65,6 +65,7 @@ impl Workspace {
                 self.aim_test_point(at, cx);
             }
         }
+        self.work_out_kept(cx);
         cx.notify();
     }
 
@@ -89,8 +90,13 @@ impl Workspace {
     fn fix_track(&mut self, at: Point, cx: &mut Context<Self>) {
         self.follow_pointer(at, cx);
         let mut fixed = Fixed::Nothing;
+        let lays_all = self.settings.routing.lay_last_leg;
         self.change_track(cx, |route| {
-            fixed = route.fix();
+            fixed = if lays_all {
+                route.fix()
+            } else {
+                route.fix_but_last_leg()
+            };
             if fixed == Fixed::GoesOn {
                 route.move_to(at);
             }
@@ -154,6 +160,7 @@ impl Workspace {
             track.in_the_way = track.route.in_the_way();
             self.hide_pushed(&before, cx);
             self.show_layer_of_track();
+            self.work_out_kept(cx);
             cx.notify();
         }
     }

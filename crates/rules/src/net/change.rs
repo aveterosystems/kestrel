@@ -59,7 +59,7 @@ impl Rules {
     }
 
     /// The change to other texts, unless the rule file would have to be written and can't be.
-    pub(super) fn changed_to(
+    pub(crate) fn changed_to(
         &self,
         text: String,
         net_routing: Arc<BTreeMap<Arc<str>, NetRouting>>,
@@ -92,7 +92,7 @@ impl Rules {
     }
 
     /// The same project with these texts.
-    pub(super) fn with(&self, text: &str, routing: &Arc<BTreeMap<Arc<str>, NetRouting>>) -> Self {
+    pub(crate) fn with(&self, text: &str, routing: &Arc<BTreeMap<Arc<str>, NetRouting>>) -> Self {
         self.after(&Board {
             custom_rules: Some(text.into()),
             net_routing: routing.clone(),

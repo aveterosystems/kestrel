@@ -23,7 +23,8 @@ impl Labels {
             .map(|light| &light.parts)
             .filter(|parts| !parts.is_empty());
         let is_lit = |p: &PartName| lit.is_none_or(|parts| parts.contains(&p.of));
-        let mut names: Vec<_> = self.parts.iter().filter(|p| p.side == near && shown(p.of)).collect();
+        let is_wanted = |p: &&PartName| p.side == near && shown(p.of) && !view.unnamed.contains(&p.uuid);
+        let mut names: Vec<_> = self.parts.iter().filter(is_wanted).collect();
         // Those of lit parts get their room first.
         names.sort_by_key(|p| !is_lit(p));
         for p in names {

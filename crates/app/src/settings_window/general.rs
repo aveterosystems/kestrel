@@ -5,6 +5,7 @@ use gpui::{Context, ParentElement, Styled, div, prelude::*, px};
 
 use super::{Group, Row, rows::Of};
 use crate::{
+    figures,
     grids::{MeasuredFrom, step_in_words},
     settings::{Settings, Unit, home::from_home},
     symbol_editor::SYMBOL_GRIDS,
@@ -21,62 +22,66 @@ impl Workspace {
         let grid = |nm: Nm| (nm, format!("{} {}", step_in_words(nm as f64, unit), unit.name()));
         let of_board = settings.grids.all(unit).into_iter().map(grid).collect();
         let of_symbols = SYMBOL_GRIDS.map(grid);
-        let units = vec![
-            self.seg_row(
-                ("unit", "Units"),
-                &UNITS,
-                Of {
-                    now: unit,
-                    usual: usual.unit,
-                    set: |this, unit, cx| {
-                        this.settings.unit = unit;
-                        this.keep_setting(cx);
-                    },
+        let inks = self.inks();
+        let units = self.seg_row(
+            ("unit", "Units"),
+            &UNITS,
+            Of {
+                now: unit,
+                usual: usual.unit,
+                set: |this, unit, cx| {
+                    this.settings.unit = unit;
+                    this.follow_sheet_style(cx);
+                    this.keep_setting(cx);
                 },
-                cx,
-            )
-            .found_by("millimetres inches"),
-            self.list_row(
-                ("boardGrid", "Board grid"),
-                of_board,
-                Of {
-                    now: settings.grids.step(),
-                    usual: usual.grids.step(),
-                    set: Self::choose_grid,
+            },
+            cx,
+        );
+        let step = settings.grids.step();
+        let board = self.list_row(
+            ("boardGrid", "Board grid"),
+            of_board,
+            Of {
+                now: step,
+                usual: usual.grids.step(),
+                set: Self::choose_grid,
+            },
+            cx,
+        );
+        let from = settings.grids.measured_from;
+        let measured = self.list_row(
+            ("measuredFrom", "Coordinates from"),
+            MeasuredFrom::ALL.map(|from| (from, from.title().to_owned())).into(),
+            Of {
+                now: from,
+                usual: usual.grids.measured_from,
+                set: |this, from, cx| {
+                    this.settings.grids.measured_from = from;
+                    this.keep_setting(cx);
                 },
-                cx,
-            ),
-            self.list_row(
-                ("measuredFrom", "Coordinates from"),
-                MeasuredFrom::ALL.map(|from| (from, from.title().to_owned())).into(),
-                Of {
-                    now: settings.grids.measured_from,
-                    usual: usual.grids.measured_from,
-                    set: |this, from, cx| {
-                        this.settings.grids.measured_from = from;
-                        this.keep_setting(cx);
-                    },
-                },
-                cx,
-            )
-            .found_by("origin page corner drill"),
-            self.list_row(
-                ("symbolGrid", "Symbol grid"),
-                of_symbols.into(),
-                Of {
-                    now: settings.symbol_grid,
-                    usual: usual.symbol_grid,
-                    set: Self::set_symbol_grid,
-                },
-                cx,
-            ),
-        ];
+            },
+            cx,
+        );
+        let symbols = self.list_row(
+            ("symbolGrid", "Symbol grid"),
+            of_symbols.into(),
+            Of {
+                now: settings.symbol_grid,
+                usual: usual.symbol_grid,
+                set: Self::set_symbol_grid,
+            },
+            cx,
+        );
         let updates = Row::whole(
             "Check for updates at startup new version release",
             self.release_rows(cx),
         );
         let mut groups = vec![
-            Group::new("Units and grid", units),
+            Group::new("Units", vec![units.found_by("millimetres inches")]).drawn(figures::units(&inks, unit)),
+            Group::new("Board grid", vec![board]).drawn(figures::board_grid(&inks, step, grid(step).1)),
+            Group::new("Coordinates", vec![measured.found_by("origin page corner drill")])
+                .drawn(figures::measured_from(&inks, from)),
+            Group::new("Symbol grid", vec![symbols]).drawn(figures::symbol_grid(&inks, settings.symbol_grid)),
             Group::new("Updates", vec![updates]),
         ];
         groups.extend(

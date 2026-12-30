@@ -9,6 +9,7 @@ use super::{
     UnderWay,
     choices::{CORNERS, MODES, RoutingChoices, STYLES, THROUGH, TUNED, after},
     drag::Taking,
+    shading::CLEARANCES,
 };
 use crate::{layout::Panel, workspace::Workspace};
 
@@ -120,6 +121,11 @@ impl Workspace {
                 let (through, name) = after(THROUGH, self.settings.routing.through);
                 self.choose_routing(cx, |choices| choices.through = through);
                 self.flash(format!("Vias: {}.", name.to_lowercase()), cx);
+            }
+            "clearances" => {
+                let (shown, name) = after(CLEARANCES, self.settings.routing.clearance.shown);
+                self.choose_routing(cx, |choices| choices.clearance.shown = shown);
+                self.flash(format!("Clearance: {}.", name.to_lowercase()), cx);
             }
             "turn" => self.change_track(cx, |route| {
                 route.switch_posture();

@@ -469,7 +469,7 @@ impl Command {
             Self::Checks(edit) => edit.name(),
             Self::LayoutNeeds(_) => "Change layout needs",
             Self::Loads(_) => "Change loads",
-            Self::NetRules(_) => "Change net settings",
+            Self::NetRules(_) => "Change design rules",
             Self::Reshape { .. } => "Change shape",
             Self::Origin(of, at) => of.step_name(at.is_some()),
             Self::Page(_) => page::NAME,

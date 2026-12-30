@@ -14,6 +14,17 @@ use crate::{
     geometry::{self, Solid},
 };
 
+/// How wide the darker rim of a via is, in nanometres.
+const VIA_RIM: f64 = 0.035e6;
+
+/// Pads with a hole that are narrower than this look like vias.
+const SMALL: Nm = 7 * MM / 10;
+
+/// Whether a pad with a hole is there for its hole and not for a pin.
+pub(crate) fn is_small(pad: &Pad) -> bool {
+    pad.drill.is_some() && pad.size.0.min(pad.size.1) < SMALL
+}
+
 impl Collected {
     pub(super) fn pad(&mut self, pad: &Pad, place: &Placement, board: &Board) {
         let mask = copper_mask(board, pad.layers);
@@ -21,10 +32,15 @@ impl Collected {
         if mask != 0 && !bare {
             let through = pad.drill.is_some() || mask.count_ones() > 1;
             let own = pad.layers.iter().find(|&l| is_copper(board, l) && !through);
-            let layer = own.map_or(THROUGH, |l| l.0 as usize);
+            // The holes under a chip are vias in all but name.
+            let rings = if is_small(pad) { VIAS } else { THROUGH };
+            let layer = own.map_or(rings, |l| l.0 as usize);
             self.net = pad.net;
             for (layers, pad) in pad.looks(pad.layers) {
                 let mask = copper_mask(board, layers);
+                if mask != 0 && is_small(&pad) && matches!(pad.shape, PadShape::Circle) {
+                    self.rim(geometry::pad_centre(&pad, place), pad.size.0, mask);
+                }
                 if mask != 0 {
                     // One on a single layer is dimmed with that, and once is enough.
                     let mask = if own.is_some() { u32::MAX } else { mask };
@@ -41,7 +57,7 @@ impl Collected {
             }
         }
         if let Some(hole) = geometry::pad_hole(pad, place) {
-            self.pad_hole(&hole, bare);
+            self.pad_hole(&hole, bare, is_small(pad));
         }
         self.back_drills(
             place.apply(pad.at),
@@ -50,6 +66,27 @@ impl Collected {
             THROUGH,
             u32::MAX,
         );
+    }
+
+    /// A darker line just inside the edge of a via that is this wide.
+    fn rim(&mut self, at: Point, size: Nm, mask: u32) {
+        let radius = size as f64 / 2.0;
+        let r = (VIA_RIM / 2.0).min(radius / 4.0);
+        let line = Solid::Arc {
+            c: at,
+            radius: radius - r,
+            mid: 0.0,
+            half: PI,
+            r,
+            back: false,
+        };
+        if let Some(prim) = Prim::new(&line, Class::Via, VIAS, self.origin) {
+            self.mark(Ink {
+                prim: Prim { mask, ..prim },
+                colour: Palette::ViaRim as u32,
+                ..Default::default()
+            });
+        }
     }
 
     /// A ring as wide as each back drill, half in the colour of the layer it starts at and half in that of the last
@@ -78,14 +115,15 @@ impl Collected {
         }
     }
 
-    /// `bare` holes have no copper round them, so they get an outline.
-    fn pad_hole(&mut self, hole: &Solid, bare: bool) {
+    /// `bare` holes have no copper round them, so they get an outline. Those of `small` pads look like those of vias.
+    fn pad_hole(&mut self, hole: &Solid, bare: bool, small: bool) {
         let Some(prim) = Prim::new(hole, Class::Pad, THROUGH, self.origin) else {
             return;
         };
+        let hole = if small { Palette::ViaHole } else { Palette::Hole };
         let ink = Ink {
             prim,
-            colour: Palette::Hole as u32,
+            colour: hole as u32,
             ..Default::default()
         };
         self.mark(ink);
@@ -132,7 +170,8 @@ impl Collected {
                 });
             }
         };
-        if v.kind != ViaKind::Through {
+        let whole = (board.copper().next(), board.copper().last());
+        if (Some(v.span.0), Some(v.span.1)) != whole {
             // The upper half of the ring takes the colour of its first layer, the lower half that of its last.
             let (mid, wide) = ((r + hole) / 2.0, (r - hole) / 2.0 * 0.6);
             for (layer, up) in [(v.span.0, -1.0), (v.span.1, 1.0)] {
@@ -148,8 +187,9 @@ impl Collected {
             }
         }
         if hole > 0.0 {
-            ink(Solid::disc(v.at, hole), Palette::Hole as u32);
+            ink(Solid::disc(v.at, hole), Palette::ViaHole as u32);
         }
+        self.rim(v.at, v.size, mask);
         self.back_drills(v.at, v.machining.as_deref(), Class::Via, VIAS, mask);
     }
 

@@ -4,7 +4,7 @@ use super::*;
 
 /// The small board with two rows of four pads that face each other: U1 at x 104 and U2 at x 116, 1 mm apart from y 84
 /// on. They share the nets A0 to A3.
-fn with_rows() -> Copy {
+pub(super) fn with_rows() -> Copy {
     let file = Copy::new();
     let row = |part: usize, x: i32| {
         let pad = |i: usize| {
@@ -28,7 +28,7 @@ fn with_rows() -> Copy {
     file
 }
 
-fn ready<'a>(file: &Copy, cx: &'a mut TestAppContext) -> Window<'a> {
+pub(super) fn ready<'a>(file: &Copy, cx: &'a mut TestAppContext) -> Window<'a> {
     let (view, cx) = window(file, cx);
     all_has_caught_up(&view, cx);
     run(&view, cx, "multi");
@@ -37,7 +37,7 @@ fn ready<'a>(file: &Copy, cx: &'a mut TestAppContext) -> Window<'a> {
 }
 
 /// Draws a box over U1 and lets go beside it.
-fn box_over_first(view: &Entity<Workspace>, cx: &mut VisualTestContext) {
+pub(super) fn box_over_first(view: &Entity<Workspace>, cx: &mut VisualTestContext) {
     drag(view, cx, &[(102.5, 83.), (105., 86.), (106., 88.)], NONE);
     let_go(cx);
 }
@@ -66,6 +66,7 @@ fn a_box_over_pads_starts_and_all_tracks_are_one_step(cx: &mut TestAppContext) {
     );
     box_over_first(&view, cx);
     assert!(is_under_way(&view, cx), "{}", said(&view, cx));
+    view.read_with(cx, |this, _| assert_eq!(this.lit_nets().len(), 4));
     hover(&view, cx, 110., 85.5);
     click(&view, cx, 110., 85.5);
     // Between two pads, further from both than a click reaches.
@@ -76,6 +77,7 @@ fn a_box_over_pads_starts_and_all_tracks_are_one_step(cx: &mut TestAppContext) {
         "arriving on the pads ends it: {}",
         said(&view, cx)
     );
+    view.read_with(cx, |this, _| assert!(this.lit_nets().is_empty()));
     assert_eq!(missing(&view, cx), open - 4);
     view.read_with(cx, |this, _| {
         assert_eq!(this.command_title("undo"), "Undo route nets together");

@@ -35,12 +35,15 @@ pub(crate) use board::{count_on_board, is_same, is_same_layout};
 pub(crate) use choose::CLOSEST;
 pub(crate) use ecad_actions::strokes_of;
 pub(crate) use finding::{Finding, Findings, Kind, Place};
+pub(crate) use gap::{Gap, gap_of_two};
+pub(crate) use names::board_item;
+pub(crate) use standing::capital;
 
 use std::sync::{Arc, Mutex};
 
 use ecad_check::drc::{Checked, Progress};
 use ecad_kicad::FootprintFiles;
-use ecad_model::{Board, Exclusion};
+use ecad_model::{Board, Exclusion, Schematic};
 use ecad_nets::Nets;
 use gpui::Task;
 
@@ -95,6 +98,8 @@ pub(crate) struct Checks {
     footprint_files: Arc<Mutex<FootprintFiles>>,
     /// The board the findings are of. After an edit their numbers may stand for other things.
     board: Option<Board>,
+    /// The same for the schematic.
+    schematic: Option<Arc<Schematic>>,
     /// The nets of the schematic that board was compared with. They follow a change of the sheets.
     compared: Option<Arc<Nets>>,
     chosen: Option<Chosen>,

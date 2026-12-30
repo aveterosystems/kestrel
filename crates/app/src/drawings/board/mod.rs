@@ -3,6 +3,7 @@
 //! - `look`: what is drawn, in which colours, and what is lit
 //! - `shown`: what of the board is on the graphics card, and what has changed since
 //! - `showing`: opening a board, bringing things into view and turning it over
+//! - `gap_note`: the words beside a gap that is wrong, or that holds a track
 //! - `filming`: the board being made, drawn in place of the board
 //! - `pointer`: what a click, a box or the pointer means here
 //! - `alone`: a part by itself, for the part browser
@@ -11,6 +12,7 @@
 mod alone;
 mod edited;
 mod filming;
+mod gap_note;
 mod look;
 pub(crate) mod pointer;
 mod showing;
@@ -18,14 +20,14 @@ pub(crate) mod shown;
 #[cfg(test)]
 mod tests;
 
-use std::{cell::RefCell, rc::Rc, sync::Arc};
+use std::{cell::RefCell, collections::BTreeSet, rc::Rc, sync::Arc};
 
 use ecad_canvas::{Canvas, Draw, FORMAT, Fade, Frame, wgpu};
 use ecad_edit::Change;
-use ecad_model::{LayerId, LayerSet, Point, Rect};
+use ecad_model::{LayerId, LayerSet, NetId, Point, Rect};
 use ecad_render::{
-    Camera, Flags, GpuScene, Grid, Item, LayerMode, Laying, Light, Mark, NetColours, Painting, Ratsnest, Renderer,
-    Scene, Strengths, Theme, View, three,
+    Camera, Fault, Flags, GpuScene, Grid, Item, LayerMode, Laying, Light, Mark, NetColours, Painting, Ratsnest,
+    Renderer, Rest, Scene, Shade, Strengths, Theme, View, three,
 };
 use gpui::{App, AppContext, Entity};
 
@@ -48,20 +50,27 @@ struct BoardLook {
     pub active: LayerId,
     pub mode: LayerMode,
     pub strengths: Strengths,
+    pub exact: bool,
+    pub front: f32,
+    pub rest: Rest,
     pub theme: Arc<Theme>,
     pub net_colours: Option<NetColours>,
     pub grid: Option<Grid>,
     pub names: bool,
     pub part_names: bool,
+    pub unnamed: Arc<BTreeSet<Arc<str>>>,
     pub flipped: bool,
     pub selected: Arc<Vec<Item>>,
     pub hovered: Option<Item>,
+    pub traced: Vec<NetId>,
     /// The version of the board whose numbers those two are.
     pub version: u64,
     pub ratsnest: Arc<Ratsnest>,
     /// The user wants to see what is still to route.
     pub shows_ratsnest: bool,
     pub flags: Arc<Flags>,
+    /// With the numbers of that version too.
+    pub faults: Arc<Vec<Fault>>,
     /// How far the ends of connections on what is carried are from where they were worked out.
     pub pulled: Point,
     pub marks: Vec<Mark>,
@@ -69,6 +78,8 @@ struct BoardLook {
     pub laying: Option<Arc<Laying>>,
     /// What was laid last, and the version of the board that has it. It is drawn until that is on show.
     pub landed: Option<(u64, Arc<Laying>)>,
+    /// The room that things ask the tracks on their way to leave.
+    pub shading: Option<Shade>,
     /// Reduced motion: everything is where it ends up at once.
     pub still: bool,
 }
@@ -154,22 +165,29 @@ impl BoardDraw {
             active: LayerId(0),
             mode: LayerMode::All,
             strengths: Strengths::default(),
+            exact: false,
+            front: 1.0,
+            rest: Rest::default(),
             theme: Arc::new(Theme::dark(&scene.board)),
             net_colours: None,
             grid: None,
             names: true,
             part_names: true,
+            unnamed: Arc::default(),
             flipped: false,
             selected: Arc::default(),
             hovered: None,
+            traced: vec![],
             version: 0,
             ratsnest: Arc::default(),
             shows_ratsnest: false,
             flags: Arc::default(),
+            faults: Arc::default(),
             pulled: Point::ZERO,
             marks: vec![],
             laying: None,
             landed: None,
+            shading: None,
             still: false,
         };
         Self {
@@ -235,22 +253,32 @@ impl BoardDraw {
             active: look.active,
             mode: look.mode,
             strengths: look.strengths,
+            exact: look.exact,
+            front: look.front,
+            rest: look.rest,
             theme: look.theme.clone(),
             net_colours: look.net_colours.clone(),
             grid: look.grid,
             names: look.names,
             part_names: look.part_names,
+            unnamed: look.unnamed.clone(),
             light: self.light.as_ref().and_then(|l| l.on(&self.shown)),
             painting: self.painting.as_ref().and_then(|p| p.on(&self.shown)),
             patch,
             moved,
             selected: look.selected.clone(),
             hovered: look.hovered,
+            traced: look.traced.clone(),
             ratsnest: look.ratsnest.clone(),
             flags: look.flags.clone(),
+            faults: match self.shown.version() == Some(look.version) {
+                true => look.faults.clone(),
+                false => Arc::default(),
+            },
             pulled: look.pulled,
             marks: look.marks.clone(),
             laying: self.laying(),
+            shading: self.shading(),
             time: self.eye.time(),
         }
     }
@@ -263,13 +291,23 @@ impl BoardDraw {
             let is_missing = |version: u64| drawn.is_some_and(|drawn| drawn < version);
             return look.landed.as_ref().filter(|l| is_missing(l.0)).map(|l| l.1.clone());
         };
-        if drawn == Some(look.version) || laying.in_the_way.is_empty() {
+        if drawn == Some(look.version) || (laying.in_the_way.is_empty() && laying.held_by.is_none()) {
             return Some(laying.clone());
         }
         Some(Arc::new(Laying {
             in_the_way: vec![],
+            held_by: None,
             ..(**laying).clone()
         }))
+    }
+
+    /// How far it shows is in interface pixels until here.
+    fn shading(&self) -> Option<Shade> {
+        let mut shading = self.look.shading.clone()?;
+        if let Some((_, reach)) = &mut shading.near {
+            *reach *= self.eye.ratio() as f32;
+        }
+        Some(shading)
     }
 
     /// The copper at a place, the likeliest first.

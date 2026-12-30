@@ -67,20 +67,22 @@ impl Workspace {
             rows.push(row("Needs", needs));
         }
         if let Some((rule, page)) = &finding.rule {
-            let page = *page;
+            let (page, words) = (*page, rule.clone());
             let is_via_rule = matches!(
                 finding.kind,
                 Kind::Board(drc::Kind::ViaInPad | drc::Kind::StackedMicrovias | drc::Kind::AspectRatio)
             );
             let open = move |this: &mut Self, _: &gpui::ClickEvent, window: &mut Window, cx: &mut Context<Self>| {
                 match page {
-                    SetupPage::Stack if is_via_rule => this.stack_page.show_via_rules(),
-                    SetupPage::Stack => this.stack_page.show_spans(),
+                    None => return this.show_rule(&words, cx),
+                    Some(SetupPage::Stack) if is_via_rule => this.stack_page.show_via_rules(),
+                    Some(SetupPage::Stack) => this.stack_page.show_spans(),
                     _ => {}
                 }
-                this.open_setup(Some(page), window, cx);
+                this.open_setup(page, window, cx);
             };
             let link = link("setby", rule.clone(), theme)
+                .debug_selector(|| "set by".into())
                 .whitespace_normal()
                 .on_click(cx.listener(open));
             rows.push(("Set by".into(), div().flex().child(link).into_any_element()));

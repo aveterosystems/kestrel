@@ -19,7 +19,7 @@ struct Sheet {
     colours: array<vec4f, 16>,
     // The layers that have copper in the colours of its nets, in the order of its pictures.
     tints: vec4u,
-    // How much is left of those colours while the rest steps back.
+    // How much is left of those colours while the rest steps back, and how much of them has gone grey.
     kept: vec4f,
 }
 
@@ -63,13 +63,14 @@ fn lay(below: vec4f, cover: vec4f, four: u32, at: vec2i) -> vec4f {
 fn one(below: vec4f, layer: u32, strength: f32, hidden: f32, at: vec2i) -> vec4f {
     var colour = sheet.colours[layer].rgb * strength;
     if sheet.counts.z > 0u && strength > 0.0 {
-        colour += tinted(layer, at);
+        colour += tinted(layer, strength / sheet.colours[layer].a, at);
     }
     return vec4f(colour, hidden) + below * (1.0 - hidden);
 }
 
-// What coloured copper changes about the colour of a layer: its own comes in and that of the layer goes.
-fn tinted(layer: u32, at: vec2i) -> vec3f {
+// What coloured copper changes about the colour of a layer: its own comes in and that of the layer goes. `cover` is how
+// much of the pixel has something of the layer.
+fn tinted(layer: u32, cover: f32, at: vec2i) -> vec3f {
     var t = vec4f(0.0);
     if layer == sheet.tints.x {
         t = textureLoad(tint_0, at, 0);
@@ -80,7 +81,9 @@ fn tinted(layer: u32, at: vec2i) -> vec3f {
     } else if layer == sheet.tints.w {
         t = textureLoad(tint_3, at, 0);
     }
-    let own = (t.rgb - sheet.behind.rgb * t.a) * sheet.kept.x;
+    t = tint_of(t, cover);
+    let grey = vec3f(dot(t.rgb, vec3f(0.3, 0.59, 0.11)));
+    let own = (mix(t.rgb, grey, sheet.kept.y) - sheet.behind.rgb * t.a) * sheet.kept.x;
     return (own - sheet.colours[layer].rgb * t.a) * sheet.colours[layer].a;
 }
 

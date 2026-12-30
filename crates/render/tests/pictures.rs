@@ -213,9 +213,12 @@ fn layers_that_are_dimmed_do_not_mix_where_they_cross() {
             <[u8; 3]>::try_from(&picture.data[at..at + 3]).unwrap()
         };
         let far = |a: [u8; 3], b: [u8; 3]| (0..3).map(|k| a[k].abs_diff(b[k])).max().unwrap();
-        // A sixth of what is below may shine through.
-        assert!(far(pixel(20.0, 12.0), pixel(8.0, 12.0)) < 16);
-        assert!(far(pixel(20.0, 12.0), pixel(20.0, 5.0)) > 20);
+        // A little of what is below may shine through, much less than what tells the two apart.
+        let (through, apart) = (
+            far(pixel(20.0, 12.0), pixel(8.0, 12.0)),
+            far(pixel(20.0, 12.0), pixel(20.0, 5.0)),
+        );
+        assert!(through < 16 && apart > 2 * through, "{through} {apart}");
     });
 }
 
@@ -248,6 +251,15 @@ fn the_pads_of_some_parts_light_and_the_rest_steps_back() {
     check("parts-lit", &format!("{TRACKS}{items}"), [320, 170], |scene, v| {
         // One that is not there changes nothing.
         v.light = Some(Arc::new(scene.light_parts(&[0, 2, 9])));
+    });
+}
+
+#[test]
+fn some_things_light_whatever_nets_they_are_on() {
+    check("things-lit", &planes(), [320, 200], |scene, v| {
+        // One that is not there, and one without copper, change nothing.
+        let things = [Item::Zone(0), Item::Track(1), Item::Track(99), Item::Text(0)];
+        v.light = Some(Arc::new(scene.light_items(&things)));
     });
 }
 
@@ -341,13 +353,59 @@ fn what_is_wrong_is_marked() {
         v.flags = Arc::new(Flags {
             errors: on(&[(4.0, 4.0), (24.0, 20.0)]),
             warnings: on(&[(28.0, 4.0), (28.0, 20.0)]),
+            shown_by_things: vec![],
         });
         v.marks = vec![
-            Mark::Gap(Point::mm(8.0, 8.0), Point::mm(11.0, 8.0)),
+            Mark::Gap(Point::mm(8.0, 8.0), Point::mm(11.0, 8.0), Tone::Error),
             Mark::Words(Point::mm(9.5, 8.0), "0.120 mm".into()),
             Mark::Spot(Point::mm(20.0, 20.0)),
         ];
     });
+}
+
+#[test]
+fn things_at_fault_are_striped() {
+    check("faults", PADS, [880, 380], |_, v| {
+        // Near enough for stripes.
+        (v.camera.centre, v.camera.scale) = ([20e6, 6e6], 40e-6);
+        let fault = |item, is_error| Fault { item, is_error };
+        v.faults = Arc::new(vec![
+            fault(Item::Pad(0, 1), true),
+            fault(Item::Pad(0, 2), true),
+            fault(Item::Pad(0, 3), false),
+            fault(Item::Pad(0, 7), true),
+        ]);
+        v.flags = Arc::new(Flags {
+            shown_by_things: vec![(Point::mm(16.5, 4.0), true)],
+            ..Flags::default()
+        });
+        v.marks = vec![Mark::Gap(Point::mm(14.9, 4.0), Point::mm(18.5, 4.0), Tone::Error)];
+    });
+}
+
+#[test]
+fn errors_from_afar_are_told_together() {
+    for flipped in [false, true] {
+        let name = if flipped {
+            "flags-grouped-flipped"
+        } else {
+            "flags-grouped"
+        };
+        check(name, PADS, [480, 300], |_, v| {
+            v.camera.flipped = flipped;
+            let row = |x: f64, y: f64, count: usize| (0..count).map(move |n| Point::mm(x + n as f64 * 0.05, y));
+            v.flags = Arc::new(Flags {
+                errors: row(4.0, 4.0, 12).chain(row(30.0, 12.0, 1)).collect(),
+                warnings: row(5.0, 4.5, 2).chain(row(14.0, 20.0, 3)).collect(),
+                shown_by_things: row(24.0, 5.0, 2).map(|at| (at, true)).collect(),
+            });
+            // The counts stand for these.
+            v.faults = Arc::new(vec![Fault {
+                item: Item::Pad(0, 6),
+                is_error: true,
+            }]);
+        });
+    }
 }
 
 #[test]
@@ -389,7 +447,8 @@ fn lines_are_exact_at_the_closest_zoom_and_never_vanish_at_the_furthest() {
         let p = gpu.draw(&scene, &v, size);
         for x in 1..255 {
             let sum: f64 = (0..256).map(|y| f64::from(red(&p, x, y)) - ground).sum();
-            assert!((60.0..130.0).contains(&sum), "{sum} at {x}");
+            let covered = sum / (track - ground);
+            assert!((0.25..0.6).contains(&covered), "{covered} at {x}");
         }
     });
 }

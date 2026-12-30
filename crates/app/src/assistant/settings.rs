@@ -42,6 +42,7 @@ impl Workspace {
         if !is_on {
             return groups;
         }
+        groups.extend(self.assistant_project_settings(cx));
         let stops = self.settings.assistant_stops;
         let stop = switch("stops", "Stop after each stage", stops, &self.theme)
             .debug_selector(|| "Stop after each stage".into())
@@ -112,7 +113,7 @@ impl Workspace {
     }
 
     /// What holds for the open project alone.
-    pub(crate) fn assistant_project_settings(&self, cx: &mut Context<Self>) -> Vec<Group> {
+    fn assistant_project_settings(&self, cx: &mut Context<Self>) -> Vec<Group> {
         if !self.settings.assistant || self.file.is_none() {
             return vec![];
         }
@@ -137,7 +138,7 @@ impl Workspace {
             let about = format!("{} Kept on this computer, not in the project.", web(self.agent_kind()));
             rows.push(Row::new("Fetch datasheets from the web", fetches).about(about));
         }
-        vec![Group::new("Assistant", rows)]
+        vec![Group::new("This project", rows)]
     }
 
     /// Finds out how the account stands, unless that is known or under way.

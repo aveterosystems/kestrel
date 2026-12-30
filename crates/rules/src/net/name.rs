@@ -61,7 +61,7 @@ pub(super) fn condition(net: &str, at_a_part: bool) -> String {
 }
 
 /// A text as a word of the file.
-pub(super) fn in_quotes(text: &str) -> String {
+pub(crate) fn in_quotes(text: &str) -> String {
     let mut out = String::from("\"");
     for c in text.chars() {
         match c {
@@ -94,7 +94,7 @@ pub(super) fn taken_for<'a>(net: &str, facts: &'a Facts) -> Vec<&'a str> {
 }
 
 /// Whether KiCad's rules have a way to write it.
-pub(super) fn can_be_written(net: &str) -> bool {
+pub(crate) fn can_be_written(net: &str) -> bool {
     !net.contains("${") && !net.ends_with('\\')
 }
 

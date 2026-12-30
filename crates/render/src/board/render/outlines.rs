@@ -26,7 +26,8 @@ impl Renderer {
     pub(super) fn write_outlines(&mut self, device: &wgpu::Device, queue: &wgpu::Queue, scene: &Scene, view: &View) {
         let from = (
             view.selected.clone(),
-            view.hovered,
+            // The line round whole nets takes the place of that round it.
+            view.hovered.filter(|_| view.traced.is_empty()),
             scene.serial,
             view.pixel_ratio,
             view.patch.as_ref().map(|p| p.patch.clone()),
@@ -42,7 +43,7 @@ impl Renderer {
         let ratio = view.pixel_ratio;
         let board = from.4.as_ref().map_or(&scene.board, |p| &p.board);
         let mut out = vec![];
-        if let Some(h) = view.hovered.filter(|h| !view.selected.contains(h)) {
+        if let Some(h) = from.1.filter(|h| !view.selected.contains(h)) {
             around(board, scene.origin, h, Palette::Ink, 2.5 * ratio, 1.2 * ratio, &mut out);
         }
         for &s in view.selected.iter() {
@@ -84,13 +85,21 @@ pub(super) fn around(
             let edges = rings.iter().flat_map(|r| geometry::edges(r));
             edges.for_each(|(a, b)| line(a, b, origin, colour, width, 0.0, out));
         }
-        out.extend(Prim::new(s, Class::Graphic, 0, origin).map(|prim| Ink {
+        out.extend(Prim::new(s, class_of(item), 0, origin).map(|prim| Ink {
             prim,
             colour: colour as u32,
             grow: off,
             line: width,
             dash: 0.0,
         }));
+    }
+}
+
+/// Pads have a class of their own, as their corners may be drawn square.
+pub(super) fn class_of(item: Item) -> Class {
+    match item {
+        Item::Pad(..) => Class::Pad,
+        _ => Class::Graphic,
     }
 }
 

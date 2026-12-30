@@ -96,6 +96,8 @@ fn width(pop: Popover) -> f32 {
         | Popover::SaveBlock
         | Popover::Blocks
         | Popover::Silkscreen => 368.,
+        // As wide as the styles of net colours are beside each other.
+        Popover::View => 296.,
         _ => 252.,
     }
 }

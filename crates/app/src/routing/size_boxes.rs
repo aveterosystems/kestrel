@@ -4,6 +4,7 @@
 use ecad_model::{LayerId, Nm};
 use gpui::{AnyElement, Context, Div, IntoElement, ParentElement, Styled, Window, div, prelude::*, px};
 
+use super::{choices::name, choosers::lines, shading::CLEARANCES};
 use crate::{editing::boxes::Figure, fanout::span_name, overlays::MenuLine, widgets::link, workspace::Workspace};
 
 /// How many sizes that are in use a list offers.
@@ -43,6 +44,7 @@ impl Workspace {
         }
         let pick = |this: &mut Self, layer: LayerId, cx: &mut Context<Self>| this.go_to_layer(layer, cx);
         body.push(self.layer_chooser("laylayer", Some(self.layer_to_lay_on()), true, cx, pick));
+        body.push(self.clearance_box(cx));
         body.extend(figures);
         let title = match (is_pair, under_way) {
             _ if is_bus => "Tracks",
@@ -52,6 +54,16 @@ impl Workspace {
             (false, true) => "This track",
         };
         self.section(title, self.unit().name(), body, window, cx)
+    }
+
+    /// Where the clearance shows while tracks are laid.
+    fn clearance_box(&self, cx: &mut Context<Self>) -> AnyElement {
+        let now = name(&CLEARANCES, self.settings.routing.clearance.shown);
+        let list = self.choice_box("clearances", "Show clearance", now, cx, |this| {
+            let now = this.settings.routing.clearance.shown;
+            lines(CLEARANCES, now, |choices, shown| choices.clearance.shown = shown)
+        });
+        div().flex().mt(px(6.)).child(list).into_any_element()
     }
 
     /// The size and hole of vias, and for one placed alone the layers it joins.

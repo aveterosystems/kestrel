@@ -19,20 +19,15 @@ use crate::{
 };
 
 /// The room taken by what follows the tabs: how the other layers are drawn and the gaps.
-const AFTER_TABS: f32 = 154.;
+const AFTER_TABS: f32 = 272.;
 /// The same when how the other layers are drawn is a menu, in a narrow strip.
 const AFTER_TABS_NARROW: f32 = 84.;
 /// The same when how the other layers are drawn is in the menu of the tabs that do not fit, in a tiny strip.
 const AFTER_TABS_TINY: f32 = 14.;
 /// Below this width how the other layers are drawn folds into a menu, to leave room for the tabs.
-const NARROW: f32 = 420.;
+const NARROW: f32 = 620.;
 /// Below this width it goes into the menu of the tabs that do not fit, so the tab in use is never cut off.
 const TINY: f32 = 300.;
-const OTHERS: [(OtherLayers, &str, &str); 3] = [
-    (OtherLayers::Show, "All", "Draw every layer"),
-    (OtherLayers::Dim, "Dim", "Dim the other layers"),
-    (OtherLayers::Hide, "Only", "Draw only this layer"),
-];
 /// The space before the first printed layer, which parts them from the copper.
 const PART: f32 = 10.;
 
@@ -140,9 +135,9 @@ impl Workspace {
 
     /// Whether the layers other than the one being worked on are drawn, dimmed or left out.
     fn other_layers(&self, cx: &mut Context<Self>) -> Stateful<Div> {
-        let on = OTHERS.iter().position(|o| o.0 == self.board_shows.others);
-        let keys = ["lall", "ldim", "lonly"].map(|k| self.keys.text(k));
-        let list = OTHERS.iter().zip(keys).map(|((_, name, about), key)| {
+        let on = OtherLayers::ALL.iter().position(|o| o.0 == self.board_shows.others);
+        let keys = OtherLayers::COMMANDS.map(|k| self.keys.text(k));
+        let list = OtherLayers::ALL.iter().zip(keys).map(|((_, name, about), key)| {
             let mut c = choice(*name);
             c.tip = Some(((*about).into(), key));
             c
@@ -155,7 +150,7 @@ impl Workspace {
             &self.theme,
             cx,
             move |this, i, _, cx| {
-                this.board_shows.others = OTHERS[i].0;
+                this.board_shows.others = OtherLayers::ALL[i].0;
                 cx.notify();
             },
         )
@@ -166,7 +161,7 @@ impl Workspace {
     /// The same choice as a menu, which takes less room.
     fn other_layers_menu(&self, cx: &mut Context<Self>) -> Stateful<Div> {
         let theme = &self.theme;
-        let now = OTHERS
+        let now = OtherLayers::ALL
             .iter()
             .find(|o| o.0 == self.board_shows.others)
             .map_or("All", |o| o.1);
@@ -202,7 +197,7 @@ fn layer_line(this: &Workspace, k: usize) -> MenuLine {
 
 /// The choice of how the layers other than the one in use are drawn, as lines of a menu under a heading.
 fn other_layers_lines(this: &Workspace) -> Vec<Option<MenuLine>> {
-    let lines = OTHERS.map(|(others, _, about)| {
+    let lines = OtherLayers::ALL.map(|(others, _, about)| {
         let line = MenuLine::new(about, move |this, _, cx| {
             this.board_shows.others = others;
             cx.notify();
@@ -211,5 +206,6 @@ fn other_layers_lines(this: &Workspace) -> Vec<Option<MenuLine>> {
     });
     std::iter::once(Some(MenuLine::head("Other layers")))
         .chain(lines)
+        .chain([None, this.command_item("seethrough")])
         .collect()
 }

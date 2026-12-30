@@ -34,9 +34,15 @@ fn checks_are_switched_on_set_kept_beside_the_board_and_undone(cx: &mut TestAppC
         assert_eq!(this.setup_page, crate::board_setup::SetupPage::Signals)
     });
     let class = view.read_with(cx, |this, _| this.design.board.classes[0].name.clone());
-    press(cx, "crosstalk");
     // Names on show are looked up for good.
     press(cx, format!("class {class}").leak());
+    // The figure of the check is on its drawing, further down.
+    view.update(cx, |this, cx| {
+        this.scroll("setup").set_offset(gpui::point(px(0.), px(-420.)));
+        cx.notify();
+    });
+    cx.run_until_parked();
+    press(cx, "crosstalk");
     let on = checks(&view, cx);
     assert!(on.crosstalk && on.classes == [class.clone()] && on.is_on(), "{on:?}");
     press(cx, "Limit");

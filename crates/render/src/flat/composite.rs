@@ -46,14 +46,14 @@ impl Composite {
         out
     }
 
-    /// Says which of the layers have coloured copper, in the order of its pictures, and how much is left of its colours
-    /// where the rest steps back.
-    pub(crate) fn set_tints(&mut self, layers: &[usize], kept: f32) {
+    /// Says which of the layers have coloured copper, in the order of its pictures, how much is left of its colours
+    /// where the rest steps back, and how grey they are.
+    pub(crate) fn set_tints(&mut self, layers: &[usize], kept: f32, grey: f32) {
         for (to, &layer) in self.tints.iter_mut().zip(layers) {
             *to = layer as u32;
         }
         self.counts[2] = layers.len() as u32;
-        self.kept[0] = kept;
+        (self.kept[0], self.kept[1]) = (kept, grey);
     }
 
     /// Makes some of the layers hide more of what is below them than their strength says. Where they are not at full

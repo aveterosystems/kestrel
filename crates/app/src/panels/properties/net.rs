@@ -2,17 +2,18 @@
 
 use ecad_model::NetId;
 use ecad_text::unescape;
-use gpui::{AnyElement, Context, IntoElement, ParentElement, Styled, Window, div, prelude::*};
+use gpui::{AnyElement, Context, IntoElement, ParentElement, Styled, Window, div, prelude::*, px};
 
 use crate::{
     design::facts::NetFacts,
+    drawings::seeing::RESTS,
     panels::{
         properties::{SOME, heading::Named},
         section::list_line,
         tables::cells::{areas, widths},
     },
     widgets::rows::{cells, pairs, row, text, totals},
-    widgets::{icons, link},
+    widgets::{Seg, choice, icons, link, seg, slide_row, slider},
     workspace::{Selection, View, Workspace},
 };
 
@@ -85,7 +86,35 @@ impl Workspace {
         }
         out.extend(self.net_sheets(id, window, cx));
         out.push(self.net_pins(net, window, cx));
+        if design.has_board {
+            out.push(self.beside_net(window, cx));
+        }
         out
+    }
+
+    /// What the rest of the board does while the net is lit.
+    fn beside_net(&mut self, window: &mut Window, cx: &mut Context<Self>) -> AnyElement {
+        let theme = self.theme.clone();
+        let seeing = self.settings.seeing;
+        let names = RESTS.map(|(_, name)| choice(name)).into();
+        let on = RESTS.iter().position(|(grey, _)| *grey == seeing.grey_rest);
+        let way = seg("rest-way", Seg::Wide, names, on, &theme, cx, |this, i, _, cx| {
+            this.see(cx, |seeing| seeing.grey_rest = RESTS[i].0);
+        });
+        let strength = slider(
+            "rest-by",
+            "Dimming of the rest",
+            seeing.rest,
+            true,
+            &theme,
+            cx,
+            |this, v, _, cx| {
+                this.see(cx, |seeing| seeing.rest = v);
+            },
+        );
+        let strength = slide_row("Dimming", strength).child(self.per_cent(seeing.rest));
+        let body = vec![way.into_any_element(), strength.mt(px(5.)).into_any_element()];
+        self.section("Rest of the board", "", body, window, cx)
     }
 
     fn net_totals(&mut self, id: NetId, net: &NetFacts, window: &mut Window, cx: &mut Context<Self>) -> AnyElement {

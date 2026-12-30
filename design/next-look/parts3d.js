@@ -1,0 +1,1 @@
+../mockup/parts3d.js

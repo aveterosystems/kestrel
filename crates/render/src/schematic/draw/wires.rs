@@ -7,6 +7,7 @@ use super::is_bus;
 use crate::{
     geometry::{self, Solid},
     schematic::hops,
+    schematic::net_signs::is_own,
     schematic::painter::{FADED, LINE, Level, MIL, PEN, Painter, Shade, WIRE, own},
 };
 
@@ -23,9 +24,15 @@ pub fn wire_width(w: &Wire) -> Nm {
     }
 }
 
+/// The same in the colour of its net. Those that bring power are stronger.
+fn width_on_net(w: &Wire, of_net: Option<u32>) -> Nm {
+    let brings_power = of_net.is_some_and(|colour| !is_own(colour));
+    wire_width(w) * if brings_power { 3 } else { 2 } / 2
+}
+
 /// The colour of a net as a band behind a wire, so that it is seen from afar and the line stays clear.
 fn band(p: &mut Painter, item: Item, path: &[ShapeKind], width: Nm) {
-    if let Some(&colour) = p.colours.get(&item) {
+    if let Some(colour) = p.signs.colours.get(&item).copied().filter(|&colour| is_own(colour)) {
         let solids = solids(path, width + BAND, LineStyle::Solid);
         p.add(Level::Band, WIRE, colour | FADED, 0, &solids);
     }
@@ -64,8 +71,9 @@ pub fn wire_colour(w: &Wire, of_net: Option<u32>) -> u32 {
 pub fn wire(p: &mut Painter, page: &Page, i: u32) {
     let w = &page.sheet().wires[i as usize];
     let path = hops::path(page.sheet(), page.schematic.wire_hops, w);
-    let colour = wire_colour(w, p.colours.get(&Item::Wire(i)).copied());
-    let width = wire_width(w);
+    let of_net = p.signs.colours.get(&Item::Wire(i)).copied();
+    let colour = wire_colour(w, of_net);
+    let width = width_on_net(w, of_net);
     band(p, Item::Wire(i), &path, width);
     p.add(Level::Line, WIRE, colour, 0, &solids(&path, width, w.style));
     let hit = Solid::Line {

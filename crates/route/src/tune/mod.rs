@@ -12,6 +12,7 @@
 //! - `fit`: how many bends, and how high
 //! - `place`: the bends on the board, for each track, and what they are too close to
 //! - `kept`: what KiCad keeps of a tuning pattern
+//! - `so_far`: how near a net is while a track is on its way
 //! - `whole`: bends with nobody at the pointer, until a net is as long as it should be
 //!
 //! Ported in idea from KiCad's `pcbnew/router/pns_meander_placer.cpp`, `pns_dp_meander_placer.cpp`,
@@ -25,6 +26,7 @@ mod fit;
 mod kept;
 mod pattern;
 mod place;
+mod so_far;
 mod whole;
 
 use std::sync::Arc;
@@ -45,6 +47,7 @@ pub(crate) use base::beside;
 use base::{Base, find_base};
 use fit::{Limits, fit};
 pub use pattern::Style;
+pub use so_far::gauge_with;
 pub use whole::{Judge, Lengthened, lengthen};
 
 /// What is tuned.

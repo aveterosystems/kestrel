@@ -1,6 +1,10 @@
 //! Undo and redo without leaving a page.
 
+use std::sync::Arc;
+
 use ecad_edit::{CheckEdit, Command, NetEdit, StackEdit};
+use ecad_model::{SignalChecks, TestPointChecks};
+use ecad_rules::NetChange;
 use gpui::{Context, Window};
 
 use super::SetupPage;
@@ -72,10 +76,27 @@ fn own_steps(page: SetupPage) -> Option<(&'static str, Vec<&'static str>)> {
             ],
         )),
         SetupPage::Limits => Some(("limit", vec![Command::Limits(Box::default()).name()])),
+        SetupPage::Clearances => {
+            let rules = Command::NetRules(NetChange {
+                custom_rules: None,
+                net_routing: Arc::default(),
+                notes: vec![],
+            });
+            Some(("design rule", vec![rules.name()]))
+        }
+        SetupPage::Signals => Some((
+            "signal check",
+            vec![Command::SignalChecks(SignalChecks::default()).name()],
+        )),
+        SetupPage::Testing => Some((
+            "test point",
+            vec![Command::TestPoints(TestPointChecks::default()).name()],
+        )),
         SetupPage::Severity => {
             let set = Command::Checks(CheckEdit::Severity("".into(), None));
             Some(("check severity", vec![set.name()]))
         }
-        _ => None,
+        // Nothing can be changed on these.
+        SetupPage::Areas | SetupPage::Pairs => None,
     }
 }

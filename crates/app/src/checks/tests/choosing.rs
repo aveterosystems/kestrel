@@ -28,7 +28,13 @@ fn choosing_a_finding_goes_there_and_lights_it(cx: &mut TestAppContext) {
         let gap = this.chosen_finding().unwrap().0.gap.expect("it has been measured");
         assert_eq!([gap.from.y, gap.to.y].map(|y| y.min(y)), [mm(0.1), mm(0.2)]);
         assert_eq!(gap.from.x, gap.to.x);
-        assert_eq!(this.chosen_marks(DrawingId::Board).len(), 2);
+        assert_eq!(this.chosen_marks(DrawingId::Board).len(), 1);
+        let words = this
+            .chosen_finding()
+            .unwrap()
+            .1
+            .figures_in_words(crate::settings::Unit::Mm);
+        assert_eq!(words.unwrap(), ["0.100 mm now", "0.200 mm required"]);
         assert!(this.chosen_marks(DrawingId::Sheet).is_empty());
         assert_eq!(this.place_in_kind(), Some((1, 1)));
         // Selecting something leaves it.
@@ -90,11 +96,17 @@ fn marks_can_be_hidden(cx: &mut TestAppContext) {
             .iter()
             .filter(on_board)
             .filter(|f| f.severity == Severity::Error);
-        assert_eq!(this.flags_on(DrawingId::Board).errors.len(), errors.count());
+        let flags = this.flags_on(DrawingId::Board);
+        let striped = flags.shown_by_things.iter().filter(|(_, is_error)| *is_error);
+        assert_eq!(flags.errors.len() + striped.count(), errors.count());
+        assert!(!this.faults().is_empty());
         // Two loose pins and a part without a footprint.
         let sheet = this.flags_on(DrawingId::Sheet);
-        assert_eq!((sheet.errors.len(), sheet.warnings.len()), (2, 1));
+        let errors = sheet.shown_by_things.iter().filter(|(_, is_error)| *is_error);
+        assert_eq!((errors.count(), sheet.shown_by_things.len()), (2, 3));
+        assert_eq!(this.faults_on_sheet().len(), 3);
         this.show_extra("marks", cx);
+        assert!(this.faults().is_empty() && this.faults_on_sheet().is_empty());
         assert!(this.flags_on(DrawingId::Board).is_empty() && this.flags_on(DrawingId::Sheet).is_empty());
     });
 }

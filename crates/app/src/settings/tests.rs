@@ -6,7 +6,11 @@ use std::{
 use ecad_render::SymbolStyle;
 
 use crate::{
-    drawings::shows::OtherLayers,
+    drawings::{
+        schematic::Signs,
+        seeing::{Seeing, Style},
+        shows::OtherLayers,
+    },
     keys::KeySet,
     layout::Panel,
     panels::browse::Kept,
@@ -28,6 +32,12 @@ fn settings_come_back_as_they_were_saved() {
         symbol_grid: 635_000,
         other_layers: OtherLayers::Hide,
         dimmed: 0.5,
+        exact_shapes: true,
+        seeing: Seeing {
+            through: true,
+            net_style: Style::Outline,
+            ..Default::default()
+        },
         pointing: Pointing {
             wheel: Scrolling::Moves,
             reversed: true,
@@ -35,6 +45,10 @@ fn settings_come_back_as_they_were_saved() {
         },
         look_for_releases: false,
         symbol_style: SymbolStyle::American,
+        signs: Signs {
+            power: false,
+            ..Default::default()
+        },
         key_set: KeySet::Orcad,
         wire_gap: None,
         ..Default::default()
@@ -59,6 +73,8 @@ fn settings_come_back_as_they_were_saved() {
         open: [("bus DIG".to_owned(), true)].into(),
     };
     s.browse.insert("/a b/board.kicad_pcb".into(), kept);
+    s.part_names
+        .insert("/a b/board.kicad_pcb".into(), [("one".to_owned(), false)].into());
     s.export.zip = true;
     s.export.drawings.insert("F.Fab".into());
     s.save(&file).expect("a temporary folder can be written");

@@ -18,7 +18,7 @@ mod change;
 mod fits;
 mod follow;
 mod in_force;
-mod name;
+pub(crate) mod name;
 #[cfg(test)]
 mod tests;
 mod text;
@@ -29,10 +29,12 @@ use ecad_model::{LayerSet, NetId, NetRouting, Nm, PadJoin};
 use crate::custom::CustomRule;
 use crate::facts::Facts;
 use crate::{Constraint, Rules};
-pub(crate) use blocks::Block;
-use blocks::{Asks, Value, What};
+use blocks::{Asks, Value};
+pub(crate) use blocks::{Block, What};
 pub use change::NetChange;
 pub use follow::rename_nets;
+pub(crate) use name::in_quotes;
+pub(crate) use write::File;
 
 pub use in_force::{InForce, Origin};
 
@@ -142,7 +144,7 @@ impl Rules {
     }
 
     /// The rules of the file as pieces of its text. None when it has a mistake.
-    fn blocks(&self) -> &[Block] {
+    pub(crate) fn blocks(&self) -> &[Block] {
         self.blocks.get_or_init(|| match self.problems().is_empty() {
             true => blocks::read(self.source(), &self.facts),
             false => vec![],

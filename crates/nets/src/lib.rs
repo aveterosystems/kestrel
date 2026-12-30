@@ -12,6 +12,7 @@
 //!   of it.
 //! - `names` escapes names as KiCad does, and `bus` reads what a bus label stands for.
 //! - `meaning` is what the name of a net tells a reader: whether it is a ground, and its voltage.
+//! - `power` tells which nets are supplies and grounds.
 //! - `diode` tells which pin of a diode is its cathode.
 //! - `graph` finds what is joined, and names it.
 //! - `bundles` puts nets together that belong together by their names.
@@ -28,6 +29,7 @@ mod meaning;
 mod names;
 mod nets;
 mod page;
+mod power;
 mod symbol;
 
 pub use bundles::{Bundle, bundles};
@@ -42,4 +44,5 @@ pub use meaning::{is_ground, net_marked, net_short, volts};
 pub use names::escape;
 pub use nets::{Net, Nets};
 pub use page::{Owner, PAPER_SIZES, Page, Paper, PaperSize, paper};
+pub use power::Power;
 pub use symbol::{bodies, pins, property, stacked, unit_letters};

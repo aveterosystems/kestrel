@@ -182,6 +182,7 @@ fn flags(base: &View) -> Flags {
     Flags {
         errors: (0..10_000).map(place).collect(),
         warnings: (10_000..20_000).map(place).collect(),
+        ..Flags::default()
     }
 }
 

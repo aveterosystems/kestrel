@@ -28,12 +28,21 @@ struct Globals {
     // How strongly the light on a sheet shows.
     fade: f32,
     classes: array<vec4f, 2>,
-    // For each layer: channel, strength of items, strength of areas, and half its thinnest line in pixels.
+    // For each layer: channel, strength of items, strength of areas, and half its thinnest line in pixels. Below zero
+    // that is how much of their width its lines keep from afar.
     // For lit copper the last is its place in the grid of distances.
     layers: array<vec4f, 132>,
-    palette: array<vec4f, 157>,
+    palette: array<vec4f, 160>,
     // For painted results: their place among the masks, how strongly they show, and the step between contour lines.
     paint: vec4f,
+    // For the room that things ask of a track: where it is strongest, how far from there it is gone, or 0 for never,
+    // and how strong it is.
+    shade: vec4f,
+    // Whether pads with rounded corners have square ones. The rest is unused.
+    look: vec4f,
+    // How copper in the colours of its nets is drawn: which style, the pixels until it repeats, and where the board's
+    // origin lies in that.
+    pattern: vec4f,
     ramp: array<vec4f, 5>,
 }
 
@@ -44,6 +53,7 @@ const ARC = 1u;
 const BOX = 2u;
 const EDGE = 3u;
 const AREA = 3u;
+const PAD = 1u;
 // The class of openings in the mask.
 const OPENING = 6u;
 // Pixels across the edge of an opening.
@@ -117,6 +127,13 @@ fn strength(bits: u32, mask: u32) -> f32 {
 // Lines that have a wider minimum, like the board's edge, keep their full strength.
 fn faint(r: f32, least: f32) -> f32 {
     return select(1.0, clamp(2.0 * r, 0.45, 1.0), least <= 0.5);
+}
+
+// Pads are easier to tell apart and to read with square corners. Round ones and long ones stay as they are.
+fn corner_radius(prim: Prim) -> f32 {
+    let kind = (prim.bits >> 2u) & 7u;
+    let is_round = prim.r > 0.999 * f32(min(prim.b.x, prim.b.y));
+    return select(prim.r, 0.0, g.look.x > 0.0 && (kind == PAD || kind == OPENING) && !is_round);
 }
 
 // The four corners of a box around a solid. `grow` and `least`, half the thinnest line, are in pixels.
@@ -194,7 +211,7 @@ fn cover(vertex: u32, prim: Prim, grow: f32, s: f32, least: f32) -> Shape {
         let size = vec2f(prim.b) * g.scale;
         out.a = px(prim.a);
         out.b = size;
-        out.more = vec4f(prim.r * g.scale, prim.e, grow, alpha);
+        out.more = vec4f(corner_radius(prim) * g.scale, prim.e, grow, alpha);
         at = out.a + turn(corner * (size + room), prim.e);
     }
     if alpha > 0.0 {

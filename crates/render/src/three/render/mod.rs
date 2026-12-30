@@ -8,6 +8,7 @@
 //! - `settle`: lets changes come softly
 //! - `standing` and `choose`: the parts as they stand, and which to draw in how much detail
 //! - `heights`: how high parts stand, for their soft shadows
+//! - `boxes`: the room each part takes up, for what is written over it
 //! - `marks`: what is selected or hovered
 //! - `slots`: the numbers each thing in a channel goes by
 //! - `room`: pictures as large as the canvas
@@ -18,6 +19,7 @@
 //! - `layouts`, `recipe` and `pipelines`: the programs, and what is bound to them
 
 mod body;
+mod boxes;
 mod choose;
 mod cover;
 mod finish;

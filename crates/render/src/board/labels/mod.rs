@@ -5,7 +5,7 @@
 //!
 //! - `letters`: that picture, and words made from it
 //! - `build`: finds what can be named, once for each board
-//! - `parts`, `tracks` and `pads`: write those names in one frame
+//! - `parts`, `tracks`, `pads` and `vias`: write those names in one frame
 //! - `writer`: sets a word where there is room for it
 
 mod build;
@@ -15,7 +15,10 @@ mod parts;
 #[cfg(test)]
 mod tests;
 mod tracks;
+mod vias;
 mod writer;
+
+use std::sync::Arc;
 
 use ecad_model::*;
 
@@ -51,8 +54,20 @@ struct PadName {
     net: u32,
 }
 
+struct ViaName {
+    of: Owner,
+    at: Local,
+    /// Half its width.
+    radius: f32,
+    layers: LayerSet,
+    /// The first and the last layer it joins, as numbers.
+    span: u32,
+    net: u32,
+}
+
 struct PartName {
     of: Owner,
+    uuid: Arc<str>,
     min: Local,
     max: Local,
     side: Side,
@@ -71,7 +86,11 @@ pub(crate) struct Labels {
     tracks: Vec<Vec<TrackName>>,
     /// Largest first.
     pads: Vec<PadName>,
+    /// Largest first.
+    vias: Vec<ViaName>,
     parts: Vec<PartName>,
+    /// What stands between the number of a pad and its net on one line.
+    colon: u32,
     origin: Point,
 }
 
@@ -95,5 +114,6 @@ impl Labels {
         self.write_parts(scene, view, &shown, &mut writer);
         self.write_tracks(scene, view, &shown, &mut writer);
         self.write_pads(scene, view, &shown, &mut writer);
+        self.write_vias(scene, view, &shown, &mut writer);
     }
 }

@@ -3,21 +3,21 @@ Kestrel was checked against its code on 2026-12-28. "Yes" and "Partly" count onl
 
 ## Where Kestrel stands
 
-Of the 213 rows in sections 1 to 11, Kestrel has 118, part of 50, and not the other 45. Counted on 2026-12-29.
+Of the 216 rows in sections 1 to 11, Kestrel has 125, part of 47, and not the other 44. Counted on 2026-12-29.
 
 | Section | Yes | Partly | No |
 |---|---|---|---|
-| 1. Workspace | 7 | 6 | 4 |
-| 2. Layers and object display | 12 | 12 | 5 |
+| 1. Workspace | 8 | 6 | 4 |
+| 2. Layers and object display | 14 | 11 | 4 |
 | 3. 3D | 9 | 4 | 11 |
-| 4. Routing | 18 | 6 | 1 |
+| 4. Routing | 19 | 5 | 1 |
 | 5. Placement and editing | 14 | 3 | 2 |
 | 6. Copper areas | 3 | 1 | 2 |
-| 7. Rules, checks, stackup | 11 | 6 | 2 |
+| 7. Rules, checks, stackup | 13 | 5 | 2 |
 | 8. Schematic, variants, libraries | 12 | 6 | 3 |
 | 9. Outputs and documents | 5 | 2 | 1 |
 | 10. Simulation, teamwork, automation | 5 | 2 | 8 |
-| 11. Everyday editing | 22 | 2 | 6 |
+| 11. Everyday editing | 23 | 2 | 6 |
 
 - **Closest**: routing, placement, and drawing a schematic.
 - **Behind both**: circuit simulation, importing from other tools, scripts and plug-ins, looking at finished Gerbers, and database libraries.
@@ -47,6 +47,7 @@ Of the 213 rows in sections 1 to 11, Kestrel has 118, part of 50, and not the ot
 | Split view | Vertical or horizontal, any two documents | Unconfirmed | Partly. Schematic and board, or 2D and 3D; side by side or stacked | Any two documents, such as two sheets |
 | Two views of one board | Unconfirmed | Unconfirmed | Partly. 2D beside 3D | – |
 | Dark and light themes | Unconfirmed | Follows Windows setting (v10) | Yes. Both, or following the system, with schemes and your own colours | – |
+| Drawings beside settings | Yes, on many rule and preference pages | On some pages of Board Setup and in track and via dialogs | Yes. They follow the values, mark what the pointer is on, and are typed on for limits and checks | Drawings for rule areas, length and pairs |
 | Mouse, trackpad, 3D mouse settings | 3D mouse; touch controls | Mouse, trackpad and SpaceMouse pages | Partly. What the wheel and two fingers do, which way and how fast | 3D mouse |
 
 ## 2. Layers and object display
@@ -56,10 +57,10 @@ Of the 213 rows in sections 1 to 11, Kestrel has 118, part of 50, and not the ot
 | Layer list with eye and colour | All layer types, grouped, eye per group | All layers in one list | Partly. A tab for each copper layer, and one each for silk, courtyards, outlines, mask and paste | One list of all layers, with top and bottom apart |
 | Mask, paste, outline and user layers | Yes | Yes | Partly. Mask, paste and outlines of the side that faces you, a switch for each; drawings and notes as one | Each side and each user layer by itself; adhesive and margin layers |
 | Change layer colour | Click swatch; colour profiles | Double-click swatch; needs custom theme | Partly. Every copper layer, in Settings or from the View menu | Colours of the other layers; colour profiles |
-| Single layer mode | Shift+S cycles enabled modes | Ctrl+H cycles normal, dim, hide | Yes. All, Dim or Only, Shift+S; hold a layer to see it alone | – |
-| Grey and one-grey (monochrome) modes | Both | Unconfirmed; dim only | No | Both modes |
+| Single layer mode | Shift+S cycles enabled modes | Ctrl+H cycles normal, dim, hide | Yes. All, Dim, Grey, Mono or Only, Shift+S; hold a layer to see it alone | – |
+| Grey and one-grey (monochrome) modes | Both | Unconfirmed; dim only | Yes. Under the board and in the View menu | – |
 | Keep a chosen layer shown in single mode | Yes, visibility set to permanent | Unconfirmed | No | All of it |
-| Adjust dim strength | Sliders for dimmed, masked, highlighted; [ and ] keys | v11 slider for outside a group; general setting unconfirmed | Yes. Slider, and the [ and ] keys | Separate strengths for masked and highlighted |
+| Adjust dim strength | Sliders for dimmed, masked, highlighted; [ and ] keys | v11 slider for outside a group; general setting unconfirmed | Yes. Slider, and the [ and ] keys; another for the rest of the board beside a selected net | – |
 | Single layer in 3D | Yes | Layers can be hidden one by one | Yes. Follows the layer mode | – |
 | Built-in layer presets | All, Signal, Plane, NonSignal, Mechanical | Several | Yes. All, Signals, Ground, Outer | Mechanical and similar sets |
 | User layer presets | Save, rename, delete, import, export | Save and delete, kept in the project | Partly. Save, use, delete | Rename, import and export; presets kept with the project |
@@ -67,13 +68,13 @@ Of the 213 rows in sections 1 to 11, Kestrel has 118, part of 50, and not the ot
 | Quick preset switch | Button by the layer tabs | Hold Ctrl, press Tab | Partly. From the View list | A key or button to step through them |
 | Whole-view settings | Stores visibility, transparency and 3D settings | 3D viewer presets | Partly. Saved with the view, without the 3D settings | 3D settings in a saved view |
 | Saved viewports | Location markers saved with the board | Named viewports, Shift+Tab | No | Named places on the board |
-| Show or hide by object type | Eye for each type | Objects tab | Partly. Silk, references, names, courtyards, outlines, mask, paste, notes, marks, ratsnest; copper by sliders | One list with an eye for every type |
+| Show or hide by object type | Eye for each type | Objects tab | Partly. Silk, references by sheet, block, kind or one by one, names, courtyards, outlines, mask, paste, notes, marks, ratsnest; copper by sliders | One list with an eye for every type |
 | Hide tracks, vias, pads or areas | Yes | Yes | Yes. Sliders down to 0% | – |
-| Transparency by object type | Slider per type, 0 to 100% | Sliders for tracks, vias, pads, zones | Yes. Tracks, pads, vias, areas | Other types |
+| Transparency by object type | Slider per type, 0 to 100% | Sliders for tracks, vias, pads, zones | Yes. Tracks, pads, vias, areas, and the whole current layer | Other types |
 | Transparency by object and layer | Grid of types against layers | Object opacity times layer opacity | No | All of it |
 | Outline (draft) drawing | Per object type | Pads, vias, tracks | No | All of it |
-| Net colours | Per net, on tracks too; F5 toggles | Per net and class; all copper, ratsnest or none | Yes. Per net and class, on schematic and board; F5 steps through all copper, ratsnest, off | – |
-| Net highlight | Live on hover, or Ctrl+click | Backtick key, or from a net list | Partly. On click, on schematic and board | Highlight while hovering |
+| Net colours | Per net, on tracks too; F5 toggles | Per net and class; all copper, ratsnest or none | Yes. Per net and class, on schematic and board; F5 steps through all copper, ratsnest, off; solid, checks, stripes, outline or centre line | – |
+| Net highlight | Live on hover, or Ctrl+click | Backtick key, or from a net list | Yes. On click, on schematic and board; the whole net stands out while hovering on either | – |
 | Ratsnest | Colour can show start and end layers | Hide per net; visible layers only | Yes. On or off for all, or for one net | Colours for the layers at each end; lines of visible layers only |
 | Flip board | Ctrl+F, also swaps drawing order | Menu or panel; layer order unchanged | Yes. 2D and 3D | – |
 | Layer tabs along the canvas | Yes, coloured | Unconfirmed | Yes. Coloured, under the board | – |
@@ -87,7 +88,7 @@ Of the 213 rows in sections 1 to 11, Kestrel has 118, part of 50, and not the ot
 
 | Capability | Altium | KiCad | Kestrel | Still missing |
 |---|---|---|---|---|
-| 3D view with selection | In the same editor, keys 1, 2, 3 | Separate viewer | Yes. Tilts from 2D; click to select | – |
+| 3D view with selection | In the same editor, keys 1, 2, 3 | Separate viewer | Yes. Tilts from 2D; click to select; the names chosen in 2D float over their parts | – |
 | View presets | 0, 8, 9 and number pad: six sides, isometric | Six-sided navigator widget | Yes. Six sides on a cube, and an angled view | – |
 | Orthographic or perspective | Both | Both | Yes. Both | – |
 | Turn about a chosen point | At the cursor, hold Shift | Space sets it | Yes. About the place under the pointer | – |
@@ -116,15 +117,15 @@ Of the 213 rows in sections 1 to 11, Kestrel has 118, part of 50, and not the ot
 
 | Capability | Altium | KiCad | Kestrel | Still missing |
 |---|---|---|---|---|
-| Interactive routing | Yes | Yes | Yes. With vias and layer changes on the way | – |
+| Interactive routing | Yes, with look-ahead and a heads-up display | Yes | Yes. With vias and layer changes on the way. What the next click lays is striped, and the last leg stays on the pointer unless you turn that off, and a heads-up display shows the net, place, layer, sizes and length | Keeping the last leg for pairs and several nets |
 | Obstacle modes | Ignore, stop, walk around, push, hug and push | Highlight, walk around, shove | Yes. Walk around, push, stop, mark clashes | Hug and push |
 | Push and shove | Yes | Yes, vias too | Yes. Tracks and vias | Rounded corners while pushing |
-| Show clearance while routing | Ctrl+W | Yes | Partly. Outline round a single track, and the figure | For pairs, several nets and tracks being dragged |
+| Show clearance while routing | Ctrl+W | Yes | Yes. Shaded round everything on the layer, near the pointer or everywhere, for tracks, pairs and several nets. What holds the track is outlined, with the gap and the rule | For tracks being dragged |
 | Corner styles, any angle | Five styles | 45 and 90, arcs; free angle in highlight mode | Yes. 45°, rounded, 90°, any angle | Rounded for pairs and several nets |
 | Route differential pairs | Yes | Yes; dragging whole pairs v11 | Yes. At the pair's width and gap; dragging one half takes the other along | Rounded corners |
 | Route several nets together | Interactive multi-routing | One after another; together unconfirmed | Partly. A box over the pads or clicks on them, then all tracks side by side at one gap, round what is in the way or pushing it, through rows of vias, onto pads in the same order | Bringing nets into another order, arcs at the corners, pads whose way out is blocked |
 | Length tuning | Accordion, trombone, sawtooth | Single, pair, skew | Yes. Accordion, trombone, sawtooth; single, pair, skew. Several nets matched in one step | – |
-| Live length target | Gauge while tuning | Pop-up by the cursor | Yes. Length now and target, and the bends stop there | – |
+| Live length target | Gauge while tuning | Pop-up by the cursor | Yes. A gauge while routing a track or pair, with the limits and the target; length now and target while tuning, and the bends stop there | – |
 | Delay (time) rules | Yes, with pin-package delay | Yes, tuning profiles (v10) | Partly. Tuning and checks follow a delay rule from KiCad's custom rules | Setting one in the window; pin-package delay |
 | Signal paths through series parts | xSignals | Net groups for totals; more unconfirmed | Partly. Shows the nets, the parts between and the length of all | Rules and tuning for the whole path |
 | Fanout | Automatic, by rule | Unconfirmed | Yes. One part at a time: dog bone or in pad, and escape on inner layers. Says when vias have to be filled and capped | By rule, for several parts at once |
@@ -183,13 +184,14 @@ Of the 213 rows in sections 1 to 11, Kestrel has 118, part of 50, and not the ot
 |---|---|---|---|---|
 | Net classes | Yes | Yes, several per net | Yes. Add, edit, rename; several per net | – |
 | Rules of a single net | Yes, by a rule that names it | By custom rule, typed as text | Yes. In the net's properties, for one net or many at once | – |
-| Clearance table, class against class | Constraint Manager, spreadsheet style | Custom rules or form editor; table unconfirmed | Partly. A table to read; it shows the larger class clearance | Setting a clearance between two classes |
+| Clearance table, class against class | Constraint Manager, spreadsheet style | Custom rules or form editor; table unconfirmed | Yes. A grid of the classes, and one of tracks, pads, vias and areas, beside the board and in the board setup. Click a value to change it. It's saved as a KiCad custom rule | – |
+| Order of rules, and which one holds | Priorities; Applicable Rules for one or two objects | Order in the rule file; Clearance Resolution report | Yes. The Rules list shows every rule from the strongest on, what it covers and where it's broken, and arrows move the project's own up and down. **What applies** measures the gap between two objects and names the rule that holds | For more than the gap, such as widths and holes |
 | Rules set from the schematic | Yes, shared with the board | Net classes and directives | Partly. A net's class and rules can be set with the net selected on a sheet | Directives placed on the sheet |
 | Rules by query or expression | Yes | Yes | Partly. KiCad's custom rules and the name patterns of classes are kept to | Writing such rules and patterns in the window |
 | Form-based rule editor | Yes | Yes (v10) | Partly. Forms for classes, single nets, stackup, vias, board limits with those of board makers, test points, signal checks and how serious each check is | Forms for lengths by group and other rules. The page Length and pairs is still empty |
 | Rules by area | Rooms | Rule areas | Partly. Draw areas and choose what is kept out; KiCad's rules by area are kept to | Own widths and clearance for an area |
 | Live checks | Yes | On demand; router stops violations | Yes. After each edit | – |
-| Full check and list | Yes | Yes | Yes. Board and schematic, with each check as an error, a warning or off | – |
+| Full check and list | Yes | Yes | Yes. Board and schematic, with each check as an error, a warning or off. On the board, things at fault are striped, the gap is dimensioned with the rule beside it, and errors are grouped when zoomed out | – |
 | Accept a violation | Waive | Exclude | Yes. On the board and the schematic, one or all of a kind, with a reason, kept in KiCad's project file | KiCad shows some again, where it measures the place differently. Not in files from before KiCad 6 that have no UUIDs, until KiCad has saved them |
 | Creepage | Yes | Yes, by custom rule | Yes. By KiCad's custom rule | Setting the rule in the window |
 | Return path check | Yes | Unconfirmed | Yes. Gaps, layer changes and crosstalk; off by default | – |
@@ -210,7 +212,7 @@ Of the 213 rows in sections 1 to 11, Kestrel has 118, part of 50, and not the ot
 | Block diagram and cover from the sheets of a project | Unconfirmed | Pins of a sheet from its labels; the rest by hand | Partly. The assistant makes both, and the signals go through sheet pins from then on. Nets are compared before and after | A command for it in the window; changing the colour of a box there; signals as buses |
 | Move a wire's corner by its square | Yes, the wire's ends stay | Yes, the other end of each line stays | Yes. The other ends stay, at any angle | – |
 | Signal harnesses | Yes | Bus aliases and groups | No. Bus aliases in KiCad files are read | Harnesses; making bus aliases |
-| Electrical checks | Yes | Yes | Yes. KiCad's list of checks, each an error, a warning or off; run when a project opens and after each edit. One more finds diodes that short a supply, such as a TVS diode the wrong way round | Editing the pin conflict table |
+| Electrical checks | Yes | Yes | Yes. KiCad's list of checks, each an error, a warning or off; run when a project opens and after each edit. What is wrong has a wavy line under it, and what to do stands beside the pointer. One more finds diodes that short a supply, such as a TVS diode the wrong way round | Editing the pin conflict table |
 | Annotate parts | Schematic, board, positional | Yes, also by board position | Partly. All, sheet or selection; across or down | By position on the board |
 | Repeated channels | Yes, one sheet many times | Repeated sheets | Partly. A sheet can be used again by its file name | One sheet many times from one symbol |
 | Reuse blocks | Yes | Design blocks | Yes, in KiCad's format. Part of a sheet is saved with the layout of its parts, placed on any other sheet, and laid out on the board after the update, for several copies at once | Pictures of blocks; deleting and renaming them in the window; blocks with child sheets, or placed as a sheet |
@@ -274,6 +276,7 @@ Found missing while checking the list above. Down to "Set how serious each check
 | Turn a part with its wires | Unconfirmed | While dragging; where it stands it comes off them | Yes. While dragging. Turned or mirrored where it stands it comes off its wires, so half a turn swaps the ends of a diode | – |
 | Wires at 45° or any angle | 90° and 45°; any angle unconfirmed | All three | Yes. Shift+Space steps through 90°, 45° and any angle, Space turns the corner | – |
 | Wires that hop over those they cross | Yes | Yes, since version 10 | Yes, on screen and in the PDF. Six sizes, for all sheets of a project, in the same setting as KiCad's. New projects start with the medium one. Arcs stay apart where wires are close, and in KiCad they run into each other | – |
+| Labels that say where their net goes on | Port cross-references | Intersheet references, for global labels | Yes. The first sheet and square of the frame, and how many more sheets, beside every label with room for it; on screen and in the PDF | Going there with a click |
 | Lines and shapes on a sheet | Yes | Yes, also Béziers | Yes. Lines, arcs, circles, rectangles and polygons, with width, style, colour and fill set before or after. Corners are dragged, added and removed | Béziers and ellipses; the radius of a rectangle's corners |
 | Texts and text boxes on a sheet | Yes | Yes | Yes. Several lines, typed where they stand. Height, bold and italic, also of labels; the alignment of texts; the line and fill of a box. Set before or after placing. Corners of a box are dragged | Fonts, colour and links of texts; the margins of a box |
 | Pictures on a sheet | Yes, also linked files and SVG | Yes | Yes. PNG, JPEG, BMP and GIF, from a file, dropped on the window or pasted from another program. Size set before or after placing, or by dragging a corner. Turned and mirrored. In the PDF too | Other kinds of files; pictures on a board |

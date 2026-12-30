@@ -1,11 +1,14 @@
 //! What is said of a thing on a sheet: its name, and a line about it.
 
+use std::collections::BTreeMap;
+
 use ecad_edit::schematic::drawing_of;
 use ecad_model::{NetId, ShapeKind};
-use ecad_nets::{Item, Owner, Page, pins, property, unescape};
+use ecad_nets::{Item, Net, Owner, Page, pins, property, unescape};
 use ecad_text::plain;
 
 use crate::{
+    checks::Kind,
     design::{
         Design,
         names::{by_name, net_marked},
@@ -17,10 +20,31 @@ use crate::{
 impl Workspace {
     pub(crate) fn describe_on_sheet(&self, item: Item) -> Option<UnderPointer> {
         let (name, about) = thing_name(&self.design, self.sheet, item)?;
+        if let Some((finding, more)) = self.finding_under(item) {
+            let more = if more > 0 {
+                format!("\n{more} more")
+            } else {
+                String::new()
+            };
+            let advice = match finding.kind {
+                Kind::Schematic(kind) => kind.advice(),
+                Kind::Board(_) => "",
+            };
+            return Some(UnderPointer {
+                name: finding.kind.title().to_owned(),
+                about: format!("{}\n{advice}{more}", plain(&name)),
+            });
+        }
+        let on = design_net(&self.design, self.sheet, item).map(|net| pins_by_sheet(&self.design, net));
         let about = if matches!(item, Item::Sheet(_)) {
             "Double-click to open".into()
         } else {
-            about
+            let lines = [about, on.unwrap_or_default()];
+            lines
+                .into_iter()
+                .filter(|line| !line.is_empty())
+                .collect::<Vec<_>>()
+                .join("\n")
         };
         Some(UnderPointer {
             name: plain(&name),
@@ -47,6 +71,43 @@ impl Workspace {
         nets.sort_by(|a, b| by_name(&d.net_name(*a), &d.net_name(*b)));
         (name, about, opens, nets)
     }
+}
+
+/// The net something is on, unless it is a part, which can be on many.
+fn design_net(design: &Design, at: usize, item: Item) -> Option<Net> {
+    let is_on_one = !matches!(item, Item::Symbol(_) | Item::Field(..));
+    design.nets.net(at, item).filter(|_| is_on_one)
+}
+
+/// How many pins of parts a net has on each sheet, in the order of the sheets.
+fn pins_by_sheet(design: &Design, net: Net) -> String {
+    /// The most sheets that are named.
+    const MOST: usize = 4;
+    let mut pins: BTreeMap<u32, usize> = BTreeMap::new();
+    for &(sheet, item) in design.nets.items(net) {
+        if let Item::Pin(symbol, _) = item
+            && is_of_part(design, sheet as usize, symbol)
+        {
+            *pins.entry(sheet).or_default() += 1;
+        }
+    }
+    let count = |(&sheet, &count): (&u32, &usize)| {
+        let pins = if count == 1 { "pin" } else { "pins" };
+        format!("{}: {count} {pins}", design.sheet_name(sheet as usize))
+    };
+    let words: Vec<String> = pins.iter().take(MOST).map(count).collect();
+    match pins.len().saturating_sub(MOST) {
+        0 => words.join(", "),
+        1 => format!("{} and 1 more sheet", words.join(", ")),
+        more => format!("{} and {more} more sheets", words.join(", ")),
+    }
+}
+
+/// Whether a symbol is a part, and not one that only names a net.
+fn is_of_part(design: &Design, at: usize, symbol: u32) -> bool {
+    let page = Page::new(&design.schematic, at);
+    let symbol = page.and_then(|page| Some((page, page.sheet().symbols.get(symbol as usize)?)));
+    symbol.is_some_and(|(page, symbol)| !page.reference(symbol).starts_with('#'))
 }
 
 /// The name of what is on the schematic, and a line about it, both with KiCad's marks.

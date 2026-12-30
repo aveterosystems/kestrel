@@ -11,6 +11,7 @@ use gpui::{AppContext, Context, PathPromptOptions, Window};
 use crate::{
     board_setup::{ClassesPage, LimitsPage, SignalsPage, StackPage, TestingPage},
     design::{Design, open::open_with},
+    design_rules::DesignRules,
     drawings::shows::BoardShows,
     editing::{RecoveryCopy, Then},
     net_rules::NetRulesPanel,
@@ -180,6 +181,7 @@ impl Workspace {
         self.file = file;
         self.forget_assistant(is_same_project);
         self.browse_opened();
+        self.names_opened();
         self.selection = Selection::Nothing;
         self.tables.only = None;
         self.tool = "select";
@@ -207,6 +209,7 @@ impl Workspace {
         self.classes_page = ClassesPage::default();
         self.limits_page = LimitsPage::default();
         self.net_rules = NetRulesPanel::default();
+        self.design_rules = DesignRules::default();
         self.signals_page = SignalsPage::default();
         self.testing_page = TestingPage::default();
         self.simulation = Simulation::new(design);

@@ -73,6 +73,7 @@ impl Workspace {
                 "toroute" | "onlayer" | "needs" => self.design.has_board,
                 "all" => self.design.has_board || self.can_draft(),
                 "copper" => self.has_copper(),
+                "partname" => !self.selected_parts().is_empty(),
                 "wholenet" => self.selected_net().is_some_and(|net| net != NetId::NONE),
                 "drc" => self.can_check(Set::Board),
                 "erc" => self.can_check(Set::Schematic),
@@ -114,9 +115,11 @@ impl Workspace {
             "walk" | "push" | "stopat" | "mark" => self.is_routing_choice(id),
             "letters" => self.settings.kicad_letters,
             "assemble" => self.assembly.is_some(),
-            "lall" => self.board_shows.others == OtherLayers::Show,
-            "ldim" => self.board_shows.others == OtherLayers::Dim,
-            "lonly" => self.board_shows.others == OtherLayers::Hide,
+            "lall" | "ldim" | "lgrey" | "lmono" | "lonly" => {
+                OtherLayers::of_command(id) == Some(self.board_shows.others)
+            }
+            "seethrough" => self.settings.seeing.through,
+            "partname" => self.names_show(&self.selected_parts()) == Some(true),
             "symbols-drawn" => self.settings.symbol_style == SymbolStyle::AsDrawn,
             "symbols-european" => self.settings.symbol_style == SymbolStyle::European,
             "symbols-us" => self.settings.symbol_style == SymbolStyle::American,
@@ -229,16 +232,12 @@ impl Workspace {
                     self.set_sheet(up, cx);
                 }
             }
-            "others" => {
-                self.board_shows.others = match self.board_shows.others {
-                    OtherLayers::Show => OtherLayers::Dim,
-                    OtherLayers::Dim => OtherLayers::Hide,
-                    OtherLayers::Hide => OtherLayers::Show,
-                }
+            "others" => self.board_shows.others = self.board_shows.others.next(),
+            "lall" | "ldim" | "lgrey" | "lmono" | "lonly" => {
+                self.board_shows.others = OtherLayers::of_command(id).unwrap_or(self.board_shows.others);
             }
-            "lall" => self.board_shows.others = OtherLayers::Show,
-            "ldim" => self.board_shows.others = OtherLayers::Dim,
-            "lonly" => self.board_shows.others = OtherLayers::Hide,
+            "seethrough" => self.see(cx, |seeing| seeing.through = !seeing.through),
+            "partname" => self.turn_names(&self.selected_parts(), cx),
             "netcolours" => self.cycle_net_colours(cx),
             "dimmore" => self.board_shows.dim_by(-0.1),
             "dimless" => self.board_shows.dim_by(0.1),
@@ -339,7 +338,8 @@ impl Workspace {
             "titleblock" => self.open_title_block(cx),
             "setup" => self.open_setup(None, window, cx),
             "stack" => self.open_setup(Some(SetupPage::Stack), window, cx),
-            "rules" => self.open_setup(Some(SetupPage::Classes), window, cx),
+            "rules" => self.show_rules(cx),
+            "classes" => self.open_setup(Some(SetupPage::Classes), window, cx),
             "crosstalk" => self.open_setup(Some(SetupPage::Signals), window, cx),
             "parts" | "bom" => {
                 self.tables.grouped = id == "bom";
@@ -373,7 +373,7 @@ impl Workspace {
             "simloops" => sim(self, ResultKind::Loops, cx),
             "units" => {
                 self.settings.unit = if self.unit() == Unit::Mm { Unit::Mil } else { Unit::Mm };
-                self.save_settings_soon(cx);
+                self.sheet_style_changed(cx);
             }
             "letters" => self.switch_lettering(cx),
             "symbols-drawn" => self.set_symbol_style(SymbolStyle::AsDrawn, cx),

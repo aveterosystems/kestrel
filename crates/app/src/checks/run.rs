@@ -171,12 +171,16 @@ impl Workspace {
                 (None, vec![note.to_owned()])
             });
             missed.extend(schematic::not_built(&design.schematic.check_settings));
+            let checked = design.schematic.clone();
             let work = move || schematic::check(&design, &settings, libraries.as_ref());
             let Ok(found) = this.update(cx, |_, cx| in_background(work, cx)) else {
                 return;
             };
             let found = found.await.map(|found| (found, std::mem::take(&mut missed)));
             let _ = this.update(cx, |this, cx| {
+                if found.is_some() {
+                    this.checks.schematic = Some(checked);
+                }
                 this.checks_ended(Set::Schematic, found.ok_or(FAULT.to_owned()), cx);
             });
         });

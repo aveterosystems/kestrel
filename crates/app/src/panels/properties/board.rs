@@ -38,6 +38,7 @@ impl Workspace {
         out.push(self.section("Routing", "", vec![routing], window, cx));
         let bars = self.layer_bars(&by);
         out.push(self.section("Copper by layer", unit.name(), vec![bars], window, cx));
+        out.extend(self.part_names_section(window, cx));
         out.extend(self.nets_gone_section(window, cx));
         let setup = self.command_link("setup", "Board setup", cx);
         out.push(div().px(px(14.)).pt(px(4.)).child(setup).into_any_element());

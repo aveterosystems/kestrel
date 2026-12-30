@@ -59,6 +59,10 @@ impl Block {
         }
     }
 
+    pub fn is_version(&self) -> bool {
+        matches!(self.what, What::Version)
+    }
+
     /// The clearance it gives its net.
     pub fn clearance(&self) -> Option<Nm> {
         let What::Net(block) = &self.what else { return None };

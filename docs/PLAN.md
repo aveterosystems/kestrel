@@ -420,7 +420,20 @@ Where each stands on 2026-12-28. [PARITY.md](PARITY.md) says what is still missi
 5. Repeating a layout and routing several nets together: built, and so are the grouped toolbar and right-click menus, free grids and origins.
 6. Sheets: built. Title block, page size, lines and shapes, text boxes, pictures, tables, and blocks to reuse.
 
-All six are built. Next is the list in "Where Kestrel goes beyond KiCad" from the top. Beside it stand the things that both Altium and KiCad have and Kestrel lacks, listed in [PARITY.md](PARITY.md#where-kestrel-stands).
+All six are built.
+
+**Next: the look of the board, the schematic and the settings.** Decided on 2026-12-28: all of the [mockup](../design/next-look/README.md) goes in, a piece at a time. In this order:
+
+1. While routing: built. Clearance shading, what holds the track and by how much, look-ahead, stripes until a click lays it, the heads-up display and the length gauge.
+2. Errors: built. Stripes on the objects at fault, the gap as a dimension, the rule beside the error, and errors grouped when zoomed out.
+3. The board: built. Flat copper on charcoal, solid areas, square pads on the screen only, pin and net on one line, layers on vias, and quieter silkscreen.
+4. What shows: built. See through, grey and single-tone layers, the net at a glance, net colours in the style the user chooses, and part names by sheet, block, kind or one by one.
+5. The schematic: built. Wavy lines under what is wrong, with what to do about it beside the pointer; where labels go on; the rules of pairs beside their wires; power and ground in colours of their own; the whole net under the pointer; and all else faded beside a lit net.
+6. Rules: built. The list beside the board with what each rule covers and where it's broken, the clearance grids by class and by object, and which rule holds between two objects.
+7. Settings: built. One window for the program and the board, with a search over both, drawings that follow the values, choices as drawings, and figures typed where they are measured.
+8. 3D: built. A pale backdrop, copper that shows through the mask, brighter gold, and the names of the same parts as in 2D, floating over them.
+
+All eight are built. After that comes the list in "Where Kestrel goes beyond KiCad" from the top. Beside it stand the things that both Altium and KiCad have and Kestrel lacks, listed in [PARITY.md](PARITY.md#where-kestrel-stands).
 
 ## Sources
 

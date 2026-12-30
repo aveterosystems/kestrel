@@ -56,12 +56,19 @@ pub(super) fn pack(all: Vec<Collected>) -> Lists {
     let by_place = |(p, _): &(Prim, Owner)| (p.layer(), fading(p) == 0.0, nearby(middle(p.reach())));
     plain.par_sort_by_cached_key(by_place);
     fine.par_iter_mut().for_each(|f| f.par_sort_by_cached_key(by_place));
-    marks.par_sort_by_cached_key(|(m, _): &(Ink, Owner)| (m.colour == Palette::Hole as u32, nearby(m.prim.a)));
+    marks.par_sort_by_cached_key(|(m, _): &(Ink, Owner)| (is_hole(m), nearby(m.prim.a)));
     meshes.par_sort_by_cached_key(|(p, _)| {
         let first = p.rings.first().and_then(|r| r.first());
         (p.layer, p.class != Class::Area, first.map_or(0, |&c| nearby(c)))
     });
     Lists::new(plain, &fine, meshes, marks)
+}
+
+/// Holes are drawn after everything that is copper.
+pub(super) fn is_hole(mark: &Ink) -> bool {
+    [Palette::Hole, Palette::ViaHole]
+        .iter()
+        .any(|&hole| mark.colour == hole as u32)
 }
 
 fn fill(p: Poly) -> Filled {

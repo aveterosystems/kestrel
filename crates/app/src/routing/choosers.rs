@@ -148,7 +148,7 @@ impl Workspace {
 }
 
 /// The list to choose from, with what is chosen ticked.
-fn lines<T: Copy + PartialEq + 'static, const N: usize>(
+pub(super) fn lines<T: Copy + PartialEq + 'static, const N: usize>(
     all: [(T, &'static str); N],
     now: T,
     set: fn(&mut RoutingChoices, T),

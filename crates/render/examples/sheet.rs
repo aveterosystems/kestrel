@@ -1,6 +1,6 @@
 //! Draws one use of a sheet to a PNG: `sheet top.kicad_sch out.png [key=value]...`
 //! Keys: sheet=number or name, at=x,y (mm), width=mm, light, net=name, from=x,y, grid=mm, lines, size=w,h, ratio,
-//! theme=light, kicad (its letters), symbols=european or us, select=R1, hover=R1, time=seconds, page
+//! theme=light, power (its colours), elsewhere (where labels go on), kicad (its letters), symbols=european or us, select=R1, hover=R1, time=seconds, page
 
 use std::{path::Path, sync::Arc, time::Instant};
 
@@ -42,7 +42,9 @@ fn main() {
         lettering,
         symbols,
         variant: None,
-        net_colours: None,
+        power: has("power"),
+        elsewhere: has("elsewhere"),
+        ..Default::default()
     };
     let scene = SheetScene::styled(&schematic, instance, &nets, style).expect("no such sheet");
     println!(

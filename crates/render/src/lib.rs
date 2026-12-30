@@ -27,19 +27,21 @@ mod serial;
 mod direct3d;
 
 pub use board::{
-    DARK_COPPER, GpuPatch, GpuScene, Item, LIGHT_COPPER, LayerMode, Laying, Light, Painting, Patch, Pulled, RAMP,
-    Ratsnest, Renderer, Scene, Square, Strengths, Theme, Through, View, copper_colour,
+    DARK_COPPER, Fault, GpuPatch, GpuScene, Item, LIGHT_COPPER, LayerMode, Laying, Light, Painting, Patch, Pulled,
+    RAMP, Ratsnest, Renderer, Rest, Scene, Shade, Shading, Square, Strengths, Theme, Through, UNDER_WAY, View,
+    copper_colour,
 };
 pub use camera::{Camera, Grid};
 pub use colour::{Colour, rgb};
 pub use flat::{
+    dimension::gap_side,
     flags::Flags,
     marks::{Mark, Tone},
-    net_colours::NetColours,
+    net_colours::{NetColours, NetStyle},
 };
 pub use geometry::Solid;
 pub use gpu::TooLarge;
 pub use schematic::{
-    GpuSheet, Lettering, Placed, Printed, PrintedText, SheetLight, SheetPrint, SheetRenderer, SheetScene, SheetStyle,
-    SheetTheme, SheetView, SymbolStyle,
+    GpuSheet, Lettering, PairRule, PairRules, Placed, Printed, PrintedText, SheetFault, SheetLight, SheetPrint,
+    SheetRenderer, SheetScene, SheetStyle, SheetTheme, SheetView, SymbolStyle,
 };

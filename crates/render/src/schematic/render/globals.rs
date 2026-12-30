@@ -7,7 +7,7 @@ use crate::{
         palette::{PALETTE, Palette},
         prims::Class,
     },
-    schematic::{SheetScene, SheetView, painter::Shade},
+    schematic::{SheetScene, SheetView},
 };
 
 pub(super) fn globals(scene: &SheetScene, view: &SheetView, size: [u32; 2]) -> Globals {
@@ -29,19 +29,7 @@ pub(super) fn globals(scene: &SheetScene, view: &SheetView, size: [u32; 2]) -> G
 fn palette(view: &SheetView) -> [Colour; PALETTE] {
     let t = &view.theme;
     let mut out = [t.ink; PALETTE];
-    for (shade, colour) in [
-        (Shade::Frame, t.frame),
-        (Shade::Zone, t.zone),
-        (Shade::Quiet, t.quiet),
-        (Shade::Ink, t.ink),
-        (Shade::Graphic, t.graphic),
-        (Shade::Line, t.line),
-        (Shade::Body, t.body),
-        (Shade::Wire, t.wire),
-        (Shade::Bus, t.bus),
-        (Shade::Error, t.error),
-        (Shade::Gold, t.gold),
-    ] {
+    for (shade, colour) in t.shades() {
         out[shade as usize] = colour;
     }
     for (place, colour) in [

@@ -7,6 +7,7 @@ use super::{
     rows::{Of, sliding},
 };
 use crate::{
+    figures,
     settings::{Pointing, Scrolling},
     widgets::slider,
     workspace::Workspace,
@@ -69,6 +70,7 @@ impl Workspace {
             now.speed != usual.speed,
             cx.listener(move |this, _, _, cx| this.set_pointing(cx, |pointing| pointing.speed = usual.speed)),
         );
+        let inks = self.inks();
         vec![
             Group::new(
                 "Mouse",
@@ -76,9 +78,11 @@ impl Workspace {
                     wheel.about(HELD).found_by("scroll direction"),
                     way.found_by("reverse invert"),
                 ],
-            ),
-            Group::new("Trackpad", vec![trackpad.found_by("scroll")]),
-            Group::new("Both", vec![speed.found_by("mouse wheel trackpad")]),
+            )
+            .drawn(figures::mouse(&inks, &now)),
+            Group::new("Trackpad", vec![trackpad.found_by("scroll")]).drawn(figures::trackpad(&inks, now.trackpad)),
+            Group::new("Both", vec![speed.found_by("mouse wheel trackpad")])
+                .drawn(figures::zoom_speed(&inks, now.speed)),
         ]
     }
 

@@ -41,8 +41,7 @@ fn lettered(schematic: &Schematic, symbols: SymbolStyle, lettering: Lettering) -
     let style = SheetStyle {
         lettering,
         symbols,
-        variant: None,
-        net_colours: None,
+        ..Default::default()
     };
     SheetScene::styled(schematic, 0, &nets, style).unwrap()
 }

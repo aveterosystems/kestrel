@@ -18,7 +18,39 @@ use crate::{
 pub(crate) enum OtherLayers {
     Show,
     Dim,
+    /// In shades of grey.
+    Grey,
+    /// All in one tone.
+    Mono,
     Hide,
+}
+
+impl OtherLayers {
+    /// With what they are called, and what they do.
+    pub(crate) const ALL: [(Self, &str, &str); 5] = [
+        (Self::Show, "All", "Draw every layer"),
+        (Self::Dim, "Dim", "Dim the other layers"),
+        (Self::Grey, "Grey", "Draw the other layers in grey"),
+        (Self::Mono, "Mono", "Draw the other layers in one tone"),
+        (Self::Hide, "Only", "Draw only this layer"),
+    ];
+
+    /// The commands for them, in the same order.
+    pub(crate) const COMMANDS: [&str; 5] = ["lall", "ldim", "lgrey", "lmono", "lonly"];
+
+    pub(crate) fn of_command(id: &str) -> Option<Self> {
+        let place = Self::COMMANDS.iter().position(|command| *command == id)?;
+        Some(Self::ALL[place].0)
+    }
+
+    /// The next one for the key that goes through them, which leaves out what is only another way to dim.
+    pub(crate) fn next(self) -> Self {
+        match self {
+            Self::Show => Self::Dim,
+            Self::Dim | Self::Grey | Self::Mono => Self::Hide,
+            Self::Hide => Self::Show,
+        }
+    }
 }
 
 /// Things the board can show besides copper, with whether each starts on.

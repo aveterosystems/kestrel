@@ -128,11 +128,6 @@ fn a_menu_leaves_the_window_open_and_changes_the_layer(cx: &mut TestAppContext) 
         let kind = this.design.board.layers[layer.0 as usize].kind;
         assert_eq!(kind, LayerKind::Copper(ecad_model::CopperUse::Power));
         assert!(this.shows_setup());
-        assert!(
-            this.overlay
-                .as_ref()
-                .is_some_and(|o| matches!(o.what, crate::overlays::OverlayContent::Setup))
-        );
     });
     // Escape shuts a menu first, and then the window.
     view.update_in(cx, |this, window, cx| this.open_menu_at(vec![], 600., 300., window, cx));
@@ -258,7 +253,7 @@ fn via_rules_are_chosen_typed_and_undone_on_their_tab(cx: &mut TestAppContext) {
         view.update(cx, |this, _| (*this.design.board.via_rules).clone())
     };
     click(cx, "Via rules");
-    click(cx, "Refused");
+    click(cx, "in pad 2");
     type_in(cx, "AspectRatio(3)", "0.8:1");
     type_in(cx, "StackedMicrovias", "0");
     view.update(cx, |this, _| {

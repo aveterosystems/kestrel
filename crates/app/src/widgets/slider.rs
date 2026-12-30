@@ -66,7 +66,7 @@ pub(crate) fn slider<V: 'static>(
                         window.paint_quad(fill(line(room * value + px(7.)), on).corner_radii(px(4.)));
                     }
                     let put = move |at: Point<Pixels>, window: &mut Window, cx: &mut App| {
-                        let v = ((at.x - b.left() - px(7.)) / room).clamp(0., 1.);
+                        let v = caught((at.x - b.left() - px(7.)) / room);
                         view.update(cx, |this, cx| set(this, v, window, cx));
                     };
                     let hovered = hit.is_hovered(window);
@@ -116,4 +116,25 @@ pub(crate) fn slide_row(name: &'static str, slider: impl IntoElement) -> Div {
         .min_h(px(26.))
         .child(div().w(px(74.)).flex_none().child(name))
         .child(slider)
+}
+
+/// What a pointer at a share of the way along sets. Close to an end it is the end, as one put back to nothing by hand
+/// would otherwise keep a trace that nobody sees.
+fn caught(share: f32) -> f32 {
+    match share {
+        ..0.01 => 0.,
+        0.99.. => 1.,
+        share => share,
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::caught;
+
+    #[test]
+    fn a_slider_put_back_nearly_to_its_end_is_at_its_end() {
+        let shares = [-0.4, 0.0005, 0.02, 0.5, 0.98, 0.995, 1.3];
+        assert_eq!(shares.map(caught), [0., 0., 0.02, 0.5, 0.98, 1., 1.]);
+    }
 }

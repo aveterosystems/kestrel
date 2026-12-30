@@ -32,6 +32,7 @@ impl Workspace {
         }
         let corners = self.pane_corners(self.board_3d.pane);
         let mut out = self.board_3d_tags(cx);
+        out.extend(self.board_3d_names().map(IntoElement::into_any_element));
         out.push(self.board_3d_cube(cx).into_any_element());
         vec![
             div()

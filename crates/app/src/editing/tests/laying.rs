@@ -12,7 +12,7 @@ use crate::drawings::Thing;
 const TOP: LayerId = LayerId(0);
 const BOTTOM: LayerId = LayerId(3);
 
-fn hover(view: &Entity<Workspace>, cx: &mut VisualTestContext, x: f64, y: f64) {
+pub(super) fn hover(view: &Entity<Workspace>, cx: &mut VisualTestContext, x: f64, y: f64) {
     let at = spot(view, cx, x, y);
     cx.simulate_mouse_move(at, None, NONE);
     cx.run_until_parked();
@@ -25,19 +25,19 @@ fn right_click(view: &Entity<Workspace>, cx: &mut VisualTestContext, x: f64, y: 
     cx.run_until_parked();
 }
 
-fn press(cx: &mut VisualTestContext, keys: &str) {
+pub(super) fn press(cx: &mut VisualTestContext, keys: &str) {
     cx.simulate_keystrokes(keys);
     cx.run_until_parked();
 }
 
 /// How many tracks and vias there are.
-fn count(view: &Entity<Workspace>, cx: &VisualTestContext) -> (usize, usize) {
+pub(super) fn count(view: &Entity<Workspace>, cx: &VisualTestContext) -> (usize, usize) {
     view.read_with(cx, |this, _| {
         (this.design.board.tracks.len(), this.design.board.vias.len())
     })
 }
 
-fn is_under_way(view: &Entity<Workspace>, cx: &VisualTestContext) -> bool {
+pub(super) fn is_under_way(view: &Entity<Workspace>, cx: &VisualTestContext) -> bool {
     view.read_with(cx, |this, _| this.routing.is_under_way())
 }
 
@@ -219,7 +219,12 @@ fn keys_change_the_track_on_its_way(cx: &mut TestAppContext) {
     press(cx, "p t");
     click(&view, cx, 121., 110.);
     hover(&view, cx, 127., 112.);
-    let tracks = |cx: &VisualTestContext| view.read_with(cx, |this, _| this.laying().unwrap().tracks.clone());
+    let tracks = |cx: &VisualTestContext| {
+        view.read_with(cx, |this, _| {
+            let laying = this.laying().unwrap();
+            [&laying.tracks[..], &laying.coming, &laying.ahead].concat()
+        })
+    };
     let first = tracks(cx);
     assert_eq!(first.len(), 2);
     press(cx, "space");

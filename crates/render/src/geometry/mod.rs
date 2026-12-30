@@ -69,7 +69,8 @@ impl Solid {
     }
 
     /// A drawn arc `r` to either side. One too wide for the graphics card becomes short lines.
-    pub(crate) fn arc(arc: &Arc3, r: f64) -> Vec<Self> {
+    /// An arc through three places. One that is nearly straight comes as lines.
+    pub fn arc(arc: &Arc3, r: f64) -> Vec<Self> {
         match arc.sweep() {
             // The graphics card works in 32 bits, and a circle this large has its middle out of reach.
             Some(s) if s.radius < 500.0 * MM as f64 => vec![Self::Arc {

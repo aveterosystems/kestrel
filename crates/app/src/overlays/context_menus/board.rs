@@ -107,7 +107,7 @@ impl Workspace {
                 self.library_line(),
                 self.datasheet_line(),
             ]),
-            self.usable_lines(&["refillchosen"]),
+            self.usable_lines(&["refillchosen", "partname"]),
             self.lines(&["copy", "delete"]),
             self.last_lines(),
         ])

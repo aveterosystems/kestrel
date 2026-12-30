@@ -120,6 +120,13 @@ pub(crate) fn goal(
     }
 }
 
+/// The length that the rules ask of the net of a track, and whether it is a time.
+pub(super) fn asked_of(world: &World, track: &Track) -> (Option<Target>, bool) {
+    let rules = world.rules();
+    let asked = rules.ask(Constraint::Length, Item::Track(track), None, Some(track.layer));
+    (length_target(&asked), asked.in_time)
+}
+
 fn length_target(asked: &Answer) -> Option<Target> {
     if asked.reason == Reason::Nothing {
         return None;

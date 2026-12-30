@@ -51,7 +51,7 @@ impl Connectivity {
     }
 
     fn length_among(&self, members: &BTreeSet<Slot>) -> Length {
-        let depths = depths(&self.board);
+        let depths = copper_depths(&self.board);
         let mut length = Length::default();
         let mut tracks = 0.0;
         for &slot in members {
@@ -72,7 +72,7 @@ impl Connectivity {
     /// `track` gives the attoseconds for each nanometre of a track, and `via` those of a nanometre of via.
     pub fn delay_of(&self, net: NetId, track: impl Fn(&Track) -> f64, via: f64) -> f64 {
         let members: BTreeSet<Slot> = self.members(net).collect();
-        let depths = depths(&self.board);
+        let depths = copper_depths(&self.board);
         let each = members.iter().map(|&slot| match self.items[slot].id {
             ItemId::Track(i) => self.outside_pads(i, slot, &members) * track(&self.board.tracks[i]),
             ItemId::Via(_) => self.via_height(slot, &members, &depths) as f64 * via,
@@ -99,7 +99,7 @@ impl Connectivity {
         if cluster(start) != cluster(goal) {
             return None;
         }
-        let depths = depths(&self.board);
+        let depths = copper_depths(&self.board);
         let mut seen = HashSet::new();
         let mut open = BinaryHeap::from([Reverse(Step {
             total: 0,
@@ -297,7 +297,7 @@ fn depth(depths: &[Nm], layer: LayerId) -> Option<Nm> {
 /// Ported from `BOARD_STACKUP::GetLayerDistance` in KiCad's
 /// `pcbnew/board_stackup_manager/board_stackup.cpp`.
 /// Copyright The KiCad Developers, see AUTHORS.txt for contributors. GPL-3.0-or-later.
-fn depths(board: &Board) -> Vec<Nm> {
+pub fn copper_depths(board: &Board) -> Vec<Nm> {
     let count = board.copper().count();
     // A board without a stack has its layers at equal distances.
     let gaps = count.max(2) as Nm - 1;

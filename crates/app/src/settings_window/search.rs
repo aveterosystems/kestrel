@@ -3,7 +3,7 @@
 use gpui::{Context, Window, prelude::*};
 
 use super::{Group, PAGES, Row, SettingsPage};
-use crate::{widgets::link, workspace::Workspace};
+use crate::{board_setup, widgets::link, workspace::Workspace};
 
 impl Workspace {
     /// What is searched for, in small letters.
@@ -31,7 +31,30 @@ impl Workspace {
             }
         }
         found.extend(self.shortcuts_found(ask, cx));
+        found.extend(self.board_pages_found(ask, cx));
         found
+    }
+
+    /// The way to the pages of the board that have it. Their figures are changed there, with what they are about.
+    fn board_pages_found(&self, ask: &str, cx: &mut Context<Self>) -> Option<Group> {
+        if !self.is_available("setup") {
+            return None;
+        }
+        let is_asked = |(page, name): &(board_setup::SetupPage, &'static str)| {
+            matches(ask, &format!("this board setup {name} {}", page.words()))
+        };
+        let to = |(page, name): (board_setup::SetupPage, &'static str)| {
+            let to = link(name, "Show", &self.theme)
+                .aria_label(format!("Show {name}"))
+                .debug_selector(|| format!("show {name}"))
+                .on_click(cx.listener(move |this, _, window, cx| {
+                    this.search_settings("", window, cx);
+                    this.show_setup_page(page, cx);
+                }));
+            Row::new(name, to)
+        };
+        let rows: Vec<_> = board_setup::PAGES.into_iter().filter(is_asked).map(to).collect();
+        (!rows.is_empty()).then(|| Group::new("This board", rows))
     }
 
     /// The way to the shortcuts, with the same words asked there.
@@ -51,9 +74,7 @@ impl Workspace {
             this.inputs
                 .keys
                 .update(cx, |input, cx| input.set_value(words, window, cx));
-            this.inputs
-                .settings
-                .update(cx, |input, cx| input.set_value("", window, cx));
+            this.search_settings("", window, cx);
             this.show_settings_page(SettingsPage::Shortcuts, cx);
         }));
         Some(Group::new("Shortcuts", vec![Row::new("Commands that match", to)]))

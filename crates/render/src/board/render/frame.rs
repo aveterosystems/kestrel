@@ -15,7 +15,7 @@ use super::{
 };
 use crate::{
     board::{
-        Scene, Through, View,
+        LayerMode, Scene, Through, View,
         layers::{copper_mask, is_copper},
         paint::Painted,
     },
@@ -29,7 +29,7 @@ use crate::{
     },
 };
 
-/// How far everything steps back while something is picked out: at 1 it would be gone.
+/// How far copper steps back for a result over it: at 1 it would be gone.
 const BACK: f32 = 0.8;
 
 /// How many times its own strength copper hides of what is below it, so that weak copper looks solid and dark rather
@@ -50,12 +50,15 @@ pub(super) struct Frame {
     pub base: Vec<(usize, Vec<Draws>)>,
     /// How they are shared out among passes.
     pub base_shares: Vec<Share>,
+    /// How many of those passes lie under the room that is shaded, if any is.
+    pub shaded_after: Option<usize>,
     /// Lit layers, lowest first.
     pub lit: Vec<usize>,
     /// How those are, with a place for the glow of all lit copper before them.
     pub lit_shares: Vec<Share>,
     /// Painted layers, lowest first.
     pub painted: Vec<Painted>,
+    pub is_traced: bool,
 }
 
 /// What one pass over the target puts there.
@@ -64,6 +67,9 @@ pub(super) enum Pass {
     /// Lit layers, where the glow is the first of all.
     Lit(Share),
     Painted,
+    Shading,
+    /// The line round a whole net.
+    Trace,
 }
 
 impl Frame {
@@ -91,7 +97,25 @@ impl Frame {
         let shown = copper_mask(&scene.board, layers.collect());
         let base: Vec<_> = base.filter(|(_, all)| all.iter().any(|d| !d.is_empty())).collect();
         let lit = renderer.lit_layers(scene, &order, shown);
-        let mut base_shares = share(base.iter().map(|l| l.0), &renderer.tinted_layers(view));
+        let tinted = renderer.tinted_layers(view);
+        let mut base_shares = share(base.iter().map(|l| l.0), &tinted);
+        let mut shaded_after = None;
+        if view.shading.is_some() {
+            // It lies over what is below the active layer and under its copper, which takes a pass on either side.
+            let active = view.active.0 as usize;
+            let under: Vec<usize> = order.iter().copied().take_while(|&l| l != active).collect();
+            let below = base.partition_point(|l| under.contains(&l.0));
+            base_shares = share(base[..below].iter().map(|l| l.0), &tinted);
+            shaded_after = Some(base_shares.len());
+            base_shares.extend(
+                share(base[below..].iter().map(|l| l.0), &tinted)
+                    .into_iter()
+                    .map(|s| Share {
+                        places: s.places.start + below..s.places.end + below,
+                        ..s
+                    }),
+            );
+        }
         if base_shares.is_empty() {
             base_shares.push(Share::default());
         }
@@ -105,9 +129,11 @@ impl Frame {
             front: renderer.front(view),
             base,
             base_shares,
+            shaded_after,
             lit,
             lit_shares,
             painted: renderer.painted_layers(scene, view, &order),
+            is_traced: renderer.trace.is_some(),
             seen,
             pieces,
             detail,
@@ -118,17 +144,31 @@ impl Frame {
     /// How many masks the fullest pass needs, and how many pictures of coloured copper.
     pub fn masks(&self) -> [usize; 2] {
         let shares = || self.base_shares.iter().chain(&self.lit_shares);
-        let widest = shares().map(|s| s.places.len()).chain([self.painted.len()]).max();
+        let shaded = usize::from(self.shaded_after.is_some() || self.is_traced);
+        let widest = shares()
+            .map(|s| s.places.len())
+            .chain([self.painted.len(), shaded])
+            .max();
         let tints = shares().map(|s| s.tinted.len()).max();
         [widest.unwrap_or(0).div_ceil(4), tints.unwrap_or(0)]
     }
 
     /// The passes that make the picture, in order.
     pub fn passes(&self) -> Vec<Pass> {
-        let base = self.base_shares.iter().cloned().map(Pass::Base);
+        let mut base: Vec<Pass> = self.base_shares.iter().cloned().map(Pass::Base).collect();
+        if let Some(after) = self.shaded_after {
+            // The first pass brings the ground, which hides whatever comes before it.
+            base.insert(after.max(1), Pass::Shading);
+        }
         let lit = self.lit_shares.iter().cloned().map(Pass::Lit);
         let painted = (!self.painted.is_empty()).then_some(Pass::Painted);
-        base.chain(lit).chain(painted).take(COMPOSITES).collect()
+        let trace = self.is_traced.then_some(Pass::Trace);
+        base.into_iter()
+            .chain(lit)
+            .chain(painted)
+            .chain(trace)
+            .take(COMPOSITES)
+            .collect()
     }
 }
 
@@ -172,25 +212,29 @@ impl Renderer {
         match pass {
             Pass::Base(share) => {
                 let mut out = base(share, board, view, globals, frame);
-                out.set_tints(&share.tinted, 1.0 - self.back(frame.front));
+                out.set_tints(
+                    &share.tinted,
+                    1.0 - self.back(view, frame.front),
+                    self.greyed(view, frame.front),
+                );
                 out
             }
             Pass::Lit(share) => {
-                let palette = palette(view);
+                let palette = palette(board, view);
                 let layers = frame.lit.iter().map(|&l| weaker(palette[l], self.lit_by));
-                let all = [weaker(view.theme.glow, 0.9 * self.lit_by)].into_iter().chain(layers);
+                let glow = if self.is_light_traced() { 0.0 } else { 0.9 * self.lit_by };
+                let all = [weaker(view.theme.glow, glow)].into_iter().chain(layers);
                 let colours: Vec<Colour> = all.skip(share.places.start).take(share.places.len()).collect();
                 let mut out = Composite::over([0.0; 4], &colours);
-                out.set_tints(&share.tinted, 1.0);
+                out.set_tints(&share.tinted, 1.0, 0.0);
                 out
             }
-            Pass::Painted => Composite::default(),
+            Pass::Painted | Pass::Shading | Pass::Trace => Composite::default(),
         }
     }
 
     /// How far everything that is not picked out goes back towards the bare board.
-    pub(super) fn back(&self, front: f32) -> f32 {
-        let lit = (front * 3.0).min(1.0) * self.lit_by;
+    pub(super) fn back(&self, view: &View, front: f32) -> f32 {
         // Temperature covers the whole board, so there is nothing left to dim.
         let nets = |p: &GpuPainting| p.painting.layers.iter().any(|l| l.1 == Through::Nets);
         let painted = if self.painting.as_ref().is_some_and(nets) {
@@ -198,7 +242,17 @@ impl Renderer {
         } else {
             0.0
         };
-        BACK * lit.max(painted)
+        (view.rest.by * self.lit(front)).max(BACK * painted)
+    }
+
+    /// How much everything that is not picked out has lost of its colour.
+    pub(super) fn greyed(&self, view: &View, front: f32) -> f32 {
+        if view.rest.grey { self.lit(front) } else { 0.0 }
+    }
+
+    /// How far the light has come up, from 0 to 1. The rest follows it.
+    fn lit(&self, front: f32) -> f32 {
+        (front * 3.0).min(1.0) * self.lit_by
     }
 }
 
@@ -208,11 +262,21 @@ fn base(share: &Share, board: &Board, view: &View, globals: &Globals, frame: &Fr
     let layers = frame.base[share.places.clone()].iter();
     // The bare board goes under the grid, and so not with the layers.
     let colour = |l: usize| if l == BOARD { [0.0; 4] } else { globals.palette[l] };
-    let colours: Vec<Colour> = layers.clone().map(|l| colour(l.0)).collect();
+    // The clearer the layer in front, the more of what is below it shows through all of it alike.
+    let in_front = |l: usize| l == view.active.0 as usize || l == VIAS;
+    let is_clear = |l: usize| in_front(l) && view.front < 1.0 && view.mode != LayerMode::Only;
+    let clear = |l: usize| if is_clear(l) { view.front.max(0.0) } else { 1.0 };
+    let colours: Vec<Colour> = layers.clone().map(|l| weaker(colour(l.0), clear(l.0))).collect();
     let under = if first == 0 { view.theme.ground } else { [0.0; 4] };
     let mut out = Composite::over(under, &colours);
     let copper = |l: usize| matches!(l, THROUGH | VIAS) || l < THROUGH && is_copper(board, LayerId(l as u8));
-    let hides = layers.clone().map(|l| if copper(l.0) { COPPER_HIDES } else { 1.0 });
+    let hides = layers.clone().map(|l| {
+        if copper(l.0) && !is_clear(l.0) {
+            COPPER_HIDES
+        } else {
+            1.0
+        }
+    });
     out.set_hides(view.theme.board, hides);
     if first > 0 {
         return out;

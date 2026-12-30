@@ -161,6 +161,25 @@ impl Facts {
         &self.class(class).parts
     }
 
+    /// Whether a net was put in a class, by itself or with others.
+    pub fn is_in_class(&self, net: NetId, class: u32) -> bool {
+        let classes = &self.board.classes;
+        let (Some(own), Some(wanted)) = (classes.get(self.class_of(net) as usize), classes.get(class as usize)) else {
+            return class == 0;
+        };
+        own.name == wanted.name || own.name.split(", ").any(|part| *part == *wanted.name)
+    }
+
+    /// Whether a class is one that somebody made, and not several of them put together for a net that is in all.
+    pub fn is_class_whole(&self, class: u32) -> bool {
+        let classes = &self.board.classes;
+        let Some(class) = classes.get(class as usize) else {
+            return true;
+        };
+        let is_known = |part: &str| classes.iter().any(|known| *known.name == *part);
+        !class.name.contains(", ") || !class.name.split(", ").all(is_known)
+    }
+
     pub fn class_name(&self, class: u32) -> &str {
         &self.class(class).name
     }

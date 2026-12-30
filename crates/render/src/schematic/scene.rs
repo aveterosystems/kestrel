@@ -1,6 +1,6 @@
 //! Everything on one use of a sheet, and where it can be clicked.
 
-use std::{collections::HashMap, sync::Arc};
+use std::sync::Arc;
 
 use ecad_model::*;
 use ecad_nets::{Item, Net, Nets, Page};
@@ -8,6 +8,7 @@ use ecad_picture::Pixels;
 
 use super::{
     draw,
+    net_signs::NetSigns,
     painter::{Painter, Shade},
     steps::{Drawing, Hidden},
     style::SheetStyle,
@@ -38,8 +39,8 @@ pub struct SheetScene {
     pub(super) over: Drawing,
     /// Where each item can be clicked, by item.
     pub(super) hits: Vec<(Item, Solid)>,
-    /// What on it has the colour of its net.
-    pub(super) colours: HashMap<Item, u32>,
+    /// What shows of the nets on it.
+    pub(super) signs: NetSigns,
     /// The pictures on it, from the bottom up.
     pub(crate) pictures: Vec<(Rect, Arc<Pixels>)>,
     /// The scene that was drawn as a whole, when this is a patch of it.
@@ -71,14 +72,15 @@ impl SheetScene {
         let (w, h) = ecad_nets::paper(&page.sheet().title.paper);
         let paper = Rect::around([Point::ZERO, Point::new(w, h)]);
         let mut p = Painter::new(Point::new(w / 2, h / 2), style.lettering);
-        p.colours = style.wire_colours(&page);
+        p.signs = NetSigns::of(&style, &page);
         draw::sheet(&mut p, &page);
-        let bounds = p.hits.iter().fold(Rect::EMPTY, |r, h| r.union(h.1.bounds()));
+        let flags = draw::pair_flags(&mut p, &page);
+        let bounds = p.hits.iter().fold(flags, |r, h| r.union(h.1.bounds()));
         if framed {
             draw::frame(&mut p, &page);
         }
         let origin = p.origin;
-        let colours = std::mem::take(&mut p.colours);
+        let signs = std::mem::take(&mut p.signs);
         let (drawing, mut hits) = p.finish();
         hits.sort_by_key(|h| h.0);
         Some(Self {
@@ -93,7 +95,7 @@ impl SheetScene {
             hidden: Hidden::default(),
             over: Drawing::default(),
             hits,
-            colours,
+            signs,
             pictures: pictures(&drawn, instance),
             whole: None,
             drawn,
@@ -128,7 +130,7 @@ impl SheetScene {
             .map_or(Point::ZERO, |(drawn, own)| drawn - own)
     }
 
-    /// The same after a change to other sheets alone. `None` if that gives wires here other colours.
+    /// The same after a change to other sheets alone. `None` if another drawing follows from the nets.
     pub fn with_nets(&self, schematic: &Schematic, nets: &Arc<Nets>) -> Option<Self> {
         let mut drawn = schematic.clone();
         let sheet = schematic.instances[self.instance].sheet;
@@ -137,14 +139,14 @@ impl SheetScene {
             nets: Some(nets),
             ..Page::new(&drawn, self.instance)?
         };
-        if self.style.wire_colours(&page) != self.colours {
+        if NetSigns::of(&self.style, &page) != self.signs {
             return None;
         }
         Some(Self {
             style: self.style.clone(),
             schematic: schematic.clone(),
             nets: nets.clone(),
-            colours: self.colours.clone(),
+            signs: self.signs.clone(),
             drawing: self.drawing.clone(),
             hidden: Hidden::default(),
             over: Drawing::default(),
@@ -182,7 +184,7 @@ impl SheetScene {
 
     /// The colour that a wire or the slanted line to a bus is drawn in. `None` for anything else.
     pub(super) fn wire_colour(&self, item: Item) -> Option<u32> {
-        let of_net = self.colours.get(&item).copied();
+        let of_net = self.signs.colours.get(&item).copied();
         match item {
             Item::Wire(n) => Some(draw::wire_colour(self.sheet().wires.get(n as usize)?, of_net)),
             Item::BusEntry(_) => Some(of_net.unwrap_or(Shade::Wire as u32)),

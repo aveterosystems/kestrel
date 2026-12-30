@@ -1,0 +1,61 @@
+<!DOCTYPE html>
+<html lang="en-GB">
+<head>
+<meta charset="utf-8">
+<title>Kestrel now and next</title>
+<meta name="claude:search" content="An interactive mock-up of Kestrel, a circuit board design app, that compares how it looks today with a proposed look. Switch each difference on or off, or wipe between the two, while routing a track, stepping through checks, lighting nets, turning the board in 3D, reading the schematic, editing rules and going through every settings page.">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600&family=IBM+Plex+Sans+Condensed:wght@400;500;600;700&display=swap">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header class="bench">
+  <h1>Kestrel, now and next</h1>
+  <nav id="scenes" aria-label="Parts of the app"></nav>
+  <div class="seg" id="modes" role="group" aria-label="Which look to show">
+    <button id="mode-today" data-mode="today">Today</button><button id="mode-both" data-mode="both">Compare</button><button id="mode-next" data-mode="next">Proposed</button>
+  </div>
+  <button class="btn" id="theme" data-act="theme"></button>
+</header>
+<main>
+  <section class="diffs" id="diffs" aria-label="What changes"></section>
+  <section class="app" id="app" aria-label="Kestrel">
+    <div class="title"><div class="views" id="views"></div><strong>RoyalBlue54L-Feather</strong><span class="find"><svg viewBox="0 0 16 16" aria-hidden="true"><circle cx="7" cy="7" r="4.5"/><path d="m10.5 10.5 3.5 3.5"/></svg>Search or run a command</span></div>
+    <div class="work">
+      <div class="stage">
+        <div class="tools" id="tools" aria-hidden="true"></div>
+        <div class="view" id="viewbox">
+          <canvas id="view" tabindex="0"></canvas>
+          <div id="solid" hidden></div>
+          <div id="hud" hidden></div>
+          <div id="wipe" role="slider" tabindex="0" aria-label="Today to the left, proposed to the right" aria-valuemin="0" aria-valuemax="100" hidden><span>Today</span><i></i><span>Proposed</span></div>
+          <div class="over" id="over"></div>
+          <div id="note" role="status"></div>
+          <p class="wait" id="wait">Drawing the board</p>
+        </div>
+        <div class="layers" id="layers"></div>
+      </div>
+      <aside class="side" id="side" aria-label="Panel"></aside>
+      <div id="shade" hidden><div id="dialog" role="dialog" aria-label="Settings"></div></div>
+    </div>
+    <div class="foot" id="foot"></div>
+  </section>
+</main>
+<footer class="credit">Board: RoyalBlue54L Feather by Lord's Boards, CERN-OHL-P v2. Part models: KiCad's 3D library, CC-BY-SA 4.0. Net groups, length limits, custom rules and the Power and RF classes are samples. "Today" is redrawn from the app's own colours and rules. It is not a screenshot.</footer>
+<script src="data.js"></script>
+<script src="base.js"></script>
+<script src="board.js"></script>
+<script src="router.js"></script>
+<script src="names.js"></script>
+<script src="scenes.js"></script>
+<script src="sheet.js"></script>
+<script src="view3.js"></script>
+<script src="pictures.js"></script>
+<script src="settings.js"></script>
+<script src="settings-view.js"></script>
+<script src="rules.js"></script>
+<script src="app.js"></script>
+</body>
+</html>

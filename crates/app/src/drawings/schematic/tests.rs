@@ -2,7 +2,7 @@ use std::{fs, sync::Arc};
 
 use ecad_model::{Board, Point};
 use ecad_nets::{Item, pins};
-use ecad_render::{Lettering, SheetStyle, SymbolStyle};
+use ecad_render::{Lettering, SymbolStyle};
 use gpui::{Entity, Modifiers, MouseButton, MouseDownEvent, TestAppContext, VisualTestContext, point, px, size};
 
 use crate::{
@@ -157,13 +157,9 @@ fn run(view: &Entity<Workspace>, cx: &mut VisualTestContext, command: &'static s
 }
 
 fn all_are(this: &Workspace, lettering: Lettering, symbols: SymbolStyle) -> bool {
-    this.design.sheet_style
-        == SheetStyle {
-            lettering,
-            symbols,
-            variant: None,
-            net_colours: Some(Arc::default()),
-        }
+    let style = &this.design.sheet_style;
+    (style.lettering, style.symbols) == (lettering, symbols)
+        && *style == this.sheet_style()
         && this.design.is_in_style()
 }
 

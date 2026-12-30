@@ -97,6 +97,7 @@ pub use many::{
 };
 pub use pair::{NoPair, PairRoute, Stretch, WholePair, route_pair};
 pub use place::{NoVia, PlacedVia, ViaOptions, place_via};
+pub use room::{Asking, Hold, Kept, held_by, kept_clear};
 pub use rounding::{Reshaped, radius_of, round_corners};
 pub use route::{
     Fixed, Laid, Mode, Options, Preview, Refusal, Route, Through, USUAL_VIA, USUAL_WIDTH, Unfinished, Widths,
@@ -109,5 +110,7 @@ pub use stranded::stranded;
 pub use supplies::{SupplyArea, SupplyNet, SupplyRoom, supply_areas};
 pub use teardrops::{Teardrops, add_teardrops, remove_teardrops, renew_teardrops};
 pub use test_point::{NoTestPoint, PlacedTestPoint, TestPointOptions, place_test_point};
-pub use tune::{Gauge, Judge, Lengthened, Measure, NoTune, Style, Target, Tune, TuneOptions, Tuned, Tuning, lengthen};
+pub use tune::{
+    Gauge, Judge, Lengthened, Measure, NoTune, Style, Target, Tune, TuneOptions, Tuned, Tuning, gauge_with, lengthen,
+};
 pub use world::World;

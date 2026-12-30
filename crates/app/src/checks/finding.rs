@@ -124,8 +124,9 @@ pub(crate) struct Finding {
     pub place: Place,
     pub found: Option<Amount>,
     pub wanted: Option<Wanted>,
-    /// Who asks for it, and the page of the board setup that says so.
-    pub rule: Option<(String, SetupPage)>,
+    /// Who asks for it, and the page of the board setup that says so. The project's own rules stand in the list beside
+    /// the board instead.
+    pub rule: Option<(String, Option<SetupPage>)>,
 }
 
 /// What was asked for: at least or at most this much.
@@ -193,6 +194,15 @@ impl Finding {
             .unwrap_or_else(|| show(6));
         let sign = self.wanted.map_or("", |w| if w.least { "≥ " } else { "≤ " });
         [found, format!("{sign}{wanted}")]
+    }
+
+    /// The same as they stand beside the gap. `None` when one of them is missing.
+    pub(crate) fn figures_in_words(&self, unit: Unit) -> Option<[String; 2]> {
+        let wanted = self.wanted.filter(|_| self.found.is_some())?;
+        let [found, asked] = self.figures(unit);
+        let asked = asked.trim_start_matches(['≥', '≤', ' ']);
+        let what = if wanted.least { "required" } else { "allowed" };
+        Some([format!("{found} now"), format!("{asked} {what}")])
     }
 
     /// The things it is about in one line. Long lists are cut short, as a net can have hundreds of pads.

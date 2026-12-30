@@ -12,14 +12,17 @@ use std::sync::Arc;
 use ecad_edit::NetEdit;
 use ecad_model::{ClassSettings, NetClass, Nm};
 use gpui::{
-    AnyElement, Context, Div, IntoElement, ParentElement, Role, SharedString, Styled, Window, div, prelude::*, px,
+    AnyElement, Context, Div, FontWeight, IntoElement, ParentElement, Role, SharedString, Styled, Window, div,
+    prelude::*, px,
 };
 
 use super::grid::{Page, line};
 use crate::{
     colouring::Coloured,
     editing::typed::TypedBoxes,
+    figures::{self, ClassLengths, Length},
     panels::section::scroller,
+    settings_window::WIDE,
     widgets::{button, icon_button, icons, tip},
     workspace::Workspace,
 };
@@ -40,6 +43,8 @@ pub(crate) enum ClassBox {
 #[derive(Default)]
 pub(crate) struct ClassesPage {
     boxes: TypedBoxes<(u32, ClassBox)>,
+    /// The class the drawing is of: the one the pointer was over last.
+    drawn: u32,
 }
 
 impl ClassBox {
@@ -87,7 +92,15 @@ impl Workspace {
         let mut table = div().id("grid").role(Role::Grid).px(px(9.));
         table = table.child(line(titles, 1).text_color(self.theme.ink3));
         for class in self.classes_in_order() {
-            let row = line(self.class_line(&class, window, cx), 1);
+            let id = class.id;
+            let row = line(self.class_line(&class, window, cx), 1)
+                .id(("class", id as usize))
+                .on_hover(cx.listener(move |this, over: &bool, _, cx| {
+                    if *over && this.classes_page.drawn != id {
+                        this.classes_page.drawn = id;
+                        cx.notify();
+                    }
+                }));
             table = table.child(row);
         }
         let mut body = vec![table.into_any_element()];
@@ -104,18 +117,55 @@ impl Workspace {
             .on_click(cx.listener(|this, _, window, cx| this.add_class(window, cx)));
         body.push(div().flex().px(px(9.)).pt(px(8.)).child(add).into_any_element());
         let page = self.page();
-        body.push(page.note(format!(
-            "Lengths in {}. A dash takes the value of the Default class.",
-            page.unit.name()
-        )));
-        body.push(page.note(
-            "Type an impedance under Track or Pair track, such as 90 Ω, to work the widths out from the stackup.",
-        ));
-        body.push(page.note("Copper and Wires are the colours its nets are shown in on the board and the schematic."));
-        body.push(page.note("A net in several classes takes each value from the first class here that has it."));
-        body.push(page.note("Priority: rule area, then class-to-class value, then net class."));
+        let notes = [
+            page.note(format!(
+                "Lengths in {}. A dash takes the value of the Default class.",
+                page.unit.name()
+            )),
+            page.note(
+                "Type an impedance under Track or Pair track, such as 90 Ω, to work the widths out from the stackup.",
+            ),
+            page.note("Copper and Wires are the colours its nets are shown in on the board and the schematic."),
+            page.note("A net in several classes takes each value from the first class here that has it."),
+            page.note("Priority: rule area, then class-to-class value, then net class."),
+        ];
+        let below = div().flex().flex_wrap().gap(px(16.)).px(px(9.)).pt(px(16.));
+        let below = below
+            .child(self.drawn_class())
+            .child(div().flex_1().min_w(px(300.)).children(notes));
+        body.push(below.into_any_element());
         let list = div().id("page").overflow_x_scroll().pl(px(16.)).pr(px(24.)).pb(px(16.));
         scroller("setupPage", &scroll, list.children(body))
+    }
+
+    /// The class that was pointed at last, with its values, or those of the default class where it has none.
+    fn drawn_class(&self) -> AnyElement {
+        let classes = &self.design.board.net_settings.classes;
+        let find = |id: u32| classes.iter().find(|class| class.id == id);
+        let usual = find(0);
+        let class = find(self.classes_page.drawn).or(usual);
+        let length = |what: ClassBox| {
+            let own = |class: &ClassSettings| *what.slot(&mut class.values.clone())?;
+            let nm = class.and_then(own).or_else(|| usual.and_then(own));
+            Length {
+                nm: nm.unwrap_or(0),
+                words: self.page().show(nm).into(),
+            }
+        };
+        let lengths = ClassLengths {
+            clearance: length(ClassBox::Clearance),
+            track: length(ClassBox::Track),
+            via: length(ClassBox::Via),
+            drill: length(ClassBox::ViaDrill),
+            pair_track: length(ClassBox::PairTrack),
+            pair_gap: length(ClassBox::PairGap),
+        };
+        let name = class.map_or("Default".to_owned(), |class| class.values.name.to_string());
+        div()
+            .flex_none()
+            .child(div().pb(px(6.)).font_weight(FontWeight::MEDIUM).child(name))
+            .child(figures::net_class(&self.inks(), &lengths).show(WIDE))
+            .into_any_element()
     }
 
     fn page(&self) -> Page<'_> {
@@ -143,7 +193,12 @@ impl Workspace {
         let nets = self.nets_in(&name).to_string();
         let mut cells = vec![first.into_any_element(), nets.into_any_element()];
         for length in ClassBox::LENGTHS {
-            cells.push(self.class_box(class, length, window, cx).into_any_element());
+            let field = self.class_box(class, length, window, cx);
+            let over = move |this: &mut Self, over: &bool, _: &mut Window, cx: &mut Context<Self>| {
+                this.point_at_setting(length.title(), *over, cx);
+            };
+            let cell = div().id(length.title()).on_hover(cx.listener(over));
+            cells.push(cell.child(field).into_any_element());
         }
         // KiCad shows no colour of the default class, so there is none to choose.
         if is_default {

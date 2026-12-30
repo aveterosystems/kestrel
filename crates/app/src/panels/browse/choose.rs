@@ -32,6 +32,7 @@ impl Workspace {
         match self.browser.tab {
             BrowseTab::Parts => self.selected_parts().into_iter().map(|p| p as u32).collect(),
             BrowseTab::Nets => self.selected_net().map(|n| n.0).into_iter().collect(),
+            BrowseTab::Rules => vec![],
         }
     }
 
@@ -107,6 +108,7 @@ impl Workspace {
             BrowseTab::Parts if add => self.toggle_part(id as usize, cx),
             BrowseTab::Parts => self.select(Selection::Parts(vec![id as usize]), true, cx),
             BrowseTab::Nets => self.select(Selection::Net(NetId(id)), true, cx),
+            BrowseTab::Rules => {}
         }
     }
 
@@ -181,6 +183,7 @@ impl Workspace {
         let is_entry = |row: &Row| matches!(row, Row::Entry { .. });
         let first = match self.browse_kind() {
             BrowseKind::Parts | BrowseKind::Nets => self.browser.rows.iter().position(is_entry).or(Some(0)),
+            BrowseKind::Rules => None,
             BrowseKind::Footprint | BrowseKind::Symbol => Some(0),
         };
         if let Some(row) = first.filter(|_| self.browse_len() > 0) {

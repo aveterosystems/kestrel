@@ -43,7 +43,12 @@ const ORANGE: u32 = 0xff7a1a;
 
 fn colours(of: [Option<u32>; 3], on_copper: bool) -> Option<NetColours> {
     let of = Arc::new(of.to_vec());
-    Some(NetColours { of, on_copper })
+    Some(NetColours {
+        of,
+        on_copper,
+        style: NetStyle::Solid,
+        keeps_style: false,
+    })
 }
 
 #[test]
@@ -61,6 +66,28 @@ fn copper_takes_the_colours_of_its_nets() {
         v.net_colours = own.clone();
         v.light = Some(Arc::new(scene.light(&[NetId(1)], None)));
     });
+}
+
+/// Checks, stripes, a line round copper that has none inside where its pieces meet, and one down the middle.
+#[test]
+fn nets_have_their_colour_in_the_style_that_is_chosen() {
+    for (name, style, mode) in [
+        ("net-colours-checks", NetStyle::Checks, LayerMode::All),
+        ("net-colours-stripes", NetStyle::Stripes, LayerMode::All),
+        ("net-colours-outline", NetStyle::Outline, LayerMode::All),
+        // Weaker copper has a line of its own strength.
+        ("net-colours-outline-dim", NetStyle::Outline, LayerMode::Dim(0.4)),
+        ("net-colours-centre", NetStyle::Centre, LayerMode::All),
+    ] {
+        small::check(name, COPPER, SIZE, |_, v| {
+            v.net_colours = colours([None, Some(ORANGE), Some(0x46c8f0)], true).map(|own| NetColours {
+                style,
+                keeps_style: true,
+                ..own
+            });
+            v.mode = mode;
+        });
+    }
 }
 
 #[test]

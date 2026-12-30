@@ -5,11 +5,13 @@
 //! - `globals`: the numbers the programs read
 //! - `pictures`: pictures from files
 //! - `outlines`: what is selected or under the pointer
+//! - `waves`: the wavy lines under what is wrong
 
 mod globals;
 mod outlines;
 mod pictures;
 mod upload;
+mod waves;
 
 use std::{ops::Range, sync::Arc};
 
@@ -19,7 +21,14 @@ use super::{
     steps::{Hidden, Step},
 };
 use crate::{
-    flat::{Flat, composite::Composite, flags::Flagged, globals::Globals, marks, seen::Seen},
+    flat::{
+        Flat,
+        composite::Composite,
+        flags::{Flagged, Sight},
+        globals::Globals,
+        marks,
+        seen::Seen,
+    },
     gpu::{Stream, begin_clear, bind, numbers},
     settle::{self, Settle},
 };
@@ -28,6 +37,14 @@ use outlines::{outlines, wires};
 use pictures::Pictures;
 pub use upload::GpuSheet;
 use upload::{GpuDrawing, GpuSheetLight};
+use waves::waves;
+
+/// Interface pixels to the millimetre from which on the wavy lines of two pins beside each other are apart, and from
+/// which on each place has a mark of its own.
+const PINS_APART: f64 = 2.5;
+
+/// How much of the sheet is left beside a lit net.
+const REST: f32 = 0.26;
 
 /// Draws views of a sheet, as [`Renderer`](crate::Renderer) does of a board. Keep one for each canvas,
 /// and give each `draw` a `submit` of its own.
@@ -87,7 +104,7 @@ impl SheetRenderer {
         let (front, busy) = self.settle(device, &gpu.scene, view);
         let scene = &*gpu.scene;
         let seen = Seen::new(&view.camera, 1.0, view.pixel_ratio, scene.origin, size);
-        self.write(device, queue, scene, view, size, front);
+        self.write(device, queue, scene, view, (size, &seen), front);
 
         let all = Hidden::default();
         let mut pass = begin_clear(encoder, target);
@@ -138,16 +155,24 @@ impl SheetRenderer {
         queue: &wgpu::Queue,
         scene: &SheetScene,
         view: &SheetView,
-        size: [u32; 2],
+        (size, seen): ([u32; 2], &Seen),
         front: f32,
     ) {
         let mut inks = vec![];
         outlines(scene, view, &mut inks);
         self.selected.write(device, queue, &wires(scene, view));
         marks::draw(&view.marks, &view.camera, view.pixel_ratio, scene.origin, &mut inks);
-        let drawing = std::ptr::from_ref(scene) as usize;
-        self.flagged
-            .write(device, &view.flags, drawing, scene.origin, view.pixel_ratio);
+        let sight = Sight {
+            drawing: std::ptr::from_ref(scene) as usize,
+            origin: scene.origin,
+            ratio: view.pixel_ratio,
+            camera: view.camera,
+            close: PINS_APART,
+        };
+        self.flagged.write(device, &view.flags, sight);
+        if !sight.is_from_afar() {
+            waves(scene, view, seen, &mut inks);
+        }
         self.flat.moving.write(device, queue, &inks);
         self.pictures.write(device, queue, &self.flat, scene);
         self.flat.make_room(device, size, [0, 0]);
@@ -160,7 +185,7 @@ impl SheetRenderer {
             &scene.page,
             &view.camera,
             view.pixel_ratio,
-            1.0 - 0.55 * self.lit_by,
+            1.0 - (1.0 - REST) * self.lit_by,
         );
         for (place, colour) in flags {
             globals.palette[place as usize] = colour;
@@ -179,7 +204,7 @@ impl SheetRenderer {
         };
         self.flat.write_globals(queue, &self.flat.lit_globals, &lit);
         let [r, g, b, _] = view.theme.ground;
-        let veil = [r, g, b, 0.45 * (front * 3.0).min(1.0) * self.lit_by];
+        let veil = [r, g, b, (1.0 - REST) * (front * 3.0).min(1.0) * self.lit_by];
         self.flat.write_composites(queue, &[ground, Composite::over(veil, &[])]);
     }
 

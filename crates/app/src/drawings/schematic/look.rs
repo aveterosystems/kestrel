@@ -43,7 +43,9 @@ impl Workspace {
                 Some(Thing::Sheet(i)) => Some(i),
                 _ => None,
             },
+            traced: self.traced_on_sheet(),
             flags: self.flags_on(DrawingId::Sheet),
+            faults: self.faults_on_sheet(),
             marks: boxed
                 .map(|(area, touching)| Mark::Box { area, touching })
                 .into_iter()
@@ -55,6 +57,28 @@ impl Workspace {
                 .chain(self.sheet_shape_marks(cx))
                 .collect(),
         }
+    }
+
+    /// The net of the wire, pin or label under the pointer. A part is not on a net, but a power symbol is.
+    fn traced_on_sheet(&self) -> Option<Net> {
+        let Some(Thing::Sheet(item)) = self.pointer.over else {
+            return None;
+        };
+        let names_a_net = |i: u32| {
+            let sheet = self.sheet_scene()?.sheet();
+            sheet
+                .library
+                .get(sheet.symbols.get(i as usize)?.def?)
+                .map(|def| def.power)
+        };
+        let is_on_one = match item {
+            Item::Symbol(i) => names_a_net(i) == Some(true),
+            Item::Wire(_) | Item::Pin(..) | Item::Label(_) | Item::SheetPin(..) => true,
+            Item::Junction(_) | Item::BusEntry(_) => true,
+            _ => false,
+        };
+        let is_wanted = self.settings.signs.traces_nets && is_on_one;
+        self.sheet_scene().filter(|_| is_wanted)?.net(item)
     }
 
     pub(crate) fn sheet_theme(&self) -> SheetTheme {

@@ -4,7 +4,7 @@ use ecad_model::Nm;
 use ecad_route::{Corners, Mode, Style, Through};
 use serde::{Deserialize, Serialize};
 
-use super::test_points::TestPointChoice;
+use super::{shading::ClearanceChoice, test_points::TestPointChoice};
 
 /// How tracks and vias are laid.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Serialize, Deserialize)]
@@ -27,7 +27,15 @@ pub(crate) struct RoutingChoices {
     pub skew: bool,
     /// Whether parts leave their tracks behind when they are moved.
     pub leave_tracks: bool,
+    /// Whether a click lays the last leg too, rather than leaving it on the pointer.
+    pub lay_last_leg: bool,
     pub test_point: TestPointChoice,
+    /// How the clearance shows while tracks are laid.
+    pub clearance: ClearanceChoice,
+    /// Whether the note at the pointer says it all, with nothing in the corner of the board.
+    pub hide_heads_up: bool,
+    /// Whether the length is only written down where a rule asks for one.
+    pub hide_gauge: bool,
 }
 
 /// Every way to deal with what is in the way, in the order that a key steps through them.

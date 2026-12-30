@@ -430,6 +430,7 @@ impl Workspace {
         self.checks.reason.forget(window, cx);
         self.drafting.boxes.forget(window, cx);
         self.net_rules.boxes.forget(window, cx);
+        self.design_rules.forget_typed(window, cx);
         self.title_block.forget_typed(window, cx);
         self.sheet_shapes.forget_typed(window, cx);
     }

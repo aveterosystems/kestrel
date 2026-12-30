@@ -2,8 +2,8 @@
 
 use std::sync::Arc;
 
-use ecad_model::{Board, LayerId, LayerKind, Side};
-use ecad_render::{Grid, Item, LayerMode, Mark, Strengths, Theme};
+use ecad_model::{Board, LayerId, LayerKind, NetId, Side};
+use ecad_render::{Grid, Item, LayerMode, Mark, Strengths, Theme, UNDER_WAY};
 use gpui::{AnyElement, App, Context, Hsla, IntoElement};
 
 use crate::{
@@ -40,8 +40,10 @@ impl Workspace {
             failed = failed.or(self.board_3d.canvas.read(cx).drawer().failed().map(str::to_owned));
         }
         let mut list = vec![self.board_canvas.clone().into_any_element()];
+        let is_flat = solid.is_none();
         list.extend(solid.map(|s| s.0));
         list.extend(self.result_marks(on, cx));
+        list.extend(self.gap_note().filter(|_| is_flat));
         self.drawing_view(on, list, failed, cx)
     }
 
@@ -73,7 +75,7 @@ impl Workspace {
         let shows = &self.board_shows;
         let design = self.drawn_design();
         let on = |id| shows.extras.contains(id);
-        let [tracks, pads, vias, areas, dim] = shows.strength;
+        let [tracks, pads, vias, _, dim] = shows.strength;
         let grid = self.grid();
         let usual = Strengths::default();
         // Results are about the copper that is there.
@@ -90,6 +92,7 @@ impl Workspace {
         marks.extend(self.origin_marks());
         marks.extend(self.routing_marks());
         marks.extend(self.outline_marks(cx));
+        marks.extend(self.pair_mark());
         marks.extend(self.comparison_marks());
         marks.extend(self.proposal_marks());
         BoardLook {
@@ -98,16 +101,21 @@ impl Workspace {
             mode: match shows.others {
                 OtherLayers::Show => LayerMode::All,
                 OtherLayers::Dim => LayerMode::Dim(dim),
+                OtherLayers::Grey => LayerMode::Grey(dim),
+                OtherLayers::Mono => LayerMode::Mono(dim),
                 OtherLayers::Hide => LayerMode::Only,
             },
             strengths: Strengths {
                 tracks,
                 pads,
                 vias,
-                areas: areas * usual.areas,
+                areas: self.areas_on_show(),
                 outlines: usual.outlines,
             },
-            theme: Arc::new(self.theme_of_board(&design.board, &design.facts.copper)),
+            exact: self.settings.exact_shapes,
+            front: self.settings.seeing.front_now(),
+            rest: self.settings.seeing.rest_drawn(),
+            theme: Arc::new(self.flat_theme(&design.board, &design.facts.copper)),
             net_colours: self.net_colours(),
             grid: Some(Grid {
                 step: grid.step,
@@ -116,12 +124,17 @@ impl Workspace {
             }),
             names: on("names"),
             part_names: on("refs"),
+            unnamed: self.part_names.unnamed(),
             flipped: shows.flipped,
-            selected: Arc::new(self.outlined().into_iter().chain(self.picked_pads()).collect()),
+            selected: {
+                let outlined = self.outlined().into_iter().chain(self.picked_pads());
+                Arc::new(outlined.chain(self.pair_for_rules()).collect())
+            },
             hovered: match self.pointer.over {
                 Some(Thing::Board(i)) => Some(i),
                 _ => None,
             },
+            traced: self.traced_nets(),
             version: self.editing.version,
             pulled: self.editing.pulled,
             ratsnest: match &self.connections {
@@ -133,25 +146,73 @@ impl Workspace {
                 View::Simulate => Arc::default(),
                 _ => self.flags_on(DrawingId::Board),
             },
+            faults: match self.view {
+                View::Simulate => Arc::default(),
+                _ => self.faults(),
+            },
             marks,
             laying: self.laying(),
             landed: self.landed(),
+            shading: self.clearance_shade(),
             still: cx.reduce_motion(),
         }
+    }
+
+    /// How strong copper areas are. While the board is watched as it is routed they step back, as they do for a track
+    /// laid by hand: they are filled anew only at the end, and would hide the tracks laid through them until then.
+    pub(crate) fn areas_on_show(&self) -> f32 {
+        let [_, _, _, areas, _] = self.board_shows.strength;
+        let left = if self.watched().is_some() { UNDER_WAY } else { 1. };
+        areas * Strengths::default().areas * left
+    }
+
+    /// The nets with a line round all of their copper: the one that is lit, and the one the pointer is over unless
+    /// something is being done to the board.
+    fn traced_nets(&self) -> Vec<NetId> {
+        let mut nets: Vec<_> = self.selected_net().into_iter().collect();
+        let is_free = self.tool == "select" && self.editing.carried.is_none() && self.view != View::Simulate;
+        if self.settings.seeing.traces_nets
+            && is_free
+            && let Some(Thing::Board(item @ (Item::Track(_) | Item::Via(_) | Item::Pad(..)))) = self.pointer.over
+        {
+            nets.push(item.net(&self.design.board));
+        }
+        nets.retain(|net| *net != NetId::NONE);
+        nets.dedup();
+        nets
     }
 
     pub(crate) fn board_theme(&self) -> Theme {
         self.theme_of_board(&self.design.board, &self.design.facts.copper)
     }
 
-    /// The colours of any board. `copper` are its copper layers from the top.
-    pub(crate) fn theme_of_board(&self, board: &Board, copper: &[LayerId]) -> Theme {
-        let theme = &self.theme;
-        let mut to = if theme.dark {
+    /// The same for the drawing people work on, which has a ground of its own that copper stands out from.
+    fn flat_theme(&self, board: &Board, copper: &[LayerId]) -> Theme {
+        let Theme { ground, grid, .. } = self.stock_theme(board);
+        Theme {
+            ground,
+            grid,
+            ..self.theme_of_board(board, copper)
+        }
+    }
+
+    /// What the board lies on in the drawing.
+    pub(crate) fn ground_of_board(&self) -> Hsla {
+        shown(self.stock_theme(&self.design.board).ground)
+    }
+
+    fn stock_theme(&self, board: &Board) -> Theme {
+        if self.theme.dark {
             Theme::dark(board)
         } else {
             Theme::light(board)
-        };
+        }
+    }
+
+    /// The colours of any board. `copper` are its copper layers from the top.
+    pub(crate) fn theme_of_board(&self, board: &Board, copper: &[LayerId]) -> Theme {
+        let theme = &self.theme;
+        let mut to = self.stock_theme(board);
         to.ground = colour(theme.ground);
         to.grid = colour(theme.frame);
         to.ink = colour(theme.ink);

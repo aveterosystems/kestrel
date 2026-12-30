@@ -110,6 +110,7 @@ impl Workspace {
             hidden: None,
         };
         self.routing.now = Some(UnderWay::Bus(Box::new(bus)));
+        self.light_selected(Some(at), cx);
         self.show_layer_of_track();
         self.follow_pointer(at, cx);
     }
@@ -142,6 +143,7 @@ impl Workspace {
             }
             None => self.nothing_under_way(cx),
         }
+        self.light_selected(None, cx);
     }
 
     /// Takes back the last click. With none left, the nets are given up.
@@ -174,6 +176,7 @@ impl Workspace {
             self.patch_board(cx);
         }
         self.show_layer_of_track();
+        self.work_out_kept(cx);
         cx.notify();
     }
 

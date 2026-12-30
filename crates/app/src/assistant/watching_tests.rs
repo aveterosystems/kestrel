@@ -28,11 +28,11 @@ fn use_tool(view: &Entity<Workspace>, name: &str, given: serde_json::Value, cx: 
 #[gpui::test]
 fn the_draft_is_watched_while_it_grows(cx: &mut TestAppContext) {
     let (view, cx) = talk(cx);
-    let own = view.update(cx, |this, cx| {
+    let (own, usual) = view.update(cx, |this, cx| {
         this.renew_known();
         ask(this, "Unroute VDD", cx);
         this.set_view(View::Schematic, cx);
-        this.design.board.tracks.len()
+        (this.design.board.tracks.len(), this.areas_on_show())
     });
     use_tool(&view, "unroute", json!({ "nets": "VDD" }), cx);
     let film = |this: &Workspace, cx: &gpui::App| !this.board_canvas.read(cx).drawer().film.is_empty();
@@ -40,10 +40,11 @@ fn the_draft_is_watched_while_it_grows(cx: &mut TestAppContext) {
         let draft = this.watched().expect("it is on show");
         assert!(draft.design.board.tracks.len() < own && this.design.board.tracks.len() == own);
         assert!(film(this, cx) && this.view == View::Board && !this.has_proposal());
+        assert!(this.areas_on_show() < usual / 2., "areas would hide what is laid");
         // It can't be edited, and an undo takes the user back to the board as it is.
         assert!(this.refuses_to_edit(cx) && !this.can_edit());
         this.run("undo", window, cx);
-        assert!(this.watched().is_none());
+        assert!(this.watched().is_none() && this.areas_on_show() == usual);
         assert!(!film(this, cx));
         assert!(this.can_edit());
     });

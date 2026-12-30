@@ -30,7 +30,8 @@ use crate::{
     assistant::AssistantChoice,
     bom::BomSettings,
     drawings::net_colours::NetColourMode,
-    drawings::schematic::GRID,
+    drawings::schematic::{GRID, Signs},
+    drawings::seeing::Seeing,
     drawings::shows::OtherLayers,
     export::Choices,
     grids::Grids,
@@ -38,6 +39,7 @@ use crate::{
     layout::Layout,
     outlines::{AreaCorners, OutlineChoices},
     panels::browse::Kept,
+    part_names::Turned,
     parts::KeptParts,
     routing::RoutingChoices,
     sheet_tools::USUAL_GAP,
@@ -75,11 +77,17 @@ pub(crate) struct Settings {
     /// How the copper layers that aren't worked on show when a board is opened, and how strongly if they are dimmed.
     pub other_layers: OtherLayers,
     pub dimmed: f32,
+    /// Pads keep their round corners and printed lines their width, which are otherwise drawn easier to read.
+    pub exact_shapes: bool,
+    /// What is drawn so that one thing can be seen among many.
+    pub seeing: Seeing,
     pub pointing: Pointing,
     /// Schematics are drawn with KiCad's strokes in place of the program's own letters.
     pub kicad_letters: bool,
     /// How resistors and the like are drawn in schematics. It has no part in any design or its files.
     pub symbol_style: SymbolStyle,
+    /// What the sheets show of their nets.
+    pub signs: Signs,
     /// What is drawn in the colours of its nets.
     pub net_colours: NetColourMode,
     /// Copper areas are filled again after each edit.
@@ -118,6 +126,8 @@ pub(crate) struct Settings {
     pub glances: BTreeMap<PathBuf, Glance>,
     /// How the lists of parts and nets were left, by the file of the project.
     pub browse: BTreeMap<PathBuf, Kept>,
+    /// The names of parts that were turned on or off, by the file of the project.
+    pub part_names: BTreeMap<PathBuf, Turned>,
     /// Left, top, width and height of the window.
     pub window: Option<[f32; 4]>,
 }
@@ -149,9 +159,12 @@ impl Default for Settings {
             symbol_grid: GRID,
             other_layers: OtherLayers::Dim,
             dimmed: 0.26,
+            exact_shapes: false,
+            seeing: Seeing::default(),
             pointing: Pointing::default(),
             kicad_letters: false,
             symbol_style: SymbolStyle::default(),
+            signs: Signs::default(),
             net_colours: NetColourMode::default(),
             refill: true,
             look_for_releases: true,
@@ -171,6 +184,7 @@ impl Default for Settings {
             placed: BTreeMap::new(),
             glances: BTreeMap::new(),
             browse: BTreeMap::new(),
+            part_names: BTreeMap::new(),
             window: None,
         }
     }
@@ -208,6 +222,9 @@ impl Settings {
         }
         take(value, "other_layers", &mut s.other_layers);
         take(value, "dimmed", &mut s.dimmed);
+        take(value, "exact_shapes", &mut s.exact_shapes);
+        take(value, "seeing", &mut s.seeing);
+        s.seeing = s.seeing.checked();
         s.dimmed = if s.dimmed.is_finite() {
             s.dimmed.clamp(0.05, 1.)
         } else {
@@ -216,6 +233,7 @@ impl Settings {
         take(value, "pointing", &mut s.pointing);
         take(value, "kicad_letters", &mut s.kicad_letters);
         take(value, "symbol_style", &mut s.symbol_style);
+        take(value, "signs", &mut s.signs);
         take(value, "net_colours", &mut s.net_colours);
         take(value, "refill", &mut s.refill);
         take(value, "look_for_releases", &mut s.look_for_releases);
@@ -251,6 +269,7 @@ impl Settings {
             let good = |(file, kept): (&String, &Value)| Some((file.into(), Kept::deserialize(kept).ok()?));
             s.browse = all.iter().filter_map(good).collect();
         }
+        take(value, "part_names", &mut s.part_names);
         take(value, "window", &mut s.window);
         if let Some(l) = value.get("recent") {
             take_list(l, &mut s.recent);

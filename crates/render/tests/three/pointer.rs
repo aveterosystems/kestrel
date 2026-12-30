@@ -42,6 +42,16 @@ fn the_pointer_finds_parts_pads_tracks_vias_and_the_board() {
             let is = on_card.height(part).map(|h| (h / 1e4).round() / 100.0);
             assert_eq!(is, high, "part {part}");
         }
+        // Its box is as high, and stands over the middle of the part.
+        let boxes = on_card.boxes();
+        let room = boxes[0].unwrap();
+        assert!((room.max[2] - top - on_card.height(0).unwrap()).abs() < 1e4, "{room:?}");
+        let middle = [0, 1].map(|i| (room.min[i] + room.max[i]) / 2e6);
+        assert!(
+            (middle[0] - 4.0).abs() < 0.6 && (middle[1] - 3.0).abs() < 0.6,
+            "{room:?}"
+        );
+        assert!(boxes[1].unwrap().min[2] < scene.faces()[1] && boxes[2].is_none());
         // From the side it is the edge of the board, and with a cut the layers.
         let mut v = view(Face::Front, 0.0);
         let hit = |v: &View, x: f64, z: f64| {

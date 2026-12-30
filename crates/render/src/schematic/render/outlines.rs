@@ -2,7 +2,7 @@
 //! a square at each end. Everything else gets a dashed box with a square at each corner.
 
 use ecad_model::*;
-use ecad_nets::Item;
+use ecad_nets::{Item, Net};
 
 use crate::{
     flat::{
@@ -24,6 +24,9 @@ const WIRE: f64 = 3.0;
 /// How long the dashes in a wire and round a box are, in pixels.
 const IN_WIRE: f32 = 3.0;
 const ROUND_BOX: f32 = 2.0;
+/// How wide the net under the pointer is, in pixels, and what is added to that in nanometres on either side.
+const NET: f32 = 1.8;
+const NET_LEAST: f32 = 100_000.0;
 
 /// The selected wires in their own colours, to go under the marks.
 pub(super) fn wires(scene: &SheetScene, view: &SheetView) -> Vec<Ink> {
@@ -49,7 +52,16 @@ pub(super) fn wires(scene: &SheetScene, view: &SheetView) -> Vec<Ink> {
 
 pub(super) fn outlines(scene: &SheetScene, view: &SheetView, out: &mut Vec<Ink>) {
     let ratio = view.pixel_ratio;
-    if let Some(h) = view.hovered.filter(|h| !view.selected.contains(h)) {
+    let is_lit = |net: &Net| view.light.as_ref().is_some_and(|light| light.nets.contains(net));
+    let traced = view.traced.filter(|net| !is_lit(net));
+    for (a, b) in traced.map_or(vec![], |net| scene.lines_of(net)) {
+        line(a, b, scene.origin, Palette::Ink, NET * ratio, 0.0, out);
+        // As thick as wires are from near by.
+        out.last_mut().into_iter().for_each(|ink| ink.prim.r = NET_LEAST);
+    }
+    // What is on the net stands out with it.
+    let is_part = |item: Item| traced.is_some() && along(scene, item).is_some();
+    if let Some(h) = view.hovered.filter(|h| !view.selected.contains(h) && !is_part(*h)) {
         for (a, b) in along(scene, h).unwrap_or_else(|| around(scene, h)) {
             line(a, b, scene.origin, Palette::Faint, 1.2 * ratio, 0.0, out);
         }

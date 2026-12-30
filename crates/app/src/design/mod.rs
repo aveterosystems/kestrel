@@ -53,7 +53,7 @@ use crate::design::{
     schematic_file::SchematicFile,
     sheet_files::SheetFiles,
 };
-use crate::drawings::net_colours;
+use crate::drawings::schematic::follow_board;
 
 /// The design that is open. A clone of it costs next to nothing, so an edit makes a new one.
 #[derive(Clone)]
@@ -119,9 +119,6 @@ impl Design {
 
     /// The same with its sheets drawn in a style.
     pub(crate) fn styled(board: Board, schematic: impl Into<Arc<Schematic>>, mut sheet_style: SheetStyle) -> Self {
-        if let Some(colours) = &mut sheet_style.net_colours {
-            *colours = net_colours::of_sheets(&board.net_settings);
-        }
         // What an edit leaves alone is known by being the very same, so it starts from what the history has.
         let schematic = schematic::History::new((*schematic.into()).clone()).schematic().clone();
         let schematic = Arc::new(schematic);
@@ -134,6 +131,7 @@ impl Design {
         let has_board = board.is_drawn();
         let nets = Arc::new(Nets::build(&schematic));
         let board = joined(board, &schematic, &nets);
+        follow_board(&mut sheet_style, &board);
         let (scene, sheets) = rayon::join(
             || Arc::new(Scene::build(&board)),
             || draw_sheets(&schematic, &nets, &sheet_style),

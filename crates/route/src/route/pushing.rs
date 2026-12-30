@@ -5,7 +5,7 @@
 
 use ecad_model::{Nm, Point, TrackShape};
 
-use super::{Mode, Route};
+use super::{Mode, Route, head::WORK};
 use crate::push::{Piece, Pushed, Pusher};
 use crate::search::Cost;
 use crate::shape::Path;
@@ -62,6 +62,12 @@ impl Route {
         let fixed = self.fixed_pieces();
         self.push_head(&base, &fixed, path, has_via, most_work * MORE_WORK)
             .map(Some)
+    }
+
+    /// What a part of the head pushes aside when it is laid by itself. `None` when it cannot be.
+    pub(super) fn pushed_along(&mut self, path: &Path) -> Option<Pushed> {
+        let (base, fixed) = (self.pushed_before(), self.fixed_pieces());
+        self.push_head(&base, &fixed, path, false, WORK * MORE_WORK)
     }
 
     /// What the clicks so far have pushed aside.

@@ -11,8 +11,9 @@ use super::{figures::Figure, layers::TITLES, section::ROW, spans::name_of_kind};
 use crate::{
     design::project_file,
     editing::amount,
+    figures,
     overlays::MenuLine,
-    widgets::{Seg, choice, rows::cells, seg, swatch},
+    widgets::{TILE, rows::cells, swatch, tiles},
     workspace::Workspace,
 };
 
@@ -56,7 +57,7 @@ impl Workspace {
             .min_w_0()
             .child(cells(titles.into()).h(px(TITLES)).px(px(9.)).text_color(theme.ink3))
             .children(rows)
-            .child(self.rule_line("Via-in-pad", self.in_pad_choice(cx).into_any_element()))
+            .child(self.in_pad_choice(cx))
             .child(self.rule_line("Max stacked microvias", stacks.into_any_element()))
             .child(note(self.where_rules_are_kept()))
             .into_any_element()
@@ -115,15 +116,24 @@ impl Workspace {
             .into_any_element()
     }
 
-    fn in_pad_choice(&self, cx: &mut Context<Self>) -> impl IntoElement + use<> {
+    fn in_pad_choice(&self, cx: &mut Context<Self>) -> Div {
         let now = self.design.board.via_rules.in_pad;
         let on = IN_PAD.iter().position(|choice| choice.0 == now);
-        let names = IN_PAD.iter().map(|rule| choice(rule.1)).collect();
-        seg("in pad", Seg::Plain, names, on, &self.theme, cx, |this, i, _, cx| {
+        let inks = self.inks();
+        let list = IN_PAD.map(|(rule, name)| (figures::via_in_pad(&inks, rule).show(TILE), name.into()));
+        let choices = tiles("in pad", list.into(), on, &self.theme, cx, |this, i, _, cx| {
             let mut rules = (*this.design.board.via_rules).clone();
             rules.in_pad = IN_PAD[i].0;
             this.change_stack(StackEdit::ViaRules(rules), cx);
-        })
+        });
+        div()
+            .px(px(9.))
+            .pt(px(9.))
+            .pb(px(10.))
+            .border_t_1()
+            .border_color(self.theme.line)
+            .child("Via-in-pad")
+            .child(choices.pt(px(6.)))
     }
 
     fn rule_line(&self, name: &'static str, what: AnyElement) -> Div {

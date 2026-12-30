@@ -7,7 +7,7 @@
 use ecad_model::*;
 use ecad_nets::{Item, Owner, Page};
 
-use super::is_bus;
+use super::{is_bus, words::plain};
 use crate::{
     geometry::Solid,
     schematic::painter::{LINE, Level, MIL, PEN, Painter, Shade},
@@ -34,7 +34,7 @@ pub fn label(p: &mut Painter, page: &Page, i: usize) {
         _ => Shade::Wire,
     };
     let words = page.shown(Owner::Label(i), &l.text);
-    port(p, l, &words, l.kind, usual as u32, item);
+    port(p, l, &words, l.kind, p.wire_colour(item, usual), item);
     for f in l.properties.iter().filter(|f| f.text.visible) {
         let words = page.shown(Owner::Label(i), &f.text.text);
         let area = p.words(Shade::Quiet as u32, &words, f.text.at, f.text.angle, &f.text.style);
@@ -42,10 +42,68 @@ pub fn label(p: &mut Painter, page: &Page, i: usize) {
     }
 }
 
+/// Where the net of each label goes on, after its own words, if there is room among everything else on the sheet.
+pub fn elsewhere(p: &mut Painter, page: &Page) {
+    for (i, l) in (0..).zip(page.sheet().labels.iter()) {
+        let item = Item::Label(i);
+        let Some(words) = p.signs.elsewhere.get(&item).cloned() else {
+            continue;
+        };
+        let own = p.hits.iter().find(|hit| hit.0 == item);
+        let Some(own) = own.map(|hit| hit.1.bounds()) else {
+            continue;
+        };
+        let (at, style) = after(l, own);
+        let area = p.area_of(&words, at, l.angle, &style).map(|area| area.bounds());
+        let is_taken = |area: &Rect| {
+            p.hits
+                .iter()
+                .any(|(other, solid)| *other != item && solid.touches(area))
+        };
+        if let Some(area) = area.filter(|area| !is_taken(area)) {
+            p.owner = Some(item);
+            p.words(Shade::Quiet as u32, &words, at, l.angle, &style);
+            p.hit(item, Solid::upright(&area));
+        }
+    }
+    p.owner = None;
+}
+
+/// Where a note after a label begins, and the style of its letters. `own` is what the label takes.
+fn after(l: &Label, own: Rect) -> (Point, TextStyle) {
+    let on = place(l, -1, 0) - l.at;
+    let far = match (on.x, on.y) {
+        (1, _) => own.max.x - l.at.x,
+        (-1, _) => l.at.x - own.min.x,
+        (_, 1) => own.max.y - l.at.y,
+        _ => l.at.y - own.min.y,
+    };
+    let end = place(l, -(far + l.style.size.0 * 3 / 4), 0);
+    let is_local = l.kind == LabelKind::Local;
+    let at = end - above(l.angle != 0.0, if is_local { base(l) } else { 0 });
+    let v = if is_local { VAlign::Bottom } else { VAlign::Middle };
+    let h = if l.style.h == HAlign::Right {
+        HAlign::Right
+    } else {
+        HAlign::Left
+    };
+    (at, plain(l.style.size.1 * 77 / 100, h, v))
+}
+
+/// The pen a label is drawn with.
+fn pen(l: &Label) -> Nm {
+    l.style.thickness.filter(|&t| t > 1).unwrap_or(PEN)
+}
+
+/// How far the words of a local label are over its wire.
+fn base(l: &Label) -> Nm {
+    l.style.size.1 * 15 / 100 + pen(l)
+}
+
 /// A label, or a pin of a child sheet.
 fn port(p: &mut Painter, l: &Label, words: &str, kind: LabelKind, colour: u32, item: Item) {
     let upright = l.angle != 0.0;
-    let pen = l.style.thickness.filter(|&t| t > 1).unwrap_or(PEN);
+    let pen = pen(l);
     let gap = l.style.size.1 * 15 / 100;
     let mut style = TextStyle {
         v: VAlign::Middle,
@@ -54,7 +112,7 @@ fn port(p: &mut Painter, l: &Label, words: &str, kind: LabelKind, colour: u32, i
     let (outline, at) = match kind {
         LabelKind::Local => {
             style.v = VAlign::Bottom;
-            (vec![], l.at - above(upright, gap + pen))
+            (vec![], l.at - above(upright, base(l)))
         }
         LabelKind::Global(shape) => {
             let (outline, along) = flag(l, words, shape);

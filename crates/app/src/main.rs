@@ -20,6 +20,7 @@
 //! - `variants`: the ways one design is built, and which of them is shown and made
 //! - `net_classes`: which class nets are in, and the colours of nets and classes
 //! - `net_rules`: what single nets ask for themselves, such as widths, layers and how they are routed
+//! - `design_rules`: the rules beside the board: their order, the clearances, and which one holds between two objects
 //! - `footprint_editor`: one footprint of a library by itself, in a view of its own
 //! - `symbol_editor`: one symbol of a library by itself, in a view of its own
 //! - `library_editor`: what those two editors share
@@ -29,11 +30,13 @@
 //! - `blocks`: pieces of circuits with their layouts, saved to use again
 //! - `sheet_shapes`: lines and shapes drawn on a sheet, how they look, and their corners
 //! - `title_block`: the size of the page and what its title block says, of the board and of each sheet
-//! - `board_setup`: the layers of the board, and the rules its copper keeps to
+//! - `settings_window`: how the program looks and works, with the pages of the board in the same window;
+//!   `board_setup`: those pages, for its layers and the rules its copper keeps to; `figures`: the drawings beside them
 //!
 //! What is on screen:
 //! - `shell`: the title bar, toolbar, status bar and messages
 //! - `layout`, `panels`: where the panels go, and what is in them
+//! - `part_names`: which parts show their name on the board
 //! - `drawings`: the board, the schematic and the board in 3D
 //! - `checks`: what is wrong with the board and the schematic
 //! - `simulate`: voltage drop, current and heat over the board, and the impedance of its tracks
@@ -66,6 +69,7 @@ mod compare;
 mod copper_jobs;
 mod datasheets;
 mod design;
+mod design_rules;
 mod dimensions;
 mod drafting;
 mod drawings;
@@ -75,6 +79,7 @@ mod example;
 mod export;
 mod fanout;
 mod faults;
+mod figures;
 mod find_text;
 mod fonts;
 mod footprint_editor;
@@ -90,6 +95,7 @@ mod net_rules;
 mod outlines;
 mod overlays;
 mod panels;
+mod part_names;
 mod parts;
 mod proposals;
 mod refilling;

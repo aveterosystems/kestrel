@@ -5,6 +5,7 @@
 //! - `names`: KiCad's words for kinds of items, shapes and styles
 //! - `property`: what `A.Width` and the like are for each kind of item
 //! - `function`: what `A.insideArea('x')` and the like answer
+//! - `may_hold`: whether a condition about two things can hold for one
 //! - `places`: whether items are in areas
 //!
 //! Ported from KiCad's `common/libeval_compiler`, `pcbnew/pcbexpr_evaluator.cpp` and
@@ -12,6 +13,7 @@
 //! GPL-3.0-or-later.
 
 mod function;
+mod may_hold;
 mod names;
 mod parse;
 mod places;

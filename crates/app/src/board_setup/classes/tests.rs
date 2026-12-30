@@ -30,7 +30,7 @@ fn of(view: &Entity<Workspace>, cx: &VisualTestContext, what: &str, name: &str) 
 fn values_are_typed_refused_left_open_and_undone(cx: &mut TestAppContext) {
     let project = Project::new();
     let (view, cx) = project.window(cx);
-    run(&view, cx, "rules");
+    run(&view, cx, "classes");
     press(cx, of(&view, cx, "Clearance", "Power"));
     type_in(cx, "0.4");
     let clearance = |cx: &VisualTestContext, name| class(&view, cx, name).unwrap().values.clearance;
@@ -63,7 +63,7 @@ fn values_are_typed_refused_left_open_and_undone(cx: &mut TestAppContext) {
 fn classes_are_added_named_coloured_and_removed(cx: &mut TestAppContext) {
     let project = Project::new();
     let (view, cx) = project.window(cx);
-    run(&view, cx, "rules");
+    run(&view, cx, "classes");
     press(cx, "addclass");
     // Its name is ready to be typed over.
     cx.simulate_input("Clocks");
@@ -112,7 +112,7 @@ fn an_impedance_gives_the_widths_in_one_step(cx: &mut TestAppContext) {
         (layer "B.Cu" (type "copper") (thickness 0.035)))) (net 0 "")"#;
     let project = Project::of(&BOARD.replacen("(net 0 \"\")", stackup, 1));
     let (view, cx) = project.window(cx);
-    run(&view, cx, "rules");
+    run(&view, cx, "classes");
     let pair = |cx: &VisualTestContext| {
         let values = class(&view, cx, "Power").unwrap().values;
         (values.pair_width, values.pair_gap)

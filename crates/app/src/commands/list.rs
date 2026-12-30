@@ -20,6 +20,9 @@ pub(crate) const COMMANDS: &[Command] = &[
     cmd("corners", "Next corner or bend style", "Shift+Space").routing(),
     cmd("mode", "Next obstacle mode", "Shift+R").routing(),
     cmd("viakind", "Next via type", "6").routing(),
+    cmd("clearances", "Next clearance display", "")
+        .routing()
+        .also("show shade hints boundaries while routing"),
     cmd("takeback", "Undo last corner", "Backspace").routing(),
     cmd("endhere", "End the track here", "Enter").routing(),
     cmd("finish", "Finish track automatically", "Ctrl+Enter").routing(),
@@ -81,7 +84,15 @@ pub(crate) const COMMANDS: &[Command] = &[
     cmd("others", "Cycle layer mode: all, dim, only", "Shift+S").board(),
     cmd("lall", "All layers", "").board().quiet(),
     cmd("ldim", "Dim other layers", "").board().quiet(),
+    cmd("lgrey", "Other layers in grey", "").board().quiet(),
+    cmd("lmono", "Other layers in one tone", "").board().quiet(),
     cmd("lonly", "Only this layer", "").board().quiet(),
+    cmd("seethrough", "See through the current layer", "")
+        .board()
+        .also("transparent translucent opacity"),
+    cmd("partname", "Show name on the board", "")
+        .board()
+        .also("hide reference designator part names"),
     cmd("dimmore", "Dim other layers more", "[").board(),
     cmd("dimless", "Dim other layers less", "]").board(),
     // As Altium's key for them.
@@ -149,7 +160,8 @@ pub(crate) const COMMANDS: &[Command] = &[
     cmd("setup", "Board setup", ""),
     cmd("titleblock", "Title block and page size", "D O")
         .also("paper sheet revision company date document options wire hops crossing jump"),
-    cmd("rules", "Design rules", "D R"),
+    cmd("rules", "Design rules", "D R").also("clearance matrix priority order which rule applies"),
+    cmd("classes", "Net classes", "").also("track width via size clearance"),
     cmd("zone", "Copper area", "P G").board(),
     cmd("rulearea", "Rule area", "").board(),
     cmd("side", "Flip to the other side", "").board(),

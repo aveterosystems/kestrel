@@ -6,14 +6,11 @@ use std::{
     sync::Arc,
 };
 
-use ecad_render::{Lettering, SheetStyle, SymbolStyle};
+use ecad_render::{Lettering, PairRules, SheetStyle, SymbolStyle};
 use gpui::{AppContext, Context};
 
-use crate::{
-    design::Design,
-    drawings::net_colours::{self, NetColourMode},
-    workspace::Workspace,
-};
+use super::follow_board;
+use crate::{design::Design, drawings::net_colours::NetColourMode, settings::Unit, workspace::Workspace};
 
 pub(crate) const STYLES: [(SymbolStyle, &str); 3] = [
     (SymbolStyle::AsDrawn, "As drawn"),
@@ -24,7 +21,8 @@ pub(crate) const STYLES: [(SymbolStyle, &str); 3] = [
 impl Workspace {
     /// What the user chose, with the colours of nets that the project gives. No file of the design knows of the choice.
     pub(crate) fn sheet_style(&self) -> SheetStyle {
-        SheetStyle {
+        let signs = self.settings.signs;
+        let mut style = SheetStyle {
             lettering: if self.settings.kicad_letters {
                 Lettering::KiCad
             } else {
@@ -32,9 +30,16 @@ impl Workspace {
             },
             symbols: self.settings.symbol_style,
             variant: self.design.sheet_style.variant.clone(),
-            net_colours: (self.settings.net_colours != NetColourMode::Off)
-                .then(|| net_colours::of_sheets(&self.design.board.net_settings)),
-        }
+            net_colours: (self.settings.net_colours != NetColourMode::Off).then(Arc::default),
+            power: signs.power,
+            elsewhere: signs.elsewhere,
+            pairs: signs.pairs.then(|| PairRules {
+                in_mils: self.unit() == Unit::Mil,
+                ..PairRules::default()
+            }),
+        };
+        follow_board(&mut style, &self.design.board);
+        style
     }
 
     pub(crate) fn switch_lettering(&mut self, cx: &mut Context<Self>) {
