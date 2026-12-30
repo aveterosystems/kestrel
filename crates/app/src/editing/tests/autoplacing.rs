@@ -57,6 +57,26 @@ fn nothing_off_the_board_is_said(cx: &mut TestAppContext) {
 }
 
 #[gpui::test]
+fn layouts_are_compared_unless_that_is_unticked(cx: &mut TestAppContext) {
+    let file = Copy::new();
+    let (view, cx) = window(&file, cx);
+    let is_first_only = |cx: &VisualTestContext| view.read_with(cx, |this, _| this.autoplacing.first_only);
+    run(&view, cx, "autoplace");
+    assert!(!is_first_only(cx));
+    press(cx, "autocompare");
+    assert!(is_first_only(cx));
+    view.update(cx, |this, cx| {
+        this.autoplacing.scope = Scope::Selected;
+        cx.notify();
+    });
+    cx.run_until_parked();
+    assert!(
+        cx.debug_bounds("autocompare").is_none(),
+        "a few parts are placed at once"
+    );
+}
+
+#[gpui::test]
 fn stopping_leaves_the_parts_where_they_were(cx: &mut TestAppContext) {
     let file = Copy::new();
     let (view, cx) = window(&file, cx);

@@ -27,6 +27,8 @@ pub(crate) struct Autoplacing {
     pub scope: Scope,
     /// Between parts, beyond what the rules ask for.
     pub room: Nm,
+    /// Takes the first layout, without comparing several by how they route.
+    pub first_only: bool,
 }
 
 impl Autoplacing {
@@ -61,6 +63,14 @@ impl Workspace {
             Scope::All => Which::All,
         };
         let spacing = self.autoplacing.room;
-        self.act(Action::PlaceParts(Placing { which, spacing }), cx);
+        let compares = !self.autoplacing.first_only;
+        self.act(
+            Action::PlaceParts(Placing {
+                which,
+                spacing,
+                compares,
+            }),
+            cx,
+        );
     }
 }

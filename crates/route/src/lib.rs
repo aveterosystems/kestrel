@@ -93,7 +93,7 @@ pub use cleanup::{Tidied, Tidy, TidyKind, Tidying, tidy_tracks};
 pub use drag::{Drag, DragOptions, Dragged, NoDrag};
 pub use fanout::{Direction, Fanout, FanoutOptions, NoFanout, Pattern, fan_out};
 pub use many::{
-    FewVias, Many, ManyOptions, Neck, OpenConnection, Passing, Progress, ShutIn, Viewer, Watch, route_nets,
+    FewVias, Many, ManyOptions, Neck, OpenConnection, Passing, Progress, ShutIn, Viewer, Watch, left_open, route_nets,
 };
 pub use pair::{NoPair, PairRoute, Stretch, WholePair, route_pair};
 pub use place::{NoVia, PlacedVia, ViaOptions, place_via};

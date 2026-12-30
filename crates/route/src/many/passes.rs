@@ -37,35 +37,12 @@ const AGAIN: usize = 3;
 
 pub(super) fn route(world: &World, options: &ManyOptions, watch: &Watch) -> Option<Many> {
     let board = world.board();
-    let nets = (1..board.nets.len() as u32)
-        .map(NetId)
-        .filter(|net| options.nets.is_empty() || options.nets.contains(net));
-    let nets: Vec<NetId> = nets.collect();
+    let nets = nets_of(world, options);
     let mut many = Many::default();
     let mut now = Now::new(world, &many.laid, watch)?;
     let mut left = now.open(&nets);
     many.wanted = now.missing(&left);
-    let has_tracks: BTreeSet<NetId> = board.tracks.iter().map(|track| track.net).collect();
-    // Where most is routed already, ground pads that an area joins are left as they are.
-    let is_new = left.len() > nets.iter().filter(|net| has_tracks.contains(net)).count();
-    let mut pass = Pass {
-        nets: &nets,
-        passing: &options.passing,
-        layers: board.copper().filter(|layer| options.allows(*layer)).collect(),
-        tries: options.tries,
-        watch,
-        until: options.time.and_then(|time| Instant::now().checked_add(time)),
-        outside: grounds_outside(board)
-            .into_iter()
-            .filter(|net| is_new && nets.contains(net))
-            .collect(),
-        is_cut: false,
-        base: if is_new { now.with_ground_beneath() } else { now.clone() },
-        fixed: Laid::default(),
-        known: Known::default(),
-        size: 0,
-        work: AtomicU64::new(0),
-    };
+    let mut pass = Pass::new(options, watch, (&now, &left), &nets);
     let (mut shut_in, mut in_vain) = (Vec::new(), 0);
     for n in 0..PASSES {
         // However little time there is, the first pass gives something.
@@ -139,6 +116,30 @@ pub(super) fn route(world: &World, options: &ManyOptions, watch: &Watch) -> Opti
     Some(many)
 }
 
+/// How many connections a short go would leave open. It says which of two boards is easier to route, as those that are
+/// hard for a short go are hard for a long one too. `None` when it was stopped.
+pub(super) fn left_open(world: &World, options: &ManyOptions, watch: &Watch) -> Option<usize> {
+    let nets = nets_of(world, options);
+    let now = Now::new(world, &Laid::default(), watch)?;
+    let left = now.open(&nets);
+    if left.is_empty() {
+        return Some(0);
+    }
+    let mut pass = Pass::new(options, watch, (&now, &left), &nets);
+    if pass.layers.is_empty() {
+        return Some(now.missing(&left));
+    }
+    let plan = pass.plan(&mut BTreeMap::new(), None, None)?;
+    let go = pass.goes(&plan).brief()?;
+    Some(go.open + plan.left_out.count)
+}
+
+fn nets_of(world: &World, options: &ManyOptions) -> Vec<NetId> {
+    let all = (1..world.board().nets.len() as u32).map(NetId);
+    all.filter(|net| options.nets.is_empty() || options.nets.contains(net))
+        .collect()
+}
+
 /// The task of a pass, and all nets after the first round.
 pub(super) struct Plan {
     pub ground: Ground,
@@ -168,6 +169,34 @@ struct Pass<'a> {
     /// How many places the largest first round took.
     size: u64,
     work: AtomicU64,
+}
+
+impl<'a> Pass<'a> {
+    /// The first one, on a board where some of the nets are `left` to join.
+    fn new(options: &'a ManyOptions, watch: &'a Watch<'a>, (now, left): (&Now, &[NetId]), nets: &'a [NetId]) -> Self {
+        let board = now.world.board();
+        let has_tracks: BTreeSet<NetId> = board.tracks.iter().map(|track| track.net).collect();
+        // Where most is routed already, ground pads that an area joins are left as they are.
+        let is_new = left.len() > nets.iter().filter(|net| has_tracks.contains(net)).count();
+        Self {
+            nets,
+            passing: &options.passing,
+            layers: board.copper().filter(|layer| options.allows(*layer)).collect(),
+            tries: options.tries,
+            watch,
+            until: options.time.and_then(|time| Instant::now().checked_add(time)),
+            outside: grounds_outside(board)
+                .into_iter()
+                .filter(|net| is_new && nets.contains(net))
+                .collect(),
+            is_cut: false,
+            base: if is_new { now.with_ground_beneath() } else { now.clone() },
+            fixed: Laid::default(),
+            known: Known::default(),
+            size: 0,
+            work: AtomicU64::new(0),
+        }
+    }
 }
 
 impl Pass<'_> {

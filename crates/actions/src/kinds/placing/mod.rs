@@ -1,12 +1,14 @@
 //! Working out places for parts by what the circuit needs.
 //!
 //! - `wishes`: the needs of the circuit as the placer takes them
+//! - `easiest`: which of several layouts to take, by a short go of the router at each
 //! - `facing`: which way a connector looks out of the board
 //! - `legends`: room beside a connector for what is on its pins
 //! - `effect`: what moving parts by hand did to the layout
 //! - `left_behind`: the tracks that moved parts leave
 
 mod blocks;
+mod easiest;
 mod effect;
 mod facing;
 mod left_behind;
@@ -14,8 +16,6 @@ mod legends;
 #[cfg(test)]
 mod tests;
 mod wishes;
-
-use std::sync::atomic::Ordering;
 
 use ecad_model::{Board, Nm};
 use ecad_needs::judge;
@@ -39,6 +39,8 @@ use wishes::wishes;
 pub struct Placing {
     pub which: Which,
     pub spacing: Nm,
+    /// Whether the router has a short go at several layouts, and the easiest to route is taken. Not for named parts.
+    pub compares: bool,
 }
 
 pub(crate) const KIND: Kind = Kind {
@@ -50,6 +52,7 @@ pub(crate) const KIND: Kind = Kind {
         json!({
             "parts": { "type": "array", "items": { "type": "string" }, "description": "References. \"*\" places all again but locked ones, holes and connectors on the board." },
             "spacing_mm": { "type": "number", "description": "Extra room between parts." },
+            "compare": { "type": "boolean", "description": "Default true: takes the easiest to route of up to six layouts. False is quicker. Not for named parts." },
         })
     },
     needs: &[],
@@ -74,6 +77,7 @@ fn read(given: &Given) -> Result<Action, String> {
     Ok(Action::PlaceParts(Placing {
         which,
         spacing: given.length("spacing_mm", 0, 0.0..=20.0)?,
+        compares: given.is_on("compare", true)?,
     }))
 }
 
@@ -92,24 +96,18 @@ pub(crate) fn run(placing: &Placing, run: &Run) -> Result<Done, String> {
         layouts: 1,
         ..Request::new(run.world.rules())
     };
-    let watch = run.watch;
-    let tell = move |done: f32| watch.tell(format!("{:.0}%", done * 100.));
-    let show = |layout: &Layout| {
-        if let Ok(edited) = layout.command().on(board) {
-            watch.show(edited.board);
-        }
+    let first = search(&request, run, 0)?;
+    let missed = |layout: &Layout| {
+        let edited = layout.command().on(board);
+        edited.map_or(0, |edited| {
+            judge(&edited.board, &needs).iter().filter(|one| is_missed(one)).count()
+        })
     };
-    let progress = Progress::followed(run.watch.stop, &tell).showing(&show);
-    let layouts = place(&request, &progress).map_err(|why| match why {
-        ecad_place::Error::NothingToMove if placing.which == Which::Outside => {
-            "No parts off the board. Choose the ones to place again.".to_owned()
-        }
-        why => why.to_string(),
-    })?;
-    if run.watch.stop.is_some_and(|stop| stop.load(Ordering::Relaxed)) {
-        return Err("Stopped.".into());
-    }
-    let best = layouts.first().ok_or("There is no place for these parts.")?;
+    let best = &if placing.compares && !matches!(placing.which, Which::Parts(_)) {
+        easiest::easiest(first, run, missed, |n| search(&request, run, n).ok()).ok_or("Stopped.")?
+    } else {
+        first
+    };
     let command = best.command();
     let after = command.on(board).map_err(|why| why.to_string())?.board;
     let judged = judge(&after, &needs);
@@ -140,6 +138,42 @@ pub(crate) fn run(placing: &Placing, run: &Run) -> Result<Done, String> {
             .collect(),
         ..Done::new(commands, said)
     })
+}
+
+/// The best layout of one search. Each `n` gives another one.
+fn search(request: &Request, run: &Run, n: usize) -> Result<Layout, String> {
+    // The placer calls these from many threads, and the rest of `run` is for one.
+    let (world, watch) = (run.world, run.watch);
+    let tell = |done: f32| {
+        let done = format!("{:.0}%", done * 100.);
+        watch.tell(match n {
+            0 => done,
+            n => format!("layout {} of {}, {done}", n + 1, easiest::COMPARED),
+        });
+    };
+    let show = |layout: &Layout| {
+        if let Ok(edited) = layout.command().on(world.board()) {
+            watch.show(edited.board);
+        }
+    };
+    let progress = Progress::followed(watch.stop, &tell).showing(&show);
+    let request = Request {
+        seed: request.seed + n as u64,
+        ..request.clone()
+    };
+    let layouts = place(&request, &progress).map_err(|why| match why {
+        ecad_place::Error::NothingToMove if request.which == Which::Outside => {
+            "No parts off the board. Choose the ones to place again.".to_owned()
+        }
+        why => why.to_string(),
+    })?;
+    if watch.is_stopped() {
+        return Err("Stopped.".into());
+    }
+    layouts
+        .into_iter()
+        .next()
+        .ok_or("There is no place for these parts.".into())
 }
 
 /// The parts placed now that are not at the edge they belong at, or face away from it. No source says how far in a

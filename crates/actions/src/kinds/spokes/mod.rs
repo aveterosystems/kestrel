@@ -185,6 +185,6 @@ pub(crate) fn lacking(mended: &Mended) -> Vec<Place> {
 
 #[cfg(test)]
 #[path = "../../../../connect/tests/common/sketch.rs"]
-mod sketch;
+pub(super) mod sketch;
 #[cfg(test)]
 mod tests;
