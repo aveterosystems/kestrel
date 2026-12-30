@@ -83,6 +83,16 @@ fn small_parts_stand_square_in_front_of_the_pins_of_a_connector_that_stays() {
 }
 
 #[test]
+fn no_part_of_a_row_stands_over_the_edge_of_the_board() {
+    let (mut board, wish) = at_a_connector(vec![vec![1, 2, 3, 4]]);
+    // The edge goes through the row.
+    made::put(&mut board, 0, 37.0, 20.0);
+    let (_, after) = placed(&board, vec![wish]);
+    let outline = Rect::around([Point::ZERO, Point::mm(40.0, 40.0)]);
+    assert!((1..5).all(|part| (0..2).all(|n| outline.contains(pad(&after, part, n)))));
+}
+
+#[test]
 fn the_second_row_stands_behind_the_first_and_one_in_the_way_goes_elsewhere() {
     let (mut board, wish) = at_a_connector(vec![vec![1, 2], vec![3, 4]]);
     let (_, after) = placed(&board, vec![wish.clone()]);

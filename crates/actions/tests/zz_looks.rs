@@ -33,6 +33,11 @@ fn looks() {
             break Draft::new(Start { board, ..start() }).unwrap();
         }
         let mut draft = Draft::new(start()).unwrap();
+        if let Ok(floor) = std::env::var("FLOOR") {
+            let floor = serde_json::from_str(&std::fs::read_to_string(floor).unwrap()).unwrap();
+            let done = draft.take(find("set_layout_needs").unwrap(), &floor, Watch::default());
+            println!("FLOOR {:?}", done.map(|done| done.said));
+        }
         let t = std::time::Instant::now();
         let Err(why) = draft.take(
             find("place_parts").unwrap(),

@@ -6,8 +6,8 @@
 
 use ecad_edit::{Command, PartPlace};
 use ecad_model::*;
-use ecad_rules::Rules;
 use ecad_rules::shape::pad_centre;
+use ecad_rules::{BoardEdge, Rules};
 
 use crate::measure::clashes;
 use crate::request::{Error, Request};
@@ -44,11 +44,16 @@ pub(crate) fn stand(request: &Request, rules: Rules, units: &mut Vec<Unit>) -> R
             let is_loose = |n: u32| !is_new(n) && units.iter().any(|unit| unit.moves && unit.parts.contains(&n));
             let clashes = clashes(&after, is_new).into_iter();
             let firm = clashes.filter(|(a, b)| !is_loose(*a) && !b.is_some_and(is_loose));
-            let wrong: Vec<u32> = firm
+            let mut wrong: Vec<u32> = firm
                 .flat_map(|(a, b)| [Some(a), b])
                 .flatten()
                 .filter(|n| is_new(*n))
                 .collect();
+            // Where a connector goes that isn't on the board yet, its rows go too.
+            if !units[own].moves {
+                let over = places.iter().filter(|place| is_over_the_edge(&after, place.part));
+                wrong.extend(over.map(|place| place.part));
+            }
             if wrong.is_empty() {
                 rules = after;
                 break places;
@@ -64,6 +69,15 @@ pub(crate) fn stand(request: &Request, rules: Rules, units: &mut Vec<Unit>) -> R
         units.retain(|unit| !taken(unit));
     }
     Ok((rules, stay))
+}
+
+fn is_over_the_edge(rules: &Rules, part: u32) -> bool {
+    let body = Body::new(rules, &[part], true, true);
+    let Rect { min, max } = moved(&body.poses[0].yard, body.start.at);
+    let edge = BoardEdge::new(rules.board());
+    [min, Point::new(max.x, min.y), max, Point::new(min.x, max.y)]
+        .into_iter()
+        .any(|corner| edge.contains(corner) == Some(false))
 }
 
 pub(crate) fn is_row(wish: &Wish) -> bool {
