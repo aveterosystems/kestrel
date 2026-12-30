@@ -210,6 +210,12 @@ pub fn route_nets(world: &Arc<World>, options: &ManyOptions, watch: Watch) -> Op
     passes::route(world, options, &watch)
 }
 
+/// How many connections a short go at the nets would leave open, to tell which of several layouts of a board is the
+/// easiest to route. Nothing is laid. `None` when it was stopped.
+pub fn left_open(world: &World, options: &ManyOptions, watch: Watch) -> Option<usize> {
+    passes::left_open(world, options, &watch)
+}
+
 impl ManyOptions {
     fn allows(&self, layer: LayerId) -> bool {
         self.layers.is_empty() || self.layers.contains(&layer)

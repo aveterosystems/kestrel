@@ -1,4 +1,4 @@
-//! Real boards of 80 to 300 parts, as their designers placed them and as we do, both routed by our router. Needs KiCad
+//! Real boards of 25 to 309 parts, as their designers placed them and as we do, both routed by our router. Needs KiCad
 //! and the corpus: `cargo test --release -p ecad-actions --test placing_kicad -- --ignored --nocapture`.
 //!
 //! All parts but the connectors, the mounting holes and what is joined to nothing are thrown off. Nothing else of the

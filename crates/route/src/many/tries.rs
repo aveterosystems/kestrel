@@ -64,6 +64,8 @@ const SHORTER: u64 = 100;
 /// More than so many places none of them looks at, however large the board. On crowded boards with 100 to 200 nets the
 /// rounds take 450 to 720 million until next to nothing meets any more.
 const MOST_WORK: u64 = 750_000_000;
+/// After so many places a short go is over. See `docs/PLACEMENT.md` for how well it tells layouts apart.
+const BRIEF: u64 = 75_000_000;
 /// Once so many places were looked at in all, no new go begins. That is some minutes on a large board, and small ones
 /// never come near it.
 const MOST_IN_ALL: u64 = 2_000_000_000;
@@ -112,6 +114,13 @@ impl Goes<'_> {
     /// when it was stopped.
     pub fn first(&self) -> Option<Outcome> {
         self.some(0..1, self.at_most(FIRST)).pop()
+    }
+
+    /// The first cut short, for no more than how many connections it leaves open.
+    pub fn brief(&self) -> Option<Outcome> {
+        let mut most = self.at_most(FIRST);
+        most.work = most.work.min(BRIEF);
+        self.some(0..1, most).pop()
     }
 
     /// Those with other prices, up to `count` with the first, until one joins everything or so many at once leave no

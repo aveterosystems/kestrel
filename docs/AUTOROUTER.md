@@ -162,6 +162,7 @@ Two things end a run that can't join everything: its work and its time. Work cou
 | Each go with other prices | 100 first rounds, and three times the work of the first that joins everything |
 | Shortening | 100 first rounds |
 | Any of these | 750 million places, one to three minutes |
+| A short go, to [compare layouts](PLACEMENT.md#comparing-layouts) while placing | 75 million places |
 | All of them | 2,000 million places, then only shortening is left. A board with hundreds of connections and no way for some can take over ten minutes |
 
 At a limit, the best so far counts. A pad that is shut in costs no more than the first round.

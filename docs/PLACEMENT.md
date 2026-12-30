@@ -10,8 +10,9 @@ Kestrel places the parts of a board by itself: the ones you choose, those off th
 4. **One by one.** Simulated annealing then moves, turns and swaps one or two parts at a time, on the exact measures. A connector that goes to an edge pushes another one there aside. A [block](#blocks) is also moved, turned and swapped as a whole.
 5. **Settling.** The last overlaps are taken out, each part going to the closest free place.
 6. **Many tries.** Sixteen of these run on all cores, each with other settings. The best quarter goes on for longer, and the best of all counts.
+7. **[Comparing](#comparing-layouts).** The router has a short go at the layout. If something stays open, it has one at up to five more.
 
-The same board and choices give the same layout on every computer. It can be stopped at any time.
+The same board and choices give the same layout on every computer, unless comparing runs into its time limit. It can be stopped at any time.
 
 ## What a layout costs
 
@@ -34,6 +35,30 @@ All is in millimetres of track, so that one can be weighed against the other:
 | A part on a text of the silkscreen, or where the names of the pins of a connector are to go | 5 for each millimetre, up to 5 |
 | Small parts nearly in line | Up to 2, and alike ones side by side get something back |
 | Tracks that need more of the room than there is | The share above 40 %, times the length of all nets (RUDY, [Spindler and Johannes, DATE 2007](https://doi.org/10.1109/DATE.2007.364463)) |
+
+## Comparing layouts
+
+No estimate says well which layout routes best. On five crowded boards the length of the nets said nothing, and crossings and crowding only a little. A short go of the router says it: of six layouts of each board, any one left 34 connections open on average after routing in full, over all five boards, and the one chosen by a short go 15. The best that could have been chosen left 12.
+
+- **A short go** looks at 75 million places before it settles, a tenth of what a whole go may do. With 25 million it chose worse, 20.5 open instead of 15, and took nearly as long.
+- **Six layouts at most, each from a search of its own.** The runners-up of one search are no easier than its best. Once one leaves nothing open, no more are searched for.
+- **Fewest connections open counts**, and a need that isn't met counts like one of them.
+- **One at a time**, as a go of the router uses all the cores and as much memory as it may have. After five minutes none is begun any more, and the best so far counts.
+- **Can be left out:** turn off **Compare layouts by routing**. Parts that are selected or named are placed without it.
+
+On the 18 boards of [the measure](#the-measure):
+
+| | First layout | Up to six compared |
+|---|---|---|
+| Connections left open | 135 | 125 |
+| The same without `video`, where the first layout stays the best | 20 | 10 |
+| Nets routed, of 1872 | 1768 | 1776 |
+| KiCad errors, copper and holes | 92 | 91 |
+| Layout needs met | 390 | 392 |
+| Placing, all boards | 3 min | 27 min |
+| Routing, all boards | 71 min | 61 min |
+
+Twelve of the boards route fully in the first short go and take seconds longer. The six others take one to seven minutes in all. StickHub came out worse, with 2 open instead of 0.
 
 ## Blocks
 

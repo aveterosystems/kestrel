@@ -5,7 +5,7 @@ use gpui::{AnyElement, Context, IntoElement, ParentElement, Styled, Window, div,
 use super::Scope;
 use crate::{
     editing::boxes::Figure,
-    widgets::{Seg, choice, heading, link, main_button, seg},
+    widgets::{Seg, choice, heading, link, main_button, seg, tick, tip},
     workspace::Workspace,
 };
 
@@ -40,6 +40,24 @@ impl Workspace {
                 this.close_overlay(window, cx);
                 this.autoplace(cx);
             }));
+        let compares = tick(
+            "autocompare",
+            "Compare layouts by routing",
+            !self.autoplacing.first_only,
+            &theme,
+        )
+        .debug_selector(|| "autocompare".into())
+        .tooltip(tip(
+            &theme,
+            "Routes up to six layouts briefly and takes the easiest. Can take some minutes more on large boards.",
+            String::new(),
+        ))
+        .on_click(cx.listener(|this, _, _, cx| {
+            this.autoplacing.first_only ^= true;
+            cx.notify();
+        }));
+        // A few parts are placed quickly, and what they join may not be on the board yet.
+        let compares = (self.autoplacing.scope != Scope::Selected).then_some(compares);
         vec![
             heading("Place parts automatically").into_any_element(),
             seg("autoparts", Seg::Wide, names, chosen, &theme, cx, pick).into_any_element(),
@@ -47,6 +65,7 @@ impl Workspace {
             self.figure_boxes(&[Figure::PartRoom], window, cx)
                 .mt(px(10.))
                 .into_any_element(),
+            div().mt(px(8.)).flex().children(compares).into_any_element(),
             heading("Layout needs").into_any_element(),
             self.needs_to_go_by(cx),
             go.into_any_element(),
