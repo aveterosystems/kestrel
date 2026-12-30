@@ -156,3 +156,33 @@ impl Cells {
         }
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use ecad_model::{MM, Rect};
+
+    use super::super::cells::Sheet;
+    use super::*;
+
+    fn cells(boxes: &[[i32; 4]]) -> Cells {
+        let mut cells = Cells::none(Sheet::over(Rect::around([
+            Point::default(),
+            Point::new(20 * MM, 20 * MM),
+        ])));
+        for &[left, top, right, bottom] in boxes {
+            cells.put((top..bottom).flat_map(|y| (left..right).map(move |x| (x, y))));
+        }
+        cells
+    }
+
+    #[test]
+    fn a_step_is_filled_where_there_is_room_and_cut_off_where_there_is_none() {
+        let stepped = cells(&[[0, 0, 10, 4], [0, 4, 6, 6]]);
+        let plain = |free: &Cells| stepped.clone().with_few_corners(free, |_| true);
+        assert_eq!(plain(&cells(&[[0, 0, 20, 20]])), cells(&[[0, 0, 10, 6]]));
+        assert_eq!(plain(&stepped), cells(&[[0, 0, 10, 4]]));
+        // What is cut off may be a pad.
+        let kept = stepped.clone().with_few_corners(&stepped, |_| false);
+        assert_eq!(kept, stepped);
+    }
+}

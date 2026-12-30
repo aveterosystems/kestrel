@@ -44,7 +44,10 @@ Letters in brackets are the [sources](#sources). *Own* means that we chose the f
 |---|---|---|
 | An area is there for current, heat or a return path, never as decoration | [P] | Tool: **Add supply areas**, for supplies of 0.25 A or more. The assistant decides on others |
 | Supplies that cross the board run in areas on the inner layer for power, if there is one, and the outer layers are left to signals | own | Tool: Route nets does it first where a layer is marked for power |
-| The way of the whole current, from the plug over fuses, diodes and transistors to the converter and out of it, is an area with round corners | own, from the boards of [A] | Tool: Route nets does it first |
+| The way of the whole current, from the plug over fuses, diodes and transistors to the converter and out of it, is an area with cut corners that stays close to its pads | own, from the boards of [A] | Tool: Route nets does it first |
+| With the ground inside the board, supplies that many parts take run as a few broad tracks on the side without parts, with a via at each part | own, from the boards of [A] | Held: Route nets does it |
+| A pad under a chip has a grid of vias | own, from the boards of [A] | Held on more than two layers |
+| Vias stand in rows | own, from the boards of [A] | Scored |
 | Tracks of supplies are 0.5 mm wide where there is room, and signals as wide as their class | own, from the boards of [A] | Tool: **Supply track width** when routing nets |
 | Small supply areas come first, ground fills what is left | [P] | Tool |
 | Pads have spokes, vias are joined solidly | [P], [R] | Tool |

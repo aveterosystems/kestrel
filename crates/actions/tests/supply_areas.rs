@@ -257,8 +257,14 @@ fn supplies_get_wider_tracks_than_signals_where_nobody_chose_a_width() {
     };
     let usual = [0.5, 0.3, 0.2].map(|width| (mm(width), mm(width)));
     assert_eq!(widths(json!({ "path_areas": false })), usual);
-    assert_eq!(widths(json!({ "supply_mm": 0.8, "path_areas": false }))[0], (mm(0.8), mm(0.8)));
-    assert_eq!(widths(json!({ "supply_mm": 0, "path_areas": false }))[0], (mm(0.2), mm(0.2)));
+    assert_eq!(
+        widths(json!({ "supply_mm": 0.8, "path_areas": false }))[0],
+        (mm(0.8), mm(0.8))
+    );
+    assert_eq!(
+        widths(json!({ "supply_mm": 0, "path_areas": false }))[0],
+        (mm(0.2), mm(0.2))
+    );
 }
 
 /// Between the walls there is room for 0.4 mm, and the least of the board is 0.35 mm, more than its class has.

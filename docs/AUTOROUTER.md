@@ -12,7 +12,7 @@ The method is known: nets bargain for places until no two want the same one ([Pa
 4. **Bargaining.** Where nets meet, the place gets dearer, and the nets there are laid again. The price of meeting rises by 30 % each round. It ends when nets no longer meet, or after 15 rounds that weren't clearly calmer. Until then each search takes a good way, not the best, as nets are laid again anyway, and only the ways that meet others are. A coarse map leads it round what is in the way, and several nets are looked for at once (see [Crowded boards](#crowded-boards)). Shortening then finds the best.
 5. **Settling.** What still meets is taken out and joined again round everything else. If need be it goes through what is in the way, which is then laid again, and so on for up to 30 nets in a row. That only counts if fewer connections are open at the end.
 6. **More goes.** Where something is still open, the router goes on from what it has, with narrower tracks and smaller vias allowed for the nets that are open. Then up to eleven goes with other prices follow, four at a time, for as long as they leave less open.
-7. **Shortening.** In the best three, each net is laid again beside all others as long as that makes it at least 1 % cheaper. Only nets near a change are tried again. A via counts as much as 8 mm of track here, and that's what keeps vias few. A turn costs ten times as much as before, so tracks lose corners that they don't need.
+7. **Shortening.** In the best three, each net is laid again beside all others as long as that makes it at least 1 % cheaper. Only nets near a change are tried again. A via counts as much as 8 mm of track here, and that's what keeps vias few. A turn costs ten times as much as before, so tracks lose corners that they don't need. In the last stage a via with none in line beside it costs half as much again, so vias stand in rows.
 8. **Exact check.** The tracks are measured by the exact shapes and rules, not by the grid. A net with something too close is left out and tried again round the rest.
 9. **Necks.** Each narrow part gets as wide as it has room for.
 10. **Areas.** Areas are filled again round the new tracks. If that cut one apart or left a pad without its area, the router goes on from there. Its own tracks may move for that, except those of nets with areas.
@@ -181,6 +181,8 @@ The board shows the tracks while they're laid, about once a second. It's the fir
 
 **Tracks of supplies** are 0.5 mm wide where there is room, and so are those of ground. In 35 µm copper that carries 1.4 A for 10 °C on the outside (IPC-2221). Where there's no room they go down to the width of their class, for as long as it takes. It's only for nets of the default class, as a class of its own means that somebody chose the width. **Supply track width** changes it, and `supply_mm` for the assistant. 0 is the width of the class.
 
+**Supplies that go far** run on the side with fewer pads where the ground has a layer inside the board: those with 8 pads or more, twice as wide there, and with a via at each part. A step of theirs costs three times as much on the other side, and a via as much as 2 mm of track instead of 8. So the side with the parts is left to signals, as on the four-layer boards of Phil's Lab. It isn't done on two layers, as it would cut the ground, or where both sides have parts. That's `crates/route/src/many/trunks.rs`.
+
 **Which nets.** Those that carry 0.25 A or more by the loads that are set. Without loads, all supplies that the design names and that feed parts. Left out are ground, nets with an area or tracks already, and nets that switch, such as the output of a motor driver: a large area of those radiates. A net that is chosen gets one whatever it carries.
 
 **Which layer.** An inner layer that is marked or named for power and has no area yet. The net with most pads gets all of it, and others get islands in it. A net whose pads all lie within 15 mm stays outside, and so does everything where there's no such layer. There it's the side with most pads of the supplies.
@@ -188,11 +190,11 @@ The board shows the tracks while they're laid, about once a second. It's the fir
 **What shape.** The steps follow SPROUT ([Bairamkulov, Roy, Nagarajan, Srinivas and Friedman, DAC 2021](https://doi.org/10.1109/DAC18074.2021.9586128)): free space becomes a grid, the cheapest ways between the pads are the seed, and that grows. SPROUT grows cell by cell where a solved voltage says it helps most. Here it grows in boxes of an even width, so the edges stay straight, and no voltage is solved.
 
 1. **Grid.** Cells of 0.5 mm. Not free are those near the copper of others, outside the board, in rule areas and round the antenna of a module.
-2. **Ways.** From the pad that feeds the net to those that take 10 % of its current or more, the nearest first. Turns, narrow places, the inside of other chips and crossing the open connections of others each have a price. A pad is left to tracks if the way to it is over a quarter and 5 mm longer than along the grid.
-3. **Width.** Three times what the current needs by IPC-2221B at 10 K, from 2 to 6 mm, where there is room. Nowhere is it narrower than the current needs or than the net's tracks, except at the pad itself.
+2. **Ways.** From the pad that feeds the net to those that take 10 % of its current or more, the nearest first. Turns, narrow places, the inside of other chips and crossing the open connections of others each have a price. A pad is left to tracks if the way to it is over a quarter and 1.5 mm longer than along the grid.
+3. **Width.** Three times what the current needs by IPC-2221B at 10 K, from 1.5 to 6 mm, where there is room. Nowhere is it narrower than the current needs or than the net's tracks, except at the pad itself.
 4. **Pads.** Others of the net within 4 mm are taken in. Gaps up to 2 mm are filled, and small steps in the edge are straightened.
 5. **Spokes.** Small parts with two ends get narrow ones, as in every new area. They're joined solid where spokes would choke the current: where it has to go through the pad, and at a part between two areas, such as a diode. So is a pad that the area reaches from one side only.
-6. **Corners** are rounded by 0.5 mm.
+6. **Corners** are cut by 0.5 mm.
 
 Route nets then goes round the areas and joins the pads that they leave. If more connections stay open with the areas than without, or more of those of the supplies, it lays the supplies as tracks and says so.
 
@@ -238,6 +240,8 @@ On the Feather, one supply pin that tracks join stayed open with the areas, so t
 
 - **Beside a pad** goes one via, as near as the rules let it, with a short track. A pad that has a through via or plated hole of its net within 1 mm is left. A via through a 1.6 mm board adds about 1.3 nH (Johnson and Graham, *High-Speed Digital Design*, section 7.1), and a millimetre of track about half of that, so a via further off adds more than its own.
 - **In a pad under a chip** goes a grid, 1.0 to 1.2 mm apart (Texas Instruments SLMA002, section 4). Areas join the pad and its holes solid from then on, as spokes hold the heat back (same section). Spokes that a rule or the pad itself asks for stay.
+
+**Route nets** lays the grids under chips itself, before the tracks, when it routes all open nets and makes areas along the power path. Afterwards tracks would be in their way.
 
 A via only goes where the area has copper on the other side, and where the planes it passes stay whole. Pads with no room are named. The design rule check has "No thermal vias in exposed pad" for a pad under a chip with an area below it and no via, as a warning.
 

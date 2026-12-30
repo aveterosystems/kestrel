@@ -140,3 +140,50 @@ impl Bundles {
         if sides.into_iter().any(is_beside) { 1.0 } else { ALONE }
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use ecad_model::{LayerId, Point, Rect, mm};
+
+    use super::*;
+    use crate::many::way::Step;
+
+    /// One net going right along a row on the upper layer, and down through a via at its end.
+    fn beside_one() -> (Grid, Bundles) {
+        let bounds = Rect::around([Point::default(), Point::new(mm(10.0), mm(10.0))]);
+        let grid = Grid::new(bounds, 0, &Default::default(), vec![LayerId(0), LayerId(31)]);
+        let mut bundles = Bundles::new(&grid);
+        let steps = [(0, 20, 50), (0, 21, 50), (0, 22, 50), (1, 22, 50)];
+        let steps = steps.map(|(layer, x, y)| Step::new(grid.place(layer, x, y), false));
+        bundles.add(&grid, 1, &[Way(steps.to_vec())]);
+        (grid, bundles)
+    }
+
+    #[test]
+    fn a_step_is_cheaper_beside_the_track_of_another_net_that_goes_the_same_way() {
+        let (grid, mut bundles) = beside_one();
+        let pitch = vec![(8, 12); 2];
+        let right = WAYS.iter().position(|way| *way == (1, 0)).unwrap();
+        let down = WAYS.iter().position(|way| *way == (0, 1)).unwrap();
+        let times = |bundles: &Bundles, me, y, way| bundles.times(&grid, me, &pitch, grid.place(0, 21, y), way);
+        assert_eq!(
+            (times(&bundles, 2, 58, right), times(&bundles, 2, 42, right)),
+            (1.0, 1.0)
+        );
+        assert_eq!(times(&bundles, 2, 59, right), ALONE, "not at the pitch");
+        assert_eq!(times(&bundles, 2, 58, down), ALONE, "across it");
+        assert_eq!(times(&bundles, 1, 58, right), ALONE, "beside itself");
+        let steps = [(0, 20, 50), (0, 21, 50), (0, 22, 50), (1, 22, 50)];
+        let steps = steps.map(|(layer, x, y)| Step::new(grid.place(layer, x, y), false));
+        bundles.remove(&grid, &[Way(steps.to_vec())]);
+        assert_eq!(times(&bundles, 2, 58, right), ALONE);
+    }
+
+    #[test]
+    fn a_via_is_cheaper_in_a_row_with_that_of_another_net() {
+        let (grid, bundles) = beside_one();
+        let times = |me, x, y| bundles.via_times(&grid, me, (12, 9), grid.place(0, x, y));
+        assert_eq!((times(2, 34, 50), times(2, 22, 38), times(2, 31, 59)), (1.0, 1.0, 1.0));
+        assert_eq!((times(2, 33, 50), times(1, 34, 50)), (STRAY, STRAY));
+    }
+}

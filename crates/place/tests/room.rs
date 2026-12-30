@@ -282,3 +282,16 @@ fn one_line(_: &Board, text: &Text, _: Option<&Footprint>) -> Strokes {
         width: mm(1.0),
     }
 }
+
+#[test]
+fn parts_without_a_courtyard_overlap_too() {
+    let mut parts = vec![small("R1", 1, 2), small("R2", 1, 2)];
+    parts.iter_mut().for_each(|part| part.shapes.clear());
+    let mut board = board((20.0, 20.0), parts);
+    let found = |board: &Board| clashes(&rules(board), |_| true);
+    put(&mut board, 0, 5.0, 5.0);
+    put(&mut board, 1, 5.5, 5.2);
+    assert_eq!(found(&board), [(0, Some(1))]);
+    put(&mut board, 1, 9.0, 5.0);
+    assert_eq!(found(&board), []);
+}
