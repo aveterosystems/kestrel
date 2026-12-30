@@ -36,7 +36,8 @@ pub(super) fn fronts(board: &Board, schematic: &Schematic, needs: &[Need]) -> Ve
         if !is_connector(connector) {
             continue;
         }
-        let middle = Some(middle).filter(|_| edge.contains(connector.place.at) == Some(true));
+        let is_there = edge.contains(connector.place.at) == Some(true);
+        let middle = is_there.then_some(middle);
         let Some(faces) = to_parts(board, connector, middle) else {
             continue;
         };
