@@ -187,7 +187,7 @@ impl Seeker {
                 narrow: already(place),
                 wide: 0,
             };
-            for state in 0..=u32::from(has_narrow) {
+            for state in u32::from(look.stays_narrow)..=u32::from(has_narrow) {
                 if let Some(price) = look.start(place, state, self) {
                     self.reach(state * all + place, price, (START, since), look.lefts(spot, START));
                 }

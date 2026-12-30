@@ -261,6 +261,27 @@ fn supplies_get_wider_tracks_than_signals_where_nobody_chose_a_width() {
     assert_eq!(widths(json!({ "supply_mm": 0 }))[0], (mm(0.2), mm(0.2)));
 }
 
+/// Between the walls there is room for 0.4 mm, and the least of the board is 0.35 mm, more than its class has.
+#[test]
+fn a_supply_without_room_is_no_narrower_than_the_board_allows() {
+    let mut board = board();
+    Arc::make_mut(&mut board.limits).track_width = Some(mm(0.35));
+    let wall = |y: f64| (-3..4).map(move |x| part("R1", (f64::from(x), y), &[(0, "passive")]));
+    let ends = [
+        part("J1", (-8.5, 0.), &[(1, "passive")]),
+        part("U1", (8.5, 0.), &[(1, "power_in")]),
+    ];
+    board.footprints = Arc::new(ends.into_iter().chain(wall(-0.9)).chain(wall(0.9)).collect());
+    let mut draft = draft(board, &[]);
+    take(&mut draft, "route_nets", json!({})).unwrap();
+    let widths = draft.board().tracks.iter().map(|track| track.width);
+    assert!(
+        widths.clone().min() >= Some(mm(0.35)),
+        "{:?}",
+        widths.collect::<Vec<_>>()
+    );
+}
+
 /// J1 feeds the fuse F1, and that the regulator U1.
 #[test]
 fn the_way_of_the_whole_current_gets_areas_when_a_board_is_routed() {

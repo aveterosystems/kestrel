@@ -45,6 +45,8 @@ pub(super) struct Look<'a> {
     goal: Window,
     /// Whether a layer has none of the goals, so that at least one via is still to come.
     is_off: Vec<bool>,
+    /// Whether the net has only its narrower track.
+    pub stays_narrow: bool,
     /// What a step costs on each layer.
     layers: &'a [f32],
     least: f32,
@@ -94,12 +96,13 @@ impl<'a> Look<'a> {
             me: owner(own.net),
             lanes: [
                 lane(own.track(false), 1.0, 0),
-                lane(own.track(true), on.prices.narrow, 1),
+                lane(own.track(true), on.prices.narrow_of(own), 1),
             ],
             via: bore(own.via, 2),
             small_via: own.small_via.map(|via| bore(via, 3)),
             goal: errand.to.window(on.grid, on.pours),
             is_off,
+            stays_narrow: on.prices.stays_narrow(own),
             layers: on.prices.layers_of(own.net),
             least: on.prices.layers_of(own.net).iter().copied().fold(f32::MAX, f32::min),
             turn: if own.narrow.is_some() {
@@ -138,7 +141,7 @@ impl<'a> Look<'a> {
 
     /// What it costs to go through a square: along the best of its rows and of its columns.
     fn toll(&self, layer: usize, square: Window) -> Toll {
-        let (grid, lane) = (self.on.grid, &self.lanes[0]);
+        let (grid, lane) = (self.on.grid, &self.lanes[usize::from(self.stays_narrow)]);
         let mut rows = [0.0_f32; SIDE as usize];
         let mut columns = [0.0_f32; SIDE as usize];
         let mut via = f32::MAX;
@@ -275,6 +278,7 @@ impl<'a> Look<'a> {
             );
         }
         if has_narrow
+            && !self.stays_narrow
             && came != CHANGED
             && let Some(crowd) = self.room_for_track(memory, 1 - state, place)
         {
@@ -319,7 +323,7 @@ impl<'a> Look<'a> {
             let to = layer * sheet + spot;
             // The track that goes on from the via has to keep its distance there too, narrow or wide.
             let goes_on = |state: u32| Some((state, self.room_for_track(memory, state, to)?));
-            let change = || has_narrow.then(|| goes_on(1 - state)).flatten();
+            let change = || (has_narrow && !self.stays_narrow).then(|| goes_on(1 - state)).flatten();
             let Some((to_state, on)) = goes_on(state).or_else(change) else {
                 continue;
             };

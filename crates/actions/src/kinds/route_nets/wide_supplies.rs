@@ -26,8 +26,9 @@ pub(super) fn with_width(width: Nm, run: &Run) -> Arc<World> {
 
 /// The nets of the default class in one of their own, which leaves all but the width to that.
 fn widened(board: &Board, nets: &[NetId], width: Nm) -> Option<Board> {
-    let usual = board.classes.first()?;
-    let least = Some(usual.track_width.unwrap_or(USUAL_WIDTH)).filter(|&own| own < width)?;
+    let limit = board.limits.track_width.unwrap_or(0);
+    let usual = board.classes.first()?.track_width.unwrap_or(USUAL_WIDTH).max(limit);
+    let least = Some(usual).filter(|&own| own < width)?;
     let mut board = board.clone();
     let wide = NetClass {
         name: "Wide supplies".into(),

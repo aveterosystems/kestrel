@@ -20,6 +20,9 @@ pub(super) struct Prices {
     pub turn: f32,
     /// How many times more a narrow step costs.
     pub narrow: f32,
+    /// Whether nets that may be narrow anywhere are so everywhere for now. With both widths to choose from, nets take
+    /// several times as long to make room for each other.
+    pub is_wide_later: bool,
     /// What a via costs more that is so near a pad of its net that solder may run off to it.
     pub near_pad: f32,
     /// What each change of width costs, and a small via more than a usual one.
@@ -31,6 +34,16 @@ impl Prices {
     pub fn layers_of(&self, net: NetId) -> &[f32] {
         let (grounds, layers) = &self.grounds;
         if grounds.contains(&net) { layers } else { &self.layers }
+    }
+
+    /// Whether a net has only its narrower track for now.
+    pub fn stays_narrow(&self, own: &Own) -> bool {
+        self.is_wide_later && own.is_narrow_anywhere()
+    }
+
+    /// How many times more a narrow step of a net costs.
+    pub fn narrow_of(&self, own: &Own) -> f32 {
+        if self.stays_narrow(own) { 1.0 } else { self.narrow }
     }
 
     /// What a via of a net costs.
@@ -56,7 +69,7 @@ impl Prices {
                 continue;
             }
             let length = (by.0 as f32).hypot(by.1 as f32);
-            let times = if pair[0].is_narrow() { self.narrow } else { 1.0 };
+            let times = if pair[0].is_narrow() { self.narrow_of(own) } else { 1.0 };
             price += length * times * self.layers_of(own.net)[from] * kept(pair[1].place());
             price += before.map_or(0.0, |before| self.turn * sharp(before, by));
             before = Some(by);

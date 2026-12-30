@@ -14,8 +14,6 @@ use ecad_rules::{Item, ItemId};
 use super::Watch;
 use super::brushes::beside;
 use super::lay::{first_clashes, world_with};
-use super::narrow::usual;
-
 use super::necks::nearest_pad;
 use super::now::Now;
 use super::task::named;
@@ -135,7 +133,10 @@ fn sides(now: &Now, via: usize) -> Sides {
     let joined = now.joined.joined_to(Joined::Via(via));
     for other in &joined {
         match other {
-            Joined::Track(n) => add(board.tracks[*n].layer, usual(&now.world, &board.tracks[*n])),
+            Joined::Track(n) => add(
+                board.tracks[*n].layer,
+                asked(&now.world, board.tracks[*n].net, board.tracks[*n].layer),
+            ),
             // A pad right on a via takes what a track to it would.
             Joined::Pad { .. } => {
                 let found = named(*other).and_then(|id| id.find(board));
@@ -146,7 +147,7 @@ fn sides(now: &Now, via: usize) -> Sides {
                         .layers
                         .iter()
                         .filter(|&layer| board.copper().any(|copper| copper == layer));
-                    layers.for_each(|layer| add(layer, widths(&now.world, pad.net, layer, NOWHERE).usual));
+                    layers.for_each(|layer| add(layer, asked(&now.world, pad.net, layer)));
                 }
             }
             _ => {}
@@ -160,6 +161,12 @@ fn sides(now: &Now, via: usize) -> Sides {
         }
     }
     sides
+}
+
+/// How wide a track has to be for its current. One that may be narrower anywhere needs no more than that.
+fn asked(world: &World, net: NetId, layer: LayerId) -> Nm {
+    let neck = world.board().neck_of(net).filter(|neck| neck.longest == Nm::MAX);
+    neck.map_or_else(|| widths(world, net, layer, NOWHERE).usual, |neck| neck.width)
 }
 
 /// What may go through a via from any side to all others. Two areas have nothing that says how much.
