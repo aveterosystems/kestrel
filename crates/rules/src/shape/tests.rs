@@ -256,6 +256,15 @@ fn loose_lines_become_rings_whatever_their_order_and_direction() {
 }
 
 #[test]
+fn an_outline_drawn_twice_is_one_ring() {
+    let corners = [(0.0, 0.0), (4.0, 0.0), (4.0, 3.0), (0.0, 3.0), (0.0, 0.0)];
+    let mut shapes = lines(&corners);
+    shapes.extend(lines(&corners.map(|(x, y)| (x, y + 0.000_01))));
+    let found = closed(&shapes);
+    assert_eq!((found.rings.len(), found.faults.as_slice()), (1, &[][..]));
+}
+
+#[test]
 fn gaps_and_crossings_are_told_with_the_drawings_that_make_them() {
     let gap = closed(&lines(&[(0.0, 0.0), (4.0, 0.0), (4.0, 3.0), (0.0, 3.0), (0.0, 0.1)]));
     assert!(gap.rings.is_empty());

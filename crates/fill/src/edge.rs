@@ -1,13 +1,13 @@
 //! The board's own shape, from what is drawn on its edge.
 
-use ecad_model::{Board, LayerId, LayerKind, Placement, Point, Rect, Shape, ShapeKind};
+use ecad_model::{Board, LayerId, LayerKind, Nm, Placement, Point, Rect, Shape, ShapeKind, doubled};
 
 use crate::items::{CURVE, box_line, flat_curve, place_of};
 use crate::outline::Ring;
 use crate::region::Region;
 
 /// Ends closer than this belong together.
-const REACH: f64 = 10_000.0;
+const REACH: Nm = 10_000;
 
 /// The board without its cut-outs. `None` when the lines do not close, and then nothing can be
 /// said about what is inside.
@@ -50,18 +50,20 @@ fn middle_line(shape: &Shape) -> (Ring, bool) {
 fn chains(mut open: Vec<Ring>) -> Option<Vec<Ring>> {
     let ends = |line: &Ring| line.first().copied().zip(line.last().copied());
     open.retain(|line| ends(line).is_some_and(|(a, b)| a != b || line.len() > 2));
+    let mut doubled = doubled(open.iter().map(|line| &**line), REACH).into_iter();
+    open.retain(|_| doubled.next() != Some(true));
     let mut closed = Vec::new();
     while let Some(mut chain) = open.pop() {
         loop {
             let (start, end) = ends(&chain)?;
-            if chain.len() > 2 && start.distance(end) <= REACH {
+            if chain.len() > 2 && start.distance(end) <= REACH as f64 {
                 break;
             }
             let gap = |line: &Ring| ends(line).map_or(f64::MAX, |(a, b)| a.distance(end).min(b.distance(end)));
             let gaps = open.iter().map(gap).enumerate();
             let (next, _) = gaps
                 .min_by(|a, b| a.1.total_cmp(&b.1))
-                .filter(|&(_, gap)| gap <= REACH)?;
+                .filter(|&(_, gap)| gap <= REACH as f64)?;
             chain.extend(turned_to(open.swap_remove(next), end).into_iter().skip(1));
         }
         closed.push(chain);
@@ -82,7 +84,7 @@ fn turned_to(mut line: Ring, start: Point) -> Ring {
 mod tests {
     use std::sync::Arc;
 
-    use ecad_model::{Fill, Layer, LineStyle, MM, NetId, Nm, Side};
+    use ecad_model::{Fill, Layer, LineStyle, MM, NetId, Side};
 
     use super::*;
 
@@ -159,6 +161,9 @@ mod tests {
             b: Point::new(4 * MM, 5 * MM),
             radius: 0,
         });
+        assert_eq!(board_edge(&board(kinds.clone())).unwrap().area(), 1e14 - 6e12);
+        // Drawn a second time, as imported boards often are.
+        kinds.extend(sides.map(|(a, b)| line(b, a)));
         assert_eq!(board_edge(&board(kinds.clone())).unwrap().area(), 1e14 - 6e12);
         kinds.push(line((7, 7), (8, 8)));
         assert_eq!(board_edge(&board(kinds)), None);

@@ -1,5 +1,6 @@
 //! Lengths are whole nanometres. Angles are degrees, anticlockwise on screen, with y pointing down.
 
+use std::collections::HashMap;
 use std::ops::{Add, Neg, Sub};
 
 /// A length in nanometres.
@@ -248,6 +249,33 @@ impl Arc3 {
     }
 }
 
+/// Which of these lines lie on an earlier one from end to end, whichever way round, with `reach` between them at most.
+/// Imported outlines are often drawn twice, and then no way along them closes.
+// shortcut: a line that lies only on a part of another isn't found, split both where they meet when a file needs it
+pub fn doubled<'a>(lines: impl IntoIterator<Item = &'a [Point]>, reach: Nm) -> Vec<bool> {
+    let cell = |p: Point| (p.x.div_euclid(reach), p.y.div_euclid(reach));
+    let mut earlier: HashMap<(Nm, Nm), Vec<[Point; 3]>> = HashMap::new();
+    let mut is_doubled = |line: &[Point]| {
+        let (Some(&start), Some(&end)) = (line.first(), line.last()) else {
+            return false;
+        };
+        let (a, b) = (line[(line.len() - 1) / 2], line[line.len() / 2]);
+        let middle = Point::new((a.x + b.x) / 2, (a.y + b.y) / 2);
+        let near = |a: Point, b: Point| a.distance(b) <= reach as f64;
+        let is_on = |&[from, to, half]: &[Point; 3]| {
+            near(middle, half) && (near(start, from) && near(end, to) || near(start, to) && near(end, from))
+        };
+        let (x, y) = cell(middle);
+        let mut around = (-1..=1).flat_map(|dx| (-1..=1).map(move |dy| (x + dx, y + dy)));
+        let found = around.any(|at| earlier.get(&at).is_some_and(|there| there.iter().any(is_on)));
+        if !found {
+            earlier.entry((x, y)).or_default().push([start, end, middle]);
+        }
+        found
+    };
+    lines.into_iter().map(&mut is_doubled).collect()
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -311,5 +339,21 @@ mod tests {
             assert!((mid.distance(c) - 10.0 * MM as f64).abs() <= 1001.0);
         }
         assert!(pts.len() < 200);
+    }
+
+    #[test]
+    fn a_line_on_another_is_doubled_whichever_way_round() {
+        let p = Point::mm;
+        let lines = [
+            vec![p(0.0, 0.0), p(10.0, 0.0)],
+            vec![p(10.0, 0.0), p(0.0, 0.000_01)],
+            // The same ends over a curve, and a line beside the first.
+            vec![p(0.0, 0.0), p(5.0, 2.0), p(10.0, 0.0)],
+            vec![p(0.0, 0.1), p(10.0, 0.1)],
+        ];
+        assert_eq!(
+            doubled(lines.iter().map(|line| &**line), 10_000),
+            [false, true, false, false]
+        );
     }
 }
