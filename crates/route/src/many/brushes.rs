@@ -126,11 +126,14 @@ impl Brushes {
             };
             let full: Vec<Nm> = sizes.iter().zip(layers).map(broad).collect();
             let neck = world.board().neck_of(net);
-            let least =
-                |(n, size): (usize, &crate::route::Widths)| neck.map_or(size.least, |neck| neck.width).min(full[n]);
-            let thin: Vec<Nm> = sizes.iter().enumerate().map(least).collect();
             let freedom = freedom.get(&net).copied().unwrap_or_default();
             let is_cramped = freedom > Freedom::Near;
+            // All that a trunk carries goes through its narrowest place, so there it's no thinner than other supplies.
+            let least = |(n, size): (usize, &crate::route::Widths)| match trunks.is_broad(net, layers[n]) {
+                true if !is_cramped => size.usual,
+                _ => neck.map_or(size.least, |neck| neck.width).min(full[n]),
+            };
+            let thin: Vec<Nm> = sizes.iter().enumerate().map(least).collect();
             let on_layers = thin.iter().zip(&full);
             let warm = on_layers.map(|(&thin, &full)| neck::longest(thin, full, copper)).min();
             let longest = neck.map_or(warm.unwrap_or(0), |neck| neck.longest);

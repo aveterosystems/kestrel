@@ -27,6 +27,16 @@ fn show() {
                 .collect();
             println!("  {}", n.join(" "));
         }
+        let names = |nets: std::collections::BTreeSet<ecad_model::NetId>| {
+            nets.iter()
+                .map(|n| board.nets[n.0 as usize].name.to_string())
+                .collect::<Vec<_>>()
+                .join(" ")
+        };
+        let s = || found.supplies.iter().map(|s| s.net);
+        println!("  SUPPLIES {}", names(s().collect()));
+        println!("  PATH {}", names(circuit.power_path(s())));
+        println!("  MAIN {}", names(circuit.main_path(s())));
         for [a, b] in circuit.way_in() {
             let r = |id: &str| {
                 ecad_needs::part_with(board, id)

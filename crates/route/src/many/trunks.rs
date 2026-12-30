@@ -73,11 +73,16 @@ impl Trunks {
 mod tests {
     use std::sync::Arc;
 
+    use ecad_model::{DesignSettings, NeckDown, mm};
+    use ecad_rules::Rules;
+
+    use super::super::brushes::{Brushes, Freedom};
     use super::*;
     use crate::sketch;
+    use crate::world::World;
 
-    /// What of net 1 is a trunk on a board with two surface pads on top, by the layer the ground has.
-    fn trunks(layers: u8, ground: u8) -> Trunks {
+    /// A board with two surface pads of net 1 on top, and an area of ground on one layer.
+    fn board(layers: u8, ground: u8) -> ecad_model::Board {
         let mut board = sketch::board(layers, 2);
         let pads = vec![sketch::pad(1, (0.0, 0.0)), sketch::pad(1, (40.0, 40.0))];
         board.footprints = Arc::new(vec![Arc::new(sketch::part((0.0, 0.0), pads))]);
@@ -87,8 +92,36 @@ mod tests {
             outline: vec![corners.map(sketch::at).to_vec()],
             ..sketch::zone(2, ground, &[])
         })]);
+        board
+    }
+
+    fn trunks(layers: u8, ground: u8) -> Trunks {
+        let board = board(layers, ground);
         let copper: Vec<LayerId> = board.copper().collect();
         Trunks::new(&board, &copper, &[NetId(1)])
+    }
+
+    #[test]
+    fn one_is_no_thinner_anywhere_than_another_supply_unless_it_has_no_way_otherwise() {
+        let mut board = board(4, 1);
+        let name = board.nets[1].name.clone();
+        let neck = NeckDown {
+            width: mm(0.15),
+            longest: Nm::MAX,
+        };
+        Arc::make_mut(&mut board.net_routing).entry(name).or_default().neck = Some(neck);
+        let layers: Vec<LayerId> = board.copper().collect();
+        let trunks = Trunks::new(&board, &layers, &[NetId(1)]);
+        let rules = Rules::new(&board, &DesignSettings::default(), |_, _, _| Default::default());
+        let world = World::new(Arc::new(rules));
+        let widths = |freedom| {
+            let freedom = [(NetId(1), freedom)].into();
+            let brushes = Brushes::new(&world, &[NetId(1)], &layers, (&freedom, &trunks));
+            let own = &brushes.of[0];
+            [false, true].map(|narrow| [0, 3].map(|n| brushes.tracks[own.track(narrow)].widths[n]))
+        };
+        assert_eq!(widths(Freedom::Near), [[mm(0.2), mm(0.4)], [mm(0.15), mm(0.2)]]);
+        assert_eq!(widths(Freedom::Far)[1], [mm(0.15), mm(0.15)]);
     }
 
     #[test]
