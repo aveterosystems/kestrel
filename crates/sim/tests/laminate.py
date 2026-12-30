@@ -19,5 +19,5 @@ for permittivity, loss, given in LAMINATES:
                               model="djordjevicsvensson")
     print(f"({permittivity}, {loss}, {given:e}): [")
     for f, e, t in zip(FREQUENCIES, np.real(medium.ep_r_f), medium.tand_f):
-        print(f"    ({f:e}, {e:.15e}, {t:.15e}),")
+        print(f"    ({f:e}, {e:.12e}, {t:.12e}),")
     print("],")
