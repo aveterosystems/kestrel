@@ -41,7 +41,7 @@ impl Labels {
         let (mut parts, mut pads) = (vec![], vec![]);
         for (i, f) in (0..).zip(board.footprints.iter()) {
             parts.extend(part_name(i, f, board, origin, &mut names));
-            pad_names(i, f, board, origin, &mut names, &mut pads);
+            pads.extend(pad_names(i, f, board, index, origin, &mut names));
         }
         let vias = via_names(board, origin, &mut names);
         let colon = names.place(" : ");
@@ -120,7 +120,8 @@ fn part_area(f: &Footprint, board: &Board) -> Rect {
     bounds(&out)
 }
 
-fn pad_names(i: u32, f: &Footprint, board: &Board, origin: Point, names: &mut Names, out: &mut Vec<PadName>) {
+fn pad_names(i: u32, f: &Footprint, board: &Board, index: &Index, origin: Point, names: &mut Names) -> Vec<PadName> {
+    let mut out = vec![];
     let boxes: Vec<Rect> = (0..f.pads.len())
         .into_par_iter()
         .map(|k| bounds(&solids(board, Item::Pad(i, k as u32))))
@@ -163,6 +164,7 @@ fn pad_names(i: u32, f: &Footprint, board: &Board, origin: Point, names: &mut Na
                 of: Owner::of(Item::Footprint(i)),
                 at: local(centre, origin),
                 size: [(r.max.x - r.min.x) as f32, (r.max.y - r.min.y) as f32],
+                has_vias: hole.is_none() && has_vias(&r, f, i, index),
                 hole: hole.map_or(0.0, |h| (h.max.x - h.min.x).min(h.max.y - h.min.y) as f32),
                 layers: p.layers,
                 number: names.place(&p.number),
@@ -170,6 +172,16 @@ fn pad_names(i: u32, f: &Footprint, board: &Board, origin: Point, names: &mut Na
             });
         }
     }
+    out
+}
+
+/// Whether a pad has vias in it, or holes of its own part that look like them.
+fn has_vias(pad: &Rect, f: &Footprint, part: u32, index: &Index) -> bool {
+    index.near(pad).any(|e| match e.item {
+        Item::Via(_) => true,
+        Item::Pad(of, k) => of == part && is_small(&f.pads[k as usize]),
+        _ => false,
+    })
 }
 
 /// Largest first.

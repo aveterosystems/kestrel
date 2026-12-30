@@ -3,7 +3,7 @@ const RELIEF = 0.32;
 // The mask where copper lies under it: a dark one looks clearly lighter there, and a white one a little greyer.
 fn over_copper(mask: vec3f) -> vec3f {
     let pale = smoothstep(0.15, 0.5, dot(mask, vec3f(0.25, 0.6, 0.15)));
-    return mix(mask * 2.0 + 0.008, mask * 0.78, pale);
+    return mix(mask * 1.3 + 0.006, mask * 0.78, pale);
 }
 
 @group(2) @binding(0) var paints: texture_2d_array<f32>;
@@ -79,7 +79,7 @@ fn face_fragment(b: Board) -> @location(0) vec4f {
         }
 
         let finish = g.paints[FINISH];
-        let over = mix(mask * 0.72, over_copper(mask), copper);
+        let over = mix(mask * 0.6, over_copper(mask), copper);
         let coat = lit(Stuff(over, 0.0, 0.34, n), b.at, side, shadow);
         let metal = lit(Stuff(finish.rgb, 1.0, finish.a, n), b.at, side, shadow);
         let board = lit(Stuff(laminate, 0.0, 0.7, up), b.at, side, shadow);

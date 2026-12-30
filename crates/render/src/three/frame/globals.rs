@@ -170,7 +170,7 @@ fn paints(stack: &Stack, view: &View) -> [[f32; 4]; 10] {
     let mask = |i: usize| linear(view.mask.unwrap_or(stack.mask[i]));
     let silk = |i: usize| printed(linear(stack.silk[i]), mask(i));
     let finish = match stack.finish {
-        Finish::Gold => [1.0, 0.70, 0.24, 0.22],
+        Finish::Gold => [0.95, 0.60, 0.12, 0.26],
         Finish::Tin => [0.58, 0.585, 0.59, 0.38],
         Finish::Silver => [0.74, 0.73, 0.70, 0.30],
         Finish::Copper => COPPER,

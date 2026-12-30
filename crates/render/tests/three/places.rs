@@ -1,5 +1,7 @@
 //! Straight down, 3D shows everything where 2D does.
 
+use std::sync::Arc;
+
 use ecad_model::*;
 use ecad_render::three::*;
 
@@ -27,6 +29,8 @@ fn straight_down_everything_is_where_the_2d_canvas_draws_it() {
             let flat = gpu.upload(ecad_render::Scene::build(board));
             let mut two = ecad_render::View::new(board, camera);
             (two.visible, two.active, two.names) = (only, silk, false);
+            // As white as the printing in 3D.
+            Arc::make_mut(&mut two.theme).layers[silk.0 as usize] = [1.0; 4];
             let two = gpu.draw(&flat, &two, size);
             let mut three = View::new(&scene, Camera::over(&camera, scene.faces()[0], lens));
             (three.visible, three.parts) = (only, 0.0);

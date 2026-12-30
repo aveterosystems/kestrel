@@ -49,6 +49,8 @@ struct PadName {
     /// Width and height as they lie on the board.
     size: [f32; 2],
     hole: f32,
+    /// Vias lie on it, so its letters are partly on copper and partly on rings.
+    has_vias: bool,
     layers: LayerSet,
     number: u32,
     net: u32,

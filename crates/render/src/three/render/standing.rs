@@ -40,7 +40,7 @@ pub(super) struct Stand {
 }
 
 impl Stand {
-    /// A plain block for a part that no family fits, drawn see-through.
+    /// A plain block for a part that no family fits.
     pub fn plain(&self) -> bool {
         self.block && self.group == usize::MAX
     }
@@ -88,8 +88,8 @@ impl Renderer {
     }
 }
 
-/// How solid a plain block is, so that one big part cannot hide the board.
-const BLOCK: f32 = 0.35;
+/// How solid a plain block is: a body like any other, that still lets its pads be made out.
+const BLOCK: f32 = 0.92;
 
 fn stand_all(gpu: &GpuScene) -> Vec<Stand> {
     let scene = &*gpu.scene;

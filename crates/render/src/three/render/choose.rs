@@ -26,7 +26,7 @@ pub(super) struct Run {
 #[derive(Default)]
 pub(super) struct Chosen {
     pub runs: Vec<Run>,
-    /// Parts that are not placed and plain blocks, which are see-through.
+    /// Parts that are not placed and plain blocks, which let light through.
     pub ghosts: Vec<Run>,
     /// Those that are selected or hovered, once more.
     pub picked: Vec<Run>,

@@ -32,7 +32,7 @@ struct Globals {
     // that is how much of their width its lines keep from afar.
     // For lit copper the last is its place in the grid of distances.
     layers: array<vec4f, 132>,
-    palette: array<vec4f, 160>,
+    palette: array<vec4f, 158>,
     // For painted results: their place among the masks, how strongly they show, and the step between contour lines.
     paint: vec4f,
     // For the room that things ask of a track: where it is strongest, how far from there it is gone, or 0 for never,

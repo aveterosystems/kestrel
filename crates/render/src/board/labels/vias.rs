@@ -4,7 +4,7 @@ use ecad_model::*;
 
 use super::{
     Labels, ViaName,
-    writer::{Hand, Writer},
+    writer::{HALO, Hand, Writer},
 };
 use crate::{
     board::{Scene, View, layers::is_copper, scene::Owner},
@@ -19,21 +19,31 @@ impl Labels {
         if !view.names || view.strengths.vias <= 0.0 || !is_copper(&scene.board, view.active) {
             return;
         }
+        let letters = |colour| view.theme.letters_on(colour);
+        let [on_ring, on_lit] = [view.theme.ring, view.theme.gold].map(letters);
         for v in &self.vias {
             let radius = v.radius * writer.scale;
             if radius < ROOM * writer.ratio {
                 break;
             }
             let at = writer.to_pixel(v.at);
-            let is_lit = view.light.as_ref().is_none_or(|l| l.nets.contains(&NetId(v.net)));
-            if is_lit && v.layers.contains(view.active) && writer.sees(at, radius) && shown(v.of) {
-                self.write_via(v, at, radius, writer);
+            let is_lit = view.light.as_ref().map(|l| l.nets.contains(&NetId(v.net)));
+            if is_lit != Some(false) && v.layers.contains(view.active) && writer.sees(at, radius) && shown(v.of) {
+                let usual = if is_lit.is_some() { on_lit } else { on_ring };
+                self.write_via(v, at, radius, view.letters_on_net(v.net, usual), writer);
             }
         }
     }
 
     /// The layers above the middle and the net below it.
-    fn write_via(&self, v: &ViaName, at: [f32; 2], radius: f32, writer: &mut Writer) {
+    fn write_via(
+        &self,
+        v: &ViaName,
+        at: [f32; 2],
+        radius: f32,
+        (colour, has_halo): (Palette, bool),
+        writer: &mut Writer,
+    ) {
         for (word, down) in [(v.span, -0.34), (v.net, 0.34)] {
             let word = &self.words[word as usize];
             // As wide as the via is there, less a little.
@@ -44,8 +54,8 @@ impl Labels {
             let hand = Hand {
                 turn: [1.0, 0.0],
                 high,
-                colour: Palette::ViaName,
-                halo: 0.0,
+                colour,
+                halo: if has_halo { HALO * writer.ratio } else { 0.0 },
             };
             writer.write(word, [at[0], at[1] + down * radius], hand);
         }

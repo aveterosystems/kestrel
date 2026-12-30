@@ -243,7 +243,7 @@ impl Renderer {
             .map(|p| self.composite(p, &scene.board, view, &globals, frame));
         self.flat.write_composites(queue, &composites.collect::<Vec<_>>());
         self.write_painted(device, queue, &globals, scene, view, &frame.painted);
-        let lit = self.lit_globals(&globals, &scene.board, view, frame);
+        let lit = self.lit_globals(&globals, view, frame);
         self.flat.write_globals(queue, &self.flat.lit_globals, &lit);
     }
 

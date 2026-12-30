@@ -220,7 +220,7 @@ impl Renderer {
                 out
             }
             Pass::Lit(share) => {
-                let palette = palette(board, view);
+                let palette = palette(view);
                 let layers = frame.lit.iter().map(|&l| weaker(palette[l], self.lit_by));
                 let glow = if self.is_light_traced() { 0.0 } else { 0.9 * self.lit_by };
                 let all = [weaker(view.theme.glow, glow)].into_iter().chain(layers);
@@ -270,8 +270,11 @@ fn base(share: &Share, board: &Board, view: &View, globals: &Globals, frame: &Fr
     let under = if first == 0 { view.theme.ground } else { [0.0; 4] };
     let mut out = Composite::over(under, &colours);
     let copper = |l: usize| matches!(l, THROUGH | VIAS) || l < THROUGH && is_copper(board, LayerId(l as u8));
+    // What is dimmed below the next layer has to show through its areas.
+    let is_dim = matches!(view.mode, LayerMode::Dim(_));
+    let seen_through = |l: usize| is_dim && l < THROUGH && view.is_next(board, LayerId(l as u8));
     let hides = layers.clone().map(|l| {
-        if copper(l.0) && !is_clear(l.0) {
+        if copper(l.0) && !is_clear(l.0) && !seen_through(l.0) {
             COPPER_HIDES
         } else {
             1.0
