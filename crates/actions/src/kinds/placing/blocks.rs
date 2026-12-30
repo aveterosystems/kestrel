@@ -39,10 +39,11 @@ pub(super) fn blocks(board: &Board, schematic: &Schematic, wishes: &[Wish]) -> V
     all
 }
 
-/// A wish for each module of the circuit that isn't in front of a connector or at the edge already.
+/// A wish for each module of the circuit that isn't in front of a connector or at the edge already. What is to look like
+/// something else is laid out with all of its sheet.
 pub(super) fn modules(board: &Board, schematic: &Schematic, needs: &[ecad_needs::Need], wishes: &[Wish]) -> Vec<Wish> {
     let mut taken = at_edges(wishes);
-    let rows = wishes.iter().filter(|wish| matches!(wish.need, Need::InFront { .. }));
+    let rows = wishes.iter().filter(|wish| matches!(wish.need, Need::InFront { .. } | Need::Alike(_)));
     taken.extend(rows.flat_map(|wish| wish.need.parts()));
     let circuit = ecad_needs::Circuit::read(board, schematic);
     let modules = circuit.modules(needs, |part| taken.contains(&(part as u32)));
@@ -50,8 +51,17 @@ pub(super) fn modules(board: &Board, schematic: &Schematic, needs: &[ecad_needs:
         need: Need::Middle { part: part as u32 },
         weight: MIDDLE,
     });
-    let wish = |parts: Vec<usize>| Wish {
-        need: Need::Module(parts.into_iter().map(|part| part as u32).collect()),
+    // Whoever framed a circuit in the schematic wants its parts together, and those outside of it apart.
+    let block = |part: &u32| wishes.iter().position(|wish| matches!(&wish.need, Need::Block(all) if all.contains(part)));
+    let in_blocks = |module: Vec<usize>| {
+        let mut parts: BTreeMap<Option<usize>, Vec<u32>> = BTreeMap::new();
+        for part in module.into_iter().map(|part| part as u32) {
+            parts.entry(block(&part)).or_default().push(part);
+        }
+        parts.into_values().filter(|parts| parts.len() > 1)
+    };
+    let wish = |parts: Vec<u32>| Wish {
+        need: Need::Module(parts),
         weight: 1.0,
     };
     let follows = |[a, b]: [ecad_needs::PinName; 2]| {
@@ -64,7 +74,7 @@ pub(super) fn modules(board: &Board, schematic: &Schematic, needs: &[ecad_needs:
         Some(Wish { need, weight: WAY_IN })
     };
     let way_in = circuit.way_in().into_iter().filter_map(follows);
-    modules.into_iter().map(wish).chain(middle).chain(way_in).collect()
+    modules.into_iter().flat_map(in_blocks).map(wish).chain(middle).chain(way_in).collect()
 }
 
 /// The parts of each sheet that is used more than once, for each time it is used, in the same order every time.

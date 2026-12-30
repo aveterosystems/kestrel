@@ -43,7 +43,7 @@ pub(crate) fn plan(
     let has_alike = sets.iter().any(|set| set.len() > 1);
     let rounds = 1 + usize::from(has_alike);
     limit.progress.begin(sets.len() * steps(SHAPES) + rounds * steps(PLANS));
-    let shapes: Vec<Places> = sets.par_iter().map(|set| shaped(request, &rules, set, limit)).collect();
+    let shapes: Vec<Places> = sets.par_iter().map(|set| shaped(request, &rules, units, set, limit)).collect();
     let shaped = Command::Place(shapes.concat()).on(rules.board())?.board;
     let rules = rules.after(&shaped);
     let rules = match has_alike {
@@ -135,17 +135,22 @@ fn sets(wishes: &[Wish], units: &[Unit]) -> Vec<Alike> {
     let taken: HashSet<u32> = sets.iter().flatten().flatten().copied().collect();
     for wish in wishes {
         let Need::Block(parts) = &wish.need else { continue };
-        let inner: Vec<u32> = parts.iter().filter(|part| !edge.contains(part)).copied().collect();
-        if inner.len() > 1 && inner.iter().all(|part| is_free(part) && !taken.contains(part)) {
-            sets.push(vec![inner]);
+        let inner: HashSet<u32> = parts.iter().filter(|part| !edge.contains(part)).copied().collect();
+        // The modules of a block stay as they are. One that reaches out of it isn't of the block alone.
+        let is_whole = |unit: &&Unit| unit.moves && unit.parts.iter().all(|part| inner.contains(part));
+        let whole = units.iter().filter(is_whole).flat_map(|unit| &unit.parts);
+        let whole: Vec<u32> = whole.copied().collect();
+        if inner.len() > 1 && whole.len() == inner.len() && whole.iter().all(|part| !taken.contains(part)) {
+            sets.push(vec![whole]);
         }
     }
     sets
 }
 
 /// The places of the parts of blocks that are alike, laid out by themselves.
-fn shaped(request: &Request, rules: &Rules, set: &Alike, limit: &Limit) -> Places {
-    let own: Vec<Unit> = set[0].iter().map(|&part| Unit::of(part)).collect();
+fn shaped(request: &Request, rules: &Rules, units: &[Unit], set: &Alike, limit: &Limit) -> Places {
+    let own = units.iter().filter(|unit| set[0].contains(&unit.parts[0]));
+    let own: Vec<Unit> = own.cloned().collect();
     let scene = Scene::new(request, rules, &own, None);
     let Some(best) = tries(&scene, request.seed, SHAPES, &[], limit, |_| ())
         .into_iter()
