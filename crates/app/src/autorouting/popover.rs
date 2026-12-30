@@ -68,8 +68,25 @@ impl Workspace {
                 cx.notify();
             }));
             rows.push(div().mt(px(4.)).flex().child(areas).into_any_element());
+            let path = tick(
+                "autopath",
+                "Areas along the power path",
+                self.autorouting.path_areas,
+                &theme,
+            )
+            .debug_selector(|| "autopath".into())
+            .tooltip(tip(
+                &theme,
+                "From the plug over fuses, diodes and coils to the converter, and out of it",
+                String::new(),
+            ))
+            .on_click(cx.listener(|this, _, _, cx| {
+                this.autorouting.path_areas ^= true;
+                cx.notify();
+            }));
+            rows.push(div().mt(px(4.)).flex().child(path).into_any_element());
         }
-        let limit = self.figure_boxes(&[Figure::RouteMinutes], window, cx);
+        let limit = self.figure_boxes(&[Figure::SupplyWidth, Figure::RouteMinutes], window, cx);
         rows.push(div().mt(px(8.)).child(limit).into_any_element());
         let has_layer = layers.iter().any(|&layer| !self.autorouting.without.contains(layer));
         let go = main_button("autoroutenow", "Route", &theme)

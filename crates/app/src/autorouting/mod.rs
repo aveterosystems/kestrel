@@ -6,9 +6,11 @@ mod unrouting;
 
 use std::time::Duration;
 
-use ecad_actions::{Action, ROUTE_MINUTES, RouteOptions, USUAL_ROUTE_MINUTES, has_power_layer};
+use ecad_actions::{
+    Action, ROUTE_MINUTES, RouteOptions, SUPPLY_WIDTH, USUAL_ROUTE_MINUTES, USUAL_SUPPLY_WIDTH, has_power_layer,
+};
 use ecad_edit::Item;
-use ecad_model::{LayerSet, NetId};
+use ecad_model::{LayerSet, NetId, Nm};
 use ecad_route::ManyOptions;
 use gpui::{Context, Window};
 
@@ -28,6 +30,10 @@ pub(crate) struct Autorouting {
     pub pairs_apart: bool,
     /// Whether the supplies get areas first when all nets are routed, or as the layers of the board suggest.
     pub supply_areas: Option<bool>,
+    /// Whether the way of the whole current gets areas when all nets are routed.
+    pub path_areas: bool,
+    /// How wide the tracks of supplies are, or 0 for the width of their class.
+    pub supply_width: Nm,
     /// After so many minutes the best so far counts.
     pub minutes: f64,
 }
@@ -39,6 +45,8 @@ impl Default for Autorouting {
             without: LayerSet::default(),
             pairs_apart: false,
             supply_areas: None,
+            path_areas: true,
+            supply_width: USUAL_SUPPLY_WIDTH,
             minutes: USUAL_ROUTE_MINUTES,
         }
     }
@@ -101,7 +109,8 @@ impl Workspace {
             many,
             pairs: !self.autorouting.pairs_apart,
             supply_areas: self.autorouting.all && self.adds_supply_areas(),
-            supply_width: Some(mm(self.autorouting.supply_mm)).filter(|width| *width > 0),
+            path_areas: self.autorouting.all && self.autorouting.path_areas,
+            supply_width: self.autorouting.supply_width,
         };
         self.act(Action::RouteNets(options), cx);
     }
@@ -109,6 +118,15 @@ impl Workspace {
     fn adds_supply_areas(&self) -> bool {
         let usual = || has_power_layer(&self.design.board);
         self.autorouting.supply_areas.unwrap_or_else(usual)
+    }
+
+    /// Takes the width that was typed.
+    pub(crate) fn set_supply_width(&mut self, words: &str) -> Result<(), &'static str> {
+        match amount::length(words, self.unit())? {
+            width if SUPPLY_WIDTH.contains(&width) => self.autorouting.supply_width = width,
+            _ => return Err("The width must be 0 to 5 mm. 0 is the net class's."),
+        }
+        Ok(())
     }
 
     /// Takes the minutes that were typed.

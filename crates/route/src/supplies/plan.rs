@@ -255,8 +255,9 @@ impl<'a> Plan<'a> {
             first.is_some_and(|piece| there.any(|other| !other.is_near(&piece, SHORT)))
         };
         let on_it = self.small.iter().filter(|(_, pad)| pad.is_near(&self.shape, 0));
-        let solid = on_it
-            .filter(|((part, _), pad)| self.in_series.contains(part) || pad.sides_on(&self.shape, PAST_GAP) < 2 || is_split(pad));
+        let solid = on_it.filter(|((part, _), pad)| {
+            self.in_series.contains(part) || pad.sides_on(&self.shape, PAST_GAP) < 2 || is_split(pad)
+        });
         solid.map(|(pad, _)| *pad).collect()
     }
 }

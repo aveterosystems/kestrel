@@ -19,7 +19,7 @@ use std::{
 };
 
 use ecad_check::ground;
-use ecad_model::{Board, NetId, Nm, mm};
+use ecad_model::{Board, MM, NetId, Nm};
 use ecad_nets::is_ground;
 use ecad_route::{Laid, Many, ManyOptions, Viewer, Watch, World, route_nets};
 use serde_json::json;
@@ -38,15 +38,15 @@ use crate::{
 pub const USUAL_ROUTE_MINUTES: f64 = 5.0;
 /// The bounds of that.
 pub const ROUTE_MINUTES: RangeInclusive<f64> = 0.5..=120.0;
-/// How wide the tracks of supplies are unless something else is asked for, in mm: in 35 µm copper that is 1.4 A for 10 °C on
+/// How wide the tracks of supplies are unless something else is asked for: in 35 µm copper that is 1.4 A for 10 °C on
 /// the outside, by IPC-2221.
-pub const USUAL_SUPPLY_MM: f64 = 0.5;
+pub const USUAL_SUPPLY_WIDTH: Nm = MM / 2;
 /// The bounds of that. 0 is for the width of their class.
-pub const SUPPLY_MM: RangeInclusive<f64> = 0.0..=5.0;
+pub const SUPPLY_WIDTH: RangeInclusive<Nm> = 0..=5 * MM;
 
 pub(crate) const KIND: Kind = Kind {
     name: "route_nets",
-    about: "Routes nets with tracks and vias by the design rules. Tracks already there stay. Without nets, all \
+    about: "Routes nets with tracks and vias by the design rules. Old tracks stay. Without nets, all \
             that are open. The answer names necks too long for their heat, places with too few vias, and open \
             connections with what shuts them in: move parts, unroute what is in the way or lower the clearance, \
             then route again. It says how whole the ground is too. A pair runs side by side if its class has pair_ohm or a pair gap.",
@@ -55,9 +55,10 @@ pub(crate) const KIND: Kind = Kind {
             "nets": { "type": "array", "items": { "type": "string" } },
             "layers": { "type": "array", "items": { "type": "string" },
                 "description": "Default all." },
-            "pairs": { "type": "boolean", "description": "False lays pairs as single nets." },
-            "supply_areas": { "type": "boolean", "description": "add_supply_areas first. Default with a power layer and no nets." },
-            "supply_mm": { "type": "number", "description": "Track width of supplies where there is room. Default 0.5; 0 for the class's." },
+            "pairs": { "type": "boolean", "description": "False: as single nets." },
+            "supply_areas": { "type": "boolean", "description": "add_supply_areas first. Default with a power layer." },
+            "path_areas": { "type": "boolean", "description": "Areas from plug to converter and on." },
+            "supply_mm": { "type": "number", "description": "Supply tracks, if there's room. Default 0.5; 0: the class's." },
             "minutes": { "type": "number", "description": "Then the best so far counts. Default 5." },
         })
     },
@@ -74,10 +75,14 @@ pub struct RouteOptions {
     pub many: ManyOptions,
     /// Whether the halves of differential pairs are laid side by side.
     pub pairs: bool,
-    /// Whether the supplies get copper areas first, unless that leaves more open or a supply that tracks join. Only when all nets are routed.
+    /// Whether the supplies get copper areas first, unless that leaves more open or a supply that tracks join. Only when
+    /// all nets are routed.
     pub supply_areas: bool,
-    /// How wide the tracks of supplies and ground in the default net class are where there is room. `None` for the width of the class.
-    pub supply_width: Option<Nm>,
+    /// Whether the way that the whole current takes gets areas, under the same conditions.
+    pub path_areas: bool,
+    /// How wide the tracks of supplies and ground in the default net class are where there is room. 0 for the width of
+    /// the class.
+    pub supply_width: Nm,
 }
 
 /// Tracks that were laid, and the net of each connection they leave open.
@@ -100,17 +105,15 @@ fn read(given: &Given) -> Result<Action, String> {
         },
         pairs: given.is_on("pairs", true)?,
         supply_areas: given.is_on("supply_areas", has_power_layer(given.board))?,
-        supply_width: Some(mm(given.number("supply_mm", USUAL_SUPPLY_MM, SUPPLY_MM)?)).filter(|width| *width > 0),
+        path_areas: given.is_on("path_areas", true)?,
+        supply_width: given.length("supply_mm", USUAL_SUPPLY_WIDTH, 0.0..=5.0)?,
     }))
 }
 
 pub(crate) fn run(options: &RouteOptions, run: &Run) -> Result<Done, String> {
-    let wide = options.supply_width.map(|width| wide_supplies::with_width(width, run));
-    let run = &Run {
-        world: wide.as_ref().unwrap_or(run.world),
-        ..*run
-    };
-    let has_areas = options.supply_areas || options.supply_width.is_some();
+    let wide = wide_supplies::with_width(options.supply_width, run);
+    let run = &Run { world: &wide, ..*run };
+    let has_areas = options.supply_areas || options.path_areas;
     match has_areas && options.many.nets.is_empty() {
         true => areas_first::run(options, run),
         false => Ok(tracks(options, run)?.done),

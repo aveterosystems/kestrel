@@ -56,6 +56,37 @@ fn given(texts: Value) -> Value {
     json!({ "texts": texts })
 }
 
+/// The part next to J1 leaves no room for a text at its pins.
+#[test]
+fn a_list_of_pins_is_only_for_a_connector_that_nothing_names() {
+    let crowded = |name: Option<&str>| {
+        let mut board = relay().board().clone();
+        let silk = LayerId(board.layers.iter().position(|layer| &*layer.name == "F.SilkS").unwrap() as u8);
+        let mut parts = board.footprints.to_vec();
+        for x in [-8.4, -3.6] {
+            let mut wall = (*parts[1]).clone();
+            wall.place.at.x = mm(x);
+            for pad in &mut wall.pads {
+                (pad.size, pad.kind) = ((mm(3.0), mm(3.0)), PadKind::Through);
+                pad.layers = (0..board.layers.len() as u8).map(LayerId).collect();
+            }
+            parts.push(Arc::new(wall));
+        }
+        board.footprints = Arc::new(parts);
+        if let Some(name) = name {
+            let mut text = common::name_on(silk, name);
+            text.at = Point::mm(-6.0, -5.5);
+            Arc::make_mut(&mut board.texts).push(text);
+        }
+        let mut draft = Draft::new(of(board)).unwrap();
+        let done = take(&mut draft, "place_names", json!({ "kinds": ["pins", "functions"] }));
+        done.map(|_| texts(&draft))
+    };
+    assert_eq!(crowded(None).unwrap(), ["1 COM\n2 NO\n3 NC"]);
+    let why = crowded(Some("RELAY")).unwrap_err();
+    assert_eq!(why, "Nothing to improve. No room for the text of: J1 pins.");
+}
+
 #[test]
 fn pins_get_their_nets_in_one_step_and_the_rest_is_asked_for() {
     let mut draft = relay();

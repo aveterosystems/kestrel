@@ -53,6 +53,63 @@ fn a_loop_is_small() {
     );
 }
 
+/// A connector with four pins 2.5 mm apart and a part on each, those of the outer pins listed first.
+fn at_a_connector(rows: Vec<Vec<u32>>) -> (Board, Wish) {
+    let pins: Vec<_> = (0..4).map(|n| (0.0, 2.5 * f64::from(n) - 3.75, n + 1)).collect();
+    let mut parts = vec![part("J1", (4.0, 12.0), &pins)];
+    parts.extend([4, 1, 3, 2].map(|net| small(&format!("R{net}"), 10 + net, net)));
+    let mut board = board((40.0, 40.0), parts);
+    made::put(&mut board, 0, 3.0, 20.0);
+    let row = |row: Vec<u32>| row.into_iter().map(|part| PadRef { part, pad: 1 }).collect();
+    let need = Need::InFront {
+        part: 0,
+        faces: 0.0,
+        rows: rows.into_iter().map(row).collect(),
+    };
+    (board, wish(need))
+}
+
+#[test]
+fn small_parts_stand_square_in_front_of_the_pins_of_a_connector_that_stays() {
+    let (board, wish) = at_a_connector(vec![vec![1, 2, 3, 4]]);
+    let (_, after) = placed(&board, vec![wish]);
+    assert_eq!(after.footprints[0].place, board.footprints[0].place);
+    for (part, pin) in [(1, 3), (2, 0), (3, 2), (4, 1)] {
+        let (own, near, far) = (pad(&after, 0, pin), pad(&after, part, 1), pad(&after, part, 0));
+        assert!((own.y - near.y).abs() < 2 && (near.y - far.y).abs() < 2, "part {part}");
+        assert!(own.x < near.x && near.x < far.x, "part {part}");
+        assert_eq!(near.x, pad(&after, 1, 1).x, "they are in line");
+    }
+}
+
+#[test]
+fn the_second_row_stands_behind_the_first_and_one_in_the_way_goes_elsewhere() {
+    let (mut board, wish) = at_a_connector(vec![vec![1, 2], vec![3, 4]]);
+    let (_, after) = placed(&board, vec![wish.clone()]);
+    assert!(pad(&after, 3, 1).x > pad(&after, 1, 0).x);
+    // Nothing may be in front of the first pin.
+    board.zones = Arc::new(vec![Arc::new(made::keepout((4.0, 14.0), (12.0, 17.0)))]);
+    let (_, after) = placed(&board, vec![wish]);
+    assert!((pad(&after, 2, 1).y - pad(&after, 0, 0).y).abs() > 2);
+    assert!((pad(&after, 1, 1).y - pad(&after, 0, 3).y).abs() < 2);
+}
+
+#[test]
+fn parts_wider_than_their_pins_stand_beside_each_other() {
+    let (mut board, wish) = at_a_connector(vec![vec![1, 2, 3, 4]]);
+    made::change(&mut board, 0, |f| {
+        f.pads.iter_mut().for_each(|pad| pad.at.y /= 2);
+    });
+    let (_, after) = placed(&board, vec![wish]);
+    let mut at = [2, 4, 3, 1].map(|part| pad(&after, part, 1).y);
+    assert!(at.is_sorted(), "in the order of their pins: {at:?}");
+    at.iter_mut().for_each(|y| *y -= mm(20.0));
+    assert!(
+        (at[0] + at[3]).abs() < 10 && (at[1] + at[2]).abs() < 10,
+        "even on both sides: {at:?}"
+    );
+}
+
 #[test]
 fn a_line_keeps_its_order() {
     for run in [Run::Across, Run::Down] {

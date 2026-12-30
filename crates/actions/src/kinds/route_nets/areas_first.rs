@@ -32,7 +32,7 @@ pub(super) fn run(options: &RouteOptions, run: &Run) -> Result<Done, String> {
     if options.supply_areas {
         add(&|run| supply_areas::run(&SupplyOptions::default(), run))?;
     }
-    if options.supply_width.is_some() {
+    if options.path_areas {
         add(&supply_areas::along_the_path)?;
     }
     if commands.is_empty() {

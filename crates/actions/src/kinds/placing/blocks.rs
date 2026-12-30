@@ -265,4 +265,40 @@ mod tests {
         let needs = of(&board, &framed, &[near(7, 4)]);
         assert_eq!(needs[0].need, Need::Block(vec![0, 1, 2, 7]));
     }
+
+    #[test]
+    fn a_sheet_that_is_used_again_looks_the_same_each_time() {
+        let on = |sheet: &str, symbol: &str, reference: &str| {
+            let mut part = part(reference, &[1, 2]);
+            Arc::make_mut(&mut part).path = Some(format!("/{sheet}/{symbol}").into());
+            part
+        };
+        // The third part is another one the second time, and the last is on a sheet of its own.
+        let parts = vec![
+            on("left", "a", "U1"),
+            on("left", "b", "R1"),
+            on("left", "c", "C1"),
+            on("right", "b", "R2"),
+            on("right", "a", "U2"),
+            on("right", "c", "L2"),
+            on("power", "d", "U3"),
+        ];
+        let board = Board {
+            footprints: Arc::new(parts),
+            ..Board::default()
+        };
+        let needs = |wishes: &[Wish]| -> Vec<Need> {
+            let all = blocks(&board, &Schematic::default(), wishes);
+            all.into_iter().map(|wish| wish.need).collect()
+        };
+        let [Need::Block(one), Need::Block(two), Need::Alike(channels)] = &needs(&[])[..] else {
+            panic!("{:?}", needs(&[]))
+        };
+        assert_eq!(channels, &[one.clone(), two.clone()]);
+        let mut both = [one.clone(), two.clone()];
+        both.sort();
+        assert_eq!(both, [[0, 1], [4, 3]]);
+        // With one at the edge of the board too little is left that is there twice.
+        assert_eq!(needs(&[at_the_edge(1)]), []);
+    }
 }

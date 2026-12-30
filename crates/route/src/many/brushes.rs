@@ -150,7 +150,15 @@ impl Brushes {
             });
         }
         // One that may be narrow anywhere has another way out than to push others aside.
-        let width = |own: &Own| all.tracks[own.track(own.is_narrow_anywhere())].widths.iter().copied().max().unwrap_or(1).max(1);
+        let width = |own: &Own| {
+            all.tracks[own.track(own.is_narrow_anywhere())]
+                .widths
+                .iter()
+                .copied()
+                .max()
+                .unwrap_or(1)
+                .max(1)
+        };
         let thinnest = all.of.iter().map(width).min().unwrap_or(1) as f32;
         let weights: Vec<f32> = all.of.iter().map(|own| width(own) as f32 / thinnest).collect();
         all.of

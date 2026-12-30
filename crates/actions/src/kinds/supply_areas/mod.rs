@@ -87,7 +87,11 @@ pub(super) fn along_the_path(run: &Run) -> Result<Done, String> {
         layer: Some(layer),
         ..SupplyOptions::default()
     };
-    add(&options, &which::path(run.world.board(), run.schematic, Some(layer)), run)
+    add(
+        &options,
+        &which::path(run.world.board(), run.schematic, Some(layer)),
+        run,
+    )
 }
 
 fn side_of_path(run: &Run) -> LayerId {

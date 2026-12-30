@@ -38,7 +38,8 @@ impl Circuit<'_> {
     pub fn main_path(&self, supplies: impl IntoIterator<Item = NetId>) -> BTreeSet<NetId> {
         let has_coil = |part: usize| {
             let nets = self.part(part).pins.iter().map(|pin| pin.net);
-            nets.filter(|net| !self.is_ground(*net)).any(|net| self.of_sort(net, Sort::Coil).next().is_some())
+            nets.filter(|net| !self.is_ground(*net))
+                .any(|net| self.of_sort(net, Sort::Coil).next().is_some())
         };
         let is_main = |net: &NetId| {
             self.on(*net).any(|at| match self.sort(at.0) {
@@ -89,6 +90,8 @@ mod tests {
              D1 Device:D_Schottky B5819 | K=SW A=GND
              L1 Device:L 10u | 1=SW 2=+3V3
              C2 Device:C 22u | 1=+3V3 2=GND
+             FB2 Device:FerriteBead 600R | 1=+3V3 2=VDDA
+             C3 Device:C 1u | 1=VDDA 2=GND
              D2 Device:LED red | A=+3V3 K=LED
              R2 Device:R 1k | 1=LED 2=GND
              D3 Device:D BAT54 | K=+3V3 A=ADC
@@ -101,7 +104,13 @@ mod tests {
         let circuit = Circuit::read(&board, &ecad_model::Schematic::default());
         let net = |name: &str| board.net(name).unwrap();
         let path = circuit.power_path(["+12V", "GND"].map(net));
-        let names: BTreeSet<&str> = path.iter().map(|net| &*board.nets[net.0 as usize].name).collect();
-        assert_eq!(names, BTreeSet::from(["+12V", "+3V3", "BEAD", "FUSED", "SW", "VIN"]));
+        let names = |nets: &BTreeSet<NetId>| -> Vec<&str> {
+            let mut names: Vec<_> = nets.iter().map(|net| &*board.nets[net.0 as usize].name).collect();
+            names.sort();
+            names
+        };
+        assert_eq!(names(&path), ["+12V", "+3V3", "BEAD", "FUSED", "SW", "VDDA", "VIN"]);
+        let main = circuit.main_path(["+12V", "GND"].map(net));
+        assert_eq!(names(&main), ["+12V", "+3V3", "BEAD", "FUSED", "SW", "VIN"]);
     }
 }

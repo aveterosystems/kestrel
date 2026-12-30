@@ -218,7 +218,11 @@ fn a_diode_between_two_areas_is_joined_solid() {
             _ => vec![(1, 1), (2, 0)],
         },
     });
-    let solid: Vec<_> = areas(&board, &nets, &[]).into_iter().flatten().map(|area| area.solid).collect();
+    let solid: Vec<_> = areas(&board, &nets, &[])
+        .into_iter()
+        .flatten()
+        .map(|area| area.solid)
+        .collect();
     assert_eq!(solid, [vec![(1, 0)], vec![(1, 1)]]);
 }
 

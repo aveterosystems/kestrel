@@ -7,7 +7,7 @@ use std::sync::Arc;
 use common::{of, sketch, take};
 use ecad_actions::{Draft, Size};
 use ecad_model::*;
-use serde_json::json;
+use serde_json::{Value, json};
 
 /// J1 feeds the regulator U1 with 5 V, and that U2 and U3 with 3.3 V. J1 and U3 also have a signal. All in a row, on four
 /// layers.
@@ -228,4 +228,59 @@ fn routing_a_whole_board_can_add_them_first() {
     let mut draft = self::draft(layered, &LOADS);
     take(&mut draft, "route_nets", json!({})).unwrap();
     assert_eq!(areas(&draft).len(), 2);
+}
+
+#[test]
+fn supplies_get_wider_tracks_than_signals_where_nobody_chose_a_width() {
+    let mut chosen = board();
+    let class = NetClass {
+        name: "Chosen".into(),
+        track_width: Some(mm(0.3)),
+        ..NetClass::default()
+    };
+    Arc::make_mut(&mut chosen.classes).push(class);
+    Arc::make_mut(&mut chosen.nets)[2].class = 1;
+    let mut draft = draft(chosen, &[]);
+    // The narrowest and the widest track of +5V, +3V3 and SDA.
+    let mut widths = |given: Value| {
+        take(&mut draft, "route_nets", given).unwrap();
+        let of = |net: u32| {
+            let tracks = draft.board().tracks.iter().filter(|track| track.net == NetId(net));
+            let widths = || tracks.clone().map(|track| track.width);
+            (widths().min().unwrap(), widths().max().unwrap())
+        };
+        let found = [1, 2, 4].map(of);
+        assert_eq!(draft.board().classes.len(), 2, "it is for this once only");
+        assert!(draft.board().net_routing.is_empty());
+        draft.undo().unwrap();
+        found
+    };
+    let usual = [0.5, 0.3, 0.2].map(|width| (mm(width), mm(width)));
+    assert_eq!(widths(json!({})), usual);
+    assert_eq!(widths(json!({ "supply_mm": 0.8 }))[0], (mm(0.8), mm(0.8)));
+    assert_eq!(widths(json!({ "supply_mm": 0 }))[0], (mm(0.2), mm(0.2)));
+}
+
+/// J1 feeds the fuse F1, and that the regulator U1.
+#[test]
+fn the_way_of_the_whole_current_gets_areas_when_a_board_is_routed() {
+    let mut board = board();
+    let parts = Arc::make_mut(&mut board.footprints);
+    parts[0] = part("J1", (-8., 0.), &[(5, "passive"), (3, "passive"), (4, "passive")]);
+    parts.push(part("F1", (-6., 4.), &[(5, "passive"), (1, "passive")]));
+    Arc::make_mut(&mut board.nets).push(Net {
+        name: "Net-(F1-Pad1)".into(),
+        class: 0,
+    });
+    let mut draft = draft(board, &[]);
+    take(&mut draft, "route_nets", json!({})).unwrap();
+    let mut found = areas(&draft);
+    found.sort();
+    assert_eq!(found, [pair("+5V", 0), pair("Net-(F1-Pad1)", 0)]);
+    let is_round = |zone: &Arc<Zone>| matches!(zone.pour.corners, Corners::Fillet(_));
+    assert!(draft.board().zones.iter().all(is_round));
+    assert_eq!(Size::of(draft.board()).open, 0);
+    draft.undo().unwrap();
+    take(&mut draft, "route_nets", json!({ "path_areas": false })).unwrap();
+    assert_eq!(areas(&draft), []);
 }

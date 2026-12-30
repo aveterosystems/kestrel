@@ -119,3 +119,68 @@ fn wanted_elsewhere(board: &Board, needs: &[Need]) -> HashSet<u32> {
     }
     parts
 }
+
+#[cfg(test)]
+mod tests {
+    use std::sync::Arc;
+
+    use ecad_model::*;
+
+    use super::*;
+
+    /// A part whose pads are 2 mm apart from top to bottom, each on a net.
+    fn part(reference: &str, nets: &[u32]) -> Arc<Footprint> {
+        let pad = |(n, &net): (usize, &u32)| Pad {
+            number: (n + 1).to_string().into(),
+            at: Point::mm(0.0, 2.0 * n as f64),
+            size: (MM, MM),
+            net: NetId(net),
+            ..Pad::default()
+        };
+        let reference = Property {
+            name: "Reference".into(),
+            value: reference.into(),
+            text: None,
+        };
+        Arc::new(Footprint {
+            properties: vec![reference],
+            pads: nets.iter().enumerate().map(pad).collect(),
+            ..Footprint::default()
+        })
+    }
+
+    #[test]
+    fn what_guards_a_line_comes_first_then_what_it_goes_through_and_supplies_have_none() {
+        let names = ["", "GND", "+3V3", "SDA", "SCL", "SDA_MCU", "BUS"];
+        let net = |name: &str| Net {
+            name: name.into(),
+            class: 0,
+        };
+        let parts = [
+            part("J1", &[1, 2, 3, 4, 6]),
+            part("R1", &[5, 3]),
+            part("D1", &[4, 1]),
+            part("C1", &[2, 1]),
+            part("U1", &[5, 4, 1, 2, 6]),
+            // Six parts on a net are no longer there for the connector.
+            part("R2", &[6, 0]),
+            part("R3", &[6, 0]),
+            part("R4", &[6, 0]),
+            part("R5", &[6, 0]),
+        ];
+        let board = Board {
+            nets: Arc::new(names.map(net).to_vec()),
+            footprints: Arc::new(parts.to_vec()),
+            ..Board::default()
+        };
+        let needs = |board: &Board| -> Vec<Wanted> {
+            let wishes = fronts(board, &Schematic::default(), &[]);
+            wishes.into_iter().map(|wish| wish.need).collect()
+        };
+        let [Wanted::InFront { part: 0, rows, .. }] = &needs(&board)[..] else {
+            panic!("{:?}", needs(&board))
+        };
+        let row = |part, pad| vec![PadRef { part, pad }];
+        assert_eq!(rows[..], [row(2, 0), row(1, 1)]);
+    }
+}

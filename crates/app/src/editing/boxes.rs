@@ -84,6 +84,8 @@ pub(crate) enum Figure {
     MatchWithin,
     /// Between parts that are placed automatically.
     PartRoom,
+    /// Of the tracks of supplies when nets are routed.
+    SupplyWidth,
     /// How long routing nets may take.
     RouteMinutes,
     /// Of the texts at pins on the silkscreen.
@@ -143,6 +145,7 @@ impl Figure {
             Self::MatchLength => "Length",
             Self::MatchWithin => "Tolerance",
             Self::PartRoom => "Extra room between parts",
+            Self::SupplyWidth => "Supply track width",
             Self::RouteMinutes => "Time limit, minutes",
             Self::MarkingHeight => "Text height at pins",
         }
