@@ -98,7 +98,7 @@ fn is_hole(f: &Footprint) -> bool {
 
 /// Whether people plug something into it, by its library or its reference. A jumper is often a pin header as well, but
 /// belongs with the circuit that it sets.
-pub(crate) fn is_connector(f: &Footprint) -> bool {
+pub fn is_connector(f: &Footprint) -> bool {
     let library = f.library.split(':').next().unwrap_or("");
     let letters: String = f.reference().chars().take_while(|c| c.is_ascii_alphabetic()).collect();
     let is_named = || {

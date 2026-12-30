@@ -117,7 +117,12 @@ impl Places {
                 area: *area,
                 firm: *firm,
             },
-            Need::Free { .. } | Need::SameSide(_) | Need::OnSide { .. } | Need::Turned { .. } | Need::Alike(_) => {
+            Need::Free { .. }
+            | Need::InFront { .. }
+            | Need::SameSide(_)
+            | Need::OnSide { .. }
+            | Need::Turned { .. }
+            | Need::Alike(_) => {
                 return None;
             }
         };

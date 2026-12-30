@@ -40,6 +40,7 @@ pub(crate) use body::{Body, Pose, Spot, area, moved};
 use channels::Channels;
 pub(crate) use ground::{Ground, SIDES, overlap};
 pub(crate) use spare::{ROOM_FOR_NAMES, Spare};
+pub use staying::is_connector;
 pub(crate) use staying::{Unit, units};
 use strict::Strict;
 use wants::Places;

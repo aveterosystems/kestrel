@@ -25,7 +25,7 @@ pub(crate) fn check(board: &Board, wishes: &[Wish]) -> Result<(), Error> {
         let is_fit = match need {
             Need::OnSide { side, .. } => *side != Side::Inner,
             Need::Turned { angle, .. } => angle.is_finite(),
-            Need::Edge { faces, .. } | Need::Free { faces, .. } => faces.is_finite(),
+            Need::Edge { faces, .. } | Need::Free { faces, .. } | Need::InFront { faces, .. } => faces.is_finite(),
             Need::Alike(channels) => channels.windows(2).all(|two| two[0].len() == two[1].len()),
             _ => true,
         };

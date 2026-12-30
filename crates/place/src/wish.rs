@@ -68,6 +68,13 @@ pub enum Need {
         faces: f64,
         depth: Nm,
     },
+    /// Small parts square in front of the pins of a connector, row behind row, each by the pad that faces its pin.
+    /// `faces` is the way from the pins to them, as for `Edge`. What has no room there goes elsewhere.
+    InFront {
+        part: u32,
+        faces: f64,
+        rows: Vec<Vec<PadRef>>,
+    },
     /// All on the side of the first of them that stays, or else of one with a side of its own, or of the first.
     SameSide(Vec<u32>),
     OnSide {
@@ -117,6 +124,10 @@ impl Need {
             Self::Apart { a, b, .. } => vec![*a, *b],
             Self::Alike(channels) => channels.concat(),
             Self::Within { parts, .. } => parts.clone(),
+            Self::InFront { part, rows, .. } => {
+                let own = std::iter::once(*part);
+                own.chain(rows.iter().flatten().map(|pad| pad.part)).collect()
+            }
         }
     }
 
@@ -127,6 +138,7 @@ impl Need {
                 Thing::Part(_) => vec![*to],
             },
             Self::Loop(pads) => pads.clone(),
+            Self::InFront { rows, .. } => rows.concat(),
             _ => Vec::new(),
         }
     }
