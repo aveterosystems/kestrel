@@ -1,7 +1,7 @@
 //! The table of sheets: what each is, and its figures.
 
 use ecad_edit::{SheetSetting, StackEdit};
-use ecad_model::{CopperUse, LayerKind, StackKind, StackLayer};
+use ecad_model::{CopperUse, DielectricModel, LayerKind, StackKind, StackLayer};
 use gpui::{
     AnyElement, Context, Div, IntoElement, MouseButton, MouseDownEvent, ParentElement, Role, Stateful, Styled, Window,
     div, prelude::*, px,
@@ -15,15 +15,17 @@ use crate::{
     workspace::Workspace,
 };
 
-/// The columns and how wide they are. Figures stand to the right.
-const COLUMNS: [(&str, f32); 7] = [
+/// The columns and how wide they are. Figures stand to the right. Names and materials share what is left.
+const COLUMNS: [(&str, f32); 9] = [
     ("Layer", 0.),
-    ("Type", 104.),
-    ("Material", 168.),
-    ("µm", -84.),
+    ("Type", 96.),
+    ("Material", 0.),
+    ("µm", -70.),
     ("Weight", -62.),
-    ("εr", -76.),
-    ("tan δ", -84.),
+    ("εr", -60.),
+    ("tan δ", -64.),
+    ("GHz", -52.),
+    ("Model", 94.),
 ];
 
 /// How high the row of titles is.
@@ -34,6 +36,16 @@ pub(super) const BESIDE: f32 = 6.;
 
 /// Copper as it is ordered: an ounce spread over a square foot.
 const OUNCE: f64 = 34_800.;
+
+/// How the models are called on the row, and in the menu, where there is room for whose the wideband one is.
+const MODELS: [(&str, &str, DielectricModel); 2] = [
+    ("Constant", "Constant", DielectricModel::Constant),
+    (
+        "Wideband",
+        "Wideband, Djordjevic-Sarkar",
+        DielectricModel::DjordjevicSarkar,
+    ),
+];
 
 const USES: [(&str, CopperUse); 3] = [
     ("Signal", CopperUse::Signal),
@@ -49,9 +61,9 @@ impl Workspace {
             .collect();
         let theme = &self.theme;
         let mil = self.unit() == crate::settings::Unit::Mil;
-        let titles = self.layer_columns().map(|(name, wide)| {
+        let titles = COLUMNS.map(|(name, wide)| {
             let name = if name == "µm" && mil { "mil" } else { name };
-            let beside = if matches!(name, "Type" | "Material") {
+            let beside = if matches!(name, "Type" | "Material" | "Model") {
                 BESIDE
             } else {
                 0.
@@ -68,11 +80,6 @@ impl Workspace {
             .children(rows)
     }
 
-    fn layer_columns(&self) -> [(&'static str, f32); 7] {
-        let less = if self.stack_page.narrow { 60. } else { 0. };
-        COLUMNS.map(|(name, wide)| (name, if name == "Material" { wide - less } else { wide }))
-    }
-
     fn sheet_row(&mut self, i: usize, sheet: &StackLayer, window: &mut Window, cx: &mut Context<Self>) -> AnyElement {
         let copper = match sheet.kind {
             StackKind::Copper(layer) => Some(layer),
@@ -86,6 +93,17 @@ impl Workspace {
             Some(_) => (nothing(), nothing()),
             None => (figure(Figure::Permittivity(i)), figure(Figure::LossTangent(i))),
         };
+        let insulation = matches!(sheet.kind, StackKind::Core | StackKind::Prepreg);
+        let frequency = if insulation {
+            figure(Figure::SpecFrequency(i))
+        } else {
+            nothing()
+        };
+        let model = if insulation {
+            self.model_of_sheet(i, sheet, cx)
+        } else {
+            nothing()
+        };
         let theme = &self.theme;
         let row = [
             self.sheet_name(sheet),
@@ -95,8 +113,10 @@ impl Workspace {
             div().text_color(theme.ink3).child(weight).into_any_element(),
             permittivity,
             loss,
+            frequency,
+            model,
         ];
-        let row = self.layer_columns().iter().map(|c| c.1).zip(row).collect();
+        let row = COLUMNS.iter().map(|c| c.1).zip(row).collect();
         self.row_of_sheet(i, row, cx).into_any_element()
     }
 
@@ -171,6 +191,25 @@ impl Workspace {
                 Some(MenuLine::new(*name, move |this, _, cx| this.set_sheet_to(i, to.clone(), cx)).on(*on))
             };
             let list = choices.iter().map(line).collect();
+            this.open_overlay(OverlayContent::Menu(list, None), at, window, cx);
+        });
+        chosen_in(button)
+    }
+
+    /// How the dielectric constant and loss tangent of insulation change with frequency.
+    fn model_of_sheet(&self, i: usize, sheet: &StackLayer, cx: &mut Context<Self>) -> AnyElement {
+        let name_of_model = |model| MODELS.iter().find(|m| m.2 == model).map_or("", |m| m.0);
+        let now = sheet.dielectric_model;
+        let label = format!("Dielectric model of {}", name_of(sheet));
+        let button = chooser(("model", i), label, name_of_model(now), &self.theme);
+        let button = opens(button, cx, move |this, at, window, cx| {
+            let line = |&(_, name, to): &(&str, &'static str, DielectricModel)| {
+                let set = move |this: &mut Self, _: &mut Window, cx: &mut Context<Self>| {
+                    this.set_sheet_to(i, SheetSetting::DielectricModel(to), cx)
+                };
+                Some(MenuLine::new(name, set).on(to == now))
+            };
+            let list = MODELS.iter().map(line).collect();
             this.open_overlay(OverlayContent::Menu(list, None), at, window, cx);
         });
         chosen_in(button)

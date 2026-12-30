@@ -18,6 +18,8 @@ pub(super) enum Figure {
     Thickness(usize),
     Permittivity(usize),
     LossTangent(usize),
+    /// The frequency the two above hold at, in gigahertz.
+    SpecFrequency(usize),
     /// How thick the finished board was ordered.
     Ordered,
     /// Of an impedance profile, by its place among them.
@@ -48,6 +50,7 @@ impl Figure {
             Self::Thickness(_) => "Thickness",
             Self::Permittivity(_) => "Dielectric constant",
             Self::LossTangent(_) => "Loss tangent",
+            Self::SpecFrequency(_) => "Spec frequency",
             Self::Ordered => "Target thickness",
             Self::Ohms(_) => "Impedance",
             Self::Gap(_) => "Gap",
@@ -61,6 +64,8 @@ impl Figure {
         match self {
             Self::Ordered | Self::AspectRatio(_) | Self::StackedMicrovias => "Any",
             Self::Gap(_) => "Least",
+            // KiCad takes 1 GHz where the file says none.
+            Self::SpecFrequency(_) => "1",
             _ => "–",
         }
     }
@@ -71,6 +76,7 @@ impl Figure {
             Self::Thickness(i) => (i, SheetSetting::Thickness(amount::thickness(typed, unit)?)),
             Self::Permittivity(i) => (i, SheetSetting::Permittivity(amount::plain(typed)?)),
             Self::LossTangent(i) => (i, SheetSetting::LossTangent(amount::plain(typed)?)),
+            Self::SpecFrequency(i) => (i, SheetSetting::SpecFrequency(read_gigahertz(typed)?)),
             _ => return Ok(None),
         }))
     }
@@ -86,6 +92,12 @@ fn read_ordered(typed: &str, unit: Unit) -> Result<Option<Nm>, String> {
         return Err("Board thickness must be 0.1 to 10 mm.".into());
     }
     Ok(Some(length))
+}
+
+/// Hertz, from gigahertz.
+fn read_gigahertz(typed: &str) -> Result<f64, String> {
+    let gigahertz = amount::plain(typed.trim_end_matches(['G', 'H', 'z', ' ']))?;
+    Ok((gigahertz * 1e9).round())
 }
 
 /// The ohms of a profile.
@@ -140,6 +152,7 @@ impl Workspace {
             Figure::Thickness(i) => sheet(i).map_or(String::new(), |s| thin(s.thickness, self.unit())),
             Figure::Permittivity(i) => plain(sheet(i).and_then(|s| s.permittivity)),
             Figure::LossTangent(i) => plain(sheet(i).and_then(|s| s.loss_tangent)),
+            Figure::SpecFrequency(i) => plain(sheet(i).and_then(|s| s.spec_frequency).map(|f| f / 1e9)),
             Figure::Ordered => {
                 let ordered = self.simulation.setup.ordered_thickness;
                 ordered.map_or(String::new(), |v| self.unit().show(v as f64, 2))
@@ -248,6 +261,14 @@ mod tests {
         assert_eq!(amount::thickness("2", Unit::Mil), Ok(50_800));
         assert_eq!(amount::plain("4,5"), Ok(4.5));
         assert!(amount::plain("4 mm").is_err() && amount::thickness("thin", Unit::Mm).is_err());
+    }
+
+    #[test]
+    fn spec_frequencies_are_typed_in_gigahertz() {
+        assert_eq!(read_gigahertz("1"), Ok(1e9));
+        assert_eq!(read_gigahertz("0.01 GHz"), Ok(1e7));
+        assert_eq!(read_gigahertz("2,5"), Ok(2.5e9));
+        assert!(read_gigahertz("fast").is_err() && read_gigahertz("").is_err());
     }
 
     #[test]
