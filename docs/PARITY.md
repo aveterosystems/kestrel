@@ -3,7 +3,7 @@ Kestrel was checked against its code on 2026-12-28. "Yes" and "Partly" count onl
 
 ## Where Kestrel stands
 
-Of the 216 rows in sections 1 to 11, Kestrel has 125, part of 47, and not the other 44. Counted on 2026-12-29.
+Of the 217 rows in sections 1 to 11, Kestrel has 126, part of 47, and not the other 44. Counted on 2026-12-30.
 
 | Section | Yes | Partly | No |
 |---|---|---|---|
@@ -14,7 +14,7 @@ Of the 216 rows in sections 1 to 11, Kestrel has 125, part of 47, and not the ot
 | 5. Placement and editing | 14 | 3 | 2 |
 | 6. Copper areas | 3 | 1 | 2 |
 | 7. Rules, checks, stackup | 13 | 5 | 2 |
-| 8. Schematic, variants, libraries | 12 | 6 | 3 |
+| 8. Schematic, variants, libraries | 13 | 6 | 3 |
 | 9. Outputs and documents | 5 | 2 | 1 |
 | 10. Simulation, teamwork, automation | 5 | 2 | 8 |
 | 11. Everyday editing | 23 | 2 | 6 |
