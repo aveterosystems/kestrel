@@ -1,5 +1,6 @@
 //! All nets together, until none is in the way of another.
 //!
+//! - `ahead`: the supplies before all others, which then stay
 //! - `rounds`: laid again and again, while places that several want get dearer
 //! - `batches`: several nets looked for at once
 //! - `settle`: what still meets is taken out and joined again, then all is made shorter
@@ -7,6 +8,7 @@
 //! - `tries`: goes with different prices, and the best of them
 //! - `known`: what a go starts from
 
+pub(in crate::many) mod ahead;
 pub(in crate::many) mod batches;
 pub(in crate::many) mod gather;
 pub(in crate::many) mod known;

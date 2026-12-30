@@ -146,7 +146,7 @@ mod tests {
     use ecad_model::{LayerId, Point, Rect, mm};
 
     use super::*;
-    use crate::many::way::Step;
+    use crate::many::search::way::Step;
 
     /// One net going right along a row on the upper layer, and down through a via at its end.
     fn beside_one() -> (Grid, Bundles) {

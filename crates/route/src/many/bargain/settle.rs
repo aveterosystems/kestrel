@@ -70,7 +70,12 @@ impl Try<'_> {
                 let own = &self.ground.lines[n].own;
                 self.traffic.clashes(own, &self.nets[n].ways[way], 1).count()
             };
-            let worst = ways.map(|at| (count(&at), at)).filter(|(count, _)| *count > 0).max();
+            // Of two that meet, the one that stays is not the one to go.
+            let stays = |n: usize| self.stays.contains(&n);
+            let meeting = ways
+                .map(|at| (!stays(at.0), count(&at), at))
+                .filter(|(_, count, _)| *count > 0);
+            let worst = meeting.max().map(|(_, count, at)| (count, at));
             let Some((_, (n, way))) = worst else { return };
             let mut net = self.nets[n].clone();
             net.ways.remove(way);
@@ -174,6 +179,9 @@ impl Try<'_> {
             let wide = |n: &usize| self.ground.lines[*n].own.is_narrow_anywhere();
             let (first, rest): (Vec<usize>, Vec<usize>) = todo.into_iter().partition(wide);
             for n in first.into_iter().chain(rest) {
+                if self.stays.contains(&n) {
+                    continue;
+                }
                 if watch.is_stopped() || self.is_spent() {
                     return;
                 }

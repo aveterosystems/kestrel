@@ -62,6 +62,9 @@ impl Try<'_> {
 
     /// A net with the ways that can stay. `None` when all is well with it.
     fn to_lay_again(&self, n: usize) -> Option<(usize, Vec<Way>)> {
+        if self.stays.contains(&n) {
+            return None;
+        }
         let (line, net) = (&self.ground.lines[n], &self.nets[n]);
         let is_well = |way: &&Way| self.traffic.clashes(&line.own, way, 1).next().is_none();
         let ways: Vec<Way> = net.ways.iter().filter(is_well).cloned().collect();

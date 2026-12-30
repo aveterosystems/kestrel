@@ -155,6 +155,8 @@ fn nets_of(world: &World, options: &ManyOptions) -> Vec<NetId> {
 pub(super) struct Plan {
     pub ground: Ground,
     pub start: Vec<Net>,
+    /// Those that are where they belong and stay there.
+    pub stays: BTreeSet<usize>,
     /// What has no way at all.
     left_out: LeftOut,
 }
@@ -315,7 +317,7 @@ impl Pass<'_> {
                 freedom,
             );
             let known = known.unwrap_or(&self.known);
-            let (mut start, work) = tries::start(world, &ground, known, (self.watch, self.showing()), until)?;
+            let (mut start, stays, work) = tries::start(world, &ground, known, (self.watch, self.showing()), until)?;
             self.work.fetch_add(work, Ordering::Relaxed);
             self.size = self.size.max(work);
             if !give_more(freedom, &ground, &start) {
@@ -323,6 +325,7 @@ impl Pass<'_> {
                 return Some(Plan {
                     ground,
                     start,
+                    stays,
                     left_out,
                 });
             }

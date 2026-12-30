@@ -246,7 +246,7 @@ fn a_net_with_many_pads_is_not_made_shorter_past_the_limit() {
         (&[], &[]),
         &Default::default(),
     );
-    let (nets, _) = tries::start(&world, &ground, &Known::default(), (&Watch::default(), None), None).unwrap();
+    let (nets, _, _) = tries::start(&world, &ground, &Known::default(), (&Watch::default(), None), None).unwrap();
     let work = |most| {
         let prices = Prices {
             via: 10.0,

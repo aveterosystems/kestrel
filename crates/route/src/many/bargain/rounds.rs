@@ -38,6 +38,8 @@ pub(in crate::many) struct Try<'a> {
     /// Who is shown the nets while they are laid, if anyone.
     pub showing: Option<Showing<'a>>,
     pub most: Most,
+    /// Nets that are not laid again.
+    pub stays: BTreeSet<usize>,
 }
 
 /// How much a go may do. Then what it has is brought in order, and that counts.
@@ -103,6 +105,7 @@ impl<'a> Try<'a> {
             ground,
             showing: None,
             most,
+            stays: BTreeSet::new(),
         }
     }
 

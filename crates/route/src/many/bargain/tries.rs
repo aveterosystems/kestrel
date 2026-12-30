@@ -46,7 +46,7 @@ const ON_WHOLE: f32 = 10.0;
 const ON_OWN: f32 = 0.1;
 /// What a turn by 45 degrees costs, in steps: while nets bargain for places, and when results are compared and made
 /// shorter. With the higher one from the start there are too many ways to look at, and large boards don't get done.
-const TURN: (f32, f32) = (1.0, 10.0);
+pub(in crate::many) const TURN: (f32, f32) = (1.0, 10.0);
 /// So many are tried at once with other prices, and more only while that leaves less open. On 32 boards on which the
 /// first go got stuck none of the eleven others ever got further.
 const AT_ONCE: usize = 4;
@@ -94,14 +94,22 @@ pub(in crate::many) fn start(
     known: &Known,
     (watch, showing): (&Watch, Option<Showing>),
     until: Option<Instant>,
-) -> Option<(Vec<Net>, u64)> {
+) -> Option<(Vec<Net>, BTreeSet<usize>, u64)> {
     let mut one = Try::new(
         ground,
         prices_of(world, ground, PRICES[0], ON_WHOLE),
         Most { until, ..Most::ANY },
     );
     one.showing = showing;
-    one.start(known, watch).then(|| (one.nets.clone(), one.work()))
+    if !one.start(known, watch) {
+        return None;
+    }
+    let mut stays = BTreeSet::new();
+    if known.is_empty() {
+        one.settle_supplies();
+        stays = std::mem::take(&mut one.stays);
+    }
+    Some((one.nets.clone(), stays, one.work()))
 }
 
 /// All goes at one plan.
@@ -170,6 +178,7 @@ impl Goes<'_> {
             let mut one = Try::new(ground, prices, most);
             one.showing = self.showing.filter(|_| n == 0);
             one.go_back_to(done[n].nets.clone());
+            one.stays = self.plan.stays.clone();
             let is_new = |n: &usize| known.of(ground, *n) != Some(&one.nets[*n].ways);
             let new: BTreeSet<usize> = (0..one.nets.len()).filter(is_new).collect();
             // What is stopped half way is still better than before.
@@ -212,6 +221,7 @@ impl Goes<'_> {
             };
             let has_started = if n == 0 {
                 one.go_back_to(self.plan.start.clone());
+                one.stays = self.plan.stays.clone();
                 true
             } else {
                 one.start(&Known::default(), &watch)
