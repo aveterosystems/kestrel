@@ -5,7 +5,7 @@
 
 use std::collections::{HashSet, VecDeque};
 
-use ecad_model::{Fill, Nm, Placement, Point, Rect, Shape, ShapeKind};
+use ecad_model::{Fill, Nm, Placement, Point, Rect, Shape, ShapeKind, needless};
 
 use super::distance::crossing;
 use super::items::drawing;
@@ -98,6 +98,8 @@ pub fn close(shapes: &[(&Shape, Placement)], gap: Nm) -> Rings {
             }
         }
     }
+    let mut needless = needless(paths.iter().map(|path| &*path.points), gap.max(1)).into_iter();
+    paths.retain(|_| needless.next() != Some(true));
     let (rings, mut faults) = chain(&mut paths, gap);
     closed.extend(rings);
     for ring in &mut closed {
