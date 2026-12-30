@@ -177,6 +177,10 @@ The board shows the tracks while they're laid, about once a second. It's the fir
 
 **Add supply areas** in the Route menu, and `add_supply_areas` for the assistant, works out copper areas for the supplies of a placed board, before it's routed. **Route nets** does it first when it routes all open nets and an inner layer is there for power. **Add copper areas first** turns that on or off for any board. For the assistant that's `supply_areas` of `route_nets`. Without such a layer it's off, as the areas take the side that the signals need and drive them through the ground on the other side. The engine is `crates/route/src/supplies`, and the choice of nets and layers is in `crates/actions/src/kinds/supply_areas`.
 
+**Along the power path** Route nets adds areas on every board, on the side of the parts: from the plug over fuses, diodes, transistors and coils to the converter, and at its output. Of a net with more than 8 pads only those within 8 mm of what feeds it are joined, and tracks do the rest. **Areas along the power path** turns that off, and `path_areas` for the assistant.
+
+**Tracks of supplies** are 0.5 mm wide where there is room, and so are those of ground. In 35 µm copper that carries 1.4 A for 10 °C on the outside (IPC-2221). Where there's no room they go down to the width of their class, for as long as it takes. It's only for nets of the default class, as a class of its own means that somebody chose the width. **Supply track width** changes it, and `supply_mm` for the assistant. 0 is the width of the class.
+
 **Which nets.** Those that carry 0.25 A or more by the loads that are set. Without loads, all supplies that the design names and that feed parts. Left out are ground, nets with an area or tracks already, and nets that switch, such as the output of a motor driver: a large area of those radiates. A net that is chosen gets one whatever it carries.
 
 **Which layer.** An inner layer that is marked or named for power and has no area yet. The net with most pads gets all of it, and others get islands in it. A net whose pads all lie within 15 mm stays outside, and so does everything where there's no such layer. There it's the side with most pads of the supplies.
@@ -187,7 +191,8 @@ The board shows the tracks while they're laid, about once a second. It's the fir
 2. **Ways.** From the pad that feeds the net to those that take 10 % of its current or more, the nearest first. Turns, narrow places, the inside of other chips and crossing the open connections of others each have a price. A pad is left to tracks if the way to it is over a quarter and 5 mm longer than along the grid.
 3. **Width.** Three times what the current needs by IPC-2221B at 10 K, from 2 to 6 mm, where there is room. Nowhere is it narrower than the current needs or than the net's tracks, except at the pad itself.
 4. **Pads.** Others of the net within 4 mm are taken in. Gaps up to 2 mm are filled, and small steps in the edge are straightened.
-5. **Spokes.** Small parts with two ends get narrow ones, as in every new area. Where the current has to go through such a pad, it's joined solid, as spokes would choke it.
+5. **Spokes.** Small parts with two ends get narrow ones, as in every new area. They're joined solid where spokes would choke the current: where it has to go through the pad, and at a part between two areas, such as a diode. So is a pad that the area reaches from one side only.
+6. **Corners** are rounded by 0.5 mm.
 
 Route nets then goes round the areas and joins the pads that they leave. If more connections stay open with the areas than without, or more of those of the supplies, it lays the supplies as tracks and says so.
 

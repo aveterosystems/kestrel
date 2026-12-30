@@ -16,7 +16,8 @@ Letters in brackets are the [sources](#sources). *Own* means that we chose the f
 |---|---|---|
 | Function, signals and interference come first, then looks | [A] | Scored: what a circuit needs weighs more than anything here |
 | Each circuit of the schematic is a group of its own on the board, with a gap of up to 4 mm round it | [A], the gap is own | Scored, for blocks in frames |
-| Circuits that are the same look the same | [A] | Held where they fit, for blocks in frames |
+| Circuits that are the same look the same | [A] | Held where they fit, for blocks in frames and for sheets that are used more than once |
+| What guards or serves a pin of a connector stands square in front of that pin, in a row with the others | own, from the boards of [A] | Held where there is room |
 | Parts are on a grid no finer than 0.25 mm | [A] | Held at 0.5 mm. A part that has to be close to a pin has 0.25 mm. Connectors at an edge and boards too full for that have 0.1 mm |
 | Small parts stand in rows, with their middles or edges in line | [A] | Scored |
 | Gaps between parts are alike, neither tight nor wide | [A] | Scored: 0.8 mm in a block where there is room |
@@ -43,6 +44,8 @@ Letters in brackets are the [sources](#sources). *Own* means that we chose the f
 |---|---|---|
 | An area is there for current, heat or a return path, never as decoration | [P] | Tool: **Add supply areas**, for supplies of 0.25 A or more. The assistant decides on others |
 | Supplies that cross the board run in areas on the inner layer for power, if there is one, and the outer layers are left to signals | own | Tool: Route nets does it first where a layer is marked for power |
+| The way of the whole current, from the plug over fuses, diodes and transistors to the converter and out of it, is an area with round corners | own, from the boards of [A] | Tool: Route nets does it first |
+| Tracks of supplies are 0.5 mm wide where there is room, and signals as wide as their class | own, from the boards of [A] | Tool: **Supply track width** when routing nets |
 | Small supply areas come first, ground fills what is left | [P] | Tool |
 | Pads have spokes, vias are joined solidly | [P], [R] | Tool |
 | More room to tracks with an impedance than the rule asks for | [P], [R] | Not yet |

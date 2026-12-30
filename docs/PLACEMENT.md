@@ -118,6 +118,15 @@ A room is an area of the board kept for the parts of one circuit, as in Altium. 
 - **Refused:** a room smaller than the courtyards of its parts, or one off the board.
 - Rooms are boxes. Other parts may still be placed in them, and moving a part out by hand is only reported in the list.
 
+## In front of connectors
+
+Small parts at the pins of a connector have one good place each, so they aren't searched for. They stand square in front of their pins, and connectors that are the same look the same.
+
+- **Which.** Parts with two pads up to 4 mm long, on a net of the connector that has five pads or fewer and is no supply. A part that belongs at a pin of something else, such as a capacitor of a chip, isn't one of them.
+- **Two rows.** Those to ground come first, such as ESD diodes, so that a pulse meets them before anything else. Behind them stand those that the lines go through.
+- **Along the row** each is as near to its pin as the others let it, in the order of the pins.
+- **They move with the connector.** What has something in its way is placed like any other part.
+
 ## High voltage
 
 Courtyards keep parts apart, but by less than a clearance of several millimetres between two nets. Where the rules ask for more than 0.5 mm between two nets, their pads keep that distance from each other as well. It goes by the nets, so a rule for one area or one layer of the board isn't seen.
@@ -128,7 +137,7 @@ Courtyards keep parts apart, but by less than a clearance of several millimetres
 - Copper that is already on the board stays, and parts keep off it.
 - It estimates tracks and doesn't lay them. The room for tracks goes by the number of pins, not by where each bus runs, so a full board can still be too tight between a chip and its connector. Place such a chip yourself, then place the rest with **Off the board**.
 - A block that has to keep a part where it is starts without a floor plan of its own, unless others are like it.
-- Circuits that are the same are found by the frames of the schematic. Two channels in one frame aren't lined up with each other, and neither is one whose parts are partly locked.
+- Circuits that are the same are found by the frames of the schematic, or by a sheet that is used more than once. Two channels in one frame aren't lined up with each other, and neither is one whose parts are partly locked.
 - Small parts next to each other are only drawn into line, for two millimetres of track each. A short net or a need wins, so a group of resistors can still be uneven.
 - Buttons and pin headers that stand upright aren't taken to the edge, and buttons aren't lined up. Mark them under **Checks → Layout needs → Add** if they belong there.
 - Placing never changes the outline or adds layers. If the parts don't fit, it says how much room they need.
