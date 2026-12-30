@@ -54,6 +54,7 @@ fn line(places: &[Place]) -> Line {
         },
         pieces: places.iter().map(piece).collect(),
         narrow: Vec::new(),
+        leaving: Vec::new(),
         passed: None,
         usual: 0,
         priority: 0,
@@ -101,6 +102,7 @@ fn a_way_costs_its_length_its_turns_and_its_vias() {
         narrow: 2.0,
         change: 6.0,
         near_pad: 0.0,
+        is_wide_later: false,
     };
     // Two steps, a turn and a slanted step, a via, and a step on the dearer layer.
     let way = way(
@@ -108,7 +110,7 @@ fn a_way_costs_its_length_its_turns_and_its_vias() {
         &[(0, 1, 1), (0, 2, 1), (0, 3, 1), (0, 4, 2), (1, 4, 2), (1, 5, 2)],
     );
     let price = 2.0 + 0.5 + std::f32::consts::SQRT_2 + 10.0 + 2.0;
-    assert!((prices.of(&line(&[]).own, &way, &grid, |_| 1.0) - price).abs() < 1e-4);
+    assert!((prices.of(&line(&[]).own, &way, &grid, |_, _| 1.0) - price).abs() < 1e-4);
 
     // Down through a small via, narrow for a step, and wide again.
     let at = |layer, x, y, is_narrow| Step::new(grid.place(layer, x, y), is_narrow);
@@ -119,7 +121,7 @@ fn a_way_costs_its_length_its_turns_and_its_vias() {
         at(1, 2, 1, false),
     ];
     let price = (10.0 + 6.0) + 2.0 * 2.0 + 6.0;
-    assert!((prices.of(&line(&[]).own, &Way(steps.to_vec()), &grid, |_| 1.0) - price).abs() < 1e-4);
+    assert!((prices.of(&line(&[]).own, &Way(steps.to_vec()), &grid, |_, _| 1.0) - price).abs() < 1e-4);
 }
 
 /// A net that is narrow along a row, with pads at three places of it. The last is as wide as its usual track.
@@ -251,6 +253,7 @@ fn a_net_with_many_pads_is_not_made_shorter_past_the_limit() {
             narrow: 2.0,
             change: 6.0,
             near_pad: 0.0,
+            is_wide_later: false,
         };
         let mut one = Try::new(
             &ground,

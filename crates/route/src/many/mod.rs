@@ -23,6 +23,7 @@
 //! - `rounds`, `settle`: all nets together, and what comes after
 //! - `batches`: several nets looked for at the same time
 //! - `tries`, `known`: goes with different prices, and what they start from
+//! - `leaving`: how tracks go straight out of their pads
 //! - `lay`: tracks and vias, measured exactly
 //! - `narrow`: where these are narrower than usual, made as wide as there is room for
 //! - `necks`, `web`: what is still narrower once all is laid, measured along the copper
@@ -45,6 +46,7 @@ mod kept;
 mod known;
 mod lanes;
 mod lay;
+mod leaving;
 mod look;
 mod narrow;
 mod neck;

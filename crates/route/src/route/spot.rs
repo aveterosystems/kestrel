@@ -130,6 +130,16 @@ pub(crate) fn long_axis(pad: &Pad) -> Option<PadEnd> {
     let angle = if w > h { pad.angle } else { pad.angle + 90.0 };
     Some(PadEnd {
         axis: Heading::of_angle(angle),
+        is_square: false,
+    })
+}
+
+/// The ways that a track goes straight out of a pad: along it, or square to any side of one that is about as wide as
+/// long.
+pub(crate) fn straight_out(pad: &Pad) -> PadEnd {
+    long_axis(pad).unwrap_or(PadEnd {
+        axis: Heading::of_angle(if pad.shape == PadShape::Circle { 0.0 } else { pad.angle }),
+        is_square: true,
     })
 }
 

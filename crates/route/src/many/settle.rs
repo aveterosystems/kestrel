@@ -233,14 +233,16 @@ impl Try<'_> {
 
 /// What ways of a net cost, in steps.
 pub(super) fn price_of(ground: &Ground, prices: &Prices, n: usize, ways: &[Way]) -> f32 {
-    let own = &ground.lines[n].own;
+    let line = &ground.lines[n];
+    let own = &line.own;
     let me = owner(own.net);
     let near = &ground.walls.near_pads[n];
     let price = |way: &Way| {
         let near = way
             .vias(&ground.grid)
             .filter(|(spot, _)| near.binary_search(spot).is_ok());
-        prices.of(own, way, &ground.grid, |place| ground.kept.times(place, me)) + near.count() as f32 * prices.near_pad
+        let more = |to, way| ground.kept.times(to, me) * line.askew(to, way);
+        prices.of(own, way, &ground.grid, more) + near.count() as f32 * prices.near_pad
     };
     ways.iter().map(price).sum()
 }

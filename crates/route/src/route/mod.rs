@@ -52,7 +52,7 @@ pub(crate) use result::length_of;
 pub use result::{Laid, Preview};
 pub use sizes::{USUAL_VIA, USUAL_WIDTH, Widths};
 pub(crate) use sizes::{clearance, drill, span_to, widths};
-pub(crate) use spot::{Look, Spot, ends, find, long_axis, look_for, only};
+pub(crate) use spot::{Look, Spot, ends, find, long_axis, look_for, only, straight_out};
 pub use stage::Fixed;
 use stage::Stage;
 pub use start::Refusal;

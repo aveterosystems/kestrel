@@ -11,6 +11,7 @@ use std::collections::BinaryHeap;
 
 use super::chain::{Longest, Near, Necks, Since};
 use super::grid::{Grid, Place, WAYS, Window};
+use super::leaving::times;
 use super::look::{Field, Look};
 use super::pours::{Pour, Pours};
 use super::task::{Line, Piece};
@@ -92,6 +93,8 @@ pub(super) struct Seeker {
     is_narrow_anywhere: bool,
     no_vias: Vec<u32>,
     near_pads: Vec<u32>,
+    /// Which ways on are straight at the pads of the net: the round, and one bit for each in the lowest eight.
+    leaving: Vec<u32>,
     /// Empty until something is to be kept off.
     keep_off: Vec<u32>,
     /// The least that a way past the window of the last search would cost. What costs less isn't found in a larger one.
@@ -127,6 +130,7 @@ impl Seeker {
             is_narrow_anywhere: false,
             no_vias: vec![0; grid.sheet()],
             near_pads: vec![0; grid.sheet()],
+            leaving: vec![0; grid.len()],
             keep_off: Vec::new(),
             past: f32::MAX,
             has_given_up: false,
@@ -165,6 +169,9 @@ impl Seeker {
             .iter()
             .for_each(|&place| self.keep_off[place as usize] = round);
         let line = errand.line;
+        line.leaving
+            .iter()
+            .for_each(|&(place, ways)| self.leaving[place as usize] = round << 8 | u32::from(ways));
         self.is_narrow_anywhere = line.own.is_narrow_anywhere();
         let has_narrow = self.is_narrow_anywhere || line.own.narrow.is_some() && !line.narrow.is_empty();
         if has_narrow {
@@ -278,6 +285,12 @@ impl Seeker {
     /// Whether a via there is near a pad of the net.
     pub fn is_near_pad(&self, spot: Place) -> bool {
         self.near_pads[spot as usize] == self.round
+    }
+
+    /// How many times more a step to a place costs that isn't straight out of a pad of the net, or into it.
+    pub fn askew(&self, to: Place, way: usize) -> f32 {
+        let mark = self.leaving[to as usize];
+        if mark >> 8 == self.round { times(mark as u8, way) } else { 1.0 }
     }
 
     /// Whether the last search came to a place, wide or narrow.

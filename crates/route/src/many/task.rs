@@ -8,6 +8,7 @@ use ecad_rules::{Item, ItemId, Rules};
 use super::brushes::{Brushes, Own};
 use super::chain::Near;
 use super::grid::{Grid, Place};
+use super::leaving::{Leaving, leaving, times};
 use super::passing::{Passed, Passing};
 use super::pours::{Pour, Pours};
 use super::seek::Spots;
@@ -51,6 +52,8 @@ pub(super) struct Line {
     pub pieces: Vec<Piece>,
     /// Where its tracks may be narrow, in the order of the places.
     pub narrow: Vec<Nearby>,
+    /// Which ways out of its pads are straight.
+    pub leaving: Leaving,
     /// What it passes before it goes on.
     pub passed: Option<Passed>,
     /// How wide its tracks usually are, on the layer where they are widest.
@@ -77,6 +80,12 @@ impl Line {
 
     pub fn near(&self, place: Place) -> Near {
         self.nearby(place).map_or(Near::Board, |nearby| nearby.near)
+    }
+
+    /// How many times more a step to a place costs that isn't straight out of a pad, or into it.
+    pub fn askew(&self, to: Place, way: usize) -> f32 {
+        let found = self.leaving.binary_search_by_key(&to, |(place, _)| *place).ok();
+        found.map_or(1.0, |n| times(self.leaving[n].1, way))
     }
 
     fn nearby(&self, place: Place) -> Option<&Nearby> {
@@ -137,6 +146,7 @@ pub(super) fn lines(
             usual: widths.copied().max().unwrap_or(0),
             priority: rules.board().routing_of(own.net).map_or(0, |own| own.priority),
             narrow: narrow(rules, grid, own, &pieces),
+            leaving: leaving(rules, grid, &pieces),
             spread: spread(&pieces),
             passed: Passed::of(passing, own.net, &pieces, rules, grid),
             pieces,
