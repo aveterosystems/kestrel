@@ -1,6 +1,7 @@
-//! The framed blocks of the schematic, so that each circuit gets a place of its own on the board.
+//! The framed blocks of the schematic, and its sheets that are used more than once, so that each circuit gets a place of
+//! its own on the board.
 
-use std::collections::{HashMap, HashSet};
+use std::collections::{BTreeMap, HashMap, HashSet};
 use std::sync::Arc;
 
 use ecad_arrange::Block as Framed;
@@ -13,7 +14,66 @@ const TOGETHER: f64 = 12.0;
 
 /// A wish for each block to stand by itself, and for those that are the same to look the same.
 pub(super) fn blocks(board: &Board, schematic: &Schematic, wishes: &[Wish]) -> Vec<Wish> {
-    of(board, &ecad_arrange::blocks(schematic), wishes)
+    let mut all = of(board, &ecad_arrange::blocks(schematic), wishes);
+    let framed: HashSet<u32> = all.iter().flat_map(|wish| wish.need.parts()).collect();
+    let edges = at_edges(wishes);
+    let is_taken = |part: &u32| framed.contains(part) || edges.contains(part);
+    for channels in sheets_used_again(board, is_taken) {
+        let block = |parts: &Vec<u32>| Wish {
+            need: Need::Block(parts.clone()),
+            weight: TOGETHER,
+        };
+        all.extend(channels.iter().map(block));
+        all.push(Wish {
+            need: Need::Alike(channels),
+            weight: 1.0,
+        });
+    }
+    all
+}
+
+/// The parts of each sheet that is used more than once, for each time it is used, in the same order every time.
+fn sheets_used_again(board: &Board, is_taken: impl Fn(&u32) -> bool) -> Vec<Vec<Vec<u32>>> {
+    // A path names the sheets down to the part, and then its symbol, which is the same one each time.
+    let mut uses: BTreeMap<&str, BTreeMap<&str, u32>> = BTreeMap::new();
+    for (n, part) in (0..).zip(board.footprints.iter()).filter(|(n, _)| !is_taken(n)) {
+        if let Some((sheet, symbol)) = part.path.as_deref().and_then(|path| path.rsplit_once('/')) {
+            uses.entry(sheet).or_default().insert(symbol, n);
+        }
+    }
+    let mut left: Vec<BTreeMap<&str, u32>> = uses.into_values().collect();
+    let mut sets = Vec::new();
+    while let Some(first) = left.pop() {
+        let is_same = |other: &BTreeMap<&str, u32>| other.keys().any(|symbol| first.contains_key(symbol));
+        let (mut same, rest): (Vec<_>, Vec<_>) = left.into_iter().partition(is_same);
+        left = rest;
+        same.push(first);
+        let library = |sheet: &BTreeMap<&str, u32>, symbol: &str| {
+            let part = sheet.get(symbol)?;
+            Some(&board.footprints[*part as usize].library)
+        };
+        // What is another part in one of them can't look the same.
+        let is_shared = |symbol: &&&str| {
+            let first = library(&same[0], symbol);
+            first.is_some() && same.iter().all(|sheet| library(sheet, symbol) == first)
+        };
+        let shared: Vec<&str> = same[0].keys().filter(is_shared).copied().collect();
+        if same.len() > 1 && shared.len() > 1 {
+            let parts = |sheet: &BTreeMap<&str, u32>| shared.iter().map(|symbol| sheet[symbol]).collect();
+            sets.push(same.iter().map(parts).collect());
+        }
+    }
+    sets
+}
+
+/// The parts that belong at the edge. They aren't among what has to look the same, as each edge has them another way
+/// round.
+fn at_edges(wishes: &[Wish]) -> HashSet<u32> {
+    let edges = wishes.iter().filter_map(|wish| match wish.need {
+        Need::Edge { part, .. } => Some(part),
+        _ => None,
+    });
+    edges.collect()
 }
 
 fn of(board: &Board, framed: &[Framed], wishes: &[Wish]) -> Vec<Wish> {
@@ -57,14 +117,9 @@ fn of(board: &Board, framed: &[Framed], wishes: &[Wish]) -> Vec<Wish> {
     blocks.into_iter().map(wish).chain(alike).collect()
 }
 
-/// The blocks that are there several times, joined in the same way each time. A part that belongs at the edge isn't
-/// one of what has to look the same, as each edge has it another way round.
+/// The blocks that are there several times, joined in the same way each time.
 fn alike(board: &Board, blocks: &[Vec<u32>], wishes: &[Wish]) -> Vec<Wish> {
-    let edges = wishes.iter().filter_map(|wish| match wish.need {
-        Need::Edge { part, .. } => Some(part),
-        _ => None,
-    });
-    let edges: HashSet<u32> = edges.collect();
+    let edges = at_edges(wishes);
     let inner = |block: &Vec<u32>| block.iter().filter(|part| !edges.contains(part)).copied().collect();
     let mut left: Vec<Vec<u32>> = blocks
         .iter()
