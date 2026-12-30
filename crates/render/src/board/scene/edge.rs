@@ -70,7 +70,10 @@ fn paths(board: &Board) -> Vec<Vec<Point>> {
         };
         geometry::shape(&bare, place, &mut solids);
     }
-    solids.iter().filter_map(points).collect()
+    let mut paths: Vec<_> = solids.iter().filter_map(points).collect();
+    let mut doubled = doubled(paths.iter().map(|path| &**path), NEAR).into_iter();
+    paths.retain(|_| doubled.next() != Some(true));
+    paths
 }
 
 fn points(solid: &Solid) -> Option<Vec<Point>> {
@@ -89,5 +92,43 @@ fn points(solid: &Solid) -> Option<Vec<Point>> {
             Some((0..=n).map(point).collect())
         }
         _ => None,
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use std::sync::Arc;
+
+    use super::*;
+
+    #[test]
+    fn an_outline_drawn_twice_is_one_ring() {
+        let layer = Layer {
+            name: "Edge.Cuts".into(),
+            title: None,
+            kind: LayerKind::Edge,
+            side: Side::Inner,
+        };
+        let corners = [(0.0, 0.0), (4.0, 0.0), (4.0, 3.0), (0.0, 3.0), (0.0, 0.0)].map(|(x, y)| Point::mm(x, y));
+        let line = |ends: &[Point]| Shape {
+            kind: ShapeKind::Line {
+                start: ends[0],
+                end: ends[1],
+            },
+            width: 100_000,
+            style: LineStyle::Solid,
+            fill: Fill::None,
+            layer: LayerId(0),
+            net: NetId::NONE,
+            src: None,
+        };
+        let once: Vec<Shape> = corners.windows(2).map(line).collect();
+        let twice = [once.clone(), once].concat();
+        let board = Board {
+            layers: Arc::new(vec![layer]),
+            shapes: Arc::new(twice),
+            ..Board::default()
+        };
+        assert_eq!(edge_rings(&board).len(), 1);
     }
 }
