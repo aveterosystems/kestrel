@@ -4,12 +4,13 @@
 use std::collections::{BTreeSet, VecDeque};
 
 use super::Watch;
+use super::gather::{ALONE, Bundles};
 use super::ground::Ground;
 use super::join::Limits;
 use super::prices::Prices;
 use super::rounds::{Net, Try};
 use super::walls::owner;
-use super::way::Way;
+use super::way::{Step, Way};
 
 /// What each net in the way costs when an open connection is put through others.
 const THROUGH: f32 = 30.0;
@@ -50,7 +51,7 @@ impl Try<'_> {
 
     /// What ways of a net cost, in steps.
     pub fn price_of(&self, n: usize, ways: &[Way]) -> f32 {
-        price_of(self.ground, &self.prices, n, ways)
+        price_of(self.ground, &self.prices, &self.traffic.bundles, n, ways)
     }
 
     /// Takes out the ways that are too close to others, the worst first.
@@ -181,6 +182,18 @@ impl Try<'_> {
         }
     }
 
+    /// Lays tracks that go the same way side by side, as long as that makes nothing much longer.
+    pub fn gather(&mut self, watch: &Watch) {
+        self.prices.via *= ALONE;
+        let mut bundles = Bundles::new(&self.ground.grid);
+        for (line, net) in self.ground.lines.iter().zip(&self.nets) {
+            bundles.add(&self.ground.grid, owner(line.own.net), &net.ways);
+        }
+        self.traffic.bundles = bundles;
+        self.shorten((0..self.nets.len()).collect(), watch);
+        self.traffic.bundles = Bundles::default();
+    }
+
     fn shorten_whole(&mut self, n: usize) {
         let own = self.ground.lines[n].own;
         let before = self.nets[n].clone();
@@ -232,7 +245,7 @@ impl Try<'_> {
 }
 
 /// What ways of a net cost, in steps.
-pub(super) fn price_of(ground: &Ground, prices: &Prices, n: usize, ways: &[Way]) -> f32 {
+pub(super) fn price_of(ground: &Ground, prices: &Prices, bundles: &Bundles, n: usize, ways: &[Way]) -> f32 {
     let line = &ground.lines[n];
     let own = &line.own;
     let me = owner(own.net);
@@ -241,7 +254,14 @@ pub(super) fn price_of(ground: &Ground, prices: &Prices, n: usize, ways: &[Way])
         let near = way
             .vias(&ground.grid)
             .filter(|(spot, _)| near.binary_search(spot).is_ok());
-        let more = |to, way| ground.kept.times(to, me) * line.askew(to, way);
+        let more = |to: Step, way| {
+            let (place, brush) = (to.place(), own.track(to.is_narrow()));
+            let beside = match bundles.is_empty() {
+                true => 1.0,
+                false => bundles.times(&ground.grid, me, &ground.pitches[brush], place, way),
+            };
+            ground.kept.times(place, me) * line.askew(place, way) * beside
+        };
         prices.of(own, way, &ground.grid, more) + near.count() as f32 * prices.near_pad
     };
     ways.iter().map(price).sum()

@@ -247,7 +247,7 @@ impl Search<'_> {
 
     /// What ways of a net cost, in steps.
     pub(super) fn price_of(&self, n: usize, ways: &[Way]) -> f32 {
-        price_of(self.ground, self.prices, n, ways)
+        price_of(self.ground, self.prices, &self.traffic.bundles, n, ways)
     }
 
     fn within(
@@ -272,6 +272,7 @@ impl Search<'_> {
                 walls: &ground.walls,
                 pours: &ground.pours,
                 kept: &ground.kept,
+                pitches: &ground.pitches,
                 traffic: self.traffic,
                 prices: self.prices,
                 own: self.own,

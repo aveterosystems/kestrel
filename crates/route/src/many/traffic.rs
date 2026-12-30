@@ -6,8 +6,10 @@
 use std::sync::Arc;
 
 use super::brushes::Own;
+use super::gather::Bundles;
 use super::grid::{Grid, Place, Window};
 use super::reach::{Marks, Reaches};
+use super::walls::owner;
 use super::way::Way;
 
 pub(super) struct Traffic {
@@ -22,6 +24,8 @@ pub(super) struct Traffic {
     /// Which places the net at hand has marked already.
     marked: Vec<u32>,
     round: u32,
+    /// Which tracks are where, once they are laid side by side. Empty before that.
+    pub bundles: Bundles,
 }
 
 impl Traffic {
@@ -33,6 +37,7 @@ impl Traffic {
             history: vec![0.0; all],
             marked: vec![0; all],
             round: 0,
+            bundles: Bundles::default(),
             grid,
             reaches,
         }
@@ -50,10 +55,16 @@ impl Traffic {
 
     pub fn add(&mut self, own: &Own, ways: &[Way]) {
         self.mark(own, ways, &[], |count| *count += 1);
+        if !self.bundles.is_empty() {
+            self.bundles.add(&self.grid, owner(own.net), ways);
+        }
     }
 
     pub fn remove(&mut self, own: &Own, ways: &[Way]) {
         self.mark(own, ways, &[], |count| *count -= 1);
+        if !self.bundles.is_empty() {
+            self.bundles.remove(ways);
+        }
     }
 
     /// Puts other ways of a net in the place of those that it has.
@@ -83,6 +94,10 @@ impl Traffic {
         let owned = |ways: Vec<&Way>| ways.into_iter().cloned().collect::<Vec<Way>>();
         self.mark(own, &owned(gone), &near, |count| *count -= 1);
         self.mark(own, &owned(new), &near, |count| *count += 1);
+        if !self.bundles.is_empty() {
+            self.bundles.remove(before);
+            self.bundles.add(&self.grid, owner(own.net), after);
+        }
     }
 
     /// Marks each place once for the net, however many of its tracks are near, but for those near others that stay.

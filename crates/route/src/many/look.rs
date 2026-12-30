@@ -3,6 +3,7 @@
 use std::f32::consts::SQRT_2;
 
 use super::chain::Longest;
+use super::gather::Pitch;
 use super::grid::{Grid, Place, WAYS, Window};
 use super::guide::{CoarseGrid, Guide, SIDE, Toll};
 use super::kept::Kept;
@@ -28,6 +29,7 @@ pub(super) struct Field<'a> {
     pub walls: &'a Walls,
     pub pours: &'a Pours,
     pub kept: &'a Kept,
+    pub pitches: &'a [Pitch],
     pub traffic: &'a Traffic,
     pub prices: &'a Prices,
     /// Where the net itself is, if it is still on the grid.
@@ -40,6 +42,8 @@ pub(super) struct Look<'a> {
     pressure: Option<f32>,
     me: Owner,
     lanes: [Lane<'a>; 2],
+    /// How far away the next track of a bundle is, for the wide track and the narrow one.
+    pitches: [&'a Pitch; 2],
     via: Bore<'a>,
     small_via: Option<Bore<'a>>,
     goal: Window,
@@ -98,6 +102,7 @@ impl<'a> Look<'a> {
                 lane(own.track(false), 1.0, 0),
                 lane(own.track(true), on.prices.narrow_of(own), 1),
             ],
+            pitches: [false, true].map(|is_narrow| &on.pitches[own.track(is_narrow)]),
             via: bore(own.via, 2),
             small_via: own.small_via.map(|via| bore(via, 3)),
             goal: errand.to.window(on.grid, on.pours),
@@ -210,6 +215,15 @@ impl<'a> Look<'a> {
         WAYS.get(came as usize).map_or_else(|| WAYS.iter().any(leads), leads)
     }
 
+    /// How many times more a step costs that has no track beside it, while bundles are made.
+    fn beside(&self, state: u32, to: Place, way: usize) -> f32 {
+        let bundles = &self.on.traffic.bundles;
+        match bundles.is_empty() {
+            true => 1.0,
+            false => bundles.times(self.on.grid, self.me, self.pitches[state as usize], to, way),
+        }
+    }
+
     fn is_open(&self, owner: Owner) -> bool {
         owner == FREE || owner == self.me
     }
@@ -267,7 +281,8 @@ impl<'a> Look<'a> {
             } else {
                 0.0
             };
-            let times = lane.times * self.layers[layer] * self.on.kept.times(to, self.me) * memory.askew(to, n);
+            let times = lane.times * self.layers[layer] * self.on.kept.times(to, self.me) * memory.askew(to, n)
+                * self.beside(state, to, n);
             let price = length * times * (1.0 + self.on.traffic.history[at] / self.weight) * crowd;
             let cost = cost + price + turn;
             memory.reach(

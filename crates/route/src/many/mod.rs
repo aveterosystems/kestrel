@@ -21,6 +21,7 @@
 //! - `join`: all pieces of one net
 //! - `passing`: nets that pass a part before they go on
 //! - `rounds`, `settle`: all nets together, and what comes after
+//! - `gather`: tracks that go the same way laid side by side
 //! - `batches`: several nets looked for at the same time
 //! - `tries`, `known`: goes with different prices, and what they start from
 //! - `leaving`: how tracks go straight out of their pads
@@ -37,6 +38,7 @@ mod barrels;
 mod batches;
 mod brushes;
 mod chain;
+mod gather;
 mod grid;
 mod ground;
 mod guide;

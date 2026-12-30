@@ -5,8 +5,8 @@ use std::collections::BTreeSet;
 use ecad_model::NetId;
 
 use super::brushes::Own;
-use super::grid::{Grid, Place, WAYS};
-use super::way::Way;
+use super::grid::{Grid, WAYS};
+use super::way::{Step, Way};
 
 /// All in steps of the grid.
 #[derive(Clone, Debug, Default, PartialEq)]
@@ -54,7 +54,7 @@ impl Prices {
 
     /// What a way costs with nothing in its way, as the search counts it. `more` says how many times more a step
     /// to a place costs that goes one of the ways.
-    pub fn of(&self, own: &Own, way: &Way, grid: &Grid, more: impl Fn(Place, usize) -> f32) -> f32 {
+    pub fn of(&self, own: &Own, way: &Way, grid: &Grid, more: impl Fn(Step, usize) -> f32) -> f32 {
         let (mut price, via) = (0.0, self.via_of(own, grid));
         let mut before = None;
         for pair in way.0.windows(2) {
@@ -71,7 +71,7 @@ impl Prices {
             let way = WAYS.iter().position(|way| *way == by).unwrap_or(0);
             let length = (by.0 as f32).hypot(by.1 as f32);
             let times = if pair[0].is_narrow() { self.narrow_of(own) } else { 1.0 };
-            price += length * times * self.layers_of(own.net)[from] * more(pair[1].place(), way);
+            price += length * times * self.layers_of(own.net)[from] * more(pair[1], way);
             price += before.map_or(0.0, |before| self.turn * sharp(before, by));
             before = Some(by);
         }

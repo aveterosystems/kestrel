@@ -9,6 +9,7 @@ use ecad_rules::BoardEdge;
 use ecad_rules::shape::pad_centre;
 
 use super::brushes::{Brushes, Freedom};
+use super::gather::{Pitch, pitches};
 use super::grid::{self, Grid};
 use super::kept::Kept;
 use super::passing::Passing;
@@ -23,6 +24,8 @@ pub(super) struct Ground {
     pub brushes: Brushes,
     pub walls: Walls,
     pub reaches: Arc<Reaches>,
+    /// How far apart the tracks of a bundle are, for each track brush.
+    pub pitches: Vec<Pitch>,
     pub pours: Pours,
     pub kept: Kept,
     pub lines: Vec<Line>,
@@ -61,11 +64,13 @@ impl Ground {
         let mut pours = Pours::default();
         let lines = lines(world.rules(), joined, &grid, &brushes, &walls, passing, &mut pours);
         let kept = Kept::new(board, &grid);
+        let pitches = pitches(world, &grid, &brushes);
         Self {
             grid,
             brushes,
             walls,
             reaches,
+            pitches,
             pours,
             kept,
             lines,
