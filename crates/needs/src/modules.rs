@@ -164,3 +164,39 @@ impl Joined {
         sets.into_values().filter(|parts| parts.len() > 1).collect()
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::circuit::sketch::board;
+
+    #[test]
+    fn small_parts_go_with_their_chip_and_a_light_with_its_resistor() {
+        let spare: String = (0..MAIN).map(|n| format!(" P{n}=IO{n}")).collect();
+        let board = board(&format!(
+            "U1 MCU:STM32 F4 | VDD=+3V3! VSS=GND OSC_IN=XIN OSC_OUT=XOUT LED=LIT{spare}
+             C1 Device:C 100n | 1=+3V3 2=GND
+             Y1 Device:Crystal 8MHz | 1=XIN 2=XOUT
+             C2 Device:C 12p | 1=XIN 2=GND
+             C3 Device:C 12p | 1=XOUT 2=GND
+             R1 Device:R 1k | 1=LIT 2=LED
+             D1 Device:LED red | A=LED K=GND
+             J1 Conn:Pins 2 | 1=IO1 2=IO2"
+        ));
+        let schematic = ecad_model::Schematic::default();
+        let needs = crate::find(&board, &schematic).needs;
+        let circuit = Circuit::read(&board, &schematic);
+        let names = |taken: &str| -> Vec<Vec<&str>> {
+            let sets = circuit.modules(&needs, |part| board.footprints[part].reference() == taken);
+            let names = |set: &Vec<usize>| set.iter().map(|&part| board.footprints[part].reference()).collect();
+            sets.iter().map(names).collect()
+        };
+        assert_eq!(names(""), [vec!["U1", "C1", "Y1", "C2", "C3"], vec!["R1", "D1"]]);
+        assert_eq!(
+            names("D1"),
+            [["U1", "C1", "Y1", "C2", "C3"]],
+            "one part alone is no module"
+        );
+        assert_eq!(circuit.main_part(), Some(0));
+    }
+}

@@ -352,3 +352,24 @@ fn two_connectors_share_an_edge() {
     let layout = place(&request, &Progress::default()).unwrap().remove(0);
     assert!(layout.measures.wishes.iter().all(|met| met.off <= AT_EDGE));
 }
+
+#[test]
+fn the_parts_of_a_module_stay_together_and_the_main_part_stands_in_the_middle() {
+    // Each small part has its net on a pin at another end of a long connector, which alone would draw them apart.
+    let pins: Vec<_> = (0..4).map(|n| (0.0, 9.0 * f64::from(n) - 13.5, n + 1)).collect();
+    let mut parts = vec![part("J1", (4.0, 32.0), &pins)];
+    parts.extend((1..=4).map(|net| small(&format!("R{net}"), net, 10)));
+    parts.push(part("U1", (6.0, 6.0), &[(0.0, 0.0, 2)]));
+    let mut board = board((60.0, 40.0), parts);
+    made::put(&mut board, 0, 3.0, 20.0);
+    let spread = |board: &Board| {
+        let places = [1, 4].map(|part| board.footprints[part].place.at);
+        places[0].distance(places[1])
+    };
+    let off_middle = |board: &Board| board.footprints[5].place.at.distance(Point::mm(30.0, 20.0));
+    let without = placed(&board, vec![]).1;
+    let wishes = vec![wish(Need::Module(vec![1, 2, 3, 4])), wish(Need::Middle { part: 5 })];
+    let with = placed(&board, wishes).1;
+    assert!(spread(&with) < 8.0e6 && spread(&without) > spread(&with));
+    assert!(off_middle(&with) < 8.0e6 && off_middle(&without) > off_middle(&with));
+}
