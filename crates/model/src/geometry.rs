@@ -249,19 +249,22 @@ impl Arc3 {
     }
 }
 
-/// Which of these lines lie on an earlier one from end to end, whichever way round, with `reach` between them at most.
-/// Imported outlines are often drawn twice, and then no way along them closes.
+/// Which of these lines an outline does without: those no longer than `reach`, and those that lie on an earlier one
+/// from end to end, whichever way round. Imported outlines have both, and then no way along all of their lines closes.
 // shortcut: a line that lies only on a part of another isn't found, split both where they meet when a file needs it
-pub fn doubled<'a>(lines: impl IntoIterator<Item = &'a [Point]>, reach: Nm) -> Vec<bool> {
+pub fn needless<'a>(lines: impl IntoIterator<Item = &'a [Point]>, reach: Nm) -> Vec<bool> {
     let cell = |p: Point| (p.x.div_euclid(reach), p.y.div_euclid(reach));
     let mut earlier: HashMap<(Nm, Nm), Vec<[Point; 3]>> = HashMap::new();
-    let mut is_doubled = |line: &[Point]| {
+    let mut is_needless = |line: &[Point]| {
         let (Some(&start), Some(&end)) = (line.first(), line.last()) else {
             return false;
         };
         let (a, b) = (line[(line.len() - 1) / 2], line[line.len() / 2]);
         let middle = Point::new((a.x + b.x) / 2, (a.y + b.y) / 2);
         let near = |a: Point, b: Point| a.distance(b) <= reach as f64;
+        if near(start, end) && near(start, middle) {
+            return true;
+        }
         let is_on = |&[from, to, half]: &[Point; 3]| {
             near(middle, half) && (near(start, from) && near(end, to) || near(start, to) && near(end, from))
         };
@@ -273,7 +276,7 @@ pub fn doubled<'a>(lines: impl IntoIterator<Item = &'a [Point]>, reach: Nm) -> V
         }
         found
     };
-    lines.into_iter().map(&mut is_doubled).collect()
+    lines.into_iter().map(&mut is_needless).collect()
 }
 
 #[cfg(test)]
@@ -342,7 +345,7 @@ mod tests {
     }
 
     #[test]
-    fn a_line_on_another_is_doubled_whichever_way_round() {
+    fn a_line_on_another_and_a_tiny_one_are_needless() {
         let p = Point::mm;
         let lines = [
             vec![p(0.0, 0.0), p(10.0, 0.0)],
@@ -350,10 +353,11 @@ mod tests {
             // The same ends over a curve, and a line beside the first.
             vec![p(0.0, 0.0), p(5.0, 2.0), p(10.0, 0.0)],
             vec![p(0.0, 0.1), p(10.0, 0.1)],
+            vec![p(10.0, 0.0), p(10.0, 0.000_01)],
         ];
         assert_eq!(
-            doubled(lines.iter().map(|line| &**line), 10_000),
-            [false, true, false, false]
+            needless(lines.iter().map(|line| &**line), 10_000),
+            [false, true, false, false, true]
         );
     }
 }
