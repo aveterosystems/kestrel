@@ -33,9 +33,9 @@ use std::collections::HashMap;
 use ecad_model::*;
 use ecad_rules::{BoardEdge, Constraint, Item, Rules};
 
-use crate::anneal::Weights;
 use crate::measure::{MODULE, Tracks, USUAL};
 use crate::request::Request;
+use crate::search::anneal::Weights;
 use crate::wish::{Need, Wish};
 pub(crate) use body::{Body, Pose, Spot, area, moved};
 use channels::Channels;

@@ -6,8 +6,8 @@
 
 use ecad_model::*;
 
-use crate::anneal::Line;
 use crate::scene::{Scene, Spot, area, moved};
+use crate::search::anneal::Line;
 
 /// The side of the squares it is worked out for.
 const SQUARE: Nm = 2_000_000;

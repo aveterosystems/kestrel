@@ -6,20 +6,21 @@ use ecad_model::{DesignSettings, Layer, LayerId, LayerKind, NetId, Point, Rect, 
 use ecad_rules::Rules;
 use ecad_rules::shape::Strokes;
 
-use super::brushes::Own;
-use super::chain::{Longest, Near, Necks, Since};
-use super::grid::{Grid, Place};
-use super::ground::Ground;
-use super::join::Limits;
-use super::known::Known;
-use super::now::Now;
-use super::pieces::{groups, trim};
-use super::pours::{Pours, rows};
-use super::prices::Prices;
-use super::rounds::{Most, Try};
-use super::task::{Line, Nearby, Piece};
-use super::way::{Step, Way};
-use super::{Laid, Watch, World, tries};
+use crate::many::bargain::known::Known;
+use crate::many::bargain::rounds::{Most, Try};
+use crate::many::bargain::tries;
+use crate::many::board::grid::{Grid, Place};
+use crate::many::board::ground::Ground;
+use crate::many::board::now::Now;
+use crate::many::board::pours::{Pours, rows};
+use crate::many::nets::pieces::{groups, trim};
+use crate::many::nets::task::{Line, Nearby, Piece};
+use crate::many::search::join::Limits;
+use crate::many::search::prices::Prices;
+use crate::many::search::way::{Step, Way};
+use crate::many::widths::brushes::Own;
+use crate::many::widths::chain::{Longest, Near, Necks, Since};
+use crate::many::{Laid, Watch, World};
 use crate::sketch;
 
 /// Two layers of 10 by 10 mm.
@@ -332,7 +333,7 @@ fn an_inner_plane_is_kept_whole_and_the_sides_need_not_be() {
 
 #[test]
 fn a_right_angle_costs_more_than_two_half_ones_and_a_sharp_turn_more_again() {
-    use super::prices::sharp;
+    use crate::many::search::prices::sharp;
     let along = (1, 0);
     let turns = [(1, 0), (1, 1), (0, 1), (-1, 1), (-1, 0)].map(|to| sharp(along, to));
     assert_eq!(turns[0], 0.0);
