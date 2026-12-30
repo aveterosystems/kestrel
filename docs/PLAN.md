@@ -433,6 +433,8 @@ All six are built.
 7. Settings: built. One window for the program and the board, with a search over both, drawings that follow the values, choices as drawings, and figures typed where they are measured.
 8. 3D: built. A pale backdrop, copper that shows through the mask, brighter gold, and the names of the same parts as in 2D, floating over them.
 
+Since 2026-12-30 the board is nearer to Altium Designer: yellow silkscreen, grey rings on vias, the next copper layer showing in the gaps in its own colour, a deeper solder mask and gold, and a 3D view that starts straight above the board. That takes the place of the quieter silkscreen, and of vias in the colour of the layer in front.
+
 All eight are built. After that comes the list in "Where Kestrel goes beyond KiCad" from the top. Beside it stand the things that both Altium and KiCad have and Kestrel lacks, listed in [PARITY.md](PARITY.md#where-kestrel-stands).
 
 ## Sources
