@@ -45,7 +45,8 @@ pub struct SupplyArea {
     pub net: NetId,
     pub layer: LayerId,
     pub outline: Polygon,
-    /// The pads of small parts that its current goes through. They are to be joined solid, as spokes would choke it.
+    /// The pads of small parts that its current goes through, or that it reaches from one side only. They are to be
+    /// joined solid, as spokes would choke the current or find no room.
     pub solid: Vec<(u32, u32)>,
 }
 

@@ -182,7 +182,9 @@ fn ends_in_letter(text: &str) -> bool {
 
 /// A name without the words that say nothing. `None` if nothing is left.
 fn telling(word: &str) -> Option<String> {
-    let is_empty = |word: &&str| EMPTY_WORDS.contains(&&*word.to_uppercase());
+    // `LEDGK` is one end of a green light.
+    let is_end = |word: &str| word.strip_prefix("LED").is_some_and(|end| end.len() <= 2);
+    let is_empty = |word: &&str| EMPTY_WORDS.contains(&&*word.to_uppercase()) || is_end(&word.to_uppercase());
     let words: Vec<&str> = word.split('_').filter(|word| !word.is_empty()).collect();
     let left: Vec<&str> = words.iter().copied().filter(|word| !is_empty(word)).collect();
     match left.is_empty() {

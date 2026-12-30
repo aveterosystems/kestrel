@@ -33,6 +33,23 @@ impl Circuit<'_> {
         found
     }
 
+    /// Those of the power path that the whole current of the board or of a converter goes along: from one part that
+    /// passes it on to the next, and to the converter. What a bead feeds is quiet, but takes little.
+    pub fn main_path(&self, supplies: impl IntoIterator<Item = NetId>) -> BTreeSet<NetId> {
+        let has_coil = |part: usize| {
+            let nets = self.part(part).pins.iter().map(|pin| pin.net);
+            nets.filter(|net| !self.is_ground(*net)).any(|net| self.of_sort(net, Sort::Coil).next().is_some())
+        };
+        let is_main = |net: &NetId| {
+            self.on(*net).any(|at| match self.sort(at.0) {
+                Sort::Chip => has_coil(at.0),
+                Sort::Bead => false,
+                _ => self.passes_on(at),
+            })
+        };
+        self.power_path(supplies).into_iter().filter(is_main).collect()
+    }
+
     /// Whether current of any size goes through a pin to another one of its part.
     fn passes_on(&self, at: At) -> bool {
         let nets = || self.part(at.0).pins.iter().map(|pin| pin.net).collect::<HashSet<_>>();

@@ -1,8 +1,9 @@
 //! Which nets of a board are worth an area, what they carry and between which pads.
 
-use ecad_model::{Board, NetId, Schematic};
+use ecad_model::{Board, LayerId, MM, NetId, Nm, Schematic};
 use ecad_needs::Circuit;
 use ecad_route::SupplyNet;
+use ecad_rules::shape::pad_centre;
 use ecad_sim::{Demand, Load, Loads, Pins};
 
 use crate::loads::loads_of;
@@ -14,18 +15,15 @@ const SMALL_SHARE: f64 = 0.1;
 
 /// A net with no more pads than this only leads from one part to the next.
 const FEW_PADS: usize = 8;
+/// So far from the part that a supply comes from its capacitors stand.
+const BESIDE: Nm = 8 * MM;
 
 /// The nets that are worth an area, those with most current first. With `asked`, only those, whatever they carry.
 pub(super) fn supplies(board: &Board, schematic: &Schematic, asked: &[NetId]) -> Vec<SupplyNet> {
-    let known = Known {
-        board,
-        circuit: Circuit::read(board, schematic),
-        loads: loads_of(board),
-        supplies: ecad_needs::find(board, schematic).supplies,
-    };
+    let known = Known::new(board, schematic);
     let nets = (1..board.nets.len() as u32).map(NetId);
     let chosen = nets.filter(|net| match asked.is_empty() {
-        true => known.is_worth_it(*net) && !has_copper(board, *net),
+        true => known.is_worth_it(*net) && !has_copper(board, *net, None),
         false => asked.contains(net),
     });
     let mut out: Vec<SupplyNet> = chosen
@@ -39,6 +37,37 @@ pub(super) fn supplies(board: &Board, schematic: &Schematic, asked: &[NetId]) ->
     out
 }
 
+/// The nets that the whole current goes along, from a plug to a converter and out of that, with the pads that lie close
+/// together. All of a short net, and of one that supplies the board what is beside the part it comes from.
+/// `layer` is where they are to go: a power layer elsewhere doesn't spare the way there.
+pub(super) fn path(board: &Board, schematic: &Schematic, layer: Option<LayerId>) -> Vec<SupplyNet> {
+    let known = Known::new(board, schematic);
+    let main = known.circuit.main_path(known.supplies.iter().map(|supply| supply.net));
+    let one = |net: NetId| {
+        let parts = 0..board.footprints.len();
+        let all: Vec<_> = parts.flat_map(|part| pads_of(board, part, net)).collect();
+        let at = |(part, pad): (u32, u32)| {
+            let part = &board.footprints[part as usize];
+            pad_centre(&part.pads[pad as usize], &part.place)
+        };
+        let carrying = match all.len() <= FEW_PADS {
+            true => all,
+            false => {
+                let first = at(*known.feeding(net).first()?);
+                let is_near = |pad: &(u32, u32)| at(*pad).distance(first) <= BESIDE as f64;
+                all.into_iter().filter(is_near).collect()
+            }
+        };
+        (carrying.len() > 1).then(|| SupplyNet {
+            net,
+            amps: known.amps(net),
+            carrying,
+        })
+    };
+    let open = main.into_iter().filter(|&net| !has_copper(board, net, layer));
+    open.filter_map(one).collect()
+}
+
 /// What the design says of its supplies, and what was said of its loads.
 struct Known<'a> {
     board: &'a Board,
@@ -47,7 +76,16 @@ struct Known<'a> {
     supplies: Vec<ecad_needs::Supply>,
 }
 
-impl Known<'_> {
+impl<'a> Known<'a> {
+    fn new(board: &'a Board, schematic: &'a Schematic) -> Self {
+        Self {
+            board,
+            circuit: Circuit::read(board, schematic),
+            loads: loads_of(board),
+            supplies: ecad_needs::find(board, schematic).supplies,
+        }
+    }
+
     fn name(&self, net: NetId) -> &str {
         &self.board.nets[net.0 as usize].name
     }
@@ -86,14 +124,6 @@ impl Known<'_> {
             let takers = self.supply(net).into_iter().flat_map(|supply| &supply.loads);
             carrying.extend(takers.flat_map(|&part| pads_of(self.board, part, net)));
         }
-        // Between two parts of the path all that is on it matters.
-        if carrying.len() < 2 {
-            let parts = 0..self.board.footprints.len();
-            let all: Vec<_> = parts.flat_map(|part| pads_of(self.board, part, net)).collect();
-            if all.len() <= FEW_PADS {
-                carrying = all;
-            }
-        }
         carrying
     }
 
@@ -117,12 +147,12 @@ impl Known<'_> {
     }
 }
 
-/// Whether a net is laid already, in an area or as tracks.
-fn has_copper(board: &Board, net: NetId) -> bool {
+/// Whether a net is laid already, in an area or as tracks. With a layer only areas there count.
+fn has_copper(board: &Board, net: NetId, on: Option<LayerId>) -> bool {
     let mut areas = board
         .zones
         .iter()
-        .filter(|zone| zone.keepout.is_none() && !zone.teardrop);
+        .filter(|zone| zone.keepout.is_none() && !zone.teardrop && on.is_none_or(|on| zone.layers.contains(on)));
     areas.any(|zone| zone.net == net) || board.tracks.iter().any(|track| track.net == net)
 }
 

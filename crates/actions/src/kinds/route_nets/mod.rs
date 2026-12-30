@@ -110,7 +110,8 @@ pub(crate) fn run(options: &RouteOptions, run: &Run) -> Result<Done, String> {
         world: wide.as_ref().unwrap_or(run.world),
         ..*run
     };
-    match options.supply_areas && options.many.nets.is_empty() {
+    let has_areas = options.supply_areas || options.supply_width.is_some();
+    match has_areas && options.many.nets.is_empty() {
         true => areas_first::run(options, run),
         false => Ok(tracks(options, run)?.done),
     }

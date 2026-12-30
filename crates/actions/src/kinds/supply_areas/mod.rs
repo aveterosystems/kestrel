@@ -15,7 +15,7 @@ use std::sync::Arc;
 use ecad_connect::antenna_space;
 use ecad_edit::{Command, History, New, add_area};
 use ecad_fill::cut_out;
-use ecad_model::{Board, LayerId, NetId, Nm, PadJoin, Polygon, Schematic};
+use ecad_model::{Board, Corners, LayerId, MM, NetId, Nm, PadJoin, Polygon, Schematic};
 use ecad_needs::{Ask, part_with};
 use ecad_route::{SupplyArea, SupplyNet, SupplyRoom, World, supply_areas};
 use serde_json::json;
@@ -48,6 +48,9 @@ pub(crate) const KIND: Kind = Kind {
     },
 };
 
+/// The radius of the corners of an area.
+const ROUNDED: Nm = MM / 2;
+
 /// What areas to add for supplies.
 #[derive(Clone, Debug, PartialEq)]
 pub struct SupplyOptions {
@@ -74,9 +77,29 @@ pub(crate) fn run(options: &SupplyOptions, run: &Run) -> Result<Done, String> {
     if nets.is_empty() {
         return Err("No supply needs an area. Choose a net, or set what the parts take under Power.".into());
     }
+    add(options, &nets, run)
+}
+
+/// Areas along the path that the whole current takes, on the side of the parts.
+pub(super) fn along_the_path(run: &Run) -> Result<Done, String> {
+    let layer = side_of_path(run);
+    let options = SupplyOptions {
+        layer: Some(layer),
+        ..SupplyOptions::default()
+    };
+    add(&options, &which::path(run.world.board(), run.schematic, Some(layer)), run)
+}
+
+fn side_of_path(run: &Run) -> LayerId {
+    let board = run.world.board();
+    layers::side_of_parts(board, &which::path(board, run.schematic, None))
+}
+
+fn add(options: &SupplyOptions, nets: &[SupplyNet], run: &Run) -> Result<Done, String> {
+    let board = run.world.board();
     let room = over_all(board).ok_or("No outline. Draw one on Edge.Cuts.")?;
     let keep_off = round_antennas(board, run.schematic);
-    let areas = areas(options, run.world, &room, &keep_off, &nets);
+    let areas = areas(options, run.world, &room, &keep_off, nets);
     let missing = nets.iter().filter(|net| !areas.iter().any(|area| area.net == net.net));
     let missing: Vec<String> = missing.map(|net| net_name(board, net.net)).collect();
     let no_room = match missing.is_empty() {
@@ -97,8 +120,10 @@ pub(crate) fn run(options: &SupplyOptions, run: &Run) -> Result<Done, String> {
 
 /// The nets that would get an area, with or without room for it.
 pub(super) fn nets(run: &Run) -> Vec<NetId> {
-    let supplies = which::supplies(run.world.board(), run.schematic, &[]);
-    supplies.into_iter().map(|supply| supply.net).collect()
+    let board = run.world.board();
+    let supplies = which::supplies(board, run.schematic, &[]).into_iter();
+    let all = supplies.chain(which::path(board, run.schematic, Some(side_of_path(run))));
+    all.map(|supply| supply.net).collect()
 }
 
 fn commands(board: &Board, areas: &[SupplyArea], clearance: Nm) -> Result<Vec<Command>, String> {
@@ -183,6 +208,7 @@ fn drawn(area: &SupplyArea, clearance: Nm) -> New {
         (zone.outline, zone.clearance) = (area.outline.clone(), clearance);
         // It is there for a current, which spokes would choke.
         zone.join = PadJoin::SpokesOnHoles;
+        zone.pour.corners = Corners::Fillet(ROUNDED);
     }
     new
 }

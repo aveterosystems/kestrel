@@ -158,11 +158,11 @@ fn a_light_shows_a_signal_or_power() {
         );
         assert_eq!(of(&lines, MarkingKind::Function), [wanted]);
     }
-    let lines = "D1 Device:LED red | A=/LED K=GND";
-    assert!(
-        of(lines, MarkingKind::Function).is_empty(),
-        "it says no more than the light itself"
-    );
+    for net in ["/LED", "/LED2", "/LEDGK"] {
+        let line = format!("D1 Device:LED red | A={net} K=GND");
+        let found = of(&line, MarkingKind::Function);
+        assert!(found.is_empty(), "{net} says no more than the light itself");
+    }
 }
 
 /// 24 V into the first pin of J2 and a load on its second.

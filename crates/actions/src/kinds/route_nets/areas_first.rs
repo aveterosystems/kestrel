@@ -18,10 +18,26 @@ use crate::{
 /// Areas and tracks in one step, or tracks alone where there is nothing to pour.
 pub(super) fn run(options: &RouteOptions, run: &Run) -> Result<Done, String> {
     let began = Instant::now();
-    let Ok(areas) = supply_areas::run(&SupplyOptions::default(), run) else {
-        return Ok(tracks(options, run)?.done);
+    let mut world = run.world.clone();
+    let (mut commands, mut said) = (Vec::new(), Vec::new());
+    let mut add = |areas: &dyn Fn(&Run) -> Result<Done, String>| {
+        let run = &Run { world: &world, ..*run };
+        if let Ok(areas) = areas(run) {
+            world = filled(&areas.commands, run)?;
+            commands.extend(areas.commands);
+            said.push(areas.said);
+        }
+        Ok::<_, String>(())
     };
-    let world = filled(&areas.commands, run)?;
+    if options.supply_areas {
+        add(&|run| supply_areas::run(&SupplyOptions::default(), run))?;
+    }
+    if options.supply_width.is_some() {
+        add(&supply_areas::along_the_path)?;
+    }
+    if commands.is_empty() {
+        return Ok(tracks(options, run)?.done);
+    }
     let with = tracks(options, &Run { world: &world, ..*run })?;
     let mut rest = options.clone();
     rest.many.time = options.many.time.map(|time| time.saturating_sub(began.elapsed()));
@@ -33,8 +49,9 @@ pub(super) fn run(options: &RouteOptions, run: &Run) -> Result<Done, String> {
         return Ok(done);
     }
     let mut done = with.done;
-    done.commands.splice(..0, areas.commands);
-    done.said = format!("{} {}", areas.said, done.said);
+    done.commands.splice(..0, commands);
+    said.push(done.said);
+    done.said = said.join(" ");
     Ok(done)
 }
 

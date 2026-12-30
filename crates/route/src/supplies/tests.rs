@@ -204,6 +204,25 @@ fn a_capacitor_in_its_way_is_joined_solid_and_one_beside_it_is_not() {
 }
 
 #[test]
+fn a_diode_between_two_areas_is_joined_solid() {
+    let board = board(vec![
+        part("J1", (5., 5.), &[SUPPLY]),
+        part("D1", (20., 5.), &[SUPPLY, OTHER]),
+        part("U1", (30., 7.), &[OTHER]),
+    ]);
+    let nets = [SUPPLY, OTHER].map(|net| SupplyNet {
+        net: NetId(net),
+        amps: 1.,
+        carrying: match net {
+            SUPPLY => vec![(0, 0), (1, 0)],
+            _ => vec![(1, 1), (2, 0)],
+        },
+    });
+    let solid: Vec<_> = areas(&board, &nets, &[]).into_iter().flatten().map(|area| area.solid).collect();
+    assert_eq!(solid, [vec![(1, 0)], vec![(1, 1)]]);
+}
+
+#[test]
 fn what_lies_beside_the_source_gets_an_area_where_the_load_is_out_of_reach() {
     let wall = (0..10).map(|n| part("U2", (20., 1. + 2. * f64::from(n)), &[OTHER]));
     let ends = [
