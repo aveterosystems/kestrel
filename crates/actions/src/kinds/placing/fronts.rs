@@ -4,7 +4,7 @@
 use std::collections::HashSet;
 
 use ecad_edit::{Item, body};
-use ecad_model::{Board, Footprint, MM, NetId, Nm, Point, Schematic};
+use ecad_model::{Board, Footprint, MM, NetId, Nm, Pad, Point, Rect, Schematic};
 use ecad_needs::{Ask, Circuit, Kind, Need, Sure, part_with};
 use ecad_nets::is_ground;
 use ecad_place::{Need as Wanted, PadRef, Wish, is_connector};
@@ -27,7 +27,8 @@ pub(super) fn fronts(board: &Board, schematic: &Schematic, needs: &[Need]) -> Ve
     let all = board.footprints.iter().flat_map(|part| &part.pads);
     all.for_each(|pad| pads[pad.net.0 as usize] += 1);
     let is_signal = |net: NetId| net != NetId::NONE && !supplies.contains(&net) && pads[net.0 as usize] <= MOST_PADS;
-    let outline = BoardEdge::new(board).bounds();
+    let edge = BoardEdge::new(board);
+    let outline = edge.bounds();
     let middle = Point::new((outline.min.x + outline.max.x) / 2, (outline.min.y + outline.max.y) / 2);
     let mut taken = wanted_elsewhere(board, needs);
     let mut found = Vec::new();
@@ -35,6 +36,7 @@ pub(super) fn fronts(board: &Board, schematic: &Schematic, needs: &[Need]) -> Ve
         if !is_connector(connector) {
             continue;
         }
+        let middle = Some(middle).filter(|_| edge.contains(connector.place.at) == Some(true));
         let Some(faces) = to_parts(board, connector, middle) else {
             continue;
         };
@@ -44,9 +46,12 @@ pub(super) fn fronts(board: &Board, schematic: &Schematic, needs: &[Need]) -> Ve
             .map(|pad| pad.net)
             .filter(|net| is_signal(*net))
             .collect();
+        if !are_at_front(connector, &own, faces) {
+            continue;
+        }
         let mut rows = [Vec::new(), Vec::new()];
         for (part, f) in (0..).zip(board.footprints.iter()) {
-            let is_near = |pad: &ecad_model::Pad| own.contains(&pad.net);
+            let is_near = |pad: &Pad| own.contains(&pad.net);
             let Some(pad) = f.pads.iter().position(is_near).filter(|_| f.side == connector.side) else {
                 continue;
             };
@@ -75,22 +80,37 @@ fn is_small(board: &Board, part: u32, f: &Footprint) -> bool {
 }
 
 /// The way from the pins of a connector to the parts in front of them, in its own drawing: away from the edge that it
-/// opens to. A pin header opens up, and there it is across its rows and to the middle of the board. `None` where the
-/// pins stand one behind the other that way.
-fn to_parts(board: &Board, part: &Footprint, middle: Point) -> Option<f64> {
+/// opens to. A pin header opens up, and there it is across its rows and to the middle of the board, if it has its place
+/// there already. `None` where the pins stand one behind the other that way.
+fn to_parts(board: &Board, part: &Footprint, middle: Option<Point>) -> Option<f64> {
     let own = facing(board, part);
     let is_level = pins_along(part, |at| at.x) >= pins_along(part, |at| at.y);
     if own.opens {
         let faces = own.angle + 180.0;
         return (is_level == ((faces.rem_euclid(180.0) - 90.0).abs() < 45.0)).then_some(faces);
     }
-    let to = (middle - part.place.at).rotated(-part.place.angle);
+    let to = match middle {
+        Some(middle) => (middle - part.place.at).rotated(-part.place.angle),
+        // It will have this side at the edge.
+        None => Point::new(-MM, 0).rotated(own.angle),
+    };
     Some(match is_level {
         true if to.y > 0 => 270.0,
         true => 90.0,
         false if to.x > 0 => 0.0,
         false => 180.0,
     })
+}
+
+/// Whether the pins of these nets are in the half of a connector that the parts would be at. A card socket may have
+/// them at its other end, and its body between them and the parts.
+fn are_at_front(f: &Footprint, nets: &HashSet<NetId>, faces: f64) -> bool {
+    let whole = Rect::around(f.pads.iter().map(|pad| pad.at));
+    let middle = Point::new((whole.min.x + whole.max.x) / 2, (whole.min.y + whole.max.y) / 2);
+    let pins = f.pads.iter().filter(|pad| nets.contains(&pad.net));
+    let ahead = |pad: &Pad| (pad.at - middle).rotated(-faces).x;
+    let (sum, count) = pins.map(ahead).fold((0, 0), |(sum, count), x| (sum + x, count + 1));
+    sum >= -count * MM / 2
 }
 
 /// How many places its pads have along one way.
@@ -182,5 +202,30 @@ mod tests {
         };
         let row = |part, pad| vec![PadRef { part, pad }];
         assert_eq!(rows[..], [row(2, 0), row(1, 1)]);
+    }
+
+    #[test]
+    fn nothing_stands_before_a_socket_with_its_pins_at_the_other_end() {
+        let socket = |ends: f64| {
+            let mut socket = part("J1", &[2, 3, 4, 1, 1]);
+            for tab in &mut Arc::make_mut(&mut socket).pads[3..] {
+                tab.at.x = (ends * MM as f64) as Nm;
+            }
+            socket
+        };
+        let found = |ends: f64| {
+            let names = ["", "GND", "CLK", "DAT", "CMD"];
+            let nets = names.map(|name| Net {
+                name: name.into(),
+                class: 0,
+            });
+            let board = Board {
+                nets: Arc::new(nets.to_vec()),
+                footprints: Arc::new(vec![socket(ends), part("R1", &[2, 1])]),
+                ..Board::default()
+            };
+            fronts(&board, &Schematic::default(), &[]).len()
+        };
+        assert_eq!((found(-12.0), found(12.0)), (0, 1));
     }
 }

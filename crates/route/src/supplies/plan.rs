@@ -12,7 +12,7 @@ use super::{SupplyArea, SupplyNet};
 
 /// The middle of an area is so many times as wide as its current needs, and within these bounds.
 const TIMES: Nm = 3;
-const USUAL: std::ops::RangeInclusive<Nm> = 2 * MM..=6 * MM;
+const USUAL: std::ops::RangeInclusive<Nm> = 3 * MM / 2..=6 * MM;
 /// No part of an area is narrower than this, in cells, but where a pad between others leaves less.
 const THIN: i32 = 2;
 /// Gaps up to this in an area are filled, in cells.
@@ -24,7 +24,7 @@ const PAST_GAP: i32 = 2;
 /// A pad without much current is joined if the way to it is no longer than this, in cells.
 const REACH: usize = 8;
 /// A way may be a quarter and so much longer than along the grid, in cells. A track gets there with less of the board.
-const DETOUR: usize = 10;
+const DETOUR: usize = 3;
 
 /// So many pads are tried as the start of the ways. With more, a board where nothing can be joined would take long.
 const STARTS: usize = 12;

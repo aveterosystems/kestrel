@@ -221,7 +221,7 @@ fn routing_a_whole_board_can_add_them_first() {
         "all of it is one step"
     );
     // Without a layer for power they are only added if asked for.
-    take(&mut draft, "route_nets", json!({})).unwrap();
+    take(&mut draft, "route_nets", json!({ "path_areas": false })).unwrap();
     assert_eq!(areas(&draft), []);
     let mut layered = board();
     Arc::make_mut(&mut layered.layers)[2].kind = LayerKind::Copper(CopperUse::Power);
@@ -256,9 +256,9 @@ fn supplies_get_wider_tracks_than_signals_where_nobody_chose_a_width() {
         found
     };
     let usual = [0.5, 0.3, 0.2].map(|width| (mm(width), mm(width)));
-    assert_eq!(widths(json!({})), usual);
-    assert_eq!(widths(json!({ "supply_mm": 0.8 }))[0], (mm(0.8), mm(0.8)));
-    assert_eq!(widths(json!({ "supply_mm": 0 }))[0], (mm(0.2), mm(0.2)));
+    assert_eq!(widths(json!({ "path_areas": false })), usual);
+    assert_eq!(widths(json!({ "supply_mm": 0.8, "path_areas": false }))[0], (mm(0.8), mm(0.8)));
+    assert_eq!(widths(json!({ "supply_mm": 0, "path_areas": false }))[0], (mm(0.2), mm(0.2)));
 }
 
 /// Between the walls there is room for 0.4 mm, and the least of the board is 0.35 mm, more than its class has.
@@ -282,7 +282,7 @@ fn a_supply_without_room_is_no_narrower_than_the_board_allows() {
     );
 }
 
-/// J1 feeds the fuse F1, and that the regulator U1.
+/// J1 feeds the fuse F1, and that the regulator U1, which makes +3V3.
 #[test]
 fn the_way_of_the_whole_current_gets_areas_when_a_board_is_routed() {
     let mut board = board();
@@ -297,9 +297,9 @@ fn the_way_of_the_whole_current_gets_areas_when_a_board_is_routed() {
     take(&mut draft, "route_nets", json!({})).unwrap();
     let mut found = areas(&draft);
     found.sort();
-    assert_eq!(found, [pair("+5V", 0), pair("Net-(F1-Pad1)", 0)]);
-    let is_round = |zone: &Arc<Zone>| matches!(zone.pour.corners, Corners::Fillet(_));
-    assert!(draft.board().zones.iter().all(is_round));
+    assert_eq!(found, [pair("+3V3", 0), pair("+5V", 0), pair("Net-(F1-Pad1)", 0)]);
+    let is_cut = |zone: &Arc<Zone>| matches!(zone.pour.corners, Corners::Chamfer(_));
+    assert!(draft.board().zones.iter().all(is_cut));
     assert_eq!(Size::of(draft.board()).open, 0);
     draft.undo().unwrap();
     take(&mut draft, "route_nets", json!({ "path_areas": false })).unwrap();

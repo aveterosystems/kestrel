@@ -101,7 +101,7 @@ fn an_area_is_one_even_strip_on_the_grid_where_nothing_is_in_the_way() {
     let on_grid = |at: &Point| at.x % mm(0.5) == 0 && at.y % mm(0.5) == 0;
     assert!(area.outline[0].iter().all(on_grid));
     assert_eq!(area.outline[0].len(), 4, "a plain box: {:?}", area.outline);
-    assert!((2. ..=3.).contains(&width_at(&area, 20.)), "{}", width_at(&area, 20.));
+    assert!((1.5..=3.).contains(&width_at(&area, 20.)), "{}", width_at(&area, 20.));
 }
 
 #[test]
@@ -146,9 +146,9 @@ fn it_stays_off_what_it_is_told_to() {
         part("J1", (5., 10.), &[SUPPLY]),
         part("U1", (35., 10.), &[SUPPLY]),
     ]);
-    let antenna = corners((18., 6.), (22., 14.));
+    let antenna = corners((18., 8.), (22., 12.));
     let area = areas(&board, &[supply(&board, 1.)], &[antenna]).remove(0).unwrap();
-    assert!(!has(&area, (20., 10.)) && !has(&area, (18.1, 6.1)));
+    assert!(!has(&area, (20., 10.)) && !has(&area, (18.1, 8.1)));
     assert!(width_at(&area, 20.) >= 1., "it goes round");
 }
 

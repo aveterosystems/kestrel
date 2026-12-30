@@ -49,8 +49,8 @@ pub(crate) const KIND: Kind = Kind {
     },
 };
 
-/// The radius of the corners of an area.
-const ROUNDED: Nm = MM / 2;
+/// So much is cut off each corner of an area.
+const CUT: Nm = MM / 2;
 
 /// What areas to add for supplies.
 #[derive(Clone, Debug, PartialEq)]
@@ -213,7 +213,7 @@ fn drawn(area: &SupplyArea, clearance: Nm) -> New {
         (zone.outline, zone.clearance) = (area.outline.clone(), clearance);
         // It is there for a current, which spokes would choke.
         zone.join = PadJoin::SpokesOnHoles;
-        zone.pour.corners = Corners::Fillet(ROUNDED);
+        zone.pour.corners = Corners::Chamfer(CUT);
     }
     new
 }
