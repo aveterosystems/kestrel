@@ -6,11 +6,15 @@ use std::sync::Arc;
 
 use ecad_arrange::Block as Framed;
 use ecad_edit::{Block, Item};
-use ecad_model::{Board, Footprint, Schematic};
+use ecad_model::{Board, Footprint, NetId, Schematic};
 use ecad_place::{Need, Thing, Wish};
 
 /// How much a millimetre counts that a block is wider or taller than it need be, in millimetres of wire.
 const TOGETHER: f64 = 12.0;
+/// The same for a millimetre that the main chip is from the middle of the board.
+const MIDDLE: f64 = 2.5;
+/// And for a millimetre of the way that the supply comes in, as the modules along it are to follow each other.
+const WAY_IN: f64 = 4.0;
 
 /// A wish for each block to stand by itself, and for those that are the same to look the same.
 pub(super) fn blocks(board: &Board, schematic: &Schematic, wishes: &[Wish]) -> Vec<Wish> {
@@ -30,6 +34,29 @@ pub(super) fn blocks(board: &Board, schematic: &Schematic, wishes: &[Wish]) -> V
         });
     }
     all
+}
+
+/// A wish for each module of the circuit that isn't in front of a connector or at the edge already.
+pub(super) fn modules(board: &Board, schematic: &Schematic, needs: &[ecad_needs::Need], wishes: &[Wish]) -> Vec<Wish> {
+    let mut taken = at_edges(wishes);
+    let rows = wishes.iter().filter(|wish| matches!(wish.need, Need::InFront { .. }));
+    taken.extend(rows.flat_map(|wish| wish.need.parts()));
+    let circuit = ecad_needs::Circuit::read(board, schematic);
+    let modules = circuit.modules(needs, |part| taken.contains(&(part as u32)));
+    let middle = circuit.main_part().map(|part| Wish {
+        need: Need::Middle { part: part as u32 },
+        weight: MIDDLE,
+    });
+    let wish = |parts: Vec<usize>| Wish {
+        need: Need::Module(parts.into_iter().map(|part| part as u32).collect()),
+        weight: 1.0,
+    };
+    let supplies = circuit.rails((1..board.nets.len() as u32).map(NetId));
+    let way_in = Wish {
+        need: Need::Short(circuit.main_path(supplies.into_iter().map(|rail| rail.net)).into_iter().collect()),
+        weight: WAY_IN,
+    };
+    modules.into_iter().map(wish).chain(middle).chain([way_in]).collect()
 }
 
 /// The parts of each sheet that is used more than once, for each time it is used, in the same order every time.

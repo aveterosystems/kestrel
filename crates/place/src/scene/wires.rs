@@ -15,6 +15,8 @@ pub(crate) struct Wire {
     pub pins: Vec<PinAt>,
     /// A copper area joins it wherever its pins are, so its length and what it crosses say little.
     pub is_poured: bool,
+    /// What a millimetre of it costs, in millimetres of any other.
+    pub price: f64,
 }
 
 /// A straight line from one pin of a net to another.
@@ -26,7 +28,7 @@ pub(crate) struct Link {
 }
 
 /// The nets with pins on more than one body, in the order of the board.
-pub(super) fn wires(bodies: &[Body], names: usize, is_poured: impl Fn(NetId) -> bool) -> Vec<Wire> {
+pub(super) fn wires(bodies: &[Body], names: usize, is_poured: impl Fn(NetId) -> bool, price: impl Fn(NetId) -> f64) -> Vec<Wire> {
     let mut by_net: Vec<Vec<PinAt>> = vec![Vec::new(); names];
     for (b, body) in (0..).zip(bodies) {
         for (p, pin) in (0..).zip(&body.pins) {
@@ -41,6 +43,7 @@ pub(super) fn wires(bodies: &[Body], names: usize, is_poured: impl Fn(NetId) -> 
         .map(|(net, pins)| Wire {
             pins,
             is_poured: is_poured(net),
+            price: price(net),
         })
         .collect()
 }

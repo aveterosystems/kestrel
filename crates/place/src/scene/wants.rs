@@ -47,6 +47,7 @@ pub(crate) enum Kind {
         area: Rect,
         firm: bool,
     },
+    Middle(u32),
 }
 
 /// Where parts and pads are among the bodies.
@@ -117,8 +118,11 @@ impl Places {
                 area: *area,
                 firm: *firm,
             },
+            Need::Middle { part } => Kind::Middle(body(part)?),
             Need::Free { .. }
             | Need::InFront { .. }
+            | Need::Module(_)
+            | Need::Short(_)
             | Need::SameSide(_)
             | Need::OnSide { .. }
             | Need::Turned { .. }
@@ -159,7 +163,7 @@ impl Want {
             Kind::Line { bodies, .. } | Kind::Together(bodies) | Kind::Block(bodies) | Kind::Within { bodies, .. } => {
                 bodies.clone()
             }
-            Kind::Edge { body, .. } => vec![*body],
+            Kind::Edge { body, .. } | Kind::Middle(body) => vec![*body],
             Kind::Apart { a, b, .. } => vec![*a, *b],
         };
         bodies.sort_unstable();
@@ -218,6 +222,7 @@ impl Want {
                 edge.map_or(1000.0, |edge| (edge - front).abs() * nm)
             }
             Kind::Apart { a, b, distance } => (*distance as f64 - apart(&body(*a), &body(*b))).max(0.0) * nm,
+            Kind::Middle(b) => middle(&body(*b)).distance(middle(&scene.ground.bounds)) * nm,
             Kind::Within { bodies, area, .. } => bodies.iter().map(|&b| outside(&body(b), area)).sum::<f64>() * nm,
         }
     }

@@ -33,7 +33,8 @@ use std::collections::HashMap;
 use ecad_model::*;
 use ecad_rules::{BoardEdge, Constraint, Item, Rules};
 
-use crate::measure::Tracks;
+use crate::anneal::Weights;
+use crate::measure::{MODULE, Tracks, USUAL};
 use crate::request::Request;
 use crate::wish::{Need, Wish};
 pub(crate) use body::{Body, Pose, Spot, area, moved};
@@ -72,6 +73,9 @@ pub(crate) struct Scene {
     pub strict: Strict,
     pub spare: Spare,
     pub channels: Channels,
+    pub weights: Weights,
+    /// As many moves are made for fewer bodies than this, as they are quick and each has as many places to go.
+    pub fewest: usize,
 }
 
 impl Scene {
@@ -109,7 +113,11 @@ impl Scene {
             }
         }
         let poured = wires::poured(board);
-        let wires = wires::wires(&bodies, board.nets.len(), |net| poured.contains(&net));
+        let price = |net: NetId| {
+            let short = request.wishes.iter().filter(|wish| matches!(&wish.need, Need::Short(nets) if nets.contains(&net)));
+            short.map(|wish| wish.weight).fold(1.0, f64::max)
+        };
+        let wires = wires::wires(&bodies, board.nets.len(), |net| poured.contains(&net), price);
         let moving = units
             .iter()
             .filter(|u| u.moves)
@@ -138,6 +146,8 @@ impl Scene {
             gaps: HashMap::new(),
             spare: Spare::default(),
             channels: Channels::default(),
+            weights: USUAL,
+            fewest: 100,
             drawn_past: (0..bodies.len())
                 .filter(|&b| bodies[b].poses[0].drawn.iter().any(|drawn| !drawn.is_empty()))
                 .collect(),
@@ -152,6 +162,15 @@ impl Scene {
         scene.ask_for_gaps(rules, request.spacing.max(0));
         scene.spare = Spare::of(&scene);
         scene.channels = Channels::of(&scene);
+        scene
+    }
+
+    /// The parts of a module by themselves, which keep only a little room between them.
+    pub fn of_module(request: &Request, rules: &Rules, units: &[Unit]) -> Self {
+        let mut scene = Self::new(request, rules, units, None);
+        scene.spare = Spare::in_module(&scene);
+        scene.weights = MODULE;
+        scene.fewest = 20;
         scene
     }
 

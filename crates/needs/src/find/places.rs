@@ -48,6 +48,9 @@ const FROM_THE_SIDE: &[&str] = &[
     "angled",
 ];
 
+/// The same for buttons and switches. C&K makes the PCM12 only with its slider at the side.
+const SIDE_SWITCHES: &[&str] = &["angle", "horizontal", "side", "pcm12"];
+
 /// Packages with a tab that leads heat into the board.
 const WITH_TAB: &[&str] = &[
     "to-220", "to-252", "to-263", "to-247", "to-268", "sot-223", "dpak", "ddpak", "sot-89",
@@ -58,7 +61,7 @@ impl Finder<'_> {
         let connectors = self.circuit.all(Sort::Connector);
         let connectors = connectors.filter(|&p| is_from_the_side(self.circuit, p));
         let buttons = self.circuit.all(Sort::Button).chain(self.circuit.all(Sort::Led));
-        let buttons = buttons.filter(|&p| says(self.circuit, p, &["angle", "horizontal", "side"]));
+        let buttons = buttons.filter(|&p| says(self.circuit, p, SIDE_SWITCHES));
         let found: Vec<(usize, &str)> = connectors
             .map(|p| (p, "is plugged into from the side"))
             .chain(buttons.map(|p| (p, "is used from the side")))

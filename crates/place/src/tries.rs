@@ -13,7 +13,7 @@ use rayon::prelude::*;
 use crate::anneal::{Anneal, Schedule, Weights};
 use crate::dice::Dice;
 use crate::global::{Settings, global};
-use crate::measure::{USUAL, score};
+use crate::measure::score;
 use crate::request::Progress;
 use crate::scene::{Scene, Spot};
 use crate::settle::{is_settled, settle};
@@ -117,8 +117,8 @@ fn first_round(
     limit: &Limit,
 ) -> Option<Found> {
     let weights = Weights {
-        crossing: USUAL.crossing * dice.between(0.3, 2.0),
-        ..USUAL
+        crossing: scene.weights.crossing * dice.between(0.3, 2.0),
+        ..scene.weights
     };
     // Half of the room between two bodies is round each.
     let spare = to_mm(scene.spare.inside()) / 2.0;
@@ -170,7 +170,7 @@ fn scattered(scene: &Scene, dice: &mut Dice) -> Vec<Spot> {
 }
 
 fn second_round(scene: &Scene, found: &Found, dice: Dice, limit: &Limit) -> Option<Found> {
-    let mut anneal = Anneal::new(scene, found.spots.clone(), USUAL, 1.0, dice);
+    let mut anneal = Anneal::new(scene, found.spots.clone(), scene.weights, 1.0, dice);
     let schedule = Schedule {
         from: 0.7 * scale(scene),
         to: 0.02 * scale(scene),
@@ -202,7 +202,7 @@ fn finished(scene: &Scene, mut anneal: Anneal, limit: &Limit) -> Option<Found> {
     let mut anneal = Anneal::new(
         scene,
         settled,
-        Weights { over: 1e4, ..USUAL },
+        Weights { over: 1e4, ..scene.weights },
         1.0,
         Dice::new(anneal.cost().to_bits(), 0),
     );

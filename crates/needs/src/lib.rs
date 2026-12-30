@@ -22,6 +22,7 @@ mod find;
 mod judge;
 mod loops;
 mod markings;
+mod modules;
 mod need;
 mod power_path;
 mod rails;

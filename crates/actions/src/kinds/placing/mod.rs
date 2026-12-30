@@ -88,6 +88,7 @@ pub(crate) fn run(placing: &Placing, run: &Run) -> Result<Done, String> {
     let needs = needs_of(board, run.schematic);
     let mut wishes = wishes(board, &needs);
     wishes.extend(fronts::fronts(board, run.schematic, &needs));
+    wishes.extend(blocks::modules(board, run.schematic, &needs, &wishes));
     wishes.extend(legends::room(board, run.schematic));
     wishes.extend(blocks::blocks(board, run.schematic, &wishes));
     let request = Request {

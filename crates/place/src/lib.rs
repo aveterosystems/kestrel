@@ -24,6 +24,7 @@ mod fronts;
 mod global;
 mod layout;
 mod measure;
+mod modules;
 mod place;
 mod plan;
 mod prepare;

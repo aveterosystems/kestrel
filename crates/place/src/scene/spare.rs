@@ -25,6 +25,9 @@ const STEP: Nm = 50_000;
 /// The most room round the parts of a block, and round the block.
 const IN_BLOCK: Nm = 800_000;
 const ROUND_BLOCK: Nm = 4_000_000;
+const IN_MODULE: Nm = 250_000;
+/// The most room round a module. They are smaller than blocks, and there are more of them.
+const ROUND_MODULE: Nm = 2_000_000;
 
 #[derive(Default)]
 pub(crate) struct Spare {
@@ -53,12 +56,26 @@ impl Spare {
                 _ => {}
             }
         }
+        // A module is a small block.
+        for (b, _) in scene.bodies.iter().enumerate().filter(|(_, body)| body.moves && body.parts.len() > 1) {
+            blocks[b].get_or_insert(u32::MAX - b as u32);
+        }
         let rooms = [0, 1].map(|side| Room::on(scene, side, &blocks));
         Self {
             wanted: [0, 1].map(|side| rooms[side].inside),
             between_blocks: [0, 1].map(|side| rooms[side].between),
             blocks,
             joined,
+        }
+    }
+
+    /// For the parts of a module by themselves.
+    pub fn in_module(scene: &Scene) -> Self {
+        Self {
+            wanted: [IN_MODULE; 2],
+            between_blocks: [IN_MODULE; 2],
+            blocks: vec![None; scene.bodies.len()],
+            joined: HashSet::new(),
         }
     }
 
@@ -140,7 +157,9 @@ impl Room {
                     .map(|area| (area.sqrt() + room as f64).powi(2))
                     .sum::<f64>()
         };
-        let between = most(inside, ROUND_BLOCK, &needed);
+        let is_module = |b: &Option<u32>| b.is_some_and(|b| b as usize >= scene.wants.len());
+        let has_modules = blocks.iter().any(is_module);
+        let between = most(inside, if has_modules { ROUND_MODULE } else { ROUND_BLOCK }, &needed);
         Self { inside, between }
     }
 }

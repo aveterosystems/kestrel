@@ -94,8 +94,6 @@ pub(crate) struct Anneal<'a> {
     finest: f64,
 }
 
-/// As many moves are made for fewer bodies than this, as they are quick and each has as many places to go.
-const FEW: usize = 100;
 /// Parts up to this size on both sides are small.
 const SMALL: Nm = 6_000_000;
 
@@ -156,7 +154,7 @@ impl<'a> Anneal<'a> {
     /// Cools down. `goes_on` is asked at each step.
     pub fn run(&mut self, schedule: Schedule, mut goes_on: impl FnMut() -> bool) {
         let price = self.weights.over;
-        let count = schedule.moves * self.scene.movable.len().max(FEW);
+        let count = schedule.moves * self.scene.movable.len().max(self.scene.fewest);
         for step in 0..schedule.steps {
             if !goes_on() {
                 break;
@@ -193,7 +191,7 @@ impl<'a> Anneal<'a> {
         if wire.is_poured {
             return 0.0;
         }
-        half_round(wire.pins.iter().map(|&pin| self.scene.pin(pin, &self.spots))) * 1e-6
+        half_round(wire.pins.iter().map(|&pin| self.scene.pin(pin, &self.spots))) * 1e-6 * wire.price
     }
 
     fn want(&self, want: usize) -> f64 {

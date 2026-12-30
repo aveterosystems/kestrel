@@ -47,6 +47,9 @@ pub enum Need {
     },
     /// Close to each other, with nothing in between that need not be.
     Together(Vec<u32>),
+    /// A chip with the small parts that are there for it, or a circuit as small. They are laid out by themselves, as
+    /// close and in line as they go, and then placed as one.
+    Module(Vec<u32>),
     /// A circuit of its own: its parts as close as they can be, and further from all others than from each other.
     Block(Vec<u32>),
     /// At the edge of the board. `faces` is the direction out of the board in the part's own drawing, in degrees
@@ -75,6 +78,10 @@ pub enum Need {
         faces: f64,
         rows: Vec<Vec<PadRef>>,
     },
+    /// Nets that carry the whole current of the board. The weight is what their length counts for, against 1 for others.
+    Short(Vec<ecad_model::NetId>),
+    /// In the middle of the board, with room on every side for what leads away from it.
+    Middle { part: u32 },
     /// All on the side of the first of them that stays, or else of one with a side of its own, or of the first.
     SameSide(Vec<u32>),
     OnSide {
@@ -114,16 +121,18 @@ impl Need {
         match self {
             Self::Near { thing: t, to, .. } => vec![thing(t), to.part],
             Self::Loop(pads) => pads.iter().map(|p| p.part).collect(),
-            Self::Line { parts, .. } | Self::Together(parts) | Self::Block(parts) | Self::SameSide(parts) => {
+            Self::Line { parts, .. } | Self::Module(parts) | Self::Together(parts) | Self::Block(parts) | Self::SameSide(parts) => {
                 parts.clone()
             }
             Self::Edge { part, .. }
             | Self::Free { part, .. }
+            | Self::Middle { part }
             | Self::OnSide { part, .. }
             | Self::Turned { part, .. } => vec![*part],
             Self::Apart { a, b, .. } => vec![*a, *b],
             Self::Alike(channels) => channels.concat(),
             Self::Within { parts, .. } => parts.clone(),
+            Self::Short(_) => Vec::new(),
             Self::InFront { part, rows, .. } => {
                 let own = std::iter::once(*part);
                 own.chain(rows.iter().flatten().map(|pad| pad.part)).collect()

@@ -6,7 +6,7 @@ use ecad_edit::PartPlace;
 use ecad_model::*;
 use ecad_rules::{BoardEdge, Rules};
 
-use crate::fronts;
+use crate::{fronts, modules};
 use crate::layout::Layout;
 use crate::measure::{Measures, measured, overlaps};
 use crate::plan::{Places, plan, spots};
@@ -61,6 +61,7 @@ fn place_all(request: &Request, progress: &Progress) -> Result<Vec<Layout>, Erro
         true => &finer,
         false => request,
     };
+    let rules = modules::stand(request, rules, &mut units, &limit)?;
     let (rules, plans) = plan(request, rules, &mut units, &limit)?;
     let mut layouts = search(request, &rules, &units, &plans, &stay, &limit);
     if is_full(&layouts) {
@@ -95,7 +96,9 @@ fn search(
     let progress = limit.progress;
     let laid_out = |found: &Found| layout(request, &scene, rules, stay, found);
     let tell = |found: &Found| laid_out(found).iter().for_each(|layout| progress.offer(layout));
+    let zz = std::time::Instant::now();
     let found = tries(&scene, request.seed, request.tries, &starts, limit, tell);
+    eprintln!("ZZ tries {:?} {} bodies, found {}", zz.elapsed(), scene.movable.len(), found.len());
     if found.is_empty() {
         return Err(if progress.is_stopped() {
             Error::Stopped

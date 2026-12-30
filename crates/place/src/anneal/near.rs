@@ -56,7 +56,8 @@ impl Anneal<'_> {
                 cost += self.on_texts_of(body, other);
             }
         }
-        let on_text = self.on(body, &self.scene.ground.texts).min(1.0);
+        let parts = self.scene.bodies[body].parts.len() as f64;
+        let on_text = parts * self.on(body, &self.scene.ground.texts).min(1.0);
         cost + self.weights.over * self.off_board(body) + self.weights.text * on_text
     }
 

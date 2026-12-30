@@ -162,7 +162,7 @@ fn shaped(request: &Request, rules: &Rules, set: &Alike, limit: &Limit) -> Place
 }
 
 /// Where the parts that move are.
-fn places(scene: &Scene, spots: &[Spot], board: &Board) -> Places {
+pub(crate) fn places(scene: &Scene, spots: &[Spot], board: &Board) -> Places {
     let places = scene.movable.iter().flat_map(|&b| scene.bodies[b].places(spots[b]));
     let place = |(part, place): (u32, Placement)| PartPlace {
         part,
