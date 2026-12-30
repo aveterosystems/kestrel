@@ -17,7 +17,7 @@ use gpui::{App, AppContext, Entity};
 use crate::drawings::{
     board::{Of, SharedBoardOnCard},
     board_3d::{
-        eye::{Eye3d, corner},
+        eye::{Eye3d, corner, straight},
         follow::{Next, on_card},
         names::{Named, names_of},
     },
@@ -104,7 +104,7 @@ pub(crate) enum ModelShown {
     Own,
     /// Kestrel's own, because its own could not be shown for these reasons.
     Generic(Box<Generic>, Vec<Failed>),
-    /// A see-through block, as no family fits.
+    /// A plain block, as no family fits.
     Block(Vec<Failed>),
 }
 
@@ -195,9 +195,18 @@ impl Board3dDraw {
                     .checked_sub(Duration::from_secs(1))
                     .unwrap_or(self.eye.drawn),
             );
-            self.eye.look(corner(flat.flipped), ENTER);
+            self.eye.look(self.first_way(flat.flipped), ENTER);
         } else {
             self.stage = Stage::Coming(from);
+        }
+    }
+
+    /// Which way it looks at first. A board is seen as in 2D, and a picture of something by itself from a corner.
+    fn first_way(&self, flipped: bool) -> [f64; 2] {
+        if self.is_alone {
+            corner(flipped)
+        } else {
+            straight(flipped)
         }
     }
 
@@ -259,7 +268,7 @@ impl Board3dDraw {
         })
     }
 
-    /// The references of the parts that see-through blocks stand for, once all models are there or have failed.
+    /// The references of the parts that plain blocks stand for, once all models are there or have failed.
     pub(crate) fn blocks(&self) -> Vec<String> {
         let Some(made) = self.loaded.here().filter(|m| m.whole) else {
             return vec![];
@@ -344,7 +353,7 @@ impl Board3dDraw {
         let lens = self.eye.goal().lens;
         // Without a flat drawing it shows the side that was asked for while it was out of sight.
         let flipped = from.map_or(self.eye.below(), |f| f.flipped);
-        let to = corner(flipped);
+        let to = self.first_way(flipped);
         self.eye.flight = None;
         match from {
             Some(flat) => {

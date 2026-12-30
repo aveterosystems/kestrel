@@ -51,7 +51,7 @@ impl Eye3d {
         let [a, b] = [outline.min, outline.max].map(|p| [p.x as f64, p.y as f64, 0.]);
         let volume = Volume { min: a, max: b };
         Self {
-            camera: Camera::fit(&volume, Face::Corner, [1000, 1000], MARGIN, LENS),
+            camera: Camera::fit(&volume, Face::Top, [1000, 1000], MARGIN, LENS),
             flight: None,
             volume,
             faces: [0.; 2],
@@ -241,6 +241,11 @@ impl Eye3d {
         to.scale = (least * 0.4 / long).min(most * self.ratio / 1e6);
         to
     }
+}
+
+/// Straight down on the board, or straight up at it from below.
+pub(super) fn straight(flipped: bool) -> [f64; 2] {
+    if flipped { Face::Bottom } else { Face::Top }.angles()
 }
 
 /// From above and a little to the side, or the same from below.

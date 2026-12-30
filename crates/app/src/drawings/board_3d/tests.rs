@@ -69,7 +69,7 @@ fn a_small_view_is_still_filled() {
 }
 
 #[test]
-fn it_tilts_up_from_the_flat_drawing_and_lies_down_on_it_again() {
+fn it_starts_over_the_flat_drawing_and_goes_back_to_it() {
     for flipped in [false, true] {
         let mut d = drawing();
         let flat = Flat2::fit(d.scene.outline, SIZE, MARGIN, flipped);
@@ -90,7 +90,7 @@ fn it_tilts_up_from_the_flat_drawing_and_lies_down_on_it_again() {
         assert!(all_seen(&d.eye) && d.opacity() == 1.);
         assert_eq!(d.eye.below(), flipped);
         let tilt = d.eye.camera.angles()[1];
-        assert!((0.5..PI - 0.5).contains(&tilt), "{tilt}");
+        assert!((tilt - if flipped { PI } else { 0. }).abs() < 1e-6, "{tilt}");
 
         d.leave(Some(flat));
         assert!(matches!(d.stage, Stage::Going));
@@ -99,6 +99,11 @@ fn it_tilts_up_from_the_flat_drawing_and_lies_down_on_it_again() {
         assert!((back.scale / flat.scale - 1.).abs() < 1e-6 && back.flipped == flipped);
         assert!((0..2).all(|i| (back.centre[i] - flat.centre[i]).abs() < 10.));
     }
+    // Something by itself is seen from a corner.
+    let mut d = drawing();
+    d.is_alone = true;
+    d.arrive(None);
+    assert!((0.5..PI - 0.5).contains(&d.eye.camera.angles()[1]));
     // Reduced motion goes there and back at once.
     let mut d = drawing();
     (d.look.still, d.eye.still) = (true, true);
