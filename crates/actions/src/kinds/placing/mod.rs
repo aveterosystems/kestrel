@@ -54,7 +54,7 @@ pub(crate) const KIND: Kind = Kind {
         json!({
             "parts": { "type": "array", "items": { "type": "string" }, "description": "References. \"*\" places all again but locked ones, holes and connectors on the board." },
             "spacing_mm": { "type": "number", "description": "Extra room between parts." },
-            "compare": { "type": "boolean", "description": "Default true: takes the easiest to route of up to six layouts. False is quicker. Not for named parts." },
+            "compare": { "type": "boolean", "description": "Default true: takes the easiest to route of twelve layouts. False is quicker. Not for named parts." },
         })
     },
     needs: &[],
@@ -91,26 +91,26 @@ pub(crate) fn run(placing: &Placing, run: &Run) -> Result<Done, String> {
     wishes.extend(legends::room(board, run.schematic));
     wishes.extend(blocks::blocks(board, run.schematic, &wishes));
     wishes.extend(blocks::modules(board, run.schematic, &needs, &wishes));
+    let compares = placing.compares && !matches!(placing.which, Which::Parts(_));
     let request = Request {
         which: placing.which.clone(),
         wishes: wishes.clone(),
         spacing: placing.spacing,
         // Whoever names a connector wants it placed.
         keep_connectors: !matches!(placing.which, Which::Parts(_)),
-        layouts: 1,
+        layouts: if compares { easiest::OF_EACH } else { 1 },
         ..Request::new(run.world.rules())
     };
-    let first = search(&request, run, 0)?;
+    let mut found = search(&request, run, 0)?;
     let missed = |layout: &Layout| {
         let edited = layout.command().on(board);
         edited.map_or(0, |edited| {
             judge(&edited.board, &needs).iter().filter(|one| is_missed(one)).count()
         })
     };
-    let best = &if placing.compares && !matches!(placing.which, Which::Parts(_)) {
-        easiest::easiest(first, run, missed, |n| search(&request, run, n).ok()).ok_or("Stopped.")?
-    } else {
-        first
+    let best = &match compares {
+        true => easiest::easiest(found, run, missed, |n| search(&request, run, n).unwrap_or_default()).ok_or("Stopped.")?,
+        false => found.swap_remove(0),
     };
     let command = best.command();
     let after = command.on(board).map_err(|why| why.to_string())?.board;
@@ -144,15 +144,15 @@ pub(crate) fn run(placing: &Placing, run: &Run) -> Result<Done, String> {
     })
 }
 
-/// The best layout of one search. Each `n` gives another one.
-fn search(request: &Request, run: &Run, n: usize) -> Result<Layout, String> {
+/// The layouts of one search, at least one, with the best first. Each `n` gives others.
+fn search(request: &Request, run: &Run, n: usize) -> Result<Vec<Layout>, String> {
     // The placer calls these from many threads, and the rest of `run` is for one.
     let (world, watch) = (run.world, run.watch);
     let tell = |done: f32| {
         let done = format!("{:.0}%", done * 100.);
         watch.tell(match n {
             0 => done,
-            n => format!("layout {} of {}, {done}", n + 1, easiest::COMPARED),
+            n => format!("search {} of {}, {done}", n + 1, easiest::SEARCHES),
         });
     };
     let show = |layout: &Layout| {
@@ -174,10 +174,10 @@ fn search(request: &Request, run: &Run, n: usize) -> Result<Layout, String> {
     if watch.is_stopped() {
         return Err("Stopped.".into());
     }
-    layouts
-        .into_iter()
-        .next()
-        .ok_or("There is no place for these parts.".into())
+    match layouts.is_empty() {
+        true => Err("There is no place for these parts.".into()),
+        false => Ok(layouts),
+    }
 }
 
 /// The parts placed now that are not at the edge they belong at, or face away from it. No source says how far in a

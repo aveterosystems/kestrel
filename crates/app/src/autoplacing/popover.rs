@@ -49,7 +49,7 @@ impl Workspace {
         .debug_selector(|| "autocompare".into())
         .tooltip(tip(
             &theme,
-            "Routes up to six layouts briefly and takes the easiest. Can take some minutes more on large boards.",
+            "Routes twelve layouts briefly and takes the tidiest to route. Can take some minutes more on large boards.",
             String::new(),
         ))
         .on_click(cx.listener(|this, _, _, cx| {
