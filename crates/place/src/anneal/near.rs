@@ -16,6 +16,11 @@ const IN_LINE: Nm = 50_000;
 /// From here on two bodies look apart on purpose instead of nearly in line.
 const OUT_OF_LINE: Nm = 600_000;
 
+/// How far others keep from a body with many pins. A via with its gaps takes up to a millimetre, and a track passes it.
+pub(super) const AT_PINS: Nm = 1_500_000;
+/// What a millimetre of a channel costs even without tracks.
+const ALWAYS: f64 = 0.5;
+
 impl Anneal<'_> {
     /// What a body costs with all the others where they are, but for some.
     pub(super) fn near(&self, body: usize, is_left_out: impl Fn(usize) -> bool) -> f64 {
@@ -68,8 +73,6 @@ impl Anneal<'_> {
             }
             apart = apart.max(gap);
         }
-        let halo = self.halo[a] + self.halo[b] - (apart - gap);
-        let crowded = self.weights.halo * to_mm(halo.max(0));
         let short = self.scene.spare.between(a, b, side) - (apart - gap);
         let short = to_mm(short.max(0)) / to_mm(ROOM_FOR_NAMES);
         let room = if self.scene.spare.in_one_block(a, b) {
@@ -77,7 +80,24 @@ impl Anneal<'_> {
         } else {
             self.weights.apart
         };
-        crowded + room * short * short + self.out_of_row(a, b, side, (across, down))
+        self.in_the_way(a, b, apart - gap) + room * short * short + self.out_of_row(a, b, side, (across, down))
+    }
+
+    /// What it costs that two bodies leave the tracks between them less room than they need.
+    fn in_the_way(&self, a: usize, b: usize, apart: Nm) -> f64 {
+        let short = |of: Nm| to_mm((of - apart).max(0));
+        let channel = if self.scene.spare.belong_together(a, b) {
+            0.0
+        } else {
+            let tracks = f64::from(self.scene.channels.between(a, b));
+            (ALWAYS + self.weights.channel * tracks) * short(self.channels[a] + self.channels[b])
+        };
+        let at_pins = if self.scene.channels.has_many(a, b) {
+            self.weights.pins * short(self.at_pins)
+        } else {
+            0.0
+        };
+        channel + at_pins
     }
 
     /// How far a body is in one that is drawn past its courtyard, in millimetres.
@@ -185,22 +205,16 @@ pub(super) fn sizes(scene: &Scene) -> Vec<usize> {
 }
 
 /// Bodies further apart than this cost each other nothing.
-pub(super) fn reach(scene: &Scene, halos: &[Nm]) -> Nm {
-    let halo = halos.iter().copied().max().unwrap_or(0);
+pub(super) fn reach(scene: &Scene, channels: &[Nm], at_pins: Nm) -> Nm {
+    let channel = channels.iter().copied().max().unwrap_or(0);
     ROW_OF_ALIKE
         .max(scene.strict.most)
-        .max(scene.largest_gap() + (2 * halo).max(scene.spare.most()))
+        .max(scene.largest_gap() + (2 * channel).max(scene.spare.most()).max(at_pins))
 }
 
-/// The room that the tracks of each body need to get away, by how many of its pins lead somewhere: one pitch of 0.4 mm
-/// for every eight of them on a side, up to 2 mm.
-pub(super) fn halos(scene: &Scene, factor: f64) -> Vec<Nm> {
-    let mut leading = vec![0u32; scene.bodies.len()];
-    for wire in scene.wires.iter().filter(|wire| !wire.is_poured) {
-        wire.pins.iter().for_each(|pin| leading[pin.0 as usize] += 1);
-    }
-    let halo = |pins: u32| (f64::from(pins) / 32.0 * 400_000.0 + 50_000.0).min(2_000_000.0) * factor;
-    leading.into_iter().map(|pins| halo(pins) as Nm).collect()
+pub(super) fn channels(scene: &Scene, factor: f64) -> Vec<Nm> {
+    let wide = |body| scene.channels.beside(body) * factor;
+    (0..scene.bodies.len()).map(|body| wide(body) as Nm).collect()
 }
 
 fn placed(boxes: &[Vec<Rect>; 2], spot: Spot) -> [Vec<Rect>; 2] {

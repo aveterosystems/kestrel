@@ -31,7 +31,7 @@ use still::still;
 pub(crate) struct Settings {
     /// What a crossing counts, in millimetres of wire.
     pub crossing: f64,
-    /// How much larger bodies are than they are, in millimetres on each side: the halo of A. Agnesina et al.,
+    /// How much larger bodies are at least than they are, in millimetres on each side: the halo of A. Agnesina et al.,
     /// "AutoDMP", ISPD 2023.
     pub halo: f64,
 }
@@ -168,7 +168,8 @@ impl<'a> Global<'a> {
         }
         let middle = round(body, turn).1;
         let off = |low: Nm, high: Nm, axis: usize| (low + high) as f64 / 2.0 * NM - middle[axis];
-        let size = |low: Nm, high: Nm| (high - low) as f64 * NM + 2.0 * self.settings.halo;
+        let halo = self.settings.halo.max(self.scene.channels.beside(b) * NM);
+        let size = |low: Nm, high: Nm| (high - low) as f64 * NM + 2.0 * halo;
         let at = [
             self.at[n][0] + off(own.min.x, own.max.x, 0),
             self.at[n][1] + off(own.min.y, own.max.y, 1),

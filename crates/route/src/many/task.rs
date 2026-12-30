@@ -279,5 +279,9 @@ fn narrow(rules: &Rules, grid: &Grid, own: &Own, pieces: &[Piece]) -> Vec<Nearby
 
 fn spread(pieces: &[Piece]) -> Nm {
     let all = ecad_model::Rect::around(pieces.iter().flat_map(|piece| piece.at.iter().copied()));
+    // Loose tracks without a pad are no pieces.
+    if all.is_empty() {
+        return 0;
+    }
     (all.max.x - all.min.x) + (all.max.y - all.min.y)
 }

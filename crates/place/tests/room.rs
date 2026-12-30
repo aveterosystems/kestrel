@@ -67,6 +67,20 @@ fn parts_take_the_room_there_is() {
     assert!(full < 0.5, "{full}");
 }
 
+/// Forty nets pull the two together. The tracks and their vias need room to get away.
+#[test]
+fn two_parts_with_many_nets_leave_a_channel() {
+    let pads: Vec<_> = (0..40).map(|n| (0.0, n as f64 * 0.25 - 5.0, n + 1)).collect();
+    let pair = |size| board(size, ["U1", "J1"].map(|name| part(name, (4.0, 12.0), &pads)).into());
+    let between = |board: &Board| {
+        let (_, after) = placed(board, vec![]);
+        gap(&around(&after, 0), &around(&after, 1))
+    };
+    let (roomy, full) = (between(&pair((40.0, 40.0))), between(&pair((10.0, 13.0))));
+    assert!(roomy >= 1.5, "{roomy}");
+    assert!((0.0..1.5).contains(&full), "{full}");
+}
+
 #[test]
 fn a_part_that_is_wished_near_takes_no_room() {
     let board = pulled((40.0, 40.0));

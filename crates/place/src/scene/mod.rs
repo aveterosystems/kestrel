@@ -8,6 +8,7 @@
 //! - `ground`: where bodies may be
 //! - `wires`: which pins have to be joined, and the lines that join them
 //! - `wants`: how far off each wish is
+//! - `channels`: the room that the tracks of each body need beside it
 //! - `spare`: the room that is left over, shared out between the bodies
 //! - `strict`: nets that keep further apart than courtyards see to
 //! - `printed`: marks and texts on the silkscreen that a part must not hide
@@ -15,6 +16,7 @@
 //! Lengths are whole nanometres here too, so two bodies touch or they do not.
 
 mod body;
+mod channels;
 mod cover;
 mod grid;
 mod ground;
@@ -35,6 +37,7 @@ use crate::measure::Tracks;
 use crate::request::Request;
 use crate::wish::{Need, Wish};
 pub(crate) use body::{Body, Pose, Spot, area, moved};
+use channels::Channels;
 pub(crate) use ground::{Ground, SIDES, overlap};
 pub(crate) use spare::{ROOM_FOR_NAMES, Spare};
 pub(crate) use staying::{Unit, units};
@@ -67,6 +70,7 @@ pub(crate) struct Scene {
     pub with_texts: Vec<usize>,
     pub strict: Strict,
     pub spare: Spare,
+    pub channels: Channels,
 }
 
 impl Scene {
@@ -132,6 +136,7 @@ impl Scene {
             gap: request.spacing.max(1),
             gaps: HashMap::new(),
             spare: Spare::default(),
+            channels: Channels::default(),
             drawn_past: (0..bodies.len())
                 .filter(|&b| bodies[b].poses[0].drawn.iter().any(|drawn| !drawn.is_empty()))
                 .collect(),
@@ -145,7 +150,18 @@ impl Scene {
         };
         scene.ask_for_gaps(rules, request.spacing.max(0));
         scene.spare = Spare::of(&scene);
+        scene.channels = Channels::of(&scene);
         scene
+    }
+
+    /// The area on a side that what stays leaves free, in square nanometres.
+    fn free(&self, side: usize) -> f64 {
+        let starts = self.starts();
+        let staying = self.bodies.iter().zip(&starts).filter(|(body, _)| !body.moves);
+        let taken: Vec<Rect> = staying
+            .flat_map(|(body, spot)| body.poses[0].boxes[side].iter().map(|r| moved(r, spot.at)))
+            .collect();
+        self.ground.free_area(side, &taken)
     }
 
     /// Only the project's own rules have parts keep apart.

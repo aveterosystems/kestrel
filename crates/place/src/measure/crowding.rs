@@ -33,6 +33,11 @@ impl Tracks {
             layers: signals.count().max(1) as f64,
         }
     }
+
+    /// How wide a channel is for each track in it, when these are shared out among the layers.
+    pub fn each(&self) -> f64 {
+        self.pitch as f64 / self.layers
+    }
 }
 
 pub(super) fn crowding(scene: &Scene, spots: &[Spot], lines: &[Line]) -> f64 {

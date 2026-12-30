@@ -66,7 +66,7 @@ pub(crate) fn tries(
                 return None;
             }
             let start = starts.get(n as usize % (starts.len() + starts.len() / 3).max(1));
-            let found = first_round(scene, start, Dice::new(seed, n), limit);
+            let found = first_round(scene, start, n % TIGHT == TIGHT - 1, Dice::new(seed, n), limit);
             found.iter().for_each(&tell);
             limit.progress.step();
             found
@@ -92,6 +92,9 @@ pub(crate) fn tries(
     first
 }
 
+/// One in so many tries leaves no room for tracks, as on a full board the parts may not fit otherwise.
+const TIGHT: u64 = 4;
+
 fn kept(count: usize) -> usize {
     count.div_ceil(4)
 }
@@ -106,7 +109,13 @@ fn in_order(found: &mut [Found]) {
     found.sort_by(|a, b| a.cost.total_cmp(&b.cost));
 }
 
-fn first_round(scene: &Scene, start: Option<&Vec<Spot>>, mut dice: Dice, limit: &Limit) -> Option<Found> {
+fn first_round(
+    scene: &Scene,
+    start: Option<&Vec<Spot>>,
+    is_tight: bool,
+    mut dice: Dice,
+    limit: &Limit,
+) -> Option<Found> {
     let weights = Weights {
         crossing: USUAL.crossing * dice.between(0.3, 2.0),
         ..USUAL
@@ -138,8 +147,8 @@ fn first_round(scene: &Scene, start: Option<&Vec<Spot>>, mut dice: Dice, limit: 
         moves: MOVES,
         soft: 0.3 * 0.03f64.powf(heat),
     };
-    let halo = dice.between(0.5, 1.5);
-    let mut anneal = Anneal::new(scene, spots, weights, halo, dice);
+    let tracks = dice.between(0.5, 1.5) * if is_tight { 0.0 } else { 1.0 };
+    let mut anneal = Anneal::new(scene, spots, weights, tracks, dice);
     anneal.run(schedule, || limit.goes_on());
     finished(scene, anneal, limit)
 }

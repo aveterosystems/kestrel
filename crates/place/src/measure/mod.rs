@@ -44,18 +44,20 @@ pub struct Met {
     pub off: Nm,
 }
 
-/// What layouts are compared by. A crossing costs about the way to a via and back.
+/// What layouts are compared by. The prices are those with which five crowded boards routed best; see
+/// `docs/PLACEMENT.md`.
 pub(crate) const USUAL: Weights = Weights {
     over: 20.0,
-    crossing: 1.5,
-    halo: 0.5,
+    crossing: 3.75,
+    channel: 1.0,
+    pins: 10.0,
     room: 4.0,
     apart: 60.0,
     drawn: 20.0,
     text: 5.0,
     tidy: 2.0,
     row: 1.0,
-    wish: 1.0,
+    wish: 2.5,
 };
 
 /// Boards that need less of their room than this are routed without trouble.
