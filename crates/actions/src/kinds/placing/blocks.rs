@@ -74,7 +74,8 @@ pub(super) fn modules(board: &Board, schematic: &Schematic, needs: &[ecad_needs:
         Some(Wish { need, weight: WAY_IN })
     };
     let way_in = circuit.way_in().into_iter().filter_map(follows);
-    modules.into_iter().flat_map(in_blocks).map(wish).chain(middle).chain(way_in).collect()
+    // Last, as they may have to give way.
+    middle.into_iter().chain(way_in).chain(modules.into_iter().flat_map(in_blocks).map(wish)).collect()
 }
 
 /// The parts of each sheet that is used more than once, for each time it is used, in the same order every time.

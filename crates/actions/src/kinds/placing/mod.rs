@@ -92,7 +92,7 @@ pub(crate) fn run(placing: &Placing, run: &Run) -> Result<Done, String> {
     wishes.extend(blocks::blocks(board, run.schematic, &wishes));
     wishes.extend(blocks::modules(board, run.schematic, &needs, &wishes));
     let compares = placing.compares && !matches!(placing.which, Which::Parts(_));
-    let request = Request {
+    let mut request = Request {
         which: placing.which.clone(),
         wishes: wishes.clone(),
         spacing: placing.spacing,
@@ -101,7 +101,14 @@ pub(crate) fn run(placing: &Placing, run: &Run) -> Result<Done, String> {
         layouts: if compares { easiest::OF_EACH } else { 1 },
         ..Request::new(run.world.rules())
     };
-    let mut found = search(&request, run, 0)?;
+    let mut found = search(&request, run, 0);
+    let loose = without_modules(&request);
+    // Whole modules take more room than their parts, and a full board may not have it.
+    if found.is_err() && !run.watch.is_stopped() && loose.wishes.len() < request.wishes.len() {
+        request = loose.clone();
+        found = search(&request, run, 0);
+    }
+    let mut found = found?;
     let missed = |layout: &Layout| {
         let edited = layout.command().on(board);
         edited.map_or(0, |edited| {
@@ -109,7 +116,14 @@ pub(crate) fn run(placing: &Placing, run: &Run) -> Result<Done, String> {
         })
     };
     let best = &match compares {
-        true => easiest::easiest(found, run, missed, |n| search(&request, run, n).unwrap_or_default()).ok_or("Stopped.")?,
+        true => {
+            // Whole modules look better, and are worth no connection that stays open.
+            let another = |n: usize, is_open: bool| {
+                let is_last = n + 1 == easiest::SEARCHES;
+                search(if is_open && is_last { &loose } else { &request }, run, n).unwrap_or_default()
+            };
+            easiest::easiest(found, run, missed, another).ok_or("Stopped.")?
+        }
         false => found.swap_remove(0),
     };
     let command = best.command();
@@ -142,6 +156,14 @@ pub(crate) fn run(placing: &Placing, run: &Run) -> Result<Done, String> {
             .collect(),
         ..Done::new(commands, said)
     })
+}
+
+/// The same with the parts of each module by themselves. Modules come last among the wishes, so the others keep their
+/// places.
+fn without_modules<'a>(request: &Request<'a>) -> Request<'a> {
+    let mut request = request.clone();
+    request.wishes.retain(|wish| !matches!(wish.need, Wanted::Module(_)));
+    request
 }
 
 /// The layouts of one search, at least one, with the best first. Each `n` gives others.

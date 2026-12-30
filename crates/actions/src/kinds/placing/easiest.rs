@@ -21,12 +21,12 @@ pub(super) const OF_EACH: usize = 4;
 const LONGEST: Duration = Duration::from_secs(300);
 
 /// The best of several layouts, of which those of the `first` search are there already. `another` makes the n-th search,
-/// and `missed` counts the needs that a layout misses. `None` when it was stopped.
+/// told whether anything stays open so far, and `missed` counts the needs that a layout misses. `None` when it was stopped.
 pub(super) fn easiest(
     first: Vec<Layout>,
     run: &Run,
     missed: impl Fn(&Layout) -> usize,
-    another: impl Fn(usize) -> Vec<Layout>,
+    another: impl Fn(usize, bool) -> Vec<Layout>,
 ) -> Option<Layout> {
     let until = Instant::now() + LONGEST;
     let is_over = || run.watch.is_stopped() || Instant::now() > until;
@@ -49,7 +49,8 @@ pub(super) fn easiest(
         if search == SEARCHES || is_over() {
             break;
         }
-        next = another(search);
+        let is_open = best.as_ref().is_none_or(|((_, (open, _)), _)| *open > 0);
+        next = another(search, is_open);
     }
     best.filter(|_| !run.watch.is_stopped()).map(|(_, layout)| layout)
 }
@@ -140,7 +141,7 @@ mod tests {
             },
             length: &crate::words::mm,
         };
-        let another = |n: usize| {
+        let another = |n: usize, _: bool| {
             searched.set(n);
             layouts.get(n).map(|&one| one.clone()).into_iter().collect()
         };
@@ -153,8 +154,8 @@ mod tests {
         let (shut_in, free, further) = (layout(4.), layout(-3.), layout(-4.));
         let of = |layouts: &[&Layout]| chosen(layouts, &[], None).0;
         assert_eq!(of(&[&shut_in, &free]), Some(free.clone()));
-        assert_eq!(of(&[&shut_in, &further, &free]), Some(free.clone()), "both join, with a shorter track");
-        assert_eq!(of(&[&free, &further]), Some(free.clone()));
+        assert_eq!(of(&[&shut_in, &further, &free]), Some(further.clone()), "both join, and it has the shorter track");
+        assert_eq!(of(&[&free, &further]), Some(further.clone()));
         assert_eq!(of(&[&shut_in]), Some(shut_in.clone()));
     }
 
