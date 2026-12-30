@@ -191,7 +191,7 @@ impl<'a> Anneal<'a> {
         if wire.is_poured {
             return 0.0;
         }
-        half_round(wire.pins.iter().map(|&pin| self.scene.pin(pin, &self.spots))) * 1e-6 * wire.price
+        half_round(wire.pins.iter().map(|&pin| self.scene.pin(pin, &self.spots))) * 1e-6
     }
 
     fn want(&self, want: usize) -> f64 {

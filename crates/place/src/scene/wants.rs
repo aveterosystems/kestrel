@@ -122,7 +122,6 @@ impl Places {
             Need::Free { .. }
             | Need::InFront { .. }
             | Need::Module(_)
-            | Need::Short(_)
             | Need::SameSide(_)
             | Need::OnSide { .. }
             | Need::Turned { .. }

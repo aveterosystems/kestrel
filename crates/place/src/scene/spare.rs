@@ -27,7 +27,7 @@ const IN_BLOCK: Nm = 800_000;
 const ROUND_BLOCK: Nm = 4_000_000;
 const IN_MODULE: Nm = 250_000;
 /// The most room round a module. They are smaller than blocks, and there are more of them.
-const ROUND_MODULE: Nm = 2_000_000;
+const ROUND_MODULE: Nm = 3_000_000;
 
 #[derive(Default)]
 pub(crate) struct Spare {

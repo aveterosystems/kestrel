@@ -5,6 +5,7 @@ use std::collections::{BTreeSet, HashSet};
 
 use ecad_model::NetId;
 
+use crate::PinName;
 use crate::circuit::{At, Circuit, Sort, is_supply_name};
 
 /// A common mode choke has more: what it passes on are signals.
@@ -36,19 +37,41 @@ impl Circuit<'_> {
     /// Those of the power path that the whole current of the board or of a converter goes along: from one part that
     /// passes it on to the next, and to the converter. What a bead feeds is quiet, but takes little.
     pub fn main_path(&self, supplies: impl IntoIterator<Item = NetId>) -> BTreeSet<NetId> {
-        let has_coil = |part: usize| {
-            let nets = self.part(part).pins.iter().map(|pin| pin.net);
-            nets.filter(|net| !self.is_ground(*net))
-                .any(|net| self.of_sort(net, Sort::Coil).next().is_some())
-        };
+        let supplies: BTreeSet<NetId> = supplies.into_iter().collect();
         let is_main = |net: &NetId| {
             self.on(*net).any(|at| match self.sort(at.0) {
-                Sort::Chip => has_coil(at.0),
+                Sort::Chip => self.is_converter(at.0, &supplies),
                 Sort::Bead => false,
                 _ => self.passes_on(at),
             })
         };
-        self.power_path(supplies).into_iter().filter(is_main).collect()
+        self.power_path(supplies.iter().copied()).into_iter().filter(is_main).collect()
+    }
+
+    /// The pins that follow each other along the main path from one circuit to the next: from the connector that the
+    /// supply comes in at to the first part that passes it on, and from the last one to each converter.
+    pub fn way_in(&self, supplies: impl IntoIterator<Item = NetId>) -> Vec<[PinName; 2]> {
+        let supplies: BTreeSet<NetId> = supplies.into_iter().collect();
+        let mut found = Vec::new();
+        for net in self.main_path(supplies.iter().copied()) {
+            let passer = self.on(net).find(|&at| self.passes_on(at));
+            let chips = || self.of_sort(net, Sort::Chip);
+            let converters = chips().filter(|at| self.is_converter(at.0, &supplies));
+            // The supply comes in where no chip takes it yet. From there on, a connector takes it out.
+            let connectors = self.of_sort(net, Sort::Connector).filter(|_| chips().next().is_none());
+            let from = passer.or_else(|| self.of_sort(net, Sort::Connector).next());
+            let Some(from) = from else { continue };
+            let next = converters.chain(connectors).filter(|to| to.0 != from.0);
+            found.extend(next.map(|to| [from, to].map(|at| self.pin_name(at))));
+        }
+        found
+    }
+
+    /// Whether a chip switches the current of a coil. The one behind its output only takes what that gives.
+    fn is_converter(&self, part: usize, supplies: &BTreeSet<NetId>) -> bool {
+        let nets = self.part(part).pins.iter().map(|pin| pin.net);
+        nets.filter(|net| !self.is_ground(*net) && !supplies.contains(net))
+            .any(|net| self.of_sort(net, Sort::Coil).next().is_some())
     }
 
     /// Whether current of any size goes through a pin to another one of its part.
@@ -112,5 +135,8 @@ mod tests {
         assert_eq!(names(&path), ["+12V", "+3V3", "BEAD", "FUSED", "SW", "VDDA", "VIN"]);
         let main = circuit.main_path(["+12V", "GND"].map(net));
         assert_eq!(names(&main), ["+12V", "+3V3", "BEAD", "FUSED", "SW", "VIN"]);
+        let way = circuit.way_in(["+12V", "+3V3", "GND"].map(net));
+        let way: Vec<String> = way.iter().map(|pins| pins.each_ref().map(|pin| &pin.part[3..]).join(" ")).collect();
+        assert_eq!(way, ["Q1 J1", "FB1 U1", "D1 U1"]);
     }
 }

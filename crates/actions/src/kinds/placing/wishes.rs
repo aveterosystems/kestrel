@@ -48,6 +48,13 @@ pub(super) fn wishes(board: &Board, needs: &[Need]) -> Vec<Wish> {
     wishes.collect()
 }
 
+/// The pad of a pin of the board.
+pub(super) fn pad(board: &Board, pin: &PinName) -> Option<PadRef> {
+    let part = board.footprints.iter().position(|part| part_id(part) == pin.part)?;
+    let pad = board.footprints[part].pads.iter().position(|pad| *pad.number == *pin.number)?;
+    Some(PadRef { part: part as u32, pad: pad as u32 })
+}
+
 impl Parts<'_> {
     fn wanted(&self, need: &Need) -> Option<Vec<(Wanted, f64)>> {
         Some(match &need.ask {

@@ -6,15 +6,18 @@ use std::sync::Arc;
 
 use ecad_arrange::Block as Framed;
 use ecad_edit::{Block, Item};
-use ecad_model::{Board, Footprint, NetId, Schematic};
+use ecad_model::{Board, Footprint, NetId, Nm, Schematic};
 use ecad_place::{Need, Thing, Wish};
+
+use super::wishes::pad;
 
 /// How much a millimetre counts that a block is wider or taller than it need be, in millimetres of wire.
 const TOGETHER: f64 = 12.0;
 /// The same for a millimetre that the main chip is from the middle of the board.
 const MIDDLE: f64 = 2.5;
-/// And for a millimetre of the way that the supply comes in, as the modules along it are to follow each other.
-const WAY_IN: f64 = 4.0;
+/// And for a millimetre more than [`STEP`] from one circuit that the supply comes in through to the next.
+const WAY_IN: f64 = 2.0;
+const STEP: Nm = 5_000_000;
 
 /// A wish for each block to stand by itself, and for those that are the same to look the same.
 pub(super) fn blocks(board: &Board, schematic: &Schematic, wishes: &[Wish]) -> Vec<Wish> {
@@ -52,11 +55,18 @@ pub(super) fn modules(board: &Board, schematic: &Schematic, needs: &[ecad_needs:
         weight: 1.0,
     };
     let supplies = circuit.rails((1..board.nets.len() as u32).map(NetId));
-    let way_in = Wish {
-        need: Need::Short(circuit.main_path(supplies.into_iter().map(|rail| rail.net)).into_iter().collect()),
-        weight: WAY_IN,
+    let way_in = circuit.way_in(supplies.into_iter().map(|rail| rail.net));
+    let follows = |[a, b]: [ecad_needs::PinName; 2]| {
+        let (from, to) = (pad(board, &a)?, pad(board, &b)?);
+        let need = Need::Near {
+            thing: Thing::Pad(from),
+            to,
+            distance: STEP,
+        };
+        Some(Wish { need, weight: WAY_IN })
     };
-    modules.into_iter().map(wish).chain(middle).chain([way_in]).collect()
+    let way_in = way_in.into_iter().filter_map(follows);
+    modules.into_iter().map(wish).chain(middle).chain(way_in).collect()
 }
 
 /// The parts of each sheet that is used more than once, for each time it is used, in the same order every time.

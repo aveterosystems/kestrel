@@ -113,11 +113,7 @@ impl Scene {
             }
         }
         let poured = wires::poured(board);
-        let price = |net: NetId| {
-            let short = request.wishes.iter().filter(|wish| matches!(&wish.need, Need::Short(nets) if nets.contains(&net)));
-            short.map(|wish| wish.weight).fold(1.0, f64::max)
-        };
-        let wires = wires::wires(&bodies, board.nets.len(), |net| poured.contains(&net), price);
+        let wires = wires::wires(&bodies, board.nets.len(), |net| poured.contains(&net));
         let moving = units
             .iter()
             .filter(|u| u.moves)

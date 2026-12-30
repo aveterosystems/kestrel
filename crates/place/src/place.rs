@@ -96,9 +96,7 @@ fn search(
     let progress = limit.progress;
     let laid_out = |found: &Found| layout(request, &scene, rules, stay, found);
     let tell = |found: &Found| laid_out(found).iter().for_each(|layout| progress.offer(layout));
-    let zz = std::time::Instant::now();
     let found = tries(&scene, request.seed, request.tries, &starts, limit, tell);
-    eprintln!("ZZ tries {:?} {} bodies, found {}", zz.elapsed(), scene.movable.len(), found.len());
     if found.is_empty() {
         return Err(if progress.is_stopped() {
             Error::Stopped

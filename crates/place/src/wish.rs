@@ -78,8 +78,6 @@ pub enum Need {
         faces: f64,
         rows: Vec<Vec<PadRef>>,
     },
-    /// Nets that carry the whole current of the board. The weight is what their length counts for, against 1 for others.
-    Short(Vec<ecad_model::NetId>),
     /// In the middle of the board, with room on every side for what leads away from it.
     Middle { part: u32 },
     /// All on the side of the first of them that stays, or else of one with a side of its own, or of the first.
@@ -132,7 +130,6 @@ impl Need {
             Self::Apart { a, b, .. } => vec![*a, *b],
             Self::Alike(channels) => channels.concat(),
             Self::Within { parts, .. } => parts.clone(),
-            Self::Short(_) => Vec::new(),
             Self::InFront { part, rows, .. } => {
                 let own = std::iter::once(*part);
                 own.chain(rows.iter().flatten().map(|pad| pad.part)).collect()

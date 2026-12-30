@@ -23,9 +23,7 @@ pub(crate) fn stand(request: &Request, rules: Rules, units: &mut Vec<Unit>, limi
     });
     let modules: Vec<Vec<u32>> = modules.filter(|parts: &Vec<u32>| parts.len() > 1).collect();
     limit.progress.begin(modules.len() * steps(SHAPES));
-    let zz = std::time::Instant::now();
     let shapes: Vec<Places> = modules.par_iter().map(|parts| shaped(request, &rules, parts, limit)).collect();
-    eprintln!("ZZ shapes {:?}", zz.elapsed());
     let shaped = Command::Place(shapes.concat()).on(rules.board())?.board;
     for parts in modules {
         units.retain(|unit| !parts.contains(&unit.parts[0]));
