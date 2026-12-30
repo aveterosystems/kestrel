@@ -7,7 +7,7 @@ mod unrouting;
 use std::time::Duration;
 
 use ecad_actions::{
-    Action, ROUTE_MINUTES, RouteOptions, SUPPLY_WIDTH, USUAL_ROUTE_MINUTES, USUAL_SUPPLY_WIDTH, has_power_layer,
+    Action, ROUTE_MINUTES, RouteOptions, SUPPLY_WIDTH, USUAL_ROUTE_MINUTES, USUAL_SUPPLY_WIDTH, has_power_layer, path_wants_areas,
 };
 use ecad_edit::Item;
 use ecad_model::{LayerSet, NetId, Nm};
@@ -30,8 +30,8 @@ pub(crate) struct Autorouting {
     pub pairs_apart: bool,
     /// Whether the supplies get areas first when all nets are routed, or as the layers of the board suggest.
     pub supply_areas: Option<bool>,
-    /// Whether the way of the whole current gets areas when all nets are routed.
-    pub path_areas: bool,
+    /// Whether the way of the whole current gets areas when all nets are routed, or as the board suggests.
+    pub path_areas: Option<bool>,
     /// How wide the tracks of supplies are, or 0 for the width of their class.
     pub supply_width: Nm,
     /// After so many minutes the best so far counts.
@@ -45,7 +45,7 @@ impl Default for Autorouting {
             without: LayerSet::default(),
             pairs_apart: false,
             supply_areas: None,
-            path_areas: true,
+            path_areas: None,
             supply_width: USUAL_SUPPLY_WIDTH,
             minutes: USUAL_ROUTE_MINUTES,
         }
@@ -109,7 +109,7 @@ impl Workspace {
             many,
             pairs: !self.autorouting.pairs_apart,
             supply_areas: self.autorouting.all && self.adds_supply_areas(),
-            path_areas: self.autorouting.all && self.autorouting.path_areas,
+            path_areas: self.autorouting.all && self.adds_path_areas(),
             supply_width: self.autorouting.supply_width,
         };
         self.act(Action::RouteNets(options), cx);
@@ -118,6 +118,11 @@ impl Workspace {
     fn adds_supply_areas(&self) -> bool {
         let usual = || has_power_layer(&self.design.board);
         self.autorouting.supply_areas.unwrap_or_else(usual)
+    }
+
+    fn adds_path_areas(&self) -> bool {
+        let usual = || path_wants_areas(&self.design.board);
+        self.autorouting.path_areas.unwrap_or_else(usual)
     }
 
     /// Takes the width that was typed.

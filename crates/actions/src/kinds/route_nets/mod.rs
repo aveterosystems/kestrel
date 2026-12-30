@@ -25,7 +25,7 @@ use ecad_route::{Laid, Many, ManyOptions, Viewer, Watch, World, route_nets};
 use serde_json::json;
 
 use self::pairs::LaidPairs;
-use super::supply_areas::has_power_layer;
+use super::supply_areas::{has_power_layer, path_wants_areas};
 use crate::{
     Action, Done, Kind, Run,
     given::Given,
@@ -57,7 +57,7 @@ pub(crate) const KIND: Kind = Kind {
                 "description": "Default all." },
             "pairs": { "type": "boolean", "description": "False: as single nets." },
             "supply_areas": { "type": "boolean", "description": "add_supply_areas first. Default with a power layer." },
-            "path_areas": { "type": "boolean", "description": "Areas from plug to converter and on." },
+            "path_areas": { "type": "boolean", "description": "Areas from plug to converter and on. Default unless 2 layers with little current." },
             "supply_mm": { "type": "number", "description": "Supply tracks, if there's room. Default 0.5; 0: the class's." },
             "minutes": { "type": "number", "description": "Then the best so far counts. Default 5." },
         })
@@ -105,7 +105,7 @@ fn read(given: &Given) -> Result<Action, String> {
         },
         pairs: given.is_on("pairs", true)?,
         supply_areas: given.is_on("supply_areas", has_power_layer(given.board))?,
-        path_areas: given.is_on("path_areas", true)?,
+        path_areas: given.is_on("path_areas", path_wants_areas(given.board))?,
         supply_width: given.length("supply_mm", USUAL_SUPPLY_WIDTH, 0.0..=5.0)?,
     }))
 }

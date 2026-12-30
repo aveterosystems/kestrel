@@ -183,7 +183,7 @@ impl<'a> Plan<'a> {
         let may_be = |cut: &Cells| {
             on_pads.iter().all(|cell| cut.has(*cell)) && self.straight(cut, &Cells::none(free.sheet)) == *cut
         };
-        self.shape = shape.without_steps(&free, may_be);
+        self.shape = shape.with_few_corners(&free, may_be);
     }
 
     /// The pads without much current that lie beside an area.
@@ -243,8 +243,8 @@ impl<'a> Plan<'a> {
         })
     }
 
-    /// The small pads that spokes don't suit: the current goes through them or their part, or the area reaches only one
-    /// of their sides.
+    /// The small pads that spokes don't suit: the current goes through them or their part, or the area ends beside them.
+    /// There the gap round the pad would cut through its edge and leave hooks of copper.
     fn without_spokes(&self) -> Vec<(u32, u32)> {
         let is_split = |pad: &Spot| {
             let mut rest = self.shape.clone();
@@ -256,7 +256,7 @@ impl<'a> Plan<'a> {
         };
         let on_it = self.small.iter().filter(|(_, pad)| pad.is_near(&self.shape, 0));
         let solid = on_it.filter(|((part, _), pad)| {
-            self.in_series.contains(part) || pad.sides_on(&self.shape, PAST_GAP) < 2 || is_split(pad)
+            self.in_series.contains(part) || pad.sides_on(&self.shape, PAST_GAP) < 4 || is_split(pad)
         });
         solid.map(|(pad, _)| *pad).collect()
     }

@@ -183,7 +183,7 @@ fn two_supplies_do_not_touch() {
 }
 
 #[test]
-fn a_capacitor_in_its_way_is_joined_solid_and_one_beside_it_is_not() {
+fn a_capacitor_in_its_way_or_at_its_end_is_joined_solid_and_one_well_inside_is_not() {
     // Walls leave a way of 3 mm, with the pad of a capacitor in the middle of it.
     let wall = |y: f64| (0..20).map(move |n| part("U2", (10. + f64::from(n), y), &[OTHER]));
     let with = |capacitor: sketch::At| {
@@ -200,7 +200,30 @@ fn a_capacitor_in_its_way_is_joined_solid_and_one_beside_it_is_not() {
         areas(&board, &[ends], &[]).remove(0).unwrap()
     };
     assert_eq!(with((20., 10.)).solid, [(2, 0)]);
-    assert_eq!(with((37., 10.)).solid, []);
+    assert_eq!(with((37., 10.)).solid, [(2, 0)]);
+
+    let board = board(vec![
+        part("J1", (5., 10.), &[SUPPLY]),
+        part("U1", (35., 10.), &[SUPPLY]),
+        part("C1", (20., 10.), &[SUPPLY]),
+        part("C2", (20., 17.), &[OTHER, OTHER]),
+    ]);
+    let ends = SupplyNet {
+        carrying: vec![(0, 0), (1, 0)],
+        ..supply(&board, 8.)
+    };
+    assert_eq!(areas(&board, &[ends], &[]).remove(0).unwrap().solid, []);
+}
+
+#[test]
+fn pads_close_together_share_a_plain_box() {
+    let board = board(vec![
+        part("D1", (10., 10.), &[SUPPLY]),
+        part("D2", (10., 13.), &[SUPPLY]),
+        part("C1", (7., 13.), &[SUPPLY]),
+    ]);
+    let area = area(&board, 0.5).unwrap();
+    assert_eq!(area.outline[0].len(), 4, "no step beside the pad above: {:?}", area.outline);
 }
 
 #[test]

@@ -71,17 +71,18 @@ impl Workspace {
             let path = tick(
                 "autopath",
                 "Areas along the power path",
-                self.autorouting.path_areas,
+                self.adds_path_areas(),
                 &theme,
             )
             .debug_selector(|| "autopath".into())
             .tooltip(tip(
                 &theme,
-                "From the plug over fuses, diodes and coils to the converter, and out of it",
+                "From the plug over fuses, diodes and coils to the converter, and out of it. Off by itself on two layers, \
+                 unless a load takes more than a wide track carries.",
                 String::new(),
             ))
             .on_click(cx.listener(|this, _, _, cx| {
-                this.autorouting.path_areas ^= true;
+                this.autorouting.path_areas = Some(!this.adds_path_areas());
                 cx.notify();
             }));
             rows.push(div().mt(px(4.)).flex().child(path).into_any_element());

@@ -9,6 +9,7 @@ mod layers;
 mod which;
 
 pub use layers::has_power_layer;
+pub use which::path_wants_areas;
 
 use std::sync::Arc;
 

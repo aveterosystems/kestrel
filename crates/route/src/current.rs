@@ -17,7 +17,7 @@ const MIL: f64 = 25_400.0;
 pub(crate) const USUAL_COPPER: Nm = 35_000;
 
 /// How thick the copper of a layer is.
-pub(crate) fn copper_of(board: &Board, layer: LayerId) -> Nm {
+pub fn copper_of(board: &Board, layer: LayerId) -> Nm {
     let is_it = |sheet: &&StackLayer| sheet.kind == StackKind::Copper(layer);
     let known = board.stackup.iter().find(is_it).map(|sheet| sheet.thickness);
     known.filter(|&thickness| thickness > 0).unwrap_or(USUAL_COPPER)
