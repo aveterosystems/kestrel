@@ -1,8 +1,9 @@
-//! The board itself: its size, how far it is, and its copper.
+//! The board itself: its size, what is wrong with it, how far it is, and its copper.
 
 use gpui::{AnyElement, Context, IntoElement, ParentElement, Styled, Window, div, px};
 
 use crate::{
+    checks::Set,
     widgets::rows::{pairs_two, row},
     workspace::Workspace,
 };
@@ -25,7 +26,7 @@ impl Workspace {
             }
         }
         let mut out = vec![self.heading("Board", about, vec![])];
-        out.extend(self.page_sections(window, cx));
+        out.push(self.checks_line(Set::Board, cx));
         let routing = pairs_two(
             &theme,
             vec![
@@ -40,6 +41,7 @@ impl Workspace {
         out.push(self.section("Copper by layer", unit.name(), vec![bars], window, cx));
         out.extend(self.part_names_section(window, cx));
         out.extend(self.nets_gone_section(window, cx));
+        out.extend(self.page_sections(window, cx));
         let setup = self.command_link("setup", "Board setup", cx);
         out.push(div().px(px(14.)).pt(px(4.)).child(setup).into_any_element());
         out

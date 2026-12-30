@@ -33,7 +33,7 @@ impl Layout {
                 let open: Vec<(Panel, f32)> = self
                     .fronts(side)
                     .into_iter()
-                    .filter(|q| !self.folded().contains(q))
+                    .filter(|q| !self.is_closed(*q))
                     .filter_map(|q| Some((q, long(frame.panel(q)?))))
                     .collect();
                 let Some(i) = open.iter().position(|(q, _)| *q == p).filter(|i| *i > 0) else {

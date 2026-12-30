@@ -1,54 +1,31 @@
-//! The tabs of the tables, and what is beside them: which checks, the filter, and what the rows are.
+//! What is over the rows of a table: which checks, the filter, and what the rows are.
 
-use gpui::{AnyElement, Context, IntoElement, Styled, Window, div, prelude::*, px};
+use gpui::{AnyElement, Context, IntoElement, Styled, Window, prelude::*, px};
 
 use crate::{
     checks::Set,
-    layout::{Panel, Part, TableTab},
+    layout::{Panel, StripButton, TableTab},
     panels::tables::{
         TablesPanel,
-        columns::{LISTED, TABS, tab_of},
+        columns::{LISTED, tab_of},
     },
-    widgets::{Seg, choice, field, follows, icon_button, icons, quiet, seg, tabs, tip},
+    widgets::{Seg, choice, field, quiet, seg, tip},
     workspace::Workspace,
 };
 
 impl Workspace {
-    pub(crate) fn tables_tabs(&mut self, cx: &mut Context<Self>) -> AnyElement {
-        let theme = self.theme.clone();
-        let tab = self.settings.layout.dock;
-        let shown = tab.map(tab_of);
-        // One that is left out is still there while it is on show.
-        let layout = &self.settings.layout;
-        let all = TABS.into_iter();
-        let all: Vec<_> = all
-            .filter(|tab| Some(tab.0) == shown || layout.has(Part::Tables, tab.1))
-            .collect();
-        let on = all.iter().position(|tab| Some(tab.0) == shown);
-        let names: Vec<_> = all.iter().map(|tab| tab.1).collect();
-        let pick = move |this: &mut Self, i: usize, window: &mut Window, cx: &mut Context<Self>| {
-            let tab = match all[i].0 {
-                TableTab::Drc => this.checks_tab(),
-                TableTab::Nets => this.tables.listed,
-                tab => tab,
-            };
-            this.show_table(tab, window, cx);
+    /// Shows the table of a button at the edge, or closes the tables if it is on show. Of the checks it is those of the
+    /// drawing that is worked on, and of the lists the one looked at last.
+    pub(crate) fn toggle_table(&mut self, tab: TableTab, window: &mut Window, cx: &mut Context<Self>) {
+        if self.settings.layout.is_lit(StripButton::Table(tab)) {
+            return self.change_layout(cx, |l| l.close(Panel::Tables));
+        }
+        let tab = match tab {
+            TableTab::Drc => self.checks_tab(),
+            TableTab::Nets => self.tables.listed,
+            tab => tab,
         };
-        let tabs = tabs("docktabs", "Tables", names, on, &theme, cx, pick).flex_none();
-        let scroll = self.scroll("docktabs");
-        follows(
-            div()
-                .id("tabscroll")
-                .flex_1()
-                .min_w_0()
-                .h_full()
-                .flex()
-                .items_center()
-                .overflow_x_scroll(),
-            &scroll,
-            tabs,
-        )
-        .into_any_element()
+        self.show_table(tab, window, cx);
     }
 
     /// What the rows of the table on show are, and the filter over them, on a line under the tabs.
@@ -173,12 +150,5 @@ impl Workspace {
                 cx.notify();
             }))
             .into_any_element()
-    }
-
-    pub(crate) fn tables_close_button(&self, cx: &mut Context<Self>) -> impl IntoElement + use<> {
-        icon_button("closedock", "Close tables", icons::CLOSE, true, &self.theme)
-            .opacity(0.55)
-            .group_hover("panel", |s| s.opacity(1.))
-            .on_click(cx.listener(|this, _, _, cx| this.change_layout(cx, |l| l.show(Panel::Tables, false))))
     }
 }

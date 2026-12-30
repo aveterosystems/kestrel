@@ -22,6 +22,8 @@ pub(crate) enum Drag {
     },
     Panel {
         panel: Panel,
+        /// What the pointer carries: the panel's name, or that of one of the tables.
+        name: &'static str,
         from: Point<Pixels>,
         at: Option<Point<Pixels>>,
         drop: Option<DropSpot>,
@@ -82,12 +84,16 @@ impl Workspace {
                 from,
                 at: now,
                 drop,
+                ..
             }) => {
                 if now.is_none() && !far(from) {
                     return;
                 }
                 *now = Some(at);
-                *drop = self.settings.layout.spot(*panel, &self.frame, x, y);
+                *drop = self
+                    .settings
+                    .layout
+                    .spot(*panel, &self.frame, &self.strip_places.borrow(), x, y);
             }
             Some(Drag::Pane { from, at: now, .. }) => {
                 if now.is_none() && !far(from) {
@@ -122,14 +128,16 @@ impl Workspace {
             }
             Some(Drag::Panel {
                 panel,
+                name,
                 drop: Some(d),
                 at: Some(_),
                 ..
             }) if land => {
+                self.sliding.drops[panel as usize] += 1;
                 self.change_layout(cx, |l| l.apply(panel, d.go));
                 let note = match d.go {
-                    DropMove::To(s, _) => Some(format!("{} moved to the {}.", panel.title(), s.name())),
-                    DropMove::Join(to) => Some(format!("{} is now a tab beside {}.", panel.title(), to.title())),
+                    DropMove::To(s, _) => Some(format!("{name} moved to the {}.", s.name())),
+                    DropMove::Join(to) => Some(format!("{name} is now a tab beside {}.", to.title())),
                     DropMove::Stay => None,
                 };
                 // Seen by everyone else, so only told to a screen reader through the toast.

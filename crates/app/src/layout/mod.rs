@@ -2,7 +2,8 @@
 //!
 //! - `saved`: the layouts that come with the app, and reading one from the settings file
 //! - `moves`: moving, joining and hiding panels
-//! - `room`: which panels are folded, and folding one so that another has room
+//! - `strip`: the buttons at the edges that open and close the panels
+//! - `room`: which panels are closed, and closing one so that another has room
 //! - `arrange`: the place of everything in a window of a given size
 //! - `resize`: dragging a gap; `dropping`: where a panel being dragged would land
 //! - `change`: changing the layout of the window; `left_out`: what is left out of it, and one for each view
@@ -17,6 +18,7 @@ mod resize;
 mod room;
 mod saved;
 mod sections;
+mod strip;
 #[cfg(test)]
 mod tests;
 
@@ -27,6 +29,7 @@ use serde::{Deserialize, Serialize};
 pub(crate) use arrange::FOOT;
 pub(crate) use left_out::Part;
 pub(crate) use saved::{BUILT_IN, built_in};
+pub(crate) use strip::StripButton;
 
 /// The panels round the drawings.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, PartialOrd, Ord, Serialize, Deserialize)]
@@ -152,8 +155,9 @@ pub(crate) struct Layout {
     /// Panels that share a spot with the one before them, as tabs.
     pub tabs: BTreeSet<Panel>,
     pub front: Vec<Panel>,
+    /// Panels without even a button.
     pub hidden: BTreeSet<Panel>,
-    /// Panels folded to their header while drawing, and those folded while simulating.
+    /// Panels closed to their button while drawing, and those closed while simulating.
     pub fold: BTreeSet<Panel>,
     pub fold_simulating: BTreeSet<Panel>,
     /// The board is being simulated. The view says so, so it is not kept.
@@ -162,7 +166,7 @@ pub(crate) struct Layout {
     /// The assistant is switched on. Without it its panel is nowhere. The settings say so, so it is not kept.
     #[serde(skip)]
     pub assistant: bool,
-    /// Opening a panel folds no other, however little room each then has.
+    /// Opening a panel closes no other, however little room each then has.
     pub crowded: bool,
     pub grow: BTreeMap<Panel, f32>,
     pub size: [f32; 3],
@@ -202,6 +206,8 @@ pub(crate) struct Frame {
     /// The front panel of each spot, with the tabs it shares the spot with.
     pub panels: Vec<(Panel, Vec<Panel>, Rect)>,
     pub gaps: Vec<(Gap, Rect)>,
+    /// The buttons at the left and right edges. Empty for a side without panels.
+    pub strips: [Rect; 2],
     pub bar: Rect,
     /// Everything between the left and right sides, below the toolbar.
     pub stage: Rect,

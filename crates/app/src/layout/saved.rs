@@ -10,7 +10,7 @@ use crate::{
 };
 
 /// Goes up when the standard layout changes.
-const VERSION: u64 = 3;
+const VERSION: u64 = 4;
 
 impl Default for Layout {
     /// Every panel on the right, one under the other, so that the drawing has the rest of the window.
@@ -24,9 +24,9 @@ impl Default for Layout {
             ],
             tabs: BTreeSet::new(),
             front: vec![],
-            hidden: [History, Versions].into(),
-            fold: [Simulation, Assistant].into(),
-            fold_simulating: [Browse, Props, Assistant].into(),
+            hidden: BTreeSet::new(),
+            fold: [Simulation, History, Versions, Assistant].into(),
+            fold_simulating: [Browse, Props, History, Versions, Assistant].into(),
             simulating: false,
             assistant: false,
             crowded: false,
@@ -63,12 +63,12 @@ pub(crate) fn built_in(name: &str) -> Layout {
                 vec![Tables],
             ],
             tabs: [Simulation].into(),
-            fold: [Assistant].into(),
-            fold_simulating: [Assistant].into(),
+            fold: [History, Versions, Assistant].into(),
+            fold_simulating: [History, Versions, Assistant].into(),
             ..base
         },
         "Routing" => Layout {
-            hidden: [Browse, History, Versions].into(),
+            fold: [Browse, Simulation, History, Versions, Assistant].into(),
             ..base
         },
         "Review" => Layout {
@@ -83,22 +83,12 @@ pub(crate) fn built_in(name: &str) -> Layout {
     }
 }
 
-/// A layout as one of an older version reads now: the Assistant panel came with version 3.
-pub(super) fn before_assistant(name: &str) -> Layout {
-    let mut layout = built_in(name);
-    layout.hidden.insert(Panel::Assistant);
-    layout.fold.remove(&Panel::Assistant);
-    layout.fold_simulating.remove(&Panel::Assistant);
-    layout
-}
-
 impl Layout {
     /// Reads the layout that was on show. One that is still the standard layout of an older version becomes that of
     /// this one; anything the user has arranged stays as it is.
     pub(crate) fn read_last(value: &Value) -> Self {
         let mut l = Self::read(value);
-        let version = value.get("version").and_then(Value::as_u64).unwrap_or(1);
-        let mut old = before_assistant("Two sides");
+        let old = built_in("Two sides");
         let arranged = |l: &Self| {
             (
                 l.zones.clone(),
@@ -108,7 +98,7 @@ impl Layout {
                 l.grow.clone(),
             )
         };
-        if version < 2 && arranged(&l) == arranged(&old) {
+        if version_of(value) < 2 && arranged(&l) == arranged(&old) {
             let new = Self::default();
             (l.zones, l.tabs, l.hidden) = (new.zones, new.tabs, new.hidden);
             (l.fold, l.fold_simulating) = (new.fold, new.fold_simulating);
@@ -116,13 +106,6 @@ impl Layout {
             // Whoever had closed the left side did not want its panel open.
             if std::mem::take(&mut l.off[Side::Left as usize]) {
                 l.fold.insert(Panel::Browse);
-            }
-        }
-        for name in BUILT_IN {
-            old = before_assistant(name);
-            if version < 3 && arranged(&l) == arranged(&old) {
-                let new = built_in(name);
-                (l.hidden, l.fold, l.fold_simulating) = (new.hidden, new.fold, new.fold_simulating);
             }
         }
         l
@@ -194,6 +177,12 @@ impl Layout {
             l.tabs.remove(lead);
         }
         l.hidden.remove(&Panel::Tables);
+        // Before every panel had a button at the edge, one that was closed was nowhere.
+        if version_of(value) < 4 {
+            let closed = std::mem::take(&mut l.hidden);
+            l.fold.extend(&closed);
+            l.fold_simulating.extend(closed);
+        }
         l.grow.retain(|_, g| g.is_finite() && *g > 0.);
         for (i, (lo, hi)) in [(190., 460.), (230., 520.), (110., 2000.)].into_iter().enumerate() {
             l.size[i] = l.size[i].clamp(lo, hi);
@@ -201,4 +190,9 @@ impl Layout {
         l.split = l.split.clamp(0.15, 0.85);
         l
     }
+}
+
+/// Which standard layout a saved one grew from. The first ones didn't say.
+fn version_of(value: &Value) -> u64 {
+    value.get("version").and_then(Value::as_u64).unwrap_or(1)
 }

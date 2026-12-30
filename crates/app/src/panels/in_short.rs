@@ -1,4 +1,4 @@
-//! What a panel folded to its header holds, in a word or two beside its name.
+//! What a closed panel holds, in a word or two. Its button says so when pointed at.
 
 use crate::{
     layout::Panel,
@@ -6,7 +6,7 @@ use crate::{
 };
 
 impl Workspace {
-    pub(super) fn panel_in_short(&self, panel: Panel) -> String {
+    pub(crate) fn panel_in_short(&self, panel: Panel) -> String {
         match panel {
             _ if self.in_library_editor() => String::new(),
             Panel::Browse => match self.drawn_design().facts.part_list.len() {

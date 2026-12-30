@@ -105,7 +105,7 @@ fn a_shape_looks_as_the_properties_say(cx: &mut TestAppContext) {
     press(cx, "escape");
     press(cx, "escape");
 
-    click(&view, cx, (127., 63.5));
+    click(&view, cx, (152.4, 63.5));
     assert_eq!(selected(&view, cx).len(), 1);
     fill(cx, "box Line width", "26");
     assert_eq!(shapes(&view, cx)[0].width, mm(0.5), "too wide to be a line");
@@ -139,7 +139,7 @@ fn the_colours_of_a_shape_come_from_the_picker(cx: &mut TestAppContext) {
     click(&view, cx, (152.4, 76.2));
     press(cx, "escape");
     press(cx, "escape");
-    click(&view, cx, (127., 63.5));
+    click(&view, cx, (152.4, 63.5));
 
     let red = [0xe5, 0x48, 0x4d, 255];
     click_on(cx, "Colour");

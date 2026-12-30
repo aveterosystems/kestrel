@@ -76,7 +76,7 @@ fn a_text_box_is_drawn_typed_in_and_stretched(cx: &mut TestAppContext) {
     run(&view, cx, "undo");
     press(cx, "escape");
     // The line stands for the whole box.
-    click(&view, cx, (127., 63.5));
+    click(&view, cx, (177.8, 63.5));
     assert_eq!(selected(&view, cx), [Item::Text(0)]);
     drag(&view, cx, &[(127., 50.8), (130., 45.), (139.7, 45.72)], NONE);
     let_go(cx);

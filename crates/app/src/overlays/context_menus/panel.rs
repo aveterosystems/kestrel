@@ -83,13 +83,16 @@ impl Workspace {
         if panel == Panel::Tables && self.is_available("csv") {
             list.push(self.command_item("csv"));
         }
-        let fold = if layout.folded().contains(&panel) {
-            "Unfold"
-        } else {
-            "Fold"
-        };
-        list.push(relay(fold.into(), Layout::toggle_fold));
-        list.push(relay("Hide".into(), |l, p| l.show(p, false)));
+        let word = if layout.is_seen(panel) { "Close" } else { "Open" };
+        list.push(Some(MenuLine::new(word, move |this, window, cx| {
+            this.toggle_panel(panel, window, cx);
+        })));
+        if panel != Panel::Tables {
+            list.push(Some(MenuLine::new("Hide button", move |this, _, cx| {
+                this.change_layout(cx, |l| l.show(panel, false));
+                this.flash(format!("{} hidden. Show it again in Customise.", panel.title()), cx);
+            })));
+        }
         let page = match panel {
             Panel::Tables => Page::Tables,
             Panel::Props | Panel::Simulation => Page::Properties,

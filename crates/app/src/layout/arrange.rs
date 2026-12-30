@@ -7,7 +7,8 @@ pub(super) const STATUS: f32 = 30.;
 pub(crate) const HEAD: f32 = 36.;
 /// How tall the strip of layers under the board is.
 pub(crate) const FOOT: f32 = 34.;
-const FOLD_WIDTH: f32 = 190.;
+/// How wide the buttons at the left and right edges are.
+pub(crate) const STRIP: f32 = 26.;
 
 /// Smallest share of the window the drawings keep, whatever the panels ask for.
 const STAGE_MIN: f32 = 300.;
@@ -22,25 +23,38 @@ impl Layout {
             ..Default::default()
         };
         let (top, bottom) = (TITLE, (h - STATUS).max(TITLE + 200.));
-        let has = |s: Side| !self.off[s as usize] && !self.groups(s).is_empty();
-        let sides = [has(Side::Left), has(Side::Right)];
+        let sides = [self.shows(Side::Left), self.shows(Side::Right)];
+        let edge = [Side::Left, Side::Right].map(|s| match self.buttons(s).is_empty() {
+            true => 0.,
+            false => gap + STRIP,
+        });
         let mut wide = [0, 1].map(|i| if sides[i] { self.size[i] } else { 0. });
         // In a small window the sides give way before the drawings disappear.
-        let spare = (w - 4. * gap - STAGE_MIN).max(0.);
+        let spare = (w - edge[0] - edge[1] - 4. * gap - STAGE_MIN).max(0.);
         let asked = wide[0] + wide[1];
         if asked > spare && asked > 0. {
             wide = wide.map(|v| v * spare / asked);
         }
-        let left = if sides[0] { gap + wide[0] } else { 0. };
-        let right = if sides[1] { w - gap - wide[1] } else { w };
+        let left = edge[0] + if sides[0] { gap + wide[0] } else { 0. };
+        let right = w - edge[1] - if sides[1] { gap + wide[1] } else { 0. };
         let stage = Rect::new(left + gap, top, right - left - 2. * gap, bottom - top);
-        frame
-            .gaps
-            .push((Gap::Side(Side::Left), Rect::new(left, top, gap, stage.h)));
-        let right_gap = Rect::new(right - gap, top, gap, stage.h);
-        frame.gaps.push((Gap::Side(Side::Right), right_gap));
+        if edge[0] > 0. {
+            frame.strips[0] = Rect::new(gap, top, STRIP, stage.h);
+        }
+        if edge[1] > 0. {
+            frame.strips[1] = Rect::new(w - gap - STRIP, top, STRIP, stage.h);
+        }
+        // A side that was pushed shut can be pulled open again. One with nothing open has nothing to pull.
+        if !self.open_on(Side::Left).is_empty() {
+            let left_gap = Rect::new(left, top, gap, stage.h);
+            frame.gaps.push((Gap::Side(Side::Left), left_gap));
+        }
+        if !self.open_on(Side::Right).is_empty() {
+            let right_gap = Rect::new(right - gap, top, gap, stage.h);
+            frame.gaps.push((Gap::Side(Side::Right), right_gap));
+        }
         if sides[0] {
-            let area = Rect::new(gap, top, wide[0], stage.h);
+            let area = Rect::new(left - wide[0], top, wide[0], stage.h);
             self.column(Side::Left, area, &mut frame);
         }
         if sides[1] {
@@ -51,7 +65,7 @@ impl Layout {
         frame.bar = Rect::new(stage.x, top, stage.w, HEAD);
         let mut area = Rect::new(stage.x, top + HEAD, stage.w, stage.h - HEAD);
         frame.stage = area;
-        if has(Side::Bottom) {
+        if self.shows(Side::Bottom) {
             let high = self.size[2].min(area.h - gap - PANES_MIN).max(HEAD);
             area.h -= high + gap;
             let above = Rect::new(area.x, area.bottom(), area.w, gap);
@@ -100,71 +114,39 @@ impl Layout {
     }
 
     fn column(&self, side: Side, area: Rect, frame: &mut Frame) {
-        let groups = self.groups(side);
+        let open = self.open_groups(side);
         let gap = self.gap();
-        let fronts: Vec<Panel> = groups.iter().map(|g| self.front_of(g)).collect();
-        let open = |p: &Panel| !self.folded().contains(p);
-        let folded = fronts.iter().filter(|p| !open(p)).count() as f32 * HEAD;
-        let room = (area.h - gap * (fronts.len() as f32 - 1.) - folded).max(0.);
-        let count = fronts.iter().filter(|p| open(p)).count() as f32;
+        let count = open.len() as f32;
+        let room = (area.h - gap * (count - 1.)).max(0.);
         let least = (room / count.max(1.)).min(132.);
-
-        let grow: Vec<usize> = (0..fronts.len()).filter(|&i| open(&fronts[i])).collect();
-        let weights: Vec<f32> = grow
-            .iter()
-            .map(|&i| self.weight(fronts[i], usual_height(fronts[i])))
-            .collect();
-        let mut heights = vec![HEAD; fronts.len()];
-        for (i, v) in grow.iter().zip(shares(room, &weights, least)) {
-            heights[*i] = v;
-        }
-
+        let weights: Vec<f32> = open.iter().map(|(p, _)| self.weight(*p, usual_height(*p))).collect();
         let mut y = area.y;
-        for (i, group) in groups.into_iter().enumerate() {
+        for (i, ((front, group), high)) in open.into_iter().zip(shares(room, &weights, least)).enumerate() {
             if i > 0 {
-                frame
-                    .gaps
-                    .push((Gap::Panel(fronts[i]), Rect::new(area.x, y, area.w, gap)));
+                frame.gaps.push((Gap::Panel(front), Rect::new(area.x, y, area.w, gap)));
                 y += gap;
             }
-            frame
-                .panels
-                .push((fronts[i], group, Rect::new(area.x, y, area.w, heights[i])));
-            y += heights[i];
+            frame.panels.push((front, group, Rect::new(area.x, y, area.w, high)));
+            y += high;
         }
     }
 
     fn row(&self, area: Rect, frame: &mut Frame) {
-        let groups = self.groups(Side::Bottom);
+        let open = self.open_groups(Side::Bottom);
         let gap = self.gap();
-        let fronts: Vec<Panel> = groups.iter().map(|g| self.front_of(g)).collect();
-        let open: Vec<bool> = fronts.iter().map(|p| !self.folded().contains(p)).collect();
-        let folded = open.iter().filter(|o| !**o).count() as f32 * FOLD_WIDTH;
-        let room = (area.w - gap * (fronts.len() as f32 - 1.) - folded).max(0.);
-        let weight = |p: &Panel| self.weight(*p, if *p == Panel::Tables { 3. } else { 1. });
-        let weights: Vec<f32> = fronts
-            .iter()
-            .zip(&open)
-            .filter(|(_, o)| **o)
-            .map(|(p, _)| weight(p))
-            .collect();
-        let least = (room / weights.len().max(1) as f32).min(200.);
-        let mut widths = shares(room, &weights, least).into_iter();
+        let count = open.len() as f32;
+        let room = (area.w - gap * (count - 1.)).max(0.);
+        let least = (room / count.max(1.)).min(200.);
+        let usual = |p: Panel| if p == Panel::Tables { 3. } else { 1. };
+        let weights: Vec<f32> = open.iter().map(|(p, _)| self.weight(*p, usual(*p))).collect();
         let mut x = area.x;
-        for (i, group) in groups.into_iter().enumerate() {
+        for (i, ((front, group), wide)) in open.into_iter().zip(shares(room, &weights, least)).enumerate() {
             if i > 0 {
-                frame
-                    .gaps
-                    .push((Gap::Panel(fronts[i]), Rect::new(x, area.y, gap, area.h)));
+                frame.gaps.push((Gap::Panel(front), Rect::new(x, area.y, gap, area.h)));
                 x += gap;
             }
-            let w = if open[i] {
-                widths.next().unwrap_or(least)
-            } else {
-                FOLD_WIDTH
-            };
-            frame.panels.push((fronts[i], group, Rect::new(x, area.y, w, area.h)));
-            x += w;
+            frame.panels.push((front, group, Rect::new(x, area.y, wide, area.h)));
+            x += wide;
         }
     }
 }

@@ -53,7 +53,8 @@ fn a_drawing_told_to_stay_is_where_it_was_in_the_window() {
     let mut eye = Eye::new(Rect::around([Point::ZERO, Point::mm(100., 50.)]));
     eye.still = true;
     eye.next([1000, 600], 2.);
-    let (place, whole) = (Point::mm(70., 20.), eye.camera);
+    eye.pan([10., 0.]);
+    let (place, before) = (Point::mm(70., 20.), eye.camera);
     let was = eye.on_canvas(place);
     // A panel takes 100 off the left and 40 off the bottom, and goes away again.
     eye.stay([50., -20.]);
@@ -63,14 +64,17 @@ fn a_drawing_told_to_stay_is_where_it_was_in_the_window() {
         (now[0] + 100. - was[0]).abs() < 1e-3 && (now[1] - was[1]).abs() < 1e-3,
         "{was:?} {now:?}"
     );
-    assert_eq!(eye.camera.scale, whole.scale);
+    assert_eq!(eye.camera.scale, before.scale);
     eye.stay([-50., 20.]);
     eye.next([1000, 600], 2.);
-    let [x, y] = [0, 1].map(|i| eye.camera.centre[i] - whole.centre[i]);
+    let [x, y] = [0, 1].map(|i| eye.camera.centre[i] - before.centre[i]);
     assert!(x.hypot(y) < 1.);
-    // It is fitted again when the window changes.
-    eye.next([500, 300], 2.);
+    // All of it in view stays all in view.
+    eye.fit();
+    eye.stay([50., -20.]);
+    assert!(eye.next([800, 520], 2.), "its new zoom is still to be shown");
     assert_eq!(eye.camera, eye.whole());
+    assert!(!eye.next([800, 520], 2.));
 }
 
 #[test]

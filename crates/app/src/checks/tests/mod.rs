@@ -164,7 +164,7 @@ fn opening_a_design_checks_it(cx: &mut TestAppContext) {
     // The bar counts both.
     view.update(cx, |this, _| {
         let errors = found(this, Set::Board).errors + found(this, Set::Schematic).errors;
-        assert_eq!(this.checks_status()[0].2, format!("{errors} errors"));
+        assert_eq!(this.checks_status()[0].words, format!("{errors} errors"));
     });
 }
 
@@ -221,12 +221,12 @@ fn checks_that_are_stopped_say_nothing(cx: &mut TestAppContext) {
     view.update_in(cx, |this, window, cx| {
         this.forget_checks(cx);
         assert!(matches!(this.checks.of(Set::Board).state, State::Never));
-        assert_eq!(this.checks_status()[0].2, "No checks run");
+        assert_eq!(this.checks_status()[0].words, "No checks run");
         this.check_all(cx);
         assert!(this.is_available("stopchecks"));
-        assert_eq!(this.checks_status()[0].2, "Checking");
+        assert_eq!(this.checks_status()[0].words, "Checking");
         this.run("stopchecks", window, cx);
-        assert_eq!(this.checks_status()[0].2, "Checks stopped");
+        assert_eq!(this.checks_status()[0].words, "Checks stopped");
         assert!(!this.is_available("stopchecks"));
     });
 }
@@ -263,7 +263,7 @@ fn a_design_counts_as_free_of_errors_only_when_all_was_checked(cx: &mut TestAppC
     cx.run_until_parked();
     view.update(cx, |this, cx| {
         assert_eq!(
-            this.checks_status()[0].2,
+            this.checks_status()[0].words,
             "No errors",
             "{:?}",
             found(this, Set::Board).all
@@ -288,7 +288,7 @@ fn a_design_counts_as_free_of_errors_only_when_all_was_checked(cx: &mut TestAppC
     });
     cx.run_until_parked();
     view.update(cx, |this, _| {
-        let words: Vec<_> = this.checks_status().into_iter().map(|part| part.2).collect();
+        let words: Vec<_> = this.checks_status().into_iter().map(|part| part.words).collect();
         assert_eq!(words, ["0 errors", "0 warnings", "Not all checked"]);
         let not_built = "Not checked yet: track doesn't match its tuning profile.";
         assert_eq!(

@@ -262,16 +262,16 @@ fn a_row_under_a_heading_says_only_what_the_heading_does_not() {
 }
 
 #[gpui::test]
-fn the_controls_of_a_table_are_on_a_line_under_its_tabs_at_any_width(cx: &mut gpui::TestAppContext) {
+fn the_controls_of_a_table_are_on_a_line_under_its_header_at_any_width(cx: &mut gpui::TestAppContext) {
     let (view, cx) = open(example::design(), cx);
     cx.update(|_, cx| cx.set_reduce_motion(true));
     for wide in [1480., 900.] {
         cx.simulate_resize(gpui::size(gpui::px(wide), gpui::px(872.)));
         view.update_in(cx, |this, window, cx| this.run("bom", window, cx));
         cx.run_until_parked();
-        let tab = cx.debug_bounds("List").expect("the tabs show");
+        let head = cx.debug_bounds("close tables").expect("the header shows");
         let columns = cx.debug_bounds("columns").expect("the columns can be chosen");
-        assert!(columns.top() > tab.bottom(), "{wide}");
+        assert!(columns.top() > head.bottom(), "{wide}");
         assert!(columns.size.width > gpui::px(70.), "its name is cut off at {wide}");
     }
 }

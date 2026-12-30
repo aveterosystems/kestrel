@@ -2,12 +2,11 @@
 
 use gpui::{Canvas, Styled, TransformationMatrix, canvas, px, radians};
 
+use crate::layout::{Panel, StripButton, TableTab};
+
 pub(crate) const DOTS: &str = r#"<path d="M4 8h.01M8 8h.01M12 8h.01" stroke-width="2"/>"#;
 pub(crate) const CLOSE: &str = r#"<path d="m4.5 4.5 7 7M11.5 4.5l-7 7"/>"#;
 pub(crate) const SEARCH: &str = r#"<circle cx="7" cy="7" r="4.5"/><path d="m10.5 10.5 3.5 3.5"/>"#;
-pub(crate) const LEFT: &str = r#"<path d="M4 3h8a1.5 1.5 0 0 1 1.5 1.5v7A1.5 1.5 0 0 1 12 13H4a1.5 1.5 0 0 1-1.5-1.5v-7A1.5 1.5 0 0 1 4 3zM6.5 3v10"/>"#;
-pub(crate) const RIGHT: &str = r#"<path d="M4 3h8a1.5 1.5 0 0 1 1.5 1.5v7A1.5 1.5 0 0 1 12 13H4a1.5 1.5 0 0 1-1.5-1.5v-7A1.5 1.5 0 0 1 4 3zM9.5 3v10"/>"#;
-pub(crate) const BOTTOM: &str = r#"<path d="M4 3h8a1.5 1.5 0 0 1 1.5 1.5v7A1.5 1.5 0 0 1 12 13H4a1.5 1.5 0 0 1-1.5-1.5v-7A1.5 1.5 0 0 1 4 3zM2.5 9.5h11"/>"#;
 pub(crate) const PLUS: &str = r#"<path d="M8 3.5v9M3.5 8h9"/>"#;
 pub(crate) const UP: &str = r#"<path d="M8 12.5v-9M4.5 7 8 3.5 11.5 7" stroke-width="1.6"/>"#;
 pub(crate) const DOWN: &str = r#"<path d="M8 3.5v9M4.5 9 8 12.5 11.5 9" stroke-width="1.6"/>"#;
@@ -48,10 +47,31 @@ pub(crate) const CARET_SHUT: &str = r#"<path d="M6.6 5.2 9.4 8l-2.8 2.8" stroke-
 /// Back to what a value was without one of its own.
 pub(crate) const CLEAR: &str = r#"<path d="M3 8a5 5 0 1 0 1.6-3.7M3 2v3h3"/>"#;
 pub(crate) const TICK: &str = r#"<path d="M4 8.2l2.8 2.8L12 5.4" stroke-width="1.6"/>"#;
-#[cfg(not(target_os = "macos"))]
 pub(crate) const MINIMISE: &str = r#"<path d="M4 8h8"/>"#;
 #[cfg(not(target_os = "macos"))]
 pub(crate) const MAXIMISE: &str = r#"<path d="M4.5 4.5h7v7h-7z"/>"#;
+
+/// The button of a panel at the edge of the window.
+pub(crate) fn panel(button: StripButton) -> &'static str {
+    match button {
+        StripButton::Panel(Panel::Browse) => r#"<path d="M3 4h10M3 8h10M3 12h6.5"/>"#,
+        StripButton::Panel(Panel::Props) => {
+            r#"<path d="M2.5 5h4.7M11 5h2.5M2.5 11H5M8.8 11h4.7"/><circle cx="9.1" cy="5" r="1.8"/><circle cx="6.9" cy="11" r="1.8"/>"#
+        }
+        StripButton::Panel(Panel::Simulation) => r#"<path d="M1.8 9h2.7l1.9-5.5 3.2 9L11.5 9h2.7"/>"#,
+        StripButton::Panel(Panel::History) => r#"<circle cx="8" cy="8" r="5.7"/><path d="M8 4.8v3.4l2.3 1.4"/>"#,
+        StripButton::Panel(Panel::Versions) => {
+            r#"<circle cx="4.8" cy="3.8" r="1.7"/><circle cx="4.8" cy="12.2" r="1.7"/><circle cx="11.4" cy="6" r="1.7"/><path d="M4.8 5.5v5M11.4 7.7c0 2.6-4.6 1.6-6.2 3"/>"#
+        }
+        StripButton::Panel(Panel::Assistant) => r#"<path d="M2.8 3.5h10.4v7H7.4L4.6 13v-2.5H2.8z"/>"#,
+        StripButton::Panel(Panel::Tables) | StripButton::Table(TableTab::Parts) => TABLE,
+        StripButton::Table(TableTab::Nets) => r#"<path d="M3 4h.01M6 4h7M3 8h.01M6 8h7M3 12h.01M6 12h7"/>"#,
+        StripButton::Table(_) => r#"<path d="M3 8.6l3.3 3.2L13 4.6"/>"#,
+    }
+}
+
+/// A warning is a triangle and an error a dot, so that they differ by more than their colour.
+pub(crate) const WARNING: &str = r##"<path fill="#000" d="M8 3 14 13H2z"/>"##;
 
 pub(crate) fn tool(id: &str) -> &'static str {
     match id {

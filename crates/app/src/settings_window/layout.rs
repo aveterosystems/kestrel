@@ -97,7 +97,7 @@ impl Workspace {
             cx,
         );
         let room = self.switch_row(
-            "Fold panels to make room",
+            "Close panels to make room",
             Of {
                 now: !layout.crowded,
                 usual: true,

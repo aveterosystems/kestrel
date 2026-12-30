@@ -78,6 +78,8 @@ impl Workspace {
                 self.layer_seen(i),
                 theme,
             )
+            // Gold marks what the next track goes on, as it does the tool in hand.
+            .when(on, |s| s.text_color(theme.gold_text))
             .tooltip(tip(theme, about, String::new()))
             .on_mouse_down(
                 MouseButton::Left,

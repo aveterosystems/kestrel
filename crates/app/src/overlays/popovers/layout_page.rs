@@ -23,7 +23,7 @@ impl Workspace {
         out.extend(self.panel_ticks(cx).into_iter().map(|(_, tick)| tick));
         let makes_room = !self.settings.layout.crowded;
         out.push(
-            tick("room", "Fold panels to make room", makes_room, &theme)
+            tick("room", "Close panels to make room", makes_room, &theme)
                 .mt(px(6.))
                 .on_click(cx.listener(move |this, _, _, cx| this.change_layout(cx, |l| l.crowded = makes_room)))
                 .into_any_element(),
@@ -59,16 +59,16 @@ impl Workspace {
                 .mt(px(12.))
                 .text_color(theme.ink3)
                 .child(
-                    "Drag a header to move a panel. Drop it on another header to make tabs. Click the name to \
-                        fold it. Drag a gap to resize, double-click to reset.",
+                    "Click a button at the edge to open or close its panel. Drag the button or the panel's header to \
+                        move it. Drop it on another header to make tabs. Drag a gap to resize, double-click to reset.",
                 )
                 .into_any_element(),
         );
         out
     }
-    /// A switch for each panel, with its name.
+    /// A switch for the button of each panel. Those of the tables are on the page about tables.
     pub(crate) fn panel_ticks(&self, cx: &mut Context<Self>) -> Vec<(&'static str, AnyElement)> {
-        let is_there = |p: &Panel| *p != Panel::Assistant || self.settings.assistant;
+        let is_there = |p: &Panel| *p != Panel::Tables && (*p != Panel::Assistant || self.settings.assistant);
         let tick = |p: Panel| {
             let on = self.settings.layout.is_on(p);
             let tick = tick(panel_id(p), p.title(), on, &self.theme)
@@ -133,7 +133,7 @@ impl Workspace {
 /// A small picture of a layout: the drawings in the middle and the sides round them.
 fn thumbnail(layout: &Layout, line: gpui::Hsla, ink: gpui::Hsla) -> impl IntoElement + use<> {
     use crate::layout::Side;
-    let on = |s: Side| !layout.off[s as usize] && !layout.groups(s).is_empty();
+    let on = |s: Side| layout.shows(s);
     let left = if on(Side::Left) { 11. } else { 0. };
     let right = if on(Side::Right) { 13. } else { 0. };
     let foot = if on(Side::Bottom) { 9. } else { 0. };

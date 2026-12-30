@@ -138,7 +138,7 @@ impl Workspace {
             _ => id
                 .strip_prefix("panel-")
                 .and_then(panel)
-                .is_some_and(|p| layout.is_on(p)),
+                .is_some_and(|p| layout.is_seen(p)),
         }
     }
 
@@ -383,7 +383,6 @@ impl Workspace {
             "sideleft" => self.toggle_side(Side::Left, window, cx),
             "sideright" => self.toggle_side(Side::Right, window, cx),
             "sidebottom" => self.toggle_side(Side::Bottom, window, cx),
-            "panel-tables" if !self.settings.layout.is_on(Panel::Tables) => self.open_tables(window, cx),
             "theme" => {
                 let is_dark = self.settings.looks.mode == Mode::Dark;
                 self.set_mode_of_window(if is_dark { Mode::Light } else { Mode::Dark }, cx);
@@ -401,7 +400,7 @@ impl Workspace {
                     .into_iter()
                     .find(|p| id.strip_prefix("panel-") == Some(panel_id(*p)))
                 {
-                    self.change_layout(cx, |l| l.show(p, !l.is_on(p)));
+                    self.toggle_panel(p, window, cx);
                 } else {
                     self.take_tool(id, window, cx);
                 }

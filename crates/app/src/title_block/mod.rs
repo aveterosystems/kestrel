@@ -137,6 +137,8 @@ impl Workspace {
             Some(ready) if Instant::now() < ready => window.request_animation_frame(),
             Some(_) => {
                 self.title_block.asked_for = None;
+                // It is at the end of the properties, which may be longer than the panel.
+                self.scroll("props").scroll_to_bottom();
                 self.title_block
                     .boxes
                     .focus(&PageBox::Line(TitleLine::Title), window, cx);

@@ -10,7 +10,7 @@
 //! - `choose`: looking at one finding, and going from one to the next; `gap`: where the distance is that is wrong
 //! - `accept`: accepting findings, and how bad each kind is
 //! - `marks`: the marks in lists and on the drawings
-//! - `standing`: how the checks stand, in the tables and the status bar
+//! - `standing`: how the checks stand, in the tables, the status bar and the properties; `mark`: one thing said of that
 //! - `table`: what stands over the rows of the two tables; `properties`: the finding that is looked at
 
 mod accept;
@@ -20,6 +20,7 @@ mod choose;
 pub(crate) mod finding;
 mod gap;
 mod libraries;
+pub(crate) mod mark;
 pub(crate) mod marks;
 mod names;
 mod properties;
@@ -36,6 +37,7 @@ pub(crate) use choose::CLOSEST;
 pub(crate) use ecad_actions::strokes_of;
 pub(crate) use finding::{Finding, Findings, Kind, Place};
 pub(crate) use gap::{Gap, gap_of_two};
+pub(crate) use mark::{CheckMark, MarkShape};
 pub(crate) use names::board_item;
 pub(crate) use standing::capital;
 
