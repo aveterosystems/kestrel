@@ -78,6 +78,12 @@ impl<'a> Writer<'a> {
         p[0].abs() < self.half[0] + slack && p[1].abs() < self.half[1] + slack
     }
 
+    /// Whether nothing is written around a place, as far as the height of these letters.
+    pub fn is_free(&self, at: [f32; 2], hand: Hand) -> bool {
+        self.taken
+            .is_free(&self.taken.under(at, hand.turn, hand.high, hand.high))
+    }
+
     /// Writes a word around a place, unless something is written there.
     pub fn write(&mut self, word: &Word, at: [f32; 2], mut hand: Hand) -> bool {
         if !self.taken.take(at, hand.turn, word.width * hand.high, hand.high) {
@@ -167,6 +173,20 @@ impl Taken {
 
     /// Takes the room for a word, or returns false if some of it is gone.
     pub fn take(&mut self, at: [f32; 2], turn: [f32; 2], long: f32, high: f32) -> bool {
+        let under = self.under(at, turn, long, high);
+        let is_free = self.is_free(&under);
+        if is_free {
+            under.iter().for_each(|&i| self.squares[i] = true);
+        }
+        is_free
+    }
+
+    fn is_free(&self, squares: &[usize]) -> bool {
+        !squares.iter().any(|&i| self.squares[i])
+    }
+
+    /// The squares under a word.
+    fn under(&self, at: [f32; 2], turn: [f32; 2], long: f32, high: f32) -> Vec<usize> {
         // Sampled along the word, so that slanted ones do not take a whole box.
         let steps = (long / Self::SQUARE).ceil().max(1.0) as i32;
         let rows = (high * 0.9 / Self::SQUARE).ceil().max(1.0) as i32;
@@ -184,10 +204,6 @@ impl Taken {
                 }
             }
         }
-        if found.iter().any(|&i| self.squares[i]) {
-            return false;
-        }
-        found.iter().for_each(|&i| self.squares[i] = true);
-        true
+        found
     }
 }

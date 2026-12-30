@@ -129,7 +129,9 @@ impl Labels {
             }
             Some(_) if below >= room.least => {
                 let off = room.short * 0.2;
-                if writer.write(number, room.below(-off), room.hand(fits(number, 0.34), colour)) {
+                // The name of a part can stand on its middle pad, and three lines there are hard to read.
+                let is_free = writer.is_free(room.at, room.hand(below, colour));
+                if is_free && writer.write(number, room.below(-off), room.hand(fits(number, 0.34), colour)) {
                     writer.write(name, room.below(off), room.hand(below, colour));
                 }
             }
