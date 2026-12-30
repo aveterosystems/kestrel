@@ -78,6 +78,13 @@ pub(super) struct Outcome {
     price: f32,
 }
 
+impl Outcome {
+    /// What it costs, as a length of track.
+    pub fn length(&self, ground: &Ground) -> Nm {
+        (f64::from(self.price) * ground.grid.step as f64) as Nm
+    }
+}
+
 /// The nets after the first round of the first go, and how many places were looked at. As nothing but what is on the
 /// board already keeps a net out then, what is open has no way at all. `None` when it was stopped or the time was up.
 pub(super) fn start(

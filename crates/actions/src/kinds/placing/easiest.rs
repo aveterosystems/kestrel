@@ -4,10 +4,10 @@
 use std::sync::Arc;
 use std::time::{Duration, Instant};
 
-use ecad_model::{Board, NetId};
+use ecad_model::{Board, NetId, Nm};
 use ecad_nets::is_ground;
 use ecad_place::Layout;
-use ecad_route::{ManyOptions, Watch, World, left_open};
+use ecad_route::{ManyOptions, Rough, Watch, World, rough_route};
 
 use super::left_behind;
 use crate::Run;
@@ -27,21 +27,20 @@ pub(super) fn easiest(
     another: impl Fn(usize) -> Option<Layout>,
 ) -> Option<Layout> {
     let until = Instant::now() + LONGEST;
-    let mut best: Option<((usize, usize), Layout)> = None;
+    let mut best: Option<((usize, (usize, Nm)), Layout)> = None;
     let mut next = Some(first);
     // One at a time, as a go of the router uses all the cores, and all the memory that it may have.
     for n in 1..=COMPARED {
         if let Some(layout) = next.take() {
             run.watch.tell(format!("trying to route layout {n}"));
-            let open = left(&layout, run);
+            let rough = roughly(&layout, run);
             // A connection that stays open is as bad as a need that isn't met.
-            let short = open.map_or(usize::MAX, |open| open + missed(&layout));
-            let worth = (layout.measures.overlaps, short);
+            let worth = rough.map_or((usize::MAX, 0), |rough| (rough.open + missed(&layout), rough.cost));
+            eprintln!("ZZ {n} {rough:?} missed {}", missed(&layout));
+            let pick=std::env::var("ZZPICK").ok().and_then(|v|v.parse::<usize>().ok()); let worth = if let Some(p)=pick {(usize::from(p!=n),0)} else {worth};
+            let worth = (layout.measures.overlaps, worth);
             if best.as_ref().is_none_or(|(least, _)| worth < *least) {
                 best = Some((worth, layout));
-            }
-            if open == Some(0) {
-                break;
             }
         }
         if n == COMPARED || run.watch.is_stopped() || Instant::now() > until {
@@ -52,14 +51,14 @@ pub(super) fn easiest(
     best.filter(|_| !run.watch.is_stopped()).map(|(_, layout)| layout)
 }
 
-/// How many connections a short go leaves open. `None` when it was stopped.
-fn left(layout: &Layout, run: &Run) -> Option<usize> {
+/// What a short go gives. `None` when it was stopped.
+fn roughly(layout: &Layout, run: &Run) -> Option<Rough> {
     let world = after(layout, run)?;
     let watch = Watch {
         stop: run.watch.stop,
         ..Watch::default()
     };
-    left_open(&world, &nets(world.board()), watch)
+    rough_route(&world, &nets(world.board()), watch)
 }
 
 /// The board with the parts of a layout in place and its areas filled round them.

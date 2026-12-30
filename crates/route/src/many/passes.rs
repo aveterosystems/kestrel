@@ -24,7 +24,7 @@ use super::showing::Showing;
 use super::shut::{self, LeftOut};
 use super::task::named;
 use super::tries::{self, Goes, Outcome};
-use super::{Many, ManyOptions, Progress, Watch, barrels, lay};
+use super::{Many, ManyOptions, Progress, Rough, Watch, barrels, lay};
 use crate::route::Laid;
 use crate::world::World;
 
@@ -116,22 +116,28 @@ pub(super) fn route(world: &World, options: &ManyOptions, watch: &Watch) -> Opti
     Some(many)
 }
 
-/// How many connections a short go would leave open. It says which of two boards is easier to route, as those that are
-/// hard for a short go are hard for a long one too. `None` when it was stopped.
-pub(super) fn left_open(world: &World, options: &ManyOptions, watch: &Watch) -> Option<usize> {
+/// What a short go gives. It says which of two boards is easier to route, as those that are hard for a short go are hard
+/// for a long one too. `None` when it was stopped.
+pub(super) fn rough(world: &World, options: &ManyOptions, watch: &Watch) -> Option<Rough> {
     let nets = nets_of(world, options);
     let now = Now::new(world, &Laid::default(), watch)?;
     let left = now.open(&nets);
     if left.is_empty() {
-        return Some(0);
+        return Some(Rough::default());
     }
     let mut pass = Pass::new(options, watch, (&now, &left), &nets);
     if pass.layers.is_empty() {
-        return Some(now.missing(&left));
+        return Some(Rough {
+            open: now.missing(&left),
+            cost: 0,
+        });
     }
     let plan = pass.plan(&mut BTreeMap::new(), None, None)?;
     let go = pass.goes(&plan).brief()?;
-    Some(go.open + plan.left_out.count)
+    Some(Rough {
+        open: go.open + plan.left_out.count,
+        cost: go.length(&plan.ground),
+    })
 }
 
 fn nets_of(world: &World, options: &ManyOptions) -> Vec<NetId> {

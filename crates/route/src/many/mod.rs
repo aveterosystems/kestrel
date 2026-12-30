@@ -214,10 +214,18 @@ pub fn route_nets(world: &Arc<World>, options: &ManyOptions, watch: Watch) -> Op
     passes::route(world, options, &watch)
 }
 
-/// How many connections a short go at the nets would leave open, to tell which of several layouts of a board is the
-/// easiest to route. Nothing is laid. `None` when it was stopped.
-pub fn left_open(world: &World, options: &ManyOptions, watch: Watch) -> Option<usize> {
-    passes::left_open(world, options, &watch)
+/// What a short go at some nets gives. The least is the best.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, PartialOrd, Ord)]
+pub struct Rough {
+    /// How many connections it leaves open.
+    pub open: usize,
+    /// The length of its tracks, with vias, turns and cuts in the ground each as so much more of it.
+    pub cost: Nm,
+}
+
+/// Tells which of several layouts of a board is the easiest to route. Nothing is laid. `None` when it was stopped.
+pub fn rough_route(world: &World, options: &ManyOptions, watch: Watch) -> Option<Rough> {
+    passes::rough(world, options, &watch)
 }
 
 impl ManyOptions {

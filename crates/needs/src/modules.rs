@@ -34,8 +34,8 @@ impl Circuit<'_> {
             let (Some(own), Some(to)) = (part(what.part()), part(&to.part)) else {
                 continue;
             };
-            let is_firm = limit.is_some() || matches!(need.kind, Kind::Decoupling | Kind::Setting | Kind::Reset);
-            let is_apart = is_main(own) || is_main(to) && (!is_firm || self.sort(own) == Sort::Crystal);
+            let is_firm = limit.is_some() || matches!(need.kind, Kind::Decoupling | Kind::Setting | Kind::Reset | Kind::CrystalResistor);
+            let is_apart = is_main(own) || is_main(to) && !is_firm;
             if own != to && !is_apart && has_one.insert(own) {
                 joined.join(own, to);
             }
