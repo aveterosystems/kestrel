@@ -28,6 +28,10 @@ fn looks() {
             settings: demo.settings.clone(),
             ..Start::default()
         };
+        if std::env::var("HIS").is_ok() {
+            let board = bare.clone();
+            break Draft::new(Start { board, ..start() }).unwrap();
+        }
         let mut draft = Draft::new(start()).unwrap();
         let t = std::time::Instant::now();
         let Err(why) = draft.take(

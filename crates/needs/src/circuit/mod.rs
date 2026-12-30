@@ -1,11 +1,13 @@
 //! The circuit as the finders read it: the parts and nets of the board, with what the schematic says of them.
 //!
 //! - `read`: putting it together from a board and its schematic
+//! - `guess`: what the pins are for when nothing says it
 //! - `sort`: what sort of part something is
 //! - `pin`: what the name of a pin says
 //! - `ask`: the questions the finders ask of it
 
 mod ask;
+mod guess;
 mod pin;
 mod read;
 #[cfg(test)]

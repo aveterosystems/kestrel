@@ -39,9 +39,10 @@ impl Circuit<'_> {
     /// Those of the power path that the whole current of the board or of a converter goes along: from one part that
     /// passes it on to the next, and to the converter. What a bead feeds is quiet, but takes little.
     pub fn main_path(&self, supplies: impl IntoIterator<Item = NetId>) -> BTreeSet<NetId> {
+        let regulators = self.regulators();
         let is_main = |net: &NetId| {
             self.on(*net).any(|at| match self.sort(at.0) {
-                Sort::Chip => self.is_converter(at.0),
+                Sort::Chip => regulators.contains(&at.0),
                 Sort::Bead => false,
                 _ => self.passes_on(at),
             })
@@ -54,14 +55,7 @@ impl Circuit<'_> {
     /// of it.
     pub fn way_in(&self) -> Vec<[PinName; 2]> {
         let rails = self.rails(self.every_net());
-        let main = self.main_part();
-        let is_regulator = |part: usize| {
-            let is_chip = |load: &usize| self.sort(*load) == Sort::Chip;
-            let feeds = rails
-                .iter()
-                .any(|rail| rail.source == Some(part) && rail.loads.iter().any(is_chip));
-            Some(part) != main && (feeds || self.is_converter(part))
-        };
+        let (main, regulators) = (self.main_part(), self.regulators());
         let mut found = Vec::new();
         for net in self.power_path(self.supply_nets(rails.iter().map(|rail| rail.net))) {
             let of = |sort| self.of_sort(net, sort);
@@ -74,7 +68,8 @@ impl Circuit<'_> {
                 .filter(|rail| rail.net == net)
                 .filter_map(|rail| rail.source)
                 .collect();
-            let next = of(Sort::Chip).filter(|at| is_regulator(at.0) && !given.contains(&at.0));
+            let next =
+                of(Sort::Chip).filter(|at| regulators.contains(&at.0) && Some(at.0) != main && !given.contains(&at.0));
             // The supply comes in where no chip takes it yet. From there on, a connector takes it out.
             let comes_in = connector.filter(|_| of(Sort::Chip).next().is_none());
             let Some(from) = passer.or(connector) else { continue };
@@ -82,6 +77,16 @@ impl Circuit<'_> {
             found.extend(next.map(|to| [from, to].map(|at| self.pin_name(at))));
         }
         found
+    }
+
+    /// The chips that make a supply for others, linear ones too.
+    fn regulators(&self) -> HashSet<usize> {
+        let is_chip = |part: &usize| self.sort(*part) == Sort::Chip;
+        let rails = self.rails(self.every_net()).into_iter();
+        let feeding = rails.filter(|rail| rail.loads.iter().any(is_chip));
+        let feeding = feeding.filter_map(|rail| rail.source).filter(is_chip);
+        let converters = self.all(Sort::Chip).filter(|&part| self.is_converter(part));
+        feeding.chain(converters).collect()
     }
 
     /// Whether a chip switches the current of a coil, which has a capacitor at its other end. The chip behind that only

@@ -1,8 +1,8 @@
 //! Tracks side by side. Once every net has its way, each is looked for again where running alone costs more than running
 //! next to another track, at one distance all over the board. So those that go the same way end up as one bundle, and turn
-//! together.
+//! together, and their vias stand in rows.
 
-use ecad_model::Nm;
+use ecad_model::{LayerId, Nm};
 
 use super::brushes::Brushes;
 use super::grid::{Grid, Place, WAYS};
@@ -10,10 +10,14 @@ use super::walls::Owner;
 use super::way::Way;
 use crate::room::NOWHERE;
 use crate::route::clearance;
+use crate::tool::{Drill, Pen};
 use crate::world::World;
 
 /// How many times more a step costs that has no track beside it.
 pub(super) const ALONE: f32 = 1.5;
+
+/// How many times more a via costs that doesn't stand in a row with another.
+pub(super) const STRAY: f32 = 1.5;
 
 /// Which of the four lines through a place each of [`WAYS`] is on.
 const LINE: [u8; 8] = [0, 0, 1, 1, 2, 3, 3, 2];
@@ -38,20 +42,49 @@ pub(super) fn pitches(world: &World, grid: &Grid, brushes: &Brushes) -> Vec<Pitc
     of_brush.collect()
 }
 
-/// Which net has a track through each place, and along which lines.
+/// How many steps away the next via of a row is, for each kind of via: as close as the rules let two nets be.
+pub(super) fn rows(world: &World, grid: &Grid, brushes: &Brushes) -> Vec<(i32, i32)> {
+    let steps = |length: f64| (length / grid.step as f64).ceil() as i32;
+    let of_brush = brushes.vias.iter().map(|brush| {
+        let Drill { net, size, .. } = brush.drill;
+        let gap = |&layer: &LayerId| {
+            let pen = Pen {
+                net,
+                width: size,
+                layer,
+            };
+            clearance(world, pen, NOWHERE)
+        };
+        let gap = grid.layers.iter().map(gap).max().unwrap_or(0);
+        let pitch = (size + gap) as f64;
+        (steps(pitch), steps(pitch / std::f64::consts::SQRT_2))
+    });
+    of_brush.collect()
+}
+
+/// Which net has a track through each place, and along which lines. And which has a via at each spot.
 #[derive(Default)]
-pub(super) struct Bundles(Vec<(Owner, u8)>);
+pub(super) struct Bundles {
+    tracks: Vec<(Owner, u8)>,
+    vias: Vec<Owner>,
+}
 
 impl Bundles {
     pub fn new(grid: &Grid) -> Self {
-        Self(vec![(0, 0); grid.len()])
+        Self {
+            tracks: vec![(0, 0); grid.len()],
+            vias: vec![0; grid.sheet()],
+        }
     }
 
     pub fn is_empty(&self) -> bool {
-        self.0.is_empty()
+        self.tracks.is_empty()
     }
 
     pub fn add(&mut self, grid: &Grid, me: Owner, ways: &[Way]) {
+        for (spot, _) in ways.iter().flat_map(|way| way.vias(grid)) {
+            self.vias[spot as usize] = me;
+        }
         for pair in ways.iter().flat_map(|way| way.0.windows(2)) {
             let (from, to) = (pair[0].place(), pair[1].place());
             let ((_, ax, ay), (_, bx, by)) = (grid.split(from), grid.split(to));
@@ -59,16 +92,32 @@ impl Bundles {
                 continue;
             };
             for place in [from, to] {
-                let at = &mut self.0[place as usize];
+                let at = &mut self.tracks[place as usize];
                 let lines = if at.0 == me { at.1 } else { 0 };
                 *at = (me, lines | 1 << LINE[way]);
             }
         }
     }
 
-    pub fn remove(&mut self, ways: &[Way]) {
+    pub fn remove(&mut self, grid: &Grid, ways: &[Way]) {
         let places = ways.iter().flat_map(Way::places);
-        places.for_each(|place| self.0[place as usize] = (0, 0));
+        places.for_each(|place| self.tracks[place as usize] = (0, 0));
+        let vias = ways.iter().flat_map(|way| way.vias(grid));
+        vias.for_each(|(spot, _)| self.vias[spot as usize] = 0);
+    }
+
+    /// How many times more a via costs at a spot, for a kind of via with rows like that.
+    pub fn via_times(&self, grid: &Grid, me: Owner, (straight, slanted): (i32, i32), spot: Place) -> f32 {
+        let (_, x, y) = grid.split(spot);
+        let is_beside = |(dx, dy): (i32, i32)| {
+            let far = if dx == 0 || dy == 0 { straight } else { slanted };
+            let (x, y) = (x + dx * far, y + dy * far);
+            grid.holds(x, y) && {
+                let net = self.vias[grid.place(0, x, y) as usize];
+                net != 0 && net != me
+            }
+        };
+        if WAYS.into_iter().any(is_beside) { 1.0 } else { STRAY }
     }
 
     /// How many times more a step that way to a place costs, for a net with that pitch.
@@ -83,7 +132,7 @@ impl Bundles {
         };
         let is_beside = |(x, y): (i32, i32)| {
             grid.holds(x, y) && {
-                let (net, lines) = self.0[grid.place(layer, x, y) as usize];
+                let (net, lines) = self.tracks[grid.place(layer, x, y) as usize];
                 net != 0 && net != me && lines & (1 << line) != 0
             }
         };

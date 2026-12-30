@@ -44,6 +44,7 @@ pub(crate) use spare::{ROOM_FOR_NAMES, Spare};
 pub use staying::is_connector;
 pub(crate) use staying::{Unit, units};
 use strict::Strict;
+pub(crate) use taken::without_courtyard;
 use wants::Places;
 pub(crate) use wants::{Kind, Want, middle, reach, way};
 pub(crate) use wires::{Link, PinAt, Wire, half_round};

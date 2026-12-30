@@ -30,6 +30,7 @@ pub(super) struct Field<'a> {
     pub pours: &'a Pours,
     pub kept: &'a Kept,
     pub pitches: &'a [Pitch],
+    pub rows: &'a [(i32, i32)],
     pub traffic: &'a Traffic,
     pub prices: &'a Prices,
     /// Where the net itself is, if it is still on the grid.
@@ -44,6 +45,8 @@ pub(super) struct Look<'a> {
     lanes: [Lane<'a>; 2],
     /// How far away the next track of a bundle is, for the wide track and the narrow one.
     pitches: [&'a Pitch; 2],
+    /// The same for the next via of a row.
+    row: (i32, i32),
     via: Bore<'a>,
     small_via: Option<Bore<'a>>,
     goal: Window,
@@ -103,6 +106,7 @@ impl<'a> Look<'a> {
                 lane(own.track(true), on.prices.narrow_of(own), 1),
             ],
             pitches: [false, true].map(|is_narrow| &on.pitches[own.track(is_narrow)]),
+            row: on.rows[own.via],
             via: bore(own.via, 2),
             small_via: own.small_via.map(|via| bore(via, 3)),
             goal: errand.to.window(on.grid, on.pours),
@@ -340,6 +344,10 @@ impl<'a> Look<'a> {
             .sum();
         let prices = self.on.prices;
         let times = 1.0 + history / self.weight / layers as f32;
+        let stray = match self.on.traffic.bundles.is_empty() {
+            true => 0.0,
+            false => self.on.traffic.bundles.via_times(grid, self.me, self.row, spot) - 1.0,
+        };
         let near_pad = if memory.is_near_pad(spot) { prices.near_pad } else { 0.0 };
         for layer in (0..layers).filter(|&layer| layer != from) {
             let to = layer * sheet + spot;
@@ -357,7 +365,7 @@ impl<'a> Look<'a> {
             ];
             for (crowd, price, kind) in vias {
                 let Some(crowd) = crowd else { continue };
-                let price = price + near_pad + if is_change { prices.change } else { 0.0 };
+                let price = price + stray * self.via_price + near_pad + if is_change { prices.change } else { 0.0 };
                 let came = FROM_LAYER + from as u8 + kind + if is_change { AND_WIDTH } else { 0 };
                 let cost = cost + price * times * crowd.max(on);
                 memory.reach(

@@ -63,7 +63,7 @@ impl Traffic {
     pub fn remove(&mut self, own: &Own, ways: &[Way]) {
         self.mark(own, ways, &[], |count| *count -= 1);
         if !self.bundles.is_empty() {
-            self.bundles.remove(ways);
+            self.bundles.remove(&self.grid, ways);
         }
     }
 
@@ -95,7 +95,7 @@ impl Traffic {
         self.mark(own, &owned(gone), &near, |count| *count -= 1);
         self.mark(own, &owned(new), &near, |count| *count += 1);
         if !self.bundles.is_empty() {
-            self.bundles.remove(before);
+            self.bundles.remove(&self.grid, before);
             self.bundles.add(&self.grid, owner(own.net), after);
         }
     }

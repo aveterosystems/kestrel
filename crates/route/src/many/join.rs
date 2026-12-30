@@ -273,6 +273,7 @@ impl Search<'_> {
                 pours: &ground.pours,
                 kept: &ground.kept,
                 pitches: &ground.pitches,
+                rows: &ground.rows,
                 traffic: self.traffic,
                 prices: self.prices,
                 own: self.own,

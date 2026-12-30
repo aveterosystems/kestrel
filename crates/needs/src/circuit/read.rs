@@ -45,12 +45,14 @@ impl<'a> Circuit<'a> {
                 }
             }
         }
-        Self {
+        let mut circuit = Self {
             board,
             parts,
             nets,
             power_names,
-        }
+        };
+        circuit.guess_kinds();
+        circuit
     }
 }
 

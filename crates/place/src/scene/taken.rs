@@ -31,8 +31,7 @@ pub(super) fn add_part(pose: &mut Pose, nets: &mut [Vec<NetId>; 2], rules: &Rule
         let mut boxes = courtyard(rules, f, side);
         if SIDES[side] == f.side {
             if boxes.is_empty() {
-                let own = ecad_edit::body(board, ecad_edit::Item::Footprint(part));
-                boxes.push(pads().fold(own, |all, pad| all.union(pad.around.grown(MARGIN))));
+                boxes.push(without_courtyard(rules, part));
             }
             pose.on_board.extend(&boxes);
         }
@@ -56,6 +55,17 @@ pub(super) fn add_part(pose: &mut Pose, nets: &mut [Vec<NetId>; 2], rules: &Rule
         pose.pads[side].extend(pads().map(|pad| pad.around));
         nets[side].extend(pads().map(|pad| pad.net));
     }
+}
+
+/// What a part without a courtyard takes on its own side: its body, and some room round its pads there.
+pub(crate) fn without_courtyard(rules: &Rules, part: u32) -> Rect {
+    let board = rules.board();
+    let f = &board.footprints[part as usize];
+    let own = ecad_edit::body(board, ecad_edit::Item::Footprint(part));
+    let side = SIDES.iter().position(|side| *side == f.side).unwrap_or(0);
+    let pads = f.pads.iter().filter_map(|pad| copper(rules, f, pad));
+    pads.filter(|pad| pad.sides[side])
+        .fold(own, |all, pad| all.union(pad.around.grown(MARGIN)))
 }
 
 /// Nothing for a pad without copper or a hole.

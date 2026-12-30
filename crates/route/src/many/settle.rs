@@ -272,7 +272,13 @@ pub(super) fn price_of(ground: &Ground, prices: &Prices, bundles: &Bundles, n: u
             };
             ground.kept.times(place, me) * askew * beside
         };
-        prices.of(own, way, &ground.grid, more) + near.count() as f32 * prices.near_pad
+        let rows = |spot| bundles.via_times(&ground.grid, me, ground.rows[own.via], spot) - 1.0;
+        let stray: f32 = match bundles.is_empty() {
+            true => 0.0,
+            false => way.vias(&ground.grid).map(|(spot, _)| rows(spot)).sum(),
+        };
+        let vias = near.count() as f32 * prices.near_pad + stray * prices.via_of(own, &ground.grid);
+        prices.of(own, way, &ground.grid, more) + vias
     };
     ways.iter().map(price).sum()
 }

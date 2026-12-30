@@ -71,8 +71,8 @@ fn paths(board: &Board) -> Vec<Vec<Point>> {
         geometry::shape(&bare, place, &mut solids);
     }
     let mut paths: Vec<_> = solids.iter().filter_map(points).collect();
-    let mut doubled = doubled(paths.iter().map(|path| &**path), NEAR).into_iter();
-    paths.retain(|_| doubled.next() != Some(true));
+    let mut needless = needless(paths.iter().map(|path| &**path), NEAR).into_iter();
+    paths.retain(|_| needless.next() != Some(true));
     paths
 }
 

@@ -1,6 +1,6 @@
 //! The board's own shape, from what is drawn on its edge.
 
-use ecad_model::{Board, LayerId, LayerKind, Nm, Placement, Point, Rect, Shape, ShapeKind, doubled};
+use ecad_model::{Board, LayerId, LayerKind, Nm, Placement, Point, Rect, Shape, ShapeKind, needless};
 
 use crate::items::{CURVE, box_line, flat_curve, place_of};
 use crate::outline::Ring;
@@ -49,9 +49,8 @@ fn middle_line(shape: &Shape) -> (Ring, bool) {
 /// Joins lines end to end. `None` when one of them leads nowhere.
 fn chains(mut open: Vec<Ring>) -> Option<Vec<Ring>> {
     let ends = |line: &Ring| line.first().copied().zip(line.last().copied());
-    open.retain(|line| ends(line).is_some_and(|(a, b)| a != b || line.len() > 2));
-    let mut doubled = doubled(open.iter().map(|line| &**line), REACH).into_iter();
-    open.retain(|_| doubled.next() != Some(true));
+    let mut needless = needless(open.iter().map(|line| &**line), REACH).into_iter();
+    open.retain(|_| needless.next() != Some(true));
     let mut closed = Vec::new();
     while let Some(mut chain) = open.pop() {
         loop {
@@ -162,8 +161,12 @@ mod tests {
             radius: 0,
         });
         assert_eq!(board_edge(&board(kinds.clone())).unwrap().area(), 1e14 - 6e12);
-        // Drawn a second time, as imported boards often are.
+        // Drawn a second time and with a line of 10 nm, as imported boards often are.
         kinds.extend(sides.map(|(a, b)| line(b, a)));
+        kinds.push(ShapeKind::Line {
+            start: Point::ZERO,
+            end: Point::new(10, 0),
+        });
         assert_eq!(board_edge(&board(kinds.clone())).unwrap().area(), 1e14 - 6e12);
         kinds.push(line((7, 7), (8, 8)));
         assert_eq!(board_edge(&board(kinds)), None);
