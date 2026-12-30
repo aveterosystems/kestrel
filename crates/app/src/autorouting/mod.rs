@@ -101,6 +101,7 @@ impl Workspace {
             many,
             pairs: !self.autorouting.pairs_apart,
             supply_areas: self.autorouting.all && self.adds_supply_areas(),
+            supply_width: Some(mm(self.autorouting.supply_mm)).filter(|width| *width > 0),
         };
         self.act(Action::RouteNets(options), cx);
     }

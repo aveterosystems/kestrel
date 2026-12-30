@@ -250,9 +250,11 @@ pub(super) fn inside(grid: &Grid, layer: usize, outline: &Outline) -> Vec<Place>
     places
 }
 
-/// The places near the pads of a net, on their layers.
+/// The places near the pads of a net, on their layers. None where it may be narrow anywhere.
 fn narrow(rules: &Rules, grid: &Grid, own: &Own, pieces: &[Piece]) -> Vec<Nearby> {
-    let Some((_, far)) = own.narrow else { return Vec::new() };
+    let Some((_, far)) = own.narrow.filter(|_| !own.is_narrow_anywhere()) else {
+        return Vec::new();
+    };
     let board = rules.board();
     let mut places = Vec::new();
     let pads = pieces

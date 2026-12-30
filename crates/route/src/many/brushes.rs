@@ -77,6 +77,11 @@ pub(super) struct Own {
 }
 
 impl Own {
+    /// Whether the narrower track may go anywhere on the board.
+    pub fn is_narrow_anywhere(&self) -> bool {
+        self.narrow.is_some_and(|(_, far)| far == Nm::MAX)
+    }
+
     pub fn track(&self, is_narrow: bool) -> usize {
         self.narrow
             .filter(|_| is_narrow)
@@ -137,7 +142,7 @@ impl Brushes {
                 net,
                 wide,
                 narrow,
-                longest: (thin != full && freedom < Freedom::AnyLength).then_some(longest),
+                longest: (thin != full && freedom < Freedom::AnyLength && longest < Nm::MAX).then_some(longest),
                 via,
                 small_via,
                 via_worth: grounds.contains(&net).then_some(GROUND_VIA),

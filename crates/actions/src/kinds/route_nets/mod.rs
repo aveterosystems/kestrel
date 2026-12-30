@@ -4,11 +4,13 @@
 //! - `passing`: the nets that pass their protection before they go on
 //! - `pairs`: the pairs among them, which go first, together
 //! - `telling`: what is said of them, and the places to look at
+//! - `wide_supplies`: wider tracks for the supplies
 
 mod areas_first;
 mod pairs;
 mod passing;
 mod telling;
+mod wide_supplies;
 
 use std::{
     ops::RangeInclusive,
@@ -17,7 +19,7 @@ use std::{
 };
 
 use ecad_check::ground;
-use ecad_model::{Board, NetId};
+use ecad_model::{Board, NetId, Nm, mm};
 use ecad_nets::is_ground;
 use ecad_route::{Laid, Many, ManyOptions, Viewer, Watch, World, route_nets};
 use serde_json::json;
@@ -36,6 +38,11 @@ use crate::{
 pub const USUAL_ROUTE_MINUTES: f64 = 5.0;
 /// The bounds of that.
 pub const ROUTE_MINUTES: RangeInclusive<f64> = 0.5..=120.0;
+/// How wide the tracks of supplies are unless something else is asked for, in mm: in 35 µm copper that is 1.4 A for 10 °C on
+/// the outside, by IPC-2221.
+pub const USUAL_SUPPLY_MM: f64 = 0.5;
+/// The bounds of that. 0 is for the width of their class.
+pub const SUPPLY_MM: RangeInclusive<f64> = 0.0..=5.0;
 
 pub(crate) const KIND: Kind = Kind {
     name: "route_nets",
@@ -50,6 +57,7 @@ pub(crate) const KIND: Kind = Kind {
                 "description": "Default all." },
             "pairs": { "type": "boolean", "description": "False lays pairs as single nets." },
             "supply_areas": { "type": "boolean", "description": "add_supply_areas first. Default with a power layer and no nets." },
+            "supply_mm": { "type": "number", "description": "Track width of supplies where there is room. Default 0.5; 0 for the class's." },
             "minutes": { "type": "number", "description": "Then the best so far counts. Default 5." },
         })
     },
@@ -68,6 +76,8 @@ pub struct RouteOptions {
     pub pairs: bool,
     /// Whether the supplies get copper areas first, unless that leaves more open or a supply that tracks join. Only when all nets are routed.
     pub supply_areas: bool,
+    /// How wide the tracks of supplies and ground in the default net class are where there is room. `None` for the width of the class.
+    pub supply_width: Option<Nm>,
 }
 
 /// Tracks that were laid, and the net of each connection they leave open.
@@ -90,10 +100,16 @@ fn read(given: &Given) -> Result<Action, String> {
         },
         pairs: given.is_on("pairs", true)?,
         supply_areas: given.is_on("supply_areas", has_power_layer(given.board))?,
+        supply_width: Some(mm(given.number("supply_mm", USUAL_SUPPLY_MM, SUPPLY_MM)?)).filter(|width| *width > 0),
     }))
 }
 
 pub(crate) fn run(options: &RouteOptions, run: &Run) -> Result<Done, String> {
+    let wide = options.supply_width.map(|width| wide_supplies::with_width(width, run));
+    let run = &Run {
+        world: wide.as_ref().unwrap_or(run.world),
+        ..*run
+    };
     match options.supply_areas && options.many.nets.is_empty() {
         true => areas_first::run(options, run),
         false => Ok(tracks(options, run)?.done),

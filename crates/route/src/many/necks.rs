@@ -48,7 +48,7 @@ const PIECE: f64 = 10_000.0;
 const ALL: f64 = 1e6;
 
 /// All necks with something of what was laid, on the board that it is laid on already, the worst first. Differential
-/// pairs have none, as their width is for the impedance.
+/// pairs have none, as their width is for the impedance, and nets that may be narrow anywhere.
 pub(super) fn necks(world: &World, joined: &Connectivity, laid: &Laid) -> Vec<Neck> {
     let board = world.board();
     let first_new = board.tracks.len() - laid.tracks.len();
@@ -56,7 +56,10 @@ pub(super) fn necks(world: &World, joined: &Connectivity, laid: &Laid) -> Vec<Ne
         |n: &usize| ends(&board.tracks[*n]).is_some() && board.tracks[*n].width < usual(world, &board.tracks[*n]);
     let new = (first_new..board.tracks.len()).filter(is_narrow);
     let nets = new.map(|n| board.tracks[n].net);
-    let nets: BTreeSet<NetId> = nets.filter(|&net| !world.rules().is_side_by_side(net)).collect();
+    let is_asked = |net: &NetId| board.neck_of(*net).is_none_or(|neck| neck.longest < Nm::MAX);
+    let nets: BTreeSet<NetId> = nets
+        .filter(|net| !world.rules().is_side_by_side(*net) && is_asked(net))
+        .collect();
     let mut necks = Vec::new();
     for net in nets {
         let copper = Copper::new(world, joined, net);

@@ -28,8 +28,11 @@ const PLUGS: &[(&str, &str)] = &[
     ("microsd", "MICROSD"),
 ];
 
-/// Names of nets that say no more than that there is a light or a button.
-const EMPTY_WORDS: &[&str] = &["LED", "BTN", "BUTTON", "SW", "KEY"];
+/// Words in the names of nets that say no more than that there is a light or a button, and at what.
+const EMPTY_WORDS: &[&str] = &["LED", "BTN", "BUTTON", "SW", "KEY", "MCU", "GPIO", "K", "A"];
+
+/// More pins than these on a debugging port are one of the usual plugs, whose cable fits one way.
+const FEW_PINS: usize = 6;
 
 impl Circuit<'_> {
     /// Whether somebody who uses the board wants to know what this part is for.
@@ -89,6 +92,12 @@ impl Circuit<'_> {
         let bus = BUSES.iter().find(|(_, ends)| ends.iter().all(&is_there));
         bus.map(|(name, _)| (*name).to_owned())
             .or_else(|| self.supply_function(part))
+    }
+
+    /// Whether it is a plug for debugging with a standard of its own.
+    pub(super) fn is_debug_header(&self, part: usize) -> bool {
+        let is_debugging = |words: String| ["SWD", "JTAG"].contains(&&*words);
+        self.part(part).pins.len() > FEW_PINS && self.connector_function(part).is_some_and(is_debugging)
     }
 
     /// A connector with nothing but one supply and its ground: which supply, and which way it goes.
@@ -171,7 +180,14 @@ fn ends_in_letter(text: &str) -> bool {
     text.ends_with(|c: char| c.is_ascii_alphabetic())
 }
 
+/// A name without the words that say nothing. `None` if nothing is left.
 fn telling(word: &str) -> Option<String> {
-    let ends: String = word.to_uppercase();
-    (!EMPTY_WORDS.contains(&&*ends)).then(|| word.to_owned())
+    let is_empty = |word: &&str| EMPTY_WORDS.contains(&&*word.to_uppercase());
+    let words: Vec<&str> = word.split('_').filter(|word| !word.is_empty()).collect();
+    let left: Vec<&str> = words.iter().copied().filter(|word| !is_empty(word)).collect();
+    match left.is_empty() {
+        true => None,
+        false if left.len() == words.len() => Some(word.to_owned()),
+        false => Some(left.join("_")),
+    }
 }

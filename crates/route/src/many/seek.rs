@@ -88,6 +88,8 @@ pub(super) struct Seeker {
     goals: Vec<u32>,
     /// Where the track may be narrow: the round, and what is there in the lowest two bits.
     narrow: Vec<u32>,
+    /// Whether it may be so anywhere.
+    is_narrow_anywhere: bool,
     no_vias: Vec<u32>,
     near_pads: Vec<u32>,
     /// Empty until something is to be kept off.
@@ -122,6 +124,7 @@ impl Seeker {
             most: 0.0,
             goals: vec![0; grid.len()],
             narrow: vec![0; if has_narrow { grid.len() } else { 0 }],
+            is_narrow_anywhere: false,
             no_vias: vec![0; grid.sheet()],
             near_pads: vec![0; grid.sheet()],
             keep_off: Vec::new(),
@@ -162,7 +165,8 @@ impl Seeker {
             .iter()
             .for_each(|&place| self.keep_off[place as usize] = round);
         let line = errand.line;
-        let has_narrow = line.own.narrow.is_some() && !line.narrow.is_empty();
+        self.is_narrow_anywhere = line.own.is_narrow_anywhere();
+        let has_narrow = self.is_narrow_anywhere || line.own.narrow.is_some() && !line.narrow.is_empty();
         if has_narrow {
             line.narrow
                 .iter()
@@ -243,10 +247,11 @@ impl Seeker {
         self.open.push(Reverse(rank(cost, guess, at)));
     }
 
-    /// Whether the track may be there with that width: narrow only near its own pads.
+    /// Whether the track may be there with that width: narrow only near its own pads, unless it may be so anywhere.
     pub fn may_be(&self, state: u32, place: Place) -> bool {
         let is_kept_off = self.keep_off.get(place as usize) == Some(&self.round);
-        !is_kept_off && (state == 0 || self.narrow[place as usize] >> 2 == self.round)
+        let is_wide_enough = || self.is_narrow_anywhere || self.narrow[place as usize] >> 2 == self.round;
+        !is_kept_off && (state == 0 || is_wide_enough())
     }
 
     /// What of the net is at a place.

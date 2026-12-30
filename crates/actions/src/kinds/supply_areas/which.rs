@@ -12,6 +12,9 @@ const LITTLE: f64 = 0.25;
 /// A load with a smaller share of the current than this is joined where the area comes past, and not sought out.
 const SMALL_SHARE: f64 = 0.1;
 
+/// A net with no more pads than this only leads from one part to the next.
+const FEW_PADS: usize = 8;
+
 /// The nets that are worth an area, those with most current first. With `asked`, only those, whatever they carry.
 pub(super) fn supplies(board: &Board, schematic: &Schematic, asked: &[NetId]) -> Vec<SupplyNet> {
     let known = Known {
@@ -82,6 +85,14 @@ impl Known<'_> {
         if amps == 0. {
             let takers = self.supply(net).into_iter().flat_map(|supply| &supply.loads);
             carrying.extend(takers.flat_map(|&part| pads_of(self.board, part, net)));
+        }
+        // Between two parts of the path all that is on it matters.
+        if carrying.len() < 2 {
+            let parts = 0..self.board.footprints.len();
+            let all: Vec<_> = parts.flat_map(|part| pads_of(self.board, part, net)).collect();
+            if all.len() <= FEW_PADS {
+                carrying = all;
+            }
         }
         carrying
     }

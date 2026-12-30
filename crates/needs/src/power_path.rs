@@ -1,0 +1,90 @@
+//! The nets that the current of the supplies runs through, with those between the parts that pass it on, such as from
+//! an input over its fuse and a diode to the switch node of a converter.
+
+use std::collections::{BTreeSet, HashSet};
+
+use ecad_model::NetId;
+
+use crate::circuit::{At, Circuit, Sort, is_supply_name};
+
+/// A common mode choke has more: what it passes on are signals.
+const MOST_NETS: usize = 3;
+
+impl Circuit<'_> {
+    /// `supplies`, those with the name of one, and all that carries their current, without the grounds. The input of a
+    /// board is often a supply by its name alone.
+    pub fn power_path(&self, supplies: impl IntoIterator<Item = NetId>) -> BTreeSet<NetId> {
+        let is_named = |net: &NetId| is_supply_name(&self.net(*net).short.to_uppercase());
+        let named = (1..self.nets.len() as u32).map(NetId).filter(is_named);
+        let all = supplies.into_iter().chain(named);
+        let mut found: BTreeSet<NetId> = all.filter(|&net| !self.is_ground(net)).collect();
+        let mut next: Vec<NetId> = found.iter().copied().collect();
+        while let Some(net) = next.pop() {
+            for at in self.on(net).filter(|&at| self.passes_on(at)) {
+                for pin in 0..self.part(at.0).pins.len() {
+                    let far = (at.0, pin);
+                    let net = self.pin(far).net;
+                    if self.passes_on(far) && !self.is_ground(net) && self.carries(net, at.0) && found.insert(net) {
+                        next.push(net);
+                    }
+                }
+            }
+        }
+        found
+    }
+
+    /// Whether current of any size goes through a pin to another one of its part.
+    fn passes_on(&self, at: At) -> bool {
+        let nets = || self.part(at.0).pins.iter().map(|pin| pin.net).collect::<HashSet<_>>();
+        let is_passer = matches!(
+            self.sort(at.0),
+            Sort::Coil | Sort::Bead | Sort::Fuse | Sort::Jumper | Sort::Diode | Sort::Transistor
+        );
+        is_passer && !self.pin(at).says(&["G", "GATE", "B", "BASE"]) && nets().len() <= MOST_NETS
+    }
+
+    /// Whether a net that is reached through a part takes the current on. A diode or a transistor may as well hold or
+    /// switch a signal, which ends there.
+    fn carries(&self, net: NetId, through: usize) -> bool {
+        let is_for_power = |at: At| matches!(self.sort(at.0), Sort::Coil | Sort::Bead | Sort::Fuse);
+        let others = || self.on(net).filter(|at| at.0 != through && self.passes_on(*at));
+        let is_switched_out =
+            || self.sort(through) == Sort::Transistor && self.of_sort(net, Sort::Connector).next().is_some();
+        self.on(net).any(is_for_power) || others().next().is_some() || is_switched_out()
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::circuit::sketch::board;
+
+    #[test]
+    fn the_current_is_followed_over_what_passes_it_on_and_no_further() {
+        let board = board(
+            "J1 Conn:Screw 2 | 1=VIN 2=GND
+             Q1 Device:Q_PMOS P | G=GATE S=FUSED D=VIN
+             R1 Device:R 10k | 1=GATE 2=GND
+             F1 Device:Fuse 2A | 1=FUSED 2=BEAD
+             FB1 Device:FerriteBead 600R | 1=BEAD 2=+12V
+             C1 Device:C 10u | 1=+12V 2=GND
+             U1 Regulator:Buck MP2359 | IN=+12V! GND=GND SW=SW FB=SENSE
+             D1 Device:D_Schottky B5819 | K=SW A=GND
+             L1 Device:L 10u | 1=SW 2=+3V3
+             C2 Device:C 22u | 1=+3V3 2=GND
+             D2 Device:LED red | A=+3V3 K=LED
+             R2 Device:R 1k | 1=LED 2=GND
+             D3 Device:D BAT54 | K=+3V3 A=ADC
+             R3 Device:R 1k | 1=ADC 2=SENSOR
+             Q2 Device:Q_NMOS BSS138 | G=+3V3 S=SDA D=SDA_5V
+             R4 Device:R 4k7 | 1=SDA 2=+3V3
+             J2 Conn:Pins 2 | 1=SDA_5V 2=SENSOR
+             U2 MCU:STM32 F4 | VDD=+3V3! VSS=GND SDA=SDA",
+        );
+        let circuit = Circuit::read(&board, &ecad_model::Schematic::default());
+        let net = |name: &str| board.net(name).unwrap();
+        let path = circuit.power_path(["+12V", "GND"].map(net));
+        let names: BTreeSet<&str> = path.iter().map(|net| &*board.nets[net.0 as usize].name).collect();
+        assert_eq!(names, BTreeSet::from(["+12V", "+3V3", "BEAD", "FUSED", "SW", "VIN"]));
+    }
+}

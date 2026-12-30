@@ -1,0 +1,56 @@
+//! Wider tracks for the supplies and the ground while nets are routed, down to the width of their class where there is no
+//! room.
+
+use std::sync::Arc;
+
+use ecad_model::{Board, NeckDown, NetClass, NetId, Nm};
+use ecad_needs::Circuit;
+use ecad_nets::is_ground;
+use ecad_route::{USUAL_WIDTH, World};
+
+use crate::Run;
+
+/// The board as it is to be routed. Nets that were put in a class keep its width, as somebody chose that.
+pub(super) fn with_width(width: Nm, run: &Run) -> Arc<World> {
+    let board = run.world.board();
+    let supplies = ecad_needs::find(board, run.schematic).supplies;
+    let grounds = (1..).map(NetId).zip(board.nets.iter().skip(1));
+    let grounds = grounds.filter(|(_, net)| is_ground(&net.name)).map(|(id, _)| id);
+    let carrying = Circuit::read(board, run.schematic).power_path(supplies.iter().map(|supply| supply.net));
+    let nets: Vec<NetId> = carrying.into_iter().chain(grounds).collect();
+    match widened(board, &nets, width) {
+        Some(board) => Arc::new(World::new(Arc::new(run.world.rules().after(&board)))),
+        None => run.world.clone(),
+    }
+}
+
+/// The nets of the default class in one of their own, which leaves all but the width to that.
+fn widened(board: &Board, nets: &[NetId], width: Nm) -> Option<Board> {
+    let usual = board.classes.first()?;
+    let least = Some(usual.track_width.unwrap_or(USUAL_WIDTH)).filter(|&own| own < width)?;
+    let mut board = board.clone();
+    let wide = NetClass {
+        name: "Wide supplies".into(),
+        track_width: Some(width),
+        ..NetClass::default()
+    };
+    let class = board.classes.len() as u32;
+    Arc::make_mut(&mut board.classes).push(wide);
+    for net in nets {
+        let Some(net) = Arc::make_mut(&mut board.nets).get_mut(net.0 as usize) else {
+            continue;
+        };
+        if net.class != 0 {
+            continue;
+        }
+        net.class = class;
+        let routing = Arc::make_mut(&mut board.net_routing)
+            .entry(net.name.clone())
+            .or_default();
+        routing.neck.get_or_insert(NeckDown {
+            width: least,
+            longest: Nm::MAX,
+        });
+    }
+    Some(board)
+}

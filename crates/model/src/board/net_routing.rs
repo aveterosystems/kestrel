@@ -41,7 +41,7 @@ pub struct PadName {
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct NeckDown {
     pub width: Nm,
-    /// How far it may run from the edge of the pad.
+    /// How far it may run from the edge of the pad. [`Nm::MAX`] for a track that may be as narrow anywhere.
     pub longest: Nm,
 }
 
