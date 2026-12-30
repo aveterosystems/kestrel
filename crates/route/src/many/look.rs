@@ -281,7 +281,7 @@ impl<'a> Look<'a> {
             } else {
                 0.0
             };
-            let times = lane.times * self.layers[layer] * self.on.kept.times(to, self.me) * memory.askew(to, n)
+            let times = lane.times * self.layers[layer] * self.on.kept.times(to, self.me) * if memory.is_askew(to, n) { self.on.prices.askew } else { 1.0 }
                 * self.beside(state, to, n);
             let price = length * times * (1.0 + self.on.traffic.history[at] / self.weight) * crowd;
             let cost = cost + price + turn;

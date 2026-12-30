@@ -11,8 +11,9 @@ use crate::shape::Heading;
 
 /// How far past its edge a track goes straight on.
 const STRAIGHT: Nm = 400_000;
-/// How many times more a step any other way costs there. Where there is no room, it still goes.
-const ASKEW: f32 = 4.0;
+/// How many times more a step any other way costs there, once each net has its way. Where there is no room, it still
+/// goes. While nets bargain for places it takes them several times as long.
+pub(super) const ASKEW: f32 = 4.0;
 
 /// The places at the pads of a net, in order, each with the ways on that are straight there, as bits.
 pub(super) type Leaving = Vec<(Place, u8)>;
@@ -41,11 +42,6 @@ pub(super) fn leaving(rules: &Rules, grid: &Grid, pieces: &[Piece]) -> Leaving {
         is_same
     });
     places
-}
-
-/// How many times more a step that way costs than a straight one.
-pub(super) fn times(ways: u8, way: usize) -> f32 {
-    if ways & (1 << way) == 0 { ASKEW } else { 1.0 }
 }
 
 /// The ways straight out of a pad, as bits. None for one that is turned like none of the ways.

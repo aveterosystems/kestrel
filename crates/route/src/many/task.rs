@@ -8,7 +8,7 @@ use ecad_rules::{Item, ItemId, Rules};
 use super::brushes::{Brushes, Own};
 use super::chain::Near;
 use super::grid::{Grid, Place};
-use super::leaving::{Leaving, leaving, times};
+use super::leaving::{Leaving, leaving};
 use super::passing::{Passed, Passing};
 use super::pours::{Pour, Pours};
 use super::seek::Spots;
@@ -82,10 +82,10 @@ impl Line {
         self.nearby(place).map_or(Near::Board, |nearby| nearby.near)
     }
 
-    /// How many times more a step to a place costs that isn't straight out of a pad, or into it.
-    pub fn askew(&self, to: Place, way: usize) -> f32 {
-        let found = self.leaving.binary_search_by_key(&to, |(place, _)| *place).ok();
-        found.map_or(1.0, |n| times(self.leaving[n].1, way))
+    /// Whether a step to a place is at a pad, and not straight out of it or into it.
+    pub fn is_askew(&self, to: Place, way: usize) -> bool {
+        let found = self.leaving.binary_search_by_key(&to, |(place, _)| *place);
+        found.is_ok_and(|n| self.leaving[n].1 & (1 << way) == 0)
     }
 
     fn nearby(&self, place: Place) -> Option<&Nearby> {

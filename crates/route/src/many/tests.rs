@@ -103,6 +103,7 @@ fn a_way_costs_its_length_its_turns_and_its_vias() {
         change: 6.0,
         near_pad: 0.0,
         is_wide_later: false,
+        askew: 1.0,
     };
     // Two steps, a turn and a slanted step, a via, and a step on the dearer layer.
     let way = way(
@@ -254,6 +255,7 @@ fn a_net_with_many_pads_is_not_made_shorter_past_the_limit() {
             change: 6.0,
             near_pad: 0.0,
             is_wide_later: false,
+        askew: 1.0,
         };
         let mut one = Try::new(
             &ground,

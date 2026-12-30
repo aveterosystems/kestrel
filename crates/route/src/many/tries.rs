@@ -12,6 +12,7 @@ use ecad_model::{LayerId, Nm};
 use super::batches::BATCH;
 use super::ground::Ground;
 use super::known::Known;
+use super::leaving::ASKEW;
 use super::passes::Plan;
 use super::prices::Prices;
 use super::rounds::{Most, Net, Try, is_over};
@@ -231,6 +232,7 @@ fn outcome(mut one: Try, world: &World) -> Outcome {
 fn last_prices(world: &World, ground: &Ground, on_area: f32) -> Prices {
     Prices {
         turn: TURN.1,
+        askew: ASKEW,
         is_wide_later: false,
         ..prices_of(world, ground, (via_worth(ground), on_area), ON_WHOLE)
     }
@@ -310,6 +312,7 @@ pub(super) fn prices_of(world: &World, ground: &Ground, (via, on_area): (f32, f3
         layers: grid.layers.iter().map(price).collect(),
         grounds: (grounds_on(board, &whole), grid.layers.iter().map(own_price).collect()),
         turn: TURN.0,
+        askew: 1.0,
         narrow: 2.0,
         is_wide_later: true,
         change: 6.0,

@@ -59,6 +59,7 @@ pub(super) fn leave_out(world: &Arc<World>, ground: &mut Ground, start: &mut [Ne
     // Where it can go at all is asked, so prices don't matter.
     let prices = Prices {
         layers: vec![1.0; ground.grid.layers.len()],
+        askew: 1.0,
         ..Prices::default()
     };
     let mut look = Try::new(ground, prices, Most::ANY);

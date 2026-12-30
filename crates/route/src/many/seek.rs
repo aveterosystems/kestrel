@@ -11,7 +11,6 @@ use std::collections::BinaryHeap;
 
 use super::chain::{Longest, Near, Necks, Since};
 use super::grid::{Grid, Place, WAYS, Window};
-use super::leaving::times;
 use super::look::{Field, Look};
 use super::pours::{Pour, Pours};
 use super::task::{Line, Piece};
@@ -287,10 +286,10 @@ impl Seeker {
         self.near_pads[spot as usize] == self.round
     }
 
-    /// How many times more a step to a place costs that isn't straight out of a pad of the net, or into it.
-    pub fn askew(&self, to: Place, way: usize) -> f32 {
+    /// Whether a step to a place is at a pad of the net, and not straight out of it or into it.
+    pub fn is_askew(&self, to: Place, way: usize) -> bool {
         let mark = self.leaving[to as usize];
-        if mark >> 8 == self.round { times(mark as u8, way) } else { 1.0 }
+        mark >> 8 == self.round && mark & (1 << way) == 0
     }
 
     /// Whether the last search came to a place, wide or narrow.

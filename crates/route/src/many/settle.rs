@@ -256,11 +256,12 @@ pub(super) fn price_of(ground: &Ground, prices: &Prices, bundles: &Bundles, n: u
             .filter(|(spot, _)| near.binary_search(spot).is_ok());
         let more = |to: Step, way| {
             let (place, brush) = (to.place(), own.track(to.is_narrow()));
+            let askew = if line.is_askew(place, way) { prices.askew } else { 1.0 };
             let beside = match bundles.is_empty() {
                 true => 1.0,
                 false => bundles.times(&ground.grid, me, &ground.pitches[brush], place, way),
             };
-            ground.kept.times(place, me) * line.askew(place, way) * beside
+            ground.kept.times(place, me) * askew * beside
         };
         prices.of(own, way, &ground.grid, more) + near.count() as f32 * prices.near_pad
     };

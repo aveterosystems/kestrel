@@ -23,6 +23,8 @@ pub(super) struct Prices {
     /// Whether nets that may be narrow anywhere are so everywhere for now. With both widths to choose from, nets take
     /// several times as long to make room for each other.
     pub is_wide_later: bool,
+    /// How many times more a step costs that doesn't lead straight out of a pad.
+    pub askew: f32,
     /// What a via costs more that is so near a pad of its net that solder may run off to it.
     pub near_pad: f32,
     /// What each change of width costs, and a small via more than a usual one.
