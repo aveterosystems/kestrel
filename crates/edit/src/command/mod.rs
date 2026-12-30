@@ -128,6 +128,8 @@ pub enum Command {
     PlaceNames(Vec<NamePlace>),
     /// Hides the names of parts, locked or not.
     HideNames(Vec<u32>),
+    /// Shows them again.
+    ShowNames(Vec<u32>),
     /// Other markings: texts by their numbers that go, locked or not, and new ones with their uuids, which are marked
     /// with [`ecad_model::MARKING_TAG`].
     Mark {
@@ -339,7 +341,8 @@ impl Command {
             Self::Place(places) => locked = places::put(&mut draft, places)?,
             Self::RepeatLayout { block, twins } => locked = repeat::repeat(&mut draft, block, twins)?,
             Self::PlaceNames(places) => locked = names::put(&mut draft, places)?,
-            Self::HideNames(parts) => names::hide(&mut draft, parts)?,
+            Self::HideNames(parts) => names::set_visible(&mut draft, parts, false)?,
+            Self::ShowNames(parts) => names::set_visible(&mut draft, parts, true)?,
             Self::Mark { remove, add } => markings::change(&mut draft, remove, add)?,
             Self::Delete { items } => {
                 let units = Units::of(board, items)?;
@@ -442,6 +445,7 @@ impl Command {
             Self::RepeatLayout { .. } => "Repeat layout",
             Self::PlaceNames(_) => PLACE_NAMES,
             Self::HideNames(_) => "Hide names",
+            Self::ShowNames(_) => "Show names",
             Self::Mark { .. } => "Mark up board",
             Self::Delete { .. } => "Delete",
             Self::Duplicate { .. } => "Duplicate",

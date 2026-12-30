@@ -55,7 +55,7 @@ pub use kinds::{
     match_lengths::Matching,
     net_class::ClassChange,
     net_colours::{ColouredNets, Colouring},
-    place_names::{Lettering, OnSide, TextKind, Wording, wordings},
+    place_names::{Lettering, OnSide, References, TextKind, Wording, wordings},
     placing::Placing,
     route_nets::{ROUTE_MINUTES, RouteOptions, SUPPLY_WIDTH, USUAL_ROUTE_MINUTES, USUAL_SUPPLY_WIDTH},
     supply_areas::{SupplyOptions, has_power_layer, path_wants_areas},

@@ -84,7 +84,7 @@ fn the_silkscreen_is_marked_up_with_what_is_typed_and_known_again(cx: &mut TestA
     cx.simulate_input("5 V IN / 2 A max");
     // The name of the board isn't wanted, and the references stay as they are.
     press(cx, "silk board");
-    press(cx, "silk references");
+    press(cx, "As they are");
     let before = names(&view, cx);
     press(cx, "silkscreennow");
     cx.run_until_parked();
@@ -112,7 +112,7 @@ fn the_silkscreen_is_marked_up_with_what_is_typed_and_known_again(cx: &mut TestA
     press(cx, "silk text J1");
     cx.simulate_input("12 V");
     press(cx, "silk functions");
-    press(cx, "silk references");
+    press(cx, "Shown");
     press(cx, "silkscreennow");
     cx.run_until_parked();
     assert_ne!(names(&view, cx), before);
@@ -129,12 +129,13 @@ fn marking_up_goes_by_the_selection_and_needs_something_to_do(cx: &mut TestAppCo
     let before = names(&view, cx);
     run(&view, cx, "silkscreen");
     assert!(cx.debug_bounds("silk text J1").is_none(), "only R1 is selected");
-    for kind in ["references", "functions", "pins", "polarity", "warnings", "board"] {
+    press(cx, "As they are");
+    for kind in ["functions", "pins", "polarity", "warnings", "board"] {
         press(cx, Box::leak(format!("silk {kind}").into_boxed_str()));
     }
     press(cx, "silkscreennow");
     assert_eq!(said(&view, cx), "Tick what to place.");
-    press(cx, "silk references");
+    press(cx, "Shown");
     press(cx, "silkscreennow");
     cx.run_until_parked();
     let after = names(&view, cx);

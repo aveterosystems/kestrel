@@ -124,7 +124,7 @@ impl Lettering {
         is_part && self.kinds.contains(&TextKind::of(marking.kind))
     }
 
-    fn is_about_part(&self, part: u32) -> bool {
+    pub(super) fn is_about_part(&self, part: u32) -> bool {
         self.parts.as_ref().is_none_or(|parts| parts.contains(&part))
     }
 }

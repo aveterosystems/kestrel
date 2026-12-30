@@ -71,4 +71,6 @@ fn a_hidden_name_is_hidden_in_the_file_too() {
     let is_shown = |board: &Board, n: usize| board.footprints[n].properties[0].text.as_ref().unwrap().visible;
     let again = read_again(&loaded, &board, "hidden").board;
     assert!(!is_shown(&again, 0) && is_shown(&again, 1));
+    let board = edited(&loaded, &[Command::HideNames(vec![0]), Command::ShowNames(vec![0])]);
+    assert!(is_shown(&read_again(&loaded, &board, "shown").board, 0));
 }

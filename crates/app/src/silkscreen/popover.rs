@@ -1,6 +1,6 @@
 //! The choices for marking up the silkscreen, in the popover that the command opens.
 
-use ecad_actions::{OnSide, TextKind, Wording};
+use ecad_actions::{OnSide, References, TextKind, Wording};
 use gpui::{AnyElement, AppContext, Context, IntoElement, ParentElement, Role, Styled, Window, div, prelude::*, px};
 use gpui_base::input::{InputAccessibility, InputEvent, InputState};
 
@@ -19,6 +19,7 @@ impl Workspace {
         let theme = self.theme.clone();
         let mut out = vec![heading("Mark up silkscreen").into_any_element()];
         out.extend(self.silkscreen_scope(cx));
+        out.extend(self.silkscreen_references(cx));
         out.push(self.silkscreen_kinds(cx));
         let side = OnSide::ALL.iter().position(|side| *side == self.silkscreen.side);
         let pick = |this: &mut Self, n: usize, _: &mut Window, cx: &mut Context<Self>| {
@@ -39,7 +40,7 @@ impl Workspace {
             .w_full()
             .mt(px(12.))
             .on_click(cx.listener(|this, _, window, cx| {
-                if this.silkscreen.kinds.is_empty() {
+                if this.silkscreen.kinds.is_empty() && this.silkscreen.references == References::Kept {
                     return this.flash("Tick what to place.", cx);
                 }
                 this.close_overlay(window, cx);
@@ -64,10 +65,25 @@ impl Workspace {
         Some(seg("silkparts", Seg::Wide, names, on, &self.theme, cx, pick).into_any_element())
     }
 
+    fn silkscreen_references(&self, cx: &mut Context<Self>) -> [AnyElement; 3] {
+        let names = ["Hidden", "Shown", "As they are"].map(choice).into();
+        let on = References::ALL
+            .iter()
+            .position(|one| *one == self.silkscreen.references);
+        let pick = |this: &mut Self, n: usize, _: &mut Window, cx: &mut Context<Self>| {
+            this.silkscreen.references = References::ALL[n];
+            cx.notify();
+        };
+        [
+            heading("References").into_any_element(),
+            seg("silkreferences", Seg::Wide, names, on, &self.theme, cx, pick).into_any_element(),
+            heading("Labels").into_any_element(),
+        ]
+    }
+
     fn silkscreen_kinds(&self, cx: &mut Context<Self>) -> AnyElement {
         let one = |kind: TextKind| {
             let name = match kind {
-                TextKind::References => "References",
                 TextKind::Functions => "Functions",
                 TextKind::Pins => "Pins",
                 TextKind::Polarity => "Pin 1 and polarity",

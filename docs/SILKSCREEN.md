@@ -30,7 +30,17 @@ A hot part isn't marked by itself, as that needs a simulation. The assistant wri
 5. **On the side of the part.** For parts whose pins go through the board the other side is used when there is no room, or both sides if asked for.
 6. **Off vias** where there's a choice.
 
-Texts about use come before references. When there's no room for both:
+## References
+
+References are hidden, as R12 tells nobody who uses the board anything, and dozens of them hide what does. The assembly drawing still has them all. P. Salmony's boards do the same: 84 of 88 are hidden on one, and 89 of 96 on another.
+
+**References** in the window, and `references` for the assistant, says what becomes of them:
+
+- **Hidden**, unless you choose otherwise.
+- **Shown**, for a board that's soldered or repaired by hand. They are placed with everything else.
+- **As they are**, which leaves each as you set it.
+
+Texts about use come before references that are shown. When there's no room for both:
 
 - A reference moves first, then gets smaller, down to the least height in the board's rules or 0.8 mm.
 - Then it's hidden, but only for resistors, capacitors, inductors and ferrite beads on two pads up to 3.6 mm long, an 0805 with pads for soldering by hand. The assembly drawing still has them.
@@ -56,7 +66,6 @@ Limits:
 
 - A text that you delete comes back with the next run of its kind, unless its box is empty again.
 - The texts don't move with their part. Run it again after moving parts.
-- References that were hidden stay hidden until you show them.
 - Connectors at other angles than right angles get a list, not a row.
 
 ## Sources

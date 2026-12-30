@@ -201,7 +201,7 @@ fn what_cannot_be_written_is_refused_with_what_can() {
     let refused = [
         (
             json!({ "kinds": ["names"] }),
-            "kinds can't be names. It takes references, functions, pins, polarity, warnings, board.",
+            "kinds can't be names. It takes functions, pins, polarity, warnings, board.",
         ),
         (
             json!({ "side": "top" }),
@@ -227,8 +227,28 @@ fn what_cannot_be_written_is_refused_with_what_can() {
 }
 
 #[test]
-fn references_are_placed_as_before() {
+fn references_are_hidden_unless_they_are_asked_for() {
+    let visible = |draft: &Draft| -> Vec<bool> {
+        let parts = draft.board().footprints.iter();
+        parts
+            .map(|part| part.properties[0].text.as_ref().unwrap().visible)
+            .collect()
+    };
     let mut draft = draft_with_names();
-    let done = take(&mut draft, "place_names", json!({ "kinds": ["references"] })).unwrap();
-    assert_eq!((done.said.as_str(), done.left.len()), ("Placed 2 references.", 0));
+    let shown = json!({ "references": "shown" });
+    let done = take(&mut draft, "place_names", shown.clone()).unwrap();
+    assert!(done.said.contains("2 references"), "{}", done.said);
+    assert_eq!((visible(&draft), done.left.len()), (vec![true; 2], 0));
+    // Some kinds alone leave them, and all of it hides them.
+    let _ = take(&mut draft, "place_names", json!({ "kinds": ["pins"] }));
+    assert_eq!(visible(&draft), [true; 2]);
+    let first = draft.board().footprints[0].reference().to_owned();
+    let done = take(&mut draft, "place_names", json!({ "parts": [first] })).unwrap();
+    assert!(done.said.contains("Hid 1 reference."), "{}", done.said);
+    assert_eq!(visible(&draft), [false, true]);
+    take(&mut draft, "place_names", json!({})).unwrap();
+    assert_eq!(visible(&draft), [false; 2]);
+    let done = take(&mut draft, "place_names", shown).unwrap();
+    assert!(done.said.contains("2 references"), "{}", done.said);
+    assert_eq!(visible(&draft), [true; 2]);
 }
