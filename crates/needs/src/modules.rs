@@ -126,7 +126,7 @@ impl Circuit<'_> {
         }
     }
 
-    fn every_net(&self) -> impl Iterator<Item = NetId> + use<> {
+    pub(crate) fn every_net(&self) -> impl Iterator<Item = NetId> + use<> {
         (1..self.nets.len() as u32).map(NetId)
     }
 }

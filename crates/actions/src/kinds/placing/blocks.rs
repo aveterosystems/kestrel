@@ -6,7 +6,7 @@ use std::sync::Arc;
 
 use ecad_arrange::Block as Framed;
 use ecad_edit::{Block, Item};
-use ecad_model::{Board, Footprint, NetId, Nm, Schematic};
+use ecad_model::{Board, Footprint, Nm, Schematic};
 use ecad_place::{Need, Thing, Wish};
 
 use super::wishes::pad;
@@ -54,8 +54,6 @@ pub(super) fn modules(board: &Board, schematic: &Schematic, needs: &[ecad_needs:
         need: Need::Module(parts.into_iter().map(|part| part as u32).collect()),
         weight: 1.0,
     };
-    let supplies = circuit.rails((1..board.nets.len() as u32).map(NetId));
-    let way_in = circuit.way_in(supplies.into_iter().map(|rail| rail.net));
     let follows = |[a, b]: [ecad_needs::PinName; 2]| {
         let (from, to) = (pad(board, &a)?, pad(board, &b)?);
         let need = Need::Near {
@@ -65,7 +63,7 @@ pub(super) fn modules(board: &Board, schematic: &Schematic, needs: &[ecad_needs:
         };
         Some(Wish { need, weight: WAY_IN })
     };
-    let way_in = way_in.into_iter().filter_map(follows);
+    let way_in = circuit.way_in().into_iter().filter_map(follows);
     modules.into_iter().map(wish).chain(middle).chain(way_in).collect()
 }
 
