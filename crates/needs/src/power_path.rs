@@ -57,7 +57,9 @@ impl Circuit<'_> {
         let main = self.main_part();
         let is_regulator = |part: usize| {
             let is_chip = |load: &usize| self.sort(*load) == Sort::Chip;
-            let feeds = rails.iter().any(|rail| rail.source == Some(part) && rail.loads.iter().any(is_chip));
+            let feeds = rails
+                .iter()
+                .any(|rail| rail.source == Some(part) && rail.loads.iter().any(is_chip));
             Some(part) != main && (feeds || self.is_converter(part))
         };
         let mut found = Vec::new();
@@ -67,7 +69,11 @@ impl Circuit<'_> {
             let passer = of(Sort::Coil).next();
             let passer = passer.or_else(|| self.on(net).find(|&at| self.passes_on(at)));
             // What the regulator itself gives doesn't come in with it.
-            let given: Vec<usize> = rails.iter().filter(|rail| rail.net == net).filter_map(|rail| rail.source).collect();
+            let given: Vec<usize> = rails
+                .iter()
+                .filter(|rail| rail.net == net)
+                .filter_map(|rail| rail.source)
+                .collect();
             let next = of(Sort::Chip).filter(|at| is_regulator(at.0) && !given.contains(&at.0));
             // The supply comes in where no chip takes it yet. From there on, a connector takes it out.
             let comes_in = connector.filter(|_| of(Sort::Chip).next().is_none());
@@ -82,11 +88,15 @@ impl Circuit<'_> {
     /// takes what it gives.
     fn is_converter(&self, part: usize) -> bool {
         let is_held = |net: NetId| self.capacitors_to_ground(net).next().is_some();
-        let coil_of = |net: NetId| self.of_sort(net, Sort::Coil).filter_map(move |coil| self.across(coil.0, net));
+        let coil_of = |net: NetId| {
+            self.of_sort(net, Sort::Coil)
+                .filter_map(move |coil| self.across(coil.0, net))
+        };
         // An antenna is fed over a coil as well, but its pin is an input.
         let switches = self.part(part).pins.iter().filter(|pin| pin.kind != PinKind::Input);
         let nets = switches.map(|pin| pin.net);
-        nets.filter(|&net| self.is_switched(net)).any(|net| coil_of(net).any(is_held))
+        nets.filter(|&net| self.is_switched(net))
+            .any(|net| coil_of(net).any(is_held))
     }
 
     /// Whether current of any size goes through a pin to another one of its part.
@@ -149,11 +159,17 @@ mod tests {
             names.sort();
             names
         };
-        assert_eq!(names(&path), ["+12V", "+3V3", "BEAD", "FUSED", "LINKED", "SW", "VDDA", "VIN"]);
+        assert_eq!(
+            names(&path),
+            ["+12V", "+3V3", "BEAD", "FUSED", "LINKED", "SW", "VDDA", "VIN"]
+        );
         let main = circuit.main_path(["+12V", "GND"].map(net));
         assert_eq!(names(&main), ["+12V", "+3V3", "BEAD", "FUSED", "LINKED", "SW", "VIN"]);
         let way = circuit.way_in();
-        let way: Vec<String> = way.iter().map(|pins| pins.each_ref().map(|pin| &pin.part[3..]).join(" ")).collect();
+        let way: Vec<String> = way
+            .iter()
+            .map(|pins| pins.each_ref().map(|pin| &pin.part[3..]).join(" "))
+            .collect();
         assert_eq!(way, ["Q1 J1", "FB1 U1", "L1 U1"]);
     }
 }

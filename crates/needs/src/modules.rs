@@ -34,7 +34,11 @@ impl Circuit<'_> {
             let (Some(own), Some(to)) = (part(what.part()), part(&to.part)) else {
                 continue;
             };
-            let is_firm = limit.is_some() || matches!(need.kind, Kind::Decoupling | Kind::Setting | Kind::Reset | Kind::CrystalResistor);
+            let is_firm = limit.is_some()
+                || matches!(
+                    need.kind,
+                    Kind::Decoupling | Kind::Setting | Kind::Reset | Kind::CrystalResistor
+                );
             let is_apart = is_main(own) || is_main(to) && !is_firm;
             if own != to && !is_apart && has_one.insert(own) {
                 joined.join(own, to);
@@ -48,7 +52,9 @@ impl Circuit<'_> {
             let chips = |net: NetId| -> BTreeSet<usize> { self.of_sort(net, Sort::Chip).map(|at| at.0).collect() };
             let sides = self.ends(part).map(|ends| ends.map(chips));
             if let Some([a, b]) = sides
-                && let Some(chip) = [(&a, &b), (&b, &a)].iter().find_map(|(one, many)| (one.len() == 1 && many.len() > 1).then(|| one.first())?)
+                && let Some(chip) = [(&a, &b), (&b, &a)]
+                    .iter()
+                    .find_map(|(one, many)| (one.len() == 1 && many.len() > 1).then(|| one.first())?)
                 && can_be_in(*chip)
             {
                 joined.join(part, *chip);
@@ -68,17 +74,21 @@ impl Circuit<'_> {
                 continue;
             }
             let nets: BTreeSet<NetId> = self.parts[part].pins.iter().map(|pin| pin.net).collect();
-            let beside = nets.iter().filter(|net| is_private(**net)).flat_map(|net| self.on(*net));
+            let beside = nets
+                .iter()
+                .filter(|net| is_private(**net))
+                .flat_map(|net| self.on(*net));
             let beside = beside.map(|at| at.0);
             let beside = beside.filter(|&other| other != part && can_be_in(other) && !is_main(other));
-            let beside = beside.filter(|&other| self.sort(other) != Sort::Protector || self.parts[other].pins.len() < 4);
+            let beside =
+                beside.filter(|&other| self.sort(other) != Sort::Protector || self.parts[other].pins.len() < 4);
             // Rather with a part than with another small one, which may go with it itself.
             let closest = beside.min_by_key(|&other| (self.is_small(other), self.parts[other].pins.len(), other));
             if let Some(other) = closest {
                 joined.join(part, other);
             }
         }
-        joined.sets(|part| can_be_in(part))
+        joined.sets(can_be_in)
     }
 
     /// The chip with the most pins, if it has enough to be what the board is about.
@@ -88,12 +98,7 @@ impl Circuit<'_> {
     }
 
     /// The parts that the supply comes in through, one after the other, with the capacitors between them.
-    fn join_the_way_in(
-        &self,
-        joined: &mut Joined,
-        has_one: &mut BTreeSet<usize>,
-        can_be_in: &impl Fn(usize) -> bool,
-    ) {
+    fn join_the_way_in(&self, joined: &mut Joined, has_one: &mut BTreeSet<usize>, can_be_in: &impl Fn(usize) -> bool) {
         let rails: Vec<NetId> = self.rails(self.every_net()).into_iter().map(|rail| rail.net).collect();
         let main = self.main_path(rails);
         let mut last: HashMap<NetId, usize> = HashMap::new();
@@ -104,7 +109,12 @@ impl Circuit<'_> {
                     Sort::Bead | Sort::Fuse | Sort::Diode | Sort::Transistor | Sort::Jumper
                 );
                 let is_on_the_way = |pin: &crate::circuit::Pin| self.is_ground(pin.net) || main.contains(&pin.net);
-                let passes = passes && self.parts[part].pins.iter().filter(|pin| !pin.says(&["G", "GATE"])).all(is_on_the_way);
+                let passes = passes
+                    && self.parts[part]
+                        .pins
+                        .iter()
+                        .filter(|pin| !pin.says(&["G", "GATE"]))
+                        .all(is_on_the_way);
                 if !passes || !can_be_in(part) || has_one.contains(&part) {
                     continue;
                 }

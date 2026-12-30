@@ -95,7 +95,9 @@ pub(crate) fn run(nets: &[NetId], run: &Run) -> Result<Done, String> {
         });
     }
     // The new vias may have taken the place of spokes.
-    let (tracks, vias) = spokes::after(&done.laid, board.zones.len(), run).ok_or(STOPPED)?.since(board);
+    let (tracks, vias) = spokes::after(&done.laid, board.zones.len(), run)
+        .ok_or(STOPPED)?
+        .since(board);
     let add = tracks.into_iter().map(New::Track).chain(vias.into_iter().map(New::Via));
     let command = Command::Route {
         what: Laying::PadVias,

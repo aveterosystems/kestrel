@@ -22,8 +22,13 @@ pub(super) fn leaving(rules: &Rules, grid: &Grid, pieces: &[Piece]) -> Leaving {
     let board = rules.board();
     let mut places = Leaving::new();
     let items = pieces.iter().flat_map(|piece| &piece.items);
-    for id in items.filter_map(|&item| named(item)).filter(|id| matches!(id, ItemId::Pad(..))) {
-        let Some(found @ Item::Pad(_, pad)) = id.find(board) else { continue };
+    for id in items
+        .filter_map(|&item| named(item))
+        .filter(|id| matches!(id, ItemId::Pad(..)))
+    {
+        let Some(found @ Item::Pad(_, pad)) = id.find(board) else {
+            continue;
+        };
         let ways = straight(pad);
         if ways == 0 {
             continue;
@@ -48,7 +53,9 @@ pub(super) fn leaving(rules: &Rules, grid: &Grid, pieces: &[Piece]) -> Leaving {
 fn straight(pad: &Pad) -> u8 {
     let out = straight_out(pad);
     let is_straight = |&(dx, dy): &(i32, i32)| {
-        let turn = out.axis.turn(Heading::of(Point::ZERO, Point::new(dx.into(), dy.into())));
+        let turn = out
+            .axis
+            .turn(Heading::of(Point::ZERO, Point::new(dx.into(), dy.into())));
         turn == 0.0 || turn == 180.0 || out.is_square && turn == 90.0
     };
     let ways = WAYS.iter().enumerate().filter(|(_, way)| is_straight(way));

@@ -7,7 +7,8 @@ mod unrouting;
 use std::time::Duration;
 
 use ecad_actions::{
-    Action, ROUTE_MINUTES, RouteOptions, SUPPLY_WIDTH, USUAL_ROUTE_MINUTES, USUAL_SUPPLY_WIDTH, has_power_layer, path_wants_areas,
+    Action, ROUTE_MINUTES, RouteOptions, SUPPLY_WIDTH, USUAL_ROUTE_MINUTES, USUAL_SUPPLY_WIDTH, has_power_layer,
+    path_wants_areas,
 };
 use ecad_edit::Item;
 use ecad_model::{LayerSet, NetId, Nm};

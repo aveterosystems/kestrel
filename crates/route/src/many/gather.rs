@@ -26,7 +26,10 @@ pub(super) fn pitches(world: &World, grid: &Grid, brushes: &Brushes) -> Vec<Pitc
     let steps = |length: f64| (length / grid.step as f64).ceil() as i32;
     let of_brush = brushes.tracks.iter().map(|brush| {
         let on = |(n, &width): (usize, &Nm)| {
-            let gap = brush.nets.first().map_or(0, |&net| clearance(world, brush.pen(n, &grid.layers, net), NOWHERE));
+            let gap = brush
+                .nets
+                .first()
+                .map_or(0, |&net| clearance(world, brush.pen(n, &grid.layers, net), NOWHERE));
             let pitch = (width + gap.max(width)) as f64;
             (steps(pitch), steps(pitch * std::f64::consts::SQRT_2))
         };

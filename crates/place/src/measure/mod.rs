@@ -114,7 +114,10 @@ pub(crate) fn measured(rules: &Rules, wishes: &[Wish]) -> Measures {
 /// All in one figure. Overlaps are not in it, as the rules themselves count those, and a scene only guesses at them.
 pub(crate) fn score(scene: &Scene, spots: &[Spot]) -> f64 {
     let lines = lines(scene, spots);
-    let weights = Weights { over: 0.0, ..scene.weights };
+    let weights = Weights {
+        over: 0.0,
+        ..scene.weights
+    };
     let cost = Anneal::new(scene, spots.to_vec(), weights, 1.0, Dice::new(0, 0)).cost();
     let missed = scene.wants.iter().filter(|want| want.is_missed(scene, spots));
     let missed: f64 = missed.map(|want| (MISSED - price_of_missing(want)) * want.weight).sum();

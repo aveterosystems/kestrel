@@ -43,7 +43,10 @@ pub(crate) fn plan(
     let has_alike = sets.iter().any(|set| set.len() > 1);
     let rounds = 1 + usize::from(has_alike);
     limit.progress.begin(sets.len() * steps(SHAPES) + rounds * steps(PLANS));
-    let shapes: Vec<Places> = sets.par_iter().map(|set| shaped(request, &rules, units, set, limit)).collect();
+    let shapes: Vec<Places> = sets
+        .par_iter()
+        .map(|set| shaped(request, &rules, units, set, limit))
+        .collect();
     let shaped = Command::Place(shapes.concat()).on(rules.board())?.board;
     let rules = rules.after(&shaped);
     let rules = match has_alike {

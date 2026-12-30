@@ -223,7 +223,12 @@ fn pads_close_together_share_a_plain_box() {
         part("C1", (7., 13.), &[SUPPLY]),
     ]);
     let area = area(&board, 0.5).unwrap();
-    assert_eq!(area.outline[0].len(), 4, "no step beside the pad above: {:?}", area.outline);
+    assert_eq!(
+        area.outline[0].len(),
+        4,
+        "no step beside the pad above: {:?}",
+        area.outline
+    );
 }
 
 #[test]

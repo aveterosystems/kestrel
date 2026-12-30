@@ -30,7 +30,11 @@ fn looks() {
         };
         let mut draft = Draft::new(start()).unwrap();
         let t = std::time::Instant::now();
-        let Err(why) = draft.take(find("place_parts").unwrap(), &serde_json::from_str(&std::env::var("PLACE").unwrap_or("{}".into())).unwrap(), Watch::default()) else {
+        let Err(why) = draft.take(
+            find("place_parts").unwrap(),
+            &serde_json::from_str(&std::env::var("PLACE").unwrap_or("{}".into())).unwrap(),
+            Watch::default(),
+        ) else {
             println!("STEP place_parts {:.0} s", t.elapsed().as_secs_f64());
             break draft;
         };

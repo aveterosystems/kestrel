@@ -57,7 +57,12 @@ impl Spare {
             }
         }
         // A module is a small block.
-        for (b, _) in scene.bodies.iter().enumerate().filter(|(_, body)| body.moves && body.parts.len() > 1) {
+        for (b, _) in scene
+            .bodies
+            .iter()
+            .enumerate()
+            .filter(|(_, body)| body.moves && body.parts.len() > 1)
+        {
             blocks[b].get_or_insert(u32::MAX - b as u32);
         }
         let rooms = [0, 1].map(|side| Room::on(scene, side, &blocks));

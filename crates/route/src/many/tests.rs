@@ -255,7 +255,7 @@ fn a_net_with_many_pads_is_not_made_shorter_past_the_limit() {
             change: 6.0,
             near_pad: 0.0,
             is_wide_later: false,
-        askew: 1.0,
+            askew: 1.0,
         };
         let mut one = Try::new(
             &ground,

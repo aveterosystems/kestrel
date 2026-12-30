@@ -50,7 +50,11 @@ impl Cells {
         let mut put = |cells: Cells, is_filled: bool, depth: i32| {
             let count = cells.all().count();
             if is_filled || depth <= CUT {
-                changes.push(Straightened { cells, is_filled, count });
+                changes.push(Straightened {
+                    cells,
+                    is_filled,
+                    count,
+                });
             }
         };
         for n in 0..count {
@@ -60,7 +64,11 @@ impl Cells {
             let is_to_the_right = x * next_y - y * next_x > 0;
             if way(a, b) == way(c, d) {
                 let (before, after) = (self.between(a, c), self.between(b, d));
-                let (outside, inside) = if is_to_the_right { (after, before) } else { (before, after) };
+                let (outside, inside) = if is_to_the_right {
+                    (after, before)
+                } else {
+                    (before, after)
+                };
                 put(outside, true, 0);
                 put(inside, false, length(b, c));
             } else {

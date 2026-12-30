@@ -163,7 +163,11 @@ impl Try<'_> {
     /// Lays nets again beside all others, as long as that makes them cheaper, and then those near them. It may be
     /// stopped, as nothing is too close to anything at any time.
     pub fn shorten(&mut self, mut todo: BTreeSet<usize>, watch: &Watch) {
-        let passes = if self.traffic.bundles.is_empty() { SHORTER } else { TOGETHER };
+        let passes = if self.traffic.bundles.is_empty() {
+            SHORTER
+        } else {
+            TOGETHER
+        };
         for _ in 0..passes {
             let mut next = BTreeSet::new();
             for n in todo {

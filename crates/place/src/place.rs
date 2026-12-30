@@ -6,7 +6,6 @@ use ecad_edit::PartPlace;
 use ecad_model::*;
 use ecad_rules::{BoardEdge, Rules};
 
-use crate::{fronts, modules};
 use crate::layout::Layout;
 use crate::measure::{Measures, measured, overlaps};
 use crate::plan::{Places, plan, spots};
@@ -15,6 +14,7 @@ use crate::request::{Error, Progress, Request};
 use crate::room;
 use crate::scene::{Scene, Spot, Unit, units};
 use crate::tries::{Found, Limit, steps, tries};
+use crate::{fronts, modules};
 
 /// How much finer the grid gets when the parts don't fit on the one asked for.
 const FINER: Nm = 5;

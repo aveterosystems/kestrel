@@ -20,6 +20,9 @@ pub(super) const OF_EACH: usize = 4;
 /// After so long no more are begun, and the best so far counts.
 const LONGEST: Duration = Duration::from_secs(300);
 
+/// Overlaps, then connections open and needs missed, then what the tracks cost. Less is better.
+type Worth = (usize, usize, Nm);
+
 /// The best of several layouts, of which those of the `first` search are there already. `another` makes the n-th search,
 /// told whether anything stays open so far, and `missed` counts the needs that a layout misses. `None` when it was stopped.
 pub(super) fn easiest(
@@ -30,7 +33,7 @@ pub(super) fn easiest(
 ) -> Option<Layout> {
     let until = Instant::now() + LONGEST;
     let is_over = || run.watch.is_stopped() || Instant::now() > until;
-    let mut best: Option<((usize, (usize, Nm)), Layout)> = None;
+    let mut best: Option<(Worth, Layout)> = None;
     let mut next = first;
     for search in 1..=SEARCHES {
         // One at a time, as a go of the router uses all the cores, and all the memory that it may have.
@@ -38,10 +41,12 @@ pub(super) fn easiest(
             if best.is_some() && is_over() {
                 break;
             }
-            run.watch.tell(format!("trying to route layout {}", (search - 1) * OF_EACH + n + 1));
+            run.watch
+                .tell(format!("trying to route layout {}", (search - 1) * OF_EACH + n + 1));
             // A need that isn't met is as bad as a connection that stays open.
-            let worth = roughly(&layout, run).map_or((usize::MAX, 0), |rough| (rough.open + missed(&layout), rough.cost));
-            let worth = (layout.measures.overlaps, worth);
+            let (open, cost) =
+                roughly(&layout, run).map_or((usize::MAX, 0), |rough| (rough.open + missed(&layout), rough.cost));
+            let worth = (layout.measures.overlaps, open, cost);
             if best.as_ref().is_none_or(|(least, _)| worth < *least) {
                 best = Some((worth, layout));
             }
@@ -49,7 +54,7 @@ pub(super) fn easiest(
         if search == SEARCHES || is_over() {
             break;
         }
-        let is_open = best.as_ref().is_none_or(|((_, (open, _)), _)| *open > 0);
+        let is_open = best.as_ref().is_none_or(|((_, open, _), _)| *open > 0);
         next = another(search, is_open);
     }
     best.filter(|_| !run.watch.is_stopped()).map(|(_, layout)| layout)
@@ -154,7 +159,11 @@ mod tests {
         let (shut_in, free, further) = (layout(4.), layout(-3.), layout(-4.));
         let of = |layouts: &[&Layout]| chosen(layouts, &[], None).0;
         assert_eq!(of(&[&shut_in, &free]), Some(free.clone()));
-        assert_eq!(of(&[&shut_in, &further, &free]), Some(further.clone()), "both join, and it has the shorter track");
+        assert_eq!(
+            of(&[&shut_in, &further, &free]),
+            Some(further.clone()),
+            "both join, and it has the shorter track"
+        );
         assert_eq!(of(&[&free, &further]), Some(further.clone()));
         assert_eq!(of(&[&shut_in]), Some(shut_in.clone()));
     }

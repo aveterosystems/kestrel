@@ -202,7 +202,10 @@ fn finished(scene: &Scene, mut anneal: Anneal, limit: &Limit) -> Option<Found> {
     let mut anneal = Anneal::new(
         scene,
         settled,
-        Weights { over: 1e4, ..scene.weights },
+        Weights {
+            over: 1e4,
+            ..scene.weights
+        },
         1.0,
         Dice::new(anneal.cost().to_bits(), 0),
     );

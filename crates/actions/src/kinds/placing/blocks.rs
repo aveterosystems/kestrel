@@ -43,7 +43,9 @@ pub(super) fn blocks(board: &Board, schematic: &Schematic, wishes: &[Wish]) -> V
 /// something else is laid out with all of its sheet.
 pub(super) fn modules(board: &Board, schematic: &Schematic, needs: &[ecad_needs::Need], wishes: &[Wish]) -> Vec<Wish> {
     let mut taken = at_edges(wishes);
-    let rows = wishes.iter().filter(|wish| matches!(wish.need, Need::InFront { .. } | Need::Alike(_)));
+    let rows = wishes
+        .iter()
+        .filter(|wish| matches!(wish.need, Need::InFront { .. } | Need::Alike(_)));
     taken.extend(rows.flat_map(|wish| wish.need.parts()));
     let circuit = ecad_needs::Circuit::read(board, schematic);
     let modules = circuit.modules(needs, |part| taken.contains(&(part as u32)));
@@ -52,7 +54,11 @@ pub(super) fn modules(board: &Board, schematic: &Schematic, needs: &[ecad_needs:
         weight: MIDDLE,
     });
     // Whoever framed a circuit in the schematic wants its parts together, and those outside of it apart.
-    let block = |part: &u32| wishes.iter().position(|wish| matches!(&wish.need, Need::Block(all) if all.contains(part)));
+    let block = |part: &u32| {
+        wishes
+            .iter()
+            .position(|wish| matches!(&wish.need, Need::Block(all) if all.contains(part)))
+    };
     let in_blocks = |module: Vec<usize>| {
         let mut parts: BTreeMap<Option<usize>, Vec<u32>> = BTreeMap::new();
         for part in module.into_iter().map(|part| part as u32) {
@@ -75,7 +81,11 @@ pub(super) fn modules(board: &Board, schematic: &Schematic, needs: &[ecad_needs:
     };
     let way_in = circuit.way_in().into_iter().filter_map(follows);
     // Last, as they may have to give way.
-    middle.into_iter().chain(way_in).chain(modules.into_iter().flat_map(in_blocks).map(wish)).collect()
+    middle
+        .into_iter()
+        .chain(way_in)
+        .chain(modules.into_iter().flat_map(in_blocks).map(wish))
+        .collect()
 }
 
 /// The parts of each sheet that is used more than once, for each time it is used, in the same order every time.
