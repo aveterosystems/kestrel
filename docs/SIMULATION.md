@@ -639,6 +639,8 @@ A stop took at most 36 ms on the three smaller boards, 0.25 s on Video and 2.1 s
 |---|---|---|
 | Coaxial line: impedance, dielectric constant | 0.000, 0.000 % | ln(b/a) / 2π |
 | Coaxial line at 1 GHz: loss in copper, in insulation | −0.01, −0.001 % | skin resistance, loss tangent |
+| Djordjevic-Sarkar laminates: constant, loss tangent, 3 laminates from 1 kHz to 1 THz | under 1e-10 % | scikit-rf 1.9.0 (`tests/laminate.py`) |
+| The same: constant from its loss | under 0.001 % | Kramers and Kronig, by numbers |
 | Coaxial line with two layers of insulation: constant, loss | +0.07, +0.5 % | two capacitors in a row. Our flat panels cut the corners of the round border |
 | Square in a square, 2:1 | +0.079, +0.013, +0.003 % | 10.2341 ε₀, on half, usual and double grid |
 | Stripline without thickness, w/b 0.1 to 3 | +0.02 to +0.05 % | elliptic integrals (Cohn, 1954) |
@@ -752,13 +754,15 @@ A `Follower` can be stopped between two sections, keeps what it has solved, and 
 - The stackup is taken as given. A finished board differs from it by several per cent, which moves impedance far more than any error above.
 - Widths are at the foot of the track. Each side gets narrower towards the top by 20 % of the copper's thickness, unless `Stackup::taper` says otherwise.
 - **Copper is taken as smooth where the stackup gives no roughness, and our KiCad reader never passes one on yet.** Loss then reads low: 2 µm of roughness adds 58 % to copper loss at 1 GHz.
-- Dielectric constants are the same at every frequency. In truth they fall by about 3 % for each tenfold in frequency at a loss tangent of 0.02.
+- Dielectric constants are the same at every frequency unless a sheet of the stackup follows the Djordjevic-Sarkar model, as KiCad 11 lets it say. KiCad takes a constant where the board says nothing, and so does Kestrel. In truth they fall by about 3 % for each tenfold in frequency at a loss tangent of 0.02.
+- With the model, the figures of a mode are at 1 GHz, the frequency KiCad gives a laminate that names none, and `Mode::at` gives impedance, delay and dielectric loss at any frequency. The field is solved once, and the change from 1 GHz comes from the exact slope of the capacitance against each laminate. Against solving again at each frequency, from 10 MHz to 50 GHz: impedance and delay within 0.001 %, dielectric loss within 0.11 %.
 - Below some hundred MHz to a few GHz the field inside the copper raises impedance by more than 1 %. `Mode::at` gives the figure at one frequency. A bare 150 µm line of 53.4 Ω is 55.3 Ω at 100 MHz and 54.0 Ω at 1 GHz.
 - Mask is the same thickness over copper and bare board. If the board gives no constant for it, 3.3 is used, and the answer says so.
 
 ### What is missing
 
 - Losses were checked against formulas and our own filament model, not against measurements.
+- Laminates are either constant or Djordjevic-Sarkar. A table of figures by frequency, for laminates with little loss, is not taken. Vias and planes (`signals`) still use one dielectric constant for every frequency.
 - Resin without glass between inner tracks is not told apart. It raises a pair by 1 to 1.5 Ω in the paper by Polar cited above. The weave of the glass is not seen.
 - Crosstalk is given as coefficients for weakly coupled, matched lines. There are no waveforms.
 - On a board, bends, vias, pads and connectors are not lines, and figures close to them are only a hint. Tracks on other layers and tracks that cross are not looked at.
