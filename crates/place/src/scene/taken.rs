@@ -75,8 +75,8 @@ pub(crate) fn without_courtyard(rules: &Rules, part: u32) -> Rect {
     let on_side = f.pads.iter().filter_map(|pad| copper(rules, f, pad));
     let on_side: Vec<Rect> = on_side.filter(|pad| pad.sides[side]).map(|pad| pad.around).collect();
     let pads = Rect::around(on_side.iter().flat_map(|pad| [pad.min, pad.max]));
-    let long = (pads.max.x - pads.min.x).max(pads.max.y - pads.min.y);
-    let margin = if on_side.len() == 2 && long <= SMALL {
+    let long = || (pads.max.x - pads.min.x).max(pads.max.y - pads.min.y);
+    let margin = if on_side.len() == 2 && long() <= SMALL {
         SMALL_MARGIN
     } else {
         MARGIN

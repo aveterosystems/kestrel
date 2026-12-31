@@ -93,14 +93,16 @@ fn rows(part: &Footprint) -> Vec<Row> {
             _ => -r.min.y,
         };
         let own: Vec<&Rect> = pads.iter().filter(|pad| end(&all) - end(pad) <= SAME).collect();
+        if own.len() < IN_LINE {
+            return None;
+        }
         let round = own.iter().fold(Rect::EMPTY, |all, pad| all.union(**pad));
         let long = if dx == 0 {
             round.max.x - round.min.x
         } else {
             round.max.y - round.min.y
         };
-        let is_close = own.len() >= IN_LINE && long <= PITCH * own.len() as Nm;
-        is_close.then_some(Row {
+        (long <= PITCH * own.len() as Nm).then_some(Row {
             pads: round,
             out: (dx, dy),
         })

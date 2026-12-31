@@ -1,6 +1,7 @@
 //! Tracks that are wider than the pad they come to are as wide as the pad there, and get wide again a little way out.
 //! So a supply leaves a fine pin at the width of the pin, and nothing sticks out beside it.
 
+use std::collections::BTreeSet;
 use std::sync::Arc;
 
 use ecad_model::{Board, LayerId, NetId, Nm, Point, Track, TrackShape};
@@ -19,6 +20,14 @@ struct Neck {
     width: Nm,
 }
 
+/// What a track meets at one of its ends.
+#[derive(Clone, Copy, Default)]
+struct End {
+    neck: Option<Neck>,
+    /// How much of it is in a pad there.
+    inside: f64,
+}
+
 /// A pad of one net on one layer.
 struct Pin {
     net: NetId,
@@ -32,22 +41,26 @@ pub fn neck_to_pads(rules: &Rules, first: usize) -> Option<Board> {
     let board = rules.board();
     let new = board.tracks.get(first..)?;
     let pins = pins(rules, new);
-    let mut necks: Vec<[Option<Neck>; 2]> = vec![[None; 2]; new.len()];
+    let mut met = vec![[End::default(); 2]; new.len()];
     for (n, track) in new.iter().enumerate() {
         let Some(ends) = ends(track) else { continue };
         for (which, at) in ends.into_iter().enumerate() {
             let is_it = |pin: &&Pin| pin.net == track.net && pin.layer == track.layer && pin.outline.contains(at);
-            let Some(pin) = pins.iter().find(is_it).filter(|pin| pin.width < track.width) else {
+            let Some(pin) = pins.iter().find(is_it) else {
                 continue;
             };
-            let long = to_edge(&pin.outline, at, ends[1 - which]) + PAST as f64;
-            narrow(new, &mut necks, (n, which), Neck { long, width: pin.width });
+            let inside = to_edge(&pin.outline, at, ends[1 - which]);
+            met[n][which].inside = inside;
+            if pin.width < track.width {
+                let long = inside + PAST as f64;
+                narrow(new, &mut met, (n, which), Neck { long, width: pin.width });
+            }
         }
     }
-    if necks.iter().flatten().all(Option::is_none) {
+    if met.iter().flatten().all(|end| end.neck.is_none()) {
         return None;
     }
-    let necked = new.iter().zip(&necks).flat_map(|(track, necks)| cut(track, *necks));
+    let necked = new.iter().zip(&met).flat_map(|(track, met)| cut(track, *met));
     let tracks: Vec<Track> = board.tracks[..first].iter().copied().chain(necked).collect();
     Some(Board {
         tracks: Arc::new(tracks),
@@ -65,13 +78,12 @@ fn ends(track: &Track) -> Option<[Point; 2]> {
 /// The pads of the nets that have tracks here. Pairs have their width for the impedance.
 fn pins(rules: &Rules, tracks: &[Track]) -> Vec<Pin> {
     let board = rules.board();
-    let widest = |net: NetId| tracks.iter().filter(|t| t.net == net).map(|t| t.width).max();
+    let nets: BTreeSet<NetId> = tracks.iter().map(|track| track.net).collect();
     let least = board.limits.track_width.unwrap_or(0);
     let mut pins = Vec::new();
     for (n, part) in (0..).zip(board.footprints.iter()) {
         for (p, pad) in (0..).zip(&part.pads) {
-            let is_fine = widest(pad.net).is_some_and(|width| pad.size.0.min(pad.size.1) < width);
-            if pad.net == NetId::NONE || !is_fine || rules.is_side_by_side(pad.net) {
+            if pad.net == NetId::NONE || !nets.contains(&pad.net) || rules.is_side_by_side(pad.net) {
                 continue;
             }
             let Some(item) = ItemId::Pad(n, p).find(board) else {
@@ -113,10 +125,10 @@ fn on(from: Point, to: Point, at: f64) -> Point {
 }
 
 /// Notes a neck from one end of a track on, and what is left of it on the next track where this one is too short.
-fn narrow(tracks: &[Track], necks: &mut [[Option<Neck>; 2]], (mut n, mut which): (usize, usize), mut neck: Neck) {
+fn narrow(tracks: &[Track], met: &mut [[End; 2]], (mut n, mut which): (usize, usize), mut neck: Neck) {
     // Each step uses up a track, so it ends.
     for _ in 0..tracks.len() {
-        necks[n][which] = Some(neck);
+        met[n][which].neck = Some(neck);
         let Some(ends) = ends(&tracks[n]) else { return };
         neck.long -= ends[0].distance(ends[1]);
         if neck.long <= 0.0 {
@@ -137,7 +149,8 @@ fn narrow(tracks: &[Track], necks: &mut [[Option<Neck>; 2]], (mut n, mut which):
 
 /// A track with its necks. What would be wide for less than its own width stays narrow, as between a pin and the
 /// capacitor right beside it.
-fn cut(track: &Track, necks: [Option<Neck>; 2]) -> Vec<Track> {
+fn cut(track: &Track, met: [End; 2]) -> Vec<Track> {
+    let necks = met.map(|end| end.neck);
     let with = |start: Point, end: Point, width: Nm| Track {
         shape: TrackShape::Line { start, end },
         width: width.min(track.width),
@@ -149,7 +162,8 @@ fn cut(track: &Track, necks: [Option<Neck>; 2]) -> Vec<Track> {
     };
     let long = necks.map(|neck| neck.map_or(0.0, |neck| neck.long));
     let whole = start.distance(end);
-    if whole - long[0] - long[1] < track.width as f64 {
+    let [first, last] = met.map(|end| end.neck.map_or(0.0, |neck| neck.long).max(end.inside));
+    if whole - first - last < track.width as f64 {
         return vec![with(start, end, narrowest)];
     }
     let (from, to) = (on(start, end, long[0]), on(end, start, long[1]));
@@ -171,13 +185,23 @@ mod tests {
 
     /// Tracks of 0.5 mm between pads of 0.25 mm by 1 mm, which stand upright.
     fn necked(tracks: &[(At, At)], pads: &[At]) -> Vec<(Point, Point, Nm)> {
+        necked_to(tracks, pads, None)
+    }
+
+    /// The same with a round pad of 0.5 mm.
+    fn necked_to(tracks: &[(At, At)], pads: &[At], wide: Option<At>) -> Vec<(Point, Point, Nm)> {
         let mut board = sketch::board(2, 1);
         let pad = |&at: &At| Pad {
             shape: ecad_model::PadShape::Rect,
             size: (mm(0.25), mm(1.0)),
             ..sketch::pad(1, at)
         };
-        board.footprints = Arc::new(vec![Arc::new(sketch::part((0.0, 0.0), pads.iter().map(pad).collect()))]);
+        let round = |at: At| Pad {
+            size: (mm(0.5), mm(0.5)),
+            ..sketch::pad(1, at)
+        };
+        let all = pads.iter().map(pad).chain(wide.map(round)).collect();
+        board.footprints = Arc::new(vec![Arc::new(sketch::part((0.0, 0.0), all))]);
         let track = |&(start, end): &(At, At)| Track {
             width: mm(0.5),
             ..sketch::track(1, 0, start, end)
@@ -218,6 +242,14 @@ mod tests {
         assert_eq!(
             necked(&link, &[(0.0, 0.0), (0.0, 1.9)]),
             [line((0.0, 0.0), (0.0, 1.9), 0.25)]
+        );
+        // 0.4 mm between the neck and the other pad, which is as wide as the track, are no more than a blob.
+        let link = [((0.0, 0.0), (0.0, 1.4))];
+        assert_eq!(necked(&link, &[(0.0, 0.0)]).len(), 2);
+        let wide = Some((0.0, 1.4));
+        assert_eq!(
+            necked_to(&link, &[(0.0, 0.0)], wide),
+            [line((0.0, 0.0), (0.0, 1.4), 0.25)]
         );
     }
 
