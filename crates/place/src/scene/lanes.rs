@@ -5,13 +5,15 @@
 use ecad_model::{Nm, Point, Rect};
 
 use super::wires::PinAt;
-use super::{Scene, Spot, moved};
+use super::{Scene, Spot, moved, overlap};
 
 /// Half of what a pair takes from the courtyards beside it: 0.2 mm wide with a gap of 0.25 mm and a clearance of 0.2 mm,
 /// less the 0.15 mm or more that a courtyard has round its pads.
 const HALF: Nm = 400_000;
 /// It leaves both of its ends square to them for so long.
 const STRAIGHT: Nm = 1_000_000;
+/// With more than this in its way it goes under all of that at once, and it's no worse for more.
+const UNDER: f64 = 5.0e6;
 /// Where its other end isn't among the bodies it is free for so long.
 const OUT: Nm = 4_000_000;
 
@@ -24,7 +26,8 @@ pub(crate) struct Lane {
 }
 
 impl Lane {
-    /// How much of it is under other bodies, in nanometres: of the two ways with one turn of 45 degrees, the freer one.
+    /// How much of it is under other bodies, in nanometres, up to `UNDER`: of the two ways with one turn of 45 degrees, the
+    /// freer one.
     pub fn blocked(&self, scene: &Scene, spots: &[Spot]) -> f64 {
         let (a, out_a) = end(scene, spots, self.from);
         let far = |by: Nm| Point::new(a.x + out_a.x * by, a.y + out_a.y * by);
@@ -42,21 +45,29 @@ impl Lane {
         };
         let side = scene.bodies[self.from[0].0 as usize].pins[self.from[0].1 as usize].side;
         let side = usize::from(side.unwrap_or(0));
+        let around = Rect::around(ways.iter().flatten().copied()).grown(HALF);
+        let near = self.bodies.iter().map(|&body| (body as usize, spots[body as usize]));
+        // This is asked for each move of any body, and most are nowhere near.
+        let is_near = |&(body, spot): &(usize, Spot)| {
+            let whole = &scene.pose(body, spot).whole[side];
+            !whole.is_empty() && overlap(&moved(whole, spot.at), &around)
+        };
+        let near = near.filter(is_near);
+        let boxes = near.flat_map(|(body, spot)| {
+            scene.pose(body, spot).boxes[side]
+                .iter()
+                .map(move |r| moved(r, spot.at))
+        });
+        let boxes: Vec<Rect> = boxes.collect();
         let under = |way: &Vec<Point>| -> f64 {
-            let boxes = self.bodies.iter().flat_map(|&body| {
-                let spot = spots[body as usize];
-                scene.pose(body as usize, spot).boxes[side]
-                    .iter()
-                    .map(move |r| moved(r, spot.at))
-            });
             // What its ends are on is not in its way, nor what stands beside it at the connector.
             let is_end = |r: &Rect| r.contains(a) || self.to.is_some() && way.last().is_some_and(|b| r.contains(*b));
-            let boxes = boxes.filter(|r| !is_end(r)).map(|r| r.grown(HALF));
+            let boxes = boxes.iter().filter(|r| !is_end(r)).map(|r| r.grown(HALF));
             boxes
                 .map(|r| way.windows(2).map(|leg| inside(leg[0], leg[1], &r)).sum::<f64>())
                 .sum()
         };
-        ways.iter().map(under).fold(f64::INFINITY, f64::min)
+        ways.iter().map(under).fold(UNDER, f64::min)
     }
 }
 
