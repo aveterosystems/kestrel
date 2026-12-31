@@ -50,7 +50,14 @@ fn a_part_leaves_room_for_the_vias_of_a_connector_on_the_other_side() {
             area: Rect::around([Point::mm(13.0, 18.0), Point::mm(17.0, 22.0)]),
             firm: false,
         };
-        let after = placed(&board, vec![wish(within)]).1;
+        let after = placed(
+            &board,
+            vec![Wish {
+                need: within,
+                weight: 15.0,
+            }],
+        )
+        .1;
         let own = around(&after, 2);
         (own.min.y - mm(20.0)).max(mm(20.0) - own.max.y)
     };
