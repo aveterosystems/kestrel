@@ -22,15 +22,6 @@ const FINER: Nm = 5;
 
 /// Works out places for the parts that move, a few layouts that differ with the best first.
 pub fn place(request: &Request, progress: &Progress) -> Result<Vec<Layout>, Error> {
-    let layouts = place_all(request, progress);
-    // Rows in front of connectors take more room than the same parts by themselves.
-    match is_full(&layouts) && request.wishes.iter().any(fronts::is_row) {
-        true => place_all(&fronts::without_rows(request), progress),
-        false => layouts,
-    }
-}
-
-fn place_all(request: &Request, progress: &Progress) -> Result<Vec<Layout>, Error> {
     let board = request.rules.board();
     prepare::check(board, &request.wishes)?;
     let limit = Limit {

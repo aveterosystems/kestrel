@@ -19,7 +19,7 @@ use ecad_rules::{BoardEdge, Rules};
 use crate::measure::clashes;
 use crate::request::{Error, Request};
 use crate::scene::{Body, Unit, moved};
-use crate::wish::{Need, PadRef, Row, Wish};
+use crate::wish::{Need, PadRef, Row};
 use standing::in_front;
 
 /// So far, in steps like that, the rows at the end of a row of pins may go along the connector for more room.
@@ -108,19 +108,4 @@ fn is_over_the_edge(rules: &Rules, part: u32) -> bool {
     [min, Point::new(max.x, min.y), max, Point::new(min.x, max.y)]
         .into_iter()
         .any(|corner| edge.contains(corner) == Some(false))
-}
-
-pub(crate) fn is_row(wish: &Wish) -> bool {
-    matches!(&wish.need, Need::InFront { rows, .. } if !rows.is_empty())
-}
-
-/// The same request with nothing in front of connectors. The wishes keep their numbers.
-pub(crate) fn without_rows<'a>(request: &Request<'a>) -> Request<'a> {
-    let mut request = request.clone();
-    for wish in &mut request.wishes {
-        if let Need::InFront { rows, .. } = &mut wish.need {
-            rows.clear();
-        }
-    }
-    request
 }

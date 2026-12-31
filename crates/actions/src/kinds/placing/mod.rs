@@ -105,13 +105,18 @@ pub(crate) fn run(placing: &Placing, run: &Run) -> Result<Done, String> {
         ..Request::new(run.world.rules())
     };
     let mut found = search(&request, run, 0);
-    let loose = without_modules(&request);
-    // Whole modules take more room than their parts, and a full board may not have it.
-    if found.is_err() && !run.watch.is_stopped() && loose.wishes.len() < request.wishes.len() {
-        request = loose.clone();
-        found = search(&request, run, 0);
+    // Rows in front of connectors take more room than the same parts by themselves, and so do whole modules. A full board
+    // may not have it, and then the next search doesn't ask for it again.
+    let looser = [without_rows(&request), without_modules(&request)];
+    let looser = [looser[0].clone(), looser[1].clone(), without_modules(&looser[0])];
+    for looser in looser {
+        if found.is_err() && !run.watch.is_stopped() && looser.wishes != request.wishes {
+            found = search(&looser, run, 0);
+            request = looser;
+        }
     }
     let mut found = found?;
+    let loose = without_modules(&request);
     let missed = |layout: &Layout| {
         let edited = layout.command().on(board);
         edited.map_or(0, |edited| {
@@ -166,6 +171,17 @@ pub(crate) fn run(placing: &Placing, run: &Run) -> Result<Done, String> {
 fn without_modules<'a>(request: &Request<'a>) -> Request<'a> {
     let mut request = request.clone();
     request.wishes.retain(|wish| !matches!(wish.need, Wanted::Module(_)));
+    request
+}
+
+/// The same with nothing in front of connectors.
+fn without_rows<'a>(request: &Request<'a>) -> Request<'a> {
+    let mut request = request.clone();
+    for wish in &mut request.wishes {
+        if let Wanted::InFront { rows, .. } = &mut wish.need {
+            rows.clear();
+        }
+    }
     request
 }
 
