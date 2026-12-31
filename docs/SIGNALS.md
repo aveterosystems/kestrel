@@ -425,6 +425,8 @@ Against exact answers, with the largest difference at any moment as a share of t
 | `out4`, 6 pins, 9 lines | Open | 0.010 % |
 | `in3`, 6 pins, 7 lines, 13 to 175 Ω | Open | 0.062 % |
 
+Since the copper's resistance came in, ngspice takes its lossy line (LTRA) for each stretch with resistance. Open at the pins, that gave 0.0023 % on `out0`, 0.0039 % on `out4` and 0.073 % on `in3`. The case with loads on `out0` wasn't finished: ngspice ran for over half an hour on parts of 0.2 ps.
+
 Over the first 6 ns, at every pin. The impedances are the same on both sides, so this proves the waves and not the solver, which has [its own checks](SIMULATION.md).
 
 **Half the step** moves the voltage at the pins by 0.003 % on `out0`, 0.006 % on `out4`, and 0.11 % on `in3`, whose tracks cross pads of 13 Ω.
