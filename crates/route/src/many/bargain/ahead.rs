@@ -70,6 +70,45 @@ impl Demand {
     }
 }
 
+/// zz: how far each spot is from the lines that somebody asked a supply to run along, from 0 to 1.
+fn asked(net: usize, grid: &Grid) -> Option<Vec<f32>> {
+    let text = std::fs::read_to_string(std::env::var("ZZ_LANES").ok()?).ok()?;
+    let lines: Vec<Vec<(f64, f64)>> = text
+        .lines()
+        .filter_map(|line| {
+            let mut words = line.split_whitespace();
+            (words.next()?.parse::<usize>().ok()? == net).then(|| {
+                let point = |word: &str| {
+                    let (x, y) = word.split_once(',')?;
+                    Some((x.parse::<f64>().ok()? * 1.0e6, y.parse::<f64>().ok()? * 1.0e6))
+                };
+                words.filter_map(point).collect()
+            })
+        })
+        .collect();
+    if lines.is_empty() {
+        return None;
+    }
+    let mut out = Vec::with_capacity((grid.width * grid.height) as usize);
+    for y in 0..grid.height {
+        for x in 0..grid.width {
+            let at = grid.point(x, y);
+            let (px, py) = (at.x as f64, at.y as f64);
+            let legs = lines.iter().flat_map(|line| line.windows(2));
+            let far = legs
+                .map(|leg| {
+                    let ((ax, ay), (bx, by)) = (leg[0], leg[1]);
+                    let (dx, dy) = (bx - ax, by - ay);
+                    let t = (((px - ax) * dx + (py - ay) * dy) / (dx * dx + dy * dy).max(1.0)).clamp(0.0, 1.0);
+                    (px - ax - t * dx).hypot(py - ay - t * dy)
+                })
+                .fold(f64::MAX, f64::min);
+            out.push(((far - 0.5e6) / 3.0e6).clamp(0.0, 1.0) as f32);
+        }
+    }
+    Some(out)
+}
+
 impl Try<'_> {
     /// Lays the supplies of the board where the fewest others want to go, and has them stay there.
     pub fn settle_supplies(&mut self) {
@@ -105,10 +144,15 @@ impl Try<'_> {
         let turn = std::mem::replace(&mut self.prices.turn, TURN.1 * crate::zz("turn", 1.0) as f32);
         for &n in &supplies {
             let weight = self.ground.lines[n].own.weight;
+            let far = asked(self.ground.lines[n].own.net.0 as usize, &grid);
             for (at, history) in self.traffic.history.iter_mut().enumerate() {
                 let (layer, x, y) = grid.split(at as u32);
                 let to_edge = x.min(y).min(grid.width - 1 - x).min(grid.height - 1 - y) as f32 * grid.step as f32;
-                let inland = ((to_edge - lane) / 5.0e6).clamp(0.0, 1.0);
+                let inland = match &far {
+                    Some(far) => far[(y * grid.width + x) as usize],
+                    None => ((to_edge - lane) / 5.0e6).clamp(0.0, 1.0),
+                };
+                let edge = if far.is_some() { 8.0 } else { edge };
                 *history = weight * (price * crowd[demand.at(layer, x / demand.side, y / demand.side)] + edge * inland);
             }
             let own = &self.ground.lines[n].own;
@@ -131,7 +175,7 @@ impl Try<'_> {
                 .chain(others.iter().map(|(n, net)| ("O", *n, net)))
             {
                 for way in &net.ways {
-                    let _ = write!(out, "{kind} {n}");
+                    let _ = write!(out, "{kind} {}", self.ground.lines[n].own.net.0);
                     for step in &way.0 {
                         let (l, x, y) = grid.split(step.place());
                         let p = grid.point_of(step.place());

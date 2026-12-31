@@ -166,13 +166,18 @@ pub(in crate::many) fn lines(
 /// The one with the largest area comes first, so that the others are joined to that.
 fn worth_joining(mut pieces: Vec<Piece>, pours: &Pours) -> Vec<Piece> {
     let size = |piece: &Piece| piece.pours.iter().map(|&pour| pours.size(pour)).max().unwrap_or(0);
-    pieces.sort_by_key(|piece| std::cmp::Reverse(size(piece)));
+    pieces.sort_by_key(|piece| std::cmp::Reverse((is_run(piece), size(piece))));
     let mut n = 0;
     pieces.retain(|piece| {
         n += 1;
-        n == 1 && size(piece) > 0 || piece.has_pad
+        n == 1 && size(piece) > 0 || piece.has_pad || is_run(piece)
     });
     pieces
+}
+
+/// zz: a run that somebody drew, joined to nothing yet
+fn is_run(piece: &Piece) -> bool {
+    !piece.has_pad && piece.items.len() > 1 && piece.items.iter().all(|item| matches!(item, Joined::Track(_)))
 }
 
 /// A piece with the places of it where a track has room.
@@ -220,7 +225,7 @@ fn piece(
     }
     piece.items = items;
     // A stray track alone is nothing that a net needs joined.
-    (piece.has_pad || !piece.pours.is_empty()).then_some(piece)
+    (piece.has_pad || !piece.pours.is_empty() || is_run(&piece)).then_some(piece)
 }
 
 /// The same item as the rules name it, unless it is a filled area.

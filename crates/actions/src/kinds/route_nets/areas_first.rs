@@ -31,6 +31,28 @@ pub(super) fn run(options: &RouteOptions, run: &Run) -> Result<Done, String> {
         }
         Ok::<_, String>(())
     };
+    // zz: runs somebody drew: `!net layer width x,y x,y`, in mm
+    let runs = std::env::var("ZZ_LANES").ok().and_then(|path| std::fs::read_to_string(path).ok());
+    let drawn: Vec<ecad_model::Track> = runs.iter().flat_map(|text| text.lines()).filter_map(|line| {
+        let words: Vec<&str> = line.strip_prefix('!')?.split_whitespace().collect();
+        let at = |word: &str| {
+            let (x, y) = word.split_once(',')?;
+            Some(ecad_model::Point::new((x.parse::<f64>().ok()? * 1e6) as i64, (y.parse::<f64>().ok()? * 1e6) as i64))
+        };
+        let points: Vec<_> = words[3..].iter().filter_map(|word| at(word)).collect();
+        Some(points.windows(2).map(|leg| ecad_model::Track {
+            shape: ecad_model::TrackShape::Line { start: leg[0], end: leg[1] },
+            width: (words[2].parse::<f64>().unwrap() * 1e6) as i64,
+            layer: ecad_model::LayerId(words[1].parse().unwrap()),
+            net: NetId(words[0].parse().unwrap()),
+            locked: false,
+            src: Default::default(),
+        }).collect::<Vec<_>>())
+    }).flatten().collect();
+    if !drawn.is_empty() {
+        let draw = ecad_edit::Command::Add(drawn.into_iter().map(ecad_edit::New::Track).collect());
+        add(&|_| Ok(Done { commands: vec![draw.clone()], ..Done::default() }))?;
+    }
     if options.supply_areas {
         add(&|run| supply_areas::run(&SupplyOptions::default(), run))?;
     }
@@ -41,6 +63,20 @@ pub(super) fn run(options: &RouteOptions, run: &Run) -> Result<Done, String> {
         add(&|run| supply_areas::at_the_parts(&super::wide_supplies::carrying(run), run))?;
     }
     add(&pad_vias::under_chips)?;
+    // zz: the areas and names of nets beside the plan
+    if let Ok(path) = std::env::var("ZZ_PLAN") {
+        let board = world.board();
+        let mut out = String::new();
+        for zone in board.zones[old_zones..].iter() {
+            let points: Vec<String> = zone.fills.iter().flat_map(|f| f.outline.iter().map(|p| format!("{},{}", p.x, p.y))).collect();
+            out += &format!("A {} {:?} {}\n", zone.net.0, zone.layers, points.join(" "));
+        }
+        for (n, net) in board.nets.iter().enumerate() {
+            out += &format!("N {n} {net:?}\n");
+        }
+        out += &format!("T {} {:?}\n", board.tracks.len(), board.layers.iter().map(|l| l.name.clone()).take(5).collect::<Vec<_>>());
+        let _ = std::fs::write(path + ".areas", out);
+    }
     if commands.is_empty() {
         return Ok(tracks(options, old_zones, run)?.done);
     }
