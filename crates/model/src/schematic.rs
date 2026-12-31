@@ -339,6 +339,8 @@ pub struct Symbol {
     pub in_bom: bool,
     pub on_board: bool,
     pub in_positions: bool,
+    /// Not marked `exclude_from_sim`, so circuit simulation takes it.
+    pub in_simulation: bool,
     pub do_not_fit: bool,
     pub properties: Vec<SchProperty>,
     /// Its reference and unit wherever its sheet is used, by [`SheetInstance::path`].

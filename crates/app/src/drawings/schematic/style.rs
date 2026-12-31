@@ -37,6 +37,7 @@ impl Workspace {
                 in_mils: self.unit() == Unit::Mil,
                 ..PairRules::default()
             }),
+            readings: self.circuit_readings(),
         };
         follow_board(&mut style, &self.design.board);
         style

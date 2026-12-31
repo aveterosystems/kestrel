@@ -37,6 +37,7 @@ mod view;
 pub use fault::SheetFault;
 pub use letters::{Lettering, Placed};
 pub use light::SheetLight;
+pub use net_signs::NetSigns;
 pub use print::{Printed, PrintedText, SheetPrint};
 pub use render::{GpuSheet, SheetRenderer};
 pub use scene::SheetScene;

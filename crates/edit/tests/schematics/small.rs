@@ -178,6 +178,7 @@ impl Small {
             in_bom: true,
             on_board: true,
             in_positions: true,
+            in_simulation: true,
             do_not_fit: false,
             properties,
             instances: vec![SymbolInstance {

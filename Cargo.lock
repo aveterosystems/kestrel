@@ -1495,6 +1495,7 @@ dependencies = [
  "ecad-rules",
  "ecad-sim",
  "ecad-solids",
+ "ecad-spice",
  "ecad-text",
  "ecad-update",
  "embed-resource",
@@ -1581,6 +1582,7 @@ dependencies = [
  "ecad-nets",
  "ecad-rules",
  "ecad-sim",
+ "ecad-spice",
  "ecad-text",
  "rayon",
  "rstar",
@@ -1891,6 +1893,16 @@ dependencies = [
  "ecad-render",
  "ecad-step",
  "glam",
+]
+
+[[package]]
+name = "ecad-spice"
+version = "0.1.0-alpha.1"
+dependencies = [
+ "ecad-kicad",
+ "ecad-model",
+ "ecad-nets",
+ "serde_json",
 ]
 
 [[package]]
