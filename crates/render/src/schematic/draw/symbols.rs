@@ -141,7 +141,8 @@ impl One<'_> {
             // A hidden pin still joins things, but nothing shows where to click it.
             if pin.visible {
                 let item = Item::Pin(self.i as u32, k as u32);
-                pin_lines(p, pin, from, to, self.line());
+                let plotted = p.signs.colours.get(&item).map(|colour| colour | self.faded);
+                pin_lines(p, pin, from, to, plotted.unwrap_or(self.line()));
                 if let Some(def) = self.def {
                     pin_words(p, def, pin, from, to, self.faded);
                 }
