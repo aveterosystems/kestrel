@@ -7,7 +7,7 @@ use ecad_model::{LayerId, NetId, Nm};
 use crate::many::board::grid::{Grid, Place};
 use crate::many::board::spacing::{Spacing, Squares, Stays};
 use crate::many::search::way::{Step, Way};
-use crate::many::widths::brushes::{Brushes, Own, Track, Via, apart};
+use crate::many::widths::brushes::{Brushes, Own, Track, Via, apart, standing_for};
 use crate::tool::{Drill, Tool};
 use crate::world::World;
 
@@ -75,9 +75,8 @@ impl Reaches {
             .chain((0..brushes.vias.len()).map(via))
             .collect();
         let mut to = |(nets, own): &(&[NetId], Kind), (other_nets, other): &(&[NetId], Kind)| {
-            // What the rules ask is between two nets, so a net that both are of does not stand for both.
-            let pairs = nets.iter().flat_map(|&a| other_nets.iter().map(move |&b| (a, b)));
-            let Some((a, b)) = pairs.clone().find(|(a, b)| a != b).or_else(|| pairs.clone().next()) else {
+            let one_net = || Some((*nets.first()?, *other_nets.first()?));
+            let Some((a, b)) = standing_for(world, nets, other_nets).or_else(one_net) else {
                 return Vec::new();
             };
             let disc = layers.clone().map(|layer| {
