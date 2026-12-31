@@ -71,7 +71,7 @@ A tidy board shows its circuits, so each one gets a place of its own. The rules 
 - **A block is a frame in the schematic.** What the assistant draws has them. By hand, select parts and choose **Frame as block**. Without frames nothing here applies.
 - **Its parts stay together, apart from other blocks.** Parts in a block get up to 0.8 mm of room, and what's left of the free area goes round the blocks: as much as half their side, at least 1.3 mm and at most 8 mm. Where that doesn't fit, all get the same smaller share of it.
 - **Capacitors drawn in a block of their own** go with the chip they serve.
-- **Circuits that are the same look the same.** Blocks with the same footprints, joined in the same way, get one shape and one direction. Parts that belong at the edge aren't in it, and neither are those that stay where they are in one of them. Where the shapes don't fit, the blocks may be turned.
+- **Circuits that are the same look the same.** Blocks with the same footprints, joined in the same way, get one shape and one direction. Parts that belong at the edge aren't in it, and neither are those that stay where they are in one of them. One may have a fifth more parts than another, such as the resistor that gives the second chip another address. Where the shapes don't fit, the blocks may be turned.
 - **Channels along a row of connectors.** Where a circuit is there three times or more, each time at the next connector of a row or the next pin of a strip, it's laid out once, no wider than the row has room for, and repeated at every connector. Then the channels stay there and everything else goes round them. The connectors have to be the same, turned the same way, in one line and in their places. If one channel has something in its way, all of them are placed like other blocks. Sheets and frames of the schematic say which circuits are the same. Where they don't, the connections do: `crates/place/src/steps/channels.rs` compares the groups of parts that small nets join.
 - **Several shapes of a circuit.** A chip with its small parts gets up to three shapes: the most compact one, and those that are no wider than the long and the short side of its largest part. A circuit that fits in no gap otherwise can go beside its connector that way. Being less compact costs 5 mm of wire for each millimetre. Circuits that are there several times all keep the best shape, so that they look alike. That's `crates/place/src/steps/circuits.rs`.
 
@@ -160,11 +160,20 @@ Small parts at the pins of a connector have one good place each, so they aren't 
 - **Along the row** each is as near to its line as the others let it, in the order of the pins. The room before a row grows with how far its parts are off, as tracks turn by 45°.
 - **At the end of the pins.** Some card sockets have their body or the edge of the board in front of their pins. Then the rows stand at both ends of the pins, and each line goes to the end that its pin is nearer to, as on Phil's Lab's Little Brain++. With three lines or fewer, or room at one end only, all go to the end nearer to the middle of the board.
 - **There the lines turn one after the other,** the nearest pin first, so none crosses another. Each has a column of its own, as wide as a part and 0.9 mm for a via beside it. So it runs on straight past the parts of every row, and their other pads are all on the same side. What a line goes through stands in the second row where the line has no pull-up there.
+- **On the side that has the room.** Not every drawing says which side of a connector opens. Where one stands at the edge with that side to the board, its parts go to the other.
 - **They move with the connector.** What has something in its way is placed like any other part.
+
+## Supplies
+
+A supply is best joined by one short, wide piece of copper, so the parts on it are turned for that:
+
+- **Its pads face each other.** Between the pads of each net that carries current, every millimetre counts half as much as one of wire, and a pad of another net in between counts as 3 mm, as the copper has to go round it. From 10 mm on a track or another layer joins them, so further is no worse. Nets with more than 60 pads have a layer of their own and aren't counted. That's `crates/place/src/scene/one_area.rs`.
+- **Capacitors in parallel stand in a row** and are turned the same way, such as those at the output of a converter. They have the same footprint, are on the same two nets and in the same circuit, and serve the same pin or none.
+- **Alike parts side by side** get something back only if their closest pads are on one net, or they share none.
 
 ## The way of a pair
 
-A differential pair can't go round things as one track can, and each change of layer costs it two vias. So parts leave its way free, for the pairs that routing lays side by side: straight out of the chip, one turn of 45°, and straight into what it leads to. A part in the way costs 5 for each millimetre of it, up to 5 mm in all: a pair that can't get past goes under everything at once, so more in its way is no worse. While a circuit is laid out by itself, the first 4 mm in front of the pins count.
+A differential pair can't go round things as one track can, and each change of layer costs it two vias. So parts leave its way free, for the pairs that routing lays side by side: straight out of the chip, one turn of 45°, and straight into what it leads to. A part in the way costs 5 for each millimetre of it, up to 5 mm in all: a pair that can't get past goes under everything at once, so more in its way is no worse. While a circuit is laid out by itself, the first 4 mm in front of the pins count. A way that leads back under its own chip counts as well, so a chip is turned to face what its pairs go to.
 
 ## High voltage
 
