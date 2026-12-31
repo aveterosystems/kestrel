@@ -23,6 +23,7 @@ impl<'a> Reader<'a> {
             in_bom: true,
             on_board: true,
             in_positions: true,
+            in_simulation: true,
             do_not_fit: false,
             properties: Vec::new(),
             instances: Vec::new(),
@@ -70,6 +71,7 @@ impl<'a> Reader<'a> {
             b"on_board" => symbol.on_board = word.is_on(),
             b"in_pos_files" => symbol.in_positions = word.is_on(),
             b"dnp" => symbol.do_not_fit = word.is_on(),
+            b"exclude_from_sim" => symbol.in_simulation = !word.is_on(),
             b"property" => {
                 let mut property = self.property(word, DrawnIn::Sheet);
                 if symbol.properties.iter().any(|p| p.name == property.name) {

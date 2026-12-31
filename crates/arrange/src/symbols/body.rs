@@ -70,6 +70,7 @@ pub(crate) fn stand_in(at: Point, angle: f64, mirror: Mirror, body: u32) -> Symb
         in_bom: true,
         on_board: true,
         in_positions: true,
+        in_simulation: true,
         do_not_fit: false,
         properties: Vec::new(),
         instances: Vec::new(),
