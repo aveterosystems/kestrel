@@ -5,15 +5,18 @@
 //! interface thread.
 //!
 //! - `analysis`: the four analyses and the SPICE commands for them.
+//! - `settings`: each setting of an analysis as it is typed.
 //! - `raw`: reading the results file.
 
 mod analysis;
 mod raw;
+mod settings;
 
 use std::path::{Path, PathBuf};
 use std::process::Command;
 
 pub use analysis::{Analysis, Scale};
+pub use settings::Setting;
 
 /// What one analysis found: the scale, such as time or frequency, and every vector against it.
 #[derive(Clone, Debug, Default, PartialEq)]

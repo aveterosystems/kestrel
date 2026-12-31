@@ -169,14 +169,14 @@ impl Analysis {
 }
 
 /// A number in SPICE notation, or what to tell the user.
-fn value(label: &str, text: &str) -> Result<String, String> {
+pub(super) fn value(label: &str, text: &str) -> Result<String, String> {
     match number(text) {
         Some(_) => Ok(to_spice(text.trim())),
         None => Err(format!("{label} isn't a number: {text}")),
     }
 }
 
-fn positive(label: &str, text: &str) -> Result<String, String> {
+pub(super) fn positive(label: &str, text: &str) -> Result<String, String> {
     let written = value(label, text)?;
     match number(text) {
         Some(found) if found > 0.0 => Ok(written),

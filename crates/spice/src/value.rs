@@ -193,6 +193,31 @@ fn trim_zeros(text: &str) -> &str {
     }
 }
 
+/// A figure as a reader takes it, to three figures with an SI prefix: `7.50 V`, `1.59 kHz`,
+/// `-2.50 mA`.
+pub fn engineering(value: f64, unit: &str) -> String {
+    const PREFIXES: [&str; 11] = ["f", "p", "n", "µ", "m", "", "k", "M", "G", "T", "P"];
+    if value == 0.0 || !value.is_finite() {
+        return format!("{} {unit}", if value == 0.0 { "0".into() } else { value.to_string() });
+    }
+    let thousands = (value.abs().log10() / 3.0).floor().clamp(-5.0, 5.0) as i32;
+    let mut scaled = value / 10f64.powi(3 * thousands);
+    let mut at = (thousands + 5) as usize;
+    // Rounding to three figures can make 999.6 into 1000, which reads better as 1.00 of the next.
+    if (scaled.abs() * 100.0).round() / 100.0 >= 999.5 && at + 1 < PREFIXES.len() {
+        scaled /= 1000.0;
+        at += 1;
+    }
+    let places = if scaled.abs() >= 99.95 {
+        0
+    } else if scaled.abs() >= 9.995 {
+        1
+    } else {
+        2
+    };
+    format!("{scaled:.places$} {}{unit}", PREFIXES[at])
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -231,5 +256,16 @@ mod tests {
         assert_eq!(spice_number(0.0), "0");
         assert_eq!(general(5e-7), "5e-07");
         assert_eq!(general(0.00125), "0.00125");
+    }
+
+    #[test]
+    fn figures_read_with_prefixes() {
+        assert_eq!(engineering(7.5, "V"), "7.50 V");
+        assert_eq!(engineering(1591.55, "Hz"), "1.59 kHz");
+        assert_eq!(engineering(-2.5e-3, "A"), "-2.50 mA");
+        assert_eq!(engineering(0.0, "V"), "0 V");
+        assert_eq!(engineering(999.96, "Hz"), "1.00 kHz");
+        assert_eq!(engineering(123.4e-6, "s"), "123 µs");
+        assert_eq!(engineering(45.0, "°"), "45.0 °");
     }
 }
