@@ -3,6 +3,7 @@
 //! - `sides`: the side of the board and the turn that is asked for
 //! - `rows`: small parts in front of the pins of their connector
 //! - `repeats`: a circuit that is there at each connector of a row, laid out once for all of them
+//! - `channels`: circuits that are the same by what joins their parts
 //! - `circuits`: each chip laid out with the small parts that are there for it
 //! - `alike`: which circuits are the same, and so get one shape
 //! - `floor_plan`: where each circuit goes, before any part is placed by itself
@@ -11,6 +12,7 @@
 //! - `room`: whether there is room for all of it
 
 pub(crate) mod alike;
+pub(crate) mod channels;
 pub(crate) mod circuits;
 pub(crate) mod floor_plan;
 pub(crate) mod overlaps;

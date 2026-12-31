@@ -84,7 +84,8 @@ fn each_pin_of_a_strip_has_its_channel_in_front_of_it() {
     }
     let mut board = board((60.0, 40.0), parts);
     made::put(&mut board, 0, 30.0, 4.0);
-    let (_, after) = placed(&board, vec![wish(Need::Alike(channels.clone()))]);
+    // No wish says that they are the same.
+    let (_, after) = placed(&board, vec![]);
     let at = |part: u32| after.footprints[part as usize].place;
     for (n, channel) in channels.iter().enumerate() {
         for (one, first) in channel.iter().zip(&channels[0]) {

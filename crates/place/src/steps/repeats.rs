@@ -12,8 +12,9 @@ use ecad_model::*;
 use ecad_rules::{BoardEdge, Rules};
 
 use crate::request::{Error, Request};
-use crate::scene::{Kind, Scene, Spare, Unit, Want};
+use crate::scene::{Kind, Scene, Spare, Unit, Want, moved};
 use crate::steps::alike::copied;
+use crate::steps::channels::channels;
 use crate::steps::circuits::{COMPACT, FINER, WITHIN};
 use crate::steps::floor_plan::{Alike, Places, places};
 use crate::steps::parts::{Limit, tries};
@@ -47,9 +48,13 @@ pub(crate) fn stand(
     limit: &Limit,
 ) -> Result<(Rules, Vec<PartPlace>), Error> {
     let (mut rules, mut stay) = (rules, Vec::new());
-    for wish in &request.wishes {
-        let Need::Alike(channels) = &wish.need else { continue };
-        for repeats in rows(request, rules.board(), units, channels) {
+    let wished = request.wishes.iter().filter_map(|wish| match &wish.need {
+        Need::Alike(channels) => Some(channels.clone()),
+        _ => None,
+    });
+    let found = channels(rules.board(), units, LEAST);
+    for channels in wished.chain(found) {
+        for repeats in rows(request, rules.board(), units, &channels) {
             // They have their places at another row already.
             if !repeats.channels.iter().flatten().all(|&part| is_free(units, part)) {
                 continue;
@@ -170,6 +175,7 @@ fn laid_out(
     };
     let mut scene = Scene::new(&own, rules, &with(first), Some(BoardEdge::new(rules.board())));
     scene.spare = Spare::in_module(&scene);
+    keep_off_what_is_at_the_others(&mut scene, &repeats.at);
     let all = with(&repeats.channels.concat());
     for found in tries(&scene, request.seed, SHAPES, &[], limit, |_| ()) {
         let is_wide = |want: &Want| matches!(want.kind, Kind::Within { .. }) && want.is_missed(&scene, &found.spots);
@@ -195,6 +201,19 @@ fn laid_out(
         }
     }
     Ok(None)
+}
+
+/// Has the first channel keep off all that is in the way of any other, as each of them stands where it does.
+fn keep_off_what_is_at_the_others(scene: &mut Scene, at: &[Point]) {
+    for side in 0..2 {
+        let staying = scene.bodies.iter().filter(|body| !body.moves);
+        let boxes = staying.flat_map(|body| body.poses[0].boxes[side].iter().map(|r| moved(r, body.start.at)));
+        let there: Vec<Rect> = boxes.chain(scene.ground.walls[side].iter().copied()).collect();
+        for other in &at[1..] {
+            let as_seen = there.iter().map(|r| moved(r, at[0] - *other));
+            scene.ground.walls[side].extend(as_seen);
+        }
+    }
 }
 
 /// Whether all that moves can be where it is.
