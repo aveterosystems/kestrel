@@ -78,8 +78,7 @@ impl Before {
     /// Runs the checks of the schematic alone.
     pub(crate) fn run_on_sheets(&self) -> Came {
         let settings = self.design.demands.schematic.as_ref().map_err(Clone::clone)?;
-        let (libraries, mut missed) = schematic::libraries(&self.design);
-        missed.extend(schematic::not_built(&self.design.schematic.check_settings));
+        let (libraries, missed) = schematic::libraries(&self.design);
         Ok((schematic::check(&self.design, settings, libraries.as_ref()), missed))
     }
 }

@@ -46,7 +46,8 @@ fn param(text: &str) -> Option<((String, String), &str)> {
     let name_end = text.find(|c: char| !(c.is_ascii_alphanumeric() || c == '_'))?;
     let name = &text[..name_end];
     let starts_well = name.starts_with(|c: char| c.is_ascii_alphabetic() || c == '_');
-    let after = text[name_end..].strip_prefix('=').filter(|_| starts_well)?;
+    // Spaces may stand on either side of the `=`.
+    let after = text[name_end..].trim_start().strip_prefix('=').filter(|_| starts_well)?.trim_start();
     let (value, rest) = match after.strip_prefix('"') {
         Some(quoted) => quoted_value(quoted)?,
         None => {
@@ -99,6 +100,7 @@ mod tests {
         assert_eq!(params(r#"v="say \"hi\"""#).unwrap(), pairs(&[("v", "say \"hi\"")]));
         assert_eq!(params("r='TIME > 350m ? 8 : 89'"), None);
         assert_eq!(params("").unwrap(), vec![]);
+        assert_eq!(params("freq = 317k dtime =50n").unwrap(), pairs(&[("freq", "317k"), ("dtime", "50n")]));
         assert_eq!(params("=5"), None);
         assert_eq!(params("a=\"open"), None);
     }

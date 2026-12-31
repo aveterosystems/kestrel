@@ -37,18 +37,20 @@ impl Libraries {
         let path = self
             .project
             .library(written)
-            .map_err(|at| format!("Simulation model library not found at '{at}'"))?;
+            .map_err(|at| format!("Simulation library not found: {at}. Check Sim.Library."))?;
         let read = self.read.entry(path.clone()).or_insert_with(|| {
-            Library::read(&path).map_err(|e| format!("Couldn't read the simulation library '{}': {e}", path.display()))
+            Library::read(&path).map_err(|e| format!("Couldn't read the simulation library {}: {e}.", path.display()))
         });
         read.as_ref().map(|l| (path, l)).map_err(Clone::clone)
     }
 }
 
 /// The model of a part. `pins` are the numbers of the symbol's pins, in natural order. What is
-/// wrong with it goes to `problems`, in KiCad's words.
+/// wrong with it goes to `problems`.
 pub fn build(fields: &Fields, pins: &[String], libraries: &mut Libraries, problems: &mut Vec<String>) -> Model {
-    let mut model = if fields.library.is_empty() {
+    // shortcut: IBIS files aren't read, so their parts can't be simulated; port sim_library_ibis.cpp to read them.
+    let is_ibis = fields.device.eq_ignore_ascii_case("IBIS");
+    let mut model = if fields.library.is_empty() || is_ibis {
         built_in(fields, pins, problems)
     } else {
         from_library(fields, pins, libraries, problems)
@@ -63,8 +65,12 @@ fn built_in(fields: &Fields, pins: &[String], problems: &mut Vec<String>) -> Mod
         return raw(fields, fields.params.clone(), problems);
     }
     let mut model = of_kind(kind, pins);
+    // A part with no model, or one that isn't read, has no pins or parameters to read.
+    if kind.is_none_or(|k| k.kind == Kind::Ibis) {
+        return model;
+    }
     if let Err(problem) = read_pins(&mut model, &fields.pins, false) {
-        problems.push(reading_error(fields, &problem));
+        problems.push(problem);
         return model;
     }
     match read_params(&mut model, &fields.params) {
@@ -109,7 +115,7 @@ fn from_library(fields: &Fields, pins: &[String], libraries: &mut Libraries, pro
     model.include = include;
     let read = read_pins(&mut model, &fields.pins, takes_any).and_then(|()| read_params(&mut model, &fields.params));
     if let Err(problem) = read {
-        problems.push(reading_error(fields, &problem));
+        problems.push(problem);
     }
     model
 }
@@ -121,15 +127,16 @@ fn find<'a>(
     problems: &mut Vec<String>,
 ) -> Option<&'a Definition> {
     if fields.name.is_empty() {
-        problems.push(format!("Error loading simulation model: no '{}' field", fields::NAME));
+        problems.push(format!("No model named. Fill in {}.", fields::NAME));
         return None;
     }
     let found = library.find(&fields.name);
     if found.is_none() {
         problems.push(format!(
-            "Error loading simulation model: could not find base model '{}' in library '{}'",
+            "No model {} in {}. Check {}.",
             fields.name,
-            path.display()
+            path.display(),
+            fields::NAME
         ));
     }
     found
@@ -142,8 +149,8 @@ fn kind_of(fields: &Fields, problems: &mut Vec<String>) -> Option<&'static Type>
         .flatten();
     if kind.is_none() && !fields.kind.is_empty() {
         problems.push(format!(
-            "No simulation model definition found for symbol '{}'.",
-            fields.reference
+            "Sim.Device and Sim.Type name no model: {} {}.",
+            fields.device, fields.kind
         ));
     }
     kind
@@ -261,7 +268,7 @@ fn read_pins(model: &mut Model, text: &str, takes_any: bool) -> Result<(), Strin
                 name,
                 symbol_pin: number,
             }),
-            None => return Err(format!("Unknown simulation model pin '{name}'")),
+            None => return Err(format!("Sim.Pins names pin {name}, which the model hasn't got.")),
         }
     }
     Ok(())
@@ -270,7 +277,7 @@ fn read_pins(model: &mut Model, text: &str, takes_any: bool) -> Result<(), Strin
 /// Sets the parameters `Sim.Params` gives. A name the model does not have is an error, except
 /// for ngspice devices and those of a library, whose own parameters are not all listed here.
 fn read_params(model: &mut Model, text: &str) -> Result<(), String> {
-    let pairs = fields::params(text).ok_or_else(|| format!("Sim.Params field: couldn't read '{text}'"))?;
+    let pairs = fields::params(text).ok_or_else(|| format!("Couldn't read Sim.Params: {text}"))?;
     let is_source = model.kind.is_some_and(|k| k.kind == Kind::Source);
     let open = model
         .kind
@@ -279,7 +286,7 @@ fn read_params(model: &mut Model, text: &str) -> Result<(), String> {
         let at = match model.params.iter().position(|p| p.name.eq_ignore_ascii_case(&name)) {
             Some(at) => at,
             None if open || model.has_base && !is_subcircuit(model) => param_at(model, &name),
-            None => return Err(format!("Unknown simulation model parameter '{name}'")),
+            None => return Err(format!("Sim.Params sets {name}, which the model hasn't got.")),
         };
         if is_source {
             sources::set(&mut model.params, at, &value);
@@ -370,14 +377,7 @@ fn raw(fields: &Fields, params: String, problems: &mut Vec<String>) -> Model {
         model.pins[place - 1].symbol_pin = number;
     }
     if fields::pins(&fields.pins).is_none() {
-        problems.push(reading_error(fields, "Sim.Pins field:1:1: expected end of string"));
+        problems.push(String::from("Couldn't read Sim.Pins. Write it as 1=+ 2=-."));
     }
     model
-}
-
-fn reading_error(fields: &Fields, problem: &str) -> String {
-    format!(
-        "Error reading simulation model from symbol '{}':\n{problem}",
-        fields.reference
-    )
 }

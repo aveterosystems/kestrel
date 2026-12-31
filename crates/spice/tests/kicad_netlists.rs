@@ -8,10 +8,6 @@ use common::{compare, corpus_schematics, netlist_of, normalised};
 /// The schematics that differ from KiCad's netlist, and why.
 const DIFFERENT: &[(&str, &str)] = &[
     (
-        "class-d",
-        "KiCad writes the subcircuit's own defaults on its line, which changes nothing",
-    ),
-    (
         "q17",
         "kicad-cli 10.0.0 stops reading all_devices.lib partway and leaves models out",
     ),

@@ -35,7 +35,7 @@ fn kicad_takes_what_is_accepted_here() {
         };
         let nets = Nets::build(&loaded.schematic);
         let libraries = load_libraries(&path, &loaded.schematic, &folders());
-        let found = check(&loaded.schematic, &nets, &settings, Some(&libraries));
+        let found = check(&loaded.schematic, &nets, &settings, Some(&libraries), None);
         let exclusions = found
             .iter()
             .map(|finding| finding.exclusion(&loaded.schematic))
@@ -52,7 +52,7 @@ fn kicad_takes_what_is_accepted_here() {
             continue;
         };
         // Ours takes them all, whatever KiCad does.
-        let again = check(&loaded.schematic, &nets, &settings, Some(&libraries));
+        let again = check(&loaded.schematic, &nets, &settings, Some(&libraries), None);
         assert!(
             again.iter().all(|f| f.severity == Severity::Excluded),
             "{}",

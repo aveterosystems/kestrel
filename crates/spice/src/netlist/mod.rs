@@ -58,7 +58,8 @@ impl Netlist {
         };
         let mut unconnected = 1;
         let mut names = HashSet::new();
-        for part in parts::parts(schematic, nets) {
+        // As KiCad does, a part whose model is switched off is left out as if excluded.
+        for part in parts::parts(schematic, nets).into_iter().filter(|p| p.fields.enabled) {
             let numbers: Vec<String> = part.pins.iter().map(|p| p.0.clone()).collect();
             let mut problems = vec![];
             let model = build(&part.fields, &part.library_pins, &mut libraries, &mut problems);
@@ -69,9 +70,11 @@ impl Netlist {
                 text,
                 stops,
             };
-            netlist
-                .problems
-                .extend(problems.into_iter().map(|text| problem(text, false)));
+            netlist.problems.extend(
+                problems
+                    .into_iter()
+                    .map(|text| problem(format!("{}: {text}", part.fields.reference), false)),
+            );
             if !model.is_usable() && model.enabled {
                 netlist
                     .problems

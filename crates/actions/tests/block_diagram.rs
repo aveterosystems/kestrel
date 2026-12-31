@@ -61,7 +61,7 @@ fn sheets_become_a_hierarchy_that_keeps_its_colours() {
 
     // KiCad's own checks find nothing wrong with the pins and labels of the hierarchy.
     let schematic = draft.schematic();
-    let found = erc::check(schematic, &Nets::build(schematic), &ErcSettings::default(), None);
+    let found = erc::check(schematic, &Nets::build(schematic), &ErcSettings::default(), None, None);
     let wrong = [
         erc::Kind::HierLabelMismatch,
         erc::Kind::PinNotConnected,

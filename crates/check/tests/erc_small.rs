@@ -13,7 +13,7 @@ use small::{Placed, label, part, property, schematic, symbol, wire};
 
 fn found(items: &[String], settings: &ErcSettings) -> Vec<Finding> {
     let (schematic, nets) = schematic(items);
-    check(&schematic, &nets, settings, None)
+    check(&schematic, &nets, settings, None, None)
 }
 
 fn kinds(items: &[String]) -> Vec<Kind> {
@@ -127,7 +127,7 @@ fn the_project_can_ignore_and_accept() {
     let judged = |items: &[String], checks: CheckSettings| {
         let (mut schematic, nets) = schematic(items);
         schematic.check_settings = checks.into();
-        check(&schematic, &nets, &ErcSettings::default(), None)
+        check(&schematic, &nets, &ErcSettings::default(), None, None)
     };
     let (conflict, _) = schematic(&joined("OUT", "OUT"));
     let one = &found(&joined("OUT", "OUT"), &ErcSettings::default())[0];
@@ -153,7 +153,7 @@ fn the_project_can_ignore_and_accept() {
 fn symbols_are_as_their_library_has_them() {
     let (schematic, nets) = schematic(&joined("OUT", "IN"));
     let kinds = |libraries: &Libraries| {
-        let found = check(&schematic, &nets, &ErcSettings::default(), Some(libraries));
+        let found = check(&schematic, &nets, &ErcSettings::default(), Some(libraries), None);
         found.into_iter().map(|f| (f.kind, f.text)).collect::<Vec<_>>()
     };
     let mut libraries = Libraries::default();
@@ -196,4 +196,57 @@ fn a_diode_does_not_short_a_supply() {
     );
     // On a negative supply that is the right way round.
     assert_eq!(found(anode, cathode, "-12V"), [""; 0]);
+}
+
+#[test]
+fn simulation_models_that_cant_be_read() {
+    let model = |more: &str| {
+        let fields = [
+            property("Sim.Library", "parts.lib"),
+            property("Sim.Name", "Q1"),
+            more.to_owned(),
+        ]
+        .concat();
+        vec![symbol(&Placed {
+            id: "R",
+            reference: "R1",
+            at: (50.8, 50.8),
+            unit: 1,
+            more: &fields,
+        })]
+    };
+    let folder = std::env::temp_dir().join(format!("erc-simulation-{}", std::process::id()));
+    std::fs::create_dir_all(&folder).unwrap();
+    std::fs::write(folder.join("parts.lib"), ".model Q1 D is=1n\n").unwrap();
+    let project = ecad_spice::Project {
+        folder: folder.clone(),
+        shared_symbols: None,
+    };
+    let texts = |items: &[String], wanted: Severity| {
+        let (mut schematic, nets) = schematic(items);
+        let severities = [("simulation_model_issue".into(), wanted)].into();
+        schematic.check_settings = CheckSettings {
+            severities,
+            ..Default::default()
+        }
+        .into();
+        let found = check(&schematic, &nets, &ErcSettings::default(), None, Some(&project));
+        let found = found.into_iter().filter(|f| f.kind == Kind::SimulationModelIssue);
+        found.map(|f| f.text).collect::<Vec<_>>()
+    };
+    assert_eq!(texts(&model(""), Severity::Warning), Vec::<String>::new());
+    let wrong = model(&property("Sim.Pins", "1=nothing 2=-"));
+    assert_eq!(
+        texts(&wrong, Severity::Warning),
+        ["R1: Sim.Pins names pin nothing, which the model hasn't got."]
+    );
+    assert_eq!(texts(&wrong, Severity::Ignore), Vec::<String>::new());
+    std::fs::remove_file(folder.join("parts.lib")).unwrap();
+    let missing = texts(&model(""), Severity::Warning);
+    assert!(
+        missing[0].starts_with("R1: Simulation library not found: "),
+        "{missing:?}"
+    );
+    // A part with no model at all isn't reported, as in KiCad.
+    assert_eq!(texts(&joined("OUT", "IN"), Severity::Warning), Vec::<String>::new());
 }
