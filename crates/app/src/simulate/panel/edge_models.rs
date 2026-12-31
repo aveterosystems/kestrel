@@ -10,7 +10,7 @@ use crate::{
     widgets::{
         Seg, choice, chooser, link, opens,
         rows::{cells, grey, pairs},
-        seg, small_button,
+        seg, small_button, tip,
     },
     workspace::Workspace,
 };
@@ -40,7 +40,14 @@ impl Workspace {
                 let list = this.model_menu(pin);
                 this.open_overlay(OverlayContent::Menu(list, None), at, window, cx);
             });
-            let name = div().truncate().child(self.pin_name(pin)).into_any_element();
+            let name = self.pin_name(pin);
+            let tip = tip(&self.theme, name.clone(), String::new());
+            let name = div()
+                .id(("model pin", pin))
+                .truncate()
+                .tooltip(tip)
+                .child(name)
+                .into_any_element();
             out.push(cells(vec![(0., name), (-150., button.into_any_element())]).h(px(27.)));
         }
         let mut body = div().mt(px(10.)).children(out);
@@ -163,6 +170,7 @@ impl Workspace {
             ];
             let pin = *pin;
             let name = link(("judged", pin), self.pin_name(pin), theme)
+                .tooltip(tip(theme, self.pin_name(pin), String::new()))
                 .text_color(if Some(pin) == shown {
                     self.trace_colours()[1]
                 } else {

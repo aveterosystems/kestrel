@@ -107,3 +107,64 @@ fn models_on_the_pins_drive_the_edge_and_are_kept(cx: &mut TestAppContext) {
     let _ = std::fs::remove_file(good);
     let _ = std::fs::remove_file(file("broken.ibs"));
 }
+
+/// Puts KiCad's `Sim.*` fields of an IBIS model on the symbol of a part, as KiCad's IBIS demo has them.
+fn with_sim_fields(w: &mut Workspace, reference: &str, pad: &str, path: &std::path::Path) {
+    let &(at, symbol) = w.design.facts.symbols.get(reference).unwrap().first().unwrap();
+    let design = std::sync::Arc::make_mut(&mut w.design);
+    let schematic = std::sync::Arc::make_mut(&mut design.schematic);
+    let sheet = schematic.instances[at].sheet;
+    let sheets = std::sync::Arc::make_mut(&mut schematic.sheets);
+    let symbols = &mut std::sync::Arc::make_mut(&mut sheets[sheet]).symbols;
+    let symbol = &mut std::sync::Arc::make_mut(symbols)[symbol as usize];
+    let fields = [
+        ("Sim.Device", "IBIS".to_owned()),
+        ("Sim.Type", "DEVICE".into()),
+        ("Sim.Library", path.display().to_string()),
+        ("Sim.Name", "S".into()),
+        ("Sim.Ibis.Pin", "2".into()),
+        ("Sim.Ibis.Model", "in".into()),
+        ("Sim.Pins", format!("{pad}=2")),
+    ];
+    let mut property = symbol.properties[0].clone();
+    for (name, value) in fields {
+        property.name = name.into();
+        property.text.text = value.into();
+        symbol.properties.push(property.clone());
+    }
+}
+
+#[gpui::test]
+fn a_model_named_in_kicads_sim_fields_is_used(cx: &mut TestAppContext) {
+    let (view, cx) = open(filled_example(), cx);
+    view.update(cx, |w, cx| {
+        w.selection = Selection::Nothing;
+        w.simulate(ResultKind::Signals, cx);
+        let line = signal(w, "I2C.SDA");
+        w.show_signal(line, cx);
+    });
+    settle(cx);
+    view.update(cx, |w, cx| w.set_driver(0, cx));
+    settle(cx);
+    let good = file("fields.ibs");
+    view.update(cx, |w, cx| {
+        let pin = w.route().unwrap().pins[1];
+        let saved = w.saved_pin(&pin);
+        with_sim_fields(w, &saved.part, &saved.pad, &good);
+        w.ask_for_edge(cx);
+    });
+    settle(cx);
+    view.update(cx, |w, _| {
+        let attached = w.attached();
+        assert_eq!(attached.len(), 1);
+        let (pin, model, from_kicad) = &attached[0];
+        assert_eq!((*pin, model.model.as_str(), *from_kicad), (1, "in", true));
+        let course = w.simulation.lines.running.shown().unwrap();
+        let buffers = course.wiring.buffers.as_ref().unwrap();
+        assert_eq!(buffers.pins.len(), 1);
+        assert_eq!(buffers.pins[0].model.name, "in");
+        // Nothing is written to the setup: the schematic says it already.
+        assert!(w.drive().unwrap().models.is_empty());
+    });
+    let _ = std::fs::remove_file(good);
+}

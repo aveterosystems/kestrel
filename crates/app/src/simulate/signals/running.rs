@@ -3,7 +3,7 @@
 use std::{sync::Arc, time::Instant};
 
 use ecad_sim::signals::{
-    Reading, Verdict,
+    Edge, Reading, Verdict,
     route::{NoRoute, Played, Route, Wiring, verdicts},
 };
 use gpui::{AppContext, Context, Task};
@@ -31,6 +31,8 @@ pub(in crate::simulate) struct Course {
     pub copper: Copper,
     /// With IBIS models: what the edge did at each receiver with one, against its thresholds.
     pub verdicts: Vec<(usize, Verdict)>,
+    /// The edge it was sent with: the driver's own with an IBIS model, else the one of the speed.
+    pub edge: Edge,
 }
 
 impl Course {
@@ -146,12 +148,14 @@ impl Workspace {
                 let played = route.play(&wiring, &stop)?;
                 let copper = Copper::new(&design.board, net.unwrap_or_default(), &route, &played);
                 let verdicts = verdicts(&played, &wiring);
+                let edge = route.edge(&wiring);
                 Ok(Arc::new(Course {
                     wiring,
                     route,
                     played,
                     copper,
                     verdicts,
+                    edge,
                 }))
             });
             cx.spawn(async move |this, cx| {

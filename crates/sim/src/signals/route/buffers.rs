@@ -53,7 +53,7 @@ impl Buffers {
 
 impl Route {
     /// The edge the time steps are made for: that of a driver with a model, or the one asked for.
-    pub(super) fn edge(&self, wiring: &Wiring) -> Edge {
+    pub fn edge(&self, wiring: &Wiring) -> Edge {
         let switching = wiring.buffers.as_ref().and_then(|b| b.switching(wiring.driver));
         switching.map_or(wiring.edge, |(_, switching)| Edge::from_10_to_90(long_rise(&switching)))
     }
