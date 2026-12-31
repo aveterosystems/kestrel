@@ -181,6 +181,7 @@ fn open_window(arguments: Arguments, start: Instant, cx: &mut App) {
         None if arguments.measure => example::design(),
         None => Design::nothing(),
     };
+    let behind = arguments.behind;
     let opened = cx.open_window(options, move |window, cx| {
         let view = cx.new(|cx| Workspace::new(design, found, own_menus, window, cx));
         if arguments.measure {
@@ -201,6 +202,7 @@ fn open_window(arguments: Arguments, start: Instant, cx: &mut App) {
     cx.spawn(async move |cx| {
         let opened = opened.await;
         cx.update(|cx| match opened {
+            Ok(_) if behind => {}
             Ok(_) => cx.activate(true),
             Err(e) => {
                 eprintln!("Couldn't open a window: {e}");
@@ -270,6 +272,7 @@ fn window_options(settings: &Settings, arguments: &Arguments, own_menus: bool, c
         app_owns_titlebar_drag: true,
         // Linux finds the icon of a window by it: the name of the file in `packaging/linux`.
         app_id: Some(file_name()),
+        focus: !arguments.behind,
         ..Default::default()
     }
 }
