@@ -197,9 +197,14 @@ impl Element {
         if !by_current {
             return format!("{element} {}{ic}\n", self.model_name);
         }
-        let source = format!("V__{}", self.reference);
+        let source = self.control_source();
         let control = self.pins_text(&[&pins[0], &pins[1]]);
         format!("{source}{control} 0\n{element} {source} {}{ic}\n", self.model_name)
+    }
+
+    /// The source that measures the current controlling a switch.
+    pub(crate) fn control_source(&self) -> String {
+        format!("V__{}", self.reference)
     }
 
     fn line_model(&self) -> String {

@@ -8,10 +8,12 @@
 //! - `parts`: the parts of every sheet with the nets of their pins.
 //! - `names`: net names as ngspice reads them.
 //! - `directives`: the SPICE written as text on the sheets.
+//! - `signals`: what a net or a pin is called in a plot.
 
 mod directives;
 mod names;
 mod parts;
+mod signals;
 
 use std::collections::HashSet;
 
@@ -20,6 +22,7 @@ use ecad_nets::{Nets, Owner, Page};
 
 pub use directives::{is_analysis, is_directive};
 pub use names::spice_name;
+pub use signals::Current;
 
 use crate::library::Project;
 use crate::model::{Element, Libraries, build};
@@ -154,35 +157,6 @@ impl Netlist {
             .iter()
             .find(|d| is_analysis(d))
             .map(|d| d.lines().next().unwrap_or(d).trim())
-    }
-
-    /// The signal of one of ngspice's vectors as KiCad names it, with the case of the schematic:
-    /// `v(/out)` is `V(/Out)`, `i(r1)` is `I(R1)`. Others, such as `v-sweep`, stay as they are.
-    pub fn signal(&self, vector: &str) -> String {
-        let Some(inside) = vector
-            .get(2..vector.len().saturating_sub(1))
-            .filter(|_| vector.ends_with(')'))
-        else {
-            return vector.to_owned();
-        };
-        let names: Vec<&str> = match &vector[..2] {
-            "v(" => self
-                .elements
-                .iter()
-                .flat_map(|e| e.nets.iter().map(String::as_str))
-                .collect(),
-            "i(" => self.elements.iter().map(|e| e.reference.as_str()).collect(),
-            _ => return vector.to_owned(),
-        };
-        let named = names
-            .into_iter()
-            .find(|n| n.eq_ignore_ascii_case(inside))
-            .map(str::to_owned);
-        format!(
-            "{}({})",
-            vector[..1].to_uppercase(),
-            named.unwrap_or_else(|| inside.to_owned())
-        )
     }
 
     /// Whether ngspice can be asked about it: no part stops it.
