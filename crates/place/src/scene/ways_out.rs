@@ -2,6 +2,11 @@
 //!
 //! A row of capacitors and resistors round a chip shuts its signals in: each then needs a via between its pad and the
 //! part in front of it. Hand-made boards have the capacitors at the supply pins, and nothing in front of the others.
+//!
+//! A chip or connector whose pins lead to the other side needs a via at each, and the vias need room there too. So the
+//! ways out of those pins stay free on that side as well, over the pins themselves and to both sides of them.
+
+use std::collections::HashSet;
 
 use ecad_model::*;
 
@@ -21,9 +26,13 @@ struct WayOut {
     lanes: Vec<Rect>,
 }
 
-/// By body and side.
 #[derive(Default)]
-pub(crate) struct WaysOut(Vec<[Vec<WayOut>; 2]>);
+pub(crate) struct WaysOut {
+    /// By body and side.
+    own: Vec<[Vec<WayOut>; 2]>,
+    /// Those that lead to the other side, by body and the side they lead to.
+    through: Vec<(usize, usize, Vec<WayOut>)>,
+}
 
 impl WaysOut {
     pub fn of(board: &Board, bodies: &[Body]) -> Self {
@@ -34,22 +43,25 @@ impl WaysOut {
             }
         }
         let poured = poured(board);
+        let sides = sides(board, bodies);
         let is_led_away = |net: NetId| {
             net != NetId::NONE && pads.get(net.0 as usize).is_some_and(|&n| n > 1) && !poured.contains(&net)
         };
         // A chip in a circuit has its own pins to get out of, whatever else the circuit holds.
-        let of_part = |body: &Body, side: usize, part: usize| {
+        let of_part = |body: &Body, side: usize, part: usize, to: To| {
             let own = (0..body.pad_nets[side].len()).filter(|&pad| body.pad_parts[side][pad] == part);
             let own: Vec<usize> = own.collect();
             let around = |pads: &[Rect]| own.iter().fold(Rect::EMPTY, |all, &pad| all.union(pads[pad]));
             let all: Vec<Rect> = body.poses.iter().map(|pose| around(&pose.pads[side])).collect();
-            let ways = own.iter().filter(|&&pad| is_led_away(body.pad_nets[side][pad]));
+            let ends_there = |net: NetId| to == To::ThisSide || is_only_there(&sides, net, side);
+            let is_led = |net: NetId| is_led_away(net) && ends_there(net);
+            let ways = own.iter().filter(|&&pad| is_led(body.pad_nets[side][pad]));
             let ways = ways.filter_map(|&pad| {
                 let lanes = body
                     .poses
                     .iter()
                     .zip(&all)
-                    .map(|(pose, all)| lane(&pose.pads[side][pad], all));
+                    .map(|(pose, all)| lane(&pose.pads[side][pad], all, to));
                 Some(WayOut {
                     net: body.pad_nets[side][pad],
                     lanes: lanes.collect::<Option<_>>()?,
@@ -58,29 +70,82 @@ impl WaysOut {
             let ways: Vec<WayOut> = ways.collect();
             if ways.len() < MANY { Vec::new() } else { ways }
         };
-        let ways = |body: &Body, side: usize| {
+        let ways = |body: &Body, side: usize, to: To| -> Vec<WayOut> {
             (0..body.parts.len())
-                .flat_map(|part| of_part(body, side, part))
+                .flat_map(|part| of_part(body, side, part, to))
                 .collect()
         };
-        Self(bodies.iter().map(|body| [ways(body, 0), ways(body, 1)]).collect())
+        let own = |body: &Body| [0, 1].map(|side| ways(body, side, To::ThisSide));
+        let through = bodies.iter().enumerate().flat_map(|(n, body)| {
+            let to_other = |side: usize| (n, 1 - side, ways(body, side, To::OtherSide));
+            [0, 1].map(to_other)
+        });
+        Self {
+            own: bodies.iter().map(own).collect(),
+            through: through.filter(|(_, _, ways)| !ways.is_empty()).collect(),
+        }
+    }
+
+    /// The bodies whose pins lead to the other side, and that side.
+    pub fn through(&self) -> impl Iterator<Item = (usize, usize)> {
+        self.through.iter().map(|(body, side, _)| (*body, *side))
+    }
+
+    /// The same as `blocked`, for the pins of a body that lead to the side.
+    pub fn blocked_through(&self, (chip, at): (usize, Spot), part: (&Body, Spot), side: usize) -> Nm {
+        let ways = self.through.iter().find(|(body, to, _)| (*body, *to) == (chip, side));
+        ways.map_or(0, |(_, _, ways)| covered(ways, at, part, side))
     }
 
     /// How far a part stands in the ways out of the pins of a chip that it doesn't serve, all added up.
-    pub fn blocked(&self, (chip, at): (usize, Spot), (part, spot): (&Body, Spot), side: usize) -> Nm {
-        let ways = &self.0[chip][side];
-        if ways.is_empty() {
-            return 0;
-        }
-        let boxes = &part.poses[usize::from(spot.turn) % part.poses.len()].boxes[side];
-        let into = |way: &WayOut| {
-            let lane = moved(&way.lanes[usize::from(at.turn) % way.lanes.len()], at.at);
-            let into = boxes.iter().map(|r| into(&lane, &moved(r, spot.at)));
-            into.max().unwrap_or(0)
-        };
-        let serves = |way: &&WayOut| part.pins.iter().any(|pin| pin.net == way.net);
-        ways.iter().filter(|way| !serves(way)).map(into).sum()
+    pub fn blocked(&self, (chip, at): (usize, Spot), part: (&Body, Spot), side: usize) -> Nm {
+        covered(&self.own[chip][side], at, part, side)
     }
+}
+
+/// Which side the pins lead to.
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum To {
+    ThisSide,
+    OtherSide,
+}
+
+fn covered(ways: &[WayOut], at: Spot, (part, spot): (&Body, Spot), side: usize) -> Nm {
+    if ways.is_empty() {
+        return 0;
+    }
+    let boxes = &part.poses[usize::from(spot.turn) % part.poses.len()].boxes[side];
+    let into = |way: &WayOut| {
+        let lane = moved(&way.lanes[usize::from(at.turn) % way.lanes.len()], at.at);
+        let into = boxes.iter().map(|r| into(&lane, &moved(r, spot.at)));
+        into.max().unwrap_or(0)
+    };
+    let serves = |way: &&WayOut| part.pins.iter().any(|pin| pin.net == way.net);
+    ways.iter().filter(|way| !serves(way)).map(into).sum()
+}
+
+/// By net, on how many bodies it has a pad on each side.
+fn sides(board: &Board, bodies: &[Body]) -> Vec<[u32; 2]> {
+    let mut sides = vec![[0; 2]; board.nets.len()];
+    for body in bodies {
+        for (side, nets) in body.pad_nets.iter().enumerate() {
+            let nets: HashSet<NetId> = nets.iter().copied().collect();
+            for net in nets {
+                if let Some(count) = sides.get_mut(net.0 as usize) {
+                    count[side] += 1;
+                }
+            }
+        }
+    }
+    sides
+}
+
+/// Whether a net has pads of one body only on this side, and all the others on the other.
+fn is_only_there(sides: &[[u32; 2]], net: NetId, side: usize) -> bool {
+    let Some(count) = sides.get(net.0 as usize) else {
+        return false;
+    };
+    count[side] == 1 && count[1 - side] > 0
 }
 
 /// How much of the length of a lane a box covers.
@@ -97,8 +162,9 @@ fn into(lane: &Rect, r: &Rect) -> Nm {
     }
 }
 
-/// From a pad at the side of a chip straight out, where `all` is round all its pads. `None` for one further in.
-fn lane(r: &Rect, all: &Rect) -> Option<Rect> {
+/// From a pad at the side of a chip straight out, where `all` is round all its pads. `None` for one further in. To the
+/// other side it is the pad with as much on both ends of it.
+fn lane(r: &Rect, all: &Rect, to: To) -> Option<Rect> {
     let rect = |min: (Nm, Nm), max: (Nm, Nm)| Rect {
         min: Point::new(min.0, min.1),
         max: Point::new(max.0, max.1),
@@ -110,8 +176,14 @@ fn lane(r: &Rect, all: &Rect) -> Option<Rect> {
         (r.min.y - min.y, rect((r.min.x, min.y - DEPTH), (r.max.x, min.y))),
         (max.y - r.max.y, rect((r.min.x, max.y), (r.max.x, max.y + DEPTH))),
     ];
-    let nearest = ways.into_iter().min_by_key(|(off, _)| *off)?;
-    (nearest.0 <= ALONG).then_some(nearest.1)
+    let (n, (off, out)) = ways.into_iter().enumerate().min_by_key(|(_, (off, _))| *off)?;
+    let is_level = n < 2;
+    let whole = match (to, is_level) {
+        (To::ThisSide, _) => out,
+        (To::OtherSide, true) => rect((r.min.x - DEPTH, r.min.y), (r.max.x + DEPTH, r.max.y)),
+        (To::OtherSide, false) => rect((r.min.x, r.min.y - DEPTH), (r.max.x, r.max.y + DEPTH)),
+    };
+    (off <= ALONG).then_some(whole)
 }
 
 #[cfg(test)]
@@ -129,10 +201,13 @@ mod tests {
         let end = 6 * MM - MM / 10;
         let pads = [(-end, 0), (end, 0), (0, -end), (0, end), (0, 0)].map(|(x, y)| square(x, y, MM / 10));
         let all = square(0, 0, 6 * MM);
-        let left = lane(&pads[0], &all).unwrap();
+        let left = lane(&pads[0], &all, To::ThisSide).unwrap();
         assert_eq!((left.min.x, left.max.x), (-6 * MM - DEPTH, -6 * MM));
         assert_eq!((left.min.y, left.max.y), (-MM / 10, MM / 10));
-        assert_eq!(lane(&pads[4], &all), None);
+        assert_eq!(lane(&pads[4], &all, To::ThisSide), None);
+        // Seen from the other side it goes over the pad, which reaches from 5.8 to 6 mm.
+        let over = lane(&pads[1], &all, To::OtherSide).unwrap();
+        assert_eq!((over.min.x, over.max.x), (6 * MM - MM / 5 - DEPTH, 6 * MM + DEPTH));
         // It reaches from 7 to 9 mm, and the lane to 7.5 mm.
         assert_eq!(into(&left, &square(-8 * MM, 0, MM)), MM / 2);
         assert_eq!(into(&left, &square(-8 * MM, 3 * MM, MM)), 0);

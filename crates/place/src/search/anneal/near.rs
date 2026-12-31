@@ -38,6 +38,14 @@ impl Anneal<'_> {
             });
         }
         let others = || (0..self.spots.len()).filter(|other| *other != body && !is_left_out(*other));
+        for (chip, side) in self.scene.ways_out.through() {
+            let over = |part: usize| self.over_pins(chip, part, side);
+            if chip == body {
+                cost += others().map(over).sum::<f64>();
+            } else if !is_left_out(chip) {
+                cost += over(body);
+            }
+        }
         for &other in &self.scene.drawn_past {
             if other != body && !is_left_out(other) {
                 cost += self.weights.drawn * (self.inside(body, other) + self.inside(other, body));
@@ -110,6 +118,16 @@ impl Anneal<'_> {
             self.scene.ways_out.blocked((chip, self.spots[chip]), part, side)
         };
         self.weights.shut_in * to_mm(blocked(a, b) + blocked(b, a))
+    }
+
+    /// What it costs that a part stands where the vias of pins on the other side of the board have to go.
+    fn over_pins(&self, chip: usize, part: usize, side: usize) -> f64 {
+        let part = (&self.scene.bodies[part], self.spots[part]);
+        let blocked = self
+            .scene
+            .ways_out
+            .blocked_through((chip, self.spots[chip]), part, side);
+        self.weights.shut_in * to_mm(blocked)
     }
 
     /// How far a body is in one that is drawn past its courtyard, in millimetres.

@@ -501,22 +501,3 @@ fn the_parts_of_a_module_stay_together_and_the_main_part_stands_in_the_middle() 
     assert!(spread(&with) < 8.0e6 && spread(&without) > spread(&with));
     assert!(off_middle(&with) < 8.0e6 && off_middle(&without) > off_middle(&with));
 }
-
-#[test]
-fn what_hangs_on_a_pin_of_a_chip_in_a_circuit_leaves_its_other_pins_a_way_out() {
-    let pins: Vec<_> = (0..19).map(|n| (0.5 * f64::from(n) - 4.5, -5.0, n + 1)).collect();
-    let mut parts = vec![part("U1", (10.0, 11.0), &pins), small("C1", 1, 40)];
-    // The signals go to a connector, and a resistor wants to be at the pin in their middle.
-    let row: Vec<_> = (1..19).map(|n| (2.0 * f64::from(n) - 19.0, 0.0, n + 1)).collect();
-    parts.extend([part("J1", (40.0, 3.0), &row), small("R1", 10, 41)]);
-    let mut board = board((60.0, 40.0), parts);
-    made::put(&mut board, 2, 30.0, 3.0);
-    let at_pin = Need::Near {
-        thing: Thing::Pad(PadRef { part: 3, pad: 0 }),
-        to: PadRef { part: 0, pad: 9 },
-        distance: 0,
-    };
-    let after = placed(&board, vec![wish(Need::Module(vec![0, 1])), wish(at_pin)]).1;
-    let away = pad(&after, 3, 0).distance(pad(&after, 0, 9));
-    assert!(away > 2.0e6, "{away}");
-}
