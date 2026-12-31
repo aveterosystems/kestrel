@@ -166,3 +166,7 @@ pub fn pad(board: &Board, part: usize, pad: usize) -> Point {
     let f = &board.footprints[part];
     f.place.apply(f.pads[pad].at)
 }
+
+pub fn overlap(a: &Rect, b: &Rect) -> bool {
+    a.min.x < b.max.x && b.min.x < a.max.x && a.min.y < b.max.y && b.min.y < a.max.y
+}

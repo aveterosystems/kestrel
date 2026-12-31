@@ -38,10 +38,6 @@ fn drawn(board: &Board, a: (f64, f64), b: (f64, f64)) -> Rect {
     Rect::around([a, b].map(|(x, y)| place.apply(Point::mm(x, y))))
 }
 
-fn overlap(a: &Rect, b: &Rect) -> bool {
-    a.min.x < b.max.x && b.min.x < a.max.x && a.min.y < b.max.y && b.min.y < a.max.y
-}
-
 fn gap(a: &Rect, b: &Rect) -> f64 {
     let x = (b.min.x - a.max.x).max(a.min.x - b.max.x);
     let y = (b.min.y - a.max.y).max(a.min.y - b.max.y);

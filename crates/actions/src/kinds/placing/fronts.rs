@@ -1,7 +1,6 @@
 //! Which small parts belong in front of the pins of a connector: those that its signals go through, and those that guard
 //! or hold them.
 
-use std::cmp::Reverse;
 use std::collections::HashSet;
 
 use ecad_edit::{Item, body};
@@ -157,8 +156,9 @@ fn before(f: &Footprint, faces: f64) -> Point {
     f.place.apply(out.rotated(faces))
 }
 
-/// The rows for the ends of a row of pins that its body or the edge of the board keeps parts from. Half of the lines go
-/// to each end that `has_room`, as on the boards of Phil's Lab, and few of them all to the end nearer to the middle of the board.
+/// The rows for the ends of a row of pins that its body or the edge of the board keeps parts from. Each line goes
+/// to the end that its pin is nearer to, as on the boards of Phil's Lab. Few of them, and those of a connector without
+/// room at both ends by `has_room`, all go to the end nearer to the middle of the board.
 fn at_ends(
     board: &Board,
     f: &Footprint,
@@ -176,18 +176,15 @@ fn at_ends(
     let net = |pad: &PadRef| board.footprints[pad.part as usize].pads[pad.pad as usize].net;
     let has_part = |of: NetId| rows.iter().any(|row| row.parts.iter().any(|pad| net(pad) == of));
     let along = |pad: &Pad| pad.at.rotated(-ends[0]).x;
-    let mut pins: Vec<&Pad> = f.pads.iter().filter(|pad| has_part(pad.net)).collect();
-    pins.sort_by_key(|pad| Reverse(along(pad)));
-    let mut lines: Vec<NetId> = Vec::new();
-    for pin in pins {
-        if !lines.contains(&pin.net) {
-            lines.push(pin.net);
-        }
-    }
+    let whole = f.pads.iter().map(|pad| (along(pad), along(pad)));
+    let whole = whole.reduce(|all, one| (all.0.min(one.0), all.1.max(one.1)));
+    let is_nearer = |pad: &Pad| whole.is_some_and(|(least, most)| 2 * along(pad) >= least + most);
+    let pins: Vec<&Pad> = f.pads.iter().filter(|pad| has_part(pad.net)).collect();
+    let lines: HashSet<NetId> = pins.iter().map(|pad| pad.net).collect();
     if lines.len() < TWO_ENDS || !ends.iter().all(|end| has_room(before(f, *end))) {
         return vec![(ends[0], rows)];
     }
-    let nearer = &lines[..lines.len().div_ceil(2)];
+    let nearer: HashSet<NetId> = pins.iter().filter(|pad| is_nearer(pad)).map(|pad| pad.net).collect();
     let of = |is_nearer: bool| {
         let row = |row: &Row| Row {
             parts: row

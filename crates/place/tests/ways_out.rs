@@ -27,35 +27,33 @@ fn what_hangs_on_a_pin_of_a_chip_in_a_circuit_leaves_its_other_pins_a_way_out() 
 }
 
 #[test]
-fn parts_leave_room_for_the_vias_of_a_connector_on_the_other_side() {
-    let pins = |by: f64| -> Vec<_> { (0..18).map(|n| (by * f64::from(n) - by * 8.5, 0.0, n + 1)).collect() };
-    let parts = vec![
-        part("J1", (12.0, 3.0), &pins(0.5)),
-        part("U1", (40.0, 3.0), &pins(2.0)),
-        small("R1", 10, 41),
-    ];
-    let mut board = board((60.0, 40.0), parts);
-    made::put(&mut board, 0, 30.0, 30.0);
-    made::put(&mut board, 1, 30.0, 5.0);
-    let away = |side: Side| {
-        let turned = Command::Place(vec![PartPlace {
+fn a_part_leaves_room_for_the_vias_of_a_connector_on_the_other_side() {
+    let away = |pins: u32| {
+        let row: Vec<_> = (0..pins).map(|n| (0.5 * f64::from(n) - 4.25, 0.0, n + 1)).collect();
+        let parts = vec![
+            part("J1", (12.0, 3.0), &row),
+            part("U1", (12.0, 3.0), &row),
+            small("R1", 30, 31),
+        ];
+        let mut board = board((30.0, 30.0), parts);
+        made::put(&mut board, 0, 15.0, 20.0);
+        made::put(&mut board, 1, 15.0, 5.0);
+        let below = Command::Place(vec![PartPlace {
             part: 0,
             place: board.footprints[0].place,
-            side,
+            side: Side::Bottom,
         }]);
-        let board = turned.on(&board).unwrap().board;
-        let at_pin = Need::Near {
-            thing: Thing::Pad(PadRef { part: 2, pad: 0 }),
-            to: PadRef { part: 0, pad: 8 },
-            distance: 0,
+        let board = below.on(&board).unwrap().board;
+        // It would be right over the pins.
+        let within = Need::Within {
+            parts: vec![2],
+            area: Rect::around([Point::mm(13.0, 18.0), Point::mm(17.0, 22.0)]),
+            firm: false,
         };
-        let after = placed(&board, vec![wish(at_pin)]).1;
-        assert_eq!(after.footprints[0].side, side);
-        pad(&after, 2, 0).distance(pad(&after, 0, 8))
+        let after = placed(&board, vec![wish(within)]).1;
+        let own = around(&after, 2);
+        (own.min.y - mm(20.0)).max(mm(20.0) - own.max.y)
     };
-    assert!(
-        away(Side::Top) > 1.5e6 && away(Side::Bottom) > 1.5e6,
-        "{:?}",
-        away(Side::Bottom)
-    );
+    // A few pins can be led round it.
+    assert!(away(4) < 0 && away(18) >= mm(1.5), "{} and {}", away(4), away(18));
 }

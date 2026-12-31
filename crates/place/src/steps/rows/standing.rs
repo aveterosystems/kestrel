@@ -31,6 +31,8 @@ struct Ways {
 struct Line {
     along: f64,
     out: f64,
+    /// Whether it is in a row of pins that stand one behind the other.
+    is_in_column: bool,
 }
 
 /// A part as it is to be turned, with its place at the origin.
@@ -124,23 +126,26 @@ fn lines(connector: &Footprint, ways: &Ways) -> HashMap<NetId, Line> {
             *known = at;
         }
     }
+    let along = |at| on(at, ways.along);
+    let is_behind = |at: Point, pin: &&Pad| (along(pad_centre(pin, &connector.place)) - along(at)).abs() < 1.0;
     let line = |at| Line {
-        along: on(at, ways.along),
+        along: along(at),
         out: on(at, ways.out),
+        // Two are those of a header with two rows, whose lines come out between its pins.
+        is_in_column: connector.pads.iter().filter(|pin| is_behind(at, pin)).count() > 2,
     };
     front.into_iter().map(|(net, at)| (net, line(at))).collect()
 }
 
 /// Where each line comes to the rows. From pins that stand one behind the other the lines go to the side first, to where
-/// the connector has its body, and the pin nearest to the rows turns first. So none crosses another. Two like that are
-/// those of a header with two rows, whose lines come out between its pins. With parts beside them the lines are so far
-/// `apart` that each has its parts to itself, and the first is as far from the pins.
+/// the connector has its body, and the pin nearest to the rows turns first. So none crosses another. With parts beside
+/// them the lines are so far `apart` that each has its parts to itself, and the first is as far from the pins.
 fn spread(lines: HashMap<NetId, Line>, to_middle: f64, aside: f64, apart: Option<f64>) -> HashMap<NetId, f64> {
     let is_behind = |a: &Line, b: &Line| (a.along - b.along).abs() < 1.0;
     let at = |line: &Line| {
         let column = lines.values().filter(|other| is_behind(line, other));
-        let nearer = column.clone().filter(|other| other.out > line.out).count();
-        let off = match column.count() > 2 {
+        let nearer = column.filter(|other| other.out > line.out).count();
+        let off = match line.is_in_column {
             true => aside + apart.map_or(LINES_APART * nearer as f64, |apart| apart * (nearer + 1) as f64),
             false => 0.0,
         };

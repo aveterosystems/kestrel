@@ -149,9 +149,10 @@ fn half_of_the_lines_go_to_each_end_of_the_pins_and_a_resistor_in_a_line_stands_
         class: 0,
     });
     let mut socket = part("J1", &[3, 4, 5, 6, 1, 1]);
-    for tab in &mut Arc::make_mut(&mut socket).pads[4..] {
-        tab.at.x = -12 * MM;
-    }
+    // Its tabs, one at each end.
+    let tabs = &mut Arc::make_mut(&mut socket).pads[4..];
+    tabs[0].at = Point::new(-12 * MM, -2 * MM);
+    tabs[1].at = Point::new(-12 * MM, 8 * MM);
     let parts = [
         socket,
         part("D1", &[3, 1]),
