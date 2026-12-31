@@ -18,7 +18,7 @@ const SQUARE: f64 = 1.0e6;
 /// How many times more a step costs for each track that wants through its square on the same layer.
 const CROWD: f32 = 1.0;
 /// How many times more a step costs well inside the board than along its edge, where nobody else wants to go.
-const INLAND: f32 = 5.0;
+const INLAND: f32 = 2.0;
 /// How far from the edge a supply may run and still be along it, and how much further in it costs the whole of that.
 const LANE: f32 = 1.0e6;
 const DEEP: f32 = 5.0e6;
