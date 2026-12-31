@@ -132,7 +132,9 @@ impl Workspace {
             .absolute()
             .inset_0()
             .opacity(part)
-            .child(self.board_3d.canvas.clone());
+            .child(self.board_3d.canvas.clone())
+            // Under whatever else is written over the board.
+            .children(self.board_3d_names());
         Some((body.into_any_element(), part == 1.))
     }
 

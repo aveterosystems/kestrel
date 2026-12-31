@@ -92,7 +92,11 @@ fn the_field_over_the_board_follows_its_height_and_side(cx: &mut TestAppContext)
             "{at:?}"
         );
         let there = field.at(at).unwrap();
-        assert!((there - strongest).abs() < 0.2, "{there} {strongest} {} ms", field.seconds * 1e3);
+        assert!(
+            (there - strongest).abs() < 0.2,
+            "{there} {strongest} {} ms",
+            field.seconds * 1e3
+        );
         // The colours end at a round number that is just over it.
         let scale = &w.simulation.shown.as_ref().unwrap().scale;
         assert!(scale.top >= strongest && scale.top - strongest < 5. && scale.top % 5. == 0.);

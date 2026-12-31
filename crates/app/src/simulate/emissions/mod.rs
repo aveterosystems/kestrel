@@ -4,12 +4,14 @@
 //! - `guesses`: the current in each source, from what the design says or else guessed
 //! - `asking`: finding the sources and the area each radiates with, away from the interface thread, and choosing one
 //! - `air`: the field over the board and the way a source radiates, worked out and shown
+//! - `air_picture`: the pictures of both, flat and in 3D
 //! - `marks`: the sources ringed on the board by their margin, and what is written over the board
 //! - `typing`: what the user types of a source and of the cables
 //!
 //! Its sections in the panel are in `simulate::panel::emissions`. What it works out is in `ecad_sim::emissions`.
 
 mod air;
+mod air_picture;
 mod asking;
 mod guesses;
 mod marks;
