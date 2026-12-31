@@ -8,7 +8,8 @@ use super::taken::{MARGIN, add_part};
 use super::wants::{cut_front, way};
 use crate::wish::PadRef;
 
-/// Where a body is: its anchor, and how many quarter turns it has made from how it was given.
+/// Where a body is: its anchor, and which of its poses it has: how many quarter turns it has made from how it was
+/// given, and past those the same turns of its other shapes.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub(crate) struct Spot {
     pub at: Point,
@@ -69,12 +70,14 @@ impl Pose {
 pub(crate) struct Body {
     /// Its parts and their places to the anchor before any turn.
     pub parts: Vec<(u32, Placement)>,
+    /// The places of the same parts in its other shapes.
+    others: Vec<Vec<Placement>>,
     pub pins: Vec<Pin>,
     /// The nets of the pads of each pose on each side.
     pub pad_nets: [Vec<NetId>; 2],
     /// Which of its parts each of those pads is on, by its place in `parts`.
     pub pad_parts: [Vec<usize>; 2],
-    /// By quarter turns.
+    /// By quarter turns, one shape after the other.
     pub poses: Vec<Pose>,
     pub start: Spot,
     pub moves: bool,
@@ -120,6 +123,7 @@ impl Body {
         };
         Self {
             parts: footprints().map(|(n, f)| (n, place(f))).collect(),
+            others: Vec::new(),
             pins: pins.collect(),
             pad_nets,
             pad_parts,
@@ -128,6 +132,13 @@ impl Body {
             area: if size.is_empty() { 0.0 } else { area(&size) },
             poses,
         }
+    }
+
+    /// Lets it have another shape as well: that of the same parts elsewhere.
+    pub fn or(&mut self, other: Self) {
+        self.others
+            .push(other.parts.into_iter().map(|(_, place)| place).collect());
+        self.poses.extend(other.poses);
     }
 
     /// Lets its front stick out of the board, where that faces before any turn.
@@ -170,13 +181,43 @@ impl Body {
 
     /// The angle of its first part after some quarter turns.
     pub fn angle(&self, turn: u8) -> f64 {
-        self.parts.first().map_or(0.0, |(_, place)| place.angle) + 90.0 * f64::from(turn)
+        let (quarter, places) = self.shape(turn);
+        places.first().map_or(0.0, |(_, place)| place.angle) + 90.0 * f64::from(quarter)
+    }
+
+    /// The same shape after some more quarter turns. One that can't be turned stays as it is.
+    pub fn turned(&self, turn: u8, quarters: u8) -> u8 {
+        let turns = self.turns();
+        turn - turn % turns + (turn % turns + quarters) % turns
+    }
+
+    pub fn has_shapes(&self) -> bool {
+        !self.others.is_empty()
+    }
+
+    /// In how many ways each shape can be turned.
+    fn turns(&self) -> u8 {
+        (self.poses.len() / (1 + self.others.len())) as u8
+    }
+
+    /// The quarter turns that a pose stands for, and the places of its parts before them.
+    fn shape(&self, turn: u8) -> (u8, Vec<(u32, Placement)>) {
+        let turns = self.turns();
+        let places = match (turn / turns).checked_sub(1) {
+            Some(other) => {
+                let parts = self.parts.iter().map(|(part, _)| *part);
+                parts.zip(self.others[other as usize].iter().copied()).collect()
+            }
+            None => self.parts.clone(),
+        };
+        (turn % turns, places)
     }
 
     /// Where its parts are when it is at `spot`.
-    pub fn places(&self, spot: Spot) -> impl Iterator<Item = (u32, Placement)> + '_ {
-        let turn = f64::from(spot.turn) * 90.0;
-        self.parts.iter().map(move |&(part, place)| {
+    pub fn places(&self, spot: Spot) -> impl Iterator<Item = (u32, Placement)> + use<> {
+        let (quarter, parts) = self.shape(spot.turn);
+        let turn = f64::from(quarter) * 90.0;
+        parts.into_iter().map(move |(part, place)| {
             let to = Placement {
                 at: place.at.rotated(turn) + spot.at,
                 angle: (place.angle + turn).rem_euclid(360.0),

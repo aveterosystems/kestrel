@@ -1,6 +1,7 @@
 //! Which parts move, and which move together.
 
 use std::collections::{BTreeMap, HashSet};
+use std::sync::Arc;
 
 use ecad_edit::{Groups, Item};
 use ecad_model::*;
@@ -15,6 +16,8 @@ pub(crate) struct Unit {
     pub moves: bool,
     /// Whether it may be turned.
     pub turns: bool,
+    /// Other ways that its parts can stand to each other, each on a board of its own.
+    pub shapes: Vec<Arc<Rules>>,
 }
 
 impl Unit {
@@ -24,6 +27,7 @@ impl Unit {
             parts: vec![part],
             moves: true,
             turns: true,
+            shapes: Vec::new(),
         }
     }
 }
@@ -64,6 +68,7 @@ pub(crate) fn units(request: &Request, edge: &BoardEdge) -> Vec<Unit> {
     let units = units.into_values().map(|parts| Unit {
         moves: is_whole(&parts) && parts.iter().all(|&part| may_move(part)),
         turns: true,
+        shapes: Vec::new(),
         parts,
     });
     units

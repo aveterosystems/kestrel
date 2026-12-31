@@ -53,6 +53,11 @@ pub(crate) enum Kind {
     Middle(u32),
     AtOneEdge(Vec<u32>),
     Ranks(Ranks),
+    /// The shape of a body that is the least wide and tall together, and how much that is.
+    Compact {
+        body: u32,
+        least: f64,
+    },
 }
 
 /// Where parts and pads are among the bodies.
@@ -174,6 +179,19 @@ pub(crate) fn middle(r: &Rect) -> Point {
 }
 
 impl Want {
+    /// For a body with several shapes, to have the one that takes the least room. `None` for others.
+    pub fn compact(n: u32, body: &Body, weight: f64) -> Option<Self> {
+        let sizes = body.poses.iter().map(|pose| size(&pose.yard));
+        body.has_shapes().then(|| Self {
+            wish: usize::MAX,
+            kind: Kind::Compact {
+                body: n,
+                least: sizes.fold(f64::INFINITY, f64::min),
+            },
+            weight,
+        })
+    }
+
     /// The bodies it is about.
     pub fn bodies(&self) -> Vec<u32> {
         let mut bodies = match &self.kind {
@@ -186,7 +204,7 @@ impl Want {
             | Kind::Within { bodies, .. } => bodies.clone(),
             Kind::Lane(lane) => lane.bodies.clone(),
             Kind::Ranks(ranks) => ranks.bodies().collect(),
-            Kind::Edge { body, .. } | Kind::Middle(body) => vec![*body],
+            Kind::Edge { body, .. } | Kind::Compact { body, .. } | Kind::Middle(body) => vec![*body],
             Kind::Apart { a, b, .. } => vec![*a, *b],
         };
         bodies.sort_unstable();
@@ -247,6 +265,7 @@ impl Want {
             Kind::Apart { a, b, distance } => (*distance as f64 - apart(&body(*a), &body(*b))).max(0.0) * nm,
             Kind::Lane(lane) => lane.blocked(scene, spots) * nm,
             Kind::Ranks(ranks) => ranks.off(spots) * nm,
+            Kind::Compact { body: b, least } => (size(&body(*b)) - least) * nm,
             Kind::Middle(b) => middle(&body(*b)).distance(middle(&scene.ground.bounds)) * nm,
             Kind::AtOneEdge(bodies) => {
                 let gap = |b: &u32, way: (f64, f64)| {
@@ -278,6 +297,11 @@ impl Want {
             _ => false,
         }
     }
+}
+
+/// How wide and tall a box is together, in nanometres.
+fn size(r: &Rect) -> f64 {
+    half_round([r.min, r.max].into_iter())
 }
 
 /// From one box to another, or 0 when they touch.

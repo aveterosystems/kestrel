@@ -70,3 +70,25 @@ fn channels_that_do_not_fit_between_their_connectors_are_placed_all_the_same() {
             .all(|&part| !overlap(&blocked, &around(&after, part as usize)))
     );
 }
+
+#[test]
+fn each_pin_of_a_strip_has_its_channel_in_front_of_it() {
+    let own = |n: u32| 10 + n;
+    let pins: Vec<_> = (0..COUNT).map(|n| (5.0 * (f64::from(n) - 2.0), 0.0, own(n))).collect();
+    let mut parts = vec![part("J1", (30.0, 4.0), &pins)];
+    let mut channels = Vec::new();
+    for n in 0..COUNT {
+        channels.push(vec![parts.len() as u32, parts.len() as u32 + 1]);
+        parts.push(small(&format!("R{n}"), own(n), 20 + n));
+        parts.push(small(&format!("D{n}"), 20 + n, 1));
+    }
+    let mut board = board((60.0, 40.0), parts);
+    made::put(&mut board, 0, 30.0, 4.0);
+    let (_, after) = placed(&board, vec![wish(Need::Alike(channels.clone()))]);
+    let at = |part: u32| after.footprints[part as usize].place;
+    for (n, channel) in channels.iter().enumerate() {
+        for (one, first) in channel.iter().zip(&channels[0]) {
+            assert_eq!(at(*one).at - at(*first).at, Point::mm(5.0 * n as f64, 0.0));
+        }
+    }
+}

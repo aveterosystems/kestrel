@@ -23,6 +23,9 @@ const SHAPES: usize = 8;
 const PLANS: usize = 16;
 const KEPT: usize = 4;
 
+/// How far a part is off for each degree that it is turned otherwise, in nanometres.
+const TURNED: f64 = 100_000.0;
+
 /// Where some parts are.
 pub(crate) type Places = Vec<PartPlace>;
 
@@ -101,6 +104,7 @@ fn joined<'a>(units: &[Unit], sets: impl Iterator<Item = &'a Alike> + Clone, tur
         parts: parts.clone(),
         moves: true,
         turns,
+        shapes: Vec::new(),
     };
     let blocks = sets.flat_map(|set| set.iter().map(move |parts| block(parts, turns || set.len() == 1)));
     left.chain(blocks).collect()
@@ -181,14 +185,21 @@ pub(crate) fn spots(scene: &Scene, places: &Places) -> Vec<Spot> {
     let mut spots = scene.starts();
     for &b in &scene.movable {
         let body = &scene.bodies[b];
-        let Some(place) = places.iter().find(|place| place.part == body.parts[0].0) else {
+        let place = |part: u32| places.iter().find(|place| place.part == part).map(|place| place.place);
+        let Some(at) = place(body.parts[0].0).map(|place| place.at) else {
             continue;
         };
-        let quarters = ((place.place.angle - body.angle(0)) / 90.0).round() as i64;
-        spots[b] = Spot {
-            at: place.place.at,
-            turn: quarters.rem_euclid(body.poses.len() as i64) as u8,
+        let off = |turn: &u8| -> Nm {
+            let parts = body.places(Spot { at, turn: *turn });
+            let off = |(part, own): (u32, Placement)| {
+                let there = place(part).unwrap_or(own);
+                let turned = (own.angle - there.angle + 180.0).rem_euclid(360.0) - 180.0;
+                (own.at.distance(there.at) + turned.abs() * TURNED) as Nm
+            };
+            parts.map(off).sum()
         };
+        let turn = (0..body.poses.len() as u8).min_by_key(off).unwrap_or(0);
+        spots[b] = Spot { at, turn };
     }
     spots
 }

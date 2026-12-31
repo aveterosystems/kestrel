@@ -1,9 +1,10 @@
-//! A circuit that is there several times, each time at the next connector of a row. It is laid out once, no wider than
-//! the row has room for each, and repeated at every connector, so that whoever knows one of them knows them all.
+//! A circuit that is there several times, each time at the next connector of a row or the next pin of one. It is laid out
+//! once, no wider than the row has room for each, and repeated at every one, so that whoever knows one knows them all.
 //!
 //! Designers copy the layout of one channel for the others in the same way, and KiCad has a plugin for that: Replicate
 //! Layout by Mitja Nemec (<https://github.com/MitjaNemec/ReplicateLayout>).
 
+use std::cmp::Reverse;
 use std::collections::{BTreeMap, BTreeSet};
 
 use ecad_edit::{Command, PartPlace};
@@ -13,27 +14,26 @@ use ecad_rules::{BoardEdge, Rules};
 use crate::request::{Error, Request};
 use crate::scene::{Kind, Scene, Spare, Unit, Want};
 use crate::steps::alike::copied;
-use crate::steps::circuits::{COMPACT, FINER};
+use crate::steps::circuits::{COMPACT, FINER, WITHIN};
 use crate::steps::floor_plan::{Alike, Places, places};
 use crate::steps::parts::{Limit, tries};
 use crate::wish::{Need, Wish};
 
 /// Two may as well be on either side of the board.
 const LEAST: usize = 3;
-/// So far from one line the connectors of a row may be.
+/// So far from one line the pads of a row may be.
 const IN_LINE: Nm = 100_000;
-/// What it counts that a channel is a millimetre wider than its place in the row.
-const WITHIN: f64 = 50.0;
 /// How many times one is laid out.
 const SHAPES: usize = 16;
 
-/// Whether it goes down the board, what the connectors on it are, how they are turned, and where it is.
-type Line<'a> = (bool, &'a str, i64, Nm);
+/// Whether it goes down the board, what the connectors on it are, how they are turned, which of their pads for the same
+/// channel it is, and where the line is.
+type Line<'a> = (bool, &'a str, i64, usize, Nm);
 
-/// The channels along one row of connectors.
+/// The channels along one row of pads.
 struct Repeats {
     channels: Alike,
-    /// Where the connector of each is.
+    /// Where the pad for each is.
     at: Vec<Point>,
     /// What there is for the first of them.
     strip: Rect,
@@ -50,6 +50,10 @@ pub(crate) fn stand(
     for wish in &request.wishes {
         let Need::Alike(channels) = &wish.need else { continue };
         for repeats in rows(request, rules.board(), units, channels) {
+            // They have their places at another row already.
+            if !repeats.channels.iter().flatten().all(|&part| is_free(units, part)) {
+                continue;
+            }
             let Some((after, places)) = laid_out(request, &rules, units, &repeats, limit)? else {
                 continue;
             };
@@ -60,20 +64,17 @@ pub(crate) fn stand(
                 parts,
                 moves: false,
                 turns: false,
+                shapes: Vec::new(),
             }));
         }
     }
     Ok((rules, stay))
 }
 
-/// The rows of connectors that stay, each with a net to a channel that no other has.
+/// The rows of pads of what stays, each on a net to a channel that no other has. Those with the most channels come
+/// first, and of these the ones with the most room for each.
 fn rows(request: &Request, board: &Board, units: &[Unit], channels: &Alike) -> Vec<Repeats> {
-    let is_free = |part: &u32| units.iter().any(|unit| unit.moves && unit.parts == [*part]);
-    let staying: Vec<u32> = units
-        .iter()
-        .filter(|unit| !unit.moves)
-        .flat_map(|unit| unit.parts.clone())
-        .collect();
+    let is_free = |part: &u32| is_free(units, *part);
     let nets = |parts: &[u32]| -> BTreeSet<NetId> {
         let pads = parts
             .iter()
@@ -81,35 +82,30 @@ fn rows(request: &Request, board: &Board, units: &[Unit], channels: &Alike) -> V
         pads.map(|pad| pad.net).filter(|net| *net != NetId::NONE).collect()
     };
     let of: Vec<BTreeSet<NetId>> = channels.iter().map(|channel| nets(channel)).collect();
+    let staying = || units.iter().filter(|unit| !unit.moves).flat_map(|unit| &unit.parts);
     let mut rows: BTreeMap<Line, Vec<(Point, Vec<u32>)>> = BTreeMap::new();
     for (n, channel) in channels.iter().enumerate() {
         let is_own =
             |net: &NetId| of[n].contains(net) && !(0..of.len()).any(|other| other != n && of[other].contains(net));
-        let joined = |part: &&u32| {
-            board.footprints[**part as usize]
-                .pads
-                .iter()
-                .any(|pad| is_own(&pad.net))
-        };
-        let Some(connector) = staying
-            .iter()
-            .find(joined)
-            .map(|&part| &board.footprints[part as usize])
-        else {
-            continue;
-        };
-        let at = connector.place.at;
-        for (is_down, line) in [(false, at.y), (true, at.x)] {
-            let key = (
-                is_down,
-                &*connector.library,
-                connector.place.angle.round() as i64,
-                line / IN_LINE,
-            );
-            rows.entry(key).or_default().push((at, channel.clone()));
+        for part in staying().map(|&part| &board.footprints[part as usize]) {
+            let own = part.pads.iter().filter(|pad| is_own(&pad.net));
+            let mut own: Vec<Point> = own.map(|pad| part.place.apply(pad.at)).collect();
+            own.sort_by_key(|at| (at.x, at.y));
+            for (nth, at) in own.into_iter().enumerate() {
+                for (is_down, line) in [(false, at.y), (true, at.x)] {
+                    let key = (
+                        is_down,
+                        &*part.library,
+                        part.place.angle.round() as i64,
+                        nth,
+                        line / IN_LINE,
+                    );
+                    rows.entry(key).or_default().push((at, channel.clone()));
+                }
+            }
         }
     }
-    let repeats = rows
+    let mut repeats: Vec<(usize, Nm, Repeats)> = rows
         .into_iter()
         .filter(|(_, row)| row.len() >= LEAST)
         .filter_map(|((is_down, ..), mut row)| {
@@ -130,9 +126,17 @@ fn rows(request: &Request, board: &Board, units: &[Unit], channels: &Alike) -> V
                 .into_iter()
                 .map(|(at, channel)| (at, kept.iter().map(|&n| channel[n]).collect()))
                 .unzip();
-            (!kept.is_empty() && each > 0).then_some(Repeats { channels, at, strip })
-        });
-    repeats.collect()
+            let is_row = !kept.is_empty() && each > 0;
+            is_row.then_some((at.len(), each, Repeats { channels, at, strip }))
+        })
+        .collect();
+    repeats.sort_by_key(|(count, each, _)| Reverse((*count, *each)));
+    repeats.into_iter().map(|(.., repeats)| repeats).collect()
+}
+
+/// Whether a part goes anywhere by itself.
+fn is_free(units: &[Unit], part: u32) -> bool {
+    units.iter().any(|unit| unit.moves && unit.parts == [part])
 }
 
 /// The best layout of the first that fits at every connector.

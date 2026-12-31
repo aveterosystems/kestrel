@@ -42,6 +42,7 @@ use ecad_rules::{BoardEdge, Constraint, Item, Rules};
 use crate::measure::{MODULE, Tracks, USUAL};
 use crate::request::Request;
 use crate::search::anneal::Weights;
+use crate::steps::circuits::COMPACT;
 use crate::wish::{Need, Wish};
 pub(crate) use body::{Body, Pose, Spot, area, moved};
 use channels::Channels;
@@ -97,17 +98,21 @@ impl Scene {
             request.wishes.iter().any(turned)
         };
         let body = |unit: &Unit| {
-            Body::new(
-                rules,
-                &unit.parts,
-                unit.moves,
-                unit.turns && !unit.parts.iter().any(is_fixed_turn),
-            )
+            let turns = unit.turns && !unit.parts.iter().any(is_fixed_turn);
+            let shape = |rules: &Rules| Body::new(rules, &unit.parts, unit.moves, turns);
+            let mut body = shape(rules);
+            unit.shapes.iter().for_each(|rules| body.or(shape(rules)));
+            body
         };
         let mut bodies: Vec<Body> = units.iter().map(body).collect();
         let places = Places::of(&bodies);
         let wishes = request.wishes.iter().enumerate();
-        let wants: Vec<Want> = wishes.filter_map(|(n, wish)| places.want(n, wish, &bodies)).collect();
+        let mut wants: Vec<Want> = wishes.filter_map(|(n, wish)| places.want(n, wish, &bodies)).collect();
+        wants.extend(
+            (0..)
+                .zip(&bodies)
+                .filter_map(|(n, body)| Want::compact(n, body, COMPACT)),
+        );
         for want in &wants {
             if let Kind::Edge { body, faces, overhang } = want.kind {
                 bodies[body as usize].hang_over(faces, overhang);

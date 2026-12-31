@@ -25,7 +25,8 @@ pub(crate) struct Link {
     pub to: PinAt,
 }
 
-/// The nets with pins on more than one body, in the order of the board.
+/// The nets with pins on more than one body, in the order of the board. Those inside a body count where it has several
+/// shapes, as they are longer in some.
 pub(super) fn wires(bodies: &[Body], names: usize, is_poured: impl Fn(NetId) -> bool) -> Vec<Wire> {
     let mut by_net: Vec<Vec<PinAt>> = vec![Vec::new(); names];
     for (b, body) in (0..).zip(bodies) {
@@ -36,7 +37,10 @@ pub(super) fn wires(bodies: &[Body], names: usize, is_poured: impl Fn(NetId) -> 
         }
     }
     let nets = (0..).map(NetId).zip(by_net);
-    let is_wire = |(_, pins): &(NetId, Vec<PinAt>)| pins.iter().any(|pin| pin.0 != pins[0].0);
+    let is_wire = |(_, pins): &(NetId, Vec<PinAt>)| {
+        let is_inside = |pin: &PinAt| pin.0 == pins[0].0;
+        pins.len() > 1 && (!pins.iter().all(is_inside) || bodies[pins[0].0 as usize].has_shapes())
+    };
     nets.filter(is_wire)
         .map(|(net, pins)| Wire {
             pins,
