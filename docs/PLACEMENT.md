@@ -173,7 +173,7 @@ A supply is best joined by one short, wide piece of copper, so the parts on it a
 
 ## The way of a pair
 
-A differential pair can't go round things as one track can, and each change of layer costs it two vias. So parts leave its way free, for the pairs that routing lays side by side: straight out of the chip, one turn of 45°, and straight into what it leads to. A part in the way costs 5 for each millimetre of it, up to 5 mm in all: a pair that can't get past goes under everything at once, so more in its way is no worse. While a circuit is laid out by itself, the first 4 mm in front of the pins count. A way that leads back under its own chip counts as well, so a chip is turned to face what its pairs go to.
+A differential pair can't go round things as one track can, and each change of layer costs it two vias. So parts leave its way free, for the pairs that routing lays side by side: straight out of the chip, one turn of 45°, and straight into what it leads to. A part in the way costs 5 for each millimetre of it, up to 5 mm in all: a pair that can't get past goes under everything at once, so more in its way is no worse. While a circuit is laid out by itself, the first 4 mm in front of the pins count. A way that leads back under its own chip counts as well, so a chip is turned to face what its pairs go to. It runs from chip to chip, through the coupling capacitors and the protection on its way, which may stand in it.
 
 ## High voltage
 
