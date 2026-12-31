@@ -141,6 +141,13 @@ pub(crate) static MATCHING: Rule = Rule {
     says: "The matching network of the chip is close to its pin, that of the antenna close to the antenna.",
 };
 
+pub(crate) static FEED: Rule = Rule {
+    title: CRYSTAL_SERIES.title,
+    number: CRYSTAL_SERIES.number,
+    page: "RF Layout on Four-layer PCB",
+    says: "The line from the chip to the antenna is as short as possible.",
+};
+
 pub(crate) static MODULE_ANTENNA: Rule = Rule {
     title: CRYSTAL_SERIES.title,
     number: CRYSTAL_SERIES.number,

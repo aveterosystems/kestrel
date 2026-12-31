@@ -245,6 +245,9 @@ impl Search<'_> {
                 return None;
             }
             most_work *= 4;
+            if most_work > limits.most_work {
+                return None;
+            }
         }
     }
 

@@ -13,6 +13,7 @@ use crate::scene::{Scene, Spot, Unit, units};
 use crate::steps::circuits as modules;
 use crate::steps::floor_plan::{Places, plan, spots};
 use crate::steps::parts::{Found, Limit, steps, tries};
+use crate::steps::repeats;
 use crate::steps::room;
 use crate::steps::rows as fronts;
 use crate::steps::sides as prepare;
@@ -41,7 +42,7 @@ pub fn place(request: &Request, progress: &Progress) -> Result<Vec<Layout>, Erro
         .flat_map(|(n, unit)| unit.parts.iter().map(move |&part| (part, n)))
         .collect();
     let rules = prepare::sides_and_turns(request, &moving)?;
-    let (rules, stay) = fronts::stand(request, rules, &mut units)?;
+    let (rules, mut stay) = fronts::stand(request, rules, &mut units)?;
     progress.begin(steps(request.tries));
     let finer = Request {
         grid: request.grid / FINER,
@@ -53,6 +54,8 @@ pub fn place(request: &Request, progress: &Progress) -> Result<Vec<Layout>, Erro
         true => &finer,
         false => request,
     };
+    let (rules, repeated) = repeats::stand(request, rules, &mut units, &limit)?;
+    stay.extend(repeated);
     let rules = modules::stand(request, rules, &mut units, &limit)?;
     let (rules, plans) = plan(request, rules, &mut units, &limit)?;
     let mut layouts = search(request, &rules, &units, &plans, &stay, &limit);

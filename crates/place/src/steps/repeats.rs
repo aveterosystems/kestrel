@@ -1,0 +1,202 @@
+//! A circuit that is there several times, each time at the next connector of a row. It is laid out once, no wider than
+//! the row has room for each, and repeated at every connector, so that whoever knows one of them knows them all.
+//!
+//! Designers copy the layout of one channel for the others in the same way, and KiCad has a plugin for that: Replicate
+//! Layout by Mitja Nemec (<https://github.com/MitjaNemec/ReplicateLayout>).
+
+use std::collections::{BTreeMap, BTreeSet};
+
+use ecad_edit::{Command, PartPlace};
+use ecad_model::*;
+use ecad_rules::{BoardEdge, Rules};
+
+use crate::request::{Error, Request};
+use crate::scene::{Kind, Scene, Spare, Unit, Want};
+use crate::steps::alike::copied;
+use crate::steps::circuits::{COMPACT, FINER};
+use crate::steps::floor_plan::{Alike, Places, places};
+use crate::steps::parts::{Limit, tries};
+use crate::wish::{Need, Wish};
+
+/// Two may as well be on either side of the board.
+const LEAST: usize = 3;
+/// So far from one line the connectors of a row may be.
+const IN_LINE: Nm = 100_000;
+/// What it counts that a channel is a millimetre wider than its place in the row.
+const WITHIN: f64 = 50.0;
+/// How many times one is laid out.
+const SHAPES: usize = 16;
+
+/// The channels along one row of connectors.
+struct Repeats {
+    channels: Alike,
+    /// Where the connector of each is.
+    at: Vec<Point>,
+    /// What there is for the first of them.
+    strip: Rect,
+}
+
+/// The board with these channels at their connectors, where they stay from then on, and their places.
+pub(crate) fn stand(
+    request: &Request,
+    rules: Rules,
+    units: &mut Vec<Unit>,
+    limit: &Limit,
+) -> Result<(Rules, Vec<PartPlace>), Error> {
+    let (mut rules, mut stay) = (rules, Vec::new());
+    for wish in &request.wishes {
+        let Need::Alike(channels) = &wish.need else { continue };
+        for repeats in rows(request, rules.board(), units, channels) {
+            let Some((after, places)) = laid_out(request, &rules, units, &repeats, limit)? else {
+                continue;
+            };
+            rules = after;
+            stay.extend(places);
+            units.retain(|unit| !repeats.channels.iter().flatten().any(|part| unit.parts == [*part]));
+            units.extend(repeats.channels.into_iter().map(|parts| Unit {
+                parts,
+                moves: false,
+                turns: false,
+            }));
+        }
+    }
+    Ok((rules, stay))
+}
+
+/// The rows of connectors that stay, each with a net to a channel that no other has.
+fn rows(request: &Request, board: &Board, units: &[Unit], channels: &Alike) -> Vec<Repeats> {
+    let is_free = |part: &u32| units.iter().any(|unit| unit.moves && unit.parts == [*part]);
+    let staying: Vec<u32> = units
+        .iter()
+        .filter(|unit| !unit.moves)
+        .flat_map(|unit| unit.parts.clone())
+        .collect();
+    let nets = |parts: &[u32]| -> BTreeSet<NetId> {
+        let pads = parts
+            .iter()
+            .flat_map(|&part| board.footprints[part as usize].pads.iter());
+        pads.map(|pad| pad.net).filter(|net| *net != NetId::NONE).collect()
+    };
+    let of: Vec<BTreeSet<NetId>> = channels.iter().map(|channel| nets(channel)).collect();
+    // By what the connector is, how it is turned and where its line is, across the board and down it.
+    let mut rows: BTreeMap<(bool, &str, i64, Nm), Vec<(Point, Vec<u32>)>> = BTreeMap::new();
+    for (n, channel) in channels.iter().enumerate() {
+        let is_own =
+            |net: &NetId| of[n].contains(net) && !(0..of.len()).any(|other| other != n && of[other].contains(net));
+        let joined = |part: &&u32| {
+            board.footprints[**part as usize]
+                .pads
+                .iter()
+                .any(|pad| is_own(&pad.net))
+        };
+        let Some(connector) = staying
+            .iter()
+            .find(joined)
+            .map(|&part| &board.footprints[part as usize])
+        else {
+            continue;
+        };
+        let at = connector.place.at;
+        for (is_down, line) in [(false, at.y), (true, at.x)] {
+            let key = (
+                is_down,
+                &*connector.library,
+                connector.place.angle.round() as i64,
+                line / IN_LINE,
+            );
+            rows.entry(key).or_default().push((at, channel.clone()));
+        }
+    }
+    let repeats = rows
+        .into_iter()
+        .filter(|(_, row)| row.len() >= LEAST)
+        .filter_map(|((is_down, ..), mut row)| {
+            let along = |at: Point| if is_down { at.y } else { at.x };
+            row.sort_by_key(|(at, _)| along(*at));
+            let each = row.windows(2).map(|two| along(two[1].0) - along(two[0].0)).min()? - request.spacing.max(1);
+            let far = 1_000 * MM;
+            let half = if is_down {
+                Point::new(far, each / 2)
+            } else {
+                Point::new(each / 2, far)
+            };
+            let strip = Rect::around([row[0].0 - half, row[0].0 + half]);
+            // What stays in one of them is left out of all.
+            let free = |n: &usize| row.iter().all(|(_, channel)| is_free(&channel[*n]));
+            let kept: Vec<usize> = (0..row[0].1.len()).filter(free).collect();
+            let (at, channels): (Vec<Point>, Alike) = row
+                .into_iter()
+                .map(|(at, channel)| (at, kept.iter().map(|&n| channel[n]).collect()))
+                .unzip();
+            (!kept.is_empty() && each > 0).then_some(Repeats { channels, at, strip })
+        });
+    repeats.collect()
+}
+
+/// The best layout of the first that fits at every connector.
+fn laid_out(
+    request: &Request,
+    rules: &Rules,
+    units: &[Unit],
+    repeats: &Repeats,
+    limit: &Limit,
+) -> Result<Option<(Rules, Places)>, Error> {
+    let first = &repeats.channels[0];
+    let mut own = Request {
+        grid: request.grid / FINER,
+        ..request.clone()
+    };
+    own.wishes.push(Wish {
+        need: Need::Together(first.clone()),
+        weight: COMPACT,
+    });
+    own.wishes.push(Wish {
+        need: Need::Within {
+            parts: first.clone(),
+            area: repeats.strip,
+            firm: true,
+        },
+        weight: WITHIN,
+    });
+    let with = |parts: &[u32]| -> Vec<Unit> {
+        let is_there = |unit: &&Unit| !unit.moves || parts.contains(&unit.parts[0]);
+        units.iter().filter(is_there).cloned().collect()
+    };
+    let mut scene = Scene::new(&own, rules, &with(first), Some(BoardEdge::new(rules.board())));
+    scene.spare = Spare::in_module(&scene);
+    let all = with(&repeats.channels.concat());
+    for found in tries(&scene, request.seed, SHAPES, &[], limit, |_| ()) {
+        let is_wide = |want: &Want| matches!(want.kind, Kind::Within { .. }) && want.is_missed(&scene, &found.spots);
+        if scene.wants.iter().any(is_wide) {
+            continue;
+        }
+        let one = places(&scene, &found.spots, rules.board());
+        let mut every = Places::new();
+        for (channel, at) in repeats.channels.iter().zip(&repeats.at) {
+            let by = *at - repeats.at[0];
+            let there = copied(&one, &vec![first.clone(), channel.clone()]);
+            let own = there.into_iter().filter(|place| channel.contains(&place.part));
+            every.extend(own.map(|mut place| {
+                place.place.at = place.place.at + by;
+                place
+            }));
+        }
+        every.sort_by_key(|place| place.part);
+        every.dedup_by_key(|place| place.part);
+        let after = rules.after(&Command::Place(every.clone()).on(rules.board())?.board);
+        if fits(request, &after, &all) {
+            return Ok(Some((after, every)));
+        }
+    }
+    Ok(None)
+}
+
+/// Whether all that moves can be where it is.
+fn fits(request: &Request, rules: &Rules, units: &[Unit]) -> bool {
+    let scene = Scene::new(request, rules, units, Some(BoardEdge::new(rules.board())));
+    let spots = scene.starts();
+    scene
+        .movable
+        .iter()
+        .all(|&b| scene.fits(b, spots[b], &spots, 0..scene.bodies.len()))
+}

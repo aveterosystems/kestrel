@@ -4,7 +4,7 @@ use ecad_model::{NetId, Nm};
 
 use super::{Finder, Near};
 use crate::circuit::{At, Sort};
-use crate::rules_used::{MATCHING, MODULE_ANTENNA};
+use crate::rules_used::{FEED, MATCHING, MODULE_ANTENNA};
 use crate::{Ask, Kind, Sure};
 
 /// Connectors that an antenna or its cable goes to.
@@ -69,6 +69,18 @@ impl Finder<'_> {
             });
             // What goes to ground leaves the line where it is.
             last = into.unwrap_or(last);
+        }
+        if let Some(chip) = chip {
+            self.near(Near {
+                kind: Kind::Matching,
+                part: chip.0,
+                to: last,
+                limit: None,
+                weight: 0.8,
+                why: format!("has a short line to {name}"),
+                sure: Sure::Likely,
+                rule: Some(&FEED),
+            });
         }
         if let Some(chip) = chip.filter(|_| !passed.is_empty()) {
             let own = |&(part, into): &(usize, Option<At>)| into.or(Some((part, 0)));

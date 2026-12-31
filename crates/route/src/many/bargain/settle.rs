@@ -232,16 +232,24 @@ impl Try<'_> {
 
     /// Takes out one way of a net at a time, and looks for a better one between the two parts.
     fn shorten_ways(&mut self, n: usize, watch: &Watch) {
-        let mut at = 0;
-        while at < self.nets[n].ways.len() {
+        let (mut at, mut tried) = (0, 0);
+        // Once round without a gain is the end. Beginning again with the first after each one takes several times as
+        // long for a ground with many pads, and finds the same.
+        while tried < self.nets[n].ways.len() {
             // A supply with a hundred pads takes minutes by itself.
             if watch.is_stopped() || self.is_spent() {
                 return;
             }
+            at %= self.nets[n].ways.len();
             let mut rest = self.nets[n].ways.clone();
             rest.remove(at);
             let net = self.repaired(n, rest, self.less_than(n, &self.nets[n]));
-            at = if self.take_if_better(n, net) { 0 } else { at + 1 };
+            // The new way is the last, so the next one is in the place of the one taken out.
+            if self.take_if_better(n, net) {
+                tried = 0;
+            } else {
+                (at, tried) = (at + 1, tried + 1);
+            }
         }
     }
 

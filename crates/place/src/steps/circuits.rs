@@ -15,9 +15,9 @@ use crate::wish::{Need, Wish};
 /// How many times a module is laid out.
 const SHAPES: usize = 16;
 /// What it counts that a circuit is a millimetre wider or taller than it need be.
-const COMPACT: f64 = 5.0;
+pub(crate) const COMPACT: f64 = 5.0;
 /// How much finer the grid is inside a circuit, so that parts stand as close as their outlines.
-const FINER: i64 = 5;
+pub(crate) const FINER: i64 = 5;
 
 /// The board with every module in its shape, and each of them one unit.
 pub(crate) fn stand(request: &Request, rules: Rules, units: &mut Vec<Unit>, limit: &Limit) -> Result<Rules, Error> {
