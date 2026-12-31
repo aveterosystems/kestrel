@@ -15,11 +15,13 @@
 //! - `in_properties`: the protocol and the impedance of a net, in the properties of that net
 //! - `signal_heading`: the impedance of a line in one figure
 //! - `signals`: a line's target, its length, delay and loss, and its crosstalk
+//! - `aggressors`: the nets that the crosstalk check finds coupling into a line, on any layer
 //! - `edge`: an edge along the track, `edge_chart`: its voltage against time, and `edge_ends`: what is at its ends
 //! - `places`: the worst places of a line, and the rows of the list of signals
 //! - `cross_section`: the cut across a line, drawn to scale
 //! - `width`: the width that gives an impedance; `width_chart`: impedance against width
 
+mod aggressors;
 mod analysis;
 mod board_signals;
 mod cables;
