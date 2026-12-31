@@ -10,7 +10,7 @@ use super::sweep::{Series, frequencies, sweep};
 use super::{Curve, Network, NetworkResult, Planes};
 use crate::control::Control;
 use crate::copper::pad_centre;
-use crate::loops::{Loop, inductance};
+use crate::loops::{Loop, NOT_JOINED, inductance};
 use crate::setup::Setup;
 use crate::stack::{Stack, with_holes};
 use crate::{Failure, Problem};
@@ -36,7 +36,8 @@ pub fn impedance(board: &Board, setup: &Setup, asked: &Network, control: &Contro
             capacitors: through,
         },
         control,
-    )?;
+    )
+    .map_err(in_own_words)?;
     control.now("Sweeping the frequencies")?;
     let mut copper: Vec<Option<f64>> = found.capacitors.iter().map(|c| c.alone).collect();
     let regulator_copper = asked.regulator.passed.as_ref().and_then(|_| copper.pop().flatten());
@@ -150,4 +151,19 @@ fn port_side(board: &Board, asked: &Network) -> f64 {
     radii.sort_by(f64::total_cmp);
     let radius = radii.get(radii.len() / 2).copied().unwrap_or(USUAL_VIA);
     PI.sqrt() * radius
+}
+
+/// The loop solver's words for copper that joins nothing, as they read for decoupling.
+pub(super) fn in_own_words(failure: Failure) -> Failure {
+    match failure {
+        Failure::Problems(mut all) => {
+            for problem in all.iter_mut().filter(|p| p.text == NOT_JOINED) {
+                problem.text = "No capacitor is joined to this load by copper. Finish the tracks of its supply and \
+                                ground, then run again."
+                    .into();
+            }
+            Failure::Problems(all)
+        }
+        other => other,
+    }
 }
