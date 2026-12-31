@@ -5,6 +5,7 @@
 //! power symbols. The pins of parts stay as their symbol has them.
 
 use std::collections::{BTreeMap, HashMap};
+use std::sync::Arc;
 
 use ecad_model::*;
 use ecad_nets::{Item, Net, Nets, Page, Power, pins};
@@ -25,6 +26,8 @@ pub struct NetSigns {
     pub pairs: Vec<(PairRule, [Vec<u32>; 2])>,
     /// Lengths beside pairs are in mils.
     pub in_mils: bool,
+    /// What a simulation found, beside the wire or label of each net that it is written by.
+    pub readings: Vec<(String, Vec<Item>)>,
 }
 
 impl NetSigns {
@@ -51,6 +54,11 @@ impl NetSigns {
                 .flat_map(|rules| pairs(page, nets, &rules.of))
                 .collect(),
             in_mils: style.pairs.as_ref().is_some_and(|rules| rules.in_mils),
+            readings: style
+                .readings
+                .as_ref()
+                .map(|r| readings(page, nets, r))
+                .unwrap_or_default(),
         }
     }
 
@@ -64,6 +72,33 @@ impl NetSigns {
             ..Self::default()
         }
     }
+}
+
+/// The places a net's reading may stand on the sheet, best first: its wires, longest first as
+/// they have the most room, then its labels.
+fn readings(page: &Page, nets: &Nets, by_net: &BTreeMap<Arc<str>, String>) -> Vec<(String, Vec<Item>)> {
+    let sheet = page.sheet();
+    let mut wires: Vec<Item> = numbered(&sheet.wires, Item::Wire)
+        .filter(|item| matches!(item, Item::Wire(i) if sheet.wires[*i as usize].kind == WireKind::Wire))
+        .collect();
+    let length = |item: &Item| match item {
+        Item::Wire(i) => sheet.wires[*i as usize].start.distance(sheet.wires[*i as usize].end),
+        _ => 0.,
+    };
+    wires.sort_by(|a, b| length(b).total_cmp(&length(a)));
+    let mut places: HashMap<Net, Vec<Item>> = HashMap::new();
+    for item in wires.into_iter().chain(numbered(&sheet.labels, Item::Label)) {
+        if let Some(net) = nets.net(page.instance, item) {
+            places.entry(net).or_default().push(item);
+        }
+    }
+    let mut found: Vec<_> = places
+        .into_iter()
+        .filter_map(|(net, items)| Some((by_net.get(nets.name(net))?.clone(), items)))
+        .collect();
+    // The same order each time the sheet is drawn, as a reading takes the room of those after it.
+    found.sort_by_key(|(_, items)| items[0]);
+    found
 }
 
 fn numbered<T>(list: &[T], kind: fn(u32) -> Item) -> impl Iterator<Item = Item> + use<T> {

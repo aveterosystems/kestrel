@@ -1,5 +1,6 @@
 //! How sheets are drawn, whatever their files hold.
 
+use std::collections::BTreeMap;
 use std::sync::Arc;
 
 use ecad_model::{NetSettings, Nm};
@@ -23,6 +24,9 @@ pub struct SheetStyle {
     pub elsewhere: bool,
     /// What the rules ask of differential pairs, to stand beside their wires. `None` leaves it out.
     pub pairs: Option<PairRules>,
+    /// What a simulation found at nets, such as `4.95 V`, by the name of the net, to stand beside
+    /// one of its wires on each sheet.
+    pub readings: Option<Arc<BTreeMap<Arc<str>, String>>>,
 }
 
 /// What the rules ask of differential pairs.

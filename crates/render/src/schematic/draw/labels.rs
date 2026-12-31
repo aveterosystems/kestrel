@@ -70,7 +70,7 @@ pub fn elsewhere(p: &mut Painter, page: &Page) {
 }
 
 /// Where a note after a label begins, and the style of its letters. `own` is what the label takes.
-fn after(l: &Label, own: Rect) -> (Point, TextStyle) {
+pub(super) fn after(l: &Label, own: Rect) -> (Point, TextStyle) {
     let on = place(l, -1, 0) - l.at;
     let far = match (on.x, on.y) {
         (1, _) => own.max.x - l.at.x,

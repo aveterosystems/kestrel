@@ -12,6 +12,7 @@ mod frame;
 mod labels;
 mod pair_flags;
 mod pins;
+mod readings;
 mod shapes;
 mod symbols;
 mod wires;
@@ -49,6 +50,7 @@ pub fn sheet(p: &mut Painter, page: &Page) {
         .chain(each(&sheet.pictures, Item::Picture))
         .for_each(|item| one(p, page, item));
     labels::elsewhere(p, page);
+    readings::readings(p, page);
 }
 
 /// One thing that is on the sheet, with all its parts.

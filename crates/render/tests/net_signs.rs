@@ -151,3 +151,37 @@ fn a_sheet_follows_where_its_nets_go() {
     let nets = Arc::new(Nets::build(&other));
     assert!(scene.with_nets(&other, &nets).is_none());
 }
+
+#[test]
+fn readings_may_stand_beside_each_wire_or_label_of_their_net() {
+    let readings = [
+        ("/VDD", "3.30 V"),
+        ("SDA", "1.20 V"),
+        ("/D+", "0 V"),
+        ("/nowhere", "1 V"),
+    ];
+    let readings = readings.map(|(net, words)| (Arc::from(net), words.to_owned()));
+    let schematic = schematic();
+    let nets = Nets::build(&schematic);
+    let page = ecad_nets::Page {
+        nets: Some(&nets),
+        ..ecad_nets::Page::new(&schematic, 0).unwrap()
+    };
+    let style = SheetStyle {
+        readings: Some(Arc::new(readings.into_iter().collect())),
+        ..Default::default()
+    };
+    let signs = NetSigns::of(&style, &page);
+    let places: Vec<(&str, &[Item])> = signs
+        .readings
+        .iter()
+        .map(|(words, items)| (words.as_str(), &items[..]))
+        .collect();
+    // Each net's wires, longest first, then its labels; local nets are named `/VDD`.
+    let wanted: [(&str, &[Item]); 3] = [
+        ("1.20 V", &[Item::Wire(0), Item::Label(0)]),
+        ("3.30 V", &[Item::Wire(2), Item::Wire(3), Item::Label(3)]),
+        ("0 V", &[Item::Wire(6), Item::Label(4)]),
+    ];
+    assert_eq!(places, wanted);
+}
