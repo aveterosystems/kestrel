@@ -95,6 +95,7 @@ mod tests {
             width: mm(0.15),
             impedance: Some(impedance),
             delay: None,
+            resistance: None,
             differential,
             apart: false,
             path: Return::Whole,

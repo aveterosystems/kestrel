@@ -38,6 +38,14 @@ impl Workspace {
             ("Rise time, ps".into(), edge.w(px(76.)).into_any_element()),
             ("Source".into(), text(rise_source(&speed))),
         ];
+        if self.driver_has_model() {
+            let course = self.simulation.lines.running.shown();
+            let rise = course.map_or("–".into(), |c| in_picoseconds(c.edge.long_rise()));
+            rows.push((
+                "IBIS driver, ps".into(),
+                text(format!("{rise}, used by the edge along the track")),
+            ));
+        }
         rows.extend(self.own_changes(signal).map(|words| ("Vias".into(), words)));
         let body = vec![pairs(&self.theme, rows)];
         Some(self.section("Speed", "", body, window, cx))

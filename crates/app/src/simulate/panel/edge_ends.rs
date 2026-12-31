@@ -32,11 +32,15 @@ impl Workspace {
                 "This net"
             };
             rows.push(row("Set by", set_by));
-            let value = drive.ohms.unwrap_or(USUAL_OHMS);
-            let ohms = Figure::DriverOhms(signal.net);
-            let ohms = self.figure_field(ohms, "Driver resistance in ohms", |_| plain(value), window, cx);
-            let is_assumed = drive.ohms.is_none();
-            rows.push(("Driver, Ω".into(), self.with_word(ohms, is_assumed)));
+            if self.driver_has_model() {
+                rows.push(row("Driven by", "Its IBIS model"));
+            } else {
+                let value = drive.ohms.unwrap_or(USUAL_OHMS);
+                let ohms = Figure::DriverOhms(signal.net);
+                let ohms = self.figure_field(ohms, "Driver resistance in ohms", |_| plain(value), window, cx);
+                let is_assumed = drive.ohms.is_none();
+                rows.push(("Driver, Ω".into(), self.with_word(ohms, is_assumed)));
+            }
             let value = drive.series.map_or(String::new(), plain);
             let series = Figure::SeriesOhms(signal.net);
             let series = self.figure_field(series, "Series resistor in ohms", |_| value, window, cx);
@@ -44,6 +48,7 @@ impl Workspace {
         }
         // Any other rise time is in the box above.
         let is_unknown = |signal| self.speed_of(signal).and_then(|speed| speed.edge()).is_none();
+        let is_unknown = |signal| is_unknown(signal) && !self.driver_has_model();
         if let Some(signal) = self.simulation.lines.chosen.filter(|signal| is_unknown(*signal)) {
             rows.push(row(
                 "Rise time",

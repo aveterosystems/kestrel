@@ -18,7 +18,8 @@
 //! - `signal_heading`: the impedance of a line in one figure
 //! - `signals`: a line's target, its length, delay and loss, and its crosstalk
 //! - `aggressors`: the nets that the crosstalk check finds coupling into a line, on any layer
-//! - `edge`: an edge along the track, `edge_chart`: its voltage against time, and `edge_ends`: what is at its ends
+//! - `edge`: an edge along the track, `edge_chart`: its voltage against time, and `edge_ends`: what is at its ends;
+//!   `edge_models`: IBIS models on its pins, the receivers' thresholds and the resistor at the driver
 //! - `places`: the worst places of a line, and the rows of the list of signals
 //! - `cross_section`: the cut across a line, drawn to scale; `as_made`: the same line over boards as made
 //! - `width`: the width that gives an impedance; `width_chart`: impedance against width
@@ -34,6 +35,7 @@ mod cross_section;
 mod edge;
 mod edge_chart;
 mod edge_ends;
+mod edge_models;
 mod ground;
 mod heading;
 mod heat;

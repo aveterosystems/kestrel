@@ -104,9 +104,13 @@ impl Matrices {
 
     /// Each track by itself, while the others carry no current.
     pub fn singles(&self, field: &Field, direct: &[f64]) -> Vec<Mode> {
-        let count = direct.len();
-        let alone = |i: usize| (0..count).map(|j| f64::from(u8::from(i == j))).collect::<Vec<_>>();
-        (0..count).map(|i| self.mode(&alone(i), field, direct)).collect()
+        (0..direct.len()).map(|i| self.alone(i, field, direct)).collect()
+    }
+
+    /// One track by itself.
+    pub fn alone(&self, track: usize, field: &Field, direct: &[f64]) -> Mode {
+        let currents: Vec<f64> = (0..direct.len()).map(|j| f64::from(u8::from(track == j))).collect();
+        self.mode(&currents, field, direct)
     }
 
     /// `None` unless there are two tracks.

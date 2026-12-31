@@ -2,7 +2,7 @@
 
 use std::sync::atomic::AtomicBool;
 
-use super::{NoRoute, Route};
+use super::{Buffers, NoRoute, Route, buffers};
 use crate::signals::waves::{self, Driver, Load, Network, Part, Reading, Run};
 use crate::signals::{Edge, QUICKEST};
 
@@ -19,6 +19,8 @@ pub struct Wiring {
     pub edge: Edge,
     /// For some pins the resistance to ground, if there is one, and the farads.
     pub loads: Vec<(usize, Option<f64>, f64)>,
+    /// Pins with IBIS models. A model on the driver's pin drives instead of `ohms` and `edge`.
+    pub buffers: Option<Buffers>,
 }
 
 /// An edge from its first moment until all is quiet.
@@ -34,6 +36,8 @@ pub struct Played {
 impl Route {
     /// Works out where the edge is at every moment. This takes from a millisecond to about a second.
     pub fn play(&self, wiring: &Wiring, stop: &AtomicBool) -> Result<Played, NoRoute> {
+        let edge = self.edge(wiring);
+        let wiring = &Wiring { edge, ..wiring.clone() };
         if wiring.edge.rise.is_nan() || wiring.edge.rise < QUICKEST {
             return Err(NoRoute::TooQuick);
         }
@@ -84,6 +88,7 @@ impl Route {
             let part = |s: &super::Stretch| Part {
                 delay: s.delay,
                 ohms: s.ohms,
+                resistance: buffers::at_knee(s.resistance, wiring.edge),
             };
             lines.push(waves::Line {
                 ends: line.ends,
@@ -105,6 +110,7 @@ impl Route {
                 edge: wiring.edge,
             },
             loads: loads.collect(),
+            dies: self.dies(wiring, reached),
         };
         (network, numbers)
     }
@@ -141,6 +147,18 @@ impl Played {
     /// Where the signal comes to rest, as a share of the driver's own step.
     pub fn level(&self) -> f64 {
         self.run.level
+    }
+
+    /// With IBIS models, the volts at a pin at every step: from so many seconds after the driver began to switch,
+    /// so many seconds apart.
+    pub fn volts_at_pin(&self, pin: usize) -> Option<(&[f32], f64, f64)> {
+        let at = self.joined.iter().position(|&joined| joined == pin)?;
+        Some((self.run.fine.get(at)?, self.run.first, self.run.step))
+    }
+
+    /// With IBIS models, the volts everything rests at before the edge and after it.
+    pub fn levels(&self) -> [f64; 2] {
+        self.run.levels
     }
 
     /// Whether it was quiet in the end, or still ringing when it was given up.

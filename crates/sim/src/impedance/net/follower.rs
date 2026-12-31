@@ -5,11 +5,11 @@ use std::collections::{HashMap, HashSet};
 use ecad_model::{Board, NetId, Track};
 use rayon::prelude::*;
 
-use super::AlongNet;
 use super::apart::fill_in;
 use super::copper::{BoardCopper, is_line};
 use super::cut::{Care, USUAL};
 use super::pieces::{Sample, Solved, join, samples};
+use super::{AlongNet, RESISTANCE_HERTZ};
 use crate::impedance::answer::on_grid;
 use crate::impedance::section::Section;
 use crate::impedance::shape::shape;
@@ -96,9 +96,13 @@ impl Follower {
 
 /// Of the first track by itself, and against the second.
 pub(super) fn solved(stack: &Stackup, section: &Section, fineness: f64) -> Solved {
-    let Ok((_, matrices)) = shape(stack, section).and_then(|s| on_grid(&s, fineness)) else {
+    let Ok(shape) = shape(stack, section) else {
         return Solved::default();
     };
+    let Ok((field, matrices)) = on_grid(&shape, fineness) else {
+        return Solved::default();
+    };
+    let alone = matrices.alone(0, &field, &shape.direct);
     let count = section.tracks.len();
     let against: Vec<f64> = (0..count).map(|i| [1.0, -1.0].get(i).copied().unwrap_or(0.0)).collect();
     let pair = (count > 1).then(|| matrices.impedance.between(&against, &against));
@@ -106,6 +110,7 @@ pub(super) fn solved(stack: &Stackup, section: &Section, fineness: f64) -> Solve
     Solved {
         ohms: [Some(own), pair],
         delay: Some(matrices.inductance.at(0, 0) / own),
+        resistance: Some(RESISTANCE_HERTZ.map(|hertz| alone.losses.resistance(hertz))),
     }
 }
 

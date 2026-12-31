@@ -3,9 +3,11 @@
 use std::sync::Arc;
 
 use gpui::{
-    AnyElement, App, Bounds, Hsla, IntoElement, ParentElement, Pixels, Styled, Window, canvas, div, fill, point, px,
-    size,
+    AnyElement, App, Bounds, Hsla, IntoElement, ParentElement, PathBuilder, Pixels, Styled, Window, canvas, div, fill,
+    point, px, size,
 };
+
+use ecad_sim::signals::Thresholds;
 
 use crate::{
     simulate::signals::Course,
@@ -20,12 +22,16 @@ const RIGHT: f32 = 12.;
 const ABOVE: f32 = 24.;
 const BELOW: f32 = 20.;
 const HIGH: f32 = 150.;
+/// A threshold so many times the settled level would leave no room for the traces.
+const HIGHEST_THRESHOLD: f32 = 3.;
 
 struct Chart {
     course: Arc<Course>,
     /// The driver first, then the receiver: the pin, its name and its colour.
     traces: Vec<(usize, String, Hsla)>,
     seconds: f64,
+    /// With IBIS models, the volts that the traces are shares of, and the receiver's Vinl and Vinh as such shares.
+    volts: Option<(f64, Option<[f32; 2]>)>,
 }
 
 impl Workspace {
@@ -34,10 +40,24 @@ impl Workspace {
         let pins = [Some(course.wiring.driver), running.receiver().map(|r| r.0)];
         let traces = pins.into_iter().zip(self.trace_colours());
         let trace = |(pin, colour): (Option<usize>, Hsla)| Some((pin?, self.pin_name(pin?), colour));
+        let receiver = running.receiver().map(|r| r.0);
+        let volts = course.wiring.buffers.as_ref().map(|buffers| {
+            let level = course.played.level();
+            let model = buffers
+                .pins
+                .iter()
+                .find(|b| Some(b.pin) == receiver && b.model.kind.receives());
+            let shares = model.map(|b| {
+                let at = Thresholds::of(&b.model, buffers.corner);
+                [at.low, at.high].map(|v| (v / level) as f32)
+            });
+            (level, shares)
+        });
         let chart = Chart {
             course: course.clone(),
             traces: traces.filter_map(trace).collect(),
             seconds: running.seconds,
+            volts,
         };
         let theme = self.theme.clone();
         let drawn = canvas(|_, _, _| {}, move |b, (), window, cx| chart.draw(b, &theme, window, cx));
@@ -52,11 +72,20 @@ impl Workspace {
 }
 
 impl Chart {
+    /// The receiver's Vinl and Vinh as shares of the settled level, those that fit.
+    fn thresholds(&self) -> impl Iterator<Item = (f32, &'static str)> {
+        let shares = self.volts.and_then(|(_, shares)| shares).into_iter().flatten();
+        let named = shares.zip(["Vinl", "Vinh"]);
+        named.filter(|(share, _)| (0.0..=HIGHEST_THRESHOLD).contains(share))
+    }
+
     /// The lowest and the highest voltage on show, in halves of the settled level.
     fn range(&self) -> [f32; 2] {
         let all = self.traces.iter().filter_map(|t| self.course.played.at_pin(t.0));
         let all = all.flat_map(|(trace, _)| trace);
-        let [low, high] = all.fold([0_f32, 1.], |[low, high], v| [low.min(*v), high.max(*v)]);
+        let thresholds = self.thresholds().map(|(share, _)| share);
+        let all = all.copied().chain(thresholds);
+        let [low, high] = all.fold([0_f32, 1.], |[low, high], v| [low.min(v), high.max(v)]);
         // A dip that is hardly there does not take room.
         [
             ((low + 0.05) * 2.).floor().min(0.) / 2.,
@@ -79,17 +108,23 @@ impl Chart {
             let ink = if half == 2 { theme.ink3 } else { theme.line };
             line(&[at(first, volts), at(last, volts)], 1., ink, window);
             let label = at(first, volts) - point(px(6.), px(0.));
-            write_from(
-                &format!("{:.0} %", volts * 100.),
-                label,
-                true,
-                11.,
-                theme.ink3,
-                window,
-                cx,
-            );
+            let figure = match self.volts {
+                Some((level, _)) => format!("{:.1} V", f64::from(volts) * level),
+                None => format!("{:.0} %", volts * 100.),
+            };
+            write_from(&figure, label, true, 11., theme.ink3, window, cx);
         }
         self.times(&at, b, theme, window, cx);
+        for (share, name) in self.thresholds() {
+            // Dashed as the target of the decoupling chart is, so it isn't taken for a trace.
+            let mut path = PathBuilder::stroke(px(1.)).dash_array(&[px(4.), px(3.)]);
+            path.add_polygon(&[at(first, share), at(last, share)], false);
+            if let Ok(path) = path.build() {
+                window.paint_path(path, theme.ink3);
+            }
+            let label = at(last, share) - point(px(28.), px(8.));
+            write_from(name, label, false, 11., theme.ink3, window, cx);
+        }
         for (pin, _, colour) in &self.traces {
             let Some((trace, _)) = self.course.played.at_pin(*pin) else {
                 continue;
