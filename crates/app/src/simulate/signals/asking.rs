@@ -240,8 +240,10 @@ impl Workspace {
         let lines = &mut self.simulation.lines;
         let Some(signal) = lines.chosen else { return };
         let (bench, design) = (lines.bench.clone(), self.design.clone());
+        let hertz = self.simulation.setup.signals.hertz;
+        let lines = &mut self.simulation.lines;
         lines.looking = Some(Work::new(|_| {
-            let made = cx.background_spawn(async move { look(&design.board, signal, net, piece, &bench) });
+            let made = cx.background_spawn(async move { look(&design.board, (signal, net, piece), hertz, &bench) });
             cx.spawn(async move |this, cx| {
                 let made: Result<Look, Failure> = made.await;
                 let _ = this.update(cx, |this, cx| {

@@ -1,8 +1,9 @@
 //! The board's sheets as a field solver needs them: where each starts, and what it is made of.
 
 use std::f64::consts::PI;
+use std::sync::Arc;
 
-use ecad_model::{Board, DielectricModel, LayerId, Nm, StackKind, StackLayer, to_mm};
+use ecad_model::{Board, DielectricModel, LayerId, Nm, Roughness, StackKind, StackLayer, to_mm};
 
 use super::laminate::{Laminate, REFERENCE};
 use crate::Problem;
@@ -50,8 +51,8 @@ pub(super) struct Copper {
     pub base: f64,
     /// The other face.
     pub tip: f64,
-    /// RMS, in metres.
-    pub roughness: f64,
+    /// Ten-point roughness Rz of the base and of the other faces, in metres. Smooth where it isn't known.
+    pub roughness: [f64; 2],
 }
 
 impl Copper {
@@ -88,25 +89,39 @@ pub struct Stackup {
     pub(super) masks: [Option<Mask>; 2],
     /// What had to be assumed, in words for the user.
     pub(super) notes: Vec<String>,
+    /// The board's own sheets, top first, from which the rest was made.
+    pub(super) sheets: Arc<Vec<StackLayer>>,
 }
 
 impl Stackup {
     /// Fails with everything that is missing or cannot be real.
     pub fn new(board: &Board) -> Result<Self, Vec<Problem>> {
-        let problems = missing(board);
+        Self::of_sheets(board.stackup.clone(), USUAL_TAPER)
+    }
+
+    /// The same board with each of its sheets changed, as a board may come out of the press.
+    pub(super) fn varied(&self, change: impl Fn(&mut StackLayer)) -> Result<Self, Vec<Problem>> {
+        let mut sheets = self.sheets.as_ref().clone();
+        sheets.iter_mut().for_each(change);
+        Self::of_sheets(Arc::new(sheets), self.taper)
+    }
+
+    fn of_sheets(stack: Arc<Vec<StackLayer>>, taper: f64) -> Result<Self, Vec<Problem>> {
+        let problems = missing(&stack);
         if !problems.is_empty() {
             return Err(problems);
         }
-        let (slabs, copper) = sheets(&board.stackup);
+        let (slabs, copper) = sheets(&stack);
         let mut notes = Vec::new();
-        let masks = [true, false].map(|top| mask(&board.stackup, top, &mut notes));
-        notes.extend(assumed(&board.stackup));
+        let masks = [true, false].map(|top| mask(&stack, top, &mut notes));
+        notes.extend(assumed(&stack));
         Ok(Self {
-            taper: USUAL_TAPER,
+            taper,
             slabs,
             copper,
             masks,
             notes,
+            sheets: stack,
         })
     }
 
@@ -141,8 +156,8 @@ pub(super) fn skin_resistance(hertz: f64) -> f64 {
     (PI * hertz * super::MAGNETIC * super::RESISTIVITY).sqrt()
 }
 
-fn missing(board: &Board) -> Vec<Problem> {
-    if board.stackup.is_empty() {
+fn missing(stack: &[StackLayer]) -> Vec<Problem> {
+    if stack.is_empty() {
         return vec![Problem::new(
             "No physical stackup, so impedance can't be calculated. Set it in Board setup.",
         )];
@@ -154,7 +169,7 @@ fn missing(board: &Board) -> Vec<Problem> {
             sheet.name
         )));
     };
-    for sheet in board.stackup.iter().filter(|s| s.kind != StackKind::Finish) {
+    for sheet in stack.iter().filter(|s| s.kind != StackKind::Finish) {
         let least = if matches!(sheet.kind, StackKind::Copper(_)) {
             LEAST_COPPER
         } else {
@@ -168,7 +183,7 @@ fn missing(board: &Board) -> Vec<Problem> {
             ask(sheet, "usable dielectric constant");
         }
     }
-    if !board.stackup.iter().any(|s| matches!(s.kind, StackKind::Copper(_))) {
+    if !stack.iter().any(|s| matches!(s.kind, StackKind::Copper(_))) {
         problems.push(Problem::new("The stackup has no copper. Add it in Board setup."));
     }
     problems
@@ -238,13 +253,22 @@ fn sheets(stack: &[StackLayer]) -> (Vec<Slab>, Vec<Copper>) {
             id,
             base,
             tip,
-            roughness: to_mm(sheet.roughness.unwrap_or(0).max(0)) * 1e-3,
+            roughness: faces(sheet.roughness, points_up),
         });
         height = below;
     }
     // Copper on the underside sinks into nothing but the mask or the air.
     slabs.reverse();
     (slabs, copper)
+}
+
+/// Rz of the base and of the tip of copper in metres, from those of its faces. Smooth where it isn't known.
+fn faces(roughness: Roughness, points_up: bool) -> [f64; 2] {
+    let (base, tip) = match points_up {
+        true => (roughness.lower, roughness.upper),
+        false => (roughness.upper, roughness.lower),
+    };
+    [base, tip].map(|rz| to_mm(rz.unwrap_or(0).max(0)) * 1e-3)
 }
 
 /// The solder mask on one side. Paste and print carry no thickness that matters.
@@ -294,8 +318,13 @@ fn assumed(stack: &[StackLayer]) -> Vec<String> {
         ));
     }
     let copper = |s: &&StackLayer| matches!(s.kind, StackKind::Copper(_));
-    if stack.iter().filter(copper).any(|s| s.roughness.is_none()) {
-        notes.push("Copper roughness isn't set in the stackup. Assumed smooth, so loss reads low.".into());
+    let unknown = |s: &&StackLayer| s.roughness.upper.is_none() || s.roughness.lower.is_none();
+    let smooth: Vec<&str> = stack.iter().filter(copper).filter(unknown).map(|s| &*s.name).collect();
+    if !smooth.is_empty() {
+        notes.push(format!(
+            "Copper roughness isn't set for {}, so that copper is taken as smooth and loss reads low.",
+            smooth.join(", ")
+        ));
     }
     notes
 }

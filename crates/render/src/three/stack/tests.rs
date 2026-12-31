@@ -56,7 +56,7 @@ fn a_stack_from_the_file_is_kept() {
         colour: colour.map(Into::into),
         permittivity: None,
         loss_tangent: None,
-        roughness: None,
+        roughness: Default::default(),
         spec_frequency: None,
         dielectric_model: Default::default(),
     };
@@ -99,7 +99,7 @@ fn printing_that_nobody_chose_can_be_read_on_the_mask() {
             loss_tangent: None,
             spec_frequency: None,
             dielectric_model: DielectricModel::Constant,
-            roughness: None,
+            roughness: Default::default(),
         });
         b.stackup = Arc::new(sheets.collect());
         Arc::make_mut(&mut b.layers).extend(layers.iter().map(|(name, kind)| Layer {

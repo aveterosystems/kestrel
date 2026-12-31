@@ -83,6 +83,7 @@ fn marks(gauge: &Gauge) -> Option<Marks> {
         most: to.1 as f32,
         usual: at(target.aim),
         now: at(gauge.now),
+        spread: None,
     })
 }
 

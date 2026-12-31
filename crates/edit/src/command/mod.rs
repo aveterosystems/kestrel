@@ -84,7 +84,7 @@ pub use signal_checks::fits as signal_checks_fit;
 pub use small_pads::join_gently;
 pub use stack::{
     Insulation, Relayered, STANDARDS, SheetSetting, StackEdit, StackWish, Standard, Uses, add_layers, is_symmetric,
-    layers_that_go, opposite, remove_layers, restack, spans_in_use, what_is_on,
+    layers_that_go, opposite, remove_layers, restack, roughness_fits, spans_in_use, what_is_on,
 };
 pub use teardrops::Anchor;
 pub use test_point::TestPoint;

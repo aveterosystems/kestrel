@@ -7,7 +7,7 @@ use crate::{
     simulate::{
         Figure,
         fields::figure_of,
-        panel::remark,
+        panel::{as_made::tolerances_in_words, remark},
         signals::{Followed, Look, Scope, Signal, USUAL_TOLERANCE, is_off, signal_name},
     },
     widgets::rows::{pairs, row, text},
@@ -29,6 +29,7 @@ impl Workspace {
             if let Some(found) = &found {
                 out.extend(self.worst_places(window, cx));
                 out.extend(self.cross_section(window, cx));
+                out.extend(self.as_made_section(window, cx));
                 out.push(self.travel_section(found, window, cx));
                 out.extend(self.crosstalk_section(signal, window, cx));
             }
@@ -217,6 +218,9 @@ impl Workspace {
             let left_out =
                 "Edge along the track: vias count as delay only. No loss, no crosstalk. A series part ends the net.";
             words.push(left_out.into());
+        }
+        if let Some(made) = self.simulation.lines.look.as_ref().and_then(|l| l.made.as_ref()) {
+            words.extend(tolerances_in_words(&made.tolerances));
         }
         words.extend(along.assumptions.iter().cloned());
         for more in answer.iter().flat_map(|a| &a.trust.assumptions) {

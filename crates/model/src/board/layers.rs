@@ -95,11 +95,19 @@ pub struct StackLayer {
     /// Relative dielectric constant.
     pub permittivity: Option<f64>,
     pub loss_tangent: Option<f64>,
-    /// Copper surface roughness, RMS. The files of KiCad 10 have no word for it.
-    pub roughness: Option<Nm>,
+    /// Of copper. The files of KiCad have no word for it, so the project's own file keeps it.
+    pub roughness: Roughness,
     /// The frequency in hertz that `permittivity` and `loss_tangent` hold at. KiCad takes 1 GHz where it says none.
     pub spec_frequency: Option<f64>,
     pub dielectric_model: DielectricModel,
+}
+
+/// The ten-point roughness Rz of the upper and the lower face of a copper foil, as foil makers give it for its drum
+/// and matte sides. `None` where it isn't known.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub struct Roughness {
+    pub upper: Option<Nm>,
+    pub lower: Option<Nm>,
 }
 
 /// How the dielectric constant and loss tangent of insulation change with frequency.

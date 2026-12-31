@@ -12,9 +12,11 @@
 //! - `modes`: from matrices to impedance, delay and coupling
 //! - `loss`: a line at one frequency, with its losses
 //! - `coupled`: a step on one line of a stretch, and what every line shows at both ends
+//! - `rough`: what rough copper adds to the resistance and inductance of its skin
 //! - `answer`: solving a cross-section
 //! - `trust`: what an answer assumes and how far it holds
 //! - `search`: the width or gap that gives an impedance, and impedance against width
+//! - `spread`: the range of those figures over boards as made, from the tolerances of their inputs
 //! - `net`: impedance along the tracks of a net on a real board
 //! - `edge`: what the edge of a signal meets along them
 
@@ -30,9 +32,11 @@ mod modes;
 mod net;
 mod panels;
 mod place;
+mod rough;
 mod search;
 mod section;
 mod shape;
+mod spread;
 mod stackup;
 #[cfg(test)]
 mod tests;
@@ -47,6 +51,7 @@ pub(crate) use net::Probe;
 pub use net::{AlongNet, Conductors, Cross, Follower, Piece, Return, Surroundings, is_line};
 pub use search::{Found, Limits, find_gap, find_width, find_width_and_gap, impedance_by_width};
 pub use section::{Arrangement, Line, Section, Strip};
+pub use spread::{Input, Made, Range, Tolerances, Verdict, spread};
 pub use stackup::Stackup;
 pub use trust::Trust;
 

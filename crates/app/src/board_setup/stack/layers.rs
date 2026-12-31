@@ -59,6 +59,7 @@ impl Workspace {
         let rows: Vec<AnyElement> = sheets(&design.board.stackup)
             .map(|(i, sheet)| self.sheet_row(i, sheet, window, cx))
             .collect();
+        let roughness = self.roughness_line(window, cx);
         let theme = &self.theme;
         let mil = self.unit() == crate::settings::Unit::Mil;
         let titles = COLUMNS.map(|(name, wide)| {
@@ -78,6 +79,7 @@ impl Workspace {
             .min_w_0()
             .child(cells(titles.into()).h(px(TITLES)).px(px(9.)).text_color(theme.ink3))
             .children(rows)
+            .child(roughness)
     }
 
     fn sheet_row(&mut self, i: usize, sheet: &StackLayer, window: &mut Window, cx: &mut Context<Self>) -> AnyElement {

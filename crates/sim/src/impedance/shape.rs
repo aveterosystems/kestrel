@@ -14,6 +14,7 @@ pub(super) enum Face {
         /// Which track it belongs to. `None` is the return.
         track: Option<usize>,
         outside: Medium,
+        /// Ten-point roughness Rz, in metres.
         roughness: f64,
         /// The copper's own angle at each end, where the edge ends in a corner.
         corners: [Option<f64>; 2],
@@ -90,6 +91,7 @@ impl Room<'_> {
         let [left, right] = self.sides();
         let mut plane = |y: f64, from: f64, to: f64| {
             let near = |c: &&Copper| (c.top() - y).abs().min((c.bottom() - y).abs()) < HAIR;
+            let face = |c: &Copper| c.roughness[usize::from((c.base - y).abs() >= HAIR)];
             let (from, to) = ([from, y], [to, y]);
             out.edges.push(Edge {
                 from,
@@ -97,7 +99,7 @@ impl Room<'_> {
                 face: Face::Copper {
                     track: None,
                     outside: self.beside(from, to)[0],
-                    roughness: self.stack.copper.iter().find(near).map_or(0.0, |c| c.roughness),
+                    roughness: self.stack.copper.iter().find(near).map_or(0.0, face),
                     corners: [None; 2],
                 },
             });
@@ -177,13 +179,16 @@ impl Room<'_> {
         for i in 0..4 {
             let next = (i + 1) % 4;
             let outside = self.beside(ring[i], ring[next])[0];
+            // shortcut: the sides of a track take the roughness of its etched face, as the oxide treatment after
+            // etching covers both; take their own figure once makers publish one.
+            let on_base = ring[i][1] == base && ring[next][1] == base;
             out.edges.push(Edge {
                 from: ring[i],
                 to: ring[next],
                 face: Face::Copper {
                     track: bar.track,
                     outside,
-                    roughness: bar.copper.roughness,
+                    roughness: bar.copper.roughness[usize::from(!on_base)],
                     corners: [Some(angles[i]), Some(angles[next])],
                 },
             });

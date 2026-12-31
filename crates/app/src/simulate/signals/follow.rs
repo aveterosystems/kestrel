@@ -8,7 +8,7 @@ use std::{
 use ecad_model::{Board, LayerId, NetId, Nm};
 use ecad_sim::{
     Control, Failure,
-    impedance::{AlongNet, Answer, Cross, Follower, Mode, Piece, Stackup, solve},
+    impedance::{AlongNet, Answer, Cross, Follower, Made, Mode, Piece, Stackup, Tolerances, solve, spread},
     signals::route::{NoRoute, Route},
 };
 use rayon::prelude::*;
@@ -39,6 +39,8 @@ pub(in crate::simulate) struct Look {
     pub cross: Option<Cross>,
     /// With every neighbour in it.
     pub answer: Option<Answer>,
+    /// The line's own tracks over boards as made, with the loss at the frequency set when it was worked out.
+    pub made: Option<Made>,
 }
 
 /// Nanometres of a line, seconds from end to end, and decibels lost on the way.
@@ -200,17 +202,28 @@ fn modes(
     out
 }
 
-pub(super) fn look(board: &Board, signal: Signal, net: NetId, piece: Piece, bench: &Bench) -> Result<Look, Failure> {
+pub(super) fn look(
+    board: &Board,
+    (signal, net, piece): (Signal, NetId, Piece),
+    hertz: f64,
+    bench: &Bench,
+) -> Result<Look, Failure> {
     let partner = signal.nets().find(|n| *n != net);
     let cross = at_bench(bench, board, |follower| {
         Ok(follower.cross_sections(board, partner, &[piece]).pop().flatten())
     })?;
     let stack = Stackup::new(board).map_err(Failure::Problems)?;
     let answer = cross.as_ref().and_then(|c| solve(&stack, &c.section).ok());
+    let made = cross.as_ref().and_then(|c| {
+        let mut own = c.section.clone();
+        own.tracks.truncate(1 + usize::from(c.has_partner));
+        spread(&stack, &own, &Tolerances::default(), hertz).ok()
+    });
     Ok(Look {
         net,
         piece,
         cross,
         answer,
+        made,
     })
 }

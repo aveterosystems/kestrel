@@ -133,6 +133,45 @@ fn the_frequency_of_a_laminate_is_read_and_kept() {
     assert!(refused.on(&old.board).is_err());
 }
 
+/// KiCad has no word for roughness, so its file stays as it was and the project's own file keeps it.
+#[test]
+fn copper_roughness_is_set_face_by_face_and_not_written_for_kicad() {
+    let loaded = bare_board();
+    let start = Command::Stack(StackEdit::Start);
+    let started = edited(&loaded, std::slice::from_ref(&start));
+    let copper = |s: &StackLayer| matches!(s.kind, StackKind::Copper(_));
+    let top = started.stackup.iter().position(copper).unwrap();
+    let rz = |upper, rz| sheet(top, SheetSetting::Roughness { upper, rz }, true);
+    let board = edited(&loaded, &[start.clone(), rz(true, Some(3_048)), rz(false, Some(4_445))]);
+    let both = Roughness {
+        upper: Some(3_048),
+        lower: Some(4_445),
+    };
+    assert_eq!(board.stackup[top].roughness, both);
+    // The bottom layer is upside down, so its faces are the other way round.
+    let bottom = opposite(&board.stackup, top).unwrap();
+    let flipped = Roughness {
+        upper: both.lower,
+        lower: both.upper,
+    };
+    assert_eq!(board.stackup[bottom].roughness, flipped);
+    assert_eq!(written(&loaded, &board), written(&loaded, &started));
+    // A board whose file has a stack keeps that file as it was.
+    let text = written(&loaded, &started);
+    let stacked = read("rough-stack", &text);
+    let rough = edited(&stacked, &[rz(true, Some(3_048))]);
+    assert_eq!(written(&stacked, &rough), text);
+    let cleared = edited(&loaded, &[start, rz(true, Some(3_048)), rz(true, None)]);
+    assert_eq!(cleared.stackup[top].roughness, Roughness::default());
+    assert!(rz(false, Some(30_001)).on(&board).is_err());
+    assert!(rz(false, Some(-1)).on(&board).is_err());
+    let insulation = SheetSetting::Roughness {
+        upper: true,
+        rz: Some(1_000),
+    };
+    assert!(sheet(top + 1, insulation, false).on(&board).is_err());
+}
+
 #[test]
 fn a_board_without_a_stack_gets_one_in_its_file() {
     let loaded = bare_board();

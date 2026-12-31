@@ -12,12 +12,14 @@ mod losses;
 mod noise;
 mod openings;
 mod published;
+mod rough;
 mod search;
 mod speed;
+mod spread;
 
 use std::sync::Arc;
 
-use ecad_model::{Board, CopperUse, Layer, LayerId, LayerKind, Side, StackKind, StackLayer, mm};
+use ecad_model::{Board, CopperUse, Layer, LayerId, LayerKind, Roughness, Side, StackKind, StackLayer, mm};
 
 use super::Stackup;
 
@@ -34,7 +36,7 @@ enum Sheet {
     /// Thickness in micrometres, dielectric constant and loss tangent.
     Core(f64, f64, f64),
     Prepreg(f64, f64, f64),
-    /// Thickness and roughness in micrometres.
+    /// Thickness and ten-point roughness Rz of both faces, in micrometres.
     Copper(f64, f64),
     /// Thickness in micrometres and dielectric constant.
     Mask(f64, f64),
@@ -73,8 +75,11 @@ fn board(sheets: &[Sheet]) -> Board {
             permittivity: medium.map(|m| m.0),
             loss_tangent: medium.map(|m| m.1),
             roughness: match sheet {
-                Sheet::Copper(_, rough) => Some(mm(rough * 1e-3)),
-                _ => None,
+                Sheet::Copper(_, rough) => Roughness {
+                    upper: Some(mm(rough * 1e-3)),
+                    lower: Some(mm(rough * 1e-3)),
+                },
+                _ => Roughness::default(),
             },
             spec_frequency: None,
             dielectric_model: Default::default(),

@@ -1,15 +1,17 @@
 //! The project's own file, which stands beside KiCad's and has what they have no place for: which layers vias may run
-//! between, the via rules, the checks of test points, the choices of output sets that a KiCad job set cannot hold, and what the checks of return
+//! between, the via rules, the roughness of copper, the checks of test points, the choices of output sets that a KiCad job set cannot hold, and what the checks of return
 //! paths and crosstalk look at.
 //!
 //! - `via_rules`: the via rules as the file has them; `test_points`: the checks of test points; `net_routing`: how the
-//!   tracks of single nets are to run; `needs`: what documents and the user say of the needs of the circuit
+//!   tracks of single nets are to run; `needs`: what documents and the user say of the needs of the circuit;
+//!   `roughness`: the roughness of each face of copper
 //!
 //! It is JSON with a version number. What this version does not know in it is kept, and a file that it cannot read, or
 //! that is from a newer version, is never written over.
 
 mod needs;
 mod net_routing;
+mod roughness;
 mod test_points;
 mod via_rules;
 
@@ -17,10 +19,11 @@ use std::{
     fs,
     io::{self, ErrorKind},
     path::{Path, PathBuf},
+    sync::Arc,
 };
 
 use ecad_edit::signal_checks_fit;
-use ecad_model::{Board, LayerId, Nm, SignalChecks, TestPointChecks, ViaRules, ViaSpan};
+use ecad_model::{Board, LayerId, Nm, Roughness, SignalChecks, TestPointChecks, ViaRules, ViaSpan};
 use serde::{Deserialize, Serialize};
 use serde_json::{Map, Value};
 
@@ -107,23 +110,29 @@ pub(super) fn read_into(board: &mut Board, file: &Path) -> Result<(), String> {
     board.net_routing = nets.into();
     let (layout_needs, all_needs) = needs::read(all.get(needs::KEY));
     board.layout_needs = layout_needs;
+    let rough = roughness::read_into(
+        Arc::make_mut(&mut board.stackup).as_mut_slice(),
+        all.get(roughness::KEY),
+    );
     if !is_whole {
         return Err("Skipped via spans that use layers this board doesn't have.".into());
     }
-    checks.and(test_points).and(all_nets).and(all_needs)
+    checks.and(test_points).and(all_nets).and(all_needs).and(rough)
 }
 
 /// What the file has to say for a board. `None` when it says that already.
 ///
 /// shortcut: what another program wrote there since the project was opened counts for less than the board that is open,
-/// ask as for the board's own file once more than via spans, via rules, checks and settings of nets are kept in it.
+/// ask as for the board's own file once more than via spans, via rules, checks, settings of nets and roughness are kept
+/// in it.
 pub(crate) fn text(board: &Board, file: &Path) -> Result<Option<Vec<u8>>, String> {
     let has_own = !board.spans.is_empty()
         || *board.signal_checks != SignalChecks::default()
         || *board.via_rules != ViaRules::default()
         || *board.test_points != TestPointChecks::default()
         || !board.net_routing.is_empty()
-        || board.layout_needs.is_some();
+        || board.layout_needs.is_some()
+        || board.stackup.iter().any(|s| s.roughness != Roughness::default());
     let mut all = match read(file) {
         Ok(all) => all,
         // Nothing was read from it, and there is nothing to put into it.
@@ -137,7 +146,9 @@ pub(crate) fn text(board: &Board, file: &Path) -> Result<Option<Vec<u8>>, String
     let same_test_points = test_points::read(all.get(test_points::KEY)).unwrap_or_default() == *board.test_points;
     let same_nets = net_routing::read(all.get(net_routing::KEY)).0 == *board.net_routing;
     let same_needs = needs::read(all.get(needs::KEY)).0 == board.layout_needs;
-    if same_spans && same_checks && same_rules && same_test_points && same_nets && same_needs {
+    let rough = roughness::value(&board.stackup)?;
+    let same_rough = rough.as_ref() == all.get(roughness::KEY);
+    if same_spans && same_checks && same_rules && same_test_points && same_nets && same_needs && same_rough {
         return Ok(None);
     }
     all.insert("version".into(), VERSION.into());
@@ -157,6 +168,10 @@ pub(crate) fn text(board: &Board, file: &Path) -> Result<Option<Vec<u8>>, String
     match test_points::value(&board.test_points)? {
         Some(checks) => all.insert(test_points::KEY.into(), checks),
         None => all.remove(test_points::KEY),
+    };
+    match rough {
+        Some(rough) => all.insert(roughness::KEY.into(), rough),
+        None => all.remove(roughness::KEY),
     };
     net_routing::put(&board.net_routing, &mut all)?;
     if !same_needs {

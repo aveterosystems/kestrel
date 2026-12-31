@@ -64,7 +64,7 @@ pub(crate) fn stackup() -> Vec<StackLayer> {
         colour: Some("Black".into()),
         permittivity: Some(3.3),
         loss_tangent: None,
-        roughness: None,
+        roughness: Default::default(),
         spec_frequency: None,
         dielectric_model: Default::default(),
     };
@@ -87,7 +87,7 @@ pub(crate) fn stackup() -> Vec<StackLayer> {
             colour: None,
             permittivity: er,
             loss_tangent: loss,
-            roughness: None,
+            roughness: Default::default(),
             spec_frequency: None,
             dielectric_model: Default::default(),
         }

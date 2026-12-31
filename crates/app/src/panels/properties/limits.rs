@@ -103,6 +103,7 @@ fn marks(allowed: &Widths, now: Nm) -> Marks {
         most: allowed.most.map_or(1., at),
         usual: at(allowed.usual),
         now: at(now),
+        spread: None,
     }
 }
 
@@ -138,6 +139,7 @@ mod tests {
             most: 1.,
             usual: 0.25,
             now: 0.175,
+            spread: None,
         };
         assert_eq!(marks(&both, mm(0.35)), wanted);
         let over = marks(&both, mm(4.));
