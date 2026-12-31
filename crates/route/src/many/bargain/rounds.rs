@@ -75,6 +75,10 @@ pub(in crate::many) struct Net {
 /// What being where another net is costs at first, how many times more each round, and at most.
 /// Raised slowly, as a net that is pushed hard goes far out of its way before the others had time to make room.
 const PRESSURE: (f32, f32, f32) = (0.5, 1.3, 50.0);
+/// This part of its work a go may spend on the rounds. The rest is for what they leave open.
+const FOR_ROUNDS: f64 = 0.8;
+/// It is at its most after this part of the rounds that a large board has work for, so that they come to an end.
+const RISES: f64 = 0.7;
 /// What a place costs more after each round in which nets met there.
 const HISTORY: f32 = 0.3;
 const MOST_ROUNDS: usize = 150;
@@ -172,6 +176,16 @@ impl<'a> Try<'a> {
     /// Goes on from the first round until no net is in the way of another, it stops getting better or it has looked at
     /// enough. `false` when it was stopped, also by having looked at more than `most_work`.
     pub fn run(&mut self, watch: &Watch, most_work: &dyn Fn() -> u64) -> bool {
+        let all = self.most.work;
+        if all < u64::MAX {
+            self.most.work = (all as f64 * FOR_ROUNDS) as u64;
+        }
+        let is_done = self.go_round(watch, most_work);
+        self.most.work = all;
+        is_done
+    }
+
+    fn go_round(&mut self, watch: &Watch, most_work: &dyn Fn() -> u64) -> bool {
         let order = self.order();
         // What was left out of a line may have been all that its ways were laid for.
         let is_bare = |n: &usize| self.nets[*n].ways.is_empty() && self.ground.lines[*n].pieces.len() > 1;
@@ -200,7 +214,7 @@ impl<'a> Try<'a> {
             for place in met.iter().flat_map(|(_, places)| places) {
                 self.traffic.history[*place as usize] += HISTORY;
             }
-            pressure = (pressure * PRESSURE.1).min(PRESSURE.2);
+            pressure = (pressure * self.rise(pressure, round)).min(PRESSURE.2);
             let near = self.nets_near(met.iter().flat_map(|(_, places)| places.iter().copied()));
             let again: BTreeSet<usize> = met.iter().map(|(n, _)| *n).chain(near).collect();
             todo.clear();
@@ -210,6 +224,15 @@ impl<'a> Try<'a> {
             self.go_back_to(nets);
         }
         true
+    }
+
+    /// How many times more it costs in the next round to be where another net is, after so many rounds. On a large board
+    /// there are few, and at the usual pace they would end long before the nets give way to each other.
+    fn rise(&self, pressure: f32, rounds: usize) -> f32 {
+        let each = self.work() as f64 / rounds.max(1) as f64;
+        let left = self.most.work.saturating_sub(self.work()) as f64 / each.max(1.0);
+        let needed = f64::from(PRESSURE.2 / pressure).powf(1.0 / (left * RISES).max(1.0));
+        (needed as f32).max(PRESSURE.1)
     }
 
     /// Puts all nets as they were at some time before.
