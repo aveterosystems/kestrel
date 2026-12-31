@@ -23,7 +23,7 @@ pub(super) fn step_icon(tool: &str) -> &'static str {
         "fan_out" => icons::tool("fanout"),
         "add_pad_vias" | "stitch" | "add_teardrops" => icons::tool("via"),
         "shield" => icons::tool("shield"),
-        "add_area" | "add_supply_areas" | "add_thermal_spokes" => icons::tool("zone"),
+        "add_area" | "set_area" | "add_supply_areas" | "add_thermal_spokes" => icons::tool("zone"),
         "set_outline" => icons::tool("outline"),
         "set_layers" | "read_setup" => icons::tool("onlayer"),
         "place_names" => icons::tool("text"),

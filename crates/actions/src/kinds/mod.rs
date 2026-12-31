@@ -26,6 +26,7 @@ pub(crate) mod repeating;
 pub(crate) mod round_corners;
 pub(crate) mod route_nets;
 pub(crate) mod rows;
+pub(crate) mod set_area;
 pub(crate) mod smooth;
 pub(crate) mod spokes;
 pub(crate) mod supply_areas;

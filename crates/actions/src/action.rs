@@ -12,7 +12,8 @@ use crate::{
     kinds::{
         areas, arranging, block_diagram, circuit, draw_tracks, fan_out, fields, layers, layout_needs, loads, making,
         match_lengths, moving, net_class, net_colours, outline, pad_vias, place_names, placing, removal, remove_area,
-        repeating, round_corners, route_nets, rows, smooth, spokes, supply_areas, teardrops, tidy, unroute, update,
+        repeating, round_corners, route_nets, rows, set_area, smooth, spokes, supply_areas, teardrops, tidy, unroute,
+        update,
     },
 };
 
@@ -99,6 +100,8 @@ pub enum Action {
     AddArea(areas::AreaOptions),
     /// Works out copper areas for the supplies of a placed board.
     AddSupplyAreas(supply_areas::SupplyOptions),
+    /// Changes how copper areas of a net are filled.
+    SetArea(set_area::AreaChange),
     /// Takes copper areas of a net away.
     RemoveArea(remove_area::Areas),
     /// Adds parts and joins pins on a sheet.
@@ -210,6 +213,7 @@ impl Action {
             Self::SetNetClass(_) => &net_class::KIND,
             Self::SetNetColours(_) => &net_colours::KIND,
             Self::Unroute { .. } => &unroute::KIND,
+            Self::SetArea(_) => &set_area::KIND,
             Self::RemoveArea(_) => &remove_area::KIND,
             Self::AddArea(_) => &areas::KIND,
             Self::AddSupplyAreas(_) => &supply_areas::KIND,
@@ -263,6 +267,7 @@ impl Action {
             Self::SetNetClass(change) => net_class::run(change, run),
             Self::SetNetColours(all) => net_colours::run(all, run),
             Self::Unroute { nets } => unroute::run(nets, run),
+            Self::SetArea(change) => set_area::run(change, run),
             Self::RemoveArea(areas) => remove_area::run(areas, run),
             Self::AddArea(options) => areas::run(options, run),
             Self::AddSupplyAreas(options) => supply_areas::run(options, run),
