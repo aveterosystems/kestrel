@@ -90,6 +90,7 @@ A chip with many pins needs space beside it for the tracks that lead away. Other
 - **Never more than there is room for.** Where all parts with their full width would fill more than 80 % of the free area, all get the same smaller share of it. One in four tries leaves no such room at all, as the parts may not fit on a full board otherwise.
 - **None between parts that belong together.**
 - **1.5 mm straight out of each signal pin**, on chips with 16 of them or more. Only a part on the same net may stand there, such as a capacitor at its supply pin. So the signals leave the chip side by side, with no via right at the pad.
+- **The same for vias to the other side.** A connector whose pins all lead to the other side needs a via at each. So parts there keep 1.5 mm clear at both ends of its pads and over the pads themselves, also from 16 such pins on.
 - **The room for the head of a screw.** A mounting hole that keeps the solder mask off the copper round it keeps parts off it too.
 
 These widths and the prices of crossings and needs are the mix that routed five crowded boards best. On the 18 boards of [the measure](#the-measure) they leave 135 connections open instead of 199. Most of that is one board of 189 parts, from 175 to 115. Of the others three got better, by one to six connections, and three worse, by one to four.
@@ -128,7 +129,8 @@ Small parts at the pins of a connector have one good place each, so they aren't 
 - **Up to three rows.** Those to ground come first, such as ESD diodes, so that a pulse meets them before anything else. Behind them stand those to a supply, and then those that the lines go through.
 - **What goes to ground or a supply stands beside its line**, with its other pad off to one side, so that the line runs on straight past it. End-on, that pad would be in the line's way. The two diodes of a pair face each other, with the pair between them. Where one would be more than 2.5 mm from its line, all of that row stand end-on instead, as more fit so.
 - **Along the row** each is as near to its line as the others let it, in the order of the pins. The room before a row grows with how far its parts are off, as tracks turn by 45°.
-- **At the end of the pins.** Some card sockets have their body or the edge of the board in front of their pins. Then the rows stand at the end of the pins that is nearer to the middle of the board. The lines turn towards them one after the other, 1 mm apart, the nearest pin first, so none crosses another.
+- **At the end of the pins.** Some card sockets have their body or the edge of the board in front of their pins. Then the rows stand at both ends of the pins, and each line goes to the end that its pin is nearer to, as on Phil's Lab's Little Brain++. With three lines or fewer, or room at one end only, all go to the end nearer to the middle of the board.
+- **There the lines turn one after the other,** the nearest pin first, so none crosses another. Each has a column of its own, as wide as a part and 0.9 mm for a via beside it. So it runs on straight past the parts of every row, and their other pads are all on the same side. What a line goes through stands in the second row where the line has no pull-up there.
 - **They move with the connector.** What has something in its way is placed like any other part.
 
 ## The way of a pair
