@@ -138,3 +138,39 @@ fn the_figures_of_a_scale_are_round_and_short() {
     assert_eq!(super::plot::round(2.5e-3, "s"), "2.5 ms");
     assert_eq!(super::plot::ticks(0., 9.), [0., 2., 4., 6., 8.]);
 }
+
+#[gpui::test]
+fn stop_and_another_project_end_the_run(cx: &mut TestAppContext) {
+    use std::sync::atomic::{AtomicBool, Ordering};
+    let folder = Folder::new("stopped");
+    let (view, cx) = open(example::design(), cx);
+    view.update(cx, |this, cx| {
+        let run = |this: &mut Workspace, cx: &mut gpui::Context<Workspace>| {
+            let stop = Arc::new(AtomicBool::new(false));
+            let task = cx.spawn(async |_, _| {});
+            this.circuit.running = Some(super::Running {
+                _task: task,
+                stop: stop.clone(),
+            });
+            stop
+        };
+        let stop = run(this, cx);
+        this.stop_circuit(cx);
+        assert!(stop.load(Ordering::Relaxed));
+        assert_eq!(this.circuit.failed.as_deref(), Some(ecad_spice::STOPPED));
+        assert!(!this.circuit.is_running());
+
+        let stop = run(this, cx);
+        let next = run(this, cx);
+        assert!(stop.load(Ordering::Relaxed), "a new run stops the old one");
+        folder.follow(this);
+        assert!(next.load(Ordering::Relaxed), "another project stops it");
+    });
+}
+
+#[test]
+fn signals_inside_a_model_are_left_out() {
+    let of = super::panel::of_the_schematic;
+    assert!(of("V(/lowpass)") && of("I(R1)") && of("V(Net-_U1-+_)"));
+    assert!(!of("V(xu1.4)") && !of("I(xu1:45)"));
+}

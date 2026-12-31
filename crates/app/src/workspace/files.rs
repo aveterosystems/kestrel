@@ -175,6 +175,8 @@ impl Workspace {
         self.colouring = None;
         self.layout_needs = Default::default();
         self.design = Arc::new(design);
+        // Another project stops a circuit run of the last one.
+        self.circuit_follows_project();
         self.edition += 1;
         let is_same_project = self.file == file;
         self.forget_versions(is_same_project);

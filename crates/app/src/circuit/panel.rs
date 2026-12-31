@@ -2,25 +2,40 @@
 //! chosen, Run, and what it found: the figures of an operating point, or the plots of the signals
 //! chosen with the cursor's reading.
 
-use ecad_spice::{Analysis, NO_NGSPICE, engineering, run::ngspice};
-use gpui::{AnyElement, Context, IntoElement, ParentElement, SharedString, Styled, Window, div, prelude::*, px};
+use ecad_spice::{Analysis, NO_NGSPICE, STOPPED, engineering, run::ngspice};
+use gpui::{
+    AnyElement, Context, ElementId, InteractiveElement, IntoElement, ParentElement, SharedString,
+    StatefulInteractiveElement, Styled, Window, div, prelude::*, px,
+};
 
 use super::Ran;
 use crate::{
+    theme::Theme,
     widgets::{
-        Seg, choice, main_button,
+        Choice, Seg, main_button,
         rows::{cells, pairs, text},
-        seg, tick,
+        seg, tick, tip,
     },
     workspace::Workspace,
 };
+
+/// The names of the analyses on their buttons, in the order of [`Analysis::NAMES`].
+const SHORT: [&str; 4] = ["OP", "DC", "AC", "Transient"];
 
 impl Workspace {
     /// Everything about the circuit in the panel.
     pub(crate) fn circuit_body(&mut self, window: &mut Window, cx: &mut Context<Self>) -> Vec<AnyElement> {
         self.circuit_follows_project();
         let theme = self.theme.clone();
-        let names = Analysis::NAMES.iter().map(|n| choice(*n)).collect();
+        // Short, as the board's analyses are, so all four fit at the panel's narrowest; the tip says it in full.
+        let names = SHORT
+            .iter()
+            .zip(Analysis::NAMES)
+            .map(|(short, name)| Choice {
+                name: (*short).into(),
+                tip: Some((name.into(), String::new())),
+            })
+            .collect();
         let pick = seg(
             "circuit analyses",
             Seg::Wide,
@@ -46,19 +61,26 @@ impl Workspace {
             out.push(pad(words(theme.err, why.clone())));
         }
         let missing = ngspice().is_none();
-        let can_run = refused.is_none() && !missing && !self.circuit.is_running();
-        let name = if self.circuit.is_running() { "Running…" } else { "Run" };
-        let run = main_button("run circuit", name, &theme)
-            .when(!can_run, |s| s.opacity(0.5))
-            .when(can_run, |s| {
-                s.on_click(cx.listener(|this, _, _, cx| this.run_circuit(cx)))
-            });
+        let running = self.circuit.is_running();
+        let can_run = refused.is_none() && !missing;
+        let run = match running {
+            // The same button stops it, as Run checks does.
+            true => {
+                main_button("run circuit", "Stop", &theme).on_click(cx.listener(|this, _, _, cx| this.stop_circuit(cx)))
+            }
+            false => main_button("run circuit", "Run", &theme)
+                .when(!can_run, |s| s.opacity(0.5))
+                .when(can_run, |s| {
+                    s.on_click(cx.listener(|this, _, _, cx| this.run_circuit(cx)))
+                }),
+        };
         out.push(pad(run.into_any_element()));
         if missing {
             out.push(pad(words(theme.ink3, NO_NGSPICE.into())));
         }
         if let Some(why) = &self.circuit.failed {
-            out.push(pad(words(theme.err, why.clone())));
+            let colour = if why == STOPPED { theme.ink3 } else { theme.err };
+            out.push(pad(words(colour, why.clone())));
         }
         let ran = self
             .circuit
@@ -89,10 +111,10 @@ impl Workspace {
                 .iter()
                 .zip(&ran.results.vectors)
                 .filter(|(signal, _)| of_the_schematic(signal));
-            let lines = shown.map(|(signal, vector)| {
+            let lines = shown.enumerate().map(|(n, (signal, vector))| {
                 let unit = if vector.unit == "current" { "A" } else { "V" };
                 let value = vector.values.first().map_or("–".into(), |v| engineering(*v, unit));
-                let name = div().text_color(theme.ink3).child(signal.clone()).into_any_element();
+                let name = signal_name(("op signal", n), signal.clone(), &theme);
                 cells(vec![(0., name), (-80., text(value))]).into_any_element()
             });
             out.push(self.section("Operating point", "", lines.collect(), window, cx));
@@ -120,8 +142,8 @@ impl Workspace {
             for ((x, values), y_unit, x_unit, names) in readings {
                 let at = pairs(&theme, vec![(SharedString::from("At"), text(engineering(x, x_unit)))]);
                 // Names of nets can be long, so each stands in what is left of the line, cut short if need be.
-                let lines = names.into_iter().zip(values).map(|(name, v)| {
-                    let name = div().text_color(theme.ink3).child(name).into_any_element();
+                let lines = names.into_iter().zip(values).enumerate().map(|(n, (name, v))| {
+                    let name = signal_name(("read signal", n), name, &theme);
                     cells(vec![(0., name), (-80., text(engineering(v, y_unit)))])
                 });
                 charts.push(div().pt(px(4.)).child(at).children(lines).into_any_element());
@@ -167,7 +189,20 @@ impl Workspace {
     }
 }
 
-/// Whether a signal is of a net or part of the schematic. Those with a dot are inside a model.
+/// A signal's name on one line, cut short if need be, in full when the pointer is on it.
+fn signal_name(id: impl Into<ElementId>, name: String, theme: &Theme) -> AnyElement {
+    let whole = tip(theme, name.clone(), String::new());
+    div()
+        .id(id)
+        .truncate()
+        .text_color(theme.ink3)
+        .tooltip(whole)
+        .child(name)
+        .into_any_element()
+}
+
+/// Whether a signal is of a net or part of the schematic. ngspice names those inside a model with
+/// a dot for nodes, `V(xu1.4)`, and a colon for currents, `I(xu1:45)`.
 pub(super) fn of_the_schematic(signal: &str) -> bool {
-    !signal.contains('.')
+    !signal.contains(['.', ':'])
 }

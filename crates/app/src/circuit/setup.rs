@@ -21,7 +21,7 @@ const SCALES: [(Scale, &str); 3] = [
 impl Workspace {
     /// Reads the settings once for each project opened: the workbook's, or else the analysis on
     /// the sheet.
-    pub(super) fn circuit_follows_project(&mut self) {
+    pub(crate) fn circuit_follows_project(&mut self) {
         let path = self.design.demands.top_sheet.as_ref();
         let path = path.map(|top| Workbook::path(&top.with_extension("kicad_pro")));
         if path.is_some() && path == self.circuit.workbook {

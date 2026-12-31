@@ -15,7 +15,14 @@ mod setup;
 #[cfg(test)]
 mod tests;
 
-use std::{collections::BTreeMap, path::PathBuf, sync::Arc};
+use std::{
+    collections::BTreeMap,
+    path::PathBuf,
+    sync::{
+        Arc,
+        atomic::{AtomicBool, Ordering},
+    },
+};
 
 use ecad_spice::{Analysis, Results, Setting};
 use gpui::{Context, Task};
@@ -37,7 +44,7 @@ pub(crate) struct Circuit {
     workbook: Option<PathBuf>,
     /// Why the workbook couldn't be read. It isn't written over then.
     unread: Option<String>,
-    running: Option<Task<()>>,
+    running: Option<Running>,
     pub ran: Option<Arc<Ran>>,
     /// Why the last run gave nothing, in words for the user.
     pub failed: Option<String>,
@@ -45,6 +52,18 @@ pub(crate) struct Circuit {
     pub plotted: [Vec<String>; 4],
     /// Where the cursor is, from 0 at the left of the plot to 1.
     pub cursor: Option<f64>,
+}
+
+/// A run going on. Dropping it, by a new run, Stop or another project, ends ngspice.
+struct Running {
+    _task: Task<()>,
+    stop: Arc<AtomicBool>,
+}
+
+impl Drop for Running {
+    fn drop(&mut self) {
+        self.stop.store(true, Ordering::Relaxed);
+    }
 }
 
 /// What one run found.

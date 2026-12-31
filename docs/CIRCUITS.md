@@ -13,7 +13,7 @@
 
 **Running.** ngspice runs in batch mode in a folder of its own, behind the window, with `set ngbehavior=ltpsa` as KiCad's default. Its raw file is read in binary or text. `.save all` and `.probe alli` give the currents of the parts. When ngspice isn't installed, the panel says how to install it.
 
-**Analyses.** Operating point, DC sweep of a source, AC by decade, octave or in a line, and transient, as in `eeschema/sim/simulator_frame_ui.cpp`. Settings that don't fit together are refused with the reason.
+**Analyses.** Options written under an analysis, such as `.option reltol=0.01` under `.tran`, stay when another analysis is chosen, on the sheet and in the workbook. Operating point, DC sweep of a source, AC by decade, octave or in a line, and transient, as in `eeschema/sim/simulator_frame_ui.cpp`. Settings that don't fit together are refused with the reason.
 
 **Workbook.** The analyses and the signals plotted are kept in KiCad's `.wbk` file, named in the project file or after the project. A tab that is run moves to the front, its other commands and the colours of its traces stay, and tabs Kestrel doesn't know are left alone. A workbook that can't be read is never written over. These settings aren't part of the design, so they are no step to undo.
 
@@ -21,7 +21,7 @@
 
 ## In the window
 
-The Simulation panel has Circuit beside Board. Choose an analysis, set it and press Run. An AC run shows gain in dB and phase in degrees against frequency on a log scale; the others plot voltages and currents apart. A press or a drag on a plot reads every trace at that place. An operating point lists every voltage and current, and writes each net's voltage beside one of its wires on the sheet. Signals inside a model, with a dot in their name, aren't listed.
+The Simulation panel has Circuit beside Board. Choose an analysis, set it and press Run. An AC run shows gain in dB and phase in degrees against frequency on a log scale; the others plot voltages and currents apart. A press or a drag on a plot reads every trace at that place. An operating point lists every voltage and current, and writes each net's voltage beside one of its wires on the sheet. Signals inside a model, such as `V(xu1.4)` or `I(xu1:45)`, aren't listed. While ngspice runs, Run becomes Stop; stopping, starting another run or opening another project ends ngspice, and what the last run found stays.
 
 ## Checked against exact answers
 
@@ -48,7 +48,7 @@ The electrical rules check finds 39 of the 61 simulation model issues kicad-cli 
 - IBIS models aren't read.
 - q17: kicad-cli 10.0.0 stops reading `all_devices.lib` part way, so its netlist and ours differ.
 - Random sources give other answers on each run, here as in KiCad.
-- ngspice has no time limit and can't be stopped from the window. The hv_converter demo takes four minutes.
+- ngspice has no time limit; a long run, such as the four minutes of the hv_converter demo, is stopped by hand.
 - The compatibility mode is always `ltpsa`; KiCad's setting for it isn't read.
 - Measurements, user-defined signals and the second axis of KiCad's plots aren't shown, but are kept in the workbook.
 

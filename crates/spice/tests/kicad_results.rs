@@ -52,8 +52,8 @@ fn results_are_as_on_kicads_netlist() {
         // ngspice's answer depends a little on the order of the lines, through the order of its
         // matrix, so ours are put in KiCad's order.
         let ours = in_order_of(&netlist.text(None), &theirs);
-        let ours = run(&ours, &scratch.join(format!("{name}-ours")));
-        let theirs = run(&theirs, &scratch.join(format!("{name}-kicad")));
+        let ours = run(&ours, &scratch.join(format!("{name}-ours")), &Default::default());
+        let theirs = run(&theirs, &scratch.join(format!("{name}-kicad")), &Default::default());
         let (ours, theirs) = match (ours, theirs) {
             (Ok(ours), Ok(theirs)) => (ours, theirs),
             (ours, theirs) => {

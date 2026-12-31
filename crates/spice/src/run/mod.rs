@@ -12,8 +12,11 @@ mod analysis;
 mod raw;
 mod settings;
 
+use std::fs::File;
 use std::path::{Path, PathBuf};
 use std::process::Command;
+use std::sync::atomic::{AtomicBool, Ordering};
+use std::time::Duration;
 
 pub use analysis::{Analysis, Scale};
 pub use settings::Setting;
@@ -86,25 +89,48 @@ pub fn ngspice() -> Option<PathBuf> {
     places.into_iter().map(|p| p.join(name)).find(|p| p.is_file())
 }
 
-/// Runs ngspice on a netlist that holds one analysis, in `folder`, which it may write in.
-pub fn run(netlist: &str, folder: &Path) -> Result<Results, String> {
+/// What a run says when it was stopped.
+pub const STOPPED: &str = "Stopped.";
+
+/// Runs ngspice on a netlist that holds one analysis, in `folder`, which it may write in. Setting
+/// `stop` ends ngspice and gives [`STOPPED`].
+pub fn run(netlist: &str, folder: &Path, stop: &AtomicBool) -> Result<Results, String> {
     let ngspice = ngspice().ok_or(NO_NGSPICE)?;
     std::fs::create_dir_all(folder).map_err(|e| format!("Couldn't make {}: {e}", folder.display()))?;
-    let (circuit, results) = (folder.join("circuit.cir"), folder.join("results.raw"));
+    let (circuit, results, said) = (
+        folder.join("circuit.cir"),
+        folder.join("results.raw"),
+        folder.join("said.txt"),
+    );
     let _ = std::fs::remove_file(&results);
     // KiCad starts ngspice in its LTspice and PSpice compatible mode, which changes how models read.
     std::fs::write(folder.join(".spiceinit"), "set ngbehavior=ltpsa\n").map_err(|e| e.to_string())?;
     std::fs::write(&circuit, netlist).map_err(|e| format!("Couldn't write the netlist: {e}"))?;
-    // shortcut: no time limit and no way to stop it, add both once circuits take long.
-    let output = Command::new(ngspice)
+    // What it says goes to a file, as a full pipe that nobody reads would hold it up.
+    let output = File::create(&said).map_err(|e| format!("Couldn't write in {}: {e}", folder.display()))?;
+    let errors = output.try_clone().map_err(|e| e.to_string())?;
+    let mut child = Command::new(ngspice)
         .current_dir(folder)
         .args(["-b", "-r", "results.raw", "circuit.cir"])
-        .output()
+        .stdout(output)
+        .stderr(errors)
+        .spawn()
         .map_err(|e| format!("Couldn't start ngspice: {e}"))?;
-    let said = String::from_utf8_lossy(&output.stdout) + String::from_utf8_lossy(&output.stderr);
+    loop {
+        if stop.load(Ordering::Relaxed) {
+            let _ = child.kill();
+            let _ = child.wait();
+            return Err(STOPPED.into());
+        }
+        match child.try_wait() {
+            Ok(Some(_)) => break,
+            Ok(None) => std::thread::sleep(Duration::from_millis(20)),
+            Err(e) => return Err(format!("Lost ngspice: {e}")),
+        }
+    }
     match std::fs::read(&results) {
         Ok(bytes) if !bytes.is_empty() => raw::read(&bytes),
-        _ => Err(failure(&said)),
+        _ => Err(failure(&std::fs::read_to_string(&said).unwrap_or_default())),
     }
 }
 

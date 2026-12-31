@@ -25,6 +25,6 @@ pub use fields::Fields;
 pub use library::{Library, Project};
 pub use model::{Element, Model};
 pub use netlist::{Netlist, PartProblem};
-pub use run::{Analysis, NO_NGSPICE, Results, Scale, Setting, Vector};
+pub use run::{Analysis, NO_NGSPICE, Results, STOPPED, Scale, Setting, Vector};
 pub use value::{engineering, number, spice_number, to_spice};
 pub use workbook::{Tab, Workbook};

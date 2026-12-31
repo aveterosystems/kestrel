@@ -1,9 +1,15 @@
 //! Running the analysis chosen: the netlist of the schematic as it stands, unsaved edits and all,
 //! handed to ngspice behind the window, and what it found taken in.
 
-use std::{collections::BTreeMap, sync::Arc};
+use std::{
+    collections::BTreeMap,
+    sync::{
+        Arc,
+        atomic::{AtomicBool, AtomicUsize, Ordering},
+    },
+};
 
-use ecad_spice::{Netlist, Project, engineering, netlist::spice_name, run::run};
+use ecad_spice::{Netlist, Project, STOPPED, engineering, netlist::spice_name, run::run};
 use gpui::Context;
 
 use super::Ran;
@@ -25,14 +31,21 @@ impl Workspace {
             folder: std::env::temp_dir(),
             shared_symbols: None,
         });
-        let folder = std::env::temp_dir().join(format!("kestrel-circuit-{}", std::process::id()));
+        // A folder for each run, as a stopped one may still be ending while the next begins.
+        static RUNS: AtomicUsize = AtomicUsize::new(0);
+        let number = RUNS.fetch_add(1, Ordering::Relaxed);
+        let folder = std::env::temp_dir().join(format!("kestrel-circuit-{}-{number}", std::process::id()));
+        let stop = Arc::new(AtomicBool::new(false));
+        let asked_to_stop = stop.clone();
         let work = move || {
             let netlist = Netlist::read(&design.schematic, &design.nets, &project);
             let stopping: Vec<&str> = netlist.problems.iter().filter(|p| p.stops).map(|p| &*p.text).collect();
             if !stopping.is_empty() {
                 return Err(stopping.join(" "));
             }
-            let results = run(&netlist.text(Some(&command)), &folder)?;
+            let results = run(&netlist.text(Some(&command)), &folder, &asked_to_stop);
+            let _ = std::fs::remove_dir_all(&folder);
+            let results = results?;
             let signals = results.vectors.iter().map(|v| netlist.signal(&v.name)).collect();
             let problems = netlist.problems.iter().map(|p| p.text.clone()).collect();
             let voltages = voltages(&design.nets, &results);
@@ -45,7 +58,7 @@ impl Workspace {
             })
         };
         self.circuit.failed = None;
-        self.circuit.running = Some(cx.spawn(async move |this, cx| {
+        let task = cx.spawn(async move |this, cx| {
             let Ok(task) = this.update(cx, |_, cx| in_background(work, cx)) else {
                 return;
             };
@@ -53,7 +66,16 @@ impl Workspace {
                 .await
                 .unwrap_or_else(|| Err("The simulation stopped on a fault.".into()));
             let _ = this.update(cx, |this, cx| this.circuit_ran(ran, cx));
-        }));
+        });
+        self.circuit.running = Some(super::Running { _task: task, stop });
+        cx.notify();
+    }
+
+    /// Ends the run going on. What the last one found stays.
+    pub(crate) fn stop_circuit(&mut self, cx: &mut Context<Self>) {
+        if self.circuit.running.take().is_some() {
+            self.circuit.failed = Some(STOPPED.into());
+        }
         cx.notify();
     }
 
