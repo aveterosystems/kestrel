@@ -63,6 +63,22 @@ fn parts_take_the_room_there_is() {
     assert!(full < 0.5, "{full}");
 }
 
+/// Two circuits of two parts each, joined by one net.
+#[test]
+fn large_circuits_stand_further_apart_than_small_ones() {
+    let between = |(width, height): (f64, f64)| {
+        let one = |name: &str, a, b| part(name, (width, height), &[(-0.8, 0.0, a), (0.8, 0.0, b)]);
+        let parts = vec![one("U1", 1, 2), one("C1", 1, 3), one("U2", 2, 4), one("C2", 4, 5)];
+        let circuits = [vec![0, 1], vec![2, 3]].map(|parts| wish(Need::Module(parts)));
+        let (_, after) = placed(&board((80.0, 80.0), parts), circuits.into());
+        let whole = |a: usize| around(&after, a).union(around(&after, a + 1));
+        gap(&whole(0), &whole(2))
+    };
+    let (small, large) = (between((3.0, 1.5)), between((9.0, 8.0)));
+    assert!((0.8..2.5).contains(&small), "{small}");
+    assert!((4.0..9.0).contains(&large), "{large}");
+}
+
 /// Forty nets pull the two together. The tracks and their vias need room to get away.
 #[test]
 fn two_parts_with_many_nets_leave_a_channel() {

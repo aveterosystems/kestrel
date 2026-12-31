@@ -69,7 +69,7 @@ Twelve of the boards route fully in the first short go and take seconds longer. 
 A tidy board shows its circuits, so each one gets a place of its own. The rules behind this are in [LAYOUT_STYLE.md](LAYOUT_STYLE.md).
 
 - **A block is a frame in the schematic.** What the assistant draws has them. By hand, select parts and choose **Frame as block**. Without frames nothing here applies.
-- **Its parts stay together, apart from other blocks.** Parts in a block get up to 0.8 mm of room, and what's left of the free area goes round the blocks, up to 4 mm.
+- **Its parts stay together, apart from other blocks.** Parts in a block get up to 0.8 mm of room, and what's left of the free area goes round the blocks: as much as half their side, at least 1.3 mm and at most 8 mm. Where that doesn't fit, all get the same smaller share of it.
 - **Capacitors drawn in a block of their own** go with the chip they serve.
 - **Circuits that are the same look the same.** Blocks with the same footprints, joined in the same way, get one shape and one direction. Parts that belong at the edge aren't in it, and neither are those that stay where they are in one of them. Where the shapes don't fit, the blocks may be turned.
 
@@ -84,7 +84,7 @@ A board with many chips of one kind, such as logic gates or drivers, has them in
 A designer lays out a chip with its small parts first, and then puts it on the board as a whole. So does placing, also without frames in the schematic. The steps are in `crates/place/src/steps`, and what belongs to a circuit is in `crates/needs/src/modules.rs`:
 
 - **A chip and what serves it:** its capacitors, the resistors that set it, its coil or bead. So are a crystal with its capacitors, and a light with its resistor.
-- **A chip with 32 pins or more** has only what must be at its pins with it, as the rest of the board leads there. It's drawn to the middle of the board.
+- **The main chip** has only what must be at its pins with it, as the rest of the board leads there. It's drawn to the middle of the board. It's the one with the most pins, from 32 on. With 16 or more it's also the main one when no other chip has as many and it doesn't make a supply.
 - **What the supply comes in through** is one circuit from the plug to the converter. The circuits of the supply go along one edge of the board, one after the other, and leave the middle to signals.
 - **Not in any:** connectors, what stands in front of them, and parts that stay.
 
@@ -95,7 +95,7 @@ A designer lays out a chip with its small parts first, and then puts it on the b
 | 1. A part and the pin it serves | As close as the outlines let it | The [needs](#needs), 2.5 times the distance |
 | 2. Parts of one circuit | None is added, on a grid of 0.1 mm, so outlines may touch | `steps/circuits.rs` |
 | 3. Parts of one block | Up to 0.8 mm, so a track fits between them | `scene/spare.rs` |
-| 4. Circuits and blocks | Up to 4 mm, and room for the tracks that come out | `scene/spare.rs`, `scene/channels.rs` |
+| 4. Circuits and blocks | Up to half their side, 8 mm at most, and room for the tracks that come out | `scene/spare.rs`, `scene/channels.rs` |
 
 ## The room between parts
 
