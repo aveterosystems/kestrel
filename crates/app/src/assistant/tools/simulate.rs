@@ -12,10 +12,10 @@ use crate::background::on_few_cores;
 pub(super) fn tool() -> Tool {
     Tool {
         name: "simulate",
-        about: "Solves the board's copper for voltage drop and current, or for temperature, with the loads that are \
-                set. ground needs none: what cuts the ground layer and how far return currents go round. loops needs \
-                none: the inductance of each switching loop. decoupling: impedance at the loads of net; figures: \
-                volts, ripple_percent, step_amps, up_to_mhz, regulator_mohm, regulator_nh.",
+        about: "Voltage drop and current, or temperature, on the board's copper with the loads set. ground needs \
+                none: what cuts the ground layer and how far return currents go round. loops needs none: the \
+                inductance of each switching loop. decoupling: impedance at net's loads; figures: volts, \
+                ripple_percent, step_amps, up_to_mhz, regulator_mohm, regulator_nh.",
         takes: json!({
             "what": { "enum": ["drop", "heat", "ground", "loops", "decoupling"] },
             "net": { "type": "string" },
@@ -23,7 +23,7 @@ pub(super) fn tool() -> Tool {
             "loads": {
                 "type": "array",
                 "items": { "type": "object" },
-                "description": "Others to try this once, as for set_loads, without a source.",
+                "description": "Others to try once, as for set_loads, without a source.",
             },
         }),
         needs: &["what"],
