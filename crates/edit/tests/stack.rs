@@ -76,6 +76,63 @@ fn a_changed_sheet_changes_only_its_own_words() {
     assert_same_stack(&read("sheets-again", &new).board, &board);
 }
 
+/// KiCad 11 says at what frequency a laminate's figures hold and how they change, and both are kept.
+#[test]
+fn the_frequency_of_a_laminate_is_read_and_kept() {
+    let sheet_text = |extra: &str| {
+        format!(
+            "(kicad_pcb\n\t(version 20260206)\n\t(general\n\t\t(thickness 1.58)\n\t)\n\t(layers\n\t\t(0 \"F.Cu\" \
+             signal)\n\t\t(2 \"B.Cu\" signal)\n\t)\n\t(setup\n\t\t(stackup\n\t\t\t(layer \"F.Cu\"\n\t\t\t\t(type \
+             \"copper\")\n\t\t\t\t(thickness 0.035)\n\t\t\t)\n\t\t\t(layer \"dielectric 1\"\n\t\t\t\t(type \
+             \"core\")\n\t\t\t\t(thickness 1.51)\n\t\t\t\t(material \"FR4\")\n\t\t\t\t(epsilon_r \
+             4.5)\n\t\t\t\t(loss_tangent 0.02){extra}\n\t\t\t)\n\t\t\t(layer \"B.Cu\"\n\t\t\t\t(type \
+             \"copper\")\n\t\t\t\t(thickness 0.035)\n\t\t\t)\n\t\t)\n\t)\n)\n"
+        )
+    };
+    // As KiCad 11 writes it (qa/data/pcbnew/issue24875).
+    let given = "\n\t\t\t\t(spec_frequency 1000000000)\n\t\t\t\t(dielectric_model constant)";
+    let text = sheet_text(given);
+    let loaded = read("laminate", &text);
+    let core = &loaded.board.stackup[1];
+    assert_eq!(
+        (core.spec_frequency, core.dielectric_model),
+        (Some(1e9), DielectricModel::Constant)
+    );
+    assert!(loaded.notes.is_empty(), "{:?}", loaded.notes);
+    assert_eq!(written(&loaded, &loaded.board), text);
+
+    let wideband = SheetSetting::DielectricModel(DielectricModel::DjordjevicSarkar);
+    let board = edited(
+        &loaded,
+        &[
+            sheet(1, wideband.clone(), false),
+            sheet(1, SheetSetting::SpecFrequency(1e7), false),
+        ],
+    );
+    let new = written(&loaded, &board);
+    let expected = sheet_text(
+        &given
+            .replace("1000000000", "10000000")
+            .replace("constant", "djordjevic_sarkar"),
+    );
+    assert_eq!(new, expected);
+    assert_same_stack(&read("laminate-again", &new).board, &board);
+    let back = SheetSetting::DielectricModel(DielectricModel::Constant);
+    assert_eq!(written(&loaded, &edited(&loaded, &[sheet(1, back, false)])), text);
+
+    // A board of KiCad 10 gets the words where KiCad 11 has them.
+    let old = read("laminate-old", &sheet_text(""));
+    assert_eq!(old.board.stackup[1].spec_frequency, None);
+    let new = written(&old, &edited(&old, &[sheet(1, wideband, false)]));
+    assert_eq!(new, sheet_text("\n\t\t\t\t(dielectric_model djordjevic_sarkar)"));
+    let refused = Command::Stack(StackEdit::Sheet {
+        sheet: 1,
+        to: SheetSetting::SpecFrequency(1e13),
+        mirrored: false,
+    });
+    assert!(refused.on(&old.board).is_err());
+}
+
 #[test]
 fn a_board_without_a_stack_gets_one_in_its_file() {
     let loaded = bare_board();

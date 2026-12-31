@@ -16,6 +16,7 @@ fn medium(permittivity: f64, loss_tangent: f64) -> Medium {
     Medium {
         permittivity,
         loss_tangent,
+        slope: 0.0,
     }
 }
 

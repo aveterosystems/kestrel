@@ -140,6 +140,8 @@ fn with_stackup(board: &Board) -> Board {
         permittivity: None,
         loss_tangent: None,
         roughness: None,
+        spec_frequency: None,
+        dielectric_model: Default::default(),
     };
     let between = mm(1.6) / (board.copper().count() as Nm - 1).max(1);
     let copper = board.copper().enumerate().flat_map(|(n, id)| {

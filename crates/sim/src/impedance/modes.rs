@@ -5,7 +5,8 @@ use super::field::Field;
 use super::loss::{Losses, Wave};
 use super::{ELECTRIC, LIGHT, MAGNETIC};
 
-/// A way to drive the tracks. The figures are for fast edges, whose current keeps to the skin.
+/// A way to drive the tracks. The figures are for fast edges, whose current keeps to the skin, and at 1 GHz where a
+/// laminate changes with frequency.
 #[derive(Clone, Debug)]
 pub struct Mode {
     /// Ohms.
@@ -18,7 +19,8 @@ pub struct Mode {
 }
 
 impl Mode {
-    /// The line at one frequency, with the loss of its materials and the field inside the copper.
+    /// The line at one frequency, with the loss of its materials, the field inside the copper, and the dielectric
+    /// constant of laminates at that frequency.
     pub fn at(&self, hertz: f64) -> Wave {
         self.losses.at(hertz)
     }

@@ -97,6 +97,19 @@ pub struct StackLayer {
     pub loss_tangent: Option<f64>,
     /// Copper surface roughness, RMS. The files of KiCad 10 have no word for it.
     pub roughness: Option<Nm>,
+    /// The frequency in hertz that `permittivity` and `loss_tangent` hold at. KiCad takes 1 GHz where it says none.
+    pub spec_frequency: Option<f64>,
+    pub dielectric_model: DielectricModel,
+}
+
+/// How the dielectric constant and loss tangent of insulation change with frequency.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub enum DielectricModel {
+    /// The same at every frequency. KiCad takes this where the file says nothing.
+    #[default]
+    Constant,
+    /// Djordjevic and Sarkar's wideband model, fitted to the figures at the spec frequency.
+    DjordjevicSarkar,
 }
 
 /// What makes a board dearer to make and that no drawing of it shows, so that the maker has to be told.

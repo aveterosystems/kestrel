@@ -54,6 +54,10 @@ pub enum SheetSetting {
     /// Relative dielectric constant, of anything but copper.
     Permittivity(f64),
     LossTangent(f64),
+    /// The frequency in hertz that the dielectric constant and loss tangent of insulation hold at.
+    SpecFrequency(f64),
+    /// How those of insulation change with frequency.
+    DielectricModel(DielectricModel),
     /// What insulation is made of, with the figures of that material.
     Material {
         name: Arc<str>,
@@ -69,6 +73,8 @@ pub enum SheetSetting {
 const THICKNESS: RangeInclusive<Nm> = 1_000..=10_000_000;
 const PERMITTIVITY: RangeInclusive<f64> = 1.0..=100.0;
 const LOSS: RangeInclusive<f64> = 0.0..=1.0;
+/// The band in which KiCad fits the Djordjevic-Sarkar model (`dielectric_djordjevic_sarkar.h`).
+const SPEC_FREQUENCY: RangeInclusive<f64> = 1e3..=1e12;
 
 const NOT_FOR_IT: Error = Error::Unfit("This layer doesn't have that setting.");
 
@@ -105,6 +111,7 @@ fn check(to: &SheetSetting) -> Result<(), Error> {
         SheetSetting::Thickness(v) if !THICKNESS.contains(v) => "Layer thickness must be 1 to 10,000 µm.",
         SheetSetting::Permittivity(v) if !permittivity(v) => "The dielectric constant must be 1 to 100.",
         SheetSetting::LossTangent(v) if !loss(v) => "The loss tangent must be 0 to 1.",
+        SheetSetting::SpecFrequency(v) if !SPEC_FREQUENCY.contains(v) => "The frequency must be 1 kHz to 1 THz.",
         SheetSetting::Material {
             permittivity: e,
             loss_tangent: t,
@@ -129,6 +136,8 @@ fn set(board: &mut Board, sheet: usize, to: &SheetSetting) -> Result<(), Error> 
         SheetSetting::Thickness(v) if ply.kind != StackKind::Finish || ply.thickness > 0 => ply.thickness = *v,
         SheetSetting::Permittivity(v) if copper.is_none() => ply.permittivity = Some(*v),
         SheetSetting::LossTangent(v) if copper.is_none() => ply.loss_tangent = Some(*v),
+        SheetSetting::SpecFrequency(v) if insulation => ply.spec_frequency = Some(*v),
+        SheetSetting::DielectricModel(to) if insulation => ply.dielectric_model = *to,
         SheetSetting::Material {
             name,
             permittivity,

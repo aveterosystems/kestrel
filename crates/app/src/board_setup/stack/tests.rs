@@ -225,9 +225,9 @@ fn a_small_window_shows_the_whole_table(cx: &mut TestAppContext) {
             .position(|sheet| sheet.kind == StackKind::Core)
             .expect("it has a core")
     });
-    let last = Box::leak(format!("LossTangent({core})").into_boxed_str());
+    let last = Box::leak(format!("SpecFrequency({core})").into_boxed_str());
     let row = Box::leak(format!("sheet {core}").into_boxed_str());
-    for (wide, first_column) in [(1480., 100.), (1180., 100.), (1179., 100.), (900., 90.)] {
+    for (wide, first_column) in [(1480., 100.), (1212., 100.), (1211., 100.), (900., 60.)] {
         cx.simulate_resize(size(px(wide), px(560.)));
         cx.run_until_parked();
         let (row, last) = (cx.debug_bounds(row).unwrap(), cx.debug_bounds(last).unwrap());
@@ -238,11 +238,8 @@ fn a_small_window_shows_the_whole_table(cx: &mut TestAppContext) {
             whole.top() >= px(crate::layout::arrange::TITLE - 8.) && whole.bottom() <= px(560.),
             "{whole:?}"
         );
-        // What the other columns take is the same for every row, so this is what is left for the names.
-        assert!(
-            row.size.width >= px(18. + 578. - if wide < 1180. { 60. } else { 0. } + first_column),
-            "{wide}: {row:?}"
-        );
+        // What the other columns take is the same for every row, so names and materials share what is left.
+        assert!(row.size.width >= px(18. + 498. + 2. * first_column), "{wide}: {row:?}");
     }
 }
 
@@ -271,4 +268,39 @@ fn via_rules_are_chosen_typed_and_undone_on_their_tab(cx: &mut TestAppContext) {
     }
     cx.run_until_parked();
     assert_eq!(rules(&view, cx), ecad_model::ViaRules::default());
+}
+
+#[gpui::test]
+fn the_frequency_and_model_of_a_laminate_are_set_on_its_row(cx: &mut TestAppContext) {
+    let (view, cx) = page(cx);
+    let laminates = |view: &Entity<Workspace>, cx: &mut VisualTestContext| {
+        view.update(cx, |this, _| {
+            let stack = this.design.board.stackup.iter();
+            let insulation = stack.filter(|s| matches!(s.kind, StackKind::Core | StackKind::Prepreg));
+            insulation
+                .map(|s| (s.spec_frequency, s.dielectric_model))
+                .collect::<Vec<_>>()
+        })
+    };
+    let first = view.update(cx, |this, _| {
+        let mut stack = this.design.board.stackup.iter();
+        stack
+            .position(|s| matches!(s.kind, StackKind::Core | StackKind::Prepreg))
+            .unwrap()
+    });
+    let before = laminates(&view, cx);
+    let name = Box::leak(format!("SpecFrequency({first})").into_boxed_str());
+    type_in(cx, name, "2000");
+    assert_eq!(laminates(&view, cx), before, "2 THz is beyond the model");
+    type_in(cx, name, "10");
+    let wideband = ecad_edit::SheetSetting::DielectricModel(ecad_model::DielectricModel::DjordjevicSarkar);
+    view.update(cx, |this, cx| this.set_sheet_to(first, wideband, cx));
+    let after = laminates(&view, cx);
+    let changed = (Some(1e10), ecad_model::DielectricModel::DjordjevicSarkar);
+    assert_eq!((after[0], *after.last().unwrap()), (changed, changed), "both halves");
+    view.update_in(cx, |this, window, cx| {
+        this.run("undo", window, cx);
+        this.run("undo", window, cx);
+    });
+    assert_eq!(laminates(&view, cx), before);
 }

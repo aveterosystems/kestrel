@@ -123,6 +123,8 @@ mod tests {
             permittivity: None,
             loss_tangent: None,
             roughness: None,
+            spec_frequency: None,
+            dielectric_model: Default::default(),
         };
         Board {
             layers: Arc::new((0..count).map(layer).collect()),
