@@ -27,8 +27,8 @@ impl Said {
         (Said::RipplePercent, "ripple_percent", &["%"]),
         (Said::StepAmps, "step_amps", &["A"]),
         (Said::UpToMegahertz, "up_to_mhz", &["MHz"]),
-        (Said::RegulatorMilliohms, "regulator_milliohms", &["mΩ", "m"]),
-        (Said::RegulatorNanohenries, "regulator_nanohenries", &["nH"]),
+        (Said::RegulatorMilliohms, "regulator_mohm", &["mΩ", "m"]),
+        (Said::RegulatorNanohenries, "regulator_nh", &["nH"]),
     ];
 }
 

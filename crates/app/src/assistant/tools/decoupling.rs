@@ -86,7 +86,7 @@ pub(super) fn answer(known: &Known, given: &Value) -> Result<Answer, String> {
 /// What is said for this once, on top of what the user set.
 fn ripple_given(mut ripple: Ripple, given: &Value) -> Result<Ripple, String> {
     for (which, key, _) in Said::ALL {
-        let Some(value) = given.get(key).filter(|v| !v.is_null()) else {
+        let Some(value) = given["figures"].get(key).filter(|v| !v.is_null()) else {
             continue;
         };
         let Some(value) = value.as_f64() else {

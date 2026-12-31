@@ -13,19 +13,13 @@ pub(super) fn tool() -> Tool {
     Tool {
         name: "simulate",
         about: "Solves the board's copper for voltage drop and current, or for temperature, with the loads that are \
-                set. ground needs none: tracks on the ground layer, the cuts they make in it and how much further \
-                return currents go for them. loops needs none: the inductance of each switching loop. decoupling needs net: the impedance each \
-                load sees into that supply from 10 kHz to 1 GHz against V · ripple / step; the other figures are \
-                optional and as in the Decoupling section of the window.",
+                set. ground needs none: what cuts the ground layer and how far return currents go round. loops needs \
+                none: the inductance of each switching loop. decoupling: impedance at the loads of net; figures: \
+                volts, ripple_percent, step_amps, up_to_mhz, regulator_mohm, regulator_nh.",
         takes: json!({
             "what": { "enum": ["drop", "heat", "ground", "loops", "decoupling"] },
-            "net": { "type": "string", "description": "For decoupling: the supply, such as +3V3." },
-            "volts": { "type": "number", "description": "For decoupling: the supply's voltage." },
-            "ripple_percent": { "type": "number", "description": "For decoupling: how much it may ripple, 5 if not given." },
-            "step_amps": { "type": "number", "description": "For decoupling: the step in its current." },
-            "up_to_mhz": { "type": "number", "description": "For decoupling: up to where the target holds, 100 if not given." },
-            "regulator_milliohms": { "type": "number", "description": "For decoupling: 1 if not given." },
-            "regulator_nanohenries": { "type": "number", "description": "For decoupling: 20 if not given." },
+            "net": { "type": "string" },
+            "figures": { "type": "object" },
             "loads": {
                 "type": "array",
                 "items": { "type": "object" },
