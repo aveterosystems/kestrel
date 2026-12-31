@@ -1,0 +1,161 @@
+//! Where each part of a row stands, and which way round.
+
+use std::collections::HashMap;
+
+use ecad_edit::PartPlace;
+use ecad_model::*;
+use ecad_rules::Rules;
+use ecad_rules::shape::pad_centre;
+
+use super::beside::{Wide, beside_each_other, ways_round};
+use crate::scene::{Body, moved, reach, way};
+use crate::wish::{PadRef, Row};
+
+/// Between the connector and the parts, and between two rows of them.
+const GAP: f64 = 100_000.0;
+/// Further than this from its line, a part that stands beside it is turned along it after all, as more of those fit.
+const FURTHEST: f64 = 2_500_000.0;
+
+/// The way out of the connector, and the way along its rows.
+struct Ways {
+    out: (f64, f64),
+    along: (f64, f64),
+}
+
+/// A part as it is to be turned, with its place at the origin.
+#[derive(Clone, Copy)]
+struct Standing {
+    part: u32,
+    net: NetId,
+    angle: f64,
+    wide: Wide,
+    middle: Point,
+    /// Its pad from its middle, along the row.
+    pad: f64,
+    /// Half its size away from the connector.
+    deep: f64,
+}
+
+/// The parts of each row beside each other, each as close to its line as the others let it.
+pub(super) fn in_front(rules: &Rules, connector: u32, faces: f64, rows: &[Row]) -> Vec<PartPlace> {
+    let own = &rules.board().footprints[connector as usize];
+    let out = way(faces + own.place.angle);
+    let ways = Ways {
+        out,
+        along: (-out.1, out.0),
+    };
+    let front = yard(rules, connector);
+    let mut depth = on(middle_of(&front), out) + reach(&front, out);
+    let mut lines = lines(own, &ways);
+    let mut places = Vec::new();
+    for row in rows {
+        let both = row.parts.iter().filter_map(|pad| both_ways(rules, *pad, &lines, &ways));
+        let mut both: Vec<[Standing; 4]> = both.collect();
+        both.sort_by(|a, b| lines[&a[0].net].total_cmp(&lines[&b[0].net]));
+        let along: Vec<Standing> = both.iter().map(|turns| turns[0]).collect();
+        let standing = match row.is_beside {
+            true => beside(&both).unwrap_or(along),
+            false => along,
+        };
+        let wide: Vec<Wide> = standing.iter().map(|one| one.wide).collect();
+        let at = beside_each_other(&wide);
+        let off = wide.iter().zip(&at).map(|(one, at)| (one.wants - at).abs());
+        // The lines need as much room to get to their parts, as they turn by 45 degrees.
+        depth += off.fold(GAP, f64::max);
+        let deepest = standing.iter().map(|one| one.deep).fold(0.0, f64::max);
+        for (one, at) in standing.iter().zip(at) {
+            lines.insert(one.net, at + one.pad);
+            // Their near sides are in line.
+            let to = (at - on(one.middle, ways.along), depth + one.deep - on(one.middle, out));
+            places.push(PartPlace {
+                part: one.part,
+                place: Placement {
+                    at: ways.point(to),
+                    angle: one.angle,
+                },
+                side: own.side,
+            });
+        }
+        depth += 2.0 * deepest;
+    }
+    places
+}
+
+impl Ways {
+    fn point(&self, (along, out): (f64, f64)) -> Point {
+        let at = |a: f64, b: f64| (along * a + out * b).round() as Nm;
+        Point::new(at(self.along.0, self.out.0), at(self.along.1, self.out.1))
+    }
+}
+
+/// Where the line of each net comes out along the row. Of several pins with a net it is the one in front.
+fn lines(connector: &Footprint, ways: &Ways) -> HashMap<NetId, f64> {
+    let mut front: HashMap<NetId, Point> = HashMap::new();
+    for pin in &connector.pads {
+        let at = pad_centre(pin, &connector.place);
+        let known = front.entry(pin.net).or_insert(at);
+        if on(at, ways.out) >= on(*known, ways.out) {
+            *known = at;
+        }
+    }
+    front.into_iter().map(|(net, at)| (net, on(at, ways.along))).collect()
+}
+
+/// A part after each quarter turn: along its line with the pad towards the pin first, then with its other pad to one
+/// side and to the other, and last the wrong way round.
+fn both_ways(rules: &Rules, pad: PadRef, lines: &HashMap<NetId, f64>, ways: &Ways) -> Option<[Standing; 4]> {
+    let f = &rules.board().footprints[pad.part as usize];
+    let near = f.pads.get(pad.pad as usize)?;
+    let far = f.pads.iter().enumerate().find(|(n, _)| *n != pad.pad as usize)?.1;
+    let line = *lines.get(&near.net)?;
+    let (net, near) = (near.net, pad_centre(near, &f.place));
+    let runs = pad_centre(far, &f.place) - near;
+    let own = yard(rules, pad.part);
+    let mut turns = [0.0, 90.0, 180.0, 270.0].map(|turn| {
+        let seen = |p: Point| (p - f.place.at).rotated(turn);
+        let yard = Rect::around([seen(own.min), seen(own.max)]);
+        let middle = middle_of(&yard);
+        let to_pad = on(seen(near), ways.along) - on(middle, ways.along);
+        let standing = Standing {
+            part: pad.part,
+            net,
+            angle: (f.place.angle + turn).rem_euclid(360.0),
+            wide: Wide {
+                wants: line - to_pad,
+                half: reach(&yard, ways.along),
+            },
+            middle,
+            pad: to_pad,
+            deep: reach(&yard, ways.out),
+        };
+        (on(runs.rotated(turn), ways.out), standing)
+    });
+    turns.sort_by(|a, b| b.0.total_cmp(&a.0));
+    Some(turns.map(|(_, standing)| standing))
+}
+
+/// Each with its pad beside its line and the other one off to one side, so that the lines run on straight past them.
+/// `None` where one would be too far from its line.
+fn beside(turns: &[[Standing; 4]]) -> Option<Vec<Standing>> {
+    let sides: Vec<[Standing; 2]> = turns.iter().map(|turns| [turns[1], turns[2]]).collect();
+    let wide: Vec<[Wide; 2]> = sides.iter().map(|sides| sides.map(|side| side.wide)).collect();
+    let ways = ways_round(&wide);
+    let chosen: Vec<Standing> = sides.iter().zip(ways).map(|(sides, way)| sides[way]).collect();
+    let row: Vec<Wide> = chosen.iter().map(|one| one.wide).collect();
+    let places = beside_each_other(&row);
+    let is_near = |(one, at): (&Wide, &f64)| (one.wants - at).abs() <= FURTHEST;
+    row.iter().zip(&places).all(is_near).then_some(chosen)
+}
+
+fn yard(rules: &Rules, part: u32) -> Rect {
+    let body = Body::new(rules, &[part], true, true);
+    moved(&body.poses[0].yard, body.start.at)
+}
+
+fn middle_of(r: &Rect) -> Point {
+    Point::new((r.min.x + r.max.x) / 2, (r.min.y + r.max.y) / 2)
+}
+
+fn on(p: Point, way: (f64, f64)) -> f64 {
+    p.x as f64 * way.0 + p.y as f64 * way.1
+}

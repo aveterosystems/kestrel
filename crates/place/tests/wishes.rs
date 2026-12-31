@@ -60,7 +60,10 @@ fn at_a_connector(rows: Vec<Vec<u32>>) -> (Board, Wish) {
     parts.extend([4, 1, 3, 2].map(|net| small(&format!("R{net}"), 10 + net, net)));
     let mut board = board((40.0, 40.0), parts);
     made::put(&mut board, 0, 3.0, 20.0);
-    let row = |row: Vec<u32>| row.into_iter().map(|part| PadRef { part, pad: 1 }).collect();
+    let row = |row: Vec<u32>| Row {
+        parts: row.into_iter().map(|part| PadRef { part, pad: 1 }).collect(),
+        is_beside: false,
+    };
     let need = Need::InFront {
         part: 0,
         faces: 0.0,
@@ -129,6 +132,30 @@ fn parts_wider_than_their_pins_stand_beside_each_other() {
         (at[0] + at[3]).abs() < 10 && (at[1] + at[2]).abs() < 10,
         "even on both sides: {at:?}"
     );
+}
+
+#[test]
+fn what_guards_a_line_stands_beside_it_with_its_other_pad_out_of_the_way() {
+    let (mut board, mut wish) = at_a_connector(vec![vec![1, 2, 3, 4]]);
+    let Need::InFront { rows, .. } = &mut wish.need else {
+        unreachable!()
+    };
+    rows[0].is_beside = true;
+    let guards = |board: &Board| {
+        let (_, after) = placed(board, vec![wish.clone()]);
+        [2, 4, 3, 1].map(|part| [pad(&after, part, 1), pad(&after, part, 0)])
+    };
+    for [near, far] in guards(&board) {
+        assert!((near.x - far.x).abs() < 2 && near.y != far.y, "across the lines");
+    }
+    // Pins closer together than the parts are long: the guards face each other, with the lines between them.
+    made::change(&mut board, 0, |f| {
+        f.pads.iter_mut().for_each(|pad| pad.at.y /= 2);
+    });
+    let at = guards(&board);
+    let ups: Vec<bool> = at.iter().map(|[near, far]| far.y > near.y).collect();
+    assert_eq!(ups, [false, false, true, true]);
+    assert!(at.is_sorted_by_key(|[near, _]| near.y), "in the order of their pins");
 }
 
 #[test]

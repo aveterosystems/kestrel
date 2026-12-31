@@ -8,6 +8,7 @@
 //! - `ground`: where bodies may be
 //! - `wires`: which pins have to be joined, and the lines that join them
 //! - `wants`: how far off each wish is
+//! - `lanes`: the ways of differential pairs, which others leave free
 //! - `channels`: the room that the tracks of each body need beside it
 //! - `ways_out`: the room in front of the pins of a chip that only what serves them may take
 //! - `spare`: the room that is left over, shared out between the bodies
@@ -21,6 +22,7 @@ mod channels;
 mod cover;
 mod grid;
 mod ground;
+mod lanes;
 mod printed;
 mod spare;
 mod staying;

@@ -29,6 +29,15 @@ pub enum Run {
     Down,
 }
 
+/// Parts beside each other in front of a connector.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Row {
+    /// Each by its pad on the line.
+    pub parts: Vec<PadRef>,
+    /// Whether the lines run past them, as to what guards or holds a line, and not through them.
+    pub is_beside: bool,
+}
+
 /// One thing the circuit asks for. Parts are places in the board's list of parts.
 #[derive(Clone, Debug, PartialEq)]
 pub enum Need {
@@ -71,12 +80,17 @@ pub enum Need {
         faces: f64,
         depth: Nm,
     },
-    /// Small parts square in front of the pins of a connector, row behind row, each by the pad that faces its pin.
+    /// Small parts square in front of the pins of a connector, row behind row, each by the pad on the line of its pin.
     /// `faces` is the way from the pins to them, as for `Edge`. What has no room there goes elsewhere.
     InFront {
         part: u32,
         faces: f64,
-        rows: Vec<Vec<PadRef>>,
+        rows: Vec<Row>,
+    },
+    /// The way of a differential pair from its pads on a chip to those on what it leads to, which others leave free.
+    Lane {
+        from: [PadRef; 2],
+        to: [PadRef; 2],
     },
     /// In the middle of the board, with room on every side for what leads away from it.
     Middle {
@@ -135,11 +149,13 @@ impl Need {
             | Self::OnSide { part, .. }
             | Self::Turned { part, .. } => vec![*part],
             Self::Apart { a, b, .. } => vec![*a, *b],
+            Self::Lane { from, to } => vec![from[0].part, to[0].part],
             Self::Alike(channels) => channels.concat(),
             Self::Within { parts, .. } => parts.clone(),
             Self::InFront { part, rows, .. } => {
                 let own = std::iter::once(*part);
-                own.chain(rows.iter().flatten().map(|pad| pad.part)).collect()
+                own.chain(rows.iter().flat_map(|row| &row.parts).map(|pad| pad.part))
+                    .collect()
             }
         }
     }
@@ -151,7 +167,8 @@ impl Need {
                 Thing::Part(_) => vec![*to],
             },
             Self::Loop(pads) => pads.clone(),
-            Self::InFront { rows, .. } => rows.concat(),
+            Self::Lane { from, to } => [*from, *to].concat(),
+            Self::InFront { rows, .. } => rows.iter().flat_map(|row| row.parts.clone()).collect(),
             _ => Vec::new(),
         }
     }

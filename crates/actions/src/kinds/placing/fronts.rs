@@ -7,7 +7,7 @@ use ecad_edit::{Item, body};
 use ecad_model::{Board, Footprint, MM, NetId, Nm, Pad, Point, Rect, Schematic};
 use ecad_needs::{Ask, Circuit, Kind, Need, Sure, part_with};
 use ecad_nets::is_ground;
-use ecad_place::{Need as Wanted, PadRef, Wish, is_connector};
+use ecad_place::{Need as Wanted, PadRef, Row, Wish, is_connector};
 use ecad_rules::BoardEdge;
 
 use super::facing::facing;
@@ -18,7 +18,7 @@ const LARGEST: Nm = 4 * MM;
 const MOST_PADS: usize = 5;
 
 /// For each connector the rows of parts in front of its pins: what goes to ground first, so that a pulse gets to it
-/// before anything else, and then the rest.
+/// before anything else, then what goes to a supply, and then what the lines go through.
 pub(super) fn fronts(board: &Board, schematic: &Schematic, needs: &[Need]) -> Vec<Wish> {
     let nets = || (1..board.nets.len() as u32).map(NetId);
     let circuit = Circuit::read(board, schematic);
@@ -50,7 +50,7 @@ pub(super) fn fronts(board: &Board, schematic: &Schematic, needs: &[Need]) -> Ve
         if !are_at_front(connector, &own, faces) {
             continue;
         }
-        let mut rows = [Vec::new(), Vec::new()];
+        let mut rows = [Vec::new(), Vec::new(), Vec::new()];
         for (part, f) in (0..).zip(board.footprints.iter()) {
             let is_near = |pad: &Pad| own.contains(&pad.net);
             let Some(pad) = f.pads.iter().position(is_near).filter(|_| f.side == connector.side) else {
@@ -60,10 +60,19 @@ pub(super) fn fronts(board: &Board, schematic: &Schematic, needs: &[Need]) -> Ve
                 continue;
             }
             let other = f.pads[1 - pad].net;
-            let row = usize::from(!is_ground(&board.nets[other.0 as usize].name));
+            let row = match other {
+                _ if is_ground(&board.nets[other.0 as usize].name) => 0,
+                _ if supplies.contains(&other) => 1,
+                _ => 2,
+            };
             rows[row].push(PadRef { part, pad: pad as u32 });
         }
-        let rows: Vec<Vec<PadRef>> = rows.into_iter().filter(|row| !row.is_empty()).collect();
+        let row = |(n, parts)| Row {
+            parts,
+            is_beside: n < 2,
+        };
+        let rows = rows.into_iter().enumerate().map(row);
+        let rows: Vec<Row> = rows.filter(|row| !row.parts.is_empty()).collect();
         if !rows.is_empty() {
             found.push(Wish {
                 need: Wanted::InFront { part: n, faces, rows },
@@ -201,8 +210,11 @@ mod tests {
         let [Wanted::InFront { part: 0, rows, .. }] = &needs(&board)[..] else {
             panic!("{:?}", needs(&board))
         };
-        let row = |part, pad| vec![PadRef { part, pad }];
-        assert_eq!(rows[..], [row(2, 0), row(1, 1)]);
+        let row = |part, pad, is_beside| Row {
+            parts: vec![PadRef { part, pad }],
+            is_beside,
+        };
+        assert_eq!(rows[..], [row(2, 0, true), row(1, 1, false)]);
     }
 
     #[test]

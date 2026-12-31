@@ -4,6 +4,7 @@
 //! - `easiest`: which of several layouts to take, by a short go of the router at each
 //! - `facing`: which way a connector looks out of the board
 //! - `fronts`: small parts that belong in front of the pins of a connector
+//! - `lanes`: the free ways that differential pairs need
 //! - `legends`: room beside a connector for what is on its pins
 //! - `effect`: what moving parts by hand did to the layout
 //! - `left_behind`: the tracks that moved parts leave
@@ -13,6 +14,7 @@ mod easiest;
 mod effect;
 mod facing;
 mod fronts;
+mod lanes;
 mod left_behind;
 mod legends;
 #[cfg(test)]
@@ -88,6 +90,7 @@ pub(crate) fn run(placing: &Placing, run: &Run) -> Result<Done, String> {
     let needs = needs_of(board, run.schematic);
     let mut wishes = wishes(board, &needs);
     wishes.extend(fronts::fronts(board, run.schematic, &needs));
+    wishes.extend(lanes::lanes(run.world));
     wishes.extend(legends::room(board, run.schematic));
     wishes.extend(blocks::blocks(board, run.schematic, &wishes));
     wishes.extend(blocks::modules(board, run.schematic, &needs, &wishes));

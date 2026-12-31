@@ -5,6 +5,7 @@ use std::collections::HashMap;
 use ecad_model::{Nm, Point, Rect, to_mm};
 
 use super::body::moved;
+use super::lanes::Lane;
 use super::spare::FILLED;
 use super::wires::{PinAt, half_round};
 use super::{Body, Scene, Spot};
@@ -47,6 +48,7 @@ pub(crate) enum Kind {
         area: Rect,
         firm: bool,
     },
+    Lane(Lane),
     Middle(u32),
     AtOneEdge(Vec<u32>),
 }
@@ -119,6 +121,19 @@ impl Places {
                 area: *area,
                 firm: *firm,
             },
+            Need::Lane { from, to } => {
+                let both = |pads: &[PadRef; 2]| Some([pin(&pads[0])?, pin(&pads[1])?]);
+                // Laid out by itself, a circuit has one end of it.
+                let (from, to) = match (both(from), both(to)) {
+                    (Some(from), to) => (from, to),
+                    (None, to) => (to?, None),
+                };
+                Kind::Lane(Lane {
+                    from,
+                    to,
+                    bodies: (0..bodies.len() as u32).collect(),
+                })
+            }
             Need::Middle { part } => Kind::Middle(body(part)?),
             Need::AtOneEdge(parts) => Kind::AtOneEdge(some(parts)),
             Need::Free { .. }
@@ -166,6 +181,7 @@ impl Want {
             | Kind::Block(bodies)
             | Kind::AtOneEdge(bodies)
             | Kind::Within { bodies, .. } => bodies.clone(),
+            Kind::Lane(lane) => lane.bodies.clone(),
             Kind::Edge { body, .. } | Kind::Middle(body) => vec![*body],
             Kind::Apart { a, b, .. } => vec![*a, *b],
         };
@@ -225,6 +241,7 @@ impl Want {
                 edge.map_or(1000.0, |edge| (edge - front).abs() * nm)
             }
             Kind::Apart { a, b, distance } => (*distance as f64 - apart(&body(*a), &body(*b))).max(0.0) * nm,
+            Kind::Lane(lane) => lane.blocked(scene, spots) * nm,
             Kind::Middle(b) => middle(&body(*b)).distance(middle(&scene.ground.bounds)) * nm,
             Kind::AtOneEdge(bodies) => {
                 let gap = |b: &u32, way: (f64, f64)| {

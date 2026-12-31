@@ -53,6 +53,18 @@ pub(super) fn classed(options: &RouteOptions, run: &Run) -> (Vec<Command>, Optio
     (commands, said, world)
 }
 
+/// All pairs of a board that are laid side by side: those whose class says so, and those known by their names.
+pub(in crate::kinds) fn all_pairs(world: &World) -> Vec<[NetId; 2]> {
+    let rules = world.rules();
+    let nets = (0..world.board().nets.len() as u32).map(NetId);
+    let classed = nets.filter_map(|net| {
+        let pair = rules.pair(net).filter(|pair| pair.is_positive)?;
+        rules.is_side_by_side(net).then_some([net, pair.other])
+    });
+    let named = found(world, &[]).into_iter().map(|(nets, _)| nets);
+    classed.chain(named).collect()
+}
+
 /// The positive net first, and the impedance between the two.
 fn found(world: &World, among: &[NetId]) -> Vec<([NetId; 2], f64)> {
     let (rules, board) = (world.rules(), world.board());

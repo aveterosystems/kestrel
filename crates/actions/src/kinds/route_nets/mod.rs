@@ -10,7 +10,7 @@
 //! - `wide_supplies`: wider tracks for the supplies
 
 mod areas_first;
-mod known_pairs;
+pub(super) mod known_pairs;
 mod matching;
 mod pairs;
 mod passing;
