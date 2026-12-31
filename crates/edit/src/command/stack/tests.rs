@@ -382,3 +382,45 @@ fn what_closes_a_via_changes_for_all_selected_at_once() {
     history.undo();
     assert!(history.board().vias.iter().all(|v| v.cover == Cover::default()));
 }
+
+#[test]
+fn mask_is_coloured_on_one_side_or_both() {
+    let mut board = board();
+    for layer in Arc::make_mut(&mut board.layers) {
+        match &*layer.name {
+            "F.Mask" => layer.side = Side::Top,
+            "B.Mask" => layer.side = Side::Bottom,
+            _ => {}
+        }
+    }
+    let mask = |side, colour: Option<&str>| {
+        Command::Stack(StackEdit::Colour {
+            kind: LayerKind::Mask,
+            side,
+            colour: colour.map(Into::into),
+        })
+    };
+    let colours = |board: &Board| {
+        let [first, .., last] = &board.stackup[..] else {
+            panic!()
+        };
+        [first, last].map(|sheet| sheet.colour.as_deref().map(str::to_owned))
+    };
+    let mut history = History::new(board.clone());
+    history.apply(&mask(None, Some("Blue"))).unwrap();
+    assert_eq!(colours(history.board()), [Some("Blue".into()), Some("Blue".into())]);
+    history.apply(&mask(Some(Side::Bottom), None)).unwrap();
+    assert_eq!(colours(history.board()), [Some("Blue".into()), None]);
+    history.undo();
+    history.undo();
+    assert_eq!(history.board().stackup, board.stackup);
+
+    let print = StackEdit::Colour {
+        kind: LayerKind::Silk,
+        side: None,
+        colour: None,
+    };
+    assert!(Command::Stack(print).on(&board).is_err(), "it has no silkscreen");
+    board.stackup = Arc::default();
+    assert!(mask(None, Some("Blue")).on(&board).is_err(), "nothing to keep it in");
+}
