@@ -94,6 +94,7 @@ fn three_lines_on_two_layers() {
     let section = Section {
         tracks: vec![strip(NEXT, 0.0), strip(TOP, 500.0), strip(TOP, 1000.0)],
         returns: vec![Strip::plane(LayerId(2))],
+        floating: vec![],
         masked: false,
     };
     let answer = solve(&stack, &section).unwrap();

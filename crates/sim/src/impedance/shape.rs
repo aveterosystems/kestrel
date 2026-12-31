@@ -46,6 +46,8 @@ pub(super) struct Shape {
     pub corners: Vec<Corner>,
     /// Resistance of each track to steady current, in ohms per metre.
     pub direct: Vec<f64>,
+    /// Pieces of floating copper, solved as tracks after those of `direct`.
+    pub floating: usize,
     /// From the tracks to the nearest return, in metres.
     pub apart: f64,
     /// The widest track, in metres.
@@ -54,14 +56,23 @@ pub(super) struct Shape {
     pub permittivity: f64,
 }
 
+impl Shape {
+    /// Tracks and pieces of floating copper, each solved at a voltage of its own.
+    pub fn conductors(&self) -> usize {
+        self.direct.len() + self.floating
+    }
+}
+
 pub(super) fn shape(stack: &Stackup, section: &Section) -> Result<Shape, Problem> {
     let room = room(stack, section)?;
     let slabs = stack.slabs.iter().filter(|s| room.is_open((s.bottom + s.top) / 2.0));
-    let tracks = || room.bars.iter().filter(|b| b.track.is_some());
+    let count = section.tracks.len();
+    let tracks = || room.bars.iter().filter(|b| b.track.is_some_and(|t| t < count));
     let mut out = Shape {
         direct: tracks()
             .map(|b| RESISTIVITY / ((b.right - b.left - b.shrink) * b.copper.thickness()))
             .collect(),
+        floating: room.floating,
         apart: room.apart,
         width: tracks().map(|b| b.right - b.left).fold(0.0, f64::max),
         permittivity: slabs.map(|s| s.medium.permittivity).fold(1.0, f64::max),

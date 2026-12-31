@@ -211,6 +211,7 @@ fn unreal_sections_are_refused() {
         let section = Section {
             tracks,
             returns,
+            floating: vec![],
             masked: true,
         };
         solve(&stack, &section).unwrap_err().text

@@ -227,6 +227,7 @@ fn section(stretch: &Stretch, planes: [Option<LayerId>; 2]) -> Section {
     Section {
         tracks,
         returns: planes.into_iter().flatten().map(Strip::plane).collect(),
+        floating: vec![],
         masked: true,
     }
 }

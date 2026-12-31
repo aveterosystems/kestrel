@@ -34,6 +34,8 @@ pub(super) struct Room<'a> {
     pub bottom: Option<f64>,
     pub top: Option<f64>,
     pub bars: Vec<Bar<'a>>,
+    /// How many of the bars are floating copper. They come after the tracks.
+    pub floating: usize,
     /// Boxes that solder mask fills, as left, right, bottom and top.
     coats: Vec<[f64; 4]>,
     coat: [Option<Mask>; 2],
@@ -60,7 +62,12 @@ fn check(section: &Section) -> Result<(), Problem> {
             "This track has no return path. Add a plane or ground copper next to it.",
         ));
     }
-    let all: Vec<&Strip> = section.tracks.iter().chain(&section.returns).collect();
+    let all: Vec<&Strip> = section
+        .tracks
+        .iter()
+        .chain(&section.returns)
+        .chain(&section.floating)
+        .collect();
     if all.iter().any(|s| s.right <= s.left) {
         return Err(Problem::new("Widths and gaps must be greater than 0."));
     }
@@ -84,6 +91,7 @@ type Placed<'a> = (Strip, &'a Copper);
 pub(super) fn room<'a>(stack: &'a Stackup, section: &Section) -> Result<Room<'a>, Problem> {
     let tracks = place(stack, &section.tracks)?;
     let returns = place(stack, &section.returns)?;
+    let floating = place(stack, &section.floating)?;
     check(section)?;
     let left = tracks.iter().map(|t| t.0.left).min().unwrap_or(0);
     let right = tracks.iter().map(|t| t.0.right).max().unwrap_or(0);
@@ -97,11 +105,12 @@ pub(super) fn room<'a>(stack: &'a Stackup, section: &Section) -> Result<Room<'a>
         bottom: None,
         top: None,
         bars: vec![],
+        floating: 0,
         coats: vec![],
         coat: [None; 2],
     };
     room.close(&tracks, &returns)?;
-    room.lay(&tracks, &returns);
+    room.lay(&tracks, &returns, &floating);
     if section.masked {
         room.coat = [
             stack.masks[0].filter(|_| room.top.is_none()),
@@ -135,7 +144,7 @@ impl<'a> Room<'a> {
     }
 
     /// Lays the copper that is left between the planes.
-    fn lay(&mut self, tracks: &[Placed<'a>], returns: &[Placed<'a>]) {
+    fn lay(&mut self, tracks: &[Placed<'a>], returns: &[Placed<'a>], floating: &[Placed<'a>]) {
         let [from, to] = self.sides();
         let taper = self.stack.taper.max(0.0);
         let bar = |(strip, copper): Placed<'a>, track: Option<usize>| {
@@ -152,6 +161,16 @@ impl<'a> Room<'a> {
         let mut bars: Vec<Bar> = tracks.iter().enumerate().map(|(i, t)| bar(*t, Some(i))).collect();
         bars.extend(returns.iter().filter(open).map(|r| bar(*r, None)));
         bars.retain(|b| b.right > b.left);
+        // Each floating piece is solved as a track of its own, and only then given no charge.
+        let mut loose: Vec<Bar> = floating.iter().filter(open).map(|f| bar(*f, None)).collect();
+        loose.retain(|b| b.right > b.left);
+        let first = tracks.len();
+        loose
+            .iter_mut()
+            .enumerate()
+            .for_each(|(k, b)| b.track = Some(first + k));
+        self.floating = loose.len();
+        bars.extend(loose);
         self.bars = bars;
     }
 

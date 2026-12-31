@@ -7,6 +7,7 @@
 //! - `shape`: a cross-section as straight edges
 //! - `panels`: those edges cut into short panels
 //! - `field`: the charge on every panel
+//! - `floating`: copper of no net, whose charge is nought
 //! - `dense`: the small full matrices behind it
 //! - `modes`: from matrices to impedance, delay and coupling
 //! - `loss`: a line at one frequency, with its losses
@@ -20,6 +21,7 @@ mod answer;
 pub(crate) mod dense;
 mod edge;
 mod field;
+mod floating;
 mod laminate;
 mod loss;
 mod modes;

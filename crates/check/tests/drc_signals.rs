@@ -332,6 +332,7 @@ fn crosstalk_is_the_figure_of_the_simulation_and_is_found_only_over_the_limit() 
     let section = Section {
         tracks: vec![strip(0, 200_000), strip(400_000, 600_000)],
         returns: vec![Strip::plane(board.layer("In1.Cu").unwrap())],
+        floating: vec![],
         masked: true,
     };
     let answer = solve(&stack, &section).unwrap();
@@ -368,6 +369,7 @@ fn beyond_the_cutoff_crosstalk_is_too_small_to_matter() {
         let section = Section {
             tracks: vec![strip(0, width), strip(width + gap, 2 * width + gap)],
             returns: vec![Strip::plane(board.layer("In1.Cu").unwrap())],
+            floating: vec![],
             masked: true,
         };
         let coupling = solve(&stack, &section).unwrap().crosstalk(0, 1).unwrap();
