@@ -25,7 +25,7 @@ pub(crate) mod marks;
 mod names;
 mod properties;
 mod run;
-mod schematic;
+pub(crate) mod schematic;
 pub(crate) mod standing;
 mod table;
 #[cfg(test)]

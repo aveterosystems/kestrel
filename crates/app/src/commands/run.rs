@@ -269,6 +269,10 @@ impl Workspace {
                 None => self.flash("Select something on one net first.", cx),
             },
             "props" => self.change_layout(cx, |l| l.show(Panel::Props, true)),
+            "circuit" => {
+                self.change_layout(cx, |l| l.show(Panel::Simulation, true));
+                self.show_circuit(true, cx);
+            }
             "find" | "findboard" => self.open_palette(None, window, cx),
             "jumppart" => self.open_palette(Some(FoundKind::Part), window, cx),
             "jumpnet" => self.open_palette(Some(FoundKind::Net), window, cx),

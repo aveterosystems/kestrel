@@ -340,7 +340,7 @@ pub(crate) const COMMANDS: &[Command] = &[
     cmd("datasheet", "Open datasheet", "").also("pdf manual maker data sheet"),
     cmd("adddatasheet", "Add datasheet", "").also("pdf choose keep data sheet"),
     cmd("nodatasheet", "Parts without a datasheet", "").also("missing pdf data sheet"),
-    cmd("circuit", "Circuit simulation", "").later(),
+    cmd("circuit", "Circuit simulation", "").also("spice ngspice operating point dc sweep ac transient bode plot"),
     cmd("crosstalk", "Signal checks", "")
         .board()
         .also("crosstalk return path reference plane gap stitching via"),

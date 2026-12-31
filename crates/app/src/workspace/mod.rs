@@ -171,6 +171,8 @@ pub(crate) struct Workspace {
     pub selected_at: Instant,
     pub result_kind: ResultKind,
     pub simulation: Simulation,
+    /// Circuit simulation of the schematic.
+    pub circuit: crate::circuit::Circuit,
 
     pub board_canvas: Entity<Canvas<BoardDraw>>,
     pub board_shows: BoardShows,

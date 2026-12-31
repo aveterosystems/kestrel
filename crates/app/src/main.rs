@@ -63,6 +63,7 @@ mod bom;
 #[cfg(all(test, target_os = "macos"))]
 mod by_hand;
 mod checks;
+mod circuit;
 mod colouring;
 mod commands;
 mod compare;

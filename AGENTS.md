@@ -17,7 +17,7 @@ Read [docs/PLAN.md](docs/PLAN.md) first. It holds the architecture, the phases a
 | `crates/render` | Drawing on the GPU with wgpu, 2D and 3D | model, nets, text, step, picture |
 | `crates/connect` | Which copper is joined, the ratsnest of what is not, and which layers are ground | model, nets |
 | `crates/rules` | What the design rules ask for between two things, and what single nets ask for themselves. All rules in their order, and changing that. The one place that answers it. | model |
-| `crates/check` | Design rule checks (`drc`) and electrical rule checks (`erc`), and how whole the ground is (`ground`) | model, nets, connect, rules, sim |
+| `crates/check` | Design rule checks (`drc`) and electrical rule checks (`erc`), and how whole the ground is (`ground`) | model, nets, connect, rules, sim, spice |
 | `crates/fill` | Filling copper areas | model, rules |
 | `crates/edit` | Every change to a board or a schematic as a command, with undo | model, rules, nets, dimension, picture |
 | `crates/update` | Turning accepted differences from the schematic into one step on the board, and from the board into one step on the schematic | model, nets, check, connect, edit |
@@ -34,7 +34,7 @@ Read [docs/PLAN.md](docs/PLAN.md) first. It holds the architecture, the phases a
 | `crates/parts` | All symbols and footprints a project can use: the index, the search, whether a part fits together, importing parts, and the library of a project's own that made parts go to | model, kicad, nets |
 | `crates/make` | Making footprints from the sizes of a package and symbols from a list of pins, by IPC-7351 and KiCad's library convention, and 3D bodies from the sizes in a drawing | model, kicad, text, nets, edit, parts, render, step |
 | `crates/sim` | Power, heat, signals, and the inductance of switching loops (`loops`) | model |
-| `crates/spice` | Circuit simulation: the SPICE models of a schematic's parts as KiCad reads them, its SPICE netlist, running ngspice and reading its results | model, nets |
+| `crates/spice` | Circuit simulation: the SPICE models of a schematic's parts as KiCad reads them, its SPICE netlist, the four analyses and KiCad's simulator workbook that keeps them, running ngspice and reading its results | model, nets |
 | `crates/needs` | What a circuit needs of its layout, each need with its source, what the user corrects of that, and how well a placed board meets it. Which switching loops it has. What its silkscreen has to say | model, nets, text, connect, sim |
 | `crates/assist` | Talking to the agent program installed on this computer, and answering what it asks of our tools. Knows nothing about boards. | nothing here |
 | `crates/documents` | Datasheets and application notes: getting them, their text by page, and pictures of pages | nothing here |

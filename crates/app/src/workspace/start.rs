@@ -86,6 +86,7 @@ impl Workspace {
             versions: Default::default(),
             assistant: Default::default(),
             datasheets: Default::default(),
+            circuit: Default::default(),
             proposals: Default::default(),
             dxf: Default::default(),
             export: Export::new(&design),
