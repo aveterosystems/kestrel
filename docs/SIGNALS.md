@@ -64,7 +64,7 @@ What the code takes for granted today, and what replaces it:
 | The crosstalk check takes every conductor in the cut and other layers with no plane between, but the Simulate view's own figure is still the nearest neighbour at the section | The two can disagree; tracks that cross are in neither | 3 |
 | Every filled area counts as a way back, joined to ground or not | Hides a broken return path | 3 |
 | Vias, pads, bends and gaps in planes are left out | They reflect and leak, and nothing shows it | 5 |
-| Drivers are a resistance and a straight rise, and receivers a resistance and a capacitance ([the edge along the track](#the-edge-along-the-track)) | Real ones are not that simple, and an IBIS file says how they are | 8 |
+| A pin without an IBIS model drives through a resistance with a straight rise, and loads as a resistance and a capacitance ([the edge along the track](#the-edge-along-the-track)) | Real ones are not that simple, and an IBIS file says how they are. Pins with a model use it | 8 |
 | KiCad 11's `net_chains` are not used | The board already says it, and we do not listen | 4 |
 
 ## How it works
@@ -280,7 +280,7 @@ The language that all later steps speak.
 | DDR (JEDEC) | To check | No open reference known |
 | HDMI | To check | No open reference known |
 
-### Step 8: real drivers and waveforms (large)
+### Step 8: real drivers and waveforms (large, done for single nets)
 
 1. Read IBIS files. KiCad's reader (`ibis_parser.cpp`, BSD-3-Clause) can be ported. The IBIS Open Forum's own checker is a free download, and its verdict on a file must match ours.
 2. Drivers with their rise and fall tables, clamps, package and all three corners; inputs with their termination.
@@ -291,6 +291,8 @@ The language that all later steps speak.
 **Outside truth:** the waveforms that IBIS files hold for a known load; ngspice through KiCad's own translation of the same file.
 **Done when:** ten files from five makers give back their own waveforms within 2 % of the swing, and ngspice within 1 % on five boards (**target**).
 **Known limit:** IBIS does not follow how noise on the supply shifts an edge (Ding and others, 2021). The result says so.
+
+**Where it is:** built for one net at a time, with what was measured under [IBIS models](#ibis-models). The driver's own waveforms come back within 2 % on 11 of 12 files from six makers, and KiCad's kibis in ngspice agrees within 0.13 % on four chips and three lines, but within 1.8 % on the fifth: we have three boards' worth of lines, not five boards. Neighbours, pairs and files of IBIS 5 and later are not done.
 
 ### Step 9: the range over the made board (medium)
 
@@ -374,7 +376,7 @@ None that we have been able to look into gives a differential via with its shape
 
 ## The edge along the track
 
-In *Simulate*, *Signals*, one net at a time. *Edge along the track* sends one rising edge from the driver down the copper of the net. The board shows the voltage on the tracks and vias, the chart shows it against time at the driver and at one receiver, and the table gives overshoot, undershoot, delay and settling time at every pin.
+In *Simulate*, *Signals*, one net at a time. *Edge along the track* sends one edge from the driver, rising unless an IBIS driver is set to fall, down the copper of the net. The board shows the voltage on the tracks and vias, the chart shows it against time at the driver and at one receiver, and the table gives overshoot, undershoot, delay and settling time at every pin.
 
 ### What it is worked out from
 
@@ -384,9 +386,9 @@ In *Simulate*, *Signals*, one net at a time. *Edge along the track* sends one ri
 | Impedance and delay of each stretch of track | The 2D solver of [SIMULATION.md](SIMULATION.md) | A short stretch without a return path takes the figures of the track next to it, and its length is named. With a longer one, nothing is shown |
 | Rise time | Typed, or the protocol of the net | 800 ps, as for ordinary logic, marked as assumed |
 | The pin that drives | Chosen, or the only pin of type *output* (else the only *tri-state*) in the schematic | Asked for |
-| Resistance of the driver | Typed | 25 Ω, marked as assumed |
+| Resistance of the driver | Typed, or its [IBIS model](#ibis-models) | 25 Ω, marked as assumed |
 | Resistor in series, right at the driver | Typed | None |
-| Resistance and capacitance to ground at each other pin | Typed | Open |
+| Resistance and capacitance to ground at each other pin | Typed, and its IBIS model if it has one | Open |
 
 What is typed is kept in the project's setup file, under `signals.drives`.
 
@@ -432,17 +434,43 @@ Over the first 6 ns, at every pin. The impedances are the same on both sides, so
 ### What it leaves out
 
 - **Vias** count with their delay only, the height of the barrel at the speed of light in the laminate. They take the impedance of the tracks on both sides. The part of the barrel that goes on below the track, their pads and their openings are not in it. No source gives a figure for these that holds for any via; that needs step 5.
-- **Loss** in copper and laminate. A real edge arrives slower, and rings a little less.
+- **Loss in the laminate.** The copper's resistance is in, at the knee of the edge (below); the laminate's is not, so an edge arrives a little fast.
 - **Neighbours.** No crosstalk, and nothing of what runs off between the planes at a layer change. The list of layer changes has that.
 - **Parts in series.** The edge stays on one net, so it ends at a series resistor as at an open pin. A resistor right at the driver can be typed.
 - **Pairs.** The two halves act on each other, and adding up two single tracks would be wrong. They are refused.
 - **Nets with a copper area**, or with drawn copper larger than 3 mm. A wave spreads in those, and does not run along them.
 - **Edges under 25 ps** from 20 to 80 %, as in the review.
-- **Real drivers and receivers.** These change their resistance on the way, and clamp. That is step 8.
+- **Real drivers and receivers**, unless a pin has an IBIS model: see [below](#ibis-models).
 
 A stretch of track without a return path has no impedance. One that a wave crosses in under a sixth of the rise time is bridged, as an edge hardly tells apart what is shorter (Johnson and Graham). It is named under the figures. With a longer one the net is refused, and the panel says how long it is.
 
 Nothing here was compared with a measurement.
+
+### IBIS models
+
+A pin of the net can carry a model from an IBIS file: chosen in *Edge along the track*, *IBIS model*, or read from KiCad's `Sim.Device=IBIS` fields on the symbol, as KiCad's own simulator reads them (`Sim.Library`, `Sim.Name`, `Sim.Ibis.Pin`, `Sim.Ibis.Model`, and the corner from `vcc=` in `Sim.Params`). A model that is chosen is kept under `signals.drives` with the file's path from the project. A file that can't be read is refused with its line and why, and nothing changes. Differential models (`Sim.Ibis.Diff`) are left alone, as pairs are refused.
+
+**Reading.** Ported from KiCad's `ibis_parser.cpp` (BSD-3-Clause), to version 4.2 of the standard: `[Component]`, `[Pin]`, `[Package]`, `[Model]` with its four I-V tables, `[Ramp]`, the V-T waveforms with their fixtures, C_comp, the package's R, L and C by pin or for the whole part, Vinl and Vinh, and typ, min and max. Min and max fall back to typ where they say NA. ibischk 7.2.1 gives the same verdict as ours, pass or error, on 13 maker files and 9 damaged ones.
+
+**The die.** Its current is ku·I(pullup) + kd·I(pulldown) + the clamps, into C_comp. With two waveforms for an edge, ku and kd at each moment come from solving both fixtures together, two equations in two unknowns (Tehrani and others, 1996, as KiCad's kibis does it). Where the two fixtures are too alike to tell apart, one waveform is used with ku + kd = 1, and with no waveform the ramp switches over its dt/0.6. The die, the package and a resistor in series are stepped by the rule of trapezia (Dommel, 1969), with Newton's method kept inside a bracket for the tables that are not smooth.
+
+**The line** is the same as without models, with the copper's resistance in each cell. It comes from the 2D solver at 10 MHz, 100 MHz, 1 GHz and 10 GHz and is taken at the knee of the driver's edge, 0.5 / t(10–90) (Johnson and Graham, 1.1), read between them on scales of ten. The time step comes from the driver's own edge, not the typed rise time.
+
+**At each receiver** with a model: overshoot above the high level, undershoot below the low, when it is past the far threshold for good, and whether it meets Vinl and Vinh: it must pass the far one and never ring back into the band between them (Johnson and Graham, 4.3). Without Vinl and Vinh in the file, 0.8 and 2.0 V are taken. *Try E24 resistors* sends both edges through each resistor in series of the E24 series from 10 to 100 Ω (IEC 60063), and none, and names the one that meets every receiver on both edges with the least delay. A click on a row puts it in *Series R*. *Corner* picks typ, min or max for every model, and *Edge* rising or falling.
+
+**Checks**, with the largest difference at any moment as a share of the swing:
+
+| Case | Difference |
+|---|---|
+| Each driver into the fixture of each of its own waveforms, 12 files from 6 makers, all corners, both edges | Within 1.25 % on 11 files. Largest: lan8742i 1.25 %, pic16f18324 1.19 %, axp1t14 1.16 %. On ltc6953, 89832u and cdclvc1102 under 0.04 % |
+| TI TXU0104, model `output_1p2` | 106 %. Its waveforms into 2 kΩ, written to three figures, make ku swing to −22. The other models of the file are within 2 % |
+| Resistive IBIS buffer on a lossless line, against the lattice diagram, with 0, 22 and 75 Ω in series | 0.066, 0.015 and 0.021 % of the supply |
+| KiCad 10's kibis translation of max31865, pic16f18324, w25q128 and cdclvc1102 in ngspice, on a 50 Ω line of 1 ns, a 75 Ω line of 0.3 ns, and a lossy 40 Ω line of 2 ns with 5 Ω | Within 0.13 % |
+| The same for sn74lvc1g04 | 1.4 to 1.8 %. kibis's own model is 1.17 % from the file's waveform, and ours 0.08 % |
+
+The files were downloaded on 2026-12-31: TI's sn74ls04, sn74lvc1g04, cdclvc1102, TXU0104 and sn74axc1t45 from TI; NXP's axp1t14, Microchip's pic16f18324, lan8742i and 89832u, Analog Devices' ltc6953 and max31865, Winbond's w25q128jvsiq and Spansion's s29gl512n from copies of the makers' files in public repositories. They are not in this repository: the tests that use them are ignored, and read the folders that `ECAD_IBIS` and `ECAD_KIBIS` name. No maker file of IBIS 5 or later was found free to download.
+
+**It leaves out** everything IBIS leaves out. Above all an edge doesn't move with noise on the supply, which can be as large as the jitter that is budgeted (Ding and others, 2021); the panel says so. Also the multi-lingual and AMI parts of later versions, [Driver Schedule], series and differential models, and terminators other than what the receiver's model holds. Receivers without a model stay as typed.
 
 ## Where the code goes
 
@@ -451,7 +479,7 @@ Nothing here was compared with a measurement.
 | `sim`, module `impedance` | | Laminate and copper by frequency (1), lines as S-parameters (3) |
 | `sim`, folder `signals` | | The review (R), the edge along the track (`route`, `waves`), joining it all, figures, limits, COM, eye, waveforms, range (6 to 9). Apart from the other solvers, so that work on them does not collide |
 | `sim`, folder `network` | | S-parameters, joining, Touchstone, quality, fit, steps and pulses (2). Knows nothing of boards |
-| `sim`, folder `ibis` | | Reading IBIS files (8) |
+| `sim`, folder `ibis` | | Reading IBIS files, KiCad's `Sim` fields, and a buffer stepped in time (8) |
 | `model`, `kicad` | | Signals, `net_chains`, `spec_frequency`, `dielectric_model`, links to model files (1, 4) |
 | `connect` | | Finding paths through series parts (4) |
 | `blocks` | Yes | Cutting out a block, its mesh, running the 3D solver, the store (5) |
@@ -500,6 +528,7 @@ Read for this plan, on 2026-12-24:
 - [NGSolve](https://ngsolve.org) 6.2.2608: its packages, their sizes and licences.
 - [Palace](https://awslabs.github.io/palace/stable) 0.20: its guide to boundaries, materials and installation.
 - F. H. Branin, *Transient analysis of lossless transmission lines*, Proc. IEEE 55, 1967; H. W. Dommel, *Digital computer solution of electromagnetic transients in single- and multiphase networks*, IEEE Trans. PAS-88, 1969; H. Johnson and M. Graham, *High-Speed Digital Design*, 1993, section 1.3. Named for the edge along the track from memory of their content, not read again. The equations are derived above and checked against exact answers.
+- KiCad's `ibis_parser.cpp` and `kibis.cpp` at `master`, read on 2026-12-31: the reader is ported from the first, and the switching coefficients follow the second. The IBIS Open Forum's specification 7.2 and its checker ibischk 7.2.1. B. Tehrani and others, *Accurate IBIS modelling using two waveforms*, ECTC 1996, as kibis names it; the paper itself was not read. IEC 60063 for the E24 series.
 - KiCad's source at 11.0.0-rc1: `dielectric_djordjevic_sarkar`, `board_stackup.cpp`, `net_chains`, `kibis`. Read again on 2026-12-30 at `master`, with its tests `test_djordjevic_sarkar.cpp` and the parser and writer of `spec_frequency` and `dielectric_model`.
 - scikit-rf 1.9.0, `skrf/media/definedAEpTandZ0.py` and `mline.py`: the same model, as the outside check of ours (`crates/sim/tests/laminate.py`).
 

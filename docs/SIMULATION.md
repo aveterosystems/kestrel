@@ -803,6 +803,7 @@ On a pair of CM5 Minima (`PCIE_PI.TX`, 140/154 µm on F.Cu over In1.Cu), 92.5 Ω
 - Dielectric constants are the same at every frequency unless a sheet of the stackup follows the Djordjevic-Sarkar model, as KiCad 11 lets it say. KiCad takes a constant where the board says nothing, and so does Kestrel. In truth they fall by about 3 % for each tenfold in frequency at a loss tangent of 0.02.
 - With the model, the figures of a mode are at 1 GHz, the frequency KiCad gives a laminate that names none, and `Mode::at` gives impedance, delay and dielectric loss at any frequency. The field is solved once, and the change from 1 GHz comes from the exact slope of the capacitance against each laminate. Against solving again at each frequency, from 10 MHz to 50 GHz: impedance and delay within 0.001 %, dielectric loss within 0.11 %.
 - Below some hundred MHz to a few GHz the field inside the copper raises impedance by more than 1 %. `Mode::at` gives the figure at one frequency. A bare 150 µm line of 53.4 Ω is 55.3 Ω at 100 MHz and 54.0 Ω at 1 GHz.
+- A net followed along a board also gives each stretch its resistance in series at 10 MHz, 100 MHz, 1 GHz and 10 GHz, for the edge along the track, which takes it at the knee of its edge ([SIGNALS.md](SIGNALS.md#ibis-models)).
 - Mask is the same thickness over copper and bare board. If the board gives no constant for it, 3.3 is used, and the answer says so.
 
 ### What is missing
