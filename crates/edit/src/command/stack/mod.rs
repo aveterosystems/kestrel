@@ -76,6 +76,12 @@ pub enum SheetSetting {
     Prepreg(bool),
     /// What a copper layer is for. The opposite layer keeps its own use.
     Use(CopperUse),
+    /// The ten-point roughness Rz of one face of a copper layer, the bonded one or the other. `None` where it isn't
+    /// known.
+    Roughness {
+        bonded: bool,
+        rz: Option<Nm>,
+    },
 }
 
 const THICKNESS: RangeInclusive<Nm> = 1_000..=10_000_000;
@@ -83,6 +89,8 @@ const PERMITTIVITY: RangeInclusive<f64> = 1.0..=100.0;
 const LOSS: RangeInclusive<f64> = 0.0..=1.0;
 /// The band in which KiCad fits the Djordjevic-Sarkar model (`dielectric_djordjevic_sarkar.h`).
 const SPEC_FREQUENCY: RangeInclusive<f64> = 1e3..=1e12;
+/// Rz of copper foil. IPC-4562 sets no top for standard profile, and makers' rougher foils stay well below this.
+const ROUGHNESS: RangeInclusive<Nm> = 0..=30_000;
 
 const NOT_FOR_IT: Error = Error::Unfit("This layer doesn't have that setting.");
 
@@ -121,6 +129,7 @@ fn check(to: &SheetSetting) -> Result<(), Error> {
         SheetSetting::Permittivity(v) if !permittivity(v) => "The dielectric constant must be 1 to 100.",
         SheetSetting::LossTangent(v) if !loss(v) => "The loss tangent must be 0 to 1.",
         SheetSetting::SpecFrequency(v) if !SPEC_FREQUENCY.contains(v) => "The frequency must be 1 kHz to 1 THz.",
+        SheetSetting::Roughness { rz: Some(v), .. } if !ROUGHNESS.contains(v) => "Rz must be 0 to 30 µm.",
         SheetSetting::Material {
             permittivity: e,
             loss_tangent: t,
@@ -161,6 +170,10 @@ fn set(board: &mut Board, sheet: usize, to: &SheetSetting) -> Result<(), Error> 
             let name = ply.name.clone();
             stack.iter_mut().filter(|s| s.name == name).for_each(|s| s.kind = kind);
         }
+        SheetSetting::Roughness { bonded, rz } if copper.is_some() => match bonded {
+            true => ply.roughness.bonded = *rz,
+            false => ply.roughness.other = *rz,
+        },
         SheetSetting::Use(to) => {
             let layer = copper.ok_or(NOT_FOR_IT)?;
             let layer = Arc::make_mut(&mut board.layers).get_mut(layer.0 as usize);

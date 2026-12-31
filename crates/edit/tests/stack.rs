@@ -133,6 +133,35 @@ fn the_frequency_of_a_laminate_is_read_and_kept() {
     assert!(refused.on(&old.board).is_err());
 }
 
+/// KiCad has no word for roughness, so its file stays as it was and the project's own file keeps it.
+#[test]
+fn copper_roughness_is_set_face_by_face_and_not_written_for_kicad() {
+    let loaded = bare_board();
+    let start = Command::Stack(StackEdit::Start);
+    let started = edited(&loaded, std::slice::from_ref(&start));
+    let copper = |s: &StackLayer| matches!(s.kind, StackKind::Copper(_));
+    let top = started.stackup.iter().position(copper).unwrap();
+    let rz = |bonded, rz| sheet(top, SheetSetting::Roughness { bonded, rz }, true);
+    let board = edited(&loaded, &[start.clone(), rz(true, Some(3_048)), rz(false, Some(4_445))]);
+    let both = Roughness {
+        bonded: Some(3_048),
+        other: Some(4_445),
+    };
+    assert_eq!(board.stackup[top].roughness, both);
+    let bottom = opposite(&board.stackup, top).unwrap();
+    assert_eq!(board.stackup[bottom].roughness, both);
+    assert_eq!(written(&loaded, &board), written(&loaded, &started));
+    let cleared = edited(&loaded, &[start, rz(true, Some(3_048)), rz(true, None)]);
+    assert_eq!(cleared.stackup[top].roughness, Roughness::default());
+    assert!(rz(false, Some(30_001)).on(&board).is_err());
+    assert!(rz(false, Some(-1)).on(&board).is_err());
+    let insulation = SheetSetting::Roughness {
+        bonded: true,
+        rz: Some(1_000),
+    };
+    assert!(sheet(top + 1, insulation, false).on(&board).is_err());
+}
+
 #[test]
 fn a_board_without_a_stack_gets_one_in_its_file() {
     let loaded = bare_board();
