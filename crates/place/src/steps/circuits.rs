@@ -7,6 +7,7 @@ use rayon::prelude::*;
 
 use crate::request::{Error, Request};
 use crate::scene::{Scene, Unit};
+use crate::steps::alike;
 use crate::steps::floor_plan::{Places, places};
 use crate::steps::parts::{Limit, steps, tries};
 use crate::wish::{Need, Wish};
@@ -26,10 +27,12 @@ pub(crate) fn stand(request: &Request, rules: Rules, units: &mut Vec<Unit>, limi
         _ => None,
     });
     let modules: Vec<Vec<u32>> = modules.filter(|parts: &Vec<u32>| parts.len() > 1).collect();
-    limit.progress.begin(modules.len() * steps(SHAPES));
-    let shapes: Vec<Places> = modules
+    // Several of one kind, such as two converters, look the same.
+    let sets = alike::sets(rules.board(), modules.clone());
+    limit.progress.begin(sets.len() * steps(SHAPES));
+    let shapes: Vec<Places> = sets
         .par_iter()
-        .map(|parts| shaped(request, &rules, parts, limit))
+        .map(|set| alike::copied(&shaped(request, &rules, &set[0], limit), set))
         .collect();
     let shaped = Command::Place(shapes.concat()).on(rules.board())?.board;
     for parts in modules {

@@ -3,11 +3,13 @@
 //! - `sides`: the side of the board and the turn that is asked for
 //! - `rows`: small parts in front of the pins of their connector
 //! - `circuits`: each chip laid out with the small parts that are there for it
+//! - `alike`: which circuits are the same, and so get one shape
 //! - `floor_plan`: where each circuit goes, before any part is placed by itself
 //! - `parts`: every part, many times from other settings, and the best kept
 //! - `overlaps`: the last overlaps taken out
 //! - `room`: whether there is room for all of it
 
+pub(crate) mod alike;
 pub(crate) mod circuits;
 pub(crate) mod floor_plan;
 pub(crate) mod overlaps;

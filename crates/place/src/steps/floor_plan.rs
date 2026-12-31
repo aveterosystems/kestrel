@@ -13,6 +13,7 @@ use rayon::prelude::*;
 
 use crate::request::{Error, Request};
 use crate::scene::{Scene, Spot, Unit};
+use crate::steps::alike::copied;
 use crate::steps::parts::{Limit, steps, tries};
 use crate::wish::{Need, Wish};
 
@@ -26,7 +27,7 @@ const KEPT: usize = 4;
 pub(crate) type Places = Vec<PartPlace>;
 
 /// Blocks that get one shape. Most are alone.
-type Alike = Vec<Vec<u32>>;
+pub(crate) type Alike = Vec<Vec<u32>>;
 
 /// The board with every block in its shape, and where the parts are in the best plans. Blocks that are alike become one
 /// unit each, so that they stay so.
@@ -161,12 +162,7 @@ fn shaped(request: &Request, rules: &Rules, units: &[Unit], set: &Alike, limit: 
     else {
         return Vec::new();
     };
-    let shape = places(&scene, &best.spots, rules.board());
-    let of = |part: u32| shape.iter().find(|place| place.part == part);
-    let like = |(&part, &first): (&u32, &u32)| of(first).map(|place| PartPlace { part, ..*place });
-    set.iter()
-        .flat_map(|block| block.iter().zip(&set[0]).filter_map(like))
-        .collect()
+    copied(&places(&scene, &best.spots, rules.board()), set)
 }
 
 /// Where the parts that move are.

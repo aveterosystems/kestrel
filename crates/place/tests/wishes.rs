@@ -361,3 +361,37 @@ fn the_parts_of_a_module_stay_together_and_the_main_part_stands_in_the_middle() 
     assert!(spread(&with) < 8.0e6 && spread(&without) > spread(&with));
     assert!(off_middle(&with) < 8.0e6 && off_middle(&without) > off_middle(&with));
 }
+
+/// Two circuits of a chip with two parts that are listed the other way round in the second, and a third with one of them
+/// at another pin.
+#[test]
+fn circuits_that_are_the_same_get_one_shape() {
+    let chip = |name: &str, nets: [u32; 3]| {
+        let pins = [(-2.0, -3.0, nets[0]), (2.0, -3.0, nets[1]), (0.0, 3.0, nets[2])];
+        Footprint {
+            library: "Chip".into(),
+            ..part(name, (6.0, 7.0), &pins)
+        }
+    };
+    let parts = vec![
+        chip("U1", [1, 2, 3]),
+        small("C1", 1, 2),
+        small("R1", 2, 3),
+        chip("U2", [4, 5, 6]),
+        small("R2", 5, 6),
+        small("C2", 4, 5),
+        chip("U3", [7, 8, 9]),
+        small("C3", 7, 9),
+        small("R3", 8, 9),
+    ];
+    let circuits = [vec![0, 1, 2], vec![3, 4, 5], vec![6, 7, 8]].map(|parts| wish(Need::Module(parts)));
+    let (_, after) = placed(&board((60.0, 60.0), parts), circuits.into());
+    let from_chip = |chip: usize, part: usize| {
+        let [chip, part] = [chip, part].map(|n| after.footprints[n].place);
+        let turned = (part.angle - chip.angle).rem_euclid(360.0);
+        ((part.at - chip.at).rotated(-chip.angle), turned)
+    };
+    let shape = |parts: [usize; 3]| [parts[1], parts[2]].map(|part| from_chip(parts[0], part));
+    assert_eq!(shape([0, 1, 2]), shape([3, 5, 4]));
+    assert_ne!(shape([0, 1, 2]), shape([6, 7, 8]));
+}
