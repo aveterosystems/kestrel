@@ -104,12 +104,14 @@ pub(in crate::many) fn start(
     if !one.start(known, watch) {
         return None;
     }
-    let mut stays = BTreeSet::new();
     if known.is_empty() {
         one.settle_supplies(world);
-        stays = std::mem::take(&mut one.stays);
+    } else {
+        // Those that have their run keep it, as another go would lay them the shortest way.
+        let has_run = |&n: &usize| ground.trunks.has(ground.lines[n].own.net) && known.of(ground, n).is_some();
+        one.stays = (0..ground.lines.len()).filter(has_run).collect();
     }
-    Some((one.nets.clone(), stays, one.work()))
+    Some((one.nets.clone(), std::mem::take(&mut one.stays), one.work()))
 }
 
 /// All goes at one plan.

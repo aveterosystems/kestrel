@@ -187,8 +187,26 @@ impl<'a> Try<'a> {
             watch.tell(Progress::Meeting(met.len()));
             let count: usize = met.iter().map(|(_, places)| places.len()).sum();
             if std::env::var("ZZ_RUN").is_ok() {
-                let who: Vec<_> = met.iter().take(8).map(|(n, places)| { let grid = &self.ground.grid; let p = grid.point_of(places[0]); (self.ground.lines[*n].own.net.0, places.len(), grid.split(places[0]).0, p.x / 10_000, p.y / 10_000) }).collect();
-                eprintln!("ZZ ROUND {round} met {} places {count} work {} {who:?}", met.len(), self.work() / 1_000_000);
+                let who: Vec<_> = met
+                    .iter()
+                    .take(8)
+                    .map(|(n, places)| {
+                        let grid = &self.ground.grid;
+                        let p = grid.point_of(places[0]);
+                        (
+                            self.ground.lines[*n].own.net.0,
+                            places.len(),
+                            grid.split(places[0]).0,
+                            p.x / 10_000,
+                            p.y / 10_000,
+                        )
+                    })
+                    .collect();
+                eprintln!(
+                    "ZZ ROUND {round} met {} places {count} work {} {who:?}",
+                    met.len(),
+                    self.work() / 1_000_000
+                );
             }
             if calmest.as_ref().is_none_or(|(least, _)| count < *least) {
                 calmest = Some((count, self.nets.clone()));
