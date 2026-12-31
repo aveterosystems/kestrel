@@ -21,19 +21,21 @@ pub(crate) const ROOM_FOR_NAMES: Nm = 1_300_000;
 /// sizes.
 pub(super) const FILLED: f64 = 0.8;
 const STEP: Nm = 50_000;
+const SHARES: u32 = 100;
 
-/// The most room round the parts of a block, and round the block.
+/// The most room round the parts of a block or a module.
 const IN_BLOCK: Nm = 800_000;
-const ROUND_BLOCK: Nm = 4_000_000;
-/// The most room round a module. They are smaller than blocks, and there are more of them.
-const ROUND_MODULE: Nm = 3_000_000;
+/// And round the block itself, as a share of its side: a light with its resistor stands apart with little, and a
+/// converter only with more.
+const ROUND_BLOCK: f64 = 0.5;
+const MOST: Nm = 8_000_000;
 
 #[derive(Default)]
 pub(crate) struct Spare {
     /// How far two bodies on each side want to be from each other, beyond what they have to.
     wanted: [Nm; 2],
-    /// The same for two that are not in one block.
-    between_blocks: [Nm; 2],
+    /// By body, the same round the block it is in. Two that aren't in one block are half of both apart.
+    round_blocks: [Vec<Nm>; 2],
     /// By body, the wish for the block it is in.
     blocks: Vec<Option<u32>>,
     /// Pairs that belong together, both ways round. They may be as close as the rules let them.
@@ -67,7 +69,13 @@ impl Spare {
         let rooms = [0, 1].map(|side| Room::on(scene, side, &blocks));
         Self {
             wanted: [0, 1].map(|side| rooms[side].inside),
-            between_blocks: [0, 1].map(|side| rooms[side].between),
+            round_blocks: [0, 1].map(|side| {
+                let round = &rooms[side].round;
+                blocks
+                    .iter()
+                    .map(|block| round.get(block).copied().unwrap_or(rooms[side].inside))
+                    .collect()
+            }),
             blocks,
             joined,
         }
@@ -77,7 +85,7 @@ impl Spare {
     pub fn in_module(scene: &Scene) -> Self {
         Self {
             wanted: [0; 2],
-            between_blocks: [0; 2],
+            round_blocks: [0, 1].map(|_| vec![0; scene.bodies.len()]),
             blocks: vec![None; scene.bodies.len()],
             joined: Self::of(scene).joined,
         }
@@ -94,7 +102,8 @@ impl Spare {
         } else if self.in_one_block(a, b) {
             self.wanted[side]
         } else {
-            self.between_blocks[side]
+            let round = &self.round_blocks[side];
+            (round[a] + round[b]) / 2
         }
     }
 
@@ -113,14 +122,14 @@ impl Spare {
     }
 
     pub fn most(&self) -> Nm {
-        self.between_blocks[0].max(self.between_blocks[1])
+        self.round_blocks.iter().flatten().copied().max().unwrap_or(0)
     }
 }
 
 /// How much room there is for each body on a side.
 struct Room {
     inside: Nm,
-    between: Nm,
+    round: BTreeMap<Option<u32>, Nm>,
 }
 
 impl Room {
@@ -137,33 +146,29 @@ impl Room {
             .collect();
         let area = |size: &Point, room: Nm| (size.x + room) as f64 * (size.y + room) as f64;
         let needed = |room: Nm| -> f64 { sizes.iter().map(|(_, size)| area(size, room)).sum() };
-        let most = |least: Nm, most: Nm, needed: &dyn Fn(Nm) -> f64| {
-            let rooms = (least / STEP + 1..=most / STEP).rev().map(|n| n * STEP);
-            rooms.into_iter().find(|&room| needed(room) <= free).unwrap_or(least)
-        };
         let has_blocks = sizes.iter().any(|(block, _)| block.is_some());
-        let inside = most(0, if has_blocks { IN_BLOCK } else { ROOM_FOR_NAMES }, &needed);
-        if !has_blocks {
-            return Self {
-                inside,
-                between: inside,
-            };
-        }
+        let most = if has_blocks { IN_BLOCK } else { ROOM_FOR_NAMES };
+        let rooms = (0..=most / STEP).rev().map(|n| n * STEP);
+        let inside = rooms.into_iter().find(|&room| needed(room) <= free).unwrap_or(0);
+
         let mut areas: BTreeMap<Option<u32>, f64> = BTreeMap::new();
         for (block, size) in &sizes {
             *areas.entry(*block).or_default() += area(size, inside);
         }
         let alone = areas.remove(&None).unwrap_or(0.0);
-        let needed = |room: Nm| {
-            alone
-                + areas
-                    .values()
-                    .map(|area| (area.sqrt() + room as f64).powi(2))
-                    .sum::<f64>()
+        // All get the same share of what they would have with room enough.
+        let wanted = |area: f64| (area.sqrt() * ROUND_BLOCK).clamp(ROOM_FOR_NAMES as f64, MOST as f64);
+        let round = |area: f64, share: f64| (wanted(area) * share).max(inside as f64);
+        let needed = |share: f64| -> f64 {
+            let with_room = |area: &f64| (area.sqrt() + round(*area, share)).powi(2);
+            alone + areas.values().map(with_room).sum::<f64>()
         };
-        let is_module = |b: &Option<u32>| b.is_some_and(|b| b as usize >= scene.wants.len());
-        let has_modules = blocks.iter().any(is_module);
-        let between = most(inside, if has_modules { ROUND_MODULE } else { ROUND_BLOCK }, &needed);
-        Self { inside, between }
+        let shares = (0..=SHARES).rev().map(|n| f64::from(n) / f64::from(SHARES));
+        let share = shares.into_iter().find(|&share| needed(share) <= free).unwrap_or(0.0);
+        let round = areas.iter().map(|(&block, &area)| (block, round(area, share) as Nm));
+        Self {
+            inside,
+            round: round.collect(),
+        }
     }
 }

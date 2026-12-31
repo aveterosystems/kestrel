@@ -91,9 +91,15 @@ fn is_joined(board: &Board, pad: &Pad) -> bool {
     pad.net != NetId::NONE && !board.is_unconnected(pad.net)
 }
 
-/// Whether it is there for a screw, whose place the case decides.
-fn is_hole(f: &Footprint) -> bool {
-    f.library.contains("MountingHole")
+/// Whether it is there for a screw, whose place the case decides: by its library, or a single hole as wide as the
+/// smallest usual screw, M2, without a name of its own.
+pub fn is_hole(f: &Footprint) -> bool {
+    let is_wide = |pad: &Pad| pad.drill.is_some_and(|(width, height)| width.min(height) >= 2_000_000);
+    let is_unnamed = matches!(
+        f.reference().trim_end_matches(|c: char| c.is_ascii_digit()),
+        "" | "H" | "MH"
+    );
+    f.library.contains("MountingHole") || is_unnamed && matches!(&*f.pads, [pad] if is_wide(pad))
 }
 
 /// Whether people plug something into it, by its library or its reference. A jumper is often a pin header as well, but

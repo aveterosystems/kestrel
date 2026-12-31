@@ -14,16 +14,23 @@ const MOST_NETS: usize = 3;
 const SHUNT: f64 = 0.1;
 /// Coils of fewer henries match an antenna. Those of converters have 0.24 µH or more.
 const LEAST_COIL: f64 = 100e-9;
+/// And capacitors of fewer farads behind a coil keep noise off a signal. An amplifier has 100 nF or more there.
+const LEAST_HELD: f64 = 10e-9;
 
 impl Circuit<'_> {
     /// `supplies`, those with the name of one, what chips drive over coils, and all that carries their current, without the
     /// grounds. The input of a board is often a supply by its name alone. The output of an amplifier or a motor driver is
     /// none, but takes as much.
     pub fn power_path(&self, supplies: impl IntoIterator<Item = NetId>) -> BTreeSet<NetId> {
+        let driven = self.all(Sort::Chip).flat_map(|part| self.driven_over_coils(part));
+        self.carried(supplies.into_iter().chain(driven))
+    }
+
+    /// The same without what chips drive over coils, unless that is a supply.
+    fn carried(&self, supplies: impl IntoIterator<Item = NetId>) -> BTreeSet<NetId> {
         let is_named = |net: &NetId| is_supply_name(&self.net(*net).short.to_uppercase());
         let named = (1..self.nets.len() as u32).map(NetId).filter(is_named);
-        let driven = self.all(Sort::Chip).flat_map(|part| self.driven_over_coils(part));
-        let all = supplies.into_iter().chain(named).chain(driven);
+        let all = supplies.into_iter().chain(named);
         let mut found: BTreeSet<NetId> = all.filter(|&net| !self.is_ground(net)).collect();
         let mut next: Vec<NetId> = found.iter().copied().collect();
         while let Some(net) = next.pop() {
@@ -74,7 +81,7 @@ impl Circuit<'_> {
         let rails = self.rails(self.every_net());
         let (main, regulators) = (self.main_part(), self.regulators());
         let mut found = Vec::new();
-        for net in self.power_path(self.supply_nets(rails.iter().map(|rail| rail.net))) {
+        for net in self.carried(self.supply_nets(rails.iter().map(|rail| rail.net))) {
             let of = |sort| self.of_sort(net, sort);
             let connector = of(Sort::Connector).next();
             let passer = of(Sort::Coil).next();
@@ -119,7 +126,7 @@ impl Circuit<'_> {
     }
 
     /// The chips that make a supply for others, linear ones too.
-    fn regulators(&self) -> HashSet<usize> {
+    pub(crate) fn regulators(&self) -> HashSet<usize> {
         let is_chip = |part: &usize| self.sort(*part) == Sort::Chip;
         let rails = self.rails(self.every_net()).into_iter();
         let feeding = rails.filter(|rail| rail.loads.iter().any(is_chip));
@@ -136,7 +143,10 @@ impl Circuit<'_> {
 
     /// The nets behind the coils that a chip switches the current of.
     fn driven_over_coils(&self, part: usize) -> BTreeSet<NetId> {
-        let is_held = |net: &NetId| self.capacitors_to_ground(*net).next().is_some();
+        let is_held = |net: &NetId| {
+            let mut capacitors = self.capacitors_to_ground(*net);
+            capacitors.any(|part| self.part(part).amount.is_none_or(|farads| farads >= LEAST_HELD))
+        };
         let is_for_power = |coil: &At| self.part(coil.0).amount.is_none_or(|henries| henries >= LEAST_COIL);
         let coils_of = |net: NetId| {
             let coils = self.of_sort(net, Sort::Coil).filter(is_for_power);
@@ -276,7 +286,7 @@ mod tests {
     }
 
     #[test]
-    fn what_an_amplifier_drives_over_its_coils_is_on_the_path_and_an_antenna_is_not() {
+    fn what_an_amplifier_drives_over_its_coils_is_on_the_path_and_no_signal() {
         let board = board(
             "J1 Conn:Screw 2 | 1=+15V 2=GND
              U1 Audio:Amplifier TPA3130 | PVCC=+15V! GND=GND OUT=SW BST=BOOT IN=AUDIO
@@ -287,12 +297,18 @@ mod tests {
              U2 RF:Radio | VDD=+15V! GND=GND RF=OUTPUT
              L2 Device:L 3.9n | 1=OUTPUT 2=MATCHED
              C3 Device:C 1p | 1=MATCHED 2=GND
-             J3 Conn:Coaxial | 1=MATCHED 2=GND",
+             J3 Conn:Coaxial | 1=MATCHED 2=GND
+             U3 MCU:STM32 | VDD=+15V! GND=GND PA9=TONE
+             L3 Device:L 220n | 1=TONE 2=FILTERED
+             C4 Device:C 330p | 1=FILTERED 2=GND",
         );
         let circuit = Circuit::read(&board, &ecad_model::Schematic::default());
         let net = |name: &str| board.net(name).unwrap();
         let expected: BTreeSet<NetId> = ["+15V", "SW", "SPEAKER"].map(net).into();
         assert_eq!(circuit.power_path([net("+15V")]), expected);
         assert_eq!(circuit.main_path([net("+15V")]), expected);
+        let coil = |pin: &PinName| part_with(&board, &pin.part).is_some_and(|part| circuit.name(part) == "L1");
+        let is_led_to = circuit.way_in().iter().flatten().any(coil);
+        assert!(!is_led_to, "the coil belongs at the amplifier and not at the speaker");
     }
 }
