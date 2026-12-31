@@ -2,11 +2,14 @@
 //!
 //! [`Fields`] holds the fields of one part with their variables filled in. Where a resistor,
 //! capacitor, inductor or source has none, `inferred` reads its model from its Value, as KiCad does.
-//! `pairs` reads the lists in `Sim.Params` and `Sim.Pins`.
+//! `legacy` turns the fields of KiCad 6 and early 7 into these first. `pairs` reads the lists in
+//! `Sim.Params` and `Sim.Pins`.
 
 mod inferred;
+mod legacy;
 mod pairs;
 
+pub(crate) use legacy::{Named, migrate};
 pub(crate) use pairs::{params, pins};
 
 /// The simulation fields of one part.
@@ -30,6 +33,8 @@ pub struct Fields {
     pub enabled: bool,
     /// Read from the Value, because the part had no model of its own.
     pub inferred: bool,
+    /// The `Tolerance` field, such as `±1%`.
+    pub tolerance: String,
 }
 
 /// The names of KiCad's fields.
@@ -40,6 +45,8 @@ pub const NAME: &str = "Sim.Name";
 pub const PARAMS: &str = "Sim.Params";
 pub const PINS: &str = "Sim.Pins";
 pub const ENABLE: &str = "Sim.Enable";
+/// Not KiCad's own, but how its libraries and most projects keep a part's tolerance.
+pub const TOLERANCE: &str = "Tolerance";
 
 impl Fields {
     /// The fields of a part from its reference and its fields by name, which have their variables
@@ -59,6 +66,7 @@ impl Fields {
             pins: text(PINS),
             enabled: !enable.to_lowercase().starts_with(['n', 'f', '0']),
             inferred: false,
+            tolerance: text(TOLERANCE),
         };
         inferred::infer(&mut fields, pins);
         fields
