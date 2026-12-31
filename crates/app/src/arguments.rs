@@ -20,6 +20,8 @@ pub(crate) struct Arguments {
     pub(crate) measure: bool,
     /// Installs a package in the place of this program and quits, to try that it can.
     pub(crate) update_from: Option<PathBuf>,
+    /// Leaves the keyboard with the program that is in use, for pictures and timings beside other work.
+    pub(crate) behind: bool,
 }
 
 impl Arguments {
@@ -42,6 +44,7 @@ impl Arguments {
                 "--menubar" => out.menubar = true,
                 "--measure" => out.measure = true,
                 "--update-from" => out.update_from = args.next().map(PathBuf::from),
+                "--behind" => out.behind = true,
                 _ => out.file = Some(a.into()),
             }
         }
