@@ -28,14 +28,14 @@ pub use wordings::{Wording, wordings};
 
 pub(crate) const KIND: Kind = Kind {
     name: "place_names",
-    about: "Writes the silkscreen after routing: what connectors, pins, buttons, LEDs and the board are for, by nets, \
-            values and loads. Says what it can't work out. Again replaces only its own texts.",
+    about: "Writes the silkscreen after routing: what connectors, pins, buttons, LEDs and the board are for. \
+            Says what it can't tell. Again replaces only its own.",
     takes: || {
         json!({
             "parts": { "type": "array", "items": { "type": "string" } },
             "kinds": { "type": "array", "items": { "enum": TextKind::ALL.map(TextKind::name) } },
             "references": { "enum": References::ALL.map(References::name),
-                "description": "Default hidden, or kept if kinds are given." },
+                "description": "Default hidden; kept with kinds." },
             "text_mm": { "type": "number", "description": "Default 1." },
             "side": { "enum": OnSide::ALL.map(OnSide::name), "description": "Of through-hole parts." },
             "texts": {

@@ -73,4 +73,27 @@ fn a_hidden_name_is_hidden_in_the_file_too() {
     assert!(!is_shown(&again, 0) && is_shown(&again, 1));
     let board = edited(&loaded, &[Command::HideNames(vec![0]), Command::ShowNames(vec![0])]);
     assert!(is_shown(&read_again(&loaded, &board, "shown").board, 0));
+    let hidden = read_again(&loaded, &edited(&loaded, &[Command::HideNames(vec![0])]), "hidden-first");
+    let board = edited(&hidden, &[Command::ShowNames(vec![0])]);
+    assert!(is_shown(&read_again(&hidden, &board, "shown-later").board, 0));
+}
+
+/// KiCad 7 has the word by itself, among the effects or beside them.
+#[test]
+fn a_name_that_was_hidden_in_an_old_file_is_shown_in_it() {
+    let folder = Folder::new("hidden-old");
+    for (n, (beside, among)) in [(" hide", ""), ("", " hide"), ("", " (hide yes)")].into_iter().enumerate() {
+        let path = folder.0.join(format!("{n}.kicad_pcb"));
+        let file = format!(
+            "(kicad_pcb (version 20221018) (generator pcbnew) (layers (0 \"F.Cu\" signal) (31 \"B.Cu\" signal) \
+             (37 \"F.SilkS\" user)) (footprint \"R\" (layer \"F.Cu\") (at 10 10) (fp_text reference \"R1\" (at 0 0) \
+             (layer \"F.SilkS\"){beside} (effects (font (size 1 1) (thickness 0.15)){among}))))"
+        );
+        std::fs::write(&path, file).unwrap();
+        let loaded = load(&path);
+        let is_shown = |board: &Board| board.footprints[0].properties[0].text.as_ref().unwrap().visible;
+        assert!(!is_shown(&loaded.board));
+        let board = edited(&loaded, &[Command::ShowNames(vec![0])]);
+        assert!(is_shown(&read_again(&loaded, &board, "shown-old").board));
+    }
 }
