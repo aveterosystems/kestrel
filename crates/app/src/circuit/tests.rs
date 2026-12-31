@@ -18,10 +18,10 @@ const WORKBOOK: &str = r#"{"version": 7, "tabs": [
     {"analysis": "TRAN", "commands": [".tran 1u 2m"], "traces": []}]}"#;
 
 /// A folder for the project's files, which goes afterwards.
-struct Folder(PathBuf);
+pub(super) struct Folder(pub PathBuf);
 
 impl Folder {
-    fn new(name: &str) -> Self {
+    pub(super) fn new(name: &str) -> Self {
         let folder = std::env::temp_dir().join(format!("ecad-circuit-{name}-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&folder);
         std::fs::create_dir_all(&folder).unwrap();
@@ -33,7 +33,7 @@ impl Folder {
     }
 
     /// Points the workspace at this folder's project and reads its settings afresh.
-    fn follow(&self, this: &mut Workspace) {
+    pub(super) fn follow(&self, this: &mut Workspace) {
         let demands = Demands {
             top_sheet: Some(self.0.join("t.kicad_sch")),
             ..Demands::default()
@@ -110,7 +110,12 @@ fn operating_point_voltages_stand_on_the_sheet_only_while_the_circuit_is_shown(c
         let voltages = [(Arc::from("/out"), 7.5), (Arc::from("GND"), 0.0)].into();
         let ran = Ran {
             analysis: Analysis::new(0),
-            results,
+            way: super::Way::Once,
+            logarithmic: false,
+            found: ecad_spice::runs::Found {
+                runs: vec![results],
+                ..Default::default()
+            },
             signals: vec![],
             voltages,
             problems: vec![],
@@ -128,16 +133,16 @@ fn operating_point_voltages_stand_on_the_sheet_only_while_the_circuit_is_shown(c
 #[test]
 fn phases_pass_a_whole_turn_without_a_jump() {
     let mut phases = [-170., 175., 160., 140., -170.];
-    super::plot::unwrap(&mut phases);
+    super::axes::unwrap(&mut phases);
     assert_eq!(phases, [-170., -185., -200., -220., -170.]);
 }
 
 #[test]
 fn the_figures_of_a_scale_are_round_and_short() {
-    assert_eq!(super::plot::round(1000., "Hz"), "1 kHz");
-    assert_eq!(super::plot::round(-50., "dB"), "-50 dB");
-    assert_eq!(super::plot::round(2.5e-3, "s"), "2.5 ms");
-    assert_eq!(super::plot::ticks(0., 9.), [0., 2., 4., 6., 8.]);
+    assert_eq!(super::axes::round(1000., "Hz"), "1 kHz");
+    assert_eq!(super::axes::round(-50., "dB"), "-50 dB");
+    assert_eq!(super::axes::round(2.5e-3, "s"), "2.5 ms");
+    assert_eq!(super::axes::ticks(0., 9.), [0., 2., 4., 6., 8.]);
 }
 
 #[gpui::test]
@@ -151,7 +156,10 @@ fn stop_and_another_project_end_the_run(cx: &mut TestAppContext) {
             let task = cx.spawn(async |_, _| {});
             this.circuit.running = Some(super::Running {
                 _task: task,
+                _ticker: cx.spawn(async |_, _| {}),
                 stop: stop.clone(),
+                done: Arc::default(),
+                count: Arc::default(),
             });
             stop
         };

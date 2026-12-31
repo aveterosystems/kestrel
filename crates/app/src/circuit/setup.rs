@@ -33,6 +33,7 @@ impl Workspace {
             workbook: path.clone(),
             ..Circuit::default()
         };
+        self.read_circuit_ways();
         if let Some(analysis) = self.sheet_analysis() {
             let at = analysis.index();
             (self.circuit.chosen, self.circuit.analyses[at]) = (at, analysis);
@@ -74,10 +75,18 @@ impl Workspace {
         if let Some(scale) = analysis.scale() {
             let on = SCALES.iter().position(|s| s.0 == scale);
             let names = SCALES.iter().map(|s| choice(s.1)).collect();
-            let pick = seg("ac scale", Seg::Wide, names, on, &self.theme, cx, move |this, i, _, cx| {
-                this.circuit.analyses[chosen].set_scale(SCALES[i].0);
-                cx.notify();
-            });
+            let pick = seg(
+                "ac scale",
+                Seg::Wide,
+                names,
+                on,
+                &self.theme,
+                cx,
+                move |this, i, _, cx| {
+                    this.circuit.analyses[chosen].set_scale(SCALES[i].0);
+                    cx.notify();
+                },
+            );
             rows.push(named(&self.theme, "Scale", div().child(pick)).into_any_element());
         }
         for (setting, typed) in analysis.settings() {
