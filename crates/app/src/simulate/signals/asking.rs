@@ -88,6 +88,14 @@ impl Workspace {
         self.ask_for_review(cx);
     }
 
+    /// Works out again what an edit made old, if signals are on show. Nothing else asks once the board has settled.
+    pub(crate) fn signals_follow_edit(&mut self, cx: &mut Context<Self>) {
+        if self.view == View::Simulate && self.result_kind == ResultKind::Signals {
+            self.ask_about_signal(cx);
+            self.ask_for_review(cx);
+        }
+    }
+
     /// Whatever net is selected while signals are on show is the one to look at.
     pub(crate) fn net_selected_in_signals(&mut self, cx: &mut Context<Self>) {
         let Selection::Net(net) = self.selection else { return };

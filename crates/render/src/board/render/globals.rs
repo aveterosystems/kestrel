@@ -95,7 +95,7 @@ impl Renderer {
 
     /// The colours of a view, with all copper and printing nearer to the bare board while something is picked out.
     fn stepped_back(&self, board: &Board, view: &View, front: f32) -> [Colour; PALETTE] {
-        let mut palette = palette(view);
+        let mut palette = palette(board, view);
         for far in board.copper().filter(|&l| l != view.active) {
             let own = &mut palette[far.0 as usize];
             *own = match view.mode {
@@ -107,7 +107,13 @@ impl Renderer {
             };
         }
         let (by, kept) = (self.back(view, front), 1.0 - self.greyed(view, front));
-        let printed = (0..THROUGH).chain([THROUGH, VIAS, Palette::Faint as usize, Palette::ViaHole as usize]);
+        let printed = (0..THROUGH).chain([
+            THROUGH,
+            VIAS,
+            Palette::Faint as usize,
+            Palette::ViaRim as usize,
+            Palette::ViaHole as usize,
+        ]);
         for place in printed {
             palette[place] = towards(quieter(palette[place], kept), view.theme.board, by);
         }
@@ -134,10 +140,10 @@ impl Renderer {
     }
 
     /// For the lit copper and for marks in progress, which keep their colours.
-    pub(super) fn lit_globals(&self, base: &Globals, view: &View, frame: &Frame) -> Globals {
+    pub(super) fn lit_globals(&self, base: &Globals, board: &Board, view: &View, frame: &Frame) -> Globals {
         let mut g = *base;
         g.front = frame.front;
-        g.palette = palette(view);
+        g.palette = palette(board, view);
         g.classes = [1.0; 8];
         g.layers = [[0.0; 4]; LAYERS];
         let field = self.light.as_ref().and_then(|l| l.light.field.as_ref());
@@ -179,7 +185,7 @@ fn openings(board: &Board, view: &View) -> f32 {
 }
 
 /// The colours of a view, by their place in the palette.
-pub(super) fn palette(view: &View) -> [Colour; PALETTE] {
+pub(super) fn palette(board: &Board, view: &View) -> [Colour; PALETTE] {
     let t = &view.theme;
     let mut out = [t.faint; PALETTE];
     for (to, from) in out.iter_mut().zip(t.layers.iter().take(THROUGH)) {
@@ -187,10 +193,11 @@ pub(super) fn palette(view: &View) -> [Colour; PALETTE] {
     }
     for (place, colour) in [
         (THROUGH, t.ring),
-        (VIAS, t.ring),
+        (VIAS, t.via_on(view.active, board)),
         (BOARD, t.board),
         (LIT, t.gold),
         (Palette::Hole as usize, t.hole),
+        (Palette::ViaRim as usize, t.via_rim),
         (Palette::ViaHole as usize, t.via_hole),
         (Palette::Ink as usize, t.ink),
         (Palette::Ground as usize, t.ground),
@@ -204,7 +211,7 @@ pub(super) fn palette(view: &View) -> [Colour; PALETTE] {
         (Palette::LightLetters as usize, t.letters[1]),
         (Palette::Name as usize, t.ink),
         (Palette::Aside as usize, weaker(t.ink, 0.4)),
-        (Palette::Halo as usize, t.ground),
+        (Palette::Halo as usize, t.halo()),
         (Palette::FlagGlow as usize, weaker(t.error, 0.25)),
     ] {
         out[place] = colour;

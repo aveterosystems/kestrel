@@ -11,7 +11,7 @@ use crate::{
     three::{
         cut::Saw,
         scene::Scene,
-        stack::{Finish, Sheet, Stack},
+        stack::{Finish, Sheet, Stack, print_on},
         view::View,
     },
 };
@@ -168,7 +168,7 @@ fn coppers_of(stack: &Stack, view: &View, moved: &[f64]) -> ([[f32; 4]; COPPERS]
 fn paints(stack: &Stack, view: &View) -> [[f32; 4]; 10] {
     let theme = &view.theme;
     let mask = |i: usize| linear(view.mask.unwrap_or(stack.mask[i]));
-    let silk = |i: usize| printed(linear(stack.silk[i]), mask(i));
+    let silk = |i: usize| linear(view.mask.map_or(stack.silk[i], print_on));
     let finish = match stack.finish {
         Finish::Gold => [0.95, 0.60, 0.12, 0.26],
         Finish::Tin => [0.58, 0.585, 0.59, 0.38],
@@ -189,16 +189,6 @@ fn paints(stack: &Stack, view: &View) -> [[f32; 4]; 10] {
     ]
 }
 
-/// The colour of the printing. White on a white mask could not be read, so makers print those boards in black.
-fn printed(silk: [f32; 4], mask: [f32; 4]) -> [f32; 4] {
-    let is_pale = |c: [f32; 4]| c[0] * 0.25 + c[1] * 0.6 + c[2] * 0.15 > 0.4;
-    if is_pale(silk) && is_pale(mask) {
-        linear(rgb(0x1a1d1f))
-    } else {
-        silk
-    }
-}
-
 /// Light is added up, so colours have to be as strong as they look.
 fn linear([r, g, b, a]: Colour) -> [f32; 4] {
     let one = |c: f32| {
@@ -209,18 +199,4 @@ fn linear([r, g, b, a]: Colour) -> [f32; 4] {
         }
     };
     [one(r), one(g), one(b), a]
-}
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn a_white_mask_is_printed_in_black() {
-        let [white, black, green] = [0xdfe3e2, 0x1a1d1f, 0x0b5a33].map(|c| linear(rgb(c)));
-        assert_eq!(printed(white, white), black);
-        assert_eq!(printed(white, green), white);
-        assert_eq!(printed(black, white), black);
-        assert_eq!(printed(black, green), black);
-    }
 }

@@ -2,7 +2,7 @@ use std::sync::Arc;
 
 use ecad_model::*;
 
-use super::{Finish, Sheet, Stack, colours::named};
+use super::{COVERS, Finish, Sheet, Stack, colours::named, cover_colour, print_on};
 use crate::colour::rgb;
 
 fn board(copper: usize) -> Board {
@@ -78,9 +78,46 @@ fn a_stack_from_the_file_is_kept() {
 
 #[test]
 fn colours_by_name_and_number() {
-    let plain = rgb(1);
-    assert_eq!(named(Some("Blue"), plain), rgb(0x0d3f8f));
-    assert_eq!(named(Some("#336699FF"), plain), rgb(0x336699));
-    assert_eq!(named(Some("Not specified"), plain), plain);
-    assert_eq!(named(Some("#é6699"), plain), plain);
+    assert_eq!(named("Blue"), Some(rgb(0x0d3f8f)));
+    assert_eq!(named("#336699FF"), Some(rgb(0x336699)));
+    assert_eq!(named("Not specified"), None);
+    assert_eq!(named("#é6699"), None);
+}
+
+#[test]
+fn printing_that_nobody_chose_can_be_read_on_the_mask() {
+    let layers = [("F.Mask", LayerKind::Mask), ("F.SilkS", LayerKind::Silk)];
+    let made = |mask: Option<&str>, print: Option<&str>| {
+        let mut b = board(2);
+        let sheets = layers.iter().zip([mask, print]).map(|((name, _), colour)| StackLayer {
+            name: (*name).into(),
+            kind: StackKind::Finish,
+            thickness: 0,
+            material: None,
+            colour: colour.map(Into::into),
+            permittivity: None,
+            loss_tangent: None,
+            spec_frequency: None,
+            dielectric_model: DielectricModel::Constant,
+            roughness: None,
+        });
+        b.stackup = Arc::new(sheets.collect());
+        Arc::make_mut(&mut b.layers).extend(layers.iter().map(|(name, kind)| Layer {
+            name: (*name).into(),
+            title: None,
+            kind: *kind,
+            side: Side::Top,
+        }));
+        cover_colour(&b, LayerKind::Silk, Side::Top)
+    };
+    let [white, black] = [print_on(rgb(0)), print_on(rgb(0xffffff))];
+    assert!(white[0] > 0.9 && black[0] < 0.2);
+    for (name, _) in COVERS {
+        let expected = if name == "White" { black } else { white };
+        assert_eq!(made(Some(name), None), expected, "{name}");
+    }
+    assert_eq!(made(None, None), white);
+    // What the file says counts.
+    assert_eq!(made(Some("White"), Some("White")), rgb(0xe9ebea));
+    assert_eq!(made(Some("Green"), Some("#ffe838ff")), rgb(0xffe838));
 }

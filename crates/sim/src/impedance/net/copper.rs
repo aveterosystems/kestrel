@@ -201,6 +201,66 @@ impl BoardCopper {
     }
 }
 
+impl BoardCopper {
+    /// Every area on a layer that a cut meets within its reach, with its net. Pieces of one net that overlap are
+    /// joined.
+    pub fn areas_with_nets(&self, ruler: &Ruler, layer: LayerId, reach: f64) -> Vec<(NetId, Span)> {
+        let rings = self.areas.get(&layer).into_iter().flatten();
+        let spans = rings.flat_map(|ring| {
+            met(ruler, std::iter::once(ring), reach)
+                .into_iter()
+                .map(|s| (ring.net, s))
+        });
+        joined_by_net(spans.collect(), reach)
+    }
+
+    /// Every track on a layer that runs along a cut's own within its reach, with its net and whether that net has
+    /// filled areas, which makes its tracks carry return current.
+    pub fn tracks_with_nets(&self, ruler: &Ruler, layer: LayerId, reach: f64) -> Vec<(NetId, Span, bool)> {
+        let near = ruler.bounds(reach);
+        let mut out = Vec::new();
+        for stroke in self.strokes.get(&layer).into_iter().flatten() {
+            let [a, b] = stroke.ends;
+            if !Rect::around([a, b]).grown(stroke.width as i64).intersects(&near) {
+                continue;
+            }
+            let Some(middle) = ruler.crossing(a, b) else { continue };
+            let ([s0, u0], [s1, u1]) = (ruler.place(a), ruler.place(b));
+            let cosine = (s1 - s0).abs() / (s1 - s0).hypot(u1 - u0);
+            if cosine < PARALLEL || middle.abs() > reach {
+                continue;
+            }
+            let half = stroke.width / 2.0 / cosine;
+            out.push((stroke.net, [middle - half, middle + half]));
+        }
+        joined_by_net(out, reach)
+            .into_iter()
+            .map(|(net, span)| (net, span, self.grounds.contains(&net)))
+            .collect()
+    }
+}
+
+/// Spans of each net joined where they overlap, in order across the cut.
+fn joined_by_net(mut spans: Vec<(NetId, Span)>, reach: f64) -> Vec<(NetId, Span)> {
+    spans.sort_by(|a, b| {
+        (a.0, a.1[0])
+            .partial_cmp(&(b.0, b.1[0]))
+            .unwrap_or(std::cmp::Ordering::Equal)
+    });
+    let mut out: Vec<(NetId, Span)> = Vec::new();
+    for (net, span) in spans {
+        let joined = within(vec![span], reach);
+        for span in joined {
+            match out.last_mut() {
+                Some((last, s)) if *last == net && s[1] >= span[0] => s[1] = s[1].max(span[1]),
+                _ => out.push((net, span)),
+            }
+        }
+    }
+    out.sort_by(|a, b| a.1[0].total_cmp(&b.1[0]));
+    out
+}
+
 fn add(onto: &mut HashMap<LayerId, Vec<Ring>>, layer: LayerId, net: NetId, points: Vec<Point>) {
     let bounds = Rect::around(points.iter().copied());
     onto.entry(layer).or_default().push(Ring { net, bounds, points });

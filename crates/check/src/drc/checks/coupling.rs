@@ -29,7 +29,9 @@ pub(in crate::drc) fn beside<'a>(scene: &Scene, track: Placed<'a>, others: &[Pla
     let on_layer = others.iter().filter(|(_, other)| other.layer == track.1.layer);
     let stretches = on_layer.filter_map(|&other| {
         let (length, way, ends) = match (track.1.shape, other.1.shape) {
-            (TrackShape::Line { start: a, end: b }, TrackShape::Line { start: c, end: d }) => lines((a, b), (c, d))?,
+            (TrackShape::Line { start: a, end: b }, TrackShape::Line { start: c, end: d }) => {
+                lines((a, b), (c, d), false)?
+            }
             (TrackShape::Arc(a), TrackShape::Arc(b)) => arcs(&a, &b, track.1.width)?,
             _ => return None,
         };
@@ -39,6 +41,34 @@ pub(in crate::drc) fn beside<'a>(scene: &Scene, track: Placed<'a>, others: &[Pla
             _ => way.across.0,
         };
         is_free.then(|| Stretch {
+            tracks: [track, other],
+            layer: track.1.layer,
+            length,
+            middle,
+            gap: way.distance - (track.1.width + other.1.width) as f64 / 2.0,
+        })
+    });
+    stretches.collect()
+}
+
+/// Every stretch of one track along others on other layers, whatever lies between: what lies there is the field
+/// solver's to weigh. The gap is across the board, from edge to edge, and less than nought where the two overlap.
+///
+/// shortcut: arcs over arcs are left out, add them once a board routes curved buses on two layers.
+pub(in crate::drc) fn alongside<'a>(track: Placed<'a>, others: &[Placed<'a>]) -> Vec<Stretch<'a>> {
+    let off_layer = others.iter().filter(|(_, other)| other.layer != track.1.layer);
+    let stretches = off_layer.filter_map(|&other| {
+        let (length, way, ends) = match (track.1.shape, other.1.shape) {
+            (TrackShape::Line { start: a, end: b }, TrackShape::Line { start: c, end: d }) => {
+                lines((a, b), (c, d), true)?
+            }
+            _ => return None,
+        };
+        let middle = match ends[..] {
+            [start, end, ..] => Point::new((start.x + end.x) / 2, (start.y + end.y) / 2),
+            _ => way.across.0,
+        };
+        Some(Stretch {
             tracks: [track, other],
             layer: track.1.layer,
             length,
@@ -59,9 +89,10 @@ struct Way {
 /// Of arcs the ends are not needed.
 type Beside = (f64, Way, Vec<Point>);
 
-fn lines(a: Side, b: Side) -> Option<Beside> {
+/// With `above` the two are on different layers, and may lie right over each other.
+fn lines(a: Side, b: Side, above: bool) -> Option<Beside> {
     let (d, e) = (a.1 - a.0, b.1 - b.0);
-    if a.0.distance(a.1) < 2.0 || b.0.distance(b.1) < 2.0 || !are_parallel(a, b) {
+    if a.0.distance(a.1) < 2.0 || b.0.distance(b.1) < 2.0 || !are_parallel(a, b, above) {
         return None;
     }
     let (dx, dy) = (d.x as f64, d.y as f64);
@@ -95,12 +126,12 @@ fn lines(a: Side, b: Side) -> Option<Beside> {
 const FAR: f64 = i32::MAX as f64;
 
 /// Whether two lines are parallel, or so nearly that rounding may be why they are not.
-fn are_parallel(a: Side, b: Side) -> bool {
+fn are_parallel(a: Side, b: Side, above: bool) -> bool {
     let (d, e, offset) = (a.1 - a.0, b.1 - b.0, b.0 - a.0);
     let cross = |u: Point, v: Point| u.x as f64 * v.y as f64 - u.y as f64 * v.x as f64;
     let turn = cross(d, e);
     if turn == 0.0 {
-        return cross(d, offset) != 0.0;
+        return above || cross(d, offset) != 0.0;
     }
     let along = cross(offset, e) / turn;
     let (x, y) = (a.0.x as f64 + d.x as f64 * along, a.0.y as f64 + d.y as f64 * along);

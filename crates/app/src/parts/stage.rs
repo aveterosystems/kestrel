@@ -4,8 +4,11 @@
 use std::sync::Arc;
 
 use ecad_canvas::Canvas;
-use ecad_model::Board;
-use ecad_render::{Scene, SheetScene, three::Library};
+use ecad_model::{Board, LayerKind, Side};
+use ecad_render::{
+    Scene, SheetScene,
+    three::{Library, cover_colour},
+};
 use gpui::{AppContext, Context, Corners, Entity, Pixels, Point, ScrollDelta, ScrollEvent, px};
 
 use crate::{
@@ -125,19 +128,20 @@ impl Workspace {
             }
         });
         let copper: Vec<_> = board.copper().collect();
-        let mut theme = self.theme_of_board(board, &copper);
-        theme.board = theme.ground;
+        let theme = self.theme_without_board(board, &copper);
         stage.footprint.update(cx, |canvas, cx| {
             canvas.set_corners(Corners::all(px(RADIUS)));
             if !canvas.drawer().is_dressed(&theme) {
                 canvas.change(cx).dress(theme.clone());
             }
         });
-        let (mask, still) = (self.board_3d.options.colour, cx.reduce_motion());
+        let still = cx.reduce_motion();
+        // As on the board that the part is for.
+        let mask = cover_colour(&self.design.board, LayerKind::Mask, Side::Top);
         stage.model.update(cx, |canvas, cx| {
             canvas.set_corners(Corners::all(px(RADIUS)));
-            if !canvas.drawer().is_dressed(&theme, mask, still) {
-                canvas.change(cx).dress(theme, mask, still);
+            if !canvas.drawer().is_dressed(&theme, Some(mask), still) {
+                canvas.change(cx).dress(theme, Some(mask), still);
             }
         });
     }

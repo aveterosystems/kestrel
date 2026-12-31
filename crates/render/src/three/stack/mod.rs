@@ -10,7 +10,10 @@ mod tests;
 
 use ecad_model::*;
 
-use crate::colour::{Colour, rgb};
+use crate::colour::Colour;
+
+pub(crate) use colours::print_on;
+pub use colours::{COVERS, cover_colour};
 
 /// Copper on the wall of a plated hole, in millimetres.
 pub const PLATING: f64 = 0.025;
@@ -60,21 +63,13 @@ pub struct Stack {
 impl Stack {
     /// The stack in the board's file, or an even one if that has none or not all of the copper.
     pub fn new(board: &Board) -> Self {
-        let colour = |kind: LayerKind, side: Side, plain: Colour| {
-            let is_it = |name: &str| {
-                let own = board.layers.iter().find(|l| &*l.name == name);
-                own.is_some_and(|l| l.kind == kind && l.side == side)
-            };
-            let found = board.stackup.iter().find(|s| is_it(&s.name));
-            colours::named(found.and_then(|s| s.colour.as_deref()), plain)
-        };
-        let both = |kind, plain| [Side::Top, Side::Bottom].map(|side| colour(kind, side, plain));
+        let both = |kind| [Side::Top, Side::Bottom].map(|side| cover_colour(board, kind, side));
         let copper: Vec<LayerId> = board.copper().collect();
         Self {
             slabs: slabs::slabs(board, &copper),
             copper,
-            mask: both(LayerKind::Mask, rgb(0x0b5a33)),
-            silk: both(LayerKind::Silk, rgb(0xf1f3f2)),
+            mask: both(LayerKind::Mask),
+            silk: both(LayerKind::Silk),
             finish: colours::finish(board.finish.as_deref()),
         }
     }

@@ -14,6 +14,9 @@ use crate::{
     geometry::{self, Solid},
 };
 
+/// How wide the rim of a via is, in nanometres.
+const VIA_RIM: f64 = 0.035e6;
+
 /// Pads with a hole that are narrower than this look like vias.
 const SMALL: Nm = 7 * MM / 10;
 
@@ -35,6 +38,9 @@ impl Collected {
             self.net = pad.net;
             for (layers, pad) in pad.looks(pad.layers) {
                 let mask = copper_mask(board, layers);
+                if mask != 0 && is_small(&pad) && matches!(pad.shape, PadShape::Circle) {
+                    self.rim(geometry::pad_centre(&pad, place), pad.size.0, mask);
+                }
                 if mask != 0 {
                     // One on a single layer is dimmed with that, and once is enough.
                     let mask = if own.is_some() { u32::MAX } else { mask };
@@ -60,6 +66,27 @@ impl Collected {
             THROUGH,
             u32::MAX,
         );
+    }
+
+    /// A darker line just inside the edge of a via that is this wide.
+    fn rim(&mut self, at: Point, size: Nm, mask: u32) {
+        let radius = size as f64 / 2.0;
+        let r = (VIA_RIM / 2.0).min(radius / 4.0);
+        let line = Solid::Arc {
+            c: at,
+            radius: radius - r,
+            mid: 0.0,
+            half: PI,
+            r,
+            back: false,
+        };
+        if let Some(prim) = Prim::new(&line, Class::Via, VIAS, self.origin) {
+            self.mark(Ink {
+                prim: Prim { mask, ..prim },
+                colour: Palette::ViaRim as u32,
+                ..Default::default()
+            });
+        }
     }
 
     /// A ring as wide as each back drill, half in the colour of the layer it starts at and half in that of the last
@@ -162,6 +189,7 @@ impl Collected {
         if hole > 0.0 {
             ink(Solid::disc(v.at, hole), Palette::ViaHole as u32);
         }
+        self.rim(v.at, v.size, mask);
         self.back_drills(v.at, v.machining.as_deref(), Class::Via, VIAS, mask);
     }
 

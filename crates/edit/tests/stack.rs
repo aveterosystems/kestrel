@@ -143,6 +143,37 @@ fn a_board_without_a_stack_gets_one_in_its_file() {
     assert_same_stack(&read("started", &new).board, &board);
 }
 
+#[test]
+fn colours_of_mask_and_printing_are_kept_in_the_file() {
+    let loaded = bare_board();
+    let paint = |kind, side, colour: Option<&str>| {
+        Command::Stack(StackEdit::Colour {
+            kind,
+            side,
+            colour: colour.map(Into::into),
+        })
+    };
+    let commands = [
+        Command::Stack(StackEdit::Start),
+        paint(LayerKind::Mask, None, Some("Blue")),
+        paint(LayerKind::Silk, Some(Side::Top), Some("#FFE838FF")),
+    ];
+    let board = edited(&loaded, &commands);
+    let started = read("coloured", &written(&loaded, &board));
+    assert_same_stack(&started.board, &board);
+
+    // One changed, one taken away and one that was not there, in a file that has some already.
+    let commands = [
+        paint(LayerKind::Mask, Some(Side::Top), Some("Red")),
+        paint(LayerKind::Mask, Some(Side::Bottom), None),
+        paint(LayerKind::Silk, Some(Side::Bottom), Some("Black")),
+    ];
+    let board = edited(&started, &commands);
+    let new = written(&started, &board);
+    assert_eq!(new.matches("(color ").count(), 3, "{new}");
+    assert_same_stack(&read("coloured-again", &new).board, &board);
+}
+
 /// Every sheet of every board made thicker, and read again as it was made.
 #[test]
 #[ignore = "needs the corpus"]

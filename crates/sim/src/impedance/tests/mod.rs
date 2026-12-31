@@ -3,11 +3,13 @@
 mod along;
 mod behaviour;
 mod care;
+mod coupled;
 mod edge;
 mod exact;
 mod formulas;
 mod laminate;
 mod losses;
+mod noise;
 mod openings;
 mod published;
 mod search;

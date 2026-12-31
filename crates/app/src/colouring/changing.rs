@@ -1,10 +1,13 @@
 //! The colour each thing has now, and giving it another.
 
 use ecad_edit::{Command, NetEdit};
-use ecad_model::SchFill;
+use ecad_model::{LayerKind, SchFill, Side};
 use gpui::Context;
 
-use super::Coloured;
+use super::{
+    Coloured,
+    covers::{cover_edit, own_cover},
+};
 use crate::{
     design::names::net_short,
     sheet_shapes::{Look, opaque},
@@ -23,6 +26,19 @@ impl Workspace {
             Coloured::Layer(i) => {
                 let layer = self.design.facts.copper.get(*i);
                 layer.map_or(String::new(), |layer| self.design.layer_name(*layer).to_owned())
+            }
+            Coloured::Board(what) => what.name().to_owned(),
+            Coloured::Cover(kind, side) => {
+                let what = if *kind == LayerKind::Mask {
+                    "Solder mask"
+                } else {
+                    "Silkscreen"
+                };
+                match side {
+                    Some(Side::Top) => format!("{what}, top"),
+                    Some(_) => format!("{what}, bottom"),
+                    None => what.to_owned(),
+                }
             }
             Coloured::Nets(nets) => match &nets[..] {
                 [net] => net_short(net),
@@ -46,6 +62,8 @@ impl Workspace {
                 let count = self.design.facts.copper.len();
                 (*i < count).then(|| looks.layer(*i, count))
             }
+            Coloured::Board(what) => self.board_colour(*what),
+            Coloured::Cover(kind, side) => Some(self.cover_shown(*kind, side.unwrap_or(Side::Top))),
             Coloured::Nets(nets) => {
                 let mut colours = nets.iter().map(|net| settings.colours.get(net).copied());
                 let first = colours.next().flatten();
@@ -63,6 +81,11 @@ impl Workspace {
         match what {
             Coloured::Accent => false,
             Coloured::Layer(i) => self.settings.looks.own_layers().contains_key(i),
+            Coloured::Board(what) => self.settings.looks.own_board().contains_key(what),
+            Coloured::Cover(kind, side) => {
+                let sides = side.map_or([Side::Top, Side::Bottom], |side| [side; 2]);
+                sides.into_iter().any(|side| self.cover_in_file(*kind, side).is_some())
+            }
             Coloured::Nets(nets) => {
                 let colours = &self.design.board.net_settings.colours;
                 nets.iter().any(|net| colours.contains_key(net))
@@ -78,7 +101,13 @@ impl Workspace {
             classes.iter().find(|class| class.id == id).cloned().map(Box::new)
         };
         let edit = match what {
-            Coloured::Accent | Coloured::Layer(_) => return self.colour_window(what, colour, cx),
+            Coloured::Accent | Coloured::Layer(_) | Coloured::Board(_) => {
+                return self.colour_window(what, colour, cx);
+            }
+            Coloured::Cover(kind, side) => {
+                let colour = colour.map(|colour| own_cover(*kind, colour));
+                return self.edit_by_key(&cover_edit(*kind, *side, colour), cx);
+            }
             Coloured::SheetLine => return self.give_look(Look::Colour(colour), true, cx),
             Coloured::TableLines(kind) => return self.give_table_line(*kind, Look::Colour(colour), true, cx),
             Coloured::SheetFill => {
@@ -119,6 +148,12 @@ impl Workspace {
             }
             (Coloured::Layer(i), None) => {
                 looks.my_layers().remove(i);
+            }
+            (Coloured::Board(what), Some(colour)) => {
+                looks.my_board().insert(*what, colour);
+            }
+            (Coloured::Board(what), None) => {
+                looks.my_board().remove(what);
             }
             _ => {}
         });

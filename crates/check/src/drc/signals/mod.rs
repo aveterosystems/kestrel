@@ -5,10 +5,12 @@
 //! - `planes`: which layers are planes, and what copper a plane has at a place
 //! - `gaps`: tracks over a gap in their plane, or beyond its edge
 //! - `changes`: vias between two planes with no via or capacitor near for the return current
-//! - `crosstalk`: nets beside a checked net, by the field solver of the simulation
+//! - `crosstalk`: nets beside a checked net, or over it on another layer with no plane between
+//! - `cuts`: cutting the board across a stretch of two tracks and solving the cut, by the field solver of the simulation
 
 mod changes;
 mod crosstalk;
+mod cuts;
 mod gaps;
 mod planes;
 
@@ -22,7 +24,8 @@ pub(super) use crosstalk::CROSSTALK;
 pub(super) use gaps::GAPS;
 
 use super::{Finding, Kind, Limit, Scene};
-use crosstalk::Solver;
+pub(super) use cuts::Cuts;
+use cuts::Solver;
 use planes::Planes;
 
 /// What the three checks share in one run, made the first time one of them asks.

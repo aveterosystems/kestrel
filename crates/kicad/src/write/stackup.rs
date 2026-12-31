@@ -204,6 +204,7 @@ fn change_sheet(tree: &mut Tree, sheet: &Sheet, old: &StackLayer, new: &StackLay
         loss_tangent: new.loss_tangent,
         spec_frequency: new.spec_frequency,
         dielectric_model: new.dielectric_model,
+        colour: new.colour.clone(),
         ..old.clone()
     };
     if known != *new {
@@ -217,6 +218,18 @@ fn change_sheet(tree: &mut Tree, sheet: &Sheet, old: &StackLayer, new: &StackLay
             "core"
         };
         tree.replace(word.id(), &quote(kind))?;
+    }
+    if old.colour != new.colour {
+        let colour = new.colour.as_ref().map(|colour| quote(colour));
+        match (find(sheet, "color"), colour) {
+            (Some(list), None) => tree.remove(list.id())?,
+            (Some(list), Some(colour)) => tree.replace(list.id(), &format!("(color {colour})"))?,
+            (None, Some(colour)) => {
+                let after = find(sheet, "type").unwrap_or(sheet.first);
+                tree.insert(sheet.layer.id(), Some(after.id()), &format!("(color {colour})"))?;
+            }
+            (None, None) => {}
+        }
     }
     let mut after = find(sheet, "color").or(find(sheet, "type")).unwrap_or(sheet.first);
     let mut added = Vec::new();

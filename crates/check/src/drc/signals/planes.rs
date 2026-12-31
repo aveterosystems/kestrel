@@ -82,6 +82,10 @@ impl Planes {
         away.map(|d| (d - own).abs()).reduce(f64::min)
     }
 
+    pub fn is_plane(&self, layer: LayerId) -> bool {
+        self.is_plane.get(layer.0 as usize).copied().unwrap_or(false)
+    }
+
     fn depth_of(&self, layer: LayerId) -> Option<f64> {
         *self.depth.get(layer.0 as usize)?
     }

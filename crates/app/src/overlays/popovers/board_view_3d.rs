@@ -1,10 +1,11 @@
-//! What the board shows in 3D: how far apart the layers are, where it is cut, perspective, parts and mask colour.
+//! What the board shows in 3D: how far apart the layers are, where it is cut, perspective, parts, and the colours of
+//! mask and printing.
 
-use gpui::{AnyElement, Context, IntoElement, Styled, div, prelude::*, px, rgb};
+use gpui::{AnyElement, Context, IntoElement, prelude::*};
 
 use crate::{
-    drawings::board_3d::{MASKS, Options3d},
-    widgets::{heading, press, quiet, slide_row, slider, tick, tip},
+    drawings::board_3d::Options3d,
+    widgets::{heading, quiet, slide_row, slider, tick, tip},
     workspace::Workspace,
 };
 
@@ -16,8 +17,7 @@ impl Workspace {
         let mut out = vec![heading("In 3D").into_any_element()];
         out.extend(self.board_3d_sliders(cx));
         out.extend(self.board_3d_ticks(cx));
-        out.push(heading("Mask colour").into_any_element());
-        out.push(self.mask_colours(cx));
+        out.extend(self.cover_colours(cx));
         out
     }
 
@@ -97,27 +97,5 @@ impl Workspace {
             .chain([flat])
             .map(IntoElement::into_any_element)
             .collect()
-    }
-
-    fn mask_colours(&self, cx: &mut Context<Self>) -> AnyElement {
-        let theme = &self.theme;
-        let dots = MASKS.iter().enumerate().map(|(i, &(name, colour))| {
-            let on = self.board_3d.options.colour == Some(i);
-            press(name, name, theme)
-                .aria_selected(on)
-                .size(px(22.))
-                .rounded(px(11.))
-                .bg(rgb(colour))
-                .border_1()
-                .border_color(theme.line)
-                .when(on, |s| s.border_2().border_color(theme.act))
-                .tooltip(tip(theme, name, String::new()))
-                .on_click(cx.listener(move |this, _, _, cx| {
-                    this.board_3d.options.colour = (!on).then_some(i);
-                    this.board_3d.options.mask = true;
-                    cx.notify();
-                }))
-        });
-        div().flex().gap(px(8.)).py(px(4.)).children(dots).into_any_element()
     }
 }

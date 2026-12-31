@@ -57,6 +57,8 @@ fn settings_come_back_as_they_were_saved() {
     s.layouts.insert("Mine é".into(), s.layout.clone());
     s.keys.insert("route".into(), "X|P T".into());
     s.looks.dark_layers.insert(2, 0x123456);
+    s.looks.dark_board.insert(crate::theme::BoardColour::ViaHoles, 0x654321);
+    s.looks.light_ready = "Dark board".into();
     s.window = Some([1., 2., 900., 700.]);
     let view = BoardView {
         layer: 3,

@@ -10,7 +10,7 @@ use crate::{
     drawings::{
         DrawingId, Thing,
         board_3d::{
-            Board3dDraw, MASKS, Options3d,
+            Board3dDraw, Options3d,
             draw::{Look3d, Stage},
             eye::Eye3d,
         },
@@ -98,7 +98,7 @@ impl Workspace {
                 ground: rgb(if self.theme.dark { BACKDROP[0] } else { BACKDROP[1] }),
                 ..self.board_theme()
             }),
-            mask: options.colour.and_then(|i| MASKS.get(i)).map(|m| rgb(m.1)),
+            mask: None,
             paste: on("paste"),
             parts: options.parts,
             not_placed: options.not_placed,

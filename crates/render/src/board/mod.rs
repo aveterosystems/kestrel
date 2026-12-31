@@ -40,5 +40,5 @@ pub use ratsnest::{Pulled, Ratsnest};
 pub use render::{GpuScene, Renderer};
 pub use scene::Scene;
 pub use shading::{Shade, Shading};
-pub use theme::{DARK_COPPER, LIGHT_COPPER, Theme, copper_colour};
+pub use theme::{Ready, Theme, copper_colour};
 pub use view::{LayerMode, Rest, Strengths, UNDER_WAY, View};
