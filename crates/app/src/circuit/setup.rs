@@ -110,7 +110,12 @@ impl Workspace {
         let make = move |window: &mut Window, cx: &mut Context<Self>| new_box(label.into(), entered, window, cx);
         let theme = self.theme.clone();
         let boxes = &mut self.circuit.boxes;
-        let body = boxes.show_in_row(&key, (shown, ("", unit), key.0), make, &theme, window, cx);
+        let hint = match key.1 {
+            Setting::Output => "/out",
+            Setting::Reference => "Ground",
+            _ => "",
+        };
+        let body = boxes.show_in_row(&key, (shown, (hint, unit), key.0), make, &theme, window, cx);
         let body = div()
             .relative()
             .debug_selector(move || format!("circuit {label}"))

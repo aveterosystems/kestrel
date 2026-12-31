@@ -32,6 +32,8 @@ pub(super) struct Plot {
     pub traces: Vec<Trace>,
     /// Where the cursor is, from 0 at the left to 1.
     pub cursor: Option<f64>,
+    /// Said after the names in the legend, such as which step of a sweep is which.
+    pub note: Option<String>,
 }
 
 /// One trace, on its own scale, as the time steps of runs differ.
@@ -42,8 +44,10 @@ pub(super) struct Trace {
     pub values: Vec<f64>,
     /// How wide it is drawn, in interface pixels.
     pub wide: f32,
-    /// It is read out at the cursor and named in the legend; the runs of Monte Carlo aren't.
+    /// It is read out at the cursor; the runs of Monte Carlo aren't.
     pub read: bool,
+    /// Its name in the legend, if it has one there; a sweep names only its last step.
+    pub legend: Option<String>,
 }
 
 impl Workspace {
@@ -86,19 +90,31 @@ impl Workspace {
             .into_any_element()
     }
 
-    /// Which trace is which, each in its own colour. It wraps, as names can be long.
-    pub(super) fn plot_legend(&self, plot: &Plot) -> AnyElement {
+    /// Which trace is which on all the charts, each name once in its own colour. It wraps, as names can be long.
+    pub(super) fn plot_legend(&self, plots: &[Plot]) -> AnyElement {
         let theme = &self.theme;
-        let named = plot.traces.iter().filter(|t| t.read);
-        let names = named.map(|Trace { name, colour, .. }| {
-            let swatch = div().w(px(12.)).h(px(2.)).bg(*colour);
+        let mut named: Vec<(String, Hsla)> = vec![];
+        for trace in plots.iter().flat_map(|p| &p.traces) {
+            if let Some(name) = &trace.legend
+                && !named.iter().any(|(seen, _)| seen == name)
+            {
+                named.push((name.clone(), trace.colour));
+            }
+        }
+        let names = named.into_iter().map(|(name, colour)| {
+            let swatch = div().w(px(12.)).h(px(2.)).bg(colour);
             div()
                 .flex()
                 .items_center()
                 .gap(px(5.))
                 .child(swatch)
-                .child(name.clone())
+                .child(name)
+                .into_any_element()
         });
+        let note = plots
+            .first()
+            .and_then(|p| p.note.clone())
+            .map(|note| div().text_color(theme.ink3).child(note).into_any_element());
         div()
             .flex()
             .flex_wrap()
@@ -107,6 +123,7 @@ impl Workspace {
             .text_size(px(11.))
             .text_color(theme.ink2)
             .children(names)
+            .children(note)
             .into_any_element()
     }
 

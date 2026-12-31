@@ -143,7 +143,7 @@ impl Workspace {
             out.push(self.section("Operating point", "", lines.collect(), window, cx));
             return out;
         }
-        let mut charts = vec![div().pt(px(2.)).child(self.plot_legend(&plots[0])).into_any_element()];
+        let mut charts = vec![div().pt(px(2.)).child(self.plot_legend(&plots)).into_any_element()];
         let cursor = self.circuit.cursor;
         let readings = cursor.map(|c| {
             plots

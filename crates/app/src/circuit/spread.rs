@@ -11,7 +11,7 @@ use gpui::{
     Window, canvas, div, fill, point, px, size,
 };
 
-use super::{Ran, plot::Plot};
+use super::{Ran, Way, plot::Plot};
 use crate::{
     theme::Theme,
     widgets::rows::{pairs, text},
@@ -30,12 +30,9 @@ impl Workspace {
             (None, _) => None,
         };
         let x_unit = plots.first().map_or("", |p| p.x_unit);
-        let plotted = &self.circuit.plotted[ran.analysis.index()];
-        let names = ran.results().vectors.iter().map(|v| v.name.as_str()).zip(&ran.signals);
-        let colours = self.trace_palette();
         let mut out = vec![];
-        for (n, (name, signal)) in names.filter(|(_, s)| plotted.contains(s)).enumerate() {
-            let (values, unit) = measured(ran, name, at);
+        for (n, (name, signal, colour)) in self.chosen_signals(ran).into_iter().enumerate() {
+            let (values, unit) = measured(ran, &name, at);
             let (Some(found), Some(counts)) = (spread(&values), histogram(&values)) else {
                 continue;
             };
@@ -44,14 +41,20 @@ impl Workspace {
                 None => signal.clone(),
             };
             let figure = |v: f64| text(engineering(v, unit));
-            let rows: Vec<(SharedString, AnyElement)> = vec![
-                ("Mean".into(), figure(found.mean)),
-                ("Standard deviation".into(), figure(found.deviation)),
+            // The corners of worst case aren't a sample, so they have no mean or deviation to speak of.
+            let sampled = ran.way == Way::MonteCarlo;
+            let mut rows: Vec<(SharedString, AnyElement)> = match sampled {
+                true => vec![
+                    ("Mean".into(), figure(found.mean)),
+                    ("σ".into(), figure(found.deviation)),
+                ],
+                false => vec![],
+            };
+            rows.extend([
                 ("Lowest".into(), figure(found.lowest)),
                 ("Highest".into(), figure(found.highest)),
                 ("Runs".into(), text(found.count.to_string())),
-            ];
-            let colour = colours[n % colours.len()];
+            ]);
             out.push(
                 div()
                     .pt(px(6.))

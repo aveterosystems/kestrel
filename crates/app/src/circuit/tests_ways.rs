@@ -84,8 +84,12 @@ fn a_sweep_plots_a_trace_for_each_step(cx: &mut TestAppContext) {
         let names: Vec<&str> = plots[0].traces.iter().map(|t| t.name.as_str()).collect();
         assert_eq!(
             names,
-            ["V(/out) R1 = 1.00 kΩ", "V(/out) R1 = 2.00 kΩ", "V(/out) R1 = 3.00 kΩ"]
+            ["R1 = 1.00 kΩ V(/out)", "R1 = 2.00 kΩ V(/out)", "R1 = 3.00 kΩ V(/out)"]
         );
+        // The legend names the signal once, and says which step is which.
+        let legend: Vec<_> = plots[0].traces.iter().filter_map(|t| t.legend.clone()).collect();
+        assert_eq!(legend, ["V(/out)"]);
+        assert_eq!(plots[0].note.as_deref(), Some("R1 = 1.00 kΩ faint to 3.00 kΩ strong"));
         // The first step is faintest.
         assert!(plots[0].traces[0].colour.a < plots[0].traces[2].colour.a);
         let (_, read) = plots[0].read(1.);
@@ -109,6 +113,9 @@ fn monte_carlo_plots_the_envelope_of_its_runs(cx: &mut TestAppContext) {
         assert_eq!(read[0].values, [0., 1., 1.]);
         assert_eq!(read[1].values, [1., 2., 4.]);
         assert_eq!(plots[0].traces.len(), 4, "each run drawn faintly too");
+        let legend: Vec<_> = plots[0].traces.iter().filter_map(|t| t.legend.clone()).collect();
+        assert_eq!(legend, ["V(/out)"], "one name for the pair of envelope lines");
+        assert_eq!(plots[0].note.as_deref(), Some("Lowest and highest of 2 runs"));
     });
 }
 

@@ -21,6 +21,9 @@ const FAINT_RUNS: usize = 40;
 /// One quantity of a signal, as its plot shows it.
 type Quantity = fn(&Vector, usize) -> f64;
 
+/// Whether a signal, by its vector name, is drawn on a chart.
+type Belongs = &'static dyn Fn(&Results, &str) -> bool;
+
 impl Workspace {
     /// The charts of what was found, with the signals plotted. None for an operating point that
     /// was run once, or by Monte Carlo or worst case.
@@ -33,17 +36,24 @@ impl Workspace {
                 _ => vec![],
             };
         }
-        let groups: Vec<(&'static str, Quantity, bool)> = match ran.analysis {
-            Analysis::Ac { .. } => vec![("dB", Vector::decibels, false), ("°", Vector::phase, false)],
-            Analysis::Noise { .. } => vec![("V/√Hz", value, false), ("A/√Hz", value, true)],
-            _ => vec![("V", value, false), ("A", value, true)],
+        // Output and input-referred noise each get a chart, as they differ by the gain, often by decades.
+        let groups: Vec<(&'static str, Quantity, Belongs)> = match ran.analysis {
+            Analysis::Ac { .. } => vec![
+                ("dB", Vector::decibels, &|_, _| true),
+                ("°", Vector::phase, &|_, _| true),
+            ],
+            Analysis::Noise { .. } => vec![
+                ("V/√Hz", value, &|_, name| name.starts_with("onoise")),
+                ("V/√Hz", value, &|_, name| name.starts_with("inoise")),
+            ],
+            _ => vec![
+                ("V", value, &|results, name| !is_current(results, name)),
+                ("A", value, &|results, name| is_current(results, name)),
+            ],
         };
-        let is_ac = matches!(ran.analysis, Analysis::Ac { .. });
         let mut plots = vec![];
-        for (unit, quantity, of_current) in groups {
-            let mine = chosen
-                .iter()
-                .filter(|(name, ..)| is_ac || is_current(ran.results(), name) == of_current);
+        for (unit, quantity, belongs) in groups {
+            let mine = chosen.iter().filter(|(name, ..)| belongs(ran.results(), name));
             let mut traces = vec![];
             for (name, signal, colour) in mine {
                 let phase = unit == "°";
@@ -57,12 +67,15 @@ impl Workspace {
     }
 
     /// The vector name, KiCad name and colour of each signal plotted.
-    fn chosen_signals(&self, ran: &Ran) -> Vec<(String, String, Hsla)> {
+    pub(super) fn chosen_signals(&self, ran: &Ran) -> Vec<(String, String, Hsla)> {
         let colours = self.trace_palette();
         let plotted = &self.circuit.plotted[ran.analysis.index()];
         let names = ran.results().vectors.iter().map(|v| v.name.clone());
-        let chosen = names.zip(&ran.signals).filter(|(_, s)| plotted.contains(s));
+        let mut chosen: Vec<_> = names.zip(&ran.signals).filter(|(_, s)| plotted.contains(s)).collect();
+        // By name, so a signal keeps its colour though ngspice orders its vectors differently between runs.
+        chosen.sort_by(|a, b| a.1.cmp(b.1));
         let coloured = chosen
+            .into_iter()
             .enumerate()
             .map(|(n, (name, signal))| (name, signal.clone(), colours[n % colours.len()]));
         coloured.collect()
@@ -88,7 +101,8 @@ impl Workspace {
                 ))
             })
             .collect();
-        let trace = |name: String, colour: Hsla, (x, values): (Arc<Vec<f64>>, Vec<f64>), wide, read| Trace {
+        let trace = |name: String, colour: Hsla, (x, values): (Arc<Vec<f64>>, Vec<f64>), wide, read: bool| Trace {
+            legend: read.then(|| name.clone()),
             name,
             colour,
             x,
@@ -106,7 +120,10 @@ impl Workspace {
                 let labelled = runs.into_iter().zip(&ran.found.labels).enumerate();
                 let each = labelled.map(|(at, (run, label))| {
                     let strength = 0.3 + 0.7 * at as f32 / steps as f32;
-                    trace(format!("{signal} {label}"), colour.opacity(strength), run, 1.4, true)
+                    // The step first, so a long net name cut short in the readout still says which step it is.
+                    let mut step = trace(format!("{label} {signal}"), colour.opacity(strength), run, 1.4, true);
+                    step.legend = (at == steps).then(|| signal.to_owned());
+                    step
                 });
                 each.collect()
             }
@@ -120,14 +137,11 @@ impl Workspace {
                 let mut traces: Vec<Trace> = faint
                     .map(|run| trace(String::new(), colour.opacity(0.18), run, 1., false))
                     .collect();
-                traces.push(trace(
-                    format!("{signal} lowest"),
-                    colour,
-                    (first.clone(), low),
-                    1.6,
-                    true,
-                ));
-                traces.push(trace(format!("{signal} highest"), colour, (first, high), 1.6, true));
+                let mut lowest = trace(format!("{signal} lowest"), colour, (first.clone(), low), 1.6, true);
+                lowest.legend = Some(signal.to_owned());
+                let mut highest = trace(format!("{signal} highest"), colour, (first, high), 1.6, true);
+                highest.legend = None;
+                traces.extend([lowest, highest]);
                 traces
             }
         }
@@ -154,6 +168,7 @@ impl Workspace {
                         .collect(),
                     wide: 1.6,
                     read: true,
+                    legend: Some(signal.clone()),
                 })
                 .collect();
             if !traces.is_empty() {
@@ -174,8 +189,27 @@ impl Workspace {
             y_unit,
             traces,
             cursor: self.circuit.cursor,
+            note: steps_note(ran),
         }
     }
+}
+
+/// Which step of a sweep is which, as only the last is named: "R1 = 500 Ω faint to 2.00 kΩ strong".
+/// For Monte Carlo and worst case, what the two lines of each signal are.
+fn steps_note(ran: &Ran) -> Option<String> {
+    let is_point = ran.results().scale.values.len() < 2;
+    match ran.way {
+        _ if is_point => return None,
+        Way::Once => return None,
+        Way::MonteCarlo | Way::WorstCase => {
+            let count = ran.found.runs.len();
+            return Some(format!("Lowest and highest of {count} runs"));
+        }
+        Way::Sweep => {}
+    }
+    let (first, last) = (ran.found.labels.first()?, ran.found.labels.last()?);
+    let last = last.split_once(" = ").map_or(last.as_str(), |(_, value)| value);
+    Some(format!("{first} faint to {last} strong"))
 }
 
 fn value(vector: &Vector, at: usize) -> f64 {

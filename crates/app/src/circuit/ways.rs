@@ -3,7 +3,7 @@
 //! What each means is worked out in `ecad_spice::runs`.
 
 use ecad_spice::runs::{Distribution, Mode, Plan, RUNS, Spacing, Sweep, monte_carlo_runs};
-use gpui::{AnyElement, Context, IntoElement, ParentElement, Styled, Window, div, prelude::*};
+use gpui::{AnyElement, Context, IntoElement, ParentElement, Styled, Window, div, prelude::*, px};
 
 use super::tuning::Tuner;
 use crate::{
@@ -174,7 +174,8 @@ impl Workspace {
                 cx.notify();
             },
         );
-        let mut rows = vec![named(&self.theme, "Run", div().child(pick)).into_any_element()];
+        // The whole width, as the analyses above it, so all four ways fit at the panel's usual width.
+        let mut rows = vec![div().pt(px(6.)).pb(px(4.)).child(pick).into_any_element()];
         match ways.chosen {
             Way::Sweep => {
                 rows.push(self.way_row(Entry::Part, "Part", window, cx));
@@ -239,7 +240,14 @@ impl Workspace {
         let theme = self.theme.clone();
         let shown = self.circuit.ways.typed(which);
         let boxes = &mut self.circuit.way_boxes;
-        let body = boxes.show_in_row(&which, (shown, ("", ""), ()), make, &theme, window, cx);
+        let hint = match which {
+            Entry::Part | Entry::Tune => "R1, C2 or V1",
+            Entry::List => "1k 2k2 4k7",
+            Entry::From => "500",
+            Entry::To => "2k",
+            _ => "",
+        };
+        let body = boxes.show_in_row(&which, (shown, (hint, ""), ()), make, &theme, window, cx);
         let body = div()
             .relative()
             .debug_selector(move || format!("circuit {name}"))

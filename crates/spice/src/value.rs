@@ -203,11 +203,15 @@ fn trim_zeros(text: &str) -> &str {
 }
 
 /// A figure as a reader takes it, to three figures with an SI prefix: `7.50 V`, `1.59 kHz`,
-/// `-2.50 mA`.
+/// `-2.50 mA`. Decibels and degrees take no prefix: `-72.1 dB`, `0.256 dB`.
 pub fn engineering(value: f64, unit: &str) -> String {
     const PREFIXES: [&str; 11] = ["f", "p", "n", "µ", "m", "", "k", "M", "G", "T", "P"];
     if value == 0.0 || !value.is_finite() {
         return format!("{} {unit}", if value == 0.0 { "0".into() } else { value.to_string() });
+    }
+    if matches!(unit, "dB" | "°") {
+        let places = (2 - value.abs().log10().floor() as i32).clamp(0, 6) as usize;
+        return format!("{value:.places$} {unit}");
     }
     let thousands = (value.abs().log10() / 3.0).floor().clamp(-5.0, 5.0) as i32;
     let mut scaled = value / 10f64.powi(3 * thousands);
@@ -230,6 +234,14 @@ pub fn engineering(value: f64, unit: &str) -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn decibels_and_degrees_take_no_prefix() {
+        assert_eq!(engineering(-72.1, "dB"), "-72.1 dB");
+        assert_eq!(engineering(0.256, "dB"), "0.256 dB");
+        assert_eq!(engineering(-180.0, "°"), "-180 °");
+        assert_eq!(engineering(1500.0, "dB"), "1500 dB");
+    }
 
     #[test]
     fn mega_becomes_meg_and_plain_numbers_stay() {
