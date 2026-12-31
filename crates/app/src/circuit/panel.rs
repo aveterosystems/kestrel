@@ -14,7 +14,7 @@ use crate::{
     widgets::{
         Choice, Seg, main_button,
         rows::{cells, pairs, text},
-        seg, tick, tip,
+        seg, tip,
     },
     workspace::Workspace,
 };
@@ -45,6 +45,7 @@ impl Workspace {
             cx,
             |this, i, _, cx| {
                 this.circuit.chosen = i;
+                this.follow_sheet_style(cx);
                 cx.notify();
             },
         );
@@ -96,13 +97,16 @@ impl Workspace {
             let colour = if why == STOPPED { theme.ink3 } else { theme.err };
             out.push(pad(words(colour, why.clone())));
         }
-        let ran = self
-            .circuit
-            .ran
-            .clone()
-            .filter(|ran| ran.analysis.index() == self.circuit.chosen);
-        if let Some(ran) = ran {
-            out.extend(self.circuit_found(&ran, window, cx));
+        let ran = self.ran_as_chosen();
+        if let Some(ran) = &ran {
+            if !self.is_up_to_date(ran) {
+                let old = "The schematic has changed. Run again to update.";
+                out.push(pad(words(theme.ink3, old.into())));
+            }
+            out.extend(self.circuit_found(ran, window, cx));
+        }
+        if ran.map_or(self.plots_no_signals().is_none(), |ran| !ran.is_one_point()) {
+            out.push(self.signals_section(window, cx));
         }
         out
     }
@@ -125,15 +129,14 @@ impl Workspace {
         }
         if plots.is_empty() && is_spread {
             out.push(self.section("Spread", "", self.circuit_spreads(ran, &plots), window, cx));
-            out.push(self.section("Signals", "", self.signal_ticks(ran, cx), window, cx));
             return out;
         }
-        if plots.is_empty() {
+        if ran.is_one_point() {
             let shown = ran
                 .signals
                 .iter()
                 .zip(&ran.results().vectors)
-                .filter(|(signal, _)| of_the_schematic(signal));
+                .filter(|(signal, _)| ran.listed.contains(signal));
             let lines = shown.enumerate().map(|(n, (signal, vector))| {
                 let unit = if vector.unit == "current" { "A" } else { "V" };
                 let value = vector.values.first().map_or("–".into(), |v| engineering(*v, unit));
@@ -169,10 +172,11 @@ impl Workspace {
                 charts.push(div().pt(px(4.)).child(at).children(lines).into_any_element());
             }
         } else {
-            let hint = div()
-                .pt(px(4.))
-                .text_color(theme.ink3)
-                .child("Press on a plot to read it.");
+            let hint = match charts.len() {
+                1 => "Nothing is plotted.",
+                _ => "Press on a plot to read it.",
+            };
+            let hint = div().pt(px(4.)).text_color(theme.ink3).child(hint);
             charts.push(hint.into_any_element());
         }
         out.push(self.section("Plot", "", charts, window, cx));
@@ -182,36 +186,7 @@ impl Workspace {
         if !ran.results().totals.is_empty() {
             out.push(self.section("Over the band", "", noise_totals(ran), window, cx));
         }
-        out.push(self.section("Signals", "", self.signal_ticks(ran, cx), window, cx));
         out
-    }
-
-    /// A switch for each signal found, which plots it.
-    fn signal_ticks(&self, ran: &Ran, cx: &mut Context<Self>) -> Vec<AnyElement> {
-        let at = ran.analysis.index();
-        let ticks = ran
-            .signals
-            .iter()
-            .enumerate()
-            .filter(|(_, signal)| of_the_schematic(signal))
-            .map(|(n, signal)| {
-                let on = self.circuit.plotted[at].contains(signal);
-                let name = signal.clone();
-                tick(("signal", n), signal.clone(), on, &self.theme)
-                    .on_click(cx.listener(move |this, _, _, cx| {
-                        let plotted = &mut this.circuit.plotted[at];
-                        match plotted.iter().position(|s| *s == name) {
-                            Some(place) => _ = plotted.remove(place),
-                            None => plotted.push(name.clone()),
-                        }
-                        if let Err(why) = this.save_circuit_setup(at) {
-                            this.flash(why, cx);
-                        }
-                        cx.notify();
-                    }))
-                    .into_any_element()
-            });
-        ticks.collect()
     }
 }
 
@@ -283,10 +258,4 @@ fn signal_name(id: impl Into<ElementId>, name: String, theme: &Theme) -> AnyElem
         .tooltip(whole)
         .child(name)
         .into_any_element()
-}
-
-/// Whether a signal is of a net or part of the schematic. ngspice names those inside a model with
-/// a dot for nodes, `V(xu1.4)`, and a colon for currents, `I(xu1:45)`.
-pub(super) fn of_the_schematic(signal: &str) -> bool {
-    !signal.contains(['.', ':'])
 }

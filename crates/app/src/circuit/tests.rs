@@ -117,6 +117,9 @@ fn operating_point_voltages_stand_on_the_sheet_only_while_the_circuit_is_shown(c
                 ..Default::default()
             },
             signals: vec![],
+            listed: vec![],
+            schematic: Arc::default(),
+            netlist: Arc::default(),
             voltages,
             problems: vec![],
         };
@@ -175,11 +178,4 @@ fn stop_and_another_project_end_the_run(cx: &mut TestAppContext) {
         folder.follow(this);
         assert!(next.load(Ordering::Relaxed), "another project stops it");
     });
-}
-
-#[test]
-fn signals_inside_a_model_are_left_out() {
-    let of = super::panel::of_the_schematic;
-    assert!(of("V(/lowpass)") && of("I(R1)") && of("V(Net-_U1-+_)"));
-    assert!(!of("V(xu1.4)") && !of("I(xu1:45)"));
 }

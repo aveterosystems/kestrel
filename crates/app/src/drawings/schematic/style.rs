@@ -38,6 +38,7 @@ impl Workspace {
                 ..PairRules::default()
             }),
             readings: self.circuit_readings(),
+            plotted: self.plotted_on_sheets(),
         };
         follow_board(&mut style, &self.design.board);
         style

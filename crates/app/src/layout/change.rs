@@ -30,6 +30,8 @@ impl Workspace {
     fn slide_to_layout(&mut self, cx: &mut Context<Self>) {
         self.sliding.next = Some((320, EASE));
         self.save_settings_soon(cx);
+        // What is plotted is marked on the sheets only while the panel can be seen.
+        self.follow_sheet_style(cx);
         cx.notify();
     }
 

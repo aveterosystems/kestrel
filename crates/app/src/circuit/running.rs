@@ -54,7 +54,10 @@ impl Workspace {
             let found = plan.run(&netlist, &folder, &asked_to_stop, &tell);
             let _ = std::fs::remove_dir_all(&folder);
             let found = found?;
-            let signals = found.runs[0].vectors.iter().map(|v| netlist.signal(&v.name)).collect();
+            let vectors = &found.runs[0].vectors;
+            let signals = vectors.iter().map(|v| netlist.signal(&v.name)).collect();
+            let of_the_schematic = vectors.iter().filter(|v| netlist.is_on_schematic(&v.name));
+            let listed = of_the_schematic.map(|v| netlist.signal(&v.name)).collect();
             let problems = netlist.problems.iter().map(|p| p.text.clone()).collect();
             let voltages = match way {
                 Way::Once => voltages(&design.nets, &found.runs[0]),
@@ -66,6 +69,9 @@ impl Workspace {
                 logarithmic,
                 found,
                 signals,
+                listed,
+                schematic: design.schematic.clone(),
+                netlist: Arc::new(netlist),
                 voltages,
                 problems,
             })
@@ -112,28 +118,7 @@ impl Workspace {
         match ran {
             Ok(ran) => {
                 let chosen = ran.analysis.index();
-                let plotted = &mut self.circuit.plotted[chosen];
-                plotted.retain(|signal| ran.signals.contains(signal));
-                if plotted.is_empty() && ran.results().plot.starts_with("Noise") {
-                    *plotted = ran
-                        .signals
-                        .iter()
-                        .filter(|s| s.ends_with("noise_spectrum"))
-                        .cloned()
-                        .collect();
-                }
-                if plotted.is_empty() {
-                    // The first few voltages of nets, labelled ones first, as nothing was chosen.
-                    let nets = ran
-                        .signals
-                        .iter()
-                        .filter(|s| s.starts_with("V(") && super::panel::of_the_schematic(s));
-                    let (labelled, others): (Vec<_>, Vec<_>) = nets.partition(|s| s.starts_with("V(/"));
-                    *plotted = labelled.into_iter().chain(others).take(3).cloned().collect();
-                    if let Err(why) = self.save_circuit_setup(chosen) {
-                        self.flash(why, cx);
-                    }
-                }
+                self.plot_what_was_found(&ran, cx);
                 // Running again what was run, as tuning does, keeps the reading where it was.
                 let same = self
                     .circuit
@@ -149,6 +134,40 @@ impl Workspace {
         }
         self.follow_sheet_style(cx);
         cx.notify();
+    }
+
+    /// Takes the signals that were chosen and not found out of the plot, and says so. With none left, plots the noise or
+    /// the first few voltages.
+    fn plot_what_was_found(&mut self, ran: &Ran, cx: &mut Context<Self>) {
+        let chosen = ran.analysis.index();
+        let before = self.circuit.plotted[chosen].clone();
+        let (mut plotted, mut lost) = (vec![], vec![]);
+        for signal in &before {
+            // By the name it was found under, as other programs write a workbook in other letters.
+            match ran.signals.iter().find(|s| s.eq_ignore_ascii_case(signal)) {
+                Some(found) => plotted.push(found.clone()),
+                None => lost.push(signal.clone()),
+            }
+        }
+        if !lost.is_empty() {
+            self.flash(format!("Not in the results: {}.", lost.join(", ")), cx);
+        }
+        if plotted.is_empty() && ran.results().plot.starts_with("Noise") {
+            let noise = ran.signals.iter().filter(|s| s.ends_with("noise_spectrum"));
+            plotted = noise.cloned().collect();
+        }
+        if plotted.is_empty() {
+            // The first few voltages of nets, labelled ones first, as nothing was chosen.
+            let nets = ran.listed.iter().filter(|s| s.starts_with("V("));
+            let (labelled, others): (Vec<_>, Vec<_>) = nets.partition(|s| s.starts_with("V(/"));
+            plotted = labelled.into_iter().chain(others).take(3).cloned().collect();
+        }
+        self.circuit.plotted[chosen] = plotted;
+        if self.circuit.plotted[chosen] != before
+            && let Err(why) = self.save_circuit_setup(chosen)
+        {
+            self.flash(why, cx);
+        }
     }
 
     /// The voltages of the operating point, to stand beside the nets on the sheets.

@@ -227,6 +227,7 @@ pub(crate) const MENUS: [(&str, &[&str]); 10] = [
             "simemissions",
             "",
             "circuit",
+            "probe",
             "crosstalk",
             "emc",
         ],

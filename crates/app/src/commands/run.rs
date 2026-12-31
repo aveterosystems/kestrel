@@ -123,6 +123,7 @@ impl Workspace {
             "symbols-drawn" => self.settings.symbol_style == SymbolStyle::AsDrawn,
             "symbols-european" => self.settings.symbol_style == SymbolStyle::European,
             "symbols-us" => self.settings.symbol_style == SymbolStyle::American,
+            "probe" => self.probes(),
             "simdrop" => sim(ResultKind::Drop),
             "simcurrent" => sim(ResultKind::Current),
             "simheat" => sim(ResultKind::Heat),
@@ -275,6 +276,7 @@ impl Workspace {
                 self.change_layout(cx, |l| l.show(Panel::Simulation, true));
                 self.show_circuit(true, cx);
             }
+            "probe" => self.switch_probe(window, cx),
             "find" | "findboard" => self.open_palette(None, window, cx),
             "jumppart" => self.open_palette(Some(FoundKind::Part), window, cx),
             "jumpnet" => self.open_palette(Some(FoundKind::Net), window, cx),
