@@ -45,6 +45,8 @@ pub(crate) struct Pose {
     pub on_board: Vec<Rect>,
     /// Where its pins are.
     pub pins: Vec<Point>,
+    /// Where the track of each is once it is out of its chip.
+    pub ends: Vec<Point>,
 }
 
 impl Pose {
@@ -59,6 +61,7 @@ impl Pose {
             pads: [Vec::new(), Vec::new()],
             on_board: Vec::new(),
             pins: Vec::new(),
+            ends: Vec::new(),
         }
     }
 }
@@ -229,5 +232,6 @@ fn turned(pose: &Pose, anchor: Point, quarter: u8) -> Pose {
         pads: [all(&pose.pads[0]), all(&pose.pads[1])],
         on_board: all(&pose.on_board),
         pins: pose.pins.iter().map(|&p| point(p)).collect(),
+        ends: pose.ends.iter().map(|&p| point(p)).collect(),
     }
 }

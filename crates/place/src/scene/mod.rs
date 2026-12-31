@@ -239,6 +239,12 @@ impl Scene {
         self.pose(body as usize, spot).pins[pin as usize] + spot.at
     }
 
+    /// Where the track of a pin is once it is out of its chip.
+    pub fn end(&self, (body, pin): PinAt, spots: &[Spot]) -> Point {
+        let spot = spots[body as usize];
+        self.pose(body as usize, spot).ends[pin as usize] + spot.at
+    }
+
     /// The box round the courtyards and pads of a body on both sides.
     pub fn around(&self, body: usize, spot: Spot) -> Rect {
         moved(&self.pose(body, spot).yard, spot.at)

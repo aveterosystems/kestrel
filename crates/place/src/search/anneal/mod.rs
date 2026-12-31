@@ -181,13 +181,14 @@ impl<'a> Anneal<'a> {
         moved(&self.scene.pose(body, spot).whole[side], spot.at)
     }
 
-    /// Half the way round the pins of a net, the usual estimate of its length, in millimetres.
+    /// Half the way round the pins of a net, the usual estimate of its length, in millimetres. It counts from where the
+    /// tracks are out of the chips.
     fn wire(&self, wire: usize) -> f64 {
         let wire = &self.scene.wires[wire];
         if wire.is_poured {
             return 0.0;
         }
-        half_round(wire.pins.iter().map(|&pin| self.scene.pin(pin, &self.spots))) * 1e-6
+        half_round(wire.pins.iter().map(|&pin| self.scene.end(pin, &self.spots))) * 1e-6
     }
 
     fn want(&self, want: usize) -> f64 {

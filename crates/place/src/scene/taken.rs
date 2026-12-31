@@ -6,6 +6,7 @@ use ecad_rules::{Constraint, Item, Rules, shape};
 use super::Pose;
 use super::cover::cover;
 use super::ground::{SIDES, on_sides};
+use super::ways_out::ends;
 
 /// The room round the pads of a part that has no courtyard.
 pub(super) const MARGIN: Nm = 250_000;
@@ -31,7 +32,9 @@ pub(super) fn add_part(pose: &mut Pose, nets: &mut [Vec<NetId>; 2], rules: &Rule
     let f = &board.footprints[part as usize];
     let pads: Vec<Copper> = f.pads.iter().filter_map(|pad| copper(rules, f, pad)).collect();
     let edge_gap = rules.largest(Constraint::EdgeClearance).min(5 * MARGIN);
-    pose.pins.extend(f.pads.iter().map(|pad| f.place.apply(pad.at)));
+    let pins: Vec<Point> = f.pads.iter().map(|pad| f.place.apply(pad.at)).collect();
+    pose.ends.extend(ends(f, &pins));
+    pose.pins.extend(pins);
     pose.on_board.extend(pads.iter().map(|pad| pad.around.grown(edge_gap)));
     for side in 0..2 {
         let pads = || pads.iter().filter(|pad| pad.sides[side]);

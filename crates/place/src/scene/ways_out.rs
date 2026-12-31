@@ -11,12 +11,14 @@ use std::collections::HashSet;
 use ecad_model::*;
 
 use super::wires::poured;
-use super::{Body, Spot, moved, overlap};
+use super::{Body, Spot, is_connector, moved, overlap};
 
 /// Fewer pins than this can be led round what stands in front of them.
 const MANY: usize = 16;
 /// The same for pins that lead to the other side, as each of them needs a via wherever it is led.
 const MANY_THROUGH: usize = 6;
+/// Tracks go round a part with so many pins, and between those of a smaller one.
+const PINS_OF_A_CHIP: usize = 8;
 /// How far from the ends of its pins a chip has to be free. A via with its gaps takes up to a millimetre, and a track passes it.
 pub(crate) const DEPTH: Nm = 1_500_000;
 /// Pads this close to the side of a chip are along it. Those further in are led out between the others.
@@ -151,6 +153,25 @@ fn is_only_there(sides: &[[u32; 2]], net: NetId, side: usize) -> bool {
     count[side] == 1 && count[1 - side] > 0
 }
 
+/// Where the tracks of the pins of a part are once they are out of it. Which way a chip is turned counts by that: a pin
+/// that faces away from what it leads to is led round the chip, though both are as far from each other.
+pub(super) fn ends(f: &Footprint, pins: &[Point]) -> Vec<Point> {
+    if pins.len() < PINS_OF_A_CHIP || is_connector(f) {
+        return pins.to_vec();
+    }
+    let all = Rect::around(pins.iter().copied());
+    let far = |from: Nm, (a, b): (Nm, Nm)| if (a - from).abs() > (b - from).abs() { a } else { b };
+    let end = |&pin: &Point| {
+        let lane = lane(&Rect::around([pin]), &all, To::ThisSide)?;
+        // It is as wide as the pin, which is a point here.
+        Some(Point::new(
+            far(pin.x, (lane.min.x, lane.max.x)),
+            far(pin.y, (lane.min.y, lane.max.y)),
+        ))
+    };
+    pins.iter().map(|pin| end(pin).unwrap_or(*pin)).collect()
+}
+
 /// How much of the length of a lane a box covers.
 fn into(lane: &Rect, r: &Rect) -> Nm {
     if !overlap(lane, r) {
@@ -197,6 +218,16 @@ mod tests {
 
     fn square(x: Nm, y: Nm, half: Nm) -> Rect {
         Rect::around([Point::new(x - half, y - half), Point::new(x + half, y + half)])
+    }
+
+    #[test]
+    fn tracks_leave_a_chip_on_the_side_of_their_pin() {
+        let row = |y: f64| (0..4).map(move |n| Point::mm(f64::from(n), y));
+        let pins: Vec<Point> = row(0.0).chain(row(5.0)).chain([Point::mm(1.5, 2.5)]).collect();
+        let found = ends(&Footprint::default(), &pins);
+        assert_eq!((found[1], found[5]), (Point::mm(1.0, -1.5), Point::mm(1.0, 6.5)));
+        assert_eq!(found[8], pins[8], "the pad in the middle has none");
+        assert_eq!(ends(&Footprint::default(), &pins[..4]), pins[..4]);
     }
 
     #[test]
