@@ -36,6 +36,16 @@ pub(super) fn answer(known: &Known, given: &Value) -> Result<Answer, String> {
     let found = found?;
     let signals = signals(given, &netlist, &found.runs[0])?;
     let at = points(given, &plan.analysis, &found.runs[0]);
+    let about = |signal: &str| {
+        let into = netlist.pin_of(signal);
+        into.map_or(signal.to_owned(), |(part, pin)| {
+            format!("{signal}, positive into pin {pin} of {part}")
+        })
+    };
+    let signals: Vec<_> = signals
+        .into_iter()
+        .map(|(name, signal)| (name, about(&signal)))
+        .collect();
     Ok(Answer::new(said(&plan, &found, &signals, &at)))
 }
 
@@ -167,7 +177,8 @@ fn mode(given: &Value) -> Result<Mode, String> {
 }
 
 /// The vectors asked about, by ngspice's name with KiCad's beside it: those given, or the first
-/// few labelled nets.
+/// few labelled nets. A net's name asks for its voltage and a pin such as `Q1.1` for its current, as a click of the
+/// probe does.
 fn signals(given: &Value, netlist: &Netlist, first: &Results) -> Result<Vec<(String, String)>, String> {
     let all: Vec<(String, String)> = first
         .vectors
@@ -179,16 +190,30 @@ fn signals(given: &Value, netlist: &Netlist, first: &Results) -> Result<Vec<(Str
         let noise = all.iter().filter(|(n, _)| n.ends_with("noise_spectrum"));
         let labelled = all
             .iter()
-            .filter(|(_, s)| s.starts_with("V(/") && !s.contains(['.', ':']));
+            .filter(|(n, s)| s.starts_with("V(/") && netlist.is_on_schematic(n));
         return Ok(noise.chain(labelled).take(6).cloned().collect());
     }
+    let called = |name: &str| {
+        let is_it = |(n, s): &&(String, String)| s.eq_ignore_ascii_case(name) || n.eq_ignore_ascii_case(name);
+        all.iter().find(is_it).cloned()
+    };
     let find = |name: &String| {
-        let found = all
-            .iter()
-            .find(|(n, s)| s.eq_ignore_ascii_case(name) || n.eq_ignore_ascii_case(name));
-        found.cloned().ok_or_else(|| {
+        if let Some(found) = called(name) {
+            return Ok(found);
+        }
+        let pin = name.rsplit_once('.');
+        let pin = pin.filter(|(part, _)| netlist.elements.iter().any(|e| e.reference == *part));
+        let signal = match pin {
+            Some((part, pin)) => Ok(netlist.current_into(part, pin)?.signal),
+            None => netlist.voltage_of(name),
+        };
+        signal.as_deref().ok().and_then(called).ok_or_else(|| {
+            let why = signal.as_ref().err().map_or(String::new(), |why| format!(" {why}"));
             let some: Vec<&str> = all.iter().take(12).map(|(_, s)| s.as_str()).collect();
-            format!("There is no signal {name}. Some there are: {}.", some.join(", "))
+            format!(
+                "There is no signal {name}.{why} Some there are: {}. A pin such as R1.1 gives its current.",
+                some.join(", ")
+            )
         })
     };
     asked.iter().map(find).collect()

@@ -105,6 +105,24 @@ fn the_divider_is_simulated_as_the_window_does(cx: &mut TestAppContext) {
     };
     let once = ask(json!({ "analysis": "op", "signals": ["V(/out)"] }));
     assert!(once.contains("V(/out):\n- 5.00 V"), "{once}");
+    // A net and pins, as a click of the probe chooses them: 5 mA through both, out of the source's first pin.
+    let probed = ask(json!({ "analysis": "op", "signals": ["/out", "R2.2", "V1.1"] }));
+    assert!(probed.contains("V(/out):\n- 5.00 V"), "{probed}");
+    assert!(
+        probed.contains("I(R2), positive into pin 1 of R2:\n- 5.00 mA"),
+        "{probed}"
+    );
+    assert!(
+        probed.contains("I(V1), positive into pin 1 of V1:\n- -5.00 mA"),
+        "{probed}"
+    );
+    let no_pin = json!({ "what": "circuit", "figures": { "analysis": "op", "signals": ["R1.7"] } });
+    assert_eq!(
+        reader.call("simulate", &no_pin).unwrap_err(),
+        "Pin 7 of R1 isn't in its simulation model."
+    );
+    let ground = json!({ "what": "circuit", "figures": { "analysis": "op", "signals": ["GND"] } });
+    assert!(reader.call("simulate", &ground).unwrap_err().contains("Ground is 0 V."));
     let tuned = ask(json!({ "analysis": "op", "signals": ["V(/out)"], "tuned": { "V1": 20 } }));
     assert!(tuned.contains("- 10.0 V"), "{tuned}");
     let sweep = json!({ "analysis": "op", "signals": ["V(/out)"], "run": { "how": "sweep", "part": "R2", "values": ["1k", "3k"] } });
