@@ -80,9 +80,9 @@ impl Workspace {
             |_, _, _| {},
             move |bounds, (), window, cx| {
                 // The board has moved to where it is in this picture by now, as it is drawn first.
-                let to = |at: Point, layer: LayerId, cx: &App| -> Option<gpui::Point<Pixels>> {
+                let above = |at: Point, layer: LayerId, over: f64, cx: &App| -> Option<gpui::Point<Pixels>> {
                     let [x, y] = if drawing == DrawingId::Solid {
-                        solid.read(cx).drawer().on_canvas(at, layer)?
+                        solid.read(cx).drawer().on_canvas(at, layer, over)?
                     } else {
                         let eye = &flat.read(cx).drawer().eye;
                         if eye.turned().is_some() || !seen.contains(&layer) {
@@ -92,8 +92,10 @@ impl Workspace {
                     };
                     Some(bounds.origin + point(px(x as f32), px(y as f32)))
                 };
+                let to = |at: Point, layer: LayerId, cx: &App| above(at, layer, 0., cx);
                 draw(&marks, to, &theme, window, cx);
-                rings::draw(&rings, to, &theme, window, cx);
+                let ring = |ring: &rings::Ring, cx: &App| above(ring.at, ring.layer, ring.over, cx);
+                rings::draw(&rings, ring, &theme, window, cx);
                 pins::draw(&labels, to, &theme, window, cx);
             },
         );

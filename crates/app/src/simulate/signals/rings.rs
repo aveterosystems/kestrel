@@ -13,6 +13,8 @@ const LETTER: f32 = 5.8;
 pub(in crate::simulate) struct Ring {
     pub layer: LayerId,
     pub at: Point,
+    /// How far above its layer it is in 3D, in nanometres.
+    pub over: f64,
     pub label: String,
     pub ink: Hsla,
 }
@@ -28,6 +30,7 @@ impl Workspace {
             Some(Ring {
                 layer,
                 at: change.at,
+                over: 0.,
                 label: if most < 10. {
                     format!("{most:.1} %")
                 } else {
@@ -49,14 +52,12 @@ impl Workspace {
 
 pub(super) fn draw(
     rings: &[Ring],
-    to: impl Fn(Point, LayerId, &App) -> Option<gpui::Point<Pixels>>,
+    to: impl Fn(&Ring, &App) -> Option<gpui::Point<Pixels>>,
     theme: &Theme,
     window: &mut Window,
     cx: &mut App,
 ) {
-    let seen = rings
-        .iter()
-        .filter_map(|ring| Some((ring, to(ring.at, ring.layer, cx)?)));
+    let seen = rings.iter().filter_map(|ring| Some((ring, to(ring, cx)?)));
     let seen: Vec<_> = seen.collect();
     let around = |at| Bounds::centered_at(at, size(px(RING), px(RING)));
     let mut taken: Vec<Bounds<Pixels>> = seen.iter().map(|(_, at)| around(*at)).collect();

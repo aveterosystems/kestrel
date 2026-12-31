@@ -11,7 +11,7 @@ use super::{biot_savart::Gathered, radiation::LIGHT};
 use crate::loops::{Currents, LoopResult, length};
 
 /// How finely the map is drawn: samples in one distance to the plane, and at most this many in a row.
-const FINE: f64 = 3.0;
+const FINE: f64 = 6.0;
 const MOST: f64 = 250.0;
 /// How far past the copper that was looked at the map reaches, in distances to the plane. The field of a dipole is
 /// 30 dB down there.

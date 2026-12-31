@@ -2,9 +2,9 @@
 
 use ecad_model::{LayerId, Nm};
 use ecad_render::three::{Axis, Cut};
-use gpui::{AnyElement, App, Context, IntoElement, ParentElement, Styled, div, px};
+use gpui::{AnyElement, App, Context, Div, IntoElement, ParentElement, Styled, div, px};
 
-use crate::{widgets::swatch, workspace::Workspace};
+use crate::{theme::Theme, widgets::swatch, workspace::Workspace};
 
 impl Workspace {
     /// Cuts more or less of the board away, from the side that is nearer to the viewer.
@@ -32,6 +32,7 @@ impl Workspace {
         }
         let corners = self.pane_corners(self.board_3d.pane);
         let mut out = self.board_3d_tags(cx);
+        out.extend(self.doughnut_tag(cx));
         out.extend(self.board_3d_names().map(IntoElement::into_any_element));
         out.push(self.board_3d_cube(cx).into_any_element());
         vec![
@@ -72,20 +73,10 @@ impl Workspace {
             // Its right end is beside the layer, wherever its left end comes to.
             let right = (wide - x + 8.).min(wide - 90.);
             Some(
-                div()
+                tag(theme)
                     .absolute()
                     .right(px(right))
                     .top(px(y - 11.))
-                    .h(px(21.))
-                    .flex()
-                    .items_center()
-                    .gap(px(6.))
-                    .pl(px(7.))
-                    .pr(px(9.))
-                    .rounded(px(7.))
-                    .bg(theme.float)
-                    .text_size(px(12.))
-                    .whitespace_nowrap()
                     .child(swatch(self.layer_colour(i)))
                     .child(name)
                     .into_any_element(),
@@ -93,4 +84,19 @@ impl Workspace {
         };
         self.design.facts.copper.iter().enumerate().filter_map(tag).collect()
     }
+}
+
+/// A few words beside something in the picture.
+pub(super) fn tag(theme: &Theme) -> Div {
+    div()
+        .h(px(21.))
+        .flex()
+        .items_center()
+        .gap(px(6.))
+        .pl(px(7.))
+        .pr(px(9.))
+        .rounded(px(7.))
+        .bg(theme.float)
+        .text_size(px(12.))
+        .whitespace_nowrap()
 }

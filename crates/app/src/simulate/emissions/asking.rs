@@ -50,13 +50,13 @@ impl Workspace {
             return;
         }
         let fast = fast_nets(&self.design, &self.simulation.rails, &self.simulation.setup.signals);
+        self.simulation.emitters.are_old();
+        let work = self.start_emissions(setup, fast, cx);
         self.simulation.emitters = Emitters {
-            chosen: self.simulation.emitters.chosen,
-            cursor: self.simulation.emitters.cursor,
             step: Some("Finding the loops"),
             of: Some(now),
-            _work: Some(self.start_emissions(setup, fast, cx)),
-            found: None,
+            _work: Some(work),
+            ..std::mem::take(&mut self.simulation.emitters)
         };
         cx.notify();
     }

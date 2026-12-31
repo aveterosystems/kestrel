@@ -78,7 +78,7 @@ use gpui::Task;
 use crate::{design::Design, settings::Unit, simulate::picture::ShownResult};
 
 pub(crate) use emissions::{
-    Kind as EmitterKind, Spoken, fast_nets, field_text, guess, margin_text, size_of, sources, spoken,
+    Kind as EmitterKind, Spoken, air_words, fast_nets, field_text, guess, margin_text, size_of, sources, spoken,
 };
 pub(crate) use figures::give_or_take;
 pub(crate) use flow::Needs;
@@ -167,6 +167,8 @@ enum Figure {
     EmitDuty,
     EmitAmps,
     CableLength,
+    /// How far from the board its field is shown, in millimetres.
+    FieldHeight,
 }
 
 /// Figures from a data sheet: K/W from the chip to the board and to the middle of the top, the metal the chip sits on in

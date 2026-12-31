@@ -63,10 +63,10 @@ fn pictures() {
         });
         check("3d-field", Face::Corner, &|v| {
             let samples = field();
-            v.veils = Some(Arc::new(Veils::new(&scene, Some(samples.sheet(4e6, false)), None)));
+            v.veils = Some(Arc::new(Veils::new(&scene.flat, Some(samples.sheet(4e6, false)), None)));
         });
         check("3d-doughnut", Face::Corner, &|v| {
-            v.veils = Some(Arc::new(Veils::new(&scene, None, Some(doughnut()))));
+            v.veils = Some(Arc::new(Veils::new(&scene.flat, None, Some(doughnut()))));
             v.camera.scale *= 0.7;
         });
         assert!(wrong.is_empty(), "on {}:\n{}", gpu.name, wrong.join("\n"));

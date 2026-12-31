@@ -61,6 +61,7 @@ impl Workspace {
             out.push(self.section("Sources", "", vec![Self::wide_rows(rows)], window, cx));
         }
         out.extend(self.emitter_figures(window, cx));
+        out.extend(self.emission_air(window, cx));
         out.push(self.emission_method(window, cx));
         out
     }
@@ -125,6 +126,7 @@ impl Workspace {
     fn change_emissions(&mut self, cx: &mut Context<Self>, change: impl FnOnce(&mut ecad_sim::Emitting) + 'static) {
         self.change_setup(cx, |s| change(&mut s.setup.emissions));
         self.emissions_follow_figures();
+        self.paint_results(cx);
         cx.notify();
     }
 

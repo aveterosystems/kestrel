@@ -53,7 +53,7 @@ impl Renderer {
         if self.veils.as_ref().is_none_or(|v| !Arc::ptr_eq(&v.of, veils)) {
             self.veils = Some(GpuVeils {
                 sheet: GpuMesh::new(device, &veils.sheet),
-                doughnut: GpuMesh::new(device, &veils.doughnut),
+                doughnut: GpuMesh::new(device, &veils.round),
                 of: veils.clone(),
             });
         }

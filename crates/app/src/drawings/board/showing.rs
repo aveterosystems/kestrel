@@ -123,7 +123,10 @@ impl Workspace {
 
     /// Paints results over every drawing of the board, or takes them off.
     pub(crate) fn paint_board(&self, painting: Option<Of<Painting>>, cx: &mut Context<Self>) {
-        self.update_board_3d(cx, |s| s.painting = painting.clone());
+        self.update_board_3d(cx, |s| {
+            s.painting = painting.clone();
+            s.stand_in_air(None);
+        });
         self.update_board(cx, |b| b.painting = painting);
     }
 

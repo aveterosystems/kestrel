@@ -64,7 +64,7 @@ fn a_field_lies_at_its_height_on_its_side_and_the_board_shows_through() {
         let mut v = View::new(&scene, Camera::fit(&scene.volume(), Face::Corner, SIZE, 60.0, LENS));
         v.camera.scale *= 0.6;
         let plain = gpu.draw_3d(&mut renderer, &on_card, &v, SIZE);
-        v.veils = Some(Arc::new(Veils::new(&scene, Some(samples.sheet(6e6, false)), None)));
+        v.veils = Some(Arc::new(Veils::new(&scene.flat, Some(samples.sheet(6e6, false)), None)));
         let over = gpu.draw_3d(&mut renderer, &on_card, &v, SIZE);
         let at = |x: f64, y: f64, z: f64, v: &View| {
             let p = v.camera.to_pixel([x * 1e6, y * 1e6, z], SIZE).unwrap();
@@ -80,7 +80,7 @@ fn a_field_lies_at_its_height_on_its_side_and_the_board_shows_through() {
         assert_eq!(pixel(&plain, x, y), pixel(&over, x, y));
 
         // Under the board, seen from above, the board hides it.
-        v.veils = Some(Arc::new(Veils::new(&scene, Some(samples.sheet(2e6, true)), None)));
+        v.veils = Some(Arc::new(Veils::new(&scene.flat, Some(samples.sheet(2e6, true)), None)));
         let under = gpu.draw_3d(&mut renderer, &on_card, &v, SIZE);
         let [x, y] = at(10.0, 9.0, bottom - 2e6, &v);
         assert_eq!(pixel(&plain, x, y), pixel(&under, x, y));
@@ -103,7 +103,7 @@ fn a_doughnut_round_the_board_is_not_cut_off() {
         let mut v = View::new(&scene, Camera::fit(&scene.volume(), Face::Front, SIZE, 60.0, LENS));
         v.camera.scale *= 0.35;
         let plain = gpu.draw_3d(&mut renderer, &on_card, &v, SIZE);
-        let veils = Veils::new(&scene, None, Some(doughnut()));
+        let veils = Veils::new(&scene.flat, None, Some(doughnut()));
         let room = veils.volume;
         // Wider than it is high, by as much as a doughnut is.
         let [wide, high] = [0, 2].map(|k| room.max[k] - room.min[k]);

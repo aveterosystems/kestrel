@@ -11,7 +11,10 @@ use std::f64::consts::PI;
 use bytemuck::{Pod, Zeroable};
 use ecad_model::MM;
 
-use crate::three::{camera::Volume, scene::Scene};
+use crate::{
+    board::Scene,
+    three::{camera::Volume, stack::Stack},
+};
 
 /// Steps from one end of a doughnut's axis to the other, and round it.
 const DOWN: u32 = 48;
@@ -33,6 +36,7 @@ pub struct Sheet<'a> {
 }
 
 /// The pattern of a small dipole: as far from its middle each way as it radiates that way.
+#[derive(Clone, Copy, Debug)]
 pub struct Doughnut {
     /// On the board, half way through it.
     pub middle: [f64; 2],
@@ -46,8 +50,9 @@ pub struct Doughnut {
 #[derive(Debug)]
 pub struct Veils {
     pub(super) sheet: Mesh,
-    pub(super) doughnut: Mesh,
+    pub(super) round: Mesh,
     pub(super) contour: f32,
+    pub doughnut: Option<Doughnut>,
     /// The room they take in nanometres, with the board in one piece.
     pub volume: Volume,
 }
@@ -74,25 +79,41 @@ pub(super) struct Corner {
 impl Veils {
     /// Many thousand corners, so it belongs on a background thread.
     pub fn new(scene: &Scene, sheet: Option<Sheet>, doughnut: Option<Doughnut>) -> Self {
-        let origin = [scene.flat.origin.x, scene.flat.origin.y].map(|v| v as f64);
-        let [top, bottom] = scene.stack.lands();
+        let origin = [scene.origin.x, scene.origin.y].map(|v| v as f64);
+        let [top, bottom] = Stack::new(&scene.board).lands();
         let contour = sheet.as_ref().map_or(0.0, |s| s.contour);
         let sheet = sheet.map(|s| {
             let up = s.height / MM as f64;
             flat(&s, origin, if s.below { bottom - up } else { top + up })
         });
-        let doughnut = doughnut.map(|d| round(&d, origin));
+        let round = doughnut.map(|d| round(&d, origin));
         let mut volume = Volume::EMPTY;
-        for corner in [&sheet, &doughnut].into_iter().flatten().flat_map(|m| &m.corners) {
+        for corner in [&sheet, &round].into_iter().flatten().flat_map(|m| &m.corners) {
             let [x, y, z] = corner.at.map(|v| f64::from(v) * MM as f64);
             volume.add([x + origin[0], y + origin[1], z]);
         }
         Self {
             sheet: sheet.unwrap_or_default(),
-            doughnut: doughnut.unwrap_or_default(),
+            round: round.unwrap_or_default(),
+            doughnut,
             contour,
             volume,
         }
+    }
+}
+
+impl Doughnut {
+    /// Places along the line where it is widest, in nanometres. The last number is up from the middle of the board.
+    pub fn widest(&self) -> impl Iterator<Item = [f64; 3]> {
+        let (across, other) = glam::DVec3::from(self.axis)
+            .normalize_or(glam::DVec3::Z)
+            .any_orthonormal_pair();
+        let middle = glam::DVec3::new(self.middle[0], self.middle[1], 0.0);
+        let radius = self.radius;
+        (0..ROUND).map(move |i| {
+            let (s, c) = (2.0 * PI * f64::from(i) / f64::from(ROUND)).sin_cos();
+            (middle + (across * c + other * s) * radius).to_array()
+        })
     }
 }
 
