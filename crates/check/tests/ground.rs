@@ -266,3 +266,16 @@ fn it_says_the_longest_cut_and_the_worst_way_back() {
     let start = "Longest cut 20 mm at 40.5,30.0 by LOUD. Worst way back: SIG goes 20 mm further round the cut at ";
     assert!(second.starts_with(start), "{second}");
 }
+
+#[test]
+fn a_wide_clearance_is_named_where_currents_go_round() {
+    let track = || track(1, "F.Cu", (20.0, 30.0), (80.0, 30.0));
+    let with = |clearance: &str, area: String| {
+        let area = area.replace("(clearance 0.2)", &format!("(clearance {clearance})"));
+        lines(&board(&[area, track()])).pop().unwrap()
+    };
+    let hint = "The ground area keeps 0.5 mm from other nets, which cuts it between vias close together. Try 0.2 mm.";
+    assert_eq!(with("0.5", ground_with(SLOT)), hint);
+    assert_ne!(with("0.25", ground_with(SLOT)), hint);
+    assert_ne!(with("0.5", ground("B.Cu", ALL, &[ALL])), hint);
+}
