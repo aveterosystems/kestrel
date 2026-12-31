@@ -3,6 +3,8 @@
 // Each test has its own need of these.
 #![allow(dead_code)]
 
+pub mod sheet;
+
 use std::path::{Path, PathBuf};
 use std::process::Command;
 

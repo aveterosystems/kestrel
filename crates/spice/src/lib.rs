@@ -10,15 +10,18 @@
 //! - [`library`] reads the `.model` and `.subckt` files the fields name.
 //! - [`model`] makes the model of a part and the lines it writes.
 //! - [`netlist`] puts the parts of every sheet together, as `kicad-cli` writes them.
+//! - [`run`] runs ngspice on a netlist for one analysis and reads its results.
 
 pub mod fields;
 pub mod library;
 pub mod model;
 pub mod netlist;
+pub mod run;
 mod value;
 
 pub use fields::Fields;
 pub use library::{Library, Project};
 pub use model::{Element, Model};
 pub use netlist::{Netlist, PartProblem};
+pub use run::{Analysis, NO_NGSPICE, Results, Scale, Vector};
 pub use value::{number, spice_number, to_spice};
