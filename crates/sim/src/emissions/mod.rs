@@ -6,17 +6,27 @@
 //!
 //! - `trapezoid`: the harmonics of a current that switches, and the envelope over them
 //! - `radiation`: the field of a small loop and of a short wire
+//! - `near_field`: the magnetic field close over the board, from the current the loop solver found, which
+//!   `biot_savart` adds up
+//! - `pattern`: which way a loop radiates
 //! - `limits`: CISPR 32 and FCC Part 15, Class A and B
 //!
 //! docs/SIMULATION.md says how far the answers can be trusted.
 
+mod biot_savart;
 mod limits;
+mod near_field;
+mod pattern;
 mod radiation;
 #[cfg(test)]
 mod tests;
+#[cfg(test)]
+mod tests_near_field;
 mod trapezoid;
 
 pub use limits::{Class, HIGHEST, LOWEST, Limit, Standard, decibels};
+pub use near_field::{FieldMap, field_at, field_map, heights, static_within};
+pub use pattern::Pattern;
 pub use radiation::{FLOOR, LIGHT, loop_field, small_below, wire_field};
 pub use trapezoid::Waveform;
 

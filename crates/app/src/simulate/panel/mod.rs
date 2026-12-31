@@ -10,7 +10,8 @@
 //! - `ground`: how whole the ground is, and what cuts it
 //! - `copper`: how thick the outer copper counts
 //! - `loops`: the inductance of switching loops
-//! - `emissions`: what the board radiates against the limit; `emissions_source`: the source on show and the method
+//! - `emissions`: what the board radiates against the limit; `emissions_source`: the source on show and the method;
+//!   `emissions_air`: its field near the board and which way it radiates
 //! - `network`: decoupling, the impedance a load sees into its supply; `network_chart`: that against frequency;
 //!   `network_capacitors`: what each capacitor does there
 //! - `board_signals`: what signals lose where they change layer, and the list of them all
@@ -38,6 +39,7 @@ mod edge_chart;
 mod edge_ends;
 mod edge_models;
 mod emissions;
+mod emissions_air;
 mod emissions_source;
 mod ground;
 mod heading;

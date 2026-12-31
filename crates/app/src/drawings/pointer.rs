@@ -341,9 +341,9 @@ impl Workspace {
         }
     }
 
-    pub(super) fn under_pointer(&self) -> Option<UnderPointer> {
+    pub(super) fn under_pointer(&self, cx: &App) -> Option<UnderPointer> {
         if self.view == View::Simulate {
-            return self.results_note();
+            return self.results_note(cx);
         }
         match self.pointer.over {
             Some(Thing::Sheet(i)) => self.describe_on_sheet(i),

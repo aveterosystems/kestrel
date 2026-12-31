@@ -10,7 +10,7 @@ use ecad_edit::Change;
 use ecad_model::{LayerId, LayerSet};
 use ecad_render::{
     Camera as Flat2, Item, LayerMode, Light, Painting, Scene, Theme,
-    three::{Camera, Cut, Failed, Generic, GpuScene, Library, Quality, View as View3},
+    three::{Camera, Cut, Failed, Generic, GpuScene, Library, Quality, Veils, View as View3},
 };
 use gpui::{App, AppContext, Entity};
 
@@ -46,6 +46,8 @@ pub(crate) struct Board3dDraw {
     pub light: Option<Of<Light>>,
     /// Results over the copper or the board.
     pub painting: Option<Of<Painting>>,
+    /// A field over the board, and which way something radiates.
+    pub veils: Option<Of<Veils>>,
     pub eye: Eye3d,
     /// Where the last picture was drawn from.
     seen_from: Option<Camera>,
@@ -176,6 +178,7 @@ impl Board3dDraw {
             library,
             light: None,
             painting: None,
+            veils: None,
             stage: Stage::Hidden,
             shared,
             loaded: Loaded::default(),
@@ -301,6 +304,7 @@ impl Board3dDraw {
             cut: look.cut,
             light: self.fitting(&self.light),
             painting: self.fitting(&self.painting),
+            veils: self.fitting(&self.veils),
             selected: self.marked.0.clone(),
             hovered: self.marked.1,
             quality: if self.slow >= 10 { Quality::Low } else { Quality::High },
@@ -316,7 +320,7 @@ impl Board3dDraw {
     }
 
     /// What was worked out for the board on show. Nothing else fits it.
-    fn fitting<T>(&self, over: &Option<Of<T>>) -> Option<Arc<T>> {
+    pub(super) fn fitting<T>(&self, over: &Option<Of<T>>) -> Option<Arc<T>> {
         let over = over.as_ref().filter(|o| Arc::ptr_eq(&o.scene, &self.scene))?;
         Some(over.what.clone())
     }

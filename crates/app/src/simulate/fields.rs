@@ -226,9 +226,12 @@ impl Workspace {
             | Figure::UpTo(_)
             | Figure::RegulatorOhms(_)
             | Figure::RegulatorHenries(_) => self.ripple_figure_typed(what, typed, cx),
-            Figure::EmitHertz | Figure::EmitRise | Figure::EmitDuty | Figure::EmitAmps | Figure::CableLength => {
-                self.emission_figure_typed(what, typed, cx)
-            }
+            Figure::EmitHertz
+            | Figure::EmitRise
+            | Figure::EmitDuty
+            | Figure::EmitAmps
+            | Figure::CableLength
+            | Figure::FieldHeight => self.emission_figure_typed(what, typed, cx),
             // They count together, once both are there.
             Figure::NewProtocol | Figure::NewProtocolEdge => true,
         };

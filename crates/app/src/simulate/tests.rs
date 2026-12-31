@@ -314,12 +314,12 @@ fn the_board_answers_the_pointer(cx: &mut TestAppContext) {
         w.set_layer(top, cx);
         // The voltage at a pin of the last part, which the setup says loses the most.
         w.pointer.spot = Some((DrawingId::Board, place(w, "J5", "VDD")));
-        let said: f64 = w.results_note().unwrap().name.trim_end_matches(" V").parse().unwrap();
+        let said: f64 = w.results_note(cx).unwrap().name.trim_end_matches(" V").parse().unwrap();
         let lost = w.simulation.worst("VDD").unwrap().0;
         assert!((3.3 - said - lost).abs() < 2e-4, "{said} {lost}");
         // The board itself, beside the copper of this net.
         w.pointer.spot = Some((DrawingId::Board, Point::mm(-5., -5.)));
-        assert!(w.results_note().is_none());
+        assert!(w.results_note(cx).is_none());
         // A part that is on the net joins its loads once, one that is not only says so.
         let c1 = w.design.facts.part_of["C1"];
         let at = place(w, "C1", "VDD");

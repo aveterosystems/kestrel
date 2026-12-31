@@ -33,8 +33,12 @@ impl Workspace {
         Some((found.result()?, found.asked.switches.first()?.part))
     }
 
-    /// Paints the loop on show by its current density, away from the interface thread.
+    /// Paints the loop on show by its current density, away from the interface thread, or by its field over the board if
+    /// emissions show that.
     pub(in crate::simulate) fn paint_loop(&mut self, cx: &mut Context<Self>) {
+        if self.paint_field(cx) {
+            return;
+        }
         let shown = self.shown_loop().map(|(result, part)| (result.clone(), part));
         let (Some((result, part)), View::Simulate) = (shown, self.view) else {
             self.leave_results(cx);
@@ -64,6 +68,9 @@ impl Workspace {
                 Some((painting, scale)) => {
                     let what = this.result_kind;
                     this.show_painting(painting, Some(ShownResult { scale, what }), layer, cx);
+                    if what == ResultKind::Emissions {
+                        this.show_pattern(cx);
+                    }
                 }
                 None => this.leave_results(cx),
             });
@@ -109,6 +116,7 @@ impl Workspace {
             Some(Ring {
                 layer,
                 at: middle(part),
+                over: 0.,
                 label: format!("{name} {figure}").trim_end().to_owned(),
                 ink,
             })

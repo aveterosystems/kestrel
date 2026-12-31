@@ -218,7 +218,7 @@ impl Workspace {
                 let drawer = solid.read(cx).drawer();
                 let names = drawer.names(&unnamed);
                 // Beside a lit net or results the parts fade, and their names with them.
-                let faded = drawer.light.is_some() || drawer.painting.is_some();
+                let faded = drawer.light.is_some() || drawer.painting.is_some() || drawer.veils.is_some();
                 let strength = if faded { 0.45 } else { 1. };
                 let (ink, edge) = (gpui::white().opacity(strength), gpui::black().opacity(0.75 * strength));
                 for n in names {

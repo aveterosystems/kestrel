@@ -10,7 +10,7 @@ use serde_json::Value;
 use super::{Answer, Known, simulate::why};
 use crate::{
     background::on_few_cores,
-    simulate::{EmitterKind, Spoken, fast_nets, guess, hertz_text, margin_text, size_of, sources, spoken},
+    simulate::{EmitterKind, Spoken, air_words, fast_nets, guess, hertz_text, margin_text, size_of, sources, spoken},
 };
 
 const ABOUT: &str = "Estimated radiated emissions, broadside, with the floor of the test site doubling the field. Each \
@@ -18,7 +18,8 @@ const ABOUT: &str = "Estimated radiated emissions, broadside, with the floor of 
     copper. The current is a trapezoid whose envelope bounds each harmonic. Margins are the limit less the field, \
     quasi-peak; below 0 is over. An estimate to rank sources, not checked against a measured board. A margin \
     says nothing of cables, which often radiate the most, and is only as good as a guessed \
-    current. Figures to give: standard (cispr32, fcc), class, metres (3, 10), cable_m; and \
+    current. The near field is that loop's own, strongest where the place says, at the harmonic of its margin; nothing \
+    radiates along the axis of its pattern, and the most square to it. Figures to give: standard (cispr32, fcc), class, metres (3, 10), cable_m; and \
     for one source: source, mhz, rise_ns, duty_percent, amps.";
 
 pub(super) fn answer(known: &Known, given: &Value) -> Result<Answer, String> {
@@ -66,8 +67,10 @@ pub(super) fn answer(known: &Known, given: &Value) -> Result<Answer, String> {
         let worst = spectrum.worst.map_or("nothing judged".to_owned(), |w| {
             format!("{} at {}", margin_text(w.margin), hertz_text(w.hertz))
         });
+        let air =
+            (spectrum.worst).and_then(|w| air_words(&result, &known.design.scene, w.hertz, wave.envelope(w.hertz)));
         let line = format!(
-            "\n- {}: {}; area {:.3} mm² ± {:.0} %; {} {:.2} ns {:.0} % {:.3} A{}",
+            "\n- {}: {}; area {:.3} mm² ± {:.0} %; {} {:.2} ns {:.0} % {:.3} A{}{}",
             seen.name,
             worst,
             result.area * 1e6,
@@ -80,7 +83,8 @@ pub(super) fn answer(known: &Known, given: &Value) -> Result<Answer, String> {
                 ", partly guessed"
             } else {
                 ""
-            }
+            },
+            air.map_or(String::new(), |air| format!("; {air}"))
         );
         lines.push(((false, margin.is_none(), margin.unwrap_or(0.)), line));
     }

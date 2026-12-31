@@ -5,7 +5,9 @@ use std::f64::consts::PI;
 use ecad_model::{Point, Rect};
 use i_overlay::core::fill_rule::FillRule;
 
+use super::currents::Currents;
 use super::induction::{Grid, Induction};
+use super::moment::length;
 use super::network::{Barrel, End, Network, Seat, Sheet};
 use super::sheets::Frame;
 use super::spreading::spread;
@@ -78,8 +80,13 @@ impl Drawn {
         self.solved(side).0
     }
 
-    /// Nanohenries and the area it radiates with in square millimetres, with squares of this many millimetres.
-    pub(super) fn solved(&self, side: f64) -> (f64, f64) {
+    /// The area it radiates with in square millimetres, with squares of this many millimetres.
+    pub(super) fn area(&self, side: f64) -> f64 {
+        length(self.solved(side).1.moment()) * 1e6
+    }
+
+    /// Nanohenries and the current, with squares of this many millimetres.
+    pub(super) fn solved(&self, side: f64) -> (f64, Currents) {
         let [x0, y0, x1, y1] = self.area;
         let area = Rect::around([Point::mm(x0, y0), Point::mm(x1, y1)]);
         let count = [x1 - x0, y1 - y0].map(|v| (v / side).round() as usize);
@@ -105,9 +112,9 @@ impl Drawn {
             &Control::default(),
         );
         let found = found.unwrap().unwrap();
-        let sheets = (&self.sheets[..], &self.seats[..]);
-        let area = super::moment::area(&network, sheets, &grid, &frame, &found.currents);
-        (found.henries * 1e9, area * 1e6)
+        let sheets = (&self.sheets[..], &self.seats[..], &self.barrels[..]);
+        let currents = Currents::new(&network, sheets, &grid, &frame, &found.currents);
+        (found.henries * 1e9, currents)
     }
 }
 

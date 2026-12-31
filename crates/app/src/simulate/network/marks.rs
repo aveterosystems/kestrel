@@ -78,6 +78,7 @@ impl Workspace {
         Some(Ring {
             layer,
             at: Point::new(area.min.x.midpoint(area.max.x), area.min.y.midpoint(area.max.y)),
+            over: 0.,
             label,
             ink,
         })

@@ -3,6 +3,7 @@
 use ecad_sim::{Switched, emissions::SLOWEST};
 use gpui::Context;
 
+use super::within;
 use crate::{
     simulate::{Figure, fields::figure_of, figures::figure},
     workspace::Workspace,
@@ -52,6 +53,18 @@ impl Workspace {
         typed: &str,
         cx: &mut Context<Self>,
     ) -> bool {
+        if what == Figure::FieldHeight {
+            let range = self.simulation.emitters.chosen().and_then(|e| e.heights());
+            let height = figure(typed.trim_end_matches("mm").trim_end()).map(|mm| mm * 1e-3);
+            return match height.zip(range) {
+                // The ends of the range are shown rounded.
+                Some((height, range)) if (within(&range, height) - height).abs() < 5e-5 => {
+                    self.change_air(cx, |air| air.height = within(&range, height));
+                    true
+                }
+                _ => false,
+            };
+        }
         if what == Figure::CableLength {
             return match figure(typed.trim_end_matches('m').trim_end()) {
                 Some(metres) if (0.01..=100.).contains(&metres) => {
@@ -89,6 +102,7 @@ impl Workspace {
         }
         self.change_setup(cx, |s| s.setup.emissions.say(said));
         self.emissions_follow_figures();
+        self.paint_results(cx);
         true
     }
 
@@ -107,7 +121,13 @@ impl Workspace {
 
     /// The boxes of a source's figures are made again for another source, so that they show its guesses.
     pub(super) fn emitter_fields_are_old(&mut self) {
-        for what in [Figure::EmitHertz, Figure::EmitRise, Figure::EmitDuty, Figure::EmitAmps] {
+        for what in [
+            Figure::EmitHertz,
+            Figure::EmitRise,
+            Figure::EmitDuty,
+            Figure::EmitAmps,
+            Figure::FieldHeight,
+        ] {
             self.simulation.fields.remove(&what);
         }
     }

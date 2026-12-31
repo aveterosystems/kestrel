@@ -3,17 +3,24 @@
 //! - `sources`: what can radiate: the loops of converters, the fastest signals and the cables at connectors
 //! - `guesses`: the current in each source, from what the design says or else guessed
 //! - `asking`: finding the sources and the area each radiates with, away from the interface thread, and choosing one
-//! - `marks`: the sources ringed on the board by their margin
+//! - `air`: the field over the board and the way a source radiates, worked out and shown
+//! - `air_picture`: the pictures of both, flat and in 3D
+//! - `marks`: the sources ringed on the board by their margin, and what is written over the board
 //! - `typing`: what the user types of a source and of the cables
 //!
 //! Its sections in the panel are in `simulate::panel::emissions`. What it works out is in `ecad_sim::emissions`.
 
+mod air;
+mod air_picture;
 mod asking;
 mod guesses;
 mod marks;
 mod sources;
 mod typing;
 
+use air::{Air, NearField};
+pub(crate) use air::{air_words, near_text};
+pub(in crate::simulate) use air::{axis_text, within, without_floor};
 pub(crate) use guesses::guess;
 pub(crate) use sources::{fast_nets, size_of, sources};
 pub(crate) use typing::{Spoken, spoken};
@@ -38,6 +45,10 @@ pub(crate) struct Emitters {
     /// Where the cursor is on the chart, from 0 at the left to 1.
     pub(super) cursor: Option<f64>,
     pub(super) step: Option<&'static str>,
+    pub(super) air: Air,
+    /// The field over the board that is on show, and the one on its way.
+    pub(super) field: Option<NearField>,
+    making: Option<air::Making>,
     of: Option<Of>,
     /// Goes on until this is let go.
     _work: Option<Work>,
@@ -92,6 +103,7 @@ impl Emitters {
         *self = Self {
             chosen: self.chosen,
             cursor: self.cursor,
+            air: self.air,
             ..Self::default()
         };
     }

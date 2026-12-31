@@ -3,7 +3,7 @@
 use ecad_model::{LayerId, NetId, Point, Rect as Area, mm};
 use ecad_nets::is_ground;
 use ecad_render::Item as Drawn;
-use gpui::Context;
+use gpui::{App, Context};
 
 use crate::{
     drawings::{DrawingId, pointer::UnderPointer},
@@ -17,10 +17,13 @@ use crate::{
 
 impl Workspace {
     /// The value under the pointer.
-    pub(crate) fn results_note(&self) -> Option<UnderPointer> {
-        let (_, at) = self.pointer.spot.filter(|p| p.0 != DrawingId::Sheet)?;
+    pub(crate) fn results_note(&self, cx: &App) -> Option<UnderPointer> {
+        let (drawing, at) = self.pointer.spot.filter(|p| p.0 != DrawingId::Sheet)?;
         if self.result_kind == ResultKind::Signals {
             return self.signal_note(at);
+        }
+        if self.shows_field() {
+            return self.field_note(drawing, at, cx);
         }
         if matches!(self.result_kind, ResultKind::Loops | ResultKind::Emissions) {
             return self.loop_note(at);

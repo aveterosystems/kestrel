@@ -95,6 +95,23 @@ fn results_show_only_on_the_copper_they_belong_to() {
         let layers = vec![(LayerId(0), Through::Board, warm)];
         v.painting = Some(Arc::new(scene.scene.paint(&[], layers, 0.2)));
         compare("heat", &gpu.draw(&scene, &v, size));
+
+        // What ends on the board leaves the rest of it as it is, but for being dimmed as beside a net.
+        let near = squares(44, 22, |x, y| {
+            1.0 - 4.0 * ((x - 0.5).powi(2) + (y - 0.5).powi(2)).sqrt()
+        });
+        let layers = vec![(LayerId(0), Through::Board, near)];
+        v.painting = Some(Arc::new(scene.scene.paint(&[], layers, 0.0).fading()));
+        let picture = gpu.draw(&scene, &v, size);
+        let clear = at(&picture, 4.0, 5.0);
+        v.painting = Some(Arc::new(scene.scene.paint(&[NetId(9)], vec![], 0.0)));
+        let dimmed = at(&gpu.draw(&scene, &v, size), 4.0, 5.0);
+        assert!(
+            (0..3).all(|k| (clear[k] - dimmed[k]).abs() < 0.02),
+            "{clear:?} {dimmed:?}"
+        );
+        let [r, _, b] = at(&picture, 22.0, 12.0);
+        assert!(r > 0.8 && b < 0.6, "{r} {b}");
     });
 }
 

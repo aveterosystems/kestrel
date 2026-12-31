@@ -16,8 +16,8 @@ impl Board3dDraw {
         Some((item, Point::new(hit.at[0] as Nm, hit.at[1] as Nm)))
     }
 
-    /// Where a place on a copper layer shows, if that layer can be seen from here.
-    pub(crate) fn on_canvas(&self, at: Point, layer: LayerId) -> Option<[f64; 2]> {
+    /// Where a place this many nanometres above a copper layer shows, if that layer can be seen from here.
+    pub(crate) fn on_canvas(&self, at: Point, layer: LayerId, over: f64) -> Option<[f64; 2]> {
         let (eye, look, made) = (&self.eye, &self.look, self.loaded.here()?);
         let mut copper = self.scene.board.copper();
         let nearest = if eye.below() { copper.last() } else { copper.next() };
@@ -27,7 +27,7 @@ impl Board3dDraw {
             _ => look.visible.contains(layer) && (open || nearest == Some(layer)),
         };
         let z = made.solid.scene.height_of(layer, self.spread()).filter(|_| seen)?;
-        let at = eye.camera.to_pixel([at.x as f64, at.y as f64, z], eye.size)?;
+        let at = eye.camera.to_pixel([at.x as f64, at.y as f64, z + over], eye.size)?;
         Some(at.map(|v| v / eye.ratio))
     }
 

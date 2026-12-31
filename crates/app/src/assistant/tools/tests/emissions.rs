@@ -19,6 +19,13 @@ fn emissions_rank_the_sources_against_the_limit(cx: &mut TestAppContext) {
         "{}",
         answer.text
     );
+    // Its loop lies level, so it radiates the most along the board.
+    let line = answer.text.lines().find(|l| l.starts_with("- U2 loop: ")).unwrap();
+    assert!(
+        line.contains("dBµA/m at 3") && line.contains(", 5.00 mm over the top"),
+        "{line}"
+    );
+    assert!(line.ends_with("pattern axis straight up"), "{line}");
     // Another current for one source counts for that source.
     let louder = json!({ "what": "emissions", "figures": { "source": "U2 loop", "amps": 2.0 } });
     let louder = reader.answer("simulate", &louder).unwrap();

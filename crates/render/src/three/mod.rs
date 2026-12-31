@@ -7,6 +7,7 @@
 //! - `generic`: Kestrel's own models, built from a package's sizes, for parts whose model is missing
 //! - `camera` and `view`: where the board is seen from, and what is shown of it
 //! - `cut`: which side of a cut stays
+//! - `veil`: what stands in the air round the board: a field, and which way something radiates
 //! - `frame`: works out what one picture needs
 //! - `render`: draws it, with the programs in `shaders`
 //! - `pick`: what lies under the pointer
@@ -24,6 +25,7 @@ mod shape;
 mod stack;
 #[cfg(test)]
 mod truth;
+mod veil;
 mod view;
 
 pub use camera::{Camera, Face, LENS, Volume};
@@ -35,4 +37,5 @@ pub(crate) use render::SHADER;
 pub use render::{GpuScene, Renderer};
 pub use scene::Scene;
 pub use stack::{COVERS, Finish, Sheet, Slab, Stack, cover_colour};
+pub use veil::{Doughnut, Sheet as FieldSheet, Veils};
 pub use view::{Axis, Cut, Quality, View};
