@@ -69,10 +69,42 @@ fn a_thin_pair_is_no_neck() {
     assert!(done.places.is_empty(), "{:?}", done.places);
 }
 
+/// V+ and V− are named like a pair and aren't one.
 #[test]
-fn names_alone_make_no_pair() {
+fn names_that_say_nothing_of_a_fast_link_make_no_pair() {
+    let mut board = draft().board().clone();
+    let nets = Arc::make_mut(&mut board.nets);
+    (nets[1].name, nets[2].name) = ("OUT_P".into(), "OUT_N".into());
+    let mut draft = Draft::new(of(board)).unwrap();
+    let done = take(&mut draft, "route_nets", json!({})).unwrap();
+    assert!(!done.said.contains("pair"), "{}", done.said);
+}
+
+#[test]
+fn a_usb_pair_gets_a_class_and_is_laid_as_one() {
     let mut draft = draft();
     let done = take(&mut draft, "route_nets", json!({})).unwrap();
+    for says in [
+        "D_P and D_N are laid as a pair of ",
+        "New net classes for pairs: D_P and D_N in Fast pairs.",
+    ] {
+        assert!(done.said.contains(says), "{}", done.said);
+    }
+    let board = draft.board();
+    let of = |net: usize| &*board.classes[board.nets[net].class as usize].name;
+    assert_eq!([of(1), of(2)], ["Fast pairs"; 2]);
+    assert!(
+        board
+            .net_settings
+            .class("Fast pairs")
+            .is_some_and(|class| class.values.pair_gap.is_some())
+    );
+    draft.undo().unwrap();
+    assert!(
+        draft.board().tracks.is_empty() && draft.board().net_settings.class("Fast pairs").is_none(),
+        "one step"
+    );
+    let done = take(&mut draft, "route_nets", json!({ "pairs": false })).unwrap();
     assert!(!done.said.contains("pair"), "{}", done.said);
 }
 

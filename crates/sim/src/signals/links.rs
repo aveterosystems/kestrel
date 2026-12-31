@@ -31,6 +31,19 @@ impl Link {
         }
     }
 
+    /// The impedance between the halves of a pair of it, in ohms: USB 2.0, 7.1.1, and USB 3.2, 6.7; PCI Express CEM 2.0,
+    /// 4.7.8; and 100 Ω by HDMI 1.4, TIA-644-A (LVDS), IEEE 802.3, Serial ATA, SFF-8431 and MIPI D-PHY. `None` for links
+    /// that aren't pairs as a whole.
+    pub fn pair_ohms(&self) -> Option<f64> {
+        let is_one_of = |all: &[&Self]| all.iter().any(|link| link.name == self.name);
+        match () {
+            () if is_one_of(&[&ORDINARY, &LPDDR4, &DDR4, &DDR3]) => None,
+            () if is_one_of(&[&USB2, &USB3]) => Some(90.0),
+            () if is_one_of(&[&PCIE]) => Some(85.0),
+            () => Some(100.0),
+        }
+    }
+
     /// The quickest edge in words, such as "30 ps (20–80 %)".
     pub fn quickest(&self) -> String {
         let (seconds, levels) = match self.stated {

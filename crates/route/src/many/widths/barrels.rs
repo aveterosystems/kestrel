@@ -104,6 +104,9 @@ struct Place {
     via: Via,
     sides: Sides,
     needs: usize,
+    /// Whether the rules ask for that. More for a trunk is only better, as nobody knows how much of its current goes
+    /// through each via.
+    is_asked: bool,
     new: Laid,
 }
 
@@ -115,12 +118,15 @@ fn short_of(now: &Now, laid: &Laid, trunks: &[NetId]) -> Vec<Place> {
     // The width of a pair is for its impedance, and more vias would spoil that.
     let vias = vias.filter(|(via, _)| !now.world.rules().is_side_by_side(via.net));
     let places = vias.filter_map(|(via, n)| {
+        let needs = |sides: &Sides| (carried(sides) / current::of_via(via.drill, PLATING)).ceil() as usize;
+        let is_asked = needs(&sides(now, n, false)) > 1;
         let sides = sides(now, n, trunks.contains(&via.net));
-        let needs = (carried(&sides) / current::of_via(via.drill, PLATING)).ceil() as usize;
+        let needs = needs(&sides);
         (needs > 1).then(|| Place {
             via: via.clone(),
             sides,
             needs,
+            is_asked,
             new: Laid::default(),
         })
     });
@@ -274,7 +280,7 @@ impl Place {
 
     fn few(&self, world: &World) -> Option<FewVias> {
         let has = 1 + self.new.vias.len();
-        (has < self.needs).then_some(FewVias {
+        (self.is_asked && has < self.needs).then_some(FewVias {
             net: self.via.net,
             pad: nearest_pad(world, self.via.net, self.via.at)?,
             at: self.via.at,

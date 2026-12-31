@@ -1,12 +1,14 @@
 //! Laying tracks and vias for whole nets.
 //!
 //! - `areas_first`: areas for the supplies before that, if asked for
+//! - `known_pairs`: classes for pairs whose names say what they carry
 //! - `passing`: the nets that pass their protection before they go on
 //! - `pairs`: the pairs among them, which go first, together
 //! - `telling`: what is said of them, and the places to look at
 //! - `wide_supplies`: wider tracks for the supplies
 
 mod areas_first;
+mod known_pairs;
 mod pairs;
 mod passing;
 mod telling;
@@ -49,7 +51,7 @@ pub(crate) const KIND: Kind = Kind {
     about: "Routes nets by the design rules. Old tracks stay. Without nets, all that are open. \
             Names necks too long for their heat, too few vias, how whole the ground is, and \
             open connections with what shuts them in: move parts, unroute that or lower the clearance, then route \
-            again. Pairs go side by side if their class has pair_ohm or a pair gap.",
+            again. Pairs go side by side if their class has pair_ohm or a pair gap, or by names such as USB.",
     takes: || {
         json!({
             "nets": { "type": "array", "items": { "type": "string" } },
@@ -111,13 +113,18 @@ fn read(given: &Given) -> Result<Action, String> {
 }
 
 pub(crate) fn run(options: &RouteOptions, run: &Run) -> Result<Done, String> {
+    let (classes, new_classes, world) = known_pairs::classed(options, run);
+    let run = &Run { world: &world, ..*run };
     let wide = wide_supplies::with_width(options.supply_width, run);
     let run = &Run { world: &wide, ..*run };
     let has_areas = options.supply_areas || options.path_areas;
-    match has_areas && options.many.nets.is_empty() {
-        true => areas_first::run(options, run),
-        false => Ok(tracks(options, run.world.board().zones.len(), run)?.done),
-    }
+    let mut done = match has_areas && options.many.nets.is_empty() {
+        true => areas_first::run(options, run)?,
+        false => tracks(options, run.world.board().zones.len(), run)?.done,
+    };
+    done.commands.splice(..0, classes);
+    done.said.extend(new_classes.iter().flat_map(|said| [" ", said]));
+    Ok(done)
 }
 
 /// Areas after the first `old_zones` are new too.
