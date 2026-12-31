@@ -15,12 +15,14 @@
 //! - [`signals`] looks for what harms signals on their way.
 //! - [`loops`] works out the inductance of the loop that a converter switches its current in.
 //! - [`decoupling`] works out the impedance a load sees into its supply, and what each capacitor does for it.
+//! - [`emissions`] estimates what the board radiates, against the limits a product is tested to.
 //! - `session` ties them together, watched through a `control`.
 //! - `sets` is a small tool for finding what belongs together.
 
 mod control;
 mod copper;
 pub mod decoupling;
+pub mod emissions;
 mod equations;
 mod heat;
 mod holes;
