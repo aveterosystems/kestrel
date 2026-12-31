@@ -86,6 +86,16 @@ fn a_narrow_part_is_as_wide_as_there_is_room_for() {
     assert_eq!((neck.pad, neck.width), (PIN, mm(0.4)));
 }
 
+/// The project gives no least width, and the neighbours leave less than 0.1 mm.
+#[test]
+fn a_track_that_nobody_can_make_joins_nothing() {
+    let mut board = board(0.41);
+    Arc::make_mut(&mut board.limits).track_width = Some(0);
+    let many = routed(&board, &few());
+    assert!(many.laid.tracks.iter().all(|track| track.width >= mm(0.1)));
+    assert!(many.open.iter().any(|open| open.net == POWER));
+}
+
 /// The only way is a gap of 0.9 mm, 6 mm long, which is more than a neck of 0.3 mm may be by its heat.
 #[test]
 fn a_net_that_may_be_narrow_anywhere_goes_on_wide_past_a_long_gap() {

@@ -17,6 +17,10 @@ use crate::world::World;
 /// How far from its pads a track may be narrower, for nets that do not say it themselves and that need no more.
 const USUAL_NECK: Nm = 1_000_000;
 
+/// No track is thinner where the project gives no least width. Most makers of boards go down to 0.1 mm at their usual
+/// price.
+const THINNEST: Nm = 100_000;
+
 /// A via through a board of 1.6 mm has 1.3 nH (Johnson and Graham, *High-Speed Digital Design*, 1993, chapter 7), and so
 /// have about 2 mm of a thin track over a plane on the far side.
 const GROUND_VIA: Nm = 2_000_000;
@@ -102,6 +106,11 @@ pub(in crate::many) struct Brushes {
     pub of: Vec<Own>,
 }
 
+/// `Widths` has a nanometre as the least where the rules say nothing.
+fn least_of(size: &crate::route::Widths) -> Nm {
+    if size.least > 1 { size.least } else { THINNEST }
+}
+
 /// What the rules ask between a net and others, which is alike for nets that are treated alike.
 type Likeness = Vec<Nm>;
 
@@ -131,7 +140,7 @@ impl Brushes {
             // All that a trunk carries goes through its narrowest place, so there it's no thinner than other supplies.
             let least = |(n, size): (usize, &crate::route::Widths)| match trunks.is_broad(net, layers[n]) {
                 true if !is_cramped => size.usual,
-                _ => neck.map_or(size.least, |neck| neck.width).min(full[n]),
+                _ => neck.map_or(least_of(size), |neck| neck.width).min(full[n]),
             };
             let thin: Vec<Nm> = sizes.iter().enumerate().map(least).collect();
             let on_layers = thin.iter().zip(&full);
