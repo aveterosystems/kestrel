@@ -2,11 +2,14 @@
 //!
 //! [`Fields`] holds the fields of one part with their variables filled in. Where a resistor,
 //! capacitor, inductor or source has none, `inferred` reads its model from its Value, as KiCad does.
-//! `pairs` reads the lists in `Sim.Params` and `Sim.Pins`.
+//! `legacy` turns the fields of KiCad 6 and early 7 into these first. `pairs` reads the lists in
+//! `Sim.Params` and `Sim.Pins`.
 
 mod inferred;
+mod legacy;
 mod pairs;
 
+pub(crate) use legacy::{Named, migrate};
 pub(crate) use pairs::{params, pins};
 
 /// The simulation fields of one part.

@@ -247,7 +247,7 @@ Of the 218 rows in sections 1 to 11, Kestrel has 127, part of 48, and not the ot
 
 | Capability | Altium | KiCad | Kestrel | Still missing |
 |---|---|---|---|---|
-| Circuit simulation | Yes | Yes, ngspice | Partly. Operating point, DC sweep, AC and transient with ngspice, from the models KiCad reads and with its netlist; plots with a cursor, operating point voltages beside the nets, and Stop. Settings are kept in KiCad's workbook. See [CIRCUITS.md](CIRCUITS.md) | Other analyses such as noise; parameter sweeps, tuning and Monte Carlo; IBIS and S-parameters; KiCad 6 `Spice_` fields; measurements in the plot |
+| Circuit simulation | Yes | Yes, ngspice | Partly. Operating point, DC sweep, AC and transient with ngspice, from the models KiCad reads and with its netlist; plots with a cursor, operating point voltages beside the nets, and Stop. Settings are kept in KiCad's workbook. See [CIRCUITS.md](CIRCUITS.md) | Other analyses such as noise; parameter sweeps, tuning and Monte Carlo; IBIS and S-parameters; measurements in the plot |
 | Signal analysis | Reflections, crosstalk | Unconfirmed on the board | Yes. Impedance, loss, crosstalk, an edge along the track, and the range of impedance, delay and loss over made boards | Tolerances of your own board maker |
 | Voltage drop | Add-on by Keysight | Unconfirmed | Yes. Also current density, and the source of each load | – |
 | Inductance of switching loops | Unconfirmed | Unconfirmed | Yes. Each input capacitor alone and together, with the current over the board, after each change | – |

@@ -6,6 +6,8 @@
 
 **Models.** Each part's model comes from its `Sim.*` fields: `Sim.Device`, `Sim.Type`, `Sim.Library`, `Sim.Name`, `Sim.Params`, `Sim.Pins` and `Sim.Enable`. A part without them is read by its reference and value, as KiCad infers a resistor, capacitor, inductor or source. Libraries are found beside the project and in KiCad's shared folder. Ported from KiCad's `eeschema/sim/sim_model.cpp`, `sim_model_serializer.cpp`, `spice_grammar.h` and `sim_model_subckt.cpp`.
 
+**Older fields.** Before that, the fields of KiCad 6 and early 7 are turned into these as KiCad does when it opens a schematic, after `SIM_MODEL::MigrateSimModel` in `eeschema/sim/sim_model.cpp`. `Spice_Primitive`, `Spice_Model`, `Spice_Lib_File` and `Spice_Node_Sequence` become a model of the library when it is found there, a resistor, capacitor, inductor or source read from the Value, a built-in source from a function such as `sin(0 1 60)`, or else SPICE passed on as written. `Spice_Netlist_Enabled` set to `N` leaves the part out, as `sch_io_kicad_sexpr_parser.cpp` reads it. `Sim_Device`, `Sim_Type`, `Sim_Pins` and `Sim_Params` of 7.0 are renamed, potentiometer pins `+` and `-` become `r1` and `r0`, and random sources take their names of KiCad 8.
+
 **Netlist.** Written as `eeschema/netlist_exporters/netlist_exporter_spice.cpp` writes it: nets named as KiCad names them, values to six significant figures, the parts in KiCad's order, and the directives in text on the sheet. Where the newest KiCad source and kicad-cli 10.0.0 differ, the source is followed:
 
 - a pulse without a period gets ` 0 1`, so that ngspice 46 doesn't repeat it;
@@ -38,13 +40,12 @@ The Simulation panel has Circuit beside Board. Choose an analysis, set it and pr
 
 `crates/spice/tests/kicad_netlists.rs` compares our netlist with `kicad-cli sch export netlist --format spice` on every schematic of KiCad's simulation demos and tests in the corpus. They match except those named in the test, below under Limits.
 
-`crates/spice/tests/kicad_results.rs` runs ngspice on both netlists and compares every vector. With the lines in KiCad's order the results are the same to the last bit, a worst difference of 0 of full scale, on amplifier-ac, analog-multiplier, laser_driver, LM317_power_supply, both rectifiers, sallen_key, subsheets, chirp, cmos_not, directives, fliege_filter, npn_ce_amp, opamp, parallel_caps, potentiometers and tlines. In our own order the transient of the LM317 supply moved by up to 1.3 of full scale, as ngspice's time steps follow the order of its matrix; so the order is KiCad's. instance_params, legacy_opamp and sources fail in ngspice alike on both netlists.
+`crates/spice/tests/kicad_results.rs` runs ngspice on both netlists and compares every vector. With the lines in KiCad's order the results are the same to the last bit, a worst difference of 0 of full scale, on amplifier-ac, analog-multiplier, laser_driver, LM317_power_supply, both rectifiers, sallen_key, subsheets, chirp, cmos_not, directives, fliege_filter, legacy_laser_driver, legacy_pot, legacy_rectifier, legacy_sallen_key, npn_ce_amp, opamp, parallel_caps, potentiometers and tlines. legacy_sources and v_i_sources have random sources, which draw other numbers on each run. In our own order the transient of the LM317 supply moved by up to 1.3 of full scale, as ngspice's time steps follow the order of its matrix; so the order is KiCad's. instance_params, legacy_opamp and sources fail in ngspice alike on both netlists.
 
 The electrical rules check finds 39 of the 61 simulation model issues kicad-cli finds on the corpus. The other 22 are on q17, whose library kicad-cli 10.0.0 stops reading.
 
 ## Limits
 
-- KiCad 6 `Spice_*` fields aren't read, so the legacy demos aren't simulated.
 - IBIS models aren't read.
 - q17: kicad-cli 10.0.0 stops reading `all_devices.lib` part way, so its netlist and ours differ.
 - Random sources give other answers on each run, here as in KiCad.

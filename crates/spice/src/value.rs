@@ -9,17 +9,26 @@
 
 /// A value in SI notation as SPICE has to read it: `1M` becomes `1Meg`, `1.5e3` becomes `1.5k`.
 pub fn to_spice(text: &str) -> String {
+    convert(text, Notation::Si, Notation::Spice).unwrap_or_else(|| text.replace(',', "."))
+}
+
+/// A value in SPICE notation as the fields write it: `100meg` becomes `100M`, `1e10` becomes
+/// `10G`. One that is not a number stays as written.
+pub(crate) fn from_spice(text: &str) -> String {
+    convert(text, Notation::Spice, Notation::Si).unwrap_or_else(|| text.to_owned())
+}
+
+/// As KiCad's SIM_VALUE::ConvertNotation. `None` when the text is no number in the first notation.
+fn convert(text: &str, from: Notation, to: Notation) -> Option<String> {
     if text.chars().all(|c| c == '.' || c.is_ascii_digit()) {
-        return text.to_owned();
+        return Some(text.to_owned());
     }
     let text = text.replace(',', ".");
-    let Some(number) = parse(&text, Notation::Si) else {
-        return text;
-    };
+    let number = parse(&text, from)?;
     let exponent = number.exponent + number.prefix;
-    let (prefix, reduction) = prefix_of(exponent as f64, Notation::Spice);
+    let (prefix, reduction) = prefix_of(exponent as f64, to);
     let shown = number.significand * 10f64.powi(exponent - reduction);
-    format!("{}{prefix}", general(shown))
+    Some(format!("{}{prefix}", general(shown)))
 }
 
 /// Whether a text is a number in SI notation, as `1k`, `4.7u` or `2e3`.
@@ -233,6 +242,16 @@ mod tests {
         assert_eq!(to_spice("-1"), "-1");
         assert_eq!(to_spice("1/tstop"), "1/tstop");
         assert_eq!(to_spice("4k7"), "4k7");
+    }
+
+    #[test]
+    fn spice_values_become_si() {
+        assert_eq!(from_spice("100meg"), "100M");
+        assert_eq!(from_spice("1e10"), "10G");
+        assert_eq!(from_spice("1m"), "1m");
+        assert_eq!(from_spice("-4"), "-4");
+        assert_eq!(from_spice("0.5n"), "0.5n");
+        assert_eq!(from_spice("tstop"), "tstop");
     }
 
     #[test]

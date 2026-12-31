@@ -12,11 +12,6 @@ const DIFFERENT: &[(&str, &str)] = &[
         "kicad-cli 10.0.0 stops reading all_devices.lib partway and leaves models out",
     ),
     ("ibis", "IBIS models aren't read"),
-    ("legacy_laser_driver", "KiCad 6 Spice_* fields aren't read"),
-    ("legacy_pot", "KiCad 6 Spice_* fields aren't read"),
-    ("legacy_rectifier", "KiCad 6 Spice_* fields aren't read"),
-    ("legacy_sallen_key", "KiCad 6 Spice_* fields aren't read"),
-    ("legacy_sources", "KiCad 6 Spice_* fields aren't read"),
 ];
 
 #[test]
@@ -35,8 +30,20 @@ fn netlists_are_as_kicad_writes_them() {
             report.push(format!("{name}: kicad-cli failed"));
             continue;
         };
-        // A pulse without a period ends in ` 0 1` so that ngspice 46 doesn't repeat it, as newer KiCad writes.
-        let ours = netlist_of(&path).text(None).replace(" 0 1 )", " )");
+        // A pulse without a period ends in ` 0 1` so that ngspice 46 doesn't repeat it, as newer KiCad
+        // writes. Only pulses: a random source may end in ` 0 1` too.
+        let ours: String = netlist_of(&path)
+            .text(None)
+            .lines()
+            .map(|line| {
+                let line = if line.contains("PULSE(") {
+                    line.replace(" 0 1 )", " )")
+                } else {
+                    line.to_owned()
+                };
+                line + "\n"
+            })
+            .collect();
         let (missing, extra) = compare(&normalised(&theirs), &normalised(&ours));
         let lines = normalised(&theirs).len();
         report.push(format!(
