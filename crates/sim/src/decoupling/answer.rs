@@ -7,7 +7,7 @@ use ecad_model::{Board, Point, to_mm};
 
 use super::planes::planes;
 use super::sweep::{Series, frequencies, sweep};
-use super::{Network, NetworkResult, Planes};
+use super::{Curve, Network, NetworkResult, Planes};
 use crate::control::Control;
 use crate::copper::pad_centre;
 use crate::loops::{Loop, inductance};
@@ -40,14 +40,44 @@ pub fn impedance(board: &Board, setup: &Setup, asked: &Network, control: &Contro
     control.now("Sweeping the frequencies")?;
     let mut copper: Vec<Option<f64>> = found.capacitors.iter().map(|c| c.alone).collect();
     let regulator_copper = asked.regulator.passed.as_ref().and_then(|_| copper.pop().flatten());
-    let hertz = frequencies();
+    let side = port_side(board, asked);
+    let planes = planes(board, &stack, [asked.supply, asked.ground], middle(board, asked), side);
+    let joined: Vec<f64> = copper.iter().chain(&[regulator_copper]).flatten().copied().collect();
+    let mut result = NetworkResult {
+        curve: Curve::default(),
+        apart: 1.0 / joined.iter().map(|h| 1.0 / h).sum::<f64>(),
+        shared: shared(found.henries, &joined),
+        together: found.henries,
+        error: found.error,
+        trusted_below: planes.as_ref().filter(|p| p.cavity.is_none()).map(|p| p.box_resonance),
+        planes,
+        copper,
+        regulator_copper,
+    };
+    result.curve = curve(asked, &result);
+    Ok(result)
+}
+
+impl NetworkResult {
+    /// The same copper with other figures for the parts, such as another regulator. It is quick.
+    pub fn again(&self, asked: &Network) -> Self {
+        Self {
+            curve: curve(asked, self),
+            ..self.clone()
+        }
+    }
+}
+
+/// The impedance over frequency, with what the copper gave.
+fn curve(asked: &Network, copper: &NetworkResult) -> Curve {
+    let own = |h: f64| (h - copper.shared).max(0.0);
     let mut branches = vec![];
-    for (capacitor, henries) in asked.capacitors.iter().zip(&copper) {
+    for (capacitor, henries) in asked.capacitors.iter().zip(&copper.copper) {
         // One that isn't joined carries nothing, and an endless resistance says so to the sweep.
         branches.push(match henries {
             Some(h) => Series {
                 ohms: capacitor.ohms,
-                henries: capacitor.henries + h,
+                henries: capacitor.henries + own(*h),
                 farads: Some(capacitor.farads),
             },
             None => Series {
@@ -59,32 +89,28 @@ pub fn impedance(board: &Board, setup: &Setup, asked: &Network, control: &Contro
     }
     branches.push(Series {
         ohms: asked.regulator.ohms,
-        henries: asked.regulator.henries + regulator_copper.unwrap_or(0.0),
+        henries: asked.regulator.henries + copper.regulator_copper.map_or(0.0, own),
         farads: None,
     });
-    let load = middle(board, asked);
-    let found_planes = planes(
-        board,
-        &stack,
-        [asked.supply, asked.ground],
-        load,
-        port_side(board, asked),
-    );
-    let planes_ohms = found_planes.as_ref().map(|p| of_planes(p, &hertz));
-    let joined: Vec<f64> = copper.iter().chain(&[regulator_copper]).flatten().copied().collect();
-    Ok(NetworkResult {
-        curve: sweep(&branches, planes_ohms.as_deref(), &hertz),
-        apart: 1.0 / joined.iter().map(|h| 1.0 / h).sum::<f64>(),
-        together: found.henries,
-        error: found.error,
-        trusted_below: found_planes
-            .as_ref()
-            .filter(|p| p.cavity.is_none())
-            .map(|p| p.box_resonance),
-        planes: found_planes,
-        copper,
-        regulator_copper,
-    })
+    let hertz = frequencies();
+    let planes = copper.planes.as_ref().map(|p| of_planes(p, &hertz));
+    sweep(copper.shared, &branches, planes.as_deref(), &hertz)
+}
+
+/// The inductance that all paths share, such as the load's own pins and vias: what, put in front of the paths of
+/// `alone` less it, side by side, gives what the solver found for all of them at once.
+pub(crate) fn shared(together: f64, alone: &[f64]) -> f64 {
+    let lowest = alone.iter().copied().fold(f64::INFINITY, f64::min);
+    let gives = |common: f64| common + 1.0 / alone.iter().map(|h| 1.0 / (h - common)).sum::<f64>();
+    if alone.is_empty() || gives(0.0) >= together {
+        return 0.0;
+    }
+    let (mut low, mut high) = (0.0, lowest);
+    for _ in 0..100 {
+        let mid = (low + high) / 2.0;
+        if gives(mid) < together { low = mid } else { high = mid }
+    }
+    low
 }
 
 /// The impedance of the planes at the load: their cavity, or for planes of another shape their capacitance alone.

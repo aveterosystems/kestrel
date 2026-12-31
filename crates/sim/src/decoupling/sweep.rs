@@ -2,7 +2,8 @@
 //!
 //! This is the lumped network of L. D. Smith, R. E. Anderson, D. W. Forehand, T. J. Pelc and T. Roy, "Power distribution
 //! system design methodology and capacitor selection for modern CMOS technology", IEEE Trans. Adv. Packaging 22, 1999:
-//! the regulator, each capacitor with its own inductance, and the planes, all at the load.
+//! the regulator, each capacitor with its own inductance, and the planes, all at the load behind the inductance of its
+//! own way to them.
 
 use std::f64::consts::PI;
 
@@ -49,8 +50,9 @@ pub fn frequencies() -> Vec<f64> {
         .collect()
 }
 
-/// All branches side by side, with the planes' own impedance at each frequency if there are planes.
-pub fn sweep(branches: &[Series], planes: Option<&[Complex<f64>]>, hertz: &[f64]) -> Curve {
+/// All branches side by side behind an inductance they share, with the planes' own impedance at each frequency if
+/// there are planes.
+pub fn sweep(shared: f64, branches: &[Series], planes: Option<&[Complex<f64>]>, hertz: &[f64]) -> Curve {
     let mut curve = Curve {
         hertz: hertz.to_vec(),
         ohms: vec![],
@@ -60,7 +62,9 @@ pub fn sweep(branches: &[Series], planes: Option<&[Complex<f64>]>, hertz: &[f64]
         let mut each: Vec<Complex<f64>> = branches.iter().map(|b| b.at(f)).collect();
         each.extend(planes.and_then(|p| p.get(n)));
         let together = 1.0 / each.iter().map(|z| 1.0 / z).sum::<Complex<f64>>();
-        curve.ohms.push(together.norm());
+        curve
+            .ohms
+            .push((together + Complex::new(0.0, 2.0 * PI * f * shared)).norm());
         for (share, z) in curve.shares.iter_mut().zip(&each) {
             share.push((together / z).norm());
         }

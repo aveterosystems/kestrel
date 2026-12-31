@@ -75,9 +75,12 @@ pub struct NetworkResult {
     /// The same for the regulator.
     pub regulator_copper: Option<f64>,
     /// The copper's inductance with all of them at once, and as their paths would give side by side. The two differ by
-    /// what the paths share, which this method leaves out.
+    /// what the paths share.
     pub together: f64,
     pub apart: f64,
+    /// What all paths share, in front of them, so that the network gives `together` at high frequency: the load's own
+    /// pins and vias, for the most part.
+    pub shared: f64,
     /// How far the copper's figures may be off, as a share.
     pub error: f64,
     pub planes: Option<Planes>,

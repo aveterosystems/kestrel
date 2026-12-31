@@ -48,7 +48,7 @@ fn a_capacitor_dips_to_its_resistance_where_it_resonates() {
         farads: Some(100e-9),
     };
     let f = 1.0 / (2.0 * PI * (1e-9f64 * 100e-9).sqrt());
-    let curve = sweep(&[one], None, &[f, f * 0.9, f * 1.1]);
+    let curve = sweep(0.0, &[one], None, &[f, f * 0.9, f * 1.1]);
     assert!((curve.ohms[0] - 0.02).abs() < 1e-12);
     assert!(curve.ohms[1] > 0.02 && curve.ohms[2] > 0.02);
     assert!((curve.shares[0][0] - 1.0).abs() < 1e-12);
@@ -66,7 +66,7 @@ fn two_capacitors_peak_between_them_as_the_closed_form_says() {
     let omega = ((1.0 / c1 + 1.0 / c2) / (small.henries + large.henries)).sqrt();
     let exact = omega / (2.0 * PI);
     let hertz: Vec<f64> = (0..20001).map(|n| exact * (0.9 + 0.2 * n as f64 / 20000.0)).collect();
-    let curve = sweep(&[small, large], None, &hertz);
+    let curve = sweep(0.0, &[small, large], None, &hertz);
     let (at, peak) = curve
         .ohms
         .iter()
@@ -88,7 +88,7 @@ fn two_capacitors_peak_between_them_as_the_closed_form_says() {
 #[ignore = "needs ngspice"]
 fn the_network_is_what_ngspice_finds() {
     let branches = two_capacitors();
-    let mut net = String::from("decoupling\nI1 0 n 0 AC 1\n");
+    let mut net = String::from("decoupling\nI1 0 load 0 AC 1\nLS load n 0.3e-9\n");
     for (n, b) in branches.iter().enumerate() {
         net += &format!("R{n} n r{n} {:e}\nL{n} r{n} l{n} {:e}\n", b.ohms, b.henries);
         match b.farads {
@@ -100,7 +100,7 @@ fn the_network_is_what_ngspice_finds() {
     std::fs::create_dir_all(&folder).unwrap();
     let out = folder.join("out.txt");
     net += &format!(
-        ".control\nset wr_singlescale\nset numdgt=15\nac dec 40 1e4 1e9\nwrdata {} mag(v(n))\n.endc\n.end\n",
+        ".control\nset wr_singlescale\nset numdgt=15\nac dec 40 1e4 1e9\nwrdata {} mag(v(load))\n.endc\n.end\n",
         out.display()
     );
     let file = folder.join("network.cir");
@@ -117,7 +117,7 @@ fn the_network_is_what_ngspice_finds() {
         .collect();
     assert_eq!(rows.len(), 201);
     let hertz: Vec<f64> = rows.iter().map(|r| r[0]).collect();
-    let curve = sweep(&branches, None, &hertz);
+    let curve = sweep(0.3e-9, &branches, None, &hertz);
     let worst = rows
         .iter()
         .zip(&curve.ohms)
@@ -126,4 +126,14 @@ fn the_network_is_what_ngspice_finds() {
     println!("most off ngspice: {worst:.2e}");
     assert!(worst < 1e-9, "{worst}");
     let _ = std::fs::remove_dir_all(folder);
+}
+
+/// What the paths share, put in front of the rest of each side by side, gives the figure for all at once.
+#[test]
+fn the_shared_inductance_gives_the_figure_for_all_at_once() {
+    let alone = [1.2e-9, 1.6e-9, 3.0e-9];
+    let common = answer::shared(1.0e-9, &alone);
+    let gives = common + 1.0 / alone.iter().map(|h| 1.0 / (h - common)).sum::<f64>();
+    assert!((gives / 1.0e-9 - 1.0).abs() < 1e-12 && common > 0.0 && common < 1.2e-9);
+    assert_eq!(answer::shared(0.4e-9, &alone), 0.0);
 }
