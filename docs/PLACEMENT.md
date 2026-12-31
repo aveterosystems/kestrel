@@ -72,6 +72,7 @@ A tidy board shows its circuits, so each one gets a place of its own. The rules 
 - **Its parts stay together, apart from other blocks.** Parts in a block get up to 0.8 mm of room, and what's left of the free area goes round the blocks: as much as half their side, at least 1.3 mm and at most 8 mm. Where that doesn't fit, all get the same smaller share of it.
 - **Capacitors drawn in a block of their own** go with the chip they serve.
 - **Circuits that are the same look the same.** Blocks with the same footprints, joined in the same way, get one shape and one direction. Parts that belong at the edge aren't in it, and neither are those that stay where they are in one of them. Where the shapes don't fit, the blocks may be turned.
+- **Channels along a row of connectors.** Where a circuit is there three times or more, each time at the next connector of a row, it's laid out once, no wider than the row has room for, and repeated at every connector. Then the channels stay there and everything else goes round them. The connectors have to be the same, turned the same way, in one line and in their places. If one channel has something in its way, all of them are placed like other blocks.
 
 ### Chips in line
 
@@ -84,7 +85,7 @@ A board with many chips of one kind, such as logic gates or drivers, has them in
 A designer lays out a chip with its small parts first, and then puts it on the board as a whole. So does placing, also without frames in the schematic. The steps are in `crates/place/src/steps`, and what belongs to a circuit is in `crates/needs/src/modules.rs`:
 
 - **A chip and what serves it:** its capacitors, the resistors that set it, its coil or bead. So are a crystal with its capacitors, and a light with its resistor.
-- **The main chip** has only what must be at its pins with it, as the rest of the board leads there. It's drawn to the middle of the board. It's the one with the most pins, from 32 on. With 16 or more it's also the main one when no other chip has as many and it doesn't make a supply.
+- **The main chip** has only what must be at its pins with it, as the rest of the board leads there. It's drawn to the middle of the board. It's the one with the most pins, from 32 on. With 16 or more it's also the main one when no other chip has as many and it doesn't make a supply. A radio chip or module isn't drawn to the middle, but to its antenna.
 - **What the supply comes in through** is one circuit from the plug to the converter. The circuits of the supply go along one edge of the board, one after the other, and leave the middle to signals.
 - **Circuits that are the same get one shape,** such as two converters: the same footprints, joined to each other in the same way. What leads out of them may differ. The values may as well.
 - **Not in any:** connectors, what stands in front of them, and parts that stay.
@@ -134,6 +135,7 @@ If a connector finds no room at the edge, the message after placing names it. Tr
 - **A limit is the furthest a part may be.** Up to a centimetre it's also what placing aims at. A longer one says what no layout may pass, and the part is drawn closer than that.
 - **Some have no limit, as no source gives a figure.** They never count as not met. The answer says how many there are and which part is the furthest from its pin.
 - **An antenna is at the edge itself**, not the courtyard that keeps the room round it clear.
+- **The line to an antenna is short.** A chip that leads to an antenna or a coaxial connector is drawn to it, or to the last part of the matching in between (Espressif's hardware design guidelines, RF layout). The chip and its small parts are one body, so where that doesn't fit beside the antenna, the chip is further off.
 - **The antenna of a module has room.** No copper on any layer beside it or in front of it for 15 mm, by the figure of the keepout zone in Espressif's hardware design guidelines. Where the board ends sooner, that is enough. Placing doesn't draw the rule area for it, and doesn't keep other parts out of it.
 
 ## Rooms

@@ -123,19 +123,20 @@ What the layout engine does, in the order of a designer's work. Each step has a 
 | 1 | **The circuit:** what each part is for, and what it needs of the layout | `ecad_needs::find`, in `crates/needs/src/find` |
 | 2 | **Wishes:** these needs as distances, lines and blocks | `kinds/placing/` in `crates/actions/src` |
 | 3 | **Sides and turns** that are asked for | `steps/sides.rs` in `crates/place/src` |
-| 4 | **Rows** in front of the pins of connectors: what protects a line, and what it goes through | `steps/rows.rs` |
-| 5 | **Each circuit by itself:** a chip with the small parts that are there for it, or a crystal with its capacitors | `steps/circuits.rs` |
-| 6 | **The floor plan:** where each circuit goes, before any part is placed by itself | `steps/floor_plan.rs` |
-| 7 | **Parts:** each one near what it's for, by many tries | `steps/parts.rs`, which looks with `search/` |
-| 8 | **The last overlaps** | `steps/overlaps.rs` |
-| 9 | **Choosing:** the router has a short go at the layout, and at others if something stays open | `kinds/placing/easiest.rs` in `crates/actions/src` |
-| 10 | **Power first:** areas for the supplies | `kinds/route_nets/areas_first.rs`, with their shapes from `supplies/` in `crates/route/src` |
-| 11 | **Pairs** | `kinds/route_nets/pairs.rs`, with `pair/` |
-| 12 | **All other nets,** each by the cheapest way and then all together until none is in the way of another | `many/`: `board/`, `nets/`, `widths/`, `search/`, `bargain/`, `lay/` |
-| 13 | **Spokes and smoothing** | `spokes/`, `smoothing/` |
-| 14 | **The silkscreen** | `silkscreen/` in `crates/place/src` |
+| 4 | **Rows** in front of the pins of connectors: what protects a line, and what it goes through | `steps/rows/` |
+| 5 | **Channels** at the connectors of a row, laid out once and repeated | `steps/repeats.rs` |
+| 6 | **Each circuit by itself:** a chip with the small parts that are there for it, or a crystal with its capacitors | `steps/circuits.rs` |
+| 7 | **The floor plan:** where each circuit goes, before any part is placed by itself | `steps/floor_plan.rs` |
+| 8 | **Parts:** each one near what it's for, by many tries | `steps/parts.rs`, which looks with `search/` |
+| 9 | **The last overlaps** | `steps/overlaps.rs` |
+| 10 | **Choosing:** the router has a short go at the layout, and at others if something stays open | `kinds/placing/easiest.rs` in `crates/actions/src` |
+| 11 | **Power first:** areas for the supplies | `kinds/route_nets/areas_first.rs`, with their shapes from `supplies/` in `crates/route/src` |
+| 12 | **Pairs** | `kinds/route_nets/pairs.rs`, with `pair/` |
+| 13 | **All other nets,** each by the cheapest way and then all together until none is in the way of another | `many/`: `board/`, `nets/`, `widths/`, `search/`, `bargain/`, `lay/` |
+| 14 | **Spokes and smoothing** | `spokes/`, `smoothing/` |
+| 15 | **The silkscreen** | `silkscreen/` in `crates/place/src` |
 
-Steps 1 to 9 are the action `place_parts`, 10 to 13 `route_nets` and 14 `place_names`. A step that is missing here is missing in the engine too.
+Steps 1 to 10 are the action `place_parts`, 11 to 14 `route_nets` and 15 `place_names`. A step that is missing here is missing in the engine too.
 
 ### How tracks are laid
 
