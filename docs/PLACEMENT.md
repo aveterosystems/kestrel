@@ -20,7 +20,7 @@ All is in millimetres of track, so that one can be weighed against the other:
 
 | What | Cost |
 |---|---|
-| Length of a net | Half the way round its pins |
+| Length of a net | Half the way round its pins, from 1.5 mm outside a chip with 8 pins or more. So a chip turns its pins to what they lead to |
 | Two nets that cross | 3.75 |
 | A part away from where a [need](#needs) wants it | 2.5 times its distance, times the weight of the need |
 | A limit that is missed | 1 more while it searches, and 30 when layouts are compared, each times the weight |
