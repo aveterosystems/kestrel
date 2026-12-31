@@ -9,8 +9,9 @@ use ecad_place::{Need, Wish};
 
 /// Fewer pads than this are a transistor or a passive, which follows the pin that it serves.
 const CHIP: usize = 8;
-/// What a millimetre out of line counts. Less than a part at its pin, more than a net a little shorter.
-const IN_LINE: f64 = 1.0;
+/// What a millimetre out of line counts, in millimetres of wire. A chip has some ten nets that each get a few millimetres
+/// longer where it stands and faces as the others do, and that has to be worth it.
+const IN_LINE: f64 = 8.0;
 
 /// Drawings of one package differ by less than this in their pitch.
 const SAME: Nm = 50_000;
@@ -40,7 +41,7 @@ pub(super) fn ranks(board: &Board, wishes: &[Wish]) -> Vec<Wish> {
     let several = kinds.into_values().filter(|parts| parts.len() > 1);
     let wish = |parts| Wish {
         need: Need::Ranks(parts),
-        weight: std::env::var("ZZW").map_or(IN_LINE, |w| w.parse().unwrap()),
+        weight: IN_LINE,
     };
     several.map(wish).collect()
 }
