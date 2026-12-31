@@ -35,6 +35,7 @@ Letters in brackets are the [sources](#sources). *Own* means that we chose the f
 |---|---|---|
 | Tracks side by side have the same gaps, wider than the least where there is room | [A], [R] | Not yet |
 | A signal stays on one layer where it can, and changes twice at most: down and back up | own | Scored: a via counts as much as 2 mm of track. Not held yet, some nets change more often |
+| Tracks run level and upright, and slant only where they are led round something | own, from 34 boards that people laid out | Scored: a slant costs a little more than going across and then down |
 | A track enters a pad at its middle and along it, not between two pads | [A] | Scored in part |
 | A wide track is as wide as the pad where it comes to it | own, from the boards of [A] | Held |
 | Teardrops at pads and vias | [A] | Tool |
