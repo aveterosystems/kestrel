@@ -65,6 +65,8 @@ pub(crate) fn stackup() -> Vec<StackLayer> {
         permittivity: Some(3.3),
         loss_tangent: None,
         roughness: None,
+        spec_frequency: None,
+        dielectric_model: Default::default(),
     };
     let mut copper = 0;
     let mut stackup = vec![mask("F.Mask")];
@@ -86,6 +88,8 @@ pub(crate) fn stackup() -> Vec<StackLayer> {
             permittivity: er,
             loss_tangent: loss,
             roughness: None,
+            spec_frequency: None,
+            dielectric_model: Default::default(),
         }
     }));
     stackup.push(mask("B.Mask"));

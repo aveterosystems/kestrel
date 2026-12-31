@@ -187,6 +187,8 @@ mod tests {
             permittivity: None,
             loss_tangent: None,
             roughness: None,
+            spec_frequency: None,
+            dielectric_model: Default::default(),
         };
         let copper = |n| sheet(StackKind::Copper(LayerId(n)), MM / 10);
         let glass = || sheet(StackKind::Core, 4 * MM / 10);

@@ -39,6 +39,8 @@ pub fn board(copper: usize, copper_um: f64, gap_mm: f64) -> Board {
             permittivity: None,
             loss_tangent: None,
             roughness: None,
+            spec_frequency: None,
+            dielectric_model: Default::default(),
         };
         if i > 0 {
             stackup.push(sheet("Laminate", StackKind::Core, mm(gap_mm)));

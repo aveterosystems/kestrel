@@ -20,7 +20,7 @@ use crate::{
 };
 
 /// What the board stands before, in dark and in light. Black parts and the edge of the board stand out from both.
-const BACKDROP: [u32; 2] = [0x8d8887, 0xd9d7d6];
+const BACKDROP: [u32; 2] = [0xa6a8ab, 0xd6d8da];
 
 impl Workspace {
     /// Changes how the board in 3D is drawn or looked at, and draws it again.

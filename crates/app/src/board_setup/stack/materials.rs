@@ -121,6 +121,8 @@ mod tests {
             permittivity: Some(5.),
             loss_tangent: Some(0.03),
             roughness: None,
+            spec_frequency: None,
+            dielectric_model: Default::default(),
         };
         let all = on_offer(&[sheet("Our own"), sheet("FR4"), sheet("Our own")]);
         assert_eq!(all.len(), KNOWN.len() + 1);

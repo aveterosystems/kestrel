@@ -357,7 +357,7 @@ mod tests {
         ];
         assert_eq!(
             needless(lines.iter().map(|line| &**line), 10_000),
-            [false, true, false, false]
+            [false, true, false, false, true]
         );
     }
 }

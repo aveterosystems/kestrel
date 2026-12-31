@@ -1,6 +1,7 @@
 //! The impedance, delay, coupling and loss of tracks, from their cross-section.
 //!
 //! - `stackup`: the board's sheets as the solver needs them
+//! - `laminate`: a laminate's dielectric constant and loss at any frequency
 //! - `section`: which copper a cross-section holds, and the usual lines
 //! - `place`: that copper put in its place between the sheets
 //! - `shape`: a cross-section as straight edges
@@ -19,6 +20,7 @@ mod answer;
 pub(crate) mod dense;
 mod edge;
 mod field;
+mod laminate;
 mod loss;
 mod modes;
 mod net;

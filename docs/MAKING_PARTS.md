@@ -86,7 +86,7 @@ A footprint does not hold the height of a part. For the second row it comes from
 2. The maker's datasheet, by series. `series.rs`, `series_connectors.rs`, `series_controls.rs` and `series_modules.rs` hold the heights and whose datasheet each is from: 15.7 mm for Omron's G2RL.
 3. The usual height of the kind, in `usual.rs`, for a series that isn't in those tables. Properties says that it is assumed.
 
-A part of another kind, or with no size to be found, is shown as a see-through block.
+A part of another kind, or with no size to be found, is shown as a plain grey block, through which its pads can just be made out.
 
 ### Counted over KiCad's library
 

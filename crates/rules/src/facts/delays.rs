@@ -80,6 +80,8 @@ mod tests {
             permittivity,
             loss_tangent: None,
             roughness: None,
+            spec_frequency: None,
+            dielectric_model: Default::default(),
         }
     }
 

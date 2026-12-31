@@ -4,10 +4,7 @@ use ecad_model::*;
 
 use super::{Renderer, frame::Frame, shading::numbers};
 use crate::{
-    board::{
-        LayerMode, RAMP, Scene, View,
-        layers::{copper_mask, is_copper},
-    },
+    board::{LayerMode, RAMP, Scene, View, layers::copper_mask},
     colour::{Colour, quieter, towards, weaker},
     flat::{
         globals::Globals,
@@ -98,10 +95,11 @@ impl Renderer {
 
     /// The colours of a view, with all copper and printing nearer to the bare board while something is picked out.
     fn stepped_back(&self, board: &Board, view: &View, front: f32) -> [Colour; PALETTE] {
-        let mut palette = palette(board, view);
+        let mut palette = palette(view);
         for far in board.copper().filter(|&l| l != view.active) {
             let own = &mut palette[far.0 as usize];
             *own = match view.mode {
+                LayerMode::Dim(_) if view.is_next(board, far) => *own,
                 LayerMode::Dim(_) => quieter(*own, FAR_COLOUR + (1.0 - FAR_COLOUR) * view.nearer()),
                 LayerMode::Grey(_) => quieter(*own, 0.0),
                 LayerMode::Mono(_) => view.theme.tone,
@@ -109,13 +107,7 @@ impl Renderer {
             };
         }
         let (by, kept) = (self.back(view, front), 1.0 - self.greyed(view, front));
-        let printed = (0..THROUGH).chain([
-            THROUGH,
-            VIAS,
-            Palette::Faint as usize,
-            Palette::ViaRim as usize,
-            Palette::ViaHole as usize,
-        ]);
+        let printed = (0..THROUGH).chain([THROUGH, VIAS, Palette::Faint as usize, Palette::ViaHole as usize]);
         for place in printed {
             palette[place] = towards(quieter(palette[place], kept), view.theme.board, by);
         }
@@ -142,10 +134,10 @@ impl Renderer {
     }
 
     /// For the lit copper and for marks in progress, which keep their colours.
-    pub(super) fn lit_globals(&self, base: &Globals, board: &Board, view: &View, frame: &Frame) -> Globals {
+    pub(super) fn lit_globals(&self, base: &Globals, view: &View, frame: &Frame) -> Globals {
         let mut g = *base;
         g.front = frame.front;
-        g.palette = palette(board, view);
+        g.palette = palette(view);
         g.classes = [1.0; 8];
         g.layers = [[0.0; 4]; LAYERS];
         let field = self.light.as_ref().and_then(|l| l.light.field.as_ref());
@@ -187,23 +179,19 @@ fn openings(board: &Board, view: &View) -> f32 {
 }
 
 /// The colours of a view, by their place in the palette.
-pub(super) fn palette(board: &Board, view: &View) -> [Colour; PALETTE] {
+pub(super) fn palette(view: &View) -> [Colour; PALETTE] {
     let t = &view.theme;
-    let in_front = t.layers.get(view.active.0 as usize).copied();
-    let own = in_front.filter(|_| is_copper(board, view.active));
     let mut out = [t.faint; PALETTE];
     for (to, from) in out.iter_mut().zip(t.layers.iter().take(THROUGH)) {
         *to = *from;
     }
     for (place, colour) in [
         (THROUGH, t.ring),
-        (VIAS, own.unwrap_or(t.via)),
+        (VIAS, t.ring),
         (BOARD, t.board),
         (LIT, t.gold),
         (Palette::Hole as usize, t.hole),
-        (Palette::ViaRim as usize, t.via_rim),
         (Palette::ViaHole as usize, t.via_hole),
-        (Palette::ViaName as usize, t.via_name),
         (Palette::Ink as usize, t.ink),
         (Palette::Ground as usize, t.ground),
         (Palette::Gold as usize, t.gold),

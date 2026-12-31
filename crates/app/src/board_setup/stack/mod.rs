@@ -44,7 +44,7 @@ use widths::Widths;
 const THICKNESS_TOLERANCE: f64 = 0.1;
 
 /// How wide the program's window has to be for the drawing and a whole table side by side.
-const ROOM_FOR_BOTH: f32 = 1180.;
+const ROOM_FOR_BOTH: f32 = 1212.;
 
 /// The tables that can stand beside the drawing.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]

@@ -59,7 +59,7 @@ What the code takes for granted today, and what replaces it:
 
 | Today | Why it is not good enough | Step |
 |---|---|---|
-| Dielectric constant is the same at every frequency | It falls about 3 % for each tenfold. A constant with loss also breaks cause and effect, so an answer can come before its signal | 1 |
+| Dielectric constant is the same at every frequency, unless the stackup asks for the Djordjevic-Sarkar model | KiCad does the same where a board says nothing, so most boards still get a constant. It falls about 3 % for each tenfold. A constant with loss also breaks cause and effect, so an answer can come before its signal | 1 |
 | Copper is smooth, as its roughness is never read | Loss reads low. 2 µm adds 58 % to copper loss at 1 GHz | 1 |
 | Roughness by Hammerstad, which at most doubles the loss | Published fits to measured boards needed limits of 2 to 3.5, and other papers see it fail above 5 GHz | 1 |
 | Roughness does not touch inductance | Impedance is about 1 % off, and delay is too short up to 50 GHz (Shlepnev, 2018) | 1 |
@@ -67,7 +67,7 @@ What the code takes for granted today, and what replaces it:
 | Every filled area counts as a way back, joined to ground or not | Hides a broken return path | 3 |
 | Vias, pads, bends and gaps in planes are left out | They reflect and leak, and nothing shows it | 5 |
 | Drivers are a resistance and a straight rise, and receivers a resistance and a capacitance ([the edge along the track](#the-edge-along-the-track)) | Real ones are not that simple, and an IBIS file says how they are | 8 |
-| KiCad 11's `spec_frequency`, `dielectric_model` and `net_chains` are not used | The board already says it, and we do not listen | 1, 4 |
+| KiCad 11's `net_chains` are not used | The board already says it, and we do not listen | 4 |
 
 ## How it works
 
@@ -197,8 +197,8 @@ What it taught:
 
 ### Step 1: true materials (small)
 
-1. Read `spec_frequency` and `dielectric_model` from KiCad 11 boards.
-2. The Djordjevic-Sarkar model for laminates. KiCad has it in `dielectric_djordjevic_sarkar.cpp` (GPL-2.0-or-later) and it can be ported. One known limit: it does not fit laminates with a loss tangent below about 0.01 well. For those, allow a table of figures by frequency.
+1. **Done.** Read `spec_frequency` and `dielectric_model` from KiCad 11 boards, keep them when saving, and set them on the page of the layer stack.
+2. **Done.** The Djordjevic-Sarkar model for laminates, ported from KiCad's `dielectric_djordjevic_sarkar.cpp` into `sim/src/impedance/laminate.rs`, with KiCad's band of 1 kHz to 1 THz. It matches scikit-rf to 1e-12, its real part follows from its loss by Kramers and Kronig within 0.001 %, and lines on it are within 0.001 % in impedance and delay and 0.11 % in dielectric loss of the same line solved again at each frequency, from 10 MHz to 50 GHz. Still open: a table of figures by frequency for laminates with a loss tangent below about 0.01, which the model does not fit well.
 3. Rough copper by Huray's spheres, with their size from Rz (Simonovich, 2015), for each side of the foil by itself.
 4. The matching rise in inductance, so that the result stays causal.
 5. Loss from below the skin effect up to 50 GHz in one piece, instead of today's joining formula, which is up to 7 % off below 100 MHz.
@@ -499,12 +499,13 @@ Read for this plan, on 2026-12-24:
 - [NGSolve](https://ngsolve.org) 6.2.2608: its packages, their sizes and licences.
 - [Palace](https://awslabs.github.io/palace/stable) 0.20: its guide to boundaries, materials and installation.
 - F. H. Branin, *Transient analysis of lossless transmission lines*, Proc. IEEE 55, 1967; H. W. Dommel, *Digital computer solution of electromagnetic transients in single- and multiphase networks*, IEEE Trans. PAS-88, 1969; H. Johnson and M. Graham, *High-Speed Digital Design*, 1993, section 1.3. Named for the edge along the track from memory of their content, not read again. The equations are derived above and checked against exact answers.
-- KiCad's source at 11.0.0-rc1: `dielectric_djordjevic_sarkar`, `board_stackup.cpp`, `net_chains`, `kibis`.
+- KiCad's source at 11.0.0-rc1: `dielectric_djordjevic_sarkar`, `board_stackup.cpp`, `net_chains`, `kibis`. Read again on 2026-12-30 at `master`, with its tests `test_djordjevic_sarkar.cpp` and the parser and writer of `spec_frequency` and `dielectric_model`.
+- scikit-rf 1.9.0, `skrf/media/definedAEpTandZ0.py` and `mline.py`: the same model, as the outside check of ours (`crates/sim/tests/laminate.py`).
 
 Known only from summaries, and to be read before code rests on them:
 
 - P. Triverio and others, *Stability, causality, and passivity in electrical interconnect models*, IEEE Trans. Advanced Packaging 30, 2007.
-- A. R. Djordjevic and others, *Wideband frequency-domain characterization of FR-4 and time-domain causality*, IEEE Trans. EMC 43, 2001.
+- A. R. Djordjevic and others, *Wideband frequency-domain characterization of FR-4 and time-domain causality*, IEEE Trans. EMC 43, 2001. Behind a paywall. Its equations (8) to (11) are cited as KiCad and scikit-rf number them, and the code is checked against scikit-rf and Kramers and Kronig instead.
 - B. Gustavsen and A. Semlyen, *Rational approximation of frequency domain responses by vector fitting*, IEEE Trans. Power Delivery 14, 1999.
 - J. E. Schutt-Aine and R. Mittra, *Scattering parameter transient analysis of transmission lines loaded with nonlinear terminations*, IEEE Trans. MTT 36, 1988. The time steps of step 8.
 - IEEE 370-2020, and IEEE 802.3 annexes 93A and 178A.

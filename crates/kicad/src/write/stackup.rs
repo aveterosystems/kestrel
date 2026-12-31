@@ -144,18 +144,27 @@ pub(super) fn sheet_text(sheet: &StackLayer, layers: &[Layer]) -> String {
     if sheet.thickness > 0 {
         text += &format!(" (thickness {})", length(sheet.thickness));
     }
-    for (name, value) in words_of(sheet).into_iter().filter_map(|(n, v)| Some((n, v?))) {
+    let words = words_of(sheet).into_iter().filter_map(|(n, v)| Some((n, v?)));
+    // KiCad leaves out the model it takes where none is said.
+    for (name, value) in words.filter(|word| *word != ("dielectric_model", "constant".to_owned())) {
         text += &format!(" ({name} {value})");
     }
     text + ")"
 }
 
 /// What a sheet says of its material, in the order KiCad has it.
-fn words_of(sheet: &StackLayer) -> [(&'static str, Option<String>); 3] {
+fn words_of(sheet: &StackLayer) -> [(&'static str, Option<String>); 5] {
+    let model = match sheet.dielectric_model {
+        DielectricModel::Constant => "constant",
+        DielectricModel::DjordjevicSarkar => "djordjevic_sarkar",
+    };
+    let insulation = matches!(sheet.kind, StackKind::Core | StackKind::Prepreg);
     [
         ("material", sheet.material.as_ref().map(|m| quote(m))),
         ("epsilon_r", sheet.permittivity.map(number)),
         ("loss_tangent", sheet.loss_tangent.map(number)),
+        ("spec_frequency", sheet.spec_frequency.map(number)),
+        ("dielectric_model", insulation.then(|| model.to_owned())),
     ]
 }
 
@@ -193,6 +202,8 @@ fn change_sheet(tree: &mut Tree, sheet: &Sheet, old: &StackLayer, new: &StackLay
         material: new.material.clone(),
         permittivity: new.permittivity,
         loss_tangent: new.loss_tangent,
+        spec_frequency: new.spec_frequency,
+        dielectric_model: new.dielectric_model,
         ..old.clone()
     };
     if known != *new {

@@ -2,8 +2,9 @@
 
 use std::f64::consts::PI;
 
-use ecad_model::{Board, LayerId, Nm, StackKind, StackLayer, to_mm};
+use ecad_model::{Board, DielectricModel, LayerId, Nm, StackKind, StackLayer, to_mm};
 
+use super::laminate::{Laminate, REFERENCE};
 use crate::Problem;
 
 /// Solder mask without a figure of its own is taken as this, as KiCad does.
@@ -14,17 +15,22 @@ const LEAST_COPPER: Nm = 100;
 /// (Staniforth and Gaudion, IPC Expo 2002) takes 5 to 10 µm on copper of 35 µm.
 const USUAL_TAPER: f64 = 0.2;
 
-/// What fills a place: its dielectric constant and how much of the field it turns into heat.
+/// What fills a place: its dielectric constant and how much of the field it turns into heat. Both are at
+/// [`REFERENCE`].
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub(super) struct Medium {
     pub permittivity: f64,
+    /// Of insulation that is the same at every frequency.
     pub loss_tangent: f64,
+    /// Of a laminate that changes with frequency, whose loss follows from this instead ([`Laminate::slope`]).
+    pub slope: f64,
 }
 
 impl Medium {
     pub const AIR: Self = Self {
         permittivity: 1.0,
         loss_tangent: 0.0,
+        slope: 0.0,
     };
 }
 
@@ -173,10 +179,28 @@ fn metres(sheet: &StackLayer) -> f64 {
 }
 
 fn medium(sheet: &StackLayer) -> Medium {
-    Medium {
-        permittivity: sheet.permittivity.unwrap_or(1.0),
-        loss_tangent: sheet.loss_tangent.unwrap_or(0.0).max(0.0),
+    let permittivity = sheet.permittivity.unwrap_or(1.0);
+    let loss_tangent = sheet.loss_tangent.unwrap_or(0.0).max(0.0);
+    match wideband(sheet) {
+        Some(laminate) => Medium {
+            permittivity: laminate.at(REFERENCE).0,
+            loss_tangent: 0.0,
+            slope: laminate.slope,
+        },
+        None => Medium {
+            permittivity,
+            loss_tangent,
+            slope: 0.0,
+        },
     }
+}
+
+/// The laminate of a sheet that says it follows Djordjevic and Sarkar, at the frequency KiCad takes where it says
+/// none.
+fn wideband(sheet: &StackLayer) -> Option<Laminate> {
+    let frequency = sheet.spec_frequency.unwrap_or(REFERENCE);
+    let fit = |e: f64| Laminate::fit(e, sheet.loss_tangent.unwrap_or(0.0), frequency);
+    (sheet.dielectric_model == DielectricModel::DjordjevicSarkar).then(|| fit(sheet.permittivity?))?
 }
 
 /// Insulation, bottom first, and copper, top first. Inner copper lies in the resin that was pressed
@@ -256,6 +280,18 @@ fn assumed(stack: &[StackLayer]) -> Vec<String> {
         .any(|s| s.loss_tangent.unwrap_or(0.0) <= 0.0)
     {
         notes.push("Some dielectrics have no loss tangent in the stackup and are treated as lossless.".into());
+    }
+    let lost = |s: &&StackLayer| {
+        s.dielectric_model == DielectricModel::DjordjevicSarkar
+            && s.loss_tangent.unwrap_or(0.0) > 0.0
+            && wideband(s).is_none()
+    };
+    if let Some(sheet) = stack.iter().filter(insulation).find(lost) {
+        notes.push(format!(
+            "{} has a spec frequency outside 1 kHz to 1 THz, so its dielectric constant is taken as the same at every \
+             frequency.",
+            sheet.name
+        ));
     }
     let copper = |s: &&StackLayer| matches!(s.kind, StackKind::Copper(_));
     if stack.iter().filter(copper).any(|s| s.roughness.is_none()) {

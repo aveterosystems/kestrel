@@ -2,7 +2,7 @@
 
 use std::sync::Arc;
 
-use ecad_model::{Layer, LayerId, LayerKind, SpecialWork, StackKind, StackLayer};
+use ecad_model::{DielectricModel, Layer, LayerId, LayerKind, SpecialWork, StackKind, StackLayer};
 
 use crate::Node;
 use crate::notes::Notes;
@@ -63,6 +63,8 @@ fn read_sheets<'a>(
         permittivity: None,
         loss_tangent: None,
         roughness: None,
+        spec_frequency: None,
+        dielectric_model: DielectricModel::Constant,
     };
     let mut sheet = blank.clone();
     for word in node.args().skip(1) {
@@ -84,8 +86,12 @@ fn read_sheets<'a>(
             b"color" => sheet.colour = word.arg(0).map(shared_text),
             b"epsilon_r" => sheet.permittivity = first_number(word),
             b"loss_tangent" => sheet.loss_tangent = first_number(word),
-            // Where and how the two above change with frequency, which counts for simulations alone.
-            b"spec_frequency" | b"dielectric_model" => notes.left_out(word),
+            b"spec_frequency" => sheet.spec_frequency = first_number(word),
+            b"dielectric_model" => match first_raw(word) {
+                b"constant" => sheet.dielectric_model = DielectricModel::Constant,
+                b"djordjevic_sarkar" => sheet.dielectric_model = DielectricModel::DjordjevicSarkar,
+                _ => notes.unknown(word),
+            },
             _ => notes.unknown(word),
         }
     }

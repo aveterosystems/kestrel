@@ -10,13 +10,13 @@ use crate::{
 /// Colours of copper layers: the top one, those inside, and the bottom one. The first six inside are strong and the next
 /// six pale, so that boards of up to 14 layers have no colour twice.
 pub const DARK_COPPER: [u32; 14] = [
-    0xea3427, 0x2fae62, 0x9a74ee, 0x2fb0cd, 0xdd57a8, 0xa9b832, 0xe58a35, 0xa4ebc3, 0xcdb0ff, 0xa6dbe8, 0xffb0de,
-    0xe9efa6, 0xe0b48c, 0x3a68f0,
+    0xea3427, 0xbd8a17, 0x2fb0cd, 0x2fae62, 0x9a74ee, 0xdd57a8, 0xe58a35, 0xe0b48c, 0xa6dbe8, 0xa4ebc3, 0xcdb0ff,
+    0xffb0de, 0xe9efa6, 0x3a68f0,
 ];
 /// The same on a light board, where the second six are dull instead.
 pub const LIGHT_COPPER: [u32; 14] = [
-    0xd92e22, 0x1f8a4c, 0x7c4fd2, 0x1587a3, 0xbb3c88, 0x717f14, 0xbd6416, 0x3c5f4a, 0x55407a, 0x365a66, 0x73405a,
-    0x55592f, 0x74503a, 0x2350d6,
+    0xd92e22, 0x92700c, 0x1587a3, 0x1f8a4c, 0x7c4fd2, 0xbb3c88, 0xbd6416, 0x74503a, 0x365a66, 0x3c5f4a, 0x55407a,
+    0x73405a, 0x55592f, 0x2350d6,
 ];
 
 /// The stock colour of a copper layer, counted from the top. The last one has the bottom's colour on boards of any size,
@@ -40,17 +40,11 @@ pub struct Theme {
     /// The board's edge, connections still to route, part names.
     pub ink: Colour,
     pub faint: Colour,
-    /// Rings of pads that go through the board.
+    /// Rings of vias, and of pads that go through the board.
     pub ring: Colour,
-    /// Rings of vias while no copper layer is in front, which would give them its colour.
-    pub via: Colour,
     pub hole: Colour,
-    /// A darker line round vias, as they have the colour of the copper around them.
-    pub via_rim: Colour,
     /// Holes of vias, which can so be told from those that parts go into.
     pub via_hole: Colour,
-    /// The names and layers on vias.
-    pub via_name: Colour,
     /// Lit pads and whatever is selected.
     pub gold: Colour,
     pub error: Colour,
@@ -79,11 +73,8 @@ impl Theme {
             ink: rgb(0xedeef0),
             faint: rgb(0x90949a),
             ring: rgb(0xb4b9bf),
-            via: rgb(0x7d838a),
             hole: rgb(0x1d1e20),
-            via_rim: faded(0x2e2f32, 0.55),
-            via_hole: rgb(0x63642f),
-            via_name: rgb(0xf3e27a),
+            via_hole: rgb(0x8c7a2e),
             gold: rgb(0xf0b93a),
             error: rgb(0xff7f6b),
             warning: rgb(0xf0a552),
@@ -96,7 +87,7 @@ impl Theme {
                 &DARK_COPPER,
                 &USER,
                 rgb(0xedeef0),
-                faded(0xd6d5cb, 0.8),
+                rgb(0xffe838),
                 rgb(0xb65cff),
                 rgb(0x90949a),
             ),
@@ -114,11 +105,8 @@ impl Theme {
             ink: rgb(0x16181c),
             faint: rgb(0x6d7278),
             ring: rgb(0x7b828a),
-            via: rgb(0xa2a9b1),
             hole: rgb(0xffffff),
-            via_rim: faded(0xffffff, 0.55),
-            via_hole: rgb(0x7d782f),
-            via_name: rgb(0xfff3c4),
+            via_hole: rgb(0xe9dfa6),
             gold: rgb(0xd99a00),
             error: rgb(0xc8321c),
             warning: rgb(0x9a4b00),
@@ -131,7 +119,7 @@ impl Theme {
                 &LIGHT_COPPER,
                 &USER,
                 rgb(0x16181c),
-                faded(0x3f434a, 0.85),
+                rgb(0x2e2400),
                 rgb(0x8e3fd0),
                 rgb(0x6d7278),
             ),
@@ -198,6 +186,37 @@ mod tests {
         assert_eq!(copper_colour(&DARK_COPPER, 0, 1), DARK_COPPER[0]);
         assert_eq!(copper_colour(&DARK_COPPER, 1, 2), DARK_COPPER[13]);
         assert_eq!(copper_colour(&DARK_COPPER, 13, 32), DARK_COPPER[1]);
+    }
+
+    #[test]
+    fn silkscreen_and_vias_stand_out_from_copper() {
+        for (new, copper) in [
+            (Theme::dark as fn(&Board) -> Theme, DARK_COPPER),
+            (Theme::light, LIGHT_COPPER),
+        ] {
+            let silkscreen = Layer {
+                name: "F.SilkS".into(),
+                title: None,
+                kind: LayerKind::Silk,
+                side: Side::Top,
+            };
+            let board = Board {
+                layers: vec![silkscreen].into(),
+                ..Board::default()
+            };
+            let theme = new(&board);
+            for ground in [rgb(copper[0]), rgb(copper[13]), theme.board] {
+                let found = contrast(theme.layers[0], ground);
+                assert!(found > 2.0, "silkscreen on {ground:?}: {found}");
+            }
+            for beside in [rgb(copper[0]), theme.via_hole] {
+                let found = contrast(theme.ring, beside);
+                assert!(found > 1.2, "ring on {beside:?}: {found}");
+            }
+            // The names on a via lie partly on its hole.
+            let found = contrast(theme.letters[0], theme.via_hole);
+            assert!(found > 4.0, "letters on a hole: {found}");
+        }
     }
 
     #[test]
