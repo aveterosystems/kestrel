@@ -751,9 +751,50 @@ Both together took 719 s of processor time. The net with the most new sections t
 
 A `Follower` can be stopped between two sections, keeps what it has solved, and says which step it is at. It has to be made anew when the stackup changes.
 
+### Over made boards
+
+`spread` gives the range of impedance, delay and loss of a cut over boards made to published tolerances. In *Signals* it is *As made*, at the cut A: the range, the worst case, the input that moves it most, the spread of delay and loss, and Pass or Fail against the target band, as a bar over that band.
+
+**Inputs and their tolerances.** Each is taken either way by a share of what the stackup or the track says.
+
+| Input | Usual tolerance | Source |
+|---|---|---|
+| Dielectric height, every sheet together | ±10 % | [Eurocircuits](https://www.eurocircuits.com/finished-pcb-thickness-tolerances/): "the typical thickness tolerance for FR4 is ±10 %", prepreg "similar to base material" |
+| Dielectric constant, every sheet together | ±1 % | Isola's [370HR Dk/Df tables](https://www.isola-group.com/wp-content/uploads/data-sheets/370HR__Dk_Df_Tables.pdf) (revision E, 2020): at 1 GHz the constant falls by 0.018 to 0.021 for each per cent more resin in 1080, 2116 and 7628 (2116 cores: 4.26 at 47 %, 4.17 at 51 %, 4.11 at 54 %), which is about 0.5 % of it. Aismalibar's FR-4 prepreg sheet [DS_47](https://www.aismalibar.com/wp-content/uploads/2024/07/DS_47_FR4-iGAV-FR95-HTG-Tg-%E2%89%A5155oC.pdf) holds resin content to ±2 % (IPC-TM-650 2.3.16.1C), for 7628 and 2116. Together ±0.04, or ±1 %. Rogers states ±0.05 on 3.48 (±1.4 %) for RO4350B. Two makers' figures put together, and only the spread of resin; the constant a maker states for a sheet can be off by more than that |
+| Track width after etching | ±20 % | [JLCPCB capabilities](https://jlcpcb.com/capabilities/pcb-capabilities): "±20 %". [AdvancedPCB's capabilities](https://www.advancedpcb.com/getmedia/6c0a8498-98c6-46f5-98c3-897a1d259dd0/AdvancedPCB_Aurora-Facility-Capabilities-2026-Final.pdf) quote IPC-6012: "max conductor width reduction of 20 %" |
+| Copper thickness, plating included | ±10 % | IPC-4562, as [Eurocircuits](https://www.eurocircuits.com/tolerances-on-copper-thickness/) quotes it: foil "up to a maximum of 10 % reduction". The spread of plating on outer layers is not published; IPC-A-600J sets a least thickness only |
+| Solder mask thickness | ±50 % | JLCPCB gives 0.5 or 0.6 mil over tracks and 0.8 or 1.2 mil over bare board on two of its pages. Kestrel takes one mask thickness everywhere, and half of it either way holds both |
+
+Every sheet of insulation moves together, and so does every copper layer. Where two sheets push the same way, as on both sides of a stripline, that is the wider of the two choices. Width is changed at both edges alike, so the pitch of a pair stays (as Polar's solvers do it), and copper beside the track on the same layer grows by the same etch. The target band is the line's own target and tolerance; makers' usual impedance tolerance is ±10 % ([JLCPCB](https://jlcpcb.com/capabilities/pcb-capabilities); AdvancedPCB: "10 % or 5 Ω, whichever is greater"; [Polar AP521](https://www.polarinstruments.com/support/stackup/AP521.html): "more often specified with a tolerance of ±10 %").
+
+**Method.** Each input is solved at both ends of its tolerance with the others as drawn: half the difference is how far it moves the figure, the rest its bend. A stated tolerance is taken as three standard deviations of a normal spread. The variance is the sum over the inputs (JCGM 100:2008, the GUM, 5.1.2), with the second-order term of its note, and the mean moves by the bends. The range is three standard deviations either side, moved for the skew of the bends by the expansion of Cornish and Fisher (1937): 99.7 % of a normal spread, which leaves room for what this misses and still holds 99 %. The worst case is solved in full, with every input at the end that pushes the figure that way. The solver's error, how far the figure moves between the usual grid and one half as fine, is added to both ends. 18 solves in all, side by side.
+
+**Checks** (`cargo test --release -p ecad-sim --lib impedance::tests::spread -- --include-ignored --nocapture`):
+
+- In one insulation, impedance goes with 1/√εr and delay with √εr. The effect of the dielectric constant agrees with that to the four figures printed.
+- Against 1,000 boards each, with every input drawn at random from the same normal spreads and solved in full, on the usual four-layer board:
+
+| Line | Figure | Quick range | 1,000 boards, 0.5 to 99.5 % | Boards inside | As wide |
+|---|---|---|---|---|---|
+| Microstrip, 180 µm | Impedance | 43.1 to 55.0 Ω | 44.1 to 53.9 Ω | 99.8 % | 1.22 times |
+| | Delay | 5.815 to 5.981 ns/m | 5.820 to 5.966 ns/m | 99.8 % | 1.14 times |
+| | Loss at 1 GHz | 6.56 to 7.30 dB/m | 6.57 to 7.22 dB/m | 99.5 % | 1.13 times |
+| Pair on the top, 130/150 µm | Impedance | 87.3 to 111.9 Ω | 89.3 to 109.0 Ω | 99.7 % | 1.25 times |
+| | Delay | | | 99.7 % | 1.25 times |
+| | Loss | | | 99.5 % | 1.11 times |
+| Inner pair, 100/150 µm | Impedance | 85.7 to 106.0 Ω | 87.3 to 103.6 Ω | 99.8 % | 1.24 times |
+| | Delay | | | 99.7 % | 1.13 times |
+| | Loss | | | 99.3 % | 1.10 times |
+
+The target of [SIGNALS.md](SIGNALS.md#step-9-the-range-over-the-made-board-medium), at least 99 % inside and under 1.5 times as wide, holds on all nine. Track width moves impedance most on all three lines and dielectric height moves loss most. Delay moves most with the mask on the outer lines and with the dielectric constant on the inner pair. With 2.576 standard deviations, as for 99 % of a normal spread, the microstrip held only 98.9 % (with ±5 % on the constant, an earlier trial), as the spread of impedance leans towards high values.
+
+On a pair of CM5 Minima (`PCIE_PI.TX`, 140/154 µm on F.Cu over In1.Cu), 92.5 Ω as drawn comes to 80.8 to 105.4 Ω, 76.2 to 111.7 Ω at worst, and track width moves it by ±11.4 Ω. That fails a target of 85 Ω ± 10 % on some boards, as a maker without impedance control would make it. A maker who controls impedance tunes the width by test coupons, which these tolerances do not know.
+
+**What it leaves out.** The random boards use the same spreads as the quick range, so the check proves the sums, not the tolerances. No board was measured. Sheets that vary each on their own, glass weave, and mask that thins at track edges are not in it. Tolerances can't be set yet.
+
 ### What you must know
 
-- The stackup is taken as given. A finished board differs from it by several per cent, which moves impedance far more than any error above.
+- A finished board differs from its stackup by several per cent, which moves impedance far more than any error above. *As made* gives the range that follows from that ([below](#over-made-boards)); every other figure is for the stackup as given.
 - Widths are at the foot of the track. Each side gets narrower towards the top by 20 % of the copper's thickness, unless `Stackup::taper` says otherwise.
 - **Copper is taken as smooth where the stackup gives no roughness, and our KiCad reader never passes one on yet.** Loss then reads low: 2 µm of roughness adds 58 % to copper loss at 1 GHz.
 - Dielectric constants are the same at every frequency unless a sheet of the stackup follows the Djordjevic-Sarkar model, as KiCad 11 lets it say. KiCad takes a constant where the board says nothing, and so does Kestrel. In truth they fall by about 3 % for each tenfold in frequency at a loss tangent of 0.02.

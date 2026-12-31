@@ -53,7 +53,7 @@ So the maths is only half of it. These are the rules:
 
 ## Where we are
 
-Working and tested: impedance, delay, loss and coupling of any cross-section, and a net followed along a real board. Against Polar's solver it is within 0.09 % on nine pairs, and 0.5 % off the one line we have a measurement of.
+Working and tested: impedance, delay, loss and coupling of any cross-section, and a net followed along a real board. Against Polar's solver it is within 0.09 % on nine pairs, and 0.5 % off the one line we have a measurement of. The range of a line over boards as made, from published tolerances, is there too (step 9, for lines only).
 
 What the code takes for granted today, and what replaces it:
 
@@ -301,6 +301,8 @@ The language that all later steps speak.
 4. The verdict, by the worst end.
 
 **Done when:** on a channel small enough to solve 1,000 times in full, the quick range covers 99 % of the results and is less than 1.5 times as wide (**target**).
+
+**Built for lines** (`sim/src/impedance/spread`), shown at the cut in *Signals* as *As made*. How, its sources and its checks are in [SIMULATION.md](SIMULATION.md#over-made-boards). On three lines against 1,000 boards each, solved in full, the quick range of impedance, delay and loss held 99.3 to 99.8 % of them and was 1.10 to 1.25 times as wide. Still to do: vias and the whole channel (steps 5 and 6), and the tolerances of the user's own board maker.
 
 ### Step 10: while you draw (medium)
 

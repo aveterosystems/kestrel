@@ -18,11 +18,12 @@
 //! - `aggressors`: the nets that the crosstalk check finds coupling into a line, on any layer
 //! - `edge`: an edge along the track, `edge_chart`: its voltage against time, and `edge_ends`: what is at its ends
 //! - `places`: the worst places of a line, and the rows of the list of signals
-//! - `cross_section`: the cut across a line, drawn to scale
+//! - `cross_section`: the cut across a line, drawn to scale; `as_made`: the same line over boards as made
 //! - `width`: the width that gives an impedance; `width_chart`: impedance against width
 
 mod aggressors;
 mod analysis;
+mod as_made;
 mod board_signals;
 mod cables;
 mod chips;

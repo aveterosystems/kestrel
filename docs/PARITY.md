@@ -248,7 +248,7 @@ Of the 217 rows in sections 1 to 11, Kestrel has 126, part of 47, and not the ot
 | Capability | Altium | KiCad | Kestrel | Still missing |
 |---|---|---|---|---|
 | Circuit simulation | Yes | Yes, ngspice | No. Shown, not built | All of it |
-| Signal analysis | Reflections, crosstalk | Unconfirmed on the board | Yes. Impedance, loss, crosstalk, an edge along the track | – |
+| Signal analysis | Reflections, crosstalk | Unconfirmed on the board | Yes. Impedance, loss, crosstalk, an edge along the track, and the range of impedance, delay and loss over made boards | Tolerances of your own board maker |
 | Voltage drop | Add-on by Keysight | Unconfirmed | Yes. Also current density, and the source of each load | – |
 | Inductance of switching loops | Unconfirmed | Unconfirmed | Yes. Each input capacitor alone and together, with the current over the board, after each change | – |
 | Heat on the board | Unconfirmed | Unconfirmed | Yes. With heatsinks, wind, cables and measured temperatures | – |

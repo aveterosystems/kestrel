@@ -38,9 +38,12 @@ pub(crate) struct Marks {
     pub most: f32,
     pub usual: f32,
     pub now: f32,
+    /// Where the figure may come to lie, such as over boards as made.
+    pub spread: Option<[f32; 2]>,
 }
 
-/// What is allowed as a green stretch, with a line at the usual and a mark where the figure stands now.
+/// What is allowed as a green stretch, with a line at the usual and a mark where the figure stands now. Where it may
+/// come to lie is a darker stretch round the mark, in the colour of warnings where it leaves what is allowed.
 pub(crate) fn range_bar(marks: Marks, theme: &Theme) -> Div {
     let at = |place: f32| div().absolute().left(relative(place.clamp(0., 1.)));
     let allowed = at(marks.least)
@@ -49,6 +52,15 @@ pub(crate) fn range_bar(marks: Marks, theme: &Theme) -> Div {
         .rounded_full()
         .bg(theme.ok.opacity(0.45));
     let usual = at(marks.usual).h_full().w(px(2.)).ml(px(-1.)).bg(theme.ok);
+    let spread = marks.spread.map(|[low, high]| {
+        let inside = low >= marks.least && high <= marks.most;
+        at(low)
+            .top(px(-2.))
+            .h(px(8.))
+            .w(relative((high.min(1.) - low.max(0.)).max(0.)))
+            .rounded_full()
+            .bg(if inside { theme.ink2 } else { theme.warn }.opacity(0.6))
+    });
     // The ground round the mark keeps it apart from what it stands on.
     let now = at(marks.now)
         .top(px(-6.))
@@ -64,5 +76,6 @@ pub(crate) fn range_bar(marks: Marks, theme: &Theme) -> Div {
         .bg(theme.line)
         .child(allowed)
         .child(usual)
+        .children(spread)
         .child(now)
 }

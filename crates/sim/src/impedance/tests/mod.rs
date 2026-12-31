@@ -14,6 +14,7 @@ mod openings;
 mod published;
 mod search;
 mod speed;
+mod spread;
 
 use std::sync::Arc;
 
