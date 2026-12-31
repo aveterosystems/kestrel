@@ -50,6 +50,23 @@ fn a_wide_track_joins_its_area_through_as_many_vias_as_it_asks_for() {
 }
 
 #[test]
+fn many_vias_stand_in_a_block() {
+    let mut board = board();
+    let class = &mut Arc::make_mut(&mut board.classes)[1];
+    class.track_width = Some(mm(3.0));
+    let many = routed(&board, &few());
+    let vias = &many.laid.vias;
+    assert!(vias.len() >= 4, "{}", vias.len());
+    let is_in_line = |one: &Via, other: &Via| one.at.x == other.at.x || one.at.y == other.at.y;
+    let in_line = |via: &Via| vias.iter().filter(|other| is_in_line(via, other)).count() >= 2;
+    assert!(
+        vias.iter().all(in_line),
+        "{:?}",
+        vias.iter().map(|via| via.at).collect::<Vec<_>>()
+    );
+}
+
+#[test]
 fn a_place_without_room_for_them_is_told() {
     let mut board = board();
     // Pads through the board leave room for one via beside the second pad.

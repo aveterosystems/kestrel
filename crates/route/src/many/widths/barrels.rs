@@ -218,15 +218,19 @@ impl Place {
                 .collect();
             let ways = from
                 .iter()
-                .flat_map(|&from| (0..WAYS).map(move |n| (from, around(from, apart, n))));
+                .flat_map(|&from| (0..WAYS).map(move |n| (n, from, around(from, apart, n))));
             let is_apart = |at: Point| from.iter().all(|other| other.distance(at) >= apart - 2.0);
-            let ways: Vec<_> = ways.filter(|(_, at)| is_apart(*at)).collect();
+            let mut ways: Vec<_> = ways.filter(|(_, _, at)| is_apart(*at)).collect();
+            // In rows and as close together as can be, and aslant only where there is no other room.
+            let far = |at: Point| from.iter().map(|other| other.distance(at)).sum::<f64>();
+            let order = |(n, _, at): &(usize, Point, Point)| (n % (WAYS / 4) != 0, far(*at));
+            ways.sort_by(|a, b| order(a).partial_cmp(&order(b)).unwrap_or(std::cmp::Ordering::Equal));
             // Off the pads of the net if there is room, or else only out of them.
             let room = [FROM_PAD, 0.0].into_iter().find_map(|from_pad| {
                 let mut ways = ways
                     .iter()
-                    .filter(|(_, at)| !is_near_solder(world, &drill, *at, from_pad));
-                ways.find_map(|&(from, at)| Some((at, self.stubs(world, rooms, from, at)?)))
+                    .filter(|(_, _, at)| !is_near_solder(world, &drill, *at, from_pad));
+                ways.find_map(|&(_, from, at)| Some((at, self.stubs(world, rooms, from, at)?)))
             });
             let Some((at, stubs)) = room else { return };
             self.new.vias.push(Via { at, ..self.via.clone() });
@@ -293,8 +297,8 @@ impl Place {
 /// One of the places round a via.
 fn around(from: Point, apart: f64, n: usize) -> Point {
     let turn = std::f64::consts::TAU * n as f64 / WAYS as f64;
-    // Rounded outwards, so that it is never too near.
-    let out = |part: f64| (part * apart).abs().ceil().copysign(part) as Nm;
+    // Rounded outwards, so that it is never too near, but for what is only the last digit of a right angle.
+    let out = |part: f64| ((part * apart).abs() - 1e-3).ceil().max(0.0).copysign(part) as Nm;
     from + Point::new(out(turn.cos()), out(turn.sin()))
 }
 
