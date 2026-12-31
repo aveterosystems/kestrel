@@ -16,7 +16,7 @@ use rayon::prelude::*;
 pub use range::{Range, Verdict};
 pub use tolerances::{Input, Tolerances};
 
-use super::answer::{Answer, solve_on};
+use super::answer::{Answer, solve_on_grid};
 use super::section::Section;
 use super::stackup::Stackup;
 use crate::Problem;
@@ -42,10 +42,10 @@ pub struct Made {
 pub fn spread(stack: &Stackup, section: &Section, tolerances: &Tolerances, hertz: f64) -> Result<Made, Problem> {
     let solve = |shares: &[f64; 5]| -> Result<[f64; 3], Problem> {
         let (stack, section) = as_made(stack, section, shares)?;
-        Ok(figures(&solve_on(&stack, &section, 1.0)?, hertz))
+        Ok(figures(&solve_on_grid(&stack, &section, 1.0)?, hertz))
     };
     let drawn = solve(&[0.0; 5])?;
-    let coarse = figures(&solve_on(stack, section, 0.5)?, hertz);
+    let coarse = figures(&solve_on_grid(stack, section, 0.5)?, hertz);
     let one_at_a_time: Vec<[f64; 5]> = (0..10)
         .map(|k| {
             std::array::from_fn(|i| {

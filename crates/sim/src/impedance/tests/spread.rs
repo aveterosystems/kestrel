@@ -7,7 +7,7 @@ use ecad_model::{LayerId, mm};
 use super::Sheet::{Copper, Core};
 use super::behaviour::four_layers;
 use super::{board, compare};
-use crate::impedance::answer::solve_on;
+use crate::impedance::answer::solve_on_grid;
 use crate::impedance::spread::as_made;
 use crate::impedance::{Input, Line, Range, Section, Stackup, Tolerances, Verdict, spread};
 
@@ -141,7 +141,7 @@ fn random_boards(stack: &Stackup, section: &Section, tolerances: &Tolerances, co
         .par_iter()
         .map(|shares| {
             let (stack, section) = as_made(stack, section, shares).unwrap();
-            let answer = solve_on(&stack, &section, 1.0).unwrap();
+            let answer = solve_on_grid(&stack, &section, 1.0).unwrap();
             let main = answer.main();
             [main.impedance, main.delay, main.at(GIGAHERTZ).loss]
         })
