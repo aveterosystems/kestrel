@@ -300,7 +300,7 @@ pub(in crate::many) fn price_of(ground: &Ground, prices: &Prices, bundles: &Bund
             true => 0.0,
             false => way.vias(&ground.grid).map(|(spot, _)| stray(spot)).sum(),
         };
-        let vias = near.count() as f32 * prices.near_pad + stray * prices.via_of(own, &ground.grid);
+        let vias = near.count() as f32 * prices.near_pad + stray * prices.via;
         prices.of(own, way, &ground.grid, more) + vias
     };
     ways.iter().map(price).sum()

@@ -4,7 +4,7 @@
 use std::collections::BTreeSet;
 use std::sync::Arc;
 
-use ecad_model::{Board, LayerId, NetId, Nm, Point, Track, TrackShape};
+use ecad_model::{Board, LayerId, NetId, Nm, Pad, PadShape, Point, Track, TrackShape};
 use ecad_rules::shape::Outline;
 use ecad_rules::{ItemId, Rules};
 
@@ -33,14 +33,15 @@ struct Pin {
     net: NetId,
     layer: LayerId,
     outline: Outline,
-    width: Nm,
+    /// Its shorter side, or none for one with a shape of its own.
+    side: Option<Nm>,
 }
 
 /// The board with all its tracks from `first` on like that. `None` when they are already.
 pub fn neck_to_pads(rules: &Rules, first: usize) -> Option<Board> {
     let board = rules.board();
     let new = board.tracks.get(first..)?;
-    let pins = pins(rules, new);
+    let (pins, least) = (pins(rules, new), board.limits.track_width.unwrap_or(0));
     let mut met = vec![[End::default(); 2]; new.len()];
     for (n, track) in new.iter().enumerate() {
         let Some(ends) = ends(track) else { continue };
@@ -51,9 +52,10 @@ pub fn neck_to_pads(rules: &Rules, first: usize) -> Option<Board> {
             };
             let inside = to_edge(&pin.outline, at, ends[1 - which]);
             met[n][which].inside = inside;
-            if pin.width < track.width {
+            let width = across((pin.side, &pin.outline), at, track.width).max(least);
+            if width < track.width {
                 let long = inside + PAST as f64;
-                narrow(new, &mut met, (n, which), Neck { long, width: pin.width });
+                narrow(new, &mut met, (n, which), Neck { long, width });
             }
         }
     }
@@ -79,7 +81,6 @@ fn ends(track: &Track) -> Option<[Point; 2]> {
 fn pins(rules: &Rules, tracks: &[Track]) -> Vec<Pin> {
     let board = rules.board();
     let nets: BTreeSet<NetId> = tracks.iter().map(|track| track.net).collect();
-    let least = board.limits.track_width.unwrap_or(0);
     let mut pins = Vec::new();
     for (n, part) in (0..).zip(board.footprints.iter()) {
         for (p, pad) in (0..).zip(&part.pads) {
@@ -93,19 +94,35 @@ fn pins(rules: &Rules, tracks: &[Track]) -> Vec<Pin> {
                 board
                     .copper()
                     .filter(|layer| item.layers(board).contains(*layer))
-                    .map(|layer| {
-                        let size = pad.on(layer).size;
-                        Pin {
-                            net: pad.net,
-                            layer,
-                            outline: rules.outline(item, layer),
-                            width: size.0.min(size.1).max(least),
-                        }
+                    .map(|layer| Pin {
+                        net: pad.net,
+                        layer,
+                        outline: rules.outline(item, layer),
+                        side: short_side(&pad.on(layer)),
                     }),
             );
         }
     }
     pins
+}
+
+/// The shorter side of a pad. One with a shape of its own has none, as its size is that of the small pad it's built on.
+pub(crate) fn short_side(pad: &Pad) -> Option<Nm> {
+    let has_own = matches!(pad.shape, PadShape::Custom { .. });
+    (!has_own).then(|| pad.size.0.min(pad.size.1))
+}
+
+/// How wide a pad is at a place in it: its shorter side, or the shortest way across. No more than `most`.
+pub(crate) fn across((side, outline): (Option<Nm>, &Outline), at: Point, most: Nm) -> Nm {
+    if let Some(side) = side {
+        return side.min(most);
+    }
+    let chord = |(x, y): (Nm, Nm)| {
+        let end = |by: Nm| Point::new(at.x + x * by, at.y + y * by);
+        (to_edge(outline, at, end(most)) + to_edge(outline, at, end(-most))) as Nm
+    };
+    let ways = [(1, 0), (0, 1), (1, 1), (1, -1)];
+    ways.into_iter().map(chord).fold(most, Nm::min)
 }
 
 /// How far it is from a place in a pad to its edge on the way to another.
@@ -178,7 +195,7 @@ fn cut(track: &Track, met: [End; 2]) -> Vec<Track> {
 
 #[cfg(test)]
 mod tests {
-    use ecad_model::{Pad, mm};
+    use ecad_model::{Fill, LineStyle, Shape, ShapeKind, mm};
 
     use super::*;
     use crate::sketch::{self, At};
@@ -228,6 +245,46 @@ mod tests {
             "{found:?}"
         );
         assert_eq!((found[1].1, found[1].2), (sketch::at((0.0, 5.0)), mm(0.5)));
+    }
+
+    #[test]
+    fn a_pad_with_a_shape_of_its_own_is_as_wide_as_its_copper() {
+        // It is drawn as the same bar, 0.25 mm by 1 mm, on a pad of a hundredth of a millimetre.
+        let bar = Shape {
+            kind: ShapeKind::Line {
+                start: sketch::at((0.0, -0.375)),
+                end: sketch::at((0.0, 0.375)),
+            },
+            width: mm(0.25),
+            style: LineStyle::Solid,
+            fill: Fill::None,
+            layer: LayerId(0),
+            net: NetId::NONE,
+            src: None,
+        };
+        let pad = Pad {
+            shape: PadShape::Custom {
+                rect: true,
+                parts: vec![bar],
+            },
+            size: (mm(0.01), mm(0.01)),
+            ..sketch::pad(1, (0.0, 0.0))
+        };
+        let mut board = sketch::board(2, 1);
+        board.footprints = Arc::new(vec![Arc::new(sketch::part((0.0, 0.0), vec![pad]))]);
+        board.tracks = Arc::new(vec![Track {
+            width: mm(0.5),
+            ..sketch::track(1, 0, (0.0, 0.0), (0.0, 5.0))
+        }]);
+        let rules = Rules::new(&board, &Default::default(), |_, _, _| Default::default());
+        let widths: Vec<Nm> = neck_to_pads(&rules, 0)
+            .unwrap()
+            .tracks
+            .iter()
+            .map(|track| track.width)
+            .collect();
+        assert!((widths[0] - mm(0.25)).abs() <= 20_000, "{widths:?}");
+        assert_eq!(widths[1], mm(0.5));
     }
 
     #[test]

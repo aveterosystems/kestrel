@@ -124,7 +124,7 @@ impl<'a> Look<'a> {
             },
             longest: Longest::of(errand.line, on.grid),
             weight: own.weight,
-            via_price: on.prices.via_of(own, on.grid),
+            via_price: on.prices.via,
             guide: None,
             haste: errand.pressure.map_or(1.0, |_| HASTE),
             on,

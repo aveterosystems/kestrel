@@ -3,7 +3,6 @@
 
 use std::collections::{BTreeMap, BTreeSet};
 
-use ecad_connect::{ground_layers, grounds_on};
 use ecad_model::{LayerId, NetId, Nm, ViaKind};
 use ecad_rules::{Constraint, Item};
 
@@ -20,10 +19,6 @@ const USUAL_NECK: Nm = 1_000_000;
 /// No track is thinner where the project gives no least width. Most makers of boards go down to 0.1 mm at their usual
 /// price.
 const THINNEST: Nm = 100_000;
-
-/// A via through a board of 1.6 mm has 1.3 nH (Johnson and Graham, *High-Speed Digital Design*, 1993, chapter 7), and so
-/// have about 2 mm of a thin track over a plane on the far side.
-const GROUND_VIA: Nm = 2_000_000;
 
 /// How freely a net may be narrow. It gets more only where it has no way otherwise.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, PartialOrd, Ord)]
@@ -75,8 +70,6 @@ pub(in crate::many) struct Own {
     pub via: usize,
     /// The smaller via that it may have where its track may be narrow.
     pub small_via: Option<usize>,
-    /// The most that a via may count, in track. Ground that lies beneath is reached by one, not by a long track.
-    pub via_worth: Option<Nm>,
     /// How many times more its way counts than that of the thinnest net.
     pub weight: f32,
 }
@@ -124,7 +117,6 @@ impl Brushes {
     ) -> Self {
         let mut all = Self::default();
         let mut alike: (Vec<Likeness>, Vec<Likeness>) = Default::default();
-        let grounds = grounds_on(world.board(), &ground_layers(world.board()));
         let (copper, smallest) = (neck_length::copper(world.board()), smallest_via(world));
         for &net in nets {
             let like = likeness(world, net, nets, layers);
@@ -169,7 +161,6 @@ impl Brushes {
                 longest: (thin != full && freedom < Freedom::AnyLength && longest < Nm::MAX).then_some(longest),
                 via,
                 small_via,
-                via_worth: (grounds.contains(&net) || trunks.has(net)).then_some(GROUND_VIA),
                 weight: 1.0,
             });
         }

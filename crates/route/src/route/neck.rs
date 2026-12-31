@@ -13,7 +13,7 @@ use super::stage::Stage;
 use super::{Mode, Route, Spot};
 use crate::clash::Clash;
 use crate::neck_length;
-use crate::pin_widths::PAST;
+use crate::pin_widths::{PAST, across, short_side};
 use crate::push::Pushed;
 use crate::room::Room;
 use crate::shape::{Corners, Path};
@@ -70,11 +70,12 @@ impl Neck {
         (at, pad): (Point, ItemId),
         has_room: bool,
     ) -> Option<Self> {
-        let Some(Item::Pad(_, pad)) = pad.find(world.board()) else {
+        let item = pad.find(world.board())?;
+        let Item::Pad(_, pad) = item else {
             return None;
         };
-        let size = pad.on(full.layer).size;
-        let across = size.0.min(size.1);
+        let outline = world.rules().outline(item, full.layer);
+        let across = across((short_side(&pad.on(full.layer)), &outline), at, full.width);
         let is_slim = across < full.width;
         let (width, shortest, longest) = match world.board().neck_of(full.net) {
             Some(own) if is_slim || !has_room => (own.width, 0, own.longest),

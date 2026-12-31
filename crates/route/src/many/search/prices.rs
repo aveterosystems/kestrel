@@ -52,16 +52,10 @@ impl Prices {
         if self.stays_narrow(own) { 1.0 } else { self.narrow }
     }
 
-    /// What a via of a net costs.
-    pub fn via_of(&self, own: &Own, grid: &Grid) -> f32 {
-        let most = own.via_worth.map_or(f32::MAX, |most| most as f32 / grid.step as f32);
-        self.via.min(most)
-    }
-
     /// What a way costs with nothing in its way, as the search counts it. `more` says how many times more a step
     /// to a place costs that goes one of the ways.
     pub fn of(&self, own: &Own, way: &Way, grid: &Grid, more: impl Fn(Step, usize) -> f32) -> f32 {
-        let (mut price, via) = (0.0, self.via_of(own, grid));
+        let (mut price, via) = (0.0, self.via);
         let mut before = None;
         for pair in way.0.windows(2) {
             let ((from, ax, ay), (to, bx, by)) = (grid.split(pair[0].place()), grid.split(pair[1].place()));

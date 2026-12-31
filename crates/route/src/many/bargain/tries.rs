@@ -36,9 +36,10 @@ const PRICES: [(f32, f32); 12] = [
     (14.0, 1.0),
     (8.0, 1.0),
 ];
-/// What a via is worth in track when results are compared and made shorter. With so much there are about as many vias
-/// as designers put on the same boards, and less track.
-const VIA_WORTH: Nm = 8_000_000;
+/// What a via is worth in track when results are compared and made shorter. One through a board of 1.6 mm has 1.3 nH
+/// (Johnson and Graham, *High-Speed Digital Design*, 1993, chapter 7), and so have about 2 mm of a thin track over a
+/// plane on the far side.
+const VIA_WORTH: Nm = 2_000_000;
 /// How many times more a step costs on a layer that is kept whole. A track there cuts the way back of every signal
 /// beside it, so it is the last resort, and then as short as can be.
 const ON_WHOLE: f32 = 10.0;

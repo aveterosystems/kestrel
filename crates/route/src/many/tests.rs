@@ -51,7 +51,6 @@ fn line(places: &[Place]) -> Line {
             longest: None,
             via: 0,
             small_via: None,
-            via_worth: None,
         },
         pieces: places.iter().map(piece).collect(),
         narrow: Vec::new(),

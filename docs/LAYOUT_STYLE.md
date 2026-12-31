@@ -32,7 +32,7 @@ Letters in brackets are the [sources](#sources). *Own* means that we chose the f
 | Rule | From | How |
 |---|---|---|
 | Tracks side by side have the same gaps, wider than the least where there is room | [A], [R] | Not yet |
-| A signal stays on one layer where it can, and changes twice at most: down and back up | own | Scored: a via counts as much as 8 mm of track. Not held yet, some nets change more often |
+| A signal stays on one layer where it can, and changes twice at most: down and back up | own | Scored: a via counts as much as 2 mm of track. Not held yet, some nets change more often |
 | A track enters a pad at its middle and along it, not between two pads | [A] | Scored in part |
 | A wide track is as wide as the pad where it comes to it | own, from the boards of [A] | Held |
 | Teardrops at pads and vias | [A] | Tool |

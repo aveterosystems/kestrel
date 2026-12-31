@@ -16,7 +16,7 @@ The method is known: nets bargain for places until no two want the same one ([Pa
 4. **Bargaining.** Where nets meet, the place gets dearer, and the nets there are laid again. The price of meeting rises by 30 % each round. It ends when nets no longer meet, or after 15 rounds that weren't clearly calmer. Until then each search takes a good way, not the best, as nets are laid again anyway, and only the ways that meet others are. A coarse map leads it round what is in the way, and several nets are looked for at once (see [Crowded boards](#crowded-boards)). Shortening then finds the best.
 5. **Settling.** What still meets is taken out and joined again round everything else. If need be it goes through what is in the way, which is then laid again, and so on for up to 30 nets in a row. That only counts if fewer connections are open at the end, and never if a main supply loses its place by it.
 6. **More goes.** Where something is still open, the router goes on from what it has, with narrower tracks and smaller vias allowed for the nets that are open. Then up to eleven goes with other prices follow, four at a time, for as long as they leave less open.
-7. **Shortening.** In the best three, each net is laid again beside all others as long as that makes it at least 1 % cheaper. Only nets near a change are tried again. A via counts as much as 8 mm of track here, and that's what keeps vias few. A turn costs ten times as much as before, so tracks lose corners that they don't need. In the last stage a step with no other track beside it and a via with none in line cost half as much again, so tracks run side by side and vias stand in rows.
+7. **Shortening.** In the best three, each net is laid again beside all others as long as that makes it at least 1 % cheaper. Only nets near a change are tried again. A via counts as much as 2 mm of track here. One through a board of 1.6 mm has about 1.3 nH (Johnson and Graham, *High-Speed Digital Design*, 1993, chapter 7), and 2 mm of thin track above a plane on the far side has about as much. So a net goes beneath what is in its way sooner than a long way round it. A turn costs ten times as much as before, so tracks lose corners that they don't need. In the last stage a step with no other track beside it and a via with none in line cost half as much again, so tracks run side by side and vias stand in rows.
 8. **Exact check.** The tracks are measured by the exact shapes and rules, not by the grid. A net with something too close is left out and tried again round the rest.
 9. **Necks.** Each narrow part gets as wide as it has room for.
 10. **Areas.** Areas are filled again round the new tracks. If that cut one apart or left a pad without its area, the router goes on from there. Its own tracks may move for that, except those of nets with areas.
@@ -55,7 +55,7 @@ Six real boards have two layers and ground areas. Against the router before it, 
 
 What stays open is now mostly single signals, no longer ground. On a board as full as interf_u that costs a few of them.
 
-**A ground via counts as 2 mm of track at most**, instead of 8 mm. A via through a board of 1.6 mm has about 1.3 nH (Johnson and Graham, *High-Speed Digital Design*, 1993, chapter 7), which 2 mm of thin track above a plane on the far side has too. A longer track would be the worse way to ground.
+**A ground via counts as 2 mm of track**, as every via does. A longer track would be the worse way to ground.
 
 On 18 real boards with their designer's placement and none of their tracks, one go each, against the router before it:
 
@@ -104,7 +104,7 @@ With a limit of 5 minutes the four most crowded of them have 94 connections open
 
 ## Necks
 
-**A track is never wider than the pad it comes to.** Out of a pin it is as wide as the pin, but no less than the net's least width, and gets its full width 0.25 mm past the edge of the pad. Nets that Kestrel routes get this once they are laid (`crates/route/src/pin_widths.rs`), and so does a track laid by hand. Pairs keep the width for their impedance.
+**A track is never wider than the pad it comes to.** Out of a pin it is as wide as the pin (its copper, where the pad has a shape of its own), but no less than the net's least width, and gets its full width 0.25 mm past the edge of the pad. Nets that Kestrel routes get this once they are laid (`crates/route/src/pin_widths.rs`), and so does a track laid by hand. Pairs keep the width for their impedance.
 
 A wide track often can't reach a fine pin at its full width. Near a pad it may be as narrow as the board's minimum track width, for 1 mm. Where the project sets no minimum, that's 0.1 mm. If the net or its class sets a neck of its own, that counts instead.
 
@@ -203,7 +203,7 @@ The board shows the tracks while they're laid, about once a second. It's the fir
 
 **At the parts** Route nets also adds small areas for supplies where pads of one stand together, such as a pin with its capacitors.
 
-**Supplies that go far** run on the side with fewer pads where the ground has a layer inside the board: those with 8 pads or more, with a via at each part. They are twice as wide where that side is all but free, with a tenth of the pads of the other or fewer. A step of theirs costs three times as much on the other side, and a via as much as 2 mm of track instead of 8. So the side with the parts is left to signals, as on the four-layer boards of Phil's Lab. It isn't done on two layers, as it would cut the ground, or where both sides have parts. That's `crates/route/src/many/widths/trunks.rs`.
+**Supplies that go far** run on the side with fewer pads where the ground has a layer inside the board: those with 8 pads or more, with a via at each part. They are twice as wide where that side is all but free, with a tenth of the pads of the other or fewer. A step of theirs costs three times as much on the other side. So the side with the parts is left to signals, as on the four-layer boards of Phil's Lab. It isn't done on two layers, as it would cut the ground, or where both sides have parts. That's `crates/route/src/many/widths/trunks.rs`.
 
 **Which nets.** Those that carry 0.25 A or more by the loads that are set. Without loads, all supplies that the design names and that feed parts. Left out are ground, nets with an area or tracks already, and nets that switch, such as the output of a motor driver: a large area of those radiates. A net that is chosen gets one whatever it carries.
 
