@@ -5,6 +5,7 @@
 //! - `given`: reading what a tool was given; `writing`: names, figures and lists in an answer
 //! - `overview`, `find`: what there is
 //! - `parts`, `nets`, `distances`, `board_setup`: what is known of it
+//! - `copper_table`: the board as one draws copper on it, every pad with its place
 //! - `layout_needs`: what the circuit needs of its layout, and whether the board gives it
 //! - `checks`: asking for the checks
 //! - `simulate`: asking the solver; `results`: its answers in words, `ground`: how whole the ground is, and `loops`:
@@ -15,6 +16,7 @@
 //!   and `solved_picture`: where the current is dense or the board warm
 //! - `window`: questions for the user and the plan, which the window answers
 //! - `workbench`: the draft, with every action of `ecad_actions` as a tool
+//! - `trying`: ways to place parts, looked at in the draft and none kept
 //! - `makers`: 3D models made by a second agent beside the work of the first, with the tools in `few`
 //! - `steps`: one use of a tool, as the panel shows it; `exchange`: what it was given and what it answered
 
@@ -22,6 +24,7 @@ mod alike;
 mod board_setup;
 mod checks;
 mod copper_picture;
+mod copper_table;
 mod datasheets;
 mod distances;
 mod exchange;
@@ -46,6 +49,7 @@ mod steps;
 mod symbols;
 #[cfg(test)]
 mod tests;
+mod trying;
 mod window;
 mod workbench;
 mod writing;
@@ -61,7 +65,10 @@ use std::{
 use ecad_assist::{Tool, Tools};
 use serde_json::Value;
 
-use super::conversation::{Reply, State};
+use super::{
+    conversation::{Reply, State},
+    guides,
+};
 use crate::drawings::film::Snapshot;
 pub(super) use exchange::Exchange;
 pub(super) use known::Known;
@@ -96,11 +103,12 @@ impl Answer {
 type Asking = fn(&Known, &Value) -> Result<Answer, String>;
 
 /// Every tool that only reads, with who answers it.
-const ALL: [(fn() -> Tool, Asking); 13] = [
+const ALL: [(fn() -> Tool, Asking); 15] = [
     (overview::tool, overview::answer),
     (find::tool, find::answer),
     (parts::tool, parts::answer),
     (nets::tool, nets::answer),
+    (copper_table::tool, copper_table::answer),
     (distances::tool, distances::answer),
     (layout_needs::tool, layout_needs::answer),
     (board_setup::tool, board_setup::answer),
@@ -109,6 +117,7 @@ const ALL: [(fn() -> Tool, Asking); 13] = [
     (find_parts::tool, find_parts::answer),
     (symbols::tool, symbols::answer),
     (datasheets::tool, datasheets::answer),
+    (guides::tool, |_, given| guides::text(given).map(Answer::new)),
     (picture::tool, picture::answer),
 ];
 
@@ -171,8 +180,15 @@ impl Tools for Reader {
         reading
             .chain(changing)
             .chain(self.makers.iter().map(|_| makers::tool()))
+            .chain([trying::tool()])
             .chain(workbench::TOOLS.map(|tool| tool()))
             .chain(window::TOOLS.map(|tool| tool()))
+            .filter(|tool| {
+                !std::env::var("ZZ_WITHOUT")
+                    .unwrap_or_default()
+                    .split(',')
+                    .any(|name| name == tool.name)
+            })
             .collect()
     }
 
@@ -243,6 +259,9 @@ impl Reader {
         }
         // One that failed has left no half of a draft.
         let mut bench = self.bench.lock().unwrap_or_else(PoisonError::into_inner);
+        if name == trying::NAME {
+            return bench.compare(given, asked);
+        }
         let changed = match ecad_actions::find(name) {
             Some(kind) => Some(bench.take(kind, given, asked, so_far, &*self.show)),
             None => bench.use_tool(name, self.makers.is_some()),

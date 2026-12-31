@@ -12,10 +12,13 @@ use serde_json::{Value, json};
 
 use super::{
     Answer, Known,
+    copper_picture::{self, Wanted},
     makers::{self, MODEL},
     steps::named,
+    trying,
 };
 use crate::{
+    assistant::guides,
     drawings::film::Snapshot,
     proposals::{Offer, Whole},
 };
@@ -154,12 +157,54 @@ impl Workbench {
         open.read_again();
         let mut text = done.said;
         done.left.iter().for_each(|line| text += &format!("\n- {line}"));
+        if !done.left.is_empty() && matches!(kind.name, "draw_tracks" | "route_nets") {
+            text += &format!("\nIf a supply is in the way, read_guide {}.", guides::CROSSING);
+        }
         text += &format!("\n{}", open.in_words());
+        let mut pictures = done.pictures;
+        if let Some(piece) = done.look {
+            let copper = copper_picture::pictures(
+                &open.known,
+                &Wanted {
+                    piece,
+                    nets: vec![],
+                    layer: None,
+                },
+            )?;
+            text += &format!("\nThe pictures show it as it is now: {}", copper.text);
+            pictures.extend(copper.pictures);
+        }
         self.keep(open);
         Ok(Answer {
-            pictures: done.pictures,
+            pictures,
             ..Answer::new(text)
         })
+    }
+
+    /// Takes each of several ways to place parts and takes it back again, so that the draft stays as it is.
+    pub(super) fn compare(&mut self, given: &Value, asked: &Arc<Known>) -> Result<Answer, String> {
+        let ways = trying::ways(given)?;
+        self.reading(asked)?;
+        let mut open = match self.0.take() {
+            Some(open) => open,
+            None => Open::new(asked)?,
+        };
+        let mut answer = Answer::default();
+        for (n, way) in (1..).zip(ways) {
+            answer.text += &format!("Way {n}. ");
+            match open.look_at_way(&way) {
+                Ok((said, picture)) => {
+                    answer.text += &said;
+                    answer.pictures.extend(picture);
+                }
+                Err(why) => answer.text += &why,
+            }
+            answer.text += "\n\n";
+        }
+        open.read_again();
+        self.keep(open);
+        answer.text += "The pictures show each way in turn, on the top. Nothing was moved.";
+        Ok(answer)
     }
 
     /// `None` when it is no tool of the draft. Where `keeps_models`, 3D models are made by another agent, whose work the
@@ -223,6 +268,32 @@ impl Open {
             asked: asked.clone(),
             known: asked.clone(),
         })
+    }
+
+    /// What parts at other places come to, and a picture of them there.
+    fn look_at_way(&mut self, given: &Value) -> Result<(String, Vec<Vec<u8>>), String> {
+        let kind = ecad_actions::find("move_parts").ok_or("Parts can't be moved.")?;
+        if !self.known.design.has_board {
+            return Err("There is no board yet. Bring the parts over with update_board first.".to_owned());
+        }
+        let before = self.draft.steps().len();
+        let done = self.draft.take(kind, given, watch(&self.asked, None))?;
+        self.read_again();
+        let known = self.known.clone();
+        let mut said = trying::in_words(&known, &done.said, given);
+        done.left.iter().for_each(|line| said += &format!("\n- {line}"));
+        let wanted = done.look.map(|piece| Wanted {
+            piece,
+            nets: vec![],
+            layer: known.design.board.copper().next(),
+        });
+        let pictures = wanted
+            .map(|wanted| copper_picture::pictures(&known, &wanted))
+            .transpose();
+        if self.draft.steps().len() > before {
+            self.draft.undo();
+        }
+        Ok((said, pictures?.map_or(vec![], |answer| answer.pictures)))
     }
 
     /// Takes the last action back. Models that were made since stay, but those of a footprint that is gone with it.

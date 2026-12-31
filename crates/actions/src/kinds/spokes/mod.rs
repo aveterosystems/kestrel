@@ -51,7 +51,7 @@ pub(crate) fn run(move_tracks: bool, run: &Run) -> Result<Done, String> {
     let world = run.world.filled(board, run.watch.stop).ok_or(STOPPED)?;
     let starved = starved(&world);
     if starved.is_empty() {
-        return Err("No pads lack thermal spokes.".into());
+        return Ok(Done::new([], "No pads lack thermal spokes.".into()));
     }
     let groups = Groups::on(board);
     let may_move = |item: Item| move_tracks && !groups.is_locked(item);

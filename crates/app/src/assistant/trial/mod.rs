@@ -99,7 +99,10 @@ fn session() -> Option<Session> {
 fn instructions_for(tools: &dyn Tools) -> String {
     let has_makers = tools.list().iter().any(|tool| tool.name == "make_models");
     let own = "Order models once the parts are settled, all in one call, and go on without waiting.";
-    let instructions = instructions();
+    let instructions = instructions()
+        + &std::env::var("ZZ_HOW")
+            .map(|f| std::fs::read_to_string(f).unwrap())
+            .unwrap_or_default();
     assert!(instructions.contains(own));
     match has_makers {
         true => instructions,
@@ -130,7 +133,10 @@ impl Talk {
             instructions: instructions_for(&*tools),
             tools: tools.clone(),
             session: session(),
-            choice: Default::default(),
+            choice: ecad_assist::Choice {
+                effort: std::env::var("ZZ_EFFORT").ok(),
+                ..Default::default()
+            },
             may_search: documents.is_web_allowed(),
             home: None,
             log: None,

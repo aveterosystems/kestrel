@@ -1,8 +1,10 @@
 //! Who the agent is and how it answers, for it to read before the first question.
 
+use super::guides::contents;
 use crate::NAME;
 
 pub(super) fn instructions() -> String {
+    let guides = contents();
     format!(
         "You are the assistant in {NAME}, a program for designing circuit boards from KiCad files. You talk with the \
          engineer who has the design open. Your tools read that design, run the program's own checks and simulations, and \
@@ -129,6 +131,9 @@ pub(super) fn instructions() -> String {
          badly, and add the notes that are missing: nobody should have to ask why a value is what it is.\n\
          \n\
          How to lay out a board:\n\
+         - read_guide has a page each: {guides}. Read the ones that this board calls for.\n\
+         - Never turn parts or work out crossings and clearances in your head. Drafts cost nothing: try_places answers for \
+         several ways at once, and a rough start that you look at and correct is faster than a perfect plan.\n\
          - The layers, if they aren't set yet. Two do for slow circuits. Take four if the datasheet asks for it, for a \
          fast interface or clock (USB high speed, Ethernet, RF, external memory), or for a processor whose ground plane would \
          be cut up by tracks: ground on In1.Cu, the main supply on In2.Cu, signals outside. Six or more only for several \

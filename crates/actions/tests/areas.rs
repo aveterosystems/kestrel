@@ -238,6 +238,28 @@ fn the_rule_area_of_a_footprint_is_found_and_named() {
 }
 
 #[test]
+fn an_area_is_removed_by_its_net_its_layer_or_a_place_in_it() {
+    let mut draft = common::draft();
+    let square = |x: f64| json!([[x, -9], [x + 4., -9], [x + 4., -5], [x, -5]]);
+    for (x, layer) in [(-9., "L0"), (0., "L0"), (0., "L3")] {
+        let given = json!({ "net": "2", "layers": [layer], "corners_mm": square(x) });
+        take(&mut draft, "add_area", given).unwrap();
+    }
+    let none = take(&mut draft, "remove_area", json!({ "net": "2", "at_mm": [8, 8] })).unwrap_err();
+    assert_eq!(
+        none,
+        "There is no such area of 2, or it is locked. It has 3 areas in all."
+    );
+    let mut left = |given: Value| {
+        take(&mut draft, "remove_area", given).unwrap();
+        draft.board().zones.len()
+    };
+    assert_eq!(left(json!({ "net": "2", "layer": "L3" })), 2);
+    assert_eq!(left(json!({ "net": "2", "at_mm": [2, -7] })), 1);
+    assert_eq!(left(json!({ "net": "2" })), 0);
+}
+
+#[test]
 fn an_area_that_makes_no_sense_is_refused() {
     let mut draft = draft();
     let mut refused = |given| take(&mut draft, "add_area", given).unwrap_err();

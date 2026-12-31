@@ -3,16 +3,16 @@
 use std::sync::Arc;
 
 use ecad_edit::{Command, Item, Relayered, schematic};
-use ecad_model::{Board, LayerId, NetId, Nm, Point, Schematic, TeardropSetup};
+use ecad_model::{Board, LayerId, NetId, Nm, Point, Rect, Schematic, TeardropSetup};
 use ecad_parts::MadePart;
 use ecad_route::{FanoutOptions, Tidying, ViaRows, World};
 
 use crate::{
     Kind, Watch,
     kinds::{
-        areas, arranging, block_diagram, circuit, fan_out, fields, layers, layout_needs, loads, making, match_lengths,
-        moving, net_class, net_colours, outline, pad_vias, place_names, placing, removal, repeating, round_corners,
-        route_nets, rows, smooth, spokes, supply_areas, teardrops, tidy, unroute, update,
+        areas, arranging, block_diagram, circuit, draw_tracks, fan_out, fields, layers, layout_needs, loads, making,
+        match_lengths, moving, net_class, net_colours, outline, pad_vias, place_names, placing, removal, remove_area,
+        repeating, round_corners, route_nets, rows, smooth, spokes, supply_areas, teardrops, tidy, unroute, update,
     },
 };
 
@@ -23,6 +23,8 @@ pub enum Action {
     MakePart(Box<making::NewPart>),
     /// Gives a footprint a 3D model, and the parts that have it too.
     MakeModel(making::model::Modelling),
+    /// Lays single tracks by the places they are to go by.
+    DrawTracks(Vec<draw_tracks::Drawing>),
     /// Lays tracks and vias for whole nets.
     RouteNets(route_nets::RouteOptions),
     /// Gives each pad of a part a track and a via.
@@ -97,6 +99,8 @@ pub enum Action {
     AddArea(areas::AreaOptions),
     /// Works out copper areas for the supplies of a placed board.
     AddSupplyAreas(supply_areas::SupplyOptions),
+    /// Takes copper areas of a net away.
+    RemoveArea(remove_area::Areas),
     /// Adds parts and joins pins on a sheet.
     DrawCircuit(Box<circuit::Circuit>),
     /// Makes the first sheet a block diagram of the others.
@@ -139,6 +143,8 @@ pub struct Done {
     pub places: Vec<Place>,
     /// What it looks like, as PNG, for whoever holds it against a drawing.
     pub pictures: Vec<Vec<u8>>,
+    /// The piece of the board whose copper is worth looking at after it.
+    pub look: Option<Rect>,
 }
 
 /// A place on the board to look at, and why.
@@ -180,6 +186,7 @@ impl Action {
         match self {
             Self::MakePart(new) => new.kind(),
             Self::MakeModel(_) => &making::MODEL,
+            Self::DrawTracks(_) => &draw_tracks::KIND,
             Self::RouteNets(_) => &route_nets::KIND,
             Self::FanOut { .. } => &fan_out::KIND,
             Self::Stitch { .. } => &rows::STITCH,
@@ -203,6 +210,7 @@ impl Action {
             Self::SetNetClass(_) => &net_class::KIND,
             Self::SetNetColours(_) => &net_colours::KIND,
             Self::Unroute { .. } => &unroute::KIND,
+            Self::RemoveArea(_) => &remove_area::KIND,
             Self::AddArea(_) => &areas::KIND,
             Self::AddSupplyAreas(_) => &supply_areas::KIND,
             Self::DrawCircuit(_) | Self::ArrangeSheet(_) => &circuit::KIND,
@@ -231,6 +239,7 @@ impl Action {
         match self {
             Self::MakePart(new) => Ok(new.done()),
             Self::MakeModel(new) => making::model::run(new, run),
+            Self::DrawTracks(drawings) => draw_tracks::run(drawings, run),
             Self::RouteNets(options) => route_nets::run(options, run),
             Self::FanOut { part, options } => fan_out::run(*part, options, run),
             Self::Stitch { areas, rows } => rows::stitch(areas, rows, run),
@@ -254,6 +263,7 @@ impl Action {
             Self::SetNetClass(change) => net_class::run(change, run),
             Self::SetNetColours(all) => net_colours::run(all, run),
             Self::Unroute { nets } => unroute::run(nets, run),
+            Self::RemoveArea(areas) => remove_area::run(areas, run),
             Self::AddArea(options) => areas::run(options, run),
             Self::AddSupplyAreas(options) => supply_areas::run(options, run),
             Self::DrawCircuit(circuit) => circuit::run(circuit, run),
