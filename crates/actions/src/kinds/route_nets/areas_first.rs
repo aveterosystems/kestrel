@@ -5,7 +5,7 @@ use std::time::Instant;
 
 use ecad_model::NetId;
 
-use super::{RouteOptions, Tracks, tracks};
+use super::{Jobs, Tracks, tracks};
 use crate::{
     Done, Run,
     kinds::{
@@ -17,7 +17,8 @@ use crate::{
 };
 
 /// Areas and tracks in one step, or tracks alone where there is nothing to pour.
-pub(super) fn run(options: &RouteOptions, run: &Run) -> Result<Done, String> {
+pub(super) fn run(jobs: &Jobs, run: &Run) -> Result<Tracks, String> {
+    let options = jobs.options;
     let began = Instant::now();
     let old_zones = run.world.board().zones.len();
     let mut world = run.world.clone();
@@ -40,27 +41,37 @@ pub(super) fn run(options: &RouteOptions, run: &Run) -> Result<Done, String> {
     add(&|run| supply_areas::at_the_parts(&super::wide_supplies::carrying(run), run))?;
     add(&pad_vias::under_chips)?;
     if commands.is_empty() {
-        return Ok(tracks(options, old_zones, run)?.done);
+        return tracks(jobs, old_zones, run);
     }
-    let with = tracks(options, old_zones, &Run { world: &world, ..*run })?;
+    let mut with = tracks(jobs, old_zones, &Run { world: &world, ..*run })?;
     let mut rest = options.clone();
     rest.many.time = options.many.time.map(|time| time.saturating_sub(began.elapsed()));
     // Without any time left another go would only be a poor one that takes long all the same.
     if !with.open.is_empty()
         && rest.many.time.is_none_or(|time| !time.is_zero())
-        && let Some(done) = given_way(&with.open, tracks(&rest, old_zones, run)?, &supply_areas::nets(run))
+        && let Some(without) = given_way(
+            &with.open,
+            tracks(
+                &Jobs {
+                    options: &rest,
+                    ..*jobs
+                },
+                old_zones,
+                run,
+            )?,
+            &supply_areas::nets(run),
+        )
     {
-        return Ok(done);
+        return Ok(without);
     }
-    let mut done = with.done;
-    done.commands.splice(..0, commands);
-    said.push(done.said);
-    done.said = said.join(" ");
-    Ok(done)
+    with.done.commands.splice(..0, commands);
+    said.push(with.done.said);
+    with.done.said = said.join(" ");
+    Ok(with)
 }
 
 /// The tracks without areas, if with areas more connections are open, or as many and more of them are of supplies.
-fn given_way(open_with_areas: &[NetId], without: Tracks, supplies: &[NetId]) -> Option<Done> {
+fn given_way(open_with_areas: &[NetId], mut without: Tracks, supplies: &[NetId]) -> Option<Tracks> {
     let of_supplies = |open: &[NetId]| open.iter().filter(|net| supplies.contains(net)).count();
     let more = |with: usize, without: usize| with.checked_sub(without).filter(|more| *more > 0);
     let more = more(open_with_areas.len(), without.open.len())
@@ -71,9 +82,8 @@ fn given_way(open_with_areas: &[NetId], without: Tracks, supplies: &[NetId]) -> 
                 .filter(|_| is_as_many)
                 .map(|more| counted(more, "supply connection"))
         })?;
-    let mut done = without.done;
-    done.said += &format!(" Supplies are laid as tracks: areas for them leave {more} more open.");
-    Some(done)
+    without.done.said += &format!(" Supplies are laid as tracks: areas for them leave {more} more open.");
+    Some(without)
 }
 
 #[cfg(test)]
@@ -87,8 +97,9 @@ mod tests {
         let without = Tracks {
             done: Done::new(Vec::new(), "Routed 9 connections.".into()),
             open: without.to_vec(),
+            as_pairs: Vec::new(),
         };
-        given_way(with_areas, without, &[SUPPLY]).map(|done| done.said)
+        given_way(with_areas, without, &[SUPPLY]).map(|without| without.done.said)
     }
 
     #[test]

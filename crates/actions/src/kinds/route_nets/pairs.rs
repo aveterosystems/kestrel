@@ -98,6 +98,12 @@ pub(super) fn with(board: &Board, laid: &Laid) -> Board {
 }
 
 impl LaidPairs {
+    /// Whether the two run side by side anywhere.
+    pub fn has(&self, nets: [NetId; 2]) -> bool {
+        let mut laid = self.all.iter().filter(|pair| !pair.stretches.is_empty());
+        self.given_up.is_none() && laid.any(|pair| pair.nets == nets)
+    }
+
     /// Leaves the pairs as single nets, as that leaves `more` fewer connections open.
     pub fn give_up(&mut self, more: usize) {
         self.given_up = Some(more);

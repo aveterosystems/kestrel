@@ -5,7 +5,7 @@
 use std::sync::Arc;
 
 use ecad_edit::Command;
-use ecad_model::{Board, NetClass, NetId, Nm};
+use ecad_model::{Board, Net, NetClass, NetId, Nm};
 use ecad_route::World;
 use ecad_rules::usual_class;
 use ecad_sim::signals::{Kind, Signal, Speeds};
@@ -23,14 +23,37 @@ use crate::{
 /// is far away, and there the pair is as wide as its class says and close together all the same.
 const WIDEST: Nm = 400_000;
 
-/// The classes for the pairs that are to be routed, what is said of them, and the board with them. Nothing where there
-/// are none.
-pub(super) fn classed(options: &RouteOptions, run: &Run) -> (Vec<Command>, Option<String>, Arc<World>) {
-    let (mut commands, mut names, mut world) = (Vec::new(), Vec::new(), run.world.clone());
-    if !options.pairs {
-        return (commands, None, world);
+/// The pairs that are to be routed and have no class yet, with the impedance of each. The positive net is the first.
+pub(super) fn to_route(options: &RouteOptions, run: &Run) -> Vec<([NetId; 2], f64)> {
+    match options.pairs {
+        true => found(run.world, &options.many.nets),
+        false => Vec::new(),
     }
-    for (nets, ohms) in found(run.world, &options.many.nets) {
+}
+
+/// The board with the pairs that couldn't be laid as such in the default class again. Half of one takes the place of a
+/// wide track for nothing.
+pub(super) fn without_class(world: &Arc<World>, pairs: &[[NetId; 2]]) -> Arc<World> {
+    if pairs.is_empty() {
+        return world.clone();
+    }
+    let mut board = world.board().clone();
+    let is_one = |n: usize| pairs.iter().flatten().any(|net| net.0 as usize == n);
+    let nets = board.nets.iter().enumerate().map(|(n, net)| match is_one(n) {
+        true => Net {
+            class: 0,
+            ..net.clone()
+        },
+        false => net.clone(),
+    });
+    board.nets = Arc::new(nets.collect());
+    Arc::new(World::new(Arc::new(world.rules().after(&board))))
+}
+
+/// The classes for some pairs, what is said of them, and the board with them.
+pub(super) fn classed(pairs: &[([NetId; 2], f64)], run: &Run) -> (Vec<Command>, Option<String>, Arc<World>) {
+    let (mut commands, mut names, mut world) = (Vec::new(), Vec::new(), run.world.clone());
+    for &(nets, ohms) in pairs {
         let board = world.board();
         let change = ClassChange {
             nets: nets.map(|net| board.nets[net.0 as usize].name.clone()).to_vec(),

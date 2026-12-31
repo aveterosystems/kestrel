@@ -4,7 +4,7 @@ mod common;
 
 use std::sync::Arc;
 
-use common::{board, of, take};
+use common::{board, of, sketch, take};
 use ecad_actions::{Draft, Matching};
 use ecad_model::*;
 use serde_json::json;
@@ -106,6 +106,34 @@ fn a_usb_pair_gets_a_class_and_is_laid_as_one() {
     );
     let done = take(&mut draft, "route_nets", json!({ "pairs": false })).unwrap();
     assert!(!done.said.contains("pair"), "{}", done.said);
+}
+
+/// Half of a pair as wide as its impedance asks takes the place of a wide track for nothing.
+#[test]
+fn a_usb_pair_with_no_way_side_by_side_gets_usual_tracks() {
+    let mut board = draft().board().clone();
+    let wall = |(from, to): (f64, f64)| Zone {
+        outline: vec![[(-1., from), (1., from), (1., to), (-1., to)].map(sketch::at).to_vec()],
+        layers: sketch::on(&[0, 1, 2, 3]),
+        keepout: Some(Keepout {
+            tracks: true,
+            vias: true,
+            ..Keepout::default()
+        }),
+        ..sketch::zone(0, 0, &[])
+    };
+    // Two slots for one track each.
+    let walls = [(-10., -2.4), (-2., 2.), (2.4, 10.)].map(wall);
+    board.zones = Arc::new(walls.map(Arc::new).to_vec());
+    let nets = Arc::make_mut(&mut board.nets);
+    let names = [1, 2].map(|net: usize| nets[net].name.clone());
+    let mut draft = Draft::new(of(board)).unwrap();
+    let done = take(&mut draft, "route_nets", json!({ "nets": names })).unwrap();
+    assert!(!done.said.contains("New net classes"), "{}", done.said);
+    let board = draft.board();
+    assert!(board.net_settings.class("Fast pairs").is_none());
+    assert!(board.tracks.len() > 1, "{}", done.said);
+    assert!(board.tracks.iter().all(|track| track.width == mm(0.2)));
 }
 
 #[test]

@@ -93,10 +93,18 @@ pub struct RouteOptions {
     pub supply_width: Nm,
 }
 
-/// Tracks that were laid, and the net of each connection they leave open.
+/// What is to be routed.
+struct Jobs<'a> {
+    options: &'a RouteOptions,
+    /// The pairs that have a class for as long as they are laid as such.
+    known: &'a [[NetId; 2]],
+}
+
+/// Tracks that were laid, the net of each connection they leave open, and the known pairs that run side by side.
 struct Tracks {
     done: Done,
     open: Vec<NetId>,
+    as_pairs: Vec<[NetId; 2]>,
 }
 
 /// Writes a length in the unit of whoever reads it.
@@ -119,22 +127,26 @@ fn read(given: &Given) -> Result<Action, String> {
 }
 
 pub(crate) fn run(options: &RouteOptions, run: &Run) -> Result<Done, String> {
-    let (classes, new_classes, world) = known_pairs::classed(options, run);
-    let run = &Run { world: &world, ..*run };
-    let wide = wide_supplies::with_width(options.supply_width, run);
-    let run = &Run { world: &wide, ..*run };
+    let mut to_class = known_pairs::to_route(options, run);
+    let known: Vec<[NetId; 2]> = to_class.iter().map(|(nets, _)| *nets).collect();
+    let (_, _, world) = known_pairs::classed(&to_class, run);
+    let wide = wide_supplies::with_width(options.supply_width, &Run { world: &world, ..*run });
     let has_areas = options.supply_areas || options.path_areas;
-    let mut done = match has_areas && options.many.nets.is_empty() {
-        true => areas_first::run(options, run)?,
-        false => tracks(options, run.world.board().zones.len(), run)?.done,
+    let jobs = Jobs { options, known: &known };
+    let with_classes = &Run { world: &wide, ..*run };
+    let Tracks { mut done, as_pairs, .. } = match has_areas && options.many.nets.is_empty() {
+        true => areas_first::run(&jobs, with_classes)?,
+        false => tracks(&jobs, run.world.board().zones.len(), with_classes)?,
     };
+    to_class.retain(|(nets, _)| as_pairs.contains(nets));
+    let (classes, new_classes, _) = known_pairs::classed(&to_class, run);
     done.commands.splice(..0, classes);
     done.said.extend(new_classes.iter().flat_map(|said| [" ", said]));
     Ok(done)
 }
 
 /// Areas after the first `old_zones` are new too.
-fn tracks(options: &RouteOptions, old_zones: usize, run: &Run) -> Result<Tracks, String> {
+fn tracks(jobs: &Jobs, old_zones: usize, run: &Run) -> Result<Tracks, String> {
     const STOPPED: &str = "Stopped. Nothing was routed.";
     let followed = run.watch;
     let watch = Watch {
@@ -142,7 +154,10 @@ fn tracks(options: &RouteOptions, old_zones: usize, run: &Run) -> Result<Tracks,
         progress: Some(&|progress| followed.tell(routed_so_far(progress))),
         viewer: None,
     };
-    let (mut many, pairs) = route(options, run, watch).ok_or(STOPPED)?;
+    let (mut many, pairs) = route(jobs, run, watch).ok_or(STOPPED)?;
+    let (as_pairs, single): (Vec<_>, Vec<_>) = jobs.known.iter().partition(|nets| pairs.has(**nets));
+    let world = known_pairs::without_class(run.world, &single);
+    let run = &Run { world: &world, ..*run };
     // The new tracks may have taken the place of spokes.
     let (mut kept, mut starved, mut ground, mut matched) = (0, Vec::new(), Vec::new(), Matched::default());
     let mut proven = Proven::default();
@@ -162,19 +177,18 @@ fn tracks(options: &RouteOptions, old_zones: usize, run: &Run) -> Result<Tracks,
         let is_new = |net: NetId| many.laid.tracks.iter().any(|track| track.net == net);
         matched = matching::bend(smoothed, &is_new, run);
     }
-    let mut said = telling::routed(&many, &options.many, run);
+    let mut said = telling::routed(&many, &jobs.options.many, run);
     if kept > 0 {
         said += &format!(" Kept the thermal spokes of {}.", counted(kept, "pad"));
     }
-    let (as_pairs, apart) = pairs.said(many.command().as_ref(), run);
-    as_pairs
-        .iter()
+    let (says, apart) = pairs.said(many.command().as_ref(), run);
+    says.iter()
         .take(MOST_PAIRS)
         .for_each(|pair| said += &format!(" {pair}"));
     let mut told = telling::of(&many, starved, run);
     told.left.extend(apart.iter().map(|place| place.text.clone()));
     told.places.extend(apart);
-    told.left.extend(as_pairs.into_iter().skip(MOST_PAIRS));
+    told.left.extend(says.into_iter().skip(MOST_PAIRS));
     told.left.extend(matched.left);
     matched.said.iter().for_each(|group| said += &format!(" {group}"));
     told.left.extend(ground);
@@ -189,7 +203,7 @@ fn tracks(options: &RouteOptions, old_zones: usize, run: &Run) -> Result<Tracks,
         ..Done::default()
     };
     let open = many.open.iter().map(|open| open.net).collect();
-    Ok(Tracks { done, open })
+    Ok(Tracks { done, open, as_pairs })
 }
 
 /// The board with its new tracks smoothed, which come after those that were there and stay.
@@ -223,7 +237,8 @@ const MOST_PAIRS: usize = 2;
 
 /// The pairs first and then the other nets round them. Where that leaves more open than single nets do, it is those.
 /// All of it shares the one time limit.
-fn route(options: &RouteOptions, run: &Run, watch: Watch) -> Option<(Many, LaidPairs)> {
+fn route(jobs: &Jobs, run: &Run, watch: Watch) -> Option<(Many, LaidPairs)> {
+    let options = jobs.options;
     let began = Instant::now();
     let passing = passing::passing(run.world.board(), run.schematic);
     let trunks = wide_supplies::trunks(run);
@@ -246,11 +261,12 @@ fn route(options: &RouteOptions, run: &Run, watch: Watch) -> Option<(Many, LaidP
         route_nets(world, &in_time(), watch)
     };
     let mut pairs = pairs::lay(run.world, options, watch, &|board| followed.show(board));
-    let mut many = nets(&pairs.world)?;
+    let single: Vec<_> = jobs.known.iter().copied().filter(|nets| !pairs.has(*nets)).collect();
+    let mut many = nets(&known_pairs::without_class(&pairs.world, &single))?;
     // Without any time left another go would only be a poor one that takes long all the same.
     let has_time = in_time().time.is_none_or(|time| !time.is_zero());
     if pairs.connections > 0 && !many.open.is_empty() && has_time {
-        let single = nets(run.world)?;
+        let single = nets(&known_pairs::without_class(run.world, jobs.known))?;
         if single.open.len() < many.open.len() {
             pairs.give_up(many.open.len() - single.open.len());
             return Some((single, pairs));
