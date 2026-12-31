@@ -219,6 +219,12 @@ fn the_example_shows_its_pair_and_holds_it_against_a_target(cx: &mut TestAppCont
         let z = &look.answer.as_ref().unwrap().impedance;
         let pair = z[0][0] + z[1][1] - z[0][1] - z[1][0];
         assert!((pair / look.piece.differential.unwrap() - 1.).abs() < 0.01, "{pair}");
+        // Over boards as made the pair spreads round what was drawn, and the loss is at the frequency set.
+        let made = look.made.as_ref().unwrap();
+        let [low, high] = made.impedance.likely();
+        assert!(low < made.impedance.drawn && made.impedance.drawn < high, "{made:?}");
+        assert!((made.impedance.drawn / pair - 1.).abs() < 0.01, "{made:?}");
+        assert_eq!(made.hertz, w.simulation.setup.signals.hertz);
         // Light takes 3.3 ps for each millimetre, and in this material about twice as long.
         let travel = lines.found.as_ref().unwrap().travel(usb.net, 1e9);
         let each = travel.delay / travel.length * 1e18;

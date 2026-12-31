@@ -41,6 +41,11 @@ impl Range {
         [self.corners[0] - self.solver, self.corners[1] + self.solver]
     }
 
+    /// How much one input moves the figure over its tolerance. Signed: positive when the figure grows with it.
+    pub fn effect(&self, input: Input) -> f64 {
+        self.effects[input.index()]
+    }
+
     /// The input that moves the figure most.
     pub fn costliest(&self) -> Input {
         let most = (0..5).max_by(|a, b| self.effects[*a].abs().total_cmp(&self.effects[*b].abs()));
