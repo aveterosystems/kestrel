@@ -7,7 +7,7 @@ use ecad_model::*;
 use crate::{
     board::{Item, LayerMode, Light, Painting, Theme},
     colour::Colour,
-    three::{camera::Camera, scene::Scene},
+    three::{camera::Camera, scene::Scene, veil::Veils},
 };
 
 /// Which way the board is cut through.
@@ -66,6 +66,8 @@ pub struct View {
     /// Results over the copper or the board, from [`Scene::paint`](crate::Scene::paint) of the 2D scene. While there
     /// are any, no net is lit.
     pub painting: Option<Arc<Painting>>,
+    /// A field over the board, and which way something radiates.
+    pub veils: Option<Arc<Veils>>,
     pub selected: Arc<Vec<Item>>,
     pub hovered: Option<Item>,
     pub quality: Quality,
@@ -102,6 +104,7 @@ impl View {
             cut: None,
             light: None,
             painting: None,
+            veils: None,
             selected: Arc::default(),
             hovered: None,
             quality: Quality::High,

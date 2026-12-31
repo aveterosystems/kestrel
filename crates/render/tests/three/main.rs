@@ -6,6 +6,7 @@
 //! - `pointer`: what is under the pointer
 //! - `placed`: parts that are marked "Do not place"
 //! - `results`: the colours of what was worked out
+//! - `veils`: a field over the board and the doughnut it radiates in
 //! - `another`: one board after another
 //! - `pictures`: the stored pictures
 //!
@@ -21,3 +22,4 @@ mod placed;
 mod places;
 mod pointer;
 mod results;
+mod veils;

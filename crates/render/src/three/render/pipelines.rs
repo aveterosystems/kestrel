@@ -20,6 +20,7 @@ use crate::{
         frame::Face,
         scene::{Hole, Wall},
         shape::Corner,
+        veil,
     },
 };
 
@@ -43,6 +44,7 @@ pub(crate) const SHADER: &str = concat!(
     include_str!("../shaders/heights.wgsl"),
     include_str!("../shaders/results.wgsl"),
     include_str!("../shaders/section.wgsl"),
+    include_str!("../shaders/veil.wgsl"),
     include_str!("../shaders/last.wgsl"),
 );
 
@@ -60,6 +62,8 @@ pub(super) struct Pipelines {
     pub halve: wgpu::RenderPipeline,
     pub last: wgpu::RenderPipeline,
     pub tile: wgpu::RenderPipeline,
+    /// The field over the board, and the doughnut something radiates in.
+    pub veils: [wgpu::RenderPipeline; 2],
     /// Whole, and cut open.
     pub solid: [Solid; 2],
 }
@@ -91,6 +95,8 @@ const CORNERS: &[wgpu::VertexAttribute] = &wgpu::vertex_attr_array![0 => Unorm16
 const INSTANCES: &[wgpu::VertexAttribute] = &wgpu::vertex_attr_array![3 => Float32x4, 4 => Float32x4, 5 => Float32x4,
     6 => Float32x4, 7 => Float32x4, 8 => Float32x4];
 
+const VEILS: &[wgpu::VertexAttribute] = &wgpu::vertex_attr_array![0 => Float32x4, 1 => Float32x4];
+
 const PRIM: &[VertexBuffer] = &[vertices::<Prim>(Each, PRIMS)];
 const AREA: &[VertexBuffer] = &[vertices::<Vertex>(Every, AREAS)];
 const HOLE: &[VertexBuffer] = &[vertices::<Hole>(Each, PRIMS)];
@@ -98,6 +104,7 @@ const TILE: &[VertexBuffer] = &[vertices::<Tile>(Each, TILES)];
 const PLACE: &[VertexBuffer] = &[vertices::<[f32; 2]>(Every, PLACES)];
 const FACE: &[VertexBuffer] = &[vertices::<[f32; 2]>(Every, PLACES), vertices::<Face>(Each, FACES)];
 const WALL: &[VertexBuffer] = &[vertices::<Wall>(Every, WALLS)];
+const VEIL: &[VertexBuffer] = &[vertices::<veil::Corner>(Every, VEILS)];
 const PART: &[VertexBuffer] = &[
     vertices::<Corner>(Every, CORNERS),
     vertices::<Instance>(Each, INSTANCES),
@@ -116,6 +123,7 @@ impl Pipelines {
         };
         thread::scope(|scope| {
             let solid = scope.spawn(|| together([false, true], |cut| Solid::new(kit, cut)));
+            let veils = scope.spawn(|| Self::veils(kit));
             let flat = Self::flat(kit, format);
             let [
                 cover,
@@ -144,9 +152,23 @@ impl Pipelines {
                 halve,
                 last,
                 tile,
+                veils: veils.join().unwrap_or_else(|panic| resume_unwind(panic)),
                 solid: solid.join().unwrap_or_else(|panic| resume_unwind(panic)),
             }
         })
+    }
+
+    fn veils(kit: Kit) -> [wgpu::RenderPipeline; 2] {
+        let groups = &[&kit.layouts.main];
+        kit.together(["field_fragment", "doughnut_fragment"].map(|fragment| Recipe {
+            vertex: "veil_vertex",
+            fragment,
+            buffers: VEIL,
+            groups,
+            target: Some((PICTURE, OVER)),
+            deep: Deep::Read,
+            cut: false,
+        }))
     }
 
     fn flat(kit: Kit, format: wgpu::TextureFormat) -> [wgpu::RenderPipeline; 12] {

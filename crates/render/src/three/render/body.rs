@@ -70,6 +70,7 @@ impl Renderer {
             self.draw_parts(&mut pass, &pipelines.hidden, ghosts, false);
             self.draw_parts(&mut pass, &pipelines.ghost, ghosts, false);
         }
+        self.draw_veils(&mut pass, &room.main);
     }
 
     /// Those surfaces of parts that are clear, or all others.

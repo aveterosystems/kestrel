@@ -45,7 +45,7 @@ struct Globals {
     levels: array<vec4f, 32>,
     // Along the cut: where the rows start, and one over how long they are.
     rows: vec4f,
-    // How strongly lit nets and results show, and from one contour line of those to the next.
+    // How strongly lit nets and results show, from one contour line of those to the next, and the same for the field over the board.
     paint: vec4f,
     // The board as the 2D canvas has it, and the colours of results. These are kept as they are written.
     board: vec4f,
