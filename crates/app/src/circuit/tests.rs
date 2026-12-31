@@ -105,6 +105,7 @@ fn operating_point_voltages_stand_on_the_sheet_only_while_the_circuit_is_shown(c
             plot: "Operating Point".into(),
             scale,
             vectors: vec![],
+            totals: vec![],
         };
         let voltages = [(Arc::from("/out"), 7.5), (Arc::from("GND"), 0.0)].into();
         let ran = Ran {

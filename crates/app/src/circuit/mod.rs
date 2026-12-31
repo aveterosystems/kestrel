@@ -1,4 +1,4 @@
-//! Circuit simulation, in the Simulation panel beside the schematic: one of four analyses set up,
+//! Circuit simulation, in the Simulation panel beside the schematic: one of five analyses set up,
 //! run by ngspice away from the window, its signals plotted with a cursor that reads them, and the
 //! voltages of an operating point written beside the nets on the sheets. What `crates/spice`
 //! works out is only shown here.
@@ -36,8 +36,8 @@ use crate::{
 pub(crate) struct Circuit {
     /// The circuit is shown in the Simulation panel, and not the board.
     pub shown: bool,
-    /// Each of the four with its settings, in the order of [`Analysis::NAMES`].
-    pub analyses: [Analysis; 4],
+    /// Each of the five with its settings, in the order of [`Analysis::NAMES`].
+    pub analyses: [Analysis; 5],
     pub chosen: usize,
     boxes: TypedBoxes<(usize, Setting), usize>,
     /// The workbook the settings were read from, and are written to.
@@ -49,7 +49,7 @@ pub(crate) struct Circuit {
     /// Why the last run gave nothing, in words for the user.
     pub failed: Option<String>,
     /// The signals plotted, by KiCad's names such as `V(/out)`, for each analysis.
-    pub plotted: [Vec<String>; 4],
+    pub plotted: [Vec<String>; 5],
     /// Where the cursor is, from 0 at the left of the plot to 1.
     pub cursor: Option<f64>,
 }
@@ -82,7 +82,7 @@ impl Default for Circuit {
     fn default() -> Self {
         Self {
             shown: false,
-            analyses: [0, 1, 2, 3].map(Analysis::new),
+            analyses: [0, 1, 2, 3, 4].map(Analysis::new),
             chosen: 3,
             boxes: TypedBoxes::default(),
             workbook: None,

@@ -1,4 +1,4 @@
-//! The circuit in the Simulation panel: the four analyses to choose from, the settings of the one
+//! The circuit in the Simulation panel: the five analyses to choose from, the settings of the one
 //! chosen, Run, and what it found: the figures of an operating point, or the plots of the signals
 //! chosen with the cursor's reading.
 
@@ -20,14 +20,14 @@ use crate::{
 };
 
 /// The names of the analyses on their buttons, in the order of [`Analysis::NAMES`].
-const SHORT: [&str; 4] = ["OP", "DC", "AC", "Transient"];
+const SHORT: [&str; 5] = ["OP", "DC", "AC", "Tran", "Noise"];
 
 impl Workspace {
     /// Everything about the circuit in the panel.
     pub(crate) fn circuit_body(&mut self, window: &mut Window, cx: &mut Context<Self>) -> Vec<AnyElement> {
         self.circuit_follows_project();
         let theme = self.theme.clone();
-        // Short, as the board's analyses are, so all four fit at the panel's narrowest; the tip says it in full.
+        // Short, as the board's analyses are, so all five fit at the panel's narrowest; the tip says it in full.
         let names = SHORT
             .iter()
             .zip(Analysis::NAMES)
@@ -156,6 +156,9 @@ impl Workspace {
             charts.push(hint.into_any_element());
         }
         out.push(self.section("Plot", "", charts, window, cx));
+        if !ran.results.totals.is_empty() {
+            out.push(self.section("Over the band", "", noise_totals(&ran.results), window, cx));
+        }
         out.push(self.section("Signals", "", self.signal_ticks(ran, cx), window, cx));
         out
     }
@@ -187,6 +190,21 @@ impl Workspace {
             });
         ticks.collect()
     }
+}
+
+/// The noise of a noise analysis over its whole band, at the output and referred to the input.
+fn noise_totals(results: &ecad_spice::Results) -> Vec<AnyElement> {
+    let rows = results.totals.iter().map(|total| {
+        let name = match total.name.as_str() {
+            "onoise_total" => "Output noise",
+            "inoise_total" => "Input-referred noise",
+            other => other,
+        };
+        let unit = if total.unit.starts_with("current") { "A" } else { "V" };
+        let value = total.values.first().map_or("–".into(), |v| engineering(*v, unit));
+        cells(vec![(0., text(name)), (-80., text(value))]).into_any_element()
+    });
+    rows.collect()
 }
 
 /// A signal's name on one line, cut short if need be, in full when the pointer is on it.

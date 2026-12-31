@@ -71,11 +71,11 @@ impl Workspace {
         let chosen = self.circuit.chosen;
         let analysis = self.circuit.analysis().clone();
         let mut rows = vec![];
-        if let Analysis::Ac { scale, .. } = &analysis {
-            let on = SCALES.iter().position(|s| s.0 == *scale);
+        if let Some(scale) = analysis.scale() {
+            let on = SCALES.iter().position(|s| s.0 == scale);
             let names = SCALES.iter().map(|s| choice(s.1)).collect();
-            let pick = seg("ac scale", Seg::Wide, names, on, &self.theme, cx, |this, i, _, cx| {
-                this.circuit.analyses[2].set_scale(SCALES[i].0);
+            let pick = seg("ac scale", Seg::Wide, names, on, &self.theme, cx, move |this, i, _, cx| {
+                this.circuit.analyses[chosen].set_scale(SCALES[i].0);
                 cx.notify();
             });
             rows.push(named(&self.theme, "Scale", div().child(pick)).into_any_element());

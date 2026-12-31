@@ -1,4 +1,4 @@
-//! The four analyses, as the SPICE commands KiCad's simulator writes for them.
+//! The five analyses, as the SPICE commands KiCad's simulator writes for them.
 //!
 //! Values are kept as typed, such as `1u` or `10Meg`, so that what the user wrote is what ngspice
 //! reads and what is saved.
@@ -6,9 +6,10 @@
 use crate::{number, to_spice};
 
 /// One analysis and its settings.
-#[derive(Clone, Debug, PartialEq)]
+#[derive(Clone, Debug, Default, PartialEq)]
 pub enum Analysis {
     /// The operating point: every voltage and current with sources at their DC values.
+    #[default]
     OperatingPoint,
     /// One source stepped from `start` to `stop`.
     DcSweep {
@@ -26,6 +27,17 @@ pub enum Analysis {
     },
     /// Against time, from 0 to `stop`, kept from `start`.
     Transient { step: String, stop: String, start: String },
+    /// The noise at the net `output`, against `reference` if it isn't empty, and that noise
+    /// referred to the input `source`, spread over frequency as AC is.
+    Noise {
+        output: String,
+        reference: String,
+        source: String,
+        scale: Scale,
+        points: String,
+        start: String,
+        stop: String,
+    },
 }
 
 /// How AC points are spread.
@@ -37,8 +49,8 @@ pub enum Scale {
 }
 
 impl Analysis {
-    /// The four, with KiCad's starting settings.
-    pub const NAMES: [&'static str; 4] = ["Operating point", "DC sweep", "AC", "Transient"];
+    /// The five, with KiCad's starting settings.
+    pub const NAMES: [&'static str; 5] = ["Operating point", "DC sweep", "AC", "Transient", "Noise"];
 
     /// What the user sees it called.
     pub fn name(&self) -> &'static str {
@@ -52,6 +64,7 @@ impl Analysis {
             Self::DcSweep { .. } => 1,
             Self::Ac { .. } => 2,
             Self::Transient { .. } => 3,
+            Self::Noise { .. } => 4,
         }
     }
 
@@ -74,6 +87,15 @@ impl Analysis {
                 step: "1u".into(),
                 stop: "1m".into(),
                 start: "0".into(),
+            },
+            4 => Self::Noise {
+                output: String::new(),
+                reference: String::new(),
+                source: "V1".into(),
+                scale: Scale::Decade,
+                points: "10".into(),
+                start: "1".into(),
+                stop: "1Meg".into(),
             },
             _ => Self::OperatingPoint,
         }
@@ -101,22 +123,7 @@ impl Analysis {
                 points,
                 start,
                 stop,
-            } => {
-                let points = match points.trim().parse::<u32>() {
-                    Ok(points) if points > 0 => points,
-                    _ => return Err("Points must be a whole number above 0.".into()),
-                };
-                let (low, high) = (positive("Start frequency", start)?, positive("Stop frequency", stop)?);
-                if number(stop) <= number(start) {
-                    return Err("Stop frequency must be above the start frequency.".into());
-                }
-                let scale = match scale {
-                    Scale::Decade => "dec",
-                    Scale::Octave => "oct",
-                    Scale::Linear => "lin",
-                };
-                Ok(format!(".ac {scale} {points} {low} {high}"))
-            }
+            } => Ok(format!(".ac {}", frequencies(*scale, points, start, stop)?)),
             Self::Transient { step, stop, start } => {
                 let (step, end) = (positive("Time step", step)?, positive("Stop time", stop)?);
                 let from = value("Start time", start)?;
@@ -129,6 +136,7 @@ impl Analysis {
                     format!(".tran {step} {end} {from}")
                 })
             }
+            Self::Noise { .. } => self.noise_command(),
         }
     }
 
@@ -145,20 +153,13 @@ impl Analysis {
                 stop: word(3)?,
                 step: word(4)?,
             }),
-            ".ac" => {
-                let scale = match word(1)?.to_lowercase().as_str() {
-                    "dec" => Scale::Decade,
-                    "oct" => Scale::Octave,
-                    "lin" => Scale::Linear,
-                    _ => return None,
-                };
-                Some(Self::Ac {
-                    scale,
-                    points: word(2)?,
-                    start: word(3)?,
-                    stop: word(4)?,
-                })
-            }
+            ".ac" => Some(Self::Ac {
+                scale: Scale::read(&word(1)?)?,
+                points: word(2)?,
+                start: word(3)?,
+                stop: word(4)?,
+            }),
+            ".noise" => Self::read_noise(command.lines().next()?),
             ".tran" => Some(Self::Transient {
                 step: word(1)?,
                 stop: word(2)?,
@@ -167,6 +168,39 @@ impl Analysis {
             _ => None,
         }
     }
+}
+
+impl Scale {
+    /// SPICE's word for it.
+    pub(super) fn word(self) -> &'static str {
+        match self {
+            Self::Decade => "dec",
+            Self::Octave => "oct",
+            Self::Linear => "lin",
+        }
+    }
+
+    pub(super) fn read(word: &str) -> Option<Self> {
+        match word.to_lowercase().as_str() {
+            "dec" => Some(Self::Decade),
+            "oct" => Some(Self::Octave),
+            "lin" => Some(Self::Linear),
+            _ => None,
+        }
+    }
+}
+
+/// How AC and noise spread their points, such as `dec 10 1 1Meg`, or what is wrong with it.
+pub(super) fn frequencies(scale: Scale, points: &str, start: &str, stop: &str) -> Result<String, String> {
+    let points = match points.trim().parse::<u32>() {
+        Ok(points) if points > 0 => points,
+        _ => return Err("Points must be a whole number above 0.".into()),
+    };
+    let (low, high) = (positive("Start frequency", start)?, positive("Stop frequency", stop)?);
+    if number(stop) <= number(start) {
+        return Err("Stop frequency must be above the start frequency.".into());
+    }
+    Ok(format!("{} {points} {low} {high}", scale.word()))
 }
 
 /// A number in SPICE notation, or what to tell the user.
@@ -256,6 +290,6 @@ mod tests {
         ] {
             assert_eq!(Analysis::read(command).unwrap().command().unwrap(), command);
         }
-        assert_eq!(Analysis::read(".noise v(out) V1 dec 10 1 1k"), None);
+        assert_eq!(Analysis::read(".pz 1 0 3 0 cur pol"), None);
     }
 }

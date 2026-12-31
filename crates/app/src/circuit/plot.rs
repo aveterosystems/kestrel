@@ -52,13 +52,7 @@ impl Workspace {
             .collect();
         let plot = |y_unit, traces| Plot {
             x: x.clone(),
-            log: matches!(
-                ran.analysis,
-                Analysis::Ac {
-                    scale: Scale::Decade | Scale::Octave,
-                    ..
-                }
-            ),
+            log: matches!(ran.analysis.scale(), Some(Scale::Decade | Scale::Octave)),
             x_unit: x_unit(&ran.analysis),
             y_unit,
             traces,
@@ -83,11 +77,16 @@ impl Workspace {
         let traces = |current: bool| -> Vec<_> {
             let kind = chosen
                 .iter()
-                .filter(|(at, ..)| (vector(*at).unit == "current") == current);
+                .filter(|(at, ..)| vector(*at).unit.starts_with("current") == current);
             kind.map(|&(at, name, colour)| (name.clone(), colour, vector(at).values.clone()))
                 .collect()
         };
-        let both = [("V", traces(false)), ("A", traces(true))];
+        // Noise is a density: ngspice's `voltage-density` or `current-density`.
+        let units = match ran.analysis {
+            Analysis::Noise { .. } => ["V/√Hz", "A/√Hz"],
+            _ => ["V", "A"],
+        };
+        let both = [(units[0], traces(false)), (units[1], traces(true))];
         both.into_iter()
             .filter(|(_, t)| !t.is_empty())
             .map(|(unit, t)| plot(unit, t))
@@ -285,7 +284,7 @@ pub(super) fn round(value: f64, unit: &str) -> String {
 
 fn x_unit(analysis: &Analysis) -> &'static str {
     match analysis {
-        Analysis::Ac { .. } => "Hz",
+        Analysis::Ac { .. } | Analysis::Noise { .. } => "Hz",
         Analysis::DcSweep { source, .. } if source.starts_with(['I', 'i']) => "A",
         Analysis::DcSweep { .. } => "V",
         _ => "s",

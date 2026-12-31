@@ -4,12 +4,13 @@
 //! that a fault in it can't take the window down. [`run`] waits for it; call it away from the
 //! interface thread.
 //!
-//! - `analysis`: the four analyses and the SPICE commands for them.
+//! - `analysis`: the five analyses and the SPICE commands for them; `noise`: the command of the noise analysis.
 //! - `settings`: each setting of an analysis as it is typed.
 //! - `raw`: reading the results file.
 
 mod analysis;
-mod raw;
+mod noise;
+pub(crate) mod raw;
 mod settings;
 
 use std::fs::File;
@@ -28,6 +29,8 @@ pub struct Results {
     pub plot: String,
     pub scale: Vector,
     pub vectors: Vec<Vector>,
+    /// After a noise analysis, the noise over the whole band, such as `onoise_total`.
+    pub totals: Vec<Vector>,
 }
 
 /// One saved quantity, such as `v(/out)` or `i(v1)`.
@@ -95,23 +98,42 @@ pub const STOPPED: &str = "Stopped.";
 /// Runs ngspice on a netlist that holds one analysis, in `folder`, which it may write in. Setting
 /// `stop` ends ngspice and gives [`STOPPED`].
 pub fn run(netlist: &str, folder: &Path, stop: &AtomicBool) -> Result<Results, String> {
+    let results = folder.join("results.raw");
+    let _ = std::fs::remove_file(&results);
+    let said = ngspice_in(
+        folder,
+        netlist,
+        &["-b", "-r", "results.raw", "circuit.cir"],
+        stop,
+        &mut || (),
+    )?;
+    match std::fs::read(&results) {
+        Ok(bytes) if !bytes.is_empty() => raw::read(&bytes),
+        _ => Err(failure(&said)),
+    }
+}
+
+/// Writes the netlist into `folder` as `circuit.cir` and runs ngspice there with `args` until it
+/// ends, calling `waiting` now and then. What ngspice said, or why it didn't run.
+pub(crate) fn ngspice_in(
+    folder: &Path,
+    netlist: &str,
+    args: &[&str],
+    stop: &AtomicBool,
+    waiting: &mut dyn FnMut(),
+) -> Result<String, String> {
     let ngspice = ngspice().ok_or(NO_NGSPICE)?;
     std::fs::create_dir_all(folder).map_err(|e| format!("Couldn't make {}: {e}", folder.display()))?;
-    let (circuit, results, said) = (
-        folder.join("circuit.cir"),
-        folder.join("results.raw"),
-        folder.join("said.txt"),
-    );
-    let _ = std::fs::remove_file(&results);
+    let said = folder.join("said.txt");
     // KiCad starts ngspice in its LTspice and PSpice compatible mode, which changes how models read.
     std::fs::write(folder.join(".spiceinit"), "set ngbehavior=ltpsa\n").map_err(|e| e.to_string())?;
-    std::fs::write(&circuit, netlist).map_err(|e| format!("Couldn't write the netlist: {e}"))?;
+    std::fs::write(folder.join("circuit.cir"), netlist).map_err(|e| format!("Couldn't write the netlist: {e}"))?;
     // What it says goes to a file, as a full pipe that nobody reads would hold it up.
     let output = File::create(&said).map_err(|e| format!("Couldn't write in {}: {e}", folder.display()))?;
     let errors = output.try_clone().map_err(|e| e.to_string())?;
     let mut child = Command::new(ngspice)
         .current_dir(folder)
-        .args(["-b", "-r", "results.raw", "circuit.cir"])
+        .args(args)
         .stdout(output)
         .stderr(errors)
         .spawn()
@@ -127,15 +149,13 @@ pub fn run(netlist: &str, folder: &Path, stop: &AtomicBool) -> Result<Results, S
             Ok(None) => std::thread::sleep(Duration::from_millis(20)),
             Err(e) => return Err(format!("Lost ngspice: {e}")),
         }
+        waiting();
     }
-    match std::fs::read(&results) {
-        Ok(bytes) if !bytes.is_empty() => raw::read(&bytes),
-        _ => Err(failure(&std::fs::read_to_string(&said).unwrap_or_default())),
-    }
+    Ok(std::fs::read_to_string(&said).unwrap_or_default())
 }
 
 /// The lines of ngspice's output that say what went wrong.
-fn failure(said: &str) -> String {
+pub(crate) fn failure(said: &str) -> String {
     let wrong: Vec<&str> = said
         .lines()
         .map(str::trim)

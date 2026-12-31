@@ -86,6 +86,9 @@ impl Workspace {
                 let chosen = ran.analysis.index();
                 let plotted = &mut self.circuit.plotted[chosen];
                 plotted.retain(|signal| ran.signals.contains(signal));
+                if plotted.is_empty() && ran.results.plot.starts_with("Noise") {
+                    *plotted = ran.signals.iter().filter(|s| s.ends_with("noise_spectrum")).cloned().collect();
+                }
                 if plotted.is_empty() {
                     // The first few voltages of nets, labelled ones first, as nothing was chosen.
                     let nets = ran
