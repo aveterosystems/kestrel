@@ -16,6 +16,7 @@ use super::facing::facing;
 const LARGEST: Nm = 4 * MM;
 /// What a row of them takes.
 const ONE_ROW: Nm = 2 * MM;
+const ALL_ROWS: Nm = 3 * ONE_ROW;
 /// A net with more pads than this isn't the connector's own.
 const MOST_PADS: usize = 5;
 /// So many lines are shared out between both ends of a row of pins.
@@ -45,11 +46,11 @@ pub(super) fn fronts(board: &Board, schematic: &Schematic, needs: &[Need]) -> Ve
         let Some(faces) = to_parts(board, connector, middle) else {
             continue;
         };
-        let is_free = |faces: f64| edge.contains(before(connector, faces)) != Some(false);
-        // Not every drawing says which side opens. One that stands with that side to the board has the parts at the other.
-        let back = before(connector, faces + 180.0);
+        // Not every drawing says which side opens. One that stands with that side to the board has its parts at the other.
+        let back = before(connector, faces + 180.0, ALL_ROWS);
         let has_back = edge.contains(back) == Some(true) && !body(board, Item::Footprint(n)).contains(back);
-        let faces = match is_there && !is_free(faces) && has_back {
+        let has_ahead = edge.contains(before(connector, faces, ALL_ROWS)) != Some(false);
+        let faces = match is_there && !has_ahead && has_back {
             true => faces + 180.0,
             false => faces,
         };
@@ -59,7 +60,7 @@ pub(super) fn fronts(board: &Board, schematic: &Schematic, needs: &[Need]) -> Ve
             .map(|pad| pad.net)
             .filter(|net| is_signal(*net))
             .collect();
-        let has_room = !is_there || is_free(faces);
+        let has_room = !is_there || edge.contains(before(connector, faces, ONE_ROW)) != Some(false);
         let is_before = has_room && are_at_front(connector, &own, faces);
         let mut rows = [Vec::new(), Vec::new(), Vec::new()];
         for (part, f) in (0..).zip(board.footprints.iter()) {
@@ -154,13 +155,13 @@ fn are_at_front(f: &Footprint, nets: &HashSet<NetId>, faces: f64) -> bool {
     sum >= -count * MM / 2
 }
 
-/// Where the first row would end in front of the middle of a connector.
-fn before(f: &Footprint, faces: f64) -> Point {
+/// So far in front of the pads of a connector, on the line through its place.
+fn before(f: &Footprint, faces: f64, by: Nm) -> Point {
     let ends = f.pads.iter().map(|pad| {
         let half = pad.size.0.max(pad.size.1) / 2;
         pad.at.rotated(-faces).x + half
     });
-    let out = Point::new(ends.max().unwrap_or(0) + ONE_ROW, 0);
+    let out = Point::new(ends.max().unwrap_or(0) + by, 0);
     f.place.apply(out.rotated(faces))
 }
 
@@ -189,7 +190,7 @@ fn at_ends(
     let is_nearer = |pad: &Pad| whole.is_some_and(|(least, most)| 2 * along(pad) >= least + most);
     let pins: Vec<&Pad> = f.pads.iter().filter(|pad| has_part(pad.net)).collect();
     let lines: HashSet<NetId> = pins.iter().map(|pad| pad.net).collect();
-    if lines.len() < TWO_ENDS || !ends.iter().all(|end| has_room(before(f, *end))) {
+    if lines.len() < TWO_ENDS || !ends.iter().all(|end| has_room(before(f, *end, ONE_ROW))) {
         return vec![(ends[0], rows)];
     }
     let nearer: HashSet<NetId> = pins.iter().filter(|pad| is_nearer(pad)).map(|pad| pad.net).collect();
