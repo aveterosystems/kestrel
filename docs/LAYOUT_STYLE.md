@@ -17,6 +17,8 @@ Letters in brackets are the [sources](#sources). *Own* means that we chose the f
 | Function, signals and interference come first, then looks | [A] | Scored: what a circuit needs weighs more than anything here |
 | Each circuit of the schematic is a group of its own on the board, with a gap of up to 4 mm round it | [A], the gap is own | Scored, for blocks in frames |
 | Circuits that are the same look the same | [A] | Held where they fit, for blocks in frames and for sheets that are used more than once |
+| Chips of one kind stand in straight lines, all turned the same way | own, from boards with many of them | Scored |
+| Every pin of a chip has room for a track in front of it | own | Scored |
 | What guards or serves a pin of a connector stands in front of that pin, in a row with the others | own, from the boards of [A] | Held where there is room |
 | What goes from a line to ground or a supply stands beside the line, and the two of a pair face each other | own, from the boards of [A] | Held in front of connectors |
 | Nothing stands in the way of a differential pair | own, from the boards of [A] | Scored |

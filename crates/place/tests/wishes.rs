@@ -315,6 +315,33 @@ fn the_circuits_of_a_supply_are_along_one_edge() {
 }
 
 #[test]
+fn chips_of_one_kind_stand_in_line_and_face_the_same_way() {
+    // Each has its nets on a connector at another edge, which draws them apart and turns them.
+    let ends = [(3.0, 11.0, 1), (57.0, 27.0, 3), (31.0, 3.0, 5)];
+    let connector = |&(_, _, net): &(f64, f64, u32)| part("J1", (3.0, 3.0), &[(0.0, -1.0, net), (0.0, 1.0, net + 1)]);
+    let chip = |&(_, _, net): &(f64, f64, u32)| part("U1", (6.0, 4.0), &[(-2.0, 0.0, net), (2.0, 0.0, net + 1)]);
+    let mut board = board(
+        (60.0, 40.0),
+        ends.iter().map(connector).chain(ends.iter().map(chip)).collect(),
+    );
+    for (n, (x, y, _)) in ends.into_iter().enumerate() {
+        made::put(&mut board, n, x, y);
+        change(&mut board, n, |f| f.locked = true);
+    }
+    let is_tidy = |board: &Board| {
+        let places = [3, 4, 5].map(|part| board.footprints[part].place);
+        let is_in_line = |of: fn(Point) -> Nm| places.iter().all(|place| of(place.at) == of(places[0].at));
+        places.iter().all(|place| place.angle == places[0].angle) && (is_in_line(|at| at.x) || is_in_line(|at| at.y))
+    };
+    let in_line = Wish {
+        need: Need::Ranks(vec![3, 4, 5]),
+        weight: 8.0,
+    };
+    assert!(!is_tidy(&placed(&board, vec![]).1));
+    assert!(is_tidy(&placed(&board, vec![in_line]).1));
+}
+
+#[test]
 fn the_parts_of_a_module_stay_together_and_the_main_part_stands_in_the_middle() {
     // Each small part has its net on a pin at another end of a long connector, which alone would draw them apart.
     let pins: Vec<_> = (0..4).map(|n| (0.0, 9.0 * f64::from(n) - 13.5, n + 1)).collect();
