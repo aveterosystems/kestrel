@@ -6,7 +6,7 @@
 //! `places` puts many parts where they were found a place and `names` their names, `repeat` lays parts out as others are, `update` brings parts and nets up to date, `copy` duplicates and pastes, and `foreign` makes what comes from
 //! another board fit. `reshape` gives areas and drawings other corners, and `stack` changes what the board itself is
 //! made of, `nets` the net classes and the colours of nets, `limits` the limits of the board and those of board makers, `check_settings` which findings are accepted and how bad each kind is, `signal_checks` what the checks of return paths and crosstalk ask for, `test_point_checks` what those of test
-//! points ask for, and `drilling` the back drills of holes and which pads are test points. `origin` says where the grid and the files for making the board start. `teardrops` changes
+//! points ask for, and `drilling` the back drills of holes and which pads are test points. `error` says why a command can't be carried out. `origin` says where the grid and the files for making the board start. `teardrops` changes
 //! teardrops and what pads and vias ask of them, and `join` how areas join pads.
 
 mod add;
@@ -19,6 +19,7 @@ mod dimension;
 mod draft;
 mod drawn;
 mod drilling;
+mod error;
 mod foreign;
 mod group;
 mod hole;
@@ -45,7 +46,6 @@ mod test_point_checks;
 mod units;
 mod update;
 
-use std::fmt;
 use std::sync::Arc;
 
 use ecad_model::*;
@@ -67,6 +67,7 @@ pub use copy::{Array, Clipboard};
 pub use cover::CoverPart;
 pub use dimension::number as dimension_number;
 pub use drilling::is_plated_hole;
+pub use error::Error;
 pub use hole::{HoleKind, MountingHole};
 pub use laying::Laying;
 pub(crate) use lettering::{LETTER_HEIGHTS, NO_SUCH_HEIGHT};
@@ -284,30 +285,6 @@ pub struct Outcome {
     /// Items it left alone because they are locked.
     pub locked: Vec<Item>,
 }
-
-/// Why a command cannot be carried out.
-#[derive(Clone, Debug, PartialEq)]
-pub enum Error {
-    /// The board has no such item, so the selection is of an older board.
-    NoItem(Item),
-    NoLayer(Arc<str>),
-    NoNet(NetId),
-    /// Anything else, in a sentence for the user.
-    Unfit(&'static str),
-}
-
-impl fmt::Display for Error {
-    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        match self {
-            Self::NoItem(item) => write!(f, "The board has no {item:?}."),
-            Self::NoLayer(name) => write!(f, "The board has no layer {name}."),
-            Self::NoNet(net) => write!(f, "The board has no net number {}.", net.0),
-            Self::Unfit(why) => f.write_str(why),
-        }
-    }
-}
-
-impl std::error::Error for Error {}
 
 /// KiCad keeps places in 32 bits, a little short of the full range.
 const FARTHEST: Nm = i32::MAX as Nm - 10;
