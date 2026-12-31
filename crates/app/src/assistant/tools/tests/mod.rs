@@ -6,6 +6,7 @@
 
 mod checks;
 mod circuits;
+mod decoupling;
 mod layers;
 mod libraries;
 mod making;

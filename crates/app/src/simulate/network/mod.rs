@@ -10,11 +10,14 @@ mod asking;
 mod marks;
 mod typing;
 
+pub(crate) use asking::is_decoupled_load;
+pub(crate) use typing::{Said, said};
+
 use std::sync::Arc;
 
 use ecad_model::NetId;
 use ecad_needs::Decoupling;
-use ecad_sim::{Copper, Demand, Problem, Ripple, decoupling::NetworkResult, decoupling::target};
+use ecad_sim::{Copper, Problem, Ripple, decoupling::NetworkResult, decoupling::target};
 
 use crate::simulate::signals::Work;
 use crate::workspace::Workspace;
@@ -97,14 +100,9 @@ impl Found {
 }
 
 impl Workspace {
-    /// What the user said of a supply, or nothing.
+    /// What the user said of a supply, or the usual figures.
     pub(super) fn ripple_of(&self, net: NetId) -> Ripple {
-        let name = self.full_net_name(net);
-        let said = self.simulation.setup.ripples.iter().find(|r| r.net == name);
-        said.cloned().unwrap_or(Ripple {
-            net: name,
-            ..Ripple::default()
-        })
+        self.simulation.setup.ripple_of(&self.full_net_name(net))
     }
 
     /// The supply's voltage: as typed here, or else as the power setup or the net's name says.
@@ -121,19 +119,9 @@ impl Workspace {
     /// The step in current: the one typed, or else from nothing to all that the loads of the supply draw. The second
     /// says whether it is the latter.
     pub(super) fn step_of(&self, net: NetId) -> Option<(f64, bool)> {
-        if let Some(step) = self.ripple_of(net).step {
-            return Some((step, false));
-        }
-        let name = self.full_net_name(net);
-        let volts = self.supply_volts(net).unwrap_or(0.);
-        let amps = |draws: Demand| match draws {
-            Demand::Amps(a) => a,
-            Demand::Watts(w) if volts.abs() > 0. => w / volts.abs(),
-            Demand::Watts(_) => 0.,
-        };
-        let loads = self.simulation.setup.loads.iter().filter(|l| l.from.net == name);
-        let all: f64 = loads.map(|l| amps(l.draws)).sum();
-        (all > 0.).then_some((all, true))
+        self.simulation
+            .setup
+            .step_of(&self.full_net_name(net), self.supply_volts(net))
     }
 
     /// The most impedance the supply may have, once its voltage and step are known.

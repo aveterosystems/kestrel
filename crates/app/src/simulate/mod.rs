@@ -79,6 +79,7 @@ pub(crate) use figures::give_or_take;
 pub(crate) use flow::Needs;
 pub(crate) use loops::{FAINT, densest_of, loop_name, loops_of, nanohenries, part_name};
 pub(crate) use lost::lost;
+pub(crate) use network::{Said, hertz_text, is_decoupled_load, ohms_text, said};
 pub(crate) use part_heat::PartWarmth;
 pub(crate) use picture::densest;
 pub(crate) use worst::{Hottest, Loss, Worst, near, over_heat, worst};

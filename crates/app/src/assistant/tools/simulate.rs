@@ -1,12 +1,12 @@
 //! `simulate`: voltage drop and heat over the board, with the loads that are set or others given for the
-//! question, how whole its ground is, and its switching loops.
+//! question, how whole its ground is, its switching loops and its decoupling.
 
 use ecad_actions::loads::tried;
 use ecad_assist::{StepWords, Tool};
 use ecad_sim::{Aim, Control, Failure, Setup, Solver, Study};
 use serde_json::{Value, json};
 
-use super::{Answer, Known, ground, loops, results, solved_picture};
+use super::{Answer, Known, decoupling, ground, loops, results, solved_picture};
 use crate::background::on_few_cores;
 
 pub(super) fn tool() -> Tool {
@@ -14,9 +14,18 @@ pub(super) fn tool() -> Tool {
         name: "simulate",
         about: "Solves the board's copper for voltage drop and current, or for temperature, with the loads that are \
                 set. ground needs none: tracks on the ground layer, the cuts they make in it and how much further \
-                return currents go for them. loops needs none: the inductance of each switching loop.",
+                return currents go for them. loops needs none: the inductance of each switching loop. decoupling needs net: the impedance each \
+                load sees into that supply from 10 kHz to 1 GHz against V · ripple / step; the other figures are \
+                optional and as in the Decoupling section of the window.",
         takes: json!({
-            "what": { "enum": ["drop", "heat", "ground", "loops"] },
+            "what": { "enum": ["drop", "heat", "ground", "loops", "decoupling"] },
+            "net": { "type": "string", "description": "For decoupling: the supply, such as +3V3." },
+            "volts": { "type": "number", "description": "For decoupling: the supply's voltage." },
+            "ripple_percent": { "type": "number", "description": "For decoupling: how much it may ripple, 5 if not given." },
+            "step_amps": { "type": "number", "description": "For decoupling: the step in its current." },
+            "up_to_mhz": { "type": "number", "description": "For decoupling: up to where the target holds, 100 if not given." },
+            "regulator_milliohms": { "type": "number", "description": "For decoupling: 1 if not given." },
+            "regulator_nanohenries": { "type": "number", "description": "For decoupling: 20 if not given." },
             "loads": {
                 "type": "array",
                 "items": { "type": "object" },
@@ -34,6 +43,7 @@ pub(super) fn tool() -> Tool {
                     Some("heat") => "heat",
                     Some("ground") => "the ground",
                     Some("loops") => "switching loops",
+                    Some("decoupling") => "decoupling",
                     _ => "voltage drop",
                 }
                 .to_owned()
@@ -51,6 +61,9 @@ pub(super) fn answer(known: &Known, given: &Value) -> Result<Answer, String> {
     }
     if given["what"] == "loops" {
         return loops::answer(known);
+    }
+    if given["what"] == "decoupling" {
+        return decoupling::answer(known, given);
     }
     let is_heat = given["what"] == "heat";
     let mut setup = known.setup.clone();

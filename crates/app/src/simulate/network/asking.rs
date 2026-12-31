@@ -159,13 +159,9 @@ fn solve_all(
     send: &Sender<News>,
 ) {
     let board = &design.board;
-    let is_load = |part: &&usize| {
-        let reference = board.footprints.get(**part).map_or("", |f| f.reference());
-        !NOT_LOADS.contains(&reference.trim_end_matches(|c: char| !c.is_ascii_alphabetic()))
-    };
     let all: Vec<Decoupling> = loads
         .iter()
-        .filter(is_load)
+        .filter(|part| is_decoupled_load(board, **part))
         .filter_map(|&load| decoupling(board, net, load, source, regulator))
         .collect();
     let _ = send.try_send(News::Found(all.clone()));
@@ -189,4 +185,10 @@ fn solve_all(
         };
         let _ = send.try_send(News::Answer(which, answer));
     }
+}
+
+/// Whether a part that takes power from a supply has decoupling of its own: chips do, resistors and connectors don't.
+pub(crate) fn is_decoupled_load(board: &ecad_model::Board, part: usize) -> bool {
+    let reference = board.footprints.get(part).map_or("", |f| f.reference());
+    !NOT_LOADS.contains(&reference.trim_end_matches(|c: char| !c.is_ascii_alphabetic()))
 }

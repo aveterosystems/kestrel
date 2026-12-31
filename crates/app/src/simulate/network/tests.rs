@@ -1,17 +1,12 @@
 use gpui::TestAppContext;
 
-use crate::{
-    example,
-    simulate::{Figure, ResultKind},
-    workspace::tests::open,
-};
+use crate::{example, simulate::Figure, workspace::tests::open};
 
 #[gpui::test]
 fn figures_of_a_supply_give_its_target_and_bad_ones_are_refused(cx: &mut TestAppContext) {
     let (view, cx) = open(example::design(), cx);
     view.update(cx, |w, cx| {
         let vdd = w.design.board.net("VDD").unwrap();
-        w.simulate(ResultKind::Network, cx);
         w.figure_typed(Figure::Step(vdd), "-1", cx);
         w.figure_typed(Figure::Ripple(vdd), "150", cx);
         w.figure_typed(Figure::SupplyVolts(vdd), "0", cx);

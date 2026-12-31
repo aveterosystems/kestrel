@@ -51,3 +51,41 @@ impl Ripple {
         ]
     }
 }
+
+impl super::Setup {
+    /// What the user said of a supply, or the usual figures.
+    pub fn ripple_of(&self, net: &str) -> Ripple {
+        let said = self.ripples.iter().find(|r| r.net == net);
+        said.cloned().unwrap_or(Ripple {
+            net: net.to_owned(),
+            ..Ripple::default()
+        })
+    }
+
+    /// The supply's voltage: as said for its decoupling, or else as fed in the power setup.
+    pub fn supply_volts(&self, net: &str) -> Option<f64> {
+        let fed = self.sources.iter().find(|s| s.from.net == net).map(|s| s.volts);
+        self.ripple_of(net).volts.or(fed)
+    }
+
+    /// The step in current: the one said, or else from nothing to all that the supply's loads draw at `volts`. The
+    /// second says whether it is the latter.
+    pub fn step_of(&self, net: &str, volts: Option<f64>) -> Option<(f64, bool)> {
+        if let Some(step) = self.ripple_of(net).step {
+            return Some((step, false));
+        }
+        let volts = volts.unwrap_or(0.).abs();
+        let amps = |draws: super::Demand| match draws {
+            super::Demand::Amps(a) => a,
+            super::Demand::Watts(w) if volts > 0. => w / volts,
+            super::Demand::Watts(_) => 0.,
+        };
+        let all: f64 = self
+            .loads
+            .iter()
+            .filter(|l| l.from.net == net)
+            .map(|l| amps(l.draws))
+            .sum();
+        (all > 0.).then_some((all, true))
+    }
+}
