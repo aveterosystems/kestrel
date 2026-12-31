@@ -82,6 +82,7 @@ mod tests {
         assert_eq!(project.expand("${KIPRJMOD}/a.lib"), "/project/a.lib");
         assert_eq!(project.expand("$(KICAD7_SYMBOL_DIR)/b.sp"), "/shared/symbols/b.sp");
         assert_eq!(project.expand("${NOBODY_KNOWS}/c"), "${NOBODY_KNOWS}/c");
-        assert_eq!(project.library("missing.lib"), Err("/project/missing.lib".into()));
+        let missing = Path::new("/project").join("missing.lib").display().to_string();
+        assert_eq!(project.library("missing.lib"), Err(missing));
     }
 }
