@@ -122,7 +122,8 @@ In the window the same list stands at the foot of the board once the nets are ro
 
 With **Lay side by side** on, the two nets of a differential pair are laid first, as a pair, before all other nets. That's `crates/route/src/pair/whole.rs`.
 
-- **Only pairs with a gap of their own** are laid like this: from their net class, a custom rule or a tuning profile. In Board setup, Net classes, the width and gap can be typed as an impedance, such as 90 Ω, and are worked out from the stackup.
+- **Pairs with a gap of their own** are laid like this: from their net class, a custom rule or a tuning profile. In Board setup, Net classes, the width and gap can be typed as an impedance, such as 90 Ω, and are worked out from the stackup.
+- **Pairs that nobody has set up** too, if their names say what they carry: USB, PCI Express, HDMI, DisplayPort, MIPI, SATA, SGMII, SFI, LVDS clocks and Ethernet, such as USB_D_P and USB_D_N. They get a net class of their own in the same step, which can be changed afterwards like any other. Its width and gap give the impedance of the link, 90 Ω for USB, where the stackup is known and the halves come out no wider than 0.4 mm. Otherwise they are those of the default class. Other names that end like a pair, such as OUT_P and OUT_N, are single nets, and so are nets that are in a class already. That's `known_pairs.rs` in `crates/actions/src/kinds/route_nets`.
 - **The width can be less** where the full one has no way through, down to 40 %. It gets wider again wherever there is room.
 - **No pair costs a connection.** If more is open at the end than with single nets, the pairs are laid as single nets, and the answer says so.
 - **The answer gives** the width, gap, impedance and the difference in length of each pair.
@@ -142,6 +143,15 @@ On 26 boards that the assistant had drawn, 8 of the 29 protected lines that coul
 
 **Match lengths** in the Route menu bends the tracks of routed nets until they are as long as the longest, or as a length you type, within a tolerance. `match_lengths` is the same for the assistant. The two halves of one pair are matched to each other, and in a group with other nets they get longer together. A bend that breaks a rule or cuts an area apart is taken back. Nets with no room for bends are named with what they lack.
 
+**Lines that go with a clock** are matched while nets are routed, but only as far as the makers of chips ask for. That's `matching.rs` in `crates/actions/src/kinds/route_nets`:
+
+| Bus, by the names of its nets | Apart at most | Source |
+|---|---|---|
+| SD, SDIO, SDMMC, MMC, eMMC | 50 ps, about 7 mm on the outside | [AMD UG863](https://docs.amd.com/r/en-US/ug863-versal-pcb-design/SD/SDIO/eMMC). ST allows 250 ps ([AN4938](https://www.st.com/resource/en/application_note/an4938-getting-started-with-stm32h74xig-and-stm32h75xig-mcu-hardware-development-stmicroelectronics.pdf), 9.4.1) |
+| QSPI, OSPI, FMC, SDRAM | 10 mm | ST AN4938, 9.4.2 and 9.4.3 |
+
+A bus is a clock and at least two more lines between the same two chips, also through a resistor. Each line counts from chip to chip, without its branches and without the time its signal takes inside the chips. Lines that are too short get bends until they're just within the limit. The answer gives how far apart they are, and names those with no room for bends. DDR3 and faster memories need more than this and aren't matched by themselves.
+
 ## Vias by current
 
 A via carries what its plating lets it, whatever the width of the track that comes to it. So a wide track into a plane may need several:
@@ -151,6 +161,8 @@ A via carries what its plating lets it, whatever the width of the track that com
 - **More vias** go right beside the first, each with its own stub of track, or in the same piece of the area. They keep every rule that a routed via keeps, and stay off the net's solder pads in the same way.
 
 The answer names each place without room for all of them, with how many there are and how many it needs. Vias that were there before are left as they are.
+
+A **main supply**, one with eight pads or more, gets as many vias as its run is wide, also where somebody drew the run. Its tracks may be thinner elsewhere, so a place without room for more isn't named there.
 
 ## How much work it may do
 
