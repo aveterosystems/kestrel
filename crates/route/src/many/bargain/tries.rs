@@ -185,6 +185,8 @@ impl Goes<'_> {
             let new: BTreeSet<usize> = (0..one.nets.len()).filter(is_new).collect();
             // What is stopped half way is still better than before.
             one.shorten(new, self.watch);
+            let changed = one.change_places(self.watch);
+            one.shorten(changed, self.watch);
             one.gather(self.watch);
             self.work.fetch_add(one.work(), Ordering::Relaxed);
             Some(outcome(one, self.world))

@@ -128,11 +128,21 @@ impl Try<'_> {
     /// have met cost more, so that they stop pushing each other to and fro.
     fn put_one_through(&mut self, n: usize) -> bool {
         let (before, count, stay) = (self.nets.clone(), self.open(), self.open_that_stay());
-        let mut todo = VecDeque::from([n]);
-        for _ in 0..CHAIN {
-            let Some(n) = todo.pop_front() else { break };
+        self.put_chain_through(&mut VecDeque::from([n]), CHAIN);
+        self.traffic.history.fill(0.0);
+        if self.open() < count && self.open_that_stay() <= stay && self.meetings().is_empty() {
+            return true;
+        }
+        self.go_back_to(before);
+        false
+    }
+
+    /// Puts up to so many nets through what is in their way, one after the other, with those that this leaves open.
+    pub(super) fn put_chain_through(&mut self, todo: &mut VecDeque<usize>, most: usize) {
+        for _ in 0..most {
+            let Some(n) = todo.pop_front() else { return };
             if self.is_spent() {
-                break;
+                return;
             }
             let limits = Limits {
                 pressure: Some(THROUGH),
@@ -140,35 +150,35 @@ impl Try<'_> {
             };
             let net = self.repaired(n, self.nets[n].ways.clone(), limits);
             self.set(n, net);
-            let mut crossed = Vec::new();
-            for (other, places) in self.meetings() {
-                for place in places {
-                    self.traffic.history[place as usize] += MET_AGAIN;
-                }
-                if other != n {
-                    crossed.push(other);
-                }
+            self.make_way(n, todo);
+        }
+    }
+
+    /// Takes what is too close to a net out of its way and joins it again beside it. What that leaves open is still to
+    /// do.
+    pub(super) fn make_way(&mut self, n: usize, todo: &mut VecDeque<usize>) {
+        let mut crossed = Vec::new();
+        for (other, places) in self.meetings() {
+            for place in places {
+                self.traffic.history[place as usize] += MET_AGAIN;
             }
-            for &other in &crossed {
-                let own = self.ground.lines[other].own;
-                let mut net = self.nets[other].clone();
-                net.ways
-                    .retain(|way| self.traffic.clashes(&own, way, 1).next().is_none());
-                self.set(other, net);
-            }
-            for &other in &crossed {
-                self.repair(other);
-                if !self.nets[other].open.is_empty() && !todo.contains(&other) {
-                    todo.push_back(other);
-                }
+            if other != n {
+                crossed.push(other);
             }
         }
-        self.traffic.history.fill(0.0);
-        if self.open() < count && self.open_that_stay() <= stay && self.meetings().is_empty() {
-            return true;
+        for &other in &crossed {
+            let own = self.ground.lines[other].own;
+            let mut net = self.nets[other].clone();
+            net.ways
+                .retain(|way| self.traffic.clashes(&own, way, 1).next().is_none());
+            self.set(other, net);
         }
-        self.go_back_to(before);
-        false
+        for &other in &crossed {
+            self.repair(other);
+            if !self.nets[other].open.is_empty() && !todo.contains(&other) {
+                todo.push_back(other);
+            }
+        }
     }
 
     /// Lays nets again beside all others, as long as that makes them cheaper, and then those near them. It may be
@@ -245,7 +255,7 @@ impl Try<'_> {
         }
     }
 
-    fn less_than(&self, n: usize, net: &Net) -> Limits {
+    pub(super) fn less_than(&self, n: usize, net: &Net) -> Limits {
         // What is not whole may cost more once it is.
         let most = if net.open.is_empty() {
             let price = self.price_of(n, &net.ways);
