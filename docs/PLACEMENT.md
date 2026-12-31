@@ -30,7 +30,7 @@ All is in millimetres of track, so that one can be weighed against the other:
 | Two parts closer than their share of the free room | Up to 4 with nothing between them |
 | The same for parts of two blocks | 60 at 1.3 mm less than their share, growing with the square |
 | Two parts with less than the [room for their tracks](#the-room-for-tracks) between them | For each millimetre, 0.5 and 1 more for each track |
-| A part less than 1.5 mm from one with 16 pins or more | 10 for each millimetre |
+| A part [in front of a pin](#the-room-for-tracks) that it doesn't serve, on a chip with 16 signals or more | 10 for each millimetre of its way out |
 | A part inside the drawn body of another | 20 for each millimetre |
 | A part on a text of the silkscreen, or where the names of the pins of a connector are to go | 5 for each millimetre, up to 5 |
 | Small parts nearly in line | Up to 2, and alike ones side by side get something back |
@@ -41,8 +41,9 @@ All is in millimetres of track, so that one can be weighed against the other:
 No estimate says well which layout routes best. On five crowded boards the length of the nets said nothing, and crossings and crowding only a little. A short go of the router says it: of six layouts of each board, any one left 34 connections open on average after routing in full, over all five boards, and the one chosen by a short go 15. The best that could have been chosen left 12.
 
 - **A short go** looks at 75 million places before it settles, a tenth of what a whole go may do. With 25 million it chose worse, 20.5 open instead of 15, and took nearly as long.
-- **Six layouts at most, each from a search of its own.** The runners-up of one search are no easier than its best. Once one leaves nothing open, no more are searched for.
-- **Fewest connections open counts**, and a need that isn't met counts like one of them.
+- **Three searches, and four layouts of each.** The best of a search is often only its second or third to route.
+- **Fewest connections open counts first**, and a need that isn't met counts like one of them.
+- **The shortest tracks count next.** One open connection for every 50 on the board says nothing, as a whole go joins that one or another. Layouts within that are as good as each other, and the one with the shortest tracks and fewest vias is taken. Needs that aren't met are never within it.
 - **One at a time**, as a go of the router uses all the cores and as much memory as it may have. After five minutes none is begun any more, and the best so far counts.
 - **Can be left out:** turn off **Compare layouts by routing**. Parts that are selected or named are placed without it.
 
@@ -88,7 +89,8 @@ A chip with many pins needs space beside it for the tracks that lead away. Other
 - **How wide:** on each side of a part, a quarter of its pins with a net, times the pitch of the tracks, shared out among the signal layers. Pins joined by a copper area don't count.
 - **Never more than there is room for.** Where all parts with their full width would fill more than 80 % of the free area, all get the same smaller share of it. One in four tries leaves no such room at all, as the parts may not fit on a full board otherwise.
 - **None between parts that belong together.**
-- **1.5 mm round parts with 16 pins or more**, for the vias right at the pins. This counts for the capacitors of the chip too: on the 18 boards, 390 needs are met with this mix and 391 without it.
+- **1.5 mm straight out of each signal pin**, on chips with 16 of them or more. Only a part on the same net may stand there, such as a capacitor at its supply pin. So the signals leave the chip side by side, with no via right at the pad.
+- **The room for the head of a screw.** A mounting hole that keeps the solder mask off the copper round it keeps parts off it too.
 
 These widths and the prices of crossings and needs are the mix that routed five crowded boards best. On the 18 boards of [the measure](#the-measure) they leave 135 connections open instead of 199. Most of that is one board of 189 parts, from 175 to 115. Of the others three got better, by one to six connections, and three worse, by one to four.
 
