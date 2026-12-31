@@ -11,7 +11,7 @@ use gpui::{
     prelude::*, px,
 };
 
-use super::{Ran, probe::PROBE};
+use super::{Ran, State, probe::PROBE};
 use crate::{
     layout::Panel,
     widgets::{button, tick, tip},
@@ -27,7 +27,11 @@ impl Workspace {
 
     /// Whether the schematic is still the one that was simulated.
     pub(super) fn is_up_to_date(&self, ran: &Ran) -> bool {
-        Arc::ptr_eq(&ran.schematic, &self.design.schematic)
+        ran.state == self.schematic_state()
+    }
+
+    pub(super) fn schematic_state(&self) -> State {
+        (self.edition, self.drafting.history().version())
     }
 
     /// Plots a signal of an analysis, or takes it out of the plot again, and keeps that in the workbook. True when it is

@@ -153,6 +153,9 @@ fn what_is_probed_before_a_run_is_plotted_and_marked_after_it(cx: &mut TestAppCo
             "the pin it is positive into"
         );
         assert_ne!(marked.nets["/B/out"], marked.pins[&(sheet as u32, item)]);
+        assert!(this.is_up_to_date(&ran));
+        this.edition += 1;
+        assert!(!this.is_up_to_date(&ran), "opened again");
         this.circuit.shown = false;
         assert_eq!(this.plotted_on_sheets().nets.is_empty(), this.design.has_board);
     });

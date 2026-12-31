@@ -37,7 +37,7 @@ fn ran(way: Way, runs: Vec<Results>, labels: Vec<String>) -> Ran {
         },
         signals: vec!["V(/out)".into()],
         listed: vec!["V(/out)".into()],
-        schematic: Default::default(),
+        state: Default::default(),
         netlist: Default::default(),
         voltages: Default::default(),
         problems: vec![],

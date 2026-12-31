@@ -183,7 +183,7 @@ impl Workspace {
     pub(super) fn plots_no_signals(&self) -> Option<&'static str> {
         match self.circuit.chosen {
             0 if self.circuit.ways.chosen == Way::Once => {
-                Some("An operating point has no plot. Its values are in the panel.")
+                Some("An operating point has no plot. Run it to see its values.")
             }
             4 => Some("Noise plots only noise densities. Choose another analysis."),
             _ => None,

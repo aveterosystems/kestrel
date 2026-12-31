@@ -118,7 +118,7 @@ fn operating_point_voltages_stand_on_the_sheet_only_while_the_circuit_is_shown(c
             },
             signals: vec![],
             listed: vec![],
-            schematic: Arc::default(),
+            state: Default::default(),
             netlist: Arc::default(),
             voltages,
             problems: vec![],

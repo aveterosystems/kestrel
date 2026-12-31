@@ -32,6 +32,7 @@ impl Workspace {
         let way = self.circuit.ways.chosen;
         let logarithmic = self.circuit.ways.sweep.spacing == Spacing::Logarithmic;
         let design = self.design.clone();
+        let state = self.schematic_state();
         let project = simulation_project(&design).unwrap_or_else(|| Project {
             folder: std::env::temp_dir(),
             shared_symbols: None,
@@ -70,7 +71,7 @@ impl Workspace {
                 found,
                 signals,
                 listed,
-                schematic: design.schematic.clone(),
+                state,
                 netlist: Arc::new(netlist),
                 voltages,
                 problems,

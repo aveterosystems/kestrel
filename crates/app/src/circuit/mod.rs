@@ -43,7 +43,6 @@ use std::{
     },
 };
 
-use ecad_model::Schematic;
 use ecad_spice::{Analysis, Netlist, Results, Setting, runs::Found};
 use gpui::{Context, Task};
 
@@ -98,6 +97,9 @@ impl Drop for Running {
     }
 }
 
+/// Which opening of a project, and which state of its schematic then. A step that is undone gives the same one again.
+type State = (u32, u64);
+
 /// What one run, or the runs of a sweep, Monte Carlo or worst case, found.
 pub(crate) struct Ran {
     pub analysis: Analysis,
@@ -110,8 +112,8 @@ pub(crate) struct Ran {
     pub signals: Vec<String>,
     /// The signals of nets and parts of the schematic, without those inside a model.
     pub listed: Vec<String>,
-    /// The schematic it was run on, and its netlist.
-    schematic: Arc<Schematic>,
+    /// The state of the schematic it was run on, and its netlist.
+    state: State,
     netlist: Arc<Netlist>,
     /// The voltage of each net by its name on the schematic, after an operating point.
     pub voltages: BTreeMap<Arc<str>, f64>,

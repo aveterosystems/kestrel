@@ -343,7 +343,7 @@ pub(crate) const COMMANDS: &[Command] = &[
     cmd("adddatasheet", "Add datasheet", "").also("pdf choose keep data sheet"),
     cmd("nodatasheet", "Parts without a datasheet", "").also("missing pdf data sheet"),
     cmd("circuit", "Circuit simulation", "").also("spice ngspice operating point dc sweep ac transient bode plot"),
-    cmd("probe", "Probe the circuit", "Shift+P")
+    cmd("probe", "Probe", "Shift+P")
         .sch()
         .also("plot voltage current wire net pin signal simulation spice"),
     cmd("crosstalk", "Signal checks", "")

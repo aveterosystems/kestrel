@@ -12,6 +12,7 @@ use ecad_nets::{Item, Owner, Page, bodies, pins};
 use super::{
     pins::{pin_ends, pin_lines, pin_words},
     shapes::shape,
+    wires::band,
     words::boxed,
 };
 use crate::{
@@ -142,6 +143,7 @@ impl One<'_> {
             if pin.visible {
                 let item = Item::Pin(self.i as u32, k as u32);
                 let plotted = p.signs.colours.get(&item).map(|colour| colour | self.faded);
+                band(p, item, &[ShapeKind::Line { start: from, end: to }], PEN);
                 pin_lines(p, pin, from, to, plotted.unwrap_or(self.line()));
                 if let Some(def) = self.def {
                     pin_words(p, def, pin, from, to, self.faded);
