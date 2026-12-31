@@ -1,6 +1,7 @@
 //! Which small parts belong in front of the pins of a connector: those that its signals go through, and those that guard
 //! or hold them.
 
+use std::cmp::Reverse;
 use std::collections::HashSet;
 
 use ecad_edit::{Item, body};
@@ -18,6 +19,8 @@ const LARGEST: Nm = 4 * MM;
 const ONE_ROW: Nm = 2 * MM;
 /// A net with more pads than this isn't the connector's own.
 const MOST_PADS: usize = 5;
+/// So many lines are shared out between both ends of a row of pins.
+const TWO_ENDS: usize = 4;
 
 /// For each connector the rows of parts in front of its pins: what goes to ground first, so that a pulse gets to it
 /// before anything else, then what goes to a supply, and then what the lines go through.
@@ -51,10 +54,6 @@ pub(super) fn fronts(board: &Board, schematic: &Schematic, needs: &[Need]) -> Ve
             .collect();
         let has_room = !is_there || edge.contains(before(connector, faces)) != Some(false);
         let is_before = has_room && are_at_front(connector, &own, faces);
-        let faces = match is_before {
-            true => faces,
-            false => to_end(connector, faces, middle),
-        };
         let mut rows = [Vec::new(), Vec::new(), Vec::new()];
         for (part, f) in (0..).zip(board.footprints.iter()) {
             let is_near = |pad: &Pad| own.contains(&pad.net);
@@ -72,21 +71,40 @@ pub(super) fn fronts(board: &Board, schematic: &Schematic, needs: &[Need]) -> Ve
             };
             rows[row].push(PadRef { part, pad: pad as u32 });
         }
+        if !is_before {
+            join_the_second(board, &mut rows);
+        }
         let row = |(n, parts)| Row {
             parts,
-            // At the end of the pins the lines come one after the other, too close for parts across them.
-            is_beside: n < 2 && is_before,
+            is_beside: n < 2,
         };
-        let rows = rows.into_iter().enumerate().map(row);
-        let rows: Vec<Row> = rows.filter(|row| !row.parts.is_empty()).collect();
-        if !rows.is_empty() {
-            found.push(Wish {
-                need: Wanted::InFront { part: n, faces, rows },
-                weight: 1.0,
-            });
+        let rows: Vec<Row> = rows.into_iter().enumerate().map(row).collect();
+        let sides = match is_before {
+            true => vec![(faces, rows)],
+            false => at_ends(board, connector, rows, faces, middle, |at| {
+                !is_there || edge.contains(at) != Some(false)
+            }),
+        };
+        for (faces, mut rows) in sides {
+            rows.retain(|row| !row.parts.is_empty());
+            if !rows.is_empty() {
+                found.push(Wish {
+                    need: Wanted::InFront { part: n, faces, rows },
+                    weight: 1.0,
+                });
+            }
         }
     }
     found
+}
+
+/// At the end of the pins there is little room, so what a line goes through stands in the second row where the line has
+/// nothing there.
+fn join_the_second(board: &Board, rows: &mut [Vec<PadRef>; 3]) {
+    let net = |pad: &PadRef| board.footprints[pad.part as usize].pads[pad.pad as usize].net;
+    let [_, second, third] = rows;
+    let taken: HashSet<NetId> = second.iter().map(net).collect();
+    second.extend(third.extract_if(.., |pad| !taken.contains(&net(pad))));
 }
 
 fn is_small(board: &Board, part: u32, f: &Footprint) -> bool {
@@ -139,11 +157,50 @@ fn before(f: &Footprint, faces: f64) -> Point {
     f.place.apply(out.rotated(faces))
 }
 
-/// The way to one end of a row of pins that its body or the edge of the board keeps parts from, the end nearer to the middle of the board.
-fn to_end(f: &Footprint, faces: f64, middle: Option<Point>) -> f64 {
+/// The rows for the ends of a row of pins that its body or the edge of the board keeps parts from. Half of the lines go
+/// to each end that `has_room`, as on the boards of Phil's Lab, and few of them all to the end nearer to the middle of the board.
+fn at_ends(
+    board: &Board,
+    f: &Footprint,
+    rows: Vec<Row>,
+    faces: f64,
+    middle: Option<Point>,
+    has_room: impl Fn(Point) -> bool,
+) -> Vec<(f64, Vec<Row>)> {
     let to_middle = middle.map_or(Point::default(), |middle| (middle - f.place.at).rotated(-f.place.angle));
     let ahead = |turn: f64| to_middle.rotated(-faces - turn).x;
-    faces + if ahead(90.0) >= ahead(-90.0) { 90.0 } else { -90.0 }
+    let mut ends = [faces + 90.0, faces - 90.0];
+    if ahead(90.0) < ahead(-90.0) {
+        ends.reverse();
+    }
+    let net = |pad: &PadRef| board.footprints[pad.part as usize].pads[pad.pad as usize].net;
+    let has_part = |of: NetId| rows.iter().any(|row| row.parts.iter().any(|pad| net(pad) == of));
+    let along = |pad: &Pad| pad.at.rotated(-ends[0]).x;
+    let mut pins: Vec<&Pad> = f.pads.iter().filter(|pad| has_part(pad.net)).collect();
+    pins.sort_by_key(|pad| Reverse(along(pad)));
+    let mut lines: Vec<NetId> = Vec::new();
+    for pin in pins {
+        if !lines.contains(&pin.net) {
+            lines.push(pin.net);
+        }
+    }
+    if lines.len() < TWO_ENDS || !ends.iter().all(|end| has_room(before(f, *end))) {
+        return vec![(ends[0], rows)];
+    }
+    let nearer = &lines[..lines.len().div_ceil(2)];
+    let of = |is_nearer: bool| {
+        let row = |row: &Row| Row {
+            parts: row
+                .parts
+                .iter()
+                .copied()
+                .filter(|pad| nearer.contains(&net(pad)) == is_nearer)
+                .collect(),
+            ..*row
+        };
+        rows.iter().map(row).collect()
+    };
+    vec![(ends[0], of(true)), (ends[1], of(false))]
 }
 
 /// How many places its pads have along one way.
@@ -174,147 +231,4 @@ fn wanted_elsewhere(board: &Board, needs: &[Need]) -> HashSet<u32> {
 }
 
 #[cfg(test)]
-mod tests {
-    use std::sync::Arc;
-
-    use ecad_model::*;
-
-    use super::*;
-
-    /// A part whose pads are 2 mm apart from top to bottom, each on a net.
-    fn part(reference: &str, nets: &[u32]) -> Arc<Footprint> {
-        let pad = |(n, &net): (usize, &u32)| Pad {
-            number: (n + 1).to_string().into(),
-            at: Point::mm(0.0, 2.0 * n as f64),
-            size: (MM, MM),
-            net: NetId(net),
-            ..Pad::default()
-        };
-        let reference = Property {
-            name: "Reference".into(),
-            value: reference.into(),
-            text: None,
-        };
-        Arc::new(Footprint {
-            properties: vec![reference],
-            pads: nets.iter().enumerate().map(pad).collect(),
-            ..Footprint::default()
-        })
-    }
-
-    #[test]
-    fn what_guards_a_line_comes_first_then_what_it_goes_through_and_supplies_have_none() {
-        let names = ["", "GND", "+3V3", "SDA", "SCL", "SDA_MCU", "BUS"];
-        let net = |name: &str| Net {
-            name: name.into(),
-            class: 0,
-        };
-        let parts = [
-            part("J1", &[1, 2, 3, 4, 6]),
-            part("R1", &[5, 3]),
-            part("D1", &[4, 1]),
-            part("C1", &[2, 1]),
-            part("U1", &[5, 4, 1, 2, 6]),
-            // Six parts on a net are no longer there for the connector.
-            part("R2", &[6, 0]),
-            part("R3", &[6, 0]),
-            part("R4", &[6, 0]),
-            part("R5", &[6, 0]),
-        ];
-        let board = Board {
-            nets: Arc::new(names.map(net).to_vec()),
-            footprints: Arc::new(parts.to_vec()),
-            ..Board::default()
-        };
-        let needs = |board: &Board| -> Vec<Wanted> {
-            let wishes = fronts(board, &Schematic::default(), &[]);
-            wishes.into_iter().map(|wish| wish.need).collect()
-        };
-        let [Wanted::InFront { part: 0, rows, .. }] = &needs(&board)[..] else {
-            panic!("{:?}", needs(&board))
-        };
-        let row = |part, pad, is_beside| Row {
-            parts: vec![PadRef { part, pad }],
-            is_beside,
-        };
-        assert_eq!(rows[..], [row(2, 0, true), row(1, 1, false)]);
-    }
-
-    #[test]
-    fn parts_stand_at_the_end_of_pins_that_the_edge_of_the_board_is_before() {
-        let names = ["", "GND", "CLK", "DAT"];
-        let nets = names.map(|name| Net {
-            name: name.into(),
-            class: 0,
-        });
-        let layer = |name: &str, kind| Layer {
-            name: name.into(),
-            title: None,
-            kind,
-            side: Side::Top,
-        };
-        let layers = [layer("Edge.Cuts", LayerKind::Edge), layer("F.Fab", LayerKind::Fab)];
-        let drawn = |layer, from: (f64, f64), to: (f64, f64)| Shape {
-            kind: ShapeKind::Rect {
-                a: Point::mm(from.0, from.1),
-                b: Point::mm(to.0, to.1),
-                radius: 0,
-            },
-            layer: LayerId(layer),
-            width: MM / 10,
-            style: LineStyle::Solid,
-            fill: Fill::None,
-            net: NetId::NONE,
-            src: None,
-        };
-        let faces = |x: f64| {
-            // It opens to the left, as its body reaches out over its pins there.
-            let mut socket = part("J1", &[2, 3, 1]);
-            let own = Arc::make_mut(&mut socket);
-            own.place.at = Point::mm(x, 20.0);
-            own.shapes = vec![drawn(1, (-10.0, -1.0), (1.0, 5.0))];
-            let board = Board {
-                nets: Arc::new(nets.to_vec()),
-                layers: Arc::new(layers.to_vec()),
-                shapes: Arc::new(vec![drawn(0, (0.0, 0.0), (40.0, 40.0))]),
-                footprints: Arc::new(vec![socket, part("R1", &[2, 1])]),
-                ..Board::default()
-            };
-            let wishes = fronts(&board, &Schematic::default(), &[]);
-            let Some(Wanted::InFront { faces, .. }) = wishes.first().map(|wish| &wish.need) else {
-                panic!("{wishes:?}")
-            };
-            faces.rem_euclid(360.0)
-        };
-        assert_eq!((faces(30.0), faces(39.0) % 180.0), (0.0, 90.0));
-    }
-
-    #[test]
-    fn parts_stand_at_the_end_of_the_pins_of_a_socket_whose_body_is_before_them() {
-        let socket = |ends: f64| {
-            let mut socket = part("J1", &[2, 3, 4, 1, 1]);
-            for tab in &mut Arc::make_mut(&mut socket).pads[3..] {
-                tab.at.x = (ends * MM as f64) as Nm;
-            }
-            socket
-        };
-        let found = |ends: f64| {
-            let names = ["", "GND", "CLK", "DAT", "CMD"];
-            let nets = names.map(|name| Net {
-                name: name.into(),
-                class: 0,
-            });
-            let board = Board {
-                nets: Arc::new(nets.to_vec()),
-                footprints: Arc::new(vec![socket(ends), part("R1", &[2, 1])]),
-                ..Board::default()
-            };
-            let wishes = fronts(&board, &Schematic::default(), &[]);
-            let [Wanted::InFront { faces, .. }] = wishes.iter().map(|wish| &wish.need).collect::<Vec<_>>()[..] else {
-                panic!("{wishes:?}")
-            };
-            *faces
-        };
-        assert_eq!((found(-12.0) - found(12.0)).abs(), 90.0);
-    }
-}
+mod tests;

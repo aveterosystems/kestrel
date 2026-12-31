@@ -159,6 +159,43 @@ fn what_guards_a_line_stands_beside_it_with_its_other_pad_out_of_the_way() {
 }
 
 #[test]
+fn at_the_end_of_the_pins_each_line_runs_straight_past_the_parts_of_every_row() {
+    let (mut board, _) = at_a_connector(Vec::new());
+    // Each line has a part in both rows, those of the second listed the other way round.
+    let parts = Arc::make_mut(&mut board.footprints);
+    parts.extend([1, 2, 3, 4].map(|net| Arc::new(small(&format!("D{net}"), 10 + net, net))));
+    made::put(&mut board, 0, 20.0, 12.0);
+    made::change(&mut board, 0, |f| {
+        f.pads.iter_mut().for_each(|pad| pad.at.x += mm(1.5));
+    });
+    let row = |parts: [u32; 4]| Row {
+        parts: parts.map(|part| PadRef { part, pad: 1 }).to_vec(),
+        is_beside: true,
+    };
+    let need = Need::InFront {
+        part: 0,
+        faces: 270.0,
+        rows: vec![row([1, 2, 3, 4]), row([8, 7, 6, 5])],
+    };
+    let (_, after) = placed(&board, vec![wish(need)]);
+    let mut lines = Vec::new();
+    for (first, second) in [(1, 8), (3, 7), (4, 6), (2, 5)] {
+        let [near, far] = [1, 0].map(|n| pad(&after, first, n));
+        assert!((near.x - pad(&after, second, 1).x).abs() < 2, "straight past both");
+        assert!(
+            (near.y - far.y).abs() < 2 && far.x < near.x,
+            "the other pad is off to the same side"
+        );
+        lines.push(near.x);
+    }
+    let apart: Vec<Nm> = lines.windows(2).map(|two| two[0] - two[1]).collect();
+    assert!(
+        apart.iter().all(|by| (by - apart[0]).abs() < 2 && *by > 0),
+        "evenly: {apart:?}"
+    );
+}
+
+#[test]
 fn at_the_end_of_a_row_of_pins_the_nearest_pin_has_its_part_at_the_outside() {
     let (mut board, mut wish) = at_a_connector(vec![vec![1, 2, 3, 4]]);
     let Need::InFront { faces, .. } = &mut wish.need else {

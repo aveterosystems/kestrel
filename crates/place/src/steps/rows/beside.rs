@@ -39,7 +39,7 @@ pub(super) fn beside_each_other(row: &[Wide]) -> Vec<f64> {
 }
 
 /// Which of two ways round each part stands, so that all are as close as can be to where they want to be. It
-/// starts from neighbours that face each other in twos, and turns each while that helps.
+/// starts from all the same way round and from neighbours that face each other in twos, and turns each while that helps.
 pub(super) fn ways_round(row: &[[Wide; 2]]) -> Vec<usize> {
     let cost = |ways: &[usize]| {
         let chosen: Vec<Wide> = row.iter().zip(ways).map(|(part, way)| part[*way]).collect();
@@ -47,8 +47,7 @@ pub(super) fn ways_round(row: &[[Wide; 2]]) -> Vec<usize> {
         let off = chosen.iter().zip(&places).map(|(one, at)| (one.wants - at).powi(2));
         off.sum::<f64>()
     };
-    let settled = |first: usize| {
-        let mut ways: Vec<usize> = (0..row.len()).map(|n| (n + first) % 2).collect();
+    let settled = |mut ways: Vec<usize>| {
         let mut least = cost(&ways);
         let mut unchanged = 0;
         while unchanged < row.len() {
@@ -66,6 +65,8 @@ pub(super) fn ways_round(row: &[[Wide; 2]]) -> Vec<usize> {
         }
         (least, ways)
     };
-    let (one, other) = (settled(0), settled(1));
-    if other.0 < one.0 { other.1 } else { one.1 }
+    let in_twos = |first: usize| (0..row.len()).map(|n| (n + first) % 2).collect();
+    let all = [vec![0; row.len()], in_twos(0), in_twos(1)].map(settled);
+    let best = all.into_iter().min_by(|a, b| a.0.total_cmp(&b.0));
+    best.map(|(_, ways)| ways).unwrap_or_default()
 }

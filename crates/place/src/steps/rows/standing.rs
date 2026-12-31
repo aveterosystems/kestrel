@@ -16,8 +16,10 @@ const GAP: f64 = 100_000.0;
 /// Further than this from its line, a part that stands beside it is turned along it after all, as more of those fit.
 const FURTHEST: f64 = 2_500_000.0;
 
-/// How far apart lines go round to the end of a row of pins.
+/// How far apart lines go round to the end of a row of pins, where nothing stands beside them.
 const LINES_APART: f64 = 1_000_000.0;
+/// Between two parts beside lines like that, for the via of the first. A via of 0.5 mm and 0.2 mm on both sides of it.
+const FOR_VIA: f64 = 900_000.0;
 
 /// The way out of the connector, and the way along its rows.
 struct Ways {
@@ -63,10 +65,17 @@ pub(super) fn in_front(rules: &Rules, connector: u32, faces: f64, rows: &[Row], 
     };
     let to_middle = on(middle_of(&front), ways.along);
     lines.retain(|net, _| has_part(net));
-    let mut lines = spread(lines, to_middle, aside);
+    let beside_lines = rows.iter().filter(|row| row.is_beside).flat_map(|row| &row.parts);
+    let widest = beside_lines.map(|pad| longest(&yard(rules, pad.part))).max();
+    let apart = widest.map(|widest| widest as f64 + FOR_VIA);
+    let to_pins = lines.values().map(|line| line.along - to_middle).sum::<f64>().signum();
+    let mut lines = spread(lines, to_middle, aside, apart);
     let mut places = Vec::new();
     for row in rows {
-        let both = row.parts.iter().filter_map(|pad| both_ways(rules, *pad, &lines, &ways));
+        let both = row
+            .parts
+            .iter()
+            .filter_map(|pad| both_ways(rules, *pad, &lines, &ways, to_pins));
         let mut both: Vec<[Standing; 4]> = both.collect();
         both.sort_by(|a, b| lines[&a[0].net].total_cmp(&lines[&b[0].net]));
         let along: Vec<Standing> = both.iter().map(|turns| turns[0]).collect();
@@ -124,14 +133,15 @@ fn lines(connector: &Footprint, ways: &Ways) -> HashMap<NetId, Line> {
 
 /// Where each line comes to the rows. From pins that stand one behind the other the lines go to the side first, to where
 /// the connector has its body, and the pin nearest to the rows turns first. So none crosses another. Two like that are
-/// those of a header with two rows, whose lines come out between its pins.
-fn spread(lines: HashMap<NetId, Line>, to_middle: f64, aside: f64) -> HashMap<NetId, f64> {
+/// those of a header with two rows, whose lines come out between its pins. With parts beside them the lines are so far
+/// `apart` that each has its parts to itself, and the first is as far from the pins.
+fn spread(lines: HashMap<NetId, Line>, to_middle: f64, aside: f64, apart: Option<f64>) -> HashMap<NetId, f64> {
     let is_behind = |a: &Line, b: &Line| (a.along - b.along).abs() < 1.0;
     let at = |line: &Line| {
         let column = lines.values().filter(|other| is_behind(line, other));
         let nearer = column.clone().filter(|other| other.out > line.out).count();
         let off = match column.count() > 2 {
-            true => aside + LINES_APART * nearer as f64,
+            true => aside + apart.map_or(LINES_APART * nearer as f64, |apart| apart * (nearer + 1) as f64),
             false => 0.0,
         };
         line.along + off.copysign(to_middle - line.along)
@@ -141,7 +151,13 @@ fn spread(lines: HashMap<NetId, Line>, to_middle: f64, aside: f64) -> HashMap<Ne
 
 /// A part after each quarter turn: along its line with the pad towards the pin first, then with its other pad to one
 /// side and to the other, and last the wrong way round.
-fn both_ways(rules: &Rules, pad: PadRef, lines: &HashMap<NetId, f64>, ways: &Ways) -> Option<[Standing; 4]> {
+fn both_ways(
+    rules: &Rules,
+    pad: PadRef,
+    lines: &HashMap<NetId, f64>,
+    ways: &Ways,
+    to_pins: f64,
+) -> Option<[Standing; 4]> {
     let f = &rules.board().footprints[pad.part as usize];
     let near = f.pads.get(pad.pad as usize)?;
     let far = f.pads.iter().enumerate().find(|(n, _)| *n != pad.pad as usize)?.1;
@@ -168,7 +184,12 @@ fn both_ways(rules: &Rules, pad: PadRef, lines: &HashMap<NetId, f64>, ways: &Way
         };
         (on(runs.rotated(turn), ways.out), standing)
     });
-    turns.sort_by(|a, b| b.0.total_cmp(&a.0));
+    // Of the two across the line, first the one with its other pad to the middle of the connector, in every row.
+    let outward = |standing: &Standing| standing.pad * to_pins;
+    turns.sort_by(|a, b| {
+        let first = b.0.round().total_cmp(&a.0.round());
+        first.then(outward(&b.1).total_cmp(&outward(&a.1)))
+    });
     Some(turns.map(|(_, standing)| standing))
 }
 
@@ -193,6 +214,10 @@ fn net_of(rules: &Rules, pad: PadRef) -> Option<NetId> {
 fn yard(rules: &Rules, part: u32) -> Rect {
     let body = Body::new(rules, &[part], true, true);
     moved(&body.poses[0].yard, body.start.at)
+}
+
+fn longest(r: &Rect) -> Nm {
+    (r.max.x - r.min.x).max(r.max.y - r.min.y)
 }
 
 fn middle_of(r: &Rect) -> Point {
