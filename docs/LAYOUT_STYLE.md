@@ -17,7 +17,9 @@ Letters in brackets are the [sources](#sources). *Own* means that we chose the f
 | Function, signals and interference come first, then looks | [A] | Scored: what a circuit needs weighs more than anything here |
 | Each circuit of the schematic is a group of its own on the board, with a gap of up to 4 mm round it | [A], the gap is own | Scored, for blocks in frames |
 | Circuits that are the same look the same | [A] | Held where they fit, for blocks in frames and for sheets that are used more than once |
-| What guards or serves a pin of a connector stands square in front of that pin, in a row with the others | own, from the boards of [A] | Held where there is room |
+| What guards or serves a pin of a connector stands in front of that pin, in a row with the others | own, from the boards of [A] | Held where there is room |
+| What goes from a line to ground or a supply stands beside the line, and the two of a pair face each other | own, from the boards of [A] | Held in front of connectors |
+| Nothing stands in the way of a differential pair | own, from the boards of [A] | Scored |
 | Parts are on a grid no finer than 0.25 mm | [A] | Held at 0.5 mm. A part that has to be close to a pin has 0.25 mm. Connectors at an edge and boards too full for that have 0.1 mm |
 | Small parts stand in rows, with their middles or edges in line | [A] | Scored |
 | Gaps between parts are alike, neither tight nor wide | [A] | Scored: 0.8 mm in a block where there is room |
@@ -32,6 +34,7 @@ Letters in brackets are the [sources](#sources). *Own* means that we chose the f
 | Tracks side by side have the same gaps, wider than the least where there is room | [A], [R] | Not yet |
 | A signal stays on one layer where it can, and changes twice at most: down and back up | own | Scored: a via counts as much as 8 mm of track. Not held yet, some nets change more often |
 | A track enters a pad at its middle and along it, not between two pads | [A] | Scored in part |
+| A wide track is as wide as the pad where it comes to it | own, from the boards of [A] | Held |
 | Teardrops at pads and vias | [A] | Tool |
 | A layer stack from the maker comes before the first track, with the widths for each impedance | [R] | Tool. The assistant does it first |
 | Limits are a good margin above what the maker can just build: 0.127 mm for tracks and gaps where 0.09 mm can be made, 0.5 mm to the edge | [R] | Not yet: the maker's own limits are taken as they are |

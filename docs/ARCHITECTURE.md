@@ -185,7 +185,7 @@ What it says and why is in [SILKSCREEN.md](SILKSCREEN.md). The action `place_nam
 - **The rest** is in `<name>.kestrel` under `net_routing`, by the net's name: whether loops stay, the order of the pads, the priority and the neck-down.
 - **Priority sorts** the nets that are left to route (`Connectivity::nets_to_route`), which is their order under "To route" in the Nets tab, and the order in which the autorouter lays them.
 - **A daisy chain or a star** changes the lines still to route, and which pad a route finishes at. Copper that is there counts as joined, whatever the order.
-- **A neck-down** is a narrower start or end of a track, laid only where the full width doesn't fit. Its length counts from the pad's edge, and the check complains when it is longer than the net allows.
+- **A neck-down** is a narrower start or end of a track, laid where the full width doesn't fit or is wider than the pad. A net without one has tracks as wide as its pads there. Its length counts from the pad's edge, and the check complains when it is longer than the net allows.
 - **Loops are only removed by single tracks**. A pair can't cross its own old copper while it is routed, so it leaves that alone.
 
 A net with a new name takes its settings along. Those of a net that is gone stay, and `nets_gone` lists them.

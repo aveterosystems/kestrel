@@ -46,6 +46,12 @@ impl Try<'_> {
         self.nets.iter().map(|net| net.open.len()).sum()
     }
 
+    /// The same for the supplies that were laid first. A signal may not take the place of one of them, as nobody can lay
+    /// a broad run through what is there by then.
+    fn open_that_stay(&self) -> usize {
+        self.stays.iter().map(|&n| self.nets[n].open.len()).sum()
+    }
+
     /// What it all costs, in steps.
     pub fn price(&self) -> f32 {
         (0..self.nets.len())
@@ -121,7 +127,7 @@ impl Try<'_> {
     /// Puts a net through what is in its way, and then in turn what that leaves open. Each time the places where nets
     /// have met cost more, so that they stop pushing each other to and fro.
     fn put_one_through(&mut self, n: usize) -> bool {
-        let (before, count) = (self.nets.clone(), self.open());
+        let (before, count, stay) = (self.nets.clone(), self.open(), self.open_that_stay());
         let mut todo = VecDeque::from([n]);
         for _ in 0..CHAIN {
             let Some(n) = todo.pop_front() else { break };
@@ -158,7 +164,7 @@ impl Try<'_> {
             }
         }
         self.traffic.history.fill(0.0);
-        if self.open() < count && self.meetings().is_empty() {
+        if self.open() < count && self.open_that_stay() <= stay && self.meetings().is_empty() {
             return true;
         }
         self.go_back_to(before);

@@ -120,12 +120,17 @@ A room is an area of the board kept for the parts of one circuit, as in Altium. 
 
 ## In front of connectors
 
-Small parts at the pins of a connector have one good place each, so they aren't searched for. They stand square in front of their pins, and connectors that are the same look the same.
+Small parts at the pins of a connector have one good place each, so they aren't searched for. They stand in rows in front of their pins, and connectors that are the same look the same.
 
 - **Which.** Parts with two pads up to 4 mm long, on a net of the connector that has five pads or fewer and is no supply. A part that belongs at a pin of something else, such as a capacitor of a chip, isn't one of them. A connector has none if its pins are at the end that is at the edge of the board, as those of some card sockets.
-- **Two rows.** Those to ground come first, such as ESD diodes, so that a pulse meets them before anything else. Behind them stand those that the lines go through.
-- **Along the row** each is as near to its pin as the others let it, in the order of the pins.
+- **Up to three rows.** Those to ground come first, such as ESD diodes, so that a pulse meets them before anything else. Behind them stand those to a supply, and then those that the lines go through.
+- **What goes to ground or a supply stands beside its line**, with its other pad off to one side, so that the line runs on straight past it. End-on, that pad would be in the line's way. The two diodes of a pair face each other, with the pair between them. Where one would be more than 2.5 mm from its line, all of that row stand end-on instead, as more fit so.
+- **Along the row** each is as near to its line as the others let it, in the order of the pins. The room before a row grows with how far its parts are off, as tracks turn by 45°.
 - **They move with the connector.** What has something in its way is placed like any other part.
+
+## The way of a pair
+
+A differential pair can't go round things as one track can, and each change of layer costs it two vias. So parts leave its way free, for the pairs that routing lays side by side: straight out of the chip, one turn of 45°, and straight into what it leads to. A part in the way costs 5 for each millimetre of it. While a circuit is laid out by itself, the first 4 mm in front of the pins count.
 
 ## High voltage
 
