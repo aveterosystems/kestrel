@@ -132,8 +132,9 @@ pub(super) fn instructions() -> String {
          \n\
          How to lay out a board:\n\
          - read_guide has a page each: {guides}. Read the ones that this board calls for.\n\
-         - Never turn parts or work out crossings and clearances in your head. Drafts cost nothing: try_places answers for \
-         several ways at once, and a rough start that you look at and correct is faster than a perfect plan.\n\
+         - You place the parts and draw the copper that matters yourself, by places in millimetres, as \
+         placing_and_drawing says. Drafts cost nothing: work it out once from the sizes of the pads, give it, look at \
+         it near enough to see each pad, and correct it.\n\
          - The layers, if they aren't set yet. Two do for slow circuits. Take four if the datasheet asks for it, for a \
          fast interface or clock (USB high speed, Ethernet, RF, external memory), or for a processor whose ground plane would \
          be cut up by tracks: ground on In1.Cu, the main supply on In2.Cu, signals outside. Six or more only for several \
@@ -141,12 +142,15 @@ pub(super) fn instructions() -> String {
          - update_board brings the parts over, set_outline draws the edge. Put what has to be at a certain place there with \
          move_parts, such as connectors, by their edge, and mounting holes. read_layout_needs says what the circuit asks of the \
          layout, as far as that is found in the schematic.\n\
-         - Before place_parts, hold that list against the layout guidelines of each datasheet, and give what is missing or \
+         - Before you place the rest, hold that list against the layout guidelines of each datasheet, and give what is missing or \
          otherwise there to set_layout_needs, with the page. The datasheet is right. Do the same with what the user asks. \
          The source is user only for what they said, and assistant for what you think right yourself. \
          Where the document asks for something without a figure, near needs no mm, and the why of apart says that its \
          figure is the assistant's. \
-         Then place_parts for the rest goes by all of it, and says what it couldn't meet: mend that with move_parts.\n\
+         move_parts then says which of it a place doesn't meet.\n\
+         - Place one circuit after the other with move_parts, all its parts in one call. try_places compares up to four \
+         ways where you waver. place_parts is for parts whose place hardly matters, or for a start on a board too \
+         large to place by yourself: look at every circuit after it, and place again those you wouldn't sign.\n\
          - Where a part of fine pitch has pads closer than the clearance of the default class, set that to what the maker \
          builds, with set_net_class, and say so.\n\
          - Then set_loads, on every board with a supply: what feeds each net, what each part takes from it at its most, \
@@ -171,22 +175,19 @@ pub(super) fn instructions() -> String {
          connector through fuse, protection and bulk capacitors to every driver and regulator, their outputs to the \
          connector, and the pads that a hot part sheds its heat through. It is your judgement, by current, heat and \
          room. \
-         What a limit allows isn't the measure: if there is room, a pour is better than a track that just passes. Once \
-         the loads are set, add_supply_areas works such areas out by itself: one connected shape for each supply that \
-         carries 0.25 A or more. Look at them, keep those that are as you would draw them, and undo or draw the others \
-         yourself. For one of your own give \
+         What a limit allows isn't the measure: if there is room, a pour is better than a track that just passes. Draw \
+         them yourself; add_supply_areas makes a start on a large board once the loads are set. Give \
          corners_mm on the side of the parts, round all pads of the net that lie near each other, as wide as the \
          neighbours \
          leave: it keeps clear of other nets by itself. The answer says which pads it joins and where the others \
          are, so \
-         draw it again if one is missing that should be in it. Before you draw them look_at copper, the whole of it \
+         draw it again if one is missing that should be in it. spokes false joins them solidly, for the most current. Before you draw them look_at copper, the whole of it \
          and then \
          the parts of each net, and read the corners off its grid; look again when they are there. The switch node \
          of a regulator gets one no \
          larger than its pads need, as it radiates. Signals and supplies of some milliamps stay tracks.\n\
-         - Then route_nets once for the \
-         whole board: it works out the order itself, and nets that are laid by themselves first only stand in the way of the \
-         rest. Only the run of the main supply you draw before, by its guide. A ground area for the side of the parts comes after that, so \
+         - Then the signals. Those that matter, and all of them on a board with few, you draw yourself with draw_tracks. \
+         Then route_nets once for all the rest, not net by net. The run of the main supply is there before that, by its guide. A ground area for the side of the parts comes after that, so \
          that each ground pin has a via of its own. Many crossings or open ends mean that the placement has to change, not \
          that routing has to be tried again.\n\
          - Keep the ground layer in one piece, above all with two layers: what has to cross goes down for a few \
@@ -198,7 +199,7 @@ pub(super) fn instructions() -> String {
          - A pair, such as USB data, gets a class of its own with pair_ohm from its standard, before route_nets, which then \
          lays it side by side. After that match_lengths evens out its halves, or a bus whose datasheet gives a tolerance.\n\
          - Once tracks and areas are all there, add_pad_vias gives each pad its own via to its plane, and the pads \
-         under chips the vias and the solid join for their heat. Then stitch the ground areas every 5 mm, and \
+         under chips the vias and the solid join for their heat. Then stitch the ground areas every 10 mm at most, or \
          with a radio every twentieth of its wavelength in the board, 3 mm at 2.4 GHz. Then add_thermal_spokes mends pads that too few spokes join to their area.\n\
          - Then look_at copper once more, and simulate drop and heat, whose pictures show where the current is \
          squeezed: at a \

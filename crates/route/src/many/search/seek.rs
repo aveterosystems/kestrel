@@ -31,6 +31,11 @@ impl Spots {
         of_pours.fold(grid.round(self.places.iter().copied()), Window::union)
     }
 
+    /// Whether there is no copper here that a way could end at, such as an area that got none.
+    fn is_nowhere(&self, pours: &Pours) -> bool {
+        self.places.is_empty() && self.pours.iter().all(|&pour| pours.reach(pour).is_none())
+    }
+
     pub fn add(&mut self, piece: &Piece) {
         self.places.extend(&piece.starts);
         self.pours.extend(&piece.pours);
@@ -147,6 +152,9 @@ impl Seeker {
         self.most = errand.most;
         self.past = f32::MAX;
         self.has_given_up = false;
+        if errand.to.is_nowhere(on.pours) {
+            return None;
+        }
         let most_work = self.work.saturating_add(errand.most_work);
         let round = self.round;
         errand
