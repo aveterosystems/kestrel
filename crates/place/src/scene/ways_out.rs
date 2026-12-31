@@ -57,8 +57,10 @@ impl WaysOut {
             let own: Vec<usize> = own.collect();
             let around = |pads: &[Rect]| own.iter().fold(Rect::EMPTY, |all, &pad| all.union(pads[pad]));
             let all: Vec<Rect> = body.poses.iter().map(|pose| around(&pose.pads[side])).collect();
-            let ends_there = |net: NetId| to == To::ThisSide || is_only_there(&sides, net, side);
-            let is_led = |net: NetId| is_led_away(net) && ends_there(net);
+            let is_led = |net: NetId| match to {
+                To::ThisSide => is_led_away(net),
+                To::OtherSide => poured.contains(&net) || is_led_away(net) && is_only_there(&sides, net, side),
+            };
             let ways = own.iter().filter(|&&pad| is_led(body.pad_nets[side][pad]));
             let ways = ways.filter_map(|&pad| {
                 let lanes = body
@@ -96,15 +98,17 @@ impl WaysOut {
         self.through.iter().map(|(body, side, _)| (*body, *side))
     }
 
-    /// The same as `blocked`, for the pins of a body that lead to the side.
+    /// The same as `blocked`, for the pins of a body that lead to the side. Only a part with two pads shares the via of a
+    /// pin, such as a capacitor behind a chip. A larger one covers it with the rest of its pins.
     pub fn blocked_through(&self, (chip, at): (usize, Spot), part: (&Body, Spot), side: usize) -> Nm {
         let ways = self.through.iter().find(|(body, to, _)| (*body, *to) == (chip, side));
-        ways.map_or(0, |(_, _, ways)| covered(ways, at, part, side))
+        let shares = |net: NetId| part.0.pins.len() <= 2 && has(part.0, net);
+        ways.map_or(0, |(_, _, ways)| covered(ways, at, part, side, shares))
     }
 
     /// How far a part stands in the ways out of the pins of a chip that it doesn't serve, all added up.
     pub fn blocked(&self, (chip, at): (usize, Spot), part: (&Body, Spot), side: usize) -> Nm {
-        covered(&self.own[chip][side], at, part, side)
+        covered(&self.own[chip][side], at, part, side, |net| has(part.0, net))
     }
 }
 
@@ -115,7 +119,12 @@ enum To {
     OtherSide,
 }
 
-fn covered(ways: &[WayOut], at: Spot, (part, spot): (&Body, Spot), side: usize) -> Nm {
+fn has(part: &Body, net: NetId) -> bool {
+    part.pins.iter().any(|pin| pin.net == net)
+}
+
+/// How far a part stands in ways out, without those of nets that may be there.
+fn covered(ways: &[WayOut], at: Spot, (part, spot): (&Body, Spot), side: usize, may_be: impl Fn(NetId) -> bool) -> Nm {
     if ways.is_empty() {
         return 0;
     }
@@ -125,8 +134,7 @@ fn covered(ways: &[WayOut], at: Spot, (part, spot): (&Body, Spot), side: usize) 
         let into = boxes.iter().map(|r| into(&lane, &moved(r, spot.at)));
         into.max().unwrap_or(0)
     };
-    let serves = |way: &&WayOut| part.pins.iter().any(|pin| pin.net == way.net);
-    ways.iter().filter(|way| !serves(way)).map(into).sum()
+    ways.iter().filter(|way| !may_be(way.net)).map(into).sum()
 }
 
 /// By net, on how many bodies it has a pad on each side.
