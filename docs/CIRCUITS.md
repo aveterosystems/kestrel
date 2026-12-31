@@ -26,9 +26,11 @@
 - **Monte Carlo:** each part with a tolerance is drawn anew for each run, from 2 to 2000 runs, from a seed that is kept so a run can be repeated. A tolerance is the `Tolerance` field, such as `±1%` or `5 %`, or a suffix of the value, such as `10k 1%`. Uniform draws across ±tolerance, whose standard uncertainty is tolerance/√3 (GUM 4.3.7); Gaussian takes the tolerance as 3σ (GUM 4.3.4). The numbers come from SplitMix64 (Steele, Lea and Flood 2014) and Box–Muller. What is found is propagated by sampling as in JCGM 101:2008: the mean, the sample standard deviation with n − 1 (GUM 4.2.2), the lowest and highest, and a histogram with √n bins.
 - **Worst case:** every corner of the tolerances, each part at its lowest or highest, for up to 10 parts (1024 runs).
 
+**Signals.** Named as KiCad names them (`eeschema/sim/spice_generator.cpp`, `sim_model_ngspice.cpp`, `sim_model_subckt.cpp`): `V(/out)` for a net and `I(R1)` for a part of two pins. Parts with more have a current for each pin, as `.probe alli` gives it: `I(Q1:c)` for a transistor, `I(XU1:OUT)` for a subcircuit, by the names of its pins. A current is positive into the pin it is named for, and with two pins into the first of the model, which the probe names. That is the convention of ngspice's manual, 4.1: "positive current is assumed to flow from the positive node, through the source, to the negative node". So a source that delivers power reads negative. Altium has it positive into the pin too.
+
 **Kept.** The way of running, its settings and the tuners go in the project's `.kestrel` file, under `circuit`, as KiCad keeps its tuners nowhere.
 
-**Assistant.** The `simulate` tool runs the same with `what: circuit`: the analysis and its settings, a sweep, Monte Carlo or worst case, tuned values, the signals and the points to read them at. It answers values for each run, or the mean, σ and range.
+**Assistant.** The `simulate` tool runs the same with `what: circuit`: the analysis and its settings, a sweep, Monte Carlo or worst case, tuned values, the signals and the points to read them at. A signal is asked for by its name, or as a click of the probe does: a net such as `/out` for its voltage, a pin such as `Q1.1` for its current. It answers values for each run, or the mean, σ and range.
 
 **Workbook.** The analyses and the signals plotted are kept in KiCad's `.wbk` file, named in the project file or after the project. A tab that is run moves to the front, its other commands and the colours of its traces stay, and tabs Kestrel doesn't know are left alone. A workbook that can't be read is never written over. These settings aren't part of the design, so they are no step to undo.
 
@@ -38,7 +40,20 @@
 
 The Simulation panel has Circuit beside Board. Choose an analysis, set it and press Run. An AC run shows gain in dB and phase in degrees against frequency on a log scale; the others plot voltages and currents apart. A press or a drag on a plot reads every trace at that place. Noise shows the output and input-referred densities in a chart each, and the totals over the band.
 
-Below the analysis, choose Once, Sweep, Monte Carlo or Worst case. A sweep draws a trace for each step, fainter at the first value and stronger at the last; a sweep of an operating point is plotted against the swept value. Monte Carlo and worst case draw the lowest and highest of all runs over 40 of them drawn faintly, list the parts varied with their tolerances, and give a histogram of each signal where the cursor is, with its mean, σ, lowest and highest (worst case gives only the range, as its corners aren't a sample). Tune holds a slider for each part named. While runs go on, the panel says which of how many it is at, and Stop ends them. An operating point lists every voltage and current, and writes each net's voltage beside one of its wires on the sheet. Signals inside a model, such as `V(xu1.4)` or `I(xu1:45)`, aren't listed. While ngspice runs, Run becomes Stop; stopping, starting another run or opening another project ends ngspice, and what the last run found stays.
+Below the analysis, choose Once, Sweep, Monte Carlo or Worst case. A sweep draws a trace for each step, fainter at the first value and stronger at the last; a sweep of an operating point is plotted against the swept value. Monte Carlo and worst case draw the lowest and highest of all runs over 40 of them drawn faintly, list the parts varied with their tolerances, and give a histogram of each signal where the cursor is, with its mean, σ, lowest and highest (worst case gives only the range, as its corners aren't a sample). Tune holds a slider for each part named. While runs go on, the panel says which of how many it is at, and Stop ends them. An operating point lists every voltage and current, and writes each net's voltage beside one of its wires on the sheet. Voltages inside a model, such as `V(xu1.4)`, aren't listed. While ngspice runs, Run becomes Stop; stopping, starting another run or opening another project ends ngspice, and what the last run found stays.
+
+Tick the signals to plot under Signals, or take the probe there, in the Simulate menu or with Shift+P, as in KiCad. With it in hand, a click on a wire or label plots its voltage and one on a pin the current into it. A second click takes it out again, and Escape puts the probe away. Pointing at something shows what a click would plot, by its name in the list and with the pin a current is positive into, or why it can't be plotted: ground, a part excluded from simulation, a net with no simulated part, or a pin ngspice gives no current for. On a sheet used more than once, it's the net or part of the use that is open. A signal chosen before a run is plotted after it. While the results are on show, each wire and pin that is plotted has the colour of its trace, as Altium's probes do. An operating point has no plot, and noise plots only densities, so neither takes the probe. After a change to the schematic, the panel says that the results are old.
+
+What the probe takes from which program:
+
+| | KiCad | Altium | Kestrel |
+|---|---|---|---|
+| Voltage | Click a wire | Place a probe on a wire or pin | Click a wire or label |
+| Current | Click a pin | Place a probe on the end of a pin | Click a pin |
+| Several | The probe stays in hand until Escape | The same, until a right click | The same, until either |
+| Before a run | Needs results first | Yes | Yes |
+| Taking one out | In the list | Delete the probe | Click it again, or in the list |
+| Mark on the sheet | None | The probe, in the colour of its trace | The wire or pin, in the colour of its trace |
 
 ## Checked against exact answers
 
@@ -50,6 +65,16 @@ Below the analysis, choose Once, Sweep, Monte Carlo or Worst case. A sweep draws
 | RC low-pass, 1 k and 159.155 nF, AC | −3.0103 dB and −45° at 1 kHz | −3.010301509521267 dB and −45.00001024345707°; every point within 1e-6 dB and 1e-6° |
 | RC step, transient | 1 − e^(−t/RC), 0.6321206 at t = RC | 0.6321203968961074 at t = RC; every point within 2e-4 |
 | Series RLC, 1 mH, 25.3303 µF, 10 Ω | peak of 1 at 999.99992 Hz | 0.999999999999995 at 999.9999999999969 Hz; every point within 1e-9 |
+
+`crates/spice/tests/signals.rs` checks what the probe names, by the net or pin clicked:
+
+| Check | Exact | ngspice |
+|---|---|---|
+| Divider, 10 V over 1 k and 3 k | 7.5 V; 2.5 mA into pin 1 of each resistor, −2.5 mA into pin 1 of the source | the same |
+| The same sheet used twice, on 10 V and 20 V | 7.5 V and 2.5 mA; 15 V and 5 mA | the same |
+| RC step, current of 1 mA falling as e^(−t/RC) | | worst difference 4.9e-10 A |
+| RC low-pass, AC, current of up to 1 mA | | worst difference 5e-17 A |
+| Kirchhoff's current law on every net of KiCad's simulation demos and tests whose pins all have a current | 0 A into 239 nets | at most 1.9e-9 A |
 
 `crates/spice/tests/exact_runs.rs` checks noise, sweeps and spreads:
 
