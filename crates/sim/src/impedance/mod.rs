@@ -11,6 +11,7 @@
 //! - `dense`: the small full matrices behind it
 //! - `modes`: from matrices to impedance, delay and coupling
 //! - `loss`: a line at one frequency, with its losses
+//! - `coupled`: a step on one line of a stretch, and what every line shows at both ends
 //! - `answer`: solving a cross-section
 //! - `trust`: what an answer assumes and how far it holds
 //! - `search`: the width or gap that gives an impedance, and impedance against width
@@ -18,6 +19,7 @@
 //! - `edge`: what the edge of a signal meets along them
 
 mod answer;
+mod coupled;
 pub(crate) mod dense;
 mod edge;
 mod field;
@@ -36,12 +38,13 @@ mod stackup;
 mod tests;
 mod trust;
 
-pub use answer::{Answer, solve};
+pub use answer::{Answer, solve, solve_on_grid};
+pub use coupled::{Noise, step_noise};
 pub use edge::{Stretch, met_by_edge};
 pub use loss::Wave;
 pub use modes::{Crosstalk, Mode, Pair};
 pub(crate) use net::Probe;
-pub use net::{AlongNet, Cross, Follower, Piece, Return, is_line};
+pub use net::{AlongNet, Conductors, Cross, Follower, Piece, Return, Surroundings, is_line};
 pub use search::{Found, Limits, find_gap, find_width, find_width_and_gap, impedance_by_width};
 pub use section::{Arrangement, Line, Section, Strip};
 pub use stackup::Stackup;

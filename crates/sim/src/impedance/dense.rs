@@ -204,8 +204,20 @@ pub(super) fn cholesky(matrix: &Square) -> Option<Square> {
     Some(lower)
 }
 
-/// The inverse square root of a symmetric positive matrix, by Jacobi's rotations.
+/// The inverse square root of a symmetric positive matrix.
 pub(super) fn inverse_root(matrix: &Square) -> Option<Square> {
+    let (values, modes) = eigen(matrix);
+    if values.iter().any(|v| *v <= 0.0) {
+        return None;
+    }
+    let n = matrix.size;
+    Some(Square::from_fn(n, |i, j| {
+        (0..n).map(|k| modes.at(i, k) * modes.at(j, k) / values[k].sqrt()).sum()
+    }))
+}
+
+/// The eigenvalues of a symmetric matrix, and its eigenvectors as the columns of the other, by Jacobi's rotations.
+pub(super) fn eigen(matrix: &Square) -> (Vec<f64>, Square) {
     let n = matrix.size;
     let mut left = matrix.clone();
     let mut modes = Square::from_fn(n, |i, j| f64::from(u8::from(i == j)));
@@ -223,14 +235,7 @@ pub(super) fn inverse_root(matrix: &Square) -> Option<Square> {
             break;
         }
     }
-    if (0..n).any(|i| left.at(i, i) <= 0.0) {
-        return None;
-    }
-    Some(Square::from_fn(n, |i, j| {
-        (0..n)
-            .map(|k| modes.at(i, k) * modes.at(j, k) / left.at(k, k).sqrt())
-            .sum()
-    }))
+    ((0..n).map(|i| left.at(i, i)).collect(), modes)
 }
 
 /// One turn that makes the cell at `p`, `q` zero.

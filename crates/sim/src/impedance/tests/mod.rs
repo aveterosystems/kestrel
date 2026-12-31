@@ -9,6 +9,7 @@ mod exact;
 mod formulas;
 mod laminate;
 mod losses;
+mod noise;
 mod openings;
 mod published;
 mod search;

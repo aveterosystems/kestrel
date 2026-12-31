@@ -52,6 +52,14 @@ pub fn solve(stack: &Stackup, section: &Section) -> Result<Answer, Problem> {
     Ok(out)
 }
 
+/// The same on one grid of a given fineness, without a word on how far to trust it: for many sections at once, where
+/// 0.6 of the usual grid moves the figures by up to 0.26 % (`tests/care.rs`).
+pub fn solve_on_grid(stack: &Stackup, section: &Section, fineness: f64) -> Result<Answer, Problem> {
+    let shape = shape(stack, section)?;
+    let (field, matrices) = on_grid(&shape, fineness)?;
+    Ok(answer(&shape, &field, &matrices))
+}
+
 pub(super) fn on_grid(shape: &Shape, fineness: f64) -> Result<(Field, Matrices), Problem> {
     let failed = || Problem::new("Couldn't solve the field around this track.");
     let field = field::solve(shape, fineness).ok_or_else(failed)?;

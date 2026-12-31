@@ -6,7 +6,7 @@ use ecad_model::{LayerId, mm};
 use super::Sheet::{Copper, Core, Prepreg};
 use super::exact::elliptic_ratio;
 use super::{compare, square_stack};
-use crate::impedance::{Answer, Section, Stackup, Strip, solve};
+use crate::impedance::{Answer, Section, Stackup, Strip, solve, solve_on_grid, step_noise};
 
 /// What `coupled_lines.py` prints on its finer mesh: capacitance and inductance matrices, row after row, per metre.
 /// The coarser mesh is within 0.01 % of these.
@@ -221,4 +221,52 @@ fn a_track_between_two_others_by_ngsolve() {
     against_ngsolve("row", &stack, &section(vec![victim, middle, loud], vec![], vec![]));
     against_ngsolve("guarded", &stack, &section(vec![victim, loud], vec![middle], vec![]));
     against_ngsolve("floating", &stack, &section(vec![victim, loud], vec![], vec![middle]));
+}
+
+/// The crosstalk check solves its cuts on 0.4 of the usual grid. The noise of a step on the last track, over 5 cm
+/// with a 50 ps edge, stays within a tenth of a per cent of the step of the same from NGSolve's matrices.
+#[test]
+fn crosstalk_on_a_coarser_grid() {
+    let stripline = square_stack(&[
+        Copper(35.0, 0.0),
+        Prepreg(200.0, 4.0, 0.0),
+        Copper(35.0, 0.0),
+        Core(200.0, 4.6, 0.0),
+        Copper(35.0, 0.0),
+    ]);
+    let [victim, middle, loud] = [0.0, 300.0, 600.0].map(|left| strip(1, left, left + 150.0));
+    let row = |tracks: Vec<Strip>, returns: Vec<Strip>, floating: Vec<Strip>| Section {
+        tracks,
+        returns: [planes(0, 2), returns].concat(),
+        floating,
+        masked: false,
+    };
+    let (stack, section) = broadside(1000.0);
+    let cases = [
+        ("broadside 1.0", stack, section),
+        (
+            "row",
+            stripline.clone(),
+            row(vec![victim, middle, loud], vec![], vec![]),
+        ),
+        (
+            "guarded",
+            stripline.clone(),
+            row(vec![victim, loud], vec![middle], vec![]),
+        ),
+        ("floating", stripline, row(vec![victim, loud], vec![], vec![middle])),
+    ];
+    for (name, stack, section) in cases {
+        let (_, farads, henries) = NGSOLVE.iter().find(|n| n.0 == name).unwrap();
+        let size = section.tracks.len();
+        let square = |cells: &[f64]| cells.chunks(size).map(<[f64]>::to_vec).collect::<Vec<_>>();
+        let noise = |c: &[Vec<f64>], l: &[Vec<f64>]| step_noise(c, l, size - 1, 0.05, 50e-12).unwrap();
+        let theirs = noise(&square(farads), &square(henries));
+        let answer = solve_on_grid(&stack, &section, 0.4).unwrap();
+        let ours = noise(&answer.capacitance, &answer.inductance);
+        // Measured: 0.073 % of the step at most, at the near end of the broadside pair, which couples 32 %.
+        let near = (ours.near[0] - theirs.near[0]).abs();
+        let far = (ours.far[0] - theirs.far[0]).abs();
+        assert!(near < 1e-3 && far < 1e-3, "{name}: {ours:?} against {theirs:?}");
+    }
 }
