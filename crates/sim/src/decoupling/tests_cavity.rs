@@ -201,3 +201,17 @@ fn a_post_between_plates_has_the_measured_inductance() {
     }
     assert!(worst < 0.12, "{worst}");
 }
+
+/// Most of the gap to Xu and others' table at many modes is the port: with a square of side r rather than ours of the
+/// same area as the probe, 300 modes give their 191 MHz. At 1000 modes 1.5 % is left, which we can't explain.
+#[test]
+fn a_smaller_port_gives_the_published_series_resonance() {
+    let (cavity, port) = xu_board();
+    let narrow = Port {
+        side: 10.0 * 25.4e-6,
+        ..port
+    };
+    let [many, more] = [300, 1000].map(|n| series_resonance(&cavity, &narrow, n, [50e6, 450e6]));
+    assert!((many / 191e6 - 1.0).abs() < 0.005, "{many}");
+    assert!((more / 189e6 - 1.0).abs() < 0.02, "{more}");
+}
