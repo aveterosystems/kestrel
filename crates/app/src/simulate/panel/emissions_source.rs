@@ -22,7 +22,7 @@ impl Workspace {
                 None => "Not worked out: the cable is a quarter wavelength or longer".to_owned(),
             };
             let rows = vec![
-                row("Common mode", "Not estimated"),
+                row("Current", "Not estimated"),
                 row("Limit allows", allowed),
                 row("Method", "1.26·10⁻⁶ f L I / r, Ott 2009"),
             ];
@@ -34,13 +34,13 @@ impl Workspace {
         let said = self.simulation.setup.emissions.said(&emitter.of);
         let wave = said.over(&emitter.guess);
         let fields = [
-            (Figure::EmitHertz, "Frequency, MHz", said.hertz, 1e-6),
+            (Figure::EmitHertz, "Clock, MHz", said.hertz, 1e-6),
             (Figure::EmitRise, "Rise, ns", said.rise, 1e9),
             (Figure::EmitDuty, "Duty, %", said.duty, 100.),
             (Figure::EmitAmps, "Current, A", said.amps, 1.),
         ];
         let guessed = [
-            ("Frequency", hertz_text(wave.hertz)),
+            ("Clock", hertz_text(wave.hertz)),
             ("Rise", format!("{} ns", figure_of(wave.rise * 1e9))),
             ("Duty", format!("{:.0} %", wave.duty * 100.)),
             ("Current", format!("{} A", figure_of(wave.amps))),
@@ -72,13 +72,9 @@ impl Workspace {
             sources.push(row("Area", area));
         }
         if let Some(worst) = worst {
-            let at = format!(
-                "{} at {}, {:.1} dBµV/m",
-                margin_text(worst.margin),
-                hertz_text(worst.hertz),
-                worst.field
-            );
+            let at = format!("{} at {}", margin_text(worst.margin), hertz_text(worst.hertz));
             sources.push(row("Worst", at));
+            sources.push(row("Field", format!("{:.1} dBµV/m", worst.field)));
         }
         if let Some(seconds) = seconds {
             sources.push(row("Time", format!("{seconds:.1} s")));

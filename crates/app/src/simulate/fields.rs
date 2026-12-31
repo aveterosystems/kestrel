@@ -38,7 +38,9 @@ impl Workspace {
         if !self.simulation.fields.contains_key(&what) {
             let value = value(self);
             let name = name.into();
+            let guess = self.emission_guess(what);
             let empty = match what {
+                _ if guess.is_some() => guess.as_deref().unwrap_or_default(),
                 Figure::NewProtocol => "Name",
                 Figure::NewProtocolEdge => "ps",
                 Figure::CablePins(_) => "All",

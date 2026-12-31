@@ -4,7 +4,7 @@ use ecad_sim::{Switched, emissions::SLOWEST};
 use gpui::Context;
 
 use crate::{
-    simulate::{Figure, figures::figure},
+    simulate::{Figure, fields::figure_of, figures::figure},
     workspace::Workspace,
 };
 
@@ -92,12 +92,23 @@ impl Workspace {
         true
     }
 
-    /// The boxes of a source's figures show another source's figures now.
+    /// The guess a box of the source on show stands for while it is empty, in the unit it is typed in.
+    pub(in crate::simulate) fn emission_guess(&self, what: Figure) -> Option<String> {
+        let guess = &self.simulation.emitters.chosen()?.guess;
+        let value = match what {
+            Figure::EmitHertz => guess.hertz * 1e-6,
+            Figure::EmitRise => guess.rise * 1e9,
+            Figure::EmitDuty => guess.duty * 100.,
+            Figure::EmitAmps => guess.amps,
+            _ => return None,
+        };
+        Some(figure_of(value))
+    }
+
+    /// The boxes of a source's figures are made again for another source, so that they show its guesses.
     pub(super) fn emitter_fields_are_old(&mut self) {
         for what in [Figure::EmitHertz, Figure::EmitRise, Figure::EmitDuty, Figure::EmitAmps] {
-            if let Some(field) = self.simulation.fields.get_mut(&what) {
-                field.is_old = true;
-            }
+            self.simulation.fields.remove(&what);
         }
     }
 }
