@@ -11,6 +11,7 @@
 //! - [`model`] makes the model of a part and the lines it writes.
 //! - [`netlist`] puts the parts of every sheet together, as `kicad-cli` writes them.
 //! - [`run`] runs ngspice on a netlist for one analysis and reads its results.
+//! - [`runs`] runs it many times with parts changed: sweeps, tuning, Monte Carlo and worst case.
 //! - [`workbook`] keeps the analyses and the signals plotted, in KiCad's simulator workbook.
 
 pub mod fields;
@@ -18,6 +19,7 @@ pub mod library;
 pub mod model;
 pub mod netlist;
 pub mod run;
+pub mod runs;
 mod value;
 pub mod workbook;
 

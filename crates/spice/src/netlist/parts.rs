@@ -76,6 +76,7 @@ fn part(schematic: &Schematic, nets: &Nets, page: Page, index: usize, several: b
         fields::PARAMS,
         fields::PINS,
         fields::ENABLE,
+        fields::TOLERANCE,
         "Value",
     ]
     .into_iter()

@@ -30,6 +30,8 @@ pub struct Fields {
     pub enabled: bool,
     /// Read from the Value, because the part had no model of its own.
     pub inferred: bool,
+    /// The `Tolerance` field, such as `±1%`.
+    pub tolerance: String,
 }
 
 /// The names of KiCad's fields.
@@ -40,6 +42,8 @@ pub const NAME: &str = "Sim.Name";
 pub const PARAMS: &str = "Sim.Params";
 pub const PINS: &str = "Sim.Pins";
 pub const ENABLE: &str = "Sim.Enable";
+/// Not KiCad's own, but how its libraries and most projects keep a part's tolerance.
+pub const TOLERANCE: &str = "Tolerance";
 
 impl Fields {
     /// The fields of a part from its reference and its fields by name, which have their variables
@@ -59,6 +63,7 @@ impl Fields {
             pins: text(PINS),
             enabled: !enable.to_lowercase().starts_with(['n', 'f', '0']),
             inferred: false,
+            tolerance: text(TOLERANCE),
         };
         inferred::infer(&mut fields, pins);
         fields

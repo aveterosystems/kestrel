@@ -19,6 +19,8 @@ pub struct Element {
     pub model: Model,
     /// What its element line names as its model, made unique among `.model` lines.
     pub model_name: String,
+    /// Its tolerance as written, such as `±1%`, for [`crate::runs::tolerance`]. Empty if none.
+    pub tolerance: String,
 }
 
 impl Element {

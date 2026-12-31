@@ -90,6 +90,7 @@ impl Netlist {
                 nets,
                 model,
                 model_name: String::new(),
+                tolerance: crate::runs::written(&part.fields.tolerance, &part.fields.value),
             };
             element.model_name = unique(element.proposed_model_name(), element.needs_model_line(), &mut names);
             netlist.elements.push(element);
