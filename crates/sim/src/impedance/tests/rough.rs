@@ -97,8 +97,8 @@ fn rough_copper_loses_more_and_is_slower() {
     assert!((6.0..1.0 + 7.0 * PI / 3.0).contains(&far), "{far}");
 }
 
-/// Each face of the foil counts by itself: a stripline etched on its core has the base of its track and the near face
-/// of the plane above that are bonded, and the other faces toward the prepreg.
+/// Each face of the foil counts by itself. A track etched on the core above it has its base up, and its tip and sides
+/// down, and the planes face it with their lower and upper faces.
 #[test]
 fn each_face_counts_by_itself() {
     let sheets = [
@@ -110,19 +110,19 @@ fn each_face_counts_by_itself() {
         Core(200.0, 3.7, 0.0),
         Copper(35.0, 0.0),
     ];
-    let loss = |bonded: f64, other: f64| {
+    let loss = |upper: f64, lower: f64| {
         let mut board = board(&sheets);
-        set_roughness(&mut board, bonded, other);
+        set_roughness(&mut board, |_| [upper, lower]);
         stripline(&board, 150.0, 0.2).at(1e10).copper_loss
     };
-    let (smooth, bonded, other, both) = (loss(0.0, 0.0), loss(5.0, 0.0), loss(0.0, 5.0), loss(5.0, 5.0));
-    assert!(smooth < bonded && bonded < both && smooth < other && other < both);
-    // The two sides of the line see one bonded and one treated face each, the track with its sides more of the latter.
-    assert!(bonded < other, "{bonded} {other}");
+    let (smooth, upper, lower, both) = (loss(0.0, 0.0), loss(5.0, 0.0), loss(0.0, 5.0), loss(5.0, 5.0));
+    assert!(smooth < upper && upper < both && smooth < lower && lower < both);
+    // The lower faces are the track's tip with its sides, and the face of the plane above.
+    assert!(upper < lower, "{upper} {lower}");
     // They add up but for what the rough faces do to the impedance.
     compare(
         "Each face by itself, sum of the parts",
-        bonded + other - smooth,
+        upper + lower - smooth,
         both,
         0.5,
     );
@@ -173,7 +173,9 @@ fn the_cmp28_stripline_as_measured() {
         // A 60° etch: the sides lose 1/tan 60° of the thickness each.
         let line = |board: &Board| stripline(board, 11.0 * mils, 1.0 / 3f64.sqrt());
         let smooth = line(&board);
-        set_roughness(&mut board, 3.048, 4.445);
+        // The drum side of each foil toward its core: the cores are below the first and third copper and above the
+        // second, which holds the track.
+        set_roughness(&mut board, |i| if i == 1 { [3.048, 4.445] } else { [4.445, 3.048] });
         let rough = line(&board);
         for (hertz, loss, delay) in measured {
             let ghz = hertz / 1e9;
@@ -216,14 +218,12 @@ fn stripline(board: &Board, width: f64, taper: f64) -> Mode {
     solve(&stack, &line.section()).unwrap().tracks.remove(0)
 }
 
-/// Every copper layer with this Rz on each face, in micrometres.
-fn set_roughness(board: &mut Board, bonded: f64, other: f64) {
+/// Rz of the upper and lower face of every copper layer in micrometres, by its place among them.
+fn set_roughness(board: &mut Board, faces: impl Fn(usize) -> [f64; 2]) {
     let copper = |s: &&mut ecad_model::StackLayer| matches!(s.kind, StackKind::Copper(_));
-    for sheet in Arc::make_mut(&mut board.stackup).iter_mut().filter(copper) {
-        sheet.roughness = Roughness {
-            bonded: Some(mm(bonded * 1e-3)),
-            other: Some(mm(other * 1e-3)),
-        };
+    for (i, sheet) in Arc::make_mut(&mut board.stackup).iter_mut().filter(copper).enumerate() {
+        let [upper, lower] = faces(i).map(|rz| Some(mm(rz * 1e-3)));
+        sheet.roughness = Roughness { upper, lower };
     }
 }
 

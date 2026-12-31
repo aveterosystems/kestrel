@@ -102,13 +102,12 @@ pub struct StackLayer {
     pub dielectric_model: DielectricModel,
 }
 
-/// The ten-point roughness Rz of each face of a copper foil, as foil makers give it. `None` where it isn't known.
+/// The ten-point roughness Rz of the upper and the lower face of a copper foil, as foil makers give it for its drum
+/// and matte sides. `None` where it isn't known.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub struct Roughness {
-    /// The face bonded to the sheet the copper was etched on: the core of inner layers, the prepreg of outer ones.
-    pub bonded: Option<Nm>,
-    /// The face that was etched and treated, and with it the sides of the tracks.
-    pub other: Option<Nm>,
+    pub upper: Option<Nm>,
+    pub lower: Option<Nm>,
 }
 
 /// How the dielectric constant and loss tangent of insulation change with frequency.

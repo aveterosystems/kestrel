@@ -133,13 +133,13 @@ fn copper_roughness_comes_back_by_layer_and_goes_when_unknown() {
         .unwrap();
     let name = with.stackup[copper].name.clone();
     Arc::make_mut(&mut with.stackup)[copper].roughness = Roughness {
-        bonded: Some(3_048),
-        other: None,
+        upper: Some(3_048),
+        lower: None,
     };
     let written = text(&with, &file.0).unwrap().unwrap();
     let words = String::from_utf8(written.clone()).unwrap();
     assert!(
-        words.contains("\"bonded_rz_um\": 3.048") && !words.contains("other_rz_um"),
+        words.contains("\"upper_rz_um\": 3.048") && !words.contains("lower_rz_um"),
         "{words}"
     );
     write_whole(&written, &file.0).unwrap();
@@ -153,7 +153,7 @@ fn copper_roughness_comes_back_by_layer_and_goes_when_unknown() {
         "{without}"
     );
     // Copper that can't be that rough, and a layer the board doesn't have, are told of and taken as smooth.
-    let wrong = format!(r#"{{"version": 1, "copper_roughness": {{"{name}": {{"other_rz_um": 31}}, "X.Cu": {{}}}}}}"#);
+    let wrong = format!(r#"{{"version": 1, "copper_roughness": {{"{name}": {{"lower_rz_um": 31}}, "X.Cu": {{}}}}}}"#);
     let file = File::new("wrong roughness").with(&wrong);
     let mut read = board(vec![]);
     let told = read_into(&mut read, &file.0).unwrap_err();

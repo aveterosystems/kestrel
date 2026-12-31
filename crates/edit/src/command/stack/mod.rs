@@ -76,10 +76,10 @@ pub enum SheetSetting {
     Prepreg(bool),
     /// What a copper layer is for. The opposite layer keeps its own use.
     Use(CopperUse),
-    /// The ten-point roughness Rz of one face of a copper layer, the bonded one or the other. `None` where it isn't
-    /// known.
+    /// The ten-point roughness Rz of the upper or the lower face of a copper layer. `None` where it isn't known. The
+    /// opposite layer gets it on its opposite face.
     Roughness {
-        bonded: bool,
+        upper: bool,
         rz: Option<Nm>,
     },
 }
@@ -115,7 +115,7 @@ pub(super) fn change(board: &mut Board, edit: &StackEdit) -> Result<(), Error> {
             set(board, *sheet, to)?;
             let other = opposite(&board.stackup, *sheet).filter(|_| *mirrored);
             if let (Some(other), false) = (other, matches!(to, SheetSetting::Use(_))) {
-                set(board, other, to)?;
+                set(board, other, &mirrored_setting(to))?;
             }
         }
         StackEdit::Colour { kind, side, colour } => return colours::set(board, *kind, *side, colour),
@@ -127,6 +127,14 @@ pub(super) fn change(board: &mut Board, edit: &StackEdit) -> Result<(), Error> {
     // KiCad keeps the thickness of the whole board beside the stack, and has it as the sum.
     board.thickness = board.stackup.iter().map(|sheet| sheet.thickness).sum();
     Ok(())
+}
+
+/// The same setting for the sheet opposite, which is upside down.
+fn mirrored_setting(to: &SheetSetting) -> SheetSetting {
+    match *to {
+        SheetSetting::Roughness { upper, rz } => SheetSetting::Roughness { upper: !upper, rz },
+        ref other => other.clone(),
+    }
 }
 
 fn check(to: &SheetSetting) -> Result<(), Error> {
@@ -180,9 +188,9 @@ fn set(board: &mut Board, sheet: usize, to: &SheetSetting) -> Result<(), Error> 
             let name = ply.name.clone();
             stack.iter_mut().filter(|s| s.name == name).for_each(|s| s.kind = kind);
         }
-        SheetSetting::Roughness { bonded, rz } if copper.is_some() => match bonded {
-            true => ply.roughness.bonded = *rz,
-            false => ply.roughness.other = *rz,
+        SheetSetting::Roughness { upper, rz } if copper.is_some() => match upper {
+            true => ply.roughness.upper = *rz,
+            false => ply.roughness.lower = *rz,
         },
         SheetSetting::Use(to) => {
             let layer = copper.ok_or(NOT_FOR_IT)?;

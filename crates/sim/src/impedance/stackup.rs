@@ -2,7 +2,7 @@
 
 use std::f64::consts::PI;
 
-use ecad_model::{Board, DielectricModel, LayerId, Nm, StackKind, StackLayer, to_mm};
+use ecad_model::{Board, DielectricModel, LayerId, Nm, Roughness, StackKind, StackLayer, to_mm};
 
 use super::laminate::{Laminate, REFERENCE};
 use crate::Problem;
@@ -238,13 +238,22 @@ fn sheets(stack: &[StackLayer]) -> (Vec<Slab>, Vec<Copper>) {
             id,
             base,
             tip,
-            roughness: [sheet.roughness.bonded, sheet.roughness.other].map(|rz| to_mm(rz.unwrap_or(0).max(0)) * 1e-3),
+            roughness: faces(sheet.roughness, points_up),
         });
         height = below;
     }
     // Copper on the underside sinks into nothing but the mask or the air.
     slabs.reverse();
     (slabs, copper)
+}
+
+/// Rz of the base and of the tip of copper in metres, from those of its faces. Smooth where it isn't known.
+fn faces(roughness: Roughness, points_up: bool) -> [f64; 2] {
+    let (base, tip) = match points_up {
+        true => (roughness.lower, roughness.upper),
+        false => (roughness.upper, roughness.lower),
+    };
+    [base, tip].map(|rz| to_mm(rz.unwrap_or(0).max(0)) * 1e-3)
 }
 
 /// The solder mask on one side. Paste and print carry no thickness that matters.
@@ -294,7 +303,7 @@ fn assumed(stack: &[StackLayer]) -> Vec<String> {
         ));
     }
     let copper = |s: &&StackLayer| matches!(s.kind, StackKind::Copper(_));
-    let unknown = |s: &&StackLayer| s.roughness.bonded.is_none() || s.roughness.other.is_none();
+    let unknown = |s: &&StackLayer| s.roughness.upper.is_none() || s.roughness.lower.is_none();
     let smooth: Vec<&str> = stack.iter().filter(copper).filter(unknown).map(|s| &*s.name).collect();
     if !smooth.is_empty() {
         notes.push(format!(

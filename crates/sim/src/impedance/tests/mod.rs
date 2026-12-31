@@ -75,8 +75,8 @@ fn board(sheets: &[Sheet]) -> Board {
             loss_tangent: medium.map(|m| m.1),
             roughness: match sheet {
                 Sheet::Copper(_, rough) => Roughness {
-                    bonded: Some(mm(rough * 1e-3)),
-                    other: Some(mm(rough * 1e-3)),
+                    upper: Some(mm(rough * 1e-3)),
+                    lower: Some(mm(rough * 1e-3)),
                 },
                 _ => Roughness::default(),
             },

@@ -141,22 +141,27 @@ fn copper_roughness_is_set_face_by_face_and_not_written_for_kicad() {
     let started = edited(&loaded, std::slice::from_ref(&start));
     let copper = |s: &StackLayer| matches!(s.kind, StackKind::Copper(_));
     let top = started.stackup.iter().position(copper).unwrap();
-    let rz = |bonded, rz| sheet(top, SheetSetting::Roughness { bonded, rz }, true);
+    let rz = |upper, rz| sheet(top, SheetSetting::Roughness { upper, rz }, true);
     let board = edited(&loaded, &[start.clone(), rz(true, Some(3_048)), rz(false, Some(4_445))]);
     let both = Roughness {
-        bonded: Some(3_048),
-        other: Some(4_445),
+        upper: Some(3_048),
+        lower: Some(4_445),
     };
     assert_eq!(board.stackup[top].roughness, both);
+    // The bottom layer is upside down, so its faces are the other way round.
     let bottom = opposite(&board.stackup, top).unwrap();
-    assert_eq!(board.stackup[bottom].roughness, both);
+    let flipped = Roughness {
+        upper: both.lower,
+        lower: both.upper,
+    };
+    assert_eq!(board.stackup[bottom].roughness, flipped);
     assert_eq!(written(&loaded, &board), written(&loaded, &started));
     let cleared = edited(&loaded, &[start, rz(true, Some(3_048)), rz(true, None)]);
     assert_eq!(cleared.stackup[top].roughness, Roughness::default());
     assert!(rz(false, Some(30_001)).on(&board).is_err());
     assert!(rz(false, Some(-1)).on(&board).is_err());
     let insulation = SheetSetting::Roughness {
-        bonded: true,
+        upper: true,
         rz: Some(1_000),
     };
     assert!(sheet(top + 1, insulation, false).on(&board).is_err());

@@ -1,4 +1,4 @@
-//! The roughness of copper as the project's own file has it: Rz of each face in micrometres, by the name of the layer.
+//! The roughness of copper as the project's own file has it: Rz of its upper and lower face in micrometres, by the name of the layer.
 //! KiCad's stackup has no word for it.
 
 use ecad_edit::roughness_fits;
@@ -12,9 +12,9 @@ pub(super) const KEY: &str = "copper_roughness";
 #[derive(Serialize, Deserialize)]
 struct Faces {
     #[serde(default, skip_serializing_if = "Option::is_none")]
-    bonded_rz_um: Option<f64>,
+    upper_rz_um: Option<f64>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
-    other_rz_um: Option<f64>,
+    lower_rz_um: Option<f64>,
 }
 
 /// Puts what the file says into the copper of the stack. `Err` has what to tell the user of what couldn't be read, and
@@ -30,9 +30,9 @@ pub(super) fn read_into(stack: &mut [StackLayer], value: Option<&Value>) -> Resu
         let face = |typed: Option<f64>| typed.map_or(Some(None), |v| rz(v).map(Some));
         let read = Faces::deserialize(faces)
             .ok()
-            .and_then(|f| Some((face(f.bonded_rz_um)?, face(f.other_rz_um)?)));
+            .and_then(|f| Some((face(f.upper_rz_um)?, face(f.lower_rz_um)?)));
         match (sheet, read) {
-            (Some(sheet), Some((bonded, other))) => sheet.roughness = Roughness { bonded, other },
+            (Some(sheet), Some((upper, lower))) => sheet.roughness = Roughness { upper, lower },
             _ => wrong.push(name.as_str()),
         }
     }
@@ -54,8 +54,8 @@ pub(super) fn value(stack: &[StackLayer]) -> Result<Option<Value>, String> {
         .filter(|s| is_copper(s) && s.roughness != Roughness::default())
     {
         let faces = Faces {
-            bonded_rz_um: micrometres(sheet.roughness.bonded),
-            other_rz_um: micrometres(sheet.roughness.other),
+            upper_rz_um: micrometres(sheet.roughness.upper),
+            lower_rz_um: micrometres(sheet.roughness.lower),
         };
         layers.insert(
             sheet.name.to_string(),
