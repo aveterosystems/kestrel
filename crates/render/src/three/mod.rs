@@ -34,5 +34,5 @@ pub use pick::Hit;
 pub(crate) use render::SHADER;
 pub use render::{GpuScene, Renderer};
 pub use scene::Scene;
-pub use stack::{Finish, Sheet, Slab, Stack};
+pub use stack::{COVERS, Finish, Sheet, Slab, Stack, cover_colour};
 pub use view::{Axis, Cut, Quality, View};

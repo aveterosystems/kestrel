@@ -153,14 +153,8 @@ impl Step {
     pub fn goes_on(&self, more: &Change, name: &str) -> bool {
         let same = self.change.changed == more.changed && self.name == name;
         let only_changes = |c: &Change| {
-            let has_other_rules = c.restacked
-                || c.reclassed
-                || c.relimited
-                || c.rechecked
-                || c.reruled
-                || c.asks_other
-                || c.reloaded
-                || c.relayered;
+            let has_other_rules =
+                c.reclassed || c.relimited || c.rechecked || c.reruled || c.asks_other || c.reloaded || c.relayered;
             c.removed.is_empty() && c.added.is_empty() && !c.regrouped && !has_other_rules
         };
         same && only_changes(&self.change) && only_changes(more) && !more.is_empty()

@@ -1,7 +1,7 @@
 use gpui::Hsla;
 
 use crate::theme::{
-    Theme,
+    BoardColour, Theme,
     hsv::{Hsv, read_hex},
     looks::{Looks, Mode, SCHEMES, scheme},
     oklch::{oklch, to_hex, to_oklch},
@@ -52,6 +52,48 @@ fn odd_saved_looks_are_put_right() {
     assert_eq!(l.mode, Mode::Dark);
     assert_eq!(l.own, Some(scheme(360., 0., 0xffffff)));
     assert_eq!(l.light_layers[&1], 255);
+}
+
+#[test]
+fn colours_of_an_earlier_or_a_later_version_are_kept() {
+    // As it was saved before anything but copper had a colour.
+    let l = Looks::read(&serde_json::json!({"mode": "dark", "dark_layers": {"0": 1, "3": 2}}));
+    assert_eq!((l.layer(0, 4), l.layer(3, 4)), (1, 2));
+    assert_eq!(l.ready_place(), 0);
+    assert!(l.has_own_colours() && l.own_board().is_empty());
+    // One from a later version costs only itself.
+    let l = Looks::read(&serde_json::json!({
+        "dark_board": {"silkscreen": 0xabcdef, "glitter": 5, "vias": "red", "board": 0xff123456u32},
+        "dark_ready": "Neon"
+    }));
+    let own: Vec<_> = l.own_board().iter().map(|(what, colour)| (*what, *colour)).collect();
+    assert_eq!(
+        own,
+        [(BoardColour::Silkscreen, 0xabcdef), (BoardColour::Board, 0x123456)]
+    );
+    assert_eq!(l.ready_place(), 0);
+}
+
+#[test]
+fn other_ready_made_colours_keep_those_of_the_user_until_they_are_reset() {
+    let mut l = Looks::default();
+    let standard = l.layer(1, 4);
+    l.start_from(1);
+    let calm = l.layer(1, 4);
+    assert_ne!(standard, calm);
+    l.my_layers().insert(1, 0x123456);
+    l.my_board().insert(BoardColour::Vias, 0xffffff);
+    l.start_from(0);
+    assert_eq!(l.layer(1, 4), 0x123456);
+    l.start_from(1);
+    l.reset_colours();
+    assert_eq!(l.layer(1, 4), calm, "back to the chosen ones");
+    assert!(!l.has_own_colours());
+    // Light has its own.
+    l.mode = Mode::Light;
+    assert_eq!(l.ready_place(), 0);
+    l.start_from(2);
+    assert_eq!(l.ready(), ecad_render::Ready::DarkBoard);
 }
 
 #[test]

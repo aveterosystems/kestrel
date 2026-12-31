@@ -131,6 +131,8 @@ impl Workspace {
             "silk" => self.colour_of_kind(LayerKind::Silk),
             "mask" => self.colour_of_kind(LayerKind::Mask),
             "paste" => self.colour_of_kind(LayerKind::Paste),
+            "courtyard" => self.colour_of_kind(LayerKind::Courtyard),
+            "fab" => self.colour_of_kind(LayerKind::Fab),
             _ => self.theme.ink3,
         }
     }

@@ -1,6 +1,6 @@
 //! The board as a flat drawing.
 //!
-//! - `look`: what is drawn, in which colours, and what is lit
+//! - `look`: what is drawn, and what is lit; `colours`: in which colours
 //! - `shown`: what of the board is on the graphics card, and what has changed since
 //! - `showing`: opening a board, bringing things into view and turning it over
 //! - `gap_note`: the words beside a gap that is wrong, or that holds a track
@@ -10,6 +10,7 @@
 //! - `edited`: a footprint in the footprint editor
 
 mod alone;
+mod colours;
 mod edited;
 mod filming;
 mod gap_note;

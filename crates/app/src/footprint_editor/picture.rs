@@ -121,8 +121,7 @@ impl Workspace {
             layers: layers.clone(),
             ..Default::default()
         };
-        let mut theme = self.theme_of_board(&board, &copper);
-        theme.board = theme.ground;
+        let theme = self.theme_without_board(&board, &copper);
         EditedLook {
             visible: visible.map(|(_, n)| LayerId(n)).collect(),
             // Pad numbers are written only over the active copper, so a drawing layer leaves the front copper active.

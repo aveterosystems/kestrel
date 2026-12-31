@@ -27,12 +27,11 @@ mod serial;
 mod direct3d;
 
 pub use board::{
-    DARK_COPPER, Fault, GpuPatch, GpuScene, Item, LIGHT_COPPER, LayerMode, Laying, Light, Painting, Patch, Pulled,
-    RAMP, Ratsnest, Renderer, Rest, Scene, Shade, Shading, Square, Strengths, Theme, Through, UNDER_WAY, View,
-    copper_colour,
+    Fault, GpuPatch, GpuScene, Item, LayerMode, Laying, Light, Painting, Patch, Pulled, RAMP, Ratsnest, Ready,
+    Renderer, Rest, Scene, Shade, Shading, Square, Strengths, Theme, Through, UNDER_WAY, View, copper_colour,
 };
 pub use camera::{Camera, Grid};
-pub use colour::{Colour, rgb};
+pub use colour::{Colour, contrast, rgb};
 pub use flat::{
     dimension::gap_side,
     flags::Flags,

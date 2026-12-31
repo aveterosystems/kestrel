@@ -1,10 +1,11 @@
 //! Changing what the board is made of: the sheets of its layer stack.
 //!
-//! `mod` holds the changes and what each may be, `mirror` which sheets lie opposite each other, `start` makes a stack
+//! `mod` holds the changes and what each may be, `colours` gives mask and printing theirs, `mirror` which sheets lie opposite each other, `start` makes a stack
 //! for a board whose file has none, `layers` works out one with more or fewer copper layers, `standards` has the
 //! stackups that board makers sell and `restack` builds a board as one of them. `spans` says which layers vias may run
 //! between, and `via_rules` what vias of each kind get and may be.
 
+mod colours;
 mod layers;
 mod mirror;
 mod restack;
@@ -37,6 +38,13 @@ pub enum StackEdit {
         sheet: usize,
         to: SheetSetting,
         mirrored: bool,
+    },
+    /// Colours the solder mask or the silkscreen, on one side or on both. By the names that board makers have for
+    /// colours, or as `#RRGGBBAA`. `None` leaves it to the maker.
+    Colour {
+        kind: LayerKind,
+        side: Option<Side>,
+        colour: Option<Arc<str>>,
     },
     /// Whether vias may run only between the layers of a list. It starts with those that they run between now.
     LimitVias(bool),
@@ -94,6 +102,7 @@ pub(super) fn change(board: &mut Board, edit: &StackEdit) -> Result<(), Error> {
                 set(board, other, to)?;
             }
         }
+        StackEdit::Colour { kind, side, colour } => return colours::set(board, *kind, *side, colour),
         StackEdit::LimitVias(on) => return spans::limit(board, *on),
         StackEdit::AddSpan(span) => return spans::add(board, *span),
         StackEdit::RemoveSpan(span) => return spans::remove(board, *span),

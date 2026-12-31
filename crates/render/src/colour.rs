@@ -38,7 +38,7 @@ pub(crate) fn quieter(colour: Colour, kept: f32) -> Colour {
 }
 
 /// How well one colour can be told from another, from 1 to 21, as WCAG 2 has it.
-pub(crate) fn contrast(a: Colour, b: Colour) -> f32 {
+pub fn contrast(a: Colour, b: Colour) -> f32 {
     let light = |[r, g, b, _]: Colour| {
         let linear = |c: f32| {
             if c <= 0.04045 {
