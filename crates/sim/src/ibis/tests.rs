@@ -237,7 +237,8 @@ fn a_receiver_does_not_switch() {
 #[test]
 #[ignore]
 fn kicad_test_files_are_read() {
-    let corpus = std::env::var("ECAD_CORPUS").unwrap_or_else(|_| format!("{}/.cache/ecad-corpus", env!("HOME")));
+    let corpus = std::env::var("ECAD_CORPUS")
+        .unwrap_or_else(|_| format!("{}/.cache/ecad-corpus", std::env::var("HOME").unwrap()));
     let text = |name: &str| std::fs::read(format!("{corpus}/kicad/qa/tools/ibis/{name}")).unwrap();
     for name in ["ibis_v1_1.ibs", "ibis_v2_1.ibs"] {
         let (ibis, notes) = read(text(name)).unwrap_or_else(|notes| panic!("{name}: {notes:#?}"));
