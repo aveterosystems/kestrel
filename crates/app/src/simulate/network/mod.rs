@@ -175,14 +175,16 @@ impl Workspace {
             .min(result.trusted_below.unwrap_or(f64::INFINITY))
     }
 
-    /// The frequency the board shows: where the pointer is on the chart, or else the peak of the load on show.
+    /// The frequency the board shows: where the pointer is on the chart, or else the worst point of the load on show
+    /// where it is judged. Without a target there is none: shares at an unjudged resonance read like a fault.
     pub(super) fn network_hertz(&self) -> Option<f64> {
         let networks = &self.simulation.network;
         if let Some(hover) = networks.hover {
             return Some(hover);
         }
-        let result = networks.chosen()?.result()?;
-        Some(self.peak_of(self.simulation.net?, result)?.0)
+        let net = self.simulation.net?;
+        self.supply_target(net)?;
+        Some(self.peak_of(net, networks.chosen()?.result()?)?.0)
     }
 }
 

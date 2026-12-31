@@ -32,11 +32,16 @@ impl Workspace {
         for i in order {
             body.push(self.network_capacitor(found, i, at, cx));
         }
-        let when = hertz.map_or(String::new(), |f| format!(" at {}", hertz_text(f)));
-        body.push(remark(
-            format!("Inductance of the copper from the load, and the share of its current{when}."),
-            theme,
-        ));
+        let words = match hertz {
+            Some(f) => format!(
+                "Inductance of the copper from the load, and the share of its current at {}.",
+                hertz_text(f)
+            ),
+            None => {
+                "Inductance of the copper from the load. Point at the chart for the share of its current.".to_owned()
+            }
+        };
+        body.push(remark(words, theme));
         let assumed = found
             .decoupling
             .figures

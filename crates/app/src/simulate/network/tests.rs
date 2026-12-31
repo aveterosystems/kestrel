@@ -13,6 +13,11 @@ fn figures_of_a_supply_give_its_target_and_bad_ones_are_refused(cx: &mut TestApp
         // Without a target nothing is judged: the heading says what is missing and no load is marked worst.
         assert_eq!(w.target_missing(vdd), Some("Type the supply voltage and step."));
         assert_eq!(w.worst_load(), None);
+        // Nor does the board ring capacitors until the pointer is on the chart.
+        assert_eq!(w.network_hertz(), None);
+        w.simulation.network.hover = Some(1e6);
+        assert_eq!(w.network_hertz(), Some(1e6));
+        w.simulation.network.hover = None;
         w.figure_typed(Figure::Step(vdd), "-1", cx);
         w.figure_typed(Figure::Ripple(vdd), "150", cx);
         w.figure_typed(Figure::SupplyVolts(vdd), "0", cx);
