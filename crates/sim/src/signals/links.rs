@@ -147,7 +147,7 @@ const SERIAL: &[&str] = &[
 ];
 
 /// The first one that fits counts.
-static MARKS: [Mark; 21] = [
+static MARKS: [Mark; 23] = [
     mark(&PCIE_CLOCK, PCI, CLOCK, true),
     mark(&PCIE, PCI, &[], true),
     mark(&PCIE, &["PET", "PER", "PETP", "PETN", "PERP", "PERN"], &[], true),
@@ -164,6 +164,9 @@ static MARKS: [Mark; 21] = [
         &["TX", "ML", "LANE", "D", "L"],
         true,
     ),
+    // The main link of DisplayPort, whose lanes many call ML0 to ML3 or DP0 to DP3 and nothing more.
+    mark(&DISPLAY_PORT, &["ML"], &[], true),
+    mark(&DISPLAY_PORT, &["DP"], &["P", "N"], true),
     mark(&MIPI, &["CSI*", "DSI*", "DPHY*", "MIPI*"], &[], true),
     mark(&SATA, &["SATA*"], &[], true),
     mark(&SGMII, &["SGMII*", "QSGMII*"], &[], true),
@@ -188,6 +191,11 @@ static SLOW: [&str; 101] = [
     "VDRV", "FB", "COMP", "ISET", "ILIM", "SENSE", "MON", "VREF", "VBUS", "ZQ", "NTC", "TEMP", "FAN", "PWM", "TACH",
     "ADC", "XTAL", "XTALIN", "XTALOUT",
 ];
+
+/// Whether the name of a pair says that it is some serial link, without a word on which.
+pub(super) fn is_serial(words: &[Word]) -> bool {
+    words.iter().any(|word| word.is_one_of(&["TX", "RX"]))
+}
 
 /// Nothing if no word says what it is.
 pub(super) fn kind(words: &[Word], pair: bool) -> Option<Kind> {
@@ -240,6 +248,8 @@ mod tests {
             ("/USB DP Alt mode/USBC1_SBU_P", Some("Slow")),
             ("/SoM_IO2/DP0.AUX+", Some("Slow")),
             ("RS1_DATA0_P", None),
+            ("/Video switch/M1_ML0_N", Some("DisplayPort")),
+            ("/USB-C port 1/C1_DP0_N", Some("DisplayPort")),
         ] {
             assert_eq!(named(name, true).as_deref(), wanted, "{name}");
         }
@@ -258,6 +268,8 @@ mod tests {
             ("uio4", None),
             ("Net-(R5-Pad1)", None),
             ("Net-(U1-DP)", None),
+            ("UART_TX", Some("Slow")),
+            ("TX", None),
             ("/USB DP Alt mode/USBC1_SSEQ0", None),
         ] {
             assert_eq!(named(name, false).as_deref(), wanted, "{name}");

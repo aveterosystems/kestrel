@@ -87,10 +87,12 @@ pub enum Need {
         faces: f64,
         rows: Vec<Row>,
     },
-    /// The way of a differential pair from its pads on a chip to those on what it leads to, which others leave free.
+    /// The way of a differential pair from its pads on a chip to those on what it leads to, which others leave free, but
+    /// for the parts that it leads `through`.
     Lane {
         from: [PadRef; 2],
         to: [PadRef; 2],
+        through: Vec<u32>,
     },
     /// In the middle of the board, with room on every side for what leads away from it.
     Middle {
@@ -154,7 +156,7 @@ impl Need {
             | Self::OnSide { part, .. }
             | Self::Turned { part, .. } => vec![*part],
             Self::Apart { a, b, .. } => vec![*a, *b],
-            Self::Lane { from, to } => vec![from[0].part, to[0].part],
+            Self::Lane { from, to, .. } => vec![from[0].part, to[0].part],
             Self::Alike(channels) => channels.concat(),
             Self::Within { parts, .. } => parts.clone(),
             Self::InFront { part, rows, .. } => {
@@ -172,7 +174,7 @@ impl Need {
                 Thing::Part(_) => vec![*to],
             },
             Self::Loop(pads) | Self::OneArea(pads) => pads.clone(),
-            Self::Lane { from, to } => [*from, *to].concat(),
+            Self::Lane { from, to, .. } => [*from, *to].concat(),
             Self::InFront { rows, .. } => rows.iter().flat_map(|row| row.parts.clone()).collect(),
             _ => Vec::new(),
         }

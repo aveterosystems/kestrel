@@ -11,6 +11,7 @@ use ecad_rules::usual_class;
 use ecad_sim::signals::{Kind, Signal, Speeds};
 
 use super::RouteOptions;
+use super::in_series::{Coupled, coupled};
 use crate::{
     Run,
     kinds::net_class::{self, ClassChange},
@@ -91,7 +92,9 @@ pub(in crate::kinds) fn all_pairs(world: &World) -> Vec<[NetId; 2]> {
 /// The positive net first, and the impedance between the two.
 fn found(world: &World, among: &[NetId]) -> Vec<([NetId; 2], f64)> {
     let (rules, board) = (world.rules(), world.board());
-    let speeds = Speeds::new(board, &[]);
+    let halves = |c: Coupled| [vec![c.before[0], c.after[0]], vec![c.before[1], c.after[1]]];
+    let joined: Vec<Vec<NetId>> = coupled(world).into_iter().flat_map(halves).collect();
+    let speeds = Speeds::new(board, &joined);
     let is_free = |net: &NetId| {
         let is_wanted = among.is_empty() || among.contains(net);
         is_wanted && board.nets[net.0 as usize].class == 0 && !rules.is_side_by_side(*net)

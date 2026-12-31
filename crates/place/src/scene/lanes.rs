@@ -21,6 +21,8 @@ pub(crate) struct Lane {
     /// The two pins of the chip and of what it leads to.
     pub from: [PinAt; 2],
     pub to: Option<[PinAt; 2]>,
+    /// The bodies that it leads through, such as the capacitors in its way.
+    pub through: Vec<u32>,
 }
 
 impl Lane {
@@ -32,7 +34,7 @@ impl Lane {
         // This is asked for many moves, and most bodies are nowhere near.
         let near = (0..).zip(spots).filter(|&(body, spot): &(usize, &Spot)| {
             let whole = &scene.pose(body, *spot).whole[side];
-            !whole.is_empty() && overlap(&moved(whole, spot.at), &around)
+            !whole.is_empty() && !self.through.contains(&(body as u32)) && overlap(&moved(whole, spot.at), &around)
         });
         let boxes = near.flat_map(|(body, spot)| {
             scene.pose(body, *spot).boxes[side]

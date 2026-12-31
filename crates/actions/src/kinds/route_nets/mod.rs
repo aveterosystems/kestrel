@@ -12,6 +12,7 @@
 
 mod areas_first;
 mod groups;
+pub(super) mod in_series;
 pub(super) mod known_pairs;
 mod matching;
 mod pairs;

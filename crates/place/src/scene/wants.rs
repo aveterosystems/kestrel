@@ -130,14 +130,18 @@ impl Places {
                 area: *area,
                 firm: *firm,
             },
-            Need::Lane { from, to } => {
+            Need::Lane { from, to, through } => {
                 let both = |pads: &[PadRef; 2]| Some([pin(&pads[0])?, pin(&pads[1])?]);
                 // Laid out by itself, a circuit has one end of it.
                 let (from, to) = match (both(from), both(to)) {
                     (Some(from), to) => (from, to),
                     (None, to) => (to?, None),
                 };
-                Kind::Lane(Lane { from, to })
+                Kind::Lane(Lane {
+                    from,
+                    to,
+                    through: some(through),
+                })
             }
             Need::Middle { part } => Kind::Middle(body(part)?),
             Need::AtOneEdge(parts) => Kind::AtOneEdge(some(parts)),

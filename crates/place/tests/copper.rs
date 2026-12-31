@@ -36,6 +36,7 @@ fn others_leave_the_way_of_a_pair() {
         need: Need::Lane {
             from: pins(0),
             to: pins(1),
+            through: vec![],
         },
         weight: 4.0,
     };
