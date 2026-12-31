@@ -89,7 +89,7 @@ impl Switching {
         let usable: Vec<&Waveform> = waveforms.iter().filter(|w| w.rows.len() >= 2).collect();
         let both = model.kind == Kind::Output || matches!(model.kind, Kind::InputOutput | Kind::ThreeState);
         match usable[..] {
-            [first, second, ..] if both => Some(two_waveforms(buffer, corner, [first, second])),
+            [first, second, ..] if both => Some(two_waveforms(buffer, corner, [first, second], is_rising)),
             [first, ..] => Some(one_waveform(model.kind, buffer, corner, first, is_rising)),
             [] => ramp(model, corner, is_rising),
         }
@@ -115,11 +115,14 @@ impl Switching {
     }
 }
 
-/// The rows of a table at one corner, with the typical figure where that corner has none.
+/// The rows of a table at one corner, with the typical figure where that corner has none, from the lowest voltage up.
 fn of_corner(table: &Table, corner: Corner) -> Vec<(f64, f64)> {
     let rows = table.iter().map(|(volts, amps)| (*volts, corner.of(*amps)));
-    rows.filter(|(volts, amps)| volts.is_finite() && amps.is_finite())
-        .collect()
+    let mut rows: Vec<(f64, f64)> = rows
+        .filter(|(volts, amps)| volts.is_finite() && amps.is_finite())
+        .collect();
+    rows.sort_by(|a, b| a.0.total_cmp(&b.0));
+    rows
 }
 
 /// A table read between its rows, and beyond its ends along its first and last pieces, with the slope there.
@@ -167,20 +170,23 @@ fn wanted(buffer: &Buffer, corner: Corner, waveform: &Waveform, current: &[f64],
     [into_die - clamps, buffer.part(0, volts).0, buffer.part(1, volts).0]
 }
 
-fn two_waveforms(buffer: &Buffer, corner: Corner, waveforms: [&Waveform; 2]) -> Switching {
+fn two_waveforms(buffer: &Buffer, corner: Corner, waveforms: [&Waveform; 2], is_rising: bool) -> Switching {
     let times = moments(&waveforms);
     let currents = waveforms.map(|w| super::fixture::into_load(w, corner, &times));
     let mut out = Switching::default();
-    let mut last = (0.0, 1.0);
+    let mut last = if is_rising { (0.0, 1.0) } else { (1.0, 0.0) };
     for (at, &seconds) in times.iter().enumerate() {
         let [[a, pu_a, pd_a], [b, pu_b, pd_b]] =
             [0, 1].map(|n| wanted(buffer, corner, waveforms[n], &currents[n], at, seconds));
         let determinant = pu_a * pd_b - pu_b * pd_a;
         let size = (pu_a * pd_b).abs() + (pu_b * pd_a).abs();
-        // Where the two loads draw alike, the last answer holds.
-        if determinant.abs() > ALIKE * size {
-            last = ((a * pd_b - b * pd_a) / determinant, (pu_a * b - pu_b * a) / determinant);
-        }
+        // Where the two loads draw alike, they tell no more than one does, so the shares add up to one.
+        let found = if determinant.abs() > ALIKE * size {
+            Some(((a * pd_b - b * pd_a) / determinant, (pu_a * b - pu_b * a) / determinant))
+        } else {
+            alone(Kind::Output, a, pu_a, pd_a)
+        };
+        last = found.unwrap_or(last);
         out.times.push(seconds - times[0]);
         out.ku.push(last.0);
         out.kd.push(last.1);
@@ -195,18 +201,22 @@ fn one_waveform(kind: Kind, buffer: &Buffer, corner: Corner, waveform: &Waveform
     let mut last = if is_rising { (0.0, 1.0) } else { (1.0, 0.0) };
     for (at, &seconds) in times.iter().enumerate() {
         let [wanted, pu, pd] = wanted(buffer, corner, waveform, &current, at, seconds);
-        let found = match kind {
-            Kind::OpenDrain | Kind::InputOutputOpenDrain => (pd != 0.0).then(|| (0.0, wanted / pd)),
-            Kind::OpenSource | Kind::InputOutputOpenSource => (pu != 0.0).then(|| (wanted / pu, 0.0)),
-            // ku·pu + (1 − ku)·pd = wanted
-            _ => (pu != pd).then(|| ((wanted - pd) / (pu - pd), 1.0 - (wanted - pd) / (pu - pd))),
-        };
-        last = found.unwrap_or(last);
+        last = alone(kind, wanted, pu, pd).unwrap_or(last);
         out.times.push(seconds - times[0]);
         out.ku.push(last.0);
         out.kd.push(last.1);
     }
     out
+}
+
+/// `ku` and `kd` from one waveform at one moment, where the pullup and pulldown fully on give `pu` and `pd`.
+fn alone(kind: Kind, wanted: f64, pu: f64, pd: f64) -> Option<(f64, f64)> {
+    match kind {
+        Kind::OpenDrain | Kind::InputOutputOpenDrain => (pd != 0.0).then(|| (0.0, wanted / pd)),
+        Kind::OpenSource | Kind::InputOutputOpenSource => (pu != 0.0).then(|| (wanted / pu, 0.0)),
+        // ku·pu + (1 − ku)·pd = wanted
+        _ => (pu != pd).then(|| ((wanted - pd) / (pu - pd), 1.0 - (wanted - pd) / (pu - pd))),
+    }
 }
 
 fn ramp(model: &Model, corner: Corner, is_rising: bool) -> Option<Switching> {

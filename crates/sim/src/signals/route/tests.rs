@@ -20,7 +20,7 @@ fn laminated(layers: usize, gap: f64) -> Board {
 }
 
 /// Two layers with ground over all of the lower one, and a part with one pad of `A` at each point.
-fn with_pads(at: &[[f64; 2]]) -> Board {
+pub(super) fn with_pads(at: &[[f64; 2]]) -> Board {
     let mut b = laminated(2, 0.2);
     copper(&mut b, GND, LayerId(1), vec![slab(-20.0, -20.0, 60.0, 20.0)]);
     for (i, [x, y]) in at.iter().enumerate() {
@@ -30,14 +30,14 @@ fn with_pads(at: &[[f64; 2]]) -> Board {
     b
 }
 
-fn line(b: &mut Board, layer: LayerId, points: &[[f64; 2]]) {
+pub(super) fn line(b: &mut Board, layer: LayerId, points: &[[f64; 2]]) {
     for ends in points.windows(2) {
         let [from, to] = [ends[0], ends[1]].map(|[x, y]| Point::mm(x, y));
         track(b, A, layer, 0.3, from, to);
     }
 }
 
-fn route(b: &Board) -> Result<Route, NoRoute> {
+pub(super) fn route(b: &Board) -> Result<Route, NoRoute> {
     let stack = Stackup::new(b).unwrap();
     let along = Follower::new(stack.clone())
         .along_net(b, A, None, &Control::default())
@@ -45,12 +45,13 @@ fn route(b: &Board) -> Result<Route, NoRoute> {
     Route::new(b, &stack, A, &along)
 }
 
-fn wiring(rise: f64) -> Wiring {
+pub(super) fn wiring(rise: f64) -> Wiring {
     Wiring {
         driver: 0,
         ohms: 25.0,
         edge: Edge::from_10_to_90(rise),
         loads: vec![],
+        buffers: None,
     }
 }
 

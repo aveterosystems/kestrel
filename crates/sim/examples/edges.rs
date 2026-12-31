@@ -106,6 +106,7 @@ fn show(board: &Board, edge: Edge) {
             ohms: 25.0,
             edge,
             loads: vec![],
+            buffers: None,
         };
         match route.play(&wiring, &AtomicBool::new(false)) {
             Ok(played) => {

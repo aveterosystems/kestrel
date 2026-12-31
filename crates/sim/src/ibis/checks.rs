@@ -114,7 +114,7 @@ fn check_model(model: &Model, notes: &mut Notes) {
     for (keyword, table) in tables {
         if !rises(table) {
             notes.error(format!(
-                "{keyword} of model {name}: voltages don't rise from row to row."
+                "{keyword} of model {name}: voltages don't rise or fall from row to row."
             ));
         }
     }
@@ -124,6 +124,9 @@ fn check_model(model: &Model, notes: &mut Notes) {
     }
     if model.kind.receives() && model.kind != Kind::Terminator && (model.vinl[0].is_nan() || model.vinh[0].is_nan()) {
         notes.warn(format!("Model {name} has no Vinl or Vinh. 0.8 V and 2.0 V assumed."));
+    }
+    if model.vinl[0] > model.vinh[0] {
+        notes.warn(format!("Model {name} has Vinl above Vinh."));
     }
 }
 
@@ -143,7 +146,8 @@ fn check_waveform(name: &str, keyword: &str, waveform: &Waveform, notes: &mut No
     }
 }
 
-/// Whether the voltages of a table rise from each row to the next.
+/// Whether the voltages of a table rise from each row to the next, or fall.
 fn rises(table: &Table) -> bool {
-    table.windows(2).all(|pair| pair[0].0 < pair[1].0)
+    let up = table.windows(2).all(|pair| pair[0].0 < pair[1].0);
+    up || table.windows(2).all(|pair| pair[0].0 > pair[1].0)
 }

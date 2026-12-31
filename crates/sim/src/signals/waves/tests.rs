@@ -12,7 +12,11 @@ const LONG: f64 = 437.3e-12;
 const OFF: f64 = 1e-4;
 
 fn part(delay: f64, ohms: f64) -> Part {
-    Part { delay, ohms }
+    Part {
+        delay,
+        ohms,
+        resistance: 0.0,
+    }
 }
 
 fn line(from: usize, to: usize, parts: &[Part]) -> Line {
@@ -34,6 +38,7 @@ fn network(ohms: f64, lines: Vec<Line>, loads: &[(usize, Option<f64>, f64)]) -> 
             edge: EDGE,
         },
         loads: loads.iter().map(load).collect(),
+        dies: vec![],
     }
 }
 

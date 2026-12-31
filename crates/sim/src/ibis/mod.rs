@@ -22,6 +22,7 @@ mod tests;
 
 pub use buffer::{Buffer, Switching};
 pub use die::Die;
+pub(crate) use die::solve;
 pub use fixture::into_fixture;
 
 /// Typical, minimum and maximum, in this order, as IBIS writes them. A figure that is not given is `NaN`.
@@ -189,9 +190,22 @@ pub struct Note {
     pub text: String,
 }
 
-/// What a file holds, and every note on it. Fails with the notes if any of them is an error.
-pub fn read(text: &str) -> Result<(Ibis, Vec<Note>), Vec<Note>> {
-    let (ibis, mut notes) = reader::read(text);
+/// What a file holds, and every note on it. Fails with the notes if any of them is an error. IBIS allows only 7-bit
+/// ASCII, so anything else is an error too.
+pub fn read(bytes: &[u8]) -> Result<(Ibis, Vec<Note>), Vec<Note>> {
+    let mut notes = vec![];
+    if let Some(at) = bytes.iter().position(|b| !b.is_ascii()) {
+        notes.push(Note {
+            line: 1 + bytes[..at].iter().filter(|b| **b == b'\n').count(),
+            is_error: true,
+            text: format!(
+                "A byte that isn't ASCII ({:#04x}). IBIS files are plain text.",
+                bytes[at]
+            ),
+        });
+    }
+    let (ibis, read) = reader::read(&String::from_utf8_lossy(bytes));
+    notes.extend(read);
     notes.extend(checks::check(&ibis));
     if notes.iter().any(|note| note.is_error) {
         return Err(notes);

@@ -48,7 +48,7 @@ pub use edge::{Stretch, met_by_edge};
 pub use loss::Wave;
 pub use modes::{Crosstalk, Mode, Pair};
 pub(crate) use net::Probe;
-pub use net::{AlongNet, Conductors, Cross, Follower, Piece, Return, Surroundings, is_line};
+pub use net::{AlongNet, Conductors, Cross, Follower, Piece, RESISTANCE_HERTZ, Return, Surroundings, is_line};
 pub use search::{Found, Limits, find_gap, find_width, find_width_and_gap, impedance_by_width};
 pub use section::{Arrangement, Line, Section, Strip};
 pub use spread::{Input, Made, Range, Tolerances, Verdict, spread};

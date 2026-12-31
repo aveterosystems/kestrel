@@ -3,6 +3,11 @@ use std::fmt::Write;
 use super::lines::number;
 use super::*;
 
+/// The same as the crate's, from text.
+fn read(text: impl AsRef<[u8]>) -> Result<(Ibis, Vec<Note>), Vec<Note>> {
+    super::read(text.as_ref())
+}
+
 const SUPPLY: f64 = 3.3;
 /// The pullup and the pulldown of the made up buffer, as resistors when fully on.
 const PULLUP: f64 = 30.0;
@@ -103,7 +108,7 @@ fn numbers_are_read_as_ibis_writes_them() {
 
 #[test]
 fn a_file_is_read_with_its_package_pins_and_tables() {
-    let (ibis, notes) = read(&made_up(1e-12)).unwrap();
+    let (ibis, notes) = read(made_up(1e-12)).unwrap();
     assert!(notes.is_empty(), "{notes:?}");
     assert_eq!(ibis.version, "3.2");
     let component = &ibis.components[0];
@@ -129,7 +134,7 @@ fn a_damaged_file_is_reported_and_never_panics() {
     let lines: Vec<&str> = good.lines().collect();
     // Cut short anywhere, it must say so.
     for end in 0..lines.len() - 1 {
-        let notes = read(&lines[..end].join("\n")).unwrap_err();
+        let notes = read(lines[..end].join("\n")).unwrap_err();
         assert!(notes.iter().any(|note| note.is_error), "cut after {end} lines");
     }
     let broken = [
@@ -141,7 +146,7 @@ fn a_damaged_file_is_reported_and_never_panics() {
         ("[IBIS Ver] 3.2", ""),
     ];
     for (from, to) in broken {
-        let notes = read(&good.replacen(from, to, 1)).unwrap_err();
+        let notes = read(good.replacen(from, to, 1)).unwrap_err();
         assert!(notes.iter().any(|note| note.is_error), "{from}");
     }
     let backwards = good.replacen("2e-11 ", "9e-9 ", 1);
@@ -159,7 +164,7 @@ fn a_damaged_file_is_reported_and_never_panics() {
 
 #[test]
 fn switching_follows_from_two_waveforms() {
-    let (ibis, _) = read(&made_up(0.0)).unwrap();
+    let (ibis, _) = read(made_up(0.0)).unwrap();
     let model = ibis.model("driver").unwrap();
     let buffer = Buffer::new(model, Corner::Typical);
     for is_rising in [true, false] {
@@ -179,7 +184,7 @@ fn switching_follows_from_two_waveforms() {
 
 #[test]
 fn a_driver_gives_back_its_own_waveforms_into_their_loads() {
-    let (ibis, _) = read(&made_up(3e-12)).unwrap();
+    let (ibis, _) = read(made_up(3e-12)).unwrap();
     let model = ibis.model("driver").unwrap();
     for (is_rising, which) in [(true, 0), (true, 1), (false, 0), (false, 1)] {
         let waveform = &(if is_rising { &model.rising } else { &model.falling })[which];
@@ -197,7 +202,7 @@ fn a_ramp_alone_switches_in_a_straight_line() {
     let text = made_up(1e-12);
     let start = text.find("[Rising Waveform]").unwrap();
     let end = text.find("[Model] receiver").unwrap();
-    let (ibis, _) = read(&format!("{}{}", &text[..start], &text[end..])).unwrap();
+    let (ibis, _) = read(format!("{}{}", &text[..start], &text[end..])).unwrap();
     let model = ibis.model("driver").unwrap();
     let buffer = Buffer::new(model, Corner::Typical);
     let switching = Switching::new(model, &buffer, Corner::Typical, true).unwrap();
@@ -207,7 +212,7 @@ fn a_ramp_alone_switches_in_a_straight_line() {
 
 #[test]
 fn a_receiver_does_not_switch() {
-    let (ibis, _) = read(&made_up(1e-12)).unwrap();
+    let (ibis, _) = read(made_up(1e-12)).unwrap();
     let model = ibis.model("receiver").unwrap();
     assert!(Switching::new(model, &Buffer::new(model, Corner::Typical), Corner::Typical, true).is_none());
 }
@@ -217,15 +222,25 @@ fn a_receiver_does_not_switch() {
 #[ignore]
 fn kicad_test_files_are_read() {
     let corpus = std::env::var("ECAD_CORPUS").unwrap_or_else(|_| format!("{}/.cache/ecad-corpus", env!("HOME")));
-    let text = |name: &str| std::fs::read_to_string(format!("{corpus}/kicad/qa/tools/ibis/{name}")).unwrap();
+    let text = |name: &str| std::fs::read(format!("{corpus}/kicad/qa/tools/ibis/{name}")).unwrap();
     for name in ["ibis_v1_1.ibs", "ibis_v2_1.ibs"] {
-        let (ibis, notes) = read(&text(name)).unwrap_or_else(|notes| panic!("{name}: {notes:#?}"));
+        let (ibis, notes) = read(text(name)).unwrap_or_else(|notes| panic!("{name}: {notes:#?}"));
         assert!(!ibis.models.is_empty(), "{name}: {notes:?}");
     }
-    let notes = read(&text("ibis_v3_2.ibs")).unwrap_err();
+    let notes = read(text("ibis_v3_2.ibs")).unwrap_err();
     assert!(
         notes.iter().all(|note| note.text.contains("names model Output")),
         "{notes:#?}"
     );
     assert_eq!(notes.len(), 4);
+}
+
+#[test]
+fn the_solver_finds_a_root_far_away_and_where_the_slope_is_flat() {
+    let root = die::solve(|x| (1.0 - x, -1.0), 0.0);
+    assert!((root - 1.0).abs() < 1e-9, "{root}");
+    // A clamp that is off has no slope, so Newton's method alone would not move.
+    let flat = |x: f64| if x < 3.0 { (1.0, 0.0) } else { (3.5 - x, -1.0) };
+    let root = die::solve(flat, 0.0);
+    assert!((root - 3.5).abs() < 1e-9, "{root}");
 }

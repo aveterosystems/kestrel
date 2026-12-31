@@ -34,6 +34,7 @@ const PARTNER: NetId = NetId(2);
 fn line(net: NetId, ohms: &[Option<f64>], y: i64) -> (NetId, AlongNet) {
     let at = |x: usize| ecad_model::Point::new(x as i64 * 1_000_000, y);
     let piece = |(i, z): (usize, &Option<f64>)| Piece {
+        resistance: None,
         track: i,
         layer: ecad_model::LayerId(0),
         from: at(i),

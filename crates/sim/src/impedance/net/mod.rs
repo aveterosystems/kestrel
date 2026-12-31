@@ -53,6 +53,9 @@ pub enum Return {
     Inside,
 }
 
+/// The frequencies at which the resistance of a track is given: an edge takes it at the frequency it holds most.
+pub const RESISTANCE_HERTZ: [f64; 4] = [1e7, 1e8, 1e9, 1e10];
+
 /// A stretch of track whose cross-section stays the same.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct Piece {
@@ -67,6 +70,8 @@ pub struct Piece {
     pub impedance: Option<f64>,
     /// Seconds per metre of the track by itself, for a fast edge. `None` where the impedance is.
     pub delay: Option<f64>,
+    /// Ohms per metre of the track by itself in series, at each of [`RESISTANCE_HERTZ`]. `None` where the impedance is.
+    pub resistance: Option<[f64; 4]>,
     /// Ohms between the track and its partner. At a bend the two are taken to be as close as on both sides of it,
     /// and where they are apart it is twice the track's own.
     pub differential: Option<f64>,

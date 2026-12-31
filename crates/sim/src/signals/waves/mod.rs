@@ -16,13 +16,19 @@ mod run;
 mod steps;
 #[cfg(test)]
 mod tests;
+#[cfg(test)]
+mod tests_ibis;
+#[cfg(test)]
+mod tests_kibis;
 
 pub use reading::Reading;
+pub(super) use run::FINE;
 #[cfg(test)]
-pub(super) use run::{FINE, run_with};
+pub(super) use run::run_with;
 pub use run::{Run, run};
 
 use super::Edge;
+use crate::ibis::Die;
 
 /// A length of line with one impedance.
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -30,6 +36,8 @@ pub struct Part {
     /// Seconds from one end to the other.
     pub delay: f64,
     pub ohms: f64,
+    /// In series from one end to the other.
+    pub resistance: f64,
 }
 
 /// A line between two places, as its parts from the first to the second.
@@ -64,6 +72,9 @@ pub struct Network {
     pub lines: Vec<Line>,
     pub driver: Driver,
     pub loads: Vec<Load>,
+    /// Buffers of IBIS models, at some places. One at the driver's place drives instead of it, and switches at nought
+    /// seconds.
+    pub dies: Vec<(usize, Die)>,
 }
 
 impl Network {
@@ -71,5 +82,29 @@ impl Network {
     pub fn level(&self) -> f64 {
         let taken: f64 = self.loads.iter().filter_map(|l| l.ohms).map(|ohms| 1.0 / ohms).sum();
         1.0 / (1.0 + self.driver.ohms * taken)
+    }
+
+    /// The voltage everything rests at before the edge and after it. Lines take as nothing at rest, which leaves
+    /// out what a load drops across their resistance.
+    pub fn levels(&self) -> [f64; 2] {
+        if self.dies.is_empty() {
+            return [0.0, self.level()];
+        }
+        let is_driven = self.dies.iter().any(|(place, _)| *place == self.driver.place);
+        let taken: f64 = self.loads.iter().filter_map(|l| l.ohms).map(|ohms| 1.0 / ohms).sum();
+        [false, true].map(|after| {
+            let source = if is_driven {
+                0.0
+            } else {
+                f64::from(u8::from(after)) / self.driver.ohms
+            };
+            let drives = if is_driven { 0.0 } else { 1.0 / self.driver.ohms };
+            let into_place = |volts: f64| {
+                let buffers = self.dies.iter().map(|(_, die)| die.at_rest(volts, after));
+                let (amps, slope) = buffers.fold((0.0, 0.0), |sum, one| (sum.0 + one.0, sum.1 + one.1));
+                (amps + source - (taken + drives) * volts, slope - taken - drives)
+            };
+            crate::ibis::solve(into_place, 0.0)
+        })
     }
 }

@@ -77,6 +77,8 @@ pub fn into_fixture(model: &Model, corner: Corner, is_rising: bool, which: usize
     let mut die = Die::new(buffer, Some(switching), package, step);
     let g = 1.0 / waveform.r_fixture;
     let j = corner.of(waveform.v_fixture) * g;
+    // A table that folds back can rest at more than one voltage, so the search starts where the waveform does.
+    die.hold(volts_at(waveform, corner, first).0);
     die.rest(g, j);
     let mut out = vec![(first, die.volts()[0])];
     for n in 1..=STEPS {

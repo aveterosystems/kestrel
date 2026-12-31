@@ -98,6 +98,7 @@ impl Workspace {
             ohms: drive.ohms.unwrap_or(USUAL_OHMS) + drive.series.unwrap_or(0.),
             edge: Edge::from_10_to_90(self.rise_of(self.simulation.lines.chosen?)),
             loads: route.pins.iter().enumerate().filter_map(end).collect(),
+            buffers: None,
         })
     }
 
