@@ -16,10 +16,19 @@ const GAP: f64 = 100_000.0;
 /// Further than this from its line, a part that stands beside it is turned along it after all, as more of those fit.
 const FURTHEST: f64 = 2_500_000.0;
 
+/// How far apart lines go round to the end of a row of pins.
+const LINES_APART: f64 = 1_000_000.0;
+
 /// The way out of the connector, and the way along its rows.
 struct Ways {
     out: (f64, f64),
     along: (f64, f64),
+}
+
+/// A pin, by its place along the rows and on the way out.
+struct Line {
+    along: f64,
+    out: f64,
 }
 
 /// A part as it is to be turned, with its place at the origin.
@@ -47,6 +56,13 @@ pub(super) fn in_front(rules: &Rules, connector: u32, faces: f64, rows: &[Row]) 
     let front = yard(rules, connector);
     let mut depth = on(middle_of(&front), out) + reach(&front, out);
     let mut lines = lines(own, &ways);
+    let has_part = |net: &NetId| {
+        rows.iter()
+            .any(|row| row.parts.iter().any(|pad| net_of(rules, *pad) == Some(*net)))
+    };
+    let to_middle = on(middle_of(&front), ways.along);
+    lines.retain(|net, _| has_part(net));
+    let mut lines = spread(lines, to_middle);
     let mut places = Vec::new();
     for row in rows {
         let both = row.parts.iter().filter_map(|pad| both_ways(rules, *pad, &lines, &ways));
@@ -88,8 +104,8 @@ impl Ways {
     }
 }
 
-/// Where the line of each net comes out along the row. Of several pins with a net it is the one in front.
-fn lines(connector: &Footprint, ways: &Ways) -> HashMap<NetId, f64> {
+/// The pin of each net that its line leaves from. Of several pins with a net it is the one in front.
+fn lines(connector: &Footprint, ways: &Ways) -> HashMap<NetId, Line> {
     let mut front: HashMap<NetId, Point> = HashMap::new();
     for pin in &connector.pads {
         let at = pad_centre(pin, &connector.place);
@@ -98,7 +114,26 @@ fn lines(connector: &Footprint, ways: &Ways) -> HashMap<NetId, f64> {
             *known = at;
         }
     }
-    front.into_iter().map(|(net, at)| (net, on(at, ways.along))).collect()
+    let line = |at| Line {
+        along: on(at, ways.along),
+        out: on(at, ways.out),
+    };
+    front.into_iter().map(|(net, at)| (net, line(at))).collect()
+}
+
+/// Where each line comes to the rows. From pins that stand one behind the other the lines go to the side first, to where
+/// the connector has its body, and the pin nearest to the rows turns first. So none crosses another.
+fn spread(lines: HashMap<NetId, Line>, to_middle: f64) -> HashMap<NetId, f64> {
+    let first = lines.values().next().map_or(0.0, |line| line.along);
+    let is_column = lines.len() > 1 && lines.values().all(|line| (line.along - first).abs() < 1.0);
+    let mut lines: Vec<(NetId, Line)> = lines.into_iter().collect();
+    lines.sort_by(|(_, a), (_, b)| b.out.total_cmp(&a.out));
+    let step = match is_column {
+        true => LINES_APART.copysign(to_middle - first),
+        false => 0.0,
+    };
+    let at = |(n, (net, line)): (usize, (NetId, Line))| (net, line.along + step * n as f64);
+    lines.into_iter().enumerate().map(at).collect()
 }
 
 /// A part after each quarter turn: along its line with the pad towards the pin first, then with its other pad to one
@@ -145,6 +180,11 @@ fn beside(turns: &[[Standing; 4]]) -> Option<Vec<Standing>> {
     let places = beside_each_other(&row);
     let is_near = |(one, at): (&Wide, &f64)| (one.wants - at).abs() <= FURTHEST;
     row.iter().zip(&places).all(is_near).then_some(chosen)
+}
+
+fn net_of(rules: &Rules, pad: PadRef) -> Option<NetId> {
+    let f = rules.board().footprints.get(pad.part as usize)?;
+    f.pads.get(pad.pad as usize).map(|pad| pad.net)
 }
 
 fn yard(rules: &Rules, part: u32) -> Rect {

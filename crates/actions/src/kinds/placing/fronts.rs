@@ -47,9 +47,10 @@ pub(super) fn fronts(board: &Board, schematic: &Schematic, needs: &[Need]) -> Ve
             .map(|pad| pad.net)
             .filter(|net| is_signal(*net))
             .collect();
-        if !are_at_front(connector, &own, faces) {
-            continue;
-        }
+        let faces = match are_at_front(connector, &own, faces) {
+            true => faces,
+            false => to_end(connector, faces, middle),
+        };
         let mut rows = [Vec::new(), Vec::new(), Vec::new()];
         for (part, f) in (0..).zip(board.footprints.iter()) {
             let is_near = |pad: &Pad| own.contains(&pad.net);
@@ -113,7 +114,7 @@ fn to_parts(board: &Board, part: &Footprint, middle: Option<Point>) -> Option<f6
 }
 
 /// Whether the pins of these nets are in the half of a connector that the parts would be at. A card socket may have
-/// them at its other end, and its body between them and the parts.
+/// them at its other end, and its body between them and the parts. Then those stand at the end of the row of pins.
 fn are_at_front(f: &Footprint, nets: &HashSet<NetId>, faces: f64) -> bool {
     let whole = Rect::around(f.pads.iter().map(|pad| pad.at));
     let middle = Point::new((whole.min.x + whole.max.x) / 2, (whole.min.y + whole.max.y) / 2);
@@ -121,6 +122,13 @@ fn are_at_front(f: &Footprint, nets: &HashSet<NetId>, faces: f64) -> bool {
     let ahead = |pad: &Pad| (pad.at - middle).rotated(-faces).x;
     let (sum, count) = pins.map(ahead).fold((0, 0), |(sum, count), x| (sum + x, count + 1));
     sum >= -count * MM / 2
+}
+
+/// The way to one end of a row of pins that its body keeps parts from, the end nearer to the middle of the board.
+fn to_end(f: &Footprint, faces: f64, middle: Option<Point>) -> f64 {
+    let to_middle = middle.map_or(Point::default(), |middle| (middle - f.place.at).rotated(-f.place.angle));
+    let ahead = |turn: f64| to_middle.rotated(-faces - turn).x;
+    faces + if ahead(90.0) >= ahead(-90.0) { 90.0 } else { -90.0 }
 }
 
 /// How many places its pads have along one way.
@@ -218,7 +226,7 @@ mod tests {
     }
 
     #[test]
-    fn nothing_stands_before_a_socket_with_its_pins_at_the_other_end() {
+    fn parts_stand_at_the_end_of_the_pins_of_a_socket_whose_body_is_before_them() {
         let socket = |ends: f64| {
             let mut socket = part("J1", &[2, 3, 4, 1, 1]);
             for tab in &mut Arc::make_mut(&mut socket).pads[3..] {
@@ -237,8 +245,12 @@ mod tests {
                 footprints: Arc::new(vec![socket(ends), part("R1", &[2, 1])]),
                 ..Board::default()
             };
-            fronts(&board, &Schematic::default(), &[]).len()
+            let wishes = fronts(&board, &Schematic::default(), &[]);
+            let [Wanted::InFront { faces, .. }] = wishes.iter().map(|wish| &wish.need).collect::<Vec<_>>()[..] else {
+                panic!("{wishes:?}")
+            };
+            *faces
         };
-        assert_eq!((found(-12.0), found(12.0)), (0, 1));
+        assert_eq!((found(-12.0) - found(12.0)).abs(), 90.0);
     }
 }

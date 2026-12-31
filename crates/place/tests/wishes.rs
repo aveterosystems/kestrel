@@ -159,6 +159,23 @@ fn what_guards_a_line_stands_beside_it_with_its_other_pad_out_of_the_way() {
 }
 
 #[test]
+fn at_the_end_of_a_row_of_pins_the_nearest_pin_has_its_part_at_the_outside() {
+    let (mut board, mut wish) = at_a_connector(vec![vec![1, 2, 3, 4]]);
+    let Need::InFront { faces, .. } = &mut wish.need else {
+        unreachable!()
+    };
+    // Down past the last pin, with the body of the connector to the left of its pins.
+    *faces = 270.0;
+    made::change(&mut board, 0, |f| {
+        f.pads.iter_mut().for_each(|pad| pad.at.x += mm(1.5));
+    });
+    let (_, after) = placed(&board, vec![wish]);
+    let at = [1, 3, 4, 2].map(|part| pad(&after, part, 1));
+    assert!(at.iter().all(|at| at.y > pad(&after, 0, 3).y), "{at:?}");
+    assert!(at.is_sorted_by_key(|at| -at.x), "no line crosses another: {at:?}");
+}
+
+#[test]
 fn a_line_keeps_its_order() {
     for run in [Run::Across, Run::Down] {
         let parts = vec![3, 1, 4, 2];
