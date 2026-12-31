@@ -390,3 +390,48 @@ fn a_land_pattern_has_slots_and_holes_without_copper() {
     };
     assert!(error("1, 0, 0, 1, 1, oval, 0.6x1.7").contains("larger than the pad"));
 }
+
+#[test]
+fn a_connector_shows_the_edge_of_the_board_and_prints_nothing_past_it() {
+    let drawn = |edge: [f64; 2]| {
+        let pads = pads_from_table("1, 0, -3, 1, 1").unwrap();
+        json!({ "style": "drawn", "name": "J", "body": [10, 8], "pads": pads, "board_edge": edge })
+    };
+    let made_so = made(drawn([0., 3.5]));
+    let part = &made_so.read.footprint;
+    assert!(
+        part.texts
+            .iter()
+            .any(|text| &*text.text == "PCB Edge" && text.at.y < mm(3.5))
+    );
+    let layers = plain_layers();
+    let lines_on = |name: &str| {
+        let on = part
+            .shapes
+            .iter()
+            .filter(|shape| &*layers[shape.layer.0 as usize].name == name);
+        on.filter_map(|shape| match shape.kind {
+            ShapeKind::Line { start, end } => Some([start, end]),
+            _ => None,
+        })
+        .collect::<Vec<_>>()
+    };
+    assert_eq!(lines_on("Dwgs.User"), [[Point::mm(-5., 3.5), Point::mm(5., 3.5)]]);
+    let silk = lines_on("F.SilkS");
+    assert!(
+        !silk.is_empty() && silk.iter().flatten().all(|at| at.y < mm(3.4)),
+        "{silk:?}"
+    );
+    // A body that stops far from the edge was not measured from its middle.
+    assert!(
+        made(drawn([0., 7.]))
+            .notes
+            .iter()
+            .any(|note| note.contains("3.00 mm before the edge"))
+    );
+    assert!(
+        make(&package(drawn([2., 3.])), &Limits::default())
+            .unwrap_err()
+            .contains("straight out")
+    );
+}

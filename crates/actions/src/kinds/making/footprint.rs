@@ -27,6 +27,7 @@ pub(crate) const KIND: Kind = Kind {
             "source": text("Document and page of each figure."),
             "pads": text("A line a pad: \"number, x, y, width, height, shape, hole\", from the middle, y down. \
                 A slot is 0.6x1.7. A peg hole without copper has no number."),
+            "board_edge": { "type": "array", "items": {}, "description": "x, y of the PCB edge straight out from the body's middle, for a connector there: 0, 7.2." },
             "from_below": { "type": "boolean", "description": "pads are of a bottom view." },
             "body": pair,
             "sides": { "type": "array", "items": count, "description": "Leads left, bottom, right, top." },
