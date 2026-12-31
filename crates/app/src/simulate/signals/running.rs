@@ -1,7 +1,11 @@
 //! An edge on its way down the chosen line: worked out away from the interface thread, and played over the board.
 
-use std::{sync::Arc, time::Instant};
+use std::{
+    sync::{Arc, atomic::AtomicBool},
+    time::Instant,
+};
 
+use ecad_model::{Board, NetId};
 use ecad_sim::{
     ibis::{OWN_WITHIN, off_own_waveforms},
     signals::{
@@ -34,8 +38,6 @@ pub(in crate::simulate) struct Course {
     pub copper: Copper,
     /// With IBIS models: what the edge did at each receiver with one, against its thresholds.
     pub verdicts: Vec<(usize, Verdict)>,
-    /// How far the driver's IBIS model is from its own waveforms, if that is too far to rely on it.
-    pub contradicts: Option<f64>,
     /// The edge it was sent with: the driver's own with an IBIS model, else the one of the speed.
     pub edge: Edge,
 }
@@ -48,6 +50,18 @@ fn contradicts(wiring: &Wiring) -> Option<f64> {
 }
 
 impl Course {
+    fn new(wiring: Wiring, route: Arc<Route>, board: &Board, net: NetId, stop: &AtomicBool) -> Result<Self, NoRoute> {
+        let played = route.play(&wiring, stop)?;
+        Ok(Self {
+            copper: Copper::new(board, net, &route, &played),
+            verdicts: verdicts(&played, &wiring),
+            edge: route.edge(&wiring),
+            wiring,
+            route,
+            played,
+        })
+    }
+
     /// The first moment and the last one on show, in seconds after the middle of the driver's edge. A line without loss
     /// rings on for a long time, so it ends soon after every pin has settled, and at the latest after a few crossings.
     /// The way there would be over in a blink otherwise.
@@ -91,6 +105,8 @@ pub(crate) struct Running {
     /// What the course is about, or what is being worked out.
     asked: Option<Wiring>,
     pub(in crate::simulate) course: Option<Result<Arc<Course>, NoRoute>>,
+    /// How far the driver's IBIS model is from its own waveforms, if that is too far to rely on it.
+    pub(in crate::simulate) contradicts: Option<f64>,
     work: Option<Work>,
     /// The pin whose voltage is drawn beside that of the driver.
     receiver: Option<usize>,
@@ -157,24 +173,16 @@ impl Workspace {
         let (design, net) = (self.design.clone(), lines.chosen.map(|s| s.net));
         lines.running.work = Some(Work::new(|stop| {
             let made = cx.background_spawn(async move {
-                let played = route.play(&wiring, &stop)?;
-                let copper = Copper::new(&design.board, net.unwrap_or_default(), &route, &played);
-                let verdicts = verdicts(&played, &wiring);
-                let edge = route.edge(&wiring);
                 let contradicts = contradicts(&wiring);
-                Ok(Arc::new(Course {
-                    wiring,
-                    route,
-                    played,
-                    copper,
-                    verdicts,
-                    contradicts,
-                    edge,
-                }))
+                let course = Course::new(wiring, route, &design.board, net.unwrap_or_default(), &stop);
+                (course.map(Arc::new), contradicts)
             });
             cx.spawn(async move |this, cx| {
-                let made = made.await;
-                let _ = this.update(cx, |this, cx| this.edge_found(made, cx));
+                let (made, contradicts) = made.await;
+                let _ = this.update(cx, |this, cx| {
+                    this.simulation.lines.running.contradicts = contradicts;
+                    this.edge_found(made, cx);
+                });
             })
         }));
     }

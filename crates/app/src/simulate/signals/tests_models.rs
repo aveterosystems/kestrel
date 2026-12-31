@@ -29,6 +29,16 @@ fn file(name: &str) -> PathBuf {
         let _ = writeln!(text, "{v} {:e} NA NA", -v / 10.0);
     }
     text += "[Ramp]\ndV/dt_r 1.98/0.3n NA NA\ndV/dt_f 1.98/0.3n NA NA\n";
+    if name.starts_with("contradicts") {
+        // Two loads that are almost the same, one written to a tenth of a volt.
+        for (v_fixture, steps) in [(0.0, 1e6), (0.01, 10.0)] {
+            let _ = writeln!(text, "[Rising Waveform]\nR_fixture = 50\nV_fixture = {v_fixture}");
+            for n in 0..=40 {
+                let v = f64::round(2.75 * f64::from(n) / 40.0 * steps) / steps;
+                let _ = writeln!(text, "{:e} {v} NA NA", f64::from(n) * 5e-11);
+            }
+        }
+    }
     text += "[Model] in\nModel_type Input\nVinl = 0.8\nVinh = 2.0\nC_comp 2p NA NA\n[Voltage Range] 3.3 NA NA\n[End]\n";
     let path = std::env::temp_dir().join(format!("{}_{name}", std::process::id()));
     std::fs::write(
@@ -106,6 +116,33 @@ fn models_on_the_pins_drive_the_edge_and_are_kept(cx: &mut TestAppContext) {
     });
     let _ = std::fs::remove_file(good);
     let _ = std::fs::remove_file(file("broken.ibs"));
+}
+
+#[gpui::test]
+fn a_model_that_contradicts_itself_is_told_of_and_can_be_taken_off(cx: &mut TestAppContext) {
+    let (view, cx) = open(filled_example(), cx);
+    view.update(cx, |w, cx| {
+        w.selection = Selection::Nothing;
+        w.simulate(ResultKind::Signals, cx);
+        let line = signal(w, "I2C.SDA");
+        w.show_signal(line, cx);
+    });
+    settle(cx);
+    view.update(cx, |w, cx| w.set_driver(0, cx));
+    settle(cx);
+    let bad = file("contradicts.ibs");
+    with_model(&view, cx, 0, bad.clone());
+    view.update(cx, |w, _| {
+        assert!(w.driver_has_model());
+        assert!(w.simulation.lines.running.contradicts.is_some_and(|off| off > 0.02));
+    });
+    view.update(cx, |w, cx| w.set_pin_model(0, None, cx));
+    settle(cx);
+    view.update(cx, |w, _| {
+        assert_eq!(w.simulation.lines.running.contradicts, None);
+        assert!(w.simulation.lines.running.shown().is_some());
+    });
+    let _ = std::fs::remove_file(bad);
 }
 
 /// Puts KiCad's `Sim.*` fields of an IBIS model on the symbol of a part, as KiCad's IBIS demo has them.

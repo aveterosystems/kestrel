@@ -22,6 +22,8 @@ const RIGHT: f32 = 12.;
 const ABOVE: f32 = 24.;
 const BELOW: f32 = 20.;
 const HIGH: f32 = 150.;
+/// A threshold so many times the settled level would leave no room for the traces.
+const HIGHEST_THRESHOLD: f32 = 3.;
 
 struct Chart {
     course: Arc<Course>,
@@ -70,11 +72,20 @@ impl Workspace {
 }
 
 impl Chart {
+    /// The receiver's Vinl and Vinh as shares of the settled level, those that fit.
+    fn thresholds(&self) -> impl Iterator<Item = (f32, &'static str)> {
+        let shares = self.volts.and_then(|(_, shares)| shares).into_iter().flatten();
+        let named = shares.zip(["Vinl", "Vinh"]);
+        named.filter(|(share, _)| (0.0..=HIGHEST_THRESHOLD).contains(share))
+    }
+
     /// The lowest and the highest voltage on show, in halves of the settled level.
     fn range(&self) -> [f32; 2] {
         let all = self.traces.iter().filter_map(|t| self.course.played.at_pin(t.0));
         let all = all.flat_map(|(trace, _)| trace);
-        let [low, high] = all.fold([0_f32, 1.], |[low, high], v| [low.min(*v), high.max(*v)]);
+        let thresholds = self.thresholds().map(|(share, _)| share);
+        let all = all.copied().chain(thresholds);
+        let [low, high] = all.fold([0_f32, 1.], |[low, high], v| [low.min(v), high.max(v)]);
         // A dip that is hardly there does not take room.
         [
             ((low + 0.05) * 2.).floor().min(0.) / 2.,
@@ -104,8 +115,7 @@ impl Chart {
             write_from(&figure, label, true, 11., theme.ink3, window, cx);
         }
         self.times(&at, b, theme, window, cx);
-        let thresholds = self.volts.and_then(|(_, shares)| shares);
-        for (share, name) in thresholds.into_iter().flatten().zip(["Vinl", "Vinh"]) {
+        for (share, name) in self.thresholds() {
             // Dashed as the target of the decoupling chart is, so it isn't taken for a trace.
             let mut path = PathBuilder::stroke(px(1.)).dash_array(&[px(4.), px(3.)]);
             path.add_polygon(&[at(first, share), at(last, share)], false);

@@ -19,6 +19,8 @@ use crate::{
 /// How wide the columns with figures are.
 const FIGURES: [f32; 4] = [-48., -50., -46., -42.];
 
+const TOO_QUICK: &str = "Rise time under 25 ps. Not calculated for edges that fast.";
+
 impl Workspace {
     pub(super) fn edge_section(&mut self, signal: Signal, window: &mut Window, cx: &mut Context<Self>) -> AnyElement {
         let body = match self.no_edge(signal) {
@@ -45,9 +47,9 @@ impl Workspace {
                 let length = self.unit().full(length, 1);
                 format!("{length} of track has no return path, so its impedance isn't known. Add a plane under it.")
             }
-            NoRoute::TooQuick => "Rise time under 25 ps. Not calculated for edges that fast.".into(),
-            // The driver can still be changed then, so only a word beside it says so.
-            NoRoute::NoTrack | NoRoute::Stopped => return None,
+            NoRoute::TooQuick if !self.driver_has_model() => TOO_QUICK.into(),
+            // The driver or its model can still be changed then, so only a word beside it says so.
+            NoRoute::TooQuick | NoRoute::NoTrack | NoRoute::Stopped => return None,
         })
     }
 
@@ -60,7 +62,12 @@ impl Workspace {
             out.push(remark("Choose the pin that drives.", &self.theme));
             return out;
         }
+        let contradicts = self.simulation.lines.running.contradicts;
+        out.extend(contradicts.map(|off| remark(contradiction(off), &self.theme)));
         match &self.simulation.lines.running.course {
+            // The reason is above, and it isn't the speed.
+            Some(Err(NoRoute::TooQuick)) if contradicts.is_some() => {}
+            Some(Err(NoRoute::TooQuick)) => out.push(remark(TOO_QUICK, &self.theme)),
             None => out.push(remark("Calculating…", &self.theme)),
             Some(Err(_)) => out.push(remark("No track at the driver's pin.", &self.theme)),
             Some(Ok(course)) => {
@@ -73,7 +80,7 @@ impl Workspace {
                     out.push(self.threshold_table(&course, cx));
                 }
                 out.extend(self.edge_doubts(&course));
-                if self.driver_has_model() {
+                if self.driver_has_model() && contradicts.is_none() {
                     out.push(self.resistor_rows(cx));
                 }
             }
@@ -157,28 +164,18 @@ impl Workspace {
 
     /// What the figures mean, and what they rest on that nobody has said.
     fn edge_doubts(&self, course: &Course) -> Vec<AnyElement> {
-        let slower = (f64::from(SECONDS) / (course.span()[1] - course.span()[0]) / 1e9).round();
+        let slower = slowed(f64::from(SECONDS) / (course.span()[1] - course.span()[0]));
         let mut words = vec![if course.wiring.buffers.is_some() {
             format!(
                 "Times in ns from when the driver starts to switch. At: when it's past Vinh, or Vinl when falling, \
-                    for good. Slowed {slower} billion times."
+                    for good. Slowed {slower} times."
             )
         } else {
             format!(
                 "Percentage of the settled level. Times in ns from the middle of the driver's edge. Settled: within \
-                    10 % for good. Click a pin to chart it. Slowed {slower} billion times."
+                    10 % for good. Click a pin to chart it. Slowed {slower} times."
             )
         }];
-        if let Some(off) = course.contradicts {
-            let off = off * 100.;
-            words.insert(
-                0,
-                format!(
-                    "Don't rely on this edge. The driver's IBIS model contradicts itself: into its own test load it's \
-                        {off:.0} % of the swing off the file's waveform. Try another model or corner."
-                ),
-            );
-        }
         if course.wiring.buffers.is_some() {
             words.push("IBIS doesn't follow supply noise, which can move an edge (Ding et al., 2021).".into());
         }
@@ -228,6 +225,15 @@ impl Workspace {
     }
 }
 
+/// What to say of a driver's model that is so far from its own waveforms.
+fn contradiction(off: f64) -> String {
+    let off = off * 100.;
+    format!(
+        "Don't rely on this edge. The driver's IBIS model contradicts itself: into its own test load it's {off:.0} % of \
+            the swing off the file's waveform. Try another model or corner."
+    )
+}
+
 /// Such as "25 %".
 fn percent(share: f64) -> String {
     match share * 100. {
@@ -236,7 +242,26 @@ fn percent(share: f64) -> String {
     }
 }
 
+/// Such as "3 billion" or "390 million".
+fn slowed(times: f64) -> String {
+    match times / 1e9 {
+        billions if billions >= 1. => format!("{billions:.0} billion"),
+        billions => format!("{:.0} million", billions * 1000.),
+    }
+}
+
 /// Nanoseconds in a narrow column.
 fn short(seconds: f64) -> String {
     format!("{:.2}", seconds * 1e9)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn how_much_an_edge_is_slowed_is_never_nought() {
+        assert_eq!(slowed(3.2e9), "3 billion");
+        assert_eq!(slowed(0.39e9), "390 million");
+    }
 }
