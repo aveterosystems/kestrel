@@ -11,7 +11,7 @@ use ecad_place::Layout;
 use ecad_route::{ManyOptions, Rough, Watch, World, rough_route};
 
 use super::left_behind;
-use crate::Run;
+use crate::{Run, kinds::route_nets::usually};
 
 /// So many searches are made at most, and so many layouts of each compared. The best of a search is often only its
 /// second or third to route. The measures are in `docs/PLACEMENT.md`.
@@ -84,12 +84,17 @@ pub(super) fn easiest(
 
 /// What a short go gives. `None` when it was stopped.
 fn roughly(layout: &Layout, run: &Run) -> Option<Rough> {
-    let world = after(layout, run)?;
+    let placed = after(layout, run)?;
+    let (world, options) = usually(&Run { world: &placed, ..*run });
+    let options = ManyOptions {
+        nets: nets(world.board()),
+        ..options
+    };
     let watch = Watch {
         stop: run.watch.stop,
         ..Watch::default()
     };
-    rough_route(&world, &nets(world.board()), watch)
+    rough_route(&world, &options, watch)
 }
 
 /// The board with the parts of a layout in place and its areas filled round them.
@@ -105,15 +110,11 @@ fn after(layout: &Layout, run: &Run) -> Option<Arc<World>> {
 }
 
 /// All but grounds that have no area yet, as nobody joins those with tracks.
-fn nets(board: &Board) -> ManyOptions {
+fn nets(board: &Board) -> Vec<NetId> {
     let has_area = |net: NetId| board.zones.iter().any(|zone| zone.net == net);
     let all = (1..board.nets.len() as u32).map(NetId);
-    ManyOptions {
-        nets: all
-            .filter(|&net| has_area(net) || !is_ground(&board.nets[net.0 as usize].name))
-            .collect(),
-        ..ManyOptions::default()
-    }
+    all.filter(|&net| has_area(net) || !is_ground(&board.nets[net.0 as usize].name))
+        .collect()
 }
 
 #[cfg(test)]
