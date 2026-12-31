@@ -22,7 +22,7 @@ The method is known: nets bargain for places until no two want the same one ([Pa
 10. **Areas.** Areas are filled again round the new tracks. If that cut one apart or left a pad without its area, the router goes on from there. Its own tracks may move for that, except those of nets with areas.
 11. **Vias for the current.** Where one via is too few for its tracks, more go beside it (see [Vias by current](#vias-by-current)).
 12. **Thermal spokes.** Pads that the new tracks took spokes from get them back as short tracks into the area, on another side. Where there's no room, its own new tracks are moved for that.
-13. **Smoothing.** The new tracks lose needless corners and small jogs (see [Smoothing tracks](#smoothing-tracks)).
+13. **Smoothing.** The new tracks lose needless corners and small jogs (see [Smoothing tracks](#smoothing-tracks)). Those of nets that go with a clock are [matched](#matching-lengths) then.
 
 A net with an area is joined to it by a track and a via beside the pad. Holes stay out of a net's own solder pads, and 0.25 mm from their edges where there's room, so that solder mask keeps the solder on the pad ([Eurocircuits](https://www.eurocircuits.com/pcb-assembly-guidelines-tombstoning/)). In a crowded place a hole may come nearer, but never into the pad. Only the pad under a part, or one marked as a heatsink, may have holes in it. Neither holds where the board has its vias filled and capped.
 
@@ -185,7 +185,7 @@ Two things end a run that can't join everything: its work and its time. Work cou
 
 At a limit, the best so far counts. A pad that is shut in costs no more than the first round.
 
-**Time** is 5 minutes unless something else is asked for: under **Time limit** in the popover, or `minutes` for the assistant. The router then finishes the round that it is in, keeps the best so far with every rule kept, and names what is open. Routing again goes on from there. It takes longer than the limit by its last step, the tidying of tracks and thermal spokes: 13 s on a board with 208 connections and a limit of 1 minute.
+**Time** is 5 minutes unless something else is asked for: under **Time limit** in the popover, or `minutes` for the assistant. A quarter of it is kept for the shortening. The router then finishes the round that it is in, keeps the best so far with every rule kept, and names what is open. Routing again goes on from there. It takes longer than the limit by its last step, the tidying of tracks and thermal spokes: 13 s on a board with 208 connections and a limit of 1 minute.
 
 ## Seen while it works
 
@@ -199,7 +199,11 @@ The board shows the tracks while they're laid, about once a second. It's the fir
 
 **Tracks of supplies** are 0.5 mm wide where there is room, and so are those of ground. In 35 µm copper that carries 1.4 A for 10 °C on the outside (IPC-2221). Where there's no room they go down to the width of their class, for as long as it takes. It's only for nets of the default class, as a class of its own means that somebody chose the width. **Supply track width** changes it, and `supply_mm` for the assistant. 0 is the width of the class.
 
-**Supplies that go far** run on the side with fewer pads where the ground has a layer inside the board: those with 8 pads or more, with a via at each part. They are twice as wide where that side is all but free, with a tenth of the pads of the other or fewer. A step of theirs costs three times as much on the other side, and a via as much as 2 mm of track instead of 8. So the side with the parts is left to signals, as on the four-layer boards of Phil's Lab. It isn't done on two layers, as it would cut the ground, or where both sides have parts. That's `crates/route/src/many/trunks.rs`.
+**The loads count where they are set.** A supply whose loads take more than such a track may carry gets one that may, by the same formula, up to 5 mm. Once all is routed the simulation solves the supplies: how much of its voltage each load loses, and which vias carry more than they may. The answer names what is over the limit. Nothing is mended by itself.
+
+**At the parts** Route nets also adds small areas for supplies where pads of one stand together, such as a pin with its capacitors.
+
+**Supplies that go far** run on the side with fewer pads where the ground has a layer inside the board: those with 8 pads or more, with a via at each part. They are twice as wide where that side is all but free, with a tenth of the pads of the other or fewer. A step of theirs costs three times as much on the other side, and a via as much as 2 mm of track instead of 8. So the side with the parts is left to signals, as on the four-layer boards of Phil's Lab. It isn't done on two layers, as it would cut the ground, or where both sides have parts. That's `crates/route/src/many/widths/trunks.rs`.
 
 **Which nets.** Those that carry 0.25 A or more by the loads that are set. Without loads, all supplies that the design names and that feed parts. Left out are ground, nets with an area or tracks already, and nets that switch, such as the output of a motor driver: a large area of those radiates. A net that is chosen gets one whatever it carries.
 

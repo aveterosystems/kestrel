@@ -4,13 +4,14 @@ Kestrel places the parts of a board by itself: the ones you choose, those off th
 
 ## How it works
 
-1. **The board.** Each part becomes a few boxes: its courtyard, the pads and marks that reach out of it, and the areas where it forbids others. Holes, areas and copper that stay are in the way. A part whose body is drawn past its courtyard gives a second box that others keep off wherever they can.
-2. **The floor plan.** Where the schematic has [blocks](#blocks), each is laid out by itself first. Then the blocks are placed as wholes, once to see which way circuits that are the same should face and once for good. The parts start from the best four of sixteen such plans. Chips are planned the same way ([Kahng, Varadarajan and Wang, *RTL-MP*, ISPD 2022](https://doi.org/10.1145/3505170.3506731)).
-3. **All at once.** Without blocks, and in a quarter of the tries with them, parts spread like charges that push each other away while the nets pull them together: ePlace ([Lu et al., ACM TODAES 20(2), 2015](https://doi.org/10.1145/2699873)), carried over to boards with turns and crossings as in Cypress (Zhang et al., ISPD 2025).
-4. **One by one.** Simulated annealing then moves, turns and swaps one or two parts at a time, on the exact measures. A connector that goes to an edge pushes another one there aside. A [block](#blocks) is also moved, turned and swapped as a whole.
-5. **Settling.** The last overlaps are taken out, each part going to the closest free place.
-6. **Many tries.** Sixteen of these run on all cores, each with other settings. The best quarter goes on for longer, and the best of all counts.
-7. **[Comparing](#comparing-layouts).** The router has a short go at the layout. If something stays open, it has one at up to five more.
+1. **The board.** Each part becomes a few boxes: its courtyard, the pads and marks that reach out of it, and the areas where it forbids others. A part without a courtyard gets 0.25 mm round its pads and its body, and a small one up to the size 0603 gets 0.15 mm (IPC-7351B, level B). Holes, areas and copper that stay are in the way. A part whose body is drawn past its courtyard gives a second box that others keep off wherever they can.
+2. **Rows and circuits.** Small parts take their places [in front of their connector](#in-front-of-connectors), and each [circuit](#circuits) is laid out by itself. From then on each is one body.
+3. **The floor plan.** Where the schematic has [blocks](#blocks), each is laid out by itself first. Then the blocks are placed as wholes, once to see which way circuits that are the same should face and once for good. The parts start from the best four of sixteen such plans. Chips are planned the same way ([Kahng, Varadarajan and Wang, *RTL-MP*, ISPD 2022](https://doi.org/10.1145/3505170.3506731)).
+4. **All at once.** Without blocks, and in a quarter of the tries with them, parts spread like charges that push each other away while the nets pull them together: ePlace ([Lu et al., ACM TODAES 20(2), 2015](https://doi.org/10.1145/2699873)), carried over to boards with turns and crossings as in Cypress (Zhang et al., ISPD 2025).
+5. **One by one.** Simulated annealing then moves, turns and swaps one or two parts at a time, on the exact measures. A connector that goes to an edge pushes another one there aside. A [block](#blocks) is also moved, turned and swapped as a whole.
+6. **Settling.** The last overlaps are taken out, each part going to the closest free place.
+7. **Many tries.** Sixteen of these run on all cores, each with other settings. The best quarter goes on for longer, and the best of all counts.
+8. **[Comparing](#comparing-layouts).** The router has a short go at up to twelve layouts, and the best to route counts.
 
 The same board and choices give the same layout on every computer, unless comparing runs into its time limit. It can be stopped at any time.
 
@@ -69,7 +70,25 @@ A tidy board shows its circuits, so each one gets a place of its own. The rules 
 - **Capacitors drawn in a block of their own** go with the chip they serve.
 - **Circuits that are the same look the same.** Blocks with the same footprints, joined in the same way, get one shape and one direction. Parts that belong at the edge aren't in it, and neither are those that stay where they are in one of them. Where the shapes don't fit, the blocks may be turned.
 
-**The grid is 0.5 mm.** A part that has to be close to a pin is on 0.25 mm, and a connector at an edge on 0.1 mm. Where parts don't fit that way, or would have less than 0.25 mm of room between them, all are placed on 0.1 mm.
+**The grid is 0.5 mm,** and 0.1 mm inside a [circuit](#circuits). A part that has to be close to a pin is on 0.25 mm, and a connector at an edge on 0.1 mm. Where parts don't fit that way, or would have less than 0.25 mm of room between them, all are placed on 0.1 mm.
+
+## Circuits
+
+A designer lays out a chip with its small parts first, and then puts it on the board as a whole. So does placing, also without frames in the schematic. The steps are in `crates/place/src/steps`, and what belongs to a circuit is in `crates/needs/src/modules.rs`:
+
+- **A chip and what serves it:** its capacitors, the resistors that set it, its coil or bead. So are a crystal with its capacitors, and a light with its resistor.
+- **A chip with 32 pins or more** has only what must be at its pins with it, as the rest of the board leads there. It's drawn to the middle of the board.
+- **What the supply comes in through** is one circuit from the plug to the converter. The circuits of the supply go along one edge of the board, one after the other, and leave the middle to signals.
+- **Not in any:** connectors, what stands in front of them, and parts that stay.
+
+**How close things stand** goes by what they are to each other:
+
+| What | Room | Where in the code |
+|---|---|---|
+| 1. A part and the pin it serves | As close as the outlines let it | The [needs](#needs), 2.5 times the distance |
+| 2. Parts of one circuit | None is added, on a grid of 0.1 mm, so outlines may touch | `steps/circuits.rs` |
+| 3. Parts of one block | Up to 0.8 mm, so a track fits between them | `scene/spare.rs` |
+| 4. Circuits and blocks | Up to 4 mm, and room for the tracks that come out | `scene/spare.rs`, `scene/channels.rs` |
 
 ## The room between parts
 
