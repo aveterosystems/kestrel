@@ -20,6 +20,8 @@ mod legends;
 #[cfg(test)]
 mod tests;
 mod wishes;
+#[cfg(test)]
+mod zz_fronts;
 
 use ecad_model::{Board, Nm};
 use ecad_needs::judge;

@@ -14,6 +14,8 @@ use super::facing::facing;
 
 /// Larger parts aren't there for one pin.
 const LARGEST: Nm = 4 * MM;
+/// What a row of them takes.
+const ONE_ROW: Nm = 2 * MM;
 /// A net with more pads than this isn't the connector's own.
 const MOST_PADS: usize = 5;
 
@@ -47,7 +49,8 @@ pub(super) fn fronts(board: &Board, schematic: &Schematic, needs: &[Need]) -> Ve
             .map(|pad| pad.net)
             .filter(|net| is_signal(*net))
             .collect();
-        let faces = match are_at_front(connector, &own, faces) {
+        let has_room = !is_there || edge.contains(before(connector, faces)) != Some(false);
+        let faces = match has_room && are_at_front(connector, &own, faces) {
             true => faces,
             false => to_end(connector, faces, middle),
         };
@@ -124,7 +127,17 @@ fn are_at_front(f: &Footprint, nets: &HashSet<NetId>, faces: f64) -> bool {
     sum >= -count * MM / 2
 }
 
-/// The way to one end of a row of pins that its body keeps parts from, the end nearer to the middle of the board.
+/// Where the first row would end in front of the middle of a connector.
+fn before(f: &Footprint, faces: f64) -> Point {
+    let ends = f.pads.iter().map(|pad| {
+        let half = pad.size.0.max(pad.size.1) / 2;
+        pad.at.rotated(-faces).x + half
+    });
+    let out = Point::new(ends.max().unwrap_or(0) + ONE_ROW, 0);
+    f.place.apply(out.rotated(faces))
+}
+
+/// The way to one end of a row of pins that its body or the edge of the board keeps parts from, the end nearer to the middle of the board.
 fn to_end(f: &Footprint, faces: f64, middle: Option<Point>) -> f64 {
     let to_middle = middle.map_or(Point::default(), |middle| (middle - f.place.at).rotated(-f.place.angle));
     let ahead = |turn: f64| to_middle.rotated(-faces - turn).x;
@@ -223,6 +236,55 @@ mod tests {
             is_beside,
         };
         assert_eq!(rows[..], [row(2, 0, true), row(1, 1, false)]);
+    }
+
+    #[test]
+    fn parts_stand_at_the_end_of_pins_that_the_edge_of_the_board_is_before() {
+        let names = ["", "GND", "CLK", "DAT"];
+        let nets = names.map(|name| Net {
+            name: name.into(),
+            class: 0,
+        });
+        let layer = |name: &str, kind| Layer {
+            name: name.into(),
+            title: None,
+            kind,
+            side: Side::Top,
+        };
+        let layers = [layer("Edge.Cuts", LayerKind::Edge), layer("F.Fab", LayerKind::Fab)];
+        let drawn = |layer, from: (f64, f64), to: (f64, f64)| Shape {
+            kind: ShapeKind::Rect {
+                a: Point::mm(from.0, from.1),
+                b: Point::mm(to.0, to.1),
+                radius: 0,
+            },
+            layer: LayerId(layer),
+            width: MM / 10,
+            style: LineStyle::Solid,
+            fill: Fill::None,
+            net: NetId::NONE,
+            src: None,
+        };
+        let faces = |x: f64| {
+            // It opens to the left, as its body reaches out over its pins there.
+            let mut socket = part("J1", &[2, 3, 1]);
+            let own = Arc::make_mut(&mut socket);
+            own.place.at = Point::mm(x, 20.0);
+            own.shapes = vec![drawn(1, (-10.0, -1.0), (1.0, 5.0))];
+            let board = Board {
+                nets: Arc::new(nets.to_vec()),
+                layers: Arc::new(layers.to_vec()),
+                shapes: Arc::new(vec![drawn(0, (0.0, 0.0), (40.0, 40.0))]),
+                footprints: Arc::new(vec![socket, part("R1", &[2, 1])]),
+                ..Board::default()
+            };
+            let wishes = fronts(&board, &Schematic::default(), &[]);
+            let Some(Wanted::InFront { faces, .. }) = wishes.first().map(|wish| &wish.need) else {
+                panic!("{wishes:?}")
+            };
+            faces.rem_euclid(360.0)
+        };
+        assert_eq!((faces(30.0), faces(39.0) % 180.0), (0.0, 90.0));
     }
 
     #[test]

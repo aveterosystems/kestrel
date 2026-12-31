@@ -122,18 +122,20 @@ fn lines(connector: &Footprint, ways: &Ways) -> HashMap<NetId, Line> {
 }
 
 /// Where each line comes to the rows. From pins that stand one behind the other the lines go to the side first, to where
-/// the connector has its body, and the pin nearest to the rows turns first. So none crosses another.
+/// the connector has its body, and the pin nearest to the rows turns first. So none crosses another. Two like that are
+/// those of a header with two rows, whose lines come out between its pins.
 fn spread(lines: HashMap<NetId, Line>, to_middle: f64) -> HashMap<NetId, f64> {
-    let first = lines.values().next().map_or(0.0, |line| line.along);
-    let is_column = lines.len() > 1 && lines.values().all(|line| (line.along - first).abs() < 1.0);
-    let mut lines: Vec<(NetId, Line)> = lines.into_iter().collect();
-    lines.sort_by(|(_, a), (_, b)| b.out.total_cmp(&a.out));
-    let step = match is_column {
-        true => LINES_APART.copysign(to_middle - first),
-        false => 0.0,
+    let is_behind = |a: &Line, b: &Line| (a.along - b.along).abs() < 1.0;
+    let at = |line: &Line| {
+        let column = lines.values().filter(|other| is_behind(line, other));
+        let nearer = column.clone().filter(|other| other.out > line.out).count();
+        let step = match column.count() > 2 {
+            true => LINES_APART.copysign(to_middle - line.along),
+            false => 0.0,
+        };
+        line.along + step * nearer as f64
     };
-    let at = |(n, (net, line)): (usize, (NetId, Line))| (net, line.along + step * n as f64);
-    lines.into_iter().enumerate().map(at).collect()
+    lines.iter().map(|(net, line)| (*net, at(line))).collect()
 }
 
 /// A part after each quarter turn: along its line with the pad towards the pin first, then with its other pad to one
