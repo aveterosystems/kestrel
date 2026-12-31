@@ -72,6 +72,16 @@ fn a_wide_track_reaches_a_fine_pin_and_says_where_it_is_narrow() {
     assert_eq!((via.pad, via.width, via.usual), (PIN, mm(0.6), mm(0.8)));
 }
 
+/// The project gives no least width, and the neighbours leave less than 0.1 mm.
+#[test]
+fn a_track_that_nobody_can_make_joins_nothing() {
+    let mut board = board(0.41);
+    Arc::make_mut(&mut board.limits).track_width = Some(0);
+    let many = routed(&board, &few());
+    assert!(many.laid.tracks.iter().all(|track| track.width >= mm(0.1)));
+    assert!(many.open.iter().any(|open| open.net == POWER));
+}
+
 #[test]
 fn a_narrow_part_is_as_wide_as_there_is_room_for() {
     let mut board = board(0.25);
