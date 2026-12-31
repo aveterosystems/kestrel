@@ -615,7 +615,7 @@ A stop took at most 36 ms on the three smaller boards, 0.25 s on Video and 2.1 s
 
 **Why this one.** Only faces need cutting, so there is no grid of the space around the track and no made-up wall where that grid would have to end. Faces can lie at any angle, so etched sides, mask that follows the copper and planes that stop short cost nothing extra. Finite differences or finite elements need a far larger grid for the same error, because the field is steepest at the sharp edges of thin copper.
 
-**Loss.** At high frequency the current in the skin of the copper lies as the charge does without insulation, which gives the copper's resistance. Roughness follows Hammerstad and at most doubles it. At low frequency the resistance goes over to that of the whole cross-section. Loss in the insulation is the exact slope of the same matrix.
+**Loss.** At high frequency the current in the skin of the copper lies as the charge does without insulation, which gives the copper's resistance. Roughness follows Huray's spheres, sized from the Rz of each face by the cannonball stack (Simonovich, 2015), in its causal form, so it raises inductance too (Dmitriev-Zdorov, Simonovich and Kochikov, 2018). The sides of a track take the roughness of its top. At low frequency the resistance goes over to that of the whole cross-section. Loss in the insulation is the exact slope of the same matrix.
 
 **What comes with each answer.** How far the impedance moved between a coarse and the used grid, the range of frequencies in which it holds within about 1 %, and in words what was assumed.
 
@@ -628,7 +628,7 @@ A stop took at most 36 ms on the three smaller boards, 0.25 s on Video and 2.1 s
 - The whole board is reviewed as soon as signals are shown, the fastest signals first: what each loses where it changes layer. Places that may lose 1 % or more are listed and ringed on the board, and those that nothing can be said of are counted with the reason. There is no pass or fail, as no standard sets a limit.
 - The target, tolerance and typed rise time of each line and the frequency for loss are kept in `<project>.simulation.json` with the rest of the setup.
 - Crosstalk is worked out at the place whose cross-section is shown, with the nearest neighbour on the same layer. Below it are listed the nets the crosstalk check finds over its limit for the whole line, on any layer with no plane between; a click chooses the finding and lights both nets on the board.
-- Copper is taken as smooth, as its roughness is not read from the board yet. Real loss is higher.
+- Rz of each face of each copper layer is typed on the layer stack page and kept in the `.kestrel` file. Where it isn't, that copper is taken as smooth, the answer says so, and loss reads low.
 - Delay and loss cover the tracks, not the vias and pads between them.
 
 - **Speed.** Cuts are solved on 0.4 of the usual grid, which moves the noise by under 0.1 % of the step against NGSolve, but for a cut of two tracks that gives the figure, which gets the usual grids. Solved cuts and their noise are kept from one check to the next, so a check after an edit solves only what the edit changed.
@@ -673,6 +673,9 @@ Without thickness means copper of 0.2 µm here. Copper under 0.1 µm is refused,
 | Three lines on two layers of insulation (Delbare and De Zutter, 1989, as quoted by [Musa and Sadiku, 2008](https://tiij.org/issues/issues/spring2008/70_Musa/Musa-Transmission%20Lines.pdf), table 4) | inductance within 0.07 %, capacitance within 0.4 % |
 | Microstrip 3.2 mm wide by Si9000 ([Simonovich](https://signalintegrityjournal.com/articles/1726-use-a-2d-field-solver-to-accurately-predict-characteristic-impedance)): 45.18 Ω, constant 3.349 | +0.18 %, −0.2 % |
 | **The same line, measured**: 45.5 ± 0.5 Ω | −0.5 % |
+| **CMP-28 stripline, measured** (Simonovich 2015, fig. 10; inputs from Simonovich 2019, table 1; Rz 3.05 and 4.45 µm), 5 to 40 GHz | loss −3.0 to +2.5 %, delay −1.0 to −1.1 % |
+
+Huray's factor matches `crates/sim/tests/roughness.py`, written apart from the crate, to 1e-9 %, and its reactance to 1e-5 %. The rise in inductance follows from the loss by Kramers and Kronig within 0.01 %. Sphere radii from Rz match Polar's worked example (AP8195).
 
 In Polar's tables the height over the core includes the track. The text does not say so, but the other reading is 8 % off.
 
@@ -796,7 +799,7 @@ On a pair of CM5 Minima (`PCIE_PI.TX`, 140/154 µm on F.Cu over In1.Cu), 92.5 Ω
 
 - A finished board differs from its stackup by several per cent, which moves impedance far more than any error above. *As made* gives the range that follows from that ([below](#over-made-boards)); every other figure is for the stackup as given.
 - Widths are at the foot of the track. Each side gets narrower towards the top by 20 % of the copper's thickness, unless `Stackup::taper` says otherwise.
-- **Copper is taken as smooth where the stackup gives no roughness, and our KiCad reader never passes one on yet.** Loss then reads low: 2 µm of roughness adds 58 % to copper loss at 1 GHz.
+- **Copper is taken as smooth where no Rz is typed**, as KiCad files have no word for roughness. Loss then reads low: on the CMP-28 stripline smooth copper loses 16 to 30 % less than was measured.
 - Dielectric constants are the same at every frequency unless a sheet of the stackup follows the Djordjevic-Sarkar model, as KiCad 11 lets it say. KiCad takes a constant where the board says nothing, and so does Kestrel. In truth they fall by about 3 % for each tenfold in frequency at a loss tangent of 0.02.
 - With the model, the figures of a mode are at 1 GHz, the frequency KiCad gives a laminate that names none, and `Mode::at` gives impedance, delay and dielectric loss at any frequency. The field is solved once, and the change from 1 GHz comes from the exact slope of the capacitance against each laminate. Against solving again at each frequency, from 10 MHz to 50 GHz: impedance and delay within 0.001 %, dielectric loss within 0.11 %.
 - Below some hundred MHz to a few GHz the field inside the copper raises impedance by more than 1 %. `Mode::at` gives the figure at one frequency. A bare 150 µm line of 53.4 Ω is 55.3 Ω at 100 MHz and 54.0 Ω at 1 GHz.

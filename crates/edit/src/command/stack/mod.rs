@@ -76,6 +76,12 @@ pub enum SheetSetting {
     Prepreg(bool),
     /// What a copper layer is for. The opposite layer keeps its own use.
     Use(CopperUse),
+    /// The ten-point roughness Rz of the upper or the lower face of a copper layer. `None` where it isn't known. The
+    /// opposite layer gets it on its opposite face.
+    Roughness {
+        upper: bool,
+        rz: Option<Nm>,
+    },
 }
 
 const THICKNESS: RangeInclusive<Nm> = 1_000..=10_000_000;
@@ -83,6 +89,16 @@ const PERMITTIVITY: RangeInclusive<f64> = 1.0..=100.0;
 const LOSS: RangeInclusive<f64> = 0.0..=1.0;
 /// The band in which KiCad fits the Djordjevic-Sarkar model (`dielectric_djordjevic_sarkar.h`).
 const SPEC_FREQUENCY: RangeInclusive<f64> = 1e3..=1e12;
+/// Rz of copper foil. IPC-4562 sets no top for standard profile, and makers' rougher foils stay well below this.
+const ROUGHNESS: RangeInclusive<Nm> = 0..=30_000;
+
+/// Whether copper can have this Rz, and if not, why.
+pub fn roughness_fits(rz: Nm) -> Result<(), &'static str> {
+    match ROUGHNESS.contains(&rz) {
+        true => Ok(()),
+        false => Err("Rz must be 0 to 30 µm."),
+    }
+}
 
 const NOT_FOR_IT: Error = Error::Unfit("This layer doesn't have that setting.");
 
@@ -99,7 +115,7 @@ pub(super) fn change(board: &mut Board, edit: &StackEdit) -> Result<(), Error> {
             set(board, *sheet, to)?;
             let other = opposite(&board.stackup, *sheet).filter(|_| *mirrored);
             if let (Some(other), false) = (other, matches!(to, SheetSetting::Use(_))) {
-                set(board, other, to)?;
+                set(board, other, &mirrored_setting(to))?;
             }
         }
         StackEdit::Colour { kind, side, colour } => return colours::set(board, *kind, *side, colour),
@@ -113,9 +129,20 @@ pub(super) fn change(board: &mut Board, edit: &StackEdit) -> Result<(), Error> {
     Ok(())
 }
 
+/// The same setting for the sheet opposite, which is upside down.
+fn mirrored_setting(to: &SheetSetting) -> SheetSetting {
+    match *to {
+        SheetSetting::Roughness { upper, rz } => SheetSetting::Roughness { upper: !upper, rz },
+        ref other => other.clone(),
+    }
+}
+
 fn check(to: &SheetSetting) -> Result<(), Error> {
     let permittivity = |v: &f64| PERMITTIVITY.contains(v);
     let loss = |v: &f64| LOSS.contains(v);
+    if let SheetSetting::Roughness { rz: Some(v), .. } = to {
+        return roughness_fits(*v).map_err(Error::Unfit);
+    }
     let why = match to {
         SheetSetting::Thickness(v) if !THICKNESS.contains(v) => "Layer thickness must be 1 to 10,000 µm.",
         SheetSetting::Permittivity(v) if !permittivity(v) => "The dielectric constant must be 1 to 100.",
@@ -161,6 +188,10 @@ fn set(board: &mut Board, sheet: usize, to: &SheetSetting) -> Result<(), Error> 
             let name = ply.name.clone();
             stack.iter_mut().filter(|s| s.name == name).for_each(|s| s.kind = kind);
         }
+        SheetSetting::Roughness { upper, rz } if copper.is_some() => match upper {
+            true => ply.roughness.upper = *rz,
+            false => ply.roughness.lower = *rz,
+        },
         SheetSetting::Use(to) => {
             let layer = copper.ok_or(NOT_FOR_IT)?;
             let layer = Arc::make_mut(&mut board.layers).get_mut(layer.0 as usize);

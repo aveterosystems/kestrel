@@ -123,6 +123,48 @@ fn via_rules_come_back_and_go_when_they_are_kicads() {
 }
 
 #[test]
+fn copper_roughness_comes_back_by_layer_and_goes_when_unknown() {
+    let file = File::new("roughness").with(r#"{"version": 1, "review": {"by": "sam"}}"#);
+    let mut with = board(vec![]);
+    let copper = with
+        .stackup
+        .iter()
+        .position(|s| matches!(s.kind, ecad_model::StackKind::Copper(_)))
+        .unwrap();
+    let name = with.stackup[copper].name.clone();
+    Arc::make_mut(&mut with.stackup)[copper].roughness = Roughness {
+        upper: Some(3_048),
+        lower: None,
+    };
+    let written = text(&with, &file.0).unwrap().unwrap();
+    let words = String::from_utf8(written.clone()).unwrap();
+    assert!(
+        words.contains("\"upper_rz_um\": 3.048") && !words.contains("lower_rz_um"),
+        "{words}"
+    );
+    write_whole(&written, &file.0).unwrap();
+    let mut read = board(vec![]);
+    assert_eq!(read_into(&mut read, &file.0), Ok(()));
+    assert_eq!(read.stackup, with.stackup);
+    assert_eq!(text(&read, &file.0), Ok(None), "nothing is new");
+    let without = String::from_utf8(text(&board(vec![]), &file.0).unwrap().unwrap()).unwrap();
+    assert!(
+        !without.contains(roughness::KEY) && without.contains("sam"),
+        "{without}"
+    );
+    // Copper that can't be that rough, and a layer the board doesn't have, are told of and taken as smooth.
+    let wrong = format!(r#"{{"version": 1, "copper_roughness": {{"{name}": {{"lower_rz_um": 31}}, "X.Cu": {{}}}}}}"#);
+    let file = File::new("wrong roughness").with(&wrong);
+    let mut read = board(vec![]);
+    let told = read_into(&mut read, &file.0).unwrap_err();
+    assert!(
+        told.contains(&*name) && told.contains("X.Cu") && told.contains("smooth"),
+        "{told}"
+    );
+    assert_eq!(read.stackup, board(vec![]).stackup);
+}
+
+#[test]
 fn a_project_without_spans_gets_no_file() {
     assert_eq!(text(&board(vec![]), &File::new("none").0), Ok(None));
 }

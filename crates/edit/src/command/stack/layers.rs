@@ -223,7 +223,7 @@ pub(super) fn blank(kind: StackKind, thickness: Nm) -> StackLayer {
         colour: None,
         permittivity: None,
         loss_tangent: None,
-        roughness: None,
+        roughness: Default::default(),
         spec_frequency: None,
         dielectric_model: Default::default(),
     }

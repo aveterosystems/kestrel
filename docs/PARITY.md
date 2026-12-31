@@ -197,7 +197,7 @@ Of the 217 rows in sections 1 to 11, Kestrel has 126, part of 47, and not the ot
 | Return path check | Yes | Unconfirmed | Yes. Gaps, layer changes and crosstalk, crosstalk with every conductor in the cut and from other layers with no plane between; off by default | – |
 | How whole the ground layer is | Unconfirmed | No | Yes. Tracks on it, cuts, and how much further return currents go, after each change | – |
 | 3D part spacing rule | Yes | Unconfirmed | No | All of it |
-| Edit the stackup | Yes, materials library | Yes, in Board Setup | Yes. Thickness, common materials, layers in pairs, standard stackups of board makers, the spec frequency and Djordjevic-Sarkar model of KiCad 11 | A materials library of your own |
+| Edit the stackup | Yes, materials library | Yes, in Board Setup | Yes. Thickness, common materials, layers in pairs, standard stackups of board makers, the spec frequency and Djordjevic-Sarkar model of KiCad 11, and copper roughness (Rz) of each face | A materials library of your own |
 | Impedance to width and gap | Simbeor solver | Calculated in tuning profiles | Yes. A table for every layer, single and pair | – |
 | Back-drilling | Yes | Yes | Yes. Set, checked and exported | – |
 | Rigid-flex stacks | Yes | Unconfirmed; even layer counts only | No | All of it |

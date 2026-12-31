@@ -3,7 +3,7 @@
 use std::f64::consts::PI;
 use std::sync::Arc;
 
-use ecad_model::{Board, DielectricModel, LayerId, Nm, StackKind, StackLayer, to_mm};
+use ecad_model::{Board, DielectricModel, LayerId, Nm, Roughness, StackKind, StackLayer, to_mm};
 
 use super::laminate::{Laminate, REFERENCE};
 use crate::Problem;
@@ -51,8 +51,8 @@ pub(super) struct Copper {
     pub base: f64,
     /// The other face.
     pub tip: f64,
-    /// RMS, in metres.
-    pub roughness: f64,
+    /// Ten-point roughness Rz of the base and of the other faces, in metres. Smooth where it isn't known.
+    pub roughness: [f64; 2],
 }
 
 impl Copper {
@@ -253,13 +253,22 @@ fn sheets(stack: &[StackLayer]) -> (Vec<Slab>, Vec<Copper>) {
             id,
             base,
             tip,
-            roughness: to_mm(sheet.roughness.unwrap_or(0).max(0)) * 1e-3,
+            roughness: faces(sheet.roughness, points_up),
         });
         height = below;
     }
     // Copper on the underside sinks into nothing but the mask or the air.
     slabs.reverse();
     (slabs, copper)
+}
+
+/// Rz of the base and of the tip of copper in metres, from those of its faces. Smooth where it isn't known.
+fn faces(roughness: Roughness, points_up: bool) -> [f64; 2] {
+    let (base, tip) = match points_up {
+        true => (roughness.lower, roughness.upper),
+        false => (roughness.upper, roughness.lower),
+    };
+    [base, tip].map(|rz| to_mm(rz.unwrap_or(0).max(0)) * 1e-3)
 }
 
 /// The solder mask on one side. Paste and print carry no thickness that matters.
@@ -309,8 +318,13 @@ fn assumed(stack: &[StackLayer]) -> Vec<String> {
         ));
     }
     let copper = |s: &&StackLayer| matches!(s.kind, StackKind::Copper(_));
-    if stack.iter().filter(copper).any(|s| s.roughness.is_none()) {
-        notes.push("Copper roughness isn't set in the stackup. Assumed smooth, so loss reads low.".into());
+    let unknown = |s: &&StackLayer| s.roughness.upper.is_none() || s.roughness.lower.is_none();
+    let smooth: Vec<&str> = stack.iter().filter(copper).filter(unknown).map(|s| &*s.name).collect();
+    if !smooth.is_empty() {
+        notes.push(format!(
+            "Copper roughness isn't set for {}, so that copper is taken as smooth and loss reads low.",
+            smooth.join(", ")
+        ));
     }
     notes
 }

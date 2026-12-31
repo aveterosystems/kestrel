@@ -60,9 +60,7 @@ What the code takes for granted today, and what replaces it:
 | Today | Why it is not good enough | Step |
 |---|---|---|
 | Dielectric constant is the same at every frequency, unless the stackup asks for the Djordjevic-Sarkar model | KiCad does the same where a board says nothing, so most boards still get a constant. It falls about 3 % for each tenfold. A constant with loss also breaks cause and effect, so an answer can come before its signal | 1 |
-| Copper is smooth, as its roughness is never read | Loss reads low. 2 µm adds 58 % to copper loss at 1 GHz | 1 |
-| Roughness by Hammerstad, which at most doubles the loss | Published fits to measured boards needed limits of 2 to 3.5, and other papers see it fail above 5 GHz | 1 |
-| Roughness does not touch inductance | Impedance is about 1 % off, and delay is too short up to 50 GHz (Shlepnev, 2018) | 1 |
+| Copper is smooth unless Rz is typed on the layer stack page, as KiCad has no word for it | Loss reads low where nobody types it, and the answer says so | 1 |
 | The crosstalk check takes every conductor in the cut and other layers with no plane between, but the Simulate view's own figure is still the nearest neighbour at the section | The two can disagree; tracks that cross are in neither | 3 |
 | Every filled area counts as a way back, joined to ground or not | Hides a broken return path | 3 |
 | Vias, pads, bends and gaps in planes are left out | They reflect and leak, and nothing shows it | 5 |
@@ -193,18 +191,19 @@ What it taught:
 2. **The box must be large.** Walls 1.6 mm from a microstrip 0.2 mm high moved its impedance by 1.2 % and its delay by 0.8 %.
 3. **The area of the metal in the mesh is checked against the drawing**, on every run. Twice a sheet had lost its name, and nothing else said so.
 
-**Still to do:** the thin stripline was only within 0.4 % of its exact answer, with the old elements. Run it on Linux and Windows. Rough copper. Reach DC. A sweep over frequency from a few solved points. Whether it ships with its own Python or as a program built from its C++ library.
+**Still to do:** the thin stripline was only within 0.4 % of its exact answer, with the old elements. Run it on Linux and Windows. Rough copper in the full-wave solver. Reach DC. A sweep over frequency from a few solved points. Whether it ships with its own Python or as a program built from its C++ library.
 
 ### Step 1: true materials (small)
 
 1. **Done.** Read `spec_frequency` and `dielectric_model` from KiCad 11 boards, keep them when saving, and set them on the page of the layer stack.
 2. **Done.** The Djordjevic-Sarkar model for laminates, ported from KiCad's `dielectric_djordjevic_sarkar.cpp` into `sim/src/impedance/laminate.rs`, with KiCad's band of 1 kHz to 1 THz. It matches scikit-rf to 1e-12, its real part follows from its loss by Kramers and Kronig within 0.001 %, and lines on it are within 0.001 % in impedance and delay and 0.11 % in dielectric loss of the same line solved again at each frequency, from 10 MHz to 50 GHz. Still open: a table of figures by frequency for laminates with a loss tangent below about 0.01, which the model does not fit well.
-3. Rough copper by Huray's spheres, with their size from Rz (Simonovich, 2015), for each side of the foil by itself.
-4. The matching rise in inductance, so that the result stays causal.
+3. **Done.** Rough copper by Huray's spheres, with their size from Rz by the cannonball stack (Simonovich, 2015), for each face of the foil by itself. Rz of the upper and lower face of each copper layer is typed on the layer stack page and kept in the `.kestrel` file. The factor matches `crates/sim/tests/roughness.py`, written apart from the crate, to 1e-9 %, and the sphere sizes match Polar's worked example (AP8195). No foil presets yet: none had a source we could check.
+4. **Done.** The matching rise in inductance, from the causal form of Huray's model (Dmitriev-Zdorov, Simonovich and Kochikov, 2018, eqs 10 and 14). The inductance follows from the loss by Kramers and Kronig within 0.01 %.
 5. Loss from below the skin effect up to 50 GHz in one piece, instead of today's joining formula, which is up to 7 % off below 100 MHz.
 
 **Outside truth:** KiCad's and scikit-rf's figures for the laminate; the published CMP-28 stripline (Isola FR408HR, Rz of both sides given, measured to 50 GHz); our filament model.
 **Done when:** loss of that stripline is within 5 % and delay within 0.5 % of the published measurement, from the published inputs alone (**target**).
+**Where it stands:** with the laminate figures of Simonovich 2019 (table 1) loss is within −3.0 to +2.5 % from 5 to 40 GHz, but delay is 1.0 to 1.1 % short. With those of 2018 loss is 1.1 to 6.7 % low and delay 1.2 to 1.3 % short. The measured curves were read off the published figures, to about ±0.15 dB. The delay target is not met. The likely cause is the laminate's constant, which Simonovich corrects for in his DesignCon 2017 paper; that correction is not built, and nothing was tuned to fit.
 **Shows at once:** the loss and delay figures that are in the window now get better.
 
 ### Step 2: networks (medium)

@@ -1,6 +1,7 @@
 //! The page of the layer stack: what the board is made of, from top to bottom.
 //!
-//! - `section`: the drawing of the board cut through; `layers`: the table beside it, a row for every sheet
+//! - `section`: the drawing of the board cut through; `layers`: the table beside it, a row for every sheet;
+//!   `roughness`: the roughness of the copper picked in it
 //! - `impedance`: the table of the widths that give an impedance on every layer; `widths`: working them out
 //! - `spans`: the table of the layers that vias may run between; `new_span`: adding one; `bars`: the same beside the drawing
 //! - `via_rules`: what vias of each kind get and may be, and whether vias may be in pads
@@ -16,6 +17,7 @@ mod layers;
 mod materials;
 mod new_span;
 mod pairs;
+mod roughness;
 mod section;
 mod spans;
 mod standards;
