@@ -17,8 +17,8 @@ const TOGETHER: f64 = 12.0;
 /// The same for a millimetre from a circuit of the supply to the edge that all of them are along. They take few tracks and
 /// block many, so P. Salmony has them in a strip there, and the middle free for signals.
 const SUPPLY_EDGE: f64 = 4.0;
-/// And for a millimetre more than [`STEP`] from one circuit that the supply comes in through to the next.
-const WAY_IN: f64 = 2.0;
+/// And for a millimetre more than [`STEP`] from one circuit of a supply to the next, or to the connector it comes in or leaves at.
+const ON_THE_WAY: f64 = 2.0;
 const STEP: Nm = 5_000_000;
 
 /// A wish for each block to stand by itself, and for those that are the same to look the same.
@@ -86,14 +86,17 @@ pub(super) fn modules(board: &Board, schematic: &Schematic, needs: &[ecad_needs:
             to,
             distance: STEP,
         };
-        Some(Wish { need, weight: WAY_IN })
+        Some(Wish {
+            need,
+            weight: ON_THE_WAY,
+        })
     };
-    let way_in = circuit.way_in().into_iter().filter_map(follows);
+    let supply_way = circuit.supply_way().into_iter().filter_map(follows);
     // Last, as they may have to give way.
     middle(board, &circuit, needs)
         .into_iter()
         .chain(supply)
-        .chain(way_in)
+        .chain(supply_way)
         .chain(modules.into_iter().flat_map(in_blocks).map(wish))
         .collect()
 }

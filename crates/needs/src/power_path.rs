@@ -10,8 +10,9 @@ use crate::{PinName, part_with};
 
 /// A common mode choke has more: what it passes on are signals.
 const MOST_NETS: usize = 3;
-/// Resistors up to this many ohms are links and current shunts, which the whole current goes through.
-const SHUNT: f64 = 0.1;
+/// Resistors up to this many ohms are links, current shunts and those of the filter behind a converter, which the whole
+/// current goes through. At 1 A, more than that would take over half a volt.
+const SHUNT: f64 = 0.5;
 /// Coils of fewer henries match an antenna. Those of converters have 0.24 µH or more.
 const LEAST_COIL: f64 = 100e-9;
 /// And capacitors of fewer farads behind a coil keep noise off a signal. An amplifier has 100 nF or more there.
@@ -74,33 +75,41 @@ impl Circuit<'_> {
         self.power_path(supplies).into_iter().filter(is_main).collect()
     }
 
-    /// The pins that follow each other along the way of the supply from one circuit to the next: from the connector that
-    /// it comes in at to the first part that passes it on, and from the last one to each chip that makes another supply
-    /// of it.
-    pub fn way_in(&self) -> Vec<[PinName; 2]> {
+    /// The pins that follow each other along the way of the supplies: from the connector that one comes in at over each
+    /// part that passes it on to the chips that make another supply of it, and from those to the connector that it leaves
+    /// at.
+    pub fn supply_way(&self) -> Vec<[PinName; 2]> {
         let rails = self.rails(self.every_net());
         let (main, regulators) = (self.main_part(), self.regulators());
         let mut found = Vec::new();
         for net in self.carried(self.supply_nets(rails.iter().map(|rail| rail.net))) {
             let of = |sort| self.of_sort(net, sort);
             let connector = of(Sort::Connector).next();
-            let passer = of(Sort::Coil).next();
-            let passer = passer.or_else(|| self.on(net).find(|&at| self.passes_on(at)));
-            // What the regulator itself gives doesn't come in with it.
-            let given: Vec<usize> = rails
-                .iter()
-                .filter(|rail| rail.net == net)
-                .filter_map(|rail| rail.source)
-                .collect();
-            let next =
-                of(Sort::Chip).filter(|at| regulators.contains(&at.0) && Some(at.0) != main && !given.contains(&at.0));
-            // The supply comes in where no chip takes it yet. From there on, a connector takes it out.
-            let comes_in = connector.filter(|_| of(Sort::Chip).next().is_none());
-            let Some(from) = passer.or(connector) else { continue };
-            let next = next.chain(comes_in).filter(|to| to.0 != from.0);
-            found.extend(next.map(|to| [from, to].map(|at| self.pin_name(at))));
+            let coil = of(Sort::Coil).next();
+            let passer = coil.or_else(|| self.on(net).find(|&at| self.passes_on(at)));
+            let gives = |at: &At| rails.iter().any(|rail| rail.net == net && rail.source == Some(at.0));
+            let makes_another = |at: &At| regulators.contains(&at.0) && Some(at.0) != main && !gives(at);
+            // Where a chip lives on it, the supply has arrived. What else takes it takes a small part of it.
+            let is_switch_node = self.is_switched(net) && of(Sort::Chip).next().is_some();
+            let is_fed = of(Sort::Chip).any(|at| self.lives_on(at) && !gives(&at));
+            let others = self.on(net).filter(|&at| self.passes_on(at)).chain(connector);
+            let next = of(Sort::Chip)
+                .filter(makes_another)
+                .chain(others.filter(|_| !is_switch_node && !is_fed));
+            let source = || of(Sort::Chip).find(gives);
+            let Some(from) = passer.or_else(source).or(connector) else {
+                continue;
+            };
+            let next: BTreeSet<At> = next.filter(|to| to.0 != from.0).collect();
+            found.extend(next.into_iter().map(|to| [from, to].map(|at| self.pin_name(at))));
         }
         found
+    }
+
+    /// Whether a chip is fed there. One that only measures a supply isn't.
+    fn lives_on(&self, at: At) -> bool {
+        // A board that never saw its schematic doesn't say what its pins do.
+        matches!(self.pin(at).kind, PinKind::PowerIn | PinKind::Unspecified)
     }
 
     fn is_for_power(&self, at: At) -> bool {
@@ -113,15 +122,15 @@ impl Circuit<'_> {
     /// the board is about isn't among them, though it may make a supply of its own.
     pub fn supply_parts(&self) -> BTreeSet<usize> {
         let main = self.main_part();
-        let way_in = self
-            .way_in()
+        let on_the_way = self
+            .supply_way()
             .into_iter()
             .filter_map(|[from, _]| part_with(self.board, &from.part));
         let is_connector = |part: &usize| self.sort(*part) == Sort::Connector;
         let all = self
             .regulators()
             .into_iter()
-            .chain(way_in.filter(|part| !is_connector(part)));
+            .chain(on_the_way.filter(|part| !is_connector(part)));
         all.filter(|&part| Some(part) != main).collect()
     }
 
@@ -224,12 +233,38 @@ mod tests {
         );
         let main = circuit.main_path(["+12V", "GND"].map(net));
         assert_eq!(names(&main), ["+12V", "+3V3", "BEAD", "FUSED", "LINKED", "SW", "VIN"]);
-        let way = circuit.way_in();
+        let way = circuit.supply_way();
         let way: Vec<String> = way
             .iter()
             .map(|pins| pins.each_ref().map(|pin| &pin.part[3..]).join(" "))
             .collect();
-        assert_eq!(way, ["Q1 J1", "FB1 U1", "L1 U1"]);
+        assert_eq!(way, ["Q1 J1", "Q1 F1", "F1 R5", "R5 FB1", "FB1 U1", "L1 U1"]);
+    }
+
+    #[test]
+    fn the_way_goes_on_to_the_connector_that_a_supply_leaves_at() {
+        let board = board(
+            "U1 Regulator:Buck MP2359 | IN=+12V! GND=GND SW=SW FB=SENSE
+             L1 Device:L 10u | 1=SW 2=+3V8
+             C1 Device:C 22u | 1=+3V8 2=GND
+             R1 Device:R 0R2 | 1=+3V8 2=FILTERED
+             L2 Device:L 1u | 1=FILTERED 2=3V8_OUT
+             J1 Conn:Screw 2 | 1=3V8_OUT 2=GND
+             U2 Regulator:Buck MP2359 | IN=+12V! GND=GND SW=SW2 FB=SENSE2
+             L3 Device:L 10u | 1=SW2 2=+3V3
+             C2 Device:C 22u | 1=+3V3 2=GND
+             U3 MCU:STM32 F4 | VDD=+3V3! VSS=GND
+             J2 Conn:Pins 2 | 1=+3V3 2=GND",
+        );
+        let circuit = Circuit::read(&board, &ecad_model::Schematic::default());
+        let pins = circuit.supply_way();
+        let way = |[from, to]: &[PinName; 2]| format!("{} {}", &from.part[3..], &to.part[3..]);
+        let way: Vec<String> = pins.iter().map(way).collect();
+        // What the chip lives on has arrived, though a connector takes some of it.
+        for link in ["L1 R1", "L2 R1", "L2 J1"] {
+            assert!(way.contains(&link.to_owned()), "{link} of {way:?}");
+        }
+        assert!(!way.iter().any(|link| link.contains("J2")), "{way:?}");
     }
 
     #[test]
@@ -308,7 +343,7 @@ mod tests {
         assert_eq!(circuit.power_path([net("+15V")]), expected);
         assert_eq!(circuit.main_path([net("+15V")]), expected);
         let coil = |pin: &PinName| part_with(&board, &pin.part).is_some_and(|part| circuit.name(part) == "L1");
-        let is_led_to = circuit.way_in().iter().flatten().any(coil);
+        let is_led_to = circuit.supply_way().iter().flatten().any(coil);
         assert!(!is_led_to, "the coil belongs at the amplifier and not at the speaker");
     }
 }
