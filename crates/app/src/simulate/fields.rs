@@ -45,6 +45,10 @@ impl Workspace {
                 Figure::SeriesOhms(_) => "None",
                 Figure::EndOhms(..) | Figure::EndFarads(..) => "Open",
                 Figure::BoardLimit => "85",
+                Figure::Ripple(_) => "5",
+                Figure::UpTo(_) => "100",
+                Figure::RegulatorOhms(_) => "1",
+                Figure::RegulatorHenries(_) => "20",
                 _ => "–",
             };
             let made = cx.new(|cx| {
@@ -214,6 +218,12 @@ impl Workspace {
             Figure::DriverOhms(_) | Figure::SeriesOhms(_) | Figure::EndOhms(..) | Figure::EndFarads(..) => {
                 self.wiring_figure_typed(what, typed, cx)
             }
+            Figure::SupplyVolts(_)
+            | Figure::Ripple(_)
+            | Figure::Step(_)
+            | Figure::UpTo(_)
+            | Figure::RegulatorOhms(_)
+            | Figure::RegulatorHenries(_) => self.ripple_figure_typed(what, typed, cx),
             // They count together, once both are there.
             Figure::NewProtocol | Figure::NewProtocolEdge => true,
         };

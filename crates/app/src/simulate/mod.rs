@@ -19,6 +19,7 @@
 //! - `loops`: the inductance of switching loops, which has work and colours of its own
 //! - `signals`: impedance along lines, which has a solver, colours and marks of its own
 //! - `ground`: how whole the ground is
+//! - `network`: decoupling, the impedance each load sees into its supply
 
 mod cables;
 mod chips;
@@ -29,6 +30,7 @@ mod ground;
 mod heatsinks;
 mod loops;
 mod lost;
+mod network;
 mod panel;
 mod part_heat;
 mod picture;
@@ -90,6 +92,8 @@ pub(crate) enum ResultKind {
     Signals,
     Ground,
     Loops,
+    /// The impedance of supplies over frequency, against their target.
+    Network,
 }
 
 /// A net passes while it loses no more than this share of its voltage.
@@ -140,6 +144,14 @@ enum Figure {
     WidthGap(NetId),
     /// The size to take for holes that have none in the file.
     Hole,
+    /// A supply's voltage, what it may ripple by in per cent, its current step in amperes, the megahertz up to which that holds, and
+    /// the milliohms and nanohenries of its regulator.
+    SupplyVolts(NetId),
+    Ripple(NetId),
+    Step(NetId),
+    UpTo(NetId),
+    RegulatorOhms(NetId),
+    RegulatorHenries(NetId),
 }
 
 /// Figures from a data sheet: K/W from the chip to the board and to the middle of the top, the metal the chip sits on in
@@ -186,6 +198,7 @@ pub(crate) struct Simulation {
     lines: signals::Lines,
     ground: ground::GroundFound,
     loops: loops::Loops,
+    network: network::Networks,
     problems: Vec<Problem>,
     shown: Option<ShownResult>,
     painting: Option<Task<()>>,
@@ -271,6 +284,7 @@ impl Simulation {
             lines: signals::Lines::new(),
             ground: Default::default(),
             loops: loops::Loops::default(),
+            network: network::Networks::default(),
             problems: vec![],
             shown: None,
             painting: None,
@@ -307,7 +321,7 @@ impl Simulation {
             ResultKind::Drop | ResultKind::Current => powered.then_some(Study::Power),
             ResultKind::Heat if powered => Some(Study::Both),
             ResultKind::Heat => warm.then_some(Study::Heat),
-            ResultKind::Signals | ResultKind::Ground | ResultKind::Loops => None,
+            ResultKind::Signals | ResultKind::Ground | ResultKind::Loops | ResultKind::Network => None,
         }
     }
 
@@ -315,7 +329,7 @@ impl Simulation {
         match what {
             ResultKind::Drop | ResultKind::Current => self.power.as_ref(),
             ResultKind::Heat => self.heat.as_ref(),
-            ResultKind::Signals | ResultKind::Ground | ResultKind::Loops => None,
+            ResultKind::Signals | ResultKind::Ground | ResultKind::Loops | ResultKind::Network => None,
         }
     }
 

@@ -43,7 +43,7 @@ impl Workspace {
         let simulating = self.view == View::Simulate;
         // Both are about where current is dense.
         let tab = match self.result_kind {
-            ResultKind::Loops => ResultKind::Current,
+            ResultKind::Loops | ResultKind::Network => ResultKind::Current,
             kind => kind,
         };
         let on = simulating.then(|| ANALYSES.iter().position(|a| a.0 == tab)).flatten();
@@ -64,14 +64,15 @@ impl Workspace {
         list
     }
 
-    /// Current is looked at as the supplies carry it all the time, or in the instant that a converter switches.
+    /// Current is looked at as the supplies carry it all the time, in the instant that a converter switches, or over
+    /// frequency as the capacitors feed the loads.
     fn current_scope(&self, cx: &mut Context<Self>) -> Option<AnyElement> {
-        const SCOPES: [ResultKind; 2] = [ResultKind::Current, ResultKind::Loops];
+        const SCOPES: [ResultKind; 3] = [ResultKind::Current, ResultKind::Loops, ResultKind::Network];
         let on = SCOPES.iter().position(|s| *s == self.result_kind);
         if on.is_none() || !self.design.has_board {
             return None;
         }
-        let names = vec![choice("Supplies"), choice("Switching loops")];
+        let names = vec![choice("Supplies"), choice("Switching loops"), choice("Decoupling")];
         let pick = seg(
             "current scope",
             Seg::Wide,

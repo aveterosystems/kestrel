@@ -10,6 +10,7 @@
 //! - `ground`: how whole the ground is, and what cuts it
 //! - `copper`: how thick the outer copper counts
 //! - `loops`: the inductance of switching loops
+//! - `network`: decoupling, the impedance a load sees into its supply; `network_chart`: that against frequency
 //! - `board_signals`: what signals lose where they change layer, and the list of them all
 //! - `speed`: how fast one signal is; `protocols`: what each net class carries, and the user's own protocols
 //! - `in_properties`: the protocol and the impedance of a net, in the properties of that net
@@ -38,6 +39,8 @@ mod heat;
 mod heatsinks;
 mod in_properties;
 mod loops;
+mod network;
+mod network_chart;
 mod places;
 mod power;
 mod protocols;
@@ -82,6 +85,7 @@ impl Workspace {
         }
         let problems = match self.result_kind {
             ResultKind::Loops => self.simulation.loops.problems(),
+            ResultKind::Network => self.simulation.network.problems(),
             _ => &self.simulation.problems,
         };
         let problems = problems.iter().take(SOME).enumerate();
@@ -108,6 +112,10 @@ impl Workspace {
         }
         if self.result_kind == ResultKind::Loops {
             out.extend(self.loop_sections(window, cx));
+            return out;
+        }
+        if self.result_kind == ResultKind::Network {
+            out.extend(self.network_sections(window, cx));
             return out;
         }
         out.extend(self.holes_section(window, cx));

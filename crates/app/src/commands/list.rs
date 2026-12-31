@@ -219,6 +219,7 @@ pub(crate) const COMMANDS: &[Command] = &[
     cmd("simsig", "Signals", ""),
     cmd("simground", "Ground layer", "").also("return path plane cut slot"),
     cmd("simloops", "Switching loops", "").also("hot loop inductance converter buck"),
+    cmd("simdecoupling", "Decoupling", "").also("power network impedance capacitors target pdn"),
     cmd("units", "Switch units", "Q"),
     cmd("letters", "KiCad's lettering", "").also("font stroke text schematic"),
     cmd("symbols-drawn", "Symbols as drawn", ""),

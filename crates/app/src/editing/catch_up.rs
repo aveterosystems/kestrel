@@ -228,6 +228,7 @@ impl Workspace {
         }
         if self.view == View::Simulate {
             self.ask_for_loops(cx);
+            self.ask_for_network(cx);
             self.signals_follow_edit(cx);
             self.paint_results(cx);
         }

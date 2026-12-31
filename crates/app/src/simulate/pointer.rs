@@ -81,6 +81,7 @@ impl Workspace {
         match (self.result_kind, part) {
             (ResultKind::Signals, _) => self.signals_click(thing, cx),
             (ResultKind::Loops, part) => self.loops_click(part, cx),
+            (ResultKind::Network, part) => self.network_click(part, cx),
             (ResultKind::Heat, Some(p)) => {
                 if !self.warm_parts().contains(&p) {
                     self.simulation.warm.insert(0, p);

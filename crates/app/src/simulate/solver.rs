@@ -46,6 +46,7 @@ impl Workspace {
     /// Asks the solver, unless it has already answered this or is working on it.
     pub(super) fn ask_solver(&mut self, cx: &mut Context<Self>) {
         self.ask_for_loops(cx);
+        self.ask_for_network(cx);
         let simulation = &mut self.simulation;
         let question = simulation.question_about(self.result_kind, &self.design);
         let Some((setup, study)) = question.filter(|_| self.design.has_board) else {
