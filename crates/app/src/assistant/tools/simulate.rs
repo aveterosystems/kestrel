@@ -1,26 +1,29 @@
 //! `simulate`: voltage drop and heat over the board, with the loads that are set or others given for the
-//! question, how whole its ground is, and its switching loops.
+//! question, how whole its ground is, its switching loops and its decoupling.
 
 use ecad_actions::loads::tried;
 use ecad_assist::{StepWords, Tool};
 use ecad_sim::{Aim, Control, Failure, Setup, Solver, Study};
 use serde_json::{Value, json};
 
-use super::{Answer, Known, ground, loops, results, solved_picture};
+use super::{Answer, Known, decoupling, ground, loops, results, solved_picture};
 use crate::background::on_few_cores;
 
 pub(super) fn tool() -> Tool {
     Tool {
         name: "simulate",
-        about: "Solves the board's copper for voltage drop and current, or for temperature, with the loads that are \
-                set. ground needs none: tracks on the ground layer, the cuts they make in it and how much further \
-                return currents go for them. loops needs none: the inductance of each switching loop.",
+        about: "Voltage drop and current, or temperature, on the board's copper with the loads set. ground needs \
+                none: what cuts the ground layer and how far return currents go round. loops needs none: the \
+                inductance of each switching loop. decoupling: impedance at net's loads; figures: volts, \
+                ripple_percent, step_amps, up_to_mhz, regulator_mohm, regulator_nh.",
         takes: json!({
-            "what": { "enum": ["drop", "heat", "ground", "loops"] },
+            "what": { "enum": ["drop", "heat", "ground", "loops", "decoupling"] },
+            "net": { "type": "string" },
+            "figures": { "type": "object" },
             "loads": {
                 "type": "array",
                 "items": { "type": "object" },
-                "description": "Others to try this once, as for set_loads, without a source.",
+                "description": "Others to try once, as for set_loads, without a source.",
             },
         }),
         needs: &["what"],
@@ -34,6 +37,7 @@ pub(super) fn tool() -> Tool {
                     Some("heat") => "heat",
                     Some("ground") => "the ground",
                     Some("loops") => "switching loops",
+                    Some("decoupling") => "decoupling",
                     _ => "voltage drop",
                 }
                 .to_owned()
@@ -51,6 +55,9 @@ pub(super) fn answer(known: &Known, given: &Value) -> Result<Answer, String> {
     }
     if given["what"] == "loops" {
         return loops::answer(known);
+    }
+    if given["what"] == "decoupling" {
+        return decoupling::answer(known, given);
     }
     let is_heat = given["what"] == "heat";
     let mut setup = known.setup.clone();

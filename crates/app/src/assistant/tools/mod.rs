@@ -23,6 +23,7 @@ mod board_setup;
 mod checks;
 mod copper_picture;
 mod datasheets;
+mod decoupling;
 mod distances;
 mod exchange;
 mod few;

@@ -16,6 +16,9 @@ use crate::stack::{Stack, unfilled, with_holes};
 use crate::{Failure, Problem};
 
 /// The finest squares, in millimetres.
+/// What is said when no capacitor is joined to the switches. Decoupling says it in its own words.
+pub(crate) const NOT_JOINED: &str =
+    "The input capacitors aren't joined to the switches. Finish their tracks, then run again.";
 const FINEST: f64 = 0.1;
 /// No more squares than this along a side of the grid, whatever that makes of them.
 const MOST: usize = 400;
@@ -51,7 +54,7 @@ fn solved(board: &Board, setup: &Setup, asked: &Loop, control: &Control) -> Resu
     let all = fine.solve(board, asked, &every, control)?;
     let (Some(rough), Some(all)) = (rough, all) else {
         return Err(Failure::Problems(vec![Problem {
-            text: "The input capacitors aren't joined to the switches. Finish their tracks, then run again.".into(),
+            text: NOT_JOINED.into(),
             at: Some(Point::new((pads.min.x + pads.max.x) / 2, (pads.min.y + pads.max.y) / 2)),
         }]));
     };

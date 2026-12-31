@@ -30,6 +30,7 @@ mod tests_boards;
 
 use ecad_model::{LayerId, NetId};
 
+pub(crate) use answer::NOT_JOINED;
 pub use answer::inductance;
 pub use laying::hull;
 
