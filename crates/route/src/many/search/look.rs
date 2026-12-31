@@ -10,7 +10,7 @@ use crate::many::board::via_lines::ViaLines;
 use crate::many::board::walls::{FREE, Owner, Walls, owner};
 use crate::many::search::guide::{CoarseGrid, Guide, SIDE, Toll};
 use crate::many::search::lanes::{Bore, Lane, Others};
-use crate::many::search::prices::{Prices, SLANT, length, sharp};
+use crate::many::search::prices::{Prices, SLANT, sharp};
 use crate::many::search::seek::{AND_WIDTH, CHANGED, Errand, FROM_LAYER, SMALL_VIA, Seeker};
 use crate::many::widths::chain::Longest;
 
@@ -57,6 +57,8 @@ pub(in crate::many) struct Look<'a> {
     pub stays_narrow: bool,
     /// What a step costs on each layer.
     layers: &'a [f32],
+    /// What a slanted step costs.
+    slant: f32,
     least: f32,
     via_price: f32,
     /// The least that a turn costs. A change of width hides one.
@@ -114,6 +116,7 @@ impl<'a> Look<'a> {
             is_off,
             stays_narrow: on.prices.stays_narrow(own),
             layers: on.prices.layers_of(own.net),
+            slant: on.prices.length(own.net, (1, 1)),
             least: on.prices.layers_of(own.net).iter().copied().fold(f32::MAX, f32::min),
             turn: if own.narrow.is_some() {
                 on.prices.turn.min(on.prices.change)
@@ -297,7 +300,7 @@ impl<'a> Look<'a> {
             let Some(since) = self.longest.map_or(Some(since), along) else {
                 continue;
             };
-            let length = length((dx, dy));
+            let length = if n >= 4 { self.slant } else { 1.0 };
             let turn = if came < 8 {
                 self.on.prices.turn * sharp(WAYS[came as usize], (dx, dy))
             } else {

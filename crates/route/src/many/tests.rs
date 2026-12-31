@@ -113,6 +113,13 @@ fn a_way_costs_its_length_its_turns_and_its_vias() {
     );
     let price = 2.0 + 0.5 + 2.05 + 10.0 + 2.0;
     assert!((prices.of(&line(&[]).own, &way, &grid, |_, _| 1.0) - price).abs() < 1e-4);
+    let mut of_trunk = prices.clone();
+    of_trunk.trunks = ([line(&[]).own.net].into(), prices.layers.clone());
+    let more = of_trunk.of(&line(&[]).own, &way, &grid, |_, _| 1.0) - price;
+    assert!(
+        (more - 0.95).abs() < 1e-4,
+        "a supply with a side of its own is hardly ever slanted"
+    );
 
     // Down through a small via, narrow for a step, and wide again.
     let at = |layer, x, y, is_narrow| Step::new(grid.place(layer, x, y), is_narrow);

@@ -12,6 +12,9 @@ use crate::many::widths::brushes::Own;
 /// level and upright, with slants where they are led round something. By length alone 30 to 40 % of our long runs were
 /// slanted, and 21 % are in the middle one of 34 boards that people laid out.
 pub(super) const SLANT: f32 = 2.05;
+/// The same for the supplies with a side of their own. Such a broad run slantwise cuts that side in two, so it goes
+/// along the edge or straight across, with a slant only at its corners.
+const SLANT_OF_TRUNK: f32 = 3.0;
 
 /// All in steps of the grid.
 #[derive(Clone, Debug, Default, PartialEq)]
@@ -47,6 +50,15 @@ impl Prices {
         own.map_or(&self.layers, |(_, layers)| layers)
     }
 
+    /// What a step of a net that way costs in the open.
+    pub fn length(&self, net: NetId, way: (i32, i32)) -> f32 {
+        match way.0 != 0 && way.1 != 0 {
+            true if self.trunks.0.contains(&net) => SLANT_OF_TRUNK,
+            true => SLANT,
+            false => 1.0,
+        }
+    }
+
     /// Whether a net has only its narrower track for now.
     pub fn stays_narrow(&self, own: &Own) -> bool {
         self.is_wide_later && own.is_narrow_anywhere()
@@ -74,7 +86,7 @@ impl Prices {
                 continue;
             }
             let way = WAYS.iter().position(|way| *way == by).unwrap_or(0);
-            let length = length(by);
+            let length = self.length(own.net, by);
             let times = if pair[0].is_narrow() { self.narrow_of(own) } else { 1.0 };
             price += length * times * self.layers_of(own.net)[from] * more(pair[1], way);
             price += before.map_or(0.0, |before| self.turn * sharp(before, by));
@@ -82,11 +94,6 @@ impl Prices {
         }
         price
     }
-}
-
-/// What a step that way costs in the open.
-pub(super) fn length(way: (i32, i32)) -> f32 {
-    if way.0 != 0 && way.1 != 0 { SLANT } else { 1.0 }
 }
 
 /// How many times the price of a turn by 45 degrees one costs: a right angle costs more than two of those, and a sharp
