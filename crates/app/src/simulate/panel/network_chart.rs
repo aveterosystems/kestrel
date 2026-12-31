@@ -213,21 +213,18 @@ impl Chart {
             ohms_text(z),
             busiest.unwrap_or_default()
         );
-        let share = (curve.hertz[n] / LOWEST).log10() / (HIGHEST / LOWEST).log10();
-        // On the side of the pointer that has room.
-        let back = share > 0.5;
-        let aside = if back { px(-6.) } else { px(6.) };
-        let spot = point(
-            at((curve.hertz[n], z)).x + aside,
-            at((curve.hertz[n], high)).y - px(18.),
-        );
+        // Beside the pointer, kept inside the chart so that it is never cut off at the panel's edge.
         let wide = px(text.chars().count() as f32 * 6.4 + 8.);
-        let plate = if back {
-            spot - point(wide, px(8.))
+        let [left, right] = [LOWEST, HIGHEST].map(|f| at((f, high)).x);
+        let pointer = at((curve.hertz[n], z)).x;
+        let wanted = if pointer + px(6.) + wide <= right {
+            pointer + px(6.)
         } else {
-            spot - point(px(0.), px(8.))
+            pointer - px(6.) - wide
         };
+        let x = wanted.min(right - wide).max(left - px(40.));
+        let plate = point(x, at((curve.hertz[n], high)).y - px(26.));
         window.paint_quad(fill(Bounds::new(plate, size(wide, px(16.))), theme.ground).corner_radii(px(4.)));
-        write_from(&text, spot, back, 11.5, theme.ink, window, cx);
+        write_from(&text, plate + point(px(4.), px(8.)), false, 11.5, theme.ink, window, cx);
     }
 }
