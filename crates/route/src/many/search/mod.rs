@@ -7,11 +7,13 @@
 //! - `guide`: about how much is still to pay, which leads it round what is in the way
 //! - `seek`: the way between two groups of places
 //! - `join`: all pieces of one net
+//! - `run`: the same for a supply, with its longest run first
 
 pub(in crate::many) mod guide;
 pub(in crate::many) mod join;
 pub(in crate::many) mod lanes;
 pub(in crate::many) mod look;
 pub(in crate::many) mod prices;
+mod run;
 pub(in crate::many) mod seek;
 pub(in crate::many) mod way;

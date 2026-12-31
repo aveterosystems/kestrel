@@ -107,7 +107,11 @@ impl Try<'_> {
                 pressure: Some(PRESSURE),
                 ..Limits::default()
             };
-            self.nets[n] = self.search().whole(n, limits);
+            // A run that somebody drew already is joined the shortest way.
+            self.nets[n] = match self.ground.lines[n].has_tracks() {
+                true => self.search().whole(n, limits),
+                false => self.search().run(n, limits),
+            };
             self.traffic.add(own, &self.nets[n].ways);
         }
         self.traffic.history.fill(0.0);

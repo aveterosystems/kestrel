@@ -464,3 +464,23 @@ fn the_parts_of_a_module_stay_together_and_the_main_part_stands_in_the_middle() 
     assert!(spread(&with) < 8.0e6 && spread(&without) > spread(&with));
     assert!(off_middle(&with) < 8.0e6 && off_middle(&without) > off_middle(&with));
 }
+
+#[test]
+fn nothing_stands_in_front_of_the_pins_of_a_chip_in_a_circuit() {
+    let at = |n: u32| -4.5 + 0.5 * f64::from(n);
+    let pins: Vec<_> = (0..19).map(|n| (at(n), -5.0, n + 1)).collect();
+    let mut parts = vec![part("U1", (10.0, 11.0), &pins), small("C1", 1, 40)];
+    // The signals go up to a connector, and a pull-up hangs on one in their middle.
+    let row: Vec<_> = (1..19).map(|n| (2.0 * f64::from(n) - 19.0, 0.0, n + 1)).collect();
+    parts.extend([part("J1", (40.0, 3.0), &row), small("R1", 10, 41)]);
+    let mut board = board((60.0, 40.0), parts);
+    made::put(&mut board, 2, 30.0, 3.0);
+    let after = placed(&board, vec![wish(Need::Module(vec![0, 1]))]).1;
+    let place = |part: usize| after.footprints[part].place;
+    let out = Point::mm(0.0, -1.0).rotated(place(0).angle);
+    let from_chip = place(3).at - place(0).at;
+    let across = Point::mm(1.0, 0.0).rotated(place(0).angle);
+    let along = |way: Point| (from_chip.x as f64 * way.x as f64 + from_chip.y as f64 * way.y as f64) / 1e12;
+    let is_in_front = along(out) > 5.0 && along(out) < 7.2 && along(across).abs() < 6.0;
+    assert!(!is_in_front, "{} out, {} across", along(out), along(across));
+}

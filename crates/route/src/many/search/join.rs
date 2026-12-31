@@ -250,7 +250,7 @@ impl Search<'_> {
         price_of(self.ground, self.prices, &self.traffic.bundles, n, ways)
     }
 
-    fn within(
+    pub(super) fn within(
         &mut self,
         n: usize,
         from: &[Place],
