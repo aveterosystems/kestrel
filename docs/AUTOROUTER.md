@@ -100,7 +100,7 @@ With a limit of 5 minutes the four most crowded of them have 94 connections open
 
 ## Necks
 
-A wide track often can't reach a fine pin at its full width. Near a pad it may be as narrow as the board's minimum track width, for 1 mm. If the net or its class sets a neck of its own, that counts instead.
+A wide track often can't reach a fine pin at its full width. Near a pad it may be as narrow as the board's minimum track width, for 1 mm. Where the project sets no minimum, that's 0.1 mm. If the net or its class sets a neck of its own, that counts instead.
 
 Where that isn't enough, the neck may be longer, but no longer than its heat allows:
 
