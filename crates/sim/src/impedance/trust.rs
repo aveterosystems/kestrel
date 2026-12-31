@@ -115,7 +115,9 @@ fn assumptions(stack: &Stackup, section: &Section) -> Vec<String> {
 /// What holds for any line on this board.
 pub(super) fn about_stackup(stack: &Stackup) -> Vec<String> {
     let mut out = vec![
-        "Uses stackup thicknesses and dielectric constants at all frequencies. Glass weave isn't modelled.".to_string(),
+        "Uses stackup thicknesses. Dielectric constants are the same at every frequency unless a sheet uses the \
+            wideband model. Glass weave isn't modelled."
+            .to_string(),
         "Copper at 20 °C. Loss rises about 0.2 % per kelvin.".into(),
         if stack.taper > 0.0 {
             format!(
