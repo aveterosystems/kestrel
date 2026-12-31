@@ -27,7 +27,7 @@ use std::{
 use ecad_check::ground;
 use ecad_model::{Board, MM, NetId, Nm};
 use ecad_nets::is_ground;
-use ecad_route::{Laid, Many, ManyOptions, Viewer, Watch, World, route_nets};
+use ecad_route::{Laid, Many, ManyOptions, Viewer, Watch, World, neck_to_pads, route_nets};
 use serde_json::json;
 
 use self::{matching::Matched, pairs::LaidPairs, proving::Proven};
@@ -151,6 +151,7 @@ fn tracks(options: &RouteOptions, old_zones: usize, run: &Run) -> Result<Tracks,
         (many.laid.tracks, many.laid.vias) = mended.since(run.world.board());
         (kept, starved) = (mended.mended, spokes::lacking(&mended));
         let smoothed = smooth_new(&mended.world, run).ok_or(STOPPED)?;
+        let smoothed = at_pin_widths(smoothed, run).ok_or(STOPPED)?;
         let tracks = smoothed.board().tracks.iter();
         many.laid.tracks = tracks.skip(run.world.board().tracks.len()).cloned().collect();
         many.measure(&smoothed);
@@ -194,6 +195,14 @@ fn smooth_new(world: &Arc<World>, run: &Run) -> Option<Arc<World>> {
     let old = run.world.board().tracks.len() as u32;
     let new: Vec<u32> = (old..world.board().tracks.len() as u32).collect();
     Some(smooth(world, &new, &(0..old).collect(), run.watch)?.world)
+}
+
+/// The same with its new tracks as wide as the pins that they come to where they are wider.
+fn at_pin_widths(world: Arc<World>, run: &Run) -> Option<Arc<World>> {
+    match neck_to_pads(world.rules(), run.world.board().tracks.len()) {
+        Some(board) => world.filled(&board, run.watch.stop),
+        None => Some(world),
+    }
 }
 
 /// How whole the ground is with the new tracks, as nobody asks for it by themselves. Nothing without a ground net.

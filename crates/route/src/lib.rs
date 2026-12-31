@@ -43,6 +43,7 @@
 //! - `supplies`: outlines of copper areas for supplies, before anything is routed
 //! - `cleanup`: tidying tracks: what is spare goes, and what goes on in a line is joined
 //! - `smoothing`: lays tracks that are there already as a designer would
+//! - `pin_widths`: wide tracks as narrow as the pads they come to
 //! - `push`: pushes tracks and vias of other nets aside
 //! - `search`: finds a way through what is on the board
 //! - `tidy`: makes it one that a designer would lay
@@ -64,6 +65,7 @@ pub mod fanout;
 pub mod many;
 mod own;
 pub mod pair;
+mod pin_widths;
 mod place;
 mod push;
 mod room;
@@ -97,6 +99,7 @@ pub use many::{
     route_nets,
 };
 pub use pair::{NoPair, PairRoute, Stretch, WholePair, route_pair};
+pub use pin_widths::neck_to_pads;
 pub use place::{NoVia, PlacedVia, ViaOptions, place_via};
 pub use room::{Asking, Hold, Kept, held_by, kept_clear};
 pub use rounding::{Reshaped, radius_of, round_corners};
