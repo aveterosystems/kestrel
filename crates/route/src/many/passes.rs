@@ -38,6 +38,9 @@ const AGAIN: usize = 3;
 /// This part of the time is kept for making short and wide what was found. Otherwise the search for the last open
 /// connection takes all of it, and the rest of the board looks as it did when that began.
 const FOR_THE_END: u32 = 4;
+/// And this part for the passes after the first. The areas are filled round the new tracks then, and what that cuts off
+/// is joined again.
+const FOR_REPAIRS: u32 = 8;
 
 pub(super) fn route(world: &World, options: &ManyOptions, watch: &Watch) -> Option<Many> {
     let board = world.board();
@@ -49,8 +52,10 @@ pub(super) fn route(world: &World, options: &ManyOptions, watch: &Watch) -> Opti
     let mut pass = Pass::new(options, watch, (&now, &left), &nets);
     let (mut shut_in, mut in_vain) = (Vec::new(), 0);
     for n in 0..PASSES {
-        // However little time there is, the first pass gives something.
-        if left.is_empty() || pass.layers.is_empty() || n > 0 && pass.is_spent() {
+        // However little time there is, the first pass gives something. Once the work is spent, it goes on for as long as
+        // that helps.
+        let is_up = is_over(pass.last) || in_vain > 0 && pass.is_spent();
+        if left.is_empty() || pass.layers.is_empty() || n > 0 && is_up {
             break;
         }
         let Some((plan, best)) = pass.best() else { break };
@@ -167,9 +172,10 @@ struct Pass<'a> {
     layers: Vec<LayerId>,
     tries: usize,
     watch: &'a Watch<'a>,
-    /// When the time to look for ways is up, and when all of it is.
+    /// When the time to look for ways is up, when that to make them short, and when all of it is.
     until: Option<Instant>,
     end: Option<Instant>,
+    last: Option<Instant>,
     base: Now,
     /// The grounds that tracks may cut apart.
     outside: BTreeSet<NetId>,
@@ -191,6 +197,7 @@ impl<'a> Pass<'a> {
         let has_tracks: BTreeSet<NetId> = board.tracks.iter().map(|track| track.net).collect();
         // Where most is routed already, ground pads that an area joins are left as they are.
         let is_new = left.len() > nets.iter().filter(|net| has_tracks.contains(net)).count();
+        let all_but = |part: u32| options.time.and_then(|time| began.checked_add(time - time / part));
         Self {
             nets,
             asked: Asked {
@@ -201,10 +208,9 @@ impl<'a> Pass<'a> {
             layers: board.copper().filter(|layer| options.allows(*layer)).collect(),
             tries: options.tries,
             watch,
-            until: options
-                .time
-                .and_then(|time| began.checked_add(time - time / FOR_THE_END)),
-            end: options.time.and_then(|time| began.checked_add(time)),
+            until: all_but(FOR_THE_END),
+            end: all_but(FOR_REPAIRS),
+            last: options.time.and_then(|time| began.checked_add(time)),
             outside: grounds_outside(board)
                 .into_iter()
                 .filter(|net| is_new && nets.contains(net))
@@ -345,6 +351,7 @@ impl Pass<'_> {
         let world = Arc::new(World::new(Arc::new(world.rules().after(&board))));
         let joined = Connectivity::new(world.board());
         self.base = Now { world, joined };
+        (self.until, self.end) = (self.last, self.last);
     }
 }
 

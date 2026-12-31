@@ -185,7 +185,7 @@ Two things end a run that can't join everything: its work and its time. Work cou
 
 At a limit, the best so far counts. A pad that is shut in costs no more than the first round.
 
-**Time** is 5 minutes unless something else is asked for: under **Time limit** in the popover, or `minutes` for the assistant. A quarter of it is kept for the shortening. The router then finishes the round that it is in, keeps the best so far with every rule kept, and names what is open. Routing again goes on from there. It takes longer than the limit by its last step, the tidying of tracks and thermal spokes: 13 s on a board with 208 connections and a limit of 1 minute.
+**Time** is 5 minutes unless something else is asked for: under **Time limit** in the popover, or `minutes` for the assistant. An eighth of it is kept for the shortening, and another for joining again what the new tracks cut off from areas. The router then finishes the round that it is in, keeps the best so far with every rule kept, and names what is open. Routing again goes on from there. It takes longer than the limit by its last step, the tidying of tracks and thermal spokes: 13 s on a board with 208 connections and a limit of 1 minute.
 
 ## Seen while it works
 
