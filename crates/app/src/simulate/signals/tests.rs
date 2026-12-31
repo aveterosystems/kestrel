@@ -329,6 +329,31 @@ fn an_overtaken_question_never_shows_its_answer(cx: &mut TestAppContext) {
 }
 
 #[gpui::test]
+fn a_line_on_show_is_worked_out_again_after_the_stackup_changes(cx: &mut TestAppContext) {
+    let (view, cx) = open(example::design(), cx);
+    view.update(cx, |w, cx| w.simulate(ResultKind::Signals, cx));
+    settle(cx);
+    let before = shows(&view, cx);
+    assert!(before.1.is_some());
+    view.update(cx, |w, cx| {
+        let is_copper = |s: &ecad_model::StackLayer| matches!(s.kind, ecad_model::StackKind::Copper(_));
+        let copper = w.design.board.stackup.iter().position(is_copper).unwrap();
+        let to = ecad_edit::SheetSetting::Thickness(400_000);
+        let sheet = ecad_edit::StackEdit::Sheet {
+            sheet: copper + 1,
+            to,
+            mirrored: false,
+        };
+        assert!(w.edit(&ecad_edit::Command::Stack(sheet), cx).is_some());
+    });
+    settle(cx);
+    // Once the edit has settled the same line is on show again, not a panel waiting to start.
+    let after = shows(&view, cx);
+    assert_eq!(after.0, before.0);
+    assert!(after.1.is_some_and(|z| z != before.1.unwrap()), "{after:?} {before:?}");
+}
+
+#[gpui::test]
 fn a_net_that_is_no_line_gets_a_plain_sentence(cx: &mut TestAppContext) {
     let (view, cx) = open(example::design(), cx);
     view.update(cx, |w, cx| {
