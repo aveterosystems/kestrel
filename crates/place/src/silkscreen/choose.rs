@@ -7,7 +7,7 @@ use ecad_check::drc::Silkscreen;
 use ecad_model::Nm;
 use ecad_rules::Item;
 
-use crate::dice::Dice;
+use crate::search::dice::Dice;
 
 use super::label::Label;
 
