@@ -11,7 +11,6 @@ use super::{
     pieces::{Piece, pieces},
     seen::Draws,
     tints::{GLOW, Share, share},
-    upload::GpuPainting,
 };
 use crate::{
     board::{
@@ -236,8 +235,7 @@ impl Renderer {
     /// How far everything that is not picked out goes back towards the bare board.
     pub(super) fn back(&self, view: &View, front: f32) -> f32 {
         // Temperature covers the whole board, so there is nothing left to dim.
-        let nets = |p: &GpuPainting| p.painting.layers.iter().any(|l| l.1 == Through::Nets);
-        let painted = if self.painting.as_ref().is_some_and(nets) {
+        let painted = if self.painting.as_ref().is_some_and(|p| !p.painting.covers()) {
             self.painted_by
         } else {
             0.0
