@@ -1894,6 +1894,15 @@ dependencies = [
 ]
 
 [[package]]
+name = "ecad-spice"
+version = "0.1.0-alpha.1"
+dependencies = [
+ "ecad-kicad",
+ "ecad-model",
+ "ecad-nets",
+]
+
+[[package]]
 name = "ecad-step"
 version = "0.1.0-alpha.1"
 dependencies = [
