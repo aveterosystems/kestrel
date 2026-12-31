@@ -5,6 +5,7 @@
 //! - `matching`: bends for lines of a bus that are too short for its clock
 //! - `passing`: the nets that pass their protection before they go on
 //! - `pairs`: the pairs among them, which go first, together
+//! - `proving`: what the simulation says of the supplies then
 //! - `telling`: what is said of them, and the places to look at
 //! - `wide_supplies`: wider tracks for the supplies
 
@@ -13,6 +14,7 @@ mod known_pairs;
 mod matching;
 mod pairs;
 mod passing;
+mod proving;
 mod telling;
 mod wide_supplies;
 
@@ -28,7 +30,7 @@ use ecad_nets::is_ground;
 use ecad_route::{Laid, Many, ManyOptions, Viewer, Watch, World, route_nets};
 use serde_json::json;
 
-use self::{matching::Matched, pairs::LaidPairs};
+use self::{matching::Matched, pairs::LaidPairs, proving::Proven};
 use super::supply_areas::{has_power_layer, path_wants_areas};
 use crate::{
     Action, Done, Kind, Run,
@@ -62,7 +64,7 @@ pub(crate) const KIND: Kind = Kind {
             "pairs": { "type": "boolean", "description": "False: as single nets." },
             "supply_areas": { "type": "boolean", "description": "add_supply_areas first. Default with a power layer." },
             "path_areas": { "type": "boolean", "description": "Areas for the main supply. Default unless 2 layers and low current." },
-            "supply_mm": { "type": "number", "description": "Supply tracks. Default 0.5; 0: the class's." },
+            "supply_mm": { "type": "number", "description": "Supply tracks. Default 0.5, or more for the loads set; 0: the class's." },
             "minutes": { "type": "number", "description": "Then the best so far counts. Default 5." },
         })
     },
@@ -141,6 +143,7 @@ fn tracks(options: &RouteOptions, old_zones: usize, run: &Run) -> Result<Tracks,
     let (mut many, pairs) = route(options, run, watch).ok_or(STOPPED)?;
     // The new tracks may have taken the place of spokes.
     let (mut kept, mut starved, mut ground, mut matched) = (0, Vec::new(), Vec::new(), Matched::default());
+    let mut proven = Proven::default();
     if many.command().is_some() {
         followed.show(pairs::with(run.world.board(), &many.laid));
         followed.tell("tidying tracks".to_owned());
@@ -152,6 +155,7 @@ fn tracks(options: &RouteOptions, old_zones: usize, run: &Run) -> Result<Tracks,
         many.laid.tracks = tracks.skip(run.world.board().tracks.len()).cloned().collect();
         many.measure(&smoothed);
         ground = of_ground(smoothed.board());
+        proven = proving::prove(smoothed.board(), run);
         let is_new = |net: NetId| many.laid.tracks.iter().any(|track| track.net == net);
         matched = matching::bend(smoothed, &is_new, run);
     }
@@ -171,6 +175,9 @@ fn tracks(options: &RouteOptions, old_zones: usize, run: &Run) -> Result<Tracks,
     told.left.extend(matched.left);
     matched.said.iter().for_each(|group| said += &format!(" {group}"));
     told.left.extend(ground);
+    proven.said.iter().for_each(|found| said += &format!(" {found}"));
+    told.left.extend(proven.places.iter().map(|place| place.text.clone()));
+    told.places.extend(proven.places);
     let done = Done {
         commands: many.command().into_iter().chain(matched.commands).collect(),
         said: said + &told.said,

@@ -83,14 +83,16 @@ fn sides(part: &Footprint, net: impl Fn(NetId) -> String) -> Vec<String> {
     if pads.len() < 4 {
         return vec![];
     }
-    let lines: [(&str, fn(&Point) -> Nm, bool); 4] = [
-        ("left, top to bottom", |at| at.x, false),
-        ("right, top to bottom", |at| at.x, true),
-        ("top, left to right", |at| at.y, false),
-        ("bottom, left to right", |at| at.y, true),
+    // Each with whether it goes by the columns, and whether by the last of them.
+    let lines = [
+        ("left, top to bottom", true, false),
+        ("right, top to bottom", true, true),
+        ("top, left to right", false, false),
+        ("bottom, left to right", false, true),
     ];
     // Which pads lie on each side of the part.
-    let on = lines.map(|(_, across, is_far)| {
+    let on = lines.map(|(_, is_column, is_far)| {
+        let across = |at: &Point| if is_column { at.x } else { at.y };
         let all = pads.iter().map(|(at, _)| across(at));
         let edge = if is_far { all.max() } else { all.min() }.unwrap_or(0);
         let near = |at: &Point| (across(at) - edge).abs() <= IN_LINE;

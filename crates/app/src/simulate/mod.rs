@@ -63,6 +63,7 @@ mod worst;
 
 use std::collections::{HashMap, HashSet};
 
+pub(crate) use ecad_actions::loads::MOST_LOST;
 use ecad_actions::loads::loads_of;
 use ecad_model::NetId;
 use ecad_needs::{Circuit, Rail};
@@ -90,8 +91,6 @@ pub(crate) enum ResultKind {
     Loops,
 }
 
-/// A net passes while it loses no more than this share of its voltage.
-pub(crate) const MOST_LOST: f64 = 0.03;
 /// What a board may reach, in °C, until the user says. No standard sets one, so this is our own choice.
 const USUAL_LIMIT: f64 = 85.;
 

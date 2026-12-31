@@ -1,14 +1,19 @@
 //! Wider tracks for the supplies and the ground while nets are routed, down to the width of their class where there is no
 //! room.
 
-use std::sync::Arc;
+use std::{collections::BTreeMap, sync::Arc};
 
 use ecad_model::{Board, NeckDown, NetClass, NetId, Nm};
 use ecad_needs::Circuit;
 use ecad_nets::is_ground;
-use ecad_route::{USUAL_WIDTH, World};
+use ecad_route::{USUAL_WIDTH, World, current};
 
-use crate::Run;
+use super::SUPPLY_WIDTH;
+use crate::{
+    Run,
+    loads::{amps_on, loads_of},
+    words::mm,
+};
 
 /// A supply with this many pads or more goes to parts all over the board.
 const MANY_PADS: usize = 8;
@@ -34,13 +39,31 @@ pub(super) fn carrying(run: &Run) -> Vec<NetId> {
     path.into_iter().collect()
 }
 
-/// The board as it is to be routed. Nets that were put in a class keep its width, as somebody chose that.
+/// The board as it is to be routed. Nets that were put in a class keep its width, as somebody chose that. A supply whose
+/// loads take more than a track that wide may carry gets one that may.
 pub(super) fn with_width(width: Nm, run: &Run) -> Arc<World> {
     let board = run.world.board();
     let grounds = (1..).map(NetId).zip(board.nets.iter().skip(1));
-    let grounds = grounds.filter(|(_, net)| is_ground(&net.name)).map(|(id, _)| id);
-    let nets: Vec<NetId> = carrying(run).into_iter().chain(grounds).collect();
-    match widened(board, &nets, width) {
+    let grounds = grounds
+        .filter(|(_, net)| is_ground(&net.name))
+        .map(|(id, _)| (id, width));
+    let (loads, outside) = (loads_of(board), board.copper().next());
+    let for_loads = |net: NetId| {
+        let amps = amps_on(&loads, &board.nets[net.0 as usize].name);
+        let copper = outside.map_or(0, |layer| current::copper_of(board, layer));
+        width.max(current::width_for(amps, copper, true).min(*SUPPLY_WIDTH.end()))
+    };
+    let supplies = carrying(run).into_iter().map(|net| (net, for_loads(net)));
+    let mut widths: BTreeMap<Nm, Vec<NetId>> = BTreeMap::new();
+    if width > 0 {
+        supplies
+            .chain(grounds)
+            .for_each(|(net, width)| widths.entry(width).or_default().push(net));
+    }
+    let wider = widths.iter().fold(None, |done: Option<Board>, (&width, nets)| {
+        widened(done.as_ref().unwrap_or(board), nets, width).or(done)
+    });
+    match wider {
         Some(board) => Arc::new(World::new(Arc::new(run.world.rules().after(&board)))),
         None => run.world.clone(),
     }
@@ -53,7 +76,7 @@ fn widened(board: &Board, nets: &[NetId], width: Nm) -> Option<Board> {
     let least = Some(usual).filter(|&own| own < width)?;
     let mut board = board.clone();
     let wide = NetClass {
-        name: "Wide supplies".into(),
+        name: format!("Wide supplies {} mm", mm(width)).into(),
         track_width: Some(width),
         ..NetClass::default()
     };

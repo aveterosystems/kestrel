@@ -4,9 +4,12 @@ use ecad_model::{Board, LayerId, MM, NetId, Nm, Schematic};
 use ecad_needs::Circuit;
 use ecad_route::{SupplyNet, current};
 use ecad_rules::shape::pad_centre;
-use ecad_sim::{Demand, Load, Loads, Pins};
+use ecad_sim::{Load, Loads, Pins};
 
-use crate::{kinds::route_nets::USUAL_SUPPLY_WIDTH, loads::loads_of};
+use crate::{
+    kinds::route_nets::USUAL_SUPPLY_WIDTH,
+    loads::{amps_on, drawn, loads_of},
+};
 
 /// A supply of less than this is fine as a track: along 50 mm of one that is 0.25 mm wide, 0.25 A lose 25 mV.
 const LITTLE: f64 = 0.25;
@@ -76,12 +79,8 @@ pub fn path_wants_areas(board: &Board) -> bool {
         return true;
     };
     let loads = loads_of(board);
-    let on = |net: &str| -> f64 {
-        let loads_on = loads.loads.iter().filter(|load| load.from.net == net);
-        loads_on.map(|load| drawn(&loads, load)).sum()
-    };
     let most = current::of_track(USUAL_SUPPLY_WIDTH, current::copper_of(board, top), true);
-    loads.loads.iter().any(|load| on(&load.from.net) > most)
+    loads.loads.iter().any(|load| amps_on(&loads, &load.from.net) > most)
 }
 
 /// What the design says of its supplies, and what was said of its loads.
@@ -117,7 +116,7 @@ impl<'a> Known<'a> {
 
     /// All that is taken from a net, in amps.
     fn amps(&self, net: NetId) -> f64 {
-        self.loads_on(net).map(|load| drawn(&self.loads, load)).sum()
+        amps_on(&self.loads, self.name(net))
     }
 
     fn is_worth_it(&self, net: NetId) -> bool {
@@ -170,15 +169,6 @@ fn has_copper(board: &Board, net: NetId, on: Option<LayerId>) -> bool {
         .iter()
         .filter(|zone| zone.keepout.is_none() && !zone.teardrop && on.is_none_or(|on| zone.layers.contains(on)));
     areas.any(|zone| zone.net == net) || board.tracks.iter().any(|track| track.net == net)
-}
-
-fn drawn(loads: &Loads, load: &Load) -> f64 {
-    let source = loads.sources.iter().find(|source| source.from.net == load.from.net);
-    match (load.draws, source) {
-        (Demand::Amps(amps), _) => amps,
-        (Demand::Watts(watts), Some(source)) if source.volts != 0. => watts / source.volts.abs(),
-        (Demand::Watts(_), _) => 0.,
-    }
 }
 
 fn pads_of(board: &Board, part: usize, net: NetId) -> Vec<(u32, u32)> {

@@ -26,21 +26,18 @@ impl ViaLines {
     /// For vias of a size, and rows of them so many steps apart.
     pub fn new(board: &Board, grid: &Grid, size: Nm, apart: i32) -> Self {
         let first = ((size / 2 + ROOM) as f64 / grid.step as f64).round() as i32;
-        let mut beside = Vec::new();
-        for Row { pads, out: (dx, dy) } in board.footprints.iter().flat_map(|part| rows(part)) {
-            let row = grid.window(pads);
-            beside.resize(grid.sheet(), false);
-            for off in (0..first + apart).filter(|&off| off != first) {
-                // From the ends of the pads out, the whole length of the row.
-                let edge = |way: i32, low: i32, high: i32| match way {
-                    0 => (low, high),
-                    1 => (high + off, high + off),
-                    _ => (low - off, low - off),
-                };
-                let ((left, right), (top, bottom)) = (edge(dx, row.left, row.right), edge(dy, row.top, row.bottom));
-                let spots = (top..=bottom).flat_map(|y| (left..=right).map(move |x| (x, y)));
-                for (x, y) in spots.filter(|&(x, y)| grid.holds(x, y)) {
-                    beside[grid.place(0, x, y) as usize] = true;
+        let rows: Vec<Row> = board.footprints.iter().flat_map(|part| rows(part)).collect();
+        if rows.is_empty() {
+            return Self::default();
+        }
+        let mut beside = vec![false; grid.sheet()];
+        // The lines last, as those of two sides cross in front of a corner.
+        for is_line in [false, true] {
+            for row in &rows {
+                for off in (0..first + apart).filter(|&off| (off == first) == is_line) {
+                    for spot in row.along(grid, off, first + apart) {
+                        beside[spot as usize] = !is_line;
+                    }
                 }
             }
         }
@@ -62,6 +59,24 @@ struct Row {
     pads: Rect,
     /// The way out of them.
     out: (i32, i32),
+}
+
+impl Row {
+    /// The spots so far off the ends of the pads, the whole length of the row and as much further on both sides.
+    fn along<'a>(&self, grid: &'a Grid, off: i32, further: i32) -> impl Iterator<Item = Place> + use<'a> {
+        let pads = grid.window(self.pads);
+        let across = |way: i32, low: i32, high: i32| match way {
+            0 => (low - further, high + further),
+            1 => (high + off, high + off),
+            _ => (low - off, low - off),
+        };
+        let (left, right) = across(self.out.0, pads.left, pads.right);
+        let (top, bottom) = across(self.out.1, pads.top, pads.bottom);
+        let spots = (top..=bottom).flat_map(move |y| (left..=right).map(move |x| (x, y)));
+        spots
+            .filter(|&(x, y)| grid.holds(x, y))
+            .map(|(x, y)| grid.place(0, x, y))
+    }
 }
 
 fn rows(part: &Footprint) -> Vec<Row> {
@@ -125,7 +140,7 @@ mod tests {
         );
         assert_eq!((times(31), times(40)), (1.0, 1.0));
         assert_eq!(
-            lines.times(grid.place(0, middle + 3, steps(mm(12.0)))),
+            lines.times(grid.place(0, middle + 3, steps(mm(14.0)))),
             1.0,
             "not in front of a pin"
         );
