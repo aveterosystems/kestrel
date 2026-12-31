@@ -9,13 +9,12 @@ use ecad_edit::{Block, Item};
 use ecad_model::{Board, Footprint, Nm, Schematic};
 use ecad_place::{Need, Thing, Wish};
 
+use super::middle::middle;
 use super::wishes::pad;
 
 /// How much a millimetre counts that a block is wider or taller than it need be, in millimetres of wire.
 const TOGETHER: f64 = 12.0;
-/// The same for a millimetre that the main chip is from the middle of the board.
-const MIDDLE: f64 = 2.5;
-/// And for a millimetre from a circuit of the supply to the edge that all of them are along. They take few tracks and
+/// The same for a millimetre from a circuit of the supply to the edge that all of them are along. They take few tracks and
 /// block many, so P. Salmony has them in a strip there, and the middle free for signals.
 const SUPPLY_EDGE: f64 = 4.0;
 /// And for a millimetre more than [`STEP`] from one circuit that the supply comes in through to the next.
@@ -52,10 +51,6 @@ pub(super) fn modules(board: &Board, schematic: &Schematic, needs: &[ecad_needs:
     taken.extend(rows.flat_map(|wish| wish.need.parts()));
     let circuit = ecad_needs::Circuit::read(board, schematic);
     let modules = circuit.modules(needs, |part| taken.contains(&(part as u32)));
-    let middle = circuit.main_part().map(|part| Wish {
-        need: Need::Middle { part: part as u32 },
-        weight: MIDDLE,
-    });
     let is_loose = |part: &u32| !taken.contains(part);
     let supply: Vec<u32> = circuit
         .supply_parts()
@@ -95,7 +90,7 @@ pub(super) fn modules(board: &Board, schematic: &Schematic, needs: &[ecad_needs:
     };
     let way_in = circuit.way_in().into_iter().filter_map(follows);
     // Last, as they may have to give way.
-    middle
+    middle(board, &circuit, needs)
         .into_iter()
         .chain(supply)
         .chain(way_in)

@@ -43,7 +43,15 @@ pub(super) fn run(jobs: &Jobs, run: &Run) -> Result<Tracks, String> {
     if commands.is_empty() {
         return tracks(jobs, old_zones, run);
     }
-    let mut with = tracks(jobs, old_zones, &Run { world: &world, ..*run })?;
+    // On two layers the areas take the side that the signals need. So half of the time stays for a go without them.
+    let mut first = options.clone();
+    let is_shared = run.world.board().copper().count() <= 2;
+    first.many.time = first.many.time.map(|time| if is_shared { time / 2 } else { time });
+    let jobs_first = Jobs {
+        options: &first,
+        ..*jobs
+    };
+    let mut with = tracks(&jobs_first, old_zones, &Run { world: &world, ..*run })?;
     let mut rest = options.clone();
     rest.many.time = options.many.time.map(|time| time.saturating_sub(began.elapsed()));
     // Without any time left another go would only be a poor one that takes long all the same.

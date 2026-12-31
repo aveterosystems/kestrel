@@ -27,6 +27,9 @@ const WITHIN: f64 = 50.0;
 /// How many times one is laid out.
 const SHAPES: usize = 16;
 
+/// Whether it goes down the board, what the connectors on it are, how they are turned, and where it is.
+type Line<'a> = (bool, &'a str, i64, Nm);
+
 /// The channels along one row of connectors.
 struct Repeats {
     channels: Alike,
@@ -78,8 +81,7 @@ fn rows(request: &Request, board: &Board, units: &[Unit], channels: &Alike) -> V
         pads.map(|pad| pad.net).filter(|net| *net != NetId::NONE).collect()
     };
     let of: Vec<BTreeSet<NetId>> = channels.iter().map(|channel| nets(channel)).collect();
-    // By what the connector is, how it is turned and where its line is, across the board and down it.
-    let mut rows: BTreeMap<(bool, &str, i64, Nm), Vec<(Point, Vec<u32>)>> = BTreeMap::new();
+    let mut rows: BTreeMap<Line, Vec<(Point, Vec<u32>)>> = BTreeMap::new();
     for (n, channel) in channels.iter().enumerate() {
         let is_own =
             |net: &NetId| of[n].contains(net) && !(0..of.len()).any(|other| other != n && of[other].contains(net));

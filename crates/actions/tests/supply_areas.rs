@@ -5,7 +5,7 @@ mod common;
 use std::sync::Arc;
 
 use common::{of, sketch, take};
-use ecad_actions::{Draft, Size, path_wants_areas};
+use ecad_actions::{Draft, Size};
 use ecad_model::*;
 use serde_json::{Value, json};
 
@@ -338,18 +338,4 @@ fn the_way_of_the_whole_current_gets_areas_when_a_board_is_routed() {
     draft.undo().unwrap();
     take(&mut draft, "route_nets", json!({ "path_areas": false })).unwrap();
     assert_eq!(areas(&draft), []);
-}
-
-#[test]
-fn on_two_layers_the_way_gets_areas_only_for_a_large_current() {
-    let two = |mut board: Board| {
-        let layers = Arc::make_mut(&mut board.layers);
-        layers[2..4].iter_mut().for_each(|layer| layer.kind = LayerKind::User);
-        board
-    };
-    assert!(path_wants_areas(&board()));
-    assert!(!path_wants_areas(&two(board())));
-    let loaded = |amps: f64| draft(two(board()), &[("U1", "+5V", amps), ("U2", "+3V3", 1.)]);
-    assert!(!path_wants_areas(loaded(1.2).board()));
-    assert!(path_wants_areas(loaded(2.).board()));
 }

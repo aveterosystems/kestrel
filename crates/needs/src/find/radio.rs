@@ -76,7 +76,7 @@ impl Finder<'_> {
                 part: chip.0,
                 to: last,
                 limit: None,
-                weight: 0.8,
+                weight: 1.0,
                 why: format!("has a short line to {name}"),
                 sure: Sure::Likely,
                 rule: Some(&FEED),

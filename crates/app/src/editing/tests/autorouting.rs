@@ -147,7 +147,7 @@ fn how_supplies_are_routed_is_chosen_in_the_popover(cx: &mut TestAppContext) {
     view.update(cx, |this, _| {
         assert_eq!(
             (this.autorouting.supply_width, this.autorouting.path_areas),
-            (mm(0.5), None)
+            (mm(0.5), true)
         );
         assert!(this.set_supply_width("5.1").is_err() && this.set_supply_width("wide").is_err());
         this.set_supply_width("0.8").unwrap();
@@ -157,7 +157,7 @@ fn how_supplies_are_routed_is_chosen_in_the_popover(cx: &mut TestAppContext) {
     });
     run(&view, cx, "auto");
     press(cx, "autopath");
-    let first = view.read_with(cx, |this, _| this.autorouting.path_areas.unwrap());
+    view.read_with(cx, |this, _| assert!(!this.autorouting.path_areas));
     press(cx, "autopath");
-    view.read_with(cx, |this, _| assert_eq!(this.autorouting.path_areas, Some(!first)));
+    view.read_with(cx, |this, _| assert!(this.autorouting.path_areas));
 }

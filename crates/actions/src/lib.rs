@@ -58,7 +58,7 @@ pub use kinds::{
     place_names::{Lettering, OnSide, References, TextKind, Wording, wordings},
     placing::Placing,
     route_nets::{ROUTE_MINUTES, RouteOptions, SUPPLY_WIDTH, USUAL_ROUTE_MINUTES, USUAL_SUPPLY_WIDTH},
-    supply_areas::{SupplyOptions, has_power_layer, path_wants_areas},
+    supply_areas::{SupplyOptions, has_power_layer},
 };
 pub use layered::{BoardFile, Layered};
 pub use list::{ALL, Kind, find};

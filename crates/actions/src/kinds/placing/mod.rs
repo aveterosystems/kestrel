@@ -6,6 +6,7 @@
 //! - `fronts`: small parts that belong in front of the pins of a connector
 //! - `lanes`: the free ways that differential pairs need
 //! - `ranks`: the lines that chips of one kind stand in
+//! - `middle`: the main chip in the middle of the board
 //! - `legends`: room beside a connector for what is on its pins
 //! - `effect`: what moving parts by hand did to the layout
 //! - `left_behind`: the tracks that moved parts leave
@@ -18,6 +19,7 @@ mod fronts;
 mod lanes;
 mod left_behind;
 mod legends;
+mod middle;
 mod ranks;
 #[cfg(test)]
 mod tests;

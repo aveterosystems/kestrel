@@ -2,14 +2,11 @@
 
 use ecad_model::{Board, LayerId, MM, NetId, Nm, Schematic};
 use ecad_needs::Circuit;
-use ecad_route::{SupplyNet, current};
+use ecad_route::SupplyNet;
 use ecad_rules::shape::pad_centre;
 use ecad_sim::{Load, Loads, Pins};
 
-use crate::{
-    kinds::route_nets::USUAL_SUPPLY_WIDTH,
-    loads::{amps_on, drawn, loads_of},
-};
+use crate::loads::{amps_on, drawn, loads_of};
 
 /// A supply of less than this is fine as a track: along 50 mm of one that is 0.25 mm wide, 0.25 A lose 25 mV.
 const LITTLE: f64 = 0.25;
@@ -69,18 +66,6 @@ pub(super) fn path(board: &Board, schematic: &Schematic, layer: Option<LayerId>)
     };
     let open = main.into_iter().filter(|&net| !has_copper(board, net, layer));
     open.filter_map(one).collect()
-}
-
-/// Whether routing everything gives the power path areas, unless it's told otherwise. On two layers the signals share the
-/// side with it, so there it takes a load that is too much for a wide track.
-pub fn path_wants_areas(board: &Board) -> bool {
-    let mut copper = board.copper();
-    let (Some(top), true) = (copper.next(), copper.count() <= 1) else {
-        return true;
-    };
-    let loads = loads_of(board);
-    let most = current::of_track(USUAL_SUPPLY_WIDTH, current::copper_of(board, top), true);
-    loads.loads.iter().any(|load| amps_on(&loads, &load.from.net) > most)
 }
 
 /// What the design says of its supplies, and what was said of its loads.

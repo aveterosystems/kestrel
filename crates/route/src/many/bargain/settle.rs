@@ -28,6 +28,10 @@ const TOGETHER: usize = 2;
 /// steps. Less only moves things about, and everything near is tried again each time.
 const GAIN: f32 = 0.01;
 const GAINS: (f32, f32) = (0.5, 5.0);
+/// So many places one search for a shorter way may look at, and one for a way beside others. Those that go on for longer
+/// took more than half of all the time, and found next to nothing.
+const SHORTER_WORK: u64 = 200_000;
+const TOGETHER_WORK: u64 = 50_000;
 
 impl Try<'_> {
     /// Has nothing too close to anything any more. `false` when it was stopped, and then something may still be.
@@ -261,8 +265,13 @@ impl Try<'_> {
         } else {
             f32::MAX
         };
+        let most_work = match self.traffic.bundles.are_for_all() {
+            true => TOGETHER_WORK,
+            false => SHORTER_WORK,
+        };
         Limits {
             most,
+            most_work,
             ..Limits::default()
         }
     }

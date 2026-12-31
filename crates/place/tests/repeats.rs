@@ -21,7 +21,11 @@ fn channels() -> (Board, Vec<Vec<u32>>) {
     for n in 0..COUNT {
         let (out, gate) = own(n);
         all.push((0..3).map(|k| parts.len() as u32 + k).collect());
-        parts.push(part(&format!("Q{n}"), (6.0, 5.0), &[(0.0, -2.0, out), (0.0, 2.0, gate)]));
+        parts.push(part(
+            &format!("Q{n}"),
+            (6.0, 5.0),
+            &[(0.0, -2.0, out), (0.0, 2.0, gate)],
+        ));
         parts.push(small(&format!("D{n}"), out, 1));
         parts.push(small(&format!("C{n}"), out, 1));
     }
@@ -60,5 +64,9 @@ fn channels_that_do_not_fit_between_their_connectors_are_placed_all_the_same() {
     let (_, after) = placed(&board, vec![wish(Need::Alike(channels.clone()))]);
     let blocked = Rect::around([Point::mm(21.0, 7.0), Point::mm(27.0, 40.0)]);
     let parts = channels.iter().flatten();
-    assert!(parts.into_iter().all(|&part| !overlap(&blocked, &around(&after, part as usize))));
+    assert!(
+        parts
+            .into_iter()
+            .all(|&part| !overlap(&blocked, &around(&after, part as usize)))
+    );
 }
