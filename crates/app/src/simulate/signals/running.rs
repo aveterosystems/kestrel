@@ -2,9 +2,12 @@
 
 use std::{sync::Arc, time::Instant};
 
-use ecad_sim::signals::{
-    Edge, Reading, Verdict,
-    route::{NoRoute, Played, Route, Wiring, verdicts},
+use ecad_sim::{
+    ibis::{OWN_WITHIN, off_own_waveforms},
+    signals::{
+        Edge, Reading, Verdict,
+        route::{NoRoute, Played, Route, Wiring, verdicts},
+    },
 };
 use gpui::{AppContext, Context, Task};
 
@@ -31,8 +34,17 @@ pub(in crate::simulate) struct Course {
     pub copper: Copper,
     /// With IBIS models: what the edge did at each receiver with one, against its thresholds.
     pub verdicts: Vec<(usize, Verdict)>,
+    /// How far the driver's IBIS model is from its own waveforms, if that is too far to rely on it.
+    pub contradicts: Option<f64>,
     /// The edge it was sent with: the driver's own with an IBIS model, else the one of the speed.
     pub edge: Edge,
+}
+
+/// How far the model that drives is from its own waveforms, as a share of their swing, if that is too far.
+fn contradicts(wiring: &Wiring) -> Option<f64> {
+    let buffers = wiring.buffers.as_ref()?;
+    let driver = buffers.pins.iter().find(|b| b.pin == wiring.driver)?;
+    off_own_waveforms(&driver.model, buffers.corner, buffers.is_rising).filter(|off| *off > OWN_WITHIN)
 }
 
 impl Course {
@@ -149,12 +161,14 @@ impl Workspace {
                 let copper = Copper::new(&design.board, net.unwrap_or_default(), &route, &played);
                 let verdicts = verdicts(&played, &wiring);
                 let edge = route.edge(&wiring);
+                let contradicts = contradicts(&wiring);
                 Ok(Arc::new(Course {
                     wiring,
                     route,
                     played,
                     copper,
                     verdicts,
+                    contradicts,
                     edge,
                 }))
             });

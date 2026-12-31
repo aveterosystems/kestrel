@@ -456,6 +456,8 @@ A pin of the net can carry a model from an IBIS file: chosen in *Edge along the 
 
 **The die.** Its current is ku·I(pullup) + kd·I(pulldown) + the clamps, into C_comp. With two waveforms for an edge, ku and kd at each moment come from solving both fixtures together, two equations in two unknowns (Tehrani and others, 1996, as KiCad's kibis does it). Where the two fixtures are too alike to tell apart, one waveform is used with ku + kd = 1, and with no waveform the ramp switches over its dt/0.6. The die, the package and a resistor in series are stepped by the rule of trapezia (Dommel, 1969), with Newton's method kept inside a bracket for the tables that are not smooth.
 
+**A model that contradicts itself.** Before its edge is shown, the driver is sent into the fixture of each of its own waveforms. If it's more than 2 % of the swing off, the panel says by how much and not to rely on the edge.
+
 **The line** is the same as without models, with the copper's resistance in each cell. It comes from the 2D solver at 10 MHz, 100 MHz, 1 GHz and 10 GHz and is taken at the knee of the driver's edge, 0.5 / t(10–90) (Johnson and Graham, 1.1), read between them on scales of ten. The time step comes from the driver's own edge, not the typed rise time, and *Speed* shows that edge as *IBIS driver, ps*.
 
 **At each receiver** with a model: overshoot above the high level, undershoot below the low, when it is past the far threshold for good, and whether it meets Vinl and Vinh: it must pass the far one and never ring back into the band between them (Johnson and Graham, 4.3). Without Vinl and Vinh in the file, 0.8 and 2.0 V are taken. *Try E24 resistors* sends both edges through each resistor in series of the E24 series from 10 to 100 Ω (IEC 60063), and none, and names the one that meets every receiver on both edges with the least delay. A click on a row puts it in *Series R*. *Corner* picks typ, min or max for every model, and *Edge* rising or falling.
@@ -465,7 +467,7 @@ A pin of the net can carry a model from an IBIS file: chosen in *Edge along the 
 | Case | Difference |
 |---|---|
 | Each driver into the fixture of each of its own waveforms, 12 files from 6 makers, all corners, both edges | Within 1.25 % on 11 files. Largest: lan8742i 1.25 %, pic16f18324 1.19 %, axp1t14 1.16 %. On ltc6953, 89832u and cdclvc1102 under 0.04 % |
-| TI TXU0104, model `output_1p2` | 106 %. Its waveforms into 2 kΩ, written to three figures, make ku swing to −22. The other models of the file are within 2 % |
+| TI TXU0104, model `output_1p2` | 106 %. Its waveforms into 2 kΩ, written to three figures, make ku swing to −22, and the panel warns of it. The other models of the file are within 2 % |
 | Resistive IBIS buffer on a lossless line, against the lattice diagram, with 0, 22 and 75 Ω in series | 0.066, 0.015 and 0.021 % of the supply |
 | KiCad 10's kibis translation of max31865, pic16f18324, w25q128 and cdclvc1102 in ngspice, on a 50 Ω line of 1 ns, a 75 Ω line of 0.3 ns, and a lossy 40 Ω line of 2 ns with 5 Ω | Within 0.13 % |
 | The same for sn74lvc1g04 | 1.4 to 1.8 %. kibis's own model is 1.17 % from the file's waveform, and ours 0.08 % |

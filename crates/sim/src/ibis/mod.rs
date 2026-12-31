@@ -26,7 +26,7 @@ pub use buffer::{Buffer, Switching};
 pub use die::Die;
 pub(crate) use die::solve;
 pub use fields::{FromFields, from_fields};
-pub use fixture::into_fixture;
+pub use fixture::{OWN_WITHIN, into_fixture, off_own_waveforms};
 
 /// Typical, minimum and maximum, in this order, as IBIS writes them. A figure that is not given is `NaN`.
 pub type Corners = [f64; 3];

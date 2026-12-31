@@ -197,6 +197,22 @@ fn a_driver_gives_back_its_own_waveforms_into_their_loads() {
     }
 }
 
+/// As TI's TXU0104 does: two loads that tell almost nothing apart, written to a few figures.
+#[test]
+fn a_model_whose_waveforms_contradict_each_other_is_found() {
+    let (ibis, _) = read(made_up(3e-12)).unwrap();
+    let mut model = ibis.model("driver").unwrap().clone();
+    let off = |model: &Model| off_own_waveforms(model, Corner::Typical, true).unwrap();
+    assert!(off(&model) < 1e-3, "{}", off(&model));
+    model.rising[1] = model.rising[0].clone();
+    model.rising[1].v_fixture = [0.01; 3];
+    for (_, volts) in &mut model.rising[1].rows {
+        *volts = volts.map(|v| (v * 10.0).round() / 10.0);
+    }
+    assert!(off(&model) > OWN_WITHIN, "{}", off(&model));
+    assert!(off_own_waveforms(ibis.model("receiver").unwrap(), Corner::Typical, true).is_none());
+}
+
 #[test]
 fn a_ramp_alone_switches_in_a_straight_line() {
     let text = made_up(1e-12);

@@ -5,7 +5,7 @@
 
 use std::path::PathBuf;
 
-use ecad_sim::ibis::{Corner, Ibis, into_fixture, read};
+use ecad_sim::ibis::{Corner, Ibis, OWN_WITHIN, off_own_waveforms, read};
 
 /// Each file, and whether ibischk 7.2.1 passes it. TI's file for the SN74LS04 ends with a byte 0xff after [End].
 const VERDICTS: [(&str, bool); 22] = [
@@ -33,9 +33,6 @@ const VERDICTS: [(&str, bool); 22] = [
     ("damaged/waveform_time_backwards.ibs", false),
 ];
 
-/// A driver into its own load must give back its waveform within this share of its swing: docs/SIGNALS.md, step 8.
-const WITHIN: f64 = 0.02;
-
 /// Models whose two waveforms of one edge disagree with each other, so that no ku and kd can give back both. TI's
 /// output_1p2 into 2 kΩ is written to three figures: its pullup at 5 mV is too small to tell anything, and ku swings to
 /// −22 while one waveform falls and the other is still at 1.20 V.
@@ -61,36 +58,14 @@ fn verdicts_are_those_of_ibischk() {
     }
 }
 
-/// The voltage of a waveform's table at a moment, in a straight line between its rows.
-fn table(rows: &[(f64, [f64; 3])], corner: Corner, seconds: f64) -> f64 {
-    let at = rows.partition_point(|(t, _)| *t < seconds).clamp(1, rows.len() - 1);
-    let ((t0, v0), (t1, v1)) = (rows[at - 1], rows[at]);
-    let (v0, v1) = (corner.of(v0), corner.of(v1));
-    v0 + (v1 - v0) * ((seconds - t0) / (t1 - t0)).clamp(0.0, 1.0)
-}
-
-/// The largest difference from a model's own waveforms, as a share of each one's swing, with where it was.
-fn worst(ibis: &Ibis) -> Vec<(String, f64)> {
+/// How far each model is from its own waveforms, as a share of the swing, with its name, corner and edge.
+fn off(ibis: &Ibis) -> Vec<(String, f64)> {
     let mut out = vec![];
-    for model in ibis.models.iter().filter(|m| m.kind.drives()) {
+    for model in &ibis.models {
         for corner in Corner::ALL {
-            for (is_rising, all) in [(true, &model.rising), (false, &model.falling)] {
-                for (which, waveform) in all.iter().enumerate() {
-                    let Some(ours) = into_fixture(model, corner, is_rising, which) else {
-                        continue;
-                    };
-                    let volts: Vec<f64> = waveform.rows.iter().map(|(_, v)| corner.of(*v)).collect();
-                    let swing =
-                        volts.iter().fold(f64::MIN, |a, v| a.max(*v)) - volts.iter().fold(f64::MAX, |a, v| a.min(*v));
-                    let off = ours.iter().map(|&(t, v)| (v - table(&waveform.rows, corner, t)).abs());
-                    let share = off.fold(0.0, f64::max) / swing.max(1e-3);
-                    let name = format!(
-                        "{} {corner:?} {} {which}",
-                        model.name,
-                        if is_rising { "rising" } else { "falling" }
-                    );
-                    out.push((name, share));
-                }
+            for (edge, is_rising) in [("rising", true), ("falling", false)] {
+                let share = off_own_waveforms(model, corner, is_rising);
+                out.extend(share.map(|share| (format!("{} {corner:?} {edge}", model.name), share)));
             }
         }
     }
@@ -106,12 +81,12 @@ fn drivers_give_back_their_own_waveforms() {
         .filter(|(name, passes)| *passes && !name.starts_with("damaged"))
     {
         let (ibis, _) = read(&file(name)).unwrap();
-        let all = worst(&ibis);
+        let all = off(&ibis);
         let largest = all.iter().max_by(|a, b| a.1.total_cmp(&b.1));
         let mean = all.iter().map(|(_, share)| share).sum::<f64>() / all.len().max(1) as f64;
         match largest {
             Some((at, share)) => println!(
-                "{name}: {} waveforms, mean {:.3} %, largest {:.3} % ({at})",
+                "{name}: {} edges, mean {:.3} %, largest {:.3} % ({at})",
                 all.len(),
                 mean * 100.0,
                 share * 100.0
@@ -123,7 +98,7 @@ fn drivers_give_back_their_own_waveforms() {
                 .iter()
                 .any(|(file, model)| file == name && at.starts_with(model))
         };
-        let over = all.into_iter().filter(|(at, share)| *share > WITHIN && !known(at));
+        let over = all.into_iter().filter(|(at, share)| *share > OWN_WITHIN && !known(at));
         failed.extend(over.map(|(at, share)| format!("{name} {at}: {share}")));
     }
     assert!(failed.is_empty(), "{failed:#?}");

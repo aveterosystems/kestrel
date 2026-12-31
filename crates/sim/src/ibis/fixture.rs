@@ -6,6 +6,9 @@ use super::buffer::volts_at;
 use super::die::Die;
 use super::{Buffer, Corner, Model, Switching, Waveform};
 
+/// A driver has to give back its own waveforms within this share of their swing: docs/SIGNALS.md, step 8.
+pub const OWN_WITHIN: f64 = 0.02;
+
 /// Steps over the length of a waveform when a driver is sent into its load.
 const STEPS: usize = 4000;
 
@@ -87,4 +90,19 @@ pub fn into_fixture(model: &Model, corner: Corner, is_rising: bool, which: usize
         out.push((seconds, die.volts()[0]));
     }
     Some(out)
+}
+
+/// How far a driver is from its own waveforms of one edge, each into its own load: the largest difference at any moment
+/// as a share of that waveform's swing. More than [`OWN_WITHIN`] means that the file's tables contradict each other,
+/// and that no edge of it can be relied on. `None` if the model can't drive, or has no waveforms.
+pub fn off_own_waveforms(model: &Model, corner: Corner, is_rising: bool) -> Option<f64> {
+    let waveforms = if is_rising { &model.rising } else { &model.falling };
+    let share = |(which, waveform): (usize, &Waveform)| {
+        let ours = into_fixture(model, corner, is_rising, which)?;
+        let volts = waveform.rows.iter().map(|(_, volts)| corner.of(*volts));
+        let (low, high) = volts.fold((f64::MAX, f64::MIN), |(low, high), v| (low.min(v), high.max(v)));
+        let off = ours.iter().map(|&(t, v)| (v - volts_at(waveform, corner, t).0).abs());
+        Some(off.fold(0.0, f64::max) / (high - low).max(1e-3))
+    };
+    waveforms.iter().enumerate().filter_map(share).reduce(f64::max)
 }

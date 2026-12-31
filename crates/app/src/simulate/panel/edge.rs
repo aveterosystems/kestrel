@@ -169,6 +169,16 @@ impl Workspace {
                     10 % for good. Click a pin to chart it. Slowed {slower} billion times."
             )
         }];
+        if let Some(off) = course.contradicts {
+            let off = off * 100.;
+            words.insert(
+                0,
+                format!(
+                    "Don't rely on this edge. The driver's IBIS model contradicts itself: into its own test load it's \
+                        {off:.0} % of the swing off the file's waveform. Try another model or corner."
+                ),
+            );
+        }
         if course.wiring.buffers.is_some() {
             words.push("IBIS doesn't follow supply noise, which can move an edge (Ding et al., 2021).".into());
         }
