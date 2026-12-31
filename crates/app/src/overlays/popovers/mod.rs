@@ -3,7 +3,7 @@
 //! - `board_view`: what the board shows, and `board_view_3d` what it shows in 3D; `selection_filter`: what a click can select
 //! - `customise`: what the window shows; its pages `layout_page`: layouts and panels, and `toolbar_page`: the tools
 //! - `numbering`: numbering the parts of the schematic
-//! - `appearance`: schemes and the colours of layers
+//! - `appearance`: schemes, and `board_colours` the colours of layers and of all else on the board
 //!
 //! The one for a colour is in `colouring`, the one for the columns of the bill of materials is in `bom`, those for pasting as an array and for repeating a
 //! layout in `editing`, the one for importing a DXF drawing in `dxf_import`, the one for adding a layout need in
@@ -14,6 +14,7 @@
 //! one for the grid in `grids`, and those for blocks in `blocks`.
 
 mod appearance;
+mod board_colours;
 mod board_view;
 mod board_view_3d;
 mod customise;

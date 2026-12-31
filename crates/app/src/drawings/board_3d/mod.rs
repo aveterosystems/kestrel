@@ -69,8 +69,8 @@ pub(crate) struct Options3d {
     pub not_placed: bool,
     pub mask: bool,
     pub board: bool,
-    /// In place of the colour from the board's stack.
-    pub colour: Option<usize>,
+    /// The top and the bottom get their mask and printing one by one.
+    pub apart: bool,
 }
 
 impl Default for Options3d {
@@ -85,17 +85,7 @@ impl Default for Options3d {
             not_placed: false,
             mask: true,
             board: true,
-            colour: None,
+            apart: false,
         }
     }
 }
-
-/// Colours a solder mask comes in.
-pub(crate) const MASKS: [(&str, u32); 6] = [
-    ("Green", 0x0b5a33),
-    ("Blue", 0x12386f),
-    ("Black", 0x15171a),
-    ("Red", 0x741a1a),
-    ("Purple", 0x3b1a5e),
-    ("White", 0xdfe3e2),
-];

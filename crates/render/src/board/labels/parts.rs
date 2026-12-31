@@ -29,8 +29,11 @@ impl Labels {
         names.sort_by_key(|p| !is_lit(p));
         for p in names {
             // A name that can already be read in print is not written again.
-            let read =
-                |(l, high): (LayerId, f32)| view.shows(&scene.board, l) && high * writer.scale > 7.0 * writer.ratio;
+            let read = |(l, high): (LayerId, f32)| {
+                view.shows(&scene.board, l)
+                    && high * writer.scale > 7.0 * writer.ratio
+                    && view.theme.can_read_print(l, &scene.board)
+            };
             if !p.printed.is_some_and(read) {
                 let picked = lit.is_some() && is_lit(p);
                 self.write_part(p, if picked { Palette::Ink } else { Palette::Name }, writer);

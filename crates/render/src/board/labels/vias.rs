@@ -19,8 +19,8 @@ impl Labels {
         if !view.names || view.strengths.vias <= 0.0 || !is_copper(&scene.board, view.active) {
             return;
         }
-        let letters = |colour| view.theme.letters_on(colour);
-        let [on_ring, on_lit] = [view.theme.ring, view.theme.gold].map(letters);
+        let theme = &view.theme;
+        let [on_ring, on_lit] = [theme.via_on(view.active, &scene.board), theme.gold].map(|c| theme.letters_on(c));
         for v in &self.vias {
             let radius = v.radius * writer.scale;
             if radius < ROOM * writer.ratio {
@@ -30,7 +30,14 @@ impl Labels {
             let is_lit = view.light.as_ref().map(|l| l.nets.contains(&NetId(v.net)));
             if is_lit != Some(false) && v.layers.contains(view.active) && writer.sees(at, radius) && shown(v.of) {
                 let usual = if is_lit.is_some() { on_lit } else { on_ring };
-                self.write_via(v, at, radius, view.letters_on_net(v.net, usual), writer);
+                let (colour, has_halo) = view.letters_on_net(v.net, usual);
+                // They lie partly on the hole.
+                let hand = if has_halo || theme.reads(colour, theme.via_hole) {
+                    (colour, has_halo)
+                } else {
+                    (Palette::Ink, true)
+                };
+                self.write_via(v, at, radius, hand, writer);
             }
         }
     }

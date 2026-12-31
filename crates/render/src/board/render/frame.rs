@@ -220,7 +220,7 @@ impl Renderer {
                 out
             }
             Pass::Lit(share) => {
-                let palette = palette(view);
+                let palette = palette(board, view);
                 let layers = frame.lit.iter().map(|&l| weaker(palette[l], self.lit_by));
                 let glow = if self.is_light_traced() { 0.0 } else { 0.9 * self.lit_by };
                 let all = [weaker(view.theme.glow, glow)].into_iter().chain(layers);

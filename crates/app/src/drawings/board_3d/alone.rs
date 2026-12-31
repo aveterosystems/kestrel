@@ -3,11 +3,11 @@
 use std::sync::Arc;
 
 use ecad_model::{LayerId, LayerKind, NetId, Nm, Point, mm};
-use ecad_render::{Scene, Theme, rgb, three::Library};
+use ecad_render::{Colour, Scene, Theme, three::Library};
 
 use crate::drawings::{
     board::Of,
-    board_3d::{Board3dDraw, MASKS, draw::Stage, eye::Eye3d},
+    board_3d::{Board3dDraw, draw::Stage, eye::Eye3d},
     eye::Held,
 };
 
@@ -55,13 +55,13 @@ impl Board3dDraw {
     }
 
     /// Whether it is drawn in these colours already.
-    pub(crate) fn is_dressed(&self, theme: &Theme, mask: Option<usize>, still: bool) -> bool {
-        *self.look.theme == *theme && self.look.mask == mask_of(mask) && self.look.still == still
+    pub(crate) fn is_dressed(&self, theme: &Theme, mask: Option<Colour>, still: bool) -> bool {
+        *self.look.theme == *theme && self.look.mask == mask && self.look.still == still
     }
 
-    pub(crate) fn dress(&mut self, theme: Theme, mask: Option<usize>, still: bool) {
+    pub(crate) fn dress(&mut self, theme: Theme, mask: Option<Colour>, still: bool) {
         let mut look = self.look.clone();
-        (look.theme, look.mask, look.still) = (Arc::new(theme), mask_of(mask), still);
+        (look.theme, look.mask, look.still) = (Arc::new(theme), mask, still);
         self.look_at(look);
     }
 
@@ -79,8 +79,4 @@ impl Board3dDraw {
         let is_low = hit.at[2] < self.eye.faces[0] + mm(LEGS) as f64;
         is_low.then(|| Point::new(hit.at[0] as Nm, hit.at[1] as Nm))
     }
-}
-
-fn mask_of(choice: Option<usize>) -> Option<ecad_render::Colour> {
-    choice.and_then(|n| MASKS.get(n)).map(|mask| rgb(mask.1))
 }

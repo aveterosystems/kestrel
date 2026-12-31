@@ -45,7 +45,8 @@ pub(crate) enum Palette {
     /// Marks of what was added since an earlier version, and of what was changed.
     Added,
     Changed,
-    /// The hole of a via.
+    /// The rim and the hole of a via.
+    ViaRim,
     ViaHole,
 }
-pub(crate) const PALETTE: usize = LAYERS + 26;
+pub(crate) const PALETTE: usize = LAYERS + 27;

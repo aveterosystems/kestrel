@@ -1,4 +1,4 @@
-//! Dark or light, the scheme, and the colours of the copper layers.
+//! Dark or light, the scheme, and the colours of the board.
 
 use gpui::{Context, IntoElement, Window, div, prelude::*, px};
 
@@ -10,6 +10,10 @@ use crate::{
     widgets::{Seg, choice, quiet, seg},
     workspace::Workspace,
 };
+
+/// What the colours of the board are found by.
+const LAYER_WORDS: &str =
+    "copper silkscreen courtyards outlines mask paste board edge pads vias holes background calm standard dark";
 
 impl Workspace {
     pub(super) fn appearance_settings(&self, cx: &mut Context<Self>) -> Vec<Group> {
@@ -48,14 +52,14 @@ impl Workspace {
             },
             cx,
         );
-        let mut layers = Vec::from_iter(self.layer_colours(4, cx));
-        if self.settings.looks.has_own_layers() {
+        let mut layers = self.layer_colours(4, cx);
+        if self.settings.looks.has_own_colours() {
             let reset = quiet("reset", "Reset layer colours", false, &self.theme)
-                .on_click(cx.listener(|this, _, _, cx| this.restyle(cx, |looks| looks.my_layers().clear())));
+                .on_click(cx.listener(|this, _, _, cx| this.restyle(cx, |looks| looks.reset_colours())));
             // Its words begin where the swatches do.
             layers.push(div().flex().mt(px(4.)).ml(px(-9.)).child(reset).into_any_element());
         }
-        let layers: Vec<_> = layers.into_iter().map(|row| Row::whole("copper", row)).collect();
+        let layers = layers.into_iter().map(|row| Row::whole(LAYER_WORDS, row));
         let inks = self.inks();
         let theme = figures::window(&inks, SmallWindow::default());
         let less = self.settings.less_motion;
@@ -63,9 +67,11 @@ impl Workspace {
             Group::new("Theme", scheme).drawn(theme),
             Group::new("Motion", vec![motion.found_by("animation reduce")]).drawn(figures::motion(&inks, less)),
         ];
-        if !layers.is_empty() {
-            let count = self.design.facts.copper.len();
-            groups.push(Group::new("Layer colours", layers).drawn(figures::copper_layers(&inks, count)));
+        let count = self.design.facts.copper.len();
+        if count > 0 {
+            let start = Row::new("Start from", self.ready_colours(Seg::Plain, cx)).found_by(LAYER_WORDS);
+            let rows = [start].into_iter().chain(layers).collect();
+            groups.push(Group::new("Layer colours", rows).drawn(figures::copper_layers(&inks, count)));
         }
         groups
     }

@@ -1,17 +1,23 @@
 //! Choosing a colour, for whatever has one: a button that shows it, and the picker that opens under it.
 //!
 //! - `changing`: the colour each thing has now, and giving it another
+//! - `covers`: solder mask and printing, whose colours are in the board's file
 
 mod changing;
+mod covers;
+#[cfg(test)]
+mod tests;
 
 use std::sync::Arc;
 
+use ecad_model::{LayerKind, Side};
 use gpui::{AnyElement, Context, ElementId, IntoElement, SharedString, Stateful, Window, prelude::*, px};
 
 use crate::{
     layout::Rect,
     overlays::Popover,
     sheet_shapes::TableLineKind,
+    theme::BoardColour,
     widgets::{colour_button, colour_picker, heading, opens, palette, quiet},
     workspace::Workspace,
 };
@@ -23,6 +29,10 @@ pub(crate) enum Coloured {
     Accent,
     /// A copper layer, by its place in the stack.
     Layer(usize),
+    /// Something else on the board.
+    Board(BoardColour),
+    /// The solder mask or the printing of the board that gets made, on one side or on both.
+    Cover(LayerKind, Option<Side>),
     /// Nets, by their names in the project.
     Nets(Vec<Arc<str>>),
     /// A class by its number, for its copper or for its wires.
@@ -39,14 +49,17 @@ pub(crate) enum Coloured {
 impl Coloured {
     /// Whether it is saved with the board's file, so that there has to be one.
     fn needs_board(&self) -> bool {
-        matches!(self, Self::Nets(_) | Self::ClassOnBoard(_) | Self::ClassOnSheets(_))
+        matches!(
+            self,
+            Self::Cover(..) | Self::Nets(_) | Self::ClassOnBoard(_) | Self::ClassOnSheets(_)
+        )
     }
 
     /// What the button is called that takes its own colour away.
     fn clearing(&self) -> Option<&'static str> {
         match self {
             Self::Accent => None,
-            Self::Layer(_) | Self::SheetLine | Self::TableLines(_) => Some("Reset"),
+            Self::Layer(_) | Self::Board(_) | Self::Cover(..) | Self::SheetLine | Self::TableLines(_) => Some("Reset"),
             Self::SheetFill => Some("No fill"),
             _ => Some("No colour"),
         }

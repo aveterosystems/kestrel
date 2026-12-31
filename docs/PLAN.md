@@ -165,7 +165,7 @@ Rules for every screen:
 - **Commands live in the menu bar**: the system's own on macOS, the title bar on Windows and Linux. The toolbar holds only drawing tools, and the user picks which. Tools that do a like job share a button, which takes the one used last and opens the rest.
 - **One layer at a time without unticking anything.** All, Dim and Only sit above the layer list, and holding a layer shows it alone until let go.
 - **Every change of state moves**: panels slide, menus grow from their button, nets light up along the copper. Nothing takes longer than about 300 ms, and the system's reduced-motion setting turns it off.
-- **Colours belong to the user**: built-in schemes, or their own tint, accent and layer colours.
+- **Colours belong to the user**: built-in schemes, or their own tint, accent and colours of the board.
 - **One inspector instead of property dialogs.** It edits the selection live, including many items at once, and accepts expressions such as `2.54*3`.
 - **Whole features can be switched off.** The assistant, simulation and each checking tool have a switch in settings. Off means gone: no panel, button, menu item, shortcut or background work. The one exception is "Ask the assistant" in the Help menu and the command palette, which leads to the page that says what the assistant does and switches it on. Everything else works the same without them.
 - **A setup can be shared.** Layout, toolbar, shortcuts, colours and switches are saved together under a name, and can be exported as one file for a colleague or another computer.
@@ -433,7 +433,7 @@ All six are built.
 7. Settings: built. One window for the program and the board, with a search over both, drawings that follow the values, choices as drawings, and figures typed where they are measured.
 8. 3D: built. A pale backdrop, copper that shows through the mask, brighter gold, and the names of the same parts as in 2D, floating over them.
 
-Since 2026-12-30 the board is nearer to Altium Designer: yellow silkscreen, grey rings on vias, the next copper layer showing in the gaps in its own colour, a deeper solder mask and gold, and a 3D view that starts straight above the board. That takes the place of the quieter silkscreen, and of vias in the colour of the layer in front.
+Since 2026-12-30 the board is nearer to Altium Designer: yellow silkscreen, grey rings on vias, the next copper layer showing in the gaps in its own colour, a deeper solder mask and gold, and a 3D view that starts straight above the board. That takes the place of the quieter silkscreen, and of vias in the colour of the layer in front. Both are still there as the ready-made colours called Calm, and every colour of the board can be changed.
 
 All eight are built. After that comes the list in "Where Kestrel goes beyond KiCad" from the top. Beside it stand the things that both Altium and KiCad have and Kestrel lacks, listed in [PARITY.md](PARITY.md#where-kestrel-stands).
 

@@ -109,7 +109,7 @@ impl Renderer {
 
     /// The colours of all lines, of those of the lit nets, and of what lies round these.
     pub(super) fn ratsnest_colours(&self, view: &View, front: f32) -> [(Palette, Colour); 3] {
-        let (ink, ground) = (view.theme.ink, view.theme.ground);
+        let (ink, halo) = (view.theme.ink, view.theme.halo());
         // They step back just as the copper under them does.
         let kept = self.ratsnest_by * (1.0 - self.back(view, front));
         let line = self.ratsnest.as_ref().map_or(0.0, |r| r.strength(view));
@@ -118,7 +118,7 @@ impl Renderer {
         [
             (Palette::Route, weaker(ink, kept * line)),
             (Palette::LitRoute, weaker(ink, lit)),
-            (Palette::LitRouteHalo, weaker(ground, lit)),
+            (Palette::LitRouteHalo, weaker(halo, lit)),
         ]
     }
 

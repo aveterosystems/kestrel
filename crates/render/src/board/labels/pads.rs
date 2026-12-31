@@ -56,6 +56,7 @@ impl Labels {
         let own = theme.layers.get(view.active.0 as usize).copied().unwrap_or(theme.faint);
         let [letters_on_layer, letters_on_ring, letters_on_lit] =
             [own, theme.ring, theme.gold].map(|colour| theme.letters_on(colour));
+        let via = theme.via_on(view.active, &scene.board);
         for p in &self.pads {
             let short = p.size[0].min(p.size[1]) * writer.scale;
             let least = 5.5 * writer.ratio;
@@ -84,12 +85,14 @@ impl Labels {
                 _ if ring => view.letters_on_net(p.net, letters_on_ring),
                 _ => view.letters_on_net(p.net, letters_on_layer),
             };
+            // Those that can be read on the rings of vias need no halo there.
+            let (colour, has_halo) = if p.has_vias && !has_halo && !theme.reads(colour, via) {
+                (Palette::Ink, true)
+            } else {
+                (colour, has_halo)
+            };
             let room = Room {
-                halo: if has_halo || p.has_vias {
-                    HALO * writer.ratio
-                } else {
-                    0.0
-                },
+                halo: if has_halo { HALO * writer.ratio } else { 0.0 },
                 ..room
             };
             if p.hole > 0.0 {

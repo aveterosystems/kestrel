@@ -1,19 +1,17 @@
-//! What is drawn of the board, in which colours, and what is lit.
+//! What is drawn of the board, and what is lit.
 
 use std::sync::Arc;
 
-use ecad_model::{Board, LayerId, LayerKind, NetId, Side};
-use ecad_render::{Grid, Item, LayerMode, Mark, Strengths, Theme, UNDER_WAY};
-use gpui::{AnyElement, App, Context, Hsla, IntoElement};
+use ecad_model::{LayerId, LayerKind, NetId, Side};
+use ecad_render::{Grid, Item, LayerMode, Mark, Strengths, UNDER_WAY};
+use gpui::{AnyElement, App, Context, IntoElement};
 
 use crate::{
     drawings::{
         DrawingId, Thing,
         board::BoardLook,
-        card::{colour, shown},
         shows::{OtherLayers, extra_of},
     },
-    theme::hex,
     workspace::{Selection, View, Workspace, drawn},
 };
 
@@ -180,66 +178,6 @@ impl Workspace {
         nets.retain(|net| *net != NetId::NONE);
         nets.dedup();
         nets
-    }
-
-    pub(crate) fn board_theme(&self) -> Theme {
-        self.theme_of_board(&self.design.board, &self.design.facts.copper)
-    }
-
-    /// The same for the drawing people work on, which has a ground of its own that copper stands out from.
-    fn flat_theme(&self, board: &Board, copper: &[LayerId]) -> Theme {
-        let Theme { ground, grid, .. } = self.stock_theme(board);
-        Theme {
-            ground,
-            grid,
-            ..self.theme_of_board(board, copper)
-        }
-    }
-
-    /// What the board lies on in the drawing.
-    pub(crate) fn ground_of_board(&self) -> Hsla {
-        shown(self.stock_theme(&self.design.board).ground)
-    }
-
-    fn stock_theme(&self, board: &Board) -> Theme {
-        if self.theme.dark {
-            Theme::dark(board)
-        } else {
-            Theme::light(board)
-        }
-    }
-
-    /// The colours of any board. `copper` are its copper layers from the top.
-    pub(crate) fn theme_of_board(&self, board: &Board, copper: &[LayerId]) -> Theme {
-        let theme = &self.theme;
-        let mut to = self.stock_theme(board);
-        to.ground = colour(theme.ground);
-        to.grid = colour(theme.frame);
-        to.ink = colour(theme.ink);
-        to.faint = colour(theme.ink3);
-        to.gold = colour(theme.gold);
-        to.error = colour(theme.err);
-        to.warning = colour(theme.warn);
-        to.added = colour(theme.ok);
-        to.action = colour(theme.act);
-        for (i, l) in copper.iter().enumerate() {
-            if let Some(c) = to.layers.get_mut(l.0 as usize) {
-                *c = colour(hex(self.settings.looks.layer(i, copper.len())));
-            }
-        }
-        to
-    }
-
-    /// The colour that drawings of the board have for a kind of layer.
-    pub(crate) fn colour_of_kind(&self, kind: LayerKind) -> Hsla {
-        let mut layers = self.design.board.layers.iter().zip(self.board_theme().layers);
-        let own = layers.find(|(l, _)| l.kind == kind);
-        own.map_or(self.theme.ink3, |(_, c)| shown(c).opacity(1.))
-    }
-
-    /// The colour of pads that go through the board.
-    pub(crate) fn ring_colour(&self) -> Hsla {
-        shown(self.board_theme().ring)
     }
 
     pub(crate) fn selected_items(&self) -> Arc<Vec<Item>> {

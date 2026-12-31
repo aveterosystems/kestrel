@@ -54,9 +54,9 @@ Of the 217 rows in sections 1 to 11, Kestrel has 126, part of 47, and not the ot
 
 | Capability | Altium | KiCad | Kestrel | Still missing |
 |---|---|---|---|---|
-| Layer list with eye and colour | All layer types, grouped, eye per group | All layers in one list | Partly. A tab for each copper layer, and one each for silk, courtyards, outlines, mask and paste | One list of all layers, with top and bottom apart |
+| Layer list with eye and colour | All layer types, grouped, eye per group | All layers in one list | Partly. A tab for each copper layer, and one each for silk, courtyards, outlines, mask and paste, all in their own colours | One list of all layers, with top and bottom apart |
 | Mask, paste, outline and user layers | Yes | Yes | Partly. Mask, paste and outlines of the side that faces you, a switch for each; drawings and notes as one | Each side and each user layer by itself; adhesive and margin layers |
-| Change layer colour | Click swatch; colour profiles | Double-click swatch; needs custom theme | Partly. Every copper layer, in Settings or from the View menu | Colours of the other layers; colour profiles |
+| Change layer colour | Click swatch; colour profiles | Double-click swatch; needs custom theme | Yes. Every copper layer, silkscreen, courtyards, outlines, mask, paste, board edge, plated pads, vias and their holes, the board and its background, in Settings or from the View menu. Ready-made colours to start from: Standard, Calm, and Dark board in the light theme | Colour profiles of the user's own; adhesive, margin and user layers; top and bottom apart |
 | Single layer mode | Shift+S cycles enabled modes | Ctrl+H cycles normal, dim, hide | Yes. All, Dim, Grey, Mono or Only, Shift+S; hold a layer to see it alone | – |
 | Grey and one-grey (monochrome) modes | Both | Unconfirmed; dim only | Yes. Under the board and in the View menu | – |
 | Keep a chosen layer shown in single mode | Yes, visibility set to permanent | Unconfirmed | No | All of it |
@@ -97,7 +97,7 @@ Of the 217 rows in sections 1 to 11, Kestrel has 126, part of 47, and not the ot
 | Layer transparency | Slider per layer | Set with the layer colour | No | All of it |
 | Part transparency | Per part | Slider on each footprint model | No | All of it |
 | Stretch board thickness | 1 to 100 times | Unconfirmed | Yes. A slider pulls the layers apart | – |
-| Realistic or layer colours | Both | Realistic, CAD, solid; board editor copper colours | Yes. Realistic with mask colours; layer colours when apart | – |
+| Realistic or layer colours | Both | Realistic, CAD, solid; board editor copper colours | Yes. Realistic, with the colours of mask and silkscreen from the stackup, changed under View for both sides or each; layer colours when apart | – |
 | Saved 3D views | In view configurations | Presets and viewports | No. Saved views hold only 2D settings | 3D settings and camera in a saved view |
 | Cross-section | One to three draggable planes; advanced option | Unconfirmed | Partly. One plane, across or along | Two or three planes at once |
 | Measure in 3D | Between parts or faces | Unconfirmed | No. Measuring is on the flat board | Distances between parts or faces, and heights |

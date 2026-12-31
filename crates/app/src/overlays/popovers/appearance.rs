@@ -1,30 +1,15 @@
-//! The colour scheme, and the colour of each layer. The Settings window shows them, and the layer colours have a small
-//! window of their own as well, with the board in sight.
+//! The colour scheme, which the Settings window shows.
 
-use gpui::{
-    AnyElement, Context, FontWeight, IntoElement, Styled, div, linear_color_stop, linear_gradient, prelude::*, px,
-};
+use gpui::{AnyElement, Context, IntoElement, Styled, div, linear_color_stop, linear_gradient, prelude::*, px};
 
 use crate::{
     colouring::Coloured,
     theme::{SCHEMES, Scheme, hex, oklch},
-    widgets::{heading, named_colour, press, quiet, slide_row, slider, tip},
+    widgets::{press, slide_row, slider, tip},
     workspace::Workspace,
 };
 
 impl Workspace {
-    pub(super) fn layer_colours_popover(&self, cx: &mut Context<Self>) -> Vec<AnyElement> {
-        // No taller than the heading, so that nothing moves when it comes.
-        let reset = quiet("reset", "Reset", false, &self.theme)
-            .my(px(-4.))
-            .font_weight(FontWeight::NORMAL)
-            .on_click(cx.listener(|this, _, _, cx| this.restyle(cx, |l| l.my_layers().clear())));
-        let reset = self.settings.looks.has_own_layers().then_some(reset);
-        let mut out = vec![heading("Layer colours").children(reset).into_any_element()];
-        out.extend(self.layer_colours(2, cx));
-        out
-    }
-
     pub(crate) fn schemes(&self, cx: &mut Context<Self>) -> AnyElement {
         let theme = &self.theme;
         let looks = &self.settings.looks;
@@ -117,26 +102,5 @@ impl Workspace {
             .child(accent);
         out.push(accent.into_any_element());
         out
-    }
-
-    /// The colours of the copper layers from the top down, in rows of so many. `None` without any.
-    pub(crate) fn layer_colours(&self, columns: u16, cx: &mut Context<Self>) -> Option<AnyElement> {
-        let looks = &self.settings.looks;
-        let design = &self.design;
-        let count = design.facts.copper.len();
-        let layers = design.facts.copper.iter().enumerate().map(|(i, &layer)| {
-            let (what, name) = (Coloured::Layer(i), design.layer_name(layer).to_owned());
-            let open = self.is_colouring(&what);
-            let button = named_colour(
-                ("layer colour", i),
-                name.into(),
-                looks.layer(i, count),
-                open,
-                &self.theme,
-            );
-            self.opens_picker(button.debug_selector(move || format!("layer colour {i}")), what, cx)
-        });
-        let grid = div().grid().grid_cols(columns).gap_x(px(12.)).children(layers);
-        (count > 0).then(|| grid.into_any_element())
     }
 }
