@@ -76,7 +76,11 @@ fn parts_stand_at_the_end_of_pins_that_the_edge_of_the_board_is_before() {
         kind,
         side: Side::Top,
     };
-    let layers = [layer("Edge.Cuts", LayerKind::Edge), layer("F.Fab", LayerKind::Fab)];
+    let layers = [
+        layer("Edge.Cuts", LayerKind::Edge),
+        layer("F.Fab", LayerKind::Fab),
+        layer("F.Cu", LayerKind::Copper(CopperUse::Signal)),
+    ];
     let drawn = |layer, from: (f64, f64), to: (f64, f64)| Shape {
         kind: ShapeKind::Rect {
             a: Point::mm(from.0, from.1),
@@ -90,12 +94,15 @@ fn parts_stand_at_the_end_of_pins_that_the_edge_of_the_board_is_before() {
         net: NetId::NONE,
         src: None,
     };
-    let faces = |x: f64| {
-        // It opens to the left, as its body reaches out over its pins there.
+    let faces = |x: f64, over: f64| {
+        // It opens to the left, as its body reaches out further over its pins there.
         let mut socket = part("J1", &[2, 3, 1]);
         let own = Arc::make_mut(&mut socket);
         own.place.at = Point::mm(x, 20.0);
-        own.shapes = vec![drawn(1, (-10.0, -1.0), (1.0, 5.0))];
+        for pad in &mut own.pads {
+            pad.layers = std::iter::once(LayerId(2)).collect();
+        }
+        own.shapes = vec![drawn(1, (-over, -1.0), (1.0, 5.0))];
         let board = Board {
             nets: Arc::new(nets.to_vec()),
             layers: Arc::new(layers.to_vec()),
@@ -109,7 +116,9 @@ fn parts_stand_at_the_end_of_pins_that_the_edge_of_the_board_is_before() {
         };
         faces.rem_euclid(360.0)
     };
-    assert_eq!((faces(30.0), faces(39.0) % 180.0), (0.0, 90.0));
+    assert_eq!((faces(30.0, 10.0), faces(39.0, 10.0) % 180.0), (0.0, 90.0));
+    // With the room for them on its left, it was only drawn as if it opened there.
+    assert_eq!(faces(39.0, 2.0), 180.0);
 }
 
 #[test]

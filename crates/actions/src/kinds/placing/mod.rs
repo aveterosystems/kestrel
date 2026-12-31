@@ -7,11 +7,13 @@
 //! - `lanes`: the free ways that differential pairs need
 //! - `ranks`: the lines that chips of one kind stand in
 //! - `middle`: the main chip in the middle of the board
+//! - `banks`: capacitors in parallel that stand in a row
 //! - `one_area`: the pads of each supply turned towards each other
 //! - `legends`: room beside a connector for what is on its pins
 //! - `effect`: what moving parts by hand did to the layout
 //! - `left_behind`: the tracks that moved parts leave
 
+mod banks;
 mod blocks;
 mod easiest;
 mod effect;
@@ -102,6 +104,7 @@ pub(crate) fn run(placing: &Placing, run: &Run) -> Result<Done, String> {
     wishes.extend(blocks::blocks(board, run.schematic, &wishes));
     wishes.extend(blocks::modules(board, run.schematic, &needs, &wishes));
     wishes.extend(ranks::ranks(board, &wishes));
+    wishes.extend(banks::banks(board, &wishes));
     wishes.extend(one_area::one_area(board, &carrying(run)));
     let compares = placing.compares && !matches!(placing.which, Which::Parts(_));
     let mut request = Request {

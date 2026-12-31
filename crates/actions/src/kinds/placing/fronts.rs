@@ -45,13 +45,21 @@ pub(super) fn fronts(board: &Board, schematic: &Schematic, needs: &[Need]) -> Ve
         let Some(faces) = to_parts(board, connector, middle) else {
             continue;
         };
+        let is_free = |faces: f64| edge.contains(before(connector, faces)) != Some(false);
+        // Not every drawing says which side opens. One that stands with that side to the board has the parts at the other.
+        let back = before(connector, faces + 180.0);
+        let has_back = edge.contains(back) == Some(true) && !body(board, Item::Footprint(n)).contains(back);
+        let faces = match is_there && !is_free(faces) && has_back {
+            true => faces + 180.0,
+            false => faces,
+        };
         let own: HashSet<NetId> = connector
             .pads
             .iter()
             .map(|pad| pad.net)
             .filter(|net| is_signal(*net))
             .collect();
-        let has_room = !is_there || edge.contains(before(connector, faces)) != Some(false);
+        let has_room = !is_there || is_free(faces);
         let is_before = has_room && are_at_front(connector, &own, faces);
         let mut rows = [Vec::new(), Vec::new(), Vec::new()];
         for (part, f) in (0..).zip(board.footprints.iter()) {
