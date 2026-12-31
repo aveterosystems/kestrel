@@ -60,17 +60,20 @@ pub(crate) fn facing(board: &Board, part: &Footprint) -> Facing {
     let flat = |angle: f64| -side(outside, angle) - side(outside, angle + 180.0);
     // The first of equals would be the right, and most drawings have the edge below.
     let widest = ways.into_iter().max_by_key(|&angle| (over(angle), flat(angle)));
-    let wires = wire_side(part);
-    let angle = wires.or(widest).unwrap_or(270.0);
     let is_marked = part
         .texts
         .iter()
         .any(|text| text.text.to_lowercase().contains("pcb edge"));
-    let lines = part.shapes.iter().filter(is_on(LayerKind::User));
-    let edges = lines
-        .filter_map(|shape| Some(edge_line(shape, angle)?.0))
-        .filter(|_| is_marked);
-    let edge = edges.max();
+    let edge_at = |angle: f64| {
+        let lines = part.shapes.iter().filter(is_on(LayerKind::User)).filter(|_| is_marked);
+        lines.filter_map(|shape| Some(edge_line(shape, angle)?.0)).max()
+    };
+    // The body may reach out on another side as well.
+    let marked = ways.into_iter().filter(|&angle| edge_at(angle) > Some(0));
+    let marked = marked.max_by_key(|&angle| (over(angle), flat(angle)));
+    let wires = wire_side(part);
+    let angle = wires.or(marked).or(widest).unwrap_or(270.0);
+    let edge = edge_at(angle);
     let overhang = edge.map_or(0, |edge| side(outside, angle) - edge);
     Facing {
         angle,

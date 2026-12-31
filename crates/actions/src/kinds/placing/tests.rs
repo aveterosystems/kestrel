@@ -3,6 +3,7 @@
 use std::{path::Path, sync::Arc};
 
 use ecad_kicad::load_footprint;
+use ecad_make::footprint::{Limits, Package, Style, make, pads_from_table};
 use ecad_model::*;
 
 use super::{Wanted, Wish, facing::facing, legends::room};
@@ -184,6 +185,36 @@ fn a_card_looks_out_over_the_ends_of_its_contacts() {
     }
     // With paste it is a part that is soldered on, which looks out where its body reaches furthest.
     assert_eq!(facing(&board, &card(0.0, true)).front, 2 * MM);
+}
+
+/// A DisplayPort socket, whose body reaches further out over its pins than over its pegs: Molex SD-47272-001, page 1,
+/// from the middle of the body.
+#[test]
+fn a_made_connector_looks_where_its_board_edge_is() {
+    let pads = pads_from_table(
+        "1, 5.5, -5.99, 0.28, 2.4\n20, -4, -5.99, 0.28, 2.4\nSH, -8.25, 3.39, 1.2, 2.3, oval, 0.6x1.7\n, 0, 4.29, 1.4, 1.4, round, 1.4",
+    );
+    let looks = |board_edge, from_below| {
+        let package = Package {
+            style: Style::Drawn,
+            name: "DisplayPort".into(),
+            body: Some(["16.9", "14.39"].map(|size| size.parse().unwrap())),
+            pads: pads.clone().unwrap(),
+            from_below,
+            board_edge,
+            ..Package::default()
+        };
+        let made = make(&package, &Limits::default()).unwrap();
+        let board = Board {
+            layers: Arc::new(ecad_parts::plain_layers()),
+            ..Board::default()
+        };
+        let found = facing(&board, &made.read.footprint);
+        (found.angle, found.edge)
+    };
+    assert_eq!(looks(Some([0.0, 6.175]), false), (270.0, Some(mm(6.175))));
+    assert_eq!(looks(Some([0.0, -6.175]), false), (90.0, Some(mm(6.175))));
+    assert_eq!(looks(Some([8.0, 0.0]), true), (180.0, Some(mm(8.0))));
 }
 
 /// A terminal block J1 with its pins across, on nets with these names. Its wires go in below.

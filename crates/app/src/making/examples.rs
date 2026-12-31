@@ -18,7 +18,7 @@ pub(super) fn when_empty(field: Field) -> &'static str {
     match field {
         Left | Bottom | Right | Top | Edge | OffX | OffY | ViasX | ViasY => "0",
         ViaHole => "0.3",
-        Missing | SpanY | ApartY => "None",
+        Missing | SpanY | ApartY | BoardEdgeX | BoardEdgeY => "None",
         _ => "",
     }
 }

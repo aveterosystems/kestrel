@@ -14,20 +14,21 @@ use crate::{
 
 pub(crate) const KIND: Kind = Kind {
     name: "make_footprint",
-    about: "Makes a footprint that no library has. Look at the drawing in the datasheet first. If it has a land \
-            pattern, give that: style drawn with pads, or land. Else give body and leads, and IPC-7351 works out the \
-            pads. Sizes are mm: 0.4, \"0.35-0.45\" or \"0.4±0.05\". Pairs are x, y.",
+    about: "Makes a footprint that no library has. Look at the drawing in the datasheet first. Give its land \
+            pattern if it has one: style drawn with pads, or land. Else give body and leads. IPC-7351 gives the pads. \
+            Sizes are mm: 0.4, \"0.35-0.45\" or \"0.4±0.05\". Pairs are x, y.",
     takes: || {
         let text = |about: &str| json!({ "type": "string", "description": about });
         let (size, count) = (json!({}), json!({ "type": "integer" }));
         let pair = json!({ "type": "array", "items": {} });
         json!({
             "style": { "enum": Style::ALL, "description": "lands: LGA grid. holes: through the board. folded: SMA, tantalum." },
-            "name": text("Leave it out for KiCad's."),
-            "source": text("Document and page of each figure."),
+            "name": text("Default: KiCad's."),
+            "source": text("Document and page."),
             "pads": text("A line a pad: \"number, x, y, width, height, shape, hole\", from the middle, y down. \
-                A slot is 0.6x1.7. A peg hole without copper has no number."),
-            "from_below": { "type": "boolean", "description": "pads are of a bottom view." },
+                A slot is 0.6x1.7. A peg hole has no number."),
+            "board_edge": { "type": "array", "items": {}, "description": "Of a connector, from the middle: 0, 7.2." },
+            "from_below": { "type": "boolean" },
             "body": pair,
             "sides": { "type": "array", "items": count, "description": "Leads left, bottom, right, top." },
             "columns": count, "rows": count,
@@ -38,7 +39,7 @@ pub(crate) const KIND: Kind = Kind {
             "missing": { "type": "array", "items": { "type": "string" }, "description": "Places without a lead: 5 or B2." },
             "first": { "type": "integer", "description": "Place of pin 1 if not top left." },
             "clockwise": { "type": "boolean" },
-            "around": { "type": "boolean", "description": "Numbered as a DIP." },
+            "around": { "type": "boolean", "description": "As a DIP." },
             "polarised": { "type": "boolean" },
             "density": { "enum": ["least", "nominal", "most"] },
             "land": { "type": "object", "properties": { "length": size, "width": size, "apart": pair } },

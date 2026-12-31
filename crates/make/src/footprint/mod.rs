@@ -70,6 +70,9 @@ impl Limits {
     }
 }
 
+/// A connector for a plug from the side reaches the edge of the board or goes over it, but for a chamfer, in millimetres.
+const SHORT_OF_EDGE: f64 = 1.;
+
 /// A footprint that was made.
 #[derive(Clone, Debug)]
 pub struct Made {
@@ -88,7 +91,14 @@ pub fn make(package: &Package, limits: &Limits) -> Result<Made, String> {
     let mut pads = pads::of(package, limits, &mut notes)?;
     let body = package.body_size(&pads)?;
     let origin = pads::origin(package, &pads);
-    let drawing = drawing::Drawing::new(package, body, &pads, origin);
+    let edge = package.board_edge()?;
+    let short = edge.map_or(0., |(axis, at)| at.abs() - body[axis] / 2.);
+    if short > SHORT_OF_EDGE {
+        notes.push(format!(
+            "The body ends {short:.2} mm before the edge of the board. Pads and edge count from the middle of the body."
+        ));
+    }
+    let drawing = drawing::Drawing::new(package, body, &pads, origin, edge);
     if let Some(exposed) = &package.exposed {
         pads.extend(exposed::pads(exposed, package, limits, &pads, &mut notes)?);
     }

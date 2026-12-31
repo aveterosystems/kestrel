@@ -36,6 +36,8 @@ pub(crate) enum Field {
     ViasX,
     ViasY,
     ViaHole,
+    BoardEdgeX,
+    BoardEdgeY,
     Pads,
     Name,
     Source,
@@ -167,7 +169,7 @@ impl PackageForm {
             Style::Balls => vec![vec![(LeadWidth, "Ball diameter")]],
             Style::Lands => vec![vec![(LeadWidth, "Land diameter")]],
             Style::Holes => vec![vec![(LeadWidth, "Pin diameter")]],
-            Style::Drawn => vec![],
+            Style::Drawn => vec![vec![(BoardEdgeX, "Board edge X"), (BoardEdgeY, "Board edge Y")]],
         }
     }
 
@@ -223,6 +225,10 @@ impl PackageForm {
                 _ => vec![],
             },
             from_below: self.from_below && self.style == Style::Drawn,
+            board_edge: match self.style {
+                Style::Drawn => Some([self.away(BoardEdgeX)?, self.away(BoardEdgeY)?]),
+                _ => None,
+            },
             ..Default::default()
         })
     }
@@ -268,22 +274,26 @@ impl PackageForm {
         })
     }
 
+    /// How far something is from the middle, which may be to the left or up.
+    fn away(&self, field: Field) -> Result<f64, String> {
+        match self.words(field).replace(',', ".").replace('−', "-") {
+            words if words.is_empty() => Ok(0.),
+            words => words
+                .parse()
+                .map_err(|_| format!("Couldn't read the offset “{words}”. Write it in mm, such as 0.1.")),
+        }
+    }
+
     fn exposed_pad(&self) -> Result<Option<Exposed>, String> {
         use Field::*;
         if self.exposed_rows().is_empty() {
             return Ok(None);
         }
         let of = |field| size(self.words(field));
-        let off = |field: Field| match self.words(field).replace(',', ".").replace('−', "-") {
-            words if words.is_empty() => Ok(0.),
-            words => words
-                .parse()
-                .map_err(|_| format!("Couldn't read the offset “{words}”. Write it in mm, such as 0.1.")),
-        };
         let size = both(of(ExposedX)?, of(ExposedY)?);
         Ok(Some(Exposed {
             size: size.ok_or("The size of the exposed pad is missing.")?,
-            at: [off(OffX)?, off(OffY)?],
+            at: [self.away(OffX)?, self.away(OffY)?],
             vias: [count(self.words(ViasX))?, count(self.words(ViasY))?],
             hole: of(ViaHole)?,
         }))
