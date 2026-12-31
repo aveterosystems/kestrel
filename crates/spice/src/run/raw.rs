@@ -52,7 +52,12 @@ pub(crate) fn read(bytes: &[u8]) -> Result<Results, String> {
             vector.imaginary.push(number[1]);
         }
     }
-    let scale = vectors.remove(0);
+    // An operating point is one point, with no scale before its vectors.
+    let scale = if plot.starts_with("Operating Point") {
+        Vector::default()
+    } else {
+        vectors.remove(0)
+    };
     Ok(Results { plot, scale, vectors })
 }
 
@@ -103,6 +108,16 @@ mod tests {
         assert_eq!(results.vectors[0].name, "v(a)");
         assert_eq!(results.vectors[0].values, [0.5, 0.25]);
         assert_eq!(results.vectors[0].imaginary, [-0.5, 0.25]);
+    }
+
+    #[test]
+    fn an_operating_point_has_no_scale() {
+        let file = "Plotname: Operating Point\nFlags: real\nNo. Variables: 2\nNo. Points: 1\n\
+                    Variables:\n\t0\tv(/in)\tvoltage\n\t1\ti(r1)\tcurrent\nValues:\n0\t10\n\t-2.5e-3\n";
+        let results = read(file.as_bytes()).unwrap();
+        assert!(results.scale.values.is_empty());
+        assert_eq!(results.vector("V(/in)").unwrap().values, [10.0]);
+        assert_eq!(results.vector("i(r1)").unwrap().values, [-2.5e-3]);
     }
 
     #[test]

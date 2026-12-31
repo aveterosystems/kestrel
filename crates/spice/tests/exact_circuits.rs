@@ -55,6 +55,9 @@ fn divider_operating_point() {
     // 10 V * 3k / (1k + 3k)
     println!("divider: {out} V");
     assert!((out - 7.5).abs() < 1e-9, "{out}");
+    assert_eq!(results.vector("v(/in)").unwrap().values, [10.0]);
+    let through = results.vector("i(r2)").unwrap().values[0];
+    assert!((through - 2.5e-3).abs() < 1e-12, "{through}");
     let current = results.vector("i(v1)").unwrap().values[0];
     assert!((current + 2.5e-3).abs() < 1e-12, "{current}");
 }
@@ -181,4 +184,17 @@ fn series_rlc_resonance() {
         out.magnitude(peak)
     );
     assert!((out.magnitude(peak) - 1.0).abs() < 1e-6, "{}", out.magnitude(peak));
+}
+
+#[test]
+fn signals_take_the_names_of_the_schematic() {
+    let path = write(
+        "names",
+        &[part("V1", "10", ["In", "0"]), part("Rload1", "1k", ["In", "0"])],
+        &[],
+    );
+    let netlist = netlist_of(&path);
+    assert_eq!(netlist.signal("v(/in)"), "V(/In)");
+    assert_eq!(netlist.signal("i(rload1)"), "I(Rload1)");
+    assert_eq!(netlist.signal("v-sweep"), "v-sweep");
 }
