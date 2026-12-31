@@ -12,6 +12,7 @@
 //! - `modes`: from matrices to impedance, delay and coupling
 //! - `loss`: a line at one frequency, with its losses
 //! - `coupled`: a step on one line of a stretch, and what every line shows at both ends
+//! - `rough`: what rough copper adds to the resistance and inductance of its skin
 //! - `answer`: solving a cross-section
 //! - `trust`: what an answer assumes and how far it holds
 //! - `search`: the width or gap that gives an impedance, and impedance against width
@@ -30,6 +31,7 @@ mod modes;
 mod net;
 mod panels;
 mod place;
+mod rough;
 mod search;
 mod section;
 mod shape;

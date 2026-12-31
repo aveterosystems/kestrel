@@ -5,6 +5,7 @@ use std::f64::consts::{PI, TAU};
 
 use super::field::Field;
 use super::laminate::{REFERENCE, spread};
+use super::rough::rough;
 use super::stackup::skin_resistance;
 use super::{MAGNETIC, RESISTIVITY};
 
@@ -34,7 +35,7 @@ pub(super) struct Losses {
     dispersion: f64,
     /// Resistance of the tracks to steady current.
     direct: f64,
-    /// Times the resistance of a square of skin, for each roughness of copper.
+    /// Times the resistance of a square of skin, for each ten-point roughness Rz of copper, in metres.
     tracks: Vec<(f64, f64)>,
     returns: Vec<(f64, f64)>,
 }
@@ -67,9 +68,8 @@ impl Losses {
     /// Ohms per metre. Steady current and thin skin are joined by their cubes, which stays within
     /// 7 % of the filament model in `tests/skin_effect.py` from 1 MHz up, and 1.3 % from 300 MHz.
     pub fn resistance(&self, hertz: f64) -> f64 {
-        let depth = (RESISTIVITY / (PI * hertz * MAGNETIC)).sqrt();
-        let square = skin_resistance(hertz);
-        let sum = |parts: &[(f64, f64)]| -> f64 { parts.iter().map(|(r, k)| square * k * rough(*r, depth)).sum() };
+        let (square, depth) = (skin_resistance(hertz), skin_depth(hertz));
+        let sum = |parts: &[(f64, f64)]| -> f64 { parts.iter().map(|(rz, k)| square * k * rough(*rz, depth).0).sum() };
         (self.direct.powi(3) + sum(&self.tracks).powi(3)).cbrt() + sum(&self.returns)
     }
 
@@ -78,14 +78,20 @@ impl Losses {
         self.resistance(hertz) / (TAU * hertz * self.inductance)
     }
 
-    /// Henries per metre, with the field inside the copper. That field stores as much as the skin
-    /// loses. It stops growing where the skin would be deeper than the copper.
+    /// Henries per metre, with the field inside the copper. That field stores as much as smooth skin loses. It stops
+    /// growing where the skin would be deeper than the copper. Rough copper adds what its loss asks for by Kramers and
+    /// Kronig, which stays finite as the frequency falls and so needs no such limit.
     pub fn inductance(&self, hertz: f64) -> f64 {
         let sum = |parts: &[(f64, f64)]| -> f64 { parts.iter().map(|(_, squares)| squares).sum() };
         let tracks = sum(&self.tracks);
         let filled = (self.direct / (tracks * skin_resistance(1.0))).powi(2);
-        let hertz = hertz.max(filled);
-        self.inductance + skin_resistance(hertz) * (tracks + sum(&self.returns)) / (TAU * hertz)
+        let smooth = hertz.max(filled);
+        let depth = skin_depth(hertz);
+        let all = self.tracks.iter().chain(&self.returns);
+        let added: f64 = all.map(|(rz, squares)| squares * (rough(*rz, depth).1 - 1.0)).sum();
+        let internal =
+            skin_resistance(smooth) * (tracks + sum(&self.returns)) / smooth + skin_resistance(hertz) * added / hertz;
+        self.inductance + internal / TAU
     }
 
     /// Farads per metre, and siemens per metre for each radian per second. A laminate that changes with
@@ -123,7 +129,7 @@ impl Losses {
     }
 }
 
-/// How much further current has to go over rough copper, by Hammerstad's formula. It never passes 2.
-fn rough(roughness: f64, depth: f64) -> f64 {
-    1.0 + 2.0 / PI * (1.4 * (roughness / depth).powi(2)).atan()
+/// How deep current goes into copper, in metres.
+fn skin_depth(hertz: f64) -> f64 {
+    (RESISTIVITY / (PI * hertz * MAGNETIC)).sqrt()
 }

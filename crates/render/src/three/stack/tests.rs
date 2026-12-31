@@ -56,7 +56,7 @@ fn a_stack_from_the_file_is_kept() {
         colour: colour.map(Into::into),
         permittivity: None,
         loss_tangent: None,
-        roughness: None,
+        roughness: Default::default(),
         spec_frequency: None,
         dielectric_model: Default::default(),
     };

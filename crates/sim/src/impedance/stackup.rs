@@ -50,8 +50,8 @@ pub(super) struct Copper {
     pub base: f64,
     /// The other face.
     pub tip: f64,
-    /// RMS, in metres.
-    pub roughness: f64,
+    /// Ten-point roughness Rz of the base and of the other faces, in metres. Smooth where it isn't known.
+    pub roughness: [f64; 2],
 }
 
 impl Copper {
@@ -238,7 +238,7 @@ fn sheets(stack: &[StackLayer]) -> (Vec<Slab>, Vec<Copper>) {
             id,
             base,
             tip,
-            roughness: to_mm(sheet.roughness.unwrap_or(0).max(0)) * 1e-3,
+            roughness: [sheet.roughness.bonded, sheet.roughness.other].map(|rz| to_mm(rz.unwrap_or(0).max(0)) * 1e-3),
         });
         height = below;
     }
@@ -294,8 +294,13 @@ fn assumed(stack: &[StackLayer]) -> Vec<String> {
         ));
     }
     let copper = |s: &&StackLayer| matches!(s.kind, StackKind::Copper(_));
-    if stack.iter().filter(copper).any(|s| s.roughness.is_none()) {
-        notes.push("Copper roughness isn't set in the stackup. Assumed smooth, so loss reads low.".into());
+    let unknown = |s: &&StackLayer| s.roughness.bonded.is_none() || s.roughness.other.is_none();
+    let smooth: Vec<&str> = stack.iter().filter(copper).filter(unknown).map(|s| &*s.name).collect();
+    if !smooth.is_empty() {
+        notes.push(format!(
+            "Copper roughness isn't set for {}, so that copper is taken as smooth and loss reads low.",
+            smooth.join(", ")
+        ));
     }
     notes
 }

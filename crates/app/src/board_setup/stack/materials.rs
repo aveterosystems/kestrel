@@ -120,7 +120,7 @@ mod tests {
             colour: None,
             permittivity: Some(5.),
             loss_tangent: Some(0.03),
-            roughness: None,
+            roughness: Default::default(),
             spec_frequency: None,
             dielectric_model: Default::default(),
         };

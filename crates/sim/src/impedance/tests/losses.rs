@@ -126,13 +126,3 @@ fn dielectric_loss_follows_the_field() {
         1.0,
     );
 }
-
-#[test]
-fn rough_copper_loses_up_to_twice_as_much() {
-    let [smooth, rough] = [0.0, 2.0].map(|r| microstrip(150.0, 35.0, 100.0, 4.3, r));
-    let more = |hertz: f64| rough.at(hertz).copper_loss / smooth.at(hertz).copper_loss;
-    assert!(more(1e6) < 1.01, "{}", more(1e6));
-    // Hammerstad: 1 + 2/π atan(1.4 (2 / 2.090)²) at 1 GHz.
-    compare("Rough copper at 1 GHz, times smooth", more(1e9), 1.5782, 0.5);
-    assert!((1.95..2.0).contains(&more(1e11)), "{}", more(1e11));
-}
