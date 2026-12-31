@@ -8,6 +8,8 @@
 //!   changed by a slider, which run again as they move; `kept`: both, kept in the project's own file
 //! - `running`: running the analysis, and taking in what it found
 //! - `panel`: the panel: the choice of analysis, its settings, the signals and their figures
+//! - `signals`: which signals are plotted, and what of the sheets has their colours; `probe`: choosing them by a
+//!   click on the schematic
 //! - `plot`: the chart of the signals, against time, frequency or a swept source; `traces`: the traces of
 //!   many runs; `axes`: the figures along its sides; `spread`: the histogram of a measurement over many runs
 
@@ -15,11 +17,15 @@ mod axes;
 mod kept;
 mod panel;
 mod plot;
+mod probe;
 mod running;
 mod setup;
+mod signals;
 mod spread;
 #[cfg(test)]
 mod tests;
+#[cfg(test)]
+mod tests_probe;
 #[cfg(test)]
 mod tests_ways;
 mod traces;
@@ -37,7 +43,7 @@ use std::{
     },
 };
 
-use ecad_spice::{Analysis, Results, Setting, runs::Found};
+use ecad_spice::{Analysis, Netlist, Results, Setting, runs::Found};
 use gpui::{Context, Task};
 
 pub(crate) use ways::{Way, Ways};
@@ -70,6 +76,7 @@ pub(crate) struct Circuit {
     pub failed: Option<String>,
     /// The signals plotted, by KiCad's names such as `V(/out)`, for each analysis.
     pub plotted: [Vec<String>; 5],
+    probe: probe::Probe,
     /// Where the cursor is, from 0 at the left of the plot to 1.
     pub cursor: Option<f64>,
 }
@@ -90,6 +97,9 @@ impl Drop for Running {
     }
 }
 
+/// Which opening of a project, and which state of its schematic then. A step that is undone gives the same one again.
+type State = (u32, u64);
+
 /// What one run, or the runs of a sweep, Monte Carlo or worst case, found.
 pub(crate) struct Ran {
     pub analysis: Analysis,
@@ -100,6 +110,11 @@ pub(crate) struct Ran {
     pub found: Found,
     /// KiCad's name of each vector of the first run, in their order.
     pub signals: Vec<String>,
+    /// The signals of nets and parts of the schematic, without those inside a model.
+    pub listed: Vec<String>,
+    /// The state of the schematic it was run on, and its netlist.
+    state: State,
+    netlist: Arc<Netlist>,
     /// The voltage of each net by its name on the schematic, after an operating point.
     pub voltages: BTreeMap<Arc<str>, f64>,
     /// What was wrong with parts that still let it run.
@@ -122,6 +137,7 @@ impl Default for Circuit {
             ran: None,
             failed: None,
             plotted: Default::default(),
+            probe: probe::Probe::default(),
             cursor: None,
         }
     }
@@ -139,6 +155,9 @@ impl Workspace {
         self.circuit.shown = shown;
         if shown && matches!(self.view, View::Board | View::Simulate) {
             self.set_view(View::Schematic, cx);
+        }
+        if !shown && self.probes() {
+            self.put_tool_away(cx);
         }
         self.follow_sheet_style(cx);
         cx.notify();
@@ -166,5 +185,10 @@ impl Ran {
     /// What the first run found, which is the only one of a run made once.
     pub(crate) fn results(&self) -> &Results {
         &self.found.runs[0]
+    }
+
+    /// One operating point, which has values and no plot.
+    fn is_one_point(&self) -> bool {
+        self.way == Way::Once && self.analysis.index() == 0
     }
 }

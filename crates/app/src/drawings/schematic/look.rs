@@ -73,6 +73,8 @@ impl Workspace {
         };
         let is_on_one = match item {
             Item::Symbol(i) => names_a_net(i) == Some(true),
+            // The probe takes the current of the pin, and not its net.
+            Item::Pin(i, _) if self.probes() => names_a_net(i) == Some(true),
             Item::Wire(_) | Item::Pin(..) | Item::Label(_) | Item::SheetPin(..) => true,
             Item::Junction(_) | Item::BusEntry(_) => true,
             _ => false,

@@ -185,3 +185,37 @@ fn readings_may_stand_beside_each_wire_or_label_of_their_net() {
     ];
     assert_eq!(places, wanted);
 }
+
+/// What is plotted has the colour of its trace, whatever colour its net has, on the sheet it is on and no other.
+#[test]
+fn what_is_plotted_has_the_colour_of_its_trace() {
+    let schematic = schematic();
+    let nets = Nets::build(&schematic);
+    let settings = NetSettings {
+        colours: [("/VDD".into(), 0x46c8f0)].into(),
+        ..Default::default()
+    };
+    let style = SheetStyle {
+        net_colours: Some(Arc::new(settings)),
+        power: true,
+        plotted: Arc::new(Plotted {
+            nets: [("/VDD".into(), [255, 0, 0])].into(),
+            pins: [((0, Item::Pin(0, 1)), [0, 255, 0]), ((1, Item::Pin(0, 0)), [0, 0, 255])].into(),
+        }),
+        ..Default::default()
+    };
+    let colours = |sheet: usize| {
+        let page = ecad_nets::Page {
+            nets: Some(&nets),
+            ..ecad_nets::Page::new(&schematic, sheet).unwrap()
+        };
+        NetSigns::of(&style, &page).colours
+    };
+    let rgb = |colour: u32| colour & 0xff_ffff;
+    let top = colours(0);
+    assert_eq!(top.get(&Item::Wire(2)).copied().map(rgb), Some(0xff_0000));
+    assert_eq!(top.get(&Item::Pin(0, 1)).copied().map(rgb), Some(0x00_ff00));
+    assert_eq!(top.get(&Item::Pin(0, 0)), None, "that pin is on the other sheet");
+    assert_eq!(top.get(&Item::Wire(0)), None);
+    assert_eq!(colours(1).get(&Item::Pin(0, 0)).copied().map(rgb), Some(0x00_00ff));
+}

@@ -2,7 +2,8 @@
 //!
 //! A net that has a colour of its own shows it as a band behind its wires, and as the wires themselves unless the file
 //! gives those a colour. Any other that brings power has the colour of all supplies or grounds, with its labels and
-//! power symbols. The pins of parts stay as their symbol has them.
+//! power symbols. A net or a pin that is plotted has the colour of its trace before any other. Other pins of parts stay
+//! as their symbol has them.
 
 use std::collections::{BTreeMap, HashMap};
 use std::sync::Arc;
@@ -11,7 +12,7 @@ use ecad_model::*;
 use ecad_nets::{Item, Net, Nets, Page, Power, pins};
 
 use super::{
-    PairRule, SheetStyle, draw,
+    PairRule, Plotted, SheetStyle, draw,
     painter::{Shade, own},
 };
 
@@ -111,6 +112,7 @@ struct Looks<'a> {
     nets: &'a Nets,
     /// What gives nets colours of their own.
     own: Option<(&'a NetSettings, NetClasses)>,
+    plotted: &'a Plotted,
     /// Whether those that bring power have a colour.
     shows_power: bool,
     colours: HashMap<Net, Option<u32>>,
@@ -124,6 +126,7 @@ impl<'a> Looks<'a> {
             page,
             nets,
             own: settings.map(|settings| (&**settings, NetClasses::new(settings.clone()))),
+            plotted: &style.plotted,
             shows_power: style.power,
             colours: HashMap::new(),
             elsewhere: HashMap::new(),
@@ -131,8 +134,11 @@ impl<'a> Looks<'a> {
     }
 
     fn colours(&mut self) -> HashMap<Item, u32> {
-        if self.own.is_none() && !self.shows_power {
-            return HashMap::new();
+        let pins = self.plotted.pins.iter();
+        let pins = pins.filter(|((instance, _), _)| *instance as usize == self.page.instance);
+        let pins: HashMap<Item, u32> = pins.map(|((_, pin), colour)| (*pin, of_rgb(*colour))).collect();
+        if self.own.is_none() && !self.shows_power && self.plotted.nets.is_empty() {
+            return pins;
         }
         let sheet = self.page.sheet();
         let wires = numbered(&sheet.wires, Item::Wire)
@@ -151,6 +157,7 @@ impl<'a> Looks<'a> {
             let colour = self.colour(Item::Pin(i, 0)).filter(|c| !is_own(*c));
             out.extend(colour.map(|colour| (Item::Symbol(i), colour)));
         }
+        out.extend(pins);
         out
     }
 
@@ -167,9 +174,10 @@ impl<'a> Looks<'a> {
         });
         let given = given.map(|colour| {
             let [_, r, g, b] = colour.to_be_bytes();
-            own([r, g, b, 255], false)
+            of_rgb([r, g, b])
         });
-        let colour = given.or_else(|| self.power(net));
+        let plotted = self.plotted.nets.get(name).map(|colour| of_rgb(*colour));
+        let colour = plotted.or(given).or_else(|| self.power(net));
         self.colours.insert(net, colour);
         colour
     }
@@ -188,6 +196,10 @@ impl<'a> Looks<'a> {
         let known = self.elsewhere.entry(net);
         known.or_insert_with(|| goes_on(page, nets, net)).clone()
     }
+}
+
+fn of_rgb([r, g, b]: [u8; 3]) -> u32 {
+    own([r, g, b, 255], false)
 }
 
 /// Whether a colour is that of one net alone.

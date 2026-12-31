@@ -7,7 +7,7 @@ use ecad_fab::{File, Options, Progress};
 use ecad_model::{Board, LayerId, Schematic};
 use ecad_nets::Nets;
 use ecad_pdf::{About, BoardLook, SheetLook};
-use ecad_render::Theme;
+use ecad_render::{SheetStyle, Theme};
 
 use super::Choices;
 use crate::{NAME, workspace::Workspace};
@@ -56,7 +56,11 @@ impl Workspace {
         let has_sheets = !design.schematic.instances.is_empty();
         let sheets = (schematic && has_sheets).then(|| {
             let look = SheetLook {
-                style: design.sheet_style.clone(),
+                style: SheetStyle {
+                    // The colours of a plot mean nothing on paper without the plot.
+                    plotted: Arc::default(),
+                    ..design.sheet_style.clone()
+                },
                 theme: choices.pdf_in_colour.then(|| self.sheet_theme()),
             };
             (design.schematic.clone(), design.nets.clone(), look)

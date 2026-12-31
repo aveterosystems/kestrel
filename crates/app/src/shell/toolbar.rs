@@ -23,6 +23,7 @@ fn tool_note(id: &str) -> &'static str {
         "multi" => "Drag a box over the pads, or click them. Then route.",
         "tune" => "Click a straight track to add length.",
         "measure" => "Click two points.",
+        "probe" => "Click a wire for its voltage or a pin for its current. Esc to stop.",
         "zone" => "Click the corners of the area.",
         "rulearea" => "Click the corners of the rule area.",
         "keepout" => "Click the corners of the keep-out.",

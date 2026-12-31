@@ -70,15 +70,13 @@ impl Workspace {
     pub(super) fn chosen_signals(&self, ran: &Ran) -> Vec<(String, String, Hsla)> {
         let colours = self.trace_palette();
         let plotted = &self.circuit.plotted[ran.analysis.index()];
-        let names = ran.results().vectors.iter().map(|v| v.name.clone());
-        let mut chosen: Vec<_> = names.zip(&ran.signals).filter(|(_, s)| plotted.contains(s)).collect();
-        // By name, so a signal keeps its colour though ngspice orders its vectors differently between runs.
-        chosen.sort_by(|a, b| a.1.cmp(b.1));
-        let coloured = chosen
-            .into_iter()
-            .enumerate()
-            .map(|(n, (name, signal))| (name, signal.clone(), colours[n % colours.len()]));
-        coloured.collect()
+        let vectors = &ran.results().vectors;
+        // In the order they were chosen, so another one leaves the colours of those before it as they are.
+        let found = plotted.iter().enumerate().filter_map(|(n, signal)| {
+            let at = ran.signals.iter().position(|s| s == signal)?;
+            Some((vectors[at].name.clone(), signal.clone(), colours[n % colours.len()]))
+        });
+        found.collect()
     }
 
     fn traces_of(

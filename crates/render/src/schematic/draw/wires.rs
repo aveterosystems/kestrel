@@ -30,8 +30,8 @@ fn width_on_net(w: &Wire, of_net: Option<u32>) -> Nm {
     wire_width(w) * if brings_power { 3 } else { 2 } / 2
 }
 
-/// The colour of a net as a band behind a wire, so that it is seen from afar and the line stays clear.
-fn band(p: &mut Painter, item: Item, path: &[ShapeKind], width: Nm) {
+/// The colour of a net, or of a pin that is plotted, as a band behind its line, so that it is seen from afar and the line stays clear.
+pub(super) fn band(p: &mut Painter, item: Item, path: &[ShapeKind], width: Nm) {
     if let Some(colour) = p.signs.colours.get(&item).copied().filter(|&colour| is_own(colour)) {
         let solids = solids(path, width + BAND, LineStyle::Solid);
         p.add(Level::Band, WIRE, colour | FADED, 0, &solids);

@@ -80,9 +80,10 @@ impl Workspace {
             self.pointer.over = None;
             return cx.notify();
         }
-        let is_outlined = matches!(self.tool, "select" | "route" | "multi") && !self.routing.is_under_way();
+        let is_outlined = matches!(self.tool, "select" | "route" | "multi" | "probe") && !self.routing.is_under_way();
         self.pointer.over = match (drawing, place) {
             _ if !is_outlined => None,
+            (DrawingId::Sheet, Some(place)) if self.probes() => self.probe_hovered(place, cx).map(Thing::Sheet),
             (DrawingId::Sheet, Some(place)) => self.sheet_thing(place, cx).map(Thing::Sheet),
             (DrawingId::Board, Some(place)) if self.tool != "select" => {
                 self.copper_to_start_on(place, cx).map(Thing::Board)
@@ -236,6 +237,9 @@ impl Workspace {
             }
             // There is nothing to select or change on results.
             (MouseButton::Left | MouseButton::Right, ..) if self.view == View::Simulate => {}
+            (MouseButton::Left, false, Some(at)) if drawing == DrawingId::Sheet && self.probes() => {
+                self.probe_click(at, cx);
+            }
             (MouseButton::Left, false, None) if !add => self.select(Selection::Nothing, false, cx),
             (MouseButton::Left, false, Some(at)) => match drawing {
                 DrawingId::Sheet => self.sheet_click(at, add, net, cx),
@@ -346,6 +350,7 @@ impl Workspace {
             return self.results_note(cx);
         }
         match self.pointer.over {
+            Some(Thing::Sheet(i)) if self.probes() => self.probe_note(i),
             Some(Thing::Sheet(i)) => self.describe_on_sheet(i),
             Some(Thing::Board(i)) => self.describe_on_board(i),
             None => self.measured_note(),

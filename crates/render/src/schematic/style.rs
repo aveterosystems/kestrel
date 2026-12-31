@@ -4,6 +4,7 @@ use std::collections::BTreeMap;
 use std::sync::Arc;
 
 use ecad_model::{NetSettings, Nm};
+use ecad_nets::Item;
 
 use super::{Lettering, SymbolStyle};
 
@@ -27,6 +28,16 @@ pub struct SheetStyle {
     /// What a simulation found at nets, such as `4.95 V`, by the name of the net, to stand beside
     /// one of its wires on each sheet.
     pub readings: Option<Arc<BTreeMap<Arc<str>, String>>>,
+    /// What of the sheets is plotted, in the colours of the traces.
+    pub plotted: Arc<Plotted>,
+}
+
+/// The nets whose voltage and the pins whose current are plotted, with the red, green and blue of their traces.
+#[derive(Clone, Debug, Default, PartialEq)]
+pub struct Plotted {
+    pub nets: BTreeMap<Arc<str>, [u8; 3]>,
+    /// By the use of the sheet and the pin on it.
+    pub pins: BTreeMap<(u32, Item), [u8; 3]>,
 }
 
 /// What the rules ask of differential pairs.
