@@ -45,8 +45,9 @@ struct Standing {
     deep: f64,
 }
 
-/// The parts of each row beside each other, each as close to its line as the others let it.
-pub(super) fn in_front(rules: &Rules, connector: u32, faces: f64, rows: &[Row]) -> Vec<PartPlace> {
+/// The parts of each row beside each other, each as close to its line as the others let it. Lines that go round to the end
+/// of a row of pins go `aside` further than they have to.
+pub(super) fn in_front(rules: &Rules, connector: u32, faces: f64, rows: &[Row], aside: f64) -> Vec<PartPlace> {
     let own = &rules.board().footprints[connector as usize];
     let out = way(faces + own.place.angle);
     let ways = Ways {
@@ -62,7 +63,7 @@ pub(super) fn in_front(rules: &Rules, connector: u32, faces: f64, rows: &[Row]) 
     };
     let to_middle = on(middle_of(&front), ways.along);
     lines.retain(|net, _| has_part(net));
-    let mut lines = spread(lines, to_middle);
+    let mut lines = spread(lines, to_middle, aside);
     let mut places = Vec::new();
     for row in rows {
         let both = row.parts.iter().filter_map(|pad| both_ways(rules, *pad, &lines, &ways));
@@ -124,16 +125,16 @@ fn lines(connector: &Footprint, ways: &Ways) -> HashMap<NetId, Line> {
 /// Where each line comes to the rows. From pins that stand one behind the other the lines go to the side first, to where
 /// the connector has its body, and the pin nearest to the rows turns first. So none crosses another. Two like that are
 /// those of a header with two rows, whose lines come out between its pins.
-fn spread(lines: HashMap<NetId, Line>, to_middle: f64) -> HashMap<NetId, f64> {
+fn spread(lines: HashMap<NetId, Line>, to_middle: f64, aside: f64) -> HashMap<NetId, f64> {
     let is_behind = |a: &Line, b: &Line| (a.along - b.along).abs() < 1.0;
     let at = |line: &Line| {
         let column = lines.values().filter(|other| is_behind(line, other));
         let nearer = column.clone().filter(|other| other.out > line.out).count();
-        let step = match column.count() > 2 {
-            true => LINES_APART.copysign(to_middle - line.along),
+        let off = match column.count() > 2 {
+            true => aside + LINES_APART * nearer as f64,
             false => 0.0,
         };
-        line.along + step * nearer as f64
+        line.along + off.copysign(to_middle - line.along)
     };
     lines.iter().map(|(net, line)| (*net, at(line))).collect()
 }

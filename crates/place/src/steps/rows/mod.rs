@@ -10,6 +10,8 @@
 mod beside;
 mod standing;
 
+use std::collections::BTreeSet;
+
 use ecad_edit::{Command, PartPlace};
 use ecad_model::*;
 use ecad_rules::{BoardEdge, Rules};
@@ -19,6 +21,10 @@ use crate::request::{Error, Request};
 use crate::scene::{Body, Unit, moved};
 use crate::wish::{Need, PadRef, Row, Wish};
 use standing::in_front;
+
+/// So far, in steps like that, the rows at the end of a row of pins may go along the connector for more room.
+const FURTHEST_ASIDE: Nm = 10 * MM;
+const ASIDE: usize = 500_000;
 
 /// The board with these parts in front of their connectors, each now one with it. Also the places of those whose
 /// connector stays, as nothing else tells where they went.
@@ -42,24 +48,26 @@ pub(crate) fn stand(request: &Request, rules: Rules, units: &mut Vec<Unit>) -> R
             ..*row
         };
         let mut rows: Vec<Row> = rows.iter().map(free).collect();
-        // What has something in its way finds a place like any other part.
-        let places = loop {
-            let places = in_front(&rules, *part, *faces, &rows);
+        let is_loose = |n: u32| units.iter().any(|unit| unit.moves && unit.parts.contains(&n));
+        // Where a connector goes that isn't on the board yet, its rows go too.
+        let stays = !units[own].moves;
+        let tried = |rows: &[Row], aside: Nm| {
+            let places = in_front(&rules, *part, *faces, rows, aside as f64);
             let after = rules.after(&Command::Place(places.clone()).on(rules.board())?.board);
-            let is_new = |n: u32| places.iter().any(|place| place.part == n);
-            let is_loose = |n: u32| !is_new(n) && units.iter().any(|unit| unit.moves && unit.parts.contains(&n));
-            let clashes = clashes(&after, is_new).into_iter();
-            let firm = clashes.filter(|(a, b)| !is_loose(*a) && !b.is_some_and(is_loose));
-            let mut wrong: Vec<u32> = firm
-                .flat_map(|(a, b)| [Some(a), b])
-                .flatten()
-                .filter(|n| is_new(*n))
-                .collect();
-            // Where a connector goes that isn't on the board yet, its rows go too.
-            if !units[own].moves {
-                let over = places.iter().filter(|place| is_over_the_edge(&after, place.part));
-                wrong.extend(over.map(|place| place.part));
+            let wrong = in_the_way(&after, &places, &is_loose, stays);
+            Ok::<_, Error>((places, after, wrong))
+        };
+        // All of them together go further along the connector before one alone goes elsewhere.
+        let mut aside = (usize::MAX, 0);
+        for step in (0..=FURTHEST_ASIDE).step_by(ASIDE) {
+            aside = aside.min((tried(&rows, step)?.2.len(), step));
+            if aside.0 == 0 {
+                break;
             }
+        }
+        // What still has something in its way finds a place like any other part.
+        let places = loop {
+            let (places, after, wrong) = tried(&rows, aside.1)?;
             if wrong.is_empty() {
                 rules = after;
                 break places;
@@ -75,6 +83,22 @@ pub(crate) fn stand(request: &Request, rules: Rules, units: &mut Vec<Unit>) -> R
         units.retain(|unit| !taken(unit));
     }
     Ok((rules, stay))
+}
+
+/// Those of the new parts that are too close to something that isn't placed after them, and over the edge of the board if
+/// their connector `stays`.
+fn in_the_way(after: &Rules, places: &[PartPlace], is_loose: &dyn Fn(u32) -> bool, stays: bool) -> BTreeSet<u32> {
+    let is_new = |n: u32| places.iter().any(|place| place.part == n);
+    let is_loose = |n: u32| !is_new(n) && is_loose(n);
+    let clashes = clashes(after, is_new).into_iter();
+    let firm = clashes.filter(|(a, b)| !is_loose(*a) && !b.is_some_and(is_loose));
+    let over = places.iter().map(|place| place.part);
+    let over = over.filter(|part| stays && is_over_the_edge(after, *part));
+    firm.flat_map(|(a, b)| [Some(a), b])
+        .flatten()
+        .filter(|n| is_new(*n))
+        .chain(over)
+        .collect()
 }
 
 fn is_over_the_edge(rules: &Rules, part: u32) -> bool {

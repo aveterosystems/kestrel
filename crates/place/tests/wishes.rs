@@ -166,13 +166,21 @@ fn at_the_end_of_a_row_of_pins_the_nearest_pin_has_its_part_at_the_outside() {
     };
     // Down past the last pin, with the body of the connector to the left of its pins.
     *faces = 270.0;
+    made::put(&mut board, 0, 20.0, 20.0);
     made::change(&mut board, 0, |f| {
         f.pads.iter_mut().for_each(|pad| pad.at.x += mm(1.5));
     });
-    let (_, after) = placed(&board, vec![wish]);
+    let (_, after) = placed(&board, vec![wish.clone()]);
     let at = [1, 3, 4, 2].map(|part| pad(&after, part, 1));
     assert!(at.iter().all(|at| at.y > pad(&after, 0, 3).y), "{at:?}");
     assert!(at.is_sorted_by_key(|at| -at.x), "no line crosses another: {at:?}");
+    // Something is in the way of the first of them, and all go past it together.
+    board.zones = Arc::new(vec![Arc::new(made::keepout((20.0, 28.0), (26.0, 40.0)))]);
+    let (_, past) = placed(&board, vec![wish]);
+    let past = [1, 3, 4, 2].map(|part| pad(&past, part, 1));
+    let steps = |at: [Point; 4]| [1, 2, 3].map(|n| at[n - 1] - at[n]);
+    assert_eq!(steps(past), steps(at));
+    assert!(past.iter().all(|at| at.x < mm(20.0)), "{past:?}");
 }
 
 #[test]

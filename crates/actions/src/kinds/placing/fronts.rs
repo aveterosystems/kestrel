@@ -50,7 +50,8 @@ pub(super) fn fronts(board: &Board, schematic: &Schematic, needs: &[Need]) -> Ve
             .filter(|net| is_signal(*net))
             .collect();
         let has_room = !is_there || edge.contains(before(connector, faces)) != Some(false);
-        let faces = match has_room && are_at_front(connector, &own, faces) {
+        let is_before = has_room && are_at_front(connector, &own, faces);
+        let faces = match is_before {
             true => faces,
             false => to_end(connector, faces, middle),
         };
@@ -73,7 +74,8 @@ pub(super) fn fronts(board: &Board, schematic: &Schematic, needs: &[Need]) -> Ve
         }
         let row = |(n, parts)| Row {
             parts,
-            is_beside: n < 2,
+            // At the end of the pins the lines come one after the other, too close for parts across them.
+            is_beside: n < 2 && is_before,
         };
         let rows = rows.into_iter().enumerate().map(row);
         let rows: Vec<Row> = rows.filter(|row| !row.parts.is_empty()).collect();
