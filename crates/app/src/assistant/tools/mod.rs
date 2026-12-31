@@ -8,7 +8,7 @@
 //! - `layout_needs`: what the circuit needs of its layout, and whether the board gives it
 //! - `checks`: asking for the checks
 //! - `simulate`: asking the solver; `results`: its answers in words, `ground`: how whole the ground is, and `loops`:
-//!   the switching loops
+//!   the switching loops; `circuit`: ngspice on the schematic, as the Circuit part of the Simulation panel runs it
 //! - `find_parts`, `symbols`: the parts there are in the libraries, to build with, `alike` for short lists of them;
 //!   `datasheets`: what documents say of them, `passages`: what a maker's server says in place of one
 //! - `picture`: how the board or a sheet looks, `copper_picture`: which copper is whose,
@@ -21,6 +21,7 @@
 mod alike;
 mod board_setup;
 mod checks;
+mod circuit;
 mod copper_picture;
 mod datasheets;
 mod decoupling;

@@ -172,7 +172,7 @@ impl Analysis {
 
 impl Scale {
     /// SPICE's word for it.
-    pub(super) fn word(self) -> &'static str {
+    pub fn word(self) -> &'static str {
         match self {
             Self::Decade => "dec",
             Self::Octave => "oct",
@@ -180,7 +180,8 @@ impl Scale {
         }
     }
 
-    pub(super) fn read(word: &str) -> Option<Self> {
+    /// The scale of SPICE's word for it: `dec`, `oct` or `lin`.
+    pub fn read(word: &str) -> Option<Self> {
         match word.to_lowercase().as_str() {
             "dec" => Some(Self::Decade),
             "oct" => Some(Self::Octave),

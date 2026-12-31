@@ -1,29 +1,30 @@
 //! `simulate`: voltage drop and heat over the board, with the loads that are set or others given for the
-//! question, how whole its ground is, its switching loops and its decoupling.
+//! question, how whole its ground is, its switching loops and its decoupling; and the circuit of the
+//! schematic in ngspice, which `circuit` answers.
 
 use ecad_actions::loads::tried;
 use ecad_assist::{StepWords, Tool};
 use ecad_sim::{Aim, Control, Failure, Setup, Solver, Study};
 use serde_json::{Value, json};
 
-use super::{Answer, Known, decoupling, ground, loops, results, solved_picture};
+use super::{Answer, Known, circuit, decoupling, ground, loops, results, solved_picture};
 use crate::background::on_few_cores;
 
 pub(super) fn tool() -> Tool {
     Tool {
         name: "simulate",
-        about: "Voltage drop and current, or temperature, on the board's copper with the loads set. ground needs \
-                none: what cuts the ground layer and how far return currents go round. loops needs none: the \
-                inductance of each switching loop. decoupling: impedance at net's loads; figures: volts, \
-                ripple_percent, step_amps, up_to_mhz, regulator_mohm, regulator_nh.",
+        about: "drop or heat: board copper with loads set; ground: cuts in its plane, return detours; \
+                loops: loop inductance; decoupling: impedance at net's loads, figures volts ripple_percent step_amps \
+                up_to_mhz regulator_mohm regulator_nh. circuit: ngspice; figures: analysis (op dc ac tran noise), its \
+                settings, run {how: sweep|monte_carlo|worst_case}, tuned {R1:2200}, signals, at.",
         takes: json!({
-            "what": { "enum": ["drop", "heat", "ground", "loops", "decoupling"] },
+            "what": { "enum": ["drop", "heat", "ground", "loops", "decoupling", "circuit"] },
             "net": { "type": "string" },
-            "figures": { "type": "object" },
+            "figures": {},
             "loads": {
                 "type": "array",
                 "items": { "type": "object" },
-                "description": "Others to try once, as for set_loads, without a source.",
+                "description": "Tried once, as for set_loads, no source.",
             },
         }),
         needs: &["what"],
@@ -38,6 +39,7 @@ pub(super) fn tool() -> Tool {
                     Some("ground") => "the ground",
                     Some("loops") => "switching loops",
                     Some("decoupling") => "decoupling",
+                    Some("circuit") => "the circuit",
                     _ => "voltage drop",
                 }
                 .to_owned()
@@ -47,6 +49,9 @@ pub(super) fn tool() -> Tool {
 }
 
 pub(super) fn answer(known: &Known, given: &Value) -> Result<Answer, String> {
+    if given["what"] == "circuit" {
+        return circuit::answer(known, &given["figures"]);
+    }
     if !known.design.has_board {
         return Err("There is no board to simulate yet.".to_owned());
     }
