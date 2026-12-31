@@ -120,10 +120,18 @@ impl Netlist {
                 out += ".save all\n.probe alli\n";
             }
             for directive in &self.directives {
-                if analysis.is_none() || !is_analysis(directive) {
-                    out += directive;
-                    out.push('\n');
+                match analysis {
+                    None => out += directive,
+                    // Only the analysis gives way to the one chosen; options written with it stay.
+                    Some(_) => {
+                        let kept: Vec<&str> = directive.lines().filter(|line| !is_analysis(line.trim())).collect();
+                        if kept.is_empty() {
+                            continue;
+                        }
+                        out += &kept.join("\n");
+                    }
                 }
+                out.push('\n');
             }
             if let Some(analysis) = analysis {
                 out += analysis;

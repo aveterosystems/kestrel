@@ -100,10 +100,17 @@ impl Workbook {
         let Some(object) = entry.as_object_mut() else {
             return;
         };
-        let kept = commands(object)
-            .into_iter()
-            .filter(|c| c.starts_with(".kicad") || c.starts_with(".save") || c.starts_with(".probe"));
-        let kept: Vec<String> = kept.collect();
+        // Options written under the old analysis, and every other command, stay.
+        let old = commands(object);
+        let mut command = command;
+        for under in old
+            .iter()
+            .filter(|c| Analysis::read(c).is_some())
+            .flat_map(|c| c.lines().skip(1))
+        {
+            command = format!("{command}\n{under}");
+        }
+        let kept: Vec<String> = old.iter().filter(|c| Analysis::read(c).is_none()).cloned().collect();
         let kept = if kept.is_empty() {
             vec![".kicad adjustpaths".into(), ".save all".into()]
         } else {
@@ -264,5 +271,33 @@ mod tests {
         assert_eq!(Workbook::path(&project), folder.join("sims/a.wbk"));
         std::fs::write(&project, "{}").unwrap();
         assert_eq!(Workbook::path(&project), path);
+    }
+
+    #[test]
+    fn options_under_an_analysis_stay_when_it_changes() {
+        let text = r#"{"tabs": [{"analysis": "TRAN", "commands": [".tran 200n 120m\n.option reltol=0.01", ".kicad adjustpaths", ".options gmin=1e-12"]}]}"#;
+        let mut book = Workbook {
+            json: serde_json::from_str(text).unwrap(),
+        };
+        let tran = book.tabs().remove(0).analysis;
+        assert_eq!(tran.settings()[1].1, "120m");
+        let longer = Analysis::Transient {
+            step: "200n".into(),
+            stop: "1".into(),
+            start: "0".into(),
+        };
+        book.put(&Tab {
+            analysis: longer,
+            signals: vec![],
+        });
+        let commands = book.json.pointer("/tabs/0/commands").unwrap();
+        assert_eq!(
+            commands,
+            &json!([
+                ".tran 200n 1\n.option reltol=0.01",
+                ".kicad adjustpaths",
+                ".options gmin=1e-12"
+            ])
+        );
     }
 }

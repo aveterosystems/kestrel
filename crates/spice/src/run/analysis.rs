@@ -132,9 +132,10 @@ impl Analysis {
         }
     }
 
-    /// The analysis a SPICE command asks for, such as one written on the sheet. `None` for others.
+    /// The analysis a SPICE command asks for, such as one written on the sheet. Only its first line
+    /// is read, as KiCad keeps options under it. `None` for others.
     pub fn read(command: &str) -> Option<Self> {
-        let words: Vec<String> = command.split_whitespace().map(str::to_owned).collect();
+        let words: Vec<String> = command.lines().next()?.split_whitespace().map(str::to_owned).collect();
         let word = |at: usize| words.get(at).cloned();
         match words.first()?.to_lowercase().as_str() {
             ".op" => Some(Self::OperatingPoint),

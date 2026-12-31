@@ -16,7 +16,7 @@ fn simulate(name: &str, parts: &[Part], command: &str) -> Results {
     let netlist = netlist_of(&path);
     assert!(netlist.problems.is_empty(), "{:?}", netlist.problems);
     let text = netlist.text(Some(command));
-    run::run(&text, &path.parent().unwrap().join("run")).unwrap_or_else(|e| panic!("{e}\n{text}"))
+    run::run(&text, &path.parent().unwrap().join("run"), &Default::default()).unwrap_or_else(|e| panic!("{e}\n{text}"))
 }
 
 fn part<'a>(reference: &'a str, value: &'a str, nets: [&'a str; 2]) -> Part<'a> {
@@ -26,6 +26,18 @@ fn part<'a>(reference: &'a str, value: &'a str, nets: [&'a str; 2]) -> Part<'a> 
         nets,
         fields: &[],
     }
+}
+
+#[test]
+fn options_written_with_the_sheet_analysis_stay_when_another_is_chosen() {
+    let path = write(
+        "options",
+        &[part("V1", "10", ["in", "0"]), part("R1", "1k", ["in", "0"])],
+        &[".tran 1u 1m\\n.option reltol=0.01"],
+    );
+    let text = netlist_of(&path).text(Some(".op"));
+    assert!(text.contains(".option reltol=0.01\n"), "{text}");
+    assert!(!text.contains(".tran"), "{text}");
 }
 
 #[test]
@@ -197,4 +209,26 @@ fn signals_take_the_names_of_the_schematic() {
     assert_eq!(netlist.signal("v(/in)"), "V(/In)");
     assert_eq!(netlist.signal("i(rload1)"), "I(Rload1)");
     assert_eq!(netlist.signal("v-sweep"), "v-sweep");
+}
+
+#[test]
+#[ignore = "needs ngspice"]
+fn a_long_run_stops_when_asked() {
+    let parts = [
+        part("V1", "PULSE(0 1 0 1n 1n 1u 2u)", ["in", "0"]),
+        part("R1", "1k", ["in", "out"]),
+        part("C1", "1n", ["out", "0"]),
+    ];
+    let path = write("stopped", &parts, &[]);
+    let text = netlist_of(&path).text(Some(".tran 1p 1"));
+    let stop = std::sync::Arc::new(std::sync::atomic::AtomicBool::new(false));
+    let stopping = stop.clone();
+    std::thread::spawn(move || {
+        std::thread::sleep(std::time::Duration::from_millis(300));
+        stopping.store(true, std::sync::atomic::Ordering::Relaxed);
+    });
+    let started = std::time::Instant::now();
+    let ran = run::run(&text, &path.parent().unwrap().join("run"), &stop);
+    assert_eq!(ran.err().as_deref(), Some(ecad_spice::STOPPED));
+    assert!(started.elapsed().as_secs_f64() < 2., "took {:?}", started.elapsed());
 }
