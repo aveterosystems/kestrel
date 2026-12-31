@@ -229,6 +229,29 @@ impl<'a> Anneal<'a> {
             + self.weights.crossing * self.lines.crossings() as f64
     }
 
+    /// zz: what a layout costs, part by part
+    pub fn zz_why(&self, names: &[&str]) -> String {
+        let near: f64 = (0..self.spots.len()).map(|body| self.near(body, |_| false)).sum::<f64>() / 2.0;
+        let mut wants: Vec<(f64, String)> = Vec::new();
+        for (n, want) in self.scene.wants.iter().enumerate() {
+            let who: Vec<&str> = want.bodies().iter().filter_map(|&b| names.get(b as usize).copied()).collect();
+            let kind = match want.kind { Kind::Near { .. } => "near", Kind::Loop(_) => "loop", Kind::Together(_) => "together", _ => "other" };
+            wants.push((self.want_cost[n], format!("{kind} {}", if who.len() > 4 { "..".into() } else { who.join("+") })));
+        }
+        wants.sort_by(|a, b| b.0.total_cmp(&a.0));
+        let mut nears: Vec<(f64, &str)> = (0..self.spots.len()).map(|b| (self.near(b, |_| false), names[b])).collect();
+        nears.sort_by(|a, b| b.0.total_cmp(&a.0));
+        format!(
+            "near {near:.1} wires {:.1} wants {:.1} crossings {} x {:.1} | {} | near: {}",
+            self.wire_cost.iter().sum::<f64>(),
+            self.want_cost.iter().sum::<f64>(),
+            self.lines.crossings(),
+            self.weights.crossing,
+            wants.iter().take(12).map(|(c, w)| format!("{w} {c:.1}")).collect::<Vec<_>>().join(", "),
+            nears.iter().take(10).map(|(c, w)| format!("{w} {c:.1}")).collect::<Vec<_>>().join(", ")
+        )
+    }
+
     fn middle_of(&self, body: usize) -> Point {
         crate::scene::middle(&self.scene.around(body, self.spots[body]))
     }
