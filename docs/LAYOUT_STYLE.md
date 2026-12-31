@@ -24,6 +24,9 @@ Letters in brackets are the [sources](#sources). *Own* means that we chose the f
 | Nothing stands in the way of a differential pair | own, from the boards of [A] | Scored |
 | Parts are on a grid no finer than 0.25 mm | [A] | Held at 0.5 mm between circuits. Inside a circuit it's 0.1 mm, so that outlines can touch, and so it is for connectors at an edge and boards too full for more |
 | Small parts stand in rows, with their middles or edges in line | [A] | Scored |
+| Capacitors in parallel stand in one row | own, from the boards of [A] | Scored |
+| The pads of a supply face each other, with no other net in between | own, from the boards of [A] | Scored |
+| A chip faces what its pairs go to | own, from the boards of [A] | Scored |
 | Gaps between parts are alike, neither tight nor wide | [A] | Scored: 0.8 mm in a block where there is room |
 | High speed, analogue and power each have a part of the board, and their connectors are at its edge | [A], [E] | Not yet as such. Circuits stay together, and connectors go to the edge |
 | Connectors and holes are symmetric, at round distances | [A] | Not yet |
