@@ -37,14 +37,26 @@ impl Circuit<'_> {
     }
 
     /// Those of the power path that the whole current of the board or of a converter goes along: from one part that
-    /// passes it on to the next, and to the converter. What a bead feeds is quiet, but takes little.
+    /// passes it on to the next, and to the converter. What a bead feeds is quiet, but takes little, unless that is a
+    /// regulator.
     pub fn main_path(&self, supplies: impl IntoIterator<Item = NetId>) -> BTreeSet<NetId> {
         let regulators = self.regulators();
+        let rails = self.rails(self.every_net());
+        let gives = |part: usize, net: NetId| rails.iter().any(|rail| rail.net == net && rail.source == Some(part));
+        let takes = |net: NetId| {
+            self.on(net)
+                .any(|(part, _)| regulators.contains(&part) && !gives(part, net))
+        };
+        let feeds_regulator = |(part, own): At| {
+            let far = (0..self.part(part).pins.len()).filter(|pin| *pin != own);
+            far.map(|pin| self.pin((part, pin)).net)
+                .any(|net| !self.is_ground(net) && takes(net))
+        };
         let is_main = |net: &NetId| {
             self.on(*net).any(|at| match self.sort(at.0) {
                 // The bypass pin of a linear regulator carries nothing.
                 Sort::Chip => regulators.contains(&at.0) && (self.is_for_power(at) || self.is_converter(at.0)),
-                Sort::Bead => false,
+                Sort::Bead => feeds_regulator(at),
                 _ => self.passes_on(at),
             })
         };
@@ -235,5 +247,22 @@ mod tests {
             .map(|part| circuit.name(part))
             .collect();
         assert_eq!(parts, ["F1", "U1"]);
+    }
+
+    #[test]
+    fn a_bead_between_the_plug_and_the_regulator_is_on_the_main_path() {
+        let board = board(
+            "J1 Connector:USB_C USB | VBUS=+5V_USB GND=GND
+             FB1 Device:FerriteBead 100R | 1=+5V_USB 2=+5V
+             U1 Regulator_Linear:MIC5219-3.3 MIC5219 | IN=+5V! GND=GND! OUT=+3V3^
+             U2 MCU:STM32 STM32 | VDD=+3V3! VSS=GND! VDDA=+3V3A!
+             FB2 Device:FerriteBead 100R | 1=+3V3 2=+3V3A",
+        );
+        let net = |name: &str| NetId(board.nets.iter().position(|net| *net.name == *name).unwrap() as u32);
+        let schematic = ecad_model::Schematic::default();
+        let circuit = Circuit::read(&board, &schematic);
+        let main = circuit.main_path(["+5V", "+3V3"].map(net));
+        assert!(main.contains(&net("+5V_USB")), "{main:?}");
+        assert!(!main.contains(&net("+3V3A")), "{main:?}");
     }
 }

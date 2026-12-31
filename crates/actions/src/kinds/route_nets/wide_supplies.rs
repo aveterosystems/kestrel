@@ -26,14 +26,20 @@ pub(super) fn trunks(run: &Run) -> Vec<NetId> {
         .collect()
 }
 
+/// The supplies and all that carries their current, without the grounds.
+pub(super) fn carrying(run: &Run) -> Vec<NetId> {
+    let board = run.world.board();
+    let supplies = ecad_needs::find(board, run.schematic).supplies;
+    let path = Circuit::read(board, run.schematic).power_path(supplies.iter().map(|supply| supply.net));
+    path.into_iter().collect()
+}
+
 /// The board as it is to be routed. Nets that were put in a class keep its width, as somebody chose that.
 pub(super) fn with_width(width: Nm, run: &Run) -> Arc<World> {
     let board = run.world.board();
-    let supplies = ecad_needs::find(board, run.schematic).supplies;
     let grounds = (1..).map(NetId).zip(board.nets.iter().skip(1));
     let grounds = grounds.filter(|(_, net)| is_ground(&net.name)).map(|(id, _)| id);
-    let carrying = Circuit::read(board, run.schematic).power_path(supplies.iter().map(|supply| supply.net));
-    let nets: Vec<NetId> = carrying.into_iter().chain(grounds).collect();
+    let nets: Vec<NetId> = carrying(run).into_iter().chain(grounds).collect();
     match widened(board, &nets, width) {
         Some(board) => Arc::new(World::new(Arc::new(run.world.rules().after(&board)))),
         None => run.world.clone(),

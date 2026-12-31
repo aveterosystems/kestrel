@@ -131,6 +131,7 @@ pub(crate) fn long_axis(pad: &Pad) -> Option<PadEnd> {
     Some(PadEnd {
         axis: Heading::of_angle(angle),
         is_square: false,
+        half: (w.max(h) / 2, w.min(h) / 2),
     })
 }
 
@@ -140,6 +141,7 @@ pub(crate) fn straight_out(pad: &Pad) -> PadEnd {
     long_axis(pad).unwrap_or(PadEnd {
         axis: Heading::of_angle(if pad.shape == PadShape::Circle { 0.0 } else { pad.angle }),
         is_square: true,
+        half: (pad.size.0 / 2, pad.size.1 / 2),
     })
 }
 

@@ -28,9 +28,21 @@ pub(crate) struct PadEnd {
     pub axis: Heading,
     /// Whether it is as good to leave it square to that, as with a pad that is as wide as long.
     pub is_square: bool,
+    /// From its middle to its edge, along that axis and square to it.
+    pub half: (Nm, Nm),
 }
 
 impl PadEnd {
+    /// How far it is from the middle to the edge in this direction. `None` when that is not straight out.
+    pub fn reach(self, heading: Heading) -> Option<Nm> {
+        let turn = self.axis.turn(heading);
+        match turn.min(180.0 - turn) {
+            off if off < 1.0 => Some(self.half.0),
+            off if off > 89.0 && self.is_square => Some(self.half.1),
+            _ => None,
+        }
+    }
+
     /// In turns.
     fn cost(self, heading: Heading) -> f64 {
         let turn = self.axis.turn(heading);
@@ -119,6 +131,7 @@ mod tests {
         let pad = PadEnd {
             axis: Heading::of_angle(90.0),
             is_square: false,
+            half: (2, 1),
         };
         let to = |x, y| pad.cost(Heading::of(Point::ZERO, Point::new(x, y)));
         assert_eq!((to(0, 5), to(0, -5)), (0.0, 0.0));

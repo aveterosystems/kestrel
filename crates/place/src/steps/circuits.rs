@@ -64,8 +64,20 @@ fn shaped(request: &Request, rules: &Rules, parts: &[u32], limit: &Limit) -> Pla
         |_| (),
     );
     if std::env::var("ZZ_WHY").is_ok() {
-        let names: Vec<&str> = parts.iter().map(|&p| rules.board().footprints[p as usize].reference()).collect();
-        let why = |spots: &[crate::scene::Spot]| crate::search::anneal::Anneal::new(&scene, spots.to_vec(), scene.weights, 1.0, crate::search::dice::Dice::new(1, 1)).zz_why(&names);
+        let names: Vec<&str> = parts
+            .iter()
+            .map(|&p| rules.board().footprints[p as usize].reference())
+            .collect();
+        let why = |spots: &[crate::scene::Spot]| {
+            crate::search::anneal::Anneal::new(
+                &scene,
+                spots.to_vec(),
+                scene.weights,
+                1.0,
+                crate::search::dice::Dice::new(1, 1),
+            )
+            .zz_why(&names)
+        };
         let score = |spots: &[crate::scene::Spot]| crate::measure::score(&scene, spots);
         let text = std::fs::read_to_string(std::env::var("ZZ_HIS").unwrap()).unwrap();
         let mut his: Places = Vec::new();
@@ -75,15 +87,32 @@ fn shaped(request: &Request, rules: &Rules, parts: &[u32], limit: &Limit) -> Pla
                 let v = |i: usize| w[i].parse::<f64>().unwrap();
                 his.push(ecad_edit::PartPlace {
                     part: parts[n],
-                    place: ecad_model::Placement { at: ecad_model::Point::mm(v(1), v(2)), angle: v(3), ..rules.board().footprints[parts[n] as usize].place },
+                    place: ecad_model::Placement {
+                        at: ecad_model::Point::mm(v(1), v(2)),
+                        angle: v(3),
+                        ..rules.board().footprints[parts[n] as usize].place
+                    },
                     side: rules.board().footprints[parts[n] as usize].side,
                 });
             }
         }
-        let mid = |f: fn(&ecad_edit::PartPlace) -> i64| (his.iter().map(f).min().unwrap() + his.iter().map(f).max().unwrap()) / 2;
+        let mid = |f: fn(&ecad_edit::PartPlace) -> i64| {
+            (his.iter().map(f).min().unwrap() + his.iter().map(f).max().unwrap()) / 2
+        };
         let about = ecad_model::Point::new(mid(|p| p.place.at.x), mid(|p| p.place.at.y));
         his.iter_mut().for_each(|p| p.place.at = p.place.at - about);
         let his = crate::steps::floor_plan::spots(&scene, &his);
+        let pairs = |spots: &[crate::scene::Spot]| {
+            crate::search::anneal::Anneal::new(
+                &scene,
+                spots.to_vec(),
+                scene.weights,
+                1.0,
+                crate::search::dice::Dice::new(1, 1),
+            )
+            .zz_why2(&names)
+        };
+        eprintln!("ZZ PAIRS his {}", pairs(&his));
         eprintln!("ZZ WHY his {:.2} {}", score(&his), why(&his));
         if let Some(best) = found.first() {
             eprintln!("ZZ WHY our {:.2} {}", score(&best.spots), why(&best.spots));

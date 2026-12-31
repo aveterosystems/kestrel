@@ -101,12 +101,17 @@ impl Try<'_> {
             }
         }
         let price = CROWD * crate::zz("crowd", 1.0) as f32;
+        let (edge, lane) = (crate::zz("edge", 0.0) as f32, crate::zz("lane", 2.0) as f32 * 1.0e6);
         let turn = std::mem::replace(&mut self.prices.turn, TURN.1 * crate::zz("turn", 1.0) as f32);
         for &n in &supplies {
             let weight = self.ground.lines[n].own.weight;
             for (at, history) in self.traffic.history.iter_mut().enumerate() {
                 let (layer, x, y) = grid.split(at as u32);
-                *history = weight * price * crowd[demand.at(layer, x / demand.side, y / demand.side)];
+                let to_edge = x.min(y).min(grid.width - 1 - x).min(grid.height - 1 - y) as f32 * grid.step as f32;
+                let inland = ((to_edge - lane) / 5.0e6).clamp(0.0, 1.0);
+                *history = weight
+                    * (price * crowd[demand.at(layer, x / demand.side, y / demand.side)]
+                        + edge * inland);
             }
             let own = &self.ground.lines[n].own;
             self.traffic.remove(own, &self.nets[n].ways);

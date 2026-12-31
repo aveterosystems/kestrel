@@ -17,7 +17,7 @@ fn looks() {
     let demo = Demo::read(std::env::var("ZZ_BOARD").unwrap().into());
     let schematic =
         load_schematic(&demo.path.with_extension("kicad_sch")).map_or_else(|_| Schematic::default(), |l| l.schematic);
-    let mut bare = only_large_areas(&demo.bare());
+    let mut bare = if std::env::var("KEEP").is_ok() { demo.loaded.board.clone() } else { only_large_areas(&demo.bare()) };
     // His texts are where his parts were.
     std::sync::Arc::make_mut(&mut bare.texts).clear();
     let mut stays: Vec<u32> = Vec::new();

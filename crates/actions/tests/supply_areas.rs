@@ -230,6 +230,34 @@ fn routing_a_whole_board_can_add_them_first() {
     assert_eq!(areas(&draft).len(), 2);
 }
 
+/// A chip with three capacitors on the left, another on the right, and a resistor by itself in the middle.
+#[test]
+fn pads_of_a_supply_that_lie_together_get_a_small_area() {
+    let mut board = board();
+    let under = |name: &str, x: f64| part(name, (x, 1.), &[(2, "power_in"), (3, "power_in")]);
+    let over = |name: &str, x: f64| part(name, (x, -3.), &[(3, "power_in"), (2, "power_in")]);
+    board.footprints = Arc::new(vec![
+        under("U1", -8.5),
+        under("C1", -6.5),
+        over("C2", -8.5),
+        over("C3", -6.5),
+        under("R1", 0.),
+        under("U2", 8.5),
+        under("C4", 6.5),
+        over("C5", 8.5),
+        over("C6", 6.5),
+    ]);
+    let mut draft = draft(board, &[]);
+    let done = take(&mut draft, "route_nets", json!({ "path_areas": true })).unwrap();
+    assert!(done.said.contains("Added 2 small areas at chips"), "{}", done.said);
+    let zones = &draft.board().zones;
+    assert_eq!(areas(&draft), [pair("+3V3", 0), pair("+3V3", 0)]);
+    let around = |zone: &Arc<Zone>| Rect::around(zone.outline.concat());
+    let found: Vec<Rect> = zones.iter().map(around).collect();
+    assert!(found.iter().all(|area| area.max.x.min(-area.min.x) < 0), "{found:?}");
+    assert_eq!(Size::of(draft.board()).open, 0);
+}
+
 #[test]
 fn supplies_get_wider_tracks_than_signals_where_nobody_chose_a_width() {
     let mut chosen = board();

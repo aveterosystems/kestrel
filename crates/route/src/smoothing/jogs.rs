@@ -69,7 +69,7 @@ fn onto_start(points: &[Point]) -> Vec<Path> {
 }
 
 /// Where two legs meet when the first goes on for longer or shorter and the second starts earlier or later.
-fn meeting(first: (Point, Point), last: (Point, Point)) -> Option<Point> {
+pub(super) fn meeting(first: (Point, Point), last: (Point, Point)) -> Option<Point> {
     let (d, e) = (first.1 - first.0, last.1 - last.0);
     let cross = |u: Point, v: Point| u.x as f64 * v.y as f64 - u.y as f64 * v.x as f64;
     let steep = cross(d, e);
