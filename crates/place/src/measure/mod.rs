@@ -50,7 +50,7 @@ pub(crate) const USUAL: Weights = Weights {
     over: 20.0,
     crossing: 3.75,
     channel: 1.0,
-    shut_in: 3.0,
+    shut_in: 10.0,
     room: 4.0,
     apart: 60.0,
     drawn: 20.0,
