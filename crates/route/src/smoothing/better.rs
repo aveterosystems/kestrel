@@ -6,6 +6,7 @@ use ecad_model::{Nm, Point};
 use ecad_rules::shape::{Core, Outline, Part};
 use ecad_rules::{Constraint, Item, ItemId};
 
+use super::cuts::widely_cut;
 use super::exits::{is_straight, straightened};
 use super::grid::onto_grid;
 use super::grounds::{through, uncovered};
@@ -88,10 +89,12 @@ impl Judge<'_> {
                 let new = tidy(self.room, start.clone(), before, &cost, spare);
                 let new = onto_grid(self.room, new, &old);
                 for new in [self.straight(new.clone()), new] {
-                    let costs = self.costs(&new);
-                    if costs < most && self.is_allowed(&old, &new, slid) {
-                        most = costs;
-                        best = Some(new.points().to_vec());
+                    for new in [widely_cut(self.room, &new, self.stretch.pen.width), new] {
+                        let costs = self.costs(&new);
+                        if costs < most && self.is_allowed(&old, &new, slid) {
+                            most = costs;
+                            best = Some(new.points().to_vec());
+                        }
                     }
                 }
             }

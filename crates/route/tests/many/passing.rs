@@ -38,8 +38,9 @@ fn branches(board: &Board) -> bool {
         TrackShape::Line { start, end } => Some([start, end]),
         TrackShape::Arc(_) => None,
     });
-    let lines: Vec<[Point; 2]> = lines.collect();
     let is_close = |a: Point, b: Point| a.distance(b) < mm(0.15) as f64;
+    // The cut of a corner is no branch.
+    let lines: Vec<[Point; 2]> = lines.filter(|[a, b]| !is_close(*a, *b)).collect();
     let is_outside = |end: &&Point| PADS.map(at).iter().all(|pad| pad.distance(**end) > mm(0.5) as f64);
     lines.iter().flatten().filter(is_outside).any(|&end| {
         let ends_too = |[a, b]: &&[Point; 2]| is_close(*a, end) || is_close(*b, end);

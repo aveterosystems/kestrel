@@ -197,10 +197,14 @@ fn a_track_to_a_pad_beside_the_grid_has_no_stub_in_the_pad() {
     board.footprints = Arc::new(vec![Arc::new(sketch::part((0.0, 0.0), pads))]);
     let many = routed(&board, &few());
     assert_eq!(faults(&after(&board, &many)), []);
-    let lengths = many.laid.tracks.iter().map(|track| {
-        let (a, b) = common::ends(track);
-        a.distance(b)
+    // A short piece elsewhere is the cut of a corner.
+    let pads = [(-3.98, 0.03), (3.97, 1.02)].map(sketch::at);
+    let ends = many.laid.tracks.iter().map(common::ends);
+    let at_pads = ends.filter(|(a, b)| {
+        pads.iter()
+            .any(|pad| pad.distance(*a).min(pad.distance(*b)) < mm(0.5) as f64)
     });
+    let lengths = at_pads.map(|(a, b)| a.distance(b));
     assert!(
         lengths.clone().all(|length| length > mm(0.2) as f64),
         "{:?}",

@@ -222,3 +222,24 @@ fn a_track_bends_only_outside_its_pads() {
         }
     }
 }
+
+#[test]
+fn a_corner_is_cut_as_wide_as_people_cut_it_where_there_is_room() {
+    let longest_cut = |board: &Board| {
+        let slants = lines(board)
+            .into_iter()
+            .filter(|(a, b)| a.x != b.x && a.y != b.y)
+            .map(|(a, b)| a.distance(b));
+        slants.fold(0.0, f64::max)
+    };
+    // The way past the corner is walled in, so that no longer slant fits.
+    let around = [(-4.0, 0.0), (3.95, 0.0), (4.0, -0.05), (4.0, -8.0)];
+    let ends = [around[0], around[3]];
+    let mut board = joined(&ends, along(1, &around));
+    let tracks = Arc::make_mut(&mut board.tracks);
+    let width = tracks[0].width as f64;
+    let wall = along(2, &[(-3.0, -0.8), (3.2, -0.8), (3.2, -7.0)]).into_iter();
+    tracks.extend(wall.map(|track| Track { locked: true, ..track }));
+    let cut = longest_cut(&smoothed(&board));
+    assert!((3.0 * width..4.0 * width).contains(&cut), "{cut}");
+}

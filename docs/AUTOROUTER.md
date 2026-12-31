@@ -321,6 +321,7 @@ The third row was measured before tracks were moved to make room. There, connect
 **Smooth tracks** in the Route menu and in the right-click menu of tracks lays tracks anew as a designer would: the selected ones, the selected net, or the whole board with nothing selected. `smooth_tracks` is the same for the assistant. It works on tracks that were routed, drawn by hand or drawn by the assistant. The engine is `crates/route/src/smoothing`.
 
 - Needless corners and small jogs go, and right angles become 45 degrees.
+- The cut of a corner is 3.5 widths of the track long where there is room. That is the middle one of 31 boards that people laid out.
 - Tracks leave long pads along them. A run beside the middle of a pad moves sideways onto it, where there's room.
 - Tracks go further from their neighbours where there's room to spare. Other runs that move stay on the 0.05 mm grid.
 - A branch slides along a straight trunk if that makes it shorter.
