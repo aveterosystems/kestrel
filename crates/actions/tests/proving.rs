@@ -34,7 +34,7 @@ fn draft(own_width: Option<Nm>) -> Draft {
         colour: None,
         permittivity: Some(4.4),
         loss_tangent: None,
-        roughness: None,
+        roughness: Default::default(),
         spec_frequency: None,
         dielectric_model: DielectricModel::Constant,
     };
