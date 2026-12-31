@@ -1,5 +1,5 @@
-//! Areas for the supplies and the vias under chips first, and everything else round them. They give way where that leaves more open, or a supply that tracks
-//! join.
+//! Areas for the supplies and the vias under chips first, and everything else round them. They give way where tracks alone
+//! leave fewer open, or as many but fewer supplies.
 
 use std::time::Instant;
 
@@ -59,14 +59,16 @@ pub(super) fn run(options: &RouteOptions, run: &Run) -> Result<Done, String> {
     Ok(done)
 }
 
-/// The tracks without areas, if with areas more connections are open, or more of those of the supplies.
+/// The tracks without areas, if with areas more connections are open, or as many and more of them are of supplies.
 fn given_way(open_with_areas: &[NetId], without: Tracks, supplies: &[NetId]) -> Option<Done> {
     let of_supplies = |open: &[NetId]| open.iter().filter(|net| supplies.contains(net)).count();
     let more = |with: usize, without: usize| with.checked_sub(without).filter(|more| *more > 0);
     let more = more(open_with_areas.len(), without.open.len())
         .map(|more| counted(more, "connection"))
         .or_else(|| {
+            let is_as_many = open_with_areas.len() == without.open.len();
             more(of_supplies(open_with_areas), of_supplies(&without.open))
+                .filter(|_| is_as_many)
                 .map(|more| counted(more, "supply connection"))
         })?;
     let mut done = without.done;
@@ -103,7 +105,9 @@ mod tests {
     fn areas_give_way_where_they_leave_a_supply_open_that_tracks_join() {
         let why =
             "Routed 9 connections. Supplies are laid as tracks: areas for them leave 1 supply connection more open.";
-        assert_eq!(said(&[SUPPLY], &[SIGNAL, SIGNAL]).as_deref(), Some(why));
+        assert_eq!(said(&[SUPPLY], &[SIGNAL]).as_deref(), Some(why));
         assert_eq!((said(&[SUPPLY], &[SUPPLY]), said(&[SIGNAL], &[SUPPLY])), (None, None));
+        // Eleven signals are no fair price for one pin of a supply.
+        assert_eq!(said(&[SUPPLY], &[SIGNAL; 11]), None);
     }
 }
