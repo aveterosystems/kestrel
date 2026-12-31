@@ -9,7 +9,7 @@ use gpui::{AnyElement, Context, Div, IntoElement, ParentElement, Stateful, Style
 use crate::{
     circuit::{Plot, Trace},
     panels::section::list_line,
-    simulate::{Figure, hertz_text, margin_text, panel::remark},
+    simulate::{Figure, emissions::Kind, field_text, hertz_text, margin_text, panel::remark},
     widgets::{
         Seg, choice, icons,
         rows::{pairs, row},
@@ -39,10 +39,16 @@ impl Workspace {
         let go = self.head_button("go", "Go to it", icons::action("go", false));
         let go = go.on_click(cx.listener(move |this, _, _, cx| this.show_emitter(which, cx)));
         let title = format!("{} at {}", margin_text(worst.margin), hertz_text(worst.hertz));
-        let about = match worst.margin < 0. {
+        let mut about = match worst.margin < 0. {
             true => format!("{name} is estimated over the {limit} limit. Make its loop smaller or its edges slower."),
-            false => format!("Every source is estimated under the {limit} limit. {name} comes closest."),
+            false => format!("{name} comes closest to the {limit} limit."),
         };
+        if self.simulation.setup.emissions.said(&all[which].of).is_guessed() {
+            about.push_str(" Part of its current is guessed: enter it under Source.");
+        }
+        if all.iter().any(|emitter| emitter.kind == Kind::Cable) {
+            about.push_str(" Cables aren't estimated, and often radiate the most.");
+        }
         self.heading(title, about, vec![go])
     }
 
@@ -157,7 +163,10 @@ impl Workspace {
         let reading = self.simulation.emitters.cursor.map(|c| plot.read(c));
         let small_below = spectrum.small_below;
         let mut body = vec![
-            div().pt(px(2.)).child(self.plot_legend(std::slice::from_ref(&plot))).into_any_element(),
+            div()
+                .pt(px(2.))
+                .child(self.plot_legend(std::slice::from_ref(&plot)))
+                .into_any_element(),
             self.plot_view(
                 ("emission plot", 0),
                 plot,
@@ -171,10 +180,10 @@ impl Workspace {
                 let level = values.get(1).map_or(f64::NAN, |v| v.1);
                 let mut rows = vec![row("At", hertz_text(hertz))];
                 if field.is_finite() {
-                    rows.push(row("Field", format!("{field:.1} dBµV/m")));
+                    rows.push(row("Field", field_text(field)));
                     rows.push(row("Margin", margin_text(level - field)));
                 }
-                rows.push(row("Limit", format!("{level:.1} dBµV/m, quasi-peak")));
+                rows.push(row("Limit", format!("{}, quasi-peak", field_text(level))));
                 pairs(&theme, rows)
             }
             None => remark("Press on the plot to read it.", &theme),

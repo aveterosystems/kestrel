@@ -1081,7 +1081,7 @@ Each figure the user hasn't typed is guessed, and the window says from where:
 | Converter | 500 kHz, a guess | 5 ns, a guess | 50 %, the cautious guess: the highest envelope | what the loads of its output draw, or 1 A, a guess |
 | Signal | a clock with edges a tenth of its period, a guess | from its protocol or its name | 50 % | 3.3 V into its target impedance or 50 Ω, a guess |
 
-No part's switching frequency is read from its data sheet yet.
+No part's switching frequency is read from its data sheet yet. The guesses for a converter are not cautious ones, apart from the duty: well above the corners of the envelope the field grows with the frequency and with one over the rise time, so 2.2 MHz and 1 ns come out up to 27 dB above 500 kHz and 5 ns. The heading says when any of it is guessed, and that cables aren't estimated.
 
 ### Limits
 

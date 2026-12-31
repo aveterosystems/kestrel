@@ -16,7 +16,10 @@ use crate::{
 const ABOUT: &str = "Estimated radiated emissions, broadside, with the floor of the test site doubling the field. Each \
     loop radiates as a small loop, 1.316e-14 f² A I / r (Paul 2006), with the area its current encloses on the real \
     copper. The current is a trapezoid whose envelope bounds each harmonic. Margins are the limit less the field, \
-    quasi-peak; below 0 is over. An estimate to rank sources, not checked against a measured board.";
+    quasi-peak; below 0 is over. An estimate to rank sources, not checked against a measured board. A margin \
+    says nothing of cables, which often radiate the most, and is only as good as a guessed \
+    current. Figures to give: standard (cispr32, fcc), class, metres (3, 10), cable_m; and \
+    for one source: source, mhz, rise_ns, duty_percent, amps.";
 
 pub(super) fn answer(known: &Known, given: &Value) -> Result<Answer, String> {
     let board = &known.design.board;
@@ -64,7 +67,7 @@ pub(super) fn answer(known: &Known, given: &Value) -> Result<Answer, String> {
             format!("{} at {}", margin_text(w.margin), hertz_text(w.hertz))
         });
         let line = format!(
-            "\n- {}: {}; area {:.3} mm² ± {:.0} %; {} {:.2} ns {:.0} % {:.3} A",
+            "\n- {}: {}; area {:.3} mm² ± {:.0} %; {} {:.2} ns {:.0} % {:.3} A{}",
             seen.name,
             worst,
             result.area * 1e6,
@@ -72,7 +75,12 @@ pub(super) fn answer(known: &Known, given: &Value) -> Result<Answer, String> {
             hertz_text(wave.hertz),
             wave.rise * 1e9,
             wave.duty * 100.,
-            wave.amps
+            wave.amps,
+            if emitting.said(&seen.of).is_guessed() {
+                ", partly guessed"
+            } else {
+                ""
+            }
         );
         lines.push(((false, margin.is_none(), margin.unwrap_or(0.)), line));
     }

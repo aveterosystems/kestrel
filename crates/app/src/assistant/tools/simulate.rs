@@ -13,10 +13,10 @@ use crate::background::on_few_cores;
 pub(super) fn tool() -> Tool {
     Tool {
         name: "simulate",
-        about: "drop or heat: board copper with loads set; ground: cuts in its plane, return detours; \
-                loops: loop inductance; decoupling: impedance at net's loads, figures volts ripple_percent step_amps \
-                up_to_mhz regulator_mohm regulator_nh. emissions: figures standard (cispr32 fcc) class metres \
-                cable_m source mhz rise_ns duty_percent amps. circuit: ngspice; figures: analysis (op dc ac tran noise), its \
+        about: "drop or heat: with loads set; ground: cuts in it; \
+                loops: inductance; decoupling: at net's loads, figures volts ripple_percent step_amps \
+                up_to_mhz regulator_mohm regulator_nh. emissions: its answer names its figures. \
+                circuit: ngspice; figures: analysis (op dc ac tran noise), its \
                 settings, run {how: sweep|monte_carlo|worst_case}, tuned {R1:2200}, signals, at.",
         takes: json!({
             "what": { "enum": ["drop", "heat", "ground", "loops", "decoupling", "emissions", "circuit"] },
@@ -25,7 +25,7 @@ pub(super) fn tool() -> Tool {
             "loads": {
                 "type": "array",
                 "items": { "type": "object" },
-                "description": "Tried once, as for set_loads, no source.",
+                "description": "As for set_loads, tried once.",
             },
         }),
         needs: &["what"],

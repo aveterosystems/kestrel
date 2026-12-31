@@ -169,5 +169,10 @@ pub(crate) fn margin_text(margin: f64) -> String {
     format!("{sign}{rounded}\u{a0}dB")
 }
 
+/// A field, such as "−22.7 dBµV/m".
+pub(crate) fn field_text(field: f64) -> String {
+    format!("{field:.1} dBµV/m").replace('-', "\u{2212}")
+}
+
 #[cfg(test)]
 mod tests;

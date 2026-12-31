@@ -5,7 +5,7 @@ use ecad_sim::emissions::{LOWEST, cable_allowed};
 use gpui::{AnyElement, Context, IntoElement, ParentElement, Styled, Window, div, px};
 
 use crate::{
-    simulate::{Figure, emissions::Kind, fields::figure_of, hertz_text, margin_text, panel::remark},
+    simulate::{Figure, emissions::Kind, field_text, fields::figure_of, hertz_text, margin_text, panel::remark},
     widgets::rows::{pairs, row},
     workspace::Workspace,
 };
@@ -74,7 +74,7 @@ impl Workspace {
         if let Some(worst) = worst {
             let at = format!("{} at {}", margin_text(worst.margin), hertz_text(worst.hertz));
             sources.push(row("Worst", at));
-            sources.push(row("Field", format!("{:.1} dBµV/m", worst.field)));
+            sources.push(row("Field", field_text(worst.field)));
         }
         if let Some(seconds) = seconds {
             sources.push(row("Time", format!("{seconds:.1} s")));

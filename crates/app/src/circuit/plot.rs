@@ -229,10 +229,13 @@ impl Plot {
             line(&[place, at(x, high)], 1., theme.line, window);
             // A figure that would run into the one before it is left out.
             if place.x - written >= px(44.) {
+                // One at the right edge is written back from it, as it would leave the chart.
+                let is_last = b.right() - place.x < px(30.);
+                let from = place.x + px(if is_last { RIGHT } else { -3. });
                 write_from(
                     &round(x, self.x_unit),
-                    point(place.x - px(3.), below),
-                    false,
+                    point(from, below),
+                    is_last,
                     11.,
                     theme.ink3,
                     window,

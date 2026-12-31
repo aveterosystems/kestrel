@@ -2,7 +2,7 @@
 
 use gpui::TestAppContext;
 
-use super::{Kind, margin_text};
+use super::{Kind, field_text, margin_text};
 use crate::{
     simulate::{Figure, ResultKind, tests_loops::converters},
     workspace::{View, tests::open},
@@ -12,6 +12,7 @@ use crate::{
 fn margins_read_with_their_sign() {
     assert_eq!(margin_text(-4.24), "\u{2212}4.2\u{a0}dB");
     assert_eq!(margin_text(12.6), "+13\u{a0}dB");
+    assert_eq!(field_text(-22.71), "\u{2212}22.7 dBµV/m");
 }
 
 #[gpui::test]

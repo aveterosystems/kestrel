@@ -4,9 +4,10 @@ use serde::{Deserialize, Serialize};
 
 use crate::emissions::{Class, Limit, Standard, Waveform};
 
-/// How often a converter switches until the user says. Most small bucks switch between 300 kHz and 2.2 MHz.
+/// How often a converter switches until the user says. A guess: at 2.2 MHz the field is 13 dB higher.
 pub const USUAL_SWITCHING: f64 = 500e3;
-/// How fast the switches of a converter turn over, from 10 to 90 %, until the user says.
+/// How fast the switches of a converter turn over, from 10 to 90 %, until the user says. A guess: at 1 ns
+/// the field is up to 14 dB higher.
 pub const USUAL_SWITCH_RISE: f64 = 5e-9;
 /// The current a converter switches until the user says or the loads of its output give one.
 pub const USUAL_SWITCH_AMPS: f64 = 1.0;
@@ -97,6 +98,11 @@ impl Emitting {
 }
 
 impl Switched {
+    /// Whether any of it is left to a guess.
+    pub fn is_guessed(&self) -> bool {
+        [self.hertz, self.rise, self.duty, self.amps].contains(&None)
+    }
+
     /// The waveform with what was said, and `guess` for the rest.
     pub fn over(&self, guess: &Waveform) -> Waveform {
         Waveform {
@@ -146,6 +152,7 @@ mod tests {
         assert_eq!(Setup::from_json(&setup.to_json()).unwrap(), setup);
         let wave = setup.emissions.said("U1").over(&converter_guess(Some(3.0)));
         assert_eq!((wave.hertz, wave.amps, wave.duty), (2.2e6, 3.0, 0.5));
+        assert!(said.is_guessed());
         said.hertz = None;
         setup.emissions.say(said);
         assert!(setup.emissions.sources.is_empty());

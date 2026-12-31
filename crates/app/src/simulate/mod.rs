@@ -77,7 +77,9 @@ use gpui::Task;
 
 use crate::{design::Design, settings::Unit, simulate::picture::ShownResult};
 
-pub(crate) use emissions::{Kind as EmitterKind, Spoken, fast_nets, guess, margin_text, size_of, sources, spoken};
+pub(crate) use emissions::{
+    Kind as EmitterKind, Spoken, fast_nets, field_text, guess, margin_text, size_of, sources, spoken,
+};
 pub(crate) use figures::give_or_take;
 pub(crate) use flow::Needs;
 pub(crate) use loops::{FAINT, densest_of, loop_name, loops_of, nanohenries, part_name};
