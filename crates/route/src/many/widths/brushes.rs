@@ -7,8 +7,8 @@ use ecad_connect::{ground_layers, grounds_on};
 use ecad_model::{LayerId, NetId, Nm, ViaKind};
 use ecad_rules::{Constraint, Item};
 
-use crate::many::widths::neck;
 use crate::many::widths::trunks::{BROADER, Trunks};
+use crate::neck_length;
 use crate::room::{BESIDE, NOWHERE};
 use crate::route::{drill, widths};
 use crate::tool::{Drill, Pen, Tool, half_up};
@@ -116,7 +116,7 @@ impl Brushes {
         let mut all = Self::default();
         let mut alike: (Vec<Likeness>, Vec<Likeness>) = Default::default();
         let grounds = grounds_on(world.board(), &ground_layers(world.board()));
-        let (copper, smallest) = (neck::copper(world.board()), smallest_via(world));
+        let (copper, smallest) = (neck_length::copper(world.board()), smallest_via(world));
         for &net in nets {
             let like = likeness(world, net, nets, layers);
             let sizes: Vec<_> = layers.iter().map(|&layer| widths(world, net, layer, NOWHERE)).collect();
@@ -135,7 +135,9 @@ impl Brushes {
             };
             let thin: Vec<Nm> = sizes.iter().enumerate().map(least).collect();
             let on_layers = thin.iter().zip(&full);
-            let warm = on_layers.map(|(&thin, &full)| neck::longest(thin, full, copper)).min();
+            let warm = on_layers
+                .map(|(&thin, &full)| neck_length::longest(thin, full, copper))
+                .min();
             let longest = neck.map_or(warm.unwrap_or(0), |neck| neck.longest);
             let far = match neck {
                 Some(neck) => neck.longest,

@@ -10,8 +10,8 @@ use ecad_rules::shape::pad_centre;
 use ecad_rules::{Item, ItemId};
 
 use crate::many::widths::narrow::{ends, runs, usual};
-use crate::many::widths::neck;
 use crate::many::widths::web::{Web, farthest};
+use crate::neck_length;
 use crate::room::NOWHERE;
 use crate::route::{Laid, drill};
 use crate::world::World;
@@ -212,8 +212,8 @@ impl<'a> Copper<'a> {
     /// How much of what a neck may be a track takes.
     fn share(&self, n: usize) -> f64 {
         let track = &self.world.board().tracks[n];
-        let copper = neck::copper(self.world.board());
-        let longest = neck::longest(track.width, usual(self.world, track), copper).max(1);
+        let copper = neck_length::copper(self.world.board());
+        let longest = neck_length::longest(track.width, usual(self.world, track), copper).max(1);
         self.narrow.get(&n).copied().unwrap_or(0) as f64 / longest as f64
     }
 

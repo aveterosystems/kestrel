@@ -50,6 +50,7 @@
 //! - `room`: whether there is room for a track or via, by the rules
 //! - `world`: the board, found by place
 //! - [`current`]: what tracks and vias may carry
+//! - `neck_length`: how far a track may be narrower at a pad
 //! - `shape`: directions, corners and paths
 //! - `own`: what of a net joins at a place
 //! - `tool`: the track or via that is being laid
@@ -63,6 +64,7 @@ pub mod current;
 mod drag;
 pub mod fanout;
 pub mod many;
+mod neck_length;
 mod own;
 pub mod pair;
 mod pin_widths;

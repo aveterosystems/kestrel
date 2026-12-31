@@ -3,7 +3,6 @@
 use ecad_model::{Grid, LayerId, LayerSet, Nm, Point, ViaSpan};
 use ecad_rules::Constraint;
 
-use super::neck::Neck;
 use super::options::{Mode, Through};
 use super::spot::{Spot, only};
 use super::{Next, Preview, Route, sizes};
@@ -120,7 +119,7 @@ impl Route {
 
     pub(super) fn take_up(&mut self, pen: Pen) {
         self.pen = pen;
-        self.neck = Neck::new(&self.world, pen, self.options.corners);
+        self.necks = Default::default();
         self.room = Room::new(self.world.clone(), Tool::Track(pen), self.options.corners);
     }
 

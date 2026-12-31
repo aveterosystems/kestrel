@@ -148,6 +148,44 @@ fn a_pad_with_room_for_the_full_width_gets_it() {
 }
 
 #[test]
+fn a_wide_track_is_as_wide_as_the_pins_it_leaves_and_reaches() {
+    // Pins 0.25 mm wide with 0.25 mm between them, and nothing said about a neck-down.
+    let mut board = rows(0.5);
+    board.net_routing = Arc::default();
+    for mode in [Mode::WalkAround, Mode::Stop, Mode::Push, Mode::Mark] {
+        let mut route = in_mode(&board, mode);
+        route.set_width(Some(mm(1.0)));
+        let head = route.move_to(at((0.0, 8.0))).head;
+        assert_eq!(
+            widths(&head.tracks),
+            [0.35, 1.0, 0.35].map(mm),
+            "{mode:?}: no less than the rules allow"
+        );
+        assert_eq!(route.fix(), Fixed::Arrived);
+        assert_eq!(faults(&laid(&board, &route)), [], "{mode:?}");
+    }
+    board.custom_rules = None;
+    let mut route = in_mode(&board, Mode::WalkAround);
+    route.set_width(Some(mm(1.0)));
+    route.move_to(at((0.0, 8.0)));
+    assert_eq!(widths(&route.preview().head.tracks), [0.25, 1.0, 0.25].map(mm));
+}
+
+#[test]
+fn between_two_close_pads_it_never_goes_back() {
+    // Pads 1 mm by 1 mm with 0.3 mm between them, and a track of 1.5 mm.
+    let board = with_pads(vec![pad(1, (0.0, 0.0)), pad(1, (1.3, 0.0))]);
+    let mut route = in_mode(&board, Mode::WalkAround);
+    route.set_width(Some(mm(1.5)));
+    let head = route.move_to(at((1.3, 0.0))).head;
+    let long = |track: &Track| match track.shape {
+        TrackShape::Line { start, end } => start.distance(end),
+        TrackShape::Arc(_) => f64::INFINITY,
+    };
+    assert_eq!(head.tracks.iter().map(long).sum::<f64>(), 1_300_000.0);
+}
+
+#[test]
 fn it_finishes_by_itself_through_neck_downs() {
     let board = rows(0.5);
     let mut route = in_mode(&board, Mode::WalkAround);

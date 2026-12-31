@@ -25,7 +25,7 @@ const CONDUCTIVITY: f64 = 390.0;
 const ONCE_MORE: f64 = 1.464_101_615;
 
 /// How long a neck in a wide track may be.
-pub(in crate::many) fn longest(narrow: Nm, wide: Nm, thickness: Nm) -> Nm {
+pub(crate) fn longest(narrow: Nm, wide: Nm, thickness: Nm) -> Nm {
     let current = current::of_track(wide, thickness, true);
     let area = narrow as f64 * thickness as f64 * 1e-18;
     let fades = area / current * (CONDUCTIVITY * RISE / RESISTIVITY).sqrt();
@@ -33,7 +33,7 @@ pub(in crate::many) fn longest(narrow: Nm, wide: Nm, thickness: Nm) -> Nm {
 }
 
 /// The thinnest copper of a board.
-pub(in crate::many) fn copper(board: &Board) -> Nm {
+pub(crate) fn copper(board: &Board) -> Nm {
     let copper = board
         .stackup
         .iter()

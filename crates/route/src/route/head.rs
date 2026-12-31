@@ -217,9 +217,10 @@ impl Route {
         for (a, b) in head.path.legs() {
             clashes.extend(self.room.clashes(a, b));
         }
-        let necks = head.exit.legs().chain(head.entry.legs());
-        if let Some(neck) = self.neck.as_mut() {
-            clashes.extend(necks.flat_map(|(a, b)| neck.clashes(a, b)));
+        for (neck, path) in self.necks.iter_mut().zip([&head.exit, &head.entry]) {
+            if let Some(neck) = neck {
+                clashes.extend(path.legs().flat_map(|(a, b)| neck.clashes(a, b)));
+            }
         }
         if let (true, Some(at), Some(room)) = (head.has_via, head.path.end(), self.via_room.as_mut()) {
             clashes.extend(room.clashes(at, at));

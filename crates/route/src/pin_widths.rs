@@ -9,7 +9,7 @@ use ecad_rules::shape::Outline;
 use ecad_rules::{ItemId, Rules};
 
 /// So far from the edge of a pad a track gets wide again.
-const PAST: Nm = 250_000;
+pub(crate) const PAST: Nm = 250_000;
 /// How finely the edge of a pad is found.
 const STEP: f64 = 10_000.0;
 
