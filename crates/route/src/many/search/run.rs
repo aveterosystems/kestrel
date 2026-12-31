@@ -34,6 +34,11 @@ impl Search<'_> {
             let necks = Necks::new(line, &grid, &net.ways);
             // Looked for near the two ends first, it would never get out to the edge.
             let has = (&net.ways[..], &necks, &[][..]);
+            // The branches and all other nets go by the run.
+            let limits = Limits {
+                is_careful: true,
+                ..limits
+            };
             let way = self.within(n, &tree.places, &to.spots(), grid.all(), limits, has);
             let Some(way) = way else {
                 without.push(piece);

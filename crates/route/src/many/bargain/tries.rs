@@ -106,7 +106,7 @@ pub(in crate::many) fn start(
     }
     let mut stays = BTreeSet::new();
     if known.is_empty() {
-        one.settle_supplies();
+        one.settle_supplies(world);
         stays = std::mem::take(&mut one.stays);
     }
     Some((one.nets.clone(), stays, one.work()))

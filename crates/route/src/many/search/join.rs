@@ -25,6 +25,8 @@ pub(in crate::many) struct Limits {
     pub most: f32,
     /// How many places a search looks at before it gives up.
     pub most_work: u64,
+    /// Whether it is worth the time to look for a good way at once, also through others.
+    pub is_careful: bool,
 }
 
 impl Default for Limits {
@@ -33,6 +35,7 @@ impl Default for Limits {
             pressure: None,
             most: f32::MAX,
             most_work: u64::MAX,
+            is_careful: false,
         }
     }
 }
@@ -288,6 +291,7 @@ impl Search<'_> {
                 pressure: limits.pressure,
                 most: limits.most,
                 most_work: limits.most_work,
+                is_careful: limits.is_careful,
                 no_vias: &no_vias,
                 near_pads: &ground.walls.near_pads[n],
                 keep_off,

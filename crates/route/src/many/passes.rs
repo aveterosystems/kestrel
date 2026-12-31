@@ -61,6 +61,13 @@ pub(super) fn route(world: &World, options: &ManyOptions, watch: &Watch) -> Opti
             break;
         };
         let still = next.open(&nets);
+        eprintln!(
+            "ZZ PASS {n} {:?} missing {} was {} wrong {}",
+            Instant::now(),
+            next.missing(&still),
+            now.missing(&left),
+            wrong.len()
+        );
         // What has no way on the grid has none in the next pass either. That is for what the exact measure and the
         // areas make of it, and for pieces that can only be joined to each other.
         let is_as_seen = !plan.left_out.may_join && next.missing(&still) == best.open + plan.left_out.count;
@@ -227,6 +234,27 @@ impl Pass<'_> {
         let until = self.until.filter(|_| self.work.load(Ordering::Relaxed) > 0);
         let mut plan = self.plan(&mut freedom, None, until)?;
         let mut done = vec![self.goes(&plan).first()?];
+        let zz = |what: &str, one: &Outcome, plan: &Plan| {
+            let open: Vec<_> = one
+                .nets
+                .iter()
+                .zip(&plan.ground.lines)
+                .filter(|(net, _)| !net.open.is_empty())
+                .map(|(net, line)| {
+                    (
+                        self.base.world.board().nets[line.own.net.0 as usize].name.to_string(),
+                        net.open.len(),
+                    )
+                })
+                .collect();
+            eprintln!(
+                "ZZ GO {what} {:?} stays {} left out {} open {open:?}",
+                Instant::now(),
+                plan.stays.len(),
+                plan.left_out.count
+            );
+        };
+        zz("first", &done[0], &plan);
         if !self.is_cut && self.known.is_empty() && self.cuts_ground(&plan, &done[0]) {
             self.is_cut = true;
             self.base = self.base.without_areas(&self.outside, |_| true);
@@ -245,6 +273,12 @@ impl Pass<'_> {
                 break;
             };
             let again = self.goes(&next).first()?;
+            eprintln!(
+                "ZZ GO again {:?} open {} was {}",
+                Instant::now(),
+                again.open,
+                done[0].open
+            );
             if again.open < done[0].open {
                 (plan, done) = (next, vec![again]);
             } else if !has_more {
@@ -254,6 +288,11 @@ impl Pass<'_> {
         if done[0].open > 0 && !self.is_spent() {
             let least = done[0].open;
             done.extend(self.goes(&plan).others(self.tries, least));
+            eprintln!(
+                "ZZ GO others {:?} {:?}",
+                Instant::now(),
+                done.iter().map(|one| one.open).collect::<Vec<_>>()
+            );
         }
         let best = self.goes(&plan).best(done, &self.known)?;
         Some((plan, best))

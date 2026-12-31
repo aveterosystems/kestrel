@@ -5,7 +5,7 @@ use std::f32::consts::SQRT_2;
 use crate::many::bargain::gather::Pitch;
 use crate::many::board::grid::{Grid, Place, WAYS, Window};
 use crate::many::board::kept::Kept;
-use crate::many::board::pours::Pours;
+use crate::many::board::pours::{Pour, Pours};
 use crate::many::board::reach::Marks;
 use crate::many::board::traffic::Traffic;
 use crate::many::board::via_lines::ViaLines;
@@ -142,13 +142,30 @@ impl<'a> Look<'a> {
                 .max(y - goal.bottom)
         };
         let is_far = errand.from.iter().map(away).min().is_some_and(|away| away >= FAR);
-        if self.pressure.is_some() && errand.to.pours.is_empty() && is_far {
+        if self.pressure.is_some() && (errand.is_careful || errand.to.pours.is_empty() && is_far) {
             let squares = CoarseGrid::new(self.on.grid, self.window);
             let toll = |layer: usize, square: Window| self.toll(layer, square);
-            self.guide = Some(Guide::new(squares, errand.from, &errand.to.places, toll));
+            let mut to = errand.to.places.clone();
+            errand.to.pours.iter().for_each(|&pour| to.extend(self.some_of(pour)));
+            self.guide = Some(Guide::new(squares, errand.from, &to, toll));
             self.haste = 1.0;
         }
         self
+    }
+
+    /// Some places of a filled area, close enough for one in each square of a guide that it covers.
+    fn some_of(&self, pour: Pour) -> impl Iterator<Item = Place> + '_ {
+        let (grid, step) = (self.on.grid, SIDE as usize / 2);
+        let reach = self.on.pours.reach(pour).into_iter();
+        let all = reach.flat_map(move |(layer, window)| {
+            let rows = (window.top..=window.bottom).step_by(step);
+            rows.flat_map(move |y| {
+                (window.left..=window.right)
+                    .step_by(step)
+                    .map(move |x| grid.place(layer, x, y))
+            })
+        });
+        all.filter(move |&place| self.on.pours.at(place) == pour)
     }
 
     /// What it costs to go through a square: along the best of its rows and of its columns.

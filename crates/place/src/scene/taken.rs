@@ -125,11 +125,13 @@ fn copper(rules: &Rules, f: &Footprint, pad: &Pad) -> Option<Copper> {
     let half = rules.largest(Constraint::Clearance).min(2 * MARGIN) / 2;
     // One that asks for more itself has to find it even next to a pad that does not.
     let own = pad.clearance.or(f.clearance).unwrap_or(0);
+    // Round a hole for a screw the mask is open as far as its head reaches.
+    let open = pad.mask_margin.unwrap_or(0);
     let is_on = |side: usize| pad.drill.is_some() || on_sides(rules.board(), pad.layers).any(|s| s == side);
     (!around.is_empty()).then(|| Copper {
         around,
         net: pad.net,
-        gap: half.max(own - half),
+        gap: half.max(own - half).max(open),
         sides: [is_on(0), is_on(1)],
     })
 }

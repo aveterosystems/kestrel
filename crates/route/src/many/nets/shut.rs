@@ -182,6 +182,7 @@ impl Try<'_> {
             pressure: None,
             most: f32::MAX,
             most_work: u64::MAX,
+            is_careful: false,
             keep_off: &[],
             no_vias: &ground.walls.own_vias[n],
             near_pads: &[],

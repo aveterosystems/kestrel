@@ -12,6 +12,8 @@ use crate::many::board::whole;
 
 /// So many times as wide as elsewhere they are on their own side, where next to no pads narrow them.
 pub(in crate::many) const BROADER: Nm = 2;
+/// With more than one pad there for so many on the other side, the signals of its own parts need that room.
+const FREE: usize = 10;
 /// How many times more a step of theirs costs on any other layer.
 const ELSEWHERE: f32 = 3.0;
 /// The signals of a part with so many pins go down through vias round it, up to so far from its pads.
@@ -23,6 +25,8 @@ pub(in crate::many) struct Trunks {
     nets: BTreeSet<NetId>,
     /// Their side.
     side: Option<LayerId>,
+    /// Whether that has next to no pads.
+    is_free: bool,
     /// Where the signals of large parts go down.
     chips: Vec<Rect>,
 }
@@ -42,8 +46,9 @@ impl Trunks {
             all.filter(|pad| pad.drill.is_none() && pad.layers.contains(layer))
                 .count()
         };
+        let (above, below) = (pads(*top), pads(*bottom));
         // With as many parts on both sides neither has more room.
-        let side = match (2 * pads(*bottom) < pads(*top), 2 * pads(*top) < pads(*bottom)) {
+        let side = match (2 * below < above, 2 * above < below) {
             (true, _) => Some(*bottom),
             (_, true) => Some(*top),
             _ => None,
@@ -52,6 +57,7 @@ impl Trunks {
         Self {
             nets: side.iter().flat_map(|_| nets.iter().copied()).collect(),
             side,
+            is_free: side.is_some() && FREE * above.min(below) < above.max(below),
             chips: chips(board),
         }
     }
@@ -65,9 +71,9 @@ impl Trunks {
         self.nets.contains(&net)
     }
 
-    /// Whether a net is one of them, on a layer that is theirs.
+    /// Whether a net is one of them, on a side of theirs that has room for it.
     pub fn is_broad(&self, net: NetId, layer: LayerId) -> bool {
-        self.side == Some(layer) && self.has(net)
+        self.is_free && self.side == Some(layer) && self.has(net)
     }
 
     /// What a step of theirs costs on each layer, by what one of any other net does.
@@ -148,6 +154,20 @@ mod tests {
         assert!(found.is_broad(NetId(1), LayerId(3)));
         assert!(!found.is_broad(NetId(1), LayerId(0)));
         assert!(!found.is_broad(NetId(2), LayerId(3)));
+    }
+
+    #[test]
+    fn one_is_as_wide_as_any_supply_where_its_side_has_parts_of_its_own() {
+        let mut board = board(4, 1);
+        let mut pad = sketch::pad(1, (0.0, 0.0));
+        pad.layers = [LayerId(3)].into_iter().collect();
+        let parts = Arc::make_mut(&mut board.footprints);
+        parts.push(Arc::new(sketch::part((20.0, 0.0), vec![pad])));
+        let more = (0..4).map(|n| sketch::pad(1, (f64::from(n), 5.0))).collect();
+        parts.push(Arc::new(sketch::part((0.0, 0.0), more)));
+        let copper: Vec<LayerId> = board.copper().collect();
+        let trunks = Trunks::new(&board, &copper, &[NetId(1)]);
+        assert!(trunks.has(NetId(1)) && !trunks.is_broad(NetId(1), LayerId(3)));
     }
 
     #[test]

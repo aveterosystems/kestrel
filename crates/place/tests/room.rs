@@ -144,6 +144,18 @@ fn a_part_that_holds_the_board_between_its_contacts_takes_both_sides() {
 }
 
 #[test]
+fn the_room_for_the_head_of_a_screw_stays_free() {
+    let mut board = pulled((30.0, 30.0));
+    change(&mut board, 0, |f| {
+        f.shapes.clear();
+        f.pads[0].mask_margin = Some(mm(2.0));
+    });
+    let (_, after) = placed(&board, vec![]);
+    let head = drawn(&after, (-2.2, -2.2), (2.2, 2.2));
+    assert!((1..4).all(|n| !overlap(&head, &around(&after, n))), "{head:?}");
+}
+
+#[test]
 fn a_mark_outside_its_courtyard_is_not_covered() {
     let mut board = pulled((30.0, 30.0));
     let marks = [

@@ -51,6 +51,8 @@ pub(in crate::many) struct Errand<'a> {
     pub most: f32,
     /// How many places are looked at before it gives up.
     pub most_work: u64,
+    /// Whether it is worth the time to look for a good way at once, also through others.
+    pub is_careful: bool,
     /// Where the net's own vias keep another of its vias away, on the first sheet.
     pub no_vias: &'a [Place],
     /// Where one costs more, as it is near a pad of the net.
