@@ -72,6 +72,57 @@ fn a_supply_has_its_poles_or_its_voltage() {
 }
 
 #[test]
+fn pins_are_named_for_what_is_behind_their_resistors_or_not_for_their_supplies_alone() {
+    let connector = "J1 Conn:Conn_ X | Pin_1=+3V3 Pin_2=Net-(J1-Pin_2) Pin_3=GND";
+    let resistor = "R1 Device:R 22 | 1=Net-(J1-Pin_2) 2=/TIM2_CH1";
+    assert!(of(connector, MarkingKind::Pin).is_empty());
+    let lines = format!("{connector}\n{resistor}");
+    assert_eq!(
+        of(&lines, MarkingKind::Pin),
+        ["J1.1: +3V3", "J1.2: TIM2_CH1", "J1.3: GND"]
+    );
+}
+
+#[test]
+fn the_usual_plug_for_debugging_needs_no_pins() {
+    let pins = "Pin_1=+3V3 Pin_2=/SWDIO Pin_3=GND Pin_4=/SWCLK Pin_5=GND";
+    let few = format!("J1 Conn:Conn_ X | {pins}");
+    assert_eq!(of(&few, MarkingKind::Pin).len(), 5);
+    let usual = format!("J1 Conn:Conn_ X | {pins} Pin_6=/SWO Pin_7=GND");
+    assert!(of(&usual, MarkingKind::Pin).is_empty());
+}
+
+#[test]
+fn a_part_that_somebody_named_gets_no_other_name() {
+    let mut board = board(
+        "J1 Conn:Conn_01x02 Conn_01x02 | Pin_1=+12V Pin_2=GND
+         J2 Conn:Conn_01x03 Conn_01x03 | Pin_1=/MATRIX Pin_2=/CTX Pin_3=GND",
+    );
+    board.layers = silkscreen();
+    let named = |texts: Vec<Text>| {
+        let board = Board {
+            texts: texts.into(),
+            ..board.clone()
+        };
+        let found = markings(&board, &Schematic::default(), &Loads::default());
+        let functions = found.all.iter().filter(|marking| marking.kind == MarkingKind::Function);
+        (functions.count(), found.unknown.len())
+    };
+    assert_eq!(named(vec![]), (1, 1));
+    assert_eq!(
+        named(vec![
+            text("POWER", Point::mm(1.0, 3.0)),
+            text("AUX", Point::mm(1.0, 13.0))
+        ]),
+        (0, 0)
+    );
+    assert_eq!(
+        named(vec![text("+", Point::mm(1.0, 3.0)), text("AUX", Point::mm(30.0, 10.0))]),
+        (1, 1)
+    );
+}
+
+#[test]
 fn a_connector_without_a_telling_value_is_named_for_its_nets() {
     for (line, function) in [
         (
@@ -99,6 +150,7 @@ fn a_light_shows_a_signal_or_power() {
         ("/STATUS", "GND", "D1: STATUS"),
         ("+3V3", "GND", "D1: POWER"),
         ("+3V3", "/ERR", "D1: ERR"),
+        ("/MCU_LED_RUN", "GND", "D1: RUN"),
     ] {
         let lines = format!(
             "D1 Device:LED red | A=Net-(D1-A) K={to}
@@ -106,11 +158,11 @@ fn a_light_shows_a_signal_or_power() {
         );
         assert_eq!(of(&lines, MarkingKind::Function), [wanted]);
     }
-    let lines = "D1 Device:LED red | A=/LED K=GND";
-    assert!(
-        of(lines, MarkingKind::Function).is_empty(),
-        "it says no more than the light itself"
-    );
+    for net in ["/LED", "/LED2", "/LEDGK"] {
+        let line = format!("D1 Device:LED red | A={net} K=GND");
+        let found = of(&line, MarkingKind::Function);
+        assert!(found.is_empty(), "{net} says no more than the light itself");
+    }
 }
 
 /// 24 V into the first pin of J2 and a load on its second.

@@ -5,7 +5,7 @@ mod popover;
 
 use std::collections::{BTreeMap, BTreeSet};
 
-use ecad_actions::{Action, Lettering, OnSide, TextKind, Wording, wordings};
+use ecad_actions::{Action, Lettering, OnSide, References, TextKind, Wording, wordings};
 use ecad_edit::Item;
 use ecad_model::{MM, Nm};
 use gpui::{Context, Entity, Window};
@@ -20,6 +20,7 @@ const NEW_LINE: &str = " / ";
 
 /// What is chosen for marking up the silkscreen.
 pub(crate) struct Silkscreen {
+    pub references: References,
     pub kinds: Vec<TextKind>,
     /// Of letters at pins. Without one what is there keeps its height.
     pub height: Option<Nm>,
@@ -36,6 +37,7 @@ pub(crate) struct Silkscreen {
 impl Default for Silkscreen {
     fn default() -> Self {
         Self {
+            references: References::default(),
             kinds: TextKind::ALL.to_vec(),
             height: None,
             side: OnSide::default(),
@@ -56,7 +58,7 @@ impl Silkscreen {
         Ok(())
     }
 
-    /// The names and words of the texts besides references and the board's name.
+    /// The names and words of the texts besides the board's name.
     #[cfg(test)]
     pub(crate) fn texts(&self) -> impl Iterator<Item = (&str, &str)> {
         let texts = self.wordings.iter().filter(|wording| wording.kind != TextKind::Board);
@@ -65,12 +67,13 @@ impl Silkscreen {
 }
 
 impl Workspace {
-    /// Places the references of the selected parts, or of all when no part is selected.
+    /// Shows the references of the selected parts at clear places, or of all when no part is selected.
     pub(crate) fn place_names(&mut self, cx: &mut Context<Self>) {
         let parts = self.parts_with_names();
         let lettering = Lettering {
             parts: (!parts.is_empty()).then_some(parts),
-            kinds: vec![TextKind::References],
+            references: References::Shown,
+            kinds: Vec::new(),
             ..Lettering::default()
         };
         self.act(Action::PlaceNames(Box::new(lettering)), cx);
@@ -121,6 +124,7 @@ impl Workspace {
         let words = |(name, words): (&String, &String)| (name.clone(), words.replace(NEW_LINE, "\n"));
         let lettering = Lettering {
             parts: chosen.selected_only.then_some(parts),
+            references: chosen.references,
             kinds: chosen.kinds.clone(),
             height: chosen.height,
             side: chosen.side,

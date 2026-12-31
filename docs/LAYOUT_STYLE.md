@@ -57,6 +57,7 @@ Letters in brackets are the [sources](#sources). *Own* means that we chose the f
 |---|---|---|
 | Pin 1 and cathodes are marked, and nothing is on copper or vias | [A] | Held, but for vias where there is no other room |
 | Name, revision and date | [A] | Tool |
+| References are hidden, texts about use are shown | own, from the boards of [A] | Tool: **Mark up silkscreen** hides them unless asked not to |
 | Each circuit has its name beside it where there is room | [A] | Not yet |
 
 ## Sources

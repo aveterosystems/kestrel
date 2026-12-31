@@ -50,7 +50,8 @@ pub enum Says {
     /// Each beside a pad of the part, by its place in the list of pads. They keep in line.
     Pins {
         each: Vec<(u32, Arc<str>)>,
-        /// All of it in one text, for where there is no room at the pins.
+        /// All of it in one text, for where there is no room at the pins. Empty for a row that is only worth it where it
+        /// is neat, and else left out.
         listed: Arc<str>,
         /// The same with the name of the part, for where there is no room beside that either.
         titled: Arc<str>,
@@ -113,7 +114,10 @@ pub(super) fn ways(rules: &Rules, bodies: &[Body], caption: &Caption, further: b
         if (n > 0) == further {
             ways.extend(drawn(rules, bodies, caption, (layer, &style), cost));
         }
-        if further && let (Says::Pins { listed, titled, .. }, Some(part)) = (&caption.says, caption.part) {
+        if further
+            && let (Says::Pins { listed, titled, .. }, Some(part)) = (&caption.says, caption.part)
+            && !listed.is_empty()
+        {
             let (look, body) = (
                 (
                     layer,
@@ -136,9 +140,12 @@ pub(super) fn ways(rules: &Rules, bodies: &[Body], caption: &Caption, further: b
 
 /// Rows of pins where some texts stand further out than others, each with what it costs, as [`row::staggered`] has them.
 pub(super) fn staggered(rules: &Rules, bodies: &[Body], caption: &Caption) -> Vec<(Vec<Vec<Text>>, f64)> {
-    let (Says::Pins { each, .. }, Some(part)) = (&caption.says, caption.part) else {
+    let (Says::Pins { each, listed, .. }, Some(part)) = (&caption.says, caption.part) else {
         return Vec::new();
     };
+    if listed.is_empty() {
+        return Vec::new();
+    }
     let part = (part, &bodies[part as usize]);
     let looks = styles(rules, caption).into_iter();
     let rows = looks.map(|(layer, style, cost)| (row::staggered(rules, part, (layer, &style), each), cost));

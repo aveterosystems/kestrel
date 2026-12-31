@@ -1,9 +1,12 @@
 //! What is said of the texts on the silkscreen once they are placed.
 
+use std::collections::BTreeSet;
+
 use ecad_model::Board;
 use ecad_place::Names;
 
 use super::captions::Planned;
+use super::references::Changed;
 use super::wanted::Wanted;
 use crate::{
     Place,
@@ -17,6 +20,7 @@ const NAMED: usize = 12;
 pub(super) struct Said<'a> {
     pub board: &'a Board,
     pub names: &'a Names,
+    pub references: &'a Changed,
     pub wanted: &'a Wanted,
     pub planned: &'a [Planned<'a>],
     /// How many texts were written, and how many of ours taken away for them or for good.
@@ -27,13 +31,16 @@ pub(super) struct Said<'a> {
 impl Said<'_> {
     /// What was done, or why nothing was.
     pub fn what(&self) -> String {
-        let placed = [(self.written, "text"), (self.names.places.len(), "reference")];
+        // One that is shown at the place it has counts as well.
+        let moved = self.names.places.iter().map(|place| place.part);
+        let placed: BTreeSet<u32> = moved.chain(self.references.shown.iter().copied()).collect();
+        let placed = [(self.written, "text"), (placed.len(), "reference")];
         let placed: Vec<String> = placed
             .iter()
             .filter(|(n, _)| *n > 0)
             .map(|(n, one)| counted(*n, one))
             .collect();
-        let hidden = self.names.hidden.len();
+        let hidden = self.references.hidden.len();
         let mut done = Vec::new();
         if !placed.is_empty() {
             done.push(format!("Placed {}.", placed.join(" and ")));
