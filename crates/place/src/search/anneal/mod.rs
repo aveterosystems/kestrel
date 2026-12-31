@@ -81,6 +81,8 @@ pub(crate) struct Anneal<'a> {
     sizes: Vec<usize>,
     wire_cost: Vec<f64>,
     want_cost: Vec<f64>,
+    /// The wants that are lanes, with their side and room.
+    lanes: Vec<(u32, usize, Rect)>,
     links: Vec<Link>,
     lines: Lines,
     /// By body.
@@ -127,6 +129,7 @@ impl<'a> Anneal<'a> {
             sizes: near::sizes(scene),
             wire_cost: Vec::new(),
             want_cost: Vec::new(),
+            lanes: Vec::new(),
             links: Vec::new(),
             lines: Lines::default(),
             links_of: Vec::new(),
@@ -143,6 +146,7 @@ impl<'a> Anneal<'a> {
         }
         anneal.wire_cost = (0..scene.wires.len()).map(|n| anneal.wire(n)).collect();
         anneal.want_cost = (0..scene.wants.len()).map(|n| anneal.want(n)).collect();
+        anneal.lanes = anneal.rooms();
         anneal.join_anew();
         anneal
     }
@@ -202,8 +206,24 @@ impl<'a> Anneal<'a> {
         self.weights.wish * want.weight * (off + missed)
     }
 
+    /// Where each lane is now.
+    fn rooms(&self) -> Vec<(u32, usize, Rect)> {
+        let room = |(n, want): (u32, &Want)| match &want.kind {
+            Kind::Lane(lane) => {
+                let (side, room) = lane.room(self.scene, &self.spots);
+                Some((n, side, room))
+            }
+            _ => None,
+        };
+        (0..).zip(&self.scene.wants).filter_map(room).collect()
+    }
+
     /// Draws the lines of every net anew, as which pins are closest has changed.
     fn join_anew(&mut self) {
+        debug_assert!(
+            (0..self.want_cost.len()).all(|n| (self.want_cost[n] - self.want(n)).abs() < 1e-6),
+            "a move changed a wish that was not worked out again"
+        );
         self.links = self.scene.links(&self.spots);
         let line = |link| Line::of(self.scene, link, &self.spots);
         self.lines = Lines::new(self.links.iter().map(line).collect());

@@ -12,6 +12,8 @@ use super::cover::cover;
 pub(crate) const SIDES: [Side; 2] = [Side::Top, Side::Bottom];
 /// Tracks are looked at in pieces of this length, and found by squares of this size.
 const PIECE: Nm = 1_000_000;
+/// Round corners are looked for this many pieces in from the bounds of the board.
+const CORNERS: Nm = 10;
 
 /// Pieces of copper with their nets, by the square they are in.
 type Pieces = HashMap<(Nm, Nm), Vec<(Rect, NetId)>>;
@@ -21,6 +23,8 @@ pub(crate) struct Ground {
     edge: Option<BoardEdge>,
     sides: Vec<(Point, Point)>,
     pub bounds: Rect,
+    /// A box that is all on the board, or an empty one.
+    inner: Rect,
     /// On the top and the bottom.
     pub walls: [Vec<Rect>; 2],
     /// Printed texts, which a part should not hide.
@@ -34,8 +38,9 @@ impl Ground {
         let board = rules.board();
         let bounds = edge.bounds();
         let is_there = |side: &&(Point, Point)| Rect::around([side.0, side.1]).intersects(&bounds);
-        let sides = edge.sides().filter(is_there).copied().collect();
+        let sides: Vec<(Point, Point)> = edge.sides().filter(is_there).copied().collect();
         let mut ground = Self {
+            inner: inner(&edge, &sides),
             sides,
             edge: Some(edge),
             texts: super::printed::texts(rules),
@@ -59,6 +64,7 @@ impl Ground {
         Self {
             edge: None,
             sides: Vec::new(),
+            inner: Rect::EMPTY,
             bounds,
             walls: Default::default(),
             texts: Default::default(),
@@ -151,6 +157,10 @@ impl Ground {
     /// Whether a box is on the board whole. It may touch the edge.
     pub fn holds(&self, r: &Rect) -> bool {
         let Some(edge) = &self.edge else { return true };
+        // Most are, and this is asked for each box of each move.
+        if self.inner.contains(r.min) && self.inner.contains(r.max) {
+            return true;
+        }
         let middle = Point::new((r.min.x + r.max.x) / 2, (r.min.y + r.max.y) / 2);
         self.bounds.contains(r.min)
             && self.bounds.contains(r.max)
@@ -199,6 +209,17 @@ impl Ground {
         let free = places.filter(|&p| is_free(self.bounds.min + p)).count();
         free as f64 / (STEPS * STEPS) as f64 * size.x as f64 * size.y as f64
     }
+}
+
+/// The bounds of a board as far in as its round corners take. Empty when more than those is in the way.
+fn inner(edge: &BoardEdge, sides: &[(Point, Point)]) -> Rect {
+    let boxes = (0..=CORNERS).map(|n| edge.bounds().grown(-n * PIECE));
+    let mut boxes = boxes.take_while(|r| r.min.x < r.max.x && r.min.y < r.max.y);
+    let is_free = |r: &Rect| {
+        let middle = Point::new((r.min.x + r.max.x) / 2, (r.min.y + r.max.y) / 2);
+        !sides.iter().any(|side| passes_through(side, r)) && edge.contains(middle) != Some(false)
+    };
+    boxes.find(is_free).unwrap_or(Rect::EMPTY)
 }
 
 /// Which sides some layers are on, as copper or as anything else.

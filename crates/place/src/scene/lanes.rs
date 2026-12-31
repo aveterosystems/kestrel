@@ -21,17 +21,59 @@ pub(crate) struct Lane {
     /// The two pins of the chip and of what it leads to.
     pub from: [PinAt; 2],
     pub to: Option<[PinAt; 2]>,
-    /// The bodies that may be in its way, and its ends.
-    pub bodies: Vec<u32>,
 }
 
 impl Lane {
     /// How much of it is under other bodies, in nanometres, up to `UNDER`: of the two ways with one turn of 45 degrees, the
     /// freer one.
     pub fn blocked(&self, scene: &Scene, spots: &[Spot]) -> f64 {
+        let ways = self.ways(scene, spots);
+        let (side, around) = (self.side(scene), room(&ways));
+        // This is asked for many moves, and most bodies are nowhere near.
+        let near = (0..).zip(spots).filter(|&(body, spot): &(usize, &Spot)| {
+            let whole = &scene.pose(body, *spot).whole[side];
+            !whole.is_empty() && overlap(&moved(whole, spot.at), &around)
+        });
+        let boxes = near.flat_map(|(body, spot)| {
+            scene.pose(body, *spot).boxes[side]
+                .iter()
+                .map(move |r| moved(r, spot.at))
+        });
+        let boxes: Vec<Rect> = boxes.collect();
+        let a = ways[0][0];
+        let under = |way: &Vec<Point>| -> f64 {
+            let in_box = |way: &[Point], r: &Rect| way.windows(2).map(|leg| inside(leg[0], leg[1], r)).sum::<f64>();
+            let is_end = |r: &Rect| r.contains(a) || self.to.is_some() && way.last().is_some_and(|b| r.contains(*b));
+            let in_its_way = boxes.iter().map(|r| match is_end(r) {
+                false => in_box(way, &r.grown(HALF)),
+                // It leaves what its ends are on, and what stands beside it at the connector. Back through that it can't
+                // go, as from a chip that is turned away.
+                true => in_box(&way[1..way.len() - 1], r),
+            });
+            in_its_way.sum()
+        };
+        ways.iter().map(under).fold(UNDER, f64::min)
+    }
+
+    /// The bodies at its ends.
+    pub fn ends(&self) -> impl Iterator<Item = u32> {
+        self.from.iter().chain(self.to.iter().flatten()).map(|pin| pin.0)
+    }
+
+    /// The side it is on, and a box about all that could be in its way. Bodies outside that change nothing.
+    pub fn room(&self, scene: &Scene, spots: &[Spot]) -> (usize, Rect) {
+        (self.side(scene), room(&self.ways(scene, spots)))
+    }
+
+    fn side(&self, scene: &Scene) -> usize {
+        let (body, pin) = self.from[0];
+        usize::from(scene.bodies[body as usize].pins[pin as usize].side.unwrap_or(0))
+    }
+
+    fn ways(&self, scene: &Scene, spots: &[Spot]) -> Vec<Vec<Point>> {
         let (a, out_a) = end(scene, spots, self.from);
         let far = |by: Nm| Point::new(a.x + out_a.x * by, a.y + out_a.y * by);
-        let ways: Vec<Vec<Point>> = match self.to {
+        match self.to {
             None => vec![vec![a, far(OUT)]],
             Some(to) => {
                 let (b, out_b) = end(scene, spots, to);
@@ -42,33 +84,12 @@ impl Lane {
                 let corners = corners(start, stop);
                 corners.map(|corner| vec![a, start, corner, stop, b]).to_vec()
             }
-        };
-        let side = scene.bodies[self.from[0].0 as usize].pins[self.from[0].1 as usize].side;
-        let side = usize::from(side.unwrap_or(0));
-        let around = Rect::around(ways.iter().flatten().copied()).grown(HALF);
-        let near = self.bodies.iter().map(|&body| (body as usize, spots[body as usize]));
-        // This is asked for each move of any body, and most are nowhere near.
-        let is_near = |&(body, spot): &(usize, Spot)| {
-            let whole = &scene.pose(body, spot).whole[side];
-            !whole.is_empty() && overlap(&moved(whole, spot.at), &around)
-        };
-        let near = near.filter(is_near);
-        let boxes = near.flat_map(|(body, spot)| {
-            scene.pose(body, spot).boxes[side]
-                .iter()
-                .map(move |r| moved(r, spot.at))
-        });
-        let boxes: Vec<Rect> = boxes.collect();
-        let under = |way: &Vec<Point>| -> f64 {
-            // What its ends are on is not in its way, nor what stands beside it at the connector.
-            let is_end = |r: &Rect| r.contains(a) || self.to.is_some() && way.last().is_some_and(|b| r.contains(*b));
-            let boxes = boxes.iter().filter(|r| !is_end(r)).map(|r| r.grown(HALF));
-            boxes
-                .map(|r| way.windows(2).map(|leg| inside(leg[0], leg[1], &r)).sum::<f64>())
-                .sum()
-        };
-        ways.iter().map(under).fold(UNDER, f64::min)
+        }
     }
+}
+
+fn room(ways: &[Vec<Point>]) -> Rect {
+    Rect::around(ways.iter().flatten().copied()).grown(HALF)
 }
 
 /// Between two pins, and which way is out of their body there: along one axis, square to the line between them.

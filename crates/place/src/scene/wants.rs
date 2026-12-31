@@ -6,6 +6,7 @@ use ecad_model::{Nm, Point, Rect, to_mm};
 
 use super::body::moved;
 use super::lanes::Lane;
+use super::one_area::OneArea;
 use super::ranks::Ranks;
 use super::spare::FILLED;
 use super::wires::{PinAt, half_round};
@@ -53,6 +54,7 @@ pub(crate) enum Kind {
     Middle(u32),
     AtOneEdge(Vec<u32>),
     Ranks(Ranks),
+    OneArea(OneArea),
     /// The shape of a body that is the least wide and tall together, and how much that is.
     Compact {
         body: u32,
@@ -135,14 +137,11 @@ impl Places {
                     (Some(from), to) => (from, to),
                     (None, to) => (to?, None),
                 };
-                Kind::Lane(Lane {
-                    from,
-                    to,
-                    bodies: (0..bodies.len() as u32).collect(),
-                })
+                Kind::Lane(Lane { from, to })
             }
             Need::Middle { part } => Kind::Middle(body(part)?),
             Need::AtOneEdge(parts) => Kind::AtOneEdge(some(parts)),
+            Need::OneArea(pads) => Kind::OneArea(OneArea::of(pads.iter().filter_map(pin).collect(), bodies)?),
             Need::Ranks(parts) => Kind::Ranks(Ranks::of(parts, bodies)?),
             Need::Free { .. }
             | Need::InFront { .. }
@@ -192,7 +191,7 @@ impl Want {
         })
     }
 
-    /// The bodies it is about.
+    /// The bodies it is about. A lane is also about whatever stands in its room.
     pub fn bodies(&self) -> Vec<u32> {
         let mut bodies = match &self.kind {
             Kind::Near { from, to, .. } => vec![from.0, to.0],
@@ -202,8 +201,9 @@ impl Want {
             | Kind::Block(bodies)
             | Kind::AtOneEdge(bodies)
             | Kind::Within { bodies, .. } => bodies.clone(),
-            Kind::Lane(lane) => lane.bodies.clone(),
+            Kind::Lane(lane) => lane.ends().collect(),
             Kind::Ranks(ranks) => ranks.bodies().collect(),
+            Kind::OneArea(area) => area.bodies().collect(),
             Kind::Edge { body, .. } | Kind::Compact { body, .. } | Kind::Middle(body) => vec![*body],
             Kind::Apart { a, b, .. } => vec![*a, *b],
         };
@@ -265,6 +265,7 @@ impl Want {
             Kind::Apart { a, b, distance } => (*distance as f64 - apart(&body(*a), &body(*b))).max(0.0) * nm,
             Kind::Lane(lane) => lane.blocked(scene, spots) * nm,
             Kind::Ranks(ranks) => ranks.off(spots) * nm,
+            Kind::OneArea(area) => area.off(scene, spots),
             Kind::Compact { body: b, least } => (size(&body(*b)) - least) * nm,
             Kind::Middle(b) => middle(&body(*b)).distance(middle(&scene.ground.bounds)) * nm,
             Kind::AtOneEdge(bodies) => {

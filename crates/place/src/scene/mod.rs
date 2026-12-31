@@ -9,6 +9,7 @@
 //! - `wires`: which pins have to be joined, and the lines that join them
 //! - `wants`: how far off each wish is
 //! - `lanes`: the ways of differential pairs, which others leave free
+//! - `one_area`: the pads of a supply so that one piece of copper can join them
 //! - `ranks`: parts of one kind in straight lines
 //! - `channels`: the room that the tracks of each body need beside it
 //! - `ways_out`: the room in front of the pins of a chip that only what serves them may take
@@ -24,6 +25,7 @@ mod cover;
 mod grid;
 mod ground;
 mod lanes;
+mod one_area;
 mod printed;
 mod ranks;
 mod spare;

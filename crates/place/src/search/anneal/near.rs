@@ -1,6 +1,6 @@
 //! What two bodies next to each other cost: too close, close to where tracks have to come out, or out of line.
 
-use ecad_model::{Nm, Rect, to_mm};
+use ecad_model::{NetId, Nm, Point, Rect, to_mm};
 
 use super::Anneal;
 use crate::scene::{Body, ROOM_FOR_NAMES, Scene, Spot, WAY_OUT, moved, overlap, separation};
@@ -162,11 +162,32 @@ impl Anneal<'_> {
         let off = (off - IN_LINE).clamp(0, OUT_OF_LINE);
         let size = one.max - one.min;
         let angle = |body: usize| self.scene.bodies[body].angle(self.spots[body].turn);
-        // Half a turn does not show.
-        if off == 0 && is_alike && (angle(a) - angle(b)).rem_euclid(180.0) < 0.1 {
+        // Half a turn does not show, but in their copper.
+        if off == 0 && is_alike && (angle(a) - angle(b)).rem_euclid(180.0) < 0.1 && self.meets(a, b) {
             return -self.weights.row * to_mm(size.x.min(size.y));
         }
         self.weights.tidy * off as f64 / OUT_OF_LINE as f64
+    }
+
+    /// Whether the closest pads of two parts with two pads are on one net, unless none are.
+    fn meets(&self, a: usize, b: usize) -> bool {
+        let pins = |body: usize| {
+            let (own, spot) = (&self.scene.bodies[body].pins, self.spots[body]);
+            let at = &self.scene.pose(body, spot).pins;
+            own.iter().zip(at).map(move |(pin, at)| (pin.net, *at + spot.at))
+        };
+        if [a, b].iter().any(|&body| self.scene.bodies[body].pins.len() != 2) {
+            return true;
+        }
+        let both = || pins(a).flat_map(|one| pins(b).map(move |other| (one, other)));
+        let is_joined = |((one, _), (other, _)): &((NetId, Point), (NetId, Point))| one == other && *one != NetId::NONE;
+        let distance = |((_, a), (_, b)): ((NetId, Point), (NetId, Point))| a.distance(b);
+        let joined = both().filter(is_joined).map(distance).fold(f64::INFINITY, f64::min);
+        let others = both()
+            .filter(|two| !is_joined(two))
+            .map(distance)
+            .fold(f64::INFINITY, f64::min);
+        joined.is_infinite() || joined <= others
     }
 
     /// How far one body would have to go to get off another.

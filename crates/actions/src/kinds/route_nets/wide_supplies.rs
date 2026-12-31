@@ -32,7 +32,7 @@ pub(super) fn trunks(run: &Run) -> Vec<NetId> {
 }
 
 /// The supplies and all that carries their current, without the grounds.
-pub(super) fn carrying(run: &Run) -> Vec<NetId> {
+pub(crate) fn carrying(run: &Run) -> Vec<NetId> {
     let board = run.world.board();
     let supplies = ecad_needs::find(board, run.schematic).supplies;
     let path = Circuit::read(board, run.schematic).power_path(supplies.iter().map(|supply| supply.net));

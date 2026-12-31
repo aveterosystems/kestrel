@@ -21,6 +21,9 @@ const SUPPLY_EDGE: f64 = 4.0;
 const ON_THE_WAY: f64 = 2.0;
 const STEP: Nm = 5_000_000;
 
+/// For so many parts that two blocks share, one of them may have another. Most channels have far more.
+const FOR_ONE_MORE: usize = 5;
+
 /// A wish for each block to stand by itself, and for those that are the same to look the same.
 pub(super) fn blocks(board: &Board, schematic: &Schematic, wishes: &[Wish]) -> Vec<Wish> {
     let mut all = of(board, &ecad_arrange::blocks(schematic), wishes);
@@ -186,7 +189,8 @@ fn of(board: &Board, framed: &[Framed], wishes: &[Wish]) -> Vec<Wish> {
     blocks.into_iter().map(wish).chain(alike).collect()
 }
 
-/// The blocks that are there several times, joined in the same way each time.
+/// The blocks that are there several times, joined in the same way each time. One may have a few parts more, such as the
+/// resistor that gives the second of two chips another address. Those have no place in the others.
 fn alike(board: &Board, blocks: &[Vec<u32>], wishes: &[Wish]) -> Vec<Wish> {
     let edges = at_edges(wishes);
     let inner = |block: &Vec<u32>| block.iter().filter(|part| !edges.contains(part)).copied().collect();
@@ -195,6 +199,8 @@ fn alike(board: &Board, blocks: &[Vec<u32>], wishes: &[Wish]) -> Vec<Wish> {
         .map(inner)
         .filter(|parts: &Vec<u32>| parts.len() > 1)
         .collect();
+    // From the end, the smallest of them comes first.
+    left.sort_by_key(|parts| std::cmp::Reverse(parts.len()));
     let mut sets = Vec::new();
     while let Some(block) = left.pop() {
         let items: Vec<Item> = block.iter().copied().map(Item::Footprint).collect();
@@ -223,7 +229,8 @@ fn alike(board: &Board, blocks: &[Vec<u32>], wishes: &[Wish]) -> Vec<Wish> {
 /// The parts of another block in the order of those that they stand for. They are looked for on a board with nothing
 /// else on it, as a capacitor between two supplies could else stand for one of any block.
 fn like(first: &Block, board: &Board, other: &[u32]) -> Option<Vec<u32>> {
-    if other.len() != first.parts().len() {
+    let own = first.parts().len();
+    if !(own..=own + own / FOR_ONE_MORE).contains(&other.len()) {
         return None;
     }
     let only = |(n, part): (u32, &Arc<Footprint>)| match other.contains(&n) {
@@ -324,6 +331,42 @@ mod tests {
         let mut pairs: Vec<_> = first.iter().zip(second).collect();
         pairs.sort();
         assert_eq!(pairs, [(&0, &4), (&1, &5), (&3, &7)]);
+    }
+
+    #[test]
+    fn a_channel_with_one_part_more_still_looks_like_the_others() {
+        // Channels of five parts, and a resistor that only the second one has.
+        let channel = |n: u32| {
+            let net = |of: u32| 10 * n + of;
+            [
+                part(&format!("U{n}"), &[1, net(1), net(2), net(3), net(4)]),
+                part(&format!("R{n}"), &[net(1), net(2)]),
+                part(&format!("C{n}"), &[1, net(2)]),
+                part(&format!("L{n}"), &[net(2), net(3)]),
+                part(&format!("D{n}"), &[net(3), 1]),
+            ]
+        };
+        let strap = part("R9", &[24, 1]);
+        let board = Board {
+            footprints: Arc::new((1..=2).flat_map(channel).chain([strap]).collect()),
+            ..Board::default()
+        };
+        let sets = |blocks: &[Vec<u32>]| alike(&board, blocks, &[]);
+        let wishes = sets(&[(5..=10).collect(), (0..5).collect()]);
+        let [
+            Wish {
+                need: Need::Alike(channels),
+                ..
+            },
+        ] = &wishes[..]
+        else {
+            panic!("{wishes:?}")
+        };
+        let mut pairs: Vec<_> = channels[0].iter().zip(&channels[1]).collect();
+        pairs.sort();
+        assert_eq!(pairs, [(&0, &5), (&1, &6), (&2, &7), (&3, &8), (&4, &9)]);
+        // With two more it is another circuit.
+        assert_eq!(sets(&[(5..=10).collect(), (0..4).collect()]).len(), 0);
     }
 
     #[test]

@@ -23,6 +23,8 @@ pub(crate) struct Pin {
     pub pad: PadRef,
     /// `None` for one on both sides.
     pub side: Option<u8>,
+    /// A circle round its middle that is all on it, whichever way it is turned.
+    pub inside: Nm,
 }
 
 /// A body as it is after some quarter turns, with its anchor at the origin.
@@ -115,6 +117,7 @@ impl Body {
                     [side] if p.drill.is_none() => Some(side as u8),
                     _ => None,
                 },
+                inside: p.size.0.min(p.size.1) / 2,
             })
         });
         let place = |f: &Footprint| Placement {

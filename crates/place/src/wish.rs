@@ -96,6 +96,8 @@ pub enum Need {
     Middle {
         part: u32,
     },
+    /// Pads of one supply, for one piece of copper: close to each other, with no pad of another net in between.
+    OneArea(Vec<PadRef>),
     /// All along one edge of the board, whichever suits.
     AtOneEdge(Vec<u32>),
     /// Parts of one kind, each in a straight line with others of them, and all turned the same way.
@@ -138,7 +140,7 @@ impl Need {
         };
         match self {
             Self::Near { thing: t, to, .. } => vec![thing(t), to.part],
-            Self::Loop(pads) => pads.iter().map(|p| p.part).collect(),
+            Self::Loop(pads) | Self::OneArea(pads) => pads.iter().map(|p| p.part).collect(),
             Self::Line { parts, .. }
             | Self::Module(parts)
             | Self::AtOneEdge(parts)
@@ -169,7 +171,7 @@ impl Need {
                 Thing::Pad(pad) => vec![*pad, *to],
                 Thing::Part(_) => vec![*to],
             },
-            Self::Loop(pads) => pads.clone(),
+            Self::Loop(pads) | Self::OneArea(pads) => pads.clone(),
             Self::Lane { from, to } => [*from, *to].concat(),
             Self::InFront { rows, .. } => rows.iter().flat_map(|row| row.parts.clone()).collect(),
             _ => Vec::new(),

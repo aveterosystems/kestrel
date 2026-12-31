@@ -32,6 +32,7 @@ use ecad_nets::is_ground;
 use ecad_route::{Laid, Many, ManyOptions, Viewer, Watch, World, neck_to_pads, route_nets};
 use serde_json::json;
 
+pub(super) use self::wide_supplies::carrying;
 use self::{matching::Matched, pairs::LaidPairs, proving::Proven};
 use super::supply_areas::has_power_layer;
 use crate::{
