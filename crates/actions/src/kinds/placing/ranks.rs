@@ -1,5 +1,5 @@
-//! Chips of one kind that a board has several of, such as logic gates or drivers. They stand in lines, all turned the same
-//! way.
+//! Chips and coils of one kind that a board has several of, such as logic gates, or the coils at the outputs of an
+//! amplifier. They stand in lines, all turned the same way.
 
 use std::collections::{BTreeMap, BTreeSet, HashSet};
 
@@ -12,6 +12,9 @@ const CHIP: usize = 8;
 /// What a millimetre out of line counts, in millimetres of wire. A chip has some ten nets that each get a few millimetres
 /// longer where it stands and faces as the others do, and that has to be worth it.
 const IN_LINE: f64 = 8.0;
+
+/// The same for a coil, which has two nets.
+const COIL_IN_LINE: f64 = 2.0;
 
 /// Drawings of one package differ by less than this in their pitch.
 const SAME: Nm = 50_000;
@@ -31,7 +34,7 @@ pub(super) fn ranks(board: &Board, wishes: &[Wish]) -> Vec<Wish> {
         .collect();
     let mut kinds: BTreeMap<(Family, bool), Vec<u32>> = BTreeMap::new();
     for (n, part) in (0..).zip(board.footprints.iter()) {
-        if part.pads.len() >= CHIP && !is_connector(part.reference()) && !taken.contains(&n) {
+        if (part.pads.len() >= CHIP || is_coil(part)) && !is_connector(part.reference()) && !taken.contains(&n) {
             kinds
                 .entry((family(part), part.side == Side::Bottom))
                 .or_default()
@@ -39,11 +42,18 @@ pub(super) fn ranks(board: &Board, wishes: &[Wish]) -> Vec<Wish> {
         }
     }
     let several = kinds.into_values().filter(|parts| parts.len() > 1);
-    let wish = |parts| Wish {
+    let wish = |parts: Vec<u32>| Wish {
+        weight: match is_coil(&board.footprints[parts[0] as usize]) {
+            true => COIL_IN_LINE,
+            false => IN_LINE,
+        },
         need: Need::Ranks(parts),
-        weight: IN_LINE,
     };
     several.map(wish).collect()
+}
+
+fn is_coil(part: &Footprint) -> bool {
+    part.pads.len() == 2 && part.reference().starts_with('L') && !part.reference().starts_with("LED")
 }
 
 /// What looks alike on a board.
@@ -91,7 +101,7 @@ fn family(part: &Footprint) -> Family<'_> {
 mod tests {
     use std::sync::Arc;
 
-    use ecad_model::{Footprint, Pad};
+    use ecad_model::{Footprint, Pad, Property};
 
     use super::*;
 
@@ -117,5 +127,29 @@ mod tests {
             weight: 1.0,
         };
         assert_eq!(kinds(&[middle]), [Need::Ranks(vec![2, 5])]);
+    }
+
+    #[test]
+    fn coils_of_one_kind_belong_in_line_but_lights_do_not() {
+        let part = |reference: &str| {
+            Arc::new(Footprint {
+                library: "Any:Two_pads".into(),
+                pads: vec![Pad::default(); 2],
+                properties: vec![Property {
+                    name: "Reference".into(),
+                    value: reference.into(),
+                    text: None,
+                }],
+                ..Footprint::default()
+            })
+        };
+        let of = |names: [&str; 3]| Board {
+            footprints: Arc::new(names.map(part).to_vec()),
+            ..Board::default()
+        };
+        let found = ranks(&of(["L1", "R1", "L2"]), &[]);
+        assert_eq!(found[0].need, Need::Ranks(vec![0, 2]));
+        assert_eq!(found[0].weight, COIL_IN_LINE);
+        assert!(ranks(&of(["LED1", "R1", "LED2"]), &[]).is_empty());
     }
 }

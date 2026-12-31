@@ -5,8 +5,10 @@ use ecad_model::{Nm, Point};
 
 use super::{Body, Spot};
 
-/// How much it counts that a part is turned another way than most, as if it stood so far from its line.
+/// How much it counts that a part is turned another way than most, as if it stood so far from its line, and less for one
+/// that is turned right round, whose pads are in line all the same: what it leads to may well be on the other side.
 const TURNED: Nm = 5_000_000;
+const ROUND: Nm = 2_000_000;
 /// One that is further than this from any line looks to be apart on purpose.
 const FAR: Nm = 3_000_000;
 /// With so many others it ought to be in line, across or down. With only one, a board falls apart into pairs.
@@ -56,7 +58,9 @@ impl Ranks {
         let places: Vec<(Point, usize)> = self.0.iter().map(now).collect();
         let mut turned = [0; 4];
         places.iter().for_each(|(_, quarter)| turned[*quarter] += 1);
-        let other_way = places.len() - turned.into_iter().max().unwrap_or(0);
+        let most = (0..4).max_by_key(|&quarter| turned[quarter]).unwrap_or(0);
+        let round = turned[(most + 2) % 4];
+        let aside = places.len() - turned[most] - round;
         let from_line = |n: usize| {
             let mut gaps = [FAR; MATES];
             for (_, (other, _)) in places.iter().enumerate().filter(|(m, _)| *m != n) {
@@ -70,7 +74,7 @@ impl Ranks {
             gaps[..MATES.min(places.len() - 1)].iter().sum::<Nm>()
         };
         let from_line: Nm = (0..places.len()).map(from_line).sum();
-        (from_line + TURNED * other_way as Nm) as f64
+        (from_line + TURNED * aside as Nm + ROUND * round as Nm) as f64
     }
 
     /// Where a body has its part in line with that of the `nth` other, across or down, and turned the same way.
@@ -117,6 +121,8 @@ mod tests {
         assert_eq!(ranks(6).off(&grid), 0.0);
         let mut turned = grid;
         turned[2].turn = 3;
+        assert_eq!(ranks(6).off(&turned), ROUND as f64);
+        turned[2].turn = 2;
         assert_eq!(ranks(6).off(&turned), TURNED as f64);
         // It is half a millimetre from the lines of both of its mates, and they still have each other.
         let mut moved = grid;

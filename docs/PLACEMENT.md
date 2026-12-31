@@ -35,7 +35,7 @@ All is in millimetres of track, so that one can be weighed against the other:
 | Pads less than 0.6 mm in front of such a pin of a smaller chip with 8 pins or more | 15, as no track gets out between them |
 | A part inside the drawn body of another | 20 for each millimetre |
 | A part on a text of the silkscreen, or where the names of the pins of a connector are to go | 5 for each millimetre, up to 5 |
-| A chip of a [kind](#chips-in-line) that the board has more of, turned another way than most of them | 100 |
+| A chip of a [kind](#chips-in-line) that the board has more of, turned another way than most of them | 100, or 40 when it's turned right round |
 | The same out of line with the two of its kind that are nearest to that | 20 for each millimetre, up to 3 mm for each of them |
 | Small parts nearly in line | Up to 2, and alike ones side by side get something back |
 | Tracks that need more of the room than there is | The share above 40 %, times the length of all nets (RUDY, [Spindler and Johannes, DATE 2007](https://doi.org/10.1109/DATE.2007.364463)) |
@@ -77,7 +77,7 @@ A tidy board shows its circuits, so each one gets a place of its own. The rules 
 
 ### Chips in line
 
-A board with many chips of one kind, such as logic gates or drivers, has them in straight lines and all turned the same way. It's easier to check and to solder, and the tracks between them run straight. Chips are of one kind when they have the same footprint, or two rows of pins with the same pitch, so SOIC-14 and SOIC-20 go together. Connectors, parts at the edge, the main chip and circuits that have to look the same aren't counted. The chips may stand in rows, columns or both.
+A board with many chips of one kind, such as logic gates or drivers, has them in straight lines and all turned the same way. It's easier to check and to solder, and the tracks between them run straight. Chips are of one kind when they have the same footprint, or two rows of pins with the same pitch, so SOIC-14 and SOIC-20 go together. Connectors, parts at the edge, the main chip and circuits that have to look the same aren't counted. Coils of one kind stand in line too, at a quarter of the price, as those of an amplifier's outputs do. The chips may stand in rows, columns or both.
 
 **The grid is 0.5 mm,** and 0.1 mm inside a [circuit](#circuits). A part that has to be close to a pin is on 0.25 mm, and a connector at an edge on 0.1 mm. Where parts don't fit that way, or would have less than 0.25 mm of room between them, all are placed on 0.1 mm.
 
