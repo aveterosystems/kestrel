@@ -13,6 +13,7 @@ use crate::many::board::grid::{self, Grid};
 use crate::many::board::kept::Kept;
 use crate::many::board::pours::Pours;
 use crate::many::board::reach::Reaches;
+use crate::many::board::via_lines::ViaLines;
 use crate::many::board::walls::Walls;
 use crate::many::nets::passing::Passing;
 use crate::many::nets::task::{Line, lines};
@@ -31,6 +32,7 @@ pub(in crate::many) struct Ground {
     pub rows: Vec<(i32, i32)>,
     pub pours: Pours,
     pub kept: Kept,
+    pub via_lines: ViaLines,
     pub lines: Vec<Line>,
     pub trunks: Trunks,
 }
@@ -71,6 +73,7 @@ impl Ground {
         let kept = Kept::new(board, &grid);
         let pitches = pitches(world, &grid, &brushes);
         let rows = rows(world, &grid, &brushes);
+        let via_lines = via_lines(board, &grid, &brushes, &rows);
         Self {
             grid,
             brushes,
@@ -80,10 +83,19 @@ impl Ground {
             rows,
             pours,
             kept,
+            via_lines,
             lines,
             trunks,
         }
     }
+}
+
+/// For the kind of via that most nets have.
+fn via_lines(board: &Board, grid: &Grid, brushes: &Brushes, rows: &[(i32, i32)]) -> ViaLines {
+    let usual = brushes.vias.iter().zip(rows).max_by_key(|(via, _)| via.nets.len());
+    usual.map_or_else(ViaLines::default, |(via, &(apart, _))| {
+        ViaLines::new(board, grid, via.drill.size, apart)
+    })
 }
 
 /// The columns and rows with the middles of pads on them. Where pads have others nearer than `room` beside them, a

@@ -155,4 +155,18 @@ mod tests {
         assert_eq!(trunks(2, 1), Trunks::default());
         assert_eq!(trunks(4, 3), Trunks::default());
     }
+
+    #[test]
+    fn its_side_is_dear_round_a_part_with_many_pins_only() {
+        let mut board = board(4, 1);
+        let pads = (0..16)
+            .map(|n| sketch::pad(1, (10.0 + 0.5 * f64::from(n), 10.0)))
+            .collect();
+        Arc::make_mut(&mut board.footprints).push(Arc::new(sketch::part((0.0, 0.0), pads)));
+        let copper: Vec<LayerId> = board.copper().collect();
+        let trunks = Trunks::new(&board, &copper, &[NetId(1)]);
+        let is_round = |layer: u8, at| trunks.is_round_chip(LayerId(layer), sketch::at(at));
+        assert!(is_round(3, (12.0, 12.4)));
+        assert!(!is_round(3, (12.0, 12.6)) && !is_round(0, (12.0, 12.4)) && !is_round(3, (40.0, 40.0)));
+    }
 }

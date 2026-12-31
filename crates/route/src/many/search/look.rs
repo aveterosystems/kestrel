@@ -8,6 +8,7 @@ use crate::many::board::kept::Kept;
 use crate::many::board::pours::Pours;
 use crate::many::board::reach::Marks;
 use crate::many::board::traffic::Traffic;
+use crate::many::board::via_lines::ViaLines;
 use crate::many::board::walls::{FREE, Owner, Walls, owner};
 use crate::many::search::guide::{CoarseGrid, Guide, SIDE, Toll};
 use crate::many::search::lanes::{Bore, Lane, Others};
@@ -29,6 +30,7 @@ pub(in crate::many) struct Field<'a> {
     pub walls: &'a Walls,
     pub pours: &'a Pours,
     pub kept: &'a Kept,
+    pub via_lines: &'a ViaLines,
     pub pitches: &'a [Pitch],
     pub rows: &'a [(i32, i32)],
     pub traffic: &'a Traffic,
@@ -349,6 +351,10 @@ impl<'a> Look<'a> {
         let stray = match bundles.zip(self.row) {
             Some((bundles, row)) => bundles.via_times(grid, self.me, row, spot) - 1.0,
             None => 0.0,
+        };
+        let stray = match self.row {
+            Some(_) => stray + self.on.via_lines.times(spot) - 1.0,
+            None => stray,
         };
         let near_pad = if memory.is_near_pad(spot) { prices.near_pad } else { 0.0 };
         for layer in (0..layers).filter(|&layer| layer != from) {

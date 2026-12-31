@@ -283,10 +283,16 @@ pub(in crate::many) fn price_of(ground: &Ground, prices: &Prices, bundles: &Bund
             };
             ground.kept.times(place, me) * askew * beside
         };
-        let rows = |spot| bundles.via_times(&ground.grid, me, ground.rows[own.via], spot) - 1.0;
-        let stray: f32 = match bundles.is_empty() || line.has_area() {
+        let stray = |spot| {
+            let alone = match bundles.is_empty() {
+                true => 1.0,
+                false => bundles.via_times(&ground.grid, me, ground.rows[own.via], spot),
+            };
+            alone + ground.via_lines.times(spot) - 2.0
+        };
+        let stray: f32 = match line.has_area() {
             true => 0.0,
-            false => way.vias(&ground.grid).map(|(spot, _)| rows(spot)).sum(),
+            false => way.vias(&ground.grid).map(|(spot, _)| stray(spot)).sum(),
         };
         let vias = near.count() as f32 * prices.near_pad + stray * prices.via_of(own, &ground.grid);
         prices.of(own, way, &ground.grid, more) + vias
