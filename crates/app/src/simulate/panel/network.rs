@@ -70,17 +70,8 @@ impl Workspace {
                 self.heading(title, about, vec![go])
             }
             _ => {
-                let peak = self.peak_of(net, result);
-                let title = peak.map_or(String::new(), |(f, z)| format!("{} at {}", ohms_text(z), hertz_text(f)));
-                let missing = if self.supply_volts(net).is_none() {
-                    "voltage"
-                } else {
-                    "current step"
-                };
-                let about = format!(
-                    "Highest impedance {load} sees up to {up_to}. Give the {missing} under Target to judge it."
-                );
-                self.heading(title, about, vec![go])
+                let missing = self.target_missing(net).unwrap_or_default();
+                self.heading("No target", missing, vec![go])
             }
         }
     }
@@ -134,7 +125,7 @@ impl Workspace {
             (_, Some(result)) => match self.worst_of(net, result) {
                 Some(worst) if worst.over > 1. => format!("{}× target", figure_of(worst.over)),
                 Some(_) => "Under target".to_owned(),
-                None => self.peak_of(net, result).map_or(String::new(), |(_, z)| ohms_text(z)),
+                None => String::new(),
             },
             (Some(_), None) => "Not solved".to_owned(),
             (None, None) => "…".to_owned(),

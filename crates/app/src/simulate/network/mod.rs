@@ -130,6 +130,16 @@ impl Workspace {
         Some(target(self.supply_volts(net)?, self.ripple_of(net).share(), step))
     }
 
+    /// What has to be typed before the supply has a target, or nothing once it has one.
+    pub(super) fn target_missing(&self, net: NetId) -> Option<&'static str> {
+        match (self.supply_volts(net).is_some(), self.step_of(net).is_some()) {
+            (true, true) => None,
+            (false, false) => Some("Type the supply voltage and step."),
+            (false, true) => Some("Type the supply voltage."),
+            (true, false) => Some("Type the step."),
+        }
+    }
+
     /// Where a load is worst against the target, up to the highest frequency the target holds to.
     pub(super) fn worst_of(&self, net: NetId, result: &NetworkResult) -> Option<Worst> {
         let target = self.supply_target(net)?;
