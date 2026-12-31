@@ -92,6 +92,14 @@ const SPEC_FREQUENCY: RangeInclusive<f64> = 1e3..=1e12;
 /// Rz of copper foil. IPC-4562 sets no top for standard profile, and makers' rougher foils stay well below this.
 const ROUGHNESS: RangeInclusive<Nm> = 0..=30_000;
 
+/// Whether copper can have this Rz, and if not, why.
+pub fn roughness_fits(rz: Nm) -> Result<(), &'static str> {
+    match ROUGHNESS.contains(&rz) {
+        true => Ok(()),
+        false => Err("Rz must be 0 to 30 µm."),
+    }
+}
+
 const NOT_FOR_IT: Error = Error::Unfit("This layer doesn't have that setting.");
 
 pub(super) fn change(board: &mut Board, edit: &StackEdit) -> Result<(), Error> {
@@ -124,12 +132,14 @@ pub(super) fn change(board: &mut Board, edit: &StackEdit) -> Result<(), Error> {
 fn check(to: &SheetSetting) -> Result<(), Error> {
     let permittivity = |v: &f64| PERMITTIVITY.contains(v);
     let loss = |v: &f64| LOSS.contains(v);
+    if let SheetSetting::Roughness { rz: Some(v), .. } = to {
+        return roughness_fits(*v).map_err(Error::Unfit);
+    }
     let why = match to {
         SheetSetting::Thickness(v) if !THICKNESS.contains(v) => "Layer thickness must be 1 to 10,000 µm.",
         SheetSetting::Permittivity(v) if !permittivity(v) => "The dielectric constant must be 1 to 100.",
         SheetSetting::LossTangent(v) if !loss(v) => "The loss tangent must be 0 to 1.",
         SheetSetting::SpecFrequency(v) if !SPEC_FREQUENCY.contains(v) => "The frequency must be 1 kHz to 1 THz.",
-        SheetSetting::Roughness { rz: Some(v), .. } if !ROUGHNESS.contains(v) => "Rz must be 0 to 30 µm.",
         SheetSetting::Material {
             permittivity: e,
             loss_tangent: t,
