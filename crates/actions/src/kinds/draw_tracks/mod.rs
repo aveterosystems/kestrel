@@ -20,10 +20,9 @@ use crate::{Action, Done, Kind, Run};
 pub(crate) const KIND: Kind = Kind {
     name: "draw_tracks",
     about: "Draws tracks where you say, like a hand would. Each starts at a pad or a place on copper and goes by the \
-            places of its way. A layer in the way puts a via at the place before it. Between two places it keeps to \
-            45° and goes round what is there, within every rule. One that has no room isn't drawn, and the answer says \
-            where it stopped and what is in the way. Drawing a connection anew takes the old way out. Draw a few that \
-            belong together at a time: the answer comes with a picture of the copper there.",
+            places of its way, at 45° and round what is there, within every rule. One without room isn't drawn, and \
+            the answer says where it stopped and why. Drawing a connection anew takes the old way out. Give those \
+            that belong together: a picture of the copper there comes back.",
     takes: || {
         let place = json!({ "description": "A pad such as U1.3, or [x, y] in mm." });
         json!({ "tracks": { "type": "array", "items": {
@@ -31,11 +30,11 @@ pub(crate) const KIND: Kind = Kind {
             "properties": {
                 "from": place,
                 "way": { "type": "array",
-                    "description": "In order: places, and layers such as B.Cu to go on there. It ends at a pad, at \
-                                    copper of its net, or with nearest for the nearest open pad. Such as [[12, 30.5], \
+                    "description": "Places in order. A layer puts a via at the place before it. The end is a pad, \
+                                    copper of its net, or nearest: the nearest open pad. Such as [[12, 30.5], \
                                     \"B.Cu\", [20, 30.5], \"F.Cu\", \"C4.1\"]." },
                 "width_mm": { "type": "number", "description": "Default that of its net class." },
-                "push": { "type": "boolean", "description": "Push other tracks aside in place of going round." },
+                "push": { "type": "boolean", "description": "Push other tracks aside." },
             },
             "required": ["from", "way"],
         } } })

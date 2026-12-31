@@ -22,10 +22,9 @@ pub(super) fn tool() -> Tool {
     let parts = moving.map_or(Value::Null, |takes| takes["parts"].clone());
     Tool {
         name: NAME,
-        about: "Looks at up to four ways to place or turn parts, and keeps none. For each it answers on which side the \
-                pins of each part come to lie and with which nets, which nets cross which, the estimated tracks, what \
-                overlaps, which layout needs aren't met, and a picture of the top. Use it in place of turning parts in your head. \
-                Then give the best to move_parts.",
+        about: "Compares up to four ways to place or turn parts, and keeps none: which side the pins of each part face, \
+                which nets cross, the estimated tracks, overlaps, layout needs that aren't met, and a picture of the \
+                top. Give the best to move_parts.",
         takes: json!({ "ways": { "type": "array", "maxItems": MOST, "items": parts } }),
         needs: &["ways"],
         changes: false,

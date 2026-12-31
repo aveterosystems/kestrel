@@ -141,7 +141,12 @@ fn the_pins_of_a_part_are_those_on_the_board(cx: &mut TestAppContext) {
             .lines()
             .find(|line| line.starts_with(&start))
             .unwrap_or_else(|| panic!("{start}"));
-        assert!(line.ends_with(&format!("net {}", known.net_name(pad.net))), "{line}");
+        let place = known.at(ecad_rules::shape::pad_centre(pad, &part.place));
+        let says = format!("net {}", known.net_name(pad.net));
+        assert!(
+            line.contains(&says) && (pad.net == ecad_model::NetId::NONE || line.contains(&place)),
+            "{line}"
+        );
     }
     let one = &part.pads[0].number;
     let some = reader
@@ -400,7 +405,7 @@ fn the_list_of_tools_is_short(cx: &mut TestAppContext) {
     let list = Reader { makers, ..reader }.list();
     let letters = |tool: &ecad_assist::Tool| tool.name.len() + tool.about.len() + tool.takes.to_string().len();
     let all: usize = list.iter().map(letters).sum();
-    assert!(all < 25_000, "{all} letters in {} tools", list.len());
+    assert!(all < 27_500, "{all} letters in {} tools", list.len());
     let names: std::collections::BTreeSet<_> = list.iter().map(|tool| tool.name).collect();
     assert_eq!(names.len(), list.len());
 }

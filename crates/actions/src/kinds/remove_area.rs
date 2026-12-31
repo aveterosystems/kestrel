@@ -9,7 +9,7 @@ use crate::{Action, Done, Kind, Run, given::Given, names::net_name, words::count
 
 pub(crate) const KIND: Kind = Kind {
     name: "remove_area",
-    about: "Removes copper areas of a net, but for locked ones. To change one, remove it and add it as it should be.",
+    about: "Removes copper areas of a net, but for locked ones.",
     takes: || {
         json!({
             "net": { "type": "string" },

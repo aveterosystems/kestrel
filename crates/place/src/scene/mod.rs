@@ -9,6 +9,7 @@
 //! - `wires`: which pins have to be joined, and the lines that join them
 //! - `wants`: how far off each wish is
 //! - `channels`: the room that the tracks of each body need beside it
+//! - `ways_out`: the room in front of the pins of a chip that only what serves them may take
 //! - `spare`: the room that is left over, shared out between the bodies
 //! - `strict`: nets that keep further apart than courtyards see to
 //! - `printed`: marks and texts on the silkscreen that a part must not hide
@@ -26,6 +27,7 @@ mod staying;
 mod strict;
 mod taken;
 mod wants;
+mod ways_out;
 mod wires;
 
 use std::collections::HashMap;
@@ -47,6 +49,7 @@ use strict::Strict;
 pub(crate) use taken::without_courtyard;
 use wants::Places;
 pub(crate) use wants::{Kind, Want, middle, reach, way};
+use ways_out::WaysOut;
 pub(crate) use wires::{Link, PinAt, Wire, half_round};
 
 pub(crate) struct Scene {
@@ -74,6 +77,7 @@ pub(crate) struct Scene {
     pub strict: Strict,
     pub spare: Spare,
     pub channels: Channels,
+    pub ways_out: WaysOut,
     pub weights: Weights,
     /// As many moves are made for fewer bodies than this, as they are quick and each has as many places to go.
     pub fewest: usize,
@@ -143,6 +147,7 @@ impl Scene {
             gaps: HashMap::new(),
             spare: Spare::default(),
             channels: Channels::default(),
+            ways_out: WaysOut::of(board, &bodies),
             weights: USUAL,
             fewest: 100,
             drawn_past: (0..bodies.len())

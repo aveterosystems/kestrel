@@ -89,7 +89,10 @@ impl Anneal<'_> {
         } else {
             self.weights.apart
         };
-        self.in_the_way(a, b, apart - gap) + room * short * short + self.out_of_row(a, b, side, (across, down))
+        self.in_the_way(a, b, apart - gap)
+            + self.shut_in(a, b, side)
+            + room * short * short
+            + self.out_of_row(a, b, side, (across, down))
     }
 
     /// What it costs that two bodies leave the tracks between them less room than they need.
@@ -107,6 +110,18 @@ impl Anneal<'_> {
             0.0
         };
         channel + at_pins
+    }
+
+    /// What it costs that one stands in front of pins of the other that it doesn't serve.
+    fn shut_in(&self, a: usize, b: usize, side: usize) -> f64 {
+        if self.weights.shut_in == 0.0 {
+            return 0.0;
+        }
+        let blocked = |chip: usize, part: usize| {
+            let part = (&self.scene.bodies[part], self.spots[part]);
+            self.scene.ways_out.blocked((chip, self.spots[chip]), part, side)
+        };
+        self.weights.shut_in * to_mm(blocked(a, b) + blocked(b, a))
     }
 
     /// How far a body is in one that is drawn past its courtyard, in millimetres.

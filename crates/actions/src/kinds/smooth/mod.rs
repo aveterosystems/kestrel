@@ -18,7 +18,7 @@ use crate::{Action, Done, Kind, Run, given::Given, words::counted};
 pub(crate) const KIND: Kind = Kind {
     name: "smooth_tracks",
     about: "Straightens tracks that are there: fewer corners and jogs, 45 degrees for right angles, clear of \
-            their neighbours. Breaks no rule. route_nets does it for its own.",
+            their neighbours. route_nets does it for its own.",
     takes: || {
         json!({
             "nets": { "type": "array", "items": { "type": "string" }, "description": "Default all." },

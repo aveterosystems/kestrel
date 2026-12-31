@@ -35,8 +35,8 @@ const ALL: [Guide; 3] = [
 pub(super) fn tool() -> Tool {
     Tool {
         name: "read_guide",
-        about: "A page of what an experienced designer knows of one kind of circuit or difficulty: what matters most, \
-                the usual arrangement, and the mistakes to look for. The instructions say which there are.",
+        about: "A page on one kind of circuit or difficulty, by experienced designers: what matters most, the usual \
+                arrangement, and mistakes to look for.",
         takes: json!({ "guide": { "enum": ALL.map(|guide| guide.name) } }),
         needs: &["guide"],
         changes: false,

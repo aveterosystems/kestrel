@@ -35,7 +35,11 @@ fn a_clock_that_is_too_short_for_its_lines_is_bent_and_no_further_than_it_has_to
     let mut draft = draft(["SD_D0", "SD_CLK", "SD_CMD"]);
     let done = take(&mut draft, "route_nets", json!({})).unwrap();
     assert!(done.said.contains(" SD: 3 lines "), "{}", done.said);
-    assert!(done.left.iter().all(|left| !left.contains("too short")), "{:?}", done.left);
+    assert!(
+        done.left.iter().all(|left| !left.contains("too short")),
+        "{:?}",
+        done.left
+    );
     assert!((mm(6.0)..mm(9.0)).contains(&apart(&draft)), "{}", apart(&draft));
     draft.undo().unwrap();
     assert!(draft.board().tracks.is_empty(), "one step");

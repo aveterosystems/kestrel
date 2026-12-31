@@ -28,9 +28,9 @@ const MOST_LETTERS: usize = 60;
 pub(super) fn tool() -> Tool {
     Tool {
         name: "read_copper",
-        about: "The board as you draw on it, in one table: its edges, rule areas, holes and parts, and each net with its track \
-                width, clearance, current and pads, each with name, place, size and layer. Read it before you move \
-                parts or draw tracks and areas. With nets, only these, and their tracks, vias and areas too.",
+        about: "The board as a table, to draw on: edges, rule areas, holes and parts, and each net with its track width, \
+                clearance, current and pads, with place, size and layer. With nets, only these, and their tracks, \
+                vias and areas too.",
         takes: json!({ "nets": { "type": "array", "items": { "type": "string" } } }),
         needs: &[],
         changes: false,

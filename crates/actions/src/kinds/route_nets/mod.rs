@@ -50,8 +50,8 @@ pub const SUPPLY_WIDTH: RangeInclusive<Nm> = 0..=5 * MM;
 
 pub(crate) const KIND: Kind = Kind {
     name: "route_nets",
-    about: "Routes nets by the design rules. Old tracks stay. Without nets, all that are open. \
-            Names necks too long for their heat, too few vias, how whole the ground is, and \
+    about: "Routes nets by the design rules. Old tracks stay. Default: all open nets. \
+            Names long necks, too few vias, how whole the ground is, and \
             open connections with what shuts them in: move parts, unroute that or lower the clearance, then route \
             again. Pairs go side by side if their class has pair_ohm or a pair gap, or by names such as USB.",
     takes: || {

@@ -36,6 +36,8 @@ pub(crate) struct Weights {
     pub channel: f64,
     /// A millimetre less than the room right at the pins of a body with many.
     pub pins: f64,
+    /// A millimetre of the way out of a pin that a part stands in and does not serve.
+    pub shut_in: f64,
     /// Nothing left between two bodies of the most room they could have. It falls with the square of what is there.
     pub room: f64,
     /// The same for two that are not in one block.
