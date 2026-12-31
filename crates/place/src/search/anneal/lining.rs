@@ -13,6 +13,9 @@ impl Anneal<'_> {
             let spot = self.at_the_edge(body, faces, overhang)?;
             return Some(self.making_way(body, spot));
         }
+        if let Some(spot) = self.in_rank(body) {
+            return Some(vec![(body, spot)]);
+        }
         let other = if self.dice.below(2) == 0 {
             self.pin_pair(body)?.1.0 as usize
         } else {
@@ -22,6 +25,26 @@ impl Anneal<'_> {
         let like = if self.dice.below(2) == 0 { body } else { other };
         let turn = self.spots[like].turn.min(self.scene.bodies[body].poses.len() as u8 - 1);
         Some(vec![(body, self.beside(body, turn, other))])
+    }
+
+    /// In line with another of its kind, for one that is wished to be, every other time.
+    fn in_rank(&mut self, body: usize) -> Option<Spot> {
+        let mut kinds = self.scene.wants_of[body]
+            .iter()
+            .map(|&want| &self.scene.wants[want as usize].kind);
+        let ranks = kinds.find_map(|kind| match kind {
+            Kind::Ranks(ranks) => Some(ranks),
+            _ => None,
+        })?;
+        if self.dice.below(2) == 0 {
+            return None;
+        }
+        let (nth, is_across) = (self.dice.below(1000), self.dice.below(2) == 0);
+        let spot = ranks.in_line(body, nth, is_across, &self.spots)?;
+        Some(Spot {
+            at: self.scene.on_grid(body, spot.at),
+            ..spot
+        })
     }
 
     /// The way it faces and how far it hangs over, for one that is wished to be at the edge.

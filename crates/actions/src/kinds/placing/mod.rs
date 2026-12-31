@@ -5,6 +5,7 @@
 //! - `facing`: which way a connector looks out of the board
 //! - `fronts`: small parts that belong in front of the pins of a connector
 //! - `lanes`: the free ways that differential pairs need
+//! - `ranks`: the lines that chips of one kind stand in
 //! - `legends`: room beside a connector for what is on its pins
 //! - `effect`: what moving parts by hand did to the layout
 //! - `left_behind`: the tracks that moved parts leave
@@ -17,6 +18,7 @@ mod fronts;
 mod lanes;
 mod left_behind;
 mod legends;
+mod ranks;
 #[cfg(test)]
 mod tests;
 mod wishes;
@@ -94,6 +96,7 @@ pub(crate) fn run(placing: &Placing, run: &Run) -> Result<Done, String> {
     wishes.extend(legends::room(board, run.schematic));
     wishes.extend(blocks::blocks(board, run.schematic, &wishes));
     wishes.extend(blocks::modules(board, run.schematic, &needs, &wishes));
+    wishes.extend(ranks::ranks(board, &wishes));
     let compares = placing.compares && !matches!(placing.which, Which::Parts(_));
     let mut request = Request {
         which: placing.which.clone(),

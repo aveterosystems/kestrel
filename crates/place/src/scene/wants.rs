@@ -6,6 +6,7 @@ use ecad_model::{Nm, Point, Rect, to_mm};
 
 use super::body::moved;
 use super::lanes::Lane;
+use super::ranks::Ranks;
 use super::spare::FILLED;
 use super::wires::{PinAt, half_round};
 use super::{Body, Scene, Spot};
@@ -51,6 +52,7 @@ pub(crate) enum Kind {
     Lane(Lane),
     Middle(u32),
     AtOneEdge(Vec<u32>),
+    Ranks(Ranks),
 }
 
 /// Where parts and pads are among the bodies.
@@ -136,6 +138,7 @@ impl Places {
             }
             Need::Middle { part } => Kind::Middle(body(part)?),
             Need::AtOneEdge(parts) => Kind::AtOneEdge(some(parts)),
+            Need::Ranks(parts) => Kind::Ranks(Ranks::of(parts, bodies)?),
             Need::Free { .. }
             | Need::InFront { .. }
             | Need::Module(_)
@@ -182,6 +185,7 @@ impl Want {
             | Kind::AtOneEdge(bodies)
             | Kind::Within { bodies, .. } => bodies.clone(),
             Kind::Lane(lane) => lane.bodies.clone(),
+            Kind::Ranks(ranks) => ranks.bodies().collect(),
             Kind::Edge { body, .. } | Kind::Middle(body) => vec![*body],
             Kind::Apart { a, b, .. } => vec![*a, *b],
         };
@@ -242,6 +246,7 @@ impl Want {
             }
             Kind::Apart { a, b, distance } => (*distance as f64 - apart(&body(*a), &body(*b))).max(0.0) * nm,
             Kind::Lane(lane) => lane.blocked(scene, spots) * nm,
+            Kind::Ranks(ranks) => ranks.off(spots) * nm,
             Kind::Middle(b) => middle(&body(*b)).distance(middle(&scene.ground.bounds)) * nm,
             Kind::AtOneEdge(bodies) => {
                 let gap = |b: &u32, way: (f64, f64)| {

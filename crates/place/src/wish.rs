@@ -98,6 +98,8 @@ pub enum Need {
     },
     /// All along one edge of the board, whichever suits.
     AtOneEdge(Vec<u32>),
+    /// Parts of one kind, each in a straight line with others of them, and all turned the same way.
+    Ranks(Vec<u32>),
     /// All on the side of the first of them that stays, or else of one with a side of its own, or of the first.
     SameSide(Vec<u32>),
     OnSide {
@@ -142,6 +144,7 @@ impl Need {
             | Self::AtOneEdge(parts)
             | Self::Together(parts)
             | Self::Block(parts)
+            | Self::Ranks(parts)
             | Self::SameSide(parts) => parts.clone(),
             Self::Edge { part, .. }
             | Self::Free { part, .. }

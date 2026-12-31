@@ -87,3 +87,34 @@ fn what_serves_a_pin_does_not_shut_it_in_with_its_wrong_end() {
     let (aside, ahead) = ((pin.y - wrong.y).abs(), pin.x - wrong.x);
     assert!(aside >= mm(0.4) || ahead < 0, "{aside} {ahead}");
 }
+
+#[test]
+fn a_part_in_front_of_the_few_pins_of_a_chip_leaves_room_for_a_track() {
+    let side = |x: f64, first: u32| (0..4).map(move |n| (x, 0.5 * f64::from(n) - 0.75, first + n));
+    let pins: Vec<_> = side(-1.5, 1).chain(side(1.5, 5)).collect();
+    let parts = vec![
+        part("U1", (3.4, 3.0), &pins),
+        part("U2", (4.0, 3.0), &pins),
+        part("R1", (1.4, 0.6), &[(-0.4, 0.0, 30), (0.4, 0.0, 31)]),
+    ];
+    let mut board = board((30.0, 20.0), parts);
+    made::put(&mut board, 0, 8.2, 10.0);
+    made::put(&mut board, 1, 24.0, 10.0);
+    change(&mut board, 0, |f| f.locked = true);
+    change(&mut board, 1, |f| f.locked = true);
+    // It would be right at the pins on the right.
+    let within = Need::Within {
+        parts: vec![2],
+        area: Rect::around([Point::mm(9.7, 9.5), Point::mm(10.3, 10.5)]),
+        firm: false,
+    };
+    let within = Wish {
+        need: within,
+        weight: 5.0,
+    };
+    let after = placed(&board, vec![within]).1;
+    let nearest = (0..2).map(|n| pad(&after, 2, n).x).min().unwrap_or(0);
+    // The pads are 0.4 mm wide, and those of the chip end at 9.9 mm.
+    let is_in_front = (0..2).any(|n| (pad(&after, 2, n).y - mm(10.0)).abs() < mm(1.15));
+    assert!(!is_in_front || nearest - mm(0.2) - mm(9.9) >= mm(0.6), "{nearest}");
+}
