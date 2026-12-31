@@ -41,16 +41,22 @@ fn findings_on_demo_boards() {
             ..Default::default()
         });
         let started = Instant::now();
-        let checked = Checked::new(Rules::new(&board, &settings, boards::draw), &Progress::default()).unwrap();
+        let mut checked = Checked::new(Rules::new(&board, &settings, boards::draw), &Progress::default()).unwrap();
         let took = started.elapsed();
         let findings = checked.findings();
         let count = |kind| findings.iter().filter(|f| f.kind == kind).count();
+        let over = findings
+            .iter()
+            .filter(|f| f.note.as_deref().is_some_and(|n| n.contains(" runs over ")))
+            .count();
         println!(
-            "{name}: {} tracks, gaps {}, changes {}, crosstalk {}, whole check {took:.1?}",
+            "{name}: {} tracks, gaps {}, changes {}, crosstalk {} ({over} from another layer), whole check {took:.1?}, \
+                after moving one track {:.1?}",
             board.tracks.len(),
             count(Kind::ReferenceGap),
             count(Kind::ReferenceChange),
-            count(Kind::Crosstalk)
+            count(Kind::Crosstalk),
+            after_an_edit(&mut checked, &board),
         );
         for kind in [Kind::ReferenceGap, Kind::ReferenceChange, Kind::Crosstalk] {
             let some = findings.iter().filter(|f| f.kind == kind).take(4);
@@ -65,4 +71,24 @@ fn findings_on_demo_boards() {
             }
         }
     }
+}
+
+/// How long the check takes to follow the edit of moving the busiest signal track by 0.01 mm.
+fn after_an_edit(checked: &mut Checked, board: &ecad_model::Board) -> std::time::Duration {
+    let findings = checked.findings();
+    let crosstalk = findings.iter().filter(|f| f.kind == Kind::Crosstalk);
+    let Some(&ecad_rules::ItemId::Track(index)) = crosstalk.flat_map(|f| f.items.first()).next() else {
+        return Default::default();
+    };
+    let mut moved = board.clone();
+    let Some(track) = Arc::make_mut(&mut moved.tracks).get_mut(index as usize) else {
+        return Default::default();
+    };
+    let step = ecad_model::Point::mm(0.0, 0.01);
+    if let ecad_model::TrackShape::Line { start, end } = &mut track.shape {
+        (*start, *end) = (*start + step, *end + step);
+    }
+    let started = Instant::now();
+    checked.update(&moved, &Progress::default());
+    started.elapsed()
 }

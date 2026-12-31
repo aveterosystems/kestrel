@@ -187,6 +187,8 @@ impl Workspace {
             }
             _ => vec![remark("No parallel track on this layer at the section.", theme)],
         };
+        let mut body = body;
+        body.extend(self.aggressor_rows(signal, cx));
         Some(self.section("Crosstalk", "", body, window, cx))
     }
 

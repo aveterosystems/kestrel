@@ -9,6 +9,7 @@ use std::f64::consts::PI;
 
 use super::ELECTRIC;
 use super::dense::{Factors, Square};
+use super::floating;
 use super::panels::{Panel, panels};
 use super::place::Spot;
 use super::shape::{Face, Shape};
@@ -50,7 +51,7 @@ pub(super) fn solve(shape: &Shape, fineness: f64) -> Option<Field> {
         Face::Copper { track, outside, .. } => Some((track?, outside)),
         Face::Insulation { .. } => None,
     };
-    let count = shape.direct.len();
+    let count = shape.conductors();
     let sum = |panels: &[Panel], weigh: &dyn Fn(usize, usize, Medium) -> f64| {
         let mut out = Square::zero(count);
         for (k, p) in panels.iter().enumerate() {
@@ -73,13 +74,14 @@ pub(super) fn solve(shape: &Shape, fineness: f64) -> Option<Field> {
     });
     let in_air = sum(copper, &|drive, k, _| air_charges.0[drive][k]);
     let crowding = crowding(shape, copper, &air_charges, &in_air)?;
-    Some(Field {
+    let field = Field {
         capacitance,
         in_air,
         leakage,
         dispersion,
         crowding,
-    })
+    };
+    floating::without_charge(field, shape.direct.len())
 }
 
 fn is_copper(shape: &Shape, panel: &Panel) -> bool {
@@ -98,7 +100,7 @@ fn charges(shape: &Shape, panels: &[Panel], copper: usize) -> Option<[Charges; 4
         found
     };
     let mut out = [const { Charges(vec![]) }; 4];
-    for drive in 0..shape.direct.len() {
+    for drive in 0..shape.conductors() {
         let at_one_volt = |p: &Panel| match shape.edges[p.edge].face {
             Face::Copper { track, .. } if track == Some(drive) => 1.0,
             _ => 0.0,
@@ -207,7 +209,7 @@ fn push(panel: &Panel, at: Spot) -> Spot {
 /// Skin currents lie as the charge does in air. This squares and sums them, for one ampere on each
 /// track in turn.
 fn crowding(shape: &Shape, copper: &[Panel], charges: &Charges, in_air: &Square) -> Option<Vec<Crowding>> {
-    let count = shape.direct.len();
+    let count = shape.conductors();
     let share = in_air.scaled(1.0 / ELECTRIC).inverse()?;
     let mut out: Vec<Crowding> = Vec::new();
     for (k, panel) in copper.iter().enumerate() {

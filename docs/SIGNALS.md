@@ -63,7 +63,7 @@ What the code takes for granted today, and what replaces it:
 | Copper is smooth, as its roughness is never read | Loss reads low. 2 µm adds 58 % to copper loss at 1 GHz | 1 |
 | Roughness by Hammerstad, which at most doubles the loss | Published fits to measured boards needed limits of 2 to 3.5, and other papers see it fail above 5 GHz | 1 |
 | Roughness does not touch inductance | Impedance is about 1 % off, and delay is too short up to 50 GHz (Shlepnev, 2018) | 1 |
-| Only the nearest neighbour on the same layer counts for crosstalk | Other layers and further neighbours add to it | 3 |
+| The crosstalk check takes every conductor in the cut and other layers with no plane between, but the Simulate view's own figure is still the nearest neighbour at the section | The two can disagree; tracks that cross are in neither | 3 |
 | Every filled area counts as a way back, joined to ground or not | Hides a broken return path | 3 |
 | Vias, pads, bends and gaps in planes are left out | They reflect and leak, and nothing shows it | 5 |
 | Drivers are a resistance and a straight rise, and receivers a resistance and a capacitance ([the edge along the track](#the-edge-along-the-track)) | Real ones are not that simple, and an IBIS file says how they are | 8 |

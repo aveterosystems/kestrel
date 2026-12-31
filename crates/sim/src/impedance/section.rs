@@ -31,6 +31,9 @@ pub struct Section {
     pub tracks: Vec<Strip>,
     /// Copper at no voltage: planes, or areas beside and under the tracks.
     pub returns: Vec<Strip>,
+    /// Copper of no net, such as an area joined to nothing. It carries no charge in all, so its voltage is what the
+    /// field around it makes it.
+    pub floating: Vec<Strip>,
     /// Whether solder mask covers the copper on the outer layers.
     pub masked: bool,
 }
@@ -123,6 +126,7 @@ impl Line {
         Section {
             tracks,
             returns,
+            floating: vec![],
             masked: self.masked,
         }
     }

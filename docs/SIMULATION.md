@@ -627,9 +627,11 @@ A stop took at most 36 ms on the three smaller boards, 0.25 s on Video and 2.1 s
 - Every signal has a rise time of its own: the one typed for it, or that of the protocol set on its net or net class. Where neither is there, the protocol is guessed from names and pins and marked with a question mark. [RETURN_PATHS.md](RETURN_PATHS.md) lists the figure for each kind of link and where it was read. Beyond its ends the line is taken to be matched, and the inside of vias and pads is left out.
 - The whole board is reviewed as soon as signals are shown, the fastest signals first: what each loses where it changes layer. Places that may lose 1 % or more are listed and ringed on the board, and those that nothing can be said of are counted with the reason. There is no pass or fail, as no standard sets a limit.
 - The target, tolerance and typed rise time of each line and the frequency for loss are kept in `<project>.simulation.json` with the rest of the setup.
-- Crosstalk is worked out at the place whose cross-section is shown, with the nearest neighbour on the same layer. Neighbours on other layers are not looked at.
+- Crosstalk is worked out at the place whose cross-section is shown, with the nearest neighbour on the same layer. Below it are listed the nets the crosstalk check finds over its limit for the whole line, on any layer with no plane between; a click chooses the finding and lights both nets on the board.
 - Copper is taken as smooth, as its roughness is not read from the board yet. Real loss is higher.
 - Delay and loss cover the tracks, not the vias and pads between them.
+
+- **Speed.** Cuts are solved on 0.4 of the usual grid, which moves the noise by under 0.1 % of the step against NGSolve, but for a cut of two tracks that gives the figure, which gets the usual grids. Solved cuts and their noise are kept from one check to the next, so a check after an edit solves only what the edit changed.
 
 ### Exact cases
 
@@ -764,7 +766,7 @@ A `Follower` can be stopped between two sections, keeps what it has solved, and 
 - Losses were checked against formulas and our own filament model, not against measurements.
 - Laminates are either constant or Djordjevic-Sarkar. A table of figures by frequency, for laminates with little loss, is not taken. Vias and planes (`signals`) still use one dielectric constant for every frequency.
 - Resin without glass between inner tracks is not told apart. It raises a pair by 1 to 1.5 Ω in the paper by Polar cited above. The weave of the glass is not seen.
-- Crosstalk is given as coefficients for weakly coupled, matched lines. There are no waveforms.
+- Crosstalk at the section is given as coefficients for weakly coupled, matched lines. The check works strongly coupled lines out exactly (below), but shows no waveforms.
 - On a board, bends, vias, pads and connectors are not lines, and figures close to them are only a hint. Tracks on other layers and tracks that cross are not looked at.
 - Every filled area of another net counts as return copper, even if nothing joins it to ground there.
 - An opening shorter than 0.25 mm along the track can be missed.
@@ -778,7 +780,7 @@ A `Follower` can be stopped between two sections, keeps what it has solved, and 
 - **Which layers are planes.** A copper layer whose KiCad type is power, or whose filled areas cover at least half the box round the board's edge. A signal layer's reference is the nearest plane above or below it in the stack, or both when they are as near.
 - **A track over a gap in its plane.** The return current of a fast signal runs in the plane right under the track (Bogatin, *Signal and Power Integrity — Simplified*, 3rd ed., 2018, on the return path; Johnson and Graham, *High-Speed Digital Design*, 1993, on ground planes). Neither gives a length that is safe, so any gap is found. Each track is followed in steps of 25 µm, and the ends of a bare stretch are found to within 1 µm. The finding gives the plane, whether the track crosses a split between two nets, runs over a gap or runs beyond the plane's edge, and how long it runs bare. The clear ring round the net's own via or plated hole at a track's end does not count.
 - **A change of plane with no return near.** Where a via takes a signal from one reference to another, the return current needs a way between the two planes beside it, or it spreads between them as noise (Bogatin, on return paths that switch reference planes). Planes of one net need a via of that net, or a plated hole, that joins both. Planes of two nets need a capacitor between them, a part named C and a number (IEEE 315, IEC 81346-2). The usual distance is 200 mil, 5.08 mm, which TI asks for between stitching and signal vias ("Place these stitching vias symmetrically within 200 mils…", *High-Speed Interface Layout Guidelines*, SPRAAR7J, §2.4). The finding gives the distance to the nearest return, or "> 20.3 mm" when there is none within four times the distance.
-- **Crosstalk.** For each pair of nets, each stretch where their tracks run side by side on one layer gets its cross-section solved by the impedance solver above, so the figures match the Simulate view. Over all stretches, following Bogatin (*Signal and Power Integrity — Simplified*, 3rd ed., 2018, ch. 10): near end = Kb · min(1, 2·Σ length · delay / rise time), and far end = |Σ kf · length| / rise time. The larger of the two is held against the limit. The usual limit is 1 %, from Intel's *AN 672, Transceiver Link Design Guidelines for High-Gbps Data Rate Transmission*, "Crosstalk control". The usual rise time is 50 ps, as for impedance.
+- **Crosstalk.** For each pair of nets, each stretch where their tracks run along each other is found: side by side on one layer, where a track between still screens what is beyond, and on any other layer that no plane parts from the checked one, right over it or offset. Each stretch is first solved with nothing but the two tracks and the planes. Pairs of nets under a quarter of the limit by that figure stop there. For the others the strongest stretch is cut across with everything in the cut up to the planes: other lines, copper of another net as return (a grounded pour beside or between shields), and copper of no net as a floating conductor, which the solver holds at no charge by the Schur complement of its capacitance. The other stretches of the pair take on how much the full cut changed the figure. Weakly coupled stretches with two lines in their cut are added up following Bogatin (*Signal and Power Integrity — Simplified*, 3rd ed., 2018, ch. 10): near end = Kb · min(1, 2·Σ length · delay / rise time), and far end = |Σ kf · length| / rise time. Where a stretch couples more than 3 % at the near end, or its cut holds a third line, Bogatin's pairwise coefficients do not hold, and the lines are worked out exactly by modes after Paul (*Analysis of Multiconductor Transmission Lines*, 2nd ed., 2008, ch. 7): L = UUᵀ, UᵀCU = QΛQᵀ, each line held at both ends by its own impedance, the step response by FFT of the analytic spectrum of the ramp. The larger end is held against the limit. The usual limit is 1 %, from Intel's *AN 672, Transceiver Link Design Guidelines for High-Gbps Data Rate Transmission*, "Crosstalk control". The usual rise time is 50 ps, as for impedance.
 - **How far apart is too far to matter.** Tracks more than 80 times the height above their plane are not paired. At that gap the solver gives near-end crosstalk below 0.01 % and far-end below 0.1 % over 10 cm, and both fall about as the square of the gap (3.8 to 4.0 times less for each doubling, measured).
 
 ### Exact cases
@@ -792,6 +794,11 @@ A `Follower` can be stopped between two sections, keeps what it has solved, and 
 | Long stripline pair, near end saturated | Cohn 1955, (Ze − Zo) / 2(Ze + Zo), from elliptic integrals | within 0.2 % |
 | The same pair 2 mm long, below saturation | the long figure × 2·length·delay / rise time | within 0.3 % |
 | Microstrip pair | the impedance solver called directly | within 10⁻⁶ |
+| Strongly coupled stripline pair, 0.2 mm apart | the exact answer by modes | within 10⁻⁶; Bogatin's coefficient would be 1.6 % low |
+| Track on the layer below with no plane between | the solver called directly | within 10⁻⁶; nothing found beyond a plane |
+| A track under the loud one, grounded, signal, floating | grounded shields, floating passes on more | 6.3 %, 8.3 %, 10.4 % |
+
+The solver beneath is checked in `crates/sim/src/impedance/tests`: broadside striplines against Cohn's closed form (*Characteristic Impedances of Broadside-Coupled Strip Transmission Lines*, IRE Trans. MTT, 1960) within 0.19 %, and broadside, offset, three in a row, a grounded track between and a floating one between against finite elements in NGSolve (`crates/sim/tests/coupled_lines.py`) within 0.13 % for the large cells and 1.5 % for cells a hundredth of them. The exact answer by modes is checked against a ladder of 2000 coupled pieces in ngspice (`crates/sim/tests/coupled_noise.py`) on the three-line case of Delbare and De Zutter (1989) and two broadside pairs, within 0.3 % of the step, and the ladder moves towards it as its steps get finer.
 
 These are in `crates/check/tests/drc_signals.rs`, with tests that the checks are off by default, only touch the chosen classes, and give after each edit what a check from scratch gives.
 
@@ -799,26 +806,29 @@ These are in `crates/check/tests/drc_signals.rs`, with tests that the checks are
 
 Every net class checked, release build, on KiCad's demo boards (`crates/check/tests/drc_signals_corpus.rs`). There is nothing to compare the counts with, as KiCad has no such checks. The notes were read by eye and looked right.
 
-| Board | Tracks | Over a gap | Change of plane | Crosstalk | Whole check |
-|---|---|---|---|---|---|
-| Jetson AGX Thor baseboard | 22 151 | 831 | 240 | 984 | 5.9 s |
-| VME Wren | 26 650 | 284 | 614 | 1 668 | 5.4 s |
-| Video | 7 932 | 2 602 | 485 | 1 565 | 1.2 s |
-| StickHub | 1 293 | 355 | 0 | 25 | 0.38 s |
+| Board | Tracks | Over a gap | Change of plane | Crosstalk | Of them from another layer | Whole check | After moving one track |
+|---|---|---|---|---|---|---|---|
+| CM5 Minima | 2 084 | 109 | 35 | 39 | 0 | 0.64 s | 0.04 s |
+| Jetson AGX Thor baseboard | 22 151 | 831 | 240 | 827 | 55 | 1.9 s | 0.25 s |
+| VME Wren | 26 650 | 284 | 614 | 1 465 | 5 | 2.5 s | 0.22 s |
+| Video | 7 932 | 2 602 | 485 | 1 807 | 297 | 5.4 s | 0.26 s |
+| StickHub | 1 293 | 355 | 0 | 26 | 0 | 0.17 s | 0.03 s |
 
-On CM5 Minima, with its 100 Ω, 90 Ω and 50 Ω classes checked, there are 8 changes of plane, all between +5V, M2_3V3 and GND, and 31 crosstalk findings, mostly between Ethernet pairs on B.Cu at 1.0 to 1.4 %.
+Before every conductor was put in the cut the counts were 61, 984, 1 668, 1 565 and 25, with whole checks of 2.6, 5.6, 5.7, 1.3 and 0.36 s and the same again after an edit. On CM5 Minima most changes come from copper of GND between or beside the tracks: /IO/SDA from /IO/SCL went from 6.4 % to 2.3 % with a GND pour between them, and the Ethernet pairs on B.Cu fell under 1 %.
 
 ### What you must know
 
 - A plane is a layer that is mostly filled. A layer filled less than half that still carries returns is not taken as one.
 - Each track is judged on its own. A gap shorter than 25 µm along a track can be missed.
-- Copper areas between two tracks are not taken to shield one from the other, so crosstalk next to a pour reads high.
+- On one layer a track between two others still screens them from each other entirely, as before; only copper areas and what lies beside are weighed by the solver.
+- The strongest stretch's cut stands for the other stretches of the same two nets, and stretches alike are worked out as one run as long as all of them.
+- Pairs under a quarter of the limit with nothing else in the cut are not cut in full. That bound was found on test boards, not proven.
 - Two-layer boards with a plane far away show high near-end crosstalk. That is what the physics gives, not a fault.
 
 ### What is missing
 
 - Nets are chosen by class only. There is no mark on a single net.
-- Crosstalk between layers, and from tracks that cross, is not looked at.
+- Tracks that cross on another layer are not looked at: that needs a 3D field solution or a cited approximation, and we have neither checked.
 - Electromagnetic emission is not checked.
 
 ## How whole the ground is

@@ -46,6 +46,8 @@ mod tests_cables;
 #[cfg(test)]
 mod tests_chips;
 #[cfg(test)]
+mod tests_crosstalk;
+#[cfg(test)]
 mod tests_heatsinks;
 #[cfg(test)]
 pub(crate) mod tests_loops;

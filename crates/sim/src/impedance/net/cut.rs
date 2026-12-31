@@ -161,6 +161,7 @@ impl<'a> Cut<'a> {
                 .chain(neighbours.iter().map(|n| n.1))
                 .collect(),
             returns,
+            floating: vec![],
             masked: true,
         };
         if turn(&mut out, fixed) {

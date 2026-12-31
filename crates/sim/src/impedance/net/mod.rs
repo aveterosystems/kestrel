@@ -12,6 +12,7 @@
 //! - `layers`: what a cut meets above and below its track
 //! - `level`: what it meets beside its track
 //! - `copper`: the board's copper
+//! - `surroundings`: every conductor a cut meets up to the planes, for crosstalk
 
 mod apart;
 mod closer;
@@ -22,6 +23,7 @@ mod layers;
 mod level;
 mod pieces;
 mod probe;
+mod surroundings;
 
 use ecad_model::{LayerId, Nm, Point};
 
@@ -32,6 +34,7 @@ pub use copper::is_line;
 pub(super) use cut::Care;
 pub use follower::Follower;
 pub(crate) use probe::Probe;
+pub use surroundings::{Conductors, Surroundings};
 
 /// How the current of a track finds its way back.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]

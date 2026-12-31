@@ -194,7 +194,7 @@ Of the 217 rows in sections 1 to 11, Kestrel has 126, part of 47, and not the ot
 | Full check and list | Yes | Yes | Yes. Board and schematic, with each check as an error, a warning or off. On the board, things at fault are striped, the gap is dimensioned with the rule beside it, and errors are grouped when zoomed out | – |
 | Accept a violation | Waive | Exclude | Yes. On the board and the schematic, one or all of a kind, with a reason, kept in KiCad's project file | KiCad shows some again, where it measures the place differently. Not in files from before KiCad 6 that have no UUIDs, until KiCad has saved them |
 | Creepage | Yes | Yes, by custom rule | Yes. By KiCad's custom rule | Setting the rule in the window |
-| Return path check | Yes | Unconfirmed | Yes. Gaps, layer changes and crosstalk; off by default | – |
+| Return path check | Yes | Unconfirmed | Yes. Gaps, layer changes and crosstalk, crosstalk with every conductor in the cut and from other layers with no plane between; off by default | – |
 | How whole the ground layer is | Unconfirmed | No | Yes. Tracks on it, cuts, and how much further return currents go, after each change | – |
 | 3D part spacing rule | Yes | Unconfirmed | No | All of it |
 | Edit the stackup | Yes, materials library | Yes, in Board Setup | Yes. Thickness, common materials, layers in pairs, standard stackups of board makers, the spec frequency and Djordjevic-Sarkar model of KiCad 11 | A materials library of your own |
