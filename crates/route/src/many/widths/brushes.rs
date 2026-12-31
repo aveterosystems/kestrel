@@ -246,8 +246,8 @@ impl Brushes {
 
 impl Track {
     /// As it is laid on a layer for one of its nets, if it can be another than `not`.
-    pub fn tool(&self, layer: usize, layers: &[LayerId], not: NetId) -> Option<Tool> {
-        let net = self.nets.iter().copied().find(|&net| net != not)?;
+    pub fn tool(&self, world: &World, layer: usize, layers: &[LayerId], not: NetId) -> Option<Tool> {
+        let net = standing_for(world, &[not], &self.nets)?.1;
         Some(Tool::Track(self.pen(layer, layers, net)))
     }
 
@@ -261,8 +261,8 @@ impl Track {
 }
 
 impl Via {
-    pub fn tool(&self, not: NetId) -> Option<Tool> {
-        let net = self.nets.iter().copied().find(|&net| net != not)?;
+    pub fn tool(&self, world: &World, not: NetId) -> Option<Tool> {
+        let net = standing_for(world, &[not], &self.nets)?.1;
         Some(Tool::Via(Drill { net, ..self.drill }))
     }
 }
@@ -323,6 +323,15 @@ fn between(world: &World, a: NetId, b: NetId, layer: LayerId) -> Nm {
     asked.least()
 }
 
+/// One of some nets and another one of others, by which the rules are asked for all of them, as what they ask is between
+/// two nets. The halves of a differential pair stand for no others, as they may be closer to each other.
+pub(in crate::many) fn standing_for(world: &World, nets: &[NetId], others: &[NetId]) -> Option<(NetId, NetId)> {
+    let pairs = || nets.iter().flat_map(|&a| others.iter().map(move |&b| (a, b)));
+    let is_one_pair = |a, b| world.rules().pair(a).is_some_and(|pair| pair.other == b);
+    let strangers = pairs().find(|&(a, b)| a != b && !is_one_pair(a, b));
+    strangers.or_else(|| pairs().find(|(a, b)| a != b))
+}
+
 /// How far the middles of two brushes have to stay apart on a layer when they are of different nets.
 pub(in crate::many) fn apart(world: &World, a: &Tool, b: &Tool, layer: LayerId) -> Nm {
     let laid = |tool: &Tool| match tool {
@@ -350,4 +359,31 @@ pub(in crate::many) fn apart(world: &World, a: &Tool, b: &Tool, layer: LayerId) 
 fn item(laid: &(Option<ecad_model::Track>, Option<ecad_model::Via>)) -> Option<Item<'_>> {
     let track = laid.0.as_ref().map(Item::Track);
     track.or_else(|| laid.1.as_ref().map(Item::Via))
+}
+
+#[cfg(test)]
+mod tests {
+    use std::sync::Arc;
+
+    use ecad_model::DesignSettings;
+    use ecad_rules::Rules;
+
+    use super::*;
+    use crate::sketch;
+
+    #[test]
+    fn halves_of_a_pair_stand_for_no_others() {
+        let mut board = sketch::board(2, 3);
+        let nets = Arc::make_mut(&mut board.nets);
+        (nets[1].name, nets[2].name) = ("D_P".into(), "D_N".into());
+        let rules = Rules::new(&board, &DesignSettings::default(), |_, _, _| Default::default());
+        let world = World::new(Arc::new(rules));
+        let of = |nets: &[u32], others: &[u32]| {
+            let [nets, others] = [nets, others].map(|some| some.iter().copied().map(NetId).collect::<Vec<_>>());
+            standing_for(&world, &nets, &others).map(|(a, b)| (a.0, b.0))
+        };
+        assert_eq!(of(&[1, 2, 3], &[1, 2, 3]), Some((1, 3)));
+        assert_eq!(of(&[1, 2], &[1, 2]), Some((1, 2)), "there are no others");
+        assert_eq!(of(&[3], &[3]), None);
+    }
 }

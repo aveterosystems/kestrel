@@ -110,7 +110,7 @@ fn track_sheet(world: &Arc<World>, grid: &Grid, brush: &Track, layer: usize, out
     each_near(
         world,
         layers,
-        |net| brush.tool(layer, &grid.layers, net),
+        |net| brush.tool(world, layer, &grid.layers, net),
         |net, outline, need| {
             let on = Paint { grid, outline, need };
             on.each(|n, is_tight| match is_tight {
@@ -122,7 +122,7 @@ fn track_sheet(world: &Arc<World>, grid: &Grid, brush: &Track, layer: usize, out
     watched(
         world,
         grid,
-        brush.tool(layer, &grid.layers, NetId::NONE),
+        brush.tool(world, layer, &grid.layers, NetId::NONE),
         &mut walls.owner,
     );
     walls
@@ -133,7 +133,7 @@ fn via_sheet(world: &Arc<World>, grid: &Grid, brush: &Via, outside: &[bool]) -> 
     each_near(
         world,
         world.copper(),
-        |net| brush.tool(net),
+        |net| brush.tool(world, net),
         |net, outline, need| {
             let on = Paint { grid, outline, need };
             on.each(|n, is_tight| {
@@ -143,7 +143,7 @@ fn via_sheet(world: &Arc<World>, grid: &Grid, brush: &Via, outside: &[bool]) -> 
             });
         },
     );
-    watched(world, grid, brush.tool(NetId::NONE), &mut walls);
+    watched(world, grid, brush.tool(world, NetId::NONE), &mut walls);
     walls
 }
 

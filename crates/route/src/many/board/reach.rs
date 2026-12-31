@@ -7,7 +7,7 @@ use ecad_model::{LayerId, NetId, Nm};
 use crate::many::board::grid::{Grid, Place};
 use crate::many::board::spacing::{Spacing, Squares, Stays};
 use crate::many::search::way::{Step, Way};
-use crate::many::widths::brushes::{Brushes, Own, Track, Via, apart};
+use crate::many::widths::brushes::{Brushes, Own, Track, Via, apart, standing_for};
 use crate::tool::{Drill, Tool};
 use crate::world::World;
 
@@ -75,7 +75,8 @@ impl Reaches {
             .chain((0..brushes.vias.len()).map(via))
             .collect();
         let mut to = |(nets, own): &(&[NetId], Kind), (other_nets, other): &(&[NetId], Kind)| {
-            let Some((a, b)) = standing_for(world, nets, other_nets) else {
+            let one_net = || Some((*nets.first()?, *other_nets.first()?));
+            let Some((a, b)) = standing_for(world, nets, other_nets).or_else(one_net) else {
                 return Vec::new();
             };
             let disc = layers.clone().map(|layer| {
@@ -99,17 +100,6 @@ impl Reaches {
         let most = discs.filter_map(|disc| Some(disc.0.last()?.0)).max().unwrap_or(0);
         Self { tracks, vias, most }
     }
-}
-
-/// One of some nets and one of others, by which the rules are asked for all of them. What they ask is between two nets, so
-/// a net that both are of doesn't stand for both. Nor do the halves of a differential pair stand for others, as they may
-/// be closer to each other.
-fn standing_for(world: &World, nets: &[NetId], others: &[NetId]) -> Option<(NetId, NetId)> {
-    let pairs = || nets.iter().flat_map(|&a| others.iter().map(move |&b| (a, b)));
-    let is_one_pair = |a, b| world.rules().pair(a).is_some_and(|pair| pair.other == b);
-    let strangers = pairs().find(|&(a, b)| a != b && !is_one_pair(a, b));
-    let two = strangers.or_else(|| pairs().find(|(a, b)| a != b));
-    two.or_else(|| pairs().next())
 }
 
 /// Where one net is, for its own brushes: its usual and narrow track, and its usual and small via.
@@ -166,32 +156,5 @@ impl Reaches {
                 }
             }
         }
-    }
-}
-
-#[cfg(test)]
-mod tests {
-    use std::sync::Arc;
-
-    use ecad_model::DesignSettings;
-    use ecad_rules::Rules;
-
-    use super::*;
-    use crate::sketch;
-
-    #[test]
-    fn halves_of_a_pair_stand_for_no_others() {
-        let mut board = sketch::board(2, 3);
-        let nets = Arc::make_mut(&mut board.nets);
-        (nets[1].name, nets[2].name) = ("D_P".into(), "D_N".into());
-        let rules = Rules::new(&board, &DesignSettings::default(), |_, _, _| Default::default());
-        let world = World::new(Arc::new(rules));
-        let of = |nets: &[u32], others: &[u32]| {
-            let [nets, others] = [nets, others].map(|some| some.iter().copied().map(NetId).collect::<Vec<_>>());
-            standing_for(&world, &nets, &others).map(|(a, b)| (a.0, b.0))
-        };
-        assert_eq!(of(&[1, 2, 3], &[1, 2, 3]), Some((1, 3)));
-        assert_eq!(of(&[1, 2], &[1, 2]), Some((1, 2)), "there are no others");
-        assert_eq!(of(&[3], &[3]), Some((3, 3)));
     }
 }
