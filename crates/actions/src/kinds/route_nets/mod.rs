@@ -2,6 +2,7 @@
 //!
 //! - `areas_first`: areas for the supplies before that, if asked for
 //! - `known_pairs`: classes for pairs whose names say what they carry
+//! - `matching`: bends for lines of a bus that are too short for its clock
 //! - `passing`: the nets that pass their protection before they go on
 //! - `pairs`: the pairs among them, which go first, together
 //! - `telling`: what is said of them, and the places to look at
@@ -9,6 +10,7 @@
 
 mod areas_first;
 mod known_pairs;
+mod matching;
 mod pairs;
 mod passing;
 mod telling;
@@ -26,7 +28,7 @@ use ecad_nets::is_ground;
 use ecad_route::{Laid, Many, ManyOptions, Viewer, Watch, World, route_nets};
 use serde_json::json;
 
-use self::pairs::LaidPairs;
+use self::{matching::Matched, pairs::LaidPairs};
 use super::supply_areas::{has_power_layer, path_wants_areas};
 use crate::{
     Action, Done, Kind, Run,
@@ -138,7 +140,7 @@ fn tracks(options: &RouteOptions, old_zones: usize, run: &Run) -> Result<Tracks,
     };
     let (mut many, pairs) = route(options, run, watch).ok_or(STOPPED)?;
     // The new tracks may have taken the place of spokes.
-    let (mut kept, mut starved, mut ground) = (0, Vec::new(), Vec::new());
+    let (mut kept, mut starved, mut ground, mut matched) = (0, Vec::new(), Vec::new(), Matched::default());
     if many.command().is_some() {
         followed.show(pairs::with(run.world.board(), &many.laid));
         followed.tell("tidying tracks".to_owned());
@@ -150,6 +152,8 @@ fn tracks(options: &RouteOptions, old_zones: usize, run: &Run) -> Result<Tracks,
         many.laid.tracks = tracks.skip(run.world.board().tracks.len()).cloned().collect();
         many.measure(&smoothed);
         ground = of_ground(smoothed.board());
+        let is_new = |net: NetId| many.laid.tracks.iter().any(|track| track.net == net);
+        matched = matching::bend(smoothed, &is_new, run);
     }
     let mut said = telling::routed(&many, &options.many, run);
     if kept > 0 {
@@ -164,9 +168,11 @@ fn tracks(options: &RouteOptions, old_zones: usize, run: &Run) -> Result<Tracks,
     told.left.extend(apart.iter().map(|place| place.text.clone()));
     told.places.extend(apart);
     told.left.extend(as_pairs.into_iter().skip(MOST_PAIRS));
+    told.left.extend(matched.left);
+    matched.said.iter().for_each(|group| said += &format!(" {group}"));
     told.left.extend(ground);
     let done = Done {
-        commands: many.command().into_iter().collect(),
+        commands: many.command().into_iter().chain(matched.commands).collect(),
         said: said + &told.said,
         left: told.left,
         places: told.places,
