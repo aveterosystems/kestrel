@@ -17,6 +17,7 @@ impl Workspace {
         simulation.ground.is_old = true;
         simulation.loops.are_old();
         simulation.network.are_old();
+        simulation.emitters.are_old();
         if simulation.shown.is_some() || simulation.painting.is_some() {
             self.leave_results(cx);
         }

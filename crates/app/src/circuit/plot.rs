@@ -1,6 +1,6 @@
 //! The chart of the signals plotted: against time, frequency on a log scale, or a swept source.
 //! AC has two, gain in dB and phase in degrees. A press or a drag puts the cursor, which the panel
-//! reads out below.
+//! reads out below. The emissions of a board are drawn on it too.
 
 use std::{cell::Cell, rc::Rc, sync::Arc};
 
@@ -25,7 +25,7 @@ const BELOW: f32 = 20.;
 const HIGH: f32 = 160.;
 
 /// One chart: what is along the bottom, and each trace up the side in one unit.
-pub(super) struct Plot {
+pub(crate) struct Plot {
     pub log: bool,
     pub x_unit: &'static str,
     pub y_unit: &'static str,
@@ -37,7 +37,7 @@ pub(super) struct Plot {
 }
 
 /// One trace, on its own scale, as the time steps of runs differ.
-pub(super) struct Trace {
+pub(crate) struct Trace {
     pub name: String,
     pub colour: Hsla,
     pub x: Arc<Vec<f64>>,
@@ -51,8 +51,14 @@ pub(super) struct Trace {
 }
 
 impl Workspace {
-    /// A chart, which takes the cursor where it is pressed or dragged to.
-    pub(super) fn plot_view(&self, id: usize, plot: Plot, cx: &mut Context<Self>) -> AnyElement {
+    /// A chart, which takes the cursor where it is pressed or dragged to and keeps it in `cursor`.
+    pub(crate) fn plot_view(
+        &self,
+        (name, id): (&'static str, usize),
+        plot: Plot,
+        cursor: fn(&mut Self) -> &mut Option<f64>,
+        cx: &mut Context<Self>,
+    ) -> AnyElement {
         let theme = self.theme.clone();
         let place = Rc::new(Cell::new(Bounds::<Pixels>::default()));
         let (seen, pressed, dragged) = (place.clone(), place.clone(), place);
@@ -61,8 +67,8 @@ impl Workspace {
             f64::from(((f32::from(x - b.left()) - LEFT) / room.max(1.)).clamp(0., 1.))
         };
         div()
-            .id(("circuit plot", id))
-            .debug_selector(move || format!("circuit plot {id}"))
+            .id((name, id))
+            .debug_selector(move || format!("{name} {id}"))
             .my(px(6.))
             .h(px(HIGH))
             .rounded(px(10.))
@@ -77,13 +83,13 @@ impl Workspace {
             .on_mouse_down(
                 MouseButton::Left,
                 cx.listener(move |this, e: &MouseDownEvent, _, cx| {
-                    this.circuit.cursor = Some(at(pressed.get(), e.position.x));
+                    *cursor(this) = Some(at(pressed.get(), e.position.x));
                     cx.notify();
                 }),
             )
             .on_mouse_move(cx.listener(move |this, e: &MouseMoveEvent, _, cx| {
                 if e.pressed_button == Some(MouseButton::Left) {
-                    this.circuit.cursor = Some(at(dragged.get(), e.position.x));
+                    *cursor(this) = Some(at(dragged.get(), e.position.x));
                     cx.notify();
                 }
             }))
@@ -91,7 +97,7 @@ impl Workspace {
     }
 
     /// Which trace is which on all the charts, each name once in its own colour. It wraps, as names can be long.
-    pub(super) fn plot_legend(&self, plots: &[Plot]) -> AnyElement {
+    pub(crate) fn plot_legend(&self, plots: &[Plot]) -> AnyElement {
         let theme = &self.theme;
         let mut named: Vec<(String, Hsla)> = vec![];
         for trace in plots.iter().flat_map(|p| &p.traces) {
@@ -128,7 +134,7 @@ impl Workspace {
     }
 
     /// The colours of traces, one after the other.
-    pub(super) fn trace_palette(&self) -> [Hsla; 5] {
+    pub(crate) fn trace_palette(&self) -> [Hsla; 5] {
         let t = &self.theme;
         [t.link, t.warn, t.ok, t.err, t.ink2]
     }
@@ -136,7 +142,7 @@ impl Workspace {
 
 impl Plot {
     /// Where the cursor stands along the bottom, and the name and value there of each trace read.
-    pub(super) fn read(&self, cursor: f64) -> (f64, Vec<(String, f64)>) {
+    pub(crate) fn read(&self, cursor: f64) -> (f64, Vec<(String, f64)>) {
         let [first, last] = self.span();
         let x = if self.log {
             10f64.powf(first.log10() + cursor * (last.log10() - first.log10()))

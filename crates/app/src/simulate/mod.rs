@@ -20,9 +20,11 @@
 //! - `signals`: impedance along lines, which has a solver, colours and marks of its own
 //! - `ground`: how whole the ground is
 //! - `network`: decoupling, the impedance each load sees into its supply
+//! - `emissions`: what the loops of current radiate, against the limits a product is tested to
 
 mod cables;
 mod chips;
+mod emissions;
 mod fields;
 mod figures;
 mod flow;
@@ -75,6 +77,7 @@ use gpui::Task;
 
 use crate::{design::Design, settings::Unit, simulate::picture::ShownResult};
 
+pub(crate) use emissions::{Kind as EmitterKind, Spoken, fast_nets, guess, margin_text, size_of, sources, spoken};
 pub(crate) use figures::give_or_take;
 pub(crate) use flow::Needs;
 pub(crate) use loops::{FAINT, densest_of, loop_name, loops_of, nanohenries, part_name};
@@ -95,6 +98,8 @@ pub(crate) enum ResultKind {
     Loops,
     /// The impedance of supplies over frequency, against their target.
     Network,
+    /// What the board radiates, against the limits.
+    Emissions,
 }
 
 /// A net passes while it loses no more than this share of its voltage.
@@ -153,6 +158,13 @@ enum Figure {
     UpTo(NetId),
     RegulatorOhms(NetId),
     RegulatorHenries(NetId),
+    /// The current of the source of emissions on show: megahertz, nanoseconds of rise, per cent of the period high and
+    /// amperes. And the metres of every cable.
+    EmitHertz,
+    EmitRise,
+    EmitDuty,
+    EmitAmps,
+    CableLength,
 }
 
 /// Figures from a data sheet: K/W from the chip to the board and to the middle of the top, the metal the chip sits on in
@@ -200,6 +212,7 @@ pub(crate) struct Simulation {
     ground: ground::GroundFound,
     loops: loops::Loops,
     network: network::Networks,
+    emitters: emissions::Emitters,
     problems: Vec<Problem>,
     shown: Option<ShownResult>,
     painting: Option<Task<()>>,
@@ -286,6 +299,7 @@ impl Simulation {
             ground: Default::default(),
             loops: loops::Loops::default(),
             network: network::Networks::default(),
+            emitters: emissions::Emitters::default(),
             problems: vec![],
             shown: None,
             painting: None,
@@ -322,7 +336,11 @@ impl Simulation {
             ResultKind::Drop | ResultKind::Current => powered.then_some(Study::Power),
             ResultKind::Heat if powered => Some(Study::Both),
             ResultKind::Heat => warm.then_some(Study::Heat),
-            ResultKind::Signals | ResultKind::Ground | ResultKind::Loops | ResultKind::Network => None,
+            ResultKind::Signals
+            | ResultKind::Ground
+            | ResultKind::Loops
+            | ResultKind::Network
+            | ResultKind::Emissions => None,
         }
     }
 
@@ -330,7 +348,11 @@ impl Simulation {
         match what {
             ResultKind::Drop | ResultKind::Current => self.power.as_ref(),
             ResultKind::Heat => self.heat.as_ref(),
-            ResultKind::Signals | ResultKind::Ground | ResultKind::Loops | ResultKind::Network => None,
+            ResultKind::Signals
+            | ResultKind::Ground
+            | ResultKind::Loops
+            | ResultKind::Network
+            | ResultKind::Emissions => None,
         }
     }
 

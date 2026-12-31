@@ -26,6 +26,8 @@ mod traces;
 mod tuning;
 mod ways;
 
+pub(crate) use plot::{Plot, Trace};
+
 use std::{
     collections::BTreeMap,
     path::PathBuf,

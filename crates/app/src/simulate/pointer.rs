@@ -22,7 +22,7 @@ impl Workspace {
         if self.result_kind == ResultKind::Signals {
             return self.signal_note(at);
         }
-        if self.result_kind == ResultKind::Loops {
+        if matches!(self.result_kind, ResultKind::Loops | ResultKind::Emissions) {
             return self.loop_note(at);
         }
         let shown = self.simulation.shown.as_ref()?;
@@ -82,6 +82,7 @@ impl Workspace {
             (ResultKind::Signals, _) => self.signals_click(thing, cx),
             (ResultKind::Loops, part) => self.loops_click(part, cx),
             (ResultKind::Network, part) => self.network_click(part, cx),
+            (ResultKind::Emissions, part) => self.emissions_click(part, cx),
             (ResultKind::Heat, Some(p)) => {
                 if !self.warm_parts().contains(&p) {
                     self.simulation.warm.insert(0, p);

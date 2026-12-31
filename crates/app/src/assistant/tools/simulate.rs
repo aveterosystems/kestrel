@@ -1,5 +1,5 @@
 //! `simulate`: voltage drop and heat over the board, with the loads that are set or others given for the
-//! question, how whole its ground is, its switching loops and its decoupling; and the circuit of the
+//! question, how whole its ground is, its switching loops, its decoupling and its emissions; and the circuit of the
 //! schematic in ngspice, which `circuit` answers.
 
 use ecad_actions::loads::tried;
@@ -7,7 +7,7 @@ use ecad_assist::{StepWords, Tool};
 use ecad_sim::{Aim, Control, Failure, Setup, Solver, Study};
 use serde_json::{Value, json};
 
-use super::{Answer, Known, circuit, decoupling, ground, loops, results, solved_picture};
+use super::{Answer, Known, circuit, decoupling, emissions, ground, loops, results, solved_picture};
 use crate::background::on_few_cores;
 
 pub(super) fn tool() -> Tool {
@@ -15,10 +15,11 @@ pub(super) fn tool() -> Tool {
         name: "simulate",
         about: "drop or heat: board copper with loads set; ground: cuts in its plane, return detours; \
                 loops: loop inductance; decoupling: impedance at net's loads, figures volts ripple_percent step_amps \
-                up_to_mhz regulator_mohm regulator_nh. circuit: ngspice; figures: analysis (op dc ac tran noise), its \
+                up_to_mhz regulator_mohm regulator_nh. emissions: figures standard (cispr32 fcc) class metres \
+                cable_m source mhz rise_ns duty_percent amps. circuit: ngspice; figures: analysis (op dc ac tran noise), its \
                 settings, run {how: sweep|monte_carlo|worst_case}, tuned {R1:2200}, signals, at.",
         takes: json!({
-            "what": { "enum": ["drop", "heat", "ground", "loops", "decoupling", "circuit"] },
+            "what": { "enum": ["drop", "heat", "ground", "loops", "decoupling", "emissions", "circuit"] },
             "net": { "type": "string" },
             "figures": {},
             "loads": {
@@ -40,6 +41,7 @@ pub(super) fn tool() -> Tool {
                     Some("loops") => "switching loops",
                     Some("decoupling") => "decoupling",
                     Some("circuit") => "the circuit",
+                    Some("emissions") => "emissions",
                     _ => "voltage drop",
                 }
                 .to_owned()
@@ -63,6 +65,9 @@ pub(super) fn answer(known: &Known, given: &Value) -> Result<Answer, String> {
     }
     if given["what"] == "decoupling" {
         return decoupling::answer(known, given);
+    }
+    if given["what"] == "emissions" {
+        return emissions::answer(known, given);
     }
     let is_heat = given["what"] == "heat";
     let mut setup = known.setup.clone();

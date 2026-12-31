@@ -130,6 +130,7 @@ impl Workspace {
             "simground" => sim(ResultKind::Ground),
             "simloops" => sim(ResultKind::Loops),
             "simdecoupling" => sim(ResultKind::Network),
+            "simemissions" => sim(ResultKind::Emissions),
             "dnp" | "nobom" | "nopos" | "noboard" => {
                 Mark::of_command(id).is_some_and(|mark| self.has_mark(mark) == Marked::Yes)
             }
@@ -377,6 +378,7 @@ impl Workspace {
             "simground" => sim(self, ResultKind::Ground, cx),
             "simloops" => sim(self, ResultKind::Loops, cx),
             "simdecoupling" => sim(self, ResultKind::Network, cx),
+            "simemissions" => sim(self, ResultKind::Emissions, cx),
             "units" => {
                 self.settings.unit = if self.unit() == Unit::Mm { Unit::Mil } else { Unit::Mm };
                 self.sheet_style_changed(cx);

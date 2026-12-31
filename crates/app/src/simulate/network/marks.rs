@@ -60,7 +60,13 @@ impl Workspace {
         judged.max_by(|a, b| a.1.total_cmp(&b.1)).map(|(part, _)| part)
     }
 
-    fn ring_at(&self, part: usize, seen: &[LayerId], label: String, ink: gpui::Hsla) -> Option<Ring> {
+    pub(in crate::simulate) fn ring_at(
+        &self,
+        part: usize,
+        seen: &[LayerId],
+        label: String,
+        ink: gpui::Hsla,
+    ) -> Option<Ring> {
         let footprint = self.design.board.footprints.get(part)?;
         let mut copper = self.design.facts.copper.iter().copied();
         let layer = match footprint.side {

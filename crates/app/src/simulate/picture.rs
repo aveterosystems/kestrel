@@ -50,7 +50,7 @@ impl Workspace {
         if self.result_kind == ResultKind::Signals {
             return self.paint_signal(cx);
         }
-        if self.result_kind == ResultKind::Loops {
+        if matches!(self.result_kind, ResultKind::Loops | ResultKind::Emissions) {
             return self.paint_loop(cx);
         }
         // Its marks are rings round the parts, drawn over the plain board.

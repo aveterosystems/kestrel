@@ -48,6 +48,7 @@ impl Workspace {
                 Figure::Ripple(_) => "2",
                 Figure::RegulatorOhms(_) => "1",
                 Figure::RegulatorHenries(_) => "20",
+                Figure::CableLength => "1",
                 _ => "–",
             };
             let made = cx.new(|cx| {
@@ -223,6 +224,9 @@ impl Workspace {
             | Figure::UpTo(_)
             | Figure::RegulatorOhms(_)
             | Figure::RegulatorHenries(_) => self.ripple_figure_typed(what, typed, cx),
+            Figure::EmitHertz | Figure::EmitRise | Figure::EmitDuty | Figure::EmitAmps | Figure::CableLength => {
+                self.emission_figure_typed(what, typed, cx)
+            }
             // They count together, once both are there.
             Figure::NewProtocol | Figure::NewProtocolEdge => true,
         };
