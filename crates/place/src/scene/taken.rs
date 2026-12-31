@@ -44,6 +44,7 @@ pub(super) fn add_part(pose: &mut Pose, nets: &mut [Vec<NetId>; 2], rules: &Rule
             }
         }
         pose.yard = boxes.iter().fold(pose.yard, |all, r| all.union(*r));
+        pose.unmarked[side] = boxes.iter().fold(pose.unmarked[side], |all, r| all.union(*r));
         pose.drawn[side].extend(drawn_past(rules, f, side, pose.yard));
         for mark in super::printed::marks(rules, f, side) {
             if !boxes.iter().any(|b| b.contains(mark.min) && b.contains(mark.max)) {
@@ -61,11 +62,30 @@ pub(super) fn add_part(pose: &mut Pose, nets: &mut [Vec<NetId>; 2], rules: &Rule
 pub(crate) fn without_courtyard(rules: &Rules, part: u32) -> Rect {
     let board = rules.board();
     let f = &board.footprints[part as usize];
-    let own = ecad_edit::body(board, ecad_edit::Item::Footprint(part));
+    // The pen has a width on paper. On the board there is only what is printed or etched.
+    let shapes = f.shapes.iter().map(|shape| {
+        let is_made = board.layers.get(usize::from(shape.layer.0));
+        let is_made = is_made.is_some_and(|layer| matches!(layer.kind, LayerKind::Silk | LayerKind::Copper(_)));
+        let drawn = rules.outline(Item::Shape(shape, Some(f)), shape.layer).parts;
+        let around = drawn.iter().fold(Rect::EMPTY, |all, part| all.union(part.bounds()));
+        around.grown(if is_made || around.is_empty() {
+            0
+        } else {
+            -shape.width / 2
+        })
+    });
+    let drawn = shapes.fold(Rect::EMPTY, |all, shape| all.union(shape));
     let side = SIDES.iter().position(|side| *side == f.side).unwrap_or(0);
     let pads = f.pads.iter().filter_map(|pad| copper(rules, f, pad));
-    pads.filter(|pad| pad.sides[side])
-        .fold(own, |all, pad| all.union(pad.around.grown(MARGIN)))
+    let taken = pads
+        .filter(|pad| pad.sides[side])
+        .fold(drawn, |all, pad| all.union(pad.around.grown(MARGIN)));
+    // One that is nothing at all is still somewhere.
+    if taken.is_empty() {
+        Rect::around([f.place.at])
+    } else {
+        taken
+    }
 }
 
 /// Nothing for a pad without copper or a hole.

@@ -47,9 +47,9 @@ pub const SUPPLY_WIDTH: RangeInclusive<Nm> = 0..=5 * MM;
 pub(crate) const KIND: Kind = Kind {
     name: "route_nets",
     about: "Routes nets with tracks and vias by the design rules. Old tracks stay. Without nets, all \
-            that are open. The answer names necks too long for their heat, places with too few vias, and open \
-            connections with what shuts them in: move parts, unroute what is in the way or lower the clearance, \
-            then route again. It says how whole the ground is too. A pair runs side by side if its class has pair_ohm or a pair gap.",
+            that are open. Names necks too long for their heat, places with too few vias, how whole the ground is, and \
+            open connections with what shuts them in: move parts, unroute that or lower the clearance, then route \
+            again. Pairs go side by side if their class has pair_ohm or a pair gap.",
     takes: || {
         json!({
             "nets": { "type": "array", "items": { "type": "string" } },
@@ -57,7 +57,7 @@ pub(crate) const KIND: Kind = Kind {
                 "description": "Default all." },
             "pairs": { "type": "boolean", "description": "False: as single nets." },
             "supply_areas": { "type": "boolean", "description": "add_supply_areas first. Default with a power layer." },
-            "path_areas": { "type": "boolean", "description": "Areas from plug to converter and on. Default unless 2 layers with little current." },
+            "path_areas": { "type": "boolean", "description": "Areas from plug to converter and on. Default unless 2 layers and low current." },
             "supply_mm": { "type": "number", "description": "Supply tracks, if there's room. Default 0.5; 0: the class's." },
             "minutes": { "type": "number", "description": "Then the best so far counts. Default 5." },
         })

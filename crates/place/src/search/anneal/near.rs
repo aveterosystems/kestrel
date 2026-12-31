@@ -74,6 +74,14 @@ impl Anneal<'_> {
             }
             apart = apart.max(gap);
         }
+        // One beside a mark is as close as it would be without that.
+        let unmarked = |body: usize| {
+            moved(
+                &self.scene.pose(body, self.spots[body]).unmarked[side],
+                self.spots[body].at,
+            )
+        };
+        apart = apart.max(separation(&unmarked(a), &unmarked(b)));
         let short = self.scene.spare.between(a, b, side) - (apart - gap);
         let short = to_mm(short.max(0)) / to_mm(ROOM_FOR_NAMES);
         let room = if self.scene.spare.in_one_block(a, b) {

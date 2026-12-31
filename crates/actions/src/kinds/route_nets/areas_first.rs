@@ -37,6 +37,9 @@ pub(super) fn run(options: &RouteOptions, run: &Run) -> Result<Done, String> {
     if options.path_areas {
         add(&supply_areas::along_the_path)?;
     }
+    if ecad_place::zz("groups", 1.0) > 0.0 {
+        add(&|run| supply_areas::at_the_parts(&super::wide_supplies::trunks(run), run))?;
+    }
     add(&pad_vias::under_chips)?;
     if commands.is_empty() {
         return Ok(tracks(options, old_zones, run)?.done);

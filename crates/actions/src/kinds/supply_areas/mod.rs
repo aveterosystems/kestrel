@@ -1,10 +1,12 @@
 //! Copper areas for the supplies of a placed board, drawn before it is routed.
 //!
+//! - `groups`: the pads of a supply that lie together, at a chip and its capacitors
 //! - `layers`: on which layer each of them goes
 //! - `which`: the nets that are worth one, and what they carry
 //!
 //! The outlines are worked out by `ecad_route::supply_areas`.
 
+mod groups;
 mod layers;
 mod which;
 
@@ -22,7 +24,12 @@ use ecad_route::{SupplyArea, SupplyNet, SupplyRoom, World, supply_areas};
 use serde_json::json;
 
 use super::areas::{CLEARANCE, over_all};
-use crate::{Action, Done, Kind, Run, names::net_name, needs::needs_of, words::listed};
+use crate::{
+    Action, Done, Kind, Run,
+    names::net_name,
+    needs::needs_of,
+    words::{counted, listed},
+};
 
 pub(crate) const KIND: Kind = Kind {
     name: "add_supply_areas",
@@ -93,6 +100,25 @@ pub(super) fn along_the_path(run: &Run) -> Result<Done, String> {
         &which::path(run.world.board(), run.schematic, Some(layer)),
         run,
     )
+}
+
+/// A small area wherever a chip, its capacitors and what else takes one of these supplies stand together, on their side.
+/// What joins the groups across the board then has only them to go to, and not each pad.
+pub(super) fn at_the_parts(nets: &[NetId], run: &Run) -> Result<Done, String> {
+    let board = run.world.board();
+    let groups = groups::groups(board, nets);
+    let options = SupplyOptions {
+        layer: Some(layers::side_of_parts(board, &groups)),
+        ..SupplyOptions::default()
+    };
+    let mut done = add(&options, &groups, run)?;
+    let count = done
+        .commands
+        .iter()
+        .filter(|command| matches!(command, Command::Add(_)))
+        .count();
+    done.said = format!("Added {} at chips and their capacitors.", counted(count, "small area"));
+    Ok(done)
 }
 
 fn side_of_path(run: &Run) -> LayerId {

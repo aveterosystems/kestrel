@@ -37,6 +37,8 @@ pub(crate) struct Pose {
     pub yard: Rect,
     /// Round all of `boxes`. Empty on a side it is not on.
     pub whole: [Rect; 2],
+    /// The same without the marks beside them, such as a dot at pin 1, which only its own corner is kept free for.
+    pub unmarked: [Rect; 2],
     /// Its pads on each side, with what copper they need round them.
     pub pads: [Vec<Rect>; 2],
     /// What has to be on the board.
@@ -53,6 +55,7 @@ impl Pose {
             texts: [Vec::new(), Vec::new()],
             yard: Rect::EMPTY,
             whole: [Rect::EMPTY; 2],
+            unmarked: [Rect::EMPTY; 2],
             pads: [Vec::new(), Vec::new()],
             on_board: Vec::new(),
             pins: Vec::new(),
@@ -199,6 +202,12 @@ fn turned(pose: &Pose, anchor: Point, quarter: u8) -> Pose {
     let all = |list: &Vec<Rect>| list.iter().map(turn).collect::<Vec<Rect>>();
     let boxes = [all(&pose.boxes[0]), all(&pose.boxes[1])];
     let round = |list: &Vec<Rect>| list.iter().fold(Rect::EMPTY, |all, r| all.union(*r));
+    let whole = [round(&boxes[0]), round(&boxes[1])];
+    // Where it has nothing but marks, they are all there is.
+    let unmarked = |side: usize| match pose.unmarked[side] {
+        r if r.is_empty() => whole[side],
+        r => turn(&r),
+    };
     Pose {
         drawn: [all(&pose.drawn[0]), all(&pose.drawn[1])],
         texts: [all(&pose.texts[0]), all(&pose.texts[1])],
@@ -207,7 +216,8 @@ fn turned(pose: &Pose, anchor: Point, quarter: u8) -> Pose {
         } else {
             turn(&pose.yard)
         },
-        whole: [round(&boxes[0]), round(&boxes[1])],
+        unmarked: [unmarked(0), unmarked(1)],
+        whole,
         boxes,
         pads: [all(&pose.pads[0]), all(&pose.pads[1])],
         on_board: all(&pose.on_board),
