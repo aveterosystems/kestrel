@@ -40,6 +40,7 @@ ecad-render = { path = "../render" }
 ecad-route = { path = "../route" }
 ecad-rules = { path = "../rules" }
 ecad-sim = { path = "../sim" }
+ecad-spice = { path = "../spice" }
 ecad-solids = { path = "../solids" }
 ecad-text = { path = "../text" }
 ecad-update = { path = "../update" }

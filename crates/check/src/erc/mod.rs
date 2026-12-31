@@ -24,6 +24,7 @@
 //! - `texts`: variables nobody knows, field names, net classes and messages written on the sheet.
 //! - `libraries`: symbols and footprints against their libraries.
 //! - `symbol_copies`: whether a symbol is still as its library has it.
+//! - `simulation`: simulation models that can't be read.
 
 mod accepted;
 mod advice;
@@ -41,6 +42,7 @@ mod pin_numbers;
 mod pin_pairs;
 mod references;
 mod sheets;
+mod simulation;
 mod symbol_copies;
 mod texts;
 mod topics;
@@ -49,6 +51,7 @@ mod wires;
 
 use ecad_model::{ErcSettings, Libraries, Point, Schematic, Severity};
 use ecad_nets::{Item, Nets};
+use ecad_spice::Project;
 
 use checker::Checker;
 
@@ -80,12 +83,13 @@ pub struct Finding {
 }
 
 /// Everything the project does not want to ignore, in the order of the sheets. Without `libraries`
-/// nothing is said about them.
+/// nothing is said about them, and without `project` nothing about simulation models.
 pub fn check(
     schematic: &Schematic,
     nets: &Nets,
     settings: &ErcSettings,
     libraries: Option<&Libraries>,
+    project: Option<&Project>,
 ) -> Vec<Finding> {
     let Some(mut c) = Checker::new(schematic, nets, settings) else {
         return vec![];
@@ -102,8 +106,7 @@ pub fn check(
     pin_pairs::check(&mut c);
     diodes::check(&mut c);
     texts::check(&mut c);
-    // shortcut: nothing is ever found of the kind SimulationModelIssue, look for it once a crate
-    // here reads SPICE models.
+    simulation::check(&mut c, project);
     libraries::check(&mut c, libraries);
     c.finish()
 }

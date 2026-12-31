@@ -53,6 +53,10 @@ impl Workspace {
         if self.result_kind == ResultKind::Loops {
             return self.paint_loop(cx);
         }
+        // Its marks are rings round the parts, drawn over the plain board.
+        if self.result_kind == ResultKind::Network {
+            return self.leave_results(cx);
+        }
         let (what, s) = (self.result_kind, &self.simulation);
         let results = s.answer(what).map(|a| a.results.clone());
         let net = s.net.unwrap_or_default();

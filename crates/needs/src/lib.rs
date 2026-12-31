@@ -13,10 +13,12 @@
 //! - `file`: corrections as the project's own file has them
 //! - `judge`: how well a board meets its needs
 //! - `loops`: the loops of converters, for the simulation of their inductance
+//! - `decoupling`: the capacitors of each load, for the simulation of its supply's impedance
 //! - `markings`: what the silkscreen has to say of the circuit
 
 mod circuit;
 mod corrections;
+mod decoupling;
 mod file;
 mod find;
 mod judge;
@@ -30,6 +32,7 @@ mod rules_used;
 
 pub use circuit::Circuit;
 pub use corrections::{Corrections, merge};
+pub use decoupling::{Decoupling, Figures, Given, USUAL_ESR, decoupling};
 pub use find::{Findings, Hot, Supply, find};
 pub use judge::{Judgement, Measured, judge};
 pub use loops::switching_loops;

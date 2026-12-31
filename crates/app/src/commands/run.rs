@@ -129,6 +129,7 @@ impl Workspace {
             "simsig" => sim(ResultKind::Signals),
             "simground" => sim(ResultKind::Ground),
             "simloops" => sim(ResultKind::Loops),
+            "simdecoupling" => sim(ResultKind::Network),
             "dnp" | "nobom" | "nopos" | "noboard" => {
                 Mark::of_command(id).is_some_and(|mark| self.has_mark(mark) == Marked::Yes)
             }
@@ -269,6 +270,10 @@ impl Workspace {
                 None => self.flash("Select something on one net first.", cx),
             },
             "props" => self.change_layout(cx, |l| l.show(Panel::Props, true)),
+            "circuit" => {
+                self.change_layout(cx, |l| l.show(Panel::Simulation, true));
+                self.show_circuit(true, cx);
+            }
             "find" | "findboard" => self.open_palette(None, window, cx),
             "jumppart" => self.open_palette(Some(FoundKind::Part), window, cx),
             "jumpnet" => self.open_palette(Some(FoundKind::Net), window, cx),
@@ -371,6 +376,7 @@ impl Workspace {
             "simsig" => sim(self, ResultKind::Signals, cx),
             "simground" => sim(self, ResultKind::Ground, cx),
             "simloops" => sim(self, ResultKind::Loops, cx),
+            "simdecoupling" => sim(self, ResultKind::Network, cx),
             "units" => {
                 self.settings.unit = if self.unit() == Unit::Mm { Unit::Mil } else { Unit::Mm };
                 self.sheet_style_changed(cx);

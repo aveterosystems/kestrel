@@ -92,6 +92,7 @@ pub(super) fn place(work: &mut Work, new: &NewSymbol, paths: &[Arc<str>]) -> Res
         in_bom: new.def.in_bom,
         on_board: new.def.on_board,
         in_positions: true,
+        in_simulation: true,
         do_not_fit: false,
         properties: Vec::new(),
         instances: Vec::new(),

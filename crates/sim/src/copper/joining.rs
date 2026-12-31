@@ -71,7 +71,7 @@ pub(super) fn cut(piece: Outlines) -> Vec<Point> {
 }
 
 /// Twice the area, positive one way round and negative the other.
-pub(super) fn doubled_area(ring: &[Point]) -> f64 {
+pub(crate) fn doubled_area(ring: &[Point]) -> f64 {
     let Some(&o) = ring.first() else { return 0.0 };
     let cross = |a: Point, b: Point| (a.x - o.x) as f64 * (b.y - o.y) as f64 - (b.x - o.x) as f64 * (a.y - o.y) as f64;
     ring.windows(2).map(|w| cross(w[0], w[1])).sum()

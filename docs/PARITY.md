@@ -3,7 +3,7 @@ Kestrel was checked against its code on 2026-12-28. "Yes" and "Partly" count onl
 
 ## Where Kestrel stands
 
-Of the 217 rows in sections 1 to 11, Kestrel has 126, part of 47, and not the other 44. Counted on 2026-12-30.
+Of the 218 rows in sections 1 to 11, Kestrel has 127, part of 48, and not the other 43. Counted on 2026-12-31.
 
 | Section | Yes | Partly | No |
 |---|---|---|---|
@@ -16,11 +16,11 @@ Of the 217 rows in sections 1 to 11, Kestrel has 126, part of 47, and not the ot
 | 7. Rules, checks, stackup | 13 | 5 | 2 |
 | 8. Schematic, variants, libraries | 13 | 6 | 3 |
 | 9. Outputs and documents | 5 | 2 | 1 |
-| 10. Simulation, teamwork, automation | 5 | 2 | 8 |
+| 10. Simulation, teamwork, automation | 6 | 3 | 7 |
 | 11. Everyday editing | 23 | 2 | 6 |
 
 - **Closest**: routing, placement, and drawing a schematic.
-- **Behind both**: circuit simulation, importing from other tools, scripts and plug-ins, looking at finished Gerbers, and database libraries.
+- **Behind both**: sweeps and Monte Carlo in circuit simulation, importing from other tools, scripts and plug-ins, looking at finished Gerbers, and database libraries.
 - **Smaller things both have and Kestrel lacks**:
   - Editing: swapping two parts, text variables, net class directives, locking and grouping on a sheet, removing unused pads, merging and subtracting areas.
   - Looking: a second window, saved places on the board, outline drawing, see-through layers and parts, saved 3D views, 3D PDF.
@@ -247,10 +247,11 @@ Of the 217 rows in sections 1 to 11, Kestrel has 126, part of 47, and not the ot
 
 | Capability | Altium | KiCad | Kestrel | Still missing |
 |---|---|---|---|---|
-| Circuit simulation | Yes | Yes, ngspice | No. Shown, not built | All of it |
+| Circuit simulation | Yes | Yes, ngspice | Partly. Operating point, DC sweep, AC and transient with ngspice, from the models KiCad reads and with its netlist; plots with a cursor, operating point voltages beside the nets, and Stop. Settings are kept in KiCad's workbook. See [CIRCUITS.md](CIRCUITS.md) | Other analyses such as noise; parameter sweeps, tuning and Monte Carlo; IBIS and S-parameters; KiCad 6 `Spice_` fields; measurements in the plot |
 | Signal analysis | Reflections, crosstalk | Unconfirmed on the board | Yes. Impedance, loss, crosstalk, an edge along the track, and the range of impedance, delay and loss over made boards | Tolerances of your own board maker |
 | Voltage drop | Add-on by Keysight | Unconfirmed | Yes. Also current density, and the source of each load | – |
 | Inductance of switching loops | Unconfirmed | Unconfirmed | Yes. Each input capacitor alone and together, with the current over the board, after each change | – |
+| Decoupling impedance against a target | Unconfirmed | No | Yes. Each load from 10 kHz to 1 GHz, with copper from the layout, which capacitor carries most at each frequency, and the planes as a cavity where they are a rectangle | Planes of any outline; DC bias of capacitors ([SIMULATION.md](SIMULATION.md#decoupling)) |
 | Heat on the board | Unconfirmed | Unconfirmed | Yes. With heatsinks, wind, cables and measured temperatures | – |
 | Emissions | Unconfirmed | Unconfirmed | No. Shown, not built | All of it |
 | Git | Commit and update inside the app | Status; panel with common commands v11 | Partly. Save, list and bring back versions | Push, pull, branches |

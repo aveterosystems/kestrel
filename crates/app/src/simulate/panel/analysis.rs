@@ -20,12 +20,30 @@ const ANALYSES: [(ResultKind, &str); 5] = [
 ];
 
 impl Workspace {
-    /// The whole panel. Outside Simulate it offers the choice, and choosing opens Simulate.
+    /// The whole panel: the circuit of the schematic, or the board. For the board, outside Simulate it offers the
+    /// choice, and choosing opens Simulate.
     pub(crate) fn simulation_body(&mut self, window: &mut Window, cx: &mut Context<Self>) -> AnyElement {
+        let names = vec![choice("Circuit"), choice("Board")];
+        let on = Some(usize::from(!self.circuit_shown()));
+        let what = seg("simulated", Seg::Wide, names, on, &self.theme, cx, |this, i, _, cx| {
+            this.show_circuit(i == 0, cx);
+        });
+        let mut list = vec![div().px(px(10.)).pb(px(10.)).child(what).into_any_element()];
+        if self.circuit_shown() {
+            list.extend(self.circuit_body(window, cx));
+        } else {
+            list.extend(self.board_simulation(window, cx));
+        }
+        let scroll = self.scroll("simulation");
+        let body = div().flex().flex_col().pb(px(10.)).children(list);
+        scroller("simulation", &scroll, body).into_any_element()
+    }
+
+    fn board_simulation(&mut self, window: &mut Window, cx: &mut Context<Self>) -> Vec<AnyElement> {
         let simulating = self.view == View::Simulate;
         // Both are about where current is dense.
         let tab = match self.result_kind {
-            ResultKind::Loops => ResultKind::Current,
+            ResultKind::Loops | ResultKind::Network => ResultKind::Current,
             kind => kind,
         };
         let on = simulating.then(|| ANALYSES.iter().position(|a| a.0 == tab)).flatten();
@@ -43,19 +61,18 @@ impl Workspace {
         } else {
             list.push(div().px(px(14.)).child(self.results_health(cx)).into_any_element());
         }
-        let scroll = self.scroll("simulation");
-        let body = div().flex().flex_col().pb(px(10.)).children(list);
-        scroller("simulation", &scroll, body).into_any_element()
+        list
     }
 
-    /// Current is looked at as the supplies carry it all the time, or in the instant that a converter switches.
+    /// Current is looked at as the supplies carry it all the time, in the instant that a converter switches, or over
+    /// frequency as the capacitors feed the loads.
     fn current_scope(&self, cx: &mut Context<Self>) -> Option<AnyElement> {
-        const SCOPES: [ResultKind; 2] = [ResultKind::Current, ResultKind::Loops];
+        const SCOPES: [ResultKind; 3] = [ResultKind::Current, ResultKind::Loops, ResultKind::Network];
         let on = SCOPES.iter().position(|s| *s == self.result_kind);
         if on.is_none() || !self.design.has_board {
             return None;
         }
-        let names = vec![choice("Supplies"), choice("Switching loops")];
+        let names = vec![choice("Supplies"), choice("Switching loops"), choice("Decoupling")];
         let pick = seg(
             "current scope",
             Seg::Wide,

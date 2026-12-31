@@ -5,7 +5,7 @@ cd "$(dirname "$0")/.."
 limit=500
 
 # Files still to be split, and tables of data. Take a file off when it is short enough.
-allowed=""
+allowed="crates/spice/src/model/instance_params.rs"
 
 long=$(find crates -name '*.rs' -type f -exec awk -v limit="$limit" \
     'END { if (NR > limit) print FILENAME " has " NR " lines" }' {} \; | while read -r file rest; do

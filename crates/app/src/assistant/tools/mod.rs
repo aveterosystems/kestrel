@@ -26,6 +26,7 @@ mod checks;
 mod copper_picture;
 mod copper_table;
 mod datasheets;
+mod decoupling;
 mod distances;
 mod exchange;
 mod few;

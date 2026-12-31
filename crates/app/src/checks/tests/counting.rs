@@ -91,7 +91,14 @@ fn real_boards_have_as_many_findings_as_the_engine_says(cx: &mut TestAppContext)
             }
             let settings = this.design.demands.schematic.as_ref().unwrap();
             let (libraries, _) = crate::checks::schematic::libraries(&this.design);
-            let engine = erc::check(&this.design.schematic, &this.design.nets, settings, libraries.as_ref());
+            let project = crate::checks::schematic::simulation_project(&this.design);
+            let engine = erc::check(
+                &this.design.schematic,
+                &this.design.nets,
+                settings,
+                libraries.as_ref(),
+                project.as_ref(),
+            );
             assert_eq!(found(this, Set::Schematic).all.len(), engine.len(), "{name}");
             println!(
                 "  not checked: {:?} {:?}",

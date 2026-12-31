@@ -11,6 +11,7 @@ use ecad_check::erc::{Finding, Kind, check, place};
 use ecad_kicad::{load_erc_settings, load_libraries, load_schematic};
 use ecad_model::{Point, Schematic, Severity};
 use ecad_nets::Nets;
+use ecad_spice::Project;
 use serde_json::Value;
 
 #[path = "../../kicad/tests/common/mod.rs"]
@@ -243,7 +244,11 @@ fn compare(switched_off: bool) {
         let nets = Nets::build(&loaded);
         let libraries = load_libraries(&path, &loaded, &folders());
         let started = Instant::now();
-        let found = check(&loaded, &nets, &settings, Some(&libraries));
+        let project = Project {
+            folder: path.parent().unwrap().to_owned(),
+            shared_symbols: Some(folders().shared.join("symbols")),
+        };
+        let found = check(&loaded, &nets, &settings, Some(&libraries), Some(&project));
         comparison.slowest = comparison.slowest.clone().max((started.elapsed(), name.clone()));
         let (mut ours, mut theirs) = (ours(&loaded, &found), theirs(&report));
         if switched_off {

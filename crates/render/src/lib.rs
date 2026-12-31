@@ -41,6 +41,6 @@ pub use flat::{
 pub use geometry::Solid;
 pub use gpu::TooLarge;
 pub use schematic::{
-    GpuSheet, Lettering, PairRule, PairRules, Placed, Printed, PrintedText, SheetFault, SheetLight, SheetPrint,
-    SheetRenderer, SheetScene, SheetStyle, SheetTheme, SheetView, SymbolStyle,
+    GpuSheet, Lettering, NetSigns, PairRule, PairRules, Placed, Printed, PrintedText, SheetFault, SheetLight,
+    SheetPrint, SheetRenderer, SheetScene, SheetStyle, SheetTheme, SheetView, SymbolStyle,
 };
