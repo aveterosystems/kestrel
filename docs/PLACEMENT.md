@@ -90,7 +90,7 @@ A chip with many pins needs space beside it for the tracks that lead away. Other
 - **Never more than there is room for.** Where all parts with their full width would fill more than 80 % of the free area, all get the same smaller share of it. One in four tries leaves no such room at all, as the parts may not fit on a full board otherwise.
 - **None between parts that belong together.**
 - **1.5 mm straight out of each signal pin**, on chips with 16 of them or more. Only a part on the same net may stand there, such as a capacitor at its supply pin. So the signals leave the chip side by side, with no via right at the pad.
-- **The same for vias to the other side.** A connector whose pins all lead to the other side needs a via at each. So parts there keep 1.5 mm clear at both ends of its pads and over the pads themselves, also from 16 such pins on.
+- **The same for vias to the other side.** A connector whose pins all lead to the other side needs a via at each. So parts there keep 1.5 mm clear at both ends of its pads and over the pads themselves, from 6 such pins on.
 - **The room for the head of a screw.** A mounting hole that keeps the solder mask off the copper round it keeps parts off it too.
 
 These widths and the prices of crossings and needs are the mix that routed five crowded boards best. On the 18 boards of [the measure](#the-measure) they leave 135 connections open instead of 199. Most of that is one board of 189 parts, from 175 to 115. Of the others three got better, by one to six connections, and three worse, by one to four.

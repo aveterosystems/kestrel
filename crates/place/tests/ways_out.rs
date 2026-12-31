@@ -29,7 +29,9 @@ fn what_hangs_on_a_pin_of_a_chip_in_a_circuit_leaves_its_other_pins_a_way_out() 
 #[test]
 fn a_part_leaves_room_for_the_vias_of_a_connector_on_the_other_side() {
     let away = |pins: u32| {
-        let row: Vec<_> = (0..pins).map(|n| (0.5 * f64::from(n) - 4.25, 0.0, n + 1)).collect();
+        let row: Vec<_> = (0..pins)
+            .map(|n| (0.5 * f64::from(n) - 0.25 * f64::from(pins - 1), 0.0, n + 1))
+            .collect();
         let parts = vec![
             part("J1", (12.0, 3.0), &row),
             part("U1", (12.0, 3.0), &row),
@@ -62,5 +64,5 @@ fn a_part_leaves_room_for_the_vias_of_a_connector_on_the_other_side() {
         (own.min.y - mm(20.0)).max(mm(20.0) - own.max.y)
     };
     // A few pins can be led round it.
-    assert!(away(4) < 0 && away(18) >= mm(1.5), "{} and {}", away(4), away(18));
+    assert!(away(4) < mm(0.5) && away(9) >= mm(1.5), "{} and {}", away(4), away(9));
 }

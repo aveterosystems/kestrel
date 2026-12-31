@@ -15,6 +15,8 @@ use super::{Body, Spot, moved, overlap};
 
 /// Fewer pins than this can be led round what stands in front of them.
 const MANY: usize = 16;
+/// The same for pins that lead to the other side, as each of them needs a via wherever it is led.
+const MANY_THROUGH: usize = 6;
 /// How far from the ends of its pins a chip has to be free. A via with its gaps takes up to a millimetre, and a track passes it.
 pub(crate) const DEPTH: Nm = 1_500_000;
 /// Pads this close to the side of a chip are along it. Those further in are led out between the others.
@@ -68,7 +70,8 @@ impl WaysOut {
                 })
             });
             let ways: Vec<WayOut> = ways.collect();
-            if ways.len() < MANY { Vec::new() } else { ways }
+            let many = if to == To::ThisSide { MANY } else { MANY_THROUGH };
+            if ways.len() < many { Vec::new() } else { ways }
         };
         let ways = |body: &Body, side: usize, to: To| -> Vec<WayOut> {
             (0..body.parts.len())
