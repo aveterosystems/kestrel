@@ -5,15 +5,17 @@
 //! the package, the I-V and V-T tables, the ramp, C_comp and the thresholds. Keywords for other things are read past.
 //!
 //! - `lines`: lines without their comments, keywords and numbers as IBIS writes them
-//! - `reader`: the keywords and tables of a file, in the order they come
+//! - `reader`: the keywords and tables of a file, in the order they come, and in `reader/rows.rs` the rows of each
 //! - `checks`: what the IBIS specification asks of a file once it has been read
 //! - `buffer`: one corner of a model as currents against voltage, and the switching of a driver
 //! - `die`: a buffer behind the package of its pin, stepped in time as one end of a line
 //! - `fixture`: a driver into the load its own waveforms were taken with
+//! - `fields`: what KiCad's `Sim.*` fields say of an IBIS model on a symbol
 
 mod buffer;
 mod checks;
 mod die;
+mod fields;
 mod fixture;
 mod lines;
 mod reader;
@@ -23,6 +25,7 @@ mod tests;
 pub use buffer::{Buffer, Switching};
 pub use die::Die;
 pub(crate) use die::solve;
+pub use fields::{FromFields, from_fields};
 pub use fixture::into_fixture;
 
 /// Typical, minimum and maximum, in this order, as IBIS writes them. A figure that is not given is `NaN`.
@@ -214,6 +217,11 @@ pub fn read(bytes: &[u8]) -> Result<(Ibis, Vec<Note>), Vec<Note>> {
 }
 
 impl Ibis {
+    /// A component by its name, which IBIS compares without case.
+    pub fn component(&self, name: &str) -> Option<&Component> {
+        self.components.iter().find(|c| c.name.eq_ignore_ascii_case(name))
+    }
+
     /// A model by its name, which IBIS compares without case.
     pub fn model(&self, name: &str) -> Option<&Model> {
         self.models.iter().find(|model| model.name.eq_ignore_ascii_case(name))

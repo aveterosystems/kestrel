@@ -3,8 +3,8 @@
 use std::{sync::Arc, time::Instant};
 
 use ecad_sim::signals::{
-    Reading,
-    route::{NoRoute, Played, Route, Wiring},
+    Reading, Verdict,
+    route::{NoRoute, Played, Route, Wiring, verdicts},
 };
 use gpui::{AppContext, Context, Task};
 
@@ -29,6 +29,8 @@ pub(in crate::simulate) struct Course {
     pub route: Arc<Route>,
     pub played: Played,
     pub copper: Copper,
+    /// With IBIS models: what the edge did at each receiver with one, against its thresholds.
+    pub verdicts: Vec<(usize, Verdict)>,
 }
 
 impl Course {
@@ -80,6 +82,8 @@ pub(crate) struct Running {
     receiver: Option<usize>,
     /// The moment on show, in seconds after the middle of the driver's edge.
     pub(in crate::simulate) seconds: f64,
+    /// Every resistor tried at a driver with a model, for the wiring they were tried with.
+    pub(in crate::simulate) tried: super::trying::Tries,
     /// Whether the board shows the voltage and not the impedance.
     pub(in crate::simulate) on_board: bool,
     clock: Option<Task<()>>,
@@ -98,8 +102,11 @@ impl Running {
     pub(in crate::simulate) fn receiver(&self) -> Option<(usize, Reading)> {
         let all: Vec<(usize, Reading)> = self.shown()?.receivers().collect();
         let chosen = all.iter().find(|(pin, _)| Some(*pin) == self.receiver);
+        // A receiver with a model has thresholds to draw, so it comes first.
+        let judged = self.shown()?.verdicts.first().map(|(pin, _)| *pin);
+        let modelled = || all.iter().find(|(pin, _)| Some(*pin) == judged);
         let most = || all.iter().max_by(|a, b| a.1.overshoot.total_cmp(&b.1.overshoot));
-        chosen.or_else(most).copied()
+        chosen.or_else(modelled).or_else(most).copied()
     }
 
     /// How far the moment on show is from the first to the last, from 0 to 1.
@@ -121,6 +128,7 @@ impl Workspace {
 
     /// Sends the edge down the line again if anything about it has changed.
     pub(super) fn ask_for_edge(&mut self, cx: &mut Context<Self>) {
+        self.read_model_files(cx);
         let wiring = self.wiring();
         let lines = &mut self.simulation.lines;
         if lines.running.asked == wiring {
@@ -137,11 +145,13 @@ impl Workspace {
             let made = cx.background_spawn(async move {
                 let played = route.play(&wiring, &stop)?;
                 let copper = Copper::new(&design.board, net.unwrap_or_default(), &route, &played);
+                let verdicts = verdicts(&played, &wiring);
                 Ok(Arc::new(Course {
                     wiring,
                     route,
                     played,
                     copper,
+                    verdicts,
                 }))
             });
             cx.spawn(async move |this, cx| {

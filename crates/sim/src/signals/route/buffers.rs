@@ -13,13 +13,21 @@ use crate::signals::waves::FINE;
 const KNEE: f64 = 0.5;
 
 /// A pin with an IBIS model.
-#[derive(Clone, Debug, PartialEq)]
+#[derive(Clone, Debug)]
 pub struct Buffered {
     /// A place in [`Route::pins`].
     pub pin: usize,
     pub model: Arc<Model>,
     /// Resistance and inductance between its die and its pin, and capacitance at the pin.
     pub package: [f64; 3],
+}
+
+/// The same model is the same one shared: a model holds `NaN` for the figures it doesn't give, which never equal
+/// themselves.
+impl PartialEq for Buffered {
+    fn eq(&self, other: &Self) -> bool {
+        self.pin == other.pin && Arc::ptr_eq(&self.model, &other.model) && self.package == other.package
+    }
 }
 
 /// The pins of a route that have IBIS models, and how they are asked.

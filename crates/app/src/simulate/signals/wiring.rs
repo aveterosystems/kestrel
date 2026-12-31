@@ -68,7 +68,7 @@ impl Workspace {
     }
 
     /// A pin as it is saved with the project.
-    fn saved_pin(&self, pin: &Pin) -> ecad_sim::Pin {
+    pub(super) fn saved_pin(&self, pin: &Pin) -> ecad_sim::Pin {
         ecad_sim::Pin {
             part: self.part_reference(pin.part),
             pad: self.design.board.footprints[pin.part].pads[pin.pad].number.to_string(),
@@ -86,7 +86,7 @@ impl Workspace {
     }
 
     /// All that an edge down the chosen line depends on, but for its copper. `None` until it is known what drives.
-    pub(super) fn wiring(&self) -> Option<Wiring> {
+    pub(in crate::simulate) fn wiring(&self) -> Option<Wiring> {
         let (route, drive) = (self.route()?, self.drive()?);
         let (driver, _) = self.driver()?;
         let end = |(pin, at): (usize, &Pin)| {
@@ -98,7 +98,7 @@ impl Workspace {
             ohms: drive.ohms.unwrap_or(USUAL_OHMS) + drive.series.unwrap_or(0.),
             edge: Edge::from_10_to_90(self.rise_of(self.simulation.lines.chosen?)),
             loads: route.pins.iter().enumerate().filter_map(end).collect(),
-            buffers: None,
+            buffers: self.buffers(),
         })
     }
 
@@ -123,7 +123,7 @@ impl Workspace {
         self.change_drive(cx, |drive| drive.from = Some(pin));
     }
 
-    fn change_drive(&mut self, cx: &mut Context<Self>, change: impl FnOnce(&mut Drive)) {
+    pub(super) fn change_drive(&mut self, cx: &mut Context<Self>, change: impl FnOnce(&mut Drive)) {
         let Some(signal) = self.simulation.lines.chosen else {
             return;
         };

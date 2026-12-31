@@ -33,7 +33,7 @@ use crate::impedance::{AlongNet, Stackup};
 pub use buffers::{Buffered, Buffers};
 use islands::What;
 pub use playing::{Played, Wiring};
-pub use series::{SERIES, Tried, recommend};
+pub use series::{SERIES, Tried, recommend, verdicts};
 use strands::Strand;
 use touching::{Spot, Web};
 

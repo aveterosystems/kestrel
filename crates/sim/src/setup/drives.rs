@@ -5,6 +5,7 @@ use std::ops::RangeInclusive;
 use serde::{Deserialize, Serialize};
 
 use super::Signals;
+use crate::ibis::Corner;
 
 /// The user's side of an edge: whatever is not said is assumed where it is used.
 #[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
@@ -22,6 +23,27 @@ pub struct Drive {
     pub series: Option<f64>,
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub ends: Vec<End>,
+    /// IBIS models on pins of the net. One on the driver's pin drives instead of its resistance and rise time.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub models: Vec<Attached>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub corner: Option<Corner>,
+    /// Whether a driver with a model is sent falling rather than rising.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub falling: bool,
+}
+
+/// An IBIS model on a pin.
+#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Attached {
+    pub pin: Pin,
+    /// The IBIS file, from the project's folder if it is in there.
+    pub file: String,
+    pub component: String,
+    /// The pin of the component in the file, whose package is used.
+    pub ibis_pin: String,
+    pub model: String,
 }
 
 /// A pad of a part, by its reference and its number.
@@ -53,6 +75,17 @@ impl Drive {
     /// What hangs on a pin, if anything was said of it.
     pub fn end(&self, pin: &Pin) -> Option<&End> {
         self.ends.iter().find(|end| end.pin == *pin)
+    }
+
+    /// The model on a pin, if one was put there.
+    pub fn model(&self, pin: &Pin) -> Option<&Attached> {
+        self.models.iter().find(|attached| attached.pin == *pin)
+    }
+
+    /// Puts a model on a pin, or takes it off with `None`.
+    pub fn set_model(&mut self, pin: &Pin, model: Option<Attached>) {
+        self.models.retain(|attached| attached.pin != *pin);
+        self.models.extend(model);
     }
 
     /// Changes what hangs on a pin. An end that is open again is no longer kept.
@@ -116,15 +149,26 @@ mod tests {
             drive.from = Some(pin("U1"));
             drive.series = Some(33.0);
             drive.change_end(&pin("J1"), |end| end.farads = Some(5e-12));
+            let model = Attached {
+                pin: pin("U1"),
+                file: "models/part.ibs".into(),
+                component: "PART".into(),
+                ibis_pin: "1".into(),
+                model: "OUT_33".into(),
+            };
+            drive.set_model(&pin("U1"), Some(model));
+            drive.corner = Some(Corner::Maximum);
         });
         let read = Setup::from_json(&setup.to_json()).unwrap();
         assert_eq!(read, setup);
         assert_eq!(read.signals.drive("SCK").end(&pin("J1")).unwrap().farads, Some(5e-12));
         assert_eq!(read.signals.drive("SDA"), Drive::default());
+        assert_eq!(read.signals.drive("SCK").model(&pin("U1")).unwrap().model, "OUT_33");
 
         setup.signals.change_drive("SCK", |drive| {
-            (drive.from, drive.series) = (None, None);
+            (drive.from, drive.series, drive.corner) = (None, None, None);
             drive.change_end(&pin("J1"), |end| end.farads = None);
+            drive.set_model(&pin("U1"), None);
         });
         assert_eq!(setup, Setup::default());
     }
@@ -142,7 +186,7 @@ mod tests {
             ohms: Some(-5.0),
             series: Some(f64::NAN),
             ends: vec![end],
-            from: None,
+            ..Drive::default()
         }];
         let drive = signals.drive("SCK");
         assert_eq!((drive.ohms, drive.series), (None, None));

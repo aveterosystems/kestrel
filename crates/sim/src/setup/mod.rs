@@ -24,7 +24,7 @@ use serde::{Deserialize, Serialize};
 
 pub use basis::Basis;
 pub use cables::{Cable, gauge_mm2, mm2_gauge};
-pub use drives::{Drive, End, Pin};
+pub use drives::{Attached, Drive, End, Pin};
 pub use heatsinks::{FinRun, Heatsink, PlateFins, RatedSink, SinkKind};
 pub use loads::Loads;
 pub use protocols::{Carried, Carrier, Protocol};

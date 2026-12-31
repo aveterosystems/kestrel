@@ -5,7 +5,7 @@ use std::sync::atomic::AtomicBool;
 
 use rayon::prelude::*;
 
-use super::{Buffers, NoRoute, Route, Wiring};
+use super::{Buffers, NoRoute, Played, Route, Wiring};
 use crate::signals::{Thresholds, Verdict};
 
 /// No resistor, and the E24 values from 10 to 100 Ω (IEC 60063).
@@ -69,21 +69,25 @@ impl Route {
 
     /// One edge at every receiving pin with a model.
     pub fn judge(&self, wiring: &Wiring, stop: &AtomicBool) -> Result<Vec<(usize, Verdict)>, NoRoute> {
-        let Some(buffers) = &wiring.buffers else {
-            return Ok(vec![]);
-        };
-        let played = self.play(wiring, stop)?;
-        let receivers = buffers
-            .pins
-            .iter()
-            .filter(|b| b.pin != wiring.driver && b.model.kind.receives());
-        let verdict = |buffered: &super::Buffered| {
-            let (volts, first, step) = played.volts_at_pin(buffered.pin)?;
-            let thresholds = Thresholds::of(&buffered.model, buffers.corner);
-            Some((buffered.pin, thresholds.judge(volts, first, step, played.levels())))
-        };
-        Ok(receivers.filter_map(verdict).collect())
+        Ok(verdicts(&self.play(wiring, stop)?, wiring))
     }
+}
+
+/// What an edge that was played did at every receiving pin with a model.
+pub fn verdicts(played: &Played, wiring: &Wiring) -> Vec<(usize, Verdict)> {
+    let Some(buffers) = &wiring.buffers else {
+        return vec![];
+    };
+    let receivers = buffers
+        .pins
+        .iter()
+        .filter(|b| b.pin != wiring.driver && b.model.kind.receives());
+    let verdict = |buffered: &super::Buffered| {
+        let (volts, first, step) = played.volts_at_pin(buffered.pin)?;
+        let thresholds = Thresholds::of(&buffered.model, buffers.corner);
+        Some((buffered.pin, thresholds.judge(volts, first, step, played.levels())))
+    };
+    receivers.filter_map(verdict).collect()
 }
 
 /// The resistor that meets every threshold with the least delay, if one does.

@@ -55,7 +55,7 @@ impl Workspace {
         if self.simulation.lines.found.is_none() {
             return vec![remark("Calculating…", &self.theme)];
         }
-        let mut out = vec![self.driver_rows(window, cx)];
+        let mut out = vec![self.driver_rows(window, cx), self.ibis_rows(cx)];
         if self.driver().is_none() {
             out.push(remark("Choose the pin that drives.", &self.theme));
             return out;
@@ -67,8 +67,15 @@ impl Workspace {
                 let course = course.clone();
                 out.push(self.player(cx));
                 out.push(self.edge_chart(&course));
-                out.extend(self.receivers(&course, cx));
+                if course.verdicts.is_empty() {
+                    out.extend(self.receivers(&course, cx));
+                } else {
+                    out.push(self.threshold_table(&course, cx));
+                }
                 out.extend(self.edge_doubts(&course));
+                if self.driver_has_model() {
+                    out.push(self.resistor_rows(cx));
+                }
             }
         }
         out.push(self.ends_table(window, cx));
@@ -151,10 +158,20 @@ impl Workspace {
     /// What the figures mean, and what they rest on that nobody has said.
     fn edge_doubts(&self, course: &Course) -> Vec<AnyElement> {
         let slower = (f64::from(SECONDS) / (course.span()[1] - course.span()[0]) / 1e9).round();
-        let mut words = vec![format!(
-            "Percentage of the settled level. Times in ns from the middle of the driver's edge. Settled: within \
-                10 % for good. Click a pin to chart it. Slowed {slower} billion times."
-        )];
+        let mut words = vec![if course.wiring.buffers.is_some() {
+            format!(
+                "Times in ns from when the driver starts to switch. At: when it's past Vinh, or Vinl when falling, \
+                    for good. Slowed {slower} billion times."
+            )
+        } else {
+            format!(
+                "Percentage of the settled level. Times in ns from the middle of the driver's edge. Settled: within \
+                    10 % for good. Click a pin to chart it. Slowed {slower} billion times."
+            )
+        }];
+        if course.wiring.buffers.is_some() {
+            words.push("IBIS doesn't follow supply noise, which can move an edge (Ding et al., 2021).".into());
+        }
         if !course.played.is_quiet() {
             words.push("Still ringing when the calculation stopped.".into());
         }
