@@ -46,7 +46,8 @@ pub(in crate::many) struct Look<'a> {
     /// How far away the next track of a bundle is, for the wide track and the narrow one.
     pitches: [&'a Pitch; 2],
     /// The same for the next via of a row.
-    row: (i32, i32),
+    /// None if it goes down into areas of its own.
+    row: Option<(i32, i32)>,
     via: Bore<'a>,
     small_via: Option<Bore<'a>>,
     goal: Window,
@@ -106,7 +107,7 @@ impl<'a> Look<'a> {
                 lane(own.track(true), on.prices.narrow_of(own), 1),
             ],
             pitches: [false, true].map(|is_narrow| &on.pitches[own.track(is_narrow)]),
-            row: on.rows[own.via],
+            row: (!errand.line.has_area()).then(|| on.rows[own.via]),
             via: bore(own.via, 2),
             small_via: own.small_via.map(|via| bore(via, 3)),
             goal: errand.to.window(on.grid, on.pours),
@@ -344,9 +345,10 @@ impl<'a> Look<'a> {
             .sum();
         let prices = self.on.prices;
         let times = 1.0 + history / self.weight / layers as f32;
-        let stray = match self.on.traffic.bundles.is_empty() {
-            true => 0.0,
-            false => self.on.traffic.bundles.via_times(grid, self.me, self.row, spot) - 1.0,
+        let bundles = Some(&self.on.traffic.bundles).filter(|bundles| !bundles.is_empty());
+        let stray = match bundles.zip(self.row) {
+            Some((bundles, row)) => bundles.via_times(grid, self.me, row, spot) - 1.0,
+            None => 0.0,
         };
         let near_pad = if memory.is_near_pad(spot) { prices.near_pad } else { 0.0 };
         for layer in (0..layers).filter(|&layer| layer != from) {

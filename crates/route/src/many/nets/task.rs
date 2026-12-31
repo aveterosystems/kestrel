@@ -73,6 +73,11 @@ pub(in crate::many) struct Nearby {
 }
 
 impl Line {
+    /// Whether it goes down into areas of its own. Its vias stand beside its pads, not in rows.
+    pub fn has_area(&self) -> bool {
+        self.pieces.iter().any(|piece| !piece.pours.is_empty())
+    }
+
     /// The piece that a place where the net may be narrow is in.
     pub fn piece_at(&self, place: Place) -> Option<usize> {
         self.nearby(place)?.piece

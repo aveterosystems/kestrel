@@ -109,9 +109,7 @@ impl Try<'_> {
                 let (layer, x, y) = grid.split(at as u32);
                 let to_edge = x.min(y).min(grid.width - 1 - x).min(grid.height - 1 - y) as f32 * grid.step as f32;
                 let inland = ((to_edge - lane) / 5.0e6).clamp(0.0, 1.0);
-                *history = weight
-                    * (price * crowd[demand.at(layer, x / demand.side, y / demand.side)]
-                        + edge * inland);
+                *history = weight * (price * crowd[demand.at(layer, x / demand.side, y / demand.side)] + edge * inland);
             }
             let own = &self.ground.lines[n].own;
             self.traffic.remove(own, &self.nets[n].ways);
