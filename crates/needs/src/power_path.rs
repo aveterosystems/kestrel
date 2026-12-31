@@ -12,14 +12,18 @@ use crate::{PinName, part_with};
 const MOST_NETS: usize = 3;
 /// Resistors up to this many ohms are links and current shunts, which the whole current goes through.
 const SHUNT: f64 = 0.1;
+/// Coils of fewer henries match an antenna. Those of converters have 0.24 µH or more.
+const LEAST_COIL: f64 = 100e-9;
 
 impl Circuit<'_> {
-    /// `supplies`, those with the name of one, and all that carries their current, without the grounds. The input of a
-    /// board is often a supply by its name alone.
+    /// `supplies`, those with the name of one, what chips drive over coils, and all that carries their current, without the
+    /// grounds. The input of a board is often a supply by its name alone. The output of an amplifier or a motor driver is
+    /// none, but takes as much.
     pub fn power_path(&self, supplies: impl IntoIterator<Item = NetId>) -> BTreeSet<NetId> {
         let is_named = |net: &NetId| is_supply_name(&self.net(*net).short.to_uppercase());
         let named = (1..self.nets.len() as u32).map(NetId).filter(is_named);
-        let all = supplies.into_iter().chain(named);
+        let driven = self.all(Sort::Chip).flat_map(|part| self.driven_over_coils(part));
+        let all = supplies.into_iter().chain(named).chain(driven);
         let mut found: BTreeSet<NetId> = all.filter(|&net| !self.is_ground(net)).collect();
         let mut next: Vec<NetId> = found.iter().copied().collect();
         while let Some(net) = next.pop() {
@@ -127,16 +131,21 @@ impl Circuit<'_> {
     /// Whether a chip switches the current of a coil, which has a capacitor at its other end. The chip behind that only
     /// takes what it gives.
     fn is_converter(&self, part: usize) -> bool {
-        let is_held = |net: NetId| self.capacitors_to_ground(net).next().is_some();
-        let coil_of = |net: NetId| {
-            self.of_sort(net, Sort::Coil)
-                .filter_map(move |coil| self.across(coil.0, net))
+        !self.driven_over_coils(part).is_empty()
+    }
+
+    /// The nets behind the coils that a chip switches the current of.
+    fn driven_over_coils(&self, part: usize) -> BTreeSet<NetId> {
+        let is_held = |net: &NetId| self.capacitors_to_ground(*net).next().is_some();
+        let is_for_power = |coil: &At| self.part(coil.0).amount.is_none_or(|henries| henries >= LEAST_COIL);
+        let coils_of = |net: NetId| {
+            let coils = self.of_sort(net, Sort::Coil).filter(is_for_power);
+            coils.filter_map(move |coil| self.across(coil.0, net))
         };
         // An antenna is fed over a coil as well, but its pin is an input.
         let switches = self.part(part).pins.iter().filter(|pin| pin.kind != PinKind::Input);
-        let nets = switches.map(|pin| pin.net);
-        nets.filter(|&net| self.is_switched(net))
-            .any(|net| coil_of(net).any(is_held))
+        let nets = switches.map(|pin| pin.net).filter(|&net| self.is_switched(net));
+        nets.flat_map(coils_of).filter(is_held).collect()
     }
 
     /// Whether current of any size goes through a pin to another one of its part.
@@ -264,5 +273,26 @@ mod tests {
         let main = circuit.main_path(["+5V", "+3V3"].map(net));
         assert!(main.contains(&net("+5V_USB")), "{main:?}");
         assert!(!main.contains(&net("+3V3A")), "{main:?}");
+    }
+
+    #[test]
+    fn what_an_amplifier_drives_over_its_coils_is_on_the_path_and_an_antenna_is_not() {
+        let board = board(
+            "J1 Conn:Screw 2 | 1=+15V 2=GND
+             U1 Audio:Amplifier TPA3130 | PVCC=+15V! GND=GND OUT=SW BST=BOOT IN=AUDIO
+             C1 Device:C 220n | 1=SW 2=BOOT
+             L1 Device:L 10u | 1=SW 2=SPEAKER
+             C2 Device:C 1u | 1=SPEAKER 2=GND
+             J2 Conn:Screw 2 | 1=SPEAKER 2=GND
+             U2 RF:Radio | VDD=+15V! GND=GND RF=OUTPUT
+             L2 Device:L 3.9n | 1=OUTPUT 2=MATCHED
+             C3 Device:C 1p | 1=MATCHED 2=GND
+             J3 Conn:Coaxial | 1=MATCHED 2=GND",
+        );
+        let circuit = Circuit::read(&board, &ecad_model::Schematic::default());
+        let net = |name: &str| board.net(name).unwrap();
+        let expected: BTreeSet<NetId> = ["+15V", "SW", "SPEAKER"].map(net).into();
+        assert_eq!(circuit.power_path([net("+15V")]), expected);
+        assert_eq!(circuit.main_path([net("+15V")]), expected);
     }
 }
