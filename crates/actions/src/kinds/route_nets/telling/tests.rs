@@ -46,6 +46,13 @@ fn what_is_open_when_the_time_is_up_is_said_so() {
 }
 
 #[test]
+fn a_board_is_too_full_by_the_share_that_is_open() {
+    let is_full = |wanted, open| is_too_full(&with(wanted, open));
+    assert_eq!([is_full(136, 28), is_full(100, 5)], [true, true]);
+    assert_eq!([is_full(10, 4), is_full(500, 5), is_full(136, 0)], [false; 3]);
+}
+
+#[test]
 fn too_few_vias_are_said_with_how_many_are_needed() {
     let few = FewVias {
         net: NetId(2),

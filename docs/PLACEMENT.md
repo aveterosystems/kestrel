@@ -87,7 +87,7 @@ A designer lays out a chip with its small parts first, and then puts it on the b
 
 - **A chip and what serves it:** its capacitors, the resistors that set it, its coil or bead. So are a crystal with its capacitors, and a light with its resistor.
 - **The main chip** has only what must be at its pins with it, as the rest of the board leads there. It's drawn to the middle of the board. It's the one with the most pins, from 32 on. With 16 or more it's also the main one when no other chip has as many and it doesn't make a supply. A radio chip or module isn't drawn to the middle, but to its antenna.
-- **What the supply comes in through** is one circuit from the plug to the converter. The circuits of the supply go along one edge of the board, one after the other, and leave the middle to signals.
+- **What the supply comes in through** is one circuit from the plug to the converter. From there on, each part follows the one before it, such as the fuse, the converter, the shunt and the filter coil, up to the connector that a supply leaves at. The circuits of the supply go along one edge of the board, one after the other, and leave the middle to signals.
 - **Circuits that are the same get one shape,** such as two converters: the same footprints, joined to each other in the same way. What leads out of them may differ. The values may as well.
 - **Not in any:** connectors, what stands in front of them, and parts that stay.
 
