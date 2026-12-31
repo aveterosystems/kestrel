@@ -5,6 +5,7 @@
 //! - `areas`: tracks beside the areas of other nets
 //! - `passing`: lines that pass their protection before they go on
 //! - `solder`: how far holes stay from the solder pads of their net
+//! - `supplies`: the way of a main supply round the board
 //! - `fine_pins`: wide tracks to fine pins, what they leave narrow, and pads that are shut in
 
 mod areas;
@@ -15,6 +16,7 @@ mod crossing;
 mod fine_pins;
 mod passing;
 mod solder;
+mod supplies;
 
 use std::sync::Arc;
 

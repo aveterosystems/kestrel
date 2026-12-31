@@ -221,31 +221,19 @@ const OFTEN: Duration = Duration::from_secs(1);
 /// More pairs than this are listed below what is said.
 const MOST_PAIRS: usize = 2;
 
-/// The board as it is routed unless something else is asked for, and with what, for a short go at it.
-pub(super) fn usually(run: &Run) -> (Arc<World>, ManyOptions) {
-    let world = wide_supplies::with_width(USUAL_SUPPLY_WIDTH, run);
-    let options = known(ManyOptions::default(), &Run { world: &world, ..*run });
-    (world, options)
-}
-
-/// With what the board and its schematic say of the nets.
-fn known(options: ManyOptions, run: &Run) -> ManyOptions {
-    ManyOptions {
-        passing: passing::passing(run.world.board(), run.schematic),
-        trunks: wide_supplies::trunks(run),
-        groups: groups::groups(run),
-        ..options
-    }
-}
-
 /// The pairs first and then the other nets round them. Where that leaves more open than single nets do, it is those.
 /// All of it shares the one time limit.
 fn route(options: &RouteOptions, run: &Run, watch: Watch) -> Option<(Many, LaidPairs)> {
     let began = Instant::now();
-    let asked = known(options.many.clone(), run);
+    let passing = passing::passing(run.world.board(), run.schematic);
+    let trunks = wide_supplies::trunks(run);
+    let groups = groups::groups(run);
     let in_time = || ManyOptions {
+        passing: passing.clone(),
+        trunks: trunks.clone(),
+        groups: groups.clone(),
         time: options.many.time.map(|time| time.saturating_sub(began.elapsed())),
-        ..asked.clone()
+        ..options.many.clone()
     };
     let followed = run.watch;
     let nets = |world: &Arc<World>| {
