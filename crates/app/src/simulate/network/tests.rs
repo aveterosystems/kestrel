@@ -17,9 +17,9 @@ fn figures_of_a_supply_give_its_target_and_bad_ones_are_refused(cx: &mut TestApp
         // 3.3 V · 3 % / 0.5 A.
         let target = w.supply_target(vdd).unwrap();
         assert!((target - 0.198).abs() < 1e-12, "{target}");
-        // A blank box goes back to the usual ripple of 5 %.
+        // A blank box goes back to the usual ripple of 2 %.
         w.figure_typed(Figure::Ripple(vdd), "", cx);
-        assert!((w.supply_target(vdd).unwrap() - 0.33).abs() < 1e-12);
+        assert!((w.supply_target(vdd).unwrap() - 0.132).abs() < 1e-12);
         let said = &w.simulation.setup.ripples;
         assert_eq!((said.len(), said[0].share, said[0].step), (1, None, Some(0.5)));
     });

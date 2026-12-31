@@ -2,11 +2,11 @@
 
 use serde::{Deserialize, Serialize};
 
-/// The share a supply may ripple by until the user says. No standard sets it, so this is our own choice.
-pub const USUAL_RIPPLE: f64 = 0.05;
-/// The target holds up to here until the user says. Above it the chip's own package and die decide, which a board
-/// doesn't show. Our own choice too.
-pub const USUAL_UP_TO: f64 = 100e6;
+use crate::decoupling::HIGHEST;
+
+/// The share a supply may ripple by until the user says: the AC share of a ±3 % rail in AMD's *Versal PCB Design
+/// Guide* (UG863), Target Impedance, which leaves 1 % to the regulator.
+pub const USUAL_RIPPLE: f64 = 0.02;
 /// A regulator of one phase, as Intel's PDN Tool 2.0 User Guide (683293) takes it: 1 mΩ and 20 nH.
 pub const USUAL_REGULATOR: [f64; 2] = [1e-3, 20e-9];
 
@@ -24,7 +24,7 @@ pub struct Ripple {
     /// By how many amperes the current of its loads steps.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub step: Option<f64>,
-    /// Hertz up to which the target holds.
+    /// Hertz up to which the target holds. Until the user says, see `up_to`.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub up_to: Option<f64>,
     /// The regulator's resistance and inductance.
@@ -39,8 +39,12 @@ impl Ripple {
         self.share.unwrap_or(USUAL_RIPPLE)
     }
 
-    pub fn up_to(&self) -> f64 {
-        self.up_to.unwrap_or(USUAL_UP_TO)
+    /// Hertz up to which the target holds: as said, or else where the inductance in front of every capacitor, the
+    /// load's own pins and vias, reaches the target by itself. Above that no capacitor on the board can help, which
+    /// AMD's UG863 and Intel's PDN Tool 2.0 guide (683293, FEFFECTIVE) leave to the package and die.
+    pub fn up_to(&self, target: Option<f64>, shared: f64) -> f64 {
+        let reachable = target.map_or(HIGHEST, |t| t / (std::f64::consts::TAU * shared));
+        self.up_to.unwrap_or(reachable).min(HIGHEST)
     }
 
     /// Ohms and henries of its regulator.

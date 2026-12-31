@@ -13,7 +13,7 @@ fn decoupling_gives_the_target_and_each_load(cx: &mut TestAppContext) {
     let answer = reader.answer("simulate", &asked).unwrap();
     // 12 V from its name · 3 % / 0.5 A.
     assert!(answer.text.contains("Target 720\u{a0}mΩ"), "{}", answer.text);
-    assert!(answer.text.contains("\n- U1: highest"), "{}", answer.text);
+    assert!(answer.text.contains("\n- U1: up to "), "{}", answer.text);
     assert!(answer.text.contains("C1 "), "{}", answer.text);
     let refused = json!({ "what": "decoupling", "net": "+12V", "figures": { "ripple_percent": 150 } });
     assert!(reader.answer("simulate", &refused).is_err());

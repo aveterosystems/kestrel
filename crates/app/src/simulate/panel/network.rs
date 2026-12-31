@@ -2,7 +2,7 @@
 //! does is in `network_capacitors`.
 
 use ecad_model::NetId;
-use ecad_sim::{USUAL_REGULATOR, USUAL_RIPPLE, USUAL_UP_TO};
+use ecad_sim::{USUAL_REGULATOR, USUAL_RIPPLE};
 use gpui::{AnyElement, Context, Div, IntoElement, ParentElement, Stateful, Styled, Window, div, prelude::*, px};
 
 use crate::{
@@ -53,7 +53,7 @@ impl Workspace {
                 ),
             };
         };
-        let up_to = hertz_text(self.ripple_of(net).up_to());
+        let up_to = hertz_text(self.up_to(net, result));
         match (self.supply_target(net), self.worst_of(net, result)) {
             (Some(target), Some(worst)) => {
                 let title = format!("{} at {}", ohms_text(worst.ohms), hertz_text(worst.hertz));
@@ -163,7 +163,7 @@ impl Workspace {
         let chart = Chart {
             curve: result.curve.clone(),
             target: self.supply_target(net),
-            up_to: self.ripple_of(net).up_to(),
+            up_to: self.up_to(net, &result),
             trusted_below: result.trusted_below,
             names,
             hover: self.simulation.network.hover,
@@ -251,13 +251,25 @@ impl Workspace {
             sources.push(row("Supply", format!("{} V, from the {from}", figure_of(volts))));
         }
         if ripple.share.is_none() {
-            sources.push(row("Ripple", format!("{:.0} %, our default", USUAL_RIPPLE * 100.)));
+            sources.push(row("Ripple", format!("{:.0} %, AMD UG863", USUAL_RIPPLE * 100.)));
         }
         if let Some((amps, true)) = step {
             sources.push(row("Step", format!("{} A, none to all loads draw", figure_of(amps))));
         }
         if ripple.up_to.is_none() {
-            sources.push(row("Up to", format!("{}, our default", hertz_text(USUAL_UP_TO))));
+            let result = self
+                .simulation
+                .network
+                .chosen()
+                .and_then(|found| found.result())
+                .cloned();
+            let reached = result
+                .map(|r| self.up_to(net, &r))
+                .filter(|_| self.supply_target(net).is_some());
+            let up_to = reached.map_or("Where pins and vias reach the target".to_owned(), |f| {
+                format!("{}, where pins and vias reach the target", hertz_text(f))
+            });
+            sources.push(row("Up to", up_to));
         }
         if ripple.ohms.is_none() || ripple.henries.is_none() {
             let [ohms, henries] = USUAL_REGULATOR;

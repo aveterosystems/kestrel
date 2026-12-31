@@ -14,8 +14,8 @@ use crate::{
 };
 
 const ABOUT: &str = "Impedance each load sees into the supply, with its capacitors, their copper from the layout, the \
-    planes and the regulator. Target is V · ripple / step (Smith et al. 1999). Copper above a chip's pins and its \
-    package aren't on the board, so it is judged only up to the frequency given.";
+    planes and the regulator. Target is V · ripple / step (Smith et al. 1999), ripple 2 % unless given (AMD UG863). \
+    Judged up to where the load's own pins and vias reach the target, above which no capacitor on the board helps.";
 
 pub(super) fn answer(known: &Known, given: &Value) -> Result<Answer, String> {
     let board = &known.design.board;
@@ -47,11 +47,7 @@ pub(super) fn answer(known: &Known, given: &Value) -> Result<Answer, String> {
     };
     let mut answer = Answer::new(ABOUT.to_owned());
     answer.text += &match goal {
-        Some(goal) => format!(
-            "\nTarget {}, judged up to {}.",
-            ohms_text(goal),
-            hertz_text(ripple.up_to())
-        ),
+        Some(goal) => format!("\nTarget {}.", ohms_text(goal)),
         None if volts.is_none() => "\nNo target: give volts.".to_owned(),
         None => "\nNo target: give step_amps, or set loads on the supply.".to_owned(),
     };
@@ -75,7 +71,7 @@ pub(super) fn answer(known: &Known, given: &Value) -> Result<Answer, String> {
             .iter()
             .map(|c| board.footprints[c.passed.part].reference().to_owned())
             .collect();
-        let (line, peak) = load_line(&reference, &result, &names, goal, ripple.up_to());
+        let (line, peak) = load_line(&reference, &result, &names, goal, ripple.up_to(goal, result.shared));
         answer.text += &line;
         worst = Some(worst.map_or(peak, |w| w.max(peak)));
     }
@@ -137,7 +133,8 @@ fn load_line(load: &str, result: &NetworkResult, names: &[String], goal: Option<
         None => format!("{name} not joined"),
     });
     let line = format!(
-        "\n- {load}: highest {} at {}{verdict}.{}. Copper to each capacitor: {}; shared {}, right to about {:.0} %.",
+        "\n- {load}: up to {}, highest {} at {}{verdict}.{}. Copper to each capacitor: {}; shared {}, right to about {:.0} %.",
+        hertz_text(judged),
         ohms_text(curve.ohms[peak]),
         hertz_text(curve.hertz[peak]),
         most.unwrap_or_default(),

@@ -137,3 +137,31 @@ fn the_shared_inductance_gives_the_figure_for_all_at_once() {
     assert!((gives / 1.0e-9 - 1.0).abs() < 1e-12 && common > 0.0 && common < 1.2e-9);
     assert_eq!(answer::shared(0.4e-9, &alone), 0.0);
 }
+
+#[test]
+fn the_target_holds_up_to_where_the_pins_alone_reach_it() {
+    let usual = crate::Ripple::default();
+    // 198 mΩ against 0.67 nH: 0.198 / (2π · 0.67 nH).
+    let reached = usual.up_to(Some(0.198), 0.67e-9);
+    assert!((reached - 47.03e6).abs() < 0.01e6, "{reached}");
+    assert_eq!(usual.up_to(None, 0.67e-9), HIGHEST);
+    assert_eq!(usual.up_to(Some(0.198), 0.0), HIGHEST);
+    let said = crate::Ripple {
+        up_to: Some(20e6),
+        ..usual
+    };
+    assert_eq!(said.up_to(Some(0.198), 0.67e-9), 20e6);
+}
+
+#[test]
+fn copper_that_joins_nothing_is_said_in_words_for_decoupling() {
+    let problem = crate::Problem::new(crate::loops::NOT_JOINED);
+    let crate::Failure::Problems(said) = super::answer::in_own_words(crate::Failure::Problems(vec![problem])) else {
+        panic!("still problems");
+    };
+    assert!(
+        said[0].text.starts_with("No capacitor is joined to this load"),
+        "{}",
+        said[0].text
+    );
+}

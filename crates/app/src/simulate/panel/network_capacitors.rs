@@ -98,6 +98,11 @@ impl Workspace {
             row("Method", "Lumped network, Smith 1999"),
             row("Copper", "Partial inductances, Ruehli 1972"),
             row("ESL", "Cain, AVX, by case"),
+            row("Ripple", "2 % unless typed, AMD UG863"),
+            row(
+                "Up to",
+                "Where pins and vias alone reach the target, AMD UG863, Intel PDN Tool 2.0",
+            ),
             row(
                 "All at once",
                 format!("{:.2} nH, shared {:.2} nH", result.together * 1e9, result.shared * 1e9),
@@ -110,7 +115,8 @@ impl Workspace {
              share, mostly the load's own pins and vias, is in front of them."
                 .to_owned(),
             "DC bias, which takes much of the value of a small X5R or X7R part, is left out: no published curve fits \
-             every part. Inside the chip, its package and die decide above about 100 MHz."
+             every part. Above where the load's own pins and vias reach the target, no capacitor on the board can help: \
+             the package and die decide."
                 .to_owned(),
         ];
         match &result.planes {
@@ -122,13 +128,13 @@ impl Workspace {
                 ));
                 if planes.cavity.is_some() {
                     words.push(
-                        "The planes are a rectangle and resonate as a cavity (Xu, Wang and Hubing, 2003). \
+                        "The planes are within 0.5 % of a rectangle and resonate as a cavity (Xu, Wang and Hubing, 2003). \
                          Capacitors don't damp their resonances here, so real peaks are lower."
                             .to_owned(),
                     );
                 } else {
                     words.push(format!(
-                        "The planes aren't a rectangle, so only their capacitance is worked out. Nothing is judged \
+                        "The planes aren't close enough to a rectangle, so only their capacitance is worked out. Nothing is judged \
                          above {}, where planes of their size would first resonate.",
                         hertz_text(planes.box_resonance)
                     ));

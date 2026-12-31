@@ -154,10 +154,14 @@ impl Workspace {
         within.max_by(|a, b| a.1.total_cmp(b.1)).map(|(f, z)| (*f, *z))
     }
 
+    /// Up to where the target holds: as typed, or where the load's own pins and vias reach it.
+    pub(super) fn up_to(&self, net: NetId, result: &NetworkResult) -> f64 {
+        self.ripple_of(net).up_to(self.supply_target(net), result.shared)
+    }
+
     /// Up to where the target holds and the planes are worked out.
     fn judged_to(&self, net: NetId, result: &NetworkResult) -> f64 {
-        self.ripple_of(net)
-            .up_to()
+        self.up_to(net, result)
             .min(result.trusted_below.unwrap_or(f64::INFINITY))
     }
 

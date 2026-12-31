@@ -29,7 +29,7 @@ pub use heatsinks::{FinRun, Heatsink, PlateFins, RatedSink, SinkKind};
 pub use loads::Loads;
 pub use protocols::{Carried, Carrier, Protocol};
 pub use readings::{Expected, Measured, Reading};
-pub use ripple::{Ripple, USUAL_REGULATOR, USUAL_RIPPLE, USUAL_UP_TO};
+pub use ripple::{Ripple, USUAL_REGULATOR, USUAL_RIPPLE};
 pub use surroundings::{Air, Copper, Laminate, OuterCopper, Standing, WindFrom};
 pub use targets::{Profile, Rise, Signals, Target};
 
