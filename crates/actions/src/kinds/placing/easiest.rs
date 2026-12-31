@@ -101,8 +101,10 @@ pub(super) fn easiest(
 /// The layout with the least track, where each connection that is left open and each need that isn't met counts as
 /// `DEAR` average ones.
 fn tidiest(tried: Vec<Tried>, connections: usize) -> Option<Layout> {
-    let least = tried.iter().map(|one| one.cost).min()?;
-    let price = DEAR * least as f64 / connections.max(1) as f64;
+    let routed = || tried.iter().filter(|one| one.cost < Nm::MAX);
+    let cost: f64 = routed().map(|one| one.cost as f64).sum();
+    let joined: usize = routed().map(|one| connections.saturating_sub(one.open)).sum();
+    let price = DEAR * cost / joined.max(1) as f64;
     let worth = |one: &Tried| one.cost as f64 + price * (one.open as f64 + one.missed as f64);
     let best = tried.into_iter().min_by(|a, b| {
         let overlaps = a.layout.measures.overlaps.cmp(&b.layout.measures.overlaps);
@@ -248,7 +250,7 @@ mod tests {
             missed,
             cost,
         };
-        // An average connection is 10 long, so an open one counts 100.
+        // An average connection is about 11 long, so an open one counts about 110.
         let taken = |others: Vec<Tried>| tidiest([vec![one(1., 0, 0, 1150)], others].concat(), 100);
         assert_eq!(taken(vec![one(2., 1, 0, 1000)]), Some(layout(2.)));
         assert_eq!(taken(vec![one(2., 2, 0, 1000)]), Some(layout(1.)));
