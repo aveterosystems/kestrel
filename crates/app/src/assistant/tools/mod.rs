@@ -183,12 +183,6 @@ impl Tools for Reader {
             .chain([trying::tool()])
             .chain(workbench::TOOLS.map(|tool| tool()))
             .chain(window::TOOLS.map(|tool| tool()))
-            .filter(|tool| {
-                !std::env::var("ZZ_WITHOUT")
-                    .unwrap_or_default()
-                    .split(',')
-                    .any(|name| name == tool.name)
-            })
             .collect()
     }
 

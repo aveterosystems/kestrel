@@ -13,7 +13,6 @@ mod making;
 mod modelling;
 mod pictures;
 mod trying;
-mod zz_look;
 
 use std::sync::{Arc, Mutex, atomic::AtomicBool};
 

@@ -134,28 +134,6 @@ impl Try<'_> {
                 false => self.search().run(n, limits),
             };
             self.traffic.add(own, &self.nets[n].ways);
-            if std::env::var("ZZ_RUN").is_ok() {
-                eprintln!(
-                    "ZZ RUN {n} edge {:?}",
-                    (grid.point_of(0), grid.width, grid.height, grid.step)
-                );
-                for way in &self.nets[n].ways {
-                    let of = |p: u32| {
-                        (
-                            grid.split(p).0,
-                            grid.point_of(p).x / 10_000,
-                            grid.point_of(p).y / 10_000,
-                        )
-                    };
-                    let all: Vec<_> = way.places().map(of).collect();
-                    let turns: Vec<_> = all
-                        .windows(3)
-                        .filter(|w| (w[1].1 - w[0].1, w[1].2 - w[0].2) != (w[2].1 - w[1].1, w[2].2 - w[1].2))
-                        .map(|w| w[1])
-                        .collect();
-                    eprintln!("ZZ WAY {:?} {turns:?} {:?}", all.first(), all.last());
-                }
-            }
         }
         self.traffic.history.fill(0.0);
         self.prices = prices;
