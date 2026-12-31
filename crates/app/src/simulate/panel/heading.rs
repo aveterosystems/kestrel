@@ -33,6 +33,9 @@ impl Workspace {
         if self.result_kind == ResultKind::Loops {
             return self.loop_heading(cx);
         }
+        if self.result_kind == ResultKind::Emissions {
+            return self.emission_heading(cx);
+        }
         if self.result_kind == ResultKind::Network {
             return self.network_heading(cx);
         }
@@ -161,7 +164,12 @@ fn before_solving(kind: ResultKind) -> (&'static str, &'static str) {
             "Heat",
             "Enter a power for at least one part, or a load on a net, to see temperatures.",
         ),
-        ResultKind::Drop | ResultKind::Signals | ResultKind::Ground | ResultKind::Loops | ResultKind::Network => (
+        ResultKind::Drop
+        | ResultKind::Signals
+        | ResultKind::Ground
+        | ResultKind::Loops
+        | ResultKind::Network
+        | ResultKind::Emissions => (
             "Voltage drop",
             "Enter a current for at least one part to see the voltage drop.",
         ),

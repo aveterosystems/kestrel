@@ -65,6 +65,7 @@ impl Workspace {
             ResultKind::Ground => (self.ground_marks(), vec![], vec![]),
             ResultKind::Loops => (Marks::default(), self.loop_rings(&seen), vec![]),
             ResultKind::Network => (Marks::default(), self.network_rings(&seen), vec![]),
+            ResultKind::Emissions => (Marks::default(), self.emission_rings(&seen), vec![]),
             _ => return None,
         };
         let theme = self.theme.clone();

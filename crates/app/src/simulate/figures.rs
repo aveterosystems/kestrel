@@ -117,7 +117,7 @@ pub(crate) fn show(what: ResultKind, v: f64) -> String {
         ResultKind::Current => format!("{v:.1} A/mm²"),
         ResultKind::Signals => format!("{v:.1} Ω"),
         ResultKind::Ground => format!("{v:.1} % longer"),
-        ResultKind::Loops => format!("{v:.2} A/mm"),
+        ResultKind::Loops | ResultKind::Emissions => format!("{v:.2} A/mm"),
         ResultKind::Network => crate::simulate::network::ohms_text(v),
         ResultKind::Drop => millivolts(v),
     }

@@ -11,7 +11,7 @@
 //! - `sheets`: that copper on a grid of squares
 //! - `network`: the pieces that carry current between them, with the barrels of vias
 //! - `kernel`: what one piece does to another; `induction`: what all of them do to each other
-//! - `spreading`: how the current then spreads
+//! - `spreading`: how the current then spreads; `moment`: the area it radiates with
 //! - `answer`: the loop on finer grids until its figure holds still
 //!
 //! docs/SWITCHING_LOOPS.md says how far the answers can be trusted.
@@ -20,11 +20,14 @@ mod answer;
 mod induction;
 mod kernel;
 mod laying;
+mod moment;
 mod network;
 mod sheets;
 mod spreading;
 #[cfg(test)]
 mod tests;
+#[cfg(test)]
+mod tests_area;
 #[cfg(test)]
 mod tests_boards;
 
@@ -64,6 +67,11 @@ pub struct LoopResult {
     /// How far the copper's figures may be off, as a share: what a grid half as fine changes, and no less than the
     /// checks against known answers leave open.
     pub error: f64,
+    /// The area the loop radiates with, in square metres: the magnetic moment of its current for one ampere, with what
+    /// the copper beneath carries back. For a flat ring of track in the air it is the area inside it.
+    pub area: f64,
+    /// How far that may be off, as a share, found as for `error`.
+    pub area_error: f64,
     /// The side of a square of the grid, in millimetres.
     pub square_mm: f64,
     /// Where the current runs, for one ampere in the loop.

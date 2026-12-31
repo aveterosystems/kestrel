@@ -2,7 +2,7 @@
 
 `crates/sim` works out DC voltage drop and temperature on the real copper of a board. This page says how, how far the answers can be trusted, and what they leave out.
 
-The impedance and loss of tracks have [their own section](#impedance-of-tracks) at the end. The inductance of the loops that converters switch has [its own page](SWITCHING_LOOPS.md).
+The impedance and loss of tracks have [their own section](#impedance-of-tracks) at the end. The inductance of the loops that converters switch has [its own page](SWITCHING_LOOPS.md). What the board radiates is under [Emissions](#emissions).
 
 ## Method
 
@@ -874,7 +874,7 @@ Before every conductor was put in the cut the counts were 61, 984, 1 668, 1 565 
 
 - Nets are chosen by class only. There is no mark on a single net.
 - Tracks that cross on another layer are not looked at: that needs a 3D field solution or a cited approximation, and we have neither checked.
-- Electromagnetic emission is not checked.
+- Emission from a crossing or a return path that goes round is estimated only for the fastest signals, under [Emissions](#emissions).
 
 ## How whole the ground is
 
@@ -1055,3 +1055,97 @@ The Feather's VDD at 3.3 V, 3 % and 0.5 A has a target of 198 mΩ, judged at U1 
 - Planes of any outline, by a cavity model on their real shape.
 - DC bias from the maker's own curves.
 - The chip's package and die capacitance, from its data sheet.
+
+## Emissions
+
+`crates/sim/src/emissions` estimates what the board radiates from 30 MHz to 1 GHz and how far that is from the limit a product is tested to. It is a first step, the estimates of EMC textbooks and not a full-wave solution: use it to find which loops and nets radiate most and roughly how far from the limit they are. It is under Simulation, Signals, Emissions, and the assistant gets it with `simulate` and `what: emissions`, with the same figures.
+
+### How it works
+
+- **Sources.** The loop of each converter, from the layout needs as for [switching loops](SWITCHING_LOOPS.md). The eight fastest single-ended signals whose speed something names (a protocol, the user, or their names), each between the two parts on its net furthest apart that share a ground (`crates/needs/src/signal_loop.rs`). And the cable at each connector.
+- **Area.** The switching loop solver finds how the current spreads over all the copper, planes beneath included. The area a loop radiates with is the magnetic moment of that current for one ampere, m = ½ ∮ r × I dl (C. R. Paul, *Introduction to Electromagnetic Compatibility*, 2nd ed., Wiley 2006, §7.1.2), summed over every piece, vias with their height. Return current under a track takes away from it, so a track over a whole plane radiates with its length times its height, and one whose return goes round a slot with much more. The error is found as for the inductance, from squares twice as large.
+- **Field of a loop.** The exact field of a small loop broadside, E = η β² A I / (4π r) · √(1 + 1/(βr)²) (C. A. Balanis, *Antenna Theory*, 3rd ed., Wiley 2005, §5.2). Far away it is Paul's 1.316·10⁻¹⁴ f² A I / r (§8.1.1). At 30 MHz and 3 m the near-field term adds 1.1 dB.
+- **Floor.** An open-area test site or a semi-anechoic room has a metal floor, and the antenna is raised to where the direct and the reflected field add. That is up to twice the field in free space, and the estimate takes all of it (H. W. Ott, *Electromagnetic Compatibility Engineering*, Wiley 2009, §12.1, who writes 2.63·10⁻¹⁴ for this reason).
+- **Spectrum.** The current is a trapezoid: frequency, rise time from 10 to 90 %, duty cycle and height. Its harmonics are c_n = 2Aτ/T · |sinc(nπτ/T)| · |sinc(nπτr/T)|, with τr the whole ramp, 1.25 times the 10–90 % time of a straight ramp (Paul, §3.2). Each harmonic is taken as high as the envelope over them, flat to 1/(πτ), −20 dB a decade to 1/(πτr), −40 dB after. A duty cycle over 50 % has the harmonics of its complement, so the narrower of the two sets the envelope.
+- **Margin.** The limit less the field at every harmonic from 30 MHz to 1 GHz. The worst one is the source's margin, and the sources are ranked by it.
+- **Small.** Judged only up to where the source's longest side is a 25th of a wavelength, c / (25 · size); the spectrum is drawn above that but not judged. NEC-2 finds the formula 0.8 dB under the field there, and 8 dB at a tenth of a wavelength (below).
+- **Cables.** Common-mode current on a cable radiates as a short wire, E = 1.257·10⁻⁶ f L I / r with I the current of the whole cable, as a current probe round it reads (Paul, §8.1.2; Ott, §12.2). What drives that current isn't known from the layout here, so it **isn't estimated**: the window says so, and gives the current the limit allows at 30 MHz on a cable of the length set, 1 m until the user says. A cable a quarter wavelength or longer isn't a short wire, and nothing is given.
+- **Detector.** The limits are quasi-peak. A periodic current gives lines that don't change, which a quasi-peak, peak and average detector read alike, so the estimate stands for all three. Data that isn't periodic spreads its energy, and reads lower on a quasi-peak detector than the estimate.
+
+### Current until the user says
+
+Each figure the user hasn't typed is guessed, and the window says from where:
+
+| Source | Clock | Rise, 10–90 % | Duty | Current |
+|---|---|---|---|---|
+| Converter | 500 kHz, a guess | 5 ns, a guess | 50 %, the cautious guess: the highest envelope | what the loads of its output draw, or 1 A, a guess |
+| Signal | a clock with edges a tenth of its period, a guess | from its protocol or its name | 50 % | 3.3 V into its target impedance or 50 Ω, a guess |
+
+No part's switching frequency is read from its data sheet yet. The guesses for a converter are not cautious ones, apart from the duty: well above the corners of the envelope the field grows with the frequency and with one over the rise time, so 2.2 MHz and 1 ns come out up to 27 dB above 500 kHz and 5 ns. The heading says when any of it is guessed, and that cables aren't estimated.
+
+### Limits
+
+| Standard | Class | 3 m | 10 m |
+|---|---|---|---|
+| CISPR 32:2015 (EN 55032), Annex A | A | 50 dBµV/m to 230 MHz, 57 to 1 GHz | 40, 47 |
+| | B | 40, 47 | 30, 37 |
+| FCC 47 CFR §15.109 | A | 10.5 dB above 10 m | 39.1 dBµV/m to 88 MHz, 43.5 to 216, 46.4 to 960, 49.5 to 1 GHz |
+| | B | 40.0 to 88 MHz, 43.5 to 216, 46.0 to 960, 54.0 to 1 GHz | 10.5 dB below 3 m |
+
+FCC's figures are given in µV/m (90, 150, 210, 300 for A at 10 m; 100, 150, 200, 500 for B at 3 m), and §15.31(f)(1) scales them by the inverse of the distance. Where two bands meet the lower limit holds. Above 1 GHz both standards use other detectors and are not included.
+
+### Exact cases and other solvers
+
+In `crates/sim/src/emissions/tests.rs` and `crates/sim/src/loops/tests_area.rs`.
+
+| Case | Truth | Found |
+|---|---|---|
+| 399 harmonics of a trapezoid, 1 MHz, 30 % duty, 8 ns rise | FFT of 65 536 samples of the waveform | within 10⁻⁴ of the height; none above the envelope |
+| Loop and wire far away | 1.316·10⁻¹⁴ f² A I / r and 6.28·10⁻⁷ f L I / r | within 0.1 % |
+| Square loop of 10 mm, 3 m away, at 30 MHz, 100 MHz and 1 GHz | 200 short pieces, each with the exact field of a short current, added | within 0.2 % |
+| The same with the same current all round, a tenth and a quarter of a wavelength across | added from pieces | 0.14 dB and 0.91 dB above the pieces |
+| Ring of strip 20 × 10 mm in the air, by the loop solver | 200 mm² | 199.6 mm² (−0.2 %) |
+| Strip 0.4 mm wide 1.5 mm over a plane, vias at both ends | its length times its height: 1.5 mm² a mm | 1.499 mm² a mm (−0.07 %) |
+| A metre of cable at 48 MHz, FCC Class B | Ott, §12.2: about 5 µA | 5.24 µA (+4.7 %, from the near-field term; far field alone gives 4.97 µA) |
+
+NEC-2 (`crates/sim/tests/emissions_nec.py`, with `necpp`), a square loop of 0.1 mm wire driven at the middle of one side, the field 3 m broadside, against the formula given the current NEC-2 finds at the feed:
+
+| Side | 30 MHz | 100 MHz | 300 MHz | 1 GHz |
+|---|---|---|---|---|
+| 10 mm | 0.00 dB | −0.01 dB | −0.05 dB | −0.60 dB |
+| 30 mm | −0.01 dB | −0.05 dB | −0.46 dB | −8.21 dB |
+| 100 mm | −0.08 dB | −0.60 dB | −8.07 dB | +7.60 dB |
+
+Below 0 the formula is under NEC-2. A 30 mm side at 400 MHz, a 25th of a wavelength, is −0.84 dB, which is where judging stops. Past that the current along the wire isn't the same all round: it grows away from the feed towards the loop's own resonance, and the formula falls far short. With the same current all round it would be within a dB up to a quarter of a wavelength, so the difference is the current, not the formula.
+
+### Against measurements
+
+**Not checked against a measured board.** We looked for a published measurement that gives a loop's area, its current and the field at a distance, so that the estimate could be compared without fitting, and found none that gives all four.
+
+The nearest is H. Shim and T. Hubing, *Model for estimating radiated emissions from a printed circuit board with attached cables driven by voltage-driven sources*, IEEE Trans. EMC 47(4), 2005, Fig. 3, the board without cables: a trace 1 mm wide and 102 mm long, 1.5 mm over a plane, driven by a 10 MHz oscillator and ended in 50 Ω, measured at 3 m in a semi-anechoic room. The paper doesn't give the oscillator's voltage or rise time. With 3.3 V or 5 V, 1 or 3 ns, 50 Ω with the trace's 43 nH, and the area 153 mm², the estimate is 12 to 20 dB above the field read off their figure (about ±1 dB) at the odd harmonics from 50 to 150 MHz. The antenna was horizontal in the plane of the board, where a loop standing upright in the board radiates little, so this says only that the estimate stayed above what was measured. It isn't a check of how close it is.
+
+### On real boards
+
+The RoyalBlue54L Feather (eight copper layers), tried by hand in the window on a copy. Its one converter, the nPM1300 (U2), has its switching loop found around C2, C3 and L1:
+
+- Radiating area 0.49 mm² ± 3 %, solved in 13 to 54 s on this Mac (the loop solver's time; longer while other work ran).
+- With the guesses (500 kHz, 5 ns, 50 %, 1 A) the field peaks at −22.7 dBµV/m at 51 MHz, 63 dB under CISPR 32 Class B at 3 m. Duty 30 % changes nothing above the first corner of the envelope, as it shouldn't.
+- No signal on it has a protocol or a name that gives a rise time, so no signal source is listed. Its eight connectors are listed as cables, not estimated; the limit allows 8.9 µA of common-mode current on 1 m at 30 MHz.
+
+The margin is large because the loop is small and tight on a board with planes next to it. Its real switching frequency and rise time aren't read from its data sheet, so the figure is only as good as those guesses: type them in under Source.
+
+### What you must know
+
+- It is an estimate to rank sources and see roughly how far from the limit they are. It hasn't been compared with a measured board, so don't take a margin of a few dB as a pass.
+- Every source is seen broadside, at its worst, with the floor doubling it, and every harmonic as high as the envelope. That leans high.
+- What it leaves out can make a real board louder: common-mode current on cables, which is often the largest source on a real product; the board's own resonances and those of its planes; parts' insides and heatsinks; and sources adding up at the same frequency.
+- Only the copper near a loop takes part, as for the [switching loop](SWITCHING_LOOPS.md) inductance, and only the parts of a signal's net that are furthest apart.
+- The current is guessed unless typed, and the guess is said beside each figure.
+
+### What is missing
+
+- Common-mode current on cables, from the ground's voltage between connectors (the voltage-driven mechanism) or from current-driven coupling (Hockanson, Drewniak, Hubing and others, IEEE Trans. EMC 38(4), 1996).
+- Conducted emissions from 150 kHz to 30 MHz.
+- Differential pairs and their imbalance.
+- The switching frequency and edges of parts from their data sheets.
+- A check against a measured board.

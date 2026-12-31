@@ -156,7 +156,7 @@ impl Workspace {
             false => vec![],
         };
         for (id, plot) in plots.into_iter().enumerate() {
-            charts.push(self.plot_view(id, plot, cx));
+            charts.push(self.plot_view(("circuit plot", id), plot, |this| &mut this.circuit.cursor, cx));
         }
         if let Some(readings) = readings {
             for ((x, values), y_unit, x_unit) in readings {

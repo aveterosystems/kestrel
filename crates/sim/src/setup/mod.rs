@@ -1,13 +1,14 @@
 //! What the user says about a board that its files cannot hold.
 //!
 //! `cables` holds what leaves the board by wire, `heatsinks` what stands on its parts, `readings` what was measured on it,
-//! `surroundings` the air and the materials, `targets` what is asked of lines and `ripple` what is asked of supplies. `protocols` says what each net
+//! `surroundings` the air and the materials, `targets` what is asked of lines and `ripple` what is asked of supplies and `emitting` what emissions are judged against. `protocols` says what each net
 //! carries, `drives` what is at the ends of one, and `mistakes` finds what makes no sense. `basis` says where a figure is
 //! from, and `loads` takes supplies, loads and warm parts out of a setup and puts them back.
 
 mod basis;
 mod cables;
 mod drives;
+mod emitting;
 mod heatsinks;
 mod loads;
 mod mistakes;
@@ -25,6 +26,10 @@ use serde::{Deserialize, Serialize};
 pub use basis::Basis;
 pub use cables::{Cable, gauge_mm2, mm2_gauge};
 pub use drives::{Attached, Drive, End, Pin};
+pub use emitting::{
+    Emitting, Switched, USUAL_CABLE, USUAL_LINE, USUAL_SWING, USUAL_SWITCH_AMPS, USUAL_SWITCH_RISE, USUAL_SWITCHING,
+    converter_guess, signal_guess,
+};
 pub use heatsinks::{FinRun, Heatsink, PlateFins, RatedSink, SinkKind};
 pub use loads::Loads;
 pub use protocols::{Carried, Carrier, Protocol};
@@ -61,6 +66,9 @@ pub struct Setup {
     /// What supplies may ripple by, for their decoupling. The power and heat solver does not look at it.
     #[serde(skip_serializing_if = "Vec::is_empty")]
     pub ripples: Vec<Ripple>,
+    /// What emissions are judged against. The power and heat solver does not look at it.
+    #[serde(skip_serializing_if = "Emitting::is_usual")]
+    pub emissions: Emitting,
     /// How thick the finished board was ordered, in nanometres.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub ordered_thickness: Option<Nm>,
@@ -85,6 +93,7 @@ impl Default for Setup {
             laminate: Laminate::default(),
             signals: Signals::default(),
             ripples: vec![],
+            emissions: Emitting::default(),
             ordered_thickness: None,
             board_limit_c: None,
         }
@@ -133,6 +142,7 @@ impl Setup {
         s.air = Air::default();
         s.signals = Signals::default();
         s.ripples.clear();
+        s.emissions = Emitting::default();
         (s.ordered_thickness, s.board_limit_c) = (None, None);
         s
     }

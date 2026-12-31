@@ -10,6 +10,7 @@
 //! - `ground`: how whole the ground is, and what cuts it
 //! - `copper`: how thick the outer copper counts
 //! - `loops`: the inductance of switching loops
+//! - `emissions`: what the board radiates against the limit; `emissions_source`: the source on show and the method
 //! - `network`: decoupling, the impedance a load sees into its supply; `network_chart`: that against frequency;
 //!   `network_capacitors`: what each capacitor does there
 //! - `board_signals`: what signals lose where they change layer, and the list of them all
@@ -36,6 +37,8 @@ mod edge;
 mod edge_chart;
 mod edge_ends;
 mod edge_models;
+mod emissions;
+mod emissions_source;
 mod ground;
 mod heading;
 mod heat;
@@ -90,6 +93,7 @@ impl Workspace {
         let problems = match self.result_kind {
             ResultKind::Loops => self.simulation.loops.problems(),
             ResultKind::Network => self.simulation.network.problems(),
+            ResultKind::Emissions => self.simulation.emitters.problems(),
             _ => &self.simulation.problems,
         };
         let problems = problems.iter().take(SOME).enumerate();
@@ -116,6 +120,10 @@ impl Workspace {
         }
         if self.result_kind == ResultKind::Loops {
             out.extend(self.loop_sections(window, cx));
+            return out;
+        }
+        if self.result_kind == ResultKind::Emissions {
+            out.extend(self.emission_sections(window, cx));
             return out;
         }
         if self.result_kind == ResultKind::Network {

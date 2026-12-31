@@ -7,6 +7,7 @@
 mod checks;
 mod circuits;
 mod decoupling;
+mod emissions;
 mod layers;
 mod libraries;
 mod making;

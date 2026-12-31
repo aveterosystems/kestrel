@@ -6,6 +6,7 @@ use ecad_model::{Board, LayerId, NetId, Point, Rect, mm, to_mm};
 
 use super::induction::{Grid, Induction};
 use super::laying::{ABOVE, Laid, around};
+use super::moment::area;
 use super::network::{End, Network, Seat};
 use super::sheets::Frame;
 use super::spreading::{Spread, spread};
@@ -78,6 +79,8 @@ fn solved(board: &Board, setup: &Setup, asked: &Loop, control: &Control) -> Resu
         henries: all.spread.henries,
         capacitors,
         error: (rough.spread.henries / all.spread.henries - 1.0).abs().max(PROVEN),
+        area: all.area,
+        area_error: (rough.area / all.area - 1.0).abs().max(PROVEN),
         square_mm: to_mm(side as i64),
         maps: all.maps(&laid, &fine.frame),
     })
@@ -128,6 +131,8 @@ struct Solved {
     network: Network,
     seats: Vec<Seat>,
     spread: Spread,
+    /// Square metres for each ampere, as the loop radiates.
+    area: f64,
 }
 
 impl<'a> Solving<'a> {
@@ -166,7 +171,12 @@ impl<'a> Solving<'a> {
             return Err(Failure::Problems(vec![Problem::new(text)]));
         }
         let spread = spread(&network, &mut self.induction, &self.grid, &sheets, &seats, control)?;
-        Ok(spread.map(|spread| Solved { network, seats, spread }))
+        Ok(spread.map(|spread| Solved {
+            area: area(&network, (&sheets, &seats), &self.grid, &self.frame, &spread.currents),
+            network,
+            seats,
+            spread,
+        }))
     }
 }
 
