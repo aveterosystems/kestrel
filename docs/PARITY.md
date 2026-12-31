@@ -3,7 +3,7 @@ Kestrel was checked against its code on 2026-12-28. "Yes" and "Partly" count onl
 
 ## Where Kestrel stands
 
-Of the 217 rows in sections 1 to 11, Kestrel has 126, part of 48, and not the other 43. Counted on 2026-12-31.
+Of the 218 rows in sections 1 to 11, Kestrel has 127, part of 48, and not the other 43. Counted on 2026-12-31.
 
 | Section | Yes | Partly | No |
 |---|---|---|---|
@@ -16,7 +16,7 @@ Of the 217 rows in sections 1 to 11, Kestrel has 126, part of 48, and not the ot
 | 7. Rules, checks, stackup | 13 | 5 | 2 |
 | 8. Schematic, variants, libraries | 13 | 6 | 3 |
 | 9. Outputs and documents | 5 | 2 | 1 |
-| 10. Simulation, teamwork, automation | 5 | 3 | 7 |
+| 10. Simulation, teamwork, automation | 6 | 3 | 7 |
 | 11. Everyday editing | 23 | 2 | 6 |
 
 - **Closest**: routing, placement, and drawing a schematic.
@@ -251,6 +251,7 @@ Of the 217 rows in sections 1 to 11, Kestrel has 126, part of 48, and not the ot
 | Signal analysis | Reflections, crosstalk | Unconfirmed on the board | Yes. Impedance, loss, crosstalk, an edge along the track, and the range of impedance, delay and loss over made boards | Tolerances of your own board maker |
 | Voltage drop | Add-on by Keysight | Unconfirmed | Yes. Also current density, and the source of each load | – |
 | Inductance of switching loops | Unconfirmed | Unconfirmed | Yes. Each input capacitor alone and together, with the current over the board, after each change | – |
+| Decoupling impedance against a target | Unconfirmed | No | Yes. Each load from 10 kHz to 1 GHz, with copper from the layout, which capacitor carries most at each frequency, and the planes as a cavity where they are a rectangle | Planes of any outline; DC bias of capacitors ([SIMULATION.md](SIMULATION.md#decoupling)) |
 | Heat on the board | Unconfirmed | Unconfirmed | Yes. With heatsinks, wind, cables and measured temperatures | – |
 | Emissions | Unconfirmed | Unconfirmed | No. Shown, not built | All of it |
 | Git | Commit and update inside the app | Status; panel with common commands v11 | Partly. Save, list and bring back versions | Push, pull, branches |

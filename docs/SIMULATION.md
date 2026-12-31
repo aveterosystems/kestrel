@@ -954,3 +954,89 @@ The last one is too slow. It has two layers and 90 nets that go round cuts in a 
 - Supply planes don't count as ground, so a signal over one is held against the nearest ground layer.
 - Neither how strong nor how quick a current is counts.
 - A supply is followed from part to part. What it really does with its current is for the voltage drop.
+
+## Decoupling
+
+`crates/sim/src/decoupling` answers whether a supply has enough capacitors, in the right places: the impedance each load sees into its supply from 10 kHz to 1 GHz, against the most it may have. `crates/needs/src/decoupling` finds the capacitors of a load and their figures. It is under Simulation, Decoupling, and the assistant gets it with `simulate` and `what: decoupling`, with the same figures.
+
+### How it works
+
+- **Target.** Z = V · ripple / ΔI, after Smith, Anderson, Forehand, Pelc and Roy, *Power distribution system design methodology and capacitor selection for modern CMOS technology*, IEEE Trans. Advanced Packaging 22(3), 1999. The voltage is the one typed, else the power setup's, else the net's name. The step is the one typed, else from nothing to all the loads set for the power simulation draw. Ripple is 5 % until the user says, our own choice.
+- **Network.** Smith et al.'s lumped network: each capacitor is ESR, ESL and C in series with the inductance of its own copper, the regulator is R and L with its copper, and all of them sit in parallel at the load, behind an inductance they share.
+- **Copper.** The inductance from the load's pins to each capacitor and to the regulator is solved on the real layout by the [switching loop solver](SWITCHING_LOOPS.md): the load takes the place of the switches, the capacitors that of the input capacitors. Paths side by side share the load's own pins and vias, so they give less together than in parallel: on the Feather's VDD at U1, 1.08 nH together against 0.58 nH as plain parallel paths. The shared inductance is chosen so that the network gives the solver's figure for all paths at once, and each path keeps the rest of its own.
+- **Capacitors.** C from the part's value. ESR and ESL from fields named ESR and ESL, else ESL by case from Cain, *Parasitic inductance of multilayer ceramic capacitors* (KYOCERA AVX): measured figures of table 1 (0603 870 pH, 0805 1050 pH, 1206 1200 pH, 1210 980 pH, ±7.4 %) and table 2 (0612 610 pH, 0508 600 pH), and eq. 6, L = 394.727 · 1.052^L · 1.317^(L/W) pH, for other cases (0402: 839 pH). An unknown case takes 1.2 nH. ESR is 10 mΩ from the worked example in Novak, *How to read the ESR curve*, PCB Design Magazine, November 2012; a real one depends on value and maker, so it is marked as assumed. Electrolytic and tantalum parts without an ESR field are left out and named, since 10 mΩ would flatter them.
+- **Regulator.** 1 mΩ and 20 nH until the user says, the default for one phase in Intel's *PDN Tool 2.0 User Guide* (683293).
+- **Planes.** Copper of the supply and of ground on neighbouring layers is laid over each other; C = ε · A / d through the insulation between them, with the stackup's permittivity and loss tangent, else FR-4 as KiCad takes it (4.5, 0.02). Where the overlap fills 90 % of its box (our own choice), it is a rectangular cavity: Xu, Wang and Hubing, *Fast computation of the power-ground plane impedance*, IEEE Trans. Advanced Packaging 26(2), 2003, eq. 1 and 2, after Lei, Techentin and Gilbert, 1999, with loss from the dielectric and from the copper's skin depth, and a square port of side √π · r for a via of radius r. The double sum is split, exactly, into a part that doesn't depend on frequency, summed once over many modes, and a part that falls as 1/k⁴, summed up to 40 times the highest wave number.
+- **What carries most.** At each frequency the share of each branch is |Z_parallel / Z_branch|. Near an anti-resonance current goes round between two branches, so a share can pass 100 %. The board rings the capacitors by their share at the pointer, and marks the worst load of the supply.
+
+### Exact cases and other solvers
+
+In `crates/sim/src/decoupling/tests.rs` and `tests_cavity.rs`. `cargo test -p ecad-sim --release --lib decoupling -- --include-ignored` runs all, including those that need ngspice.
+
+| Case | Truth | Found |
+|---|---|---|
+| Target | 3.3 V · 3 % / 0.5 A = 198 mΩ | exact |
+| One capacitor | dips to its ESR at 1/(2π√(LC)) | exact |
+| Two capacitors, 10 µF and 100 nF | lossless anti-resonance 7.997 MHz, peak height from the closed form 0.7643 Ω | 7.974 MHz (0.29 %, within (R/X)²), 0.7706 Ω (within R/X) |
+| The same network with the shared inductance, in ngspice 45 (`.ac dec 40`) | ngspice | at most 4.9 · 10⁻¹⁵ Ω apart over 201 points |
+| Cavity resonances of a 150 × 100 mm pair | f_mn = c / (2√εr) · √((m/a)² + (n/b)²) | exact; (1,0) 481.9 MHz against 483 MHz in Xu et al.'s table and 488 MHz measured |
+| Cavity peaks | at the modes the port sees | (1,0), (2,0), (1,2), (3,0), (2,2) |
+| Split sum against the plain double sum, numpy, written apart (`crates/sim/tests/cavity.py`) | the plain sum | within 10⁻⁹ |
+
+### Published figures
+
+The first series resonance of Xu et al.'s board (150 × 100 mm, 55 mil, εr 4.3, port at 40, 50 mm), against the number of modes in their table 1:
+
+| Modes | Xu et al. | Ours |
+|---|---|---|
+| 10 | 268 MHz | 266.8 MHz |
+| 30 | 233 MHz | 232.9 MHz |
+| 300 | 191 MHz | 195.8 MHz |
+| 1000 | 189 MHz | 194.6 MHz |
+| Converged | | 194.6 MHz; measured 198 MHz |
+
+At 300 and 1000 modes ours is 2.5 and 3 % above theirs, and nearer the measurement. We haven't found why.
+
+The inductance of a via pair through planes, against Fan et al. (*Quantifying decoupling capacitor location*, IEEE EMC Symposium 2000), measured on their board, from the cavity at low frequency:
+
+| Apart | Measured | Found |
+|---|---|---|
+| 2.5 mm | 1.396 nH | 1.546 nH (+10.7 %) |
+| 10 mm | 2.346 nH | 2.399 nH (+2.3 %) |
+| 25 mm | 3.066 nH | 3.001 nH (−2.1 %) |
+| 50 mm | 3.390 nH | 3.567 nH (+5.2 %) |
+
+The copper's figures carry the error of the [switching loop solver](SWITCHING_LOOPS.md), which the panel states for each load.
+
+### Halving the grid
+
+Twice as many cavity modes move the impedance by at most 0.003 %. The copper's grid is the loop solver's, which is checked there.
+
+### On real boards
+
+On an M-series Mac with 14 cores, busy with other builds:
+
+| Board, supply, load | Capacitors | Copper together | Shared | Time |
+|---|---|---|---|---|
+| Feather, VDD, U1 | 4 | 1.08 nH | 0.67 nH | 47 s |
+| Feather, VDD, U2 | 4 | 0.77 nH | 0.53 nH | 23 s |
+| Feather, nRF52_VDD, U6 | 5 | 4.33 nH | | 33 s |
+| CM5 Minima, +5V, U405 | 7 | 0.44 nH | | 22 s |
+| CM5 Minima, M2_3V3, U703 | 5 | 0.47 nH | | 13 s |
+
+The Feather's VDD at 3.3 V, 3 % and 0.5 A has a target of 198 mΩ. U1 sees 372 mΩ at 501 kHz, where the regulator's 20 nH meets C9's 4.7 µF. No real plane pair we tried was a rectangle, so the cavity hasn't been used on a real board yet.
+
+### What you must know
+
+- It is judged up to 100 MHz until the user says. Above that the chip's package and die decide, and they aren't on the board.
+- Planes that aren't a rectangle count only as their capacitance, and nothing is judged above the first resonance of their box. The chart greys that out.
+- Capacitors don't damp the cavity's modes here; their branches sit beside the planes.
+- Coupling between the copper of two capacitors counts only through the shared inductance.
+- A capacitor's capacitance falls with DC bias. We found no curve to cite that covers parts in general, so it is left out, and a 10 µF part in 0402 may have half of that at its voltage.
+- ESR is 10 mΩ unless a field says otherwise.
+
+### What is missing
+
+- Planes of any outline, by a cavity model on their real shape.
+- DC bias from the maker's own curves.
+- The chip's package and die capacitance, from its data sheet.
