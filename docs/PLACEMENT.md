@@ -107,7 +107,7 @@ A chip with many pins needs space beside it for the tracks that lead away. Other
 - **How wide:** on each side of a part, a quarter of its pins with a net, times the pitch of the tracks, shared out among the signal layers. Pins joined by a copper area don't count.
 - **Never more than there is room for.** Where all parts with their full width would fill more than 80 % of the free area, all get the same smaller share of it. One in four tries leaves no such room at all, as the parts may not fit on a full board otherwise.
 - **None between parts that belong together.**
-- **1.5 mm straight out of each signal pin**, on chips with 16 of them or more. Only a part on the same net may stand there, such as a capacitor at its supply pin. It has its own end to the pin, also on chips with 8 pins or more, as the other end would shut the pin in. So the signals leave the chip side by side, with no via right at the pad.
+- **1.5 mm straight out of each signal pin**, on chips with 16 of them or more. Only a part on the same net may stand there, such as a capacitor at its supply pin. It has its own end to the pin, also on chips with 8 pins or more, as the other end would shut the pin in, which counts three times as much. So the signals leave the chip side by side, with no via right at the pad.
 - **The same for vias to the other side.** A connector whose pins lead to the other side needs a via at each, and so do its ground and supply pins to reach their areas. So parts there keep 1.5 mm clear at both ends of its pads and over the pads themselves, from 6 such pins on.
 - **The room for the head of a screw.** A mounting hole that keeps the solder mask off the copper round it keeps parts off it too.
 
@@ -153,7 +153,7 @@ Small parts at the pins of a connector have one good place each, so they aren't 
 
 ## The way of a pair
 
-A differential pair can't go round things as one track can, and each change of layer costs it two vias. So parts leave its way free, for the pairs that routing lays side by side: straight out of the chip, one turn of 45°, and straight into what it leads to. A part in the way costs 5 for each millimetre of it. While a circuit is laid out by itself, the first 4 mm in front of the pins count.
+A differential pair can't go round things as one track can, and each change of layer costs it two vias. So parts leave its way free, for the pairs that routing lays side by side: straight out of the chip, one turn of 45°, and straight into what it leads to. A part in the way costs 5 for each millimetre of it, up to 5 mm in all: a pair that can't get past goes under everything at once, so more in its way is no worse. While a circuit is laid out by itself, the first 4 mm in front of the pins count.
 
 ## High voltage
 
