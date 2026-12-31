@@ -1,7 +1,5 @@
 //! Where a search may go on from a place, and for how much.
 
-use std::f32::consts::SQRT_2;
-
 use crate::many::bargain::gather::Pitch;
 use crate::many::board::grid::{Grid, Place, WAYS, Window};
 use crate::many::board::kept::Kept;
@@ -12,7 +10,7 @@ use crate::many::board::via_lines::ViaLines;
 use crate::many::board::walls::{FREE, Owner, Walls, owner};
 use crate::many::search::guide::{CoarseGrid, Guide, SIDE, Toll};
 use crate::many::search::lanes::{Bore, Lane, Others};
-use crate::many::search::prices::{Prices, sharp};
+use crate::many::search::prices::{Prices, SLANT, length, sharp};
 use crate::many::search::seek::{AND_WIDTH, CHANGED, Errand, FROM_LAYER, SMALL_VIA, Seeker};
 use crate::many::widths::chain::Longest;
 
@@ -209,7 +207,7 @@ impl<'a> Look<'a> {
         let beside = |at: i32, least: i32, most: i32| (least - at).max(at - most).max(0) as f32;
         let across = beside(x, self.goal.left, self.goal.right);
         let down = beside(y, self.goal.top, self.goal.bottom);
-        let straight = (across - down).abs() + SQRT_2 * across.min(down);
+        let straight = (across - down).abs() + SLANT.min(2.0) * across.min(down);
         // After a via it may go on in any direction.
         let elsewhere = self.via_price + straight * self.least;
         if self.is_off[layer] {
@@ -299,7 +297,7 @@ impl<'a> Look<'a> {
             let Some(since) = self.longest.map_or(Some(since), along) else {
                 continue;
             };
-            let length = if n < 4 { 1.0 } else { SQRT_2 };
+            let length = length((dx, dy));
             let turn = if came < 8 {
                 self.on.prices.turn * sharp(WAYS[came as usize], (dx, dy))
             } else {

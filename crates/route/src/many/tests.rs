@@ -111,7 +111,7 @@ fn a_way_costs_its_length_its_turns_and_its_vias() {
         &grid,
         &[(0, 1, 1), (0, 2, 1), (0, 3, 1), (0, 4, 2), (1, 4, 2), (1, 5, 2)],
     );
-    let price = 2.0 + 0.5 + std::f32::consts::SQRT_2 + 10.0 + 2.0;
+    let price = 2.0 + 0.5 + 2.05 + 10.0 + 2.0;
     assert!((prices.of(&line(&[]).own, &way, &grid, |_, _| 1.0) - price).abs() < 1e-4);
 
     // Down through a small via, narrow for a step, and wide again.

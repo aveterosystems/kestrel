@@ -8,6 +8,11 @@ use crate::many::board::grid::{Grid, WAYS};
 use crate::many::search::way::{Step, Way};
 use crate::many::widths::brushes::Own;
 
+/// What a slanted step costs. It is 1.4 long, and going across and then down is 2. A little more than that has tracks run
+/// level and upright, with slants where they are led round something. By length alone 30 to 40 % of our long runs were
+/// slanted, and 21 % are in the middle one of 34 boards that people laid out.
+pub(super) const SLANT: f32 = 2.05;
+
 /// All in steps of the grid.
 #[derive(Clone, Debug, Default, PartialEq)]
 pub(in crate::many) struct Prices {
@@ -69,7 +74,7 @@ impl Prices {
                 continue;
             }
             let way = WAYS.iter().position(|way| *way == by).unwrap_or(0);
-            let length = (by.0 as f32).hypot(by.1 as f32);
+            let length = length(by);
             let times = if pair[0].is_narrow() { self.narrow_of(own) } else { 1.0 };
             price += length * times * self.layers_of(own.net)[from] * more(pair[1], way);
             price += before.map_or(0.0, |before| self.turn * sharp(before, by));
@@ -77,6 +82,11 @@ impl Prices {
         }
         price
     }
+}
+
+/// What a step that way costs in the open.
+pub(super) fn length(way: (i32, i32)) -> f32 {
+    if way.0 != 0 && way.1 != 0 { SLANT } else { 1.0 }
 }
 
 /// How many times the price of a turn by 45 degrees one costs: a right angle costs more than two of those, and a sharp

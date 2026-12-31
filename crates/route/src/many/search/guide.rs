@@ -5,7 +5,6 @@
 
 use std::cmp::Reverse;
 use std::collections::BinaryHeap;
-use std::f32::consts::SQRT_2;
 
 use crate::many::board::grid::{Grid, Place, WAYS, Window};
 
@@ -25,7 +24,7 @@ impl Toll {
         match way {
             (_, 0) => self.across,
             (0, _) => self.down,
-            _ => (self.across + self.down) / 2.0 * SQRT_2,
+            _ => self.across + self.down,
         }
     }
 }
@@ -228,9 +227,10 @@ mod tests {
     #[test]
     fn it_leads_round_a_wall_or_beneath_it_whichever_is_cheaper() {
         let grid = grid();
-        // Straight on it is 200 steps. Round the wall it is 300 across and back, half of it slanted.
+        // Straight on it is 200 steps. Round the wall it is 300 across and 100 down, and the same
+        // back.
         let round = guide(&grid, f32::MAX).left((0, 20, 100));
-        assert!((600.0..720.0).contains(&round), "{round}");
+        assert!((780.0..850.0).contains(&round), "{round}");
         let beneath = guide(&grid, 20.0).left((0, 20, 100));
         assert!((220.0..260.0).contains(&beneath), "{beneath}");
     }
