@@ -4,9 +4,10 @@ use std::collections::BTreeMap;
 
 use ecad_model::{Board, LayerId, NetId, Point, Rect, mm, to_mm};
 
+use super::currents::Currents;
 use super::induction::{Grid, Induction};
 use super::laying::{ABOVE, Laid, around};
-use super::moment::area;
+use super::moment::length;
 use super::network::{End, Network, Seat};
 use super::sheets::Frame;
 use super::spreading::{Spread, spread};
@@ -43,7 +44,8 @@ fn solved(board: &Board, setup: &Setup, asked: &Loop, control: &Control) -> Resu
     let stack = Stack::new(board, setup).map_err(Failure::Problems)?;
     let pads = ready(board, asked).map_err(Failure::Problems)?;
     let long = (pads.max.x - pads.min.x).max(pads.max.y - pads.min.y);
-    let area = pads.grown(long.max(mm(ROOM)));
+    let around = long.max(mm(ROOM));
+    let area = pads.grown(around);
     control.now("Reading the copper")?;
     let laid = Laid::new(board, &stack, area);
     let side = side_of(area);
@@ -59,6 +61,8 @@ fn solved(board: &Board, setup: &Setup, asked: &Loop, control: &Control) -> Resu
             at: Some(Point::new((pads.min.x + pads.max.x) / 2, (pads.min.y + pads.max.y) / 2)),
         }]));
     };
+    let currents = [&all, &rough].map(|solved| solved.currents.clone());
+    let [area, rough_area] = currents.each_ref().map(|c| length(c.moment()));
     let mut capacitors = vec![];
     for one in every {
         let alone = match asked.capacitors.len() {
@@ -79,10 +83,14 @@ fn solved(board: &Board, setup: &Setup, asked: &Loop, control: &Control) -> Resu
         henries: all.spread.henries,
         capacitors,
         error: (rough.spread.henries / all.spread.henries - 1.0).abs().max(PROVEN),
-        area: all.area,
-        area_error: (rough.area / all.area - 1.0).abs().max(PROVEN),
+        area,
+        area_error: (rough_area / area - 1.0).abs().max(PROVEN),
         square_mm: to_mm(side as i64),
         maps: all.maps(&laid, &fine.frame),
+        currents,
+        // The last level is that of parts on the bottom.
+        thickness: laid.depths[laid.depths.len() - 2],
+        around: around as f64 * 1e-9,
     })
 }
 
@@ -131,8 +139,7 @@ struct Solved {
     network: Network,
     seats: Vec<Seat>,
     spread: Spread,
-    /// Square metres for each ampere, as the loop radiates.
-    area: f64,
+    currents: Currents,
 }
 
 impl<'a> Solving<'a> {
@@ -172,7 +179,13 @@ impl<'a> Solving<'a> {
         }
         let spread = spread(&network, &mut self.induction, &self.grid, &sheets, &seats, control)?;
         Ok(spread.map(|spread| Solved {
-            area: area(&network, (&sheets, &seats), &self.grid, &self.frame, &spread.currents),
+            currents: Currents::new(
+                &network,
+                (&sheets, &seats, &self.laid.barrels),
+                &self.grid,
+                &self.frame,
+                &spread.currents,
+            ),
             network,
             seats,
             spread,
