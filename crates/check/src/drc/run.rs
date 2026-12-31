@@ -1,6 +1,7 @@
 //! Runs the checks on all cores, and again only where something has changed.
 
 use std::collections::HashMap;
+use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
 
 use ecad_connect::Connectivity;
@@ -11,6 +12,7 @@ use rayon::prelude::*;
 use super::checks::{self, Subject};
 use super::scene::ZoneOutlines;
 use super::severities::Severities;
+use super::signals::Cuts;
 use super::stale::{self, Stale};
 use super::{Finding, Kind, Scene};
 use crate::{Mark, TOLD_BY, accepted};
@@ -51,6 +53,7 @@ pub struct Checked {
     zones: ZoneOutlines,
     /// As far as any check looked.
     reach: Nm,
+    cuts: Arc<Cuts>,
 }
 
 /// How many subjects a thread takes at a time.
@@ -62,13 +65,15 @@ impl Checked {
         let connected = Connectivity::new(rules.board());
         let scene = Scene::new(&rules, &connected, &ZoneOutlines::new());
         let findings = run(&scene, |_| true, |_| true, progress)?;
-        let (reach, zones) = (reach(&scene), scene.into_zone_outlines());
+        let (reach, cuts) = (reach(&scene), scene.cuts.clone());
+        let zones = scene.into_zone_outlines();
         Some(Self {
             rules,
             connected,
             findings,
             zones,
             reach,
+            cuts,
         })
     }
 
@@ -85,6 +90,7 @@ impl Checked {
         let places = stale::places(&self.rules, &rules, &change);
         let nets = self.connected.update(board);
         let mut scene = Scene::new(&rules, &self.connected, &self.zones);
+        scene.cuts = self.cuts.clone();
         let reach = reach(&scene);
         let stale = Stale::new(&scene, &change, places, nets, reach.max(self.reach));
         scene.to_check = stale.items(&scene);

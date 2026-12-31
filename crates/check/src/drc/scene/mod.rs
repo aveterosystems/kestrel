@@ -58,6 +58,8 @@ pub(super) struct Scene<'a> {
     zone_outlines: ZoneOutlines,
     /// What the checks of return paths and crosstalk share.
     pub signals: OnceLock<super::signals::Shared>,
+    /// Cross-sections the crosstalk check solved, kept from one check to the next.
+    pub cuts: Arc<super::signals::Cuts>,
 }
 
 /// Outlines of zones that need not be made again. The zone is kept so that its address stays its own.
@@ -109,6 +111,7 @@ impl<'a> Scene<'a> {
             zones,
             zone_outlines,
             signals: OnceLock::new(),
+            cuts: Arc::default(),
             to_check: ids,
         }
     }

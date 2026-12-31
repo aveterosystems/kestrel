@@ -7,7 +7,7 @@ use std::sync::atomic::{AtomicUsize, Ordering};
 use ecad_check::drc::{Checked, Finding, Kind, Limit, Progress};
 use ecad_model::{Board, DesignSettings, LayerId, NetClass, NetId, SignalChecks};
 use ecad_rules::Rules;
-use ecad_sim::impedance::{Section, Stackup, Strip, solve};
+use ecad_sim::impedance::{Section, Stackup, Strip, solve, step_noise};
 
 /// Four layers: a plane of GND under the top, a plane of PWR over the bottom. In1 says it is for power, In2 does not
 /// and is a plane by how much of it is filled.
@@ -282,26 +282,28 @@ fn cohn(width: f64, gap: f64, spacing: f64) -> f64 {
     (even - odd) / (2.0 * (even + odd))
 }
 
+/// The crosstalk found between two tracks `apart` mm apart from middle to middle, `length` mm long, in `files`' stack.
+fn found_between(name: &str, stack: &str, planes: &str, layer: &str, width: f64, apart: f64, length: f64) -> f64 {
+    let body = planes.to_string()
+        + &track(1, layer, (10.0, 30.0), (10.0 + length, 30.0), width)
+        + &track(4, layer, (10.0, 30.0 + apart), (10.0 + length, 30.0 + apart), width);
+    let files = Files::new(name, stack, &body);
+    let (board, settings) = files.load(SignalChecks {
+        crosstalk: true,
+        crosstalk_limit: 0.0,
+        ..Default::default()
+    });
+    let found = of_kind(&checked(&board, &settings), Kind::Crosstalk);
+    assert_eq!(found.len(), 1, "{found:#?}");
+    found[0].found.unwrap() as f64 / 1e6
+}
+
 #[test]
 fn crosstalk_of_a_stripline_pair_is_that_of_cohn_and_grows_with_length_until_it_saturates() {
     let planes = zone(2, "F.Cu", &[[(0.0, 0.0), (100.0, 60.0)]]) + &zone(2, "In2.Cu", &[[(0.0, 0.0), (100.0, 60.0)]]);
-    let pair = |length: f64| {
-        let body = planes.clone()
-            + &track(1, "In1.Cu", (10.0, 30.0), (10.0 + length, 30.0), 0.3)
-            + &track(4, "In1.Cu", (10.0, 30.5), (10.0 + length, 30.5), 0.3);
-        let files = Files::new("stripline", STRIPLINE, &body);
-        let limit = SignalChecks {
-            crosstalk: true,
-            crosstalk_limit: 0.0,
-            ..Default::default()
-        };
-        let (board, settings) = files.load(limit);
-        let found = of_kind(&checked(&board, &settings), Kind::Crosstalk);
-        assert_eq!(found.len(), 1, "{found:#?}");
-        found[0].found.unwrap() as f64 / 1e6
-    };
-    // The planes' faces are 1.0002 mm apart, less their own copper.
-    let truth = cohn(0.3, 0.2, 1.0002);
+    let pair = |length: f64| found_between("stripline", STRIPLINE, &planes, "In1.Cu", 0.3, 1.0, length);
+    // The planes' faces are 1.0002 mm apart, less their own copper. 0.7 mm apart the coupling is weak.
+    let truth = cohn(0.3, 0.7, 1.0002);
     let saturated = pair(50.0);
     assert!((saturated / truth - 1.0).abs() < 0.002, "{saturated} against {truth}");
     // 2 mm at √4 / c is 26.7 ps there, which is over half of 50 ps, so near-end crosstalk is not yet whole.
@@ -310,11 +312,44 @@ fn crosstalk_of_a_stripline_pair_is_that_of_cohn_and_grows_with_length_until_it_
     assert!((short / expected - 1.0).abs() < 0.003, "{short} against {expected}");
 }
 
+/// 0.2 mm apart the coupling is strong, and the finding is the exact answer for the two lines.
+#[test]
+fn crosstalk_of_strongly_coupled_lines_is_the_exact_answer() {
+    let planes = zone(2, "F.Cu", &[[(0.0, 0.0), (100.0, 60.0)]]) + &zone(2, "In2.Cu", &[[(0.0, 0.0), (100.0, 60.0)]]);
+    let found = found_between("strong", STRIPLINE, &planes, "In1.Cu", 0.3, 0.5, 50.0);
+    let files = Files::new("strong", STRIPLINE, &planes);
+    let (board, _) = files.load(SignalChecks::default());
+    let layer = |name: &str| board.layer(name).unwrap();
+    let section = Section {
+        tracks: vec![
+            Strip {
+                layer: layer("In1.Cu"),
+                left: -150_000,
+                right: 150_000,
+            },
+            Strip {
+                layer: layer("In1.Cu"),
+                left: -650_000,
+                right: -350_000,
+            },
+        ],
+        returns: vec![Strip::plane(layer("F.Cu")), Strip::plane(layer("In2.Cu"))],
+        floating: vec![],
+        masked: true,
+    };
+    let answer = solve(&Stackup::new(&board).unwrap(), &section).unwrap();
+    let exact = step_noise(&answer.capacitance, &answer.inductance, 1, 0.05, 50e-12).unwrap();
+    let weak = answer.crosstalk(0, 1).unwrap().near;
+    assert!((found - exact.near[0].abs()).abs() < 1e-6, "{found} against {exact:?}");
+    // Here the coefficient for weak coupling would be 1.6 % low.
+    assert!(weak < 0.99 * found && weak > 0.97 * found, "{weak} against {found}");
+}
+
 #[test]
 fn crosstalk_is_the_figure_of_the_simulation_and_is_found_only_over_the_limit() {
     let body = planes()
         + &track(1, "F.Cu", (10.0, 10.0), (35.0, 10.0), 0.2)
-        + &track(4, "F.Cu", (10.0, 10.4), (35.0, 10.4), 0.2);
+        + &track(4, "F.Cu", (10.0, 11.0), (35.0, 11.0), 0.2);
     let files = Files::new("microstrip", START, &body);
     let (board, settings) = files.load(SignalChecks {
         crosstalk: true,
@@ -330,13 +365,14 @@ fn crosstalk_is_the_figure_of_the_simulation_and_is_found_only_over_the_limit() 
         right,
     };
     let section = Section {
-        tracks: vec![strip(0, 200_000), strip(400_000, 600_000)],
+        tracks: vec![strip(0, 200_000), strip(1_000_000, 1_200_000)],
         returns: vec![Strip::plane(board.layer("In1.Cu").unwrap())],
         floating: vec![],
         masked: true,
     };
     let answer = solve(&stack, &section).unwrap();
     let coupling = answer.crosstalk(0, 1).unwrap();
+    assert!(coupling.near < 0.03, "weakly coupled: {coupling:?}");
     let rise = 50e-12;
     let near = coupling.near * (2.0 * 25e-3 * answer.tracks[0].delay / rise).min(1.0);
     let far = (coupling.far * 25e-3 / rise).abs();
@@ -351,6 +387,105 @@ fn crosstalk_is_the_figure_of_the_simulation_and_is_found_only_over_the_limit() 
     };
     board.signal_checks = Arc::new(over);
     assert_eq!(of_kind(&checked(&board, &settings), Kind::Crosstalk), []);
+}
+
+/// Two signal layers between planes on F.Cu and B.Cu, 0.2 mm apart, with 0.3 mm to each plane.
+const BROADSIDE: &str = r#"(kicad_pcb (version 20241229) (generator "test") (general (thickness 1.6))
+    (layers (0 "F.Cu" power) (4 "In1.Cu" signal) (6 "In2.Cu" signal) (2 "B.Cu" power) (25 "Edge.Cuts" user))
+    (setup (stackup
+        (layer "F.Cu" (type "copper") (thickness 0.035))
+        (layer "dielectric 1" (type "core") (thickness 0.3) (material "FR4") (epsilon_r 4.2) (loss_tangent 0))
+        (layer "In1.Cu" (type "copper") (thickness 0.018))
+        (layer "dielectric 2" (type "prepreg") (thickness 0.2) (material "FR4") (epsilon_r 4.0) (loss_tangent 0))
+        (layer "In2.Cu" (type "copper") (thickness 0.018))
+        (layer "dielectric 3" (type "core") (thickness 0.3) (material "FR4") (epsilon_r 4.2) (loss_tangent 0))
+        (layer "B.Cu" (type "copper") (thickness 0.035))))
+    (net 0 "") (net 1 "SIG") (net 2 "GND") (net 3 "PWR") (net 4 "LOUD")
+    (gr_rect (start 0 0) (end 100 60) (stroke (width 0.1) (type solid)) (fill no) (layer "Edge.Cuts"))
+"#;
+
+/// A track on the layer over it, with no plane between, is found and its figure is that of the two in one cut.
+#[test]
+fn a_track_on_another_layer_with_no_plane_between_is_found() {
+    let planes = zone(2, "F.Cu", &[[(0.0, 0.0), (100.0, 60.0)]]) + &zone(2, "B.Cu", &[[(0.0, 0.0), (100.0, 60.0)]]);
+    let body = planes.clone()
+        + &track(1, "In1.Cu", (10.0, 30.0), (40.0, 30.0), 0.15)
+        + &track(4, "In2.Cu", (10.0, 30.8), (40.0, 30.8), 0.15);
+    let files = Files::new("broadside", BROADSIDE, &body);
+    let (board, settings) = files.load(SignalChecks {
+        crosstalk: true,
+        crosstalk_limit: 0.0,
+        ..Default::default()
+    });
+    let found = of_kind(&checked(&board, &settings), Kind::Crosstalk);
+    assert_eq!(found.len(), 1, "{found:#?}");
+    let note = found[0].note.as_deref().unwrap();
+    assert!(note.starts_with("LOUD runs over SIG on In2.Cu."), "{note}");
+    let layer = |name: &str| board.layer(name).unwrap();
+    let section = Section {
+        tracks: vec![
+            Strip {
+                layer: layer("In1.Cu"),
+                left: -75_000,
+                right: 75_000,
+            },
+            Strip {
+                layer: layer("In2.Cu"),
+                left: -875_000,
+                right: -725_000,
+            },
+        ],
+        returns: vec![Strip::plane(layer("F.Cu")), Strip::plane(layer("B.Cu"))],
+        floating: vec![],
+        masked: true,
+    };
+    let answer = solve(&Stackup::new(&board).unwrap(), &section).unwrap();
+    let coupling = answer.crosstalk(0, 1).unwrap();
+    let rise = 50e-12;
+    let near = coupling.near * (2.0 * 30e-3 * answer.tracks[0].delay / rise).min(1.0);
+    let far = (coupling.far * 30e-3 / rise).abs();
+    let share = found[0].found.unwrap() as f64 / 1e6;
+    assert!((share - near.max(far)).abs() < 1e-6, "{share} against {near} and {far}");
+    // Beyond a plane it is not looked at.
+    let body = planes
+        + &zone(2, "In2.Cu", &[[(0.0, 0.0), (100.0, 60.0)]])
+        + &track(1, "In1.Cu", (10.0, 30.0), (40.0, 30.0), 0.15)
+        + &track(4, "B.Cu", (10.0, 30.0), (40.0, 30.0), 0.15);
+    let files = Files::new("beyond", BROADSIDE, &body);
+    let (board, settings) = files.load(SignalChecks {
+        crosstalk: true,
+        crosstalk_limit: 0.0,
+        ..Default::default()
+    });
+    assert_eq!(of_kind(&checked(&board, &settings), Kind::Crosstalk), []);
+}
+
+/// With a track under the loud one on the layer below, beside the quiet one: grounded it shields, floating it passes
+/// on more than a third signal would, as the solver's matrices in `ecad-sim`'s tests show against NGSolve.
+#[test]
+fn a_track_under_the_loud_one_shields_as_far_as_it_is_grounded() {
+    let planes = zone(2, "F.Cu", &[[(0.0, 0.0), (100.0, 60.0)]]) + &zone(2, "B.Cu", &[[(0.0, 0.0), (100.0, 60.0)]]);
+    let with = |net: u32| {
+        let body = planes.clone()
+            + &track(1, "In1.Cu", (10.0, 30.0), (40.0, 30.0), 0.15)
+            + &track(net, "In1.Cu", (10.0, 30.3), (40.0, 30.3), 0.15)
+            + &track(4, "In2.Cu", (10.0, 30.3), (40.0, 30.3), 0.15);
+        let files = Files::new("between", BROADSIDE, &body);
+        let (board, settings) = files.load(SignalChecks {
+            crosstalk: true,
+            crosstalk_limit: 0.0,
+            ..Default::default()
+        });
+        let found = of_kind(&checked(&board, &settings), Kind::Crosstalk);
+        let from_loud = found
+            .iter()
+            .find(|f| f.note.as_deref().is_some_and(|n| n.starts_with("LOUD")));
+        from_loud.map_or(0.0, |f| f.found.unwrap() as f64 / 1e6)
+    };
+    let (grounded, floating, signal) = (with(2), with(0), with(3));
+    // 6.3, 8.3 and 10.4 % when this was written.
+    assert!(grounded < 0.85 * signal, "{grounded} against {signal}");
+    assert!(floating > 1.1 * signal, "{floating} against {signal}");
 }
 
 #[test]
