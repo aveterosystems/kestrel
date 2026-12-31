@@ -3,7 +3,7 @@
 use ecad_model::{Nm, Rect, to_mm};
 
 use super::Anneal;
-use crate::scene::{Body, ROOM_FOR_NAMES, Scene, Spot, moved, overlap, separation};
+use crate::scene::{Body, ROOM_FOR_NAMES, Scene, Spot, WAY_OUT, moved, overlap, separation};
 
 /// Bodies closer than this look as if they belong in one row.
 const ROW: Nm = 1_500_000;
@@ -16,8 +16,6 @@ const IN_LINE: Nm = 50_000;
 /// From here on two bodies look apart on purpose instead of nearly in line.
 const OUT_OF_LINE: Nm = 600_000;
 
-/// How far others keep from a body with many pins. A via with its gaps takes up to a millimetre, and a track passes it.
-pub(super) const AT_PINS: Nm = 1_500_000;
 /// What a millimetre of a channel costs even without tracks.
 const ALWAYS: f64 = 0.5;
 
@@ -98,25 +96,15 @@ impl Anneal<'_> {
     /// What it costs that two bodies leave the tracks between them less room than they need.
     fn in_the_way(&self, a: usize, b: usize, apart: Nm) -> f64 {
         let short = |of: Nm| to_mm((of - apart).max(0));
-        let channel = if self.scene.spare.belong_together(a, b) {
-            0.0
-        } else {
-            let tracks = f64::from(self.scene.channels.between(a, b));
-            (ALWAYS + self.weights.channel * tracks) * short(self.channels[a] + self.channels[b])
-        };
-        let at_pins = if self.scene.channels.has_many(a, b) {
-            self.weights.pins * short(self.at_pins)
-        } else {
-            0.0
-        };
-        channel + at_pins
+        if self.scene.spare.belong_together(a, b) {
+            return 0.0;
+        }
+        let tracks = f64::from(self.scene.channels.between(a, b));
+        (ALWAYS + self.weights.channel * tracks) * short(self.channels[a] + self.channels[b])
     }
 
     /// What it costs that one stands in front of pins of the other that it doesn't serve.
     fn shut_in(&self, a: usize, b: usize, side: usize) -> f64 {
-        if self.weights.shut_in == 0.0 {
-            return 0.0;
-        }
         let blocked = |chip: usize, part: usize| {
             let part = (&self.scene.bodies[part], self.spots[part]);
             self.scene.ways_out.blocked((chip, self.spots[chip]), part, side)
@@ -229,11 +217,11 @@ pub(super) fn sizes(scene: &Scene) -> Vec<usize> {
 }
 
 /// Bodies further apart than this cost each other nothing.
-pub(super) fn reach(scene: &Scene, channels: &[Nm], at_pins: Nm) -> Nm {
+pub(super) fn reach(scene: &Scene, channels: &[Nm]) -> Nm {
     let channel = channels.iter().copied().max().unwrap_or(0);
     ROW_OF_ALIKE
         .max(scene.strict.most)
-        .max(scene.largest_gap() + (2 * channel).max(scene.spare.most()).max(at_pins))
+        .max(scene.largest_gap() + (2 * channel).max(scene.spare.most()).max(WAY_OUT))
 }
 
 pub(super) fn channels(scene: &Scene, factor: f64) -> Vec<Nm> {

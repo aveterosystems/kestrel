@@ -34,8 +34,6 @@ pub(crate) struct Weights {
     pub crossing: f64,
     /// A millimetre less than the channel between two bodies, for each track that has to get out there.
     pub channel: f64,
-    /// A millimetre less than the room right at the pins of a body with many.
-    pub pins: f64,
     /// A millimetre of the way out of a pin that a part stands in and does not serve.
     pub shut_in: f64,
     /// Nothing left between two bodies of the most room they could have. It falls with the square of what is there.
@@ -75,8 +73,6 @@ pub(crate) struct Anneal<'a> {
     boxes: [Vec<Rect>; 2],
     coarse: [Boxes; 2],
     channels: Vec<Nm>,
-    /// How far others keep from the pins of a body with many.
-    at_pins: Nm,
     /// Bodies further apart than this cost nothing.
     reach: Nm,
     /// Small parts are to be in rows.
@@ -118,13 +114,11 @@ impl<'a> Anneal<'a> {
         let small = |r: &Rect| (r.max.x - r.min.x).max(r.max.y - r.min.y) <= SMALL;
         let bounds = scene.ground.bounds;
         let channels = near::channels(scene, tracks);
-        let at_pins = (near::AT_PINS as f64 * tracks) as Nm;
         let mut anneal = Self {
             boxes: Default::default(),
             coarse: Default::default(),
-            reach: near::reach(scene, &channels, at_pins),
+            reach: near::reach(scene, &channels),
             channels,
-            at_pins,
             is_small: scene
                 .bodies
                 .iter()

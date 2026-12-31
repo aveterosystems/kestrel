@@ -7,8 +7,6 @@
 use super::spare::FILLED;
 use super::{Scene, Wire};
 
-/// With so many pins to lead away, small parts right at a body would shut some of them in.
-const MANY: u32 = 16;
 /// The least that any body has beside it.
 const LEAST: f64 = 50_000.0;
 /// How finely the share is found that there is room for.
@@ -59,11 +57,6 @@ impl Channels {
     /// How many tracks have to get out between two bodies at most.
     pub fn between(&self, a: usize, b: usize) -> u32 {
         self.leading[a].min(self.leading[b])
-    }
-
-    /// Whether one of two bodies needs the room right at its pins, for the vias that lead away from them.
-    pub fn has_many(&self, a: usize, b: usize) -> bool {
-        self.leading[a].max(self.leading[b]) >= MANY
     }
 }
 

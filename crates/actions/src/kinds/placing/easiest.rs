@@ -47,6 +47,28 @@ pub(super) fn easiest(
             let (open, cost) =
                 roughly(&layout, run).map_or((usize::MAX, 0), |rough| (rough.open + missed(&layout), rough.cost));
             let worth = (layout.measures.overlaps, open, cost);
+            if std::env::var("ZZ_ALL").is_ok() {
+                let board = run.world.board();
+                let places = layout.places.iter().map(|p| {
+                    let (at, angle) = (p.place.at, p.place.angle);
+                    format!(
+                        "[\"{}\",{},{},{angle}]",
+                        board.footprints[p.part as usize].reference(),
+                        at.x,
+                        at.y
+                    )
+                });
+                let m = &layout.measures;
+                println!(
+                    "ZZ LAYOUT {{\"n\":{},\"over\":{},\"open\":{open},\"cost\":{cost},\"score\":{:.0},\"wire\":{},\"cross\":{},\"places\":[{}]}}",
+                    (search - 1) * OF_EACH + n,
+                    m.overlaps,
+                    m.score,
+                    m.wire_length / 1_000_000,
+                    m.crossings,
+                    places.collect::<Vec<_>>().join(",")
+                );
+            }
             if best.as_ref().is_none_or(|(least, _)| worth < *least) {
                 best = Some((worth, layout));
             }

@@ -50,9 +50,7 @@ pub(crate) const USUAL: Weights = Weights {
     over: 20.0,
     crossing: 3.75,
     channel: 1.0,
-    pins: 10.0,
-    // Their room right at the pins sees to it.
-    shut_in: 0.0,
+    shut_in: 3.0,
     room: 4.0,
     apart: 60.0,
     drawn: 20.0,
@@ -64,9 +62,7 @@ pub(crate) const USUAL: Weights = Weights {
 
 /// The same for the parts of a module by themselves, which are to look like one.
 pub(crate) const MODULE: Weights = Weights {
-    pins: 0.0,
     channel: 0.0,
-    shut_in: 3.0,
     tidy: 8.0,
     row: 5.0,
     ..USUAL

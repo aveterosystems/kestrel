@@ -69,6 +69,8 @@ pub(crate) struct Body {
     pub pins: Vec<Pin>,
     /// The nets of the pads of each pose on each side.
     pub pad_nets: [Vec<NetId>; 2],
+    /// Which of its parts each of those pads is on, by its place in `parts`.
+    pub pad_parts: [Vec<usize>; 2],
     /// By quarter turns.
     pub poses: Vec<Pose>,
     pub start: Spot,
@@ -85,9 +87,13 @@ impl Body {
         let anchor = footprints().next().map(|(_, f)| f.place.at).unwrap_or_default();
         let mut flat = Pose::empty();
         let mut pad_nets = [Vec::new(), Vec::new()];
-        parts
-            .iter()
-            .for_each(|&part| add_part(&mut flat, &mut pad_nets, rules, part));
+        let mut pad_parts = [Vec::new(), Vec::new()];
+        for (n, &part) in parts.iter().enumerate() {
+            add_part(&mut flat, &mut pad_nets, rules, part);
+            for (own, nets) in pad_parts.iter_mut().zip(&pad_nets) {
+                own.resize(nets.len(), n);
+            }
+        }
         if flat.boxes.iter().all(Vec::is_empty) {
             flat.yard = Rect::around([anchor]).grown(MARGIN);
             flat.boxes[0].push(flat.yard);
@@ -113,6 +119,7 @@ impl Body {
             parts: footprints().map(|(n, f)| (n, place(f))).collect(),
             pins: pins.collect(),
             pad_nets,
+            pad_parts,
             start: Spot { at: anchor, turn: 0 },
             moves,
             area: if size.is_empty() { 0.0 } else { area(&size) },

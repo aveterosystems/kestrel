@@ -10,14 +10,14 @@ use super::{Body, Spot, moved, overlap};
 
 /// Fewer pins than this can be led round what stands in front of them.
 const MANY: usize = 16;
-/// How far from the chip its pins have to be free. A via with its gaps takes up to a millimetre, and a track passes it.
-const DEPTH: Nm = 1_500_000;
+/// How far from the ends of its pins a chip has to be free. A via with its gaps takes up to a millimetre, and a track passes it.
+pub(crate) const DEPTH: Nm = 1_500_000;
 /// Pads this close to the side of a chip are along it. Those further in are led out between the others.
 const ALONG: Nm = 300_000;
 
 struct WayOut {
     net: NetId,
-    /// Straight out from the pad to `DEPTH` past the courtyard, for each way that the body can be turned.
+    /// Straight out from the pad for `DEPTH`, for each way that the body can be turned.
     lanes: Vec<Rect>,
 }
 
@@ -37,17 +37,31 @@ impl WaysOut {
         let is_led_away = |net: NetId| {
             net != NetId::NONE && pads.get(net.0 as usize).is_some_and(|&n| n > 1) && !poured.contains(&net)
         };
-        let ways = |body: &Body, side: usize| {
-            let nets = body.pad_nets[side].iter().enumerate();
-            let ways = nets.filter(|(_, net)| is_led_away(**net)).filter_map(|(pad, &net)| {
-                let lanes = body.poses.iter().map(|pose| lane(&pose.pads[side], pad, &pose.yard));
+        // A chip in a circuit has its own pins to get out of, whatever else the circuit holds.
+        let of_part = |body: &Body, side: usize, part: usize| {
+            let own = (0..body.pad_nets[side].len()).filter(|&pad| body.pad_parts[side][pad] == part);
+            let own: Vec<usize> = own.collect();
+            let around = |pads: &[Rect]| own.iter().fold(Rect::EMPTY, |all, &pad| all.union(pads[pad]));
+            let all: Vec<Rect> = body.poses.iter().map(|pose| around(&pose.pads[side])).collect();
+            let ways = own.iter().filter(|&&pad| is_led_away(body.pad_nets[side][pad]));
+            let ways = ways.filter_map(|&pad| {
+                let lanes = body
+                    .poses
+                    .iter()
+                    .zip(&all)
+                    .map(|(pose, all)| lane(&pose.pads[side][pad], all));
                 Some(WayOut {
-                    net,
+                    net: body.pad_nets[side][pad],
                     lanes: lanes.collect::<Option<_>>()?,
                 })
             });
             let ways: Vec<WayOut> = ways.collect();
             if ways.len() < MANY { Vec::new() } else { ways }
+        };
+        let ways = |body: &Body, side: usize| {
+            (0..body.parts.len())
+                .flat_map(|part| of_part(body, side, part))
+                .collect()
         };
         Self(bodies.iter().map(|body| [ways(body, 0), ways(body, 1)]).collect())
     }
@@ -83,39 +97,18 @@ fn into(lane: &Rect, r: &Rect) -> Nm {
     }
 }
 
-/// From a pad at the side of a chip straight out. `None` for one further in.
-fn lane(pads: &[Rect], pad: usize, yard: &Rect) -> Option<Rect> {
-    let all = pads.iter().fold(Rect::EMPTY, |all, r| all.union(*r));
-    let r = pads[pad];
+/// From a pad at the side of a chip straight out, where `all` is round all its pads. `None` for one further in.
+fn lane(r: &Rect, all: &Rect) -> Option<Rect> {
+    let rect = |min: (Nm, Nm), max: (Nm, Nm)| Rect {
+        min: Point::new(min.0, min.1),
+        max: Point::new(max.0, max.1),
+    };
+    let (min, max) = (all.min, all.max);
     let ways = [
-        (
-            r.min.x - all.min.x,
-            Rect {
-                min: Point::new(yard.min.x - DEPTH, r.min.y),
-                max: Point::new(yard.min.x, r.max.y),
-            },
-        ),
-        (
-            all.max.x - r.max.x,
-            Rect {
-                min: Point::new(yard.max.x, r.min.y),
-                max: Point::new(yard.max.x + DEPTH, r.max.y),
-            },
-        ),
-        (
-            r.min.y - all.min.y,
-            Rect {
-                min: Point::new(r.min.x, yard.min.y - DEPTH),
-                max: Point::new(r.max.x, yard.min.y),
-            },
-        ),
-        (
-            all.max.y - r.max.y,
-            Rect {
-                min: Point::new(r.min.x, yard.max.y),
-                max: Point::new(r.max.x, yard.max.y + DEPTH),
-            },
-        ),
+        (r.min.x - min.x, rect((min.x - DEPTH, r.min.y), (min.x, r.max.y))),
+        (max.x - r.max.x, rect((max.x, r.min.y), (max.x + DEPTH, r.max.y))),
+        (r.min.y - min.y, rect((r.min.x, min.y - DEPTH), (r.max.x, min.y))),
+        (max.y - r.max.y, rect((r.min.x, max.y), (r.max.x, max.y + DEPTH))),
     ];
     let nearest = ways.into_iter().min_by_key(|(off, _)| *off)?;
     (nearest.0 <= ALONG).then_some(nearest.1)
@@ -133,12 +126,13 @@ mod tests {
 
     #[test]
     fn a_way_out_leads_from_the_nearest_side_and_not_from_the_middle() {
-        let pads = [(-5, 0), (5, 0), (0, -5), (0, 5), (0, 0)].map(|(x, y)| square(x * MM, y * MM, MM / 10));
-        let yard = square(0, 0, 6 * MM);
-        let left = lane(&pads, 0, &yard).unwrap();
+        let end = 6 * MM - MM / 10;
+        let pads = [(-end, 0), (end, 0), (0, -end), (0, end), (0, 0)].map(|(x, y)| square(x, y, MM / 10));
+        let all = square(0, 0, 6 * MM);
+        let left = lane(&pads[0], &all).unwrap();
         assert_eq!((left.min.x, left.max.x), (-6 * MM - DEPTH, -6 * MM));
         assert_eq!((left.min.y, left.max.y), (-MM / 10, MM / 10));
-        assert_eq!(lane(&pads, 4, &yard), None);
+        assert_eq!(lane(&pads[4], &all), None);
         // It reaches from 7 to 9 mm, and the lane to 7.5 mm.
         assert_eq!(into(&left, &square(-8 * MM, 0, MM)), MM / 2);
         assert_eq!(into(&left, &square(-8 * MM, 3 * MM, MM)), 0);
