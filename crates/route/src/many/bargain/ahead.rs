@@ -20,6 +20,9 @@ const INLAND: f32 = 5.0;
 /// How far from the edge a supply may run and still be along it, and how much further in it costs the whole of that.
 const LANE: f32 = 2.0e6;
 const DEEP: f32 = 5.0e6;
+/// How many times more a step costs round a large chip, where its signals go down. So a supply goes straight in to each
+/// pad and not round the chip along its pins.
+const ROUND_CHIP: f32 = 10.0;
 /// What being where another supply is costs.
 const PRESSURE: f32 = 50.0;
 
@@ -118,7 +121,7 @@ impl Try<'_> {
     /// Makes the places dear that a supply ought to leave to others: where many want through, and well inside the board.
     fn make_dear(&mut self, n: usize, demand: &Demand, crowd: &[f32]) {
         let grid = &self.ground.grid;
-        let line = &self.ground.lines[n];
+        let (line, trunks) = (&self.ground.lines[n], &self.ground.trunks);
         // The run of one that has tracks already is there, and the rest goes to it the shortest way.
         let inland = if line.has_tracks() { 0.0 } else { INLAND };
         for (at, history) in self.traffic.history.iter_mut().enumerate() {
@@ -126,7 +129,9 @@ impl Try<'_> {
             let to_edge = x.min(y).min(grid.width - 1 - x).min(grid.height - 1 - y) as f32 * grid.step as f32;
             let deep = ((to_edge - LANE) / DEEP).clamp(0.0, 1.0);
             let crowd = crowd[demand.at(layer, x / demand.side, y / demand.side)];
-            *history = line.own.weight * (CROWD * crowd + inland * deep);
+            let is_round_chip = trunks.is_round_chip(grid.layers[layer], grid.point_of(at as u32));
+            let round_chip = if is_round_chip { ROUND_CHIP } else { 0.0 };
+            *history = line.own.weight * (CROWD * crowd + inland * deep + round_chip);
         }
     }
 }

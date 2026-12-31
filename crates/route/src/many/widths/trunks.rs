@@ -4,7 +4,8 @@
 
 use std::collections::BTreeSet;
 
-use ecad_model::{Board, LayerId, NetId, Nm};
+use ecad_model::{Board, LayerId, NetId, Nm, Point, Rect};
+use ecad_rules::shape::pad_centre;
 
 use crate::many::board::grid::Grid;
 use crate::many::board::whole;
@@ -13,12 +14,17 @@ use crate::many::board::whole;
 pub(in crate::many) const BROADER: Nm = 2;
 /// How many times more a step of theirs costs on any other layer.
 const ELSEWHERE: f32 = 3.0;
+/// The signals of a part with so many pins go down through vias round it, up to so far from its pads.
+const MANY_PINS: usize = 16;
+const ROUND_CHIP: Nm = 2_500_000;
 
 #[derive(Clone, Debug, Default, PartialEq)]
 pub(in crate::many) struct Trunks {
     nets: BTreeSet<NetId>,
     /// Their side.
     side: Option<LayerId>,
+    /// Where the signals of large parts go down.
+    chips: Vec<Rect>,
 }
 
 impl Trunks {
@@ -46,7 +52,13 @@ impl Trunks {
         Self {
             nets: side.iter().flat_map(|_| nets.iter().copied()).collect(),
             side,
+            chips: chips(board),
         }
+    }
+
+    /// Whether the signals of a large part want to go down there, which a run round it would shut in.
+    pub fn is_round_chip(&self, layer: LayerId, at: Point) -> bool {
+        self.side == Some(layer) && self.chips.iter().any(|chip| chip.contains(at))
     }
 
     pub fn has(&self, net: NetId) -> bool {
@@ -67,6 +79,12 @@ impl Trunks {
         };
         (self.nets.clone(), grid.layers.iter().zip(usual).map(of).collect())
     }
+}
+
+fn chips(board: &Board) -> Vec<Rect> {
+    let large = board.footprints.iter().filter(|part| part.pads.len() >= MANY_PINS);
+    let around = large.map(|part| Rect::around(part.pads.iter().map(|pad| pad_centre(pad, &part.place))));
+    around.map(|pads| pads.grown(ROUND_CHIP)).collect()
 }
 
 #[cfg(test)]
