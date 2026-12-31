@@ -1,6 +1,6 @@
 //! Which of several layouts to take. No estimate of a layout says well enough how it routes, so the router has a short go
-//! at each. Those that leave about as few connections open as any are as good as each other, and of them the one with the
-//! shortest tracks and fewest vias counts, which is the tidiest to look at as well.
+//! at each. The one with the shortest tracks and fewest vias counts, which is the tidiest to look at as well, with a high
+//! price on each connection that is left open.
 
 use std::sync::Arc;
 use std::time::{Duration, Instant};
@@ -20,23 +20,19 @@ pub(super) const OF_EACH: usize = 4;
 /// After so long no more are begun, and the best so far counts.
 const LONGEST: Duration = Duration::from_secs(300);
 
-/// One more open connection for so many on the board says nothing of a layout, as a whole go joins that or another one.
+/// What a connection that a short go leaves open counts, in average ones. A whole go joins most of those, by longer ways
+/// and by moving others.
+const DEAR: f64 = 10.0;
+/// Up to one open connection for so many on the board, a layout is as good as routed.
 const OF_NOTE: usize = 50;
 
 /// A layout with what the router made of it.
+#[cfg_attr(test, derive(Clone))]
 struct Tried {
     layout: Layout,
     open: usize,
     missed: usize,
     cost: Nm,
-}
-
-impl Tried {
-    /// Less is better. A need that isn't met is as bad as a connection that stays open.
-    fn worth(&self) -> (usize, usize, Nm) {
-        let left = self.open.saturating_add(self.missed);
-        (self.layout.measures.overlaps, left, self.cost)
-    }
 }
 
 /// The best of several layouts, of which those of the `first` search are there already. `another` makes the n-th search,
@@ -49,7 +45,7 @@ pub(super) fn easiest(
 ) -> Option<Layout> {
     let until = Instant::now() + LONGEST;
     let is_over = || run.watch.is_stopped() || Instant::now() > until;
-    let doubt = connections(run.world.board()) / OF_NOTE;
+    let connections = connections(run.world.board());
     let mut tried: Vec<Tried> = Vec::new();
     let mut next = first;
     for search in 1..=SEARCHES {
@@ -60,7 +56,7 @@ pub(super) fn easiest(
             }
             run.watch
                 .tell(format!("trying to route layout {}", (search - 1) * OF_EACH + n + 1));
-            let (open, cost) = roughly(&layout, run).map_or((usize::MAX, 0), |rough| (rough.open, rough.cost));
+            let (open, cost) = roughly(&layout, run).map_or((0, Nm::MAX), |rough| (rough.open, rough.cost));
             let missed = missed(&layout);
             if std::env::var("ZZ_ALL").is_ok() {
                 let board = run.world.board();
@@ -94,26 +90,25 @@ pub(super) fn easiest(
         if search == SEARCHES || is_over() {
             break;
         }
-        let is_open = tried.iter().all(|one| one.open.saturating_add(one.missed) > doubt);
+        let is_open = tried
+            .iter()
+            .all(|one| one.open.saturating_add(one.missed) > connections / OF_NOTE);
         next = another(search, is_open);
     }
-    tidiest(tried, doubt).filter(|_| !run.watch.is_stopped())
+    tidiest(tried, connections).filter(|_| !run.watch.is_stopped())
 }
 
-/// Of the layouts that leave no more open than the best and so many, the one with the least track.
-fn tidiest(tried: Vec<Tried>, doubt: usize) -> Option<Layout> {
-    let (overlaps, left, _) = tried.iter().map(Tried::worth).min()?;
-    let missed = tried
-        .iter()
-        .filter(|one| one.worth().1 == left)
-        .map(|one| one.missed)
-        .min()?;
-    let is_as_good = |one: &Tried| {
-        let (own, open, _) = one.worth();
-        own == overlaps && one.missed <= missed && open <= left.saturating_add(doubt)
-    };
-    let good = tried.into_iter().filter(is_as_good);
-    good.min_by_key(|one| one.cost).map(|one| one.layout)
+/// The layout with the least track, where each connection that is left open and each need that isn't met counts as
+/// `DEAR` average ones.
+fn tidiest(tried: Vec<Tried>, connections: usize) -> Option<Layout> {
+    let least = tried.iter().map(|one| one.cost).min()?;
+    let price = DEAR * least as f64 / connections.max(1) as f64;
+    let worth = |one: &Tried| one.cost as f64 + price * (one.open as f64 + one.missed as f64);
+    let best = tried.into_iter().min_by(|a, b| {
+        let overlaps = a.layout.measures.overlaps.cmp(&b.layout.measures.overlaps);
+        overlaps.then(worth(a).total_cmp(&worth(b)))
+    });
+    best.map(|one| one.layout)
 }
 
 /// How many connections it takes to join all pads but those of the ground, which goes down to its area.
@@ -246,22 +241,22 @@ mod tests {
     }
 
     #[test]
-    fn one_open_connection_among_many_says_less_than_the_length_of_the_tracks() {
+    fn an_open_connection_is_weighed_against_the_length_of_the_tracks() {
         let one = |x, open, missed, cost| Tried {
             layout: layout(x),
             open,
             missed,
             cost,
         };
-        let taken = |doubt| {
-            tidiest(
-                vec![one(1., 0, 0, 9), one(2., 1, 0, 5), one(3., 2, 0, 1), one(4., 0, 1, 1)],
-                doubt,
-            )
-        };
-        assert_eq!(taken(0), Some(layout(1.)));
-        assert_eq!(taken(1), Some(layout(2.)), "a need that is missed is never in doubt");
-        assert_eq!(taken(2), Some(layout(3.)));
+        // An average connection is 10 long, so an open one counts 100.
+        let taken = |others: Vec<Tried>| tidiest([vec![one(1., 0, 0, 1150)], others].concat(), 100);
+        assert_eq!(taken(vec![one(2., 1, 0, 1000)]), Some(layout(2.)));
+        assert_eq!(taken(vec![one(2., 2, 0, 1000)]), Some(layout(1.)));
+        assert_eq!(
+            taken(vec![one(2., 1, 1, 1000)]),
+            Some(layout(1.)),
+            "a need counts the same"
+        );
     }
 
     #[test]

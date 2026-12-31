@@ -42,8 +42,7 @@ No estimate says well which layout routes best. On five crowded boards the lengt
 
 - **A short go** looks at 75 million places before it settles, a tenth of what a whole go may do. With 25 million it chose worse, 20.5 open instead of 15, and took nearly as long.
 - **Three searches, and four layouts of each.** The best of a search is often only its second or third to route.
-- **Fewest connections open counts first**, and a need that isn't met counts like one of them.
-- **The shortest tracks count next.** One open connection for every 50 on the board says nothing, as a whole go joins that one or another. Layouts within that are as good as each other, and the one with the shortest tracks and fewest vias is taken. Needs that aren't met are never within it.
+- **The shortest tracks and fewest vias count,** and each connection that stays open costs as much as ten average ones. So does a need that isn't met. A whole go joins most of what a short one leaves open, but by longer ways.
 - **One at a time**, as a go of the router uses all the cores and as much memory as it may have. After five minutes none is begun any more, and the best so far counts.
 - **Can be left out:** turn off **Compare layouts by routing**. Parts that are selected or named are placed without it.
 
