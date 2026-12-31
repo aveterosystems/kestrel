@@ -411,6 +411,15 @@ fn mask_is_coloured_on_one_side_or_both() {
     assert_eq!(colours(history.board()), [Some("Blue".into()), Some("Blue".into())]);
     history.apply(&mask(Some(Side::Bottom), None)).unwrap();
     assert_eq!(colours(history.board()), [Some("Blue".into()), None]);
+    history.apply(&mask(None, Some("#111111D4"))).unwrap();
+    history.apply_more(&mask(None, Some("#222222D4"))).unwrap();
+    history.apply_more(&mask(None, Some("#333333D4"))).unwrap();
+    history.undo();
+    assert_eq!(
+        colours(history.board()),
+        [Some("Blue".into()), None],
+        "a drag is one step"
+    );
     history.undo();
     history.undo();
     assert_eq!(history.board().stackup, board.stackup);
