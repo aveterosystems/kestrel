@@ -2,6 +2,7 @@
 //!
 //! A row of capacitors and resistors round a chip shuts its signals in: each then needs a via between its pad and the
 //! part in front of it. Hand-made boards have the capacitors at the supply pins, and nothing in front of the others.
+//! What serves a pin has its own end to it, as the other end would shut the pin in.
 //!
 //! A chip or connector whose pins lead to the other side needs a via at each, and the vias need room there too. So the
 //! ways out of those pins stay free on that side as well, over the pins themselves and to both sides of them.
@@ -28,11 +29,19 @@ struct WayOut {
     net: NetId,
     /// Straight out from the pad for `DEPTH`, for each way that the body can be turned.
     lanes: Vec<Rect>,
+    /// Whether tracks can be led round what stands there, as the chip has few pins.
+    is_of_few: bool,
+}
+
+impl WayOut {
+    fn lane(&self, at: Spot) -> Rect {
+        moved(&self.lanes[usize::from(at.turn) % self.lanes.len()], at.at)
+    }
 }
 
 #[derive(Default)]
 pub(crate) struct WaysOut {
-    /// By body and side.
+    /// By body and side, with those of small chips, which only what serves the pin can shut in.
     own: Vec<[Vec<WayOut>; 2]>,
     /// Those that lead to the other side, by body and the side they lead to.
     through: Vec<(usize, usize, Vec<WayOut>)>,
@@ -71,11 +80,16 @@ impl WaysOut {
                 Some(WayOut {
                     net: body.pad_nets[side][pad],
                     lanes: lanes.collect::<Option<_>>()?,
+                    is_of_few: false,
                 })
             });
-            let ways: Vec<WayOut> = ways.collect();
-            let many = if to == To::ThisSide { MANY } else { MANY_THROUGH };
-            if ways.len() < many { Vec::new() } else { ways }
+            let mut ways: Vec<WayOut> = ways.collect();
+            let is_of_few = ways.len() < if to == To::ThisSide { MANY } else { MANY_THROUGH };
+            ways.iter_mut().for_each(|way| way.is_of_few = is_of_few);
+            match is_of_few && (to == To::OtherSide || own.len() < PINS_OF_A_CHIP) {
+                true => Vec::new(),
+                false => ways,
+            }
         };
         let ways = |body: &Body, side: usize, to: To| -> Vec<WayOut> {
             (0..body.parts.len())
@@ -102,13 +116,17 @@ impl WaysOut {
     /// pin, such as a capacitor behind a chip. A larger one covers it with the rest of its pins.
     pub fn blocked_through(&self, (chip, at): (usize, Spot), part: (&Body, Spot), side: usize) -> Nm {
         let ways = self.through.iter().find(|(body, to, _)| (*body, *to) == (chip, side));
-        let shares = |net: NetId| part.0.pins.len() <= 2 && has(part.0, net);
+        let shares = |way: &WayOut| part.0.pins.len() <= 2 && has(part.0, way.net);
         ways.map_or(0, |(_, _, ways)| covered(ways, at, part, side, shares))
     }
 
-    /// How far a part stands in the ways out of the pins of a chip that it doesn't serve, all added up.
+    /// How far a part stands in the ways out of the pins of a chip that it doesn't serve, or with its wrong end in that
+    /// of one that it does, all added up.
     pub fn blocked(&self, (chip, at): (usize, Spot), part: (&Body, Spot), side: usize) -> Nm {
-        covered(&self.own[chip][side], at, part, side, |net| has(part.0, net))
+        let ways = &self.own[chip][side];
+        let turned = ways.iter().filter(|way| has(part.0, way.net));
+        let turned: Nm = turned.map(|way| wrong_end(way, at, part, side)).sum();
+        turned + covered(ways, at, part, side, |way| way.is_of_few || has(part.0, way.net))
     }
 }
 
@@ -123,18 +141,38 @@ fn has(part: &Body, net: NetId) -> bool {
     part.pins.iter().any(|pin| pin.net == net)
 }
 
-/// How far a part stands in ways out, without those of nets that may be there.
-fn covered(ways: &[WayOut], at: Spot, (part, spot): (&Body, Spot), side: usize, may_be: impl Fn(NetId) -> bool) -> Nm {
+/// How far a part stands in ways out, without those that it may be in.
+fn covered(
+    ways: &[WayOut],
+    at: Spot,
+    (part, spot): (&Body, Spot),
+    side: usize,
+    may_be: impl Fn(&WayOut) -> bool,
+) -> Nm {
     if ways.is_empty() {
         return 0;
     }
     let boxes = &part.poses[usize::from(spot.turn) % part.poses.len()].boxes[side];
     let into = |way: &WayOut| {
-        let lane = moved(&way.lanes[usize::from(at.turn) % way.lanes.len()], at.at);
+        let lane = way.lane(at);
         let into = boxes.iter().map(|r| into(&lane, &moved(r, spot.at)));
         into.max().unwrap_or(0)
     };
-    ways.iter().filter(|way| !may_be(way.net)).map(into).sum()
+    ways.iter().filter(|way| !may_be(way)).map(into).sum()
+}
+
+/// How far a part that serves a pin has pads of other nets in the way out of it, nearer than its own pad.
+fn wrong_end(way: &WayOut, at: Spot, (part, spot): (&Body, Spot), side: usize) -> Nm {
+    let lane = way.lane(at);
+    let pads = &part.poses[usize::from(spot.turn) % part.poses.len()].pads[side];
+    let pads = pads.iter().map(|pad| into(&lane, &moved(pad, spot.at)));
+    let of = |is_own: bool| {
+        let pads = pads.clone().zip(&part.pad_nets[side]);
+        let pads = pads.filter(|(_, net)| (**net == way.net) == is_own);
+        pads.map(|(into, _)| into).max().unwrap_or(0)
+    };
+    let (own, other) = (of(true), of(false));
+    if other > own { other } else { 0 }
 }
 
 /// By net, on how many bodies it has a pad on each side.

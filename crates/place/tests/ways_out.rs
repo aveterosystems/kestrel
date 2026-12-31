@@ -66,3 +66,24 @@ fn a_part_leaves_room_for_the_vias_of_a_connector_on_the_other_side() {
     // A few pins can be led round it.
     assert!(away(4) < mm(0.5) && away(9) >= mm(1.5), "{} and {}", away(4), away(9));
 }
+
+#[test]
+fn what_serves_a_pin_does_not_shut_it_in_with_its_wrong_end() {
+    let side = |x: f64, first: u32| (0..5).map(move |n| (x, 0.5 * f64::from(n) - 1.0, first + n));
+    let pins: Vec<_> = side(-1.5, 1).chain(side(1.5, 6)).collect();
+    let parts = vec![part("U1", (4.0, 3.0), &pins), small("R1", 3, 4)];
+    let mut board = board((20.0, 20.0), parts);
+    made::put(&mut board, 0, 10.0, 10.0);
+    change(&mut board, 0, |f| f.locked = true);
+    // The pad on the fourth pin is wanted at the third, which would be right in front of that.
+    let at_pin = Need::Near {
+        thing: Thing::Pad(PadRef { part: 1, pad: 1 }),
+        to: PadRef { part: 0, pad: 2 },
+        distance: 0,
+    };
+    let after = placed(&board, vec![wish(at_pin)]).1;
+    let (pin, wrong) = (pad(&after, 0, 2), pad(&after, 1, 1));
+    // The pin and the pad are 0.4 mm wide.
+    let (aside, ahead) = ((pin.y - wrong.y).abs(), pin.x - wrong.x);
+    assert!(aside >= mm(0.4) || ahead < 0, "{aside} {ahead}");
+}
