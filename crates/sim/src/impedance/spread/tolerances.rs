@@ -34,7 +34,7 @@ impl Input {
     pub fn source(self) -> &'static str {
         match self {
             Self::Height => "Eurocircuits: ±10 % for FR-4 cores, prepreg alike",
-            Self::Permittivity => "Assumed. No maker or standard publishes one for FR-4",
+            Self::Permittivity => "Isola 370HR: 0.02 for each % of resin. Aismalibar: resin ±2 %",
             Self::Width => "JLCPCB: ±20 %. IPC-6012 allows 20 % narrower",
             Self::Copper => "IPC-4562 via Eurocircuits: foil up to 10 % thin",
             Self::Mask => "JLCPCB: 13 to 15 µm over tracks, 20 to 30 µm beside them",
@@ -58,9 +58,10 @@ impl Default for Tolerances {
     /// What the makers publish where the board's own maker is not known.
     fn default() -> Self {
         Self {
-            // shortcut: dielectric constant ±5 % is our own figure, as no sheet we could read gives one for FR-4;
-            // replace it when a maker or the user states one.
-            shares: [0.10, 0.05, 0.20, 0.10, 0.50],
+            // The dielectric constant follows the resin content: Isola's 370HR tables (revision E, 2020) give 0.018 to
+            // 0.021 less at 1 GHz for each per cent more resin in 1080, 2116 and 7628, about 0.5 % of it, and
+            // Aismalibar's FR-4 prepreg sheet DS_47 holds resin content to ±2 %.
+            shares: [0.10, 0.01, 0.20, 0.10, 0.50],
         }
     }
 }
