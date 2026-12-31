@@ -11,6 +11,7 @@
 //! - `mesh` lays squares over the copper, and `equations` solves large sets of equations.
 //! - `power` finds the currents and `heat` the temperatures, painted as a `map`.
 //! - [`impedance`] works out what signals meet along a track, apart from all this.
+//! - [`ibis`] reads what chip makers say of their drivers and receivers.
 //! - [`signals`] looks for what harms signals on their way.
 //! - [`loops`] works out the inductance of the loop that a converter switches its current in.
 //! - [`decoupling`] works out the impedance a load sees into its supply, and what each capacitor does for it.
@@ -23,6 +24,7 @@ pub mod decoupling;
 mod equations;
 mod heat;
 mod holes;
+pub mod ibis;
 pub mod impedance;
 pub mod loops;
 mod map;
