@@ -25,6 +25,10 @@ pub(crate) const DEPTH: Nm = 1_500_000;
 /// Pads this close to the side of a chip are along it. Those further in are led out between the others.
 const ALONG: Nm = 300_000;
 
+/// How many times more it costs that the wrong end of a part is in front of the pin it serves. It pulls that close itself,
+/// and closer than a track gets past.
+const WRONG_END: Nm = 3;
+
 struct WayOut {
     net: NetId,
     /// Straight out from the pad for `DEPTH`, for each way that the body can be turned.
@@ -126,7 +130,7 @@ impl WaysOut {
         let ways = &self.own[chip][side];
         let turned = ways.iter().filter(|way| has(part.0, way.net));
         let turned: Nm = turned.map(|way| wrong_end(way, at, part, side)).sum();
-        turned + covered(ways, at, part, side, |way| way.is_of_few || has(part.0, way.net))
+        WRONG_END * turned + covered(ways, at, part, side, |way| way.is_of_few || has(part.0, way.net))
     }
 }
 
