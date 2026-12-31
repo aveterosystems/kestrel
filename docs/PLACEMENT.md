@@ -11,7 +11,7 @@ Kestrel places the parts of a board by itself: the ones you choose, those off th
 5. **One by one.** Simulated annealing then moves, turns and swaps one or two parts at a time, on the exact measures. A connector that goes to an edge pushes another one there aside. A [block](#blocks) is also moved, turned and swapped as a whole.
 6. **Settling.** The last overlaps are taken out, each part going to the closest free place.
 7. **Many tries.** Sixteen of these run on all cores, each with other settings. The best quarter goes on for longer, and the best of all counts.
-8. **[Comparing](#comparing-layouts).** The router has a short go at up to twelve layouts, and the best to route counts.
+8. **[Comparing](#comparing-layouts).** The router has a short go at up to six layouts, and the best to route counts.
 
 The same board and choices give the same layout on every computer, unless comparing runs into its time limit. It can be stopped at any time.
 
@@ -45,7 +45,7 @@ All is in millimetres of track, so that one can be weighed against the other:
 No estimate says well which layout routes best. On five crowded boards the length of the nets said nothing, and crossings and crowding only a little. A short go of the router says it: of six layouts of each board, any one left 34 connections open on average after routing in full, over all five boards, and the one chosen by a short go 15. The best that could have been chosen left 12.
 
 - **A short go** looks at 75 million places before it settles, a tenth of what a whole go may do. With 25 million it chose worse, 20.5 open instead of 15, and took nearly as long.
-- **Three searches, and four layouts of each.** The best of a search is often only its second or third to route.
+- **Three searches, and two layouts of each.** The best of a search is often only its second to route. On 22 runs with four of each, the best of these six was 0.5 % worse on average than the best of all twelve, and four of one search were 5.4 % worse.
 - **The shortest tracks and fewest vias count,** and each connection that stays open costs as much as ten average ones. So does a need that isn't met. A whole go joins most of what a short one leaves open, but by longer ways.
 - **One at a time**, as a go of the router uses all the cores and as much memory as it may have. After five minutes none is begun any more, and the best so far counts.
 - **Can be left out:** turn off **Compare layouts by routing**. Parts that are selected or named are placed without it.

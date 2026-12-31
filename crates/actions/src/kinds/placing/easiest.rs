@@ -14,9 +14,9 @@ use super::left_behind;
 use crate::Run;
 
 /// So many searches are made at most, and so many layouts of each compared. The best of a search is often only its
-/// second or third to route. The measures are in `docs/PLACEMENT.md`.
+/// second to route. The measures are in `docs/PLACEMENT.md`.
 pub(super) const SEARCHES: usize = 3;
-pub(super) const OF_EACH: usize = 4;
+pub(super) const OF_EACH: usize = 2;
 /// After so long no more are begun, and the best so far counts.
 const LONGEST: Duration = Duration::from_secs(300);
 
