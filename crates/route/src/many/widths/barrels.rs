@@ -51,10 +51,16 @@ struct Side {
 
 type Sides = BTreeMap<LayerId, Side>;
 
-/// Lays them beside the new vias that need them, joined on the same layers. Gives the places without room. Everything
-/// stays as it was where that would cut something off.
-pub(in crate::many) fn add(world: &World, now: &mut Now, laid: &mut Laid, watch: &Watch) -> Vec<FewVias> {
-    let mut places: Vec<Place> = short_of(now, laid);
+/// Lays them beside the new vias that need them, joined on the same layers. Those of a trunk need them for all that it
+/// is wide, also where somebody drew it. Gives the places without room. Everything stays as it was where that would cut
+/// something off.
+pub(in crate::many) fn add(
+    world: &World,
+    now: &mut Now,
+    laid: &mut Laid,
+    (trunks, watch): (&[NetId], &Watch),
+) -> Vec<FewVias> {
+    let mut places: Vec<Place> = short_of(now, laid, trunks);
     if places.is_empty() {
         return Vec::new();
     }
@@ -101,13 +107,15 @@ struct Place {
     new: Laid,
 }
 
-fn short_of(now: &Now, laid: &Laid) -> Vec<Place> {
-    let first = now.world.board().vias.len() - laid.vias.len();
-    let vias = laid.vias.iter().zip(first..);
+fn short_of(now: &Now, laid: &Laid, trunks: &[NetId]) -> Vec<Place> {
+    let vias = &now.world.board().vias;
+    let first = vias.len() - laid.vias.len();
+    let vias = vias.iter().zip(0..);
+    let vias = vias.filter(|(via, n)| *n >= first || trunks.contains(&via.net));
     // The width of a pair is for its impedance, and more vias would spoil that.
     let vias = vias.filter(|(via, _)| !now.world.rules().is_side_by_side(via.net));
     let places = vias.filter_map(|(via, n)| {
-        let sides = sides(now, n);
+        let sides = sides(now, n, trunks.contains(&via.net));
         let needs = (carried(&sides) / current::of_via(via.drill, PLATING)).ceil() as usize;
         (needs > 1).then(|| Place {
             via: via.clone(),
@@ -119,7 +127,7 @@ fn short_of(now: &Now, laid: &Laid) -> Vec<Place> {
     places.collect()
 }
 
-fn sides(now: &Now, via: usize) -> Sides {
+fn sides(now: &Now, via: usize, is_trunk: bool) -> Sides {
     let board = now.world.board();
     let (first, last) = (board.copper().next(), board.copper().last());
     let mut sides = Sides::new();
@@ -133,10 +141,11 @@ fn sides(now: &Now, via: usize) -> Sides {
     let joined = now.joined.joined_to(Joined::Via(via));
     for other in &joined {
         match other {
-            Joined::Track(n) => add(
-                board.tracks[*n].layer,
-                asked(&now.world, board.tracks[*n].net, board.tracks[*n].layer),
-            ),
+            Joined::Track(n) => {
+                let track = &board.tracks[*n];
+                let asked = asked(&now.world, track.net, track.layer);
+                add(track.layer, if is_trunk { asked.max(track.width) } else { asked });
+            }
             // A pad right on a via takes what a track to it would.
             Joined::Pad { .. } => {
                 let found = named(*other).and_then(|id| id.find(board));

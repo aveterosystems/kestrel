@@ -186,7 +186,7 @@ pub(super) fn instructions() -> String {
          larger than its pads need, as it radiates. Signals and supplies of some milliamps stay tracks.\n\
          - Then route_nets once for the \
          whole board: it works out the order itself, and nets that are laid by themselves first only stand in the way of the \
-         rest. A ground area for the side of the parts comes after that, so \
+         rest. Only the run of the main supply you draw before, by its guide. A ground area for the side of the parts comes after that, so \
          that each ground pin has a via of its own. Many crossings or open ends mean that the placement has to change, not \
          that routing has to be tried again.\n\
          - Keep the ground layer in one piece, above all with two layers: what has to cross goes down for a few \

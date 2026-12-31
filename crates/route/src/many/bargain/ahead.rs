@@ -15,6 +15,11 @@ use crate::many::search::way::Way;
 const SQUARE: f64 = 1.0e6;
 /// How many times more a step costs for each track that wants through its square on the same layer.
 const CROWD: f32 = 1.0;
+/// How many times more a step costs well inside the board than along its edge, where nobody else wants to go.
+const INLAND: f32 = 5.0;
+/// How far from the edge a supply may run and still be along it, and how much further in it costs the whole of that.
+const LANE: f32 = 2.0e6;
+const DEEP: f32 = 5.0e6;
 /// What being where another supply is costs.
 const PRESSURE: f32 = 50.0;
 
@@ -76,7 +81,7 @@ impl Try<'_> {
         let supplies: Vec<usize> = (0..self.nets.len())
             .filter(|&n| self.ground.trunks.has(self.ground.lines[n].own.net))
             .collect();
-        if supplies.is_empty() || crate::zz("ahead", 1.0) == 0.0 {
+        if supplies.is_empty() {
             return;
         }
         let grid = self.ground.grid.clone();
@@ -89,30 +94,10 @@ impl Try<'_> {
         for &(n, _) in &others {
             self.set(n, Net::default());
         }
-        let mut crowd = demand.spread(grid.layers.len());
-        // zz: what wants through on other layers counts too
-        let squares = (demand.width * demand.height) as usize;
-        let cross = crate::zz("cross", 0.0) as f32;
-        for square in 0..squares {
-            let all: f32 = (0..grid.layers.len()).map(|l| crowd[l * squares + square]).sum();
-            for l in 0..grid.layers.len() {
-                let own = crowd[l * squares + square];
-                crowd[l * squares + square] = own + cross * (all - own);
-            }
-        }
-        let price = CROWD * crate::zz("crowd", 1.0) as f32;
-        let (edge, lane) = (crate::zz("edge", 0.0) as f32, crate::zz("lane", 2.0) as f32 * 1.0e6);
-        let turn = std::mem::replace(&mut self.prices.turn, TURN.1 * crate::zz("turn", 1.0) as f32);
+        let crowd = demand.spread(grid.layers.len());
+        let turn = std::mem::replace(&mut self.prices.turn, TURN.1);
         for &n in &supplies {
-            let weight = self.ground.lines[n].own.weight;
-            // The run of one that has tracks already is there, and the rest goes to it the shortest way.
-            let edge = if self.ground.lines[n].has_tracks() { 0.0 } else { edge };
-            for (at, history) in self.traffic.history.iter_mut().enumerate() {
-                let (layer, x, y) = grid.split(at as u32);
-                let to_edge = x.min(y).min(grid.width - 1 - x).min(grid.height - 1 - y) as f32 * grid.step as f32;
-                let inland = ((to_edge - lane) / 5.0e6).clamp(0.0, 1.0);
-                *history = weight * (price * crowd[demand.at(layer, x / demand.side, y / demand.side)] + edge * inland);
-            }
+            self.make_dear(n, &demand, &crowd);
             let own = &self.ground.lines[n].own;
             self.traffic.remove(own, &self.nets[n].ways);
             let limits = Limits {
@@ -124,31 +109,24 @@ impl Try<'_> {
         }
         self.traffic.history.fill(0.0);
         self.prices.turn = turn;
-        if let Ok(path) = std::env::var("ZZ_PLAN") {
-            use std::fmt::Write;
-            let mut out = String::new();
-            for (kind, n, net) in supplies
-                .iter()
-                .map(|&n| ("S", n, &self.nets[n]))
-                .chain(others.iter().map(|(n, net)| ("O", *n, net)))
-            {
-                for way in &net.ways {
-                    let _ = write!(out, "{kind} {}", self.ground.lines[n].own.net.0);
-                    for step in &way.0 {
-                        let (l, x, y) = grid.split(step.place());
-                        let p = grid.point_of(step.place());
-                        let _ = (x, y);
-                        let _ = write!(out, " {l},{},{},{}", p.x, p.y, u8::from(step.is_narrow()));
-                    }
-                    out.push('\n');
-                }
-            }
-            let _ = std::fs::write(path, out);
-            std::process::exit(0);
-        }
         for (n, net) in others {
             self.set(n, net);
         }
         self.stays = supplies.into_iter().collect();
+    }
+
+    /// Makes the places dear that a supply ought to leave to others: where many want through, and well inside the board.
+    fn make_dear(&mut self, n: usize, demand: &Demand, crowd: &[f32]) {
+        let grid = &self.ground.grid;
+        let line = &self.ground.lines[n];
+        // The run of one that has tracks already is there, and the rest goes to it the shortest way.
+        let inland = if line.has_tracks() { 0.0 } else { INLAND };
+        for (at, history) in self.traffic.history.iter_mut().enumerate() {
+            let (layer, x, y) = grid.split(at as u32);
+            let to_edge = x.min(y).min(grid.width - 1 - x).min(grid.height - 1 - y) as f32 * grid.step as f32;
+            let deep = ((to_edge - LANE) / DEEP).clamp(0.0, 1.0);
+            let crowd = crowd[demand.at(layer, x / demand.side, y / demand.side)];
+            *history = line.own.weight * (CROWD * crowd + inland * deep);
+        }
     }
 }

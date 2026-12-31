@@ -111,7 +111,7 @@ pub(super) fn route(world: &World, options: &ManyOptions, watch: &Watch) -> Opti
     {
         (now, many.laid) = without;
     }
-    many.few_vias = barrels::add(world, &mut now, &mut many.laid, watch);
+    many.few_vias = barrels::add(world, &mut now, &mut many.laid, (&options.trunks, watch));
     many.necks = necks(&now.world, &now.joined, &many.laid);
     many.open = left.iter().flat_map(|&net| now.open_on(net)).collect();
     for open in &mut many.open {

@@ -14,7 +14,9 @@ use crate::wish::{Need, Wish};
 /// How many times a module is laid out.
 const SHAPES: usize = 16;
 /// What it counts that a circuit is a millimetre wider or taller than it need be.
-const COMPACT: f64 = 2.0;
+const COMPACT: f64 = 5.0;
+/// How much finer the grid is inside a circuit, so that parts stand as close as their outlines.
+const FINER: i64 = 5;
 
 /// The board with every module in its shape, and each of them one unit.
 pub(crate) fn stand(request: &Request, rules: Rules, units: &mut Vec<Unit>, limit: &Limit) -> Result<Rules, Error> {
@@ -24,9 +26,7 @@ pub(crate) fn stand(request: &Request, rules: Rules, units: &mut Vec<Unit>, limi
         _ => None,
     });
     let modules: Vec<Vec<u32>> = modules.filter(|parts: &Vec<u32>| parts.len() > 1).collect();
-    limit
-        .progress
-        .begin(modules.len() * steps(crate::zz("shapes", SHAPES as f64) as usize));
+    limit.progress.begin(modules.len() * steps(SHAPES));
     let shapes: Vec<Places> = modules
         .par_iter()
         .map(|parts| shaped(request, &rules, parts, limit))
@@ -45,79 +45,17 @@ pub(crate) fn stand(request: &Request, rules: Rules, units: &mut Vec<Unit>, limi
 
 fn shaped(request: &Request, rules: &Rules, parts: &[u32], limit: &Limit) -> Places {
     let mut request = Request {
-        grid: (request.grid as f64 * crate::zz("grid", 0.5)) as i64,
+        grid: request.grid / FINER,
         ..request.clone()
     };
     // Its wires alone leave gaps, as the pins to ground pull nothing.
     request.wishes.push(Wish {
         need: Need::Together(parts.to_vec()),
-        weight: crate::zz("compact", COMPACT),
+        weight: COMPACT,
     });
     let own: Vec<Unit> = parts.iter().map(|&part| Unit::of(part)).collect();
     let scene = Scene::of_module(&request, rules, &own);
-    let found = tries(
-        &scene,
-        request.seed,
-        crate::zz("shapes", SHAPES as f64) as usize,
-        &[],
-        limit,
-        |_| (),
-    );
-    if std::env::var("ZZ_WHY").is_ok() {
-        let names: Vec<&str> = parts
-            .iter()
-            .map(|&p| rules.board().footprints[p as usize].reference())
-            .collect();
-        let why = |spots: &[crate::scene::Spot]| {
-            crate::search::anneal::Anneal::new(
-                &scene,
-                spots.to_vec(),
-                scene.weights,
-                1.0,
-                crate::search::dice::Dice::new(1, 1),
-            )
-            .zz_why(&names)
-        };
-        let score = |spots: &[crate::scene::Spot]| crate::measure::score(&scene, spots);
-        let text = std::fs::read_to_string(std::env::var("ZZ_HIS").unwrap()).unwrap();
-        let mut his: Places = Vec::new();
-        for line in text.lines() {
-            let w: Vec<&str> = line.split(' ').collect();
-            if let Some(n) = names.iter().position(|n| *n == w[0]) {
-                let v = |i: usize| w[i].parse::<f64>().unwrap();
-                his.push(ecad_edit::PartPlace {
-                    part: parts[n],
-                    place: ecad_model::Placement {
-                        at: ecad_model::Point::mm(v(1), v(2)),
-                        angle: v(3),
-                        ..rules.board().footprints[parts[n] as usize].place
-                    },
-                    side: rules.board().footprints[parts[n] as usize].side,
-                });
-            }
-        }
-        let mid = |f: fn(&ecad_edit::PartPlace) -> i64| {
-            (his.iter().map(f).min().unwrap() + his.iter().map(f).max().unwrap()) / 2
-        };
-        let about = ecad_model::Point::new(mid(|p| p.place.at.x), mid(|p| p.place.at.y));
-        his.iter_mut().for_each(|p| p.place.at = p.place.at - about);
-        let his = crate::steps::floor_plan::spots(&scene, &his);
-        let pairs = |spots: &[crate::scene::Spot]| {
-            crate::search::anneal::Anneal::new(
-                &scene,
-                spots.to_vec(),
-                scene.weights,
-                1.0,
-                crate::search::dice::Dice::new(1, 1),
-            )
-            .zz_why2(&names)
-        };
-        eprintln!("ZZ PAIRS his {}", pairs(&his));
-        eprintln!("ZZ WHY his {:.2} {}", score(&his), why(&his));
-        if let Some(best) = found.first() {
-            eprintln!("ZZ WHY our {:.2} {}", score(&best.spots), why(&best.spots));
-        }
-    }
+    let found = tries(&scene, request.seed, SHAPES, &[], limit, |_| ());
     found
         .first()
         .map_or(Vec::new(), |best| places(&scene, &best.spots, rules.board()))

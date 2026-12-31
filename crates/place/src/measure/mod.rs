@@ -65,7 +65,7 @@ pub(crate) const MODULE: Weights = Weights {
     pins: 0.0,
     channel: 0.0,
     tidy: 8.0,
-    row: 2.0,
+    row: 5.0,
     ..USUAL
 };
 

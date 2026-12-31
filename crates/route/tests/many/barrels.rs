@@ -3,7 +3,7 @@
 use std::sync::Arc;
 
 use ecad_model::*;
-use ecad_route::FewVias;
+use ecad_route::{FewVias, ManyOptions};
 
 use crate::common::sketch::{self, At, at};
 use crate::common::{self, BOTTOM, TOP};
@@ -77,6 +77,33 @@ fn a_place_without_room_for_them_is_told() {
         panic!("{:?}", many.few_vias)
     };
     assert_eq!((has, needs), (1, 2));
+}
+
+/// Somebody drew the start of a main supply 1 mm wide with one via, though its tracks may be narrow elsewhere.
+#[test]
+fn a_main_supply_gets_as_many_vias_as_the_run_that_was_drawn_asks_for() {
+    let mut board = board();
+    let nets = Arc::make_mut(&mut board.nets);
+    let name = nets[1].name.clone();
+    let neck = NeckDown {
+        width: mm(0.2),
+        longest: Nm::MAX,
+    };
+    let routing = Arc::make_mut(&mut board.net_routing).entry(name).or_default();
+    routing.neck = Some(neck);
+    let drawn = Track {
+        width: mm(1.0),
+        ..sketch::track(1, TOP.0, (0., 0.), (-2.5, 0.))
+    };
+    board.tracks = Arc::new(vec![drawn]);
+    board.vias = Arc::new(vec![sketch::via(1, (TOP.0, BOTTOM.0), (-2.5, 0.))]);
+    let vias = |trunks: Vec<NetId>| {
+        let many = routed(&board, &ManyOptions { trunks, ..few() });
+        assert_eq!((many.open.len(), faults(&after(&board, &many))), (0, vec![]));
+        let near = |via: &&Via| via.at.distance(at((-2.5, 0.))) < mm(1.5) as f64;
+        many.laid.vias.iter().filter(near).count()
+    };
+    assert_eq!((vias(vec![NetId(1)]), vias(Vec::new())), (1, 0));
 }
 
 /// The width of a pair is for its impedance.

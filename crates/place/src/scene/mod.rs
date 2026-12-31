@@ -75,7 +75,6 @@ pub(crate) struct Scene {
     pub spare: Spare,
     pub channels: Channels,
     pub weights: Weights,
-    pub row: Nm,
     /// As many moves are made for fewer bodies than this, as they are quick and each has as many places to go.
     pub fewest: usize,
 }
@@ -145,7 +144,6 @@ impl Scene {
             spare: Spare::default(),
             channels: Channels::default(),
             weights: USUAL,
-            row: 2_500_000,
             fewest: 100,
             drawn_past: (0..bodies.len())
                 .filter(|&b| bodies[b].poses[0].drawn.iter().any(|drawn| !drawn.is_empty()))
@@ -168,15 +166,8 @@ impl Scene {
     pub fn of_module(request: &Request, rules: &Rules, units: &[Unit]) -> Self {
         let mut scene = Self::new(request, rules, units, None);
         scene.spare = Spare::in_module(&scene);
-        scene.weights = Weights {
-            tidy: crate::zz("tidy", MODULE.tidy),
-            row: crate::zz("row", MODULE.row),
-            room: crate::zz("room", MODULE.room),
-            ..MODULE
-        };
+        scene.weights = MODULE;
         scene.fewest = 20;
-        let compact = crate::zz("alike", 2.5);
-        scene.row = (compact * 1e6) as Nm;
         scene
     }
 

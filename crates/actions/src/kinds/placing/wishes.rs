@@ -26,7 +26,7 @@ const FAR: Nm = 10_000_000;
 
 /// So close a capacitor is drawn to its supply pin, however much further its limit is. Anywhere inside that, those of
 /// one supply crowd round one pin and leave another without.
-const CLOSE: Nm = 1_000_000;
+const CLOSE: Nm = 500_000;
 
 /// Parts by their ids, with the places they have on a board.
 struct Parts<'a> {
@@ -74,11 +74,9 @@ impl Parts<'_> {
                 limit,
                 weight,
             } => {
-                let near = |limit: Nm| Some((self.near(what, to, limit)?, ecad_place::zz("near", NEAR) * weight));
+                let near = |limit: Nm| Some((self.near(what, to, limit)?, NEAR * weight));
                 let closest = match limit {
-                    Some(_) if need.kind == Kind::Decoupling => {
-                        (ecad_place::zz("close", CLOSE as f64 / 1e6) * 1e6) as Nm
-                    }
+                    Some(_) if need.kind == Kind::Decoupling => CLOSE,
                     Some(limit) if *limit < FAR => *limit,
                     _ => 0,
                 };

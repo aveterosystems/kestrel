@@ -37,32 +37,8 @@ pub(super) fn run(options: &RouteOptions, run: &Run) -> Result<Done, String> {
     if options.path_areas {
         add(&supply_areas::along_the_path)?;
     }
-    if ecad_place::zz("groups", 1.0) > 0.0 {
-        add(&|run| supply_areas::at_the_parts(&super::wide_supplies::carrying(run), run))?;
-    }
+    add(&|run| supply_areas::at_the_parts(&super::wide_supplies::carrying(run), run))?;
     add(&pad_vias::under_chips)?;
-    // zz: the areas and names of nets beside the plan
-    if let Ok(path) = std::env::var("ZZ_PLAN") {
-        let board = world.board();
-        let mut out = String::new();
-        for zone in board.zones[old_zones..].iter() {
-            let points: Vec<String> = zone
-                .fills
-                .iter()
-                .flat_map(|f| f.outline.iter().map(|p| format!("{},{}", p.x, p.y)))
-                .collect();
-            out += &format!("A {} {:?} {}\n", zone.net.0, zone.layers, points.join(" "));
-        }
-        for (n, net) in board.nets.iter().enumerate() {
-            out += &format!("N {n} {net:?}\n");
-        }
-        out += &format!(
-            "T {} {:?}\n",
-            board.tracks.len(),
-            board.layers.iter().map(|l| l.name.clone()).take(5).collect::<Vec<_>>()
-        );
-        let _ = std::fs::write(path + ".areas", out);
-    }
     if commands.is_empty() {
         return Ok(tracks(options, old_zones, run)?.done);
     }

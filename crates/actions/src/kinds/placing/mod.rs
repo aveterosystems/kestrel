@@ -104,25 +104,6 @@ pub(crate) fn run(placing: &Placing, run: &Run) -> Result<Done, String> {
     let mut found = search(&request, run, 0);
     let loose = without_modules(&request);
     // Whole modules take more room than their parts, and a full board may not have it.
-    if let Err(why) = &found {
-        eprintln!("ZZ LOOSE {why}");
-    }
-    for w in &request.wishes {
-        if let Wanted::Module(p) | Wanted::AtOneEdge(p) = &w.need {
-            eprintln!(
-                "ZZ {} {}",
-                if matches!(w.need, Wanted::Module(_)) {
-                    "module"
-                } else {
-                    "edge"
-                },
-                p.iter()
-                    .map(|&p| board.footprints[p as usize].reference())
-                    .collect::<Vec<_>>()
-                    .join(" ")
-            );
-        }
-    }
     if found.is_err() && !run.watch.is_stopped() && loose.wishes.len() < request.wishes.len() {
         request = loose.clone();
         found = search(&request, run, 0);

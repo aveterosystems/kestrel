@@ -61,36 +61,6 @@ impl Anneal<'_> {
         cost + self.weights.over * self.off_board(body) + self.weights.text * on_text
     }
 
-    pub(super) fn zz_pairs(&self, names: &[&str]) -> String {
-        let mut all: Vec<(f64, String)> = Vec::new();
-        for side in 0..2 {
-            for a in 0..self.spots.len() {
-                for b in a + 1..self.spots.len() {
-                    let (own, r) = (self.boxes[side][a], self.boxes[side][b]);
-                    if own.is_empty() || r.is_empty() {
-                        continue;
-                    }
-                    let across = (r.min.x - own.max.x).max(own.min.x - r.max.x);
-                    let down = (r.min.y - own.max.y).max(own.min.y - r.max.y);
-                    if across.max(down) >= self.reach {
-                        continue;
-                    }
-                    let cost = self.pair(a, b, side, (across, down));
-                    all.push((
-                        cost,
-                        format!("{}+{} ({:.3},{:.3})", names[a], names[b], to_mm(across), to_mm(down)),
-                    ));
-                }
-            }
-        }
-        all.sort_by(|a, b| b.0.abs().total_cmp(&a.0.abs()));
-        all.iter()
-            .take(25)
-            .map(|(c, w)| format!("{w} {c:.1}"))
-            .collect::<Vec<_>>()
-            .join("; ")
-    }
-
     fn pair(&self, a: usize, b: usize, side: usize, (across, down): (Nm, Nm)) -> f64 {
         let gap = self.scene.gap(a, b);
         let mut apart = across.max(down);
@@ -155,7 +125,7 @@ impl Anneal<'_> {
     /// People look for order: small parts next to each other are to be in line, and those that are alike side by side.
     fn out_of_row(&self, a: usize, b: usize, side: usize, (across, down): (Nm, Nm)) -> f64 {
         let is_alike = self.sizes[a] == self.sizes[b];
-        let is_far = across.max(down) >= if is_alike { self.scene.row } else { ROW };
+        let is_far = across.max(down) >= if is_alike { ROW_OF_ALIKE } else { ROW };
         // Two that lie corner to corner are in no row.
         if is_far || across.min(down) >= 0 || !(is_alike || self.is_small[a] && self.is_small[b]) {
             return 0.0;

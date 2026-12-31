@@ -49,9 +49,9 @@ impl PadEnd {
         let off = turn.min(180.0 - turn);
         match off {
             _ if off < 1.0 => 0.0,
-            _ if off < 89.0 => crate::zz("slant", 1.3),
+            _ if off < 89.0 => 1.3,
             _ if self.is_square => 0.0,
-            _ => crate::zz("side", 0.6),
+            _ => 0.6,
         }
     }
 }

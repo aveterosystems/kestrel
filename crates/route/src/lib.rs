@@ -115,15 +115,3 @@ pub use tune::{
     Gauge, Judge, Lengthened, Measure, NoTune, Style, Target, Tune, TuneOptions, Tuned, Tuning, gauge_with, lengthen,
 };
 pub use world::World;
-
-/// ZZ trial only: numbers from the environment, as `in=0.1,row=1.5`.
-pub(crate) fn zz(name: &str, usual: f64) -> f64 {
-    static ALL: std::sync::LazyLock<std::collections::HashMap<String, f64>> = std::sync::LazyLock::new(|| {
-        let all = std::env::var("ZZ_K").unwrap_or_default();
-        all.split(',')
-            .filter_map(|one| one.split_once('='))
-            .map(|(k, v)| (k.to_owned(), v.parse().unwrap()))
-            .collect()
-    });
-    ALL.get(name).copied().unwrap_or(usual)
-}

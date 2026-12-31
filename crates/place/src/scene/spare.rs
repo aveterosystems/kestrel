@@ -75,17 +75,11 @@ impl Spare {
 
     /// For the parts of a module by themselves.
     pub fn in_module(scene: &Scene) -> Self {
-        let room = (crate::zz("in", 0.25) * 1e6) as Nm;
-        let joined = if crate::zz("joined", 0.0) > 0.0 {
-            Self::of(scene).joined
-        } else {
-            HashSet::new()
-        };
         Self {
-            wanted: [room; 2],
-            between_blocks: [room; 2],
+            wanted: [0; 2],
+            between_blocks: [0; 2],
             blocks: vec![None; scene.bodies.len()],
-            joined,
+            joined: Self::of(scene).joined,
         }
     }
 
