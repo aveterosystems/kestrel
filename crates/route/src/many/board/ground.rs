@@ -15,6 +15,7 @@ use crate::many::board::pours::Pours;
 use crate::many::board::reach::Reaches;
 use crate::many::board::via_lines::ViaLines;
 use crate::many::board::walls::Walls;
+use crate::many::nets::groups::Groups;
 use crate::many::nets::passing::Passing;
 use crate::many::nets::task::{Line, lines};
 use crate::many::widths::brushes::{Brushes, Freedom};
@@ -35,6 +36,15 @@ pub(in crate::many) struct Ground {
     pub via_lines: ViaLines,
     pub lines: Vec<Line>,
     pub trunks: Trunks,
+    pub groups: Arc<Groups>,
+}
+
+/// What nets are asked for beside being joined.
+#[derive(Clone, Copy, Default)]
+pub(in crate::many) struct Asked<'a> {
+    pub passing: &'a [Passing],
+    pub trunks: &'a [NetId],
+    pub groups: &'a [Vec<NetId>],
 }
 
 /// So many steps are at least between the middles of two tracks side by side, so that hardly any room is lost.
@@ -50,7 +60,7 @@ impl Ground {
         joined: &Connectivity,
         nets: &[NetId],
         layers: Vec<LayerId>,
-        (passing, trunks): (&[Passing], &[NetId]),
+        asked: Asked,
         freedom: &BTreeMap<NetId, Freedom>,
     ) -> Self {
         let board = world.board();
@@ -60,7 +70,7 @@ impl Ground {
         let parts = board.footprints.iter();
         let own = parts.flat_map(|part| &part.pads).filter(|pad| nets.contains(&pad.net));
         let least_pad = own.map(|pad| pad.size.0.min(pad.size.1)).min();
-        let trunks = Trunks::new(board, &layers, trunks);
+        let trunks = Trunks::new(board, &layers, asked.trunks);
         let brushes = Brushes::new(world, nets, &layers, (freedom, &trunks));
         let closest = brushes.closest(world, &layers);
         let finest = (closest / STEPS_APART).min(least_pad.unwrap_or(0) / STEPS_ACROSS);
@@ -69,7 +79,15 @@ impl Ground {
         let walls = Walls::new(world, &grid, &brushes);
         let reaches = Arc::new(Reaches::new(world, &grid, &brushes));
         let mut pours = Pours::default();
-        let lines = lines(world.rules(), joined, &grid, &brushes, &walls, passing, &mut pours);
+        let lines = lines(
+            world.rules(),
+            joined,
+            &grid,
+            &brushes,
+            &walls,
+            asked.passing,
+            &mut pours,
+        );
         let kept = Kept::new(board, &grid);
         let pitches = pitches(world, &grid, &brushes);
         let rows = rows(world, &grid, &brushes);
@@ -86,6 +104,7 @@ impl Ground {
             via_lines,
             lines,
             trunks,
+            groups: Arc::new(Groups::new(asked.groups)),
         }
     }
 }

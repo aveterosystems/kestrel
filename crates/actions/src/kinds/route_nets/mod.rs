@@ -1,6 +1,7 @@
 //! Laying tracks and vias for whole nets.
 //!
 //! - `areas_first`: areas for the supplies before that, if asked for
+//! - `groups`: nets that run side by side from one part to another
 //! - `known_pairs`: classes for pairs whose names say what they carry
 //! - `matching`: bends for lines of a bus that are too short for its clock
 //! - `passing`: the nets that pass their protection before they go on
@@ -10,6 +11,7 @@
 //! - `wide_supplies`: wider tracks for the supplies
 
 mod areas_first;
+mod groups;
 pub(super) mod known_pairs;
 mod matching;
 mod pairs;
@@ -225,9 +227,11 @@ fn route(options: &RouteOptions, run: &Run, watch: Watch) -> Option<(Many, LaidP
     let began = Instant::now();
     let passing = passing::passing(run.world.board(), run.schematic);
     let trunks = wide_supplies::trunks(run);
+    let groups = groups::groups(run);
     let in_time = || ManyOptions {
         passing: passing.clone(),
         trunks: trunks.clone(),
+        groups: groups.clone(),
         time: options.many.time.map(|time| time.saturating_sub(began.elapsed())),
         ..options.many.clone()
     };

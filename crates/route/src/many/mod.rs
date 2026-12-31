@@ -53,6 +53,8 @@ pub struct ManyOptions {
     pub passing: Vec<Passing>,
     /// Supplies that many parts take. With a ground inside the board they run broad on the side with fewer pads.
     pub trunks: Vec<NetId>,
+    /// Nets that lead from one part to another together, in the order of their pins. They run side by side where they can.
+    pub groups: Vec<Vec<NetId>>,
     /// How many goes with different prices there may be. All but the first are for when that leaves something open.
     pub tries: usize,
     /// How long it may take, or none for as long as it needs. Then the best so far counts, once the round that it is in
@@ -67,6 +69,7 @@ impl Default for ManyOptions {
             layers: Vec::new(),
             passing: Vec::new(),
             trunks: Vec::new(),
+            groups: Vec::new(),
             tries: 12,
             time: None,
         }

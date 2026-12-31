@@ -15,12 +15,11 @@ use ecad_rules::ItemId;
 use crate::many::bargain::known::Known;
 use crate::many::bargain::rounds::{Net, is_over};
 use crate::many::bargain::tries::{self, Goes, Outcome};
-use crate::many::board::ground::Ground;
+use crate::many::board::ground::{Asked, Ground};
 use crate::many::board::now::Now;
 use crate::many::lay::exact as lay;
 use crate::many::lay::showing::Showing;
 use crate::many::nets::islands::{grounds_outside, without_spare};
-use crate::many::nets::passing::Passing;
 use crate::many::nets::shut::{self, LeftOut};
 use crate::many::nets::task::named;
 use crate::many::widths::barrels;
@@ -164,7 +163,7 @@ pub(super) struct Plan {
 /// What a pass starts from.
 struct Pass<'a> {
     nets: &'a [NetId],
-    passing: (&'a [Passing], &'a [NetId]),
+    asked: Asked<'a>,
     layers: Vec<LayerId>,
     tries: usize,
     watch: &'a Watch<'a>,
@@ -194,7 +193,11 @@ impl<'a> Pass<'a> {
         let is_new = left.len() > nets.iter().filter(|net| has_tracks.contains(net)).count();
         Self {
             nets,
-            passing: (&options.passing, &options.trunks),
+            asked: Asked {
+                passing: &options.passing,
+                trunks: &options.trunks,
+                groups: &options.groups,
+            },
             layers: board.copper().filter(|layer| options.allows(*layer)).collect(),
             tries: options.tries,
             watch,
@@ -313,7 +316,7 @@ impl Pass<'_> {
                 &self.base.joined,
                 &open,
                 self.layers.clone(),
-                self.passing,
+                self.asked,
                 freedom,
             );
             let known = known.unwrap_or(&self.known);

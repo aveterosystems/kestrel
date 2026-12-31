@@ -143,7 +143,7 @@ fn groups(board: &Board) -> Vec<Group> {
 }
 
 /// Each net by itself, or with those that a part in series joins to it.
-fn all_signals(board: &Board) -> Vec<Vec<NetId>> {
+pub(super) fn all_signals(board: &Board) -> Vec<Vec<NetId>> {
     let pads = |net: NetId| {
         let all = board.footprints.iter().flat_map(|part| &part.pads);
         all.filter(|pad| pad.net == net).count()

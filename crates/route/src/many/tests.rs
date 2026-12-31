@@ -243,7 +243,7 @@ fn a_net_with_many_pads_is_not_made_shorter_past_the_limit() {
         &now.joined,
         &now.open(&[NetId(1)]),
         layers,
-        (&[], &[]),
+        Default::default(),
         &Default::default(),
     );
     let (nets, _, _) = tries::start(&world, &ground, &Known::default(), (&Watch::default(), None), None).unwrap();
@@ -306,7 +306,7 @@ fn prices_with_areas(layers: u8, areas: &[(u8, f64)]) -> Prices {
         &now.joined,
         &[NetId(1)],
         board.copper().collect(),
-        (&[], &[]),
+        Default::default(),
         &Default::default(),
     );
     tries::prices_of(&world, &ground, (12.0, 2.5), 10.0)
@@ -360,7 +360,7 @@ fn a_way_is_found_again_when_it_may_cost_just_what_it_costs() {
                 &now.joined,
                 &[NetId(1)],
                 layers,
-                (&[], &[]),
+                Default::default(),
                 &Default::default(),
             );
             let prices = tries::prices_of(&world, &ground, (12.0, 2.5), 10.0);
@@ -394,7 +394,7 @@ fn between(pads: &[(f64, f64)], walls: &[ecad_model::Track]) -> (Arc<World>, Gro
         &now.joined,
         &[NetId(1)],
         layers,
-        (&[], &[]),
+        Default::default(),
         &Default::default(),
     );
     (world, ground)

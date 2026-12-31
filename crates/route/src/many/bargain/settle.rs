@@ -174,10 +174,10 @@ impl Try<'_> {
     /// Lays nets again beside all others, as long as that makes them cheaper, and then those near them. It may be
     /// stopped, as nothing is too close to anything at any time.
     pub fn shorten(&mut self, mut todo: BTreeSet<usize>, watch: &Watch) {
-        let passes = if self.traffic.bundles.is_empty() {
-            SHORTER
-        } else {
+        let passes = if self.traffic.bundles.are_for_all() {
             TOGETHER
+        } else {
+            SHORTER
         };
         for _ in 0..passes {
             let mut next = BTreeSet::new();
@@ -211,7 +211,7 @@ impl Try<'_> {
     /// Lays tracks that go the same way side by side, as long as that makes nothing much longer.
     pub fn gather(&mut self, watch: &Watch) {
         self.prices.via *= ALONE;
-        let mut bundles = Bundles::new(&self.ground.grid);
+        let mut bundles = Bundles::new(&self.ground.grid, None);
         for (line, net) in self.ground.lines.iter().zip(&self.nets) {
             bundles.add(&self.ground.grid, owner(line.own.net), &net.ways);
         }

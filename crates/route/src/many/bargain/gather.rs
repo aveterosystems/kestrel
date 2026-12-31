@@ -1,11 +1,14 @@
 //! Tracks side by side. Once every net has its way, each is looked for again where running alone costs more than running
 //! next to another track, at one distance all over the board. So those that go the same way end up as one bundle, and turn
-//! together, and their vias stand in rows.
+//! together, and their vias stand in rows. Nets of one group do so from the first round on, but only with each other.
+
+use std::sync::Arc;
 
 use ecad_model::{LayerId, Nm};
 
 use crate::many::board::grid::{Grid, Place, WAYS};
 use crate::many::board::walls::Owner;
+use crate::many::nets::groups::Groups;
 use crate::many::search::way::Way;
 use crate::many::widths::brushes::Brushes;
 use crate::room::NOWHERE;
@@ -67,11 +70,14 @@ pub(in crate::many) fn rows(world: &World, grid: &Grid, brushes: &Brushes) -> Ve
 pub(in crate::many) struct Bundles {
     tracks: Vec<(Owner, u8)>,
     vias: Vec<Owner>,
+    /// Those that run together while nets still bargain. `None` once each runs beside any other.
+    groups: Option<Arc<Groups>>,
 }
 
 impl Bundles {
-    pub fn new(grid: &Grid) -> Self {
+    pub fn new(grid: &Grid, groups: Option<Arc<Groups>>) -> Self {
         Self {
+            groups,
             tracks: vec![(0, 0); grid.len()],
             vias: vec![0; grid.sheet()],
         }
@@ -79,6 +85,20 @@ impl Bundles {
 
     pub fn is_empty(&self) -> bool {
         self.tracks.is_empty()
+    }
+
+    /// Whether each net runs beside any other.
+    pub fn are_for_all(&self) -> bool {
+        !self.is_empty() && self.groups.is_none()
+    }
+
+    fn has_others(&self, me: Owner) -> bool {
+        self.groups.as_ref().is_none_or(|groups| groups.place(me).is_some())
+    }
+
+    fn goes_with(&self, me: Owner, other: Owner) -> bool {
+        let is_together = |groups: &Arc<Groups>| groups.are_together(me, other);
+        other != 0 && other != me && self.groups.as_ref().is_none_or(is_together)
     }
 
     pub fn add(&mut self, grid: &Grid, me: Owner, ways: &[Way]) {
@@ -108,20 +128,23 @@ impl Bundles {
 
     /// How many times more a via costs at a spot, for a kind of via with rows like that.
     pub fn via_times(&self, grid: &Grid, me: Owner, (straight, slanted): (i32, i32), spot: Place) -> f32 {
+        if !self.has_others(me) {
+            return 1.0;
+        }
         let (_, x, y) = grid.split(spot);
         let is_beside = |(dx, dy): (i32, i32)| {
             let far = if dx == 0 || dy == 0 { straight } else { slanted };
             let (x, y) = (x + dx * far, y + dy * far);
-            grid.holds(x, y) && {
-                let net = self.vias[grid.place(0, x, y) as usize];
-                net != 0 && net != me
-            }
+            grid.holds(x, y) && self.goes_with(me, self.vias[grid.place(0, x, y) as usize])
         };
         if WAYS.into_iter().any(is_beside) { 1.0 } else { STRAY }
     }
 
     /// How many times more a step that way to a place costs, for a net with that pitch.
     pub fn times(&self, grid: &Grid, me: Owner, pitch: &Pitch, to: Place, way: usize) -> f32 {
+        if !self.has_others(me) {
+            return 1.0;
+        }
         let (layer, x, y) = grid.split(to);
         let (straight, slanted) = pitch[layer];
         let line = LINE[way];
@@ -133,7 +156,7 @@ impl Bundles {
         let is_beside = |(x, y): (i32, i32)| {
             grid.holds(x, y) && {
                 let (net, lines) = self.tracks[grid.place(layer, x, y) as usize];
-                net != 0 && net != me && lines & (1 << line) != 0
+                lines & (1 << line) != 0 && self.goes_with(me, net)
             }
         };
         let sides = [(x + dx, y + dy), (x - dx, y - dy)];
@@ -143,7 +166,7 @@ impl Bundles {
 
 #[cfg(test)]
 mod tests {
-    use ecad_model::{LayerId, Point, Rect, mm};
+    use ecad_model::{LayerId, NetId, Point, Rect, mm};
 
     use super::*;
     use crate::many::search::way::Step;
@@ -152,7 +175,7 @@ mod tests {
     fn beside_one() -> (Grid, Bundles) {
         let bounds = Rect::around([Point::default(), Point::new(mm(10.0), mm(10.0))]);
         let grid = Grid::new(bounds, 0, &Default::default(), vec![LayerId(0), LayerId(31)]);
-        let mut bundles = Bundles::new(&grid);
+        let mut bundles = Bundles::new(&grid, None);
         let steps = [(0, 20, 50), (0, 21, 50), (0, 22, 50), (1, 22, 50)];
         let steps = steps.map(|(layer, x, y)| Step::new(grid.place(layer, x, y), false));
         bundles.add(&grid, 1, &[Way(steps.to_vec())]);
@@ -177,6 +200,19 @@ mod tests {
         let steps = steps.map(|(layer, x, y)| Step::new(grid.place(layer, x, y), false));
         bundles.remove(&grid, &[Way(steps.to_vec())]);
         assert_eq!(times(&bundles, 2, 58, right), ALONE);
+    }
+
+    #[test]
+    fn while_nets_bargain_those_of_a_group_run_only_beside_each_other() {
+        let (grid, mut bundles) = beside_one();
+        let groups = [vec![NetId(1), NetId(2)], vec![NetId(3)]];
+        bundles.groups = Some(Arc::new(Groups::new(&groups)));
+        let right = WAYS.iter().position(|way| *way == (1, 0)).unwrap();
+        let times = |me| bundles.times(&grid, me, &vec![(8, 12); 2], grid.place(0, 21, 58), right);
+        assert_eq!((times(2), times(3), times(4)), (1.0, ALONE, 1.0));
+        let via = |me| bundles.via_times(&grid, me, (12, 9), grid.place(0, 34, 50));
+        let astray = |me| bundles.via_times(&grid, me, (12, 9), grid.place(0, 33, 50));
+        assert_eq!((via(2), via(3), astray(4)), (1.0, STRAY, 1.0));
     }
 
     #[test]

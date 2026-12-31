@@ -10,12 +10,14 @@ use std::time::Instant;
 
 use ecad_model::Nm;
 
+use crate::many::bargain::gather::Bundles;
 use crate::many::bargain::known::Known;
 use crate::many::board::grid::Place;
 use crate::many::board::ground::Ground;
 use crate::many::board::reach::Marks;
 use crate::many::board::spacing::{Spacing, Stays};
 use crate::many::board::traffic::Traffic;
+use crate::many::board::walls::owner;
 use crate::many::lay::showing::Showing;
 use crate::many::search::join::{Limits, Search};
 use crate::many::search::prices::Prices;
@@ -94,8 +96,12 @@ impl<'a> Try<'a> {
             let all = (-most..=most).flat_map(|y| (-most..=most).map(move |x| (x, y)));
             all.filter(|(x, y)| x * x + y * y < squares).collect()
         });
+        let mut traffic = Traffic::new(grid.clone(), ground.reaches.clone());
+        if !ground.groups.is_empty() {
+            traffic.bundles = Bundles::new(grid, Some(ground.groups.clone()));
+        }
         Self {
-            traffic: Traffic::new(grid.clone(), ground.reaches.clone()),
+            traffic,
             seeker: Seeker::new(grid, has_narrow),
             at_once: 1,
             seekers: Vec::new(),
@@ -152,12 +158,13 @@ impl<'a> Try<'a> {
         true
     }
 
-    /// The nets that ask to be first, and then the shortest.
+    /// The nets that ask to be first, then those of each group one beside the other, and then the shortest.
     fn order(&self) -> Vec<usize> {
         let mut order: Vec<usize> = (0..self.nets.len()).collect();
         order.sort_by_key(|&n| {
             let line = &self.ground.lines[n];
-            (Reverse(line.priority), line.spread, n)
+            let place = self.ground.groups.place(owner(line.own.net));
+            (Reverse(line.priority), place.is_none(), place, line.spread, n)
         });
         order
     }

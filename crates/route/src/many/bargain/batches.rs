@@ -166,7 +166,14 @@ mod tests {
         let now = Now::new(&world, &Laid::default(), &watch).unwrap();
         let nets: Vec<NetId> = (1..=count).map(NetId).collect();
         let layers = vec![LayerId(0), LayerId(1)];
-        let ground = Ground::new(&world, &now.joined, &nets, layers, (&[], &[]), &Default::default());
+        let ground = Ground::new(
+            &world,
+            &now.joined,
+            &nets,
+            layers,
+            Default::default(),
+            &Default::default(),
+        );
         let laid = [1, 3, BATCH].map(|at_once| {
             let prices = tries::prices_of(&world, &ground, (12.0, 2.5), 10.0);
             let mut one = Try::new(&ground, prices, Most::ANY);
