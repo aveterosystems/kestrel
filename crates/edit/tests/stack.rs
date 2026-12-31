@@ -156,6 +156,11 @@ fn copper_roughness_is_set_face_by_face_and_not_written_for_kicad() {
     };
     assert_eq!(board.stackup[bottom].roughness, flipped);
     assert_eq!(written(&loaded, &board), written(&loaded, &started));
+    // A board whose file has a stack keeps that file as it was.
+    let text = written(&loaded, &started);
+    let stacked = read("rough-stack", &text);
+    let rough = edited(&stacked, &[rz(true, Some(3_048))]);
+    assert_eq!(written(&stacked, &rough), text);
     let cleared = edited(&loaded, &[start, rz(true, Some(3_048)), rz(true, None)]);
     assert_eq!(cleared.stackup[top].roughness, Roughness::default());
     assert!(rz(false, Some(30_001)).on(&board).is_err());

@@ -205,6 +205,8 @@ fn change_sheet(tree: &mut Tree, sheet: &Sheet, old: &StackLayer, new: &StackLay
         spec_frequency: new.spec_frequency,
         dielectric_model: new.dielectric_model,
         colour: new.colour.clone(),
+        // KiCad has no word for it, and the project's own file keeps it.
+        roughness: new.roughness,
         ..old.clone()
     };
     if known != *new {
