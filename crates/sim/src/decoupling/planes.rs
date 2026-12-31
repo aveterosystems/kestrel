@@ -10,9 +10,12 @@ use crate::stack::Stack;
 /// KiCad's figures for FR-4 where the stackup gives none.
 const USUAL_PERMITTIVITY: f64 = 4.5;
 const USUAL_LOSS_TANGENT: f64 = 0.02;
-/// Planes that fill this much of the box around them are taken as that box. Our own choice: the cavity of a box is
-/// exact for a box, and how far notches and holes move its resonances isn't checked.
-const SQUARE_ENOUGH: f64 = 0.9;
+/// How far planes may be from their box and still be taken as it: area missing, outer edge longer than the box's, and
+/// the widest hole in mm. At these the two lowest resonances move by less than 0.6 %, by finite differences on the
+/// real shape (`tests_shape.rs`), which is under the 2.5 % between the cavity and Xu et al.'s table.
+const MISSING: f64 = 0.005;
+const LONGER_EDGE: f64 = 0.02;
+const WIDEST_HOLE: f64 = 1.0;
 
 /// Facing copper of a supply and of ground.
 #[derive(Clone, Debug, PartialEq)]
@@ -105,9 +108,35 @@ fn shape(planes: &mut Planes, facing: &Outlines, load: Point, side: f64) {
         y: metres(load.y - min[1]).clamp(0.0, cavity.b),
         side,
     };
-    if planes.area >= SQUARE_ENOUGH * cavity.a * cavity.b {
+    if is_rectangle(facing, planes.area, [cavity.a, cavity.b]) {
         planes.cavity = Some((cavity, port));
     }
+}
+
+/// Whether the planes are one piece that the rule above lets count as their box of `a` by `b` metres.
+fn is_rectangle(facing: &Outlines, area: f64, [a, b]: [f64; 2]) -> bool {
+    let signed: Vec<f64> = facing.iter().map(|ring| copper::doubled_area(ring)).collect();
+    let Some(outer) = (0..facing.len()).max_by(|i, j| signed[*i].abs().total_cmp(&signed[*j].abs())) else {
+        return false;
+    };
+    // Rings turning the same way as the outer one are other pieces; the rest are holes.
+    let (holes, pieces): (Vec<usize>, Vec<usize>) = (0..facing.len())
+        .filter(|&i| i != outer)
+        .partition(|&i| signed[i].signum() != signed[outer].signum());
+    let edge: f64 = facing[outer]
+        .iter()
+        .zip(facing[outer].iter().cycle().skip(1))
+        .map(|(p, q)| to_mm(p.x - q.x).hypot(to_mm(p.y - q.y)) * 1e-3)
+        .sum();
+    let widest = |ring: &Vec<Point>| {
+        let span =
+            |of: fn(&Point) -> i64| ring.iter().map(of).max().unwrap_or(0) - ring.iter().map(of).min().unwrap_or(0);
+        to_mm(span(|p| p.x).max(span(|p| p.y)))
+    };
+    pieces.is_empty()
+        && area >= (1.0 - MISSING) * a * b
+        && edge <= (1.0 + LONGER_EDGE) * 2.0 * (a + b)
+        && holes.iter().all(|&h| widest(&facing[h]) <= WIDEST_HOLE + 1e-6)
 }
 
 /// The permittivity and loss tangent between two copper layers, and whether they were assumed.
@@ -134,4 +163,41 @@ fn insulation(board: &Board, layers: [LayerId; 2]) -> (f64, f64, bool) {
         return (USUAL_PERMITTIVITY, USUAL_LOSS_TANGENT, true);
     }
     (thick / over, lossy / thick, assumed)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn ring(x: f64, y: f64, w: f64, h: f64, outward: bool) -> Vec<Point> {
+        let corners = [(x, y), (x + w, y), (x + w, y + h), (x, y + h)].map(|(x, y)| Point::mm(x, y));
+        if outward {
+            corners.to_vec()
+        } else {
+            corners.into_iter().rev().collect()
+        }
+    }
+
+    fn judged(rings: Outlines) -> bool {
+        is_rectangle(&rings, copper::area(&rings), [0.15, 0.10])
+    }
+
+    #[test]
+    fn only_planes_close_to_their_box_are_taken_as_it() {
+        let board = ring(0.0, 0.0, 150.0, 100.0, true);
+        let antipads = (0..10).map(|i| ring(5.0 + 10.0 * i as f64, 50.0, 1.0, 1.0, false));
+        assert!(judged([vec![board.clone()], antipads.collect()].concat()));
+        assert!(!judged(vec![board.clone(), ring(50.0, 50.0, 2.0, 1.0, false)]));
+        // 1 % missing from a corner, more than the 0.5 % let through.
+        let notched = [
+            (15.0, 0.0),
+            (150.0, 0.0),
+            (150.0, 100.0),
+            (0.0, 100.0),
+            (0.0, 10.0),
+            (15.0, 10.0),
+        ];
+        assert!(!judged(vec![notched.map(|(x, y)| Point::mm(x, y)).to_vec()]));
+        assert!(!judged(vec![board, ring(200.0, 0.0, 1.0, 1.0, true)]));
+    }
 }

@@ -18,6 +18,8 @@ mod sweep;
 mod tests;
 #[cfg(test)]
 mod tests_cavity;
+#[cfg(test)]
+mod tests_shape;
 
 use ecad_model::NetId;
 
@@ -29,7 +31,7 @@ pub use planes::Planes;
 pub use sweep::{Curve, HIGHEST, LOWEST, Series, frequencies, sweep};
 
 /// The most impedance a supply may have for its voltage to stay within a ripple while a load's current steps:
-/// Z = V · ripple / ΔI (Smith and others, IEEE Trans. Adv. Packaging 22, 1999). `ripple` is a share, such as 0.05.
+/// Z = V · ripple / ΔI (Smith and others, IEEE Trans. Adv. Packaging 22, 1999). `ripple` is a share, such as 0.02.
 pub fn target(volts: f64, ripple: f64, amps: f64) -> f64 {
     volts.abs() * ripple / amps
 }
@@ -84,6 +86,6 @@ pub struct NetworkResult {
     /// How far the copper's figures may be off, as a share.
     pub error: f64,
     pub planes: Option<Planes>,
-    /// Above this the planes aren't worked out, as they aren't a rectangle.
+    /// Above this the planes aren't worked out, as they aren't close enough to a rectangle.
     pub trusted_below: Option<f64>,
 }
