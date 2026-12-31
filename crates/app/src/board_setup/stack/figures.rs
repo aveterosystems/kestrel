@@ -20,6 +20,8 @@ pub(super) enum Figure {
     LossTangent(usize),
     /// The frequency the two above hold at, in gigahertz.
     SpecFrequency(usize),
+    /// Rz of copper in micrometres, of its upper face or its lower one.
+    Roughness(usize, bool),
     /// How thick the finished board was ordered.
     Ordered,
     /// Of an impedance profile, by its place among them.
@@ -51,6 +53,8 @@ impl Figure {
             Self::Permittivity(_) => "Dielectric constant",
             Self::LossTangent(_) => "Loss tangent",
             Self::SpecFrequency(_) => "Spec frequency",
+            Self::Roughness(_, true) => "Rz of the upper face",
+            Self::Roughness(_, false) => "Rz of the lower face",
             Self::Ordered => "Target thickness",
             Self::Ohms(_) => "Impedance",
             Self::Gap(_) => "Gap",
@@ -77,6 +81,7 @@ impl Figure {
             Self::Permittivity(i) => (i, SheetSetting::Permittivity(amount::plain(typed)?)),
             Self::LossTangent(i) => (i, SheetSetting::LossTangent(amount::plain(typed)?)),
             Self::SpecFrequency(i) => (i, SheetSetting::SpecFrequency(read_gigahertz(typed)?)),
+            Self::Roughness(i, upper) => (i, SheetSetting::Roughness { upper, rz: read_roughness(typed)? }),
             _ => return Ok(None),
         }))
     }
@@ -98,6 +103,15 @@ fn read_ordered(typed: &str, unit: Unit) -> Result<Option<Nm>, String> {
 fn read_gigahertz(typed: &str) -> Result<f64, String> {
     let gigahertz = amount::plain(typed.trim_end_matches(['G', 'H', 'z', ' ']))?;
     Ok((gigahertz * 1e9).round())
+}
+
+/// Nanometres, from micrometres. Nothing means that it isn't known.
+fn read_roughness(typed: &str) -> Result<Option<Nm>, String> {
+    if typed.is_empty() {
+        return Ok(None);
+    }
+    let micrometres = amount::plain(typed.trim_end_matches(['µ', 'u', 'm', ' ']))?;
+    Ok(Some((micrometres * 1e3).round() as Nm))
 }
 
 /// The ohms of a profile.
@@ -153,6 +167,10 @@ impl Workspace {
             Figure::Permittivity(i) => plain(sheet(i).and_then(|s| s.permittivity)),
             Figure::LossTangent(i) => plain(sheet(i).and_then(|s| s.loss_tangent)),
             Figure::SpecFrequency(i) => plain(sheet(i).and_then(|s| s.spec_frequency).map(|f| f / 1e9)),
+            Figure::Roughness(i, upper) => {
+                let faces = sheet(i).map(|s| s.roughness).unwrap_or_default();
+                plain(if upper { faces.upper } else { faces.lower }.map(|rz| rz as f64 / 1e3))
+            }
             Figure::Ordered => {
                 let ordered = self.simulation.setup.ordered_thickness;
                 ordered.map_or(String::new(), |v| self.unit().show(v as f64, 2))
@@ -269,6 +287,15 @@ mod tests {
         assert_eq!(read_gigahertz("0.01 GHz"), Ok(1e7));
         assert_eq!(read_gigahertz("2,5"), Ok(2.5e9));
         assert!(read_gigahertz("fast").is_err() && read_gigahertz("").is_err());
+    }
+
+    #[test]
+    fn roughness_is_typed_in_micrometres_and_may_be_unknown() {
+        assert_eq!(read_roughness("3.048"), Ok(Some(3_048)));
+        assert_eq!(read_roughness("4,445 µm"), Ok(Some(4_445)));
+        assert_eq!(read_roughness("0.5um"), Ok(Some(500)));
+        assert_eq!(read_roughness(""), Ok(None));
+        assert!(read_roughness("rough").is_err());
     }
 
     #[test]
