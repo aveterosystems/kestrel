@@ -2,7 +2,7 @@
 //! properties of a layer. The table has no room for two more columns.
 
 use ecad_model::StackKind;
-use gpui::{AnyElement, Context, IntoElement, ParentElement, Styled, Window, div, prelude::*, px};
+use gpui::{AnyElement, Context, IntoElement, ParentElement, Styled, Window, div, px};
 
 use super::{figures::Figure, name_of};
 use crate::workspace::Workspace;

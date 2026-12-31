@@ -81,7 +81,13 @@ impl Figure {
             Self::Permittivity(i) => (i, SheetSetting::Permittivity(amount::plain(typed)?)),
             Self::LossTangent(i) => (i, SheetSetting::LossTangent(amount::plain(typed)?)),
             Self::SpecFrequency(i) => (i, SheetSetting::SpecFrequency(read_gigahertz(typed)?)),
-            Self::Roughness(i, upper) => (i, SheetSetting::Roughness { upper, rz: read_roughness(typed)? }),
+            Self::Roughness(i, upper) => (
+                i,
+                SheetSetting::Roughness {
+                    upper,
+                    rz: read_roughness(typed)?,
+                },
+            ),
             _ => return Ok(None),
         }))
     }
