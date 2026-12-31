@@ -54,6 +54,8 @@ fn lane_at(lanes: &[Rect], at: Spot) -> Rect {
 pub(crate) struct WaysOut {
     /// By body and side.
     own: Vec<[Vec<WayOut>; 2]>,
+    /// Round all of the same, for each way that the body can be turned.
+    around: Vec<[Vec<Rect>; 2]>,
     /// Those that lead to the other side, by body and the side they lead to.
     through: Vec<(usize, usize, Vec<WayOut>)>,
 }
@@ -114,8 +116,15 @@ impl WaysOut {
             let to_other = |side: usize| (n, 1 - side, ways(body, side, To::OtherSide));
             [0, 1].map(to_other)
         });
+        let own: Vec<[Vec<WayOut>; 2]> = bodies.iter().map(own).collect();
+        let around = |(ways, body): (&[Vec<WayOut>; 2], &Body)| {
+            let all =
+                |ways: &Vec<WayOut>, pose: usize| ways.iter().fold(Rect::EMPTY, |all, way| all.union(way.lanes[pose]));
+            [0, 1].map(|side| (0..body.poses.len()).map(|pose| all(&ways[side], pose)).collect())
+        };
         Self {
-            own: bodies.iter().map(own).collect(),
+            around: own.iter().zip(bodies).map(around).collect(),
+            own,
             through: through.filter(|(_, _, ways)| !ways.is_empty()).collect(),
         }
     }
@@ -137,6 +146,18 @@ impl WaysOut {
     /// of one that it does, all added up.
     pub fn blocked(&self, (chip, at): (usize, Spot), part: (&Body, Spot), side: usize) -> Nm {
         let ways = &self.own[chip][side];
+        // This is asked for all pairs that are near each other, and most have nothing in each other's way.
+        let pose = &part.0.poses[usize::from(part.1.turn) % part.0.poses.len()];
+        if ways.is_empty()
+            || !overlap(
+                &lane_at(&self.around[chip][side], at),
+                &moved(&pose.whole[side], part.1.at),
+            )
+        {
+            debug_assert_eq!(covered(ways, at, part, side, |_| false), 0);
+            debug_assert!(ways.iter().all(|way| wrong_end(way, at, part, side) == 0));
+            return 0;
+        }
         let turned = ways.iter().filter(|way| has(part.0, way.net));
         let turned: Nm = turned.map(|way| wrong_end(way, at, part, side)).sum();
         WRONG_END * turned + covered(ways, at, part, side, |way| has(part.0, way.net))
