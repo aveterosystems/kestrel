@@ -7,6 +7,7 @@
 //! - `converters`: the parts around a switching converter; `pumps`: those around a charge pump
 //! - `loops`: the path that a converter switches its current in
 //! - `radio`: antennas and their matching
+//! - `filters`: a coil that any other chip drives, with the filter behind it
 //! - `sense`: resistors that measure a current
 //! - `protection`: what stands between a connector and a chip
 //! - `capacitors`: every other capacitor, at a supply pin or at one it sets something at
@@ -22,6 +23,7 @@ mod connectors;
 mod converters;
 mod crystals;
 mod damping;
+mod filters;
 pub(crate) mod groups;
 mod loops;
 mod places;
@@ -87,6 +89,7 @@ fn find_in(circuit: &Circuit) -> Findings {
     finder.converters();
     finder.pumps();
     finder.radio();
+    finder.filters();
     finder.sense();
     finder.protection();
     finder.capacitors();

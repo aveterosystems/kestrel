@@ -122,12 +122,8 @@ fn switcher(circuit: &Circuit, net: NetId, coil: usize) -> Option<usize> {
     if let Some(at) = chips.find(|at| circuit.pin(*at).says(SWITCH_PINS)) {
         return Some(at.0);
     }
-    // A snubber is far smaller than this.
-    let is_held = circuit
-        .capacitors_to_ground(net)
-        .any(|c| circuit.part(c).amount.is_none_or(|farads| farads > 1e-8));
     let is_switched = |sort| circuit.of_sort(net, sort).any(|at| at.0 != coil);
-    if is_held || circuit.is_ground(net) || !(is_switched(Sort::Diode) || is_switched(Sort::Transistor)) {
+    if is_held(circuit, net) || circuit.is_ground(net) || !(is_switched(Sort::Diode) || is_switched(Sort::Transistor)) {
         return None;
     }
     let own = circuit.of_sort(net, Sort::Chip).map(|at| at.0).next();
@@ -142,6 +138,13 @@ fn switcher(circuit: &Circuit, net: NetId, coil: usize) -> Option<usize> {
         driven.find_map(|n| circuit.of_sort(n, Sort::Chip).map(|at| at.0).next())
     };
     own.or_else(gates)
+}
+
+/// Whether a capacitor keeps a net from swinging. A snubber is far smaller than this.
+pub(super) fn is_held(circuit: &Circuit, net: NetId) -> bool {
+    circuit
+        .capacitors_to_ground(net)
+        .any(|c| circuit.part(c).amount.is_none_or(|farads| farads > 1e-8))
 }
 
 /// Where the diode at a switch node leads when it is not to ground.
