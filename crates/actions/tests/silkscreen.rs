@@ -56,6 +56,37 @@ fn given(texts: Value) -> Value {
     json!({ "texts": texts })
 }
 
+/// The part next to J1 leaves no room for a text at its pins.
+#[test]
+fn a_list_of_pins_is_only_for_a_connector_that_nothing_names() {
+    let crowded = |name: Option<&str>| {
+        let mut board = relay().board().clone();
+        let silk = LayerId(board.layers.iter().position(|layer| &*layer.name == "F.SilkS").unwrap() as u8);
+        let mut parts = board.footprints.to_vec();
+        for x in [-8.4, -3.6] {
+            let mut wall = (*parts[1]).clone();
+            wall.place.at.x = mm(x);
+            for pad in &mut wall.pads {
+                (pad.size, pad.kind) = ((mm(3.0), mm(3.0)), PadKind::Through);
+                pad.layers = (0..board.layers.len() as u8).map(LayerId).collect();
+            }
+            parts.push(Arc::new(wall));
+        }
+        board.footprints = Arc::new(parts);
+        if let Some(name) = name {
+            let mut text = common::name_on(silk, name);
+            text.at = Point::mm(-6.0, -5.5);
+            Arc::make_mut(&mut board.texts).push(text);
+        }
+        let mut draft = Draft::new(of(board)).unwrap();
+        let done = take(&mut draft, "place_names", json!({ "kinds": ["pins", "functions"] }));
+        done.map(|_| texts(&draft))
+    };
+    assert_eq!(crowded(None).unwrap(), ["1 COM\n2 NO\n3 NC"]);
+    let why = crowded(Some("RELAY")).unwrap_err();
+    assert_eq!(why, "Nothing to improve. No room for the text of: J1 pins.");
+}
+
 #[test]
 fn pins_get_their_nets_in_one_step_and_the_rest_is_asked_for() {
     let mut draft = relay();
@@ -170,7 +201,7 @@ fn what_cannot_be_written_is_refused_with_what_can() {
     let refused = [
         (
             json!({ "kinds": ["names"] }),
-            "kinds can't be names. It takes references, functions, pins, polarity, warnings, board.",
+            "kinds can't be names. It takes functions, pins, polarity, warnings, board.",
         ),
         (
             json!({ "side": "top" }),
@@ -196,8 +227,28 @@ fn what_cannot_be_written_is_refused_with_what_can() {
 }
 
 #[test]
-fn references_are_placed_as_before() {
+fn references_are_hidden_unless_they_are_asked_for() {
+    let visible = |draft: &Draft| -> Vec<bool> {
+        let parts = draft.board().footprints.iter();
+        parts
+            .map(|part| part.properties[0].text.as_ref().unwrap().visible)
+            .collect()
+    };
     let mut draft = draft_with_names();
-    let done = take(&mut draft, "place_names", json!({ "kinds": ["references"] })).unwrap();
-    assert_eq!((done.said.as_str(), done.left.len()), ("Placed 2 references.", 0));
+    let shown = json!({ "references": "shown" });
+    let done = take(&mut draft, "place_names", shown.clone()).unwrap();
+    assert!(done.said.contains("2 references"), "{}", done.said);
+    assert_eq!((visible(&draft), done.left.len()), (vec![true; 2], 0));
+    // Some kinds alone leave them, and all of it hides them.
+    let _ = take(&mut draft, "place_names", json!({ "kinds": ["pins"] }));
+    assert_eq!(visible(&draft), [true; 2]);
+    let first = draft.board().footprints[0].reference().to_owned();
+    let done = take(&mut draft, "place_names", json!({ "parts": [first] })).unwrap();
+    assert!(done.said.contains("Hid 1 reference."), "{}", done.said);
+    assert_eq!(visible(&draft), [false, true]);
+    take(&mut draft, "place_names", json!({})).unwrap();
+    assert_eq!(visible(&draft), [false; 2]);
+    let done = take(&mut draft, "place_names", shown).unwrap();
+    assert!(done.said.contains("2 references"), "{}", done.said);
+    assert_eq!(visible(&draft), [true; 2]);
 }

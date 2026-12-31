@@ -38,7 +38,12 @@ pub(super) fn planned<'a>(board: &Board, wanted: &'a Wanted, asked: &Lettering) 
     let plan = |(entries, list): (Vec<&'a Entry>, Option<&'a Entry>)| {
         let sides = sides(board, entries[0], asked.side);
         let on = |(n, layers): (usize, Vec<LayerId>)| {
-            let caption = caption(board, &entries, list, (n, layers), asked)?;
+            let mut caption = caption(board, &entries, list, (n, layers), asked)?;
+            if let Says::Pins { listed, titled, .. } = &mut caption.says
+                && !list.is_some_and(|list| wanted.is_listed(list))
+            {
+                (*listed, *titled) = Default::default();
+            }
             Some(Planned {
                 caption,
                 entries: entries.clone(),

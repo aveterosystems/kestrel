@@ -3,7 +3,7 @@
 use ecad_model::Board;
 use ecad_needs::{Marking, MarkingAbout, MarkingKind};
 
-use super::{Lettering, OnSide, TextKind};
+use super::{Lettering, OnSide, References, TextKind};
 use crate::{Action, given::Given, names, words::listed};
 
 /// How long the words of one text can be. Longer ones are for the documentation.
@@ -29,12 +29,21 @@ pub(super) fn read(given: &Given) -> Result<Action, String> {
         .names("side")?
         .first()
         .map(|name| one_of("side", name, OnSide::ALL, OnSide::name));
+    let references = given
+        .names("references")?
+        .first()
+        .map(|name| one_of("references", name, References::ALL, References::name));
+    let references = references.transpose()?.unwrap_or(match kinds.is_empty() {
+        true => usual.references,
+        false => References::Kept,
+    });
     let height = match given.given["text_mm"].is_null() {
         true => None,
         false => Some(given.length("text_mm", 0, HEIGHTS)?),
     };
     Ok(Action::PlaceNames(Box::new(Lettering {
         parts: (!is_all).then_some(parts),
+        references,
         kinds: if kinds.is_empty() { usual.kinds } else { kinds },
         height,
         side: side.transpose()?.unwrap_or_default(),

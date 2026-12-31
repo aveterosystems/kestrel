@@ -15,7 +15,7 @@ const BREAKS: [char; 3] = ['_', '-', '.'];
 
 impl Circuit<'_> {
     pub(super) fn pin_markings(&self, part: usize) -> Vec<Marking> {
-        if !self.is_free_connector(part) {
+        if !self.is_free_connector(part) || self.is_debug_header(part) {
             return Vec::new();
         }
         let pins: Vec<&Pin> = self.part(part).pins.iter().filter(|pin| is_wired(pin)).collect();
@@ -23,6 +23,12 @@ impl Circuit<'_> {
             Some(poles) => poles.map(|pole| Some(pole.to_owned())).to_vec(),
             None => self.short_words(&pins),
         };
+        // The supplies alone would leave out what the connector is there for.
+        let is_silent = |(pin, words): (&&Pin, &Option<String>)| words.is_none() && !self.board.is_unconnected(pin.net);
+        let says_signal = |(pin, words): (&&Pin, &Option<String>)| words.is_some() && !self.is_power(pin.net);
+        if pins.iter().zip(&words).any(is_silent) && !pins.iter().zip(&words).any(says_signal) {
+            return Vec::new();
+        }
         let marking = |(pin, words): (&&Pin, Option<String>)| {
             Some(Marking {
                 kind: MarkingKind::Pin,
@@ -61,7 +67,7 @@ impl Circuit<'_> {
     /// The names of the nets without what they all begin with, as the connector is named for that: `COM`, `NO` and
     /// `NC` for `K1_COM`, `K1_NO` and `K1_NC`.
     fn short_words(&self, pins: &[&Pin]) -> Vec<Option<String>> {
-        let words: Vec<Option<String>> = pins.iter().map(|pin| self.net_word(pin.net)).collect();
+        let words: Vec<Option<String>> = pins.iter().map(|pin| self.signal_name(pin.net)).collect();
         let is_signal = |pin: &Pin| {
             let net = self.net(pin.net);
             !net.is_ground && !is_supply_name(&net.short.to_uppercase())
@@ -73,6 +79,18 @@ impl Circuit<'_> {
         };
         let cut = |word: String| word.strip_prefix(&prefix).map_or(word.clone(), str::to_owned);
         words.into_iter().map(|word| word.map(cut)).collect()
+    }
+
+    /// What people call a net, or else what is behind the one resistor that it goes through.
+    fn signal_name(&self, net: NetId) -> Option<String> {
+        let behind = || {
+            let resistors = self
+                .of_sort(net, Sort::Resistor)
+                .filter_map(|at| self.across(at.0, net));
+            let mut signals = resistors.filter(|&far| !self.is_power(far));
+            signals.next().filter(|_| signals.next().is_none())
+        };
+        self.net_word(net).or_else(|| self.net_word(behind()?))
     }
 
     /// What people call a net, if anybody gave it a name.

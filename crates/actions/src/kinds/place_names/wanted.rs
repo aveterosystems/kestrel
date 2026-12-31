@@ -29,6 +29,8 @@ pub(super) struct Wanted {
     gone: Vec<u32>,
     /// The parts that nothing says the purpose of.
     pub unknown: Vec<usize>,
+    /// The same, whether that was asked for or not.
+    nameless: Vec<usize>,
 }
 
 /// A text of ours on the board.
@@ -72,6 +74,7 @@ impl Wanted {
             its.any(|entry| entry.marking.kind == MarkingKind::Function && !entry.says.is_empty())
         };
         let is_asked = |part: &usize| asked.is_about_part(*part as u32) && asked.kinds.contains(&TextKind::Functions);
+        let nameless = found.unknown.clone();
         let unknown = found.unknown.into_iter().filter(is_asked);
         let unknown = unknown.filter(|part| !has_words(*part)).collect();
         Ok(Self {
@@ -79,7 +82,13 @@ impl Wanted {
             lists,
             gone,
             unknown,
+            nameless,
         })
+    }
+
+    /// Whether a connector gets a list of its pins where there is no room at them. One with a name does without.
+    pub fn is_listed(&self, list: &Entry) -> bool {
+        list.now.iter().any(Option::is_some) || list.marking.part().is_some_and(|part| self.nameless.contains(&part))
     }
 
     /// The texts on the board that make way for new ones.
@@ -115,7 +124,7 @@ impl Lettering {
         is_part && self.kinds.contains(&TextKind::of(marking.kind))
     }
 
-    fn is_about_part(&self, part: u32) -> bool {
+    pub(super) fn is_about_part(&self, part: u32) -> bool {
         self.parts.as_ref().is_none_or(|parts| parts.contains(&part))
     }
 }
