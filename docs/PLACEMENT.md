@@ -129,7 +129,7 @@ These widths and the prices of crossings and needs are the mix that routed five 
 
 What the circuit needs of its layout is under **Checks → Layout needs**: capacitors at their pins, small loops, crystals, connectors and antennas at the edge. Each names its source. Placing goes by that list, so a need you add or mark as not needed counts the next time.
 
-**Checks → Finish** lists what looks unfinished though no rule forbids it: small parts that are the wrong way round, chips and relays that don't face what they go to, and parts that just miss one line. Each says what to do and how much it saves. Click a row to select the parts.
+**Checks → Finish** lists what looks unfinished though no rule forbids it: small parts that are the wrong way round, chips and relays that don't face what they go to, and parts that just miss one line. Each says what to do and how much it saves. A turn that costs the layout needs more than it saves isn't listed: a capacitor keeps its supply at the pin it's there for, and a connector faces out of the board. Click a row to select the parts.
 
 If a connector finds no room at the edge, the message after placing names it. Tracks between other parts are the usual reason, as only copper of the pad's own net may lie under a pad.
 

@@ -152,7 +152,7 @@ fn clear_areas(known: &Known, given: &Value) -> String {
 fn unfinished_looks(known: &Known, of: Set) -> String {
     let board = &known.design.board;
     let all = match of {
-        Set::Board => unfinished(board),
+        Set::Board => unfinished(board, &known.design.schematic),
         Set::Schematic => Vec::new(),
     };
     let lines = all.iter().take(MOST).map(|one| format!("\n- {}", one.line(board)));

@@ -9,13 +9,14 @@ impl Unfinished {
     pub fn line(&self, board: &Board) -> String {
         let part = |n: usize| board.footprints[n].reference();
         match &self.what {
-            Fault::Turned { part: n, saves } => {
+            Fault::Turned { part: n, saves, .. } => {
                 format!("{} is the wrong way round: half a turn saves {}.", part(*n), mm(*saves))
             }
             Fault::Facing {
                 part: n,
                 quarters,
                 saves,
+                ..
             } => format!(
                 "{} doesn't face what it goes to: turned by {} with the small parts at its pins, its connections get \
                  about {} shorter.",

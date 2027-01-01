@@ -121,6 +121,20 @@ fn a_board_from_a_brief(cx: &mut TestAppContext) {
     println!("--- saved {}", project.display());
 }
 
+/// What the reviewer alone says of a finished board: `TRY_FOLDER=<its folder> TRY_ABOUT=<what it is told> TRY_MAKERS=1`.
+#[gpui::test]
+#[ignore = "asks Claude, on the account of whoever runs it"]
+fn a_review_of_a_board(cx: &mut TestAppContext) {
+    let project = project_in(Path::new(&std::env::var("TRY_FOLDER").unwrap())).unwrap();
+    let (view, cx) = open(open_design(&project).unwrap(), cx);
+    let tools = followed(view.update(cx, |this, _| this.known()), &Arc::default(), None);
+    let about = std::env::var("TRY_ABOUT").unwrap();
+    tools
+        .answer("ask_reviewer", &serde_json::json!({ "about": about }))
+        .unwrap();
+    println!("took: {:?}", tools.reader.makers.unwrap().spent());
+}
+
 /// The project of a folder that is there already.
 fn project_in(folder: &Path) -> Option<PathBuf> {
     let files = std::fs::read_dir(folder)

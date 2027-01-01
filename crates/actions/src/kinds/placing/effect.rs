@@ -57,7 +57,7 @@ pub(crate) fn effect(before: &Rules, after: &Rules, schematic: &Schematic, moved
             counted(others.len(), "layout need")
         ));
     }
-    let of_moved = unfinished(board)
+    let of_moved = unfinished(board, schematic)
         .into_iter()
         .filter(|one| one.parts().iter().any(|part| moved.contains(&(*part as u32))));
     wrong.extend(of_moved.map(|one| one.line(board)));

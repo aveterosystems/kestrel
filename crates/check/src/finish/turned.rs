@@ -16,23 +16,29 @@ const LEAST: Nm = MM * 9 / 10;
 
 pub(super) fn find(board: &Board, is_placed: &impl Fn(usize) -> bool) -> Vec<Unfinished> {
     let pads = Pads::new(board, is_placed);
-    let mut best: BTreeMap<usize, Nm> = BTreeMap::new();
+    let mut best: BTreeMap<usize, (Nm, BTreeSet<usize>)> = BTreeMap::new();
     for part in pads.small.keys() {
         // Equal neighbours, such as capacitors side by side, turn together or not at all.
         for group in [BTreeSet::from([*part]), pads.alike(*part)] {
             let each = pads.saved(&group) / group.len() as Nm;
             if each > LEAST {
-                for one in group {
-                    let now = best.entry(one).or_default();
-                    *now = each.max(*now);
+                for one in &group {
+                    let now = best.entry(*one).or_default();
+                    if each > now.0 {
+                        *now = (each, group.clone());
+                    }
                 }
             }
         }
     }
     let mut found: Vec<_> = best.into_iter().collect();
-    found.sort_by_key(|(part, saves)| (-saves, *part));
-    let told = |(part, saves)| Unfinished {
-        what: Fault::Turned { part, saves },
+    found.sort_by_key(|(part, (saves, _))| (-saves, *part));
+    let told = |(part, (saves, group)): (usize, (Nm, BTreeSet<usize>))| Unfinished {
+        what: Fault::Turned {
+            part,
+            with: group.into_iter().collect(),
+            saves,
+        },
         at: pads.small[&part].middle,
     };
     found.into_iter().map(told).collect()

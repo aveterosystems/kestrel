@@ -7,7 +7,7 @@ use ecad_model::{Board, MM, NetId, Nm, Point};
 use ecad_rules::shape::pad_centre;
 
 use super::{
-    Fault, Unfinished,
+    Fault, Unfinished, middle,
     trees::{joins, tree},
 };
 
@@ -24,18 +24,20 @@ pub(super) fn find(board: &Board, is_placed: &impl Fn(usize) -> bool) -> Vec<Unf
         .iter()
         .filter(|(part, its)| its.len() > 2 && !board.footprints[**part].locked)
         .filter_map(|(part, its)| {
-            let middle = middle(its);
-            let (quarters, saves) = pads.best_turn(&pads.with_helpers(*part, board), middle)?;
+            let middle = middle(its.iter().map(|(_, at)| *at));
+            let group = pads.with_helpers(*part, board);
+            let (quarters, saves) = pads.best_turn(&group, middle)?;
             let what = Fault::Facing {
                 part: *part,
+                with: group.into_iter().collect(),
                 quarters,
                 saves,
             };
             Some(Unfinished { what, at: middle })
         })
         .collect();
-    found.sort_by_key(|one| match one.what {
-        Fault::Facing { part, saves, .. } => (-saves, part),
+    found.sort_by_key(|one| match &one.what {
+        Fault::Facing { part, saves, .. } => (-saves, *part),
         _ => (0, 0),
     });
     found
@@ -101,7 +103,7 @@ impl Pads {
         let length = |quarters: u8| -> f64 {
             let of_net = |pads: &&Vec<(usize, Point)>| {
                 let place = |(n, at): &(usize, Point)| match group.contains(n) {
-                    true => turned(*at, middle, quarters),
+                    true => middle + (*at - middle).rotated(f64::from(quarters) * 90.0),
                     false => *at,
                 };
                 tree(&pads.iter().map(place).collect::<Vec<_>>())
@@ -112,25 +114,4 @@ impl Pads {
         let saves = length(0) - then;
         (saves > LEAST).then_some((quarters, saves as Nm))
     }
-}
-
-fn middle(pads: &[(NetId, Point)]) -> Point {
-    let side = |of: fn(&Point) -> Nm| {
-        let all = pads.iter().map(|(_, at)| of(at));
-        let ends = all.fold((Nm::MAX, Nm::MIN), |(low, high), at| (low.min(at), high.max(at)));
-        i64::midpoint(ends.0, ends.1)
-    };
-    Point::new(side(|at| at.x), side(|at| at.y))
-}
-
-/// Anticlockwise as it is seen, with y going down.
-fn turned(at: Point, middle: Point, quarters: u8) -> Point {
-    let (x, y) = (at.x - middle.x, at.y - middle.y);
-    let (x, y) = match quarters {
-        1 => (y, -x),
-        2 => (-x, -y),
-        3 => (-y, x),
-        _ => (x, y),
-    };
-    Point::new(middle.x + x, middle.y + y)
 }

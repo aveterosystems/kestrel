@@ -51,7 +51,7 @@ fn a_part_with_its_pin_side_turned_away_is_named_and_one_that_faces_it_isn_t() {
         panic!("one part is turned away")
     };
     assert_eq!(one.at, Point::mm(2., 0.));
-    assert!(matches!(one.what, Fault::Turned { part: 1, saves } if (saves - MM).abs() < 10));
+    assert!(matches!(one.what, Fault::Turned { part: 1, saves, .. } if (saves - MM).abs() < 10));
 }
 
 #[test]
@@ -87,7 +87,7 @@ fn a_relay_that_shows_its_contact_to_its_driver_is_named_with_the_turn_that_mend
         let all = unfinished(&relay(angle), |_| true);
         let [one] = &all[..] else { panic!("{angle}°: {all:?}") };
         assert!(
-            matches!(one.what, Fault::Facing { part: 0, quarters, saves } if quarters == back && saves > 6 * MM),
+            matches!(one.what, Fault::Facing { part: 0, quarters, saves, .. } if quarters == back && saves > 6 * MM),
             "{angle}°: {all:?}"
         );
         assert!(

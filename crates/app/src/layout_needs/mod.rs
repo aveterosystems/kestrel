@@ -87,7 +87,7 @@ impl Workspace {
             return;
         }
         let (board, schematic) = (self.editing.history().board().clone(), now.1.clone());
-        let made = in_background(move || (listed(&board, &schematic), unfinished(&board)), cx);
+        let made = in_background(move || (listed(&board, &schematic), unfinished(&board, &schematic)), cx);
         self.layout_needs.working = Some(cx.spawn(async move |this, cx| {
             let made = made.await;
             // The window may be gone by now.

@@ -125,7 +125,7 @@ fn a_part_the_wrong_way_round_is_listed_until_it_is_turned(cx: &mut TestAppConte
                 .place
                 .angle += 180.;
             is_small
-                && ecad_actions::finish::unfinished(&other)
+                && ecad_actions::finish::unfinished(&other, &this.design.schematic)
                     .iter()
                     .any(|one| matches!(one.what, Fault::Turned { part, .. } if part == n))
         })
