@@ -1,6 +1,6 @@
 //! Spokes that a step takes from pads, and spokes that tracks of other nets leave no room for.
 
-use ecad_model::{Board, NetId, Track, mm};
+use ecad_model::{Board, NetId, PadJoin, Track, mm};
 
 use super::*;
 use crate::world_of;
@@ -40,11 +40,15 @@ fn with_run<T>(board: &Board, what: impl FnOnce(&Run) -> T) -> T {
 
 /// How many pads get back what the tracks take from them, and how many tracks there are then.
 fn after(board: &Board, tracks: &[Track]) -> (usize, usize) {
+    after_areas(board, board.zones.len(), tracks)
+}
+
+fn after_areas(board: &Board, old_zones: usize, tracks: &[Track]) -> (usize, usize) {
     let laid = Laid {
         tracks: tracks.to_vec(),
         ..Laid::default()
     };
-    let mended = with_run(board, |run| super::after(&laid, run).unwrap());
+    let mended = with_run(board, |run| super::after(&laid, old_zones, run).unwrap());
     (mended.mended, mended.since(board).0.len())
 }
 
@@ -59,7 +63,10 @@ fn what_a_step_takes_from_a_pad_is_made_up_for_and_no_more() {
     let mut starved = board;
     Arc::make_mut(&mut starved.tracks).extend(across);
     let far = sketch::track(2, 0, (3., -3.), (4., -3.));
-    assert_eq!(after(&filled(&starved), &[far]), (0, 1));
+    let starved = filled(&starved);
+    assert_eq!(after(&starved, std::slice::from_ref(&far)), (0, 1));
+    // But for one in an area of the same step.
+    assert_eq!(after_areas(&starved, 0, &[far]), (1, 2));
 }
 
 /// A track of the other net from pad to pad, round the first pad but for one corner.
@@ -113,7 +120,7 @@ fn tracks_stay_when_they_are_locked_or_nobody_wants_them_moved() {
 }
 
 #[test]
-fn a_pin_of_a_chip_with_no_room_is_joined_solid() {
+fn a_pin_of_a_chip_is_joined_solid_and_gets_no_tracks() {
     let mut board = wound_round();
     let part = Arc::make_mut(&mut Arc::make_mut(&mut board.footprints)[0]);
     part.pads[1].number = "2".into();
@@ -127,10 +134,14 @@ fn a_pin_of_a_chip_with_no_room_is_joined_solid() {
         ..sketch::pad(0, (-3., 0.))
     });
     let done = with_run(&board, |run| super::run(false, run)).unwrap();
-    assert_eq!(done.said, "Areas join .1 solid now, with no room for spokes.");
+    assert_eq!(done.said, "Areas join .1 solid now.");
     assert!(done.left.is_empty() && done.places.is_empty());
     let after = filled(&done.commands[0].on(&board).unwrap().board);
     assert_eq!(starved(&world_of(&after, &Default::default())), []);
+
+    // Also where tracks could have made room.
+    let moving = with_run(&board, |run| super::run(true, run)).unwrap();
+    assert_eq!((moving.said, moving.commands.len()), (done.said, 1));
 
     // A pad with a hole is soldered by hand or in a wave, and keeps them.
     let part = Arc::make_mut(&mut Arc::make_mut(&mut board.footprints)[0]);
@@ -140,13 +151,35 @@ fn a_pin_of_a_chip_with_no_room_is_joined_solid() {
 }
 
 #[test]
+fn a_small_part_with_a_via_of_its_own_is_joined_by_that_alone() {
+    let mut board = wound_round();
+    let part = Arc::make_mut(&mut Arc::make_mut(&mut board.footprints)[0]);
+    part.pads[1].number = "2".into();
+    let ground = ecad_model::Zone {
+        layers: [ecad_model::LayerId(1)].into_iter().collect(),
+        ..(*board.zones[0]).clone()
+    };
+    Arc::make_mut(&mut board.zones).push(Arc::new(ground));
+    // One in the pad, and one far off that joins both areas.
+    let vias = [(0., 0.3), (4., 4.)].map(|at| sketch::via(1, (0, 1), at));
+    board.vias = Arc::new(vias.to_vec());
+    let board = filled(&board);
+    let done = with_run(&board, |run| super::run(true, run)).unwrap();
+    assert_eq!((&*done.said, done.commands.len()), ("Only vias join .1 now.", 1));
+    let after = filled(&done.commands[0].on(&board).unwrap().board);
+    assert_eq!(starved(&world_of(&after, &Default::default())), []);
+    assert_eq!(after.tracks, board.tracks);
+}
+
+#[test]
 fn a_pin_that_only_its_spoke_joins_to_the_pad_beside_it_keeps_the_spoke() {
     let mut board = board();
     let pin = |number: &str, net, at| ecad_model::Pad {
         number: number.into(),
         ..sketch::pad(net, at)
     };
-    let pads = vec![pin("1", 1, (0., 0.)), pin("2", 1, (1.4, 0.)), pin("3", 0, (-3., 3.))];
+    let mut pads = vec![pin("1", 1, (0., 0.)), pin("2", 1, (1.4, 0.)), pin("3", 0, (-3., 3.))];
+    pads[1].kind = ecad_model::PadKind::Through;
     board.footprints = Arc::new(vec![Arc::new(sketch::part((0., 0.), pads))]);
     // The tracks round both leave room for the spokes between them and one more, and nothing else.
     let ring = [

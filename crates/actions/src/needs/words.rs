@@ -41,14 +41,14 @@ pub fn short(board: &Board, need: &Need, judged: &Judgement) -> String {
     }
 }
 
-/// The same with why, and who says so.
+/// The same with why.
 pub fn whole(board: &Board, need: &Need, judged: &Judgement) -> String {
     let sure = match need.sure {
         Sure::Unsure => " Not certain.",
         _ => "",
     };
     let short = short(board, need, judged);
-    format!("{short}. {}{sure} Source: {}.", need.reason, source(&need.origin))
+    format!("{short}. {}{sure}", need.reason)
 }
 
 /// The parts that no source gives a limit for, which are never counted as not met, with the one that is the furthest from

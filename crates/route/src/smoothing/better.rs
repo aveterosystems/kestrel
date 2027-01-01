@@ -6,6 +6,8 @@ use ecad_model::{Nm, Point};
 use ecad_rules::shape::{Core, Outline, Part};
 use ecad_rules::{Constraint, Item, ItemId};
 
+use super::cuts::widely_cut;
+use super::exits::{is_straight, straightened};
 use super::grid::onto_grid;
 use super::grounds::{through, uncovered};
 use super::jogs::without_jogs;
@@ -29,6 +31,10 @@ const LEAST_GAIN: f64 = 0.1;
 const HAIR: f64 = 100_000.0;
 /// So much longer a stretch may be when it has fewer corners, as a run that goes onto the middle line of a pad can get.
 const SIDEWAYS: f64 = 50_000.0;
+/// What a slanted way out of a pad costs, in plain turns. Straight out takes one or two more of them.
+const SLANTED: f64 = 4.0;
+/// So much longer a stretch may be for each pad that it leaves straight then, as a share of the pad's longer half.
+const STRAIGHTER: f64 = 1.5;
 /// From how many of its places on a branch looks for a better way to its trunk.
 const SLIDES: usize = 3;
 
@@ -47,7 +53,7 @@ impl Judge<'_> {
         let points = self.stretch.points.clone();
         let old = Path::through(points.iter().copied());
         let mut starts = Vec::new();
-        if old.points().len() > 2 {
+        if old.points().len() > 2 || self.slanted(old.points()).iter().any(|end| *end) {
             starts.push((old.points().to_vec(), [false, false]));
         }
         for n in 0..2 {
@@ -82,10 +88,14 @@ impl Judge<'_> {
             for (start, spare) in [(&start, self.spare()), (&plain, self.spare()), (&plain, 0)] {
                 let new = tidy(self.room, start.clone(), before, &cost, spare);
                 let new = onto_grid(self.room, new, &old);
-                let costs = self.costs(&new);
-                if costs < most && self.is_allowed(&old, &new, slid) {
-                    most = costs;
-                    best = Some(new.points().to_vec());
+                for new in [self.straight(new.clone()), new] {
+                    for new in [widely_cut(self.room, &new, self.stretch.pen.width), new] {
+                        let costs = self.costs(&new);
+                        if costs < most && self.is_allowed(&old, &new, slid) {
+                            most = costs;
+                            best = Some(new.points().to_vec());
+                        }
+                    }
                 }
             }
         }
@@ -94,6 +104,32 @@ impl Judge<'_> {
         let is_cut = legs > 0 && old.points().len() < self.stretch.points.len();
         let is_split = is_cut && self.stretch.tracks(self.joints).len() > legs;
         best.or_else(|| is_split.then(|| old.points().to_vec()))
+    }
+
+    /// Which of its ends leave a pad slanted.
+    fn slanted(&self, points: &[Point]) -> [bool; 2] {
+        let back: Vec<Point> = points.iter().rev().copied().collect();
+        let [start, end] = &self.stretch.ends;
+        [(start, points), (end, &back)].map(|(end, points)| end.pad.is_some_and(|pad| !is_straight(points, pad)))
+    }
+
+    /// The path with both of its ends straight out of their pads, where that costs less.
+    fn straight(&mut self, path: Path) -> Path {
+        let mut path = path;
+        for n in 0..2 {
+            if self.slanted(path.points())[n]
+                && let Some(pad) = self.stretch.ends[n].pad
+            {
+                let turned = |path: &Path| Path::through(path.points().iter().rev().copied());
+                let from = if n == 0 { path.clone() } else { turned(&path) };
+                let new = straightened(self.room, &from, pad, self.stretch.pen.width).into_iter();
+                let new = new.map(|new| if n == 0 { new } else { turned(&new) });
+                let all = std::iter::once(path).chain(new).map(|path| (self.costs(&path), path));
+                let best = all.min_by(|a, b| a.0.total_cmp(&b.0));
+                path = best.map(|(_, path)| path).unwrap_or_default();
+            }
+        }
+        path
     }
 
     /// The end of a piece of the trunk that is away from an end of the stretch.
@@ -150,7 +186,8 @@ impl Judge<'_> {
                 crowded += (1.0 - left / spare as f64) * long / count as f64;
             }
         }
-        own + CROWDED * crowded
+        let slanted = self.slanted(points).into_iter().filter(|end| *end).count();
+        own + CROWDED * crowded + SLANTED * slanted as f64 * self.cost().turn
     }
 
     /// Whether a new way is no longer than the old one or hardly, with no more right angles, over no more gaps in the areas beside
@@ -158,20 +195,25 @@ impl Judge<'_> {
     fn is_allowed(&self, old: &Path, new: &Path, slid: [bool; 2]) -> bool {
         let (world, pen) = (self.own.world, self.stretch.pen);
         let of_area = (pen.net, pen.layer);
+        let longer = self.may_be_longer(old, new);
         new.points().len() > 1
-            && new.length()
-                <= old.length()
-                    + if new.points().len() < old.points().len() {
-                        SIDEWAYS
-                    } else {
-                        1.0
-                    }
+            && new.length() <= old.length() + longer
             && self.square_corners(new) <= self.square_corners(old)
             && self.meets_arcs(old, new)
             && self.keeps_leg_lengths(new)
             && through(world, of_area, new.points()) <= through(world, of_area, old.points()) + 1.0
-            && uncovered(world, pen.layer, new.points()) <= uncovered(world, pen.layer, old.points()) + HAIR
+            && uncovered(world, pen.layer, new.points()) <= uncovered(world, pen.layer, old.points()) + HAIR + longer
             && self.touched(new, slid).is_subset(&self.touched(old, slid))
+    }
+
+    /// By how much a new way may be longer than the old one.
+    fn may_be_longer(&self, old: &Path, new: &Path) -> f64 {
+        let ends = self.slanted(old.points()).into_iter().zip(self.slanted(new.points()));
+        let straighter = ends.zip(&self.stretch.ends).filter(|((old, new), _)| *old && !*new);
+        let pads = straighter.filter_map(|(_, end)| end.pad);
+        let for_pads: f64 = pads.map(|pad| STRAIGHTER * pad.half.0.max(pad.half.1) as f64).sum();
+        let is_simpler = new.points().len() < old.points().len();
+        for_pads + if is_simpler { SIDEWAYS } else { 1.0 }
     }
 
     /// How many corners outside pads turn by a right angle or more, with those to the tracks that it goes on to.

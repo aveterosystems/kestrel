@@ -69,7 +69,8 @@ pub(crate) const KIND: Kind = Kind {
                             "description": "[x, y] of each, in order." },
             "forbids": { "type": "array", "items": { "enum": FORBIDDEN.map(|(name, _)| name) } },
             "clearance_mm": { "type": "number", "description": "Default 0.2." },
-            "spokes": { "type": "boolean", "description": "On surface pads too. Default without corners_mm." },
+            "spokes": { "type": "boolean", "description": "true: on all pads, as without corners_mm. false: on none, for the most current. Else on \
+                                       holes and small parts." },
             "priority": { "type": "integer", "description": "Leave it out." },
         })
     },
@@ -99,9 +100,10 @@ fn read(given: &Given) -> Result<Action, String> {
         return Err("A rule area needs corners_mm.".into());
     }
     // An area of a shape of its own is there for a current, which spokes would choke.
-    let join = match given.is_on("spokes", corners.is_none())? {
-        true => PadJoin::Spokes,
-        false => PadJoin::SpokesOnHoles,
+    let join = match (joining(given)?, corners.is_none()) {
+        (Some(join), _) => join,
+        (None, true) => PadJoin::Spokes,
+        (None, false) => PadJoin::SpokesOnHoles,
     };
     Ok(Action::AddArea(AreaOptions {
         holds,
@@ -109,6 +111,16 @@ fn read(given: &Given) -> Result<Action, String> {
         corners,
         join,
     }))
+}
+
+/// How copper is asked to join pads, if anything is said of it.
+pub(super) fn joining(given: &Given) -> Result<Option<PadJoin>, String> {
+    let is_asked = !given.given["spokes"].is_null();
+    let join = match given.is_on("spokes", true)? {
+        true => PadJoin::Spokes,
+        false => PadJoin::Solid,
+    };
+    Ok(is_asked.then_some(join))
 }
 
 fn forbidden(given: &Given) -> Result<Option<Keepout>, String> {

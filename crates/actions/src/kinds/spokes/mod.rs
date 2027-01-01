@@ -1,10 +1,10 @@
 //! Adding the thermal spokes that pads in copper areas lack.
 //!
-//! - `mending`: the pads mended one after the other, with tracks moved out of the way where that is allowed
-//! - `solid`: pins of chips with no room for spokes, joined without them
+//! - `joining`: pins of chips and pads with a via of their own do without, which looks cleaner than a short track beside each
+//! - `mending`: the other pads mended one after the other, with tracks moved out of the way where that is allowed
 
+mod joining;
 mod mending;
-mod solid;
 
 use std::sync::Arc;
 
@@ -27,7 +27,7 @@ use crate::{
 pub(crate) const KIND: Kind = Kind {
     name: "add_thermal_spokes",
     about: "Adds the thermal spokes that pads in copper areas lack, which mends \"Not enough thermal relief spokes\". \
-            Pins of chips with no room are joined solid, other pads with none are named. Do it once areas and tracks \
+            Pins of chips are joined solid, other pads with no room are named. Do it once areas and tracks \
             are there.",
     takes: || json!({ "move_tracks": { "type": "boolean", "description": "Default true: lays tracks in the way anew." } }),
     needs: &[],
@@ -51,12 +51,11 @@ pub(crate) fn run(move_tracks: bool, run: &Run) -> Result<Done, String> {
     let world = run.world.filled(board, run.watch.stop).ok_or(STOPPED)?;
     let starved = starved(&world);
     if starved.is_empty() {
-        return Err("No pads lack thermal spokes.".into());
+        return Ok(Done::new([], "No pads lack thermal spokes.".into()));
     }
     let groups = Groups::on(board);
     let may_move = |item: Item| move_tracks && !groups.is_locked(item);
-    let mut mended = mend(&world, &starved, may_move, run.watch).ok_or(STOPPED)?;
-    let solid = solid::join(&mut mended, run.watch).ok_or(STOPPED)?;
+    let mended = mend(&world, &starved, may_move, run.watch).ok_or(STOPPED)?;
     let lacking = lacking(&mended);
     let no_room = format!(
         "No room for more at {}. Make room beside {}.",
@@ -78,32 +77,29 @@ pub(crate) fn run(move_tracks: bool, run: &Run) -> Result<Done, String> {
     if !mended.moved.is_empty() {
         said.push(format!("Moved tracks{} to make room.", of_nets(board, &mended.moved)));
     }
+    let names = |how| pad_names(board, &joining::pads(&mended.joined, how));
+    let (solid, by_via) = (names(PadJoin::Solid), names(PadJoin::None));
     if !solid.is_empty() {
-        let names = pad_names(board, &solid);
-        said.push(format!(
-            "Areas join {} solid now, with no room for spokes.",
-            listed(names.iter(), 3)
-        ));
+        said.push(format!("Areas join {} solid now.", listed(solid.iter(), 3)));
+    }
+    if !by_via.is_empty() {
+        said.push(format!("Only vias join {} now.", listed(by_via.iter(), 3)));
     }
     if !places.is_empty() {
         said.push(no_room);
     }
-    let solid = (!solid.is_empty()).then_some(Command::JoinPads(solid, Some(PadJoin::Solid)));
     let (tracks, vias) = mended.came();
-    let command = Command::Route {
+    let (remove, tracks) = (mended.gone(board), tracks.into_iter().map(New::Track));
+    let add: Vec<New> = tracks.chain(vias.into_iter().map(New::Via)).collect();
+    let command = (!add.is_empty()).then_some(Command::Route {
         what: Laying::Spokes,
-        remove: mended.gone(board),
-        add: tracks
-            .into_iter()
-            .map(New::Track)
-            .chain(vias.into_iter().map(New::Via))
-            .collect(),
-    };
-    let command = (mended.mended > 0).then_some(command);
+        remove,
+        add,
+    });
     Ok(Done {
         left,
         places,
-        ..Done::new(command.into_iter().chain(solid), said.join(" "))
+        ..Done::new(command.into_iter().chain(mended.joins()), said.join(" "))
     })
 }
 
@@ -119,14 +115,16 @@ pub(crate) fn pad_names(board: &Board, pads: &[(u32, u32)]) -> Vec<String> {
 }
 
 /// The board after new tracks and vias are laid, with the spokes that these take from pads or leave them without. The
-/// new ones themselves may move for that. `None` when it was stopped.
-pub(crate) fn after(laid: &Laid, run: &Run) -> Option<Mended> {
+/// new ones themselves may move for that. What the first `old_zones` areas lacked before stays as it is. `None` when it
+/// was stopped.
+pub(crate) fn after(laid: &Laid, old_zones: usize, run: &Run) -> Option<Mended> {
     let before = run.world;
     let mut board = before.board().clone();
     Arc::make_mut(&mut board.tracks).extend(laid.tracks.iter().cloned());
     Arc::make_mut(&mut board.vias).extend(laid.vias.iter().cloned());
     let world = before.filled(&board, run.watch.stop)?;
-    let known = starved(before);
+    let mut known = starved(before);
+    known.retain(|pad| (pad.zone as usize) < old_zones);
     let new: Vec<Starved> = starved(&world).into_iter().filter(|pad| !known.contains(pad)).collect();
     let old = (before.board().tracks.len(), before.board().vias.len());
     let is_new = |item: Item| match item {

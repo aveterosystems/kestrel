@@ -1,8 +1,8 @@
 //! The ground of the board: how whole it is in one figure, what runs on its layer, the cuts in it and the return
 //! currents that go round them.
 
-use ecad_check::ground::{Ground, Return};
-use ecad_model::{NetId, Nm, Point};
+use ecad_check::ground::{Ground, Return, wide_clearance};
+use ecad_model::{MM, NetId, Nm, Point};
 use gpui::{AnyElement, Context, Div, Stateful, Styled, Window, prelude::*};
 
 use crate::{
@@ -83,6 +83,14 @@ impl Workspace {
             "How much further the return current goes round cuts. Numbered on the board, worst first.",
             &self.theme,
         ));
+        if let Some(clearance) = wide_clearance(&self.design.board) {
+            let about = format!(
+                "The ground area keeps {} from other nets, which cuts it between vias close together. Try {}.",
+                self.unit().full(clearance as f64, 1),
+                self.unit().full(MM as f64 / 5.0, 1)
+            );
+            body.push(remark(about, &self.theme));
+        }
         let all = format!("+{}", self.unit().full(ground.extra() as f64, 1));
         Some(self.section("Ways back", all, body, window, cx))
     }

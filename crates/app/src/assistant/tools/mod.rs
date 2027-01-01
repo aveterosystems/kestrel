@@ -5,6 +5,7 @@
 //! - `given`: reading what a tool was given; `writing`: names, figures and lists in an answer
 //! - `overview`, `find`: what there is
 //! - `parts`, `nets`, `distances`, `board_setup`: what is known of it
+//! - `copper_table`: the board as one draws copper on it, every pad with its place
 //! - `layout_needs`: what the circuit needs of its layout, and whether the board gives it
 //! - `checks`: asking for the checks
 //! - `simulate`: asking the solver; `results`: its answers in words, `ground`: how whole the ground is, and `loops`:
@@ -15,7 +16,9 @@
 //!   and `solved_picture`: where the current is dense or the board warm
 //! - `window`: questions for the user and the plan, which the window answers
 //! - `workbench`: the draft, with every action of `ecad_actions` as a tool
-//! - `makers`: 3D models made by a second agent beside the work of the first, with the tools in `few`
+//! - `trying`: ways to place parts, looked at in the draft and none kept
+//! - `second`: having a second agent do one thing. `makers`: 3D models made by one beside the work of the first, with the
+//!   tools in `few`; `reviewer`: what one that has never seen the board would mend
 //! - `steps`: one use of a tool, as the panel shows it; `exchange`: what it was given and what it answered
 
 mod alike;
@@ -23,6 +26,7 @@ mod board_setup;
 mod checks;
 mod circuit;
 mod copper_picture;
+mod copper_table;
 mod datasheets;
 mod decoupling;
 mod distances;
@@ -43,12 +47,15 @@ mod parts;
 mod passages;
 mod picture;
 mod results;
+mod reviewer;
+mod second;
 mod simulate;
 mod solved_picture;
 mod steps;
 mod symbols;
 #[cfg(test)]
 mod tests;
+mod trying;
 mod window;
 mod workbench;
 mod writing;
@@ -64,7 +71,10 @@ use std::{
 use ecad_assist::{Tool, Tools};
 use serde_json::Value;
 
-use super::conversation::{Reply, State};
+use super::{
+    conversation::{Reply, State},
+    guides,
+};
 use crate::drawings::film::Snapshot;
 pub(super) use exchange::Exchange;
 pub(super) use known::Known;
@@ -99,11 +109,12 @@ impl Answer {
 type Asking = fn(&Known, &Value) -> Result<Answer, String>;
 
 /// Every tool that only reads, with who answers it.
-const ALL: [(fn() -> Tool, Asking); 13] = [
+const ALL: [(fn() -> Tool, Asking); 15] = [
     (overview::tool, overview::answer),
     (find::tool, find::answer),
     (parts::tool, parts::answer),
     (nets::tool, nets::answer),
+    (copper_table::tool, copper_table::answer),
     (distances::tool, distances::answer),
     (layout_needs::tool, layout_needs::answer),
     (board_setup::tool, board_setup::answer),
@@ -112,6 +123,7 @@ const ALL: [(fn() -> Tool, Asking); 13] = [
     (find_parts::tool, find_parts::answer),
     (symbols::tool, symbols::answer),
     (datasheets::tool, datasheets::answer),
+    (guides::tool, |_, given| guides::text(given).map(Answer::new)),
     (picture::tool, picture::answer),
 ];
 
@@ -128,7 +140,11 @@ pub(super) fn names() -> Vec<&'static str> {
     let reading = ALL.iter().map(|(tool, _)| tool().name);
     let changing = ecad_actions::ALL.iter().map(|kind| kind.name);
     let of_draft = workbench::TOOLS.map(|tool| tool().name);
-    reading.chain(changing).chain(of_draft).chain([makers::NAME]).collect()
+    reading
+        .chain(changing)
+        .chain(of_draft)
+        .chain([makers::NAME, reviewer::NAME])
+        .collect()
 }
 
 /// Answers the agent from the design as it was at the last question, or from its own draft of it.
@@ -143,7 +159,7 @@ pub(super) struct Reader {
     pub hand_over: Box<dyn Fn(Request, Reply) + Send + Sync>,
     /// The user is to look at a stage first, so nothing more is done in the draft.
     pub held: Arc<AtomicBool>,
-    /// Makes 3D models beside the work. Without them the agent makes one itself.
+    /// Makes 3D models beside the work and reviews layouts. Without them the agent does both itself.
     pub makers: Option<Arc<Makers>>,
 }
 
@@ -173,7 +189,8 @@ impl Tools for Reader {
             .map(workbench::tool);
         reading
             .chain(changing)
-            .chain(self.makers.iter().map(|_| makers::tool()))
+            .chain(self.makers.iter().flat_map(|_| [makers::tool(), reviewer::tool()]))
+            .chain([trying::tool()])
             .chain(workbench::TOOLS.map(|tool| tool()))
             .chain(window::TOOLS.map(|tool| tool()))
             .collect()
@@ -241,11 +258,21 @@ impl Reader {
         asked: &Arc<Known>,
         so_far: &(dyn Fn(String) + Sync),
     ) -> Result<Answer, String> {
-        if let Some(makers) = self.makers.as_ref().filter(|_| name == makers::NAME) {
-            return makers.order(given, asked);
-        }
         // One that failed has left no half of a draft.
-        let mut bench = self.bench.lock().unwrap_or_else(PoisonError::into_inner);
+        let lock = || self.bench.lock().unwrap_or_else(PoisonError::into_inner);
+        match &self.makers {
+            Some(makers) if name == makers::NAME => return makers.order(given, asked),
+            Some(makers) if name == reviewer::NAME => {
+                // The draft is free meanwhile, as the reviewer looks at it.
+                let known = lock().reading(asked)?;
+                return reviewer::answer(makers, given, &known);
+            }
+            _ => {}
+        }
+        let mut bench = lock();
+        if name == trying::NAME {
+            return bench.compare(given, asked);
+        }
         let changed = match ecad_actions::find(name) {
             Some(kind) => Some(bench.take(kind, given, asked, so_far, &*self.show)),
             None => bench.use_tool(name, self.makers.is_some()),

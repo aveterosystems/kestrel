@@ -4,6 +4,7 @@ use ecad_actions::{kept_clear::of_part, standing::Standing};
 use ecad_assist::{StepWords, Tool};
 use ecad_model::{Footprint, NetId, Pad, PadKind, Side, Symbol};
 use ecad_nets::property;
+use ecad_rules::shape::pad_centre;
 use serde_json::{Value, json};
 
 use super::{Answer, Known, given, steps::named, writing::listed};
@@ -16,7 +17,7 @@ pub(super) fn tool() -> Tool {
     Tool {
         name: "read_parts",
         about: "Everything known of the parts named: value, footprint, fields, sheet, place, how far it reaches, \
-                which way it opens, and the name, type and net of each pin.",
+                which way it opens, and the name, type, net and place of each pin.",
         takes: json!({
             "parts": { "type": "array", "items": { "type": "string" }, "description": "References, such as U3." },
             "pins": {
@@ -173,6 +174,23 @@ fn about(known: &Known, name: &str, words: &Words, part: Option<&Footprint>) -> 
     out.join("\n")
 }
 
+/// Such as ", at x 12.35, y 40.10 mm": where the pads of a pin are on the board. Nothing for one that isn't there yet.
+fn places(known: &Known, part: &str, pin: &str) -> String {
+    let Some(part) = known.part(part).ok().filter(|_| known.design.has_board) else {
+        return String::new();
+    };
+    let part = &known.design.board.footprints[part];
+    let its = part
+        .pads
+        .iter()
+        .filter(|pad| *pad.number == *pin && pad.net != NetId::NONE);
+    let places: Vec<String> = its.map(|pad| known.at(pad_centre(pad, &part.place))).collect();
+    match places.is_empty() {
+        true => String::new(),
+        false => format!(", at {}", listed(places, 3)),
+    }
+}
+
 /// One line for each pin, although it may have several pads.
 fn its_pins(known: &Known, part: &str, pads: &[Pad], wanted: &[String]) -> String {
     let pads = pads
@@ -189,9 +207,10 @@ fn its_pins(known: &Known, part: &str, pads: &[Pad], wanted: &[String]) -> Strin
             }
             let about = [name, &pad.pin_type].into_iter().filter(|word| !word.is_empty());
             let about: String = about.map(|word| format!(" {word},")).collect();
+            let places = places(known, part, &pad.number);
             Some((
                 &*pad.number,
-                format!("- {part}.{}{about} net {}", pad.number, known.net_name(pad.net)),
+                format!("- {part}.{}{about} net {}{places}", pad.number, known.net_name(pad.net)),
             ))
         })
         .collect();

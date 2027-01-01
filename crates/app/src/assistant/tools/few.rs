@@ -11,10 +11,7 @@ use std::{
 use ecad_assist::{Answer, Tool, Tools};
 use serde_json::Value;
 
-use super::{
-    Known, Reader, datasheets,
-    makers::{LOOK, MODEL},
-};
+use super::{Known, Reader, datasheets, makers::MODEL, second::LOOK};
 
 /// See the [module](self).
 pub(super) struct Few {

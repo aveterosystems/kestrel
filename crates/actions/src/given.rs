@@ -101,6 +101,15 @@ impl Given<'_> {
         }
     }
 
+    /// Places as pairs of millimetres.
+    pub fn places(&self, key: &str) -> Result<Vec<Point>, String> {
+        let all: Option<Vec<Point>> = self.given[key]
+            .as_array()
+            .and_then(|all| all.iter().map(place).collect());
+        all.filter(|all| !all.is_empty())
+            .ok_or_else(|| format!("{key} takes places as [x, y] in mm, such as [[1, 2], [3, 2]]."))
+    }
+
     /// Several closed outlines.
     pub fn outlines(&self, key: &str) -> Result<Vec<Vec<Point>>, String> {
         match &self.given[key] {
@@ -121,17 +130,20 @@ impl Given<'_> {
 
 /// Corners such as `[[1, 2], [3, 2], [3, 4]]`, in order round an outline that doesn't cross itself.
 fn corners(key: &str, given: &Value) -> Result<Vec<Point>, String> {
-    let place = |value: &Value| match &value.as_array()?[..] {
-        [x, y] => Some((figure(x)?, figure(y)?)),
-        _ => None,
-    };
-    let all: Option<Vec<(f64, f64)>> = given.as_array().and_then(|all| all.iter().map(place).collect());
+    let all: Option<Vec<Point>> = given.as_array().and_then(|all| all.iter().map(place).collect());
     let all = all.ok_or_else(|| format!("{key} takes corners as [x, y] in mm, such as [[1, 2], [3, 2], [3, 4]]."))?;
-    let mut places = all.into_iter().map(|(x, y)| Point::mm(x, y));
+    let mut places = all.into_iter();
     let start = places.next().ok_or_else(|| format!("{key} has no corners."))?;
     let mut drawing = Drawing::new(start, Bend::Free);
     places.for_each(|at| drawing.add(at));
     drawing.ring().map_err(|why| format!("{key}: {why}"))
+}
+
+fn place(value: &Value) -> Option<Point> {
+    match &value.as_array()?[..] {
+        [x, y] => Some(Point::mm(figure(x)?, figure(y)?)),
+        _ => None,
+    }
 }
 
 fn figure(value: &Value) -> Option<f64> {

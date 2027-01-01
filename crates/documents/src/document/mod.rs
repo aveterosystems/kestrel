@@ -32,7 +32,7 @@ use hayro::{
 
 use crate::{
     Found, Part, Picture, Quoted, find,
-    picture::draw,
+    picture::{LONGEST, draw},
     text::{self, Gone, Line},
     watch::{STACK, Unfinished, watched},
 };
@@ -179,6 +179,17 @@ impl Document {
 
     /// A picture of a page, or of a part of it, which is then larger.
     pub fn picture(&self, page: usize, part: Option<Part>, stop: &AtomicBool) -> Result<Picture, String> {
+        self.picture_within(LONGEST, page, part, stop)
+    }
+
+    /// The same with no more dots than this along the longer side. Half as many cost a model a quarter.
+    pub fn picture_within(
+        &self,
+        longest: u16,
+        page: usize,
+        part: Option<Part>,
+        stop: &AtomicBool,
+    ) -> Result<Picture, String> {
         self.check(page)?;
         if let Some(why) = &self.inside.undrawable {
             return Err(why.clone());
@@ -188,7 +199,7 @@ impl Document {
             // Reading it first says whether it is safe to draw, which can't be stopped once it has begun.
             let page = &inside.pdf.pages()[page - 1];
             text::read(page, &InterpreterCache::new(), stop).map_err(|why| gone_in_words(why).to_owned())?;
-            draw(page, part)
+            draw(page, part, longest)
         });
         drawn.map_err(|why| in_words(why, "Drawing this page"))?
     }

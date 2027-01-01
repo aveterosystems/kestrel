@@ -7,7 +7,7 @@ use ecad_model::{Point, SignalChecks};
 use gpui::TestAppContext;
 use serde_json::json;
 
-use super::tools_for;
+use super::{tools, tools_for};
 use crate::example;
 
 #[gpui::test]
@@ -53,4 +53,21 @@ fn return_paths_are_said_to_be_unchecked_until_they_are_switched_on(cx: &mut Tes
     };
     let on = text(on);
     assert!(!on.contains("- return paths"), "{on}");
+}
+
+#[gpui::test]
+fn each_source_of_the_layout_needs_is_written_once(cx: &mut TestAppContext) {
+    let (reader, ..) = tools(cx);
+    let text = reader.call("read_layout_needs", &json!({})).unwrap();
+    let (needs, sources) = text
+        .split_once("\nSources, where none is given it's a rule of thumb:\n")
+        .unwrap();
+    let sources: Vec<&str> = sources.lines().collect();
+    assert!(sources.len() > 1, "{text}");
+    for (n, source) in sources.iter().enumerate() {
+        let number = format!("[{}]", n + 1);
+        let title = source.strip_prefix(&number).unwrap();
+        assert!(needs.contains(&number), "{number} isn't used");
+        assert!(!needs.contains(title) && !sources[n + 1..].iter().any(|other| other.ends_with(title)));
+    }
 }

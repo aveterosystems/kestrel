@@ -116,11 +116,11 @@ pub(crate) fn cross(u: Point, v: Point) -> f64 {
     u.x as f64 * v.y as f64 - u.y as f64 * v.x as f64
 }
 
-/// How far a point is from the nearest side of a ring.
-pub(crate) fn from_side(ring: &[Point], p: Point) -> f64 {
-    sides(ring)
-        .map(|(a, b)| from_leg(a, b, p))
-        .fold(f64::INFINITY, f64::min)
+/// Whether a point is at least so far from the rim of an area and of the holes in it. An area is one ring, in which lines
+/// without width lead to each hole and back. There is copper on both sides of those.
+pub(crate) fn is_off_rim(ring: &[Point], p: Point, least: f64) -> bool {
+    let mut near = sides(ring).filter(|&(a, b)| from_leg(a, b, p) < least);
+    near.all(|(a, b)| sides(ring).any(|side| side == (b, a)))
 }
 
 /// How far a point is from the straight piece between two points.

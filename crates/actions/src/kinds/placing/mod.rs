@@ -15,7 +15,7 @@ mod left_behind;
 mod legends;
 #[cfg(test)]
 mod tests;
-mod wishes;
+pub(crate) mod wishes;
 
 use ecad_model::{Board, Nm};
 use ecad_needs::judge;

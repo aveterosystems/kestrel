@@ -2,7 +2,8 @@
 //!
 //! - `checks`: what the checks found; `libraries`: finding parts to build with; `circuits`: building with them;
 //!   `layers`: giving the board other copper layers; `making`: parts that no library has, `modelling`: their 3D models;
-//!   `pictures`: what the agent looks at; `simulating`: simulating the circuit
+//!   `pictures`: what the agent looks at; `reviewing`: what a second one says of it; `simulating`: simulating the
+//!   circuit; `trying`: ways to place parts
 
 mod checks;
 mod circuits;
@@ -14,7 +15,10 @@ mod making;
 #[cfg(unix)]
 mod modelling;
 mod pictures;
+#[cfg(unix)]
+mod reviewing;
 mod simulating;
+mod trying;
 
 use std::sync::{Arc, Mutex, atomic::AtomicBool};
 
@@ -142,7 +146,12 @@ fn the_pins_of_a_part_are_those_on_the_board(cx: &mut TestAppContext) {
             .lines()
             .find(|line| line.starts_with(&start))
             .unwrap_or_else(|| panic!("{start}"));
-        assert!(line.ends_with(&format!("net {}", known.net_name(pad.net))), "{line}");
+        let place = known.at(ecad_rules::shape::pad_centre(pad, &part.place));
+        let says = format!("net {}", known.net_name(pad.net));
+        assert!(
+            line.contains(&says) && (pad.net == ecad_model::NetId::NONE || line.contains(&place)),
+            "{line}"
+        );
     }
     let one = &part.pads[0].number;
     let some = reader
@@ -401,7 +410,7 @@ fn the_list_of_tools_is_short(cx: &mut TestAppContext) {
     let list = Reader { makers, ..reader }.list();
     let letters = |tool: &ecad_assist::Tool| tool.name.len() + tool.about.len() + tool.takes.to_string().len();
     let all: usize = list.iter().map(letters).sum();
-    assert!(all < 25_000, "{all} letters in {} tools", list.len());
+    assert!(all < 28_500, "{all} letters in {} tools", list.len());
     let names: std::collections::BTreeSet<_> = list.iter().map(|tool| tool.name).collect();
     assert_eq!(names.len(), list.len());
 }

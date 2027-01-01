@@ -3,9 +3,9 @@
 use ecad_model::{Board, LayerId, NetId, Nm, Point, to_mm};
 use ecad_nets::net_short;
 
-use super::{Detour, Ground};
+use super::{Detour, Ground, wide_clearance};
 
-/// What runs on the ground layer of a board, and what that does to the ways back. One or two lines.
+/// What runs on the ground layer of a board, and what that does to the ways back. One to three lines.
 pub fn lines(board: &Board) -> Vec<String> {
     Ground::of(board).lines(board)
 }
@@ -20,7 +20,14 @@ impl Ground {
             true => self.ways_back(board),
             false => "It isn't filled, so its cuts and the ways back aren't known.".into(),
         };
-        vec![self.runs_on_it(board), second]
+        let wide = wide_clearance(board).filter(|_| !self.returns.is_empty());
+        let wide = wide.map(|clearance| {
+            format!(
+                "The ground area keeps {} mm from other nets, which cuts it between vias close together. Try 0.2 mm.",
+                to_mm(clearance)
+            )
+        });
+        [self.runs_on_it(board), second].into_iter().chain(wide).collect()
     }
 
     fn runs_on_it(&self, board: &Board) -> String {
