@@ -47,14 +47,16 @@ pub(super) fn run(jobs: &Jobs, run: &Run) -> Result<Tracks, String> {
     let with_areas = &Run { world: &world, ..*run };
     let left = || options.many.time.map(|time| time.saturating_sub(began.elapsed()));
     let mut rest = options.clone();
-    // On two layers the areas take the side that the signals need. There isn't the time for a whole go at both.
-    let is_narrow = run.world.board().copper().count() <= 2;
     let watch = Watch {
         stop: run.watch.stop,
         ..Watch::default()
     };
     let roughly = |run: &Run| rough_route(run.world, &options.many, watch).map(|rough| rough.open);
-    if is_narrow && roughly(run) < roughly(with_areas) {
+    if are_in_the_way(
+        run.world.board().copper().count(),
+        || roughly(with_areas),
+        || roughly(run),
+    ) {
         rest.many.time = left();
         let jobs = Jobs {
             options: &rest,
@@ -97,6 +99,19 @@ pub(super) fn run(jobs: &Jobs, run: &Run) -> Result<Tracks, String> {
     Ok(with)
 }
 
+/// Whether a short go leaves more open with the areas than without. Only asked on two layers, where areas take the side that
+/// the signals need and there isn't the time for a whole go at both.
+fn are_in_the_way(
+    layers: usize,
+    open_with: impl FnOnce() -> Option<usize>,
+    open_without: impl FnOnce() -> Option<usize>,
+) -> bool {
+    layers <= 2
+        && open_without()
+            .zip(open_with())
+            .is_some_and(|(without, with)| without < with)
+}
+
 /// The tracks without areas, if with areas more connections are open, or as many and more of them are of supplies.
 fn given_way(open_with_areas: &[NetId], mut without: Tracks, supplies: &[NetId]) -> Option<Tracks> {
     let of_supplies = |open: &[NetId]| open.iter().filter(|net| supplies.contains(net)).count();
@@ -127,6 +142,15 @@ mod tests {
             as_pairs: Vec::new(),
         };
         given_way(with_areas, without, &[SUPPLY]).map(|without| without.done.said)
+    }
+
+    #[test]
+    fn areas_are_in_the_way_on_two_layers_where_a_short_go_leaves_more_open() {
+        let asked = |layers, with, without| are_in_the_way(layers, || with, || without);
+        assert!(asked(2, Some(5), Some(4)));
+        assert!(!asked(2, Some(4), Some(4)) && !asked(4, Some(5), Some(4)));
+        // Stopped on the way, it says nothing about the areas.
+        assert!(!asked(2, Some(5), None) && !asked(2, None, Some(4)));
     }
 
     #[test]

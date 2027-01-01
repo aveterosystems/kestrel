@@ -12,7 +12,8 @@ use std::collections::BinaryHeap;
 use crate::many::board::grid::{Grid, Place, WAYS, Window};
 use crate::many::board::pours::{Pour, Pours};
 use crate::many::nets::task::{Line, Piece};
-use crate::many::search::look::{Field, Look};
+use crate::many::search::field::Field;
+use crate::many::search::look::Look;
 use crate::many::search::way::{Step, Way};
 use crate::many::widths::chain::{Longest, Near, Necks, Since};
 

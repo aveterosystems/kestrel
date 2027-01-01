@@ -294,3 +294,15 @@ fn route(jobs: &Jobs, run: &Run, watch: Watch) -> Option<(Many, LaidPairs)> {
     many.laid.vias.extend(pairs.laid.vias.iter().cloned());
     Some((many, pairs))
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn another_go_needs_a_quarter_of_the_time() {
+        let enough = |left, all| is_enough(Some(Duration::from_secs(left)), Some(Duration::from_secs(all)));
+        assert!(enough(75, 300) && !enough(74, 300));
+        assert!(is_enough(None, None), "without a limit there is always time");
+    }
+}

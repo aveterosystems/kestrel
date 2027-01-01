@@ -1,16 +1,13 @@
 //! Where a search may go on from a place, and for how much.
 
 use crate::many::bargain::gather::Pitch;
-use crate::many::board::grid::{Grid, Place, WAYS, Window};
-use crate::many::board::kept::Kept;
-use crate::many::board::pours::{Pour, Pours};
-use crate::many::board::reach::Marks;
-use crate::many::board::traffic::Traffic;
-use crate::many::board::via_lines::ViaLines;
-use crate::many::board::walls::{FREE, Owner, Walls, owner};
+use crate::many::board::grid::{Place, WAYS, Window};
+use crate::many::board::pours::Pour;
+use crate::many::board::walls::{FREE, Owner, owner};
+use crate::many::search::field::Field;
 use crate::many::search::guide::{CoarseGrid, Guide, SIDE, Toll};
 use crate::many::search::lanes::{Bore, Lane, Others};
-use crate::many::search::prices::{Prices, SLANT, sharp};
+use crate::many::search::prices::{SLANT, sharp};
 use crate::many::search::seek::{AND_WIDTH, CHANGED, Errand, FROM_LAYER, SMALL_VIA, Seeker};
 use crate::many::widths::chain::Longest;
 
@@ -24,21 +21,6 @@ const HASTE_OF_RUN: f32 = 1.3;
 const FAR: i32 = 40;
 /// What a step costs in the guide where there is no way. Some squares only look shut, as a track may bend in them.
 const WALL: f32 = 20.0;
-
-/// What a search looks at and does not change.
-pub(in crate::many) struct Field<'a> {
-    pub grid: &'a Grid,
-    pub walls: &'a Walls,
-    pub pours: &'a Pours,
-    pub kept: &'a Kept,
-    pub via_lines: &'a ViaLines,
-    pub pitches: &'a [Pitch],
-    pub rows: &'a [(i32, i32)],
-    pub traffic: &'a Traffic,
-    pub prices: &'a Prices,
-    /// Where the net itself is, if it is still on the grid.
-    pub own: Option<&'a Marks>,
-}
 
 pub(in crate::many) struct Look<'a> {
     on: &'a Field<'a>,
