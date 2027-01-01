@@ -35,7 +35,7 @@ impl Workspace {
         self.board_3d.shown = false;
         self.update_board_3d(cx, |s| {
             (s.scene, s.library, s.slow) = (scene, library, 0);
-            (s.light, s.painting) = (None, None);
+            (s.light, s.painting, s.veils) = (None, None, None);
             (s.since, s.next) = (vec![], None);
             s.eye = Eye3d::new(s.scene.outline);
             s.stage = Stage::Hidden;
@@ -132,7 +132,9 @@ impl Workspace {
             .absolute()
             .inset_0()
             .opacity(part)
-            .child(self.board_3d.canvas.clone());
+            .child(self.board_3d.canvas.clone())
+            // Under whatever else is written over the board.
+            .children(self.board_3d_names());
         Some((body.into_any_element(), part == 1.))
     }
 

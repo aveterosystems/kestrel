@@ -123,6 +123,7 @@ impl Workspace {
             "symbols-drawn" => self.settings.symbol_style == SymbolStyle::AsDrawn,
             "symbols-european" => self.settings.symbol_style == SymbolStyle::European,
             "symbols-us" => self.settings.symbol_style == SymbolStyle::American,
+            "probe" => self.probes(),
             "simdrop" => sim(ResultKind::Drop),
             "simcurrent" => sim(ResultKind::Current),
             "simheat" => sim(ResultKind::Heat),
@@ -130,6 +131,7 @@ impl Workspace {
             "simground" => sim(ResultKind::Ground),
             "simloops" => sim(ResultKind::Loops),
             "simdecoupling" => sim(ResultKind::Network),
+            "simemissions" => sim(ResultKind::Emissions),
             "dnp" | "nobom" | "nopos" | "noboard" => {
                 Mark::of_command(id).is_some_and(|mark| self.has_mark(mark) == Marked::Yes)
             }
@@ -274,6 +276,7 @@ impl Workspace {
                 self.change_layout(cx, |l| l.show(Panel::Simulation, true));
                 self.show_circuit(true, cx);
             }
+            "probe" => self.switch_probe(window, cx),
             "find" | "findboard" => self.open_palette(None, window, cx),
             "jumppart" => self.open_palette(Some(FoundKind::Part), window, cx),
             "jumpnet" => self.open_palette(Some(FoundKind::Net), window, cx),
@@ -378,6 +381,7 @@ impl Workspace {
             "simground" => sim(self, ResultKind::Ground, cx),
             "simloops" => sim(self, ResultKind::Loops, cx),
             "simdecoupling" => sim(self, ResultKind::Network, cx),
+            "simemissions" => sim(self, ResultKind::Emissions, cx),
             "units" => {
                 self.settings.unit = if self.unit() == Unit::Mm { Unit::Mil } else { Unit::Mm };
                 self.sheet_style_changed(cx);

@@ -77,7 +77,7 @@ impl Workbook {
         std::fs::write(path, text + "\n")
     }
 
-    /// The tabs of the four analyses, in order. Others, such as noise, are left out.
+    /// The tabs of the five analyses, in order. Others, such as pole-zero, are left out.
     pub fn tabs(&self) -> Vec<Tab> {
         let tabs = self.json.get("tabs").and_then(Value::as_array);
         tabs.into_iter().flatten().filter_map(tab).collect()
@@ -136,6 +136,7 @@ fn kind(analysis: &Analysis) -> &'static str {
         Analysis::DcSweep { .. } => "DC",
         Analysis::Ac { .. } => "AC",
         Analysis::Transient { .. } => "TRAN",
+        Analysis::Noise { .. } => "NOISE",
     }
 }
 
@@ -180,13 +181,15 @@ fn traces(object: &Map<String, Value>, signals: &[String]) -> Vec<Value> {
         .collect()
 }
 
-/// KiCad's flags of what is plotted against what: eeschema/sim/sim_types.h, SIM_TRACE_TYPE.
+/// KiCad's flags of what is plotted against what: eeschema/sim/sim_types.h, SIM_TRACE_TYPE. Noise
+/// is a voltage, as KiCad takes it unless its source is a current.
 fn trace_type(analysis: &str, signal: &str) -> u32 {
     let quantity = if signal.starts_with(['I', 'i']) { 0x2 } else { 0x1 };
     match analysis {
         "TRAN" => 0x100 | quantity,
         "AC" => 0x400 | 0x8,
         "DC" => 0x800 | quantity,
+        "NOISE" => 0x200 | 0x1,
         _ => quantity,
     }
 }
@@ -200,7 +203,7 @@ mod tests {
         let text = r#"{"version": 6, "user_defined_signals": [], "tabs": [
             {"analysis": "TRAN", "commands": [".tran 10n 3m", ".kicad adjustpaths", ".save all"], "showGrid": true,
              "traces": [{"signal": "V(/out)", "trace_type": 257, "color": "rgb(1, 2, 3)"}]},
-            {"analysis": "NOISE", "commands": [".noise v(out) V1 dec 10 1 1k"]}]}"#;
+            {"analysis": "PZ", "commands": [".pz 1 0 3 0 cur pol"]}]}"#;
         let mut book = Workbook {
             json: serde_json::from_str(text).unwrap(),
         };
@@ -240,7 +243,7 @@ mod tests {
         assert_eq!(front["traces"][0]["color"], "rgb(1, 2, 3)");
         assert_eq!(front["traces"][1]["trace_type"], 258);
         assert_eq!(front["showGrid"], true);
-        assert_eq!(book.json["tabs"][2]["analysis"], "NOISE");
+        assert_eq!(book.json["tabs"][2]["analysis"], "PZ");
         assert_eq!(book.json["version"], 6);
     }
 

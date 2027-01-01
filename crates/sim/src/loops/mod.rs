@@ -12,27 +12,36 @@
 //! - `network`: the pieces that carry current between them, with the barrels of vias
 //! - `kernel`: what one piece does to another; `induction`: what all of them do to each other
 //! - `spreading`: how the current then spreads
+//! - `currents`: that current as pieces a field can be added up from; `moment`: how strongly it radiates, and which way
 //! - `answer`: the loop on finer grids until its figure holds still
 //!
 //! docs/SWITCHING_LOOPS.md says how far the answers can be trusted.
 
 mod answer;
+mod currents;
 mod induction;
 mod kernel;
 mod laying;
+mod moment;
 mod network;
 mod sheets;
 mod spreading;
 #[cfg(test)]
 mod tests;
 #[cfg(test)]
+mod tests_area;
+#[cfg(test)]
 mod tests_boards;
+#[cfg(test)]
+mod tests_field;
 
 use ecad_model::{LayerId, NetId};
 
 pub(crate) use answer::NOT_JOINED;
 pub use answer::inductance;
+pub use currents::{Currents, Level, Upright};
 pub use laying::hull;
+pub(crate) use moment::length;
 
 /// A part that the current of a loop goes through: a capacitor or a switch.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -64,10 +73,22 @@ pub struct LoopResult {
     /// How far the copper's figures may be off, as a share: what a grid half as fine changes, and no less than the
     /// checks against known answers leave open.
     pub error: f64,
+    /// The area the loop radiates with, in square metres: the magnetic moment of its current for one ampere, with what
+    /// the copper beneath carries back. For a flat ring of track in the air it is the area inside it.
+    pub area: f64,
+    /// How far that may be off, as a share, found as for `error`.
+    pub area_error: f64,
     /// The side of a square of the grid, in millimetres.
     pub square_mm: f64,
     /// Where the current runs, for one ampere in the loop.
     pub maps: Vec<LoopMap>,
+    /// The same with its direction and with what runs up and down, for the field it makes: on the grid, and on one of
+    /// squares twice as large, to tell how far that field may be off.
+    pub currents: [Currents; 2],
+    /// From the top copper to the bottom copper, in metres.
+    pub thickness: f64,
+    /// How far round the pads of the loop copper was looked at, in metres.
+    pub around: f64,
 }
 
 /// What one capacitor does in a loop.

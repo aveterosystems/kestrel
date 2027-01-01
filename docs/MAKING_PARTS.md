@@ -25,6 +25,8 @@ What gives way is said in a note: leads that would come within 0.2 mm of the exp
 
 An exposed pad gets paste on 65 % of it, in several openings. It has thermal vias only when they are asked for, and never with a hole or ring smaller than the board allows.
 
+A connector drawn from its land pattern can say where the edge of the board is, straight out from the middle of its body. The footprint then has that line and the words "PCB Edge" on the drawings layer, as KiCad's USB sockets do, and nothing is printed past it. Placing puts the line on the edge of the board, so the opening faces out. Without it, the side on which the body reaches furthest past the pads is taken for the front, which is wrong for some sockets.
+
 Courtyard, fabrication outline, silkscreen and the mark of pin 1 follow KiCad's library convention: F5.1 to F5.4, F6.1 to F6.3, F7.2, F7.3, F7.5 and F9.1.
 
 ### Checked against KiCad's library

@@ -14,7 +14,8 @@
 //! `dxf <file>`, `compare <file>` and `datasheet <file>` stand for the answer of the file dialogue of importing a drawing, of comparing
 //! with a file and of choosing the first datasheet that is waited for, and `bringback <n>` for agreeing to bring back the n-th version from the top.
 //!
-//! `model <file>` stands for choosing a 3D model's file in the footprint editor.
+//! `model <file>` stands for choosing a 3D model's file in the footprint editor, and `ibis <file>` for choosing the IBIS
+//! file of a pin in the Signals view.
 //!
 //! `watch <ms> <file>` has the tools of the assistant do again what they did in an earlier run of `a_board_from_a_brief`,
 //! by what that printed, with a pause before each step. No agent is asked, and its questions wait for a click. `film <count> <folder>` takes so many pictures,
@@ -155,6 +156,7 @@ impl Trial {
             "compare" => self.update(|w, window, cx| w.compare_with_file(rest.into(), window, cx)),
             "datasheet" => self.update(|w, _, cx| w.give_first_document(rest.into(), cx)),
             "model" => self.update(|w, window, cx| w.use_model_file(rest.into(), window, cx)),
+            "ibis" => self.update(|w, _, cx| w.use_ibis_file(rest.into(), cx)),
             "watch" => {
                 let (pause, file) = rest.split_once(' ').unwrap();
                 let pause = Duration::from_millis(pause.parse().unwrap());

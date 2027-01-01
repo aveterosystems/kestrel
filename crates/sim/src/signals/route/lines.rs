@@ -68,6 +68,10 @@ fn stretches(strands: &[Strand], way: Way, stack: &Stackup) -> Vec<Stretch> {
                     width: piece.width,
                     delay: known.map_or(0.0, |(_, delay)| delay * length * 1e-9),
                     ohms: known.map_or(0.0, |(ohms, _)| ohms),
+                    resistance: match (known, piece.resistance) {
+                        (Some(_), Some(per_metre)) => per_metre.map(|ohms| ohms * length * 1e-9),
+                        _ => [0.0; 4],
+                    },
                     is_assumed: known.is_none(),
                 }
             };
@@ -83,6 +87,7 @@ fn stretches(strands: &[Strand], way: Way, stack: &Stackup) -> Vec<Stretch> {
                 width: 0,
                 delay: between.map_or(0.0, |(height, permittivity)| height * permittivity.sqrt() / LIGHT),
                 ohms: 0.0,
+                resistance: [0.0; 4],
                 is_assumed: true,
             }]
         }

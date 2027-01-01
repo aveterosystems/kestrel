@@ -20,7 +20,7 @@ Of the 218 rows in sections 1 to 11, Kestrel has 127, part of 48, and not the ot
 | 11. Everyday editing | 23 | 2 | 6 |
 
 - **Closest**: routing, placement, and drawing a schematic.
-- **Behind both**: sweeps and Monte Carlo in circuit simulation, importing from other tools, scripts and plug-ins, looking at finished Gerbers, and database libraries.
+- **Behind both**: importing from other tools, scripts and plug-ins, looking at finished Gerbers, and database libraries.
 - **Smaller things both have and Kestrel lacks**:
   - Editing: swapping two parts, text variables, net class directives, locking and grouping on a sheet, removing unused pads, merging and subtracting areas.
   - Looking: a second window, saved places on the board, outline drawing, see-through layers and parts, saved 3D views, 3D PDF.
@@ -223,7 +223,7 @@ Of the 218 rows in sections 1 to 11, Kestrel has 127, part of 48, and not the ot
 | Look at a part before placing it | Symbol and models in the Components panel | Symbol and footprint in the symbol chooser | Yes. Symbol, footprint and 3D side by side, checked against each other | – |
 | Import a part from a supplier's zip | Unconfirmed | Unconfirmed | Yes. Checked, then added to a library of your own | – |
 | Symbol and footprint editors | Yes | Yes | Yes. Both, saved as KiCad libraries. A 3D model can be built from sizes or chosen, moved and turned | Showing WRL models |
-| Make a footprint from package sizes | IPC wizard | Wizards for some packages, a script for the rest | Yes. By IPC-7351B or from the land pattern of the datasheet: [MAKING_PARTS.md](MAKING_PARTS.md) | J-leads and tabs by their sizes |
+| Make a footprint from package sizes | IPC wizard | Wizards for some packages, a script for the rest | Yes. By IPC-7351B or from the land pattern of the datasheet, with the line of the board's edge for a connector: [MAKING_PARTS.md](MAKING_PARTS.md) | J-leads and tabs by their sizes |
 | Make a symbol from a list of pins | Symbol wizard | Pin table import | Yes. From a pasted table, with its pins put in order | – |
 | Database and web libraries | Database, Workspace | Database, HTTP | No | Both |
 | Supply, price, lifecycle | ActiveBOM | Unconfirmed | No | All of it |
@@ -247,13 +247,13 @@ Of the 218 rows in sections 1 to 11, Kestrel has 127, part of 48, and not the ot
 
 | Capability | Altium | KiCad | Kestrel | Still missing |
 |---|---|---|---|---|
-| Circuit simulation | Yes | Yes, ngspice | Partly. Operating point, DC sweep, AC and transient with ngspice, from the models KiCad reads and with its netlist; plots with a cursor, operating point voltages beside the nets, and Stop. Settings are kept in KiCad's workbook. See [CIRCUITS.md](CIRCUITS.md) | Other analyses such as noise; parameter sweeps, tuning and Monte Carlo; IBIS and S-parameters; KiCad 6 `Spice_` fields; measurements in the plot |
-| Signal analysis | Reflections, crosstalk | Unconfirmed on the board | Yes. Impedance, loss, crosstalk, an edge along the track, and the range of impedance, delay and loss over made boards | Tolerances of your own board maker |
+| Circuit simulation | Yes | Yes, ngspice | Mostly. Operating point, DC sweep, AC, transient and noise with ngspice, from the models KiCad reads, KiCad 6 fields included, and with its netlist; parameter sweeps, tuners, Monte Carlo from tolerances with a histogram and statistics, and worst case; plots with a cursor, a probe that plots the voltage of a wire or the current of a pin and marks it on the sheet in the colour of its trace, operating point voltages beside the nets, and Stop. Settings are kept in KiCad's workbook, the rest in the `.kestrel` file. The assistant runs the same. See [CIRCUITS.md](CIRCUITS.md) | Pole-zero, transfer function and other analyses; varying model parameters; IBIS and S-parameters; measurements in the plot; probes for power and for the voltage between two nets |
+| Signal analysis | Reflections, crosstalk | Unconfirmed on the board | Yes. Impedance, loss, crosstalk, an edge along the track with IBIS models on its pins and the series resistor that meets their thresholds soonest, and the range of impedance, delay and loss over made boards | Tolerances of your own board maker; IBIS 5 and later, IBIS on pairs and neighbours |
 | Voltage drop | Add-on by Keysight | Unconfirmed | Yes. Also current density, and the source of each load | – |
 | Inductance of switching loops | Unconfirmed | Unconfirmed | Yes. Each input capacitor alone and together, with the current over the board, after each change | – |
 | Decoupling impedance against a target | Unconfirmed | No | Yes. Each load from 10 kHz to 1 GHz, with copper from the layout, which capacitor carries most at each frequency, and the planes as a cavity where they are a rectangle | Planes of any outline; DC bias of capacitors ([SIMULATION.md](SIMULATION.md#decoupling)) |
 | Heat on the board | Unconfirmed | Unconfirmed | Yes. With heatsinks, wind, cables and measured temperatures | – |
-| Emissions | Unconfirmed | Unconfirmed | No. Shown, not built | All of it |
+| Emissions | Unconfirmed | Unconfirmed | Partly. An estimate of what loops of converters and the fastest signals radiate, from the area their current encloses on the real copper, ranked by margin to CISPR 32 or FCC Part 15 from 30 MHz to 1 GHz. The magnetic near field of a loop over or under the board in 2D and 3D, and its radiation pattern in 3D. Not checked against a measured board ([SIMULATION.md](SIMULATION.md#emissions)) | Common-mode current on cables; conducted emissions; differential pairs; a full-wave solution; the electric near field; a check against a measured board |
 | Git | Commit and update inside the app | Status; panel with common commands v11 | Partly. Save, list and bring back versions | Push, pull, branches |
 | Visual compare | Yes, schematic, board, BOM | v11 | Partly. Schematic and board against a version or file: a list and marks | BOM compare; merging |
 | Local history | Project History (Workspace) | Yes, with restore | Yes. Undo list, and versions with their errors and voltage drop | – |
@@ -317,7 +317,7 @@ Read on 2026-12-27 in what each maker publishes, the agent studio on 2026-12-28,
 | Reads datasheets | To make and check symbols | No | Browser suite, add-on. Agent studio, naming the page not stated | Yes. Values name the page they are from | Scanned pages |
 | Makes parts from datasheets | Symbols | No | Browser suite. Agent studio: symbols and footprints, 3D models not stated | Yes. Symbols, footprints and 3D models, shown with their pages before they are accepted | A second reading to compare with |
 | Shows its work before it counts | Not stated | No | Open-source editor asks for each change. Browser suite restores the whole project. Agent studio: changes are made, then approved step by step; versions can be compared and brought back, and its own agent's changes put back one by one | Yes. On a copy, with errors, voltage drop and heat before and after, to accept or reject as one. Before that it looks at pictures of its sheets and board, and mends what reads or lies badly | Accepting single changes |
-| Simulates its own work | Not stated | No | Browser suite: voltage drop. Open-source editor: SPICE. Agent studio: SPICE, voltage drop, heat, signals and an estimate of emissions, each problem with its fix | Yes. Voltage drop and heat, with pictures of where the current is densest and the board warmest | Signals; SPICE |
+| Simulates its own work | Not stated | No | Browser suite: voltage drop. Open-source editor: SPICE. Agent studio: SPICE, voltage drop, heat, signals and an estimate of emissions, each problem with its fix | Yes. Voltage drop and heat, with pictures of where the current is densest and the board warmest; SPICE of the schematic, with sweeps, Monte Carlo and worst case | Signals |
 | Several layouts to choose from | No | No | Layout service. Agent studio: only branches to try another layout on | Partly. Placing routes up to six briefly and takes the easiest by itself | Seeing them side by side and choosing |
 | Several jobs side by side | Not stated | No | Workspace. Agent studio: not stated | No. One conversation at a time; earlier ones are kept | All of it |
 | Decisions kept with the project | Not stated | No | Agent studio says what each part, net and block is there for; a list of decisions not stated. Others: not stated | Partly. The sources of loads and layout needs are | A list of what was decided and why, which can be changed later |

@@ -14,6 +14,7 @@
 //! - `room`: pictures as large as the canvas
 //! - `cover`: draws into the channels and the rows along the cut
 //! - `results`: pictures of results, one for each face that shows some
+//! - `veils`: a field over the board, and which way something radiates
 //! - `body`: the main pass
 //! - `finish`: outlines of what is picked out, and the last pass
 //! - `layouts`, `recipe` and `pipelines`: the programs, and what is bound to them
@@ -34,6 +35,7 @@ mod settle;
 mod slots;
 mod standing;
 mod upload;
+mod veils;
 
 use bytemuck::bytes_of;
 
@@ -60,6 +62,7 @@ use standing::Standing;
 pub(super) use standing::block_place;
 use upload::GpuLight;
 pub use upload::GpuScene;
+use veils::GpuVeils;
 
 /// Places along the cut.
 const ALONG: u32 = 8192;
@@ -105,6 +108,7 @@ pub struct Renderer {
     painted_by: f32,
     results: Option<Results>,
     no_results: wgpu::BindGroup,
+    veils: Option<GpuVeils>,
     clock: Option<f64>,
 }
 
@@ -145,6 +149,7 @@ impl Renderer {
             painted_by: 0.0,
             results: None,
             no_results: layouts.bind_results(device, &blank),
+            veils: None,
             clock: None,
             binds: [0, 1].map(|i| layouts.bind_globals(device, &globals[i], &sampler, &no_field)),
             layouts,
@@ -181,6 +186,7 @@ impl Renderer {
         let share = share(view);
         let inner = size.map(|s| s.div_ceil(share));
         self.stand(gpu);
+        self.write_veils(device, view);
         let mut frame = Frame::new(&gpu.scene, view, inner, share, self.standing.reach);
         self.write_marks(device, queue, &gpu.scene, view);
         let chosen = self.choose(&frame, view);
@@ -230,7 +236,7 @@ impl Renderer {
         let shown = self.lit_by.max(self.painted_by);
         frame.globals.more = [frame.globals.more[0], shade, self.front(view), shown];
         let contour = self.painting.as_ref().map_or(0.0, |p| p.painting.contour);
-        frame.globals.paint = [self.lit_by, self.painted_by, contour, 0.0];
+        frame.globals.paint = [self.lit_by, self.painted_by, contour, frame.globals.paint[3]];
         if let Some(light) = &self.light {
             frame.globals.field = light.field(view.camera.centre).unwrap_or(frame.globals.field);
         }

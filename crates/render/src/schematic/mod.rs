@@ -41,7 +41,7 @@ pub use net_signs::NetSigns;
 pub use print::{Printed, PrintedText, SheetPrint};
 pub use render::{GpuSheet, SheetRenderer};
 pub use scene::SheetScene;
-pub use style::{PairRule, PairRules, SheetStyle};
+pub use style::{PairRule, PairRules, Plotted, SheetStyle};
 pub use symbol_style::SymbolStyle;
 pub use theme::SheetTheme;
 pub use view::SheetView;

@@ -9,7 +9,8 @@
 //! - `typing`: what the user types about a line
 //! - `width`: the width, and the gap of a pair, that give an impedance
 //! - `squares`: the colours over the tracks
-//! - `wiring`: what drives a line and what hangs on its pins
+//! - `wiring`: what drives a line and what hangs on its pins; `models`: the IBIS models on them
+//! - `trying`: every resistor in series at a driver with a model
 //! - `running`: an edge on its way down the line, played over the board; `voltage`: its colours; `pins`: the names there
 //! - `marks`: what is drawn over those: places without a way back, and where the cut is; `rings`: round the vias where
 //!   a signal loses a part of its edge
@@ -18,6 +19,7 @@ mod asking;
 mod follow;
 mod judge;
 mod marks;
+mod models;
 mod pairs;
 mod pins;
 mod protocols;
@@ -29,11 +31,14 @@ mod squares;
 #[cfg(test)]
 mod tests;
 #[cfg(test)]
+mod tests_models;
+#[cfg(test)]
 mod tests_protocols;
 #[cfg(test)]
 mod tests_review;
 #[cfg(test)]
 mod tests_running;
+mod trying;
 mod typing;
 mod voltage;
 mod width;
@@ -80,6 +85,7 @@ pub(crate) struct Lines {
     pub(super) review: review::Reviewed,
     pub(super) chosen: Option<Signal>,
     pub(super) running: Running,
+    pub(super) models: models::Models,
     bench: follow::Bench,
     following: Option<Work>,
     /// What is being worked out now.
@@ -105,6 +111,7 @@ impl Lines {
             review: review::Reviewed::default(),
             chosen: None,
             running: Running::default(),
+            models: models::Models::default(),
             bench: follow::Bench::default(),
             following: None,
             step: None,
@@ -125,6 +132,8 @@ impl Lines {
         *self = Self {
             scope: self.scope,
             chosen: self.chosen.filter(is_there),
+            // The files of models don't change with the board.
+            models: std::mem::take(&mut self.models),
             ..Self::new()
         };
     }

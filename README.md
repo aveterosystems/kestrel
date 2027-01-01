@@ -6,7 +6,7 @@
 </h1>
 
 <p align="center">
-  A free PCB editor for KiCad projects. The assistant can draw a circuit and lay out its board with you, and voltage drop, heat and signal simulation are built in.
+  A free PCB design app for KiCad projects. Draw the schematic, lay out the board and simulate the circuit, the power, the heat and the signals in one window.
 </p>
 
 <p align="center">
@@ -14,71 +14,73 @@
   <a href="LICENSE"><img src="https://img.shields.io/badge/licence-GPL--3.0--or--later-f0b93a" alt="Licence: GPL-3.0-or-later"></a>
 </p>
 
-![The assistant builds a Wi-Fi relay board from one paragraph. It draws the schematic a block at a time, places the parts, routes them and fills the ground areas. The proposal is accepted with no errors and nothing left to route, and the finished board turns in 3D](docs/images/assistant.webp)
+![A flight controller in Kestrel: the finished board in 3D, the block diagram and supply sheet of its schematic, its signals being routed automatically, and then the current and heat in its copper](docs/images/overview.webp)
 
-Kestrel opens your KiCad project, lets you edit the schematic and the board, and saves back to the same files. You can draw and route by hand, or describe what you want and have the assistant do it. Give a part a power or a current and you see what that does to the copper, without exporting anything to another program.
+Kestrel is a schematic and board editor that works straight on KiCad's files. It covers the whole job, from a blank sheet to the files you send to the manufacturer. Simulation is built into the editor, so you can see what a change does to the board while you're making it. Placement and routing can be done by hand, by Kestrel, or together with an assistant you give the work to in plain words.
 
-It covers the whole job, from schematic to Gerbers. It's still early, so keep your project in git and run KiCad's own checks before you order.
+[Try it](#try-it) on macOS, Windows or Linux. It opens the KiCad projects you already have.
 
-## Assistant
+## Simulation while you design
 
-The board above began as a paragraph: an ESP32-C3 module that switches two relays, powered and programmed over USB-C, on no more than 80 × 60 mm. The assistant read the datasheets, drew the schematic, placed the 37 parts and routed them. Then it simulated the voltage drop and the heat. That took it 3 minutes and 41 seconds. The recording replays the steps of that run without the waiting. KiCad's own checks find no errors or warnings on the result. It still said what to look at before ordering: the relays are only good for 2.5 A if the load is inductive, and it hadn't checked the current rating of the terminals.
+![The flight controller coloured by voltage drop, current density and temperature. The regulator's power goes from 0.59 W to 0.98 W, the hottest point rises from 57 °C to 76 °C, and the board turns in 3D](docs/images/board-simulation.webp)
 
-It also works on a board you already have. Ask where a net loses its voltage, or have it reroute a net, stitch an area or move a capacitor closer to its pin. It uses the same placement, routing, checks and simulations as you do.
+Kestrel works out the voltage and current in every track, copper area and via, and how warm the board gets. The figures come from your copper as it's drawn, so when you widen a track or move a regulator you can see what that did. Parts you haven't given a current or a power start with an assumed one, and it's marked as such.
 
-Everything it does happens on a copy. You can watch it being drawn, and at the end you see the errors, the voltage drop and the hottest place before and after, and accept or reject it. Larger jobs come in stages, so you can look over the circuit before anything is placed. Values it takes from a datasheet link to the page they came from. Look over its work as you would anyone else's, above all the choice of parts.
+For signals there's impedance, loss, crosstalk, and the edge that arrives at each pin, with IBIS models if you have them. It finds the vias where the return current has no short way back, shows the impedance your decoupling gives a chip, and estimates what the board will radiate.
 
-It runs on your own account, with Claude through [Claude Code](https://code.claude.com/docs/en/setup), with ChatGPT through [Codex](https://developers.openai.com/codex/cli) or with Gemini through [Antigravity](https://antigravity.google/docs/install/?tab=cli), so what it reads of your design goes to Anthropic, OpenAI or Google. You choose which in Settings. Nothing is sent until you switch the assistant on, and you can mark a project as private to keep it out. [ASSISTANT.md](docs/ASSISTANT.md) has the details.
+The circuit itself runs in ngspice, with the same models and settings as in KiCad. Here the resistor of a filter is tuned with a slider, then the filter is run 100 times with parts from across their tolerances:
 
-The assistant isn't in the 0.1.0-alpha.1 download. Until the next release, [try the nightly](#try-it) to use it.
+![A low-pass filter and its frequency response. A slider changes R1 and the curve follows. Then 100 runs with parts from across their tolerances show the lowest and highest response and how the results spread](docs/images/circuit-simulation.webp)
 
-## Simulation
+Voltage and impedance agree closely with published cases. Temperatures have been checked against 178 published measurements, and [SIMULATION.md](docs/SIMULATION.md) shows how close they come. Treat the emissions as a way to find the worst loop, since they haven't been checked against a measured board yet. [CIRCUITS.md](docs/CIRCUITS.md) and [RETURN_PATHS.md](docs/RETURN_PATHS.md) have the methods and sources for the rest.
 
-![A board coloured by temperature, in 2D and then in 3D. One chip goes from 0.5 W to 1.5 W and the hottest point rises from 53 °C to 86 °C](docs/images/heat.webp)
+## Layout by hand, or done for you
 
-Tell it which part supplies a net and what the others draw, and it solves the voltage and current in every track, copper area and via. Give parts a power and it does the same for heat. If you don't have numbers yet, it assumes 100 mA per part so you can at least see where the thin spots are.
+![Automatic routing. Route nets is chosen from the command search, and the 78 signal connections of the flight controller are routed one after another. The checks show no errors](docs/images/automatic-routing.webp)
 
-![The 3.3 V net of a board coloured by voltage drop. Half an amp is typed in for one connector, the drop goes over its limit, and the current view marks the track with the highest current density](docs/images/voltage-drop.webp)
+**Place parts automatically** and **Route nets** work on a selection or the whole board. They run on your own computer, with no account and nothing to pay. Placement starts from what the circuit needs, such as a decoupling capacitor close to its pin or a connector at the edge, and you can read that list and correct it. Routing follows the same rules as the design rule check, and one undo takes it all back. [PLACEMENT.md](docs/PLACEMENT.md) and [AUTOROUTER.md](docs/AUTOROUTER.md) explain how they work.
 
-For fast signals it calculates impedance and crosstalk along the track, and how much of the edge is lost each time the signal changes layer. Here one via loses up to 16 %, because the nearest ground via is too far away for the return current. Adding one beside it brings that down to 3 %:
+![Routing a track by hand, down to the back of the board through a via and up again. The clearance round the pads nearby is shown, with a note of what the track is closest to, until the net is complete](docs/images/routing.webp)
 
-![A list of layer changes with the worst at 16 %. A ground via is placed next to it and the figure drops to 3 %](docs/images/ground-via.webp)
+When you route by hand, tracks push others aside or walk round them, and you can see the clearance on both sides as you go. The width, the via and the layer can be changed without letting go of the track. Move a part and its tracks are laid again behind it.
 
-The voltage and impedance results agree well with published cases. Take temperatures as a guide: they've been checked against 178 published measurements, and about three quarters of the rises come within 20 %. [SIMULATION.md](docs/SIMULATION.md) and [RETURN_PATHS.md](docs/RETURN_PATHS.md) have the methods, the comparisons and the places where it gets things wrong.
+A package that isn't in the library can be made from the sizes in its datasheet, with the symbol, the footprint and the 3D model.
 
-## Routing
+## Schematics somebody else can read
 
-Tracks walk around obstacles or push them aside. While you route, the panel shows the clearance you have left and how much current the track can carry, and you can change the width, via size or layers without stopping. If you move a part later, its tracks are laid again as it goes.
+![The schematic of the flight controller: a cover page with its contents and key figures, a coloured block diagram, and sheets with framed circuits and notes that give the calculations and datasheet pages](docs/images/schematic.webp)
 
-![Routing a track round a chip to the pad it belongs to, with its length, clearance and current in the panel](docs/images/routing.webp)
+A schematic is easier to review when each circuit has its own frame and title, with a note beside it that says why a resistor has its value and which page of the datasheet it came from. **Arrange sheet** lines up a sheet that has become hard to follow and leaves every connection as it was. Nets keep one colour on the schematic and the board, so you can find the same signal in both.
 
-**Route nets** does the rest for you: the nets of whatever you've selected, or every open one, on the layers you tick. It goes by the same rules as the design rule check. Connections it can't find a way for stay open, and one undo takes it all back. Differential pairs with a gap of their own are laid first, side by side, and **Match lengths** evens them out afterwards. [AUTOROUTER.md](docs/AUTOROUTER.md) explains how it works.
+The cover page, block diagram and notes above were drawn by the assistant. The rules for a tidy sheet are in [SCHEMATIC_STYLE.md](docs/SCHEMATIC_STYLE.md).
 
-**Place parts automatically** does the same for placement. It starts from what the circuit needs, such as a decoupling capacitor right at its pin or a connector at the edge. You can see that list, correct it and add to it.
+## An assistant that works in the same editor
 
-## Your KiCad files
+![The assistant designs the flight controller from a paragraph. It reads datasheets, draws the schematic sheet by sheet, places the parts and routes them. Its proposal lists the errors, voltage drop and hottest place before and after. It's accepted, and the finished black board turns in 3D](docs/images/assistant.webp)
 
-There's nothing to import. Kestrel only rewrites the parts of a file you changed, so your diffs stay small, and anything it doesn't recognise is left as it was. Someone else on the project can carry on using KiCad.
+<p align="center"><sub>The waiting is left out of this recording.</sub></p>
 
-You can save versions of a project as you go. Each one is a git commit, and Kestrel shows what changed on the schematic and the board since then, along with the errors and the voltage drop before and after. Any version can be brought back.
+You can hand the assistant a small job or a large one. Ask it where a net loses its voltage, have it reroute a few tracks or move a capacitor closer to its pin, or let it turn a datasheet into a symbol and footprint. You can also describe a whole board. The flight controller on this page began as a paragraph. The assistant read the datasheets, drew the schematic, placed the 66 parts and routed them on four layers. We asked it for shorter routes on two tracks and to clear the last warnings, and KiCad's own checks now find nothing on the board or in the schematic.
 
-It also has the things you'd expect from a PCB editor: copper areas, differential pairs, length tuning, design rule checks (including KiCad custom rules), symbol and footprint editors, a 3D view, a parts list, and Gerber, ODB++, IPC-2581, STEP and PDF output. [PARITY.md](docs/PARITY.md) compares it with Altium Designer and KiCad, feature by feature.
+It uses the same tools as you do and works on a copy of your project. You can watch it, stop it or steer it, and nothing in your design changes until you accept. Before you do, you see the errors, the voltage drop and the hottest place before and after. It also tells you what to check. Here it warned that the regulator gets hot at the full 500 mA, and that it had picked the pin order of one connector itself. Check its work as you would a colleague's, above all the choice of parts.
 
-## When not to use it
+The assistant runs on your own account, with Claude through [Claude Code](https://code.claude.com/docs/en/setup), ChatGPT through [Codex](https://developers.openai.com/codex/cli) or Gemini through [Antigravity](https://antigravity.google/docs/install/?tab=cli). What it reads of your design goes to Anthropic, OpenAI or Google. It's off until you switch it on, and you can mark a project as private to keep it out. Everything else in Kestrel works without it. [ASSISTANT.md](docs/ASSISTANT.md) has the details.
 
-- You need SPICE, eye diagrams, rigid-flex, plug-ins or scripting. Kestrel doesn't have them yet.
-- Your design is in Altium or Eagle. Import it into KiCad first.
-- You're on Windows or Linux and need it to be solid. The tests pass there, but it's developed on a Mac and nobody has properly used it on anything else. If you try it, [tell me how it went](https://github.com/aveterosystems/kestrel/issues).
+## Your project stays a KiCad project
 
-[PLAN.md](docs/PLAN.md) has what's coming and in what order.
+There's nothing to import or convert. Kestrel rewrites only what you changed and leaves anything it doesn't know as it was, so your diffs stay small and a colleague can carry on in KiCad.
+
+You can save versions as you go. Each is a git commit, and Kestrel shows what has changed since on the schematic and the board. When the board is ready you get Gerbers, drill and position files, ODB++, IPC-2581, STEP, PDF and a parts list. [PARITY.md](docs/PARITY.md) compares it with Altium Designer and KiCad, feature by feature.
 
 ## Try it
 
-Download the alpha for macOS, Windows or Linux from the [releases page](https://github.com/aveterosystems/kestrel/releases). It isn't signed yet, so macOS and Windows warn you the first time you open it. The release says how to get past that.
+Download it for macOS, Windows or Linux from the [releases page](https://github.com/aveterosystems/kestrel/releases). It isn't signed yet, so macOS and Windows warn you the first time you open it, and the release says how to get past that.
 
-Some of what's described here is newer than 0.1.0-alpha.1: the [assistant](#assistant), **Route nets**, **Place parts automatically**, tracks that follow a part, and the example project. To get them now, try [Kestrel Nightly](https://github.com/aveterosystems/kestrel/releases?q=nightly&expanded=true). It has every change as soon as it's merged, updates itself, and is installed beside Kestrel. Expect rough edges, and keep your projects in version control.
+Much of this page is newer than 0.1.0-alpha.1, the assistant included. Until the next release, get [Kestrel Nightly](https://github.com/aveterosystems/kestrel/releases?q=nightly&expanded=true). It has every change as soon as it's merged, updates itself, and installs beside Kestrel.
 
-You can also build Kestrel with [Rust](https://rustup.rs):
+If you have no board to hand, choose **Open the example** on the opening screen. Press <kbd>⌘</kbd> <kbd>K</kbd> (<kbd>Ctrl</kbd> <kbd>K</kbd> on Windows and Linux) to find any command, net or part, <kbd>3</kbd> for 3D and <kbd>?</kbd> for the shortcuts, which can be Altium's, OrCAD's or KiCad's. Install ngspice for circuit simulation, and KiCad 10 if you want its 3D models.
+
+To build it yourself you need [Rust](https://rustup.rs):
 
 ```sh
 git clone https://github.com/aveterosystems/kestrel.git
@@ -96,9 +98,13 @@ sudo apt-get install libfontconfig-dev libxkbcommon-x11-dev libwayland-dev libx1
 You also need a Vulkan driver.
 </details>
 
-Install KiCad 10 too if you want its 3D models. If you don't have a board to open, choose **Open the example** on the opening screen. For more boards, `scripts/corpus.sh` downloads KiCad's demo projects (about 1.5 GB) to `~/.cache/ecad-corpus`.
+## Good to know
 
-Press <kbd>⌘</kbd> <kbd>K</kbd> (<kbd>Ctrl</kbd> <kbd>K</kbd> on Windows and Linux) to find any command, net or part, <kbd>3</kbd> for 3D and <kbd>?</kbd> for the shortcuts. You can switch those to Altium's, OrCAD's or KiCad's.
+- It's an alpha. Keep your project in git and run KiCad's own checks before you order.
+- It's developed on a Mac. The tests pass on Windows and Linux, but few people have used it there. If you do, [tell us how it went](https://github.com/aveterosystems/kestrel/issues).
+- There's no rigid-flex, scripting or plug-ins yet, and no import from Altium or Eagle. Bring those designs in through KiCad.
+
+[PLAN.md](docs/PLAN.md) has what's coming and in what order.
 
 ## Code
 
@@ -108,8 +114,8 @@ The most useful bug report is a board that Kestrel shows, checks or saves wrongl
 
 ## Thanks and licence
 
-About a tenth of the code is ported from [KiCad](https://www.kicad.org), so that both programs read and check a board the same way. Each of those files says which KiCad file it came from. Kestrel is a separate project and isn't endorsed by KiCad.
+About 8 % of the code is in files ported from [KiCad](https://www.kicad.org), so that both programs read and check a board the same way. Each of those files says which KiCad file it came from. Kestrel is a separate project and isn't endorsed by KiCad.
 
-The boards in the pictures are [RoyalBlue54L Feather](https://www.crowdsupply.com/lords-boards/royalblue54l-feather) by Lord's Boards (CERN-OHL-P v2), which is also the example project, and the Tiny Tapeout demo board by Psychogenic Technologies (Apache 2.0). The currents, powers and rise times on them are made up.
+The flight controller was designed by the assistant for this page. Two of its 3D models were put back by hand. The filter is a demo from KiCad, with tolerances added. The example project is the [RoyalBlue54L Feather](https://www.crowdsupply.com/lords-boards/royalblue54l-feather) by Lord's Boards (CERN-OHL-P v2).
 
 Kestrel is under the [GNU GPL, version 3 or later](LICENSE). The crates in `vendor` are under Apache 2.0.

@@ -25,6 +25,8 @@ pub(super) struct Solved {
     pub ohms: [Option<f64>; 2],
     /// Seconds per metre of the track by itself.
     pub delay: Option<f64>,
+    /// Ohms per metre of the track by itself, at each of [`RESISTANCE_HERTZ`](super::RESISTANCE_HERTZ).
+    pub resistance: Option<[f64; 4]>,
 }
 
 /// Where one cut goes, and what it stands for.
@@ -125,6 +127,7 @@ fn piece(board: &Board, sample: &Sample, solved: Solved, holes: &[(Point, f64)])
         width: track.width,
         impedance,
         delay: solved.delay,
+        resistance: solved.resistance,
         differential: pair.filter(|_| meeting.has_partner),
         apart: false,
         path: if at_hole { Return::AtHole } else { meeting.path },

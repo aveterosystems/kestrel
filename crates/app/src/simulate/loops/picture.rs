@@ -23,10 +23,23 @@ use crate::{
 pub(crate) const FAINT: f64 = 0.04;
 
 impl Workspace {
-    /// Paints the loop on show by its current density, away from the interface thread.
+    /// The loop on show, of switching loops or of emissions, with the part it starts at.
+    fn shown_loop(&self) -> Option<(&Arc<LoopResult>, usize)> {
+        if self.result_kind == ResultKind::Emissions {
+            let emitter = self.simulation.emitters.chosen()?;
+            return Some((emitter.result()?, *emitter.parts.first()?));
+        }
+        let found = self.simulation.loops.chosen()?;
+        Some((found.result()?, found.asked.switches.first()?.part))
+    }
+
+    /// Paints the loop on show by its current density, away from the interface thread, or by its field over the board if
+    /// emissions show that.
     pub(in crate::simulate) fn paint_loop(&mut self, cx: &mut Context<Self>) {
-        let found = self.simulation.loops.chosen();
-        let shown = found.and_then(|f| Some((f.result()?.clone(), f.asked.switches.first()?.part)));
+        if self.paint_field(cx) {
+            return;
+        }
+        let shown = self.shown_loop().map(|(result, part)| (result.clone(), part));
         let (Some((result, part)), View::Simulate) = (shown, self.view) else {
             self.leave_results(cx);
             return;
@@ -53,8 +66,11 @@ impl Workspace {
             let made = made.await;
             let _ = this.update(cx, |this, cx| match made {
                 Some((painting, scale)) => {
-                    let what = ResultKind::Loops;
+                    let what = this.result_kind;
                     this.show_painting(painting, Some(ShownResult { scale, what }), layer, cx);
+                    if what == ResultKind::Emissions {
+                        this.show_pattern(cx);
+                    }
                 }
                 None => this.leave_results(cx),
             });
@@ -72,7 +88,7 @@ impl Workspace {
 
     /// The current density under the pointer.
     pub(in crate::simulate) fn loop_note(&self, at: Point) -> Option<UnderPointer> {
-        let result = self.simulation.loops.chosen()?.result()?;
+        let (result, _) = self.shown_loop()?;
         let active = self.design.facts.copper.get(self.board_shows.layer)?;
         let map = result.maps.iter().find(|m| m.layer == *active)?;
         let is_in = |min: f64, v: i64| (min..min + map.side).contains(&(v as f64));
@@ -100,6 +116,7 @@ impl Workspace {
             Some(Ring {
                 layer,
                 at: middle(part),
+                over: 0.,
                 label: format!("{name} {figure}").trim_end().to_owned(),
                 ink,
             })

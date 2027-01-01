@@ -70,8 +70,10 @@ impl Renderer {
                 0.9
             }
         };
-        let contour = self.painting.as_ref().map_or(0.0, |p| p.painting.contour);
-        g.paint = [place as f32, strength * self.painted_by, contour, 0.0];
+        let on = self.painting.as_ref().map(|p| &p.painting);
+        let contour = on.map_or(0.0, |p| p.contour);
+        let fades = on.is_some_and(|p| p.fades) as u8 as f32;
+        g.paint = [place as f32, strength * self.painted_by, contour, fades];
         g
     }
 

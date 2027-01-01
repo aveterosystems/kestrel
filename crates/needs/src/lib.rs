@@ -12,7 +12,8 @@
 //! - `corrections`: what documents and the user say, and how that wins over what was found
 //! - `file`: corrections as the project's own file has them
 //! - `judge`: how well a board meets its needs
-//! - `loops`: the loops of converters, for the simulation of their inductance
+//! - `loops`: the loops of converters, for the simulation of their inductance; `signal_loop`: the loop of a signal, for
+//!   its emissions
 //! - `decoupling`: the capacitors of each load, for the simulation of its supply's impedance
 //! - `markings`: what the silkscreen has to say of the circuit
 
@@ -29,6 +30,7 @@ mod need;
 mod power_path;
 mod rails;
 mod rules_used;
+mod signal_loop;
 
 pub use circuit::Circuit;
 pub use corrections::{Corrections, merge};
@@ -39,3 +41,4 @@ pub use loops::switching_loops;
 pub use markings::{Identity, Marking, MarkingAbout, MarkingKind, Markings, markings};
 pub use need::{Ask, Document, Key, Kind, Need, Origin, PinName, Rule, Spot, Sure, part_id, part_with};
 pub use rails::{Rail, is_connector};
+pub use signal_loop::signal_loop;

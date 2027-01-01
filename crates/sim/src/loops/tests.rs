@@ -5,7 +5,9 @@ use std::f64::consts::PI;
 use ecad_model::{Point, Rect};
 use i_overlay::core::fill_rule::FillRule;
 
+use super::currents::Currents;
 use super::induction::{Grid, Induction};
+use super::moment::length;
 use super::network::{Barrel, End, Network, Seat, Sheet};
 use super::sheets::Frame;
 use super::spreading::spread;
@@ -16,7 +18,7 @@ use crate::small_boards::slab;
 const MU_0: f64 = 4e-7 * PI;
 
 /// Copper with a plate that closes a gap in it, so near above that it is as good as in it.
-struct Drawn {
+pub(super) struct Drawn {
     /// Depths in millimetres, the plate's first.
     depths: Vec<f64>,
     sheets: Vec<Sheet>,
@@ -28,11 +30,11 @@ struct Drawn {
 }
 
 /// Metres between copper and a plate that is as good as in it.
-const TOUCHING: f64 = 1e-5;
+pub(super) const TOUCHING: f64 = 1e-5;
 
 impl Drawn {
     /// The plate is the first sheet.
-    fn new(depths: &[f64], plate: Vec<Point>, area: [f64; 4], above: f64) -> Self {
+    pub(super) fn new(depths: &[f64], plate: Vec<Point>, area: [f64; 4], above: f64) -> Self {
         let mut all = vec![depths[0] - above * 1e3];
         all.extend(depths);
         Self {
@@ -48,7 +50,7 @@ impl Drawn {
         }
     }
 
-    fn copper(&mut self, level: usize, outlines: Outlines) -> usize {
+    pub(super) fn copper(&mut self, level: usize, outlines: Outlines) -> usize {
         self.sheets.push(Sheet {
             level: level + 1,
             outlines,
@@ -56,7 +58,7 @@ impl Drawn {
         self.sheets.len() - 1
     }
 
-    fn seat(&mut self, sheet: usize, pad: Vec<Point>, end: End) {
+    pub(super) fn seat(&mut self, sheet: usize, pad: Vec<Point>, end: End) {
         self.seats.push(Seat {
             sheets: [0, sheet],
             pad: vec![pad],
@@ -65,7 +67,7 @@ impl Drawn {
         });
     }
 
-    fn bar(&mut self, x: f64, y: f64, radius: f64, sheets: [usize; 2]) {
+    pub(super) fn bar(&mut self, x: f64, y: f64, radius: f64, sheets: [usize; 2]) {
         self.barrels.push(Barrel {
             at: [x * 1e6, y * 1e6],
             radius: radius * 1e-3,
@@ -75,6 +77,16 @@ impl Drawn {
 
     /// Nanohenries, with squares of this many millimetres.
     fn nanohenries(&self, side: f64) -> f64 {
+        self.solved(side).0
+    }
+
+    /// The area it radiates with in square millimetres, with squares of this many millimetres.
+    pub(super) fn area(&self, side: f64) -> f64 {
+        length(self.solved(side).1.moment()) * 1e6
+    }
+
+    /// Nanohenries and the current, with squares of this many millimetres.
+    pub(super) fn solved(&self, side: f64) -> (f64, Currents) {
         let [x0, y0, x1, y1] = self.area;
         let area = Rect::around([Point::mm(x0, y0), Point::mm(x1, y1)]);
         let count = [x1 - x0, y1 - y0].map(|v| (v / side).round() as usize);
@@ -100,7 +112,9 @@ impl Drawn {
             &Control::default(),
         );
         let found = found.unwrap().unwrap();
-        found.henries * 1e9
+        let sheets = (&self.sheets[..], &self.seats[..], &self.barrels[..]);
+        let currents = Currents::new(&network, sheets, &grid, &frame, &found.currents);
+        (found.henries * 1e9, currents)
     }
 }
 

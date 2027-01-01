@@ -7,6 +7,8 @@ use crate::sets::Sets;
 pub(super) struct Cells {
     /// The impedance of each cell, line after line.
     pub ohms: Vec<f64>,
+    /// The resistance in series along each cell.
+    pub resistance: Vec<f64>,
     pub lines: Vec<Row>,
 }
 
@@ -21,12 +23,17 @@ pub(super) struct Row {
 
 impl Cells {
     pub fn new(network: &Network, step: f64) -> Self {
-        let cut: Vec<(Vec<f64>, f64)> = network.lines.iter().map(|line| cut(&line.parts, step)).collect();
+        let cut: Vec<(Vec<Cell>, f64)> = network.lines.iter().map(|line| cut(&line.parts, step)).collect();
         let mut same = Sets::new(network.places);
-        for (line, _) in network.lines.iter().zip(&cut).filter(|(_, (ohms, _))| ohms.is_empty()) {
+        for (line, _) in network
+            .lines
+            .iter()
+            .zip(&cut)
+            .filter(|(_, (cells, _))| cells.is_empty())
+        {
             same.join(line.ends[0] as u32, line.ends[1] as u32);
         }
-        let mut ohms = vec![];
+        let (mut ohms, mut resistance) = (vec![], vec![]);
         let mut lines = vec![];
         for (line, (cells, late)) in network.lines.iter().zip(cut) {
             lines.push(Row {
@@ -35,9 +42,14 @@ impl Cells {
                 ends: line.ends.map(|end| same.find(end as u32) as usize),
                 late,
             });
-            ohms.extend(cells);
+            ohms.extend(cells.iter().map(|cell| cell.ohms()));
+            resistance.extend(cells.iter().map(|cell| cell.resistance));
         }
-        Self { ohms, lines }
+        Self {
+            ohms,
+            resistance,
+            lines,
+        }
     }
 
     /// The place that now stands for one of the network's.
@@ -56,6 +68,7 @@ impl Cells {
 struct Cell {
     henries: f64,
     farads: f64,
+    resistance: f64,
 }
 
 impl Cell {
@@ -68,9 +81,11 @@ impl Cell {
     }
 
     fn and(self, part: Part, delay: f64) -> Self {
+        let share = if part.delay > 0.0 { delay / part.delay } else { 0.0 };
         Self {
             henries: self.henries + delay * part.ohms,
             farads: self.farads + delay / part.ohms,
+            resistance: self.resistance + part.resistance * share,
         }
     }
 
@@ -83,9 +98,9 @@ impl Cell {
     }
 }
 
-/// The impedance of every cell of a line, and the part of a step that is left over. The last cell takes that as well.
-/// A line shorter than half a step has no cells.
-fn cut(parts: &[Part], step: f64) -> (Vec<f64>, f64) {
+/// The cells of a line, and the part of a step that is left over. The last cell takes that as well. A line shorter
+/// than half a step has no cells.
+fn cut(parts: &[Part], step: f64) -> (Vec<Cell>, f64) {
     let mut full: Vec<Cell> = vec![];
     let mut cell = Cell::default();
     for part in parts {
@@ -106,9 +121,10 @@ fn cut(parts: &[Part], step: f64) -> (Vec<f64>, f64) {
         Some(last) => {
             last.henries += cell.henries;
             last.farads += cell.farads;
+            last.resistance += cell.resistance;
         }
-        None if late >= 0.5 => return (vec![cell.ohms()], 0.0),
+        None if late >= 0.5 => return (vec![cell], 0.0),
         None => return (vec![], 0.0),
     }
-    (full.into_iter().map(Cell::ohms).collect(), late)
+    (full, late)
 }

@@ -8,6 +8,7 @@
 //! expression. Values use `.` for the decimal point, as KiCad decided.
 
 use super::Fields;
+use super::ratings::without_ratings;
 
 /// Fills in the device, type, parameters and pins of a two-pin part that the Value describes.
 pub(super) fn infer(fields: &mut Fields, pins: &[String]) {
@@ -49,15 +50,21 @@ fn passive_params(fields: &mut Fields, prefix: &str) -> bool {
         .chars()
         .next()
         .map_or(String::new(), |c| c.to_lowercase().collect());
-    match ideal(&fields.value, &['f', 'F', 'h', 'H', 'Ω', 'Ω', 'r', 'R'], &["ohm"]) {
+    match passive_number(&fields.value) {
         Some(Some(number)) => fields.params = format!("{letter}=\"{number}\""),
         Some(None) => return false,
         None => {
             fields.kind = "=".into();
-            fields.params = format!("{letter}=\"{}\"", fields.value);
+            fields.params = format!("{letter}=\"{}\"", without_ratings(&fields.value));
         }
     }
     true
+}
+
+/// The number of a resistor, capacitor or inductor, as [`ideal`] gives it, without what follows it.
+pub(super) fn passive_number(value: &str) -> Option<Option<String>> {
+    let read = |value: &str| ideal(value, &['f', 'F', 'h', 'H', 'Ω', 'Ω', 'r', 'R'], &["ohm"]);
+    read(value).or_else(|| read(without_ratings(value)))
 }
 
 /// `dc="5"` from `5V` or `DC 5`, and `ac="1"` from `AC 1`, before what `Sim.Params` has.
@@ -219,6 +226,9 @@ mod tests {
         assert_eq!(inferred("L1", "10µH").params, "l=\"10u\"");
         assert_eq!(inferred("R9", "10ohm").params, "r=\"10\"");
         assert_eq!(inferred("R9", "10 Ohm").kind, "=");
+        assert_eq!(inferred("R9", "10 Ohm 5%").params, "r=\"10 Ohm\"");
+        assert_eq!(inferred("R1", "4k7 5%").params, "r=\"4.7k\"");
+        assert_eq!(inferred("C1", "10 uF/50V").params, "c=\"10u\"");
     }
 
     #[test]

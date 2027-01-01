@@ -13,6 +13,7 @@ use ecad_model::{Schematic, Symbol, SymbolDef};
 use ecad_nets::{Item, Nets, Owner, Page, pins, property};
 
 use crate::fields::{self, Fields};
+use crate::model::Libraries;
 
 /// One part of the circuit.
 pub(crate) struct Part {
@@ -27,7 +28,8 @@ pub(crate) struct Part {
 }
 
 /// Every part that takes part in simulation, sheet by sheet. Parts of several units are one.
-pub(crate) fn parts(schematic: &Schematic, nets: &Nets) -> Vec<Part> {
+/// `libraries` find the models that the fields of KiCad 6 name.
+pub(crate) fn parts(schematic: &Schematic, nets: &Nets, libraries: &mut Libraries) -> Vec<Part> {
     let mut found = vec![];
     let mut seen = HashSet::new();
     for instance in 0..schematic.instances.len() {
@@ -46,50 +48,50 @@ pub(crate) fn parts(schematic: &Schematic, nets: &Nets) -> Vec<Part> {
             if several && !seen.insert(reference.to_owned()) {
                 continue;
             }
-            found.push(part(schematic, nets, page, index, several));
+            found.push(part(schematic, nets, page, index, several, libraries));
         }
     }
     found
 }
 
-fn part(schematic: &Schematic, nets: &Nets, page: Page, index: usize, several: bool) -> Part {
+fn part(
+    schematic: &Schematic,
+    nets: &Nets,
+    page: Page,
+    index: usize,
+    several: bool,
+    libraries: &mut Libraries,
+) -> Part {
     let symbol = &page.sheet().symbols[index];
     let reference = page.reference(symbol).to_owned();
     let mut uses = vec![(page, index)];
     if several {
         uses.extend(other_units(schematic, &reference, page.instance, index));
     }
-    let shown =
-        |name: &str| property(&symbol.properties, name).map(|t| page.shown(Owner::Symbol(index), t).into_owned());
-    let merged = several.then(|| merged_pins(&uses)).filter(|p| !p.is_empty());
-    let field = |name: &str| {
-        if name == fields::PINS && merged.is_some() {
-            return merged.clone();
-        }
-        shown(name)
-    };
-    let texts: Vec<(&str, Option<String>)> = [
-        fields::DEVICE,
-        fields::KIND,
-        fields::LIBRARY,
-        fields::NAME,
-        fields::PARAMS,
-        fields::PINS,
-        fields::ENABLE,
-        "Value",
-    ]
-    .into_iter()
-    .map(|name| (name, field(name)))
-    .collect();
-    let lookup = |name: &str| texts.iter().find(|t| t.0 == name).and_then(|t| t.1.as_deref());
+    let shown = |text: &str| page.shown(Owner::Symbol(index), text).into_owned();
+    let mut named = fields::Named(
+        symbol
+            .properties
+            .iter()
+            .map(|p| (p.name.to_string(), shown(&p.text.text)))
+            .collect(),
+    );
+    if several && let Some(merged) = Some(merged_pins(&uses)).filter(|p| !p.is_empty()) {
+        named.0.retain(|f| f.0 != fields::PINS);
+        named.0.push((fields::PINS.to_owned(), merged));
+    }
     let mut unit_pins: Vec<String> = pins(page.sheet(), symbol, page.unit(symbol))
         .map(|p| p.number.to_string())
         .collect();
+    unit_pins.sort_by(|a, b| natural(a, b));
+    // shortcut: a KiCad 6 part of several units is migrated from the fields of this unit, where KiCad
+    // migrates each and merges their pins; do the same once such a part simulates differently.
+    fields::migrate(&mut named, &reference, &unit_pins, libraries);
     unit_pins.sort();
     Part {
         instance: page.instance as u32,
         symbol: index as u32,
-        fields: Fields::read(&reference, lookup, &unit_pins),
+        fields: Fields::read(&reference, |name| named.get(name), &unit_pins),
         pins: pin_nets(nets, &uses),
         library_pins: library_pins(page, symbol),
     }

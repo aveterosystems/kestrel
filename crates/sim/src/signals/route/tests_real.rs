@@ -40,6 +40,7 @@ fn elements(parts: &[Part], least: f64) -> Vec<Part> {
                 let capacitance = last.delay / last.ohms + part.delay / part.ohms;
                 last.delay = (inductance * capacitance).sqrt();
                 last.ohms = (inductance / capacitance).sqrt();
+                last.resistance += part.resistance;
             }
             None => out.push(*part),
         }
@@ -68,15 +69,20 @@ fn deck(network: &Network, places: &[usize], until: f64) -> String {
         };
         for (k, part) in parts.iter().enumerate() {
             shortest = shortest.min(part.delay);
-            writeln!(
-                out,
-                "T{i}_{k} {} 0 {} 0 Z0={} TD={:e}",
-                node(k),
-                node(k + 1),
-                part.ohms,
-                part.delay
-            )
-            .unwrap();
+            let (from, to) = (node(k), node(k + 1));
+            if part.resistance > 0.0 {
+                // ngspice's own lossy line, solved by convolution: R, L and C over a length of one.
+                let (l, c) = (part.delay * part.ohms, part.delay / part.ohms);
+                writeln!(out, "O{i}_{k} {from} 0 {to} 0 lossy{i}_{k}").unwrap();
+                writeln!(
+                    out,
+                    ".model lossy{i}_{k} ltra r={:e} l={l:e} g=0 c={c:e} len=1",
+                    part.resistance
+                )
+                .unwrap();
+            } else {
+                writeln!(out, "T{i}_{k} {from} 0 {to} 0 Z0={} TD={:e}", part.ohms, part.delay).unwrap();
+            }
         }
     }
     for (i, load) in network.loads.iter().enumerate() {
@@ -171,6 +177,7 @@ fn real_routes_ring_as_in_ngspice() {
             ohms: 25.0,
             edge: Edge::from_10_to_90(300e-12),
             loads,
+            buffers: None,
         };
         let most = compare(net, &route(&board, net), &wiring);
         assert!(most < 1e-3, "{net}: {most}");
@@ -189,6 +196,7 @@ fn half_the_step_gives_the_same_edge() {
             ohms: 25.0,
             edge,
             loads: vec![(1, None, 5e-12)],
+            buffers: None,
         };
         let (network, _) = route.network(&wiring, &route.reached(route.pins[0].place));
         let places: Vec<usize> = route.pins.iter().map(|pin| pin.place).collect();

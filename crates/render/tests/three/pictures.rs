@@ -8,6 +8,7 @@ use ecad_render::{Item, LayerMode, Through, three::*};
 use crate::{
     board::{ready, squares},
     gpu::{difference, with_gpu},
+    veils::{doughnut, field},
 };
 
 /// Cards round differently, so a pixel may differ a little anywhere, and a lot in a few places along edges.
@@ -59,6 +60,14 @@ fn pictures() {
             v.pixel_ratio = 2.0;
             v.paste = true;
             v.mask = Some([0.1, 0.1, 0.1, 1.0]);
+        });
+        check("3d-field", Face::Corner, &|v| {
+            let samples = field();
+            v.veils = Some(Arc::new(Veils::new(&scene.flat, Some(samples.sheet(4e6, false)), None)));
+        });
+        check("3d-doughnut", Face::Corner, &|v| {
+            v.veils = Some(Arc::new(Veils::new(&scene.flat, None, Some(doughnut()))));
+            v.camera.scale *= 0.7;
         });
         assert!(wrong.is_empty(), "on {}:\n{}", gpu.name, wrong.join("\n"));
     });

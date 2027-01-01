@@ -10,6 +10,8 @@
 //! - `ground`: how whole the ground is, and what cuts it
 //! - `copper`: how thick the outer copper counts
 //! - `loops`: the inductance of switching loops
+//! - `emissions`: what the board radiates against the limit; `emissions_source`: the source on show and the method;
+//!   `emissions_air`: its field near the board and which way it radiates
 //! - `network`: decoupling, the impedance a load sees into its supply; `network_chart`: that against frequency;
 //!   `network_capacitors`: what each capacitor does there
 //! - `board_signals`: what signals lose where they change layer, and the list of them all
@@ -18,7 +20,8 @@
 //! - `signal_heading`: the impedance of a line in one figure
 //! - `signals`: a line's target, its length, delay and loss, and its crosstalk
 //! - `aggressors`: the nets that the crosstalk check finds coupling into a line, on any layer
-//! - `edge`: an edge along the track, `edge_chart`: its voltage against time, and `edge_ends`: what is at its ends
+//! - `edge`: an edge along the track, `edge_chart`: its voltage against time, and `edge_ends`: what is at its ends;
+//!   `edge_models`: IBIS models on its pins, the receivers' thresholds and the resistor at the driver
 //! - `places`: the worst places of a line, and the rows of the list of signals
 //! - `cross_section`: the cut across a line, drawn to scale; `as_made`: the same line over boards as made
 //! - `width`: the width that gives an impedance; `width_chart`: impedance against width
@@ -34,6 +37,10 @@ mod cross_section;
 mod edge;
 mod edge_chart;
 mod edge_ends;
+mod edge_models;
+mod emissions;
+mod emissions_air;
+mod emissions_source;
 mod ground;
 mod heading;
 mod heat;
@@ -88,6 +95,7 @@ impl Workspace {
         let problems = match self.result_kind {
             ResultKind::Loops => self.simulation.loops.problems(),
             ResultKind::Network => self.simulation.network.problems(),
+            ResultKind::Emissions => self.simulation.emitters.problems(),
             _ => &self.simulation.problems,
         };
         let problems = problems.iter().take(SOME).enumerate();
@@ -114,6 +122,10 @@ impl Workspace {
         }
         if self.result_kind == ResultKind::Loops {
             out.extend(self.loop_sections(window, cx));
+            return out;
+        }
+        if self.result_kind == ResultKind::Emissions {
+            out.extend(self.emission_sections(window, cx));
             return out;
         }
         if self.result_kind == ResultKind::Network {

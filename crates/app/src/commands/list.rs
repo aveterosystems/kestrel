@@ -221,6 +221,7 @@ pub(crate) const COMMANDS: &[Command] = &[
     cmd("simground", "Ground layer", "").also("return path plane cut slot"),
     cmd("simloops", "Switching loops", "").also("hot loop inductance converter buck"),
     cmd("simdecoupling", "Decoupling", "").also("power network impedance capacitors target pdn"),
+    cmd("simemissions", "Emissions", "").also("emi emc radiated cispr fcc limit"),
     cmd("units", "Switch units", "Q"),
     cmd("letters", "KiCad's lettering", "").also("font stroke text schematic"),
     cmd("symbols-drawn", "Symbols as drawn", ""),
@@ -343,6 +344,9 @@ pub(crate) const COMMANDS: &[Command] = &[
     cmd("adddatasheet", "Add datasheet", "").also("pdf choose keep data sheet"),
     cmd("nodatasheet", "Parts without a datasheet", "").also("missing pdf data sheet"),
     cmd("circuit", "Circuit simulation", "").also("spice ngspice operating point dc sweep ac transient bode plot"),
+    cmd("probe", "Probe", "Shift+P")
+        .sch()
+        .also("plot voltage current wire net pin signal simulation spice"),
     cmd("crosstalk", "Signal checks", "")
         .board()
         .also("crosstalk return path reference plane gap stitching via"),

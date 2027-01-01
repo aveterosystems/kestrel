@@ -19,12 +19,8 @@ const LEFT_OUT: &[(&str, &str)] = &[
     ("q17", "kicad-cli 10.0.0 leaves models out"),
     ("hv_converter", "takes four minutes"),
     ("v_i_sources", "its random sources draw other numbers on every run"),
+    ("legacy_sources", "its random sources draw other numbers on every run"),
     ("ibis", "IBIS models aren't read"),
-    ("legacy_laser_driver", "KiCad 6 Spice_* fields aren't read"),
-    ("legacy_pot", "KiCad 6 Spice_* fields aren't read"),
-    ("legacy_rectifier", "KiCad 6 Spice_* fields aren't read"),
-    ("legacy_sallen_key", "KiCad 6 Spice_* fields aren't read"),
-    ("legacy_sources", "KiCad 6 Spice_* fields aren't read"),
 ];
 
 #[test]

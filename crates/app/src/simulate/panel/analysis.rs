@@ -44,6 +44,7 @@ impl Workspace {
         // Both are about where current is dense.
         let tab = match self.result_kind {
             ResultKind::Loops | ResultKind::Network => ResultKind::Current,
+            ResultKind::Emissions => ResultKind::Signals,
             kind => kind,
         };
         let on = simulating.then(|| ANALYSES.iter().position(|a| a.0 == tab)).flatten();
@@ -85,14 +86,18 @@ impl Workspace {
         Some(div().px(px(10.)).pb(px(10.)).child(pick).into_any_element())
     }
 
-    /// Signals are looked at all together or one by one.
+    /// Signals are looked at all together, one by one, or by what they radiate.
     fn signal_scope(&self, cx: &mut Context<Self>) -> Option<AnyElement> {
         let lines = &self.simulation.lines;
-        if self.result_kind != ResultKind::Signals || !self.design.has_board {
+        let is_ours = matches!(self.result_kind, ResultKind::Signals | ResultKind::Emissions);
+        if !is_ours || !self.design.has_board {
             return None;
         }
-        let on = Some(usize::from(lines.scope == Scope::Line));
-        let names = vec![choice("Whole board"), choice("One signal")];
+        let on = match self.result_kind {
+            ResultKind::Emissions => Some(2),
+            _ => Some(usize::from(lines.scope == Scope::Line)),
+        };
+        let names = vec![choice("Whole board"), choice("One signal"), choice("Emissions")];
         let pick = seg(
             "signal scope",
             Seg::Wide,
@@ -101,6 +106,12 @@ impl Workspace {
             &self.theme,
             cx,
             |this, i, _, cx| {
+                if i == 2 {
+                    return this.simulate(ResultKind::Emissions, cx);
+                }
+                if this.result_kind != ResultKind::Signals {
+                    this.simulate(ResultKind::Signals, cx);
+                }
                 this.set_scope(if i == 0 { Scope::Board } else { Scope::Line }, cx);
             },
         );

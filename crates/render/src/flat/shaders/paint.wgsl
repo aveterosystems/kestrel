@@ -53,5 +53,6 @@ fn paint_fragment(s: Painted) -> @location(0) vec4f {
         let line = clamp(0.55 * g.ratio + 0.5 - off, 0.0, 1.0) * smoothstep(3.0, 8.0, apart / g.ratio);
         colour = mix(colour, vec3f(1.0), line * 0.5);
     }
-    return finish(colour, alpha);
+    // As the field over the board in 3D does.
+    return finish(colour, alpha * mix(1.0, smoothstep(0.0, 0.3, value), g.paint.w));
 }

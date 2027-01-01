@@ -30,14 +30,20 @@ pub struct Run {
     /// Seconds after the middle of the driver's edge of the first picture, and from each to the next.
     pub first: f64,
     pub every: f64,
-    /// The voltage at every spot, as a share of where it comes to rest.
+    /// The voltage at every spot, as a share of [`Run::level`].
     pub pictures: Vec<Vec<f32>>,
     lines: Vec<Spots>,
     /// The voltages at each place asked for at the moments of the pictures, and its figures.
     pub traces: Vec<Vec<f32>>,
     pub readings: Vec<Reading>,
-    /// Where all comes to rest, as a share of the driver's step.
+    /// Where all comes to rest, as a share of the driver's step. With buffers of IBIS models the higher of where it
+    /// rests before and after, in volts.
     pub level: f64,
+    /// In volts with buffers of IBIS models: where it rests before and after.
+    pub levels: [f64; 2],
+    /// With buffers of IBIS models, the volts at each place asked for at every step, from [`Run::first`] on.
+    pub fine: Vec<Vec<f32>>,
+    pub step: f64,
     /// Whether it was quiet in the end, or still ringing when the work got too much.
     pub quiet: bool,
 }
@@ -77,7 +83,12 @@ pub fn run(network: &Network, places: &[usize], stop: &AtomicBool) -> Option<Run
 pub(in crate::signals) fn run_with(network: &Network, places: &[usize], step: f64, stop: &AtomicBool) -> Option<Run> {
     let mut steps = Steps::new(network, step);
     let edge = network.driver.edge;
-    let level = network.level();
+    let levels = network.levels();
+    let level = levels[0].abs().max(levels[1].abs());
+    let swing = match levels[1] - levels[0] {
+        tiny if tiny.abs() < 1e-9 => 1.0,
+        swing => swing,
+    };
     let first = -BEFORE * edge.long_rise();
     let kept: Vec<Vec<usize>> = steps.cells.lines.iter().map(|line| spots(line.count)).collect();
     let watched: Vec<usize> = places.iter().map(|&p| steps.cells.place(network, p)).collect();
@@ -90,19 +101,33 @@ pub(in crate::signals) fn run_with(network: &Network, places: &[usize], step: f6
         traces: vec![vec![]; places.len()],
         readings: vec![],
         level,
+        levels,
+        fine: vec![vec![]; if network.dies.is_empty() { 0 } else { places.len() }],
+        step,
         quiet: false,
     };
     // An echo may be out of sight of every spot for no longer than this.
     let way = longest(&network.lines);
     let patience = 2.0 * edge.long_rise() + 2.0 * way;
+    steps.rest(levels[0]);
+    if !network.dies.is_empty() {
+        // Buffers and loads first find the currents that flow at rest.
+        let before = (patience / step).ceil() as usize;
+        for number in (1..=before).rev() {
+            steps.go_on(first - step * number as f64, 0.0);
+        }
+    }
     let last_picture = CROSSINGS * (edge.long_rise() + way);
     let most = (WORK / steps.cells.ohms.len().max(1) as f64) as usize;
     let (mut every, mut loud) = (EVERY, first);
     for number in 0..most.max(EVERY) {
         let seconds = first + step * number as f64;
-        steps.go_on(edge.height(seconds));
+        steps.go_on(seconds, edge.height(seconds));
         for (reader, &place) in readers.iter_mut().zip(&watched) {
-            reader.take(seconds, steps.at_place(place) / level);
+            reader.take(seconds, (steps.at_place(place) - levels[0]) / swing);
+        }
+        for (fine, &place) in out.fine.iter_mut().zip(&watched) {
+            fine.push(steps.at_place(place) as f32);
         }
         if number % every != 0 {
             continue;
@@ -114,7 +139,10 @@ pub(in crate::signals) fn run_with(network: &Network, places: &[usize], step: f6
             kept.iter().map(|&cells| steps.along(line, cells)).collect()
         };
         let picture: Vec<f64> = kept.iter().enumerate().flat_map(volts).collect();
-        if picture.iter().any(|volts| (volts - level).abs() > QUIET * level) {
+        if picture
+            .iter()
+            .any(|volts| (volts - levels[1]).abs() > QUIET * swing.abs())
+        {
             loud = seconds;
         }
         if seconds <= last_picture {

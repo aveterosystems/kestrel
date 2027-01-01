@@ -25,7 +25,7 @@ impl Workspace {
     ) -> AnyElement {
         let theme = &self.theme;
         let here = self.pointer.spot.is_some_and(|p| p.0 == drawing) && self.drag.is_none();
-        let note = self.under_pointer().filter(|_| here);
+        let note = self.under_pointer(cx).filter(|_| here);
         let on_board = drawing == DrawingId::Board && self.pointer_on_board().is_some();
         let mut body = div()
             .id("canvas")

@@ -124,6 +124,9 @@ pub struct Package {
     pub pads: Vec<DrawnPad>,
     /// The drawing that `pads` are from shows the package from below.
     pub from_below: bool,
+    /// Of a connector that a plug goes into from the side: where the edge of the board is, straight out from the middle
+    /// of the body, in x and y. One of them is 0.
+    pub board_edge: Option<[f64; 2]>,
 }
 
 /// The pads of a land pattern whose drawing gives their size and how far they are apart.
@@ -221,6 +224,17 @@ impl Package {
             return Err("The body and its pads must be larger than 0 and at most 200 mm.".into());
         }
         Ok(size)
+    }
+
+    /// Where the edge of the board is from above: along x or y, and how far.
+    pub(super) fn board_edge(&self) -> Result<Option<(usize, f64)>, String> {
+        let is_far = |out: f64| out != 0. && out.abs() <= 200.;
+        match self.board_edge {
+            None | Some([0., 0.]) => Ok(None),
+            Some([x, 0.]) if is_far(x) => Ok(Some((0, if self.from_below { -x } else { x }))),
+            Some([0., y]) if is_far(y) => Ok(Some((1, y))),
+            Some(_) => Err("The board edge must be straight out from the middle of the body, such as 0, 7.2.".into()),
+        }
     }
 
     pub(super) fn column_pitch(&self) -> Result<f64, String> {

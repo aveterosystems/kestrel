@@ -102,7 +102,7 @@ It runs in the background, and each loop shows as soon as it is done. A change t
 
 - **The inside of parts.** The chip's leads and bond wires, the layers of a capacitor and its height above the board. They are the same for each layout with the same parts, but a part swapped for one of another package changes them, and this doesn't show it.
 - **Resistance, and how the current spreads later.** This is the first moment of an edge. What a capacitor's value and losses do after that isn't looked at, so a 100 nF and a 10 µF capacitor count alike.
-- **Ringing in volts, and emissions.** Only the inductance is given.
+- **Ringing in volts.** Only the inductance is given. The area the loop radiates with comes from the same solve, and what it radiates is estimated under [Emissions](SIMULATION.md#emissions).
 - **Fine copper in a loop longer than about 13 mm.** Its squares get larger, up to 0.5 mm on a loop of 65 mm, and its error grows with them. One loop of the baseboard has a capacitor that far away, and its error is 28 %.
 - **Gaps narrower than a square.** The edges of copper are only as sharp as the grid, so the figure can't tell a gap of 0.1 mm from a smaller one.
 - **Vias against the short pieces under a part's pads.** What those two do to each other is left out, as both are short.

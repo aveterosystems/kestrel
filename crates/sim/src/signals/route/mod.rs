@@ -8,15 +8,21 @@
 //! - `touching`: where all of those touch
 //! - `lines`: the stretches from one meeting of copper to the next
 //! - `playing`: an edge sent down them, with what hangs on the pins
+//! - `buffers`: pins that have IBIS models, and the resistance of the copper for the edge
+//! - `series`: which resistor at a driver with a model meets the receivers' thresholds soonest
 
+mod buffers;
 mod islands;
 mod lines;
 mod playing;
+mod series;
 mod strands;
 #[cfg(test)]
 mod tests;
 #[cfg(test)]
 mod tests_real;
+#[cfg(test)]
+mod tests_series;
 mod touching;
 
 use std::collections::HashSet;
@@ -24,8 +30,10 @@ use std::collections::HashSet;
 use ecad_model::{Board, LayerId, NetId, Nm, Point};
 
 use crate::impedance::{AlongNet, Stackup};
+pub use buffers::{Buffered, Buffers};
 use islands::What;
 pub use playing::{Played, Wiring};
+pub use series::{SERIES, Tried, recommend, verdicts};
 use strands::Strand;
 use touching::{Spot, Web};
 
@@ -56,6 +64,9 @@ pub struct Stretch {
     /// Seconds from one end to the other.
     pub delay: f64,
     pub ohms: f64,
+    /// In series from one end to the other, at each of [`RESISTANCE_HERTZ`](crate::impedance::RESISTANCE_HERTZ).
+    /// Nothing where the impedance is assumed.
+    pub resistance: [f64; 4],
     /// Whether it has no figure of its own, and has that of the copper next to it.
     pub is_assumed: bool,
 }

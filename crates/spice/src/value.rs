@@ -9,17 +9,26 @@
 
 /// A value in SI notation as SPICE has to read it: `1M` becomes `1Meg`, `1.5e3` becomes `1.5k`.
 pub fn to_spice(text: &str) -> String {
+    convert(text, Notation::Si, Notation::Spice).unwrap_or_else(|| text.replace(',', "."))
+}
+
+/// A value in SPICE notation as the fields write it: `100meg` becomes `100M`, `1e10` becomes
+/// `10G`. One that is not a number stays as written.
+pub(crate) fn from_spice(text: &str) -> String {
+    convert(text, Notation::Spice, Notation::Si).unwrap_or_else(|| text.to_owned())
+}
+
+/// As KiCad's SIM_VALUE::ConvertNotation. `None` when the text is no number in the first notation.
+fn convert(text: &str, from: Notation, to: Notation) -> Option<String> {
     if text.chars().all(|c| c == '.' || c.is_ascii_digit()) {
-        return text.to_owned();
+        return Some(text.to_owned());
     }
     let text = text.replace(',', ".");
-    let Some(number) = parse(&text, Notation::Si) else {
-        return text;
-    };
+    let number = parse(&text, from)?;
     let exponent = number.exponent + number.prefix;
-    let (prefix, reduction) = prefix_of(exponent as f64, Notation::Spice);
+    let (prefix, reduction) = prefix_of(exponent as f64, to);
     let shown = number.significand * 10f64.powi(exponent - reduction);
-    format!("{}{prefix}", general(shown))
+    Some(format!("{}{prefix}", general(shown)))
 }
 
 /// Whether a text is a number in SI notation, as `1k`, `4.7u` or `2e3`.
@@ -194,11 +203,15 @@ fn trim_zeros(text: &str) -> &str {
 }
 
 /// A figure as a reader takes it, to three figures with an SI prefix: `7.50 V`, `1.59 kHz`,
-/// `-2.50 mA`.
+/// `-2.50 mA`. Decibels and degrees take no prefix: `-72.1 dB`, `0.256 dB`.
 pub fn engineering(value: f64, unit: &str) -> String {
     const PREFIXES: [&str; 11] = ["f", "p", "n", "µ", "m", "", "k", "M", "G", "T", "P"];
     if value == 0.0 || !value.is_finite() {
         return format!("{} {unit}", if value == 0.0 { "0".into() } else { value.to_string() });
+    }
+    if matches!(unit, "dB" | "°") {
+        let places = (2 - value.abs().log10().floor() as i32).clamp(0, 6) as usize;
+        return format!("{value:.places$} {unit}");
     }
     let thousands = (value.abs().log10() / 3.0).floor().clamp(-5.0, 5.0) as i32;
     let mut scaled = value / 10f64.powi(3 * thousands);
@@ -223,6 +236,14 @@ mod tests {
     use super::*;
 
     #[test]
+    fn decibels_and_degrees_take_no_prefix() {
+        assert_eq!(engineering(-72.1, "dB"), "-72.1 dB");
+        assert_eq!(engineering(0.256, "dB"), "0.256 dB");
+        assert_eq!(engineering(-180.0, "°"), "-180 °");
+        assert_eq!(engineering(1500.0, "dB"), "1500 dB");
+    }
+
+    #[test]
     fn mega_becomes_meg_and_plain_numbers_stay() {
         assert_eq!(to_spice("1M"), "1Meg");
         assert_eq!(to_spice("100u"), "100u");
@@ -233,6 +254,16 @@ mod tests {
         assert_eq!(to_spice("-1"), "-1");
         assert_eq!(to_spice("1/tstop"), "1/tstop");
         assert_eq!(to_spice("4k7"), "4k7");
+    }
+
+    #[test]
+    fn spice_values_become_si() {
+        assert_eq!(from_spice("100meg"), "100M");
+        assert_eq!(from_spice("1e10"), "10G");
+        assert_eq!(from_spice("1m"), "1m");
+        assert_eq!(from_spice("-4"), "-4");
+        assert_eq!(from_spice("0.5n"), "0.5n");
+        assert_eq!(from_spice("tstop"), "tstop");
     }
 
     #[test]

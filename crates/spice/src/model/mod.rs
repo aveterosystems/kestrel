@@ -15,7 +15,7 @@ mod build;
 mod instance_params;
 pub mod kinds;
 mod lines;
-mod sources;
+pub(crate) mod sources;
 
 pub use build::{Libraries, build};
 pub use kinds::{Kind, Type};

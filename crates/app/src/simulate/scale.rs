@@ -4,6 +4,7 @@ use gpui::{Div, ParentElement, Styled, canvas, div, fill, point, prelude::*, px,
 
 use crate::{
     simulate::{
+        emissions::near_text,
         figures::show,
         picture::{Scale, ShownResult},
         signals::volts_of,
@@ -16,7 +17,11 @@ impl Workspace {
     pub(crate) fn results_scale(&self) -> Option<Div> {
         let bar = self.simulation.shown.as_ref().map(|shown| {
             let is_edge = self.edge_on_board().is_some();
-            let say = |v: f64| if is_edge { volts_of(v) } else { show(shown.what, v) };
+            let say = |v: f64| match shown.what {
+                _ if is_edge => volts_of(v),
+                _ if self.shows_field() => near_text(v),
+                what => show(what, v),
+            };
             colours(shown, say)
         });
         let legend = self.marks_legend();

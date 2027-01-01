@@ -6,8 +6,28 @@
 
 use super::{Results, Vector};
 
-/// The first plot in the file, or what is wrong with it.
+/// The first plot in the file, or what is wrong with it. A noise analysis writes a second plot,
+/// of the noise integrated over the band, which goes into its totals.
 pub(crate) fn read(bytes: &[u8]) -> Result<Results, String> {
+    let (mut results, rest) = plot(bytes)?;
+    if results.plot.starts_with("Noise Spectral") {
+        let (totals, _) = plot(rest)?;
+        // ngspice names them `v(onoise_total)` in some files and `onoise_total` in others.
+        let bare = |name: String| match name.strip_prefix("v(").and_then(|n| n.strip_suffix(')')) {
+            Some(inside) => inside.to_owned(),
+            None => name,
+        };
+        let named = totals.vectors.into_iter().map(|v| Vector {
+            name: bare(v.name),
+            ..v
+        });
+        results.totals = named.collect();
+    }
+    Ok(results)
+}
+
+/// One plot, and what follows it.
+fn plot(bytes: &[u8]) -> Result<(Results, &[u8]), String> {
     let (header, body, binary) = split(bytes).ok_or("ngspice wrote no results.")?;
     let header = String::from_utf8_lossy(header);
     let line = |name: &str| header.lines().find_map(|l| l.strip_prefix(name)).map(str::trim);
@@ -36,12 +56,13 @@ pub(crate) fn read(bytes: &[u8]) -> Result<Results, String> {
     if vectors.len() != variables {
         return Err("The results can't be read.".into());
     }
-    let numbers = if binary {
-        doubles(body, variables * points * (1 + usize::from(complex)))
+    let width = 1 + usize::from(complex);
+    let (numbers, rest) = if binary {
+        let count = variables * points * width;
+        (doubles(body, count), body.get(count * 8..).unwrap_or_default())
     } else {
         texts(body)
     };
-    let width = 1 + usize::from(complex);
     if numbers.len() < variables * points * width {
         return Err("The results end early.".into());
     }
@@ -52,13 +73,19 @@ pub(crate) fn read(bytes: &[u8]) -> Result<Results, String> {
             vector.imaginary.push(number[1]);
         }
     }
-    // An operating point is one point, with no scale before its vectors.
-    let scale = if plot.starts_with("Operating Point") {
+    // An operating point and integrated noise are one point, with no scale before their vectors.
+    let scale = if plot.starts_with("Operating Point") || plot.starts_with("Integrated Noise") {
         Vector::default()
     } else {
         vectors.remove(0)
     };
-    Ok(Results { plot, scale, vectors })
+    let results = Results {
+        plot,
+        scale,
+        vectors,
+        totals: vec![],
+    };
+    Ok((results, rest))
 }
 
 /// The header, the values, and whether they are binary.
@@ -77,9 +104,11 @@ fn doubles(body: &[u8], count: usize) -> Vec<f64> {
     whole.iter().take(count).map(|b| f64::from_le_bytes(*b)).collect()
 }
 
-/// Text values: each point starts with its number, and complex values are `re,im`.
-fn texts(body: &[u8]) -> Vec<f64> {
-    let text = String::from_utf8_lossy(body);
+/// Text values: each point starts with its number, and complex values are `re,im`. They end
+/// where the next plot begins.
+fn texts(body: &[u8]) -> (Vec<f64>, &[u8]) {
+    let end = body.windows(6).position(|w| w == b"Title:").unwrap_or(body.len());
+    let text = String::from_utf8_lossy(&body[..end]);
     let mut numbers = vec![];
     for line in text.lines() {
         let mut words = line.split_whitespace();
@@ -90,7 +119,7 @@ fn texts(body: &[u8]) -> Vec<f64> {
         };
         numbers.extend(value.split(',').filter_map(|n| n.parse::<f64>().ok()));
     }
-    numbers
+    (numbers, &body[end..])
 }
 
 #[cfg(test)]
@@ -132,5 +161,25 @@ mod tests {
         assert_eq!(results.scale.values, [0.0, 1e-3]);
         assert_eq!(results.vectors[0].values, [1.0, 2.0]);
         assert!(read(&file[..file.len() - 8]).is_err());
+    }
+
+    #[test]
+    fn noise_has_its_totals_from_the_second_plot() {
+        let mut file = b"Title: t\nPlotname: Noise Spectral Density Curves\nFlags: real\nNo. Variables: 2\n\
+                         No. Points: 2\nVariables:\n\t0\tfrequency\tfrequency\n\t1\tonoise_spectrum\tvoltage\nBinary:\n"
+            .to_vec();
+        for value in [1.0f64, 4e-9, 10.0, 3e-9] {
+            file.extend(value.to_le_bytes());
+        }
+        file.extend(
+            b"Title: t\nPlotname: Integrated Noise\nFlags: real\nNo. Variables: 1\nNo. Points: 1\n\
+              Variables:\n\t0\tonoise_total\tvoltage\nBinary:\n",
+        );
+        file.extend(2e-6f64.to_le_bytes());
+        let results = read(&file).unwrap();
+        assert_eq!(results.scale.values, [1.0, 10.0]);
+        assert_eq!(results.vectors[0].values, [4e-9, 3e-9]);
+        assert_eq!(results.totals[0].name, "onoise_total");
+        assert_eq!(results.totals[0].values, [2e-6]);
     }
 }

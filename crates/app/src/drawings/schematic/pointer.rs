@@ -18,7 +18,7 @@ impl Workspace {
     }
 
     /// Everything at a place, the likeliest first.
-    fn sheet_things(&self, at: Point, cx: &App) -> Vec<Item> {
+    pub(crate) fn sheet_things(&self, at: Point, cx: &App) -> Vec<Item> {
         let b = self.sheet_canvas.read(cx).drawer();
         let scene = b.scene.as_ref().filter(|_| b.film.is_empty());
         scene.map_or(vec![], |scene| scene.pick(&b.view(), at, b.eye.near()))

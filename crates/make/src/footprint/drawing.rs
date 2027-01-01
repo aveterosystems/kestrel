@@ -22,6 +22,10 @@ const SILK_TO_PAD: f64 = 0.2;
 pub(super) const SILK_TO_BODY: f64 = 0.11;
 const SHORTEST_SILK: f64 = 0.2;
 const FAB: f64 = 0.1;
+/// Between silkscreen and the edge of the board.
+const SILK_TO_EDGE: f64 = 0.1;
+/// The letters at the line of the board's edge, as in KiCad's footprints of USB sockets.
+const EDGE_LETTERS: f64 = 0.5;
 const COURTYARD: f64 = 0.05;
 /// Letters, and how thick they are for their height.
 const LETTERS: f64 = 1.;
@@ -41,11 +45,20 @@ pub(super) struct Drawing {
     mark: Option<[[f64; 2]; 3]>,
     /// The middle of pad 1.
     first: Option<[f64; 2]>,
+    /// The line that the board ends at.
+    edge: Option<Line>,
 }
 
 impl Drawing {
-    /// `origin` is where the footprint is held, which the grid of the courtyard goes by.
-    pub fn new(package: &Package, [width, height]: [f64; 2], pads: &[Pad], origin: [f64; 2]) -> Self {
+    /// `origin` is where the footprint is held, which the grid of the courtyard goes by. `edge` is where that of the
+    /// board is, along x or y.
+    pub fn new(
+        package: &Package,
+        [width, height]: [f64; 2],
+        pads: &[Pad],
+        origin: [f64; 2],
+        edge: Option<(usize, f64)>,
+    ) -> Self {
         let body = [-width / 2., -height / 2., width / 2., height / 2.];
         let courtyard = courtyard(package, body, pads, origin);
         let two_ends = package.style.has_two_ends();
@@ -56,12 +69,16 @@ impl Drawing {
             courtyard,
             silk: match first {
                 Some(first) if two_ends => bracket(body, first),
-                _ => body_lines(body, pads),
+                _ => body_lines(body, pads, edge),
             },
             mark: first
                 .filter(|_| !two_ends)
                 .and_then(|first| triangle(body, courtyard, first, pads)),
             first: first.map(|pad| pad.at),
+            edge: edge.map(|(axis, at)| match axis {
+                0 => [[at, body[1]], [at, body[3]]],
+                _ => [[body[0], at], [body[2], at]],
+            }),
         }
     }
 
@@ -98,33 +115,29 @@ impl Drawing {
             }
         }
         footprint.texts.push(self.reference(fab));
+        if let Some([start, end]) = self.edge {
+            let on = layer(layers, "Dwgs.User");
+            let kind = ShapeKind::Line {
+                start: point(start),
+                end: point(end),
+            };
+            footprint.shapes.push(shape(kind, on, FAB));
+            // On the side of the board, along the line.
+            let middle = [0, 1].map(|axis| {
+                let at = (start[axis] + end[axis]) / 2.;
+                at - at.signum() * if at == 0. { 0. } else { EDGE_LETTERS }
+            });
+            let angle = if start[0] == end[0] { 90. } else { 0. };
+            let words = letters("PCB Edge", point(middle), EDGE_LETTERS, on);
+            footprint.texts.push(Text { angle, ..words });
+        }
     }
 
     /// The reference in the middle of the body, for the assembly drawing.
     fn reference(&self, layer: LayerId) -> Text {
         // Four letters fit on the body, unless that would make them smaller than KLC lets them be.
         let size = ((self.body[2] - self.body[0]) / 4.).clamp(0.5, LETTERS);
-        Text {
-            text: "${REFERENCE}".into(),
-            at: Point::ZERO,
-            angle: 0.,
-            layer,
-            style: TextStyle {
-                size: (exact(size), exact(size)),
-                thickness: Some(exact(size * THICKNESS)),
-                bold: false,
-                italic: false,
-                mirrored: false,
-                h: HAlign::Centre,
-                v: VAlign::Middle,
-                face: None,
-            },
-            room: None,
-            knockout: false,
-            outlines: None,
-            visible: true,
-            src: None,
-        }
+        letters("${REFERENCE}", Point::ZERO, size, layer)
     }
 
     /// The body, with the corner next to pin 1 cut off.
@@ -148,6 +161,30 @@ impl Drawing {
             outline.push(along(corners[(n + 1) % 4]));
         }
         outline
+    }
+}
+
+fn letters(text: &str, at: Point, size: f64, layer: LayerId) -> Text {
+    Text {
+        text: text.into(),
+        at,
+        angle: 0.,
+        layer,
+        style: TextStyle {
+            size: (exact(size), exact(size)),
+            thickness: Some(exact(size * THICKNESS)),
+            bold: false,
+            italic: false,
+            mirrored: false,
+            h: HAlign::Centre,
+            v: VAlign::Middle,
+            face: None,
+        },
+        room: None,
+        knockout: false,
+        outlines: None,
+        visible: true,
+        src: None,
     }
 }
 
@@ -193,11 +230,17 @@ pub(super) fn kept_clear(pad: &Pad) -> Edges {
     [left - room, top - room, right + room, bottom + room]
 }
 
-/// The outline of the body, without what is too near to a pad.
-fn body_lines([left, top, right, bottom]: Edges, pads: &[Pad]) -> Vec<Line> {
+/// The outline of the body, without what is too near to a pad or past the edge of the board.
+fn body_lines([left, top, right, bottom]: Edges, pads: &[Pad], edge: Option<(usize, f64)>) -> Vec<Line> {
     let out = SILK_TO_BODY;
     let [left, top, right, bottom] = [left - out, top - out, right + out, bottom + out];
-    let clear: Vec<Edges> = pads.iter().map(kept_clear).collect();
+    let past = edge.map(|(axis, at)| {
+        let from = at - at.signum() * (SILK_TO_EDGE + SILK / 2.);
+        let mut past = [f64::MIN, f64::MIN, f64::MAX, f64::MAX];
+        past[if at > 0. { axis } else { axis + 2 }] = from;
+        past
+    });
+    let clear: Vec<Edges> = pads.iter().map(kept_clear).chain(past).collect();
     let mut lines = vec![];
     // Lines along x at a y, then along y at an x.
     for (axis, level, from, to) in [

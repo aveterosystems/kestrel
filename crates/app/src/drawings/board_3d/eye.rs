@@ -22,6 +22,8 @@ pub(crate) struct Eye3d {
     pub(super) reach: f64,
     /// How high the part stands above the board, where it is shown by itself.
     pub(super) over: f64,
+    /// What stands in the air round the board, in nanometres.
+    pub(super) air: Volume,
     pub(super) held: Held,
     /// What it turns about while it is dragged.
     pub(super) pivot: [f64; 3],
@@ -57,6 +59,7 @@ impl Eye3d {
             faces: [0.; 2],
             reach: 0.,
             over: 0.,
+            air: Volume::EMPTY,
             held: Held::All,
             pivot: [0.; 3],
             size: [0; 2],
@@ -124,7 +127,7 @@ impl Eye3d {
 
     /// All of the board, seen the same way as by `camera`.
     pub(crate) fn whole(&self, mut camera: Camera) -> Camera {
-        let mut all = self.volume;
+        let mut all = self.volume.union(self.air);
         all.min[2] -= self.reach;
         all.max[2] += self.reach + self.over;
         let edge = match self.room {

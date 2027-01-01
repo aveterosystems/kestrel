@@ -27,6 +27,26 @@ pub(super) struct Barrel {
     pub sheets: Vec<usize>,
 }
 
+impl Barrel {
+    /// The squares it goes through, the one in its middle first.
+    pub(super) fn squares(&self, frame: &Frame) -> Vec<u32> {
+        let radius = self.radius * 1e9;
+        let around = (radius / frame.side).ceil() as i64;
+        let steps = (-around..=around).flat_map(move |x| (-around..=around).map(move |y| [x, y]));
+        let mut near: Vec<(f64, u32)> = steps
+            .filter_map(|step| {
+                let place = [0, 1].map(|k| (self.at[k] + step[k] as f64 * frame.side).round() as i64);
+                let square = frame.square_at(ecad_model::Point::new(place[0], place[1]))?;
+                let middle = frame.middle(square);
+                let off = (middle[0] - self.at[0]).hypot(middle[1] - self.at[1]);
+                (step == [0, 0] || off < radius).then_some((off, square))
+            })
+            .collect();
+        near.sort_unstable_by(|a, b| a.0.total_cmp(&b.0).then(a.1.cmp(&b.1)));
+        near.into_iter().map(|(_, square)| square).collect()
+    }
+}
+
 /// The piece of a barrel from one sheet that it joins to the next.
 #[derive(Clone, Copy, Debug)]
 pub(super) struct Bar {
@@ -186,21 +206,8 @@ impl Places {
 
     /// The squares of a sheet that a barrel goes through, the one in its middle first.
     fn touched(&self, frame: &Frame, sheet: usize, barrel: &Barrel) -> impl Iterator<Item = u32> {
-        let radius = barrel.radius * 1e9;
-        let around = (radius / frame.side).ceil() as i64;
-        let steps = (-around..=around).flat_map(move |x| (-around..=around).map(move |y| [x, y]));
-        let mut near: Vec<(f64, u32)> = steps
-            .filter_map(|step| {
-                let place = [0, 1].map(|k| (barrel.at[k] + step[k] as f64 * frame.side).round() as i64);
-                let square = frame.square_at(ecad_model::Point::new(place[0], place[1]))?;
-                let middle = frame.middle(square);
-                let off = (middle[0] - barrel.at[0]).hypot(middle[1] - barrel.at[1]);
-                let is_touched = step == [0, 0] || off < radius;
-                is_touched.then_some((off, self.known(sheet, square)?))
-            })
-            .collect();
-        near.sort_unstable_by(|a, b| a.0.total_cmp(&b.0).then(a.1.cmp(&b.1)));
-        near.into_iter().map(|(_, place)| place)
+        let squares = barrel.squares(frame).into_iter();
+        squares.filter_map(move |square| self.known(sheet, square))
     }
 
     /// The squares that a barrel goes through are one place.

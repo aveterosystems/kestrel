@@ -78,7 +78,13 @@ impl Globals {
         let coppers = stack.copper.len().min(COPPERS);
         let slabs = slabs(stack, moved);
         let (layers, levels) = coppers_of(stack, view, moved);
-        let (low, high) = space(scene, [tall[0] + last, tall[1] + first]);
+        let (mut low, mut high) = space(scene, [tall[0] + last, tall[1] + first]);
+        if let Some(veils) = view.veils.as_ref().filter(|v| !v.volume.is_empty()) {
+            let (o, unit) = (scene.flat.origin, MM as f64);
+            let from = DVec3::new(o.x as f64, o.y as f64, 0.0);
+            low = low.min((DVec3::from(veils.volume.min) - from) / unit + DVec3::new(0.0, 0.0, last));
+            high = high.max((DVec3::from(veils.volume.max) - from) / unit + DVec3::new(0.0, 0.0, first));
+        }
         Self {
             ratio: view.pixel_ratio / share as f32,
             cut: saw.map_or([0.0; 4], |s| cut(&s, sight.centre)),
@@ -96,6 +102,7 @@ impl Globals {
             ],
             layers,
             levels,
+            paint: [0.0, 0.0, 0.0, view.veils.as_ref().map_or(0.0, |v| v.contour)],
             board: view.theme.board,
             ramp: view.painting.as_ref().map_or(RAMP, |p| p.ramp),
             ..sight.globals(low, high)

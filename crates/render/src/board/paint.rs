@@ -56,6 +56,8 @@ pub struct Painting {
     pub(crate) ramp: [Colour; 5],
     /// How strongly it shows at least on a layer that is dimmed.
     pub(crate) least: f32,
+    /// Whether what is under the lowest values shows through them.
+    pub(crate) fades: bool,
 }
 
 impl Painting {
@@ -70,9 +72,14 @@ impl Painting {
         Self { least: 0.85, ..self }
     }
 
+    /// The same squares, clear at the start of the ramp, for what comes to an end on the board and is not the board's own.
+    pub fn fading(self) -> Self {
+        Self { fades: true, ..self }
+    }
+
     /// Whether it covers the whole board, so that there is nothing left to dim.
     pub(crate) fn covers(&self) -> bool {
-        self.layers.iter().any(|l| l.1 == Through::Board)
+        !self.fades && self.layers.iter().any(|l| l.1 == Through::Board)
     }
 }
 
@@ -106,6 +113,7 @@ impl Scene {
             contour,
             ramp: RAMP,
             least: 0.0,
+            fades: false,
         }
     }
 }
