@@ -51,6 +51,38 @@ fn a_capacitor_gets_one_via_beside_its_ground_pad_and_none_at_the_other() {
 }
 
 #[test]
+fn a_via_in_the_area_that_joins_its_pad_solid_gets_no_track() {
+    let joined = |join: PadJoin| {
+        let mut board = board(vec![rect("1", 2, (0., 0.), (1., 1.))]);
+        let top = Zone {
+            join,
+            outline: vec![[(-3., -3.), (3., -3.), (3., 3.), (-3., 3.)].map(at).to_vec()],
+            spoke_gap: mm(0.2),
+            spoke_width: mm(0.1),
+            ..sketch::zone(2, TOP.0, &[])
+        };
+        let top = world(&board).filled(
+            &Board {
+                zones: Arc::new(vec![Arc::new(top)]),
+                ..board.clone()
+            },
+            None,
+        );
+        let top = top.unwrap().board().zones[0].clone();
+        Arc::make_mut(&mut board.zones).push(top);
+        pad_vias(&world(&board), &[]).laid
+    };
+    let solid = joined(PadJoin::Solid);
+    assert_eq!((solid.vias.len(), solid.tracks.len()), (1, 0));
+    let spoked = joined(PadJoin::Spokes);
+    assert_eq!(
+        (spoked.vias.len(), spoked.tracks.len()),
+        (1, 1),
+        "the gap of its spokes lies between"
+    );
+}
+
+#[test]
 fn a_via_a_millimetre_away_is_its_own_and_one_further_isn_t() {
     let with = |x: f64| Board {
         vias: Arc::new(vec![sketch::via(2, (0, 3), (x, 0.))]),

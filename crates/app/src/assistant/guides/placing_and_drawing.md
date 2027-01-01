@@ -26,7 +26,7 @@ On a board of more than some 60 parts do one circuit after the other, the larges
 3. An area that misses a pad or gets narrow is drawn again with better corners. Never lay a fat track over an area to mend it.
 4. The way out and the way back of a current lie side by side. If the supply has to reach two sides of a chip, take it round as a broad area, not under the chip as a thin track.
 5. Then the signals. A few you draw yourself with draw_tracks: straight out of the pad, one 45° turn, straight in, parallel to their neighbours at an even distance. Many, or those of a chip with fine pitch, go to route_nets, once your areas and the tracks that matter are there.
-6. Each ground pad of a small part gets a via beside it, or lies in ground copper that has one near. Under the pad of a hot chip an even array. Elsewhere vias follow the edges of areas and the ways of the current. A plain grid over the whole board adds holes and nothing else.
+6. Vias inside an area go there with stitch and at_mm, in a straight row or an even array. A track from the pad to such a via does nothing and looks unfinished. Each ground pad of a small part gets a via beside it, or lies in ground copper that has one near. Under the pad of a hot chip an even array. Elsewhere vias follow the edges of areas and the ways of the current. A plain grid over the whole board adds holes and nothing else.
 
 **Then look, near enough to see each pad:** stubs, slivers, tracks that leave a pad at an angle, a neck in an area, a part that breaks its row, ground that is cut. Mend it now.
 

@@ -112,6 +112,25 @@ fn an_area_is_filled_after_each_action() {
 }
 
 #[test]
+fn single_vias_go_where_they_are_wanted_and_those_without_room_are_named() {
+    let mut draft = Draft::new(of(common::board())).unwrap();
+    let pad = {
+        let part = &draft.board().footprints[0];
+        ecad_rules::shape::pad_centre(&part.pads[0], &part.place)
+    };
+    let at = json!([[0, 0], [0.2, 0], [to_mm(pad.x), to_mm(pad.y)]]);
+    let done = take(&mut draft, "stitch", json!({ "net": "2", "at_mm": at })).unwrap();
+    assert_eq!(done.said, "Placed 1 via.");
+    assert_eq!(done.left.len(), 2, "{:?}", done.left);
+    let [via] = &draft.board().vias[..] else {
+        panic!("{:?}", draft.board().vias)
+    };
+    assert_eq!((via.at, via.net), (Point::new(0, 0), NetId(2)));
+    assert!(take(&mut draft, "stitch", json!({ "net": "2", "at_mm": [[0, 0]] })).is_err());
+    assert!(take(&mut draft, "stitch", json!({ "net": "2", "at_mm": [] })).is_err());
+}
+
+#[test]
 fn parts_go_to_their_places_and_locked_ones_stay() {
     let mut board = common::board();
     Arc::make_mut(&mut Arc::make_mut(&mut board.footprints)[1]).locked = true;

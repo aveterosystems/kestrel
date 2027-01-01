@@ -29,7 +29,8 @@ const NAMES: [&str; 5] = ["dark blue", "violet", "pink", "orange", "yellow"];
 // assistant takes one net for another there
 const COVERED: f64 = 0.3;
 
-/// A picture for each layer that has something to show, and what its colours mean.
+/// A picture for each layer that carries current, or of the warmest layer alone, as all layers of a board are about
+/// as warm in one place. And what the colours mean.
 pub(super) fn add(known: &Known, found: &Results, is_heat: bool, answer: &mut Answer) -> Result<(), String> {
     let maps: &[Map] = match (is_heat, &found.heat, &found.power) {
         (true, Some(heat), _) => &heat.maps,
@@ -40,7 +41,11 @@ pub(super) fn add(known: &Known, found: &Results, is_heat: bool, answer: &mut An
         return Ok(());
     };
     let piece = piece(known, &[])?.grown(ROOM);
-    let painted = |layer| painted(maps, layer, is_heat, (low, top));
+    let warmest = maps.iter().max_by(|a, b| highest(a).total_cmp(&highest(b)));
+    let painted = |layer| match warmest {
+        Some(warmest) if is_heat && warmest.layer != layer => Vec::new(),
+        _ => painted(maps, layer, is_heat, (low, top)),
+    };
     let names = add_layers(known, piece, painted, answer)?;
     answer.text += &format!(
         "\nThe pictures show {} on {names}, seen from above, with x and y in mm: {}{}.",
@@ -116,6 +121,11 @@ fn key(low: f64, top: f64, digits: usize) -> String {
     let figure = |step: usize| trimmed(low + (top - low) * step as f64 / (NAMES.len() - 1) as f64, digits);
     let all = (0..).zip(NAMES).map(|(step, name)| format!("{name} {}", figure(step)));
     all.collect::<Vec<_>>().join(", ")
+}
+
+/// The highest temperature on a map.
+fn highest(map: &Map) -> f64 {
+    map.squares().flat_map(|square| square.values).fold(f64::MIN, f64::max)
 }
 
 /// The figures where the colours begin and end.

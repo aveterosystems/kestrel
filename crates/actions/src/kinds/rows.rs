@@ -1,11 +1,11 @@
-//! Many vias at once: on a grid over an area, or in a row either side of tracks.
+//! Many vias at once: on a grid over an area, at places that are given, or in a row either side of tracks.
 
 use std::{ops::RangeInclusive, sync::Arc};
 
 use ecad_edit::{Command, History, Item};
 use ecad_fill::{Control, fill};
-use ecad_model::{Islands, MM, Zone};
-use ecad_route::{NoStitch, Stitched, ViaRows, World, shield_tracks, stitch_vias};
+use ecad_model::{Islands, LayerId, MM, NetId, Point, ViaKind, Zone, to_mm};
+use ecad_route::{Mode, NoStitch, Stitched, ViaOptions, ViaRows, World, place_via, shield_tracks, stitch_vias};
 use ecad_rules::ItemId;
 use serde_json::json;
 
@@ -17,11 +17,12 @@ const PITCHES: RangeInclusive<f64> = 0.2..=50.0;
 pub(crate) const STITCH: Kind = Kind {
     name: "stitch",
     about: "Adds a grid of vias over the copper areas of a net, as a return path for signals that change layers. Do \
-            it after routing.",
+            it after routing. With at_mm it places single vias, which join areas on different layers without a track.",
     takes: || {
         json!({
             "net": { "type": "string" },
             "pitch_mm": { "type": "number", "description": "Default 5." },
+            "at_mm": { "type": "array", "description": "[x, y] of each via, instead of a grid." },
         })
     },
     needs: &["net"],
@@ -51,6 +52,10 @@ pub(crate) const SHIELD: Kind = Kind {
 
 fn read_stitch(given: &Given) -> Result<Action, String> {
     let net = given.net("net")?;
+    if let (Some(net), false) = (net, given.given["at_mm"].is_null()) {
+        let at = given.places("at_mm")?;
+        return Ok(Action::PlaceVias { net, at });
+    }
     let zones = given.board.zones.iter().zip(0..);
     let areas = zones.filter(|(zone, _)| zone.keepout.is_none() && Some(zone.net) == net);
     let areas: Vec<Item> = areas.map(|(_, n)| Item::Zone(n)).collect();
@@ -98,6 +103,39 @@ pub(crate) fn stitch(areas: &[Item], rows: &ViaRows, run: &Run) -> Result<Done, 
         done.push(placed);
     }
     placed(done)
+}
+
+/// Single vias, each kept clear of those before it.
+pub(crate) fn place_vias(net: NetId, at: &[Point], run: &Run) -> Result<Done, String> {
+    let options = ViaOptions {
+        net: Some(net),
+        kind: ViaKind::Through,
+        span: (LayerId(0), LayerId(0)),
+        size: None,
+        mode: Mode::Stop,
+        reach: 0,
+    };
+    let mut world = run.world.clone();
+    let (mut commands, mut left) = (Vec::new(), Vec::new());
+    for &at in at {
+        match place_via(&world, at, &options) {
+            Ok(placed) => {
+                let command = placed.command();
+                let after = command.on(world.board()).map_err(|why| why.to_string())?.board;
+                world = Arc::new(World::new(Arc::new(world.rules().after(&after))));
+                commands.push(command);
+            }
+            Err(why) => left.push(format!("At {}, {} mm: {why}", to_mm(at.x), to_mm(at.y))),
+        }
+    }
+    if commands.is_empty() {
+        return Err(format!("No vias placed. {}", left.join(" ")));
+    }
+    let said = format!("Placed {}.", counted(commands.len(), "via"));
+    Ok(Done {
+        left,
+        ..Done::new(commands, said)
+    })
 }
 
 /// The board with the copper that an area has only once a via joins it, as the vias are what is to join it.

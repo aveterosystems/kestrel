@@ -27,6 +27,8 @@ pub const NEAR: Nm = 1_000_000;
 const APART: (Nm, Nm) = (1_000_000, 1_200_000);
 /// How far apart the places tried beside a pad are.
 const STEP: Nm = 100_000;
+/// How far apart the places are at which the copper between a pad and its via is looked at.
+const STEP_ALONG: f64 = 50_000.0;
 
 /// What pads got of vias of their own.
 #[derive(Clone, Debug, Default, PartialEq)]
@@ -123,8 +125,9 @@ impl Job {
             };
             let mut track = Room::new(world.clone(), Tool::Track(pen), Corners::FortyFive);
             if track.is_clear(from, at) {
+                let needs_track = !is_joined_solid(world, self.pad, &pen, from, at);
                 return Ok(Laid {
-                    tracks: vec![pen.leg(from, at)],
+                    tracks: needs_track.then(|| pen.leg(from, at)).into_iter().collect(),
                     vias: vec![via],
                 });
             }
@@ -266,6 +269,24 @@ fn has_area_below(world: &World, net: NetId, own: LayerId) -> bool {
         .iter()
         .filter(|zone| zone.net == net && zone.keepout.is_none() && !zone.teardrop);
     areas.flat_map(|zone| &zone.fills).any(|fill| fill.layer != own)
+}
+
+/// Whether filled copper of the net covers the whole way from the pad to a place beside it, so that a track there would
+/// only lie in the area. The gap round a pad with spokes isn't covered.
+fn is_joined_solid(world: &World, (part, pad): (u32, u32), pen: &Pen, from: Point, at: Point) -> bool {
+    let part = &world.board().footprints[part as usize];
+    let copper = Outline::new(shape::pad(&part.pads[pad as usize], &part.place, 0));
+    let length = from.distance(at).max(1.0);
+    let (x, y) = ((at.x - from.x) as f64 / length, (at.y - from.y) as f64 / length);
+    let half = pen.width as f64 / 2.0;
+    let layer = [pen.layer].into_iter().collect();
+    (0..=(length / STEP_ALONG) as usize + 1).all(|n| {
+        let along = (n as f64 * STEP_ALONG).min(length);
+        [-half, 0.0, half].into_iter().all(|aside| {
+            let place = Point::new((x * along - y * aside) as Nm, (y * along + x * aside) as Nm) + from;
+            copper.contains(place) || world.pour_at(place, layer, Some(pen.net)).is_some()
+        })
+    })
 }
 
 /// Whether filled copper of the net is under the place on another layer.

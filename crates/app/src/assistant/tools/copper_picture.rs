@@ -10,7 +10,7 @@ use std::{
 use ecad_actions::names;
 use ecad_documents::Document;
 use ecad_fab::Options;
-use ecad_model::{Board, Footprint, LayerId, NetId, Point, Rect, to_mm};
+use ecad_model::{Board, Footprint, LayerId, NetId, Point, Rect, Track, to_mm};
 use ecad_nets::is_ground;
 use ecad_pdf::CopperLook;
 use ecad_render::Colour;
@@ -44,8 +44,8 @@ pub(super) struct Wanted {
     pub piece: Rect,
     /// Only these in colours, and only what is open of them. None for those that carry or join the most.
     pub nets: Vec<NetId>,
-    /// `None` for all with something on them.
-    pub layer: Option<LayerId>,
+    /// None for all with something on them.
+    pub layers: Vec<LayerId>,
 }
 
 pub(super) fn answer(known: &Known, given: &Value) -> Result<Answer, String> {
@@ -65,8 +65,8 @@ pub(super) fn answer(known: &Known, given: &Value) -> Result<Answer, String> {
         None if parts.is_empty() && !around_nets.is_empty() => around_nets.grown(ROOM),
         None => piece(known, &parts)?.grown(ROOM),
     };
-    let layer = layer.transpose()?;
-    pictures(known, &Wanted { piece, nets, layer })
+    let layers = layer.transpose()?.into_iter().collect();
+    pictures(known, &Wanted { piece, nets, layers })
 }
 
 /// The places of all pads with a net.
@@ -102,7 +102,7 @@ pub(super) fn pictures(known: &Known, wanted: &Wanted) -> Result<Answer, String>
     let mut grid = 0.0;
     for layer in shown(board)
         .into_iter()
-        .filter(|layer| wanted.layer.is_none_or(|only| only == *layer))
+        .filter(|layer| wanted.layers.is_empty() || wanted.layers.contains(layer))
     {
         let look = CopperLook {
             layer,
@@ -132,6 +132,23 @@ pub(super) fn pictures(known: &Known, wanted: &Wanted) -> Result<Answer, String>
         }
     );
     Ok(answer)
+}
+
+/// The layers whose tracks or pads an action changed, so that a picture of the others says nothing new.
+pub(super) fn changed(before: &Board, after: &Board) -> Vec<LayerId> {
+    let tracks = |board: &Board, layer| -> Vec<Track> {
+        let on_it = board.tracks.iter().filter(|track| track.layer == layer);
+        on_it.cloned().collect()
+    };
+    let parts = before.footprints.iter().zip(after.footprints.iter());
+    let moved: Vec<_> = parts.filter(|(old, new)| old != new).map(|(_, new)| new).collect();
+    let has_moved_pad = |layer| {
+        let mut pads = moved.iter().flat_map(|part| &part.pads);
+        pads.any(|pad| pad.layers.contains(layer))
+    };
+    let all = after.copper();
+    all.filter(|&layer| has_moved_pad(layer) || tracks(before, layer) != tracks(after, layer))
+        .collect()
 }
 
 /// The PNG of a layer.

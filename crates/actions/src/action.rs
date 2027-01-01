@@ -38,6 +38,11 @@ pub enum Action {
         areas: Vec<Item>,
         rows: ViaRows,
     },
+    /// Puts vias of a net at these places.
+    PlaceVias {
+        net: NetId,
+        at: Vec<Point>,
+    },
     /// Puts vias in a row either side of tracks.
     Shield {
         tracks: Vec<Item>,
@@ -192,7 +197,7 @@ impl Action {
             Self::DrawTracks(_) => &draw_tracks::KIND,
             Self::RouteNets(_) => &route_nets::KIND,
             Self::FanOut { .. } => &fan_out::KIND,
-            Self::Stitch { .. } => &rows::STITCH,
+            Self::Stitch { .. } | Self::PlaceVias { .. } => &rows::STITCH,
             Self::Shield { .. } => &rows::SHIELD,
             Self::AddTeardrops { .. } => &teardrops::ADD,
             Self::RemoveTeardrops { .. } => &teardrops::REMOVE,
@@ -247,6 +252,7 @@ impl Action {
             Self::RouteNets(options) => route_nets::run(options, run),
             Self::FanOut { part, options } => fan_out::run(*part, options, run),
             Self::Stitch { areas, rows } => rows::stitch(areas, rows, run),
+            Self::PlaceVias { net, at } => rows::place_vias(*net, at, run),
             Self::Shield { tracks, rows } => rows::shield(tracks, rows, run),
             Self::AddTeardrops { on, setup } => teardrops::add(on.as_deref(), setup, run),
             Self::RemoveTeardrops { on } => teardrops::remove(on.as_deref(), run),

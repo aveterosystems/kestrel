@@ -1,15 +1,18 @@
 //! The picture that the agent looks at, held against where things are on the board.
 
-use std::collections::HashMap;
+use std::{collections::HashMap, sync::Arc};
 
 use ecad_assist::Tools;
-use ecad_model::{LayerId, LayerKind, Point, Rect, Shape, Side, TrackShape, to_mm};
+use ecad_model::{Footprint, LayerId, LayerKind, Point, Rect, Shape, Side, Track, TrackShape, to_mm};
 use ecad_pdf::CopperLook;
 use gpui::TestAppContext;
 use serde_json::json;
 
 use super::{
-    super::picture::{ROOM, piece, program},
+    super::{
+        copper_picture::changed,
+        picture::{ROOM, piece, program},
+    },
     figure_before, tools,
 };
 
@@ -115,12 +118,16 @@ fn the_copper_has_the_colours_of_its_nets_where_they_are(cx: &mut TestAppContext
 }
 
 #[gpui::test]
-fn heat_comes_with_a_picture_of_each_layer(cx: &mut TestAppContext) {
+fn heat_comes_with_a_picture_of_the_warmest_layer(cx: &mut TestAppContext) {
     let (reader, ..) = tools(cx);
     let answer = reader.answer("simulate", &json!({ "what": "heat" })).unwrap();
-    let key = "The pictures show the temperature in °C on F.Cu, then ";
-    assert!(answer.text.contains(key), "{}", answer.text);
-    assert!(answer.pictures.len() >= 2);
+    let key = "The pictures show the temperature in °C on ";
+    assert!(
+        answer.text.contains(key) && !answer.text.contains(", then "),
+        "{}",
+        answer.text
+    );
+    assert_eq!(answer.pictures.len(), 1);
     // The coldest and the warmest colour that the key names are both on it somewhere.
     let all: Vec<[u8; 3]> = answer.pictures.iter().flat_map(|png| dots(png).1).collect();
     let near = |[r, g, b]: [u8; 3]| {
@@ -128,4 +135,29 @@ fn heat_comes_with_a_picture_of_each_layer(cx: &mut TestAppContext) {
         all.iter().filter(is_near).count()
     };
     assert!(near([0x1b, 0x3a, 0x6e]) > 100 && near([0xfc, 0xd4, 0x6e]) > 10);
+}
+
+#[gpui::test]
+fn after_an_action_only_the_layers_it_changed_are_shown(cx: &mut TestAppContext) {
+    let (_, known, _) = tools(cx);
+    let before = &known.design.board;
+    assert_eq!(changed(before, before), []);
+    let bottom = before.copper().last().unwrap();
+    let mut after = before.clone();
+    let track = Track {
+        layer: bottom,
+        ..after.tracks[0].clone()
+    };
+    Arc::make_mut(&mut after.tracks).push(track);
+    assert_eq!(changed(before, &after), [bottom]);
+
+    let mut moved = before.clone();
+    let parts = Arc::make_mut(&mut moved.footprints);
+    let is_on_one_side = |part: &Arc<Footprint>| {
+        let mut pads = part.pads.iter();
+        pads.len() > 0 && pads.all(|pad| pad.layers.contains(LayerId(0)) && !pad.layers.contains(bottom))
+    };
+    let n = parts.iter().position(is_on_one_side).unwrap();
+    Arc::make_mut(&mut parts[n]).place.at.x += 1000;
+    assert_eq!(changed(before, &moved), [LayerId(0)]);
 }

@@ -168,7 +168,7 @@ impl Workbench {
                 &Wanted {
                     piece,
                     nets: vec![],
-                    layer: None,
+                    layers: copper_picture::changed(&known.design.board, &open.known.design.board),
                 },
             )?;
             text += &format!("\nThe pictures show it as it is now: {}", copper.text);
@@ -285,7 +285,7 @@ impl Open {
         let wanted = done.look.map(|piece| Wanted {
             piece,
             nets: vec![],
-            layer: known.design.board.copper().next(),
+            layers: known.design.board.copper().take(1).collect(),
         });
         let pictures = wanted
             .map(|wanted| copper_picture::pictures(&known, &wanted))
