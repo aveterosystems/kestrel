@@ -144,6 +144,53 @@ fn the_pad_under_a_chip_gets_a_grid_that_fits_it() {
 }
 
 #[test]
+fn a_small_pad_under_a_chip_gets_two_vias_where_they_fit_and_else_one() {
+    let count = |size: (f64, f64)| {
+        let mut pads = chip(1.);
+        pads[6].size = (mm(size.0), mm(size.1));
+        pad_vias(&world(&board(pads)), &[]).laid.vias.len()
+    };
+    // Vias of 0.6 mm. Two of them keep copper in between.
+    assert_eq!(
+        [(1.2, 0.8), (1.3, 0.8), (0.8, 1.3), (1.3, 1.3)].map(count),
+        [1, 2, 2, 2]
+    );
+}
+
+/// The same board with net 1 over an inner layer.
+fn over_a_plane(pads: Vec<Pad>) -> Board {
+    let plane = Zone {
+        outline: vec![[(-4.5, -4.5), (4.5, -4.5), (4.5, 4.5), (-4.5, 4.5)].map(at).to_vec()],
+        ..sketch::zone(1, 2, &[((-4.5, -4.5), (4.5, 4.5))])
+    };
+    let mut board = board(pads);
+    Arc::make_mut(&mut board.zones).push(Arc::new(plane));
+    board
+}
+
+#[test]
+fn a_grid_that_is_there_in_part_is_made_whole_over_a_plane_of_another_net() {
+    let mut board = over_a_plane(chip(2.9));
+    let mut vias = pad_vias(&world(&board), &[NetId(2)]).laid.vias;
+    assert_eq!(vias.len(), 9);
+    vias.truncate(6);
+    board.vias = Arc::new(vias);
+    // The plane has holes round those six now.
+    let filled = world(&board).filled(&board, None).unwrap();
+    assert_eq!(pad_vias(&filled, &[NetId(2)]).laid.vias.len(), 3);
+}
+
+#[test]
+fn a_hole_further_on_in_a_plane_leaves_a_grid_whole() {
+    let mut board = over_a_plane(chip(2.9));
+    for (x, y) in [(-3.9, 0.), (3.9, 0.), (3.9, 2.5)] {
+        Arc::make_mut(&mut board.vias).push(sketch::via(2, (0, 3), (x, y)));
+    }
+    let filled = world(&board).filled(&board, None).unwrap();
+    assert_eq!(pad_vias(&filled, &[NetId(2)]).laid.vias.len(), 9);
+}
+
+#[test]
 fn a_pad_without_room_is_told_of_and_other_nets_are_left_alone() {
     let mut walled = board(chip(0.9));
     let wall = [((-4., 0.), (4., 0.)), ((0., -4.), (0., 4.))];

@@ -263,7 +263,7 @@ On the Feather, one supply pin that tracks join stayed open with the areas, so t
 **Add vias at pads** in the Route menu, and `add_pad_vias` for the assistant, takes current and heat straight down to an area on another layer:
 
 - **Beside a pad** goes one via, as near as the rules let it, with a short track. Where an area of the net already covers the whole way from the pad to the via, there is no track, as it would only lie in the area. A pad that has a through via or plated hole of its net within 1 mm is left. A via through a 1.6 mm board adds about 1.3 nH (Johnson and Graham, *High-Speed Digital Design*, section 7.1), and a millimetre of track about half of that, so a via further off adds more than its own.
-- **In a pad under a chip** goes a grid, 1.0 to 1.2 mm apart (Texas Instruments SLMA002, section 4). Areas join the pad and its holes solid from then on, as spokes hold the heat back (same section). Spokes that a rule or the pad itself asks for stay.
+- **In a pad under a chip** goes a grid, 1.0 to 1.2 mm apart (Texas Instruments SLMA002, section 4). A pad too small for that gets two vias along its longer side where they fit. A grid that is there in part, as its other places were taken before, is made whole when the vias are asked for again. Areas join the pad and its holes solid from then on, as spokes hold the heat back (same section). Spokes that a rule or the pad itself asks for stay.
 
 **Route nets** lays the grids under chips itself, before the tracks, when it routes all open nets and makes areas along the power path. Afterwards tracks would be in their way.
 

@@ -22,7 +22,7 @@ use ecad_edit::{Anchor, Command, Item, New};
 use ecad_model::{Board, Islands, LayerId, MM, NetId, PadJoin, Point, Pour, Teardrop, TeardropSetup, Zone, ZoneFill};
 
 use anchors::{Kind, Spot, is_wanted, meetings, spots, target, teardrops_of, tracks_by_net};
-pub(crate) use outline::{circle, contains, cross, encloses, from_leg, from_side, pad_ring};
+pub(crate) use outline::{circle, contains, cross, encloses, from_leg, is_off_rim, pad_ring};
 pub use renew::renew_teardrops;
 pub(crate) use renew::teardrops_on;
 

@@ -32,6 +32,6 @@ On a board of more than some 60 parts do one circuit after the other, the larges
 
 **Then look, near enough to see each pad:** stubs, slivers, tracks that leave a pad at an angle, a neck in an area, a part that breaks its row, ground that is cut. Mend it now.
 
-**Fresh eyes.** You are blind to what you drew yourself. Call ask_reviewer twice and no more: as soon as all parts are placed, before you work out a single corner of copper, and when the board is done. Go through its whole list, the first items first, also where that means turning a chip or a relay and placing its parts anew. Then run_checks and simulate once more against what they said before.
+**Fresh eyes.** You are blind to what you drew yourself. Call ask_reviewer twice and no more: as soon as all parts are placed, before you work out a single corner of copper, and when the board is done. Go through its whole list, the first items first, also where that means turning a chip or a relay and placing its parts anew. Keep time for the second list: mending it is worth more than all else at the end. What you drew anew may have made room, so add_pad_vias once more. Then run_checks and simulate once more against what they said before.
 
 The steps are our own, from boards drawn with these tools and from boards by P. Salmony (Phil's Lab).
