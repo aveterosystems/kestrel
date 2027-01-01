@@ -27,6 +27,11 @@ pins metal flat size 0.4,0.6,0.2 span 2.6 [1]";
 /// A program that uses `make_model` with these lines, and then says something. Without lines it only says it.
 fn program(folder: &Project, lines: Option<&str>, says: &str) -> PathBuf {
     let given = json!({ "name": "make_model", "arguments": { "footprint": "Project_parts:SENSOR", "lines": lines } });
+    stand_in(folder, "Make the 3D model", lines.map(|_| given), says)
+}
+
+/// A program that waits for these words, uses a tool if it's given one, and then says something.
+pub(super) fn stand_in(folder: &Project, hears: &str, given: Option<Value>, says: &str) -> PathBuf {
     let call = json!({ "type": "control_request", "request_id": "1", "request": {
         "subtype": "mcp_message", "message": { "jsonrpc": "2.0", "id": 1, "method": "tools/call", "params": given },
     } });
@@ -34,11 +39,11 @@ fn program(folder: &Project, lines: Option<&str>, says: &str) -> PathBuf {
         "type": "content_block_delta", "delta": { "type": "text_delta", "text": says },
     } });
     let (call, end) = (call.to_string(), json!({ "type": "result", "is_error": false }));
-    let use_it = lines.map_or(String::new(), |_| {
+    let use_it = given.map_or(String::new(), |_| {
         format!("cat <<'END'\n{call}\nEND\nwhile read -r line; do case \"$line\" in *control_response*) break;; esac; done\n")
     });
     let script = format!(
-        "#!/bin/sh\nwhile read -r line; do case \"$line\" in *'Make the 3D model'*) break;; esac; done\n{use_it}\
+        "#!/bin/sh\nwhile read -r line; do case \"$line\" in *'{hears}'*) break;; esac; done\n{use_it}\
          cat <<'END'\n{words}\n{end}\nEND\ncat > /dev/null\n"
     );
     let program = folder.path().join("claude");

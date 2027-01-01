@@ -7,6 +7,8 @@ For every board. You know what a good layout looks like, so work the places out 
 1. read_parts of all parts of the circuit, in one call: the place and size of every pad, the net of each, and how far each part reaches. Work from these figures and never from memory of a package.
 2. A pad at (x, y) from the middle of its part stands at (x·cos a + y·sin a, y·cos a − x·sin a) once the part is turned by a. y goes down, and a is anticlockwise. At 90° that is (y, −x), at 180° (−x, −y), at 270° (−y, x).
 3. Settle the flow of the whole board in a line or two: where the supply comes in, which way each signal goes, which circuit stands where. Neighbours in the circuit are neighbours on the board. Leave a lane of 2 mm or more between circuits. What carries the main current stands in one line from its connector to the loads, so that one broad area on the outer layer joins it all. A button, a strap or an LED stands by the chip it serves.
+4. Before you settle the angle of a chip between a processor and connectors, write down which of its sides faces which, and follow each bundle and each output in your head. Outputs that leave in the wrong order have to go round a connector or through the ground later, and no routing mends that. Keep small parts and regulators off the ways of the bundles.
+5. With two layers the back is the ground plane. Plan the front so that bundles run there all the way, and go down only to cross one thing, for 2 to 3 mm. What crosses the same thing crosses together, side by side.
 
 **Each circuit**
 
@@ -28,6 +30,8 @@ On a board of more than some 60 parts do one circuit after the other, the larges
 5. Then the signals. A few you draw yourself with draw_tracks: straight out of the pad, one 45° turn, straight in, parallel to their neighbours at an even distance. A pair goes through its protector in one straight line, without turning back. Many, or those of a chip with fine pitch, go to route_nets, once your areas and the tracks that matter are there.
 6. Vias inside an area go there with stitch and at_mm, in a straight row or an even array. A track from the pad to such a via does nothing and looks unfinished. Each ground pad of a small part gets a via beside it, or lies in ground copper that has one near. Under the pad of a hot chip an even array. Elsewhere vias follow the edges of areas and the ways of the current. A plain grid over the whole board adds holes and nothing else.
 
-**Then look, near enough to see each pad:** stubs, slivers, tracks that leave a pad at an angle, a neck in an area, a part that breaks its row, ground that is cut. Mend it now. Once the whole board is done, read reviewing_a_layout and go through it.
+**Then look, near enough to see each pad:** stubs, slivers, tracks that leave a pad at an angle, a neck in an area, a part that breaks its row, ground that is cut. Mend it now.
+
+**Fresh eyes.** You are blind to what you drew yourself. Call ask_reviewer twice: when all parts are placed and no copper is drawn, and when the board is done. Mend what it lists, then run_checks and simulate once more against what they said before.
 
 The steps are our own, from boards drawn with these tools and from boards by P. Salmony (Phil's Lab).

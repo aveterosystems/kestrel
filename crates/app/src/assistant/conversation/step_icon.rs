@@ -7,7 +7,7 @@ pub(super) fn step_icon(tool: &str) -> &'static str {
         "search" => icons::GLOBE,
         "read_document" | "read_guide" => icons::DOCUMENT,
         "find" | "find_parts" => icons::SEARCH,
-        "look_at" => icons::EYE,
+        "look_at" | "ask_reviewer" => icons::EYE,
         "measure" => icons::tool("measure"),
         "run_checks" => icons::CHECK,
         "simulate" | "set_loads" => icons::RUN,

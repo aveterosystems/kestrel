@@ -2,7 +2,7 @@
 //!
 //! - `checks`: what the checks found; `libraries`: finding parts to build with; `circuits`: building with them;
 //!   `layers`: giving the board other copper layers; `making`: parts that no library has, `modelling`: their 3D models;
-//!   `pictures`: what the agent looks at, `trying`: ways to place parts
+//!   `pictures`: what the agent looks at, `reviewing`: what a second one says of it, `trying`: ways to place parts
 
 mod checks;
 mod circuits;
@@ -13,6 +13,8 @@ mod making;
 #[cfg(unix)]
 mod modelling;
 mod pictures;
+#[cfg(unix)]
+mod reviewing;
 mod trying;
 
 use std::sync::{Arc, Mutex, atomic::AtomicBool};

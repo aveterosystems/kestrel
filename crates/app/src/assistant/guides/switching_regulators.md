@@ -10,7 +10,7 @@ What matters most, in this order. The datasheet of the part goes first where it 
 6. **Heat.** It leaves through the ground pad or the VIN copper: an array of vias under the pad where there is one, and otherwise many beside the ground pin [TI1].
 7. **The exits.** Input and output each leave the block as one wide pour. Tracks of other nets go round the coil, not under it [JLC].
 
-**Arrangement that works:** input at one side, output at the other. In a line: input capacitors, chip, coil, output capacitors. If the VIN and switch pins lie on the same side, turn the chip so that its VIN and ground pins face the input capacitor, and let the coil come second.
+**Arrangement that works:** input at one side, output at the other. In a line: input capacitors, chip, coil, output capacitors. If the VIN and switch pins lie on the same side, turn the chip so that its VIN and ground pins face the input capacitor, and let the coil come second. Of the two ways round the chip take the one that brings the output capacitors to the side of the feedback pin: otherwise the feedback track goes round the whole converter.
 
 **Mistakes to look for:** an input capacitor more than 2 or 3 mm from its pins; one whose ground reaches the chip only through a via; output capacitors beyond another circuit; a switch net drawn as a long track or with vias; feedback taken at the coil in place of the capacitors.
 

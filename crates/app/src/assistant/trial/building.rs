@@ -9,7 +9,8 @@
 //! With `TRY_REPLAY=<what an earlier run printed>` the tools are asked the same again, and nobody else is asked.
 //!
 //! With `TRY_DOCUMENTS=<folder>` it may fetch datasheets, which are kept there. Without it the user has none to give.
-//! With `TRY_MAKERS=1` a second agent makes the 3D models beside the work, as in the window. Without it the same one does.
+//! With `TRY_MAKERS=1` a second agent makes the 3D models beside the work and reviews the layout, as in the window.
+//! Without it the same one does both.
 //! With `TRY_SESSION=<folder>` Claude Code keeps its record of each step.
 //!
 //! `TRY_BRIEF=<text file> TRY_FOLDER=<a new folder> cargo test --release -p ecad-app
