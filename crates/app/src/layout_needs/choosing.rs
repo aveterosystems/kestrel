@@ -62,11 +62,24 @@ impl Workspace {
             return;
         };
         self.layout_needs.chosen = one.need.ask.key();
+        self.choose_parts_from_table(one.parts.clone(), cx);
+    }
+
+    /// The same for something that looks unfinished.
+    pub(crate) fn choose_unfinished(&mut self, row: usize, cx: &mut Context<Self>) {
+        let list = self.layout_needs.unfinished.as_ref();
+        if let Some(one) = list.and_then(|list| list.get(row)) {
+            let parts = one.parts().to_vec();
+            self.choose_parts_from_table(parts, cx);
+        }
+    }
+
+    fn choose_parts_from_table(&mut self, parts: Vec<usize>, cx: &mut Context<Self>) {
         let table = self.settings.layout.dock;
         if matches!(self.view, View::Schematic | View::Simulate) {
             self.set_view(View::Board, cx);
         }
-        self.select(Selection::Parts(one.parts.clone()), false, cx);
+        self.select(Selection::Parts(parts), false, cx);
         self.keep_table(table, cx);
         cx.notify();
     }

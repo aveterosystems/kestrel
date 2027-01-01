@@ -32,6 +32,10 @@ impl Workspace {
             (TableTab::TestPoints, Selection::Parts(p)) => facts.test_points.get(row).is_some_and(|t| p == &[t.0]),
             (TableTab::Changes, _) => self.compare.comparing.as_ref().and_then(|c| c.chosen) == Some(row),
             (TableTab::Needs, _) => self.is_chosen_need(row),
+            (TableTab::Finish, Selection::Parts(p)) => {
+                let one = self.layout_needs.unfinished.as_ref().and_then(|list| list.get(row));
+                one.is_some_and(|one| one.parts() == &p[..])
+            }
             (TableTab::Drc | TableTab::Erc, _) => {
                 let chosen = self.chosen_finding().map(|(chosen, _)| (chosen.set.tab(), chosen.at));
                 chosen == Some((tab, row))
@@ -81,6 +85,7 @@ impl Workspace {
             }
             TableTab::Changes => self.choose_difference(row, cx),
             TableTab::Needs => self.choose_need(row, cx),
+            TableTab::Finish => self.choose_unfinished(row, cx),
             TableTab::Drc => self.choose_finding(Set::Board, row, cx),
             TableTab::Erc => self.choose_finding(Set::Schematic, row, cx),
         }

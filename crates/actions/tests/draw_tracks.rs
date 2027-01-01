@@ -80,6 +80,24 @@ fn the_others_of_a_list_are_drawn_each_round_those_before() {
 }
 
 #[test]
+fn what_is_open_of_a_net_is_said_once_at_its_last_track() {
+    let tracks = json!([
+        { "from": "U1.1", "way": [[-7, -3]] },
+        { "from": "U1.2", "way": ["U2.2"] },
+        { "from": "U1.1", "way": [[-4, -3]] },
+    ]);
+    let done = take(&mut numbered(), "draw_tracks", json!({ "tracks": tracks })).unwrap();
+    let says = |line: &String| {
+        (
+            line.contains("Still open on it: "),
+            line.contains("All of the net is joined."),
+        )
+    };
+    let said: Vec<_> = done.left.iter().map(says).collect();
+    assert_eq!(said, [(false, false), (false, true), (true, false)], "{:?}", done.left);
+}
+
+#[test]
 fn what_cannot_be_read_says_what_can() {
     let why = |tracks: Value| take(&mut draft(), "draw_tracks", json!({ "tracks": tracks })).unwrap_err();
     let no_place = why(json!([{ "from": "U1", "way": [[0, 0]] }]));

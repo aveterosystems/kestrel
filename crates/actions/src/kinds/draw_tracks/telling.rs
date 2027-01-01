@@ -1,7 +1,7 @@
 //! What came of each track.
 
 use ecad_connect::{Connectivity, End as Open, ItemId as Joined};
-use ecad_model::{Board, LayerId, Nm, Point, to_mm};
+use ecad_model::{Board, LayerId, NetId, Nm, Point, to_mm};
 use ecad_route::{Clash, ClashKind};
 use ecad_rules::ItemId;
 
@@ -25,7 +25,7 @@ pub(super) fn name(drawing: &Drawing, board: &Board) -> String {
     format!("{} to {}", end(&drawing.from), last.unwrap_or_default())
 }
 
-/// Such as "SDA, 12.4 mm (9.8 straight), 1 via. Still open on it: R3.1 to U2.4".
+/// Such as "SDA, 12.4 mm (9.8 straight), 1 via."
 pub(super) fn drawn(laid: &Laid, board: &Board) -> String {
     let short = |length: f64| mm(length as Nm / 10_000 * 10_000);
     let mut text = format!(
@@ -38,14 +38,23 @@ pub(super) fn drawn(laid: &Laid, board: &Board) -> String {
     if let Some(end) = laid.open_end {
         text += &format!(" It ends free at {}.", at(end));
     }
+    text
+}
+
+/// What is still open of each net, once, at the last of its tracks.
+pub(super) fn add_open(lines: &mut [String], drawn: &[(usize, NetId)], board: &Board) {
     let connected = Connectivity::new(board);
-    let open: Vec<String> = connected
-        .lines_of(laid.net)
-        .map(|line| format!("{} to {}", open_end(line.from, board), open_end(line.to, board)))
-        .collect();
-    text + &match open.is_empty() {
-        true => " All of the net is joined.".to_owned(),
-        false => format!(" Still open on it: {}.", listed(open, 6)),
+    for (n, (line, net)) in drawn.iter().enumerate() {
+        if drawn[n + 1..].iter().any(|(_, later)| later == net) {
+            continue;
+        }
+        let open = connected.lines_of(*net);
+        let open = open.map(|line| format!("{} to {}", open_end(line.from, board), open_end(line.to, board)));
+        let open: Vec<String> = open.collect();
+        lines[*line] += &match open.is_empty() {
+            true => " All of the net is joined.".to_owned(),
+            false => format!(" Still open on it: {}.", listed(open, 6)),
+        };
     }
 }
 

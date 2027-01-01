@@ -367,6 +367,7 @@ impl Workspace {
             "areas" => self.show_table(TableTab::Areas, window, cx),
             "holes" => self.show_table(TableTab::Holes, window, cx),
             "needs" => self.show_table(TableTab::Needs, window, cx),
+            "finish" => self.show_table(TableTab::Finish, window, cx),
             "addneed" => self.ask_for_layout_need(None, window, cx),
             "csv" => self.save_table(window, cx),
             "image" => self.save_picture(window, cx),

@@ -36,8 +36,9 @@ const COLOURS: [(&str, Colour); 8] = [
 ];
 pub(super) const GROUND: Colour = [0.55, 0.55, 0.55, 1.0];
 const OTHERS: Colour = [0.80, 0.78, 0.62, 1.0];
-/// Dots along the longer side of a picture with names in the pads.
-const FINE: u16 = 2000;
+/// Dots along the longer side of a picture of the board. Names can still be read close up, and at 2000 it costs three
+/// times as much.
+pub(super) const FINE: u16 = 1120;
 /// More layers than this take a picture each that nobody asked for.
 const MOST_LAYERS: usize = 6;
 
@@ -46,7 +47,7 @@ pub(super) struct Wanted {
     pub piece: Rect,
     /// Only these in colours, and only what is open of them. None for those that carry or join the most.
     pub nets: Vec<NetId>,
-    /// None for all with something on them.
+    /// None for all with something on them. An inner layer that is one plane is only shown when asked for alone.
     pub layers: Vec<LayerId>,
 }
 
@@ -100,12 +101,17 @@ pub(super) fn pictures(known: &Known, wanted: &Wanted) -> Result<Answer, String>
     colours.extend(grounds.map(|net| (net.name.to_string(), GROUND)));
     let open = open(known, wanted);
     let mut answer = Answer::default();
-    let mut layers = vec![];
+    let (mut layers, mut planes) = (vec![], vec![]);
     let mut grid = 0.0;
-    for layer in shown(board)
-        .into_iter()
-        .filter(|layer| wanted.layers.is_empty() || wanted.layers.contains(layer))
-    {
+    for layer in shown(board) {
+        let name = board.layers[layer.0 as usize].name.to_string();
+        if !wanted.layers.is_empty() && !wanted.layers.contains(&layer) {
+            continue;
+        }
+        if let Some(net) = plane(board, layer).filter(|_| wanted.layers.len() != 1) {
+            planes.push(format!("{name} isn't shown: it's all {}. ", known.design.net_name(net)));
+            continue;
+        }
         let look = CopperLook {
             layer,
             piece,
@@ -117,16 +123,17 @@ pub(super) fn pictures(known: &Known, wanted: &Wanted) -> Result<Answer, String>
         };
         grid = to_mm(look.grid());
         answer.pictures.push(drawn(known, &look, FINE)?);
-        layers.push(board.layers[layer.0 as usize].name.to_string());
+        layers.push(name);
     }
     let mut key: Vec<String> = coloured
         .map(|(net, (name, _))| format!("{} {name}", known.design.net_name(*net)))
         .collect();
     key.extend(["ground grey".to_owned(), "all others beige".to_owned()]);
     answer.text = format!(
-        "{}, all seen from above. Grid: {grid} mm, with x at the top and y at the left. Nets: {}. Copper areas are paler \
-         than pads and tracks. Pads say their pin and net where there is room: name parts, or a smaller area_mm, to see more. {}",
+        "{}, all seen from above. {}Grid: {grid} mm, with x at the top and y at the left. Nets: {}. Copper areas are paler \
+         than pads and tracks. Name parts, or a smaller area_mm, to see the pins and nets of more pads. {}",
         layers.join(", then "),
+        planes.concat(),
         key.join(", "),
         match open.len() {
             0 => "Everything here is joined.".to_owned(),
@@ -174,6 +181,19 @@ pub(super) fn shown(board: &Board) -> Vec<LayerId> {
     };
     let all = copper.iter().filter(|layer| is_outer(layer) || has_copper(**layer));
     all.copied().take(MOST_LAYERS).collect()
+}
+
+/// The net of an inner layer that holds nothing but its copper, so that a picture of it says no more than its name.
+pub(super) fn plane(board: &Board, layer: LayerId) -> Option<NetId> {
+    let is_outer = board.copper().next() == Some(layer) || board.copper().last() == Some(layer);
+    let mut nets = board
+        .zones
+        .iter()
+        .filter(|zone| zone.fills.iter().any(|fill| fill.layer == layer))
+        .map(|zone| zone.net);
+    let net = nets.next()?;
+    let has_tracks = board.tracks.iter().any(|track| track.layer == layer);
+    (!is_outer && !has_tracks && nets.all(|other| other == net)).then_some(net)
 }
 
 /// The nets with pads in a piece of the board that get a colour of their own: those that carry the most by the loads

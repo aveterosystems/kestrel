@@ -73,6 +73,7 @@ impl Table<'_> {
             TableTab::TestPoints => self.test_point_cell(row, column),
             TableTab::Changes => self.change_cell(row, column),
             TableTab::Needs => self.need_cell(row, column),
+            TableTab::Finish => self.unfinished_cell(row, column),
             TableTab::Drc | TableTab::Erc => self.finding_cell(row, column),
         }
     }

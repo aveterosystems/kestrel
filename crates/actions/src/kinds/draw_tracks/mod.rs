@@ -83,7 +83,7 @@ const ROOM: Nm = MM;
 pub(crate) fn run(drawings: &[Drawing], run: &Run) -> Result<Done, String> {
     let mut world: Arc<World> = run.world.clone();
     let mut done = Done::default();
-    let (mut lines, mut drawn, mut around) = (Vec::new(), 0, Vec::new());
+    let (mut lines, mut drawn, mut around) = (Vec::new(), Vec::new(), Vec::new());
     for drawing in drawings {
         around.extend(drawing::places(drawing, world.board()));
         let name = telling::name(drawing, world.board());
@@ -95,12 +95,17 @@ pub(crate) fn run(drawings: &[Drawing], run: &Run) -> Result<Done, String> {
                     .ok_or("Stopped. Nothing was changed.")?;
                 lines.push(format!("{name}: {}", telling::drawn(&laid, world.board())));
                 done.commands.push(laid.command);
-                drawn += 1;
+                drawn.push((lines.len() - 1, laid.net));
             }
             Err(why) => lines.push(format!("{name}: NOT DRAWN. {why}")),
         }
     }
-    done.said = format!("Drew {drawn} of {}.", crate::words::counted(drawings.len(), "track"));
+    telling::add_open(&mut lines, &drawn, world.board());
+    done.said = format!(
+        "Drew {} of {}.",
+        drawn.len(),
+        crate::words::counted(drawings.len(), "track")
+    );
     done.left = lines;
     done.look = (!around.is_empty()).then(|| Rect::around(around).grown(ROOM));
     Ok(done)

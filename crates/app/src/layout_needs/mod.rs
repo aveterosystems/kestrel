@@ -1,4 +1,4 @@
-//! What the circuit needs of its layout, for the designer to see and to correct.
+//! What the circuit needs of its layout, for the designer to see and to correct, and what looks unfinished on it.
 //!
 //! What is needed and how a correction is taken in is up to `ecad_actions::needs`. This holds the list with what the
 //! board makes of each, worked out away from the interface.
@@ -20,7 +20,11 @@ mod tests;
 
 use std::sync::Arc;
 
-use ecad_actions::needs::{all_of, figure, heading, is_missed, source, wanted};
+use ecad_actions::{
+    needs::{all_of, figure, heading, is_missed, source, wanted},
+    finish::unfinished,
+};
+use ecad_check::finish::Unfinished;
 use ecad_model::{Board, Nm, Schematic};
 use ecad_needs::{Judgement, Key, Measured, Need, Origin, judge, part_with};
 use gpui::{Context, Task};
@@ -32,6 +36,8 @@ use crate::{background::in_background, checks::standing::capital, settings::Unit
 pub(crate) struct LayoutNeeds {
     /// `None` until it has been worked out once.
     pub list: Option<Arc<Vec<Listed>>>,
+    /// What looks unfinished though no rule forbids it. `None` until it has been worked out once.
+    pub unfinished: Option<Arc<Vec<Unfinished>>>,
     /// Goes up with each new list.
     pub made: u32,
     /// The state of the board and the schematic it is of.
@@ -81,7 +87,7 @@ impl Workspace {
             return;
         }
         let (board, schematic) = (self.editing.history().board().clone(), now.1.clone());
-        let made = in_background(move || listed(&board, &schematic), cx);
+        let made = in_background(move || (listed(&board, &schematic), unfinished(&board)), cx);
         self.layout_needs.working = Some(cx.spawn(async move |this, cx| {
             let made = made.await;
             // The window may be gone by now.
@@ -89,7 +95,11 @@ impl Workspace {
                 let needs = &mut this.layout_needs;
                 (needs.working, needs.of) = (None, Some(now));
                 match made {
-                    Some(list) => (needs.list, needs.made) = (Some(Arc::new(list)), needs.made + 1),
+                    Some((list, unfinished)) => {
+                        needs.list = Some(Arc::new(list));
+                        needs.unfinished = Some(Arc::new(unfinished));
+                        needs.made += 1;
+                    }
                     None => this.flash("Couldn't work out the layout needs.", cx),
                 }
                 cx.notify();

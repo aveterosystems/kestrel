@@ -10,7 +10,7 @@ use serde_json::json;
 
 use super::{
     super::{
-        copper_picture::changed,
+        copper_picture::{changed, plane},
         picture::{ROOM, piece, program},
     },
     figure_before, tools,
@@ -115,6 +115,33 @@ fn the_copper_has_the_colours_of_its_nets_where_they_are(cx: &mut TestAppContext
     // Letters lie over some of them.
     let count = middles.iter().filter(is_red).count();
     assert!(count * 3 > middles.len() * 2, "{count} of {} for {red}", middles.len());
+}
+
+#[gpui::test]
+fn an_inner_layer_of_one_net_is_named_and_not_shown(cx: &mut TestAppContext) {
+    let (reader, known, _) = tools(cx);
+    let board = &known.design.board;
+    let (inner, net) = board
+        .copper()
+        .find_map(|layer| Some((layer, plane(board, layer)?)))
+        .unwrap();
+    let name = &board.layers[inner.0 as usize].name;
+    let all = reader.answer("look_at", &json!({ "of": "copper" })).unwrap();
+    let words = format!("{name} isn't shown: it's all {}.", known.design.net_name(net));
+    assert!(all.text.contains(&words), "{}", all.text);
+    let alone = reader
+        .answer("look_at", &json!({ "of": "copper", "layer": &**name }))
+        .unwrap();
+    assert!(alone.pictures.len() == 1 && alone.text.starts_with(&**name));
+
+    let mut crossed = board.clone();
+    let track = Track {
+        layer: inner,
+        ..crossed.tracks[0]
+    };
+    Arc::make_mut(&mut crossed.tracks).push(track);
+    assert_eq!(plane(&crossed, inner), None);
+    assert_eq!(plane(board, LayerId(0)), None);
 }
 
 #[gpui::test]

@@ -13,7 +13,7 @@ use ecad_pdf::{About, BoardLook, SheetLook, page_order};
 use ecad_render::Colour;
 use serde_json::{Value, json};
 
-use super::{Answer, Known, given, steps::named};
+use super::{Answer, Known, copper_picture::FINE, given, steps::named};
 
 /// Room round what is asked for.
 pub(super) const ROOM: Nm = 3_000_000;
@@ -121,7 +121,7 @@ fn board(known: &Known, side: Side, piece: Rect) -> Result<Answer, String> {
     };
     let pdf =
         ecad_pdf::board(&without_values(board), &look, &About::default(), &Progress::default()).ok_or("Stopped.")??;
-    let picture = Document::from_bytes(pdf, &known.stop)?.picture(1, None, &known.stop)?;
+    let picture = Document::from_bytes(pdf, &known.stop)?.picture_within(FINE, 1, None, &known.stop)?;
     let wide = to_mm(piece.max.x - piece.min.x);
     let text = format!(
         "x {:.1} to {:.1} mm from left to right, y {:.1} to {:.1} mm from top to bottom, {:.1} dots for each mm. \
