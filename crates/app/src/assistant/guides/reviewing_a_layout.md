@@ -18,7 +18,7 @@ For a board that is placed and routed, before anyone else sees it. Take it as a 
 1. Start with the parts, as half of all ugly tracks come from where a part stands. Move it, take out the tracks that led there, and draw them again.
 2. Draw again whole, rather than adding a piece. A mend that can be seen is no mend.
 3. Mend all that you wrote down, or say why it has to stay.
-4. Then hold run_checks and simulate against what they said before. Nothing may have got worse: the loop of a converter, the return paths, drop and heat.
+4. Then hold run_checks and simulate against what they said before. Once before and once at the end is enough. Nothing may have got worse: the loop of a converter, the return paths, drop and heat.
 5. Look once more at what you changed, and at the whole board.
 
 The list is our own, from what strict readers found on boards that had passed every check.

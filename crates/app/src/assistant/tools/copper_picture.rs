@@ -36,6 +36,8 @@ const COLOURS: [(&str, Colour); 8] = [
 ];
 pub(super) const GROUND: Colour = [0.55, 0.55, 0.55, 1.0];
 const OTHERS: Colour = [0.80, 0.78, 0.62, 1.0];
+/// Dots along the longer side of a picture with names in the pads.
+const FINE: u16 = 2000;
 /// More layers than this take a picture each that nobody asked for.
 const MOST_LAYERS: usize = 6;
 
@@ -114,7 +116,7 @@ pub(super) fn pictures(known: &Known, wanted: &Wanted) -> Result<Answer, String>
             options: Options::new("", program()),
         };
         grid = to_mm(look.grid());
-        answer.pictures.push(drawn(known, &look)?);
+        answer.pictures.push(drawn(known, &look, FINE)?);
         layers.push(board.layers[layer.0 as usize].name.to_string());
     }
     let mut key: Vec<String> = coloured
@@ -151,10 +153,10 @@ pub(super) fn changed(before: &Board, after: &Board) -> Vec<LayerId> {
         .collect()
 }
 
-/// The PNG of a layer.
-pub(super) fn drawn(known: &Known, look: &CopperLook) -> Result<Vec<u8>, String> {
+/// The PNG of a layer, with no more dots than `longest` along its longer side.
+pub(super) fn drawn(known: &Known, look: &CopperLook, longest: u16) -> Result<Vec<u8>, String> {
     let pdf = ecad_pdf::copper(&known.design.board, look)?;
-    let picture = Document::from_bytes(pdf, &known.stop)?.picture(1, None, &known.stop)?;
+    let picture = Document::from_bytes(pdf, &known.stop)?.picture_within(longest, 1, None, &known.stop)?;
     Ok(picture.png)
 }
 

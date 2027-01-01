@@ -15,7 +15,7 @@ use hayro::{
 };
 
 /// The most dots along the longer side.
-const LONGEST: f64 = 2000.0;
+pub(crate) const LONGEST: u16 = 2000;
 const PATCH: f64 = 28.0;
 const MOST_PATCHES: f64 = 4784.0;
 /// Bedrock takes 5 MB in Base64, which makes three bytes into four.
@@ -62,15 +62,15 @@ impl Part {
     }
 }
 
-/// Draws a page. The caller has read it before, so it is known not to be endless.
-pub(crate) fn draw<'a>(page: &'a Page<'a>, part: Option<Part>) -> Result<Picture, String> {
+/// Draws a page with so many dots along its longer side, or fewer. The caller has read it before, so it is known not to be endless.
+pub(crate) fn draw<'a>(page: &'a Page<'a>, part: Option<Part>, longest: u16) -> Result<Picture, String> {
     let part = part.unwrap_or(Part::WHOLE).check()?;
     let (page_width, page_height) = page.render_dimensions();
     let width = f64::from((part.right - part.left) * page_width);
     let height = f64::from((part.bottom - part.top) * page_height);
     let corner = (f64::from(part.left * page_width), f64::from(part.top * page_height));
     let cache = RenderCache::new();
-    let mut scale = scale(width, height);
+    let mut scale = scale(width, height, longest.min(LONGEST).into());
     loop {
         let size = (dots(width * scale), dots(height * scale));
         let place = Affine::scale(scale) * Affine::translate((-corner.0, -corner.1));
@@ -93,8 +93,8 @@ pub(crate) fn draw<'a>(page: &'a Page<'a>, part: Option<Part>) -> Result<Picture
 }
 
 /// As large as a model still sees without shrinking it.
-fn scale(width: f64, height: f64) -> f64 {
-    let by_side = LONGEST / width.max(height);
+fn scale(width: f64, height: f64, longest: f64) -> f64 {
+    let by_side = longest / width.max(height);
     let by_patches = PATCH * (MOST_PATCHES / (width * height)).sqrt();
     // Patches that are only partly filled count as well.
     let fits = |scale: &f64| (width * scale / PATCH).ceil() * (height * scale / PATCH).ceil() <= MOST_PATCHES;
@@ -103,7 +103,7 @@ fn scale(width: f64, height: f64) -> f64 {
 }
 
 fn dots(length: f64) -> u16 {
-    length.round().clamp(1.0, LONGEST) as u16
+    length.round().clamp(1.0, LONGEST.into()) as u16
 }
 
 fn drawn<'a>(page: &'a Page<'a>, cache: &RenderCache<'a>, (width, height): (u16, u16), place: Affine) -> Pixmap {

@@ -22,6 +22,10 @@ use crate::simulate::{FAINT, densest, densest_of, loop_name, part_name};
 
 /// Steps of colour, which nobody can tell from a smooth run.
 const STEPS: usize = 32;
+/// Dots along the longer side. Colours can be told at half the size that names need, for a quarter of the cost.
+const COARSE: u16 = 1000;
+/// A layer whose densest place has less than this share of the densest of all has no picture.
+const WORTH_SHOWING: f64 = 0.25;
 /// What people call the colours of [`RAMP`].
 const NAMES: [&str; 5] = ["dark blue", "violet", "pink", "orange", "yellow"];
 /// Squares with less copper than this hang over the edge of it.
@@ -72,7 +76,7 @@ pub(super) fn add_loop(known: &Known, asked: &Loop, found: &LoopResult, answer: 
     let painted = |layer| {
         let maps = found.maps.iter().filter(|map| map.layer == layer);
         let squares = maps.flat_map(|map| map.squares.iter().map(|s| (s.min, map.side, s.density / top)));
-        by_colour(squares.filter(|square| square.2 >= FAINT))
+        by_colour(worth_showing(squares).into_iter())
     };
     let names = add_layers(known, piece, painted, answer)?;
     answer.text += &format!(
@@ -110,7 +114,7 @@ fn add_layers(
             painted: &painted,
             options: Options::new("", program()),
         };
-        answer.pictures.push(drawn(known, &look)?);
+        answer.pictures.push(drawn(known, &look, COARSE)?);
         names.push(board.layers[layer.0 as usize].name.to_string());
     }
     Ok(names.join(", then "))
@@ -151,9 +155,21 @@ fn painted(maps: &[Map], layer: LayerId, is_heat: bool, (low, top): (f64, f64)) 
             };
             (square.min, square.side, (figure - low) / (top - low))
         });
-        all.extend(by_colour(shares.filter(|square| is_heat || square.2 >= FAINT)));
+        match is_heat {
+            true => all.extend(by_colour(shares)),
+            false => all.extend(by_colour(worth_showing(shares).into_iter())),
+        }
     }
     all
+}
+
+/// The squares of a layer that aren't faint. None when all of them carry little.
+fn worth_showing(squares: impl Iterator<Item = ([f64; 2], f64, f64)>) -> Vec<([f64; 2], f64, f64)> {
+    let seen: Vec<_> = squares.filter(|square| square.2 >= FAINT).collect();
+    match seen.iter().any(|square| square.2 >= WORTH_SHOWING) {
+        true => seen,
+        false => Vec::new(),
+    }
 }
 
 /// Squares by their colour: where each begins, how long its side is, and how far up the colours it is.

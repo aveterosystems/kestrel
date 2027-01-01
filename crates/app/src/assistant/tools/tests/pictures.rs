@@ -134,7 +134,7 @@ fn heat_comes_with_a_picture_of_the_warmest_layer(cx: &mut TestAppContext) {
         let is_near = |dot: &&[u8; 3]| dot[0].abs_diff(r) < 24 && dot[1].abs_diff(g) < 24 && dot[2].abs_diff(b) < 24;
         all.iter().filter(is_near).count()
     };
-    assert!(near([0x1b, 0x3a, 0x6e]) > 100 && near([0xfc, 0xd4, 0x6e]) > 10);
+    assert!(near([0x1b, 0x3a, 0x6e]) > 25 && near([0xfc, 0xd4, 0x6e]) > 2);
 }
 
 #[gpui::test]

@@ -6,7 +6,8 @@ use ecad_model::{Nm, Point, to_mm};
 use super::wires::{PinAt, tree};
 use super::{Body, Scene, Spot};
 
-/// From here on two pads are joined by a track or another layer, and further apart is no worse.
+/// From here on two pads are joined by a run or another layer, which pads in the way don't matter to. Longer is worse
+/// still, or a converter ends up across the board from where its supply comes in.
 const APART: f64 = 10.0;
 /// What a pad of another net in the way counts for. The copper has to go round it and back.
 const IN_THE_WAY: f64 = 3.0;
@@ -57,7 +58,7 @@ impl OneArea {
         let joined = tree(&places).into_iter().map(|(a, b)| {
             let length = places[a].distance(places[b]) * 1e-6;
             if length >= APART {
-                return APART;
+                return length;
             }
             let on = side(self.pins[a]).or(side(self.pins[b]));
             let is_in_the_way = |&&(side, at, inside): &&(Option<u8>, Point, Nm)| {
