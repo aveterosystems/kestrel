@@ -30,7 +30,7 @@ fn holding(parts: Vec<Arc<Footprint>>) -> Board {
     };
     Board {
         nets: Arc::new(["", "+3V3", "GND", "OUT", "COIL"].map(net).into()),
-        footprints: Arc::new(parts.into()),
+        footprints: Arc::new(parts),
         ..Board::default()
     }
 }
