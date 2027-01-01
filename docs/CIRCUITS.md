@@ -13,6 +13,8 @@
 - a pulse without a period gets ` 0 1`, so that ngspice 46 doesn't repeat it;
 - a local net called `0` is ground.
 
+One thing differs from KiCad on purpose. A resistor, capacitor, inductor or potentiometer takes the value alone from a Value that goes on with a tolerance or rating: `1k 5%`, `22uF 10V`, `10u/350V`, `10 uF 50V X7R`. KiCad writes the whole text, and ngspice takes the last figure as the value: 5 Ω and 10 F for the first two, with no error. What may be SPICE, such as `1k tc1=0.01` or `{r}`, is passed on as it is.
+
 **Running.** ngspice runs in batch mode in a folder of its own, behind the window, with `set ngbehavior=ltpsa` as KiCad's default. Its raw file is read in binary or text. `.save all` and `.probe alli` give the currents of the parts. When ngspice isn't installed, the panel says how to install it.
 
 **Analyses.** Options written under an analysis, such as `.option reltol=0.01` under `.tran`, stay when another analysis is chosen, on the sheet and in the workbook. Operating point, DC sweep of a source, AC by decade, octave or in a line, transient, and noise, as in `eeschema/sim/simulator_frame_ui.cpp`. Settings that don't fit together are refused with the reason.
@@ -65,6 +67,8 @@ What the probe takes from which program:
 | RC low-pass, 1 k and 159.155 nF, AC | −3.0103 dB and −45° at 1 kHz | −3.010301509521267 dB and −45.00001024345707°; every point within 1e-6 dB and 1e-6° |
 | RC step, transient | 1 − e^(−t/RC), 0.6321206 at t = RC | 0.6321203968961074 at t = RC; every point within 2e-4 |
 | Series RLC, 1 mH, 25.3303 µF, 10 Ω | peak of 1 at 999.99992 Hz | 0.999999999999995 at 999.9999999999969 Hz; every point within 1e-9 |
+
+The same file checks that an RLC circuit gives the same answer with `1k 5%`, `100n 10%` and `1m 20%`, and with `1k 1/4W`, `100n/50V` and `1m 2A`, as with the bare values.
 
 `crates/spice/tests/signals.rs` checks what the probe names, by the net or pin clicked:
 

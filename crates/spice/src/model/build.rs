@@ -309,6 +309,8 @@ fn primary_from_value(model: &mut Model, value: &str) {
     let value = value.trim();
     if crate::value::is_si_number(value) {
         first.value = value.to_owned();
+    } else if let Some(number) = fields::passive_number(value) {
+        first.value = number;
     }
 }
 
