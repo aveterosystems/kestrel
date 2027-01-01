@@ -95,8 +95,8 @@ impl Workspace {
         out
     }
 
-    /// Whether the checks of the board, those of the schematic or the layout needs are listed, as far as the design has
-    /// them.
+    /// Whether the checks of the board, those of the schematic, the layout needs or what looks unfinished is listed, as
+    /// far as the design has them.
     fn checks_switch(&self, tab: TableTab, cx: &mut Context<Self>) -> Option<AnyElement> {
         let of = |name: &str, count: Option<usize>| count.map_or(name.to_owned(), |count| format!("{name} {count}"));
         let sets = Set::ALL.into_iter().filter(|set| self.can_check(*set)).map(|set| {
@@ -104,9 +104,15 @@ impl Workspace {
             let open = self.checks.of(set).findings.as_ref().map(|found| found.open());
             (set.tab(), of(name, open))
         });
-        let needs = (self.can_check(Set::Board) || tab == TableTab::Needs)
-            .then(|| (TableTab::Needs, of("Layout needs", self.missed_layout_needs())));
-        let (tabs, names): (Vec<_>, Vec<_>) = sets.chain(needs).unzip();
+        let has_board = self.can_check(Set::Board) || matches!(tab, TableTab::Needs | TableTab::Finish);
+        let of_layout = has_board.then(|| {
+            let unfinished = self.layout_needs.unfinished.as_ref().map(|list| list.len());
+            [
+                (TableTab::Needs, of("Layout needs", self.missed_layout_needs())),
+                (TableTab::Finish, of("Finish", unfinished)),
+            ]
+        });
+        let (tabs, names): (Vec<_>, Vec<_>) = sets.chain(of_layout.into_iter().flatten()).unzip();
         if tabs.len() < 2 {
             return None;
         }

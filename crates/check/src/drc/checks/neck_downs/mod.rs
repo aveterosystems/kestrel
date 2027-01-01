@@ -83,7 +83,7 @@ fn pieces(own: &Narrow) -> Vec<Piece> {
 }
 
 fn too_long(neck: &NeckDown, far: &Farthest) -> Option<Finding> {
-    let is_over = far.distance > (neck.longest + TOLERANCE) as f64;
+    let is_over = far.distance > neck.longest.saturating_add(TOLERANCE) as f64;
     is_over.then(|| {
         Finding::new(Kind::NeckDownLength, [far.track, far.pad], far.at)
             .on(far.layer)

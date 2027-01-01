@@ -1,6 +1,6 @@
 //! `run_checks`: what is wrong with the board or the schematic.
 
-use ecad_actions::kept_clear::kept_clear;
+use ecad_actions::{finish::unfinished, kept_clear::kept_clear};
 use ecad_assist::{StepWords, Tool};
 use ecad_model::Severity;
 use ecad_rules::ItemId;
@@ -47,7 +47,7 @@ pub(super) fn answer(known: &Known, given: &Value) -> Result<Answer, String> {
     if kind.is_none() && about.is_none() {
         let missed: Vec<String> = missed.iter().cloned().chain(no_return_paths(known, of)).collect();
         return Ok(Answer {
-            text: summary(found, &missed) + &clear_areas(known, given),
+            text: summary(found, &missed) + &clear_areas(known, given) + &unfinished_looks(known, of),
             figure: figure(found.errors, found.warnings),
             ..Answer::default()
         });
@@ -145,6 +145,23 @@ fn clear_areas(known: &Known, given: &Value) -> String {
     match areas.is_empty() {
         true => String::new(),
         false => format!("\nAreas that have to stay clear:{}", lines.collect::<String>()),
+    }
+}
+
+/// What no rule forbids and yet looks unfinished.
+fn unfinished_looks(known: &Known, of: Set) -> String {
+    let board = &known.design.board;
+    let all = match of {
+        Set::Board => unfinished(board, &known.design.schematic),
+        Set::Schematic => Vec::new(),
+    };
+    let lines = all.iter().take(MOST).map(|one| format!("\n- {}", one.line(board)));
+    match all.is_empty() {
+        true => String::new(),
+        false => format!(
+            "\nLooks unfinished, though no rule forbids it:{}",
+            lines.collect::<String>()
+        ),
     }
 }
 

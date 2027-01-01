@@ -32,7 +32,7 @@ mod words;
 use std::collections::HashMap;
 
 use ecad_connect::ground_layers;
-use ecad_model::{Board, LayerId, NetId, Nm, Point};
+use ecad_model::{Board, LayerId, MM, NetId, Nm, Point};
 use ecad_rules::BoardEdge;
 use rayon::prelude::*;
 
@@ -171,6 +171,25 @@ impl Ground {
     pub fn extra(&self) -> Nm {
         self.returns.iter().map(Return::extra).sum()
     }
+}
+
+/// Ground areas with less clearance than this seldom join the rings round neighbouring vias to a cut.
+const TIGHT: Nm = MM / 4;
+
+/// The widest clearance of the areas that make a ground layer, if it is wide enough for vias close together to cut the
+/// ground between them.
+pub fn wide_clearance(board: &Board) -> Option<Nm> {
+    let layers = ground_layers(board);
+    let grounds = board.zones.iter().filter(|zone| {
+        zone.keepout.is_none()
+            && !zone.teardrop
+            && copper::is_ground_net(board, zone.net)
+            && layers.iter().any(|layer| zone.layers.contains(*layer))
+    });
+    grounds
+        .map(|zone| zone.clearance)
+        .max()
+        .filter(|clearance| *clearance > TIGHT)
 }
 
 impl Return {

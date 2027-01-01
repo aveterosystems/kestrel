@@ -2,6 +2,7 @@
 
 use std::borrow::Cow;
 
+use ecad_check::finish::Unfinished;
 use ecad_fab::Column as BomColumn;
 use ecad_model::{NetId, Point};
 
@@ -13,6 +14,7 @@ use crate::{
     panels::tables::{
         areas::OF_AREAS,
         changes::OF_CHANGES,
+        finish::OF_FINISH,
         found::{Found, OF_BOARD, OF_SCHEMATIC},
         holes::OF_HOLES,
         needs::OF_NEEDS,
@@ -61,10 +63,12 @@ pub(crate) struct Table<'a> {
     pub changes: Option<&'a [ecad_compare::Difference]>,
     /// What the circuit needs of its layout, once that is worked out.
     pub needs: Option<&'a [Listed]>,
+    /// What looks unfinished on the board, once that is worked out.
+    pub unfinished: Option<&'a [Unfinished]>,
 }
 
 /// The tabs, each under the first of its tables. That of the checks holds those of the board, of the
-/// schematic and of what the layout needs, and the list holds one for each kind of thing listed, as Altium's PCB List does.
+/// schematic, of what the layout needs and of what looks unfinished, and the list holds one for each kind of thing listed, as Altium's PCB List does.
 pub(crate) const TABS: [(TableTab, &str); 3] = [
     (TableTab::Drc, "Checks"),
     (TableTab::Nets, "List"),
@@ -85,7 +89,7 @@ pub(crate) const LISTED: [(TableTab, &str); 7] = [
 /// The tab a table is under.
 pub(crate) fn tab_of(table: TableTab) -> TableTab {
     match table {
-        TableTab::Drc | TableTab::Erc | TableTab::Needs => TableTab::Drc,
+        TableTab::Drc | TableTab::Erc | TableTab::Needs | TableTab::Finish => TableTab::Drc,
         TableTab::Nets
         | TableTab::Tracks
         | TableTab::Vias
@@ -151,6 +155,7 @@ impl Table<'_> {
             TableTab::TestPoints => OF_TEST_POINTS,
             TableTab::Changes => OF_CHANGES,
             TableTab::Needs => OF_NEEDS,
+            TableTab::Finish => OF_FINISH,
             TableTab::Drc => OF_BOARD,
             TableTab::Erc => OF_SCHEMATIC,
         })
@@ -180,6 +185,7 @@ impl Table<'_> {
             TableTab::TestPoints => design.facts.test_points.len(),
             TableTab::Changes => self.changes.map_or(0, <[_]>::len),
             TableTab::Needs => self.needs.map_or(0, <[_]>::len),
+            TableTab::Finish => self.unfinished.map_or(0, <[_]>::len),
             TableTab::Drc | TableTab::Erc => self.found.map_or(0, |found| found.findings.all.len()),
         }
     }

@@ -27,6 +27,7 @@ mod conversation;
 mod dates;
 pub(crate) mod documents;
 mod drafting;
+mod guides;
 mod hearing;
 mod instructions;
 mod keeping;

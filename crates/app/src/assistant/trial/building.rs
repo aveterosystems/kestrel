@@ -9,7 +9,8 @@
 //! With `TRY_REPLAY=<what an earlier run printed>` the tools are asked the same again, and nobody else is asked.
 //!
 //! With `TRY_DOCUMENTS=<folder>` it may fetch datasheets, which are kept there. Without it the user has none to give.
-//! With `TRY_MAKERS=1` a second agent makes the 3D models beside the work, as in the window. Without it the same one does.
+//! With `TRY_MAKERS=1` a second agent makes the 3D models beside the work and reviews the layout, as in the window.
+//! Without it the same one does both.
 //! With `TRY_SESSION=<folder>` Claude Code keeps its record of each step.
 //!
 //! `TRY_BRIEF=<text file> TRY_FOLDER=<a new folder> cargo test --release -p ecad-app
@@ -118,6 +119,20 @@ fn a_board_from_a_brief(cx: &mut TestAppContext) {
     assert!(view.read_with(cx, |this, _| !this.has_changes()), "It wasn't saved.");
     println!("--- {}", figures.join("\n--- "));
     println!("--- saved {}", project.display());
+}
+
+/// What the reviewer alone says of a finished board: `TRY_FOLDER=<its folder> TRY_ABOUT=<what it is told> TRY_MAKERS=1`.
+#[gpui::test]
+#[ignore = "asks Claude, on the account of whoever runs it"]
+fn a_review_of_a_board(cx: &mut TestAppContext) {
+    let project = project_in(Path::new(&std::env::var("TRY_FOLDER").unwrap())).unwrap();
+    let (view, cx) = open(open_design(&project).unwrap(), cx);
+    let tools = followed(view.update(cx, |this, _| this.known()), &Arc::default(), None);
+    let about = std::env::var("TRY_ABOUT").unwrap();
+    tools
+        .answer("ask_reviewer", &serde_json::json!({ "about": about }))
+        .unwrap();
+    println!("took: {:?}", tools.reader.makers.unwrap().spent());
 }
 
 /// The project of a folder that is there already.

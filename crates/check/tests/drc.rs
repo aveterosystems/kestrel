@@ -93,6 +93,36 @@ fn sizes_are_checked_one_by_one() {
 }
 
 #[test]
+fn the_spoke_of_the_pin_beside_it_is_no_spoke_of_a_pin() {
+    let pad = r#"(footprint "U" (layer "F.Cu") (at 0 0) (pad "1" smd rect (at 0 0) (size 1.475 0.4) (layers "F.Cu") (net 1 "A")))"#;
+    // One spoke of its own at the left. Above it, that of the next pin, whose edge is halfway across the gap.
+    let corners = [
+        (-5.0, -3.0),
+        (-1.2, -3.0),
+        (-1.2, -0.85),
+        (0.0, -0.85),
+        (0.0, -0.45),
+        (-1.2, -0.45),
+        (-1.2, -0.2),
+        (0.0, -0.2),
+        (0.0, 0.2),
+        (-1.2, 0.2),
+        (-1.2, 3.0),
+        (-5.0, 3.0),
+    ];
+    let corners: String = corners.map(|(x, y)| format!("(xy {x} {y})")).concat();
+    let area = format!(
+        "(zone (net 1) (net_name \"A\") (layer \"F.Cu\") (hatch edge 0.5) (connect_pads (clearance 0.2)) (min_thickness 0.25)
+        (fill yes (thermal_gap 0.5) (thermal_bridge_width 0.5))
+        (polygon (pts (xy -5 -3) (xy 5 -3) (xy 5 3) (xy -5 3)))
+        (filled_polygon (layer \"F.Cu\") (pts {corners})))\n"
+    );
+    let found = check("spokes", &(pad.to_owned() + &area + &via(1, (-3.0, 0.0), 0.6, 0.3)), "");
+    assert_eq!(kinds(&found), [Kind::StarvedThermal]);
+    assert_eq!((found[0].wanted, found[0].found), (Some(Limit::AtLeast(2)), Some(1)));
+}
+
+#[test]
 fn the_edge_must_close_and_keep_its_distance() {
     let edge = drawn("Edge.Cuts", "gr_rect (start -5 -5) (end 15 5)");
     let near = edge.clone() + &track(1, (0.0, 4.6), (10.0, 4.6));

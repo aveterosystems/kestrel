@@ -8,12 +8,12 @@ use ecad_assist::{StepWords, Tool};
 use ecad_documents::{Document, Part};
 use ecad_edit::{Item, body};
 use ecad_fab::{Options, Program, Progress};
-use ecad_model::{Board, Footprint, LayerId, LayerKind, Nm, Rect, Side, to_mm};
+use ecad_model::{Board, Footprint, LayerId, LayerKind, Nm, Point, Rect, Side, to_mm};
 use ecad_pdf::{About, BoardLook, SheetLook, page_order};
 use ecad_render::Colour;
 use serde_json::{Value, json};
 
-use super::{Answer, Known, given, steps::named};
+use super::{Answer, Known, copper_picture::FINE, given, steps::named};
 
 /// Room round what is asked for.
 pub(super) const ROOM: Nm = 3_000_000;
@@ -31,6 +31,15 @@ pub(super) fn tool() -> Tool {
                 "type": "array", "items": { "type": "string" },
                 "description": "Only round these, larger.",
             },
+            "area_mm": {
+                "type": "array", "items": { "type": "number" },
+                "description": "Only this piece: [left, top, right, bottom].",
+            },
+            "nets": {
+                "type": "array", "items": { "type": "string" },
+                "description": "Of copper: only these in colour, with what is open of them.",
+            },
+            "layer": { "type": "string", "description": "Of copper: only this one." },
             "page": { "type": "integer", "description": "Of the schematic." },
         }),
         needs: &["of"],
@@ -55,20 +64,43 @@ pub(super) fn tool() -> Tool {
 pub(super) fn answer(known: &Known, given: &Value) -> Result<Answer, String> {
     let parts = given::names(given, "parts");
     match given["of"].as_str() {
-        Some("top") => board(known, Side::Top, &parts),
-        Some("bottom") => board(known, Side::Bottom, &parts),
-        Some("copper") => super::copper_picture::answer(known, &parts),
+        Some("top") => board(known, Side::Top, board_piece(known, given, &parts)?),
+        Some("bottom") => board(known, Side::Bottom, board_piece(known, given, &parts)?),
+        Some("copper") => super::copper_picture::answer(known, given),
         Some("schematic") => sheet(known, given["page"].as_u64(), &parts),
         _ => Err("Say what to look at in of: copper, top, bottom or schematic.".to_owned()),
     }
 }
 
-fn board(known: &Known, side: Side, parts: &[String]) -> Result<Answer, String> {
+/// The piece of the board that was asked for.
+fn board_piece(known: &Known, given: &Value, parts: &[String]) -> Result<Rect, String> {
+    match area(given)? {
+        Some(area) => Ok(area),
+        None => Ok(piece(known, parts)?.grown(ROOM)),
+    }
+}
+
+/// The piece given by its left, top, right and bottom.
+pub(super) fn area(given: &Value) -> Result<Option<Rect>, String> {
+    if given["area_mm"].is_null() {
+        return Ok(None);
+    }
+    let sides: Option<Vec<f64>> = given["area_mm"]
+        .as_array()
+        .and_then(|all| all.iter().map(Value::as_f64).collect());
+    match sides.as_deref() {
+        Some(&[left, top, right, bottom]) if right - left >= 1. && bottom - top >= 1. && right.max(bottom) < 2000. => {
+            Ok(Some(Rect::around([Point::mm(left, top), Point::mm(right, bottom)])))
+        }
+        _ => Err("area_mm takes [left, top, right, bottom] in mm, at least 1 mm each way.".to_owned()),
+    }
+}
+
+fn board(known: &Known, side: Side, piece: Rect) -> Result<Answer, String> {
     let board = &known.design.board;
     if !known.design.has_board {
         return Err("There's no board yet. Call update_board first.".to_owned());
     }
-    let piece = piece(known, parts)?.grown(ROOM);
     let kinds = |layer: LayerId| kind_colour(board, layer, side).is_some();
     let look = BoardLook {
         layers: (0..board.layers.len().min(128))
@@ -89,7 +121,7 @@ fn board(known: &Known, side: Side, parts: &[String]) -> Result<Answer, String> 
     };
     let pdf =
         ecad_pdf::board(&without_values(board), &look, &About::default(), &Progress::default()).ok_or("Stopped.")??;
-    let picture = Document::from_bytes(pdf, &known.stop)?.picture(1, None, &known.stop)?;
+    let picture = Document::from_bytes(pdf, &known.stop)?.picture_within(FINE, 1, None, &known.stop)?;
     let wide = to_mm(piece.max.x - piece.min.x);
     let text = format!(
         "x {:.1} to {:.1} mm from left to right, y {:.1} to {:.1} mm from top to bottom, {:.1} dots for each mm. \
@@ -177,6 +209,9 @@ pub(super) fn piece(known: &Known, parts: &[String]) -> Result<Rect, String> {
 
 fn sheet(known: &Known, page: Option<u64>, parts: &[String]) -> Result<Answer, String> {
     let design = &known.design;
+    if design.schematic.sheets.iter().all(|sheet| sheet.symbols.is_empty()) {
+        return Err("There's no schematic. The nets on the board say what each part is for.".to_owned());
+    }
     let order = page_order(&design.schematic);
     let (at, part) = match parts {
         [] => (page.unwrap_or(1).saturating_sub(1) as usize, None),

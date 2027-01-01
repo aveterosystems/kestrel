@@ -110,13 +110,14 @@ fn tracks(options: &RouteOptions, run: &Run) -> Result<Tracks, String> {
     };
     let (mut many, pairs) = route(options, run, watch).ok_or(STOPPED)?;
     // The new tracks may have taken the place of spokes.
-    let (mut kept, mut starved, mut ground) = (0, Vec::new(), Vec::new());
+    let (mut kept, mut starved, mut ground, mut joins) = (0, Vec::new(), Vec::new(), Vec::new());
     if many.command().is_some() {
         followed.show(pairs::with(run.world.board(), &many.laid));
         followed.tell("tidying tracks".to_owned());
-        let mended = spokes::after(&many.laid, run).ok_or(STOPPED)?;
+        let mended = spokes::after(&many.laid, run.world.board().zones.len(), run).ok_or(STOPPED)?;
         (many.laid.tracks, many.laid.vias) = mended.since(run.world.board());
         (kept, starved) = (mended.mended, spokes::lacking(&mended));
+        joins = mended.joins();
         let smoothed = smooth_new(&mended.world, run).ok_or(STOPPED)?;
         let tracks = smoothed.board().tracks.iter();
         many.laid.tracks = tracks.skip(run.world.board().tracks.len()).cloned().collect();
@@ -138,7 +139,7 @@ fn tracks(options: &RouteOptions, run: &Run) -> Result<Tracks, String> {
     told.left.extend(as_pairs.into_iter().skip(MOST_PAIRS));
     told.left.extend(ground);
     let done = Done {
-        commands: many.command().into_iter().collect(),
+        commands: many.command().into_iter().chain(joins).collect(),
         said: said + &told.said,
         left: told.left,
         places: told.places,

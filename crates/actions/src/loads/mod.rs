@@ -20,6 +20,9 @@ pub use supplies::Supplies;
 
 pub use crate::kinds::loads::tried;
 
+/// A net passes while it loses no more than this share of its voltage.
+pub const MOST_LOST: f64 = 0.03;
+
 /// What a board is loaded with.
 pub fn loads_of(board: &Board) -> Loads {
     Loads::read(board.loads.as_deref())

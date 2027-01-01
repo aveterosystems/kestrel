@@ -6,9 +6,11 @@
 //!
 //! - `site`: one pad in its area, and what a spoke there may measure
 //! - `ways`: the places where a spoke can lead out of it
+//! - `own_via`: the way to a via of the pad's own, which does without spokes
 //! - `clearing`: tracks of other nets laid again elsewhere, so that a pad gets its spokes
 
 mod clearing;
+mod own_via;
 mod site;
 mod ways;
 
@@ -19,6 +21,7 @@ use ecad_rules::{Constraint, Item, shape};
 
 use crate::world::World;
 pub use clearing::{Cleared, clear_for};
+pub use own_via::to_own_via;
 use site::Site;
 
 /// A pad with too few spokes on one layer of an area. The numbers are those of the board.

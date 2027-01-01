@@ -11,7 +11,7 @@ use ecad_rules::{Constraint, ItemId};
 use super::Stitched;
 use crate::place::{ViaOptions, place_via};
 use crate::route::Mode;
-use crate::teardrops::from_side;
+use crate::teardrops::is_off_rim;
 use crate::world::{Kind, World};
 
 /// Places a through via at each place where it fits as it is, without moving it onto a pad or a track.
@@ -117,7 +117,8 @@ pub(super) fn keeps_planes_whole(world: &World, via: &Via) -> bool {
     world.pours_at(via.at).filter(|hit| hit.net != via.net).all(|hit| {
         let zone = &board.zones[hit.zone as usize];
         let fill = &zone.fills[hit.fill as usize];
-        from_side(&fill.outline, via.at) >= (via.size / 2 + zone.clearance + via.size) as f64
+        let least = (via.size / 2 + zone.clearance + via.size) as f64;
+        is_off_rim(&fill.outline, via.at, least)
     })
 }
 

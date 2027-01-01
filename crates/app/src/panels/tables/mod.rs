@@ -1,7 +1,7 @@
 //! The tables panel: what the checks found, and all nets, parts, tracks and vias.
 //!
 //! - `columns` and `cells`: what each table holds; `found`: those of what the checks found; `changes`: those of what
-//!   differs from an earlier version; `needs`: those of what the layout needs; `areas` and `holes`: those of copper areas and of holes; `order`: filtering and
+//!   differs from an earlier version; `needs`: those of what the layout needs; `finish`: those of what looks unfinished; `areas` and `holes`: those of copper areas and of holes; `order`: filtering and
 //!   sorting it; `only`: showing one group of nets; `csv`: saving it
 //! - `view`: the rows on screen; `choosing`: choosing one; `head`: the tabs and the filter over them
 
@@ -11,6 +11,7 @@ mod changes;
 mod choosing;
 pub(crate) mod columns;
 mod csv;
+mod finish;
 pub(crate) mod found;
 mod head;
 mod holes;
@@ -192,6 +193,7 @@ impl Workspace {
             from: self.measured_from(),
             changes: self.compare.comparing.as_ref().map(|c| &c.differences[..]),
             needs: self.layout_needs.list.as_ref().map(|list| &list[..]),
+            unfinished: self.layout_needs.unfinished.as_ref().map(|list| &list[..]),
         }
     }
 
@@ -224,6 +226,7 @@ impl Workspace {
             Some(TableTab::TestPoints) => "test-points",
             Some(TableTab::Changes) => "changes",
             Some(TableTab::Needs) => "layout-needs",
+            Some(TableTab::Finish) => "unfinished",
             Some(TableTab::Drc) => "board-checks",
             Some(TableTab::Erc) => "schematic-checks",
             _ => "parts",
@@ -293,6 +296,7 @@ impl Workspace {
         let findings = self.findings_behind(tab).cloned();
         let changes = self.compare.comparing.as_ref().map(|c| c.differences.clone());
         let needs = self.layout_needs.list.clone();
+        let unfinished = self.layout_needs.unfinished.clone();
         let bom = stamp.list.grouped.then(|| {
             (
                 self.bom.list.clone(),
@@ -323,6 +327,7 @@ impl Workspace {
                 from: stamp.from,
                 changes: changes.as_ref().map(|all| &all[..]),
                 needs: needs.as_ref().map(|list| &list[..]),
+                unfinished: unfinished.as_ref().map(|list| &list[..]),
             };
             table.order(stamp.sort, &stamp.ask)
         });

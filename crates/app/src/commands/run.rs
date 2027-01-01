@@ -70,7 +70,7 @@ impl Workspace {
                     self.selection,
                     Selection::Parts(_) | Selection::Tracks(_) | Selection::Vias(_)
                 ),
-                "toroute" | "onlayer" | "needs" => self.design.has_board,
+                "toroute" | "onlayer" | "needs" | "layoutfinish" => self.design.has_board,
                 "all" => self.design.has_board || self.can_draft(),
                 "copper" => self.has_copper(),
                 "partname" => !self.selected_parts().is_empty(),
@@ -370,6 +370,7 @@ impl Workspace {
             "areas" => self.show_table(TableTab::Areas, window, cx),
             "holes" => self.show_table(TableTab::Holes, window, cx),
             "needs" => self.show_table(TableTab::Needs, window, cx),
+            "layoutfinish" => self.show_table(TableTab::Finish, window, cx),
             "addneed" => self.ask_for_layout_need(None, window, cx),
             "csv" => self.save_table(window, cx),
             "image" => self.save_picture(window, cx),

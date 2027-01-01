@@ -85,7 +85,8 @@ fn a_run_beside_the_middle_of_a_pad_moves_onto_it() {
     let after = smoothed(&joined(&[(0., 0.), (9., 3.03)], along(1, &beside)));
     let level = lines(&after)[0];
     assert_eq!((level.0, level.1.y), (at((0., 0.)), 0), "{:?}", lines(&after));
-    assert_eq!(after.tracks.len(), 2);
+    // The last one goes straight into the other pad.
+    assert_eq!(after.tracks.len(), 3);
 }
 
 #[test]
@@ -203,4 +204,42 @@ fn it_is_one_step_to_undo() {
     assert_ne!(lines(history.board()), lines(&board));
     history.undo();
     assert_eq!(lines(history.board()), lines(&board));
+}
+
+/// The pads are 1 mm wide.
+#[test]
+fn a_track_bends_only_outside_its_pads() {
+    let slanted = [(0., 0.), (5., 5.)];
+    let bent_inside = [(0., 0.), (0.3, 0.), (3.3, 3.), (8., 3.)];
+    for way in [&slanted[..], &bent_inside] {
+        let pads = [way[0], way[way.len() - 1]];
+        let after = smoothed(&joined(&pads, along(1, way)));
+        for place in pads.map(at) {
+            let own = lines(&after).into_iter().find(|(a, b)| *a == place || *b == place);
+            let (a, b) = own.unwrap();
+            assert!(a.x == b.x || a.y == b.y, "{:?}", lines(&after));
+            assert!(a.distance(b) >= mm(0.5) as f64, "{:?}", lines(&after));
+        }
+    }
+}
+
+#[test]
+fn a_corner_is_cut_as_wide_as_people_cut_it_where_there_is_room() {
+    let longest_cut = |board: &Board| {
+        let slants = lines(board)
+            .into_iter()
+            .filter(|(a, b)| a.x != b.x && a.y != b.y)
+            .map(|(a, b)| a.distance(b));
+        slants.fold(0.0, f64::max)
+    };
+    // The way past the corner is walled in, so that no longer slant fits.
+    let around = [(-4.0, 0.0), (3.95, 0.0), (4.0, -0.05), (4.0, -8.0)];
+    let ends = [around[0], around[3]];
+    let mut board = joined(&ends, along(1, &around));
+    let tracks = Arc::make_mut(&mut board.tracks);
+    let width = tracks[0].width as f64;
+    let wall = along(2, &[(-3.0, -0.8), (3.2, -0.8), (3.2, -7.0)]).into_iter();
+    tracks.extend(wall.map(|track| Track { locked: true, ..track }));
+    let cut = longest_cut(&smoothed(&board));
+    assert!((3.0 * width..4.0 * width).contains(&cut), "{cut}");
 }

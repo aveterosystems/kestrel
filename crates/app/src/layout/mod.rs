@@ -114,6 +114,8 @@ pub(crate) enum TableTab {
     Changes,
     /// What the circuit needs of its layout.
     Needs,
+    /// What looks unfinished on the board though no rule forbids it.
+    Finish,
 }
 
 /// A box in the window, in pixels.

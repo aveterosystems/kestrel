@@ -7,7 +7,7 @@ use ecad_model::{LayerId, NetId, Nm, Point, ShapeKind, ViaKind};
 
 use super::{NoStitch, ViaRows};
 use crate::route::drill;
-use crate::teardrops::{circle, encloses, from_side};
+use crate::teardrops::{circle, encloses, is_off_rim};
 use crate::world::World;
 
 /// The places on a grid of the chosen pitch, centred on the area, and the net of the vias.
@@ -72,7 +72,7 @@ fn shape_rings(kind: &ShapeKind) -> Option<Area> {
 /// Whether a via of this radius at `p` lies wholly inside the rings.
 fn holds(rings: &[Vec<Point>], p: Point, radius: Nm) -> bool {
     let crossings = rings.iter().filter(|ring| encloses(ring, p)).count();
-    crossings % 2 == 1 && rings.iter().all(|ring| from_side(ring, p) >= radius as f64)
+    crossings % 2 == 1 && rings.iter().all(|ring| is_off_rim(ring, p, radius as f64))
 }
 
 fn via_radius(world: &World, net: NetId, at: Option<Point>, options: &ViaRows) -> Nm {

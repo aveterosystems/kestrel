@@ -12,13 +12,17 @@
 //! - `joints`: where its tracks join each other and other copper, and which of these places stay
 //! - `stretch`: what lies between two of those
 //! - `better`: a better way for one stretch
+//! - `exits`: straight out of pads
 //! - `jogs`: small steps to the side taken out
+//! - `cuts`: corners cut as wide as people cut them
 //! - `grid`: legs between others put back on the router's grid
 //! - `grounds`: the areas that a stretch passes
 //! - `lay`: what of a round can be laid together
 //! - `size`: how many corners there are, and how long it all is
 
 mod better;
+mod cuts;
+mod exits;
 mod grid;
 mod grounds;
 mod jogs;

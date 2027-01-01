@@ -31,7 +31,7 @@ struct Parts<'a> {
 }
 
 /// The needs as wishes. What names a part or a pin that the board lacks is left out.
-pub(super) fn wishes(board: &Board, needs: &[Need]) -> Vec<Wish> {
+pub(crate) fn wishes(board: &Board, needs: &[Need]) -> Vec<Wish> {
     let ids = board.footprints.iter().map(|part| part_id(part)).zip(0..);
     let parts = Parts {
         board,

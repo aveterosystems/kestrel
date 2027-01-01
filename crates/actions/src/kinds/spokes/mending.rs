@@ -1,16 +1,20 @@
-//! Gives pads the spokes they lack, first beside everything as it is, and then with tracks moved out of the way. Each
+//! Gives pads the spokes they lack where they can't do without, first beside everything as it is, and then with tracks
+//! moved out of the way. Each
 //! change is kept only when the design rule check agrees on the board with its areas filled again.
 
 use std::collections::BTreeSet;
 use std::sync::Arc;
 
 use ecad_connect::Connectivity;
-use ecad_edit::Item;
+use ecad_edit::{Command, Item};
 use ecad_model::{Board, NetId, Track, Via};
 use ecad_route::{Cleared, Starved, World, add_spokes, clear_for};
 use ecad_rules::ItemId;
 
-use super::starved;
+use super::{
+    joining::{self, Join},
+    starved,
+};
 use crate::Watch;
 
 /// The board with the pads mended.
@@ -21,7 +25,9 @@ pub(crate) struct Mended {
     vias: Vec<usize>,
     /// The nets with tracks that made room.
     pub moved: Vec<NetId>,
-    /// The pads that still lack some, and how many have what they need.
+    /// Pads that do without spokes now.
+    pub joined: Vec<Join>,
+    /// The pads that still lack some, and how many got theirs.
     pub left: Vec<Starved>,
     pub mended: usize,
 }
@@ -34,15 +40,18 @@ pub(super) fn mend(
     watch: Watch,
 ) -> Option<Mended> {
     let board = world.board();
+    let joined = joining::join(world, pads, watch)?;
+    let lacking = joined.left.len();
     let mut mended = Mended {
-        world: world.clone(),
+        world: joined.world,
         tracks: (0..board.tracks.len()).collect(),
         vias: (0..board.vias.len()).collect(),
         moved: Vec::new(),
-        left: pads.to_vec(),
+        joined: joined.joins,
+        left: joined.left,
         mended: 0,
     };
-    if pads.is_empty() {
+    if lacking == 0 {
         return Some(mended);
     }
     mended.beside(watch)?;
@@ -52,7 +61,7 @@ pub(super) fn mend(
             mended.make_room(&pad, &may_move, watch)?;
         }
     }
-    mended.mended = pads.len() - mended.left.len();
+    mended.mended = lacking - mended.left.len();
     Some(mended)
 }
 
@@ -67,6 +76,11 @@ impl Mended {
         tracks
             .chain(gone(&self.vias, before.vias.len()).map(Item::Via))
             .collect()
+    }
+
+    /// The steps that set how the areas join these.
+    pub fn joins(&self) -> Vec<Command> {
+        joining::commands(&self.joined)
     }
 
     /// What it has besides that.
@@ -168,7 +182,7 @@ impl Mended {
 }
 
 /// Whether a pad is among those that lack spokes, however many.
-fn has(starved: &[Starved], pad: &Starved) -> bool {
+pub(super) fn has(starved: &[Starved], pad: &Starved) -> bool {
     let place = |pad: &Starved| (pad.footprint, pad.pad, pad.zone, pad.layer);
     starved.iter().any(|other| place(other) == place(pad))
 }

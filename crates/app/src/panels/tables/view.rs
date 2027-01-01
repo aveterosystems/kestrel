@@ -44,12 +44,12 @@ impl Workspace {
             "Working…"
         } else if all && to_route {
             "Everything is routed."
+        } else if all && self.awaits_layout_needs() && matches!(tab, TableTab::Needs | TableTab::Finish) {
+            "Working…"
         } else if all && tab == TableTab::Needs {
-            if self.awaits_layout_needs() {
-                "Working…"
-            } else {
-                "No layout needs were found."
-            }
+            "No layout needs were found."
+        } else if all && tab == TableTab::Finish {
+            "Nothing looks unfinished."
         } else if all && Set::of(tab).is_some() {
             "Nothing was found."
         } else if all && self.assembly.is_some() {
@@ -297,7 +297,7 @@ pub(super) fn narrowest(table: &Table) -> f32 {
         1.0.. => set + 12. + table.gutter(),
         _ => match table.tab {
             TableTab::Nets => 800.,
-            TableTab::Drc | TableTab::Changes | TableTab::Needs => 620.,
+            TableTab::Drc | TableTab::Changes | TableTab::Needs | TableTab::Finish => 620.,
             TableTab::Tracks | TableTab::Areas => 560.,
             _ if columns.len() > 7 => 620.,
             _ => 480.,

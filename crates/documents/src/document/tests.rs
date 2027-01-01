@@ -101,6 +101,8 @@ fn a_picture_shows_the_page_or_a_part_of_it() {
     let document = Made::new(&["0 421 200 421 re f"]).open().unwrap();
     let whole = document.picture(1, None, &GO_ON).unwrap();
     assert_eq!((whole.width, whole.height), (1413, 2000));
+    let small = document.picture_within(1000, 1, None, &GO_ON).unwrap();
+    assert_eq!((small.width, small.height), (707, 1000));
     let part = |left, top, right, bottom| {
         let picture = document.picture(
             1,

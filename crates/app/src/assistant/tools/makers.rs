@@ -5,24 +5,24 @@
 use std::{
     collections::VecDeque,
     path::PathBuf,
-    sync::{Arc, Mutex, MutexGuard, PoisonError, atomic::Ordering, mpsc},
+    sync::{Arc, Mutex, MutexGuard, PoisonError, atomic::Ordering},
     thread,
-    time::{Duration, Instant},
 };
 
-use ecad_assist::{Agent, Choice, Event, Failure, Kind, Log, Spent, Start, StepWords, Tool, new_id};
+use ecad_assist::{Choice, Kind, Log, Spent, StepWords, Tool, Tools};
 use serde_json::{Value, json};
 
-use super::{Answer, Exchange, Known, Reader, few::Few, steps::Step};
-use crate::assistant::{account::home, conversation::State, instructions::maker_instructions};
+use super::{
+    Answer, Exchange, Known, Reader,
+    few::Few,
+    second::{Done, Job, Second},
+    steps::Step,
+};
+use crate::assistant::{conversation::State, instructions::maker_instructions};
 
 pub(super) const NAME: &str = "make_models";
 /// The tool of the second agent, which the first one has itself when there is no second.
 pub(super) const MODEL: &str = "make_model";
-/// How often is looked whether the work was stopped.
-pub(super) const LOOK: Duration = Duration::from_millis(100);
-/// Longer than any model should take.
-const PATIENCE: Duration = Duration::from_secs(900);
 /// The most models in one call.
 const MOST: usize = 30;
 
@@ -69,13 +69,10 @@ pub(super) fn plain(footprint: &str) -> String {
 
 /// Makes models while there are any to make. Dropping it stops the work.
 pub(in crate::assistant) struct Makers {
-    kind: Kind,
-    program: PathBuf,
-    choice: Choice,
+    second: Second,
     /// What the second agent works with.
-    reader: Arc<Reader>,
+    pub(super) reader: Arc<Reader>,
     shared: Arc<Shared>,
-    log: Option<Log>,
 }
 
 #[derive(Default)]
@@ -90,6 +87,8 @@ struct Orders {
     notes: Vec<String>,
     /// What each of the agents took.
     spent: Vec<Vec<Spent>>,
+    /// What the last reviewer wanted mended.
+    review: Option<String>,
 }
 
 struct Order {
@@ -102,25 +101,47 @@ impl Shared {
     fn lock(&self) -> MutexGuard<'_, Orders> {
         self.0.lock().unwrap_or_else(PoisonError::into_inner)
     }
+
+    /// Where the next agent writes what it takes.
+    fn new_bill(&self) -> usize {
+        let mut orders = self.lock();
+        orders.spent.push(vec![]);
+        orders.spent.len() - 1
+    }
+
+    fn bill(&self, place: usize, spent: Vec<Spent>) {
+        self.lock().spent[place] = spent;
+    }
 }
 
 impl Makers {
     /// `reader` is one of its own, without makers.
     pub fn new(kind: Kind, program: PathBuf, choice: Choice, reader: Reader) -> Self {
         Self {
-            kind,
-            program,
-            choice,
+            second: Second {
+                kind,
+                program,
+                choice,
+                log: None,
+            },
             reader: Arc::new(reader),
             shared: Arc::default(),
-            log: None,
         }
     }
 
     /// Has the work written down beside that of the first agent.
     pub fn logged(mut self, log: Option<Log>) -> Self {
-        self.log = log;
+        self.second.log = log;
         self
+    }
+
+    /// What the last reviewer wanted mended.
+    pub(super) fn last_review(&self) -> Option<String> {
+        self.shared.lock().review.clone()
+    }
+
+    pub(super) fn keep_review(&self, list: String) {
+        self.shared.lock().review = Some(list);
     }
 
     pub fn is_busy(&self) -> bool {
@@ -133,6 +154,20 @@ impl Makers {
         let mut orders = self.shared.lock();
         orders.is_stopped = true;
         orders.waiting.clear();
+    }
+
+    /// Has the second agent do one thing while the first waits for what it says.
+    pub(super) fn ask(&self, name: &str, instructions: String, tools: Arc<dyn Tools>, brief: &str) -> Done {
+        let place = self.shared.new_bill();
+        self.second.work(Job {
+            name: name.to_owned(),
+            instructions,
+            tools,
+            brief,
+            is_stopped: &|| self.reader.known().is_none_or(|known| known.is_stopped()),
+            waits: &|| false,
+            spent: &|spent| self.shared.bill(place, spent),
+        })
     }
 
     /// Why models weren't made, each told once.
@@ -167,12 +202,9 @@ impl Makers {
         all.waiting.extend(orders);
         if !std::mem::replace(&mut all.is_working, true) {
             let maker = Maker {
-                kind: self.kind,
-                program: self.program.clone(),
-                choice: self.choice.clone(),
+                second: self.second.clone(),
                 reader: self.reader.clone(),
                 shared: self.shared.clone(),
-                log: self.log.clone(),
             };
             let started = thread::Builder::new()
                 .name("3D model maker".into())
@@ -219,12 +251,9 @@ impl Drop for Makers {
 
 /// The thread that makes one model after the other.
 struct Maker {
-    kind: Kind,
-    program: PathBuf,
-    choice: Choice,
+    second: Second,
     reader: Arc<Reader>,
     shared: Arc<Shared>,
-    log: Option<Log>,
 }
 
 /// How the work on a model ended.
@@ -269,62 +298,21 @@ impl Maker {
     /// Has an agent of its own make a model.
     fn made(&self, order: &Order) -> End {
         let tools = Arc::new(Few::new(self.reader.clone()));
-        let name = format!("3D model of {}", plain(&order.footprint));
-        let (tell, heard) = mpsc::channel();
-        let start = Start {
-            kind: self.kind,
-            program: self.program.clone(),
+        let place = self.shared.new_bill();
+        let done = self.second.work(Job {
+            name: format!("3D model of {}", plain(&order.footprint)),
             instructions: maker_instructions(),
             tools: tools.clone(),
-            session: None,
-            choice: self.choice.clone(),
-            may_search: false,
-            home: home(self.kind),
-            log: self.log.as_ref().map(|log| log.beside(name)),
-        };
-        let agent = match Agent::start(start, move |event| drop(tell.send(event))) {
-            Ok(agent) => agent,
-            Err(why) => return End::NotMade(in_words(self.kind, why)),
-        };
-        agent.say(&new_id(), &order.brief);
-        let place = {
-            let mut orders = self.shared.lock();
-            orders.spent.push(vec![]);
-            orders.spent.len() - 1
-        };
-        let (mut began, mut words) = (Instant::now(), String::new());
-        let why = loop {
-            if self.is_stopped() {
-                return End::Stopped;
-            }
-            if self.reader.held.load(Ordering::Relaxed) {
-                began = Instant::now();
-            }
-            match heard.recv_timeout(LOOK) {
-                Ok(Event::Words(more)) => words += &more,
-                Ok(Event::Paragraph) => words.clear(),
-                Ok(Event::Spent(spent)) => self.shared.lock().spent[place] = spent,
-                Ok(Event::Done { .. }) => break words,
-                Ok(Event::Failed(why) | Event::Ended(why)) => break in_words(self.kind, why),
-                Err(mpsc::RecvTimeoutError::Disconnected) => break format!("{} ended.", self.kind.name()),
-                Err(mpsc::RecvTimeoutError::Timeout) if began.elapsed() > PATIENCE => {
-                    break "It took too long.".to_owned();
-                }
-                Ok(_) | Err(mpsc::RecvTimeoutError::Timeout) => {}
-            }
-        };
+            brief: &order.brief,
+            is_stopped: &|| self.is_stopped(),
+            waits: &|| self.reader.held.load(Ordering::Relaxed),
+            spent: &|spent| self.shared.bill(place, spent),
+        });
         // One that was made is there, whatever came after.
-        match tools.has_made.load(Ordering::Relaxed) {
-            true => End::Made,
-            false => End::NotMade(why.trim().to_owned()),
+        match done {
+            Done::Stopped => End::Stopped,
+            _ if tools.has_made.load(Ordering::Relaxed) => End::Made,
+            Done::Said(why) | Done::Failed(why) => End::NotMade(why),
         }
-    }
-}
-
-fn in_words(kind: Kind, why: Failure) -> String {
-    match why {
-        Failure::Limit { .. } => format!("The limit of your {} is reached.", kind.account()),
-        Failure::Ended(why) | Failure::Other(why) if !why.is_empty() => why,
-        _ => format!("{} couldn't be asked.", kind.name()),
     }
 }

@@ -46,7 +46,9 @@ impl Workspace {
 }
 
 /// What can be begun with, the most urgent first. Each says nothing if it doesn't suit the design.
-const ALL: [fn(&State) -> Option<String>; 8] = [build, example, layout, errors, routing, supply, decoupling, purpose];
+const ALL: [fn(&State) -> Option<String>; 9] = [
+    build, example, layout, errors, routing, review, supply, decoupling, purpose,
+];
 
 fn questions(state: &State) -> Vec<String> {
     ALL.iter().filter_map(|question| question(state)).take(MOST).collect()
@@ -78,6 +80,10 @@ fn routing(state: &State) -> Option<String> {
         1 => Some("Route the last connection".to_owned()),
         missing => Some(format!("Route the {missing} connections that are left")),
     }
+}
+
+fn review(state: &State) -> Option<String> {
+    (state.placed > 0 && state.missing == 0).then(|| "What would a reviewer mend in this layout?".to_owned())
 }
 
 fn supply(state: &State) -> Option<String> {
@@ -139,10 +145,12 @@ mod tests {
             has_drop: true,
             ..board
         };
-        let done = questions(&done);
-        assert_eq!(done[0], "What does the one error mean?");
-        assert_eq!(done[1], "Route the last connection");
-        assert_eq!(done[2], "Where does +3V3 lose most of its voltage?");
+        let asked = questions(&done);
+        assert_eq!(asked[0], "What does the one error mean?");
+        assert_eq!(asked[1], "Route the last connection");
+        assert_eq!(asked[2], "Where does +3V3 lose most of its voltage?");
+        let routed = State { missing: 0, ..done };
+        assert_eq!(questions(&routed)[1], "What would a reviewer mend in this layout?");
     }
 
     #[gpui::test]

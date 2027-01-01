@@ -1,11 +1,11 @@
 //! `read_layout_needs`: what the circuit needs of its layout, and whether the board gives it.
 
 use ecad_actions::{
-    needs::{Listed, all_of, heading, is_missed, whole, without_limit},
+    needs::{Listed, all_of, heading, is_missed, source, whole, without_limit},
     words::counted,
 };
 use ecad_assist::{StepWords, Tool};
-use ecad_needs::{Need, judge, part_id};
+use ecad_needs::{Need, Origin, judge, part_id};
 use serde_json::{Value, json};
 
 use super::{Answer, Known, given, steps::named};
@@ -51,20 +51,36 @@ pub(super) fn answer(known: &Known, given: &Value) -> Result<Answer, String> {
     }
     let judged = judge(&design.board, &needs);
     let missed = judged.iter().filter(|judged| is_missed(judged)).count();
-    let line = |(need, judged)| {
+    // Many share a source, so each is written once.
+    let mut sources: Vec<String> = vec![];
+    let line = |(need, judged): (&Need, _)| {
         let mark = if is_missed(judged) { "NOT MET: " } else { "" };
-        format!("- {mark}{}", whole(&design.board, need, judged))
+        let number = (!matches!(need.origin, Origin::Found(None))).then(|| {
+            let source = source(&need.origin);
+            let at = sources.iter().position(|other| *other == source);
+            at.unwrap_or_else(|| {
+                sources.push(source);
+                sources.len() - 1
+            })
+        });
+        let number = number.map_or_else(String::new, |n| format!(" [{}]", n + 1));
+        format!("- {mark}{}{number}", whole(&design.board, need, judged))
     };
     let wrong = wrong.iter().map(|one| heading(&design.board, &one.need));
     let wrong = wrong.map(|heading| format!("- Marked as wrong, doesn't count: {heading}"));
     let open = without_limit(&design.board, &needs, &judged).map(|open| format!(" {open}"));
     let lines: Vec<String> = needs.iter().zip(&judged).map(line).chain(wrong).collect();
+    let sources = sources
+        .iter()
+        .enumerate()
+        .map(|(n, source)| format!("\n[{}] {source}", n + 1));
     Ok(Answer {
         text: format!(
-            "{}, {missed} not met.{}\n{}",
+            "{}, {missed} not met.{}\n{}\nSources, where none is given it's a rule of thumb:{}",
             counted(needs.len(), "need"),
             open.unwrap_or_default(),
-            lines.join("\n")
+            lines.join("\n"),
+            sources.collect::<String>()
         ),
         figure: format!("{missed} not met"),
         ..Answer::default()

@@ -95,15 +95,19 @@ fn session() -> Option<Session> {
     Some(Session { folder, id, is_old })
 }
 
-/// One that has no second agent beside it makes the models itself.
+/// One that has no second agent beside it makes the models itself, and has no reviewer.
 fn instructions_for(tools: &dyn Tools) -> String {
     let has_makers = tools.list().iter().any(|tool| tool.name == "make_models");
     let own = "Order models once the parts are settled, all in one call, and go on without waiting.";
+    let reviewed = "Then ask_reviewer, and mend what it lists before you work out any copper.";
     let instructions = instructions();
-    assert!(instructions.contains(own));
+    assert!(instructions.contains(own) && instructions.contains(reviewed));
     match has_makers {
         true => instructions,
-        false => instructions.replace(own, "").replace("make_models", "make_model"),
+        false => instructions
+            .replace(own, "")
+            .replace("make_models", "make_model")
+            .replace(reviewed, ""),
     }
 }
 

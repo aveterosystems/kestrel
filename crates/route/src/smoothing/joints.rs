@@ -8,7 +8,7 @@ use ecad_rules::shape::{self, Core, Outline, Part};
 use ecad_rules::{Item, ItemId};
 
 use crate::own::OwnCopper;
-use crate::route::{ends, long_axis, only};
+use crate::route::{ends, only, straight_out};
 use crate::search::PadEnd;
 use crate::shape::on_leg;
 use crate::tool::Pen;
@@ -297,7 +297,7 @@ fn look(own: OwnCopper, layer: LayerId, thing: u32) -> Touched {
     let (middle, pad) = match own.world.item(thing) {
         Some(Item::Pad(part, pad)) => {
             let look = pad.on(layer);
-            (Some(shape::pad_centre(&look, &part.place)), long_axis(&look))
+            (Some(shape::pad_centre(&look, &part.place)), Some(straight_out(&look)))
         }
         Some(Item::Via(via)) => (Some(via.at), None),
         _ => (None, None),
