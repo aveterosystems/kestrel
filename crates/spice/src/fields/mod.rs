@@ -2,12 +2,14 @@
 //!
 //! [`Fields`] holds the fields of one part with their variables filled in. Where a resistor,
 //! capacitor, inductor or source has none, `inferred` reads its model from its Value, as KiCad does.
+//! `ratings` leaves off what a Value says after the value.
 //! `legacy` turns the fields of KiCad 6 and early 7 into these first. `pairs` reads the lists in
 //! `Sim.Params` and `Sim.Pins`.
 
 mod inferred;
 mod legacy;
 mod pairs;
+mod ratings;
 
 pub(crate) use legacy::{Named, migrate};
 pub(crate) use pairs::{params, pins};
@@ -47,6 +49,11 @@ pub const PINS: &str = "Sim.Pins";
 pub const ENABLE: &str = "Sim.Enable";
 /// Not KiCad's own, but how its libraries and most projects keep a part's tolerance.
 pub const TOLERANCE: &str = "Tolerance";
+
+/// The number a Value has for a resistor, capacitor, inductor or potentiometer, in SI notation.
+pub(crate) fn passive_number(value: &str) -> Option<String> {
+    inferred::passive_number(value).flatten()
+}
 
 impl Fields {
     /// The fields of a part from its reference and its fields by name, which have their variables

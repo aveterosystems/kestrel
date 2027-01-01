@@ -74,6 +74,37 @@ fn divider_operating_point() {
     assert!((current + 2.5e-3).abs() < 1e-12, "{current}");
 }
 
+#[test]
+#[ignore = "needs ngspice"]
+fn a_tolerance_or_rating_in_the_value_changes_nothing() {
+    let at_1_khz = |name: &str, r: &str, c: &str, l: &str| {
+        let parts = [
+            part("V1", "AC 1", ["in", "0"]),
+            part("R1", r, ["in", "a"]),
+            part("L1", l, ["a", "out"]),
+            part("C1", c, ["out", "0"]),
+        ];
+        let results = simulate(name, &parts, ".ac lin 1 1k 1k");
+        results.vector("v(/out)").expect(NEEDS).values.clone()
+    };
+    let plain = at_1_khz("bare-values", "1k", "100n", "1m");
+    assert_eq!(at_1_khz("tolerances", "1k 5%", "100n 10%", "1m 20%"), plain);
+    assert_eq!(at_1_khz("ratings", "1k 1/4W", "100n/50V", "1m 2A"), plain);
+}
+
+#[test]
+fn a_potentiometer_reads_its_value_as_a_resistor_does() {
+    for value in ["10k", "10k 10%"] {
+        let fields = [("Sim.Device", "R"), ("Sim.Type", "POT")];
+        let pot = Part {
+            fields: &fields,
+            ..part("RV1", value, ["in", "0"])
+        };
+        let text = netlist_of(&write("potentiometer", &[pot], &[])).text(None);
+        assert!(text.contains("potentiometer( r=10k )"), "{value}: {text}");
+    }
+}
+
 /// R = 1k and this C put the corner at 1 kHz. KiCad writes values to six figures, as here.
 const CORNER_C: f64 = 159.155e-9;
 
