@@ -151,6 +151,27 @@ fn a_pin_of_a_chip_is_joined_solid_and_gets_no_tracks() {
 }
 
 #[test]
+fn a_small_part_with_a_via_of_its_own_is_joined_by_that_alone() {
+    let mut board = wound_round();
+    let part = Arc::make_mut(&mut Arc::make_mut(&mut board.footprints)[0]);
+    part.pads[1].number = "2".into();
+    let ground = ecad_model::Zone {
+        layers: [ecad_model::LayerId(1)].into_iter().collect(),
+        ..(*board.zones[0]).clone()
+    };
+    Arc::make_mut(&mut board.zones).push(Arc::new(ground));
+    // One in the pad, and one far off that joins both areas.
+    let vias = [(0., 0.3), (4., 4.)].map(|at| sketch::via(1, (0, 1), at));
+    board.vias = Arc::new(vias.to_vec());
+    let board = filled(&board);
+    let done = with_run(&board, |run| super::run(true, run)).unwrap();
+    assert_eq!((&*done.said, done.commands.len()), ("Only vias join .1 now.", 1));
+    let after = filled(&done.commands[0].on(&board).unwrap().board);
+    assert_eq!(starved(&world_of(&after, &Default::default())), []);
+    assert_eq!(after.tracks, board.tracks);
+}
+
+#[test]
 fn a_pin_that_only_its_spoke_joins_to_the_pad_beside_it_keeps_the_spoke() {
     let mut board = board();
     let pin = |number: &str, net, at| ecad_model::Pad {

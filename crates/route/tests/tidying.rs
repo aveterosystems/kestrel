@@ -137,3 +137,16 @@ fn a_tidy_board_has_nothing_to_do() {
     };
     assert!(tidy_tracks(&board, no_stubs).command.is_none());
 }
+
+#[test]
+fn a_track_from_a_via_goes_when_it_only_ends_in_the_copper_the_via_stands_in() {
+    let gone = |via: sketch::At| {
+        let mut board = with_tracks(vec![sketch::track(1, 0, via, (1.0, 0.0))]);
+        board.zones = Arc::new(vec![Arc::new(sketch::zone(1, 0, &[((-1.0, -1.0), (3.0, 3.0))]))]);
+        board.vias = Arc::new(vec![sketch::via(1, (0, 1), via)]);
+        kinds(&tidy_tracks(&board, Tidying::default()).done, TidyKind::Dangling)
+    };
+    assert_eq!(gone((0.0, 0.0)), 1);
+    // The via outside the area needs it.
+    assert_eq!(gone((-2.0, 0.0)), 0);
+}

@@ -1,16 +1,16 @@
 //! Adding the thermal spokes that pads in copper areas lack.
 //!
-//! - `solid`: pins of chips, joined without spokes, which looks cleaner than a short track beside each
+//! - `joining`: pins of chips and pads with a via of their own do without, which looks cleaner than a short track beside each
 //! - `mending`: the other pads mended one after the other, with tracks moved out of the way where that is allowed
 
+mod joining;
 mod mending;
-mod solid;
 
 use std::sync::Arc;
 
 use ecad_check::drc::{self, Kind as Fault, Limit};
 use ecad_edit::{Command, Groups, Item, Laying, New};
-use ecad_model::{Board, Severity, Zone};
+use ecad_model::{Board, PadJoin, Severity, Zone};
 use ecad_route::{Laid, Starved, World};
 use ecad_rules::{ItemId, shape};
 use serde_json::json;
@@ -77,24 +77,25 @@ pub(crate) fn run(move_tracks: bool, run: &Run) -> Result<Done, String> {
     if !mended.moved.is_empty() {
         said.push(format!("Moved tracks{} to make room.", of_nets(board, &mended.moved)));
     }
-    if !mended.solid.is_empty() {
-        let names = pad_names(board, &mended.solid);
-        said.push(format!("Areas join {} solid now.", listed(names.iter(), 3)));
+    let names = |how| pad_names(board, &joining::pads(&mended.joined, how));
+    let (solid, by_via) = (names(PadJoin::Solid), names(PadJoin::None));
+    if !solid.is_empty() {
+        said.push(format!("Areas join {} solid now.", listed(solid.iter(), 3)));
+    }
+    if !by_via.is_empty() {
+        said.push(format!("Only vias join {} now.", listed(by_via.iter(), 3)));
     }
     if !places.is_empty() {
         said.push(no_room);
     }
     let (tracks, vias) = mended.came();
-    let command = Command::Route {
+    let (remove, tracks) = (mended.gone(board), tracks.into_iter().map(New::Track));
+    let add: Vec<New> = tracks.chain(vias.into_iter().map(New::Via)).collect();
+    let command = (!add.is_empty()).then_some(Command::Route {
         what: Laying::Spokes,
-        remove: mended.gone(board),
-        add: tracks
-            .into_iter()
-            .map(New::Track)
-            .chain(vias.into_iter().map(New::Via))
-            .collect(),
-    };
-    let command = (mended.mended > 0).then_some(command);
+        remove,
+        add,
+    });
     Ok(Done {
         left,
         places,

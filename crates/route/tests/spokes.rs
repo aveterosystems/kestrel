@@ -9,7 +9,7 @@ use common::sketch::{self, at};
 use common::*;
 use ecad_check::drc::{self, Checked, Kind, Progress};
 use ecad_model::*;
-use ecad_route::{Spokes, Starved, add_spokes};
+use ecad_route::{Spokes, Starved, add_spokes, to_own_via};
 use ecad_rules::Rules;
 use ecad_rules::shape::Strokes;
 
@@ -200,28 +200,32 @@ fn a_spoke_passes_a_via_that_the_pad_lies_on() {
 }
 
 #[test]
-fn a_spoke_goes_straight_on_through_the_pad_s_own_via() {
-    // The via stands in the gap above the pad, where the area's own spokes are not.
-    let stem = sketch::track(1, 0, (0., 0.), (0., -0.8));
-    let mut board = with_area(&[(0., 0.)], vec![on_the_right(), stem]);
-    board.vias = Arc::new(vec![sketch::via(1, (0, 3), (0., -0.8))]);
-    let board = filled(board);
-    assert_eq!(starved(&board, 3), 1);
-    let spokes = add_spokes(&world(&board), &[PAD]);
-    let [(_, tracks)] = &spokes.joined[..] else {
-        panic!("{spokes:?}")
+fn a_pad_reaches_its_own_via_straight_out_of_a_side_or_not_at_all() {
+    let way = |via: sketch::At, tracks: Vec<Track>| {
+        let mut board = with_area(&[(0., 0.)], tracks);
+        board.vias = Arc::new(vec![sketch::via(1, (0, 3), via)]);
+        to_own_via(&world(&filled(board)), &PAD)
     };
-    let [track] = &tracks[..] else { panic!("{tracks:?}") };
+    let Some(Some(track)) = way((0.2, -1.3), vec![]) else {
+        panic!()
+    };
     let TrackShape::Line { start, end } = track.shape else {
         panic!()
     };
-    assert_eq!((start, end.x), (at((0., 0.)), 0));
-    // Out of the via as well, as KiCad finds fault with an end in a via beside its middle.
-    assert!(end.y < mm(-1.1) && end.y > mm(-1.3), "{end:?}");
-    let after = laid(&board, &spokes);
-    assert_eq!(starved(&after, 3), 0);
-    let new = |kind: &Kind| !faults(&board).contains(kind);
-    assert!(!faults(&after).iter().any(new), "{:?}", faults(&after));
+    assert_eq!((start, end), (at((0.2, 0.)), at((0.2, -1.3))));
+    // Joined already: in the pad, or at the end of a track.
+    assert_eq!(way((0., 0.3), vec![]), Some(None));
+    let stem = sketch::track(1, 0, (0., 0.), (0., -1.3));
+    assert_eq!(way((0., -1.3), vec![stem]), Some(None));
+    let round = [((0., 0.), (1.3, 0.)), ((1.3, 0.), (1.3, -1.3))].map(|(a, b)| sketch::track(1, 0, a, b));
+    assert_eq!(way((1.3, -1.3), round.to_vec()), Some(None));
+    // Not its own, off to one side, or behind a track of another net.
+    assert_eq!(way((0., -2.6), vec![]), None);
+    assert_eq!(way((0.9, -0.9), vec![]), None);
+    assert_eq!(
+        way((0., -1.3), vec![sketch::track(2, 0, (-2., -0.75), (2., -0.75))]),
+        None
+    );
 }
 
 #[test]

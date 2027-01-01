@@ -23,7 +23,7 @@ The method is known: nets bargain for places until no two want the same one ([Pa
 9. **Necks.** Each narrow part gets as wide as it has room for.
 10. **Areas.** Areas are filled again round the new tracks. If that cut one apart or left a pad without its area, the router goes on from there. Its own tracks may move for that, except those of nets with areas.
 11. **Vias for the current.** Where one via is too few for its tracks, more go beside it (see [Vias by current](#vias-by-current)).
-12. **Thermal spokes.** Pads that the new tracks took spokes from get them back as short tracks into the area, on another side. Where there's no room, its own new tracks are moved for that.
+12. **Thermal spokes.** Pads that the new tracks took spokes from do without where they can, as pins of chips and pads with a via of their own. The others get them back as short tracks into the area, on another side. Where there's no room, its own new tracks are moved for that.
 13. **Smoothing.** The new tracks lose needless corners and small jogs (see [Smoothing tracks](#smoothing-tracks)). Those of nets that go with a clock are [matched](#matching-lengths) then.
 
 A net with an area is joined to it by a track and a via beside the pad. Holes stay out of a net's own solder pads, and 0.25 mm from their edges where there's room, so that solder mask keeps the solder on the pad ([Eurocircuits](https://www.eurocircuits.com/pcb-assembly-guidelines-tombstoning/)). In a crowded place a hole may come nearer, but never into the pad. Only the pad under a part, or one marked as a heatsink, may have holes in it. Neither holds where the board has its vias filled and capped.
@@ -287,14 +287,15 @@ It's written as the pad's own setting, so KiCad fills the same copper. What a pa
 
 A pad in an area has a "starved thermal" when tracks or neighbours leave it fewer spokes than the rules ask for. **Add missing thermal spokes** in the Route menu mends all of them on the board, and `add_thermal_spokes` is the same for the assistant. The engine is `crates/route/src/spokes`.
 
-First, the area joins the pad solid if it's a surface-mount pin of a part with more than two pins. An oven heats the whole board, so such a pin solders without spokes, and a short track beside each pin would look like something left over. A part with two ends can stand up in the oven if one end heats more slowly, and a pad with a hole is hard to solder by hand in a solid plane, so these keep their spokes.
+First, the area joins the pad solid if it's a surface-mount pin of a part with more than two pins. An oven heats the whole board, so such a pin solders without spokes, and a short track beside each pin would look like something left over. A part with two ends can stand up in the oven if one end heats more slowly, and a pad with a hole is hard to solder by hand in a solid plane, so these aren't joined solid.
+
+Next, a surface-mount pad that has a via of its own within 2 mm, straight out of one of its sides, does without spokes. The area leaves it alone, and the via joins the two. Where no track led to that via yet, one is laid. A via that the pad reaches through the pad beside it counts as well. KiCad's check asks for spokes only where the area joins the pad itself.
 
 Beside any other pad it lays a short straight track from the pad into the filled copper. KiCad's check counts such a track as a spoke (`drc_test_provider_zone_connections.cpp`), and it's laid only where it does the work of one:
 
 - Its whole width leaves the pad, and halfway across the gap it touches neither another spoke nor other copper of its net.
 - It ends in the area past the gap, at most 2 mm from the pad.
-- Where the pad has a via of its own straight beside it, it goes on through the middle of that into the area. The via is the pad's other way out, so the track may lie in a spoke that's there already.
-- Otherwise it goes straight out, at an eighth of a turn, or where none of these has room at an angle between them.
+- It goes straight out of a side, or where that has no room at 45 degrees, or else at an angle between.
 - It starts in the pad and may pass a via of its net that the pad lies on.
 - It's as wide as the area's own spokes, or else narrower in steps of 0.05 mm, down to the least width of the area and of its tracks.
 - It keeps every rule that a routed track keeps.
@@ -308,7 +309,6 @@ A pad that still lacks spokes is named.
 What it doesn't do, and why:
 
 - **Turning the spokes of a pad** changes the part, and KiCad's check then finds that it differs from its library.
-- **A via beside the pad** joins it to other layers, but the check still finds too few spokes on this one.
 - **A solid join of a small part or a pad with a hole** draws the heat away in soldering. It stays the designer's choice, in the settings of the pad.
 
 | Boards | Starved pads before | After, by KiCad's check | Anything else worse |

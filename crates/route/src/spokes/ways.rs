@@ -1,5 +1,5 @@
-//! The places where a spoke can lead out of a pad: straight lines at every eighth of a turn of the pad, side by side, and
-//! where none of these has room at the turns between them.
+//! The places where a spoke can lead out of a pad: lines square to its sides, side by side, where none of these has room
+//! those at 45 degrees to them, and then the turns between.
 
 use ecad_model::{Nm, Point, Track};
 use ecad_rules::{
@@ -14,15 +14,16 @@ use crate::shape::Corners;
 use crate::tool::{Pen, Tool};
 
 /// How far apart lines and places on them are.
-pub(super) const STEP: Nm = 50_000;
+const STEP: Nm = 50_000;
 /// So many turns between the eighths are tried.
 const BETWEEN: usize = 6;
 
 /// The widest track for a spoke, and of those the shortest. With the pad as it was `before` room was made, it is one
 /// where there was no spoke then, whether the area has one there by now or not.
 pub(super) fn best(site: &Site, laid: &[Track], before: Option<&Site>) -> Option<Track> {
-    let (straight, between): (Vec<usize>, Vec<usize>) = (0..8 * BETWEEN).partition(|turn| turn % BETWEEN == 0);
-    [straight, between]
+    let (straight, others): (Vec<usize>, Vec<usize>) = (0..8 * BETWEEN).partition(|turn| turn % (2 * BETWEEN) == 0);
+    let (slanted, between) = others.into_iter().partition(|turn| turn % BETWEEN == 0);
+    [straight, slanted, between]
         .iter()
         .find_map(|turns| widest(site, lines(site, turns), laid, before))
 }
@@ -80,12 +81,11 @@ pub(super) fn in_the_way(site: &Site) -> Vec<Vec<u32>> {
 }
 
 /// A line past the middle of a pad.
-pub(super) struct Line {
-    pub from: Point,
-    /// Degrees, and the way that is.
-    pub along: (f64, f64),
+struct Line {
+    from: Point,
+    along: (f64, f64),
     /// How far beside the middle it is.
-    pub aside: Nm,
+    aside: Nm,
 }
 
 /// A spoke along a line.
@@ -113,12 +113,12 @@ fn lines(site: &Site, turns: &[usize]) -> Vec<Line> {
 }
 
 impl Line {
-    pub fn at(&self, n: Nm) -> Point {
+    fn at(&self, n: Nm) -> Point {
         self.from + times(self.along, n * STEP)
     }
 
     /// The place `n` steps along with those at both edges of a track.
-    pub fn across(&self, n: Nm, width: Nm) -> [Point; 3] {
+    fn across(&self, n: Nm, width: Nm) -> [Point; 3] {
         let side = times((-self.along.1, self.along.0), width / 2);
         let at = self.at(n);
         [at - side, at, at + side]
@@ -138,7 +138,7 @@ impl Line {
     }
 
     /// The first step outside.
-    pub fn leaves(&self, outline: &Outline, from: Nm) -> Nm {
+    fn leaves(&self, outline: &Outline, from: Nm) -> Nm {
         (from..).find(|&n| !outline.contains(self.at(n))).unwrap_or(from)
     }
 

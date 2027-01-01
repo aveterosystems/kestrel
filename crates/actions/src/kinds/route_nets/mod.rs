@@ -162,7 +162,7 @@ fn tracks(jobs: &Jobs, old_zones: usize, run: &Run) -> Result<Tracks, String> {
     let run = &Run { world: &world, ..*run };
     // The new tracks may have taken the place of spokes.
     let (mut kept, mut starved, mut ground, mut matched) = (0, Vec::new(), Vec::new(), Matched::default());
-    let (mut proven, mut joins) = (Proven::default(), None);
+    let (mut proven, mut joins) = (Proven::default(), Vec::new());
     if many.command().is_some() {
         followed.show(pairs::with(run.world.board(), &many.laid));
         followed.tell("tidying tracks".to_owned());
