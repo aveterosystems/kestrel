@@ -23,7 +23,7 @@ The method is known: nets bargain for places until no two want the same one ([Pa
 9. **Necks.** Each narrow part gets as wide as it has room for.
 10. **Areas.** Areas are filled again round the new tracks. If that cut one apart or left a pad without its area, the router goes on from there. Its own tracks may move for that, except those of nets with areas.
 11. **Vias for the current.** Where one via is too few for its tracks, more go beside it (see [Vias by current](#vias-by-current)).
-12. **Thermal spokes.** Pads that the new tracks took spokes from do without where they can, as pins of chips and pads with a via of their own. The others get them back as short tracks into the area, on another side. Where there's no room, its own new tracks are moved for that.
+12. **Thermal spokes.** Pads that the new tracks took spokes from do without where they can, as pins of chips and pads with a via of their own. The others get them back as short tracks into the area, on another side. Where there's no room, its own new tracks are moved for that, with two seconds for each try.
 13. **Smoothing.** The new tracks lose needless corners and small jogs (see [Smoothing tracks](#smoothing-tracks)). Those of nets that go with a clock are [matched](#matching-lengths) then.
 
 A net with an area is joined to it by a track and a via beside the pad. Holes stay out of a net's own solder pads, and 0.25 mm from their edges where there's room, so that solder mask keeps the solder on the pad ([Eurocircuits](https://www.eurocircuits.com/pcb-assembly-guidelines-tombstoning/)). In a crowded place a hole may come nearer, but never into the pad. Only the pad under a part, or one marked as a heatsink, may have holes in it. Neither holds where the board has its vias filled and capped.
@@ -80,7 +80,9 @@ On 18 real boards with their designer's placement and none of their tracks, one 
 
 A search that goes by the straight distance to its goal learns of what is in the way only by running into it. On a full board it looked at over a million places for one net, and the bargaining came to its limit after two to five rounds. It needs a few dozen.
 
-**A coarse map first** (`guide.rs`). For a way of 2 mm or more the board is taken in squares of eight by eight places. A square costs what the best of its rows and columns does, with its walls, the nets that are there now and those that have met there. From the goal back this gives about what is still to pay from each square, and the search goes by that. It's a guess, so the way may not be the cheapest. It only leads while nets bargain.
+**A coarse map first** (`guide.rs`). Where the nearest copper of the net is 2 mm away or more, be it a pad, a track or an area, the board is taken in squares of eight by eight places. A square costs what the best of its rows and columns does, with its walls, the nets that are there now and those that have met there. From the goal back this gives about what is still to pay from each square, and the search goes by that. It's a guess, so the way may not be the cheapest. It only leads while nets bargain.
+
+**The nearest copper is always in view** (`join.rs`). A search looks near its two ends first and at the whole board last. For an area it began with the pad alone, so a pad far from its area was looked for three times, twice in vain. On a board of six layers one 5 V net took more than half of all work like that.
 
 **Eight nets at a time** (`batches.rs`). Each is looked for as if only it moved, and then they're put on the board one after the other. A net that finds another of its eight in its new way is looked for again, which happens to about one in four. So the tracks are the same however many cores there are.
 
@@ -133,7 +135,7 @@ With **Lay side by side** on, the two nets of a differential pair are laid first
 - **Pairs with a gap of their own** are laid like this: from their net class, a custom rule or a tuning profile. In Board setup, Net classes, the width and gap can be typed as an impedance, such as 90 Ω, and are worked out from the stackup.
 - **Pairs that nobody has set up** too, if their names say what they carry: USB, PCI Express, HDMI, DisplayPort, MIPI, SATA, SGMII, SFI, LVDS clocks and Ethernet, such as USB_D_P and USB_D_N. DisplayPort lanes are also known by ML0 or DP0 alone, and TX and RX pairs count as serial links. A pair goes on behind its coupling capacitors, so one name is enough for both sides. They get a net class of their own in the same step, which can be changed afterwards like any other. Its width and gap give the impedance of the link, 90 Ω for USB, where the stackup is known and the halves come out no wider than 0.4 mm. Otherwise they are those of the default class. Other names that end like a pair, such as OUT_P and OUT_N, are single nets, and so are nets that are in a class already. That's `known_pairs.rs` in `crates/actions/src/kinds/route_nets`.
 - **The width can be less** where the full one has no way through, down to 40 %. It gets wider again wherever there is room.
-- **No pair costs a connection.** If more is open at the end than with single nets, the pairs are laid as single nets, and the answer says so. A pair nobody has set up that couldn't be laid side by side gets no class, so its nets have the usual width.
+- **No pair costs a connection.** If more is open at the end than with single nets, the pairs are laid as single nets, and the answer says so. A pair that leaves no way to a pad between its halves, such as the ground pin in the middle of a protector, is laid as single nets from the start, and only that pair. A pair nobody has set up that couldn't be laid side by side gets no class, so its nets have the usual width.
 - **The answer gives** the width, gap, impedance and the difference in length of each pair.
 - **On a board that's full already**, a pair rarely finds a way. Of ten pairs on finished demo boards, six were laid with all other tracks taken away, and none with them in place. So route pairs first.
 
@@ -142,7 +144,7 @@ With **Lay side by side** on, the two nets of a differential pair are laid first
 A line that comes in at a connector goes to its ESD protector first, and everything else on the net starts at the protector's own pad. A stub between the line and the protector lets the voltage rise before the protector takes it ([TI SLVA680](https://www.ti.com/lit/pdf/slva680), page 4). That's `crates/route/src/many/nets/passing.rs`.
 
 - **Which parts are protectors** follows from the circuit, as in [placing](PLACEMENT.md): by the type number or the library, on a line that comes from a connector, also behind a fuse or a series resistor.
-- **It gives way.** Where there's no way past the protector, the line is joined as any other.
+- **It gives way.** Where there's no way past the protector, the line is joined as any other. That way is looked for once, as on a full board nothing else takes longer.
 - **Not for** nets with an area, and protectors that stand further from the connector than what they protect. Move the protector first.
 
 On 26 boards that the assistant had drawn, 8 of the 29 protected lines that could be measured had a stub of 2 to 13 mm. Routed again with this rule, none has. No connection was lost, and lengths and vias are about the same.
@@ -220,7 +222,7 @@ The board shows the tracks while they're laid, about once a second. It's the fir
 5. **Spokes.** Small parts with two ends get narrow ones, as in every new area. They're joined solid where spokes would choke the current: where it has to go through the pad, and at a part between two areas, such as a diode. So is a pad that the area reaches from one side only.
 6. **Corners** are cut by 0.5 mm.
 
-Route nets then goes round the areas and joins the pads that they leave. If more connections stay open with the areas than without, or more of those of the supplies, it lays the supplies as tracks and says so.
+Route nets then goes round the areas and joins the pads that they leave. If more connections stay open with the areas than without, or more of those of the supplies, it lays the supplies as tracks and says so. That second go needs a quarter of the time. On two layers there isn't the time for both: a short go with the areas and one without say which leaves less open, and that one gets all of it.
 
 **What it gives.** Three designs of our own, placed and then routed by the engine alone with the same loads. Nothing is open and KiCad finds no error in any of them. "Marked" has the last inner layer marked for power. The worst load is the largest drop at a part, as a share of its supply.
 
