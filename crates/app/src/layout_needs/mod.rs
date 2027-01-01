@@ -21,8 +21,8 @@ mod tests;
 use std::sync::Arc;
 
 use ecad_actions::{
-    needs::{all_of, figure, heading, is_missed, source, wanted},
     finish::unfinished,
+    needs::{all_of, figure, heading, is_missed, source, wanted},
 };
 use ecad_check::finish::Unfinished;
 use ecad_model::{Board, Nm, Schematic};

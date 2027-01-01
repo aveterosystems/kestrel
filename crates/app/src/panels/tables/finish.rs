@@ -1,6 +1,6 @@
 //! The table of what looks unfinished on the board though no rule forbids it: one row for each thing to mend.
 
-use ecad_check::finish::Fault;
+use ecad_check::finish::{Fault, turn};
 
 use crate::panels::tables::{
     cells::Cell,
@@ -20,7 +20,7 @@ impl Table<'_> {
         let (problem, fix, by) = match one.what {
             Fault::Turned { saves, .. } => ("The wrong way round", "Turn by 180°".to_owned(), saves),
             Fault::Facing { quarters, saves, .. } => {
-                let fix = format!("Turn by {}° with the small parts at its pins", u16::from(quarters) * 90);
+                let fix = format!("Turn by {} with the small parts at its pins", turn(quarters));
                 ("Doesn't face what it goes to", fix, saves)
             }
             Fault::OutOfLine { by, .. } => ("Out of line", "Line them up".to_owned(), by),
@@ -31,7 +31,10 @@ impl Table<'_> {
         };
         Some(match column {
             0 => {
-                let parts = one.parts().iter().filter_map(|part| self.design.board.footprints.get(*part));
+                let parts = one
+                    .parts()
+                    .iter()
+                    .filter_map(|part| self.design.board.footprints.get(*part));
                 text(parts.map(|part| part.reference()).collect::<Vec<_>>().join(", "))
             }
             1 => text(problem.to_owned()),

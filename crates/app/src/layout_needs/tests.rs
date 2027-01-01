@@ -1,4 +1,5 @@
 use ecad_actions::needs::Sort;
+use ecad_check::finish::Fault;
 use ecad_model::{Board, Point, Schematic, mm, to_mm};
 use ecad_needs::{Ask, Corrections, Document, Measured, Origin, Spot};
 use gpui::{Entity, TestAppContext, VisualTestContext};
@@ -96,6 +97,65 @@ fn a_need_is_looked_at_and_marked_as_not_needed(cx: &mut TestAppContext) {
     assert!(!is_wrong(cx));
     view.update(cx, |this, cx| this.select(Selection::Nothing, false, cx));
     view.read_with(cx, |this, _| assert!(this.chosen_need().is_none()));
+}
+
+#[gpui::test]
+fn a_part_the_wrong_way_round_is_listed_until_it_is_turned(cx: &mut TestAppContext) {
+    let (view, cx) = window(cx);
+    run(&view, "layoutfinish", cx);
+    let listed = |cx: &VisualTestContext| {
+        view.read_with(cx, |this, _| {
+            let list = this.layout_needs.unfinished.as_ref().unwrap();
+            let table = this.table(&this.design, TableTab::Finish);
+            assert_eq!(table.len(), list.len());
+            let row = |row| [0, 1, 2].map(|column| table.cell(row, column).text);
+            (0..list.len()).map(row).collect::<Vec<_>>()
+        })
+    };
+    let before = listed(cx);
+    // Half a turn puts a small part between two others the wrong way round.
+    let small = ["C", "R"].map(|kind| kind.to_owned());
+    let turned = view.update(cx, |this, _| {
+        let board = this.design.board.clone();
+        (0..board.footprints.len()).find(|&n| {
+            let part = &board.footprints[n];
+            let is_small = part.pads.len() == 2 && small.iter().any(|kind| part.reference().starts_with(&**kind));
+            let mut other = Board::clone(&board);
+            std::sync::Arc::make_mut(&mut std::sync::Arc::make_mut(&mut other.footprints)[n])
+                .place
+                .angle += 180.;
+            is_small
+                && ecad_actions::finish::unfinished(&other)
+                    .iter()
+                    .any(|one| matches!(one.what, Fault::Turned { part, .. } if part == n))
+        })
+    });
+    let turned = turned.expect("a part that is the right way round");
+    view.update(cx, |this, cx| this.select(Selection::Parts(vec![turned]), false, cx));
+    for _ in 0..2 {
+        run(&view, "rotate", cx);
+    }
+    run(&view, "layoutfinish", cx);
+    let after = listed(cx);
+    let name = view.read_with(cx, |this, _| {
+        this.design.board.footprints[turned].reference().to_owned()
+    });
+    let row = [&*name, "The wrong way round", "Turn by 180°"].map(str::to_owned);
+    assert!(!before.contains(&row) && after.contains(&row), "{after:?}");
+
+    let at = after.iter().position(|other| *other == row).unwrap();
+    run(&view, "vsch", cx);
+    run(&view, "layoutfinish", cx);
+    view.update(cx, |this, cx| this.choose_unfinished(at, cx));
+    view.read_with(cx, |this, _| {
+        assert_eq!(this.selection, Selection::Parts(vec![turned]));
+        assert_eq!(this.settings.layout.dock, Some(TableTab::Finish));
+        assert!(this.view == View::Board);
+    });
+    for _ in 0..2 {
+        run(&view, "undo", cx);
+    }
+    assert_eq!(listed(cx), before);
 }
 
 #[gpui::test]

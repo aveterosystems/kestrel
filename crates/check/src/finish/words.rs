@@ -17,16 +17,25 @@ impl Unfinished {
                 quarters,
                 saves,
             } => format!(
-                "{} doesn't face what it goes to: turned by {}° with the small parts at its pins, its connections get \
+                "{} doesn't face what it goes to: turned by {} with the small parts at its pins, its connections get \
                  about {} shorter.",
                 part(*n),
-                u16::from(*quarters) * 90,
+                turn(*quarters),
                 mm(*saves)
             ),
             Fault::OutOfLine { parts: [a, b], by } => {
                 format!("{} and {} are {} out of line.", part(*a), part(*b), mm(*by))
             }
         }
+    }
+}
+
+/// Quarters anticlockwise, the short way round.
+pub fn turn(quarters: u8) -> &'static str {
+    match quarters {
+        1 => "90° anticlockwise",
+        2 => "180°",
+        _ => "90° clockwise",
     }
 }
 

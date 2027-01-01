@@ -92,7 +92,7 @@ fn a_relay_that_shows_its_contact_to_its_driver_is_named_with_the_turn_that_mend
         );
         assert!(
             one.line(&relay(angle))
-                .contains(&format!("turned by {}°", back as u32 * 90))
+                .contains(&format!("turned by {} with", super::turn(back)))
         );
     }
 }

@@ -30,6 +30,7 @@ fn table(design: &Design, tab: TableTab) -> Table<'_> {
         from: ecad_model::Point::ZERO,
         changes: None,
         needs: None,
+        unfinished: None,
     }
 }
 

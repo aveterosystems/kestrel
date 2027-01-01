@@ -18,6 +18,8 @@ mod words;
 
 use ecad_model::{Board, Nm, Point};
 
+pub use words::turn;
+
 /// One thing to mend, and where it is.
 #[derive(Clone, Debug, PartialEq)]
 pub struct Unfinished {
