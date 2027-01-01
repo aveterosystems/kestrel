@@ -13,8 +13,10 @@ use super::{
         copper_picture::{changed, plane},
         picture::{ROOM, piece, program},
     },
-    figure_before, tools,
+    circuits::empty,
+    figure_before, tools, tools_for,
 };
+use crate::{design::open::open_design, parts::tests::Project};
 
 #[gpui::test]
 fn a_picture_of_the_board_has_each_place_where_it_says(cx: &mut TestAppContext) {
@@ -64,6 +66,14 @@ fn a_picture_of_the_board_has_each_place_where_it_says(cx: &mut TestAppContext) 
         .answer("look_at", &json!({ "of": "schematic", "parts": ["U1"] }))
         .unwrap();
     assert!(sheet.text.starts_with("Page ") && sheet.pictures.len() == 1);
+}
+
+#[gpui::test]
+fn a_board_without_a_schematic_says_so_instead_of_showing_an_empty_page(cx: &mut TestAppContext) {
+    let folder = Project::new();
+    let (reader, ..) = tools_for(open_design(&empty(&folder)).unwrap(), cx);
+    let said = reader.answer("look_at", &json!({ "of": "schematic" })).unwrap_err();
+    assert!(said.starts_with("There's no schematic."), "{said}");
 }
 
 /// How wide a picture is, and the colours of its dots one after the other.

@@ -87,6 +87,8 @@ struct Orders {
     notes: Vec<String>,
     /// What each of the agents took.
     spent: Vec<Vec<Spent>>,
+    /// What the last reviewer wanted mended.
+    review: Option<String>,
 }
 
 struct Order {
@@ -131,6 +133,15 @@ impl Makers {
     pub fn logged(mut self, log: Option<Log>) -> Self {
         self.second.log = log;
         self
+    }
+
+    /// What the last reviewer wanted mended.
+    pub(super) fn last_review(&self) -> Option<String> {
+        self.shared.lock().review.clone()
+    }
+
+    pub(super) fn keep_review(&self, list: String) {
+        self.shared.lock().review = Some(list);
     }
 
     pub fn is_busy(&self) -> bool {

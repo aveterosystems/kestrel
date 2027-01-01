@@ -15,9 +15,15 @@ pub(super) const NAME: &str = "ask_reviewer";
 const MENDING: &str = "\n\nThe reviewer saw only pictures, so hold each item against the pads and what the circuit \
      needs. If you were asked to work on the board, go through all items in this order, the first ones first: mend it, or \
      say at the end which you left and the reason in figures. That copper is worked out or drawn already is no reason: \
-     where a chip, a relay or a connector has to turn or move, do that, and work out the copper anew. Draw a track or an \
+     where a chip, a relay or a connector has to turn or move, do that, and work out the copper anew. Nor is a cure that \
+     looks tight: try it with move_parts, and look. The next reviewer gets this list and sees what you left. Draw a track or an \
      area again whole rather than adding a piece. Don't take a cure that makes a main current's way longer or a loop \
      larger than it was.";
+
+/// What the next reviewer is told before the list of the one before.
+const EARLIER: &str = "\n\nAn earlier reviewer saw this board before it was changed, and asked for what follows. Look for \
+     yourself first. Then see what of it is still there: what you would ask for too goes into your list with \"asked for \
+     before\", and what is mended or was no good advice you leave out.\n\n";
 
 pub(super) fn tool() -> Tool {
     Tool {
@@ -49,9 +55,16 @@ pub(super) fn answer(makers: &Makers, given: &Value, known: &Known) -> Result<An
         return Err("There's no board to review yet.".to_owned());
     }
     let eyes = Arc::new(Eyes(makers.reader.clone()));
-    let brief = format!("{}\n\n{about}", so_far(design.board.tracks.is_empty()));
+    let mut brief = format!("{}\n\n{about}", so_far(design.board.tracks.is_empty()));
+    if let Some(list) = makers.last_review() {
+        brief += EARLIER;
+        brief += &list;
+    }
     match makers.ask("Review of the layout", reviewer_instructions(), eyes, &brief) {
-        Done::Said(list) if !list.is_empty() => Ok(Answer::new(list + MENDING)),
+        Done::Said(list) if !list.is_empty() => {
+            makers.keep_review(list.clone());
+            Ok(Answer::new(list + MENDING))
+        }
         Done::Said(_) => Err("The reviewer said nothing. Look at the board yourself.".to_owned()),
         Done::Failed(why) => Err(format!("{why} Look at the board yourself.")),
         Done::Stopped => Err("Stopped.".to_owned()),

@@ -66,6 +66,22 @@ fn a_reviewer_looks_for_itself_and_its_list_comes_back(cx: &mut TestAppContext) 
 }
 
 #[gpui::test]
+fn the_next_reviewer_hears_what_the_one_before_asked_for(cx: &mut TestAppContext) {
+    let folder = Project::new();
+    // The first one answers the board's purpose. The second answers only once it hears the words of the first.
+    let (reader, ..) = reviewed_by(stand_in(&folder, "U1 is a driver", None, "1. Turn U1 by 180°."), cx);
+    let ask = || reader.call("ask_reviewer", &json!({ "about": "U1 is a driver" }));
+    ask().unwrap();
+    stand_in(
+        &folder,
+        "no good advice you leave out.\\n\\n1. Turn U1 by 180°.",
+        None,
+        "U1 still stands so.",
+    );
+    assert!(ask().unwrap().starts_with("U1 still stands so."));
+}
+
+#[gpui::test]
 fn a_reviewer_can_do_nothing_but_look(cx: &mut TestAppContext) {
     let folder = Project::new();
     let erase = json!({ "name": "unroute", "arguments": { "nets": ["GND"] } });

@@ -209,6 +209,9 @@ pub(super) fn piece(known: &Known, parts: &[String]) -> Result<Rect, String> {
 
 fn sheet(known: &Known, page: Option<u64>, parts: &[String]) -> Result<Answer, String> {
     let design = &known.design;
+    if design.schematic.sheets.iter().all(|sheet| sheet.symbols.is_empty()) {
+        return Err("There's no schematic. The nets on the board say what each part is for.".to_owned());
+    }
     let order = page_order(&design.schematic);
     let (at, part) = match parts {
         [] => (page.unwrap_or(1).saturating_sub(1) as usize, None),
