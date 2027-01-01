@@ -6,7 +6,7 @@ Written 2026-12-23. Items marked **[open]** are not decided. Performance numbers
 
 A fast, clean, cross-platform ECAD tool in Rust. It should match KiCad, feel closer to Altium Designer, and treat simulation of power, heat and signals as a core part of the product.
 
-**Status:** the foundations and the viewer with its simulations are built. The board editor, routing by hand and the schematic editor work, with the gaps that the [README](../README.md) lists. The first builds for others, 0.x, are early ones: see [Production ready](#production-ready) for what 1.0 needs. The [interface mockup](../design/mockup/) was approved on 2026-12-23.
+**Status:** the foundations and the viewer with its simulations are built. The board editor, routing by hand and the schematic editor work, with the gaps that [PARITY.md](PARITY.md) lists. The first builds for others, 0.x, are early ones: see [Production ready](#production-ready) for what 1.0 needs. The [interface mockup](../design/mockup/) was approved on 2026-12-23.
 
 **The way in:** Kestrel opens an existing KiCad project, edits it in place, and saves it so that a teammate on KiCad can carry on. Nobody has to migrate. It also means Kestrel is useful before it is finished, because KiCad can do whatever Kestrel cannot do yet.
 
