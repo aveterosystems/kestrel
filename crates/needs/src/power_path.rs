@@ -17,6 +17,10 @@ const SHUNT: f64 = 0.5;
 const LEAST_COIL: f64 = 100e-9;
 /// And capacitors of fewer farads behind a coil keep noise off a signal. An amplifier has 100 nF or more there.
 const LEAST_HELD: f64 = 10e-9;
+/// A chip with as many pins is what the others are there for. It only has with it what must be at its pins.
+pub(crate) const MAIN: usize = 32;
+/// With fewer, a chip is still what the board is about when no other has as many, and it doesn't make a supply.
+const LARGEST: usize = 16;
 
 impl Circuit<'_> {
     /// `supplies`, those with the name of one, what chips drive over coils, and all that carries their current, without the
@@ -142,6 +146,19 @@ impl Circuit<'_> {
         let feeding = feeding.filter_map(|rail| rail.source).filter(is_chip);
         let converters = self.all(Sort::Chip).filter(|&part| self.is_converter(part));
         feeding.chain(converters).collect()
+    }
+
+    /// The chip with the most pins, if it has enough to be what the board is about.
+    pub fn main_part(&self) -> Option<usize> {
+        let pins = |part: usize| self.parts[part].pins.len();
+        let most = self.all(Sort::Chip).max_by_key(|&part| pins(part))?;
+        let is_alone = || self.all(Sort::Chip).filter(|&part| pins(part) == pins(most)).count() == 1;
+        let is_main = pins(most) >= MAIN || pins(most) >= LARGEST && is_alone() && !self.regulators().contains(&most);
+        is_main.then_some(most)
+    }
+
+    pub(crate) fn every_net(&self) -> impl Iterator<Item = NetId> + use<> {
+        (1..self.nets.len() as u32).map(NetId)
     }
 
     /// Whether a chip switches the current of a coil, which has a capacitor at its other end. The chip behind that only
@@ -345,5 +362,24 @@ mod tests {
         let coil = |pin: &PinName| part_with(&board, &pin.part).is_some_and(|part| circuit.name(part) == "L1");
         let is_led_to = circuit.supply_way().iter().flatten().any(coil);
         assert!(!is_led_to, "the coil belongs at the amplifier and not at the speaker");
+    }
+
+    #[test]
+    fn a_smaller_chip_is_the_main_one_when_no_other_has_as_many_pins_and_it_makes_no_supply() {
+        let main = |others: &str| {
+            let signals: String = (0..LARGEST).map(|n| format!(" P{n}=IO{n}")).collect();
+            let board = board(&format!("U1 MCU:STM32 | VDD=+5V! VSS=GND{signals}\n{others}"));
+            Circuit::read(&board, &ecad_model::Schematic::default()).main_part()
+        };
+        assert_eq!(main("U2 Sensor:BME280 | VDD=+5V! GND=GND"), Some(0));
+        let same: String = (0..LARGEST).map(|n| format!(" P{n}=IO{n}")).collect();
+        assert_eq!(main(&format!("U2 MCU:STM32 | VDD=+5V! VSS=GND{same}")), None);
+        assert_eq!(
+            main(
+                "L1 Device:L 10u | 1=IO0 2=+3V3\nC1 Device:C 10u | 1=+3V3 2=GND\nU2 Sensor:BME280 | VDD=+3V3! GND=GND"
+            ),
+            None,
+            "a converter goes with the supply"
+        );
     }
 }

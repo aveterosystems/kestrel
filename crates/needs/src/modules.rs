@@ -7,12 +7,9 @@ use std::collections::{BTreeMap, BTreeSet, HashMap};
 use ecad_model::NetId;
 
 use crate::circuit::{Circuit, Sort};
+use crate::power_path::MAIN;
 use crate::{Ask, Kind, Need, part_with};
 
-/// A chip with as many pins is what the others are there for. It only has with it what must be at its pins.
-const MAIN: usize = 32;
-/// With fewer, a chip is still what the board is about when no other has as many, and it doesn't make a supply.
-const LARGEST: usize = 16;
 /// A net with no more pins than this is there for the parts on it alone.
 const PRIVATE: usize = 4;
 
@@ -94,15 +91,6 @@ impl Circuit<'_> {
         joined.sets(can_be_in)
     }
 
-    /// The chip with the most pins, if it has enough to be what the board is about.
-    pub fn main_part(&self) -> Option<usize> {
-        let pins = |part: usize| self.parts[part].pins.len();
-        let most = self.all(Sort::Chip).max_by_key(|&part| pins(part))?;
-        let is_alone = || self.all(Sort::Chip).filter(|&part| pins(part) == pins(most)).count() == 1;
-        let is_main = pins(most) >= MAIN || pins(most) >= LARGEST && is_alone() && !self.regulators().contains(&most);
-        is_main.then_some(most)
-    }
-
     /// The parts that the supply comes in through, one after the other, with the capacitors between them.
     fn join_the_way_in(&self, joined: &mut Joined, has_one: &mut BTreeSet<usize>, can_be_in: &impl Fn(usize) -> bool) {
         let rails: Vec<NetId> = self.rails(self.every_net()).into_iter().map(|rail| rail.net).collect();
@@ -140,10 +128,6 @@ impl Circuit<'_> {
             Sort::Protector => self.parts[part].pins.len() < 4,
             _ => true,
         }
-    }
-
-    pub(crate) fn every_net(&self) -> impl Iterator<Item = NetId> + use<> {
-        (1..self.nets.len() as u32).map(NetId)
     }
 }
 
@@ -204,24 +188,5 @@ mod tests {
             "one part alone is no module"
         );
         assert_eq!(circuit.main_part(), Some(0));
-    }
-
-    #[test]
-    fn a_smaller_chip_is_the_main_one_when_no_other_has_as_many_pins_and_it_makes_no_supply() {
-        let main = |others: &str| {
-            let signals: String = (0..LARGEST).map(|n| format!(" P{n}=IO{n}")).collect();
-            let board = board(&format!("U1 MCU:STM32 | VDD=+5V! VSS=GND{signals}\n{others}"));
-            Circuit::read(&board, &ecad_model::Schematic::default()).main_part()
-        };
-        assert_eq!(main("U2 Sensor:BME280 | VDD=+5V! GND=GND"), Some(0));
-        let same: String = (0..LARGEST).map(|n| format!(" P{n}=IO{n}")).collect();
-        assert_eq!(main(&format!("U2 MCU:STM32 | VDD=+5V! VSS=GND{same}")), None);
-        assert_eq!(
-            main(
-                "L1 Device:L 10u | 1=IO0 2=+3V3\nC1 Device:C 10u | 1=+3V3 2=GND\nU2 Sensor:BME280 | VDD=+3V3! GND=GND"
-            ),
-            None,
-            "a converter goes with the supply"
-        );
     }
 }
