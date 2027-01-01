@@ -9,7 +9,7 @@ use ecad_model::{Footprint, PadJoin, PadKind};
 use ecad_route::{Starved, World};
 use ecad_rules::count_ends;
 
-use super::starved;
+use super::{mending::has, starved};
 use crate::Watch;
 
 pub(super) struct Joined {
@@ -21,36 +21,59 @@ pub(super) struct Joined {
 }
 
 /// Joins them solid, each where the design rule check agrees and nothing else comes apart. `None` when it was stopped.
-pub(super) fn join(world: &Arc<World>, left: Vec<Starved>, watch: Watch) -> Option<Joined> {
-    let place = |pad: &Starved| (pad.footprint, pad.pad);
-    let missing = Connectivity::new(world.board()).missing();
-    let pads: BTreeSet<_> = left.iter().map(place).collect();
+pub(super) fn join(world: &Arc<World>, left: &[Starved], watch: Watch) -> Option<Joined> {
+    let board = world.board();
+    let pads: BTreeSet<_> = left.iter().map(|pad| (pad.footprint, pad.pad)).collect();
+    let is_pin = |&(part, pad): &(u32, u32)| {
+        let part = board.footprints.get(part as usize);
+        part.is_some_and(|part| is_pin_of_chip(part, pad as usize))
+    };
+    let pins: Vec<_> = pads.into_iter().filter(is_pin).collect();
     let mut joined = Joined {
         world: world.clone(),
         pins: Vec::new(),
-        left,
+        left: left.to_vec(),
     };
-    for pin in pads {
-        let board = joined.world.board();
-        let part = board.footprints.get(pin.0 as usize);
-        if !part.is_some_and(|part| is_pin_of_chip(part, pin.1 as usize)) {
-            continue;
-        }
-        let Ok(done) = Command::JoinPads(vec![pin], Some(PadJoin::Solid)).on(board) else {
-            continue;
-        };
-        let world = joined.world.filled(&done.board, watch.stop)?;
-        // A rule can ask for spokes all the same, and without its spoke a pin may lose the pad under its chip.
-        let still = starved(&world);
-        let is_good = still.iter().all(|pad| place(pad) != pin && joined.left.contains(pad))
-            && Connectivity::new(world.board()).missing() <= missing;
-        if is_good {
-            joined.left = still;
-            joined.world = world;
-            joined.pins.push(pin);
-        }
+    if pins.is_empty() {
+        return Some(joined);
     }
+    let before = Before {
+        starved: starved(world),
+        missing: Connectivity::new(board).missing(),
+    };
+    joined.add(&pins, &before, watch)?;
+    let still = starved(&joined.world);
+    joined.left.retain(|pad| has(&still, pad));
     Some(joined)
+}
+
+/// What the board lacked at first.
+struct Before {
+    starved: Vec<Starved>,
+    missing: usize,
+}
+
+impl Joined {
+    /// Joins all of them at once, or each half by itself when one of them won't do, as each try fills the areas again.
+    fn add(&mut self, pins: &[(u32, u32)], before: &Before, watch: Watch) -> Option<()> {
+        if let Ok(done) = Command::JoinPads(pins.to_vec(), Some(PadJoin::Solid)).on(self.world.board()) {
+            let world = self.world.filled(&done.board, watch.stop)?;
+            // A rule can ask for spokes all the same, and without its spoke a pin may lose the pad under its chip.
+            let still = starved(&world);
+            let lacks = |pad: &Starved| pins.contains(&(pad.footprint, pad.pad)) || !has(&before.starved, pad);
+            if !still.iter().any(lacks) && Connectivity::new(world.board()).missing() <= before.missing {
+                self.world = world;
+                self.pins.extend(pins);
+                return Some(());
+            }
+        }
+        if pins.len() > 1 {
+            let (first, second) = pins.split_at(pins.len() / 2);
+            self.add(first, before, watch)?;
+            self.add(second, before, watch)?;
+        }
+        Some(())
+    }
 }
 
 /// Whether solder flows on a pad in an oven, and the part has more than two of them. A part with two ends stands up when

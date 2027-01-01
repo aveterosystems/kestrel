@@ -155,7 +155,7 @@ fn two_pads_in_one_place_share_a_spoke() {
 }
 
 #[test]
-fn a_spoke_keeps_off_its_own_net_s_vias() {
+fn a_spoke_meets_its_own_net_s_vias_in_their_middle_or_not_at_all() {
     let mut board = with_area(&[(0., 0.)], vec![on_the_right()]);
     // They stand where two of the three straight ways out would end.
     let vias = [(-1.1, 0.), (0., 1.1)].map(|place| sketch::via(1, (0, 3), place));
@@ -165,8 +165,12 @@ fn a_spoke_keeps_off_its_own_net_s_vias() {
     assert_eq!(spokes.joined.len(), 1);
     for track in spokes.joined.iter().flat_map(|(_, tracks)| tracks) {
         for via in board.vias.iter() {
+            let TrackShape::Line { start, end } = track.shape else {
+                panic!()
+            };
+            let is_through = (start.y, end.y) == (via.at.y, via.at.y) || (start.x, end.x) == (via.at.x, via.at.x);
             let (track, via) = (ecad_rules::shape::track(track), ecad_rules::shape::via(via, TOP));
-            assert!(!track.touches(&via), "{spokes:?}");
+            assert!(is_through || !track.touches(&via), "{spokes:?}");
         }
     }
 }
@@ -193,6 +197,31 @@ fn a_spoke_passes_a_via_that_the_pad_lies_on() {
     assert_eq!(starved(&after, 3), 0);
     let new = |kind: &Kind| !faults(&board).contains(kind);
     assert!(!faults(&after).iter().any(new));
+}
+
+#[test]
+fn a_spoke_goes_straight_on_through_the_pad_s_own_via() {
+    // The via stands in the gap above the pad, where the area's own spokes are not.
+    let stem = sketch::track(1, 0, (0., 0.), (0., -0.8));
+    let mut board = with_area(&[(0., 0.)], vec![on_the_right(), stem]);
+    board.vias = Arc::new(vec![sketch::via(1, (0, 3), (0., -0.8))]);
+    let board = filled(board);
+    assert_eq!(starved(&board, 3), 1);
+    let spokes = add_spokes(&world(&board), &[PAD]);
+    let [(_, tracks)] = &spokes.joined[..] else {
+        panic!("{spokes:?}")
+    };
+    let [track] = &tracks[..] else { panic!("{tracks:?}") };
+    let TrackShape::Line { start, end } = track.shape else {
+        panic!()
+    };
+    assert_eq!((start, end.x), (at((0., 0.)), 0));
+    // Out of the via as well, as KiCad finds fault with an end in a via beside its middle.
+    assert!(end.y < mm(-1.1) && end.y > mm(-1.3), "{end:?}");
+    let after = laid(&board, &spokes);
+    assert_eq!(starved(&after, 3), 0);
+    let new = |kind: &Kind| !faults(&board).contains(kind);
+    assert!(!faults(&after).iter().any(new), "{:?}", faults(&after));
 }
 
 #[test]

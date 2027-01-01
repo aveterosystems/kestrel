@@ -10,7 +10,7 @@ use std::sync::Arc;
 
 use ecad_check::drc::{self, Kind as Fault, Limit};
 use ecad_edit::{Command, Groups, Item, Laying, New};
-use ecad_model::{Board, PadJoin, Severity, Zone};
+use ecad_model::{Board, Severity, Zone};
 use ecad_route::{Laid, Starved, World};
 use ecad_rules::{ItemId, shape};
 use serde_json::json;
@@ -55,9 +55,7 @@ pub(crate) fn run(move_tracks: bool, run: &Run) -> Result<Done, String> {
     }
     let groups = Groups::on(board);
     let may_move = |item: Item| move_tracks && !groups.is_locked(item);
-    let joined = solid::join(&world, starved, run.watch).ok_or(STOPPED)?;
-    let solid = joined.pins;
-    let mended = mend(&joined.world, &joined.left, may_move, run.watch).ok_or(STOPPED)?;
+    let mended = mend(&world, &starved, may_move, run.watch).ok_or(STOPPED)?;
     let lacking = lacking(&mended);
     let no_room = format!(
         "No room for more at {}. Make room beside {}.",
@@ -79,14 +77,13 @@ pub(crate) fn run(move_tracks: bool, run: &Run) -> Result<Done, String> {
     if !mended.moved.is_empty() {
         said.push(format!("Moved tracks{} to make room.", of_nets(board, &mended.moved)));
     }
-    if !solid.is_empty() {
-        let names = pad_names(board, &solid);
+    if !mended.solid.is_empty() {
+        let names = pad_names(board, &mended.solid);
         said.push(format!("Areas join {} solid now.", listed(names.iter(), 3)));
     }
     if !places.is_empty() {
         said.push(no_room);
     }
-    let solid = (!solid.is_empty()).then_some(Command::JoinPads(solid, Some(PadJoin::Solid)));
     let (tracks, vias) = mended.came();
     let command = Command::Route {
         what: Laying::Spokes,
@@ -101,7 +98,7 @@ pub(crate) fn run(move_tracks: bool, run: &Run) -> Result<Done, String> {
     Ok(Done {
         left,
         places,
-        ..Done::new(command.into_iter().chain(solid), said.join(" "))
+        ..Done::new(command.into_iter().chain(mended.joins()), said.join(" "))
     })
 }
 

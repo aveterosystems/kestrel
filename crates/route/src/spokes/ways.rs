@@ -14,7 +14,7 @@ use crate::shape::Corners;
 use crate::tool::{Pen, Tool};
 
 /// How far apart lines and places on them are.
-const STEP: Nm = 50_000;
+pub(super) const STEP: Nm = 50_000;
 /// So many turns between the eighths are tried.
 const BETWEEN: usize = 6;
 
@@ -80,12 +80,12 @@ pub(super) fn in_the_way(site: &Site) -> Vec<Vec<u32>> {
 }
 
 /// A line past the middle of a pad.
-struct Line {
-    from: Point,
+pub(super) struct Line {
+    pub from: Point,
     /// Degrees, and the way that is.
-    along: (f64, f64),
+    pub along: (f64, f64),
     /// How far beside the middle it is.
-    aside: Nm,
+    pub aside: Nm,
 }
 
 /// A spoke along a line.
@@ -113,12 +113,12 @@ fn lines(site: &Site, turns: &[usize]) -> Vec<Line> {
 }
 
 impl Line {
-    fn at(&self, n: Nm) -> Point {
+    pub fn at(&self, n: Nm) -> Point {
         self.from + times(self.along, n * STEP)
     }
 
     /// The place `n` steps along with those at both edges of a track.
-    fn across(&self, n: Nm, width: Nm) -> [Point; 3] {
+    pub fn across(&self, n: Nm, width: Nm) -> [Point; 3] {
         let side = times((-self.along.1, self.along.0), width / 2);
         let at = self.at(n);
         [at - side, at, at + side]
@@ -138,7 +138,7 @@ impl Line {
     }
 
     /// The first step outside.
-    fn leaves(&self, outline: &Outline, from: Nm) -> Nm {
+    pub fn leaves(&self, outline: &Outline, from: Nm) -> Nm {
         (from..).find(|&n| !outline.contains(self.at(n))).unwrap_or(from)
     }
 

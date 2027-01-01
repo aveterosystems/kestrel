@@ -293,7 +293,8 @@ Beside any other pad it lays a short straight track from the pad into the filled
 
 - Its whole width leaves the pad, and halfway across the gap it touches neither another spoke nor other copper of its net.
 - It ends in the area past the gap, at most 2 mm from the pad.
-- It goes straight out, at an eighth of a turn, or where none of these has room at an angle between them.
+- Where the pad has a via of its own straight beside it, it goes on through the middle of that into the area. The via is the pad's other way out, so the track may lie in a spoke that's there already.
+- Otherwise it goes straight out, at an eighth of a turn, or where none of these has room at an angle between them.
 - It starts in the pad and may pass a via of its net that the pad lies on.
 - It's as wide as the area's own spokes, or else narrower in steps of 0.05 mm, down to the least width of the area and of its tracks.
 - It keeps every rule that a routed track keeps.

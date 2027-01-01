@@ -162,13 +162,14 @@ fn tracks(jobs: &Jobs, old_zones: usize, run: &Run) -> Result<Tracks, String> {
     let run = &Run { world: &world, ..*run };
     // The new tracks may have taken the place of spokes.
     let (mut kept, mut starved, mut ground, mut matched) = (0, Vec::new(), Vec::new(), Matched::default());
-    let mut proven = Proven::default();
+    let (mut proven, mut joins) = (Proven::default(), None);
     if many.command().is_some() {
         followed.show(pairs::with(run.world.board(), &many.laid));
         followed.tell("tidying tracks".to_owned());
         let mended = spokes::after(&many.laid, old_zones, run).ok_or(STOPPED)?;
         (many.laid.tracks, many.laid.vias) = mended.since(run.world.board());
         (kept, starved) = (mended.mended, spokes::lacking(&mended));
+        joins = mended.joins();
         let smoothed = smooth_new(&mended.world, run).ok_or(STOPPED)?;
         let smoothed = at_pin_widths(smoothed, run).ok_or(STOPPED)?;
         let tracks = smoothed.board().tracks.iter();
@@ -198,7 +199,12 @@ fn tracks(jobs: &Jobs, old_zones: usize, run: &Run) -> Result<Tracks, String> {
     told.left.extend(proven.places.iter().map(|place| place.text.clone()));
     told.places.extend(proven.places);
     let done = Done {
-        commands: many.command().into_iter().chain(matched.commands).collect(),
+        commands: many
+            .command()
+            .into_iter()
+            .chain(joins)
+            .chain(matched.commands)
+            .collect(),
         said: said + &told.said,
         left: told.left,
         places: told.places,

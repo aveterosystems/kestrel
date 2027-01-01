@@ -6,10 +6,12 @@
 //!
 //! - `site`: one pad in its area, and what a spoke there may measure
 //! - `ways`: the places where a spoke can lead out of it
+//! - `through`: one straight on through a via of the pad's own
 //! - `clearing`: tracks of other nets laid again elsewhere, so that a pad gets its spokes
 
 mod clearing;
 mod site;
+mod through;
 mod ways;
 
 use std::sync::Arc;
@@ -51,7 +53,10 @@ pub fn add_spokes(world: &Arc<World>, starved: &[Starved]) -> Spokes {
         if let Some(site) = Site::new(world, &pad) {
             // Two pads can be in one place, as in connectors that go in either way up.
             missing = missing.saturating_sub(laid.iter().filter(|track| site.has(track)).count());
-            for _ in 0..missing {
+            let through = (missing > 0).then(|| through::own_via(&site, &laid)).flatten();
+            let others = missing - usize::from(through.is_some());
+            laid.extend(through);
+            for _ in 0..others {
                 laid.extend(ways::best(&site, &laid, None));
             }
         }

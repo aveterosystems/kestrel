@@ -1,6 +1,6 @@
 //! Spokes that a step takes from pads, and spokes that tracks of other nets leave no room for.
 
-use ecad_model::{Board, NetId, Track, mm};
+use ecad_model::{Board, NetId, PadJoin, Track, mm};
 
 use super::*;
 use crate::world_of;
@@ -157,7 +157,8 @@ fn a_pin_that_only_its_spoke_joins_to_the_pad_beside_it_keeps_the_spoke() {
         number: number.into(),
         ..sketch::pad(net, at)
     };
-    let pads = vec![pin("1", 1, (0., 0.)), pin("2", 1, (1.4, 0.)), pin("3", 0, (-3., 3.))];
+    let mut pads = vec![pin("1", 1, (0., 0.)), pin("2", 1, (1.4, 0.)), pin("3", 0, (-3., 3.))];
+    pads[1].kind = ecad_model::PadKind::Through;
     board.footprints = Arc::new(vec![Arc::new(sketch::part((0., 0.), pads))]);
     // The tracks round both leave room for the spokes between them and one more, and nothing else.
     let ring = [

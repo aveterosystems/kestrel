@@ -95,14 +95,13 @@ pub(crate) fn run(nets: &[NetId], run: &Run) -> Result<Done, String> {
         });
     }
     // The new vias may have taken the place of spokes.
-    let (tracks, vias) = spokes::after(&done.laid, board.zones.len(), run)
-        .ok_or(STOPPED)?
-        .since(board);
+    let mended = spokes::after(&done.laid, board.zones.len(), run).ok_or(STOPPED)?;
+    let (tracks, vias) = mended.since(board);
     let command = laying(Laid { tracks, vias });
     Ok(Done {
         left,
         places,
-        ..Done::new(solid.into_iter().chain([command]), said)
+        ..Done::new(solid.into_iter().chain([command]).chain(mended.joins()), said)
     })
 }
 
