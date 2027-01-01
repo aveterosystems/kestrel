@@ -17,6 +17,9 @@ use crate::many::widths::chain::Longest;
 /// While nets still bargain for places, any good way will do, as it is laid again anyway. So what is still to go counts
 /// this many times, and the search runs straight for the goal. In the end each way is made as short as can be.
 const HASTE: f32 = 1.6;
+/// The same for the run of a supply through the whole board, which has a guide. Without any haste it takes longer than all
+/// else on a large board, and is no better.
+const HASTE_OF_RUN: f32 = 1.3;
 /// A way at least this long, in places, is worth a guide.
 const FAR: i32 = 40;
 /// What a step costs in the guide where there is no way. Some squares only look shut, as a track may bend in them.
@@ -134,22 +137,16 @@ impl<'a> Look<'a> {
 
     /// With a guide, if the way is long and leads through others.
     pub fn with_guide(mut self, errand: &Errand) -> Self {
-        let goal = &self.goal;
-        let away = |&place: &Place| {
-            let (_, x, y) = self.on.grid.split(place);
-            (goal.left - x)
-                .max(x - goal.right)
-                .max(goal.top - y)
-                .max(y - goal.bottom)
-        };
-        let is_far = errand.from.iter().map(away).min().is_some_and(|away| away >= FAR);
-        if self.pressure.is_some() && (errand.is_careful || errand.to.pours.is_empty() && is_far) {
+        let start = self.on.grid.round(errand.from.iter().copied());
+        let end = errand.to.nearest_to(start, self.on.grid, self.on.pours);
+        let is_far = end.is_some_and(|(away, _)| away >= FAR);
+        if self.pressure.is_some() && (errand.is_careful || is_far) {
             let squares = CoarseGrid::new(self.on.grid, self.window);
             let toll = |layer: usize, square: Window| self.toll(layer, square);
             let mut to = errand.to.places.clone();
             errand.to.pours.iter().for_each(|&pour| to.extend(self.some_of(pour)));
             self.guide = Some(Guide::new(squares, errand.from, &to, toll));
-            self.haste = 1.0;
+            self.haste = if errand.is_careful { HASTE_OF_RUN } else { 1.0 };
         }
         self
     }

@@ -52,6 +52,40 @@ fn nets_with_a_pair_gap_are_laid_side_by_side() {
     assert!(!done.said.contains("pair"), "{}", done.said);
 }
 
+/// The middle pad has the two of the pair close on either side, and something behind it. The halves come together before
+/// it, so nothing gets out between them.
+#[test]
+fn a_pair_that_walls_in_a_pad_is_laid_as_single_nets() {
+    let mut board = draft().board().clone();
+    let parts = Arc::make_mut(&mut board.footprints);
+    for (pad, y) in Arc::make_mut(&mut parts[0]).pads.iter_mut().zip([-0.5, 0.5, 0.0]) {
+        pad.at.y = mm(y);
+        pad.size = (mm(1.2), mm(0.25));
+        pad.shape = PadShape::Rect;
+    }
+    let behind = [(-9.0, -3.0), (-6.5, -3.0), (-6.5, 3.0), (-9.0, 3.0)];
+    board.zones = Arc::new(vec![Arc::new(Zone {
+        outline: vec![behind.map(sketch::at).to_vec()],
+        layers: sketch::on(&[0, 1, 2, 3]),
+        keepout: Some(Keepout {
+            tracks: true,
+            vias: true,
+            ..Keepout::default()
+        }),
+        ..sketch::zone(0, 0, &[])
+    })]);
+    let mut draft = Draft::new(of(board)).unwrap();
+    let done = take(&mut draft, "route_nets", json!({})).unwrap();
+    assert!(
+        done.said.starts_with("Routed 3 connections"),
+        "{} {:?}",
+        done.said,
+        done.left
+    );
+    let says = "D_P and D_N are laid as single nets: as a pair they wall in U1.";
+    assert!(done.said.contains(says), "{}", done.said);
+}
+
 /// 0.25 mm is what the class asks of the pair, however much wider its other nets are.
 #[test]
 fn a_thin_pair_is_no_neck() {

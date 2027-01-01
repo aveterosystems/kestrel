@@ -72,7 +72,10 @@ impl Search<'_> {
         if let Some(net) = net.filter(|net| net.open.is_empty() || limits.most < f32::MAX) {
             return net;
         }
-        self.some(n, (0..self.ground.lines[n].pieces.len()).collect(), limits)
+        let line = &self.ground.lines[n];
+        let mut net = self.some(n, (0..line.pieces.len()).collect(), limits);
+        net.passes_in_vain = line.passed.is_some() && limits.pressure.is_some();
+        net
     }
 
     /// Joins some of its pieces to the first of them.
@@ -168,7 +171,11 @@ impl Search<'_> {
             ways.push(way);
         }
         trim(line, &mut ways, &self.ground.pours);
-        Net { ways, open }
+        Net {
+            ways,
+            open,
+            ..Net::default()
+        }
     }
 
     /// A way between two groups of places, looked for near them first.
@@ -188,7 +195,10 @@ impl Search<'_> {
         let ends = if to.pours.is_empty() {
             goal.union(grid.round([nearest(&grid, &from.places, goal)]))
         } else {
-            grid.round(from.places.iter().copied())
+            // Without the nearest copper in it, all of the first window is looked through in vain.
+            let start = grid.round(from.places.iter().copied());
+            let end = to.nearest_to(start, &grid, &self.ground.pours);
+            end.map_or(start, |(_, end)| start.union(end))
         };
         for window in [ends.grown(near, &grid), ends.grown(4 * near, &grid), grid.all()] {
             let is_all = window == grid.all();

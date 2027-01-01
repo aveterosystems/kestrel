@@ -13,7 +13,9 @@
 //! - `bargain`: all nets together, until none is in the way of another
 //! - `lay`: the tracks on the board, measured exactly
 //! - `passes`: all of these one after the other, and again for what the new tracks cut off from its area
+//! - `asking`: how easy a board is to route, and which pads nothing can lead to
 
+mod asking;
 mod bargain;
 mod board;
 mod lay;
@@ -178,7 +180,12 @@ pub struct Rough {
 
 /// Tells which of several layouts of a board is the easiest to route. Nothing is laid. `None` when it was stopped.
 pub fn rough_route(world: &World, options: &ManyOptions, watch: Watch) -> Option<Rough> {
-    passes::rough(world, options, &watch)
+    asking::rough(world, options, &watch)
+}
+
+/// The pads that nothing can lead to, whatever is moved that isn't laid yet. `None` when it was stopped.
+pub fn shut_in(world: &World, options: &ManyOptions, watch: Watch) -> Option<Vec<ShutIn>> {
+    asking::shut_in(world, options, &watch)
 }
 
 impl ManyOptions {

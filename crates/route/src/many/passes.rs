@@ -25,7 +25,7 @@ use crate::many::nets::task::named;
 use crate::many::widths::barrels;
 use crate::many::widths::brushes::Freedom;
 use crate::many::widths::necks::necks;
-use crate::many::{Many, ManyOptions, Progress, Rough, Watch};
+use crate::many::{Many, ManyOptions, Progress, Watch};
 use crate::route::Laid;
 use crate::world::World;
 
@@ -125,31 +125,7 @@ pub(super) fn route(world: &World, options: &ManyOptions, watch: &Watch) -> Opti
     Some(many)
 }
 
-/// What a short go gives. It says which of two boards is easier to route, as those that are hard for a short go are hard
-/// for a long one too. `None` when it was stopped.
-pub(super) fn rough(world: &World, options: &ManyOptions, watch: &Watch) -> Option<Rough> {
-    let nets = nets_of(world, options);
-    let now = Now::new(world, &Laid::default(), watch)?;
-    let left = now.open(&nets);
-    if left.is_empty() {
-        return Some(Rough::default());
-    }
-    let mut pass = Pass::new(options, watch, (&now, &left), &nets);
-    if pass.layers.is_empty() {
-        return Some(Rough {
-            open: now.missing(&left),
-            cost: 0,
-        });
-    }
-    let plan = pass.plan(&mut BTreeMap::new(), None, None)?;
-    let go = pass.goes(&plan).brief()?;
-    Some(Rough {
-        open: go.open + plan.left_out.count,
-        cost: go.length(&plan.ground),
-    })
-}
-
-fn nets_of(world: &World, options: &ManyOptions) -> Vec<NetId> {
+pub(super) fn nets_of(world: &World, options: &ManyOptions) -> Vec<NetId> {
     let all = (1..world.board().nets.len() as u32).map(NetId);
     all.filter(|net| options.nets.is_empty() || options.nets.contains(net))
         .collect()
@@ -162,14 +138,14 @@ pub(super) struct Plan {
     /// Those that are where they belong and stay there.
     pub stays: BTreeSet<usize>,
     /// What has no way at all.
-    left_out: LeftOut,
+    pub left_out: LeftOut,
 }
 
 /// What a pass starts from.
-struct Pass<'a> {
+pub(super) struct Pass<'a> {
     nets: &'a [NetId],
     asked: Asked<'a>,
-    layers: Vec<LayerId>,
+    pub layers: Vec<LayerId>,
     tries: usize,
     watch: &'a Watch<'a>,
     /// When the time to look for ways is up, when that to make them short, and when all of it is.
@@ -177,6 +153,8 @@ struct Pass<'a> {
     end: Option<Instant>,
     last: Option<Instant>,
     base: Now,
+    /// The nets that have no way past their protection.
+    in_vain: BTreeSet<NetId>,
     /// The grounds that tracks may cut apart.
     outside: BTreeSet<NetId>,
     /// Whether they did, so that these are routed as if they had no areas.
@@ -192,7 +170,12 @@ struct Pass<'a> {
 
 impl<'a> Pass<'a> {
     /// The first one, on a board where some of the nets are `left` to join.
-    fn new(options: &'a ManyOptions, watch: &'a Watch<'a>, (now, left): (&Now, &[NetId]), nets: &'a [NetId]) -> Self {
+    pub fn new(
+        options: &'a ManyOptions,
+        watch: &'a Watch<'a>,
+        (now, left): (&Now, &[NetId]),
+        nets: &'a [NetId],
+    ) -> Self {
         let (board, began) = (now.world.board(), Instant::now());
         let has_tracks: BTreeSet<NetId> = board.tracks.iter().map(|track| track.net).collect();
         // Where most is routed already, ground pads that an area joins are left as they are.
@@ -211,6 +194,7 @@ impl<'a> Pass<'a> {
             until: all_but(FOR_THE_END),
             end: all_but(FOR_REPAIRS),
             last: options.time.and_then(|time| began.checked_add(time)),
+            in_vain: BTreeSet::new(),
             outside: grounds_outside(board)
                 .into_iter()
                 .filter(|net| is_new && nets.contains(net))
@@ -288,7 +272,7 @@ impl Pass<'_> {
         tries::work_left(&self.work) == 0 || is_over(self.until)
     }
 
-    fn goes<'a>(&'a self, plan: &'a Plan) -> Goes<'a> {
+    pub fn goes<'a>(&'a self, plan: &'a Plan) -> Goes<'a> {
         Goes {
             world: &self.base.world,
             plan,
@@ -308,7 +292,7 @@ impl Pass<'_> {
 
     /// The task, from the ways that are known. Nets that have no way at all are looked at again with more freedom.
     /// `None` when it was stopped or the time was up.
-    fn plan(
+    pub fn plan(
         &mut self,
         freedom: &mut BTreeMap<NetId, Freedom>,
         known: Option<&Known>,
@@ -316,6 +300,7 @@ impl Pass<'_> {
     ) -> Option<Plan> {
         let world = &self.base.world;
         let open = self.base.open(self.nets);
+        let mut first: Option<Known> = None;
         loop {
             let mut ground = Ground::new(
                 world,
@@ -325,10 +310,23 @@ impl Pass<'_> {
                 self.asked,
                 freedom,
             );
-            let known = known.unwrap_or(&self.known);
+            // Without this it is looked for in vain again each time such a net is laid, and that takes longest of all.
+            let in_vain = |net| self.in_vain.contains(&net);
+            let lines = ground.lines.iter_mut().filter(|line| in_vain(line.own.net));
+            lines.for_each(|line| line.passed = None);
+            let known = first.as_ref().or(known).unwrap_or(&self.known);
             let (mut start, stays, work) = tries::start(world, &ground, known, (self.watch, self.showing()), until)?;
             self.work.fetch_add(work, Ordering::Relaxed);
             self.size = self.size.max(work);
+            for (line, _) in ground
+                .lines
+                .iter_mut()
+                .zip(&start)
+                .filter(|(_, net)| net.passes_in_vain)
+            {
+                line.passed = None;
+                self.in_vain.insert(line.own.net);
+            }
             if !give_more(freedom, &ground, &start) {
                 let left_out = shut::leave_out(world, &mut ground, &mut start);
                 return Some(Plan {
@@ -338,6 +336,11 @@ impl Pass<'_> {
                     left_out,
                 });
             }
+            // Only those that got more freedom are laid again. On a large board a first round takes half a minute.
+            first = Some(match known.is_empty() || known.is_rough {
+                true => Known::rough(&ground, &start),
+                false => Known::new(&ground, &start, |_| true),
+            });
         }
     }
 

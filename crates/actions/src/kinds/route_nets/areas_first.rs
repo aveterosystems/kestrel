@@ -4,8 +4,9 @@
 use std::time::Instant;
 
 use ecad_model::NetId;
+use ecad_route::{Watch, rough_route};
 
-use super::{Jobs, Tracks, tracks};
+use super::{Jobs, Tracks, is_enough, tracks};
 use crate::{
     Done, Run,
     kinds::{
@@ -43,20 +44,38 @@ pub(super) fn run(jobs: &Jobs, run: &Run) -> Result<Tracks, String> {
     if commands.is_empty() {
         return tracks(jobs, old_zones, run);
     }
-    // On two layers the areas take the side that the signals need. So half of the time stays for a go without them.
-    let mut first = options.clone();
-    let is_shared = run.world.board().copper().count() <= 2;
-    first.many.time = first.many.time.map(|time| if is_shared { time / 2 } else { time });
-    let jobs_first = Jobs {
-        options: &first,
-        ..*jobs
-    };
-    let mut with = tracks(&jobs_first, old_zones, &Run { world: &world, ..*run })?;
+    let with_areas = &Run { world: &world, ..*run };
+    let left = || options.many.time.map(|time| time.saturating_sub(began.elapsed()));
     let mut rest = options.clone();
-    rest.many.time = options.many.time.map(|time| time.saturating_sub(began.elapsed()));
-    // Without any time left another go would only be a poor one that takes long all the same.
+    // On two layers the areas take the side that the signals need. There isn't the time for a whole go at both.
+    let is_narrow = run.world.board().copper().count() <= 2;
+    let watch = Watch {
+        stop: run.watch.stop,
+        ..Watch::default()
+    };
+    let roughly = |run: &Run| rough_route(run.world, &options.many, watch).map(|rough| rough.open);
+    if is_narrow && roughly(run) < roughly(with_areas) {
+        rest.many.time = left();
+        let jobs = Jobs {
+            options: &rest,
+            ..*jobs
+        };
+        let mut without = tracks(&jobs, old_zones, run)?;
+        without.done.said += " Supplies are laid as tracks: with areas for them a short go leaves more open.";
+        return Ok(without);
+    }
+    rest.many.time = left();
+    let mut with = tracks(
+        &Jobs {
+            options: &rest,
+            ..*jobs
+        },
+        old_zones,
+        with_areas,
+    )?;
+    rest.many.time = left();
     if !with.open.is_empty()
-        && rest.many.time.is_none_or(|time| !time.is_zero())
+        && is_enough(rest.many.time, options.many.time)
         && let Some(without) = given_way(
             &with.open,
             tracks(

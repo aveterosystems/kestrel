@@ -8,6 +8,7 @@
 //! - `pairs`: the pairs among them, which go first, together
 //! - `proving`: what the simulation says of the supplies then
 //! - `telling`: what is said of them, and the places to look at
+//! - `walled_in`: pairs that leave no way to a pad between them
 //! - `wide_supplies`: wider tracks for the supplies
 
 mod areas_first;
@@ -19,6 +20,7 @@ mod pairs;
 mod passing;
 mod proving;
 mod telling;
+mod walled_in;
 mod wide_supplies;
 
 use std::{
@@ -243,6 +245,14 @@ const OFTEN: Duration = Duration::from_secs(1);
 /// More pairs than this are listed below what is said.
 const MOST_PAIRS: usize = 2;
 
+/// Another go with less than this share of the time would only be a poor one, and take long all the same.
+const ANOTHER_GO: u32 = 4;
+
+/// Whether enough is left of the time for another go.
+fn is_enough(left: Option<Duration>, all: Option<Duration>) -> bool {
+    left.zip(all).is_none_or(|(left, all)| left >= all / ANOTHER_GO)
+}
+
 /// The pairs first and then the other nets round them. Where that leaves more open than single nets do, it is those.
 /// All of it shares the one time limit.
 fn route(jobs: &Jobs, run: &Run, watch: Watch) -> Option<(Many, LaidPairs)> {
@@ -271,8 +281,7 @@ fn route(jobs: &Jobs, run: &Run, watch: Watch) -> Option<(Many, LaidPairs)> {
     let mut pairs = pairs::lay(run.world, options, watch, &|board| followed.show(board));
     let single: Vec<_> = jobs.known.iter().copied().filter(|nets| !pairs.has(*nets)).collect();
     let mut many = nets(&known_pairs::without_class(&pairs.world, &single))?;
-    // Without any time left another go would only be a poor one that takes long all the same.
-    let has_time = in_time().time.is_none_or(|time| !time.is_zero());
+    let has_time = is_enough(in_time().time, options.many.time);
     if pairs.connections > 0 && !many.open.is_empty() && has_time {
         let single = nets(&known_pairs::without_class(run.world, jobs.known))?;
         if single.open.len() < many.open.len() {

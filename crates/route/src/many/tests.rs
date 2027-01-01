@@ -387,7 +387,18 @@ fn a_way_is_found_again_when_it_may_cost_just_what_it_costs() {
 
 /// A task with pads of the first net on a board of two layers, and tracks of the second.
 fn between(pads: &[(f64, f64)], walls: &[ecad_model::Track]) -> (Arc<World>, Ground) {
+    with_areas(pads, walls, &[])
+}
+
+/// The same with filled areas of the first net from one corner to another on the upper layer.
+fn with_areas(
+    pads: &[(f64, f64)],
+    walls: &[ecad_model::Track],
+    areas: &[(sketch::At, sketch::At)],
+) -> (Arc<World>, Ground) {
     let mut board = sketch::board(2, 2);
+    let zones = (!areas.is_empty()).then(|| Arc::new(sketch::zone(1, 0, areas)));
+    board.zones = Arc::new(zones.into_iter().collect());
     let pads = pads.iter().map(|&at| sketch::pad(1, at)).collect();
     board.footprints = Arc::new(vec![Arc::new(sketch::part((0.0, 0.0), pads))]);
     board.tracks = Arc::new(walls.to_vec());
@@ -424,4 +435,32 @@ fn a_pad_in_a_pocket_is_given_up_without_a_look_at_the_whole_board() {
     assert_eq!((net.ways.len(), net.open.len()), (1, 1));
     let share = one.work() as f64 / ground.grid.len() as f64;
     assert!(share < 0.5, "{share}");
+}
+
+#[test]
+fn a_pad_far_from_an_area_is_looked_for_towards_it() {
+    let (world, ground) = with_areas(&[(0.0, 0.0), (62.0, 0.0)], &[], &[((60.0, -10.0), (80.0, 30.0))]);
+    let mut one = Try::new(&ground, tries::prices_of(&world, &ground, (12.0, 2.5), 10.0), Most::ANY);
+    let limits = Limits {
+        pressure: Some(0.5),
+        ..Limits::default()
+    };
+    let net = one.search().whole(0, limits);
+    assert_eq!((net.ways.len(), net.open.len()), (1, 0));
+    let steps = net.ways[0].0.len() as u64;
+    assert!(one.work() < 40 * steps, "{} for {steps} steps", one.work());
+}
+
+#[test]
+fn a_first_round_is_not_done_again_for_more_freedom() {
+    let (world, ground) = between(&[(0.0, 0.0), (10.0, 4.0), (3.0, 9.0)], &[]);
+    let prices = || tries::prices_of(&world, &ground, (12.0, 2.5), 10.0);
+    let mut one = Try::new(&ground, prices(), Most::ANY);
+    assert!(one.start(&Known::default(), &Watch::default()));
+    let mut again = Try::new(&ground, prices(), Most::ANY);
+    assert!(again.start(&Known::rough(&ground, &one.nets), &Watch::default()));
+    assert_eq!(
+        (again.nets[0].ways.clone(), again.work()),
+        (one.nets[0].ways.clone(), 0)
+    );
 }

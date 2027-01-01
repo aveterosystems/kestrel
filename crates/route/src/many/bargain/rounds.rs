@@ -31,9 +31,10 @@ pub(in crate::many) struct Try<'a> {
     pub prices: Prices,
     pub traffic: Traffic,
     pub seeker: Seeker,
-    /// How many may look at the same time, and their memories.
+    /// How many may look at the same time, and the memories of all but the first.
     pub at_once: usize,
-    pub(in crate::many) seekers: Vec<(Seeker, Marks)>,
+    pub(in crate::many) others: Vec<(Seeker, Marks)>,
+    pub(in crate::many) marks: Marks,
     pub nets: Vec<Net>,
     /// Round the places of its own vias, for each via brush.
     pub beside: Vec<Vec<(i32, i32)>>,
@@ -70,6 +71,8 @@ pub(in crate::many) struct Net {
     pub ways: Vec<Way>,
     /// The pieces that nothing joins to the first, by their places in its [`Line`].
     pub open: Vec<usize>,
+    /// Whether it had no way past its protection at any price, and goes the shortest way instead.
+    pub passes_in_vain: bool,
 }
 
 /// What being where another net is costs at first, how many times more each round, and at most.
@@ -108,7 +111,8 @@ impl<'a> Try<'a> {
             traffic,
             seeker: Seeker::new(grid, has_narrow),
             at_once: 1,
-            seekers: Vec::new(),
+            others: Vec::new(),
+            marks: Marks::default(),
             nets: vec![Net::default(); ground.lines.len()],
             beside: beside.collect(),
             prices,
@@ -120,7 +124,7 @@ impl<'a> Try<'a> {
     }
 
     pub fn work(&self) -> u64 {
-        self.seeker.work + self.seekers.iter().map(|(seeker, _)| seeker.work).sum::<u64>()
+        self.seeker.work + self.others.iter().map(|(seeker, _)| seeker.work).sum::<u64>()
     }
 
     pub fn show(&self) {
@@ -139,7 +143,7 @@ impl<'a> Try<'a> {
     pub fn start(&mut self, known: &Known, watch: &Watch) -> bool {
         for n in 0..self.nets.len() {
             if let Some(ways) = known.of(self.ground, n).cloned() {
-                self.set(n, Net { ways, open: Vec::new() });
+                self.set(n, Net { ways, ..Net::default() });
             }
         }
         for n in self.order() {
@@ -150,7 +154,7 @@ impl<'a> Try<'a> {
                 return false;
             }
             // Beside what is known as long as there is a way, as that has been made short already.
-            let is_beside = !known.is_empty() && {
+            let is_beside = !known.is_empty() && !known.is_rough && {
                 self.lay_again(n, None);
                 self.nets[n].open.is_empty()
             };

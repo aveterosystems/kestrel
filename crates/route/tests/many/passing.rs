@@ -102,4 +102,11 @@ fn a_line_with_no_way_past_its_protector_is_joined_all_the_same() {
     let many = routed(&board, &options);
     assert_eq!((many.wanted, many.open.len()), (2, 0));
     assert!(branches(&after(&board, &many)));
+    // The way past it is looked for once, and not each time that the net is laid.
+    let without = ManyOptions {
+        passing: Vec::new(),
+        ..options
+    };
+    let usual = routed(&board, &without).work;
+    assert!(many.work < 3 * usual, "{} and {usual} without", many.work);
 }

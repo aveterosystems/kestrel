@@ -98,7 +98,7 @@ pub use drag::{Drag, DragOptions, Dragged, NoDrag};
 pub use fanout::{Direction, Fanout, FanoutOptions, NoFanout, Pattern, fan_out};
 pub use many::{
     FewVias, Many, ManyOptions, Neck, OpenConnection, Passing, Progress, Rough, ShutIn, Viewer, Watch, rough_route,
-    route_nets,
+    route_nets, shut_in,
 };
 pub use pair::{NoPair, PairRoute, Stretch, WholePair, route_pair};
 pub use pin_widths::neck_to_pads;

@@ -208,7 +208,7 @@ fn no_room(shut: &ShutIn, length: Length) -> String {
 }
 
 /// A pad by its name, anything else by what it is.
-fn thing(item: Thing, board: &Board) -> String {
+pub(super) fn thing(item: Thing, board: &Board) -> String {
     match item {
         Thing::Pad(footprint, pad) => {
             let part = board.footprints.get(footprint as usize);

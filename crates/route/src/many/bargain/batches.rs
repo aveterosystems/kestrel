@@ -5,6 +5,7 @@
 //! comes out is the same however many cores there are.
 
 use std::collections::VecDeque;
+use std::iter::once;
 use std::sync::Mutex;
 use std::sync::atomic::{AtomicUsize, Ordering};
 
@@ -75,9 +76,9 @@ impl Try<'_> {
     /// Looks for all nets of a batch at once, and gives them in the same order.
     fn find_all(&mut self, batch: &[(usize, Vec<Way>)], pressure: f32) -> Vec<Found> {
         let has_narrow = self.ground.lines.iter().any(|line| line.own.narrow.is_some());
-        while self.seekers.len() < self.at_once.min(batch.len()) {
+        while self.others.len() + 1 < self.at_once.min(batch.len()) {
             let seeker = Seeker::new(&self.ground.grid, has_narrow);
-            self.seekers.push((seeker, Marks::default()));
+            self.others.push((seeker, Marks::default()));
         }
         let (ground, prices, traffic) = (self.ground, &self.prices, &self.traffic);
         let (beside, nets) = (&self.beside[..], &self.nets);
@@ -86,8 +87,9 @@ impl Try<'_> {
             ..Limits::default()
         };
         let (next, done) = (AtomicUsize::new(0), Mutex::new(Vec::new()));
+        let others = self.others.iter_mut().map(|(seeker, marks)| (seeker, marks));
         std::thread::scope(|scope| {
-            for (seeker, marks) in &mut self.seekers {
+            for (seeker, marks) in once((&mut self.seeker, &mut self.marks)).chain(others) {
                 scope.spawn(|| {
                     loop {
                         let at = next.fetch_add(1, Ordering::Relaxed);

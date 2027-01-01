@@ -18,6 +18,7 @@ use crate::many::lay::showing::Showing;
 use crate::many::nets::leaving::ASKEW;
 use crate::many::passes::Plan;
 use crate::many::search::prices::Prices;
+use crate::many::search::seek::Seeker;
 use crate::many::{Progress, Watch};
 use crate::world::World;
 
@@ -105,12 +106,13 @@ pub(in crate::many) fn start(
     if !one.start(known, watch) {
         return None;
     }
-    if known.is_empty() {
+    let trunks = (0..ground.lines.len()).filter(|&n| ground.trunks.has(ground.lines[n].own.net));
+    // Those that have their run keep it, as another go would lay them the shortest way.
+    let (have_run, others): (Vec<usize>, Vec<usize>) = trunks.partition(|&n| known.of(ground, n).is_some());
+    if known.is_empty() || known.is_rough && !others.is_empty() {
         one.settle_supplies(world);
     } else {
-        // Those that have their run keep it, as another go would lay them the shortest way.
-        let has_run = |&n: &usize| ground.trunks.has(ground.lines[n].own.net) && known.of(ground, n).is_some();
-        one.stays = (0..ground.lines.len()).filter(has_run).collect();
+        one.stays = have_run.into_iter().collect();
     }
     Some((one.nets.clone(), std::mem::take(&mut one.stays), one.work()))
 }
@@ -207,7 +209,7 @@ impl Goes<'_> {
         let least_work = AtomicU64::new(u64::MAX);
         let limit = || least_work.load(Ordering::Relaxed).saturating_mul(MORE_WORK);
         // The goes share the cores and the memory.
-        let at_once = (most_at_once(ground) / which.len().max(1)).clamp(1, BATCH);
+        let at_once = searches_at_once(ground, which.len());
         // One of them stands for all in what is told.
         let first = which.start;
         let done = each(ground, which, |n| {
@@ -307,16 +309,24 @@ fn most_at_once(ground: &Ground) -> usize {
     (MOST_MEMORY / memory(ground).max(1)).clamp(1, cores.max(1))
 }
 
+/// The same for the searches of each of some goes, which share all but their own memory.
+fn searches_at_once(ground: &Ground, goes: usize) -> usize {
+    let (cores, goes) = (std::thread::available_parallelism().map_or(1, usize::from), goes.max(1));
+    let for_others = (MOST_MEMORY / goes).saturating_sub(memory(ground));
+    let searches = 1 + for_others / memory_of_search(ground).max(1);
+    searches.clamp(1, (cores / goes).clamp(1, BATCH))
+}
+
 /// About what one go needs, in bytes.
 fn memory(ground: &Ground) -> usize {
-    let (all, sheet) = (ground.grid.len(), ground.grid.sheet());
-    let brushes = &ground.brushes;
-    let states = if brushes.of.iter().any(|own| own.narrow.is_some()) {
-        2
-    } else {
-        1
-    };
-    all * (states * 16 + 16 + 2 * brushes.tracks.len()) + sheet * (12 + 2 * brushes.vias.len())
+    let (all, sheet, brushes) = (ground.grid.len(), ground.grid.sheet(), &ground.brushes);
+    memory_of_search(ground) + all * (8 + 2 * brushes.tracks.len()) + 2 * sheet * brushes.vias.len()
+}
+
+/// And what one search needs of that.
+fn memory_of_search(ground: &Ground) -> usize {
+    let has_narrow = ground.brushes.of.iter().any(|own| own.narrow.is_some());
+    Seeker::memory(&ground.grid, has_narrow)
 }
 
 /// `on_whole` is how many times more a step costs on a layer that is kept whole.

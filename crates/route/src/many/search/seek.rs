@@ -31,6 +31,14 @@ impl Spots {
         of_pours.fold(grid.round(self.places.iter().copied()), Window::union)
     }
 
+    /// Where they are nearest to a window, and how far that is. Inside the outline of an area any place counts.
+    pub fn nearest_to(&self, window: Window, grid: &Grid, pours: &Pours) -> Option<(i32, Window)> {
+        let of_places = self.places.iter().map(|&place| grid.round([place]));
+        let of_pours = self.pours.iter().filter_map(|&pour| Some(pours.reach(pour)?.1));
+        let ends = of_places.chain(of_pours).map(|other| window.nearest_in(other));
+        ends.min_by_key(|(away, _)| *away)
+    }
+
     /// Whether there is no copper here that a way could end at, such as an area that got none.
     fn is_nowhere(&self, pours: &Pours) -> bool {
         self.places.is_empty() && self.pours.iter().all(|&pour| pours.reach(pour).is_none())
@@ -143,6 +151,12 @@ impl Seeker {
             open: BinaryHeap::new(),
             work: 0,
         }
+    }
+
+    /// How many bytes one takes, but for what it is kept off.
+    pub fn memory(grid: &Grid, has_narrow: bool) -> usize {
+        let (states, narrow) = if has_narrow { (2, 4) } else { (1, 0) };
+        grid.len() * (states * size_of::<State>() + 8 + narrow) + grid.sheet() * 8
     }
 
     /// The cheapest way, from a place of `from` to one of `to`.
