@@ -13,15 +13,17 @@ pub(super) const NAME: &str = "ask_reviewer";
 
 /// What the first agent is told with the list.
 const MENDING: &str = "\n\nThe reviewer saw only pictures, so hold each item against the pads and what the circuit \
-     needs. If you were asked to work on the board, mend it, the worst first, the places of parts before copper. Draw a \
-     track or an area again whole rather than adding a piece. Don't take a cure that makes a main current's way longer or \
-     a loop larger than it was. Say at the end what you left, and why.";
+     needs. If you were asked to work on the board, go through all items in this order, the first ones first: mend it, or \
+     say at the end which you left and the reason in figures. That copper is worked out or drawn already is no reason: \
+     where a chip, a relay or a connector has to turn or move, do that, and work out the copper anew. Draw a track or an \
+     area again whole rather than adding a piece. Don't take a cure that makes a main current's way longer or a loop \
+     larger than it was.";
 
 pub(super) fn tool() -> Tool {
     Tool {
         name: NAME,
-        about: "A senior engineer who has never seen this board lists what to mend before it's signed, from pictures. \
-                Ask when all parts are placed and no copper is drawn, and when the board is done.",
+        about: "A senior engineer who has never seen this board says from pictures what to mend. Ask when all parts are \
+                placed, before you work out any copper, and when the board is done.",
         takes: json!({ "about": {
             "type": "string",
             "description": "What the board does, its chips and connectors, currents, fast signals, what can't move.",

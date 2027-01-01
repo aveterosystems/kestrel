@@ -99,7 +99,7 @@ fn session() -> Option<Session> {
 fn instructions_for(tools: &dyn Tools) -> String {
     let has_makers = tools.list().iter().any(|tool| tool.name == "make_models");
     let own = "Order models once the parts are settled, all in one call, and go on without waiting.";
-    let reviewed = "Then ask_reviewer, and mend what it lists before you draw any copper.";
+    let reviewed = "Then ask_reviewer, and mend what it lists before you work out any copper.";
     let instructions = instructions();
     assert!(instructions.contains(own) && instructions.contains(reviewed));
     match has_makers {

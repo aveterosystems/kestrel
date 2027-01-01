@@ -15,8 +15,9 @@ fn main() {
         let all = unfinished(&board, |_| true);
         let count = |is: fn(&Fault) -> bool| all.iter().filter(|one| is(&one.what)).count();
         println!(
-            "{path}: {} parts, {} turned, {} out of line",
+            "{path}: {} parts, {} facing away, {} turned, {} out of line",
             board.footprints.len(),
+            count(|what| matches!(what, Fault::Facing { .. })),
             count(|what| matches!(what, Fault::Turned { .. })),
             count(|what| matches!(what, Fault::OutOfLine { .. })),
         );

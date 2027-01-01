@@ -4,10 +4,12 @@
 use std::collections::{BTreeMap, BTreeSet};
 
 use ecad_model::{Board, MM, NetId, Nm, Point};
-use ecad_nets::is_ground;
 use ecad_rules::shape::pad_centre;
 
-use super::{Fault, Unfinished};
+use super::{
+    Fault, Unfinished,
+    trees::{joins, tree},
+};
 
 /// What a turn has to save at least. Less may be wanted for the way out of a pad.
 const LEAST: Nm = MM * 9 / 10;
@@ -101,25 +103,4 @@ impl Pads {
         });
         saved.sum::<f64>() as Nm
     }
-}
-
-fn joins(board: &Board, net: NetId) -> bool {
-    let name = board.nets.get(net.0 as usize).map(|net| &*net.name);
-    net != NetId::NONE && !name.is_none_or(is_ground)
-}
-
-/// The length of the shortest tree through places, by Prim's algorithm.
-fn tree(places: &[Point]) -> f64 {
-    let Some((first, rest)) = places.split_first() else {
-        return 0.0;
-    };
-    let mut left: Vec<(f64, Point)> = rest.iter().map(|at| (first.distance(*at), *at)).collect();
-    let mut length = 0.0;
-    while let Some(n) = (0..left.len()).min_by(|a, b| left[*a].0.total_cmp(&left[*b].0)) {
-        let (far, at) = left.swap_remove(n);
-        length += far;
-        left.iter_mut()
-            .for_each(|(near, other)| *near = near.min(at.distance(*other)));
-    }
-    length
 }
