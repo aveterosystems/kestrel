@@ -14,7 +14,7 @@ struct Guide {
 
 pub(super) const CROSSING: &str = "crossing_a_supply";
 
-const ALL: [Guide; 4] = [
+const ALL: [Guide; 5] = [
     Guide {
         name: "placing_and_drawing",
         when: "before you place the first part of any board",
@@ -29,6 +29,11 @@ const ALL: [Guide; 4] = [
         name: "main_supply",
         when: "before you route a board whose main supply goes to three circuits or more",
         text: include_str!("main_supply.md"),
+    },
+    Guide {
+        name: "reviewing_a_layout",
+        when: "once a board is placed and routed, before you end your turn",
+        text: include_str!("reviewing_a_layout.md"),
     },
     Guide {
         name: CROSSING,

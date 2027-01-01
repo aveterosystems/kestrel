@@ -1,5 +1,7 @@
 //! Drawing the outline of the board and the cut-outs in it.
 
+use std::collections::BTreeSet;
+
 use ecad_edit::{Command, Item, New, around, body};
 use ecad_fill::share_on_board;
 use ecad_model::{Board, LayerId, LayerKind, MM, Nm, Placement, Point, Rect, Shape, ShapeKind};
@@ -211,6 +213,14 @@ pub(crate) fn edge(board: &Board) -> Option<Rect> {
     });
     let edge = around(lines);
     (!edge.is_empty()).then_some(edge)
+}
+
+/// The parts whose origin is within the box round the outline.
+pub(crate) fn parts_on(board: &Board) -> Option<BTreeSet<usize>> {
+    let edge = edge(board)?;
+    let is_in = |at: Point| (edge.min.x..=edge.max.x).contains(&at.x) && (edge.min.y..=edge.max.y).contains(&at.y);
+    let all = board.footprints.iter().enumerate();
+    Some(all.filter(|(_, part)| is_in(part.place.at)).map(|(n, _)| n).collect())
 }
 
 fn pieces(board: &Board) -> Vec<Item> {

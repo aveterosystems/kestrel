@@ -13,6 +13,7 @@
 //! - `given`: reading what an action was given by name
 //! - [`words`]: lengths, counts and lists in what is said
 //! - `following`: copper areas that go along when the edge of the board moves
+//! - [`finish`]: what makes the layout look unfinished
 //! - [`kept_clear`]: rule areas, also those that footprints bring, and what is in them all the same
 //! - `reached`: the pads that a copper area joins, and those it misses
 //! - [`pairs`]: how alike the halves of a differential pair are, and their impedance
@@ -25,6 +26,7 @@
 
 mod action;
 mod draft;
+pub mod finish;
 mod following;
 mod given;
 mod ground;

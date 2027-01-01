@@ -146,7 +146,7 @@ fn after_an_action_only_the_layers_it_changed_are_shown(cx: &mut TestAppContext)
     let mut after = before.clone();
     let track = Track {
         layer: bottom,
-        ..after.tracks[0].clone()
+        ..after.tracks[0]
     };
     Arc::make_mut(&mut after.tracks).push(track);
     assert_eq!(changed(before, &after), [bottom]);

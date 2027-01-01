@@ -2,13 +2,14 @@
 
 use std::collections::BTreeSet;
 
-use ecad_model::{Board, Schematic};
+use ecad_model::Schematic;
 use ecad_needs::judge;
 use ecad_place::{Measures, clashes, measure};
 use ecad_rules::Rules;
 
 use super::wishes::wishes;
 use crate::{
+    finish::unfinished,
     kinds::outline,
     needs::{is_missed, needs_of, short},
     words::{counted, mm},
@@ -18,7 +19,7 @@ use crate::{
 /// moved parts are now. Nothing without an outline, as nothing is on the board then.
 pub(crate) fn effect(before: &Rules, after: &Rules, schematic: &Schematic, moved: &[usize]) -> (String, Vec<String>) {
     let board = after.board();
-    let (Some(on_board), needs) = (is_on_board(board), needs_of(board, schematic)) else {
+    let (Some(on_board), needs) = (outline::parts_on(board), needs_of(board, schematic)) else {
         return Default::default();
     };
     let measured = |rules: &Rules| measure(rules, &wishes(rules.board(), &needs)).ok();
@@ -56,17 +57,12 @@ pub(crate) fn effect(before: &Rules, after: &Rules, schematic: &Schematic, moved
             counted(others.len(), "layout need")
         ));
     }
+    let of_moved = unfinished(board)
+        .into_iter()
+        .filter(|one| one.parts().iter().any(|part| moved.contains(&(*part as u32))));
+    wrong.extend(of_moved.map(|one| one.line(board)));
     let left = board.footprints.len() - on_board.len();
     (said(&was, &is, left), wrong)
-}
-
-/// The parts whose origin is within the box round the outline.
-fn is_on_board(board: &Board) -> Option<BTreeSet<usize>> {
-    let edge = outline::edge(board)?;
-    let is_in =
-        |at: ecad_model::Point| (edge.min.x..=edge.max.x).contains(&at.x) && (edge.min.y..=edge.max.y).contains(&at.y);
-    let all = board.footprints.iter().enumerate();
-    Some(all.filter(|(_, part)| is_in(part.place.at)).map(|(n, _)| n).collect())
 }
 
 fn said(was: &Measures, is: &Measures, left: usize) -> String {
