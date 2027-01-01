@@ -116,11 +116,14 @@ pub fn faults(board: &Path) -> BTreeMap<String, usize> {
     found
 }
 
+/// About where KiCad stops counting one kind. Past it the same board gives one more or less from run to run.
+const MOST: usize = 499;
+
 /// The kinds of fault that KiCad finds more often in the second report.
 pub fn new_faults(before: &BTreeMap<String, usize>, after: &BTreeMap<String, usize>) -> Vec<String> {
     let more = after
         .iter()
-        .filter(|(kind, n)| before.get(*kind).copied().unwrap_or(0) < **n);
+        .filter(|(kind, n)| before.get(*kind).copied().unwrap_or(0) < (**n).min(MOST));
     more.map(|(kind, n)| format!("{kind}: {} -> {n}", before.get(kind).copied().unwrap_or(0)))
         .collect()
 }

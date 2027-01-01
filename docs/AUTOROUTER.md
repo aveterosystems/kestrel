@@ -287,7 +287,9 @@ It's written as the pad's own setting, so KiCad fills the same copper. What a pa
 
 A pad in an area has a "starved thermal" when tracks or neighbours leave it fewer spokes than the rules ask for. **Add missing thermal spokes** in the Route menu mends all of them on the board, and `add_thermal_spokes` is the same for the assistant. The engine is `crates/route/src/spokes`.
 
-It lays a short straight track from the pad into the filled copper. KiCad's check counts such a track as a spoke (`drc_test_provider_zone_connections.cpp`), and it's laid only where it does the work of one:
+First, the area joins the pad solid if it's a surface-mount pin of a part with more than two pins. An oven heats the whole board, so such a pin solders without spokes, and a short track beside each pin would look like something left over. A part with two ends can stand up in the oven if one end heats more slowly, and a pad with a hole is hard to solder by hand in a solid plane, so these keep their spokes.
+
+Beside any other pad it lays a short straight track from the pad into the filled copper. KiCad's check counts such a track as a spoke (`drc_test_provider_zone_connections.cpp`), and it's laid only where it does the work of one:
 
 - Its whole width leaves the pad, and halfway across the gap it touches neither another spoke nor other copper of its net.
 - It ends in the area past the gap, at most 2 mm from the pad.
@@ -300,13 +302,13 @@ A pad gets all the spokes it lacks or none. The areas are then filled again and 
 
 Where tracks of other nets leave no room, they're moved. What is in the way is taken out up to the next branch or pad, and laid again round the new spokes. That only counts if the pad has its spokes, no other pad lost one, nothing more is open, and no neck is too long for its heat. Locked tracks, pairs and arcs stay. **Move tracks to make room** in the popover, or `move_tracks`, switches it off.
 
-Where that doesn't help either, the area joins the pad solid, if it's a surface-mount pin of a part with more than two pins. A common one is a ground pin beside the pad under a chip: it has one wide spoke straight to that pad, and its neighbours leave no room for another. An oven heats the whole board, so such a pin solders without spokes. A part with two ends can stand up in the oven if one end heats more slowly, and a pad with a hole is hard to solder by hand in a solid plane, so these are named instead.
+A pad that still lacks spokes is named.
 
 What it doesn't do, and why:
 
 - **Turning the spokes of a pad** changes the part, and KiCad's check then finds that it differs from its library.
 - **A via beside the pad** joins it to other layers, but the check still finds too few spokes on this one.
-- **A solid join** draws the heat away in soldering. It stays the designer's choice, in the settings of the pad.
+- **A solid join of a small part or a pad with a hole** draws the heat away in soldering. It stays the designer's choice, in the settings of the pad.
 
 | Boards | Starved pads before | After, by KiCad's check | Anything else worse |
 |---|---|---|---|

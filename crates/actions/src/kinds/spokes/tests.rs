@@ -120,7 +120,7 @@ fn tracks_stay_when_they_are_locked_or_nobody_wants_them_moved() {
 }
 
 #[test]
-fn a_pin_of_a_chip_with_no_room_is_joined_solid() {
+fn a_pin_of_a_chip_is_joined_solid_and_gets_no_tracks() {
     let mut board = wound_round();
     let part = Arc::make_mut(&mut Arc::make_mut(&mut board.footprints)[0]);
     part.pads[1].number = "2".into();
@@ -134,10 +134,14 @@ fn a_pin_of_a_chip_with_no_room_is_joined_solid() {
         ..sketch::pad(0, (-3., 0.))
     });
     let done = with_run(&board, |run| super::run(false, run)).unwrap();
-    assert_eq!(done.said, "Areas join .1 solid now, with no room for spokes.");
+    assert_eq!(done.said, "Areas join .1 solid now.");
     assert!(done.left.is_empty() && done.places.is_empty());
     let after = filled(&done.commands[0].on(&board).unwrap().board);
     assert_eq!(starved(&world_of(&after, &Default::default())), []);
+
+    // Also where tracks could have made room.
+    let moving = with_run(&board, |run| super::run(true, run)).unwrap();
+    assert_eq!((moving.said, moving.commands.len()), (done.said, 1));
 
     // A pad with a hole is soldered by hand or in a wave, and keeps them.
     let part = Arc::make_mut(&mut Arc::make_mut(&mut board.footprints)[0]);

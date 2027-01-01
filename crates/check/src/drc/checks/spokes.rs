@@ -4,7 +4,7 @@
 //! Copyright The KiCad Developers, see AUTHORS.txt for contributors. GPL-3.0-or-later.
 
 use ecad_connect::ItemId as Joined;
-use ecad_model::{Footprint, LayerId, NetId, Pad, PadJoin, Point, Rect, ShapeKind, TrackShape, Zone};
+use ecad_model::{Footprint, LayerId, NetId, Nm, Pad, PadJoin, Point, Rect, ShapeKind, TrackShape, Zone};
 use ecad_rules::shape::{self, Area, Core, Outline, Side, crossing};
 use ecad_rules::{Constraint, Item, ItemId};
 
@@ -47,6 +47,9 @@ pub(super) const STARVED: Check = Check {
     },
 };
 
+/// How far short of halfway across the gap the spokes are counted.
+const SHORT: Nm = 1_000;
+
 /// A pad in a zone on one layer.
 struct Place<'a> {
     pad: (&'a Footprint, &'a Pad),
@@ -75,8 +78,13 @@ impl Place<'_> {
             return None;
         }
         let gap = scene.rules.ask(Constraint::SpokeGap, a, b, Some(self.layer)).least();
-        // Halfway across the gap there is nothing but spokes.
-        let halfway = Outline::new(shape::pad(&pad.on(self.layer), &footprint.place, gap / 2));
+        // Halfway across the gap there is nothing but spokes. Between pins of a chip the next one's may run right along
+        // that line, and a little short of it they don't.
+        let halfway = Outline::new(shape::pad(
+            &pad.on(self.layer),
+            &footprint.place,
+            (gap / 2 - SHORT).max(0),
+        ));
         let around = Area::new(polygon::union([&halfway]).into_iter().take(1).collect());
         let spokes = self.spokes(scene, &around);
         let least = asked.least() as usize;

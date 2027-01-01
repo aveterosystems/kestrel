@@ -1,7 +1,7 @@
 //! Adding the thermal spokes that pads in copper areas lack.
 //!
-//! - `mending`: the pads mended one after the other, with tracks moved out of the way where that is allowed
-//! - `solid`: pins of chips with no room for spokes, joined without them
+//! - `solid`: pins of chips, joined without spokes, which looks cleaner than a short track beside each
+//! - `mending`: the other pads mended one after the other, with tracks moved out of the way where that is allowed
 
 mod mending;
 mod solid;
@@ -27,7 +27,7 @@ use crate::{
 pub(crate) const KIND: Kind = Kind {
     name: "add_thermal_spokes",
     about: "Adds the thermal spokes that pads in copper areas lack, which mends \"Not enough thermal relief spokes\". \
-            Pins of chips with no room are joined solid, other pads with none are named. Do it once areas and tracks \
+            Pins of chips are joined solid, other pads with no room are named. Do it once areas and tracks \
             are there.",
     takes: || json!({ "move_tracks": { "type": "boolean", "description": "Default true: lays tracks in the way anew." } }),
     needs: &[],
@@ -55,8 +55,9 @@ pub(crate) fn run(move_tracks: bool, run: &Run) -> Result<Done, String> {
     }
     let groups = Groups::on(board);
     let may_move = |item: Item| move_tracks && !groups.is_locked(item);
-    let mut mended = mend(&world, &starved, may_move, run.watch).ok_or(STOPPED)?;
-    let solid = solid::join(&mut mended, run.watch).ok_or(STOPPED)?;
+    let joined = solid::join(&world, starved, run.watch).ok_or(STOPPED)?;
+    let solid = joined.pins;
+    let mended = mend(&joined.world, &joined.left, may_move, run.watch).ok_or(STOPPED)?;
     let lacking = lacking(&mended);
     let no_room = format!(
         "No room for more at {}. Make room beside {}.",
@@ -80,10 +81,7 @@ pub(crate) fn run(move_tracks: bool, run: &Run) -> Result<Done, String> {
     }
     if !solid.is_empty() {
         let names = pad_names(board, &solid);
-        said.push(format!(
-            "Areas join {} solid now, with no room for spokes.",
-            listed(names.iter(), 3)
-        ));
+        said.push(format!("Areas join {} solid now.", listed(names.iter(), 3)));
     }
     if !places.is_empty() {
         said.push(no_room);
