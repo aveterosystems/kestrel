@@ -11,12 +11,11 @@ use crate::many::board::grid::{Grid, Place, WAYS, Window};
 /// So many places of the grid are one square here, along each side.
 pub(in crate::many) const SIDE: i32 = 8;
 
-/// What going through a square costs a step, across and down, and what a via in it does.
+/// What going through a square costs a step, across and down.
 #[derive(Clone, Copy)]
 pub(in crate::many) struct Toll {
     pub across: f32,
     pub down: f32,
-    pub via: f32,
 }
 
 impl Toll {
@@ -100,8 +99,15 @@ pub(in crate::many) struct Guide<'a> {
 }
 
 impl<'a> Guide<'a> {
-    /// Goes back from the goals until it comes to where the search starts. `toll` is only asked where it comes to.
-    pub fn new(squares: CoarseGrid<'a>, from: &[Place], to: &[Place], toll: impl Fn(usize, Window) -> Toll) -> Self {
+    /// Goes back from the goals until it comes to where the search starts. `toll`, and `via` for what a via in a square
+    /// costs, are only asked where it comes to.
+    pub fn new(
+        squares: CoarseGrid<'a>,
+        from: &[Place],
+        to: &[Place],
+        toll: impl Fn(usize, Window) -> Toll,
+        via: impl Fn(Window) -> f32,
+    ) -> Self {
         let (sheet, all) = (squares.sheet(), squares.sheet() * squares.grid.layers.len());
         let mut tolls: Vec<Option<Toll>> = vec![None; all];
         let mut toll_of = |square: usize| {
@@ -110,6 +116,8 @@ impl<'a> Guide<'a> {
                 toll(layer, places)
             })
         };
+        // A via goes through all layers, so it costs the same on each.
+        let mut vias: Vec<Option<f32>> = vec![None; sheet];
         let mut is_start = vec![false; all];
         let starts = from.iter().filter_map(|&place| squares.of(place));
         starts.for_each(|square| is_start[square] = true);
@@ -131,9 +139,11 @@ impl<'a> Guide<'a> {
                     open.reach(to, left + SIDE as f32 * step);
                 }
             }
-            if here.via < f32::MAX {
-                let others = (square % sheet..all).step_by(sheet).filter(|&other| other != square);
-                others.for_each(|other| open.reach(other, left + here.via));
+            let spot = square % sheet;
+            let via = *vias[spot].get_or_insert_with(|| via(squares.places(spot).1));
+            if via < f32::MAX {
+                let others = (spot..all).step_by(sheet).filter(|&other| other != square);
+                others.for_each(|other| open.reach(other, left + via));
             }
         }
         Self {
@@ -213,10 +223,10 @@ mod tests {
             let is_wall = layer == 0 && square.has(square.left, 200) && square.left < 320;
             let step = if is_wall { 1000.0 } else { 1.0 };
             let (across, down) = (step, step);
-            Toll { across, down, via }
+            Toll { across, down }
         };
         let (from, to) = (grid.place(0, 20, 100), grid.place(0, 20, 300));
-        Guide::new(CoarseGrid::new(grid, grid.all()), &[from], &[to], toll)
+        Guide::new(CoarseGrid::new(grid, grid.all()), &[from], &[to], toll, |_| via)
     }
 
     fn grid() -> Grid {

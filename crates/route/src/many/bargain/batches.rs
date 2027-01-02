@@ -50,11 +50,8 @@ impl Try<'_> {
             {
                 batch.extend(self.to_lay_again(n));
             }
-            let again: Vec<usize> = self
-                .find_all(&batch, pressure)
-                .into_iter()
-                .filter_map(|found| self.take(found))
-                .collect();
+            let found = self.find_all(&batch, pressure);
+            let again: Vec<usize> = found.into_iter().filter_map(|found| self.take(found)).collect();
             again.into_iter().rev().for_each(|n| todo.push_front(n));
             self.show();
         }

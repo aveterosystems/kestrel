@@ -32,6 +32,9 @@ const GAINS: (f32, f32) = (0.5, 5.0);
 /// took more than half of all the time, and found next to nothing.
 const SHORTER_WORK: u64 = 200_000;
 const TOGETHER_WORK: u64 = 50_000;
+/// So many places one search for what the rounds left open may look at. What is free is found well before that. To be sure
+/// that nothing is takes ten times as long, and the net goes through others next anyway.
+const REPAIR_WORK: u64 = 50_000;
 
 impl Try<'_> {
     /// Has nothing too close to anything any more. `false` when it was stopped, and then something may still be.
@@ -95,7 +98,11 @@ impl Try<'_> {
 
     /// Joins what is left of a net where there is room beside everything else.
     fn repair(&mut self, n: usize) {
-        let net = self.repaired(n, self.nets[n].ways.clone(), Limits::default());
+        let limits = Limits {
+            most_work: REPAIR_WORK,
+            ..Limits::default()
+        };
+        let net = self.repaired(n, self.nets[n].ways.clone(), limits);
         self.set(n, net);
     }
 

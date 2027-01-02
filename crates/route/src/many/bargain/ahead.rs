@@ -5,9 +5,10 @@
 //! gets. Chips are planned in that order too: how much wants to go through each square, then the way of each net
 //! through the squares, then its track.
 
-use crate::many::bargain::rounds::{Net, Try};
+use crate::many::bargain::rounds::Try;
 use crate::many::bargain::tries::TURN;
 use crate::many::board::grid::Grid;
+use crate::many::board::traffic::Traffic;
 use crate::many::search::join::Limits;
 use crate::many::search::prices::Prices;
 use crate::many::search::way::Way;
@@ -105,12 +106,14 @@ impl Try<'_> {
         let grid = self.ground.grid.clone();
         let mut demand = Demand::new(&grid);
         let others = (0..self.nets.len()).filter(|n| !supplies.contains(n));
-        let others: Vec<(usize, Net)> = others.map(|n| (n, self.nets[n].clone())).collect();
-        for (_, net) in &others {
-            net.ways.iter().for_each(|way| demand.add(&grid, way));
-        }
-        for &(n, _) in &others {
-            self.set(n, Net::default());
+        let ways = others.flat_map(|n| &self.nets[n].ways);
+        ways.for_each(|way| demand.add(&grid, way));
+        // A board with the supplies alone. Taking the others off it one by one takes as long as the supplies do.
+        let before: Vec<Vec<Way>> = supplies.iter().map(|&n| self.nets[n].ways.clone()).collect();
+        let alone = Traffic::new(grid.clone(), self.ground.reaches.clone());
+        let everyone = std::mem::replace(&mut self.traffic, alone);
+        for (&n, ways) in supplies.iter().zip(&before) {
+            self.traffic.add(&self.ground.lines[n].own, ways);
         }
         let (crowd, to_edge) = (demand.spread(grid.layers.len()), demand.to_edge(world, &grid));
         // Broad from the start, as nobody leaves the room for it later.
@@ -135,10 +138,11 @@ impl Try<'_> {
             };
             self.traffic.add(own, &self.nets[n].ways);
         }
-        self.traffic.history.fill(0.0);
+        self.traffic = everyone;
         self.prices = prices;
-        for (n, net) in others {
-            self.set(n, net);
+        for (&n, before) in supplies.iter().zip(&before) {
+            let own = &self.ground.lines[n].own;
+            self.traffic.change(own, before, &self.nets[n].ways);
         }
         self.stays = supplies.into_iter().collect();
     }
@@ -149,14 +153,25 @@ impl Try<'_> {
         let (line, trunks) = (&self.ground.lines[n], &self.ground.trunks);
         // The run of one that has tracks already is there, and the rest goes to it the shortest way.
         let inland = if line.has_tracks() { 0.0 } else { INLAND };
-        for (at, history) in self.traffic.history.iter_mut().enumerate() {
+        let price = |at: usize| {
             let (layer, x, y) = grid.split(at as u32);
             let (x, y) = (x / demand.side, y / demand.side);
             let deep = ((to_edge[demand.at(0, x, y)] - LANE) / DEEP).clamp(0.0, 1.0);
             let crowd = crowd[demand.at(layer, x, y)];
             let is_round_chip = trunks.is_round_chip(grid.layers[layer], grid.point_of(at as u32));
             let round_chip = if is_round_chip { ROUND_CHIP } else { 0.0 };
-            *history = line.own.weight * (CROWD * crowd + inland * deep + round_chip);
-        }
+            line.own.weight * (CROWD * crowd + inland * deep + round_chip)
+        };
+        let cores = std::thread::available_parallelism().map_or(1, usize::from);
+        let share = grid.len().div_ceil(cores).max(1);
+        std::thread::scope(|scope| {
+            for (part, history) in self.traffic.history.chunks_mut(share).enumerate() {
+                scope.spawn(move || {
+                    for (at, history) in history.iter_mut().enumerate() {
+                        *history = price(part * share + at);
+                    }
+                });
+            }
+        });
     }
 }

@@ -78,7 +78,7 @@ pub(in crate::many) struct Net {
 /// What being where another net is costs at first, how many times more each round, and at most.
 /// Raised slowly, as a net that is pushed hard goes far out of its way before the others had time to make room.
 const PRESSURE: (f32, f32, f32) = (0.5, 1.3, 50.0);
-/// This part of its work a go may spend on the rounds. The rest is for what they leave open.
+/// This part of its work and its time a go may spend on the rounds. The rest is for what they leave open.
 const FOR_ROUNDS: f64 = 0.8;
 /// It is at its most after this part of the rounds that a large board has work for, so that they come to an end.
 const RISES: f64 = 0.7;
@@ -180,12 +180,15 @@ impl<'a> Try<'a> {
     /// Goes on from the first round until no net is in the way of another, it stops getting better or it has looked at
     /// enough. `false` when it was stopped, also by having looked at more than `most_work`.
     pub fn run(&mut self, watch: &Watch, most_work: &dyn Fn() -> u64) -> bool {
-        let all = self.most.work;
-        if all < u64::MAX {
-            self.most.work = (all as f64 * FOR_ROUNDS) as u64;
+        let all = self.most;
+        if all.work < u64::MAX {
+            self.most.work = (all.work as f64 * FOR_ROUNDS) as u64;
         }
+        let now = Instant::now();
+        let in_time = |until: Instant| now + until.saturating_duration_since(now).mul_f64(FOR_ROUNDS);
+        self.most.until = all.until.map(in_time);
         let is_done = self.go_round(watch, most_work);
-        self.most.work = all;
+        self.most = all;
         is_done
     }
 

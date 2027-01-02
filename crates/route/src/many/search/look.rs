@@ -14,6 +14,9 @@ use crate::many::widths::chain::Longest;
 /// While nets still bargain for places, any good way will do, as it is laid again anyway. So what is still to go counts
 /// this many times, and the search runs straight for the goal. In the end each way is made as short as can be.
 const HASTE: f32 = 1.6;
+/// The same with a guide, which already knows the way. A step across and one down cost nearly as much as a slanted one, so
+/// without any haste all ways through a box come to the same, and the search looks at the whole of it.
+const HASTE_WITH_GUIDE: f32 = 1.1;
 /// The same for the run of a supply through the whole board, which has a guide. Without any haste it takes longer than all
 /// else on a large board, and is no better.
 const HASTE_OF_RUN: f32 = 1.3;
@@ -21,6 +24,9 @@ const HASTE_OF_RUN: f32 = 1.3;
 const FAR: i32 = 40;
 /// What a step costs in the guide where there is no way. Some squares only look shut, as a track may bend in them.
 const WALL: f32 = 20.0;
+/// Where a step across and one down are in [`WAYS`].
+const ACROSS: usize = 0;
+const DOWN: usize = 2;
 
 pub(in crate::many) struct Look<'a> {
     on: &'a Field<'a>,
@@ -125,10 +131,15 @@ impl<'a> Look<'a> {
         if self.pressure.is_some() && (errand.is_careful || is_far) {
             let squares = CoarseGrid::new(self.on.grid, self.window);
             let toll = |layer: usize, square: Window| self.toll(layer, square);
+            let via = |square: Window| self.via_toll(square);
             let mut to = errand.to.places.clone();
             errand.to.pours.iter().for_each(|&pour| to.extend(self.some_of(pour)));
-            self.guide = Some(Guide::new(squares, errand.from, &to, toll));
-            self.haste = if errand.is_careful { HASTE_OF_RUN } else { 1.0 };
+            self.guide = Some(Guide::new(squares, errand.from, &to, toll, via));
+            self.haste = if errand.is_careful {
+                HASTE_OF_RUN
+            } else {
+                HASTE_WITH_GUIDE
+            };
         }
         self
     }
@@ -153,18 +164,17 @@ impl<'a> Look<'a> {
         let (grid, lane) = (self.on.grid, &self.lanes[usize::from(self.stays_narrow)]);
         let mut rows = [0.0_f32; SIDE as usize];
         let mut columns = [0.0_f32; SIDE as usize];
-        let mut via = f32::MAX;
+        let state = u32::from(self.stays_narrow);
         for (row, y) in rows.iter_mut().zip(square.top..=square.bottom) {
             for (column, x) in columns.iter_mut().zip(square.left..=square.right) {
                 let at = grid.place(layer, x, y) as usize;
                 let crowd = self.crowd(lane.others.at(at)).filter(|_| self.is_open(lane.owner[at]));
                 let met_before = 1.0 + self.on.traffic.history[at] / self.weight;
-                let price = crowd.map_or(WALL, |crowd| self.layers[layer] * met_before * crowd);
-                *row += price;
-                *column += price;
-                if let Some(crowd) = self.room_for(&self.via, grid.place(0, x, y)) {
-                    via = via.min(crowd * self.via_price);
-                }
+                let place = grid.place(layer, x, y);
+                let times = self.layers[layer] * self.on.kept.times(place, self.me);
+                let price = crowd.map_or(WALL, |crowd| times * met_before * crowd);
+                *row += price * self.beside(state, place, ACROSS);
+                *column += price * self.beside(state, place, DOWN);
             }
         }
         let (across, down) = (square.right - square.left + 1, square.bottom - square.top + 1);
@@ -172,8 +182,14 @@ impl<'a> Look<'a> {
         Toll {
             across: least(&rows, down) / across as f32,
             down: least(&columns, across) / down as f32,
-            via,
         }
+    }
+
+    /// What the cheapest via in a square costs.
+    fn via_toll(&self, square: Window) -> f32 {
+        let spots = (square.top..=square.bottom).flat_map(|y| (square.left..=square.right).map(move |x| (x, y)));
+        let crowds = spots.filter_map(|(x, y)| self.room_for(&self.via, self.on.grid.place(0, x, y)));
+        crowds.fold(f32::MAX, |least, crowd| least.min(crowd * self.via_price))
     }
 
     /// The least that is still to pay, and what is guessed for it to say what comes first.

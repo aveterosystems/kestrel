@@ -320,7 +320,7 @@ fn searches_at_once(ground: &Ground, goes: usize) -> usize {
 /// About what one go needs, in bytes.
 fn memory(ground: &Ground) -> usize {
     let (all, sheet, brushes) = (ground.grid.len(), ground.grid.sheet(), &ground.brushes);
-    memory_of_search(ground) + all * (8 + 2 * brushes.tracks.len()) + 2 * sheet * brushes.vias.len()
+    memory_of_search(ground) + all * (4 + 2 * brushes.tracks.len()) + 2 * sheet * brushes.vias.len()
 }
 
 /// And what one search needs of that.

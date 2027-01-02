@@ -8,6 +8,7 @@ use std::sync::Arc;
 use crate::many::bargain::gather::Bundles;
 use crate::many::board::grid::{Grid, Place, Window};
 use crate::many::board::reach::{Marks, Reaches};
+use crate::many::board::rows::Rows;
 use crate::many::board::walls::owner;
 use crate::many::search::way::Way;
 use crate::many::widths::brushes::Own;
@@ -21,9 +22,6 @@ pub(in crate::many) struct Traffic {
     vias: Vec<Vec<u16>>,
     /// What each place costs more, as nets have met there before.
     pub history: Vec<f32>,
-    /// Which places the net at hand has marked already.
-    marked: Vec<u32>,
-    round: u32,
     /// Which tracks are where, once they are laid side by side. Empty before that.
     pub bundles: Bundles,
 }
@@ -35,8 +33,6 @@ impl Traffic {
             tracks: vec![vec![0; all]; reaches.tracks.len()],
             vias: vec![vec![0; sheet]; reaches.vias.len()],
             history: vec![0.0; all],
-            marked: vec![0; all],
-            round: 0,
             bundles: Bundles::default(),
             grid,
             reaches,
@@ -103,23 +99,22 @@ impl Traffic {
     /// Marks each place once for the net, however many of its tracks are near, but for those near others that stay.
     fn mark(&mut self, own: &Own, ways: &[Way], stay: &[Way], change: impl Fn(&mut u16)) {
         let (grid, reaches) = (self.grid.clone(), self.reaches.clone());
+        // Many brushes are kept just as far away as another, and then the places are the same.
+        let mut known: Vec<(usize, Rows)> = Vec::new();
         for other in 0..self.tracks.len() + self.vias.len() {
-            self.round += 1;
-            let round = self.round;
-            let marked = &mut self.marked;
-            reaches.cover(&grid, own, stay, other, &mut |cells| marked[cells].fill(round));
+            let is_alike = |(one, _): &(usize, Rows)| reaches.keeps_alike(own, *one, other);
+            let at = known.iter().position(is_alike).unwrap_or_else(|| {
+                let rows = reaches.rows(&grid, own, ways, other);
+                known.push((other, rows.without(&reaches.rows(&grid, own, stay, other))));
+                known.len() - 1
+            });
             let counts = match other.checked_sub(self.tracks.len()) {
                 Some(via) => &mut self.vias[via],
                 None => &mut self.tracks[other],
             };
-            reaches.cover(&grid, own, ways, other, &mut |cells| {
-                for (count, marked) in counts[cells.clone()].iter_mut().zip(&mut marked[cells]) {
-                    if *marked != round {
-                        *marked = round;
-                        change(count);
-                    }
-                }
-            });
+            for cells in known[at].1.iter() {
+                counts[cells].iter_mut().for_each(&change);
+            }
         }
     }
 
