@@ -11,7 +11,7 @@ use crate::many::board::ground::Ground;
 use crate::many::board::reach::Marks;
 use crate::many::board::traffic::Traffic;
 use crate::many::nets::pieces::{groups, trim};
-use crate::many::search::look::Field;
+use crate::many::search::field::Field;
 use crate::many::search::prices::Prices;
 use crate::many::search::seek::{Errand, Seeker, Spots};
 use crate::many::search::way::Way;
@@ -25,6 +25,8 @@ pub(in crate::many) struct Limits {
     pub most: f32,
     /// How many places a search looks at before it gives up.
     pub most_work: u64,
+    /// Whether it is worth the time to look for a good way at once, also through others.
+    pub is_careful: bool,
 }
 
 impl Default for Limits {
@@ -33,6 +35,7 @@ impl Default for Limits {
             pressure: None,
             most: f32::MAX,
             most_work: u64::MAX,
+            is_careful: false,
         }
     }
 }
@@ -69,7 +72,10 @@ impl Search<'_> {
         if let Some(net) = net.filter(|net| net.open.is_empty() || limits.most < f32::MAX) {
             return net;
         }
-        self.some(n, (0..self.ground.lines[n].pieces.len()).collect(), limits)
+        let line = &self.ground.lines[n];
+        let mut net = self.some(n, (0..line.pieces.len()).collect(), limits);
+        net.passes_in_vain = line.passed.is_some() && limits.pressure.is_some();
+        net
     }
 
     /// Joins some of its pieces to the first of them.
@@ -165,7 +171,11 @@ impl Search<'_> {
             ways.push(way);
         }
         trim(line, &mut ways, &self.ground.pours);
-        Net { ways, open }
+        Net {
+            ways,
+            open,
+            ..Net::default()
+        }
     }
 
     /// A way between two groups of places, looked for near them first.
@@ -185,7 +195,10 @@ impl Search<'_> {
         let ends = if to.pours.is_empty() {
             goal.union(grid.round([nearest(&grid, &from.places, goal)]))
         } else {
-            grid.round(from.places.iter().copied())
+            // Without the nearest copper in it, all of the first window is looked through in vain.
+            let start = grid.round(from.places.iter().copied());
+            let end = to.nearest_to(start, &grid, &self.ground.pours);
+            end.map_or(start, |(_, end)| start.union(end))
         };
         for window in [ends.grown(near, &grid), ends.grown(4 * near, &grid), grid.all()] {
             let is_all = window == grid.all();
@@ -242,15 +255,18 @@ impl Search<'_> {
                 return None;
             }
             most_work *= 4;
+            if most_work > limits.most_work {
+                return None;
+            }
         }
     }
 
     /// What ways of a net cost, in steps.
     pub(in crate::many) fn price_of(&self, n: usize, ways: &[Way]) -> f32 {
-        price_of(self.ground, self.prices, n, ways)
+        price_of(self.ground, self.prices, &self.traffic.bundles, n, ways)
     }
 
-    fn within(
+    pub(super) fn within(
         &mut self,
         n: usize,
         from: &[Place],
@@ -272,6 +288,9 @@ impl Search<'_> {
                 walls: &ground.walls,
                 pours: &ground.pours,
                 kept: &ground.kept,
+                via_lines: &ground.via_lines,
+                pitches: &ground.pitches,
+                rows: &ground.rows,
                 traffic: self.traffic,
                 prices: self.prices,
                 own: self.own,
@@ -285,6 +304,7 @@ impl Search<'_> {
                 pressure: limits.pressure,
                 most: limits.most,
                 most_work: limits.most_work,
+                is_careful: limits.is_careful,
                 no_vias: &no_vias,
                 near_pads: &ground.walls.near_pads[n],
                 keep_off,

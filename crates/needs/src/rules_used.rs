@@ -78,6 +78,13 @@ pub(crate) static CONVERTER_PARTS: Rule = Rule {
     says: "Inductor and snubber as close as possible with a small switch node, the output capacitor by the way back to the power ground, and small-signal parts at the IC.",
 };
 
+pub(crate) static OUTPUT_FILTER: Rule = Rule {
+    title: "15-W, 30-W, 50-W Filter-Free Class-D Stereo Amplifier Family With AM Avoidance",
+    number: "Texas Instruments SLOS708G",
+    page: "28",
+    says: "The coil and the capacitor of an output filter are close to the outputs, and the loop from output to ground through them as small as possible, as it is an antenna.",
+};
+
 pub(crate) static BOOST_OUTPUT: Rule = Rule {
     title: "Five Steps to a Good PCB Layout of a Boost Converter",
     number: "Texas Instruments SLVA773",
@@ -139,6 +146,13 @@ pub(crate) static MATCHING: Rule = Rule {
     number: CRYSTAL_SERIES.number,
     page: "RF",
     says: "The matching network of the chip is close to its pin, that of the antenna close to the antenna.",
+};
+
+pub(crate) static FEED: Rule = Rule {
+    title: CRYSTAL_SERIES.title,
+    number: CRYSTAL_SERIES.number,
+    page: "RF Layout on Four-layer PCB",
+    says: "The line from the chip to the antenna is as short as possible.",
 };
 
 pub(crate) static MODULE_ANTENNA: Rule = Rule {

@@ -3,6 +3,7 @@
 use ecad_model::{LayerId, TrackShape, Via};
 
 use super::head::{self, Head};
+use super::neck::{IN, OUT};
 use super::spot::Spot;
 use super::trail::Trail;
 use super::{Next, Route};
@@ -116,8 +117,8 @@ impl Route {
         let via = self.drill().filter(|_| head.has_via);
         let leads_to = changes.map_or(self.pen.layer, |next| next.layer);
         let pushed = head.pushed.unwrap_or_else(|| self.pushed_before());
-        let exit = self.neck_stage(head.exit, None, &pushed);
-        let entry = self.neck_stage(head.entry, head.on, &pushed);
+        let exit = self.neck_stage(OUT, head.exit, None, &pushed);
+        let entry = self.neck_stage(IN, head.entry, head.on, &pushed);
         self.stages.extend(exit);
         self.stages.push(Stage {
             path: head.path,

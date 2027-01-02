@@ -6,7 +6,6 @@ use std::sync::Arc;
 use ecad_model::{LayerId, NetId, Point};
 
 use super::head::Head;
-use super::neck::Neck;
 use super::spot::{Look, Spot, find, only};
 use super::trail::Trail;
 use super::{Mode, Options, Origin, Route, sizes};
@@ -85,7 +84,6 @@ impl Route {
         };
         let pen = Pen { net, width, layer };
         let mut room = Room::new(world.clone(), Tool::Track(pen), options.corners);
-        let neck = Neck::new(&world, pen, options.corners);
         let mut clashes = room.clashes(origin.at, origin.at).into_iter();
         let clash = clashes.find(|clash| options.mode != Mode::Mark || clash.kind == ClashKind::Outside);
         let mut route = Self {
@@ -97,7 +95,7 @@ impl Route {
             stages: Vec::new(),
             pen,
             room,
-            neck,
+            necks: Default::default(),
             next: None,
             via_room: None,
             head: Head::default(),

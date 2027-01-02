@@ -4,6 +4,7 @@
 use std::collections::BTreeSet;
 use std::sync::Arc;
 use std::sync::atomic::AtomicBool;
+use std::time::Duration;
 
 use ecad_connect::{Connectivity, ItemId as Joined};
 use ecad_model::{Board, NetId, Nm, Track, TrackShape};
@@ -75,6 +76,8 @@ impl Cleared {
 const TRIES: usize = 8;
 /// So many goes with other prices the moved tracks get.
 const GOES: usize = 4;
+/// And so much time. What has no way soon leaves the pad as it was, as on a full board all of them together take minutes.
+const TIME: Duration = Duration::from_secs(2);
 
 /// Makes room for the missing spokes of a pad with what `may_move`, and takes the first way that is `good`. Nothing
 /// that was joined is left open. The areas of the world have to be filled.
@@ -211,6 +214,7 @@ fn lay_again(
     let options = ManyOptions {
         nets: nets.iter().copied().collect(),
         tries: GOES,
+        time: Some(TIME),
         ..ManyOptions::default()
     };
     let many = route_nets(

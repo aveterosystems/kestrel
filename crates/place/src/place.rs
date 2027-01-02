@@ -10,9 +10,12 @@ use crate::layout::Layout;
 use crate::measure::{Measures, measured, overlaps};
 use crate::request::{Error, Progress, Request};
 use crate::scene::{Scene, Spot, Unit, units};
+use crate::steps::circuits as modules;
 use crate::steps::floor_plan::{Places, plan, spots};
 use crate::steps::parts::{Found, Limit, steps, tries};
+use crate::steps::repeats;
 use crate::steps::room;
+use crate::steps::rows as fronts;
 use crate::steps::sides as prepare;
 
 /// How much finer the grid gets when the parts don't fit on the one asked for.
@@ -39,6 +42,7 @@ pub fn place(request: &Request, progress: &Progress) -> Result<Vec<Layout>, Erro
         .flat_map(|(n, unit)| unit.parts.iter().map(move |&part| (part, n)))
         .collect();
     let rules = prepare::sides_and_turns(request, &moving)?;
+    let (rules, mut stay) = fronts::stand(request, rules, &mut units)?;
     progress.begin(steps(request.tries));
     let finer = Request {
         grid: request.grid / FINER,
@@ -50,17 +54,20 @@ pub fn place(request: &Request, progress: &Progress) -> Result<Vec<Layout>, Erro
         true => &finer,
         false => request,
     };
+    let (rules, repeated) = repeats::stand(request, rules, &mut units, &limit)?;
+    stay.extend(repeated);
+    let rules = modules::stand(request, rules, &mut units, &limit)?;
     let (rules, plans) = plan(request, rules, &mut units, &limit)?;
-    let mut layouts = search(request, &rules, &units, &plans, &limit);
+    let mut layouts = search(request, &rules, &units, &plans, &stay, &limit);
     if is_full(&layouts) {
         progress.begin(steps(request.tries));
-        layouts = search(&finer, &rules, &units, &plans, &limit);
+        layouts = search(&finer, &rules, &units, &plans, &stay, &limit);
     }
     // Channels look alike when none is turned. That is given up where they do not fit so.
     if is_full(&layouts) && units.iter().any(|unit| !unit.turns) {
         units.iter_mut().for_each(|unit| unit.turns = true);
         progress.begin(steps(request.tries));
-        layouts = search(&finer, &rules, &units, &plans, &limit);
+        layouts = search(&finer, &rules, &units, &plans, &stay, &limit);
     }
     layouts
 }
@@ -74,6 +81,7 @@ fn search(
     rules: &Rules,
     units: &[Unit],
     plans: &[Places],
+    stay: &[PartPlace],
     limit: &Limit,
 ) -> Result<Vec<Layout>, Error> {
     let board = rules.board();
@@ -81,7 +89,7 @@ fn search(
     room::check(&scene, board)?;
     let starts: Vec<Vec<Spot>> = plans.iter().map(|places| spots(&scene, places)).collect();
     let progress = limit.progress;
-    let laid_out = |found: &Found| layout(request, &scene, rules, found);
+    let laid_out = |found: &Found| layout(request, &scene, rules, stay, found);
     let tell = |found: &Found| laid_out(found).iter().for_each(|layout| progress.offer(layout));
     let found = tries(&scene, request.seed, request.tries, &starts, limit, tell);
     if found.is_empty() {
@@ -97,9 +105,9 @@ fn search(
     Ok(layouts)
 }
 
-fn layout(request: &Request, scene: &Scene, rules: &Rules, found: &Found) -> Result<Layout, Error> {
+fn layout(request: &Request, scene: &Scene, rules: &Rules, stay: &[PartPlace], found: &Found) -> Result<Layout, Error> {
     let board = rules.board();
-    let mut places = Vec::new();
+    let mut places = stay.to_vec();
     for &b in &scene.movable {
         places.extend(scene.bodies[b].places(found.spots[b]).map(|(part, place)| PartPlace {
             part,

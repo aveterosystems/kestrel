@@ -50,14 +50,22 @@ pub(crate) const USUAL: Weights = Weights {
     over: 20.0,
     crossing: 3.75,
     channel: 1.0,
-    pins: 10.0,
+    shut_in: 10.0,
     room: 4.0,
     apart: 60.0,
     drawn: 20.0,
-    text: 5.0,
+    text: 10.0,
     tidy: 2.0,
     row: 1.0,
     wish: 2.5,
+};
+
+/// The same for the parts of a module by themselves, which are to look like one.
+pub(crate) const MODULE: Weights = Weights {
+    channel: 0.0,
+    tidy: 8.0,
+    row: 5.0,
+    ..USUAL
 };
 
 /// Boards that need less of their room than this are routed without trouble.
@@ -105,7 +113,10 @@ pub(crate) fn measured(rules: &Rules, wishes: &[Wish]) -> Measures {
 /// All in one figure. Overlaps are not in it, as the rules themselves count those, and a scene only guesses at them.
 pub(crate) fn score(scene: &Scene, spots: &[Spot]) -> f64 {
     let lines = lines(scene, spots);
-    let weights = Weights { over: 0.0, ..USUAL };
+    let weights = Weights {
+        over: 0.0,
+        ..scene.weights
+    };
     let cost = Anneal::new(scene, spots.to_vec(), weights, 1.0, Dice::new(0, 0)).cost();
     let missed = scene.wants.iter().filter(|want| want.is_missed(scene, spots));
     let missed: f64 = missed.map(|want| (MISSED - price_of_missing(want)) * want.weight).sum();

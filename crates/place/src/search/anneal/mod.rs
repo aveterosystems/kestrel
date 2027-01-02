@@ -34,8 +34,8 @@ pub(crate) struct Weights {
     pub crossing: f64,
     /// A millimetre less than the channel between two bodies, for each track that has to get out there.
     pub channel: f64,
-    /// A millimetre less than the room right at the pins of a body with many.
-    pub pins: f64,
+    /// A millimetre of the way out of a pin that a part stands in and does not serve.
+    pub shut_in: f64,
     /// Nothing left between two bodies of the most room they could have. It falls with the square of what is there.
     pub room: f64,
     /// The same for two that are not in one block.
@@ -73,8 +73,6 @@ pub(crate) struct Anneal<'a> {
     boxes: [Vec<Rect>; 2],
     coarse: [Boxes; 2],
     channels: Vec<Nm>,
-    /// How far others keep from the pins of a body with many.
-    at_pins: Nm,
     /// Bodies further apart than this cost nothing.
     reach: Nm,
     /// Small parts are to be in rows.
@@ -83,6 +81,8 @@ pub(crate) struct Anneal<'a> {
     sizes: Vec<usize>,
     wire_cost: Vec<f64>,
     want_cost: Vec<f64>,
+    /// The wants that are lanes, with their side and room.
+    lanes: Vec<(u32, usize, Rect)>,
     links: Vec<Link>,
     lines: Lines,
     /// By body.
@@ -94,8 +94,6 @@ pub(crate) struct Anneal<'a> {
     finest: f64,
 }
 
-/// As many moves are made for fewer bodies than this, as they are quick and each has as many places to go.
-const FEW: usize = 100;
 /// Parts up to this size on both sides are small.
 const SMALL: Nm = 6_000_000;
 
@@ -118,13 +116,11 @@ impl<'a> Anneal<'a> {
         let small = |r: &Rect| (r.max.x - r.min.x).max(r.max.y - r.min.y) <= SMALL;
         let bounds = scene.ground.bounds;
         let channels = near::channels(scene, tracks);
-        let at_pins = (near::AT_PINS as f64 * tracks) as Nm;
         let mut anneal = Self {
             boxes: Default::default(),
             coarse: Default::default(),
-            reach: near::reach(scene, &channels, at_pins),
+            reach: near::reach(scene, &channels),
             channels,
-            at_pins,
             is_small: scene
                 .bodies
                 .iter()
@@ -133,6 +129,7 @@ impl<'a> Anneal<'a> {
             sizes: near::sizes(scene),
             wire_cost: Vec::new(),
             want_cost: Vec::new(),
+            lanes: Vec::new(),
             links: Vec::new(),
             lines: Lines::default(),
             links_of: Vec::new(),
@@ -149,6 +146,7 @@ impl<'a> Anneal<'a> {
         }
         anneal.wire_cost = (0..scene.wires.len()).map(|n| anneal.wire(n)).collect();
         anneal.want_cost = (0..scene.wants.len()).map(|n| anneal.want(n)).collect();
+        anneal.lanes = anneal.rooms();
         anneal.join_anew();
         anneal
     }
@@ -156,7 +154,7 @@ impl<'a> Anneal<'a> {
     /// Cools down. `goes_on` is asked at each step.
     pub fn run(&mut self, schedule: Schedule, mut goes_on: impl FnMut() -> bool) {
         let price = self.weights.over;
-        let count = schedule.moves * self.scene.movable.len().max(FEW);
+        let count = schedule.moves * self.scene.movable.len().max(self.scene.fewest);
         for step in 0..schedule.steps {
             if !goes_on() {
                 break;
@@ -187,13 +185,14 @@ impl<'a> Anneal<'a> {
         moved(&self.scene.pose(body, spot).whole[side], spot.at)
     }
 
-    /// Half the way round the pins of a net, the usual estimate of its length, in millimetres.
+    /// Half the way round the pins of a net, the usual estimate of its length, in millimetres. It counts from where the
+    /// tracks are out of the chips.
     fn wire(&self, wire: usize) -> f64 {
         let wire = &self.scene.wires[wire];
         if wire.is_poured {
             return 0.0;
         }
-        half_round(wire.pins.iter().map(|&pin| self.scene.pin(pin, &self.spots))) * 1e-6
+        half_round(wire.pins.iter().map(|&pin| self.scene.end(pin, &self.spots))) * 1e-6
     }
 
     fn want(&self, want: usize) -> f64 {
@@ -207,8 +206,24 @@ impl<'a> Anneal<'a> {
         self.weights.wish * want.weight * (off + missed)
     }
 
+    /// Where each lane is now.
+    fn rooms(&self) -> Vec<(u32, usize, Rect)> {
+        let room = |(n, want): (u32, &Want)| match &want.kind {
+            Kind::Lane(lane) => {
+                let (side, room) = lane.room(self.scene, &self.spots);
+                Some((n, side, room))
+            }
+            _ => None,
+        };
+        (0..).zip(&self.scene.wants).filter_map(room).collect()
+    }
+
     /// Draws the lines of every net anew, as which pins are closest has changed.
     fn join_anew(&mut self) {
+        debug_assert!(
+            (0..self.want_cost.len()).all(|n| (self.want_cost[n] - self.want(n)).abs() < 1e-6),
+            "a move changed a wish that was not worked out again"
+        );
         self.links = self.scene.links(&self.spots);
         let line = |link| Line::of(self.scene, link, &self.spots);
         self.lines = Lines::new(self.links.iter().map(line).collect());

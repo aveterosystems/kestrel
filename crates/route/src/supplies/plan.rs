@@ -12,17 +12,19 @@ use super::{SupplyArea, SupplyNet};
 
 /// The middle of an area is so many times as wide as its current needs, and within these bounds.
 const TIMES: Nm = 3;
-const USUAL: std::ops::RangeInclusive<Nm> = 2 * MM..=6 * MM;
+const USUAL: std::ops::RangeInclusive<Nm> = 3 * MM / 2..=6 * MM;
 /// No part of an area is narrower than this, in cells, but where a pad between others leaves less.
 const THIN: i32 = 2;
 /// Gaps up to this in an area are filled, in cells.
 const GAP: i32 = 4;
 /// So far from a pad its area may end where neighbours leave no room at it, in cells. A track does the rest.
 const SHORT: i32 = 3;
+/// Spokes end so far from their pad, past the gap round it, in cells.
+const PAST_GAP: i32 = 2;
 /// A pad without much current is joined if the way to it is no longer than this, in cells.
 const REACH: usize = 8;
 /// A way may be a quarter and so much longer than along the grid, in cells. A track gets there with less of the board.
-const DETOUR: usize = 10;
+const DETOUR: usize = 3;
 
 /// So many pads are tried as the start of the ways. With more, a board where nothing can be joined would take long.
 const STARTS: usize = 12;
@@ -44,6 +46,8 @@ pub(super) struct Plan<'a> {
     parts: Vec<(u32, Spot)>,
     /// Those of small parts with two ends, which get spokes.
     small: Vec<((u32, u32), Spot)>,
+    /// The parts that all the current goes through.
+    in_series: Vec<u32>,
     /// In cells.
     least: i32,
     wanted: i32,
@@ -59,6 +63,8 @@ impl<'a> Plan<'a> {
         let of_net = layout.pads_of(of.net);
         let small = of_net.iter().filter(|&&pad| layout.is_small(pad));
         let small: Vec<_> = small.filter_map(|&pad| Some((pad, layout.pad(pad)?))).collect();
+        let in_series = small.iter().filter(|(pad, _)| layout.is_in_series(*pad));
+        let in_series = in_series.map(|(pad, _)| pad.0).collect();
         let mut under_parts = layout.under_others(of.net);
         small.iter().for_each(|(_, pad)| under_parts.put(pad.grown(1)));
         let parts = of_net
@@ -74,6 +80,7 @@ impl<'a> Plan<'a> {
             under_parts,
             parts,
             small,
+            in_series,
             carrying: of.carrying.iter().filter_map(|&pad| layout.pad(pad)).collect(),
             others: rest.filter_map(|pad| layout.pad(pad)).collect(),
             least: cells(least).max(THIN),
@@ -176,7 +183,7 @@ impl<'a> Plan<'a> {
         let may_be = |cut: &Cells| {
             on_pads.iter().all(|cell| cut.has(*cell)) && self.straight(cut, &Cells::none(free.sheet)) == *cut
         };
-        self.shape = shape.without_steps(&free, may_be);
+        self.shape = shape.with_few_corners(&free, may_be);
     }
 
     /// The pads without much current that lie beside an area.
@@ -232,12 +239,13 @@ impl<'a> Plan<'a> {
             net: self.of.net,
             layer,
             outline: vec![self.shape.outline()],
-            solid: self.in_the_way(),
+            solid: self.without_spokes(),
         })
     }
 
-    /// The small pads whose spokes the current of others would have to go through, as the area is no wider there.
-    fn in_the_way(&self) -> Vec<(u32, u32)> {
+    /// The small pads that spokes don't suit: the current goes through them or their part, or the area ends beside them.
+    /// There the gap round the pad would cut through its edge and leave hooks of copper.
+    fn without_spokes(&self) -> Vec<(u32, u32)> {
         let is_split = |pad: &Spot| {
             let mut rest = self.shape.clone();
             pad.grown(1).for_each(|cell| rest.set(cell, false));
@@ -246,11 +254,11 @@ impl<'a> Plan<'a> {
             let first = there.next().map(|first| rest.joined_to(first.grown(SHORT)));
             first.is_some_and(|piece| there.any(|other| !other.is_near(&piece, SHORT)))
         };
-        let split = self
-            .small
-            .iter()
-            .filter(|(_, pad)| pad.is_near(&self.shape, 0) && is_split(pad));
-        split.map(|(pad, _)| *pad).collect()
+        let on_it = self.small.iter().filter(|(_, pad)| pad.is_near(&self.shape, 0));
+        let solid = on_it.filter(|((part, _), pad)| {
+            self.in_series.contains(part) || pad.sides_on(&self.shape, PAST_GAP) < 4 || is_split(pad)
+        });
+        solid.map(|(pad, _)| *pad).collect()
     }
 }
 

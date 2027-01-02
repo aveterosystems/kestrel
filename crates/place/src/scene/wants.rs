@@ -5,6 +5,9 @@ use std::collections::HashMap;
 use ecad_model::{Nm, Point, Rect, to_mm};
 
 use super::body::moved;
+use super::lanes::Lane;
+use super::one_area::OneArea;
+use super::ranks::Ranks;
 use super::spare::FILLED;
 use super::wires::{PinAt, half_round};
 use super::{Body, Scene, Spot};
@@ -46,6 +49,16 @@ pub(crate) enum Kind {
         bodies: Vec<u32>,
         area: Rect,
         firm: bool,
+    },
+    Lane(Lane),
+    Middle(u32),
+    AtOneEdge(Vec<u32>),
+    Ranks(Ranks),
+    OneArea(OneArea),
+    /// The shape of a body that is the least wide and tall together, and how much that is.
+    Compact {
+        body: u32,
+        least: f64,
     },
 }
 
@@ -117,7 +130,30 @@ impl Places {
                 area: *area,
                 firm: *firm,
             },
-            Need::Free { .. } | Need::SameSide(_) | Need::OnSide { .. } | Need::Turned { .. } | Need::Alike(_) => {
+            Need::Lane { from, to, through } => {
+                let both = |pads: &[PadRef; 2]| Some([pin(&pads[0])?, pin(&pads[1])?]);
+                // Laid out by itself, a circuit has one end of it.
+                let (from, to) = match (both(from), both(to)) {
+                    (Some(from), to) => (from, to),
+                    (None, to) => (to?, None),
+                };
+                Kind::Lane(Lane {
+                    from,
+                    to,
+                    through: some(through),
+                })
+            }
+            Need::Middle { part } => Kind::Middle(body(part)?),
+            Need::AtOneEdge(parts) => Kind::AtOneEdge(some(parts)),
+            Need::OneArea(pads) => Kind::OneArea(OneArea::of(pads.iter().filter_map(pin).collect(), bodies)?),
+            Need::Ranks(parts) => Kind::Ranks(Ranks::of(parts, bodies)?),
+            Need::Free { .. }
+            | Need::InFront { .. }
+            | Need::Module(_)
+            | Need::SameSide(_)
+            | Need::OnSide { .. }
+            | Need::Turned { .. }
+            | Need::Alike(_) => {
                 return None;
             }
         };
@@ -146,15 +182,33 @@ pub(crate) fn middle(r: &Rect) -> Point {
 }
 
 impl Want {
-    /// The bodies it is about.
+    /// For a body with several shapes, to have the one that takes the least room. `None` for others.
+    pub fn compact(n: u32, body: &Body, weight: f64) -> Option<Self> {
+        let sizes = body.poses.iter().map(|pose| size(&pose.yard));
+        body.has_shapes().then(|| Self {
+            wish: usize::MAX,
+            kind: Kind::Compact {
+                body: n,
+                least: sizes.fold(f64::INFINITY, f64::min),
+            },
+            weight,
+        })
+    }
+
+    /// The bodies it is about. A lane is also about whatever stands in its room.
     pub fn bodies(&self) -> Vec<u32> {
         let mut bodies = match &self.kind {
             Kind::Near { from, to, .. } => vec![from.0, to.0],
             Kind::Loop(pins) => pins.iter().map(|pin| pin.0).collect(),
-            Kind::Line { bodies, .. } | Kind::Together(bodies) | Kind::Block(bodies) | Kind::Within { bodies, .. } => {
-                bodies.clone()
-            }
-            Kind::Edge { body, .. } => vec![*body],
+            Kind::Line { bodies, .. }
+            | Kind::Together(bodies)
+            | Kind::Block(bodies)
+            | Kind::AtOneEdge(bodies)
+            | Kind::Within { bodies, .. } => bodies.clone(),
+            Kind::Lane(lane) => lane.ends().collect(),
+            Kind::Ranks(ranks) => ranks.bodies().collect(),
+            Kind::OneArea(area) => area.bodies().collect(),
+            Kind::Edge { body, .. } | Kind::Compact { body, .. } | Kind::Middle(body) => vec![*body],
             Kind::Apart { a, b, .. } => vec![*a, *b],
         };
         bodies.sort_unstable();
@@ -213,6 +267,21 @@ impl Want {
                 edge.map_or(1000.0, |edge| (edge - front).abs() * nm)
             }
             Kind::Apart { a, b, distance } => (*distance as f64 - apart(&body(*a), &body(*b))).max(0.0) * nm,
+            Kind::Lane(lane) => lane.blocked(scene, spots) * nm,
+            Kind::Ranks(ranks) => ranks.off(spots) * nm,
+            Kind::OneArea(area) => area.off(scene, spots),
+            Kind::Compact { body: b, least } => (size(&body(*b)) - least) * nm,
+            Kind::Middle(b) => middle(&body(*b)).distance(middle(&scene.ground.bounds)) * nm,
+            Kind::AtOneEdge(bodies) => {
+                let gap = |b: &u32, way: (f64, f64)| {
+                    let body = body(*b);
+                    let edge = scene.ground.edge_along(middle(&body), way);
+                    edge.map_or(1e9, |edge| (edge - reach(&body, way)).max(0.0))
+                };
+                let ways = [(1.0, 0.0), (0.0, 1.0), (-1.0, 0.0), (0.0, -1.0)];
+                let from = ways.map(|way| bodies.iter().map(|b| gap(b, way)).sum::<f64>());
+                from.into_iter().fold(f64::INFINITY, f64::min) * nm
+            }
             Kind::Within { bodies, area, .. } => bodies.iter().map(|&b| outside(&body(b), area)).sum::<f64>() * nm,
         }
     }
@@ -233,6 +302,11 @@ impl Want {
             _ => false,
         }
     }
+}
+
+/// How wide and tall a box is together, in nanometres.
+fn size(r: &Rect) -> f64 {
+    half_round([r.min, r.max].into_iter())
 }
 
 /// From one box to another, or 0 when they touch.

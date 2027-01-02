@@ -60,3 +60,13 @@ fn spokes_that_the_pad_itself_asks_for_stay() {
     take(&mut draft, "add_pad_vias", json!({})).unwrap();
     assert_eq!(joins(&draft)[4], Some(PadJoin::Spokes));
 }
+
+#[test]
+fn a_pad_under_a_chip_has_its_grid_before_the_tracks_are_laid() {
+    let mut draft = draft(None);
+    take(&mut draft, "add_area", json!({ "net": "2", "layers": ["L3"] })).unwrap();
+    let done = take(&mut draft, "route_nets", json!({})).unwrap();
+    assert!(done.said.contains("under chips"), "{}", done.said);
+    let of_ground = draft.board().vias.iter().filter(|via| via.net == NetId(2)).count();
+    assert!(of_ground >= 4, "{of_ground}");
+}

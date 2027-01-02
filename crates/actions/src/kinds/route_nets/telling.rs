@@ -15,6 +15,10 @@ use crate::{
     words::{counted, listed},
 };
 
+/// With this many connections left open, and this share of all of them, a board of two layers is too full.
+const LEAST_OPEN: usize = 5;
+const MOST_OPEN: f64 = 0.05;
+
 /// What there is to say besides how much was routed.
 pub(super) struct Told {
     pub said: String,
@@ -24,7 +28,18 @@ pub(super) struct Told {
 
 /// How much was routed.
 pub(super) fn routed(many: &Many, options: &ManyOptions, run: &Run) -> String {
-    said(many, &of_nets(run.world.board(), &options.nets), run.length)
+    let board = run.world.board();
+    let mut said = said(many, &of_nets(board, &options.nets), run.length);
+    if board.copper().count() == 2 && is_too_full(many) {
+        said += " Too full for two layers with a whole ground. Try four.";
+    }
+    said
+}
+
+/// Whether so much is left open that more room is what it takes, and not another go.
+fn is_too_full(many: &Many) -> bool {
+    let open = many.open.len();
+    open >= LEAST_OPEN && open as f64 >= MOST_OPEN * many.wanted as f64
 }
 
 /// What is left to do or to look at, with the pads that lack spokes.
@@ -193,7 +208,7 @@ fn no_room(shut: &ShutIn, length: Length) -> String {
 }
 
 /// A pad by its name, anything else by what it is.
-fn thing(item: Thing, board: &Board) -> String {
+pub(super) fn thing(item: Thing, board: &Board) -> String {
     match item {
         Thing::Pad(footprint, pad) => {
             let part = board.footprints.get(footprint as usize);

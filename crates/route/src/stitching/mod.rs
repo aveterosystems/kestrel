@@ -19,7 +19,7 @@ use ecad_edit::{Command, Item, Laying};
 use ecad_model::{NetId, Nm, Via};
 
 use crate::world::World;
-pub use pads::{PadVias, pad_vias};
+pub use pads::{PadVias, pad_vias, vias_under_chips};
 
 /// What vias to place, and how far apart.
 #[derive(Clone, Copy, Debug, PartialEq)]

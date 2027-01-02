@@ -11,7 +11,7 @@ use std::collections::HashMap;
 
 use ecad_model::{Board, NetId};
 
-use super::links::{Kind, ORDINARY, PAIR, kind, kind_of_pin};
+use super::links::{Kind, ORDINARY, PAIR, is_serial, kind, kind_of_pin};
 use super::words::{called_after, words};
 use super::{Edge, Signal};
 use crate::{Carrier, Signals};
@@ -161,6 +161,10 @@ impl<'a> Speeds<'a> {
             .or_else(joined)
             .or_else(class)
             .or_else(|| self.by_its_pins(signal))
+            .or_else(|| {
+                let is_serial = pair && is_serial(&words(self.name(signal.net)));
+                is_serial.then_some((Kind::Link(&PAIR), Told::Name))
+            })
     }
 
     fn by_its_pins(&self, signal: Signal) -> Option<(Kind, Told)> {

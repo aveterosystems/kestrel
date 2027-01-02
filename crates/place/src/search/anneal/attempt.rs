@@ -1,8 +1,10 @@
 //! Trying a move: what it changes is worked out anew, and it is taken by the rule of N. Metropolis et al., "Equation of
 //! state calculations by fast computing machines", Journal of Chemical Physics 21, 1953.
 
+use ecad_model::Rect;
+
 use super::{Anneal, Line};
-use crate::scene::Spot;
+use crate::scene::{Kind, Spot, moved, overlap};
 
 impl Anneal<'_> {
     /// Whether it was taken.
@@ -13,7 +15,9 @@ impl Anneal<'_> {
         let moves = &moves[..];
         let limit = -heat * self.dice.unit().max(1e-12).ln();
         let wires = merged(moves.iter().map(|&(body, _)| &self.scene.wires_of[body]));
-        let wants = merged(moves.iter().map(|&(body, _)| &self.scene.wants_of[body]));
+        let passed = self.lanes_passed(moves);
+        let own = moves.iter().map(|&(body, _)| &self.scene.wants_of[body]);
+        let wants = merged(own.chain([&passed]));
         let links = merged(moves.iter().map(|&(body, _)| &self.links_of[body]));
         let sum = |cost: &[f64], which: &[u32]| which.iter().map(|&n| cost[n as usize]).sum::<f64>();
         let before = self.near_all(moves) + sum(&self.wire_cost, &wires) + sum(&self.want_cost, &wants);
@@ -40,7 +44,35 @@ impl Anneal<'_> {
             .iter()
             .zip(want_cost)
             .for_each(|(&n, cost)| self.want_cost[n as usize] = cost);
+        self.move_lanes(moves);
         true
+    }
+
+    /// The lanes whose room some bodies leave or come into.
+    fn lanes_passed(&self, moves: &[(usize, Spot)]) -> Vec<u32> {
+        let is_in = |side: usize, room: &Rect| {
+            moves.iter().any(|&(body, spot)| {
+                let there = moved(&self.scene.pose(body, spot).whole[side], spot.at);
+                [self.boxes[side][body], there]
+                    .iter()
+                    .any(|r| !r.is_empty() && overlap(r, room))
+            })
+        };
+        let passed = self.lanes.iter().filter(|(_, side, room)| is_in(*side, room));
+        passed.map(|(want, ..)| *want).collect()
+    }
+
+    /// Lanes go with the bodies at their ends.
+    fn move_lanes(&mut self, moves: &[(usize, Spot)]) {
+        for (want, _, room) in &mut self.lanes {
+            if let Kind::Lane(lane) = &self.scene.wants[*want as usize].kind
+                && lane
+                    .ends()
+                    .any(|end| moves.iter().any(|(body, _)| *body == end as usize))
+            {
+                *room = lane.room(self.scene, &self.spots).1;
+            }
+        }
     }
 
     /// What the bodies that move cost with those next to them, with each pair of them counted once.

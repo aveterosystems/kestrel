@@ -145,3 +145,20 @@ fn a_slow_net_behind_a_pull_up_does_not_slow_the_others() {
     };
     assert_eq!((of(&[1, 2]), of(&[1, 2, 3]).is_some()), (None, true));
 }
+
+#[test]
+fn a_pair_that_sends_or_receives_is_a_serial_link_where_nothing_says_which() {
+    let mut b = with_nets(&[
+        ("", 0),
+        ("C1_TX1_P", 0),
+        ("C1_TX1_N", 0),
+        ("TX_P", 0),
+        ("TX_N", 0),
+        ("TX", 0),
+    ]);
+    pin(&mut b, "J1", NetId(1), "SSTX+");
+    let speeds = Speeds::new(&b, &[]);
+    assert_eq!(found(&speeds, 1), ("USB 3", Some(Told::Pin(0, 0))));
+    assert_eq!(found(&speeds, 3), ("LVDS", Some(Told::Name)));
+    assert_eq!(found(&speeds, 5), ("Ordinary logic", None));
+}

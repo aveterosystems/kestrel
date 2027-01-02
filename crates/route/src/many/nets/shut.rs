@@ -12,8 +12,8 @@ use crate::many::bargain::rounds::{Most, Net, Try};
 use crate::many::board::grid::{Place, WAYS};
 use crate::many::board::ground::Ground;
 use crate::many::nets::task::{Piece, named};
+use crate::many::search::field::Field;
 use crate::many::search::join::Limits;
-use crate::many::search::look::Field;
 use crate::many::search::prices::Prices;
 use crate::many::search::seek::{Errand, Spots};
 use crate::many::widths::chain::Necks;
@@ -59,6 +59,7 @@ pub(in crate::many) fn leave_out(world: &Arc<World>, ground: &mut Ground, start:
     // Where it can go at all is asked, so prices don't matter.
     let prices = Prices {
         layers: vec![1.0; ground.grid.layers.len()],
+        askew: 1.0,
         ..Prices::default()
     };
     let mut look = Try::new(ground, prices, Most::ANY);
@@ -165,6 +166,9 @@ impl Try<'_> {
             walls: &ground.walls,
             pours: &ground.pours,
             kept: &ground.kept,
+            via_lines: &ground.via_lines,
+            pitches: &ground.pitches,
+            rows: &ground.rows,
             traffic: &self.traffic,
             prices: &self.prices,
             own: None,
@@ -178,6 +182,7 @@ impl Try<'_> {
             pressure: None,
             most: f32::MAX,
             most_work: u64::MAX,
+            is_careful: false,
             keep_off: &[],
             no_vias: &ground.walls.own_vias[n],
             near_pads: &[],

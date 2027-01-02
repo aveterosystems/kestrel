@@ -72,16 +72,6 @@ fn a_wide_track_reaches_a_fine_pin_and_says_where_it_is_narrow() {
     assert_eq!((via.pad, via.width, via.usual), (PIN, mm(0.6), mm(0.8)));
 }
 
-/// The project gives no least width, and the neighbours leave less than 0.1 mm.
-#[test]
-fn a_track_that_nobody_can_make_joins_nothing() {
-    let mut board = board(0.41);
-    Arc::make_mut(&mut board.limits).track_width = Some(0);
-    let many = routed(&board, &few());
-    assert!(many.laid.tracks.iter().all(|track| track.width >= mm(0.1)));
-    assert!(many.open.iter().any(|open| open.net == POWER));
-}
-
 #[test]
 fn a_narrow_part_is_as_wide_as_there_is_room_for() {
     let mut board = board(0.25);
@@ -94,6 +84,44 @@ fn a_narrow_part_is_as_wide_as_there_is_room_for() {
     let [neck] = necks[..] else { panic!("{necks:?}") };
     // 0.25 mm from both neighbours leaves 0.4 mm.
     assert_eq!((neck.pad, neck.width), (PIN, mm(0.4)));
+}
+
+/// The project gives no least width, and the neighbours leave less than 0.1 mm.
+#[test]
+fn a_track_that_nobody_can_make_joins_nothing() {
+    let mut board = board(0.41);
+    Arc::make_mut(&mut board.limits).track_width = Some(0);
+    let many = routed(&board, &few());
+    assert!(many.laid.tracks.iter().all(|track| track.width >= mm(0.1)));
+    assert!(many.open.iter().any(|open| open.net == POWER));
+}
+
+/// The only way is a gap of 0.9 mm, 6 mm long, which is more than a neck of 0.3 mm may be by its heat.
+#[test]
+fn a_net_that_may_be_narrow_anywhere_goes_on_wide_past_a_long_gap() {
+    let mut board = board(0.2);
+    let sized = |net, place, size: At| Pad {
+        shape: PadShape::Rect,
+        size: (mm(size.0), mm(size.1)),
+        layers: board.copper().collect(),
+        ..sketch::pad(net, place)
+    };
+    let ends = [(-3.9, -2.0), (3.9, 2.0)].map(|place| sketch::pad(POWER.0, place));
+    let beside = [-2.4, 2.4].map(|y| sized(0, (0.0, y), (6.0, 3.9)));
+    board.footprints = Arc::new(vec![part([ends, beside].concat())]);
+    let name = board.nets[POWER.0 as usize].name.clone();
+    let neck = NeckDown {
+        width: mm(0.3),
+        longest: Nm::MAX,
+    };
+    let routing = Arc::make_mut(&mut board.net_routing).entry(name).or_default();
+    routing.neck = Some(neck);
+    let many = routed(&board, &few());
+    assert_eq!((many.open.len(), &many.necks[..]), (0, &[][..]));
+    assert_eq!(faults(&after(&board, &many)), []);
+    let widths = || many.laid.tracks.iter().map(|track| track.width);
+    assert!(widths().min() <= Some(mm(0.5)));
+    assert_eq!(widths().max(), Some(mm(1.0)));
 }
 
 /// Every other pin is on the wide net, with a far pad to feed them.

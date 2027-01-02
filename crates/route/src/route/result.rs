@@ -6,6 +6,7 @@ use ecad_rules::ItemId;
 
 use super::Route;
 use super::head::Head;
+use super::neck::{IN, OUT};
 use super::replaced::{self, Replaced};
 use super::stage::Stage;
 use crate::clash::{self, Clash};
@@ -81,9 +82,9 @@ impl Route {
 
     fn tracks_of(&self, head: &Head) -> Vec<Track> {
         let full = head.shapes.iter().map(|&shape| self.pen.track(shape));
-        let mut tracks = self.neck_tracks(&head.exit);
+        let mut tracks = self.neck_tracks(OUT, &head.exit);
         tracks.extend(full);
-        tracks.extend(self.neck_tracks(&head.entry));
+        tracks.extend(self.neck_tracks(IN, &head.entry));
         tracks
     }
 

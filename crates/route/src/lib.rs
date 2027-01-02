@@ -43,12 +43,14 @@
 //! - `supplies`: outlines of copper areas for supplies, before anything is routed
 //! - `cleanup`: tidying tracks: what is spare goes, and what goes on in a line is joined
 //! - `smoothing`: lays tracks that are there already as a designer would
+//! - `pin_widths`: wide tracks as narrow as the pads they come to
 //! - `push`: pushes tracks and vias of other nets aside
 //! - `search`: finds a way through what is on the board
 //! - `tidy`: makes it one that a designer would lay
 //! - `room`: whether there is room for a track or via, by the rules
 //! - `world`: the board, found by place
 //! - [`current`]: what tracks and vias may carry
+//! - `neck_length`: how far a track may be narrower at a pad
 //! - `shape`: directions, corners and paths
 //! - `own`: what of a net joins at a place
 //! - `tool`: the track or via that is being laid
@@ -62,8 +64,10 @@ pub mod current;
 mod drag;
 pub mod fanout;
 pub mod many;
+mod neck_length;
 mod own;
 pub mod pair;
+mod pin_widths;
 mod place;
 mod push;
 mod room;
@@ -93,9 +97,11 @@ pub use cleanup::{Tidied, Tidy, TidyKind, Tidying, tidy_tracks};
 pub use drag::{Drag, DragOptions, Dragged, NoDrag};
 pub use fanout::{Direction, Fanout, FanoutOptions, NoFanout, Pattern, fan_out};
 pub use many::{
-    FewVias, Many, ManyOptions, Neck, OpenConnection, Passing, Progress, ShutIn, Viewer, Watch, left_open, route_nets,
+    FewVias, Many, ManyOptions, Neck, OpenConnection, Passing, Progress, Rough, ShutIn, Viewer, Watch, rough_route,
+    route_nets, shut_in,
 };
 pub use pair::{NoPair, PairRoute, Stretch, WholePair, route_pair};
+pub use pin_widths::neck_to_pads;
 pub use place::{NoVia, PlacedVia, ViaOptions, place_via};
 pub use room::{Asking, Hold, Kept, held_by, kept_clear};
 pub use rounding::{Reshaped, radius_of, round_corners};
@@ -105,7 +111,7 @@ pub use route::{
 pub use shape::Corners;
 pub use smoothing::{Size, Smoothed, smooth_tracks};
 pub use spokes::{Cleared, Spokes, Starved, add_spokes, clear_for, to_own_via};
-pub use stitching::{NoStitch, PadVias, Stitched, ViaRows, pad_vias, shield_tracks, stitch_vias};
+pub use stitching::{NoStitch, PadVias, Stitched, ViaRows, pad_vias, shield_tracks, stitch_vias, vias_under_chips};
 pub use stranded::stranded;
 pub use supplies::{SupplyArea, SupplyNet, SupplyRoom, supply_areas};
 pub use teardrops::{Teardrops, add_teardrops, remove_teardrops, renew_teardrops};

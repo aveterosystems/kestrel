@@ -5,6 +5,7 @@
 //! comes out is the same however many cores there are.
 
 use std::collections::VecDeque;
+use std::iter::once;
 use std::sync::Mutex;
 use std::sync::atomic::{AtomicUsize, Ordering};
 
@@ -49,11 +50,8 @@ impl Try<'_> {
             {
                 batch.extend(self.to_lay_again(n));
             }
-            let again: Vec<usize> = self
-                .find_all(&batch, pressure)
-                .into_iter()
-                .filter_map(|found| self.take(found))
-                .collect();
+            let found = self.find_all(&batch, pressure);
+            let again: Vec<usize> = found.into_iter().filter_map(|found| self.take(found)).collect();
             again.into_iter().rev().for_each(|n| todo.push_front(n));
             self.show();
         }
@@ -62,6 +60,9 @@ impl Try<'_> {
 
     /// A net with the ways that can stay. `None` when all is well with it.
     fn to_lay_again(&self, n: usize) -> Option<(usize, Vec<Way>)> {
+        if self.stays.contains(&n) {
+            return None;
+        }
         let (line, net) = (&self.ground.lines[n], &self.nets[n]);
         let is_well = |way: &&Way| self.traffic.clashes(&line.own, way, 1).next().is_none();
         let ways: Vec<Way> = net.ways.iter().filter(is_well).cloned().collect();
@@ -72,9 +73,9 @@ impl Try<'_> {
     /// Looks for all nets of a batch at once, and gives them in the same order.
     fn find_all(&mut self, batch: &[(usize, Vec<Way>)], pressure: f32) -> Vec<Found> {
         let has_narrow = self.ground.lines.iter().any(|line| line.own.narrow.is_some());
-        while self.seekers.len() < self.at_once.min(batch.len()) {
+        while self.others.len() + 1 < self.at_once.min(batch.len()) {
             let seeker = Seeker::new(&self.ground.grid, has_narrow);
-            self.seekers.push((seeker, Marks::default()));
+            self.others.push((seeker, Marks::default()));
         }
         let (ground, prices, traffic) = (self.ground, &self.prices, &self.traffic);
         let (beside, nets) = (&self.beside[..], &self.nets);
@@ -83,8 +84,9 @@ impl Try<'_> {
             ..Limits::default()
         };
         let (next, done) = (AtomicUsize::new(0), Mutex::new(Vec::new()));
+        let others = self.others.iter_mut().map(|(seeker, marks)| (seeker, marks));
         std::thread::scope(|scope| {
-            for (seeker, marks) in &mut self.seekers {
+            for (seeker, marks) in once((&mut self.seeker, &mut self.marks)).chain(others) {
                 scope.spawn(|| {
                     loop {
                         let at = next.fetch_add(1, Ordering::Relaxed);
@@ -163,7 +165,14 @@ mod tests {
         let now = Now::new(&world, &Laid::default(), &watch).unwrap();
         let nets: Vec<NetId> = (1..=count).map(NetId).collect();
         let layers = vec![LayerId(0), LayerId(1)];
-        let ground = Ground::new(&world, &now.joined, &nets, layers, &[], &Default::default());
+        let ground = Ground::new(
+            &world,
+            &now.joined,
+            &nets,
+            layers,
+            Default::default(),
+            &Default::default(),
+        );
         let laid = [1, 3, BATCH].map(|at_once| {
             let prices = tries::prices_of(&world, &ground, (12.0, 2.5), 10.0);
             let mut one = Try::new(&ground, prices, Most::ANY);

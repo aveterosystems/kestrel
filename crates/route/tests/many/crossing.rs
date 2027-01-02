@@ -7,7 +7,7 @@ use std::time::Duration;
 use ecad_check::drc::Kind;
 use ecad_connect::Connectivity;
 use ecad_model::*;
-use ecad_route::{Laid, ManyOptions, Viewer, Watch, route_nets};
+use ecad_route::{Laid, Many, ManyOptions, Viewer, Watch, route_nets};
 
 use crate::common::sketch::{self, at};
 use crate::common::{self, BOTTOM, TOP};
@@ -49,6 +49,30 @@ fn nets_that_cross_are_all_joined_with_every_rule_kept() {
     assert_eq!((many.wanted, many.open.len()), (5, 0));
     assert!(!many.laid.vias.is_empty());
     assert_eq!(faults(&after(&board, &many)), []);
+}
+
+#[test]
+fn a_plain_go_joins_them_too_and_is_straightened_where_there_is_room() {
+    let board = crossing();
+    let plain = ManyOptions {
+        is_plain: true,
+        ..few()
+    };
+    let all = routed(&board, &plain);
+    assert_eq!((all.open.len(), faults(&after(&board, &all))), (0, vec![]));
+    let alone = |options| ManyOptions {
+        nets: vec![NetId(2)],
+        ..options
+    };
+    let slanted = |many: &Many| {
+        let slant = |track: &Track| match track.shape {
+            TrackShape::Line { start, end } => (start.x - end.x).abs().min((start.y - end.y).abs()),
+            TrackShape::Arc(_) => 0,
+        };
+        many.laid.tracks.iter().map(slant).sum::<i64>()
+    };
+    let (tidy, plain) = (routed(&board, &alone(few())), routed(&board, &alone(plain)));
+    assert!(slanted(&plain) <= slanted(&tidy));
 }
 
 #[test]
@@ -197,10 +221,14 @@ fn a_track_to_a_pad_beside_the_grid_has_no_stub_in_the_pad() {
     board.footprints = Arc::new(vec![Arc::new(sketch::part((0.0, 0.0), pads))]);
     let many = routed(&board, &few());
     assert_eq!(faults(&after(&board, &many)), []);
-    let lengths = many.laid.tracks.iter().map(|track| {
-        let (a, b) = common::ends(track);
-        a.distance(b)
+    // A short piece elsewhere is the cut of a corner.
+    let pads = [(-3.98, 0.03), (3.97, 1.02)].map(sketch::at);
+    let ends = many.laid.tracks.iter().map(common::ends);
+    let at_pads = ends.filter(|(a, b)| {
+        pads.iter()
+            .any(|pad| pad.distance(*a).min(pad.distance(*b)) < mm(0.5) as f64)
     });
+    let lengths = at_pads.map(|(a, b)| a.distance(b));
     assert!(
         lengths.clone().all(|length| length > mm(0.2) as f64),
         "{:?}",

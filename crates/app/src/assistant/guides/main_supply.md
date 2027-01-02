@@ -18,7 +18,7 @@ For before route_nets, on a board where one supply goes to three circuits or mor
 1. Look at the board as a picture of its copper, and at the outline: corners may be cut in, and holes stand in the way.
 2. draw_tracks, all runs in one go. The first starts at the output capacitor of the regulator, with a place just outside its pad, the other layer, then the places of the way. Those after it start at a place on the first. Width 1 mm for the spine, 0.5 to 0.6 mm for branches that carry little.
 3. Look at the picture. Is it calm? Draw anew what isn't, twice at most.
-4. route_nets for everything. It joins each pad to the run by the shortest way, and lays the signals round it.
+4. route_nets for everything. It joins each pad to the run by the shortest way, pours small areas at the chips, and lays the signals round it.
 5. Where the run leaves the regulator it needs vias for its whole current, about 1.5 A for each hole of 0.3 mm, and two at least.
 
 If draw_tracks says a run is too close to something, move the run, not the rule.

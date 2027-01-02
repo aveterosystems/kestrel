@@ -15,6 +15,8 @@ pub(in crate::many) struct Known {
     /// The grid that they are on. On another they say nothing.
     grid: Option<Arc<Grid>>,
     ways: BTreeMap<NetId, Vec<Way>>,
+    /// Whether they are of a first round, in which nets still lie across each other.
+    pub is_rough: bool,
 }
 
 impl Known {
@@ -25,6 +27,15 @@ impl Known {
         Self {
             grid: Some(ground.grid.clone()),
             ways: ways.filter(|(net, ways)| !ways.is_empty() && wanted(*net)).collect(),
+            is_rough: false,
+        }
+    }
+
+    /// What a first round gives. Laid again it would be the same, but for nets that got more freedom.
+    pub fn rough(ground: &Ground, nets: &[Net]) -> Self {
+        Self {
+            is_rough: true,
+            ..Self::new(ground, nets, |_| true)
         }
     }
 

@@ -15,12 +15,11 @@ use ecad_rules::ItemId;
 use crate::many::bargain::known::Known;
 use crate::many::bargain::rounds::{Net, is_over};
 use crate::many::bargain::tries::{self, Goes, Outcome};
-use crate::many::board::ground::Ground;
+use crate::many::board::ground::{Asked, Ground};
 use crate::many::board::now::Now;
 use crate::many::lay::exact as lay;
 use crate::many::lay::showing::Showing;
 use crate::many::nets::islands::{grounds_outside, without_spare};
-use crate::many::nets::passing::Passing;
 use crate::many::nets::shut::{self, LeftOut};
 use crate::many::nets::task::named;
 use crate::many::widths::barrels;
@@ -36,6 +35,12 @@ const PASSES: usize = 8;
 const MOST_IN_VAIN: usize = 3;
 /// So often a go is continued that left something open, before others are tried.
 const AGAIN: usize = 3;
+/// This part of the time is kept for making short and wide what was found. Otherwise the search for the last open
+/// connection takes all of it, and the rest of the board looks as it did when that began.
+const FOR_THE_END: u32 = 4;
+/// And this part for the passes after the first. The areas are filled round the new tracks then, and what that cuts off
+/// is joined again.
+const FOR_REPAIRS: u32 = 8;
 
 pub(super) fn route(world: &World, options: &ManyOptions, watch: &Watch) -> Option<Many> {
     let board = world.board();
@@ -47,8 +52,10 @@ pub(super) fn route(world: &World, options: &ManyOptions, watch: &Watch) -> Opti
     let mut pass = Pass::new(options, watch, (&now, &left), &nets);
     let (mut shut_in, mut in_vain) = (Vec::new(), 0);
     for n in 0..PASSES {
-        // However little time there is, the first pass gives something.
-        if left.is_empty() || pass.layers.is_empty() || n > 0 && pass.is_spent() {
+        // However little time there is, the first pass gives something. Once the work is spent, it goes on for as long as
+        // that helps.
+        let is_up = is_over(pass.last) || in_vain > 0 && pass.is_spent();
+        if left.is_empty() || pass.layers.is_empty() || n > 0 && is_up {
             break;
         }
         let Some((plan, best)) = pass.best() else { break };
@@ -108,7 +115,7 @@ pub(super) fn route(world: &World, options: &ManyOptions, watch: &Watch) -> Opti
     {
         (now, many.laid) = without;
     }
-    many.few_vias = barrels::add(world, &mut now, &mut many.laid, watch);
+    many.few_vias = barrels::add(world, &mut now, &mut many.laid, (&options.trunks, watch));
     many.necks = necks(&now.world, &now.joined, &many.laid);
     many.open = left.iter().flat_map(|&net| now.open_on(net)).collect();
     for open in &mut many.open {
@@ -118,25 +125,7 @@ pub(super) fn route(world: &World, options: &ManyOptions, watch: &Watch) -> Opti
     Some(many)
 }
 
-/// How many connections a short go would leave open. It says which of two boards is easier to route, as those that are
-/// hard for a short go are hard for a long one too. `None` when it was stopped.
-pub(super) fn left_open(world: &World, options: &ManyOptions, watch: &Watch) -> Option<usize> {
-    let nets = nets_of(world, options);
-    let now = Now::new(world, &Laid::default(), watch)?;
-    let left = now.open(&nets);
-    if left.is_empty() {
-        return Some(0);
-    }
-    let mut pass = Pass::new(options, watch, (&now, &left), &nets);
-    if pass.layers.is_empty() {
-        return Some(now.missing(&left));
-    }
-    let plan = pass.plan(&mut BTreeMap::new(), None, None)?;
-    let go = pass.goes(&plan).brief()?;
-    Some(go.open + plan.left_out.count)
-}
-
-fn nets_of(world: &World, options: &ManyOptions) -> Vec<NetId> {
+pub(super) fn nets_of(world: &World, options: &ManyOptions) -> Vec<NetId> {
     let all = (1..world.board().nets.len() as u32).map(NetId);
     all.filter(|net| options.nets.is_empty() || options.nets.contains(net))
         .collect()
@@ -146,20 +135,26 @@ fn nets_of(world: &World, options: &ManyOptions) -> Vec<NetId> {
 pub(super) struct Plan {
     pub ground: Ground,
     pub start: Vec<Net>,
+    /// Those that are where they belong and stay there.
+    pub stays: BTreeSet<usize>,
     /// What has no way at all.
-    left_out: LeftOut,
+    pub left_out: LeftOut,
 }
 
 /// What a pass starts from.
-struct Pass<'a> {
+pub(super) struct Pass<'a> {
     nets: &'a [NetId],
-    passing: &'a [Passing],
-    layers: Vec<LayerId>,
+    asked: Asked<'a>,
+    pub layers: Vec<LayerId>,
     tries: usize,
     watch: &'a Watch<'a>,
-    /// When the time is up.
+    /// When the time to look for ways is up, when that to make them short, and when all of it is.
     until: Option<Instant>,
+    end: Option<Instant>,
+    last: Option<Instant>,
     base: Now,
+    /// The nets that have no way past their protection.
+    in_vain: BTreeSet<NetId>,
     /// The grounds that tracks may cut apart.
     outside: BTreeSet<NetId>,
     /// Whether they did, so that these are routed as if they had no areas.
@@ -175,18 +170,32 @@ struct Pass<'a> {
 
 impl<'a> Pass<'a> {
     /// The first one, on a board where some of the nets are `left` to join.
-    fn new(options: &'a ManyOptions, watch: &'a Watch<'a>, (now, left): (&Now, &[NetId]), nets: &'a [NetId]) -> Self {
-        let board = now.world.board();
+    pub fn new(
+        options: &'a ManyOptions,
+        watch: &'a Watch<'a>,
+        (now, left): (&Now, &[NetId]),
+        nets: &'a [NetId],
+    ) -> Self {
+        let (board, began) = (now.world.board(), Instant::now());
         let has_tracks: BTreeSet<NetId> = board.tracks.iter().map(|track| track.net).collect();
         // Where most is routed already, ground pads that an area joins are left as they are.
         let is_new = left.len() > nets.iter().filter(|net| has_tracks.contains(net)).count();
+        let all_but = |part: u32| options.time.and_then(|time| began.checked_add(time - time / part));
         Self {
             nets,
-            passing: &options.passing,
+            asked: Asked {
+                passing: &options.passing,
+                trunks: &options.trunks,
+                groups: &options.groups,
+                is_plain: options.is_plain,
+            },
             layers: board.copper().filter(|layer| options.allows(*layer)).collect(),
             tries: options.tries,
             watch,
-            until: options.time.and_then(|time| Instant::now().checked_add(time)),
+            until: all_but(FOR_THE_END),
+            end: all_but(FOR_REPAIRS),
+            last: options.time.and_then(|time| began.checked_add(time)),
+            in_vain: BTreeSet::new(),
             outside: grounds_outside(board)
                 .into_iter()
                 .filter(|net| is_new && nets.contains(net))
@@ -264,7 +273,7 @@ impl Pass<'_> {
         tries::work_left(&self.work) == 0 || is_over(self.until)
     }
 
-    fn goes<'a>(&'a self, plan: &'a Plan) -> Goes<'a> {
+    pub fn goes<'a>(&'a self, plan: &'a Plan) -> Goes<'a> {
         Goes {
             world: &self.base.world,
             plan,
@@ -273,6 +282,7 @@ impl Pass<'_> {
             showing: self.showing(),
             work: &self.work,
             until: self.until,
+            end: self.end,
         }
     }
 
@@ -283,7 +293,7 @@ impl Pass<'_> {
 
     /// The task, from the ways that are known. Nets that have no way at all are looked at again with more freedom.
     /// `None` when it was stopped or the time was up.
-    fn plan(
+    pub fn plan(
         &mut self,
         freedom: &mut BTreeMap<NetId, Freedom>,
         known: Option<&Known>,
@@ -291,27 +301,47 @@ impl Pass<'_> {
     ) -> Option<Plan> {
         let world = &self.base.world;
         let open = self.base.open(self.nets);
+        let mut first: Option<Known> = None;
         loop {
             let mut ground = Ground::new(
                 world,
                 &self.base.joined,
                 &open,
                 self.layers.clone(),
-                self.passing,
+                self.asked,
                 freedom,
             );
-            let known = known.unwrap_or(&self.known);
-            let (mut start, work) = tries::start(world, &ground, known, (self.watch, self.showing()), until)?;
+            // Without this it is looked for in vain again each time such a net is laid, and that takes longest of all.
+            let in_vain = |net| self.in_vain.contains(&net);
+            let lines = ground.lines.iter_mut().filter(|line| in_vain(line.own.net));
+            lines.for_each(|line| line.passed = None);
+            let known = first.as_ref().or(known).unwrap_or(&self.known);
+            let (mut start, stays, work) = tries::start(world, &ground, known, (self.watch, self.showing()), until)?;
             self.work.fetch_add(work, Ordering::Relaxed);
             self.size = self.size.max(work);
+            for (line, _) in ground
+                .lines
+                .iter_mut()
+                .zip(&start)
+                .filter(|(_, net)| net.passes_in_vain)
+            {
+                line.passed = None;
+                self.in_vain.insert(line.own.net);
+            }
             if !give_more(freedom, &ground, &start) {
                 let left_out = shut::leave_out(world, &mut ground, &mut start);
                 return Some(Plan {
                     ground,
                     start,
+                    stays,
                     left_out,
                 });
             }
+            // Only those that got more freedom are laid again. On a large board a first round takes half a minute.
+            first = Some(match known.is_empty() || known.is_rough {
+                true => Known::rough(&ground, &start),
+                false => Known::new(&ground, &start, |_| true),
+            });
         }
     }
 
@@ -325,6 +355,7 @@ impl Pass<'_> {
         let world = Arc::new(World::new(Arc::new(world.rules().after(&board))));
         let joined = Connectivity::new(world.board());
         self.base = Now { world, joined };
+        (self.until, self.end) = (self.last, self.last);
     }
 }
 

@@ -38,10 +38,6 @@ fn drawn(board: &Board, a: (f64, f64), b: (f64, f64)) -> Rect {
     Rect::around([a, b].map(|(x, y)| place.apply(Point::mm(x, y))))
 }
 
-fn overlap(a: &Rect, b: &Rect) -> bool {
-    a.min.x < b.max.x && b.min.x < a.max.x && a.min.y < b.max.y && b.min.y < a.max.y
-}
-
 fn gap(a: &Rect, b: &Rect) -> f64 {
     let x = (b.min.x - a.max.x).max(a.min.x - b.max.x);
     let y = (b.min.y - a.max.y).max(a.min.y - b.max.y);
@@ -65,6 +61,22 @@ fn parts_take_the_room_there_is() {
     let (roomy, full) = (least(&chain((40.0, 40.0))), least(&chain((10.0, 9.0))));
     assert!(roomy >= 0.8, "{roomy}");
     assert!(full < 0.5, "{full}");
+}
+
+/// Two circuits of two parts each, joined by one net.
+#[test]
+fn large_circuits_stand_further_apart_than_small_ones() {
+    let between = |(width, height): (f64, f64)| {
+        let one = |name: &str, a, b| part(name, (width, height), &[(-0.8, 0.0, a), (0.8, 0.0, b)]);
+        let parts = vec![one("U1", 1, 2), one("C1", 1, 3), one("U2", 2, 4), one("C2", 4, 5)];
+        let circuits = [vec![0, 1], vec![2, 3]].map(|parts| wish(Need::Module(parts)));
+        let (_, after) = placed(&board((80.0, 80.0), parts), circuits.into());
+        let whole = |a: usize| around(&after, a).union(around(&after, a + 1));
+        gap(&whole(0), &whole(2))
+    };
+    let (small, large) = (between((3.0, 1.5)), between((9.0, 8.0)));
+    assert!((0.8..2.5).contains(&small), "{small}");
+    assert!((4.0..9.0).contains(&large), "{large}");
 }
 
 /// Forty nets pull the two together. The tracks and their vias need room to get away.
@@ -141,6 +153,18 @@ fn a_part_that_holds_the_board_between_its_contacts_takes_both_sides() {
             n - 1
         );
     }
+}
+
+#[test]
+fn the_room_for_the_head_of_a_screw_stays_free() {
+    let mut board = pulled((30.0, 30.0));
+    change(&mut board, 0, |f| {
+        f.shapes.clear();
+        f.pads[0].mask_margin = Some(mm(2.0));
+    });
+    let (_, after) = placed(&board, vec![]);
+    let head = drawn(&after, (-2.2, -2.2), (2.2, 2.2));
+    assert!((1..4).all(|n| !overlap(&head, &around(&after, n))), "{head:?}");
 }
 
 #[test]
@@ -281,4 +305,17 @@ fn one_line(_: &Board, text: &Text, _: Option<&Footprint>) -> Strokes {
         lines: vec![vec![text.at - Point::mm(2.0, 0.0), text.at + Point::mm(2.0, 0.0)]],
         width: mm(1.0),
     }
+}
+
+#[test]
+fn parts_without_a_courtyard_overlap_too() {
+    let mut parts = vec![small("R1", 1, 2), small("R2", 1, 2)];
+    parts.iter_mut().for_each(|part| part.shapes.clear());
+    let mut board = board((20.0, 20.0), parts);
+    let found = |board: &Board| clashes(&rules(board), |_| true);
+    put(&mut board, 0, 5.0, 5.0);
+    put(&mut board, 1, 5.5, 5.2);
+    assert_eq!(found(&board), [(0, Some(1))]);
+    put(&mut board, 1, 9.0, 5.0);
+    assert_eq!(found(&board), []);
 }

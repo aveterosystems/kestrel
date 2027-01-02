@@ -12,7 +12,8 @@ use std::collections::BinaryHeap;
 use crate::many::board::grid::{Grid, Place, WAYS, Window};
 use crate::many::board::pours::{Pour, Pours};
 use crate::many::nets::task::{Line, Piece};
-use crate::many::search::look::{Field, Look};
+use crate::many::search::field::Field;
+use crate::many::search::look::Look;
 use crate::many::search::way::{Step, Way};
 use crate::many::widths::chain::{Longest, Near, Necks, Since};
 
@@ -29,6 +30,19 @@ impl Spots {
     pub fn window(&self, grid: &Grid, pours: &Pours) -> Window {
         let of_pours = self.pours.iter().filter_map(|&pour| Some(pours.reach(pour)?.1));
         of_pours.fold(grid.round(self.places.iter().copied()), Window::union)
+    }
+
+    /// Where they are nearest to a window, and how far that is. Inside the outline of an area any place counts.
+    pub fn nearest_to(&self, window: Window, grid: &Grid, pours: &Pours) -> Option<(i32, Window)> {
+        let of_places = self.places.iter().map(|&place| grid.round([place]));
+        let of_pours = self.pours.iter().filter_map(|&pour| Some(pours.reach(pour)?.1));
+        let ends = of_places.chain(of_pours).map(|other| window.nearest_in(other));
+        ends.min_by_key(|(away, _)| *away)
+    }
+
+    /// Whether there is no copper here that a way could end at, such as an area that got none.
+    fn is_nowhere(&self, pours: &Pours) -> bool {
+        self.places.is_empty() && self.pours.iter().all(|&pour| pours.reach(pour).is_none())
     }
 
     pub fn add(&mut self, piece: &Piece) {
@@ -51,6 +65,8 @@ pub(in crate::many) struct Errand<'a> {
     pub most: f32,
     /// How many places are looked at before it gives up.
     pub most_work: u64,
+    /// Whether it is worth the time to look for a good way at once, also through others.
+    pub is_careful: bool,
     /// Where the net's own vias keep another of its vias away, on the first sheet.
     pub no_vias: &'a [Place],
     /// Where one costs more, as it is near a pad of the net.
@@ -88,8 +104,12 @@ pub(in crate::many) struct Seeker {
     goals: Vec<u32>,
     /// Where the track may be narrow: the round, and what is there in the lowest two bits.
     narrow: Vec<u32>,
+    /// Whether it may be so anywhere.
+    is_narrow_anywhere: bool,
     no_vias: Vec<u32>,
     near_pads: Vec<u32>,
+    /// Which ways on are straight at the pads of the net: the round, and one bit for each in the lowest eight.
+    leaving: Vec<u32>,
     /// Empty until something is to be kept off.
     keep_off: Vec<u32>,
     /// The least that a way past the window of the last search would cost. What costs less isn't found in a larger one.
@@ -122,14 +142,22 @@ impl Seeker {
             most: 0.0,
             goals: vec![0; grid.len()],
             narrow: vec![0; if has_narrow { grid.len() } else { 0 }],
+            is_narrow_anywhere: false,
             no_vias: vec![0; grid.sheet()],
             near_pads: vec![0; grid.sheet()],
+            leaving: vec![0; grid.len()],
             keep_off: Vec::new(),
             past: f32::MAX,
             has_given_up: false,
             open: BinaryHeap::new(),
             work: 0,
         }
+    }
+
+    /// How many bytes one takes, but for what it is kept off.
+    pub fn memory(grid: &Grid, has_narrow: bool) -> usize {
+        let (states, narrow) = if has_narrow { (2, 4) } else { (1, 0) };
+        grid.len() * (states * size_of::<State>() + 8 + narrow) + grid.sheet() * 8
     }
 
     /// The cheapest way, from a place of `from` to one of `to`.
@@ -139,6 +167,9 @@ impl Seeker {
         self.most = errand.most;
         self.past = f32::MAX;
         self.has_given_up = false;
+        if errand.to.is_nowhere(on.pours) {
+            return None;
+        }
         let most_work = self.work.saturating_add(errand.most_work);
         let round = self.round;
         errand
@@ -162,7 +193,11 @@ impl Seeker {
             .iter()
             .for_each(|&place| self.keep_off[place as usize] = round);
         let line = errand.line;
-        let has_narrow = line.own.narrow.is_some() && !line.narrow.is_empty();
+        line.leaving
+            .iter()
+            .for_each(|&(place, ways)| self.leaving[place as usize] = round << 8 | u32::from(ways));
+        self.is_narrow_anywhere = line.own.is_narrow_anywhere();
+        let has_narrow = self.is_narrow_anywhere || line.own.narrow.is_some() && !line.narrow.is_empty();
         if has_narrow {
             line.narrow
                 .iter()
@@ -183,7 +218,7 @@ impl Seeker {
                 narrow: already(place),
                 wide: 0,
             };
-            for state in 0..=u32::from(has_narrow) {
+            for state in u32::from(look.stays_narrow)..=u32::from(has_narrow) {
                 if let Some(price) = look.start(place, state, self) {
                     self.reach(state * all + place, price, (START, since), look.lefts(spot, START));
                 }
@@ -243,10 +278,11 @@ impl Seeker {
         self.open.push(Reverse(rank(cost, guess, at)));
     }
 
-    /// Whether the track may be there with that width: narrow only near its own pads.
+    /// Whether the track may be there with that width: narrow only near its own pads, unless it may be so anywhere.
     pub fn may_be(&self, state: u32, place: Place) -> bool {
         let is_kept_off = self.keep_off.get(place as usize) == Some(&self.round);
-        !is_kept_off && (state == 0 || self.narrow[place as usize] >> 2 == self.round)
+        let is_wide_enough = || self.is_narrow_anywhere || self.narrow[place as usize] >> 2 == self.round;
+        !is_kept_off && (state == 0 || is_wide_enough())
     }
 
     /// What of the net is at a place.
@@ -273,6 +309,12 @@ impl Seeker {
     /// Whether a via there is near a pad of the net.
     pub fn is_near_pad(&self, spot: Place) -> bool {
         self.near_pads[spot as usize] == self.round
+    }
+
+    /// Whether a step to a place is at a pad of the net, and not straight out of it or into it.
+    pub fn is_askew(&self, to: Place, way: usize) -> bool {
+        let mark = self.leaving[to as usize];
+        mark >> 8 == self.round && mark & (1 << way) == 0
     }
 
     /// Whether the last search came to a place, wide or narrow.

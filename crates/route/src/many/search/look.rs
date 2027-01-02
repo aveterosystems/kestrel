@@ -1,38 +1,32 @@
 //! Where a search may go on from a place, and for how much.
 
-use std::f32::consts::SQRT_2;
-
-use crate::many::board::grid::{Grid, Place, WAYS, Window};
-use crate::many::board::kept::Kept;
-use crate::many::board::pours::Pours;
-use crate::many::board::reach::Marks;
-use crate::many::board::traffic::Traffic;
-use crate::many::board::walls::{FREE, Owner, Walls, owner};
+use crate::many::bargain::gather::Pitch;
+use crate::many::board::grid::{Place, WAYS, Window};
+use crate::many::board::pours::Pour;
+use crate::many::board::walls::{FREE, Owner, owner};
+use crate::many::search::field::Field;
 use crate::many::search::guide::{CoarseGrid, Guide, SIDE, Toll};
 use crate::many::search::lanes::{Bore, Lane, Others};
-use crate::many::search::prices::{Prices, sharp};
+use crate::many::search::prices::sharp;
 use crate::many::search::seek::{AND_WIDTH, CHANGED, Errand, FROM_LAYER, SMALL_VIA, Seeker};
 use crate::many::widths::chain::Longest;
 
 /// While nets still bargain for places, any good way will do, as it is laid again anyway. So what is still to go counts
 /// this many times, and the search runs straight for the goal. In the end each way is made as short as can be.
 const HASTE: f32 = 1.6;
+/// The same with a guide, which already knows the way. A step across and one down cost nearly as much as a slanted one, so
+/// without any haste all ways through a box come to the same, and the search looks at the whole of it.
+const HASTE_WITH_GUIDE: f32 = 1.1;
+/// The same for the run of a supply through the whole board, which has a guide. Without any haste it takes longer than all
+/// else on a large board, and is no better.
+const HASTE_OF_RUN: f32 = 1.3;
 /// A way at least this long, in places, is worth a guide.
 const FAR: i32 = 40;
 /// What a step costs in the guide where there is no way. Some squares only look shut, as a track may bend in them.
 const WALL: f32 = 20.0;
-
-/// What a search looks at and does not change.
-pub(in crate::many) struct Field<'a> {
-    pub grid: &'a Grid,
-    pub walls: &'a Walls,
-    pub pours: &'a Pours,
-    pub kept: &'a Kept,
-    pub traffic: &'a Traffic,
-    pub prices: &'a Prices,
-    /// Where the net itself is, if it is still on the grid.
-    pub own: Option<&'a Marks>,
-}
+/// Where a step across and one down are in [`WAYS`].
+const ACROSS: usize = 0;
+const DOWN: usize = 2;
 
 pub(in crate::many) struct Look<'a> {
     on: &'a Field<'a>,
@@ -40,13 +34,22 @@ pub(in crate::many) struct Look<'a> {
     pressure: Option<f32>,
     me: Owner,
     lanes: [Lane<'a>; 2],
+    /// How far away the next track of a bundle is, for the wide track and the narrow one.
+    pitches: [&'a Pitch; 2],
+    /// The same for the next via of a row.
+    /// None if it goes down into areas of its own.
+    row: Option<(i32, i32)>,
     via: Bore<'a>,
     small_via: Option<Bore<'a>>,
     goal: Window,
     /// Whether a layer has none of the goals, so that at least one via is still to come.
     is_off: Vec<bool>,
+    /// Whether the net has only its narrower track.
+    pub stays_narrow: bool,
     /// What a step costs on each layer.
     layers: &'a [f32],
+    /// What a slanted step costs.
+    slant: f32,
     least: f32,
     via_price: f32,
     /// The least that a turn costs. A change of width hides one.
@@ -94,13 +97,17 @@ impl<'a> Look<'a> {
             me: owner(own.net),
             lanes: [
                 lane(own.track(false), 1.0, 0),
-                lane(own.track(true), on.prices.narrow, 1),
+                lane(own.track(true), on.prices.narrow_of(own), 1),
             ],
+            pitches: [false, true].map(|is_narrow| &on.pitches[own.track(is_narrow)]),
+            row: (!errand.line.has_area()).then(|| on.rows[own.via]),
             via: bore(own.via, 2),
             small_via: own.small_via.map(|via| bore(via, 3)),
             goal: errand.to.window(on.grid, on.pours),
             is_off,
+            stays_narrow: on.prices.stays_narrow(own),
             layers: on.prices.layers_of(own.net),
+            slant: on.prices.length(own.net, (1, 1)),
             least: on.prices.layers_of(own.net).iter().copied().fold(f32::MAX, f32::min),
             turn: if own.narrow.is_some() {
                 on.prices.turn.min(on.prices.change)
@@ -109,7 +116,7 @@ impl<'a> Look<'a> {
             },
             longest: Longest::of(errand.line, on.grid),
             weight: own.weight,
-            via_price: on.prices.via_of(own, on.grid),
+            via_price: on.prices.via,
             guide: None,
             haste: errand.pressure.map_or(1.0, |_| HASTE),
             on,
@@ -118,41 +125,56 @@ impl<'a> Look<'a> {
 
     /// With a guide, if the way is long and leads through others.
     pub fn with_guide(mut self, errand: &Errand) -> Self {
-        let goal = &self.goal;
-        let away = |&place: &Place| {
-            let (_, x, y) = self.on.grid.split(place);
-            (goal.left - x)
-                .max(x - goal.right)
-                .max(goal.top - y)
-                .max(y - goal.bottom)
-        };
-        let is_far = errand.from.iter().map(away).min().is_some_and(|away| away >= FAR);
-        if self.pressure.is_some() && errand.to.pours.is_empty() && is_far {
+        let start = self.on.grid.round(errand.from.iter().copied());
+        let end = errand.to.nearest_to(start, self.on.grid, self.on.pours);
+        let is_far = end.is_some_and(|(away, _)| away >= FAR);
+        if self.pressure.is_some() && (errand.is_careful || is_far) {
             let squares = CoarseGrid::new(self.on.grid, self.window);
             let toll = |layer: usize, square: Window| self.toll(layer, square);
-            self.guide = Some(Guide::new(squares, errand.from, &errand.to.places, toll));
-            self.haste = 1.0;
+            let via = |square: Window| self.via_toll(square);
+            let mut to = errand.to.places.clone();
+            errand.to.pours.iter().for_each(|&pour| to.extend(self.some_of(pour)));
+            self.guide = Some(Guide::new(squares, errand.from, &to, toll, via));
+            self.haste = if errand.is_careful {
+                HASTE_OF_RUN
+            } else {
+                HASTE_WITH_GUIDE
+            };
         }
         self
     }
 
+    /// Some places of a filled area, close enough for one in each square of a guide that it covers.
+    fn some_of(&self, pour: Pour) -> impl Iterator<Item = Place> + '_ {
+        let (grid, step) = (self.on.grid, SIDE as usize / 2);
+        let reach = self.on.pours.reach(pour).into_iter();
+        let all = reach.flat_map(move |(layer, window)| {
+            let rows = (window.top..=window.bottom).step_by(step);
+            rows.flat_map(move |y| {
+                (window.left..=window.right)
+                    .step_by(step)
+                    .map(move |x| grid.place(layer, x, y))
+            })
+        });
+        all.filter(move |&place| self.on.pours.at(place) == pour)
+    }
+
     /// What it costs to go through a square: along the best of its rows and of its columns.
     fn toll(&self, layer: usize, square: Window) -> Toll {
-        let (grid, lane) = (self.on.grid, &self.lanes[0]);
+        let (grid, lane) = (self.on.grid, &self.lanes[usize::from(self.stays_narrow)]);
         let mut rows = [0.0_f32; SIDE as usize];
         let mut columns = [0.0_f32; SIDE as usize];
-        let mut via = f32::MAX;
+        let state = u32::from(self.stays_narrow);
         for (row, y) in rows.iter_mut().zip(square.top..=square.bottom) {
             for (column, x) in columns.iter_mut().zip(square.left..=square.right) {
                 let at = grid.place(layer, x, y) as usize;
                 let crowd = self.crowd(lane.others.at(at)).filter(|_| self.is_open(lane.owner[at]));
                 let met_before = 1.0 + self.on.traffic.history[at] / self.weight;
-                let price = crowd.map_or(WALL, |crowd| self.layers[layer] * met_before * crowd);
-                *row += price;
-                *column += price;
-                if let Some(crowd) = self.room_for(&self.via, grid.place(0, x, y)) {
-                    via = via.min(crowd * self.via_price);
-                }
+                let place = grid.place(layer, x, y);
+                let times = self.layers[layer] * self.on.kept.times(place, self.me);
+                let price = crowd.map_or(WALL, |crowd| times * met_before * crowd);
+                *row += price * self.beside(state, place, ACROSS);
+                *column += price * self.beside(state, place, DOWN);
             }
         }
         let (across, down) = (square.right - square.left + 1, square.bottom - square.top + 1);
@@ -160,8 +182,14 @@ impl<'a> Look<'a> {
         Toll {
             across: least(&rows, down) / across as f32,
             down: least(&columns, across) / down as f32,
-            via,
         }
+    }
+
+    /// What the cheapest via in a square costs.
+    fn via_toll(&self, square: Window) -> f32 {
+        let spots = (square.top..=square.bottom).flat_map(|y| (square.left..=square.right).map(move |x| (x, y)));
+        let crowds = spots.filter_map(|(x, y)| self.room_for(&self.via, self.on.grid.place(0, x, y)));
+        crowds.fold(f32::MAX, |least, crowd| least.min(crowd * self.via_price))
     }
 
     /// The least that is still to pay, and what is guessed for it to say what comes first.
@@ -177,7 +205,7 @@ impl<'a> Look<'a> {
         let beside = |at: i32, least: i32, most: i32| (least - at).max(at - most).max(0) as f32;
         let across = beside(x, self.goal.left, self.goal.right);
         let down = beside(y, self.goal.top, self.goal.bottom);
-        let straight = (across - down).abs() + SQRT_2 * across.min(down);
+        let straight = (across - down).abs() + self.on.prices.slant.min(2.0) * across.min(down);
         // After a via it may go on in any direction.
         let elsewhere = self.via_price + straight * self.least;
         if self.is_off[layer] {
@@ -205,6 +233,15 @@ impl<'a> Look<'a> {
             across.0.max(down.0).max(0) <= across.1.min(down.1)
         };
         WAYS.get(came as usize).map_or_else(|| WAYS.iter().any(leads), leads)
+    }
+
+    /// How many times more a step costs that has no track beside it, while bundles are made.
+    fn beside(&self, state: u32, to: Place, way: usize) -> f32 {
+        let bundles = &self.on.traffic.bundles;
+        match bundles.is_empty() {
+            true => 1.0,
+            false => bundles.times(self.on.grid, self.me, self.pitches[state as usize], to, way),
+        }
     }
 
     fn is_open(&self, owner: Owner) -> bool {
@@ -258,13 +295,21 @@ impl<'a> Look<'a> {
             let Some(since) = self.longest.map_or(Some(since), along) else {
                 continue;
             };
-            let length = if n < 4 { 1.0 } else { SQRT_2 };
+            let length = if n >= 4 { self.slant } else { 1.0 };
             let turn = if came < 8 {
                 self.on.prices.turn * sharp(WAYS[came as usize], (dx, dy))
             } else {
                 0.0
             };
-            let times = lane.times * self.layers[layer] * self.on.kept.times(to, self.me);
+            let times = lane.times
+                * self.layers[layer]
+                * self.on.kept.times(to, self.me)
+                * if memory.is_askew(to, n) {
+                    self.on.prices.askew
+                } else {
+                    1.0
+                }
+                * self.beside(state, to, n);
             let price = length * times * (1.0 + self.on.traffic.history[at] / self.weight) * crowd;
             let cost = cost + price + turn;
             memory.reach(
@@ -275,6 +320,7 @@ impl<'a> Look<'a> {
             );
         }
         if has_narrow
+            && !self.stays_narrow
             && came != CHANGED
             && let Some(crowd) = self.room_for_track(memory, 1 - state, place)
         {
@@ -314,12 +360,21 @@ impl<'a> Look<'a> {
             .sum();
         let prices = self.on.prices;
         let times = 1.0 + history / self.weight / layers as f32;
+        let bundles = Some(&self.on.traffic.bundles).filter(|bundles| !bundles.is_empty());
+        let stray = match bundles.zip(self.row) {
+            Some((bundles, row)) => bundles.via_times(grid, self.me, row, spot) - 1.0,
+            None => 0.0,
+        };
+        let stray = match self.row {
+            Some(_) => stray + self.on.via_lines.times(spot) - 1.0,
+            None => stray,
+        };
         let near_pad = if memory.is_near_pad(spot) { prices.near_pad } else { 0.0 };
         for layer in (0..layers).filter(|&layer| layer != from) {
             let to = layer * sheet + spot;
             // The track that goes on from the via has to keep its distance there too, narrow or wide.
             let goes_on = |state: u32| Some((state, self.room_for_track(memory, state, to)?));
-            let change = || has_narrow.then(|| goes_on(1 - state)).flatten();
+            let change = || (has_narrow && !self.stays_narrow).then(|| goes_on(1 - state)).flatten();
             let Some((to_state, on)) = goes_on(state).or_else(change) else {
                 continue;
             };
@@ -331,7 +386,7 @@ impl<'a> Look<'a> {
             ];
             for (crowd, price, kind) in vias {
                 let Some(crowd) = crowd else { continue };
-                let price = price + near_pad + if is_change { prices.change } else { 0.0 };
+                let price = price + stray * self.via_price + near_pad + if is_change { prices.change } else { 0.0 };
                 let came = FROM_LAYER + from as u8 + kind + if is_change { AND_WIDTH } else { 0 };
                 let cost = cost + price * times * crowd.max(on);
                 memory.reach(

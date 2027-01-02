@@ -1,6 +1,7 @@
 //! Which parts move, and which move together.
 
 use std::collections::{BTreeMap, HashSet};
+use std::sync::Arc;
 
 use ecad_edit::{Groups, Item};
 use ecad_model::*;
@@ -15,6 +16,8 @@ pub(crate) struct Unit {
     pub moves: bool,
     /// Whether it may be turned.
     pub turns: bool,
+    /// Other ways that its parts can stand to each other, each on a board of its own.
+    pub shapes: Vec<Arc<Rules>>,
 }
 
 impl Unit {
@@ -24,6 +27,7 @@ impl Unit {
             parts: vec![part],
             moves: true,
             turns: true,
+            shapes: Vec::new(),
         }
     }
 }
@@ -64,6 +68,7 @@ pub(crate) fn units(request: &Request, edge: &BoardEdge) -> Vec<Unit> {
     let units = units.into_values().map(|parts| Unit {
         moves: is_whole(&parts) && parts.iter().all(|&part| may_move(part)),
         turns: true,
+        shapes: Vec::new(),
         parts,
     });
     units
@@ -91,14 +96,20 @@ fn is_joined(board: &Board, pad: &Pad) -> bool {
     pad.net != NetId::NONE && !board.is_unconnected(pad.net)
 }
 
-/// Whether it is there for a screw, whose place the case decides.
-fn is_hole(f: &Footprint) -> bool {
-    f.library.contains("MountingHole")
+/// Whether it is there for a screw, whose place the case decides: by its library, or a single hole as wide as the
+/// smallest usual screw, M2, without a name of its own.
+pub fn is_hole(f: &Footprint) -> bool {
+    let is_wide = |pad: &Pad| pad.drill.is_some_and(|(width, height)| width.min(height) >= 2_000_000);
+    let is_unnamed = matches!(
+        f.reference().trim_end_matches(|c: char| c.is_ascii_digit()),
+        "" | "H" | "MH"
+    );
+    f.library.contains("MountingHole") || is_unnamed && matches!(&*f.pads, [pad] if is_wide(pad))
 }
 
 /// Whether people plug something into it, by its library or its reference. A jumper is often a pin header as well, but
 /// belongs with the circuit that it sets.
-pub(crate) fn is_connector(f: &Footprint) -> bool {
+pub fn is_connector(f: &Footprint) -> bool {
     let library = f.library.split(':').next().unwrap_or("");
     let letters: String = f.reference().chars().take_while(|c| c.is_ascii_alphabetic()).collect();
     let is_named = || {

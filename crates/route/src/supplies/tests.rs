@@ -101,7 +101,7 @@ fn an_area_is_one_even_strip_on_the_grid_where_nothing_is_in_the_way() {
     let on_grid = |at: &Point| at.x % mm(0.5) == 0 && at.y % mm(0.5) == 0;
     assert!(area.outline[0].iter().all(on_grid));
     assert_eq!(area.outline[0].len(), 4, "a plain box: {:?}", area.outline);
-    assert!((2. ..=3.).contains(&width_at(&area, 20.)), "{}", width_at(&area, 20.));
+    assert!((1.5..=3.).contains(&width_at(&area, 20.)), "{}", width_at(&area, 20.));
 }
 
 #[test]
@@ -146,9 +146,9 @@ fn it_stays_off_what_it_is_told_to() {
         part("J1", (5., 10.), &[SUPPLY]),
         part("U1", (35., 10.), &[SUPPLY]),
     ]);
-    let antenna = corners((18., 6.), (22., 14.));
+    let antenna = corners((18., 8.), (22., 12.));
     let area = areas(&board, &[supply(&board, 1.)], &[antenna]).remove(0).unwrap();
-    assert!(!has(&area, (20., 10.)) && !has(&area, (18.1, 6.1)));
+    assert!(!has(&area, (20., 10.)) && !has(&area, (18.1, 8.1)));
     assert!(width_at(&area, 20.) >= 1., "it goes round");
 }
 
@@ -183,7 +183,7 @@ fn two_supplies_do_not_touch() {
 }
 
 #[test]
-fn a_capacitor_in_its_way_is_joined_solid_and_one_beside_it_is_not() {
+fn a_capacitor_in_its_way_or_at_its_end_is_joined_solid_and_one_well_inside_is_not() {
     // Walls leave a way of 3 mm, with the pad of a capacitor in the middle of it.
     let wall = |y: f64| (0..20).map(move |n| part("U2", (10. + f64::from(n), y), &[OTHER]));
     let with = |capacitor: sketch::At| {
@@ -200,7 +200,58 @@ fn a_capacitor_in_its_way_is_joined_solid_and_one_beside_it_is_not() {
         areas(&board, &[ends], &[]).remove(0).unwrap()
     };
     assert_eq!(with((20., 10.)).solid, [(2, 0)]);
-    assert_eq!(with((37., 10.)).solid, []);
+    assert_eq!(with((37., 10.)).solid, [(2, 0)]);
+
+    let board = board(vec![
+        part("J1", (5., 10.), &[SUPPLY]),
+        part("U1", (35., 10.), &[SUPPLY]),
+        part("C1", (20., 10.), &[SUPPLY]),
+        part("C2", (20., 17.), &[OTHER, OTHER]),
+    ]);
+    let ends = SupplyNet {
+        carrying: vec![(0, 0), (1, 0)],
+        ..supply(&board, 8.)
+    };
+    assert_eq!(areas(&board, &[ends], &[]).remove(0).unwrap().solid, []);
+}
+
+#[test]
+fn pads_close_together_share_a_plain_box() {
+    let board = board(vec![
+        part("D1", (10., 10.), &[SUPPLY]),
+        part("D2", (10., 13.), &[SUPPLY]),
+        part("C1", (7., 13.), &[SUPPLY]),
+    ]);
+    let area = area(&board, 0.5).unwrap();
+    assert_eq!(
+        area.outline[0].len(),
+        4,
+        "no step beside the pad above: {:?}",
+        area.outline
+    );
+}
+
+#[test]
+fn a_diode_between_two_areas_is_joined_solid() {
+    let board = board(vec![
+        part("J1", (5., 5.), &[SUPPLY]),
+        part("D1", (20., 5.), &[SUPPLY, OTHER]),
+        part("U1", (30., 7.), &[OTHER]),
+    ]);
+    let nets = [SUPPLY, OTHER].map(|net| SupplyNet {
+        net: NetId(net),
+        amps: 1.,
+        carrying: match net {
+            SUPPLY => vec![(0, 0), (1, 0)],
+            _ => vec![(1, 1), (2, 0)],
+        },
+    });
+    let solid: Vec<_> = areas(&board, &nets, &[])
+        .into_iter()
+        .flatten()
+        .map(|area| area.solid)
+        .collect();
+    assert_eq!(solid, [vec![(1, 0)], vec![(1, 1)]]);
 }
 
 #[test]

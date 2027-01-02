@@ -1,9 +1,13 @@
 //! What the project's rules say of where parts are, asked as the design rule check does.
 
 use ecad_model::*;
-use ecad_rules::{BoardEdge, Constraint, Item, Rules, shape::Outline};
+use ecad_rules::shape::{Outline, Part};
+use ecad_rules::{BoardEdge, Constraint, Item, Rules};
 
-use crate::scene::SIDES;
+use crate::scene::{SIDES, without_courtyard};
+
+/// Boxes that only touch don't overlap.
+const TOUCHING: Nm = 1_000;
 
 /// How many of the parts that `is_asked` overlap another, are where the rules forbid them, or are off the board whole.
 pub(crate) fn overlaps(rules: &Rules, is_asked: impl Fn(u32) -> bool) -> usize {
@@ -26,7 +30,7 @@ pub fn clashes(rules: &Rules, is_asked: impl Fn(u32) -> bool) -> Vec<(u32, Optio
     }
     for (side, layer) in SIDES.into_iter().zip(copper) {
         let own: Vec<(u32, &Footprint, Outline)> = parts()
-            .filter_map(|(n, f)| Some((n, f, rules.courtyards(f).on(side)?.clone())))
+            .filter_map(|(n, f)| Some((n, f, taken(rules, n, side)?)))
             .collect();
         for (at, (a, one, outline)) in own.iter().enumerate() {
             for (b, other, near) in &own[at + 1..] {
@@ -47,6 +51,19 @@ pub fn clashes(rules: &Rules, is_asked: impl Fn(u32) -> bool) -> Vec<(u32, Optio
         }
     }
     found
+}
+
+/// The courtyard of a part on a side. One that is mounted there without any takes the box round it, as in the search.
+fn taken(rules: &Rules, part: u32, side: Side) -> Option<Outline> {
+    let f = &rules.board().footprints[part as usize];
+    let courtyards = rules.courtyards(f);
+    if let Some(drawn) = courtyards.on(side) {
+        return Some(drawn.clone());
+    }
+    let around = (f.side == side && courtyards.is_empty()).then(|| without_courtyard(rules, part))?;
+    let Rect { min, max } = around.grown(-TOUCHING);
+    let corners = vec![min, Point::new(max.x, min.y), max, Point::new(min.x, max.y)];
+    (!around.is_empty()).then(|| Outline::new(vec![Part::area(vec![corners], 0.0)]))
 }
 
 /// Everything a part has a courtyard or pads for.

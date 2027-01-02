@@ -158,6 +158,26 @@ impl Window {
         self.left <= other.right && other.left <= self.right && self.top <= other.bottom && other.top <= self.bottom
     }
 
+    /// How far another is from this one, along the axis where that is more, and its place nearest to the middle of this.
+    pub fn nearest_in(&self, other: Self) -> (i32, Self) {
+        let gap = |least: i32, most: i32, from: i32, to: i32| (from - most).max(least - to).max(0);
+        let away = gap(self.left, self.right, other.left, other.right).max(gap(
+            self.top,
+            self.bottom,
+            other.top,
+            other.bottom,
+        ));
+        let x = ((self.left + self.right) / 2).clamp(other.left, other.right);
+        let y = ((self.top + self.bottom) / 2).clamp(other.top, other.bottom);
+        let at = Self {
+            left: x,
+            top: y,
+            right: x,
+            bottom: y,
+        };
+        (away, at)
+    }
+
     pub fn size(&self) -> i64 {
         i64::from(self.right - self.left + 1) * i64::from(self.bottom - self.top + 1)
     }
@@ -223,6 +243,20 @@ mod tests {
         let grid = grid();
         assert_eq!(grid.split(grid.place(1, 7, 3)), (1, 7, 3));
         assert_eq!(grid.len(), 2 * grid.sheet());
+    }
+
+    #[test]
+    fn another_window_is_as_far_as_its_nearest_side() {
+        let window = |left, top, right, bottom| Window {
+            left,
+            top,
+            right,
+            bottom,
+        };
+        let here = window(10, 10, 20, 20);
+        assert_eq!(here.nearest_in(window(25, 0, 60, 90)), (5, window(25, 15, 25, 15)));
+        assert_eq!(here.nearest_in(window(0, 0, 3, 2)), (8, window(3, 2, 3, 2)));
+        assert_eq!(here.nearest_in(window(0, 0, 50, 50)).0, 0);
     }
 
     #[test]

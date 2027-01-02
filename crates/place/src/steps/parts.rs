@@ -5,12 +5,13 @@
 //! Machine Learning Research 13, 2012. The better part goes on and the rest is dropped, as in successive halving:
 //! K. Jamieson and A. Talwalkar, AISTATS 2016.
 
+use std::ops::Range;
 use std::time::Instant;
 
 use ecad_model::{Nm, Point, to_mm};
 use rayon::prelude::*;
 
-use crate::measure::{USUAL, score};
+use crate::measure::score;
 use crate::request::Progress;
 use crate::scene::{Scene, Spot};
 use crate::search::anneal::{Anneal, Schedule, Weights};
@@ -58,21 +59,24 @@ pub(crate) fn tries(
 ) -> Vec<Found> {
     let count = count.max(1);
     let kept = kept(count);
-    let first: Vec<Option<Found>> = (0..count as u64)
-        .into_par_iter()
-        .map(|n| {
-            // When the time is up at once there is still one layout, if a rough one.
-            if limit.progress.is_stopped() || n > 0 && !limit.goes_on() {
-                return None;
-            }
-            let start = starts.get(n as usize % (starts.len() + starts.len() / 3).max(1));
-            let found = first_round(scene, start, n % TIGHT == TIGHT - 1, Dice::new(seed, n), limit);
-            found.iter().for_each(&tell);
-            limit.progress.step();
-            found
-        })
-        .collect();
-    let mut first: Vec<Found> = first.into_iter().flatten().collect();
+    let one = |n: u64| {
+        // When the time is up at once there is still one layout, if a rough one.
+        if limit.progress.is_stopped() || n > 0 && !limit.goes_on() {
+            return None;
+        }
+        let start = starts.get(n as usize % (starts.len() + starts.len() / 3).max(1));
+        let found = first_round(scene, start, n % TIGHT == TIGHT - 1, Dice::new(seed, n), limit);
+        found.iter().for_each(&tell);
+        limit.progress.step();
+        found
+    };
+    let some = |which: Range<u64>| -> Vec<Found> { which.into_par_iter().filter_map(one).collect() };
+    let few = FEW.min(count as u64);
+    let mut first = some(0..few);
+    if first.is_empty() {
+        return first;
+    }
+    first.extend(some(few..count as u64));
     in_order(&mut first);
     let again: Vec<Option<Found>> = first[..kept.min(first.len())]
         .par_iter()
@@ -92,6 +96,8 @@ pub(crate) fn tries(
     first
 }
 
+/// Where so many tries find no room for everything, more of them don't either.
+const FEW: u64 = 8;
 /// One in so many tries leaves no room for tracks, as on a full board the parts may not fit otherwise.
 const TIGHT: u64 = 4;
 
@@ -117,8 +123,8 @@ fn first_round(
     limit: &Limit,
 ) -> Option<Found> {
     let weights = Weights {
-        crossing: USUAL.crossing * dice.between(0.3, 2.0),
-        ..USUAL
+        crossing: scene.weights.crossing * dice.between(0.3, 2.0),
+        ..scene.weights
     };
     // Half of the room between two bodies is round each.
     let spare = to_mm(scene.spare.inside()) / 2.0;
@@ -170,7 +176,7 @@ fn scattered(scene: &Scene, dice: &mut Dice) -> Vec<Spot> {
 }
 
 fn second_round(scene: &Scene, found: &Found, dice: Dice, limit: &Limit) -> Option<Found> {
-    let mut anneal = Anneal::new(scene, found.spots.clone(), USUAL, 1.0, dice);
+    let mut anneal = Anneal::new(scene, found.spots.clone(), scene.weights, 1.0, dice);
     let schedule = Schedule {
         from: 0.7 * scale(scene),
         to: 0.02 * scale(scene),
@@ -202,7 +208,10 @@ fn finished(scene: &Scene, mut anneal: Anneal, limit: &Limit) -> Option<Found> {
     let mut anneal = Anneal::new(
         scene,
         settled,
-        Weights { over: 1e4, ..USUAL },
+        Weights {
+            over: 1e4,
+            ..scene.weights
+        },
         1.0,
         Dice::new(anneal.cost().to_bits(), 0),
     );

@@ -161,7 +161,8 @@ fn copper(world: &World, ground: &Ground, n: usize, net: &Net) -> Copper {
         for (spot, is_small) in way.vias(&ground.grid) {
             *spots.entry(spot).or_default() |= is_small;
         }
-        let tracks = tracks(ground, line, way, &stops);
+        let mut tracks = tracks(ground, line, way, &stops);
+        drop_kinks(world, ground.grid.step, line, &mut tracks);
         copper.ends.extend(
             tracks
                 .first()
@@ -217,8 +218,38 @@ fn tracks(ground: &Ground, line: &Line, way: &Way, stops: &BTreeSet<Place>) -> V
     tracks
 }
 
+/// Leaves out a last step to one side inside a pad, as the track before it ends in the pad as well.
+fn drop_kinks(world: &World, step: Nm, line: &Line, tracks: &mut Vec<(Pen, Point, Point)>) {
+    let is_kink = |&(pen, inner, outer): &(Pen, Point, Point)| {
+        is_a_step(step, inner, outer) && pad_middle(world, line, pen, outer).is_some()
+    };
+    if tracks.len() > 1 && tracks.last().is_some_and(|&(pen, a, b)| is_kink(&(pen, b, a))) {
+        tracks.pop();
+    }
+    if tracks.len() > 1 && is_kink(&tracks[0]) {
+        tracks.remove(0);
+    }
+}
+
+/// Whether two points are no further apart than two places of the grid side by side, along it or slanted.
+fn is_a_step(step: Nm, a: Point, b: Point) -> bool {
+    a.distance(b) < step as f64 * 1.5
+}
+
 /// The end of a track, when it is in a pad of the net but not at its middle.
 fn end(world: &World, step: Nm, line: &Line, pen: Pen, before: Point, at: Point) -> Option<End> {
+    let middle = pad_middle(world, line, pen, at)?;
+    // A step of the grid off it is as good, and has no corner.
+    (!is_a_step(step, middle, at)).then_some(End {
+        pen,
+        before,
+        at,
+        middle,
+    })
+}
+
+/// The middle of the pad of the net that a point is in.
+fn pad_middle(world: &World, line: &Line, pen: Pen, at: Point) -> Option<Point> {
     let board = world.board();
     let items = line.pieces.iter().flat_map(|piece| &piece.items);
     let pads = items.filter_map(|item| match *item {
@@ -226,19 +257,12 @@ fn end(world: &World, step: Nm, line: &Line, pen: Pen, before: Point, at: Point)
         _ => None,
     });
     let mut on = pads.filter(|pad| pad.layers(board).contains(pen.layer));
-    let middle = on.find_map(|item| {
+    on.find_map(|item| {
         let Item::Pad(part, pad) = item else { return None };
         let outline = world.rules().outline(item, pen.layer);
         let middle = pad_centre(pad, &part.place);
         // The copper of a pad may be beside its middle, where a track would lead to nothing.
         (outline.contains(at) && outline.contains(middle)).then_some(middle)
-    })?;
-    // Less than a step of the grid off it is as good, and has no corner.
-    (middle.distance(at) > step as f64).then_some(End {
-        pen,
-        before,
-        at,
-        middle,
     })
 }
 

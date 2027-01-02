@@ -5,19 +5,17 @@
 
 use std::cmp::Reverse;
 use std::collections::BinaryHeap;
-use std::f32::consts::SQRT_2;
 
 use crate::many::board::grid::{Grid, Place, WAYS, Window};
 
 /// So many places of the grid are one square here, along each side.
 pub(in crate::many) const SIDE: i32 = 8;
 
-/// What going through a square costs a step, across and down, and what a via in it does.
+/// What going through a square costs a step, across and down.
 #[derive(Clone, Copy)]
 pub(in crate::many) struct Toll {
     pub across: f32,
     pub down: f32,
-    pub via: f32,
 }
 
 impl Toll {
@@ -25,7 +23,7 @@ impl Toll {
         match way {
             (_, 0) => self.across,
             (0, _) => self.down,
-            _ => (self.across + self.down) / 2.0 * SQRT_2,
+            _ => self.across + self.down,
         }
     }
 }
@@ -101,8 +99,15 @@ pub(in crate::many) struct Guide<'a> {
 }
 
 impl<'a> Guide<'a> {
-    /// Goes back from the goals until it comes to where the search starts. `toll` is only asked where it comes to.
-    pub fn new(squares: CoarseGrid<'a>, from: &[Place], to: &[Place], toll: impl Fn(usize, Window) -> Toll) -> Self {
+    /// Goes back from the goals until it comes to where the search starts. `toll`, and `via` for what a via in a square
+    /// costs, are only asked where it comes to.
+    pub fn new(
+        squares: CoarseGrid<'a>,
+        from: &[Place],
+        to: &[Place],
+        toll: impl Fn(usize, Window) -> Toll,
+        via: impl Fn(Window) -> f32,
+    ) -> Self {
         let (sheet, all) = (squares.sheet(), squares.sheet() * squares.grid.layers.len());
         let mut tolls: Vec<Option<Toll>> = vec![None; all];
         let mut toll_of = |square: usize| {
@@ -111,6 +116,8 @@ impl<'a> Guide<'a> {
                 toll(layer, places)
             })
         };
+        // A via goes through all layers, so it costs the same on each.
+        let mut vias: Vec<Option<f32>> = vec![None; sheet];
         let mut is_start = vec![false; all];
         let starts = from.iter().filter_map(|&place| squares.of(place));
         starts.for_each(|square| is_start[square] = true);
@@ -132,9 +139,11 @@ impl<'a> Guide<'a> {
                     open.reach(to, left + SIDE as f32 * step);
                 }
             }
-            if here.via < f32::MAX {
-                let others = (square % sheet..all).step_by(sheet).filter(|&other| other != square);
-                others.for_each(|other| open.reach(other, left + here.via));
+            let spot = square % sheet;
+            let via = *vias[spot].get_or_insert_with(|| via(squares.places(spot).1));
+            if via < f32::MAX {
+                let others = (spot..all).step_by(sheet).filter(|&other| other != square);
+                others.for_each(|other| open.reach(other, left + via));
             }
         }
         Self {
@@ -214,10 +223,10 @@ mod tests {
             let is_wall = layer == 0 && square.has(square.left, 200) && square.left < 320;
             let step = if is_wall { 1000.0 } else { 1.0 };
             let (across, down) = (step, step);
-            Toll { across, down, via }
+            Toll { across, down }
         };
         let (from, to) = (grid.place(0, 20, 100), grid.place(0, 20, 300));
-        Guide::new(CoarseGrid::new(grid, grid.all()), &[from], &[to], toll)
+        Guide::new(CoarseGrid::new(grid, grid.all()), &[from], &[to], toll, |_| via)
     }
 
     fn grid() -> Grid {
@@ -228,9 +237,10 @@ mod tests {
     #[test]
     fn it_leads_round_a_wall_or_beneath_it_whichever_is_cheaper() {
         let grid = grid();
-        // Straight on it is 200 steps. Round the wall it is 300 across and back, half of it slanted.
+        // Straight on it is 200 steps. Round the wall it is 300 across and 100 down, and the same
+        // back.
         let round = guide(&grid, f32::MAX).left((0, 20, 100));
-        assert!((600.0..720.0).contains(&round), "{round}");
+        assert!((780.0..850.0).contains(&round), "{round}");
         let beneath = guide(&grid, 20.0).left((0, 20, 100));
         assert!((220.0..260.0).contains(&beneath), "{beneath}");
     }

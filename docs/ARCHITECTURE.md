@@ -123,17 +123,20 @@ What the layout engine does, in the order of a designer's work. Each step has a 
 | 1 | **The circuit:** what each part is for, and what it needs of the layout | `ecad_needs::find`, in `crates/needs/src/find` |
 | 2 | **Wishes:** these needs as distances, lines and blocks | `kinds/placing/` in `crates/actions/src` |
 | 3 | **Sides and turns** that are asked for | `steps/sides.rs` in `crates/place/src` |
-| 4 | **The floor plan:** where each circuit goes, before any part is placed by itself | `steps/floor_plan.rs` |
-| 5 | **Parts:** each one near what it's for, by many tries | `steps/parts.rs`, which looks with `search/` |
-| 6 | **The last overlaps** | `steps/overlaps.rs` |
-| 7 | **Choosing:** the router has a short go at the layout, and at others if something stays open | `kinds/placing/easiest.rs` in `crates/actions/src` |
-| 8 | **Power first:** areas for the supplies | `kinds/route_nets/areas_first.rs`, with their shapes from `supplies/` in `crates/route/src` |
-| 9 | **Pairs** | `kinds/route_nets/pairs.rs`, with `pair/` |
-| 10 | **All other nets,** each by the cheapest way and then all together until none is in the way of another | `many/`: `board/`, `nets/`, `widths/`, `search/`, `bargain/`, `lay/` |
-| 11 | **Spokes and smoothing** | `spokes/`, `smoothing/` |
-| 12 | **The silkscreen** | `silkscreen/` in `crates/place/src` |
+| 4 | **Rows** in front of the pins of connectors: what protects a line, and what it goes through | `steps/rows/` |
+| 5 | **Channels** at the connectors of a row, laid out once and repeated | `steps/repeats.rs` |
+| 6 | **Each circuit by itself:** a chip with the small parts that are there for it, or a crystal with its capacitors | `steps/circuits.rs` |
+| 7 | **The floor plan:** where each circuit goes, before any part is placed by itself | `steps/floor_plan.rs` |
+| 8 | **Parts:** each one near what it's for, by many tries | `steps/parts.rs`, which looks with `search/` |
+| 9 | **The last overlaps** | `steps/overlaps.rs` |
+| 10 | **Choosing:** the router has a short go at the layout, and at others if something stays open | `kinds/placing/easiest.rs` in `crates/actions/src` |
+| 11 | **Power first:** areas for the supplies | `kinds/route_nets/areas_first.rs`, with their shapes from `supplies/` in `crates/route/src` |
+| 12 | **Pairs** | `kinds/route_nets/pairs.rs`, with `pair/` |
+| 13 | **All other nets,** each by the cheapest way and then all together until none is in the way of another | `many/`: `board/`, `nets/`, `widths/`, `search/`, `bargain/`, `lay/` |
+| 14 | **Spokes and smoothing** | `spokes/`, `smoothing/` |
+| 15 | **The silkscreen** | `silkscreen/` in `crates/place/src` |
 
-Steps 1 to 7 are the action `place_parts`, 8 to 11 `route_nets` and 12 `place_names`. A step that is missing here is missing in the engine too.
+Steps 1 to 10 are the action `place_parts`, 11 to 14 `route_nets` and 15 `place_names`. A step that is missing here is missing in the engine too.
 
 ### How tracks are laid
 
@@ -183,7 +186,7 @@ What it says and why is in [SILKSCREEN.md](SILKSCREEN.md). The action `place_nam
 - **The rest** is in `<name>.kestrel` under `net_routing`, by the net's name: whether loops stay, the order of the pads, the priority and the neck-down.
 - **Priority sorts** the nets that are left to route (`Connectivity::nets_to_route`), which is their order under "To route" in the Nets tab, and the order in which the autorouter lays them.
 - **A daisy chain or a star** changes the lines still to route, and which pad a route finishes at. Copper that is there counts as joined, whatever the order.
-- **A neck-down** is a narrower start or end of a track, laid only where the full width doesn't fit. Its length counts from the pad's edge, and the check complains when it is longer than the net allows.
+- **A neck-down** is a narrower start or end of a track, laid where the full width doesn't fit or is wider than the pad. A net without one has tracks as wide as its pads there. Its length counts from the pad's edge, and the check complains when it is longer than the net allows.
 - **Loops are only removed by single tracks**. A pair can't cross its own old copper while it is routed, so it leaves that alone.
 
 A net with a new name takes its settings along. Those of a net that is gone stay, and `nets_gone` lists them.

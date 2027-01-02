@@ -12,7 +12,7 @@ mod subject;
 mod supplies;
 
 use ecad_model::Board;
-use ecad_sim::{Loads, Setup};
+use ecad_sim::{Demand, Load, Loads, Setup};
 
 pub use gaps::gaps;
 pub use subject::Subject;
@@ -26,6 +26,22 @@ pub const MOST_LOST: f64 = 0.03;
 /// What a board is loaded with.
 pub fn loads_of(board: &Board) -> Loads {
     Loads::read(board.loads.as_deref())
+}
+
+/// All that the loads take from a net, in amps.
+pub(crate) fn amps_on(loads: &Loads, net: &str) -> f64 {
+    let on = loads.loads.iter().filter(|load| load.from.net == net);
+    on.map(|load| drawn(loads, load)).sum()
+}
+
+/// What one of the loads takes, in amps.
+pub(crate) fn drawn(loads: &Loads, load: &Load) -> f64 {
+    let source = loads.sources.iter().find(|source| source.from.net == load.from.net);
+    match (load.draws, source) {
+        (Demand::Amps(amps), _) => amps,
+        (Demand::Watts(watts), Some(source)) if source.volts != 0. => watts / source.volts.abs(),
+        (Demand::Watts(_), _) => 0.,
+    }
 }
 
 /// The figures that nobody has said and that are only assumed, such as "U1 on +3V3".

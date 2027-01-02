@@ -306,3 +306,38 @@ fn a_capacitor_at_a_supply_has_a_limit_where_a_source_gives_one() {
         C1 Device:C 22u | 1=+3V3 2=GND";
     assert_eq!(limits(entry), of(&[("C1", None)]));
 }
+
+#[test]
+fn without_a_drawing_a_capacitor_belongs_to_the_chip_numbered_from_the_same_hundred() {
+    let circuit = "
+        U200 Lib:Micro | VCC=+3V3! SDA=SDA GND=GND
+        U300 Lib:Codec | VCC=+3V3! SDA=SDA GND=GND
+        C301 Device:C 100n | 1=+3V3 2=GND
+        C201 Device:C 100n | 1=+3V3 2=GND";
+    assert_eq!(needs(circuit, Kind::Decoupling), ["C201 U200.VCC", "C301 U300.VCC"]);
+}
+
+/// As at the outputs of a TPA3130D2, whose symbol may call them anything.
+#[test]
+fn the_filter_of_an_output_is_at_its_coil_and_not_at_the_connector() {
+    let amplifier = "
+        U1 Lib:Amplifier | VCC=+15V! OUTP=DRIVEN BSP=BOOT GND=GND
+        L1 Device:L 10u | 1=DRIVEN 2=SPEAKER
+        C1 Device:C 220n | 1=BOOT 2=DRIVEN
+        C2 Device:C 1u | 1=SPEAKER 2=GND
+        R1 Device:R 3.3 | 1=SPEAKER 2=DAMP
+        C3 Device:C 10n | 1=DAMP 2=GND
+        J1 Connector:Screw_Terminal | 1=SPEAKER 2=GND";
+    assert_eq!(needs(amplifier, Kind::Inductor), ["L1 U1.OUTP"]);
+    assert_eq!(needs(amplifier, Kind::Output), ["C2 L1.2"]);
+    assert_eq!(needs(amplifier, Kind::Snubber), ["C3 R1.2", "R1 L1.2"]);
+    // A coil that filters the supply of a chip isn't driven, and the capacitor belongs to the pin.
+    let filtered = "
+        J1 Connector:Barrel_Jack | 1=+5V 2=GND
+        U1 Lib:Chip | VDDA=ANALOG! GND=GND
+        L1 Device:L 10u | 1=+5V 2=ANALOG
+        C1 Device:C 10u | 1=+5V 2=GND
+        C2 Device:C 1u | 1=ANALOG 2=GND";
+    assert_eq!(needs(filtered, Kind::Inductor), NONE);
+    assert_eq!(needs(filtered, Kind::Decoupling), ["C1 J1.1", "C2 U1.VDDA"]);
+}

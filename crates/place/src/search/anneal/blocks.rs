@@ -38,8 +38,7 @@ impl Anneal<'_> {
     fn carried(&self, block: &[usize], by: Point, quarter: u8) -> Moves {
         let round = self.middle_of_all(block);
         let carried = |&body: &usize| {
-            let turns = self.scene.bodies[body].poses.len() as u8;
-            let turn = (self.spots[body].turn + quarter) % turns;
+            let turn = self.scene.bodies[body].turned(self.spots[body].turn, quarter);
             let from = self.middle_of(body) - round;
             (
                 body,

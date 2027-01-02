@@ -8,7 +8,11 @@
 //! - `ground`: where bodies may be
 //! - `wires`: which pins have to be joined, and the lines that join them
 //! - `wants`: how far off each wish is
+//! - `lanes`: the ways of differential pairs, which others leave free
+//! - `one_area`: the pads of a supply so that one piece of copper can join them
+//! - `ranks`: parts of one kind in straight lines
 //! - `channels`: the room that the tracks of each body need beside it
+//! - `ways_out`: the room in front of the pins of a chip that only what serves them may take
 //! - `spare`: the room that is left over, shared out between the bodies
 //! - `strict`: nets that keep further apart than courtyards see to
 //! - `printed`: marks and texts on the silkscreen that a part must not hide
@@ -20,12 +24,16 @@ mod channels;
 mod cover;
 mod grid;
 mod ground;
+mod lanes;
+mod one_area;
 mod printed;
+mod ranks;
 mod spare;
 mod staying;
 mod strict;
 mod taken;
 mod wants;
+mod ways_out;
 mod wires;
 
 use std::collections::HashMap;
@@ -33,17 +41,23 @@ use std::collections::HashMap;
 use ecad_model::*;
 use ecad_rules::{BoardEdge, Constraint, Item, Rules};
 
-use crate::measure::Tracks;
+use crate::measure::{MODULE, Tracks, USUAL};
 use crate::request::Request;
+use crate::search::anneal::Weights;
+use crate::steps::circuits::COMPACT;
 use crate::wish::{Need, Wish};
 pub(crate) use body::{Body, Pose, Spot, area, moved};
 use channels::Channels;
 pub(crate) use ground::{Ground, SIDES, overlap};
 pub(crate) use spare::{ROOM_FOR_NAMES, Spare};
 pub(crate) use staying::{Unit, units};
+pub use staying::{is_connector, is_hole};
 use strict::Strict;
+pub(crate) use taken::without_courtyard;
 use wants::Places;
 pub(crate) use wants::{Kind, Want, middle, reach, way};
+pub(crate) use ways_out::DEPTH as WAY_OUT;
+use ways_out::WaysOut;
 pub(crate) use wires::{Link, PinAt, Wire, half_round};
 
 pub(crate) struct Scene {
@@ -71,6 +85,10 @@ pub(crate) struct Scene {
     pub strict: Strict,
     pub spare: Spare,
     pub channels: Channels,
+    pub ways_out: WaysOut,
+    pub weights: Weights,
+    /// As many moves are made for fewer bodies than this, as they are quick and each has as many places to go.
+    pub fewest: usize,
 }
 
 impl Scene {
@@ -82,17 +100,21 @@ impl Scene {
             request.wishes.iter().any(turned)
         };
         let body = |unit: &Unit| {
-            Body::new(
-                rules,
-                &unit.parts,
-                unit.moves,
-                unit.turns && !unit.parts.iter().any(is_fixed_turn),
-            )
+            let turns = unit.turns && !unit.parts.iter().any(is_fixed_turn);
+            let shape = |rules: &Rules| Body::new(rules, &unit.parts, unit.moves, turns);
+            let mut body = shape(rules);
+            unit.shapes.iter().for_each(|rules| body.or(shape(rules)));
+            body
         };
         let mut bodies: Vec<Body> = units.iter().map(body).collect();
         let places = Places::of(&bodies);
         let wishes = request.wishes.iter().enumerate();
-        let wants: Vec<Want> = wishes.filter_map(|(n, wish)| places.want(n, wish, &bodies)).collect();
+        let mut wants: Vec<Want> = wishes.filter_map(|(n, wish)| places.want(n, wish, &bodies)).collect();
+        wants.extend(
+            (0..)
+                .zip(&bodies)
+                .filter_map(|(n, body)| Want::compact(n, body, COMPACT)),
+        );
         for want in &wants {
             if let Kind::Edge { body, faces, overhang } = want.kind {
                 bodies[body as usize].hang_over(faces, overhang);
@@ -137,6 +159,9 @@ impl Scene {
             gaps: HashMap::new(),
             spare: Spare::default(),
             channels: Channels::default(),
+            ways_out: WaysOut::of(board, &bodies),
+            weights: USUAL,
+            fewest: 100,
             drawn_past: (0..bodies.len())
                 .filter(|&b| bodies[b].poses[0].drawn.iter().any(|drawn| !drawn.is_empty()))
                 .collect(),
@@ -151,6 +176,15 @@ impl Scene {
         scene.ask_for_gaps(rules, request.spacing.max(0));
         scene.spare = Spare::of(&scene);
         scene.channels = Channels::of(&scene);
+        scene
+    }
+
+    /// The parts of a module by themselves, which keep only a little room between them.
+    pub fn of_module(request: &Request, rules: &Rules, units: &[Unit]) -> Self {
+        let mut scene = Self::new(request, rules, units, None);
+        scene.spare = Spare::in_module(&scene);
+        scene.weights = MODULE;
+        scene.fewest = 20;
         scene
     }
 
@@ -212,6 +246,12 @@ impl Scene {
     pub fn pin(&self, (body, pin): PinAt, spots: &[Spot]) -> Point {
         let spot = spots[body as usize];
         self.pose(body as usize, spot).pins[pin as usize] + spot.at
+    }
+
+    /// Where the track of a pin is once it is out of its chip.
+    pub fn end(&self, (body, pin): PinAt, spots: &[Spot]) -> Point {
+        let spot = spots[body as usize];
+        self.pose(body as usize, spot).ends[pin as usize] + spot.at
     }
 
     /// The box round the courtyards and pads of a body on both sides.

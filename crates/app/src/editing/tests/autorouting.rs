@@ -1,7 +1,7 @@
 //! Whole nets routed at once, chosen in the popover and laid as one step to undo, and unrouted the same way.
 
 use ecad_edit::{Command, New};
-use ecad_model::{NetId, Track};
+use ecad_model::{NetId, Track, mm};
 
 use super::{copper_jobs::press, refilling::nudge, *};
 
@@ -138,4 +138,26 @@ fn the_time_limit_is_typed_in_the_popover(cx: &mut TestAppContext) {
         this.set_route_minutes("12").unwrap();
         assert_eq!(this.autorouting.minutes, 12.);
     });
+}
+
+#[gpui::test]
+fn how_supplies_are_routed_is_chosen_in_the_popover(cx: &mut TestAppContext) {
+    let file = Copy::new();
+    let (view, cx) = window(&file, cx);
+    view.update(cx, |this, _| {
+        assert_eq!(
+            (this.autorouting.supply_width, this.autorouting.path_areas),
+            (mm(0.5), true)
+        );
+        assert!(this.set_supply_width("5.1").is_err() && this.set_supply_width("wide").is_err());
+        this.set_supply_width("0.8").unwrap();
+        assert_eq!(this.autorouting.supply_width, mm(0.8));
+        this.set_supply_width("0").unwrap();
+        assert_eq!(this.autorouting.supply_width, 0);
+    });
+    run(&view, cx, "auto");
+    press(cx, "autopath");
+    view.read_with(cx, |this, _| assert!(!this.autorouting.path_areas));
+    press(cx, "autopath");
+    view.read_with(cx, |this, _| assert!(this.autorouting.path_areas));
 }

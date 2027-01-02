@@ -58,6 +58,7 @@ impl Figure {
                     | Self::MatchLength
                     | Self::MatchWithin
                     | Self::PartRoom
+                    | Self::SupplyWidth
                     | Self::RouteMinutes
                     | Self::MarkingHeight
             )
@@ -88,6 +89,7 @@ impl Workspace {
             Figure::TeardropWidest => self.teardrop_setup().round.max_width as f64,
             Figure::Pitch => self.copper_jobs.pitch as f64,
             Figure::SupplyClearance => self.copper_jobs.supplies.clearance as f64,
+            Figure::SupplyWidth => self.autorouting.supply_width as f64,
             Figure::RouteMinutes => self.autorouting.minutes,
             Figure::MatchLength => return self.copper_jobs.matching.0.map(|length| length as f64),
             Figure::MatchWithin => self.copper_jobs.matching.1 as f64,
@@ -147,8 +149,10 @@ impl Workspace {
         if let Some(set) = self.set_copper_choice(figure, words)? {
             return Ok(set);
         }
-        if figure == Figure::RouteMinutes {
-            return self.set_route_minutes(words);
+        match figure {
+            Figure::SupplyWidth => return self.set_supply_width(words),
+            Figure::RouteMinutes => return self.set_route_minutes(words),
+            _ => {}
         }
         let array = &mut self.editing.array;
         match figure {

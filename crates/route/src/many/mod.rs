@@ -13,7 +13,9 @@
 //! - `bargain`: all nets together, until none is in the way of another
 //! - `lay`: the tracks on the board, measured exactly
 //! - `passes`: all of these one after the other, and again for what the new tracks cut off from its area
+//! - `asking`: how easy a board is to route, and which pads nothing can lead to
 
+mod asking;
 mod bargain;
 mod board;
 mod lay;
@@ -51,6 +53,13 @@ pub struct ManyOptions {
     /// What nets pass before they go on, one for each net at most. Where there is no way like that, they are joined as
     /// any other.
     pub passing: Vec<Passing>,
+    /// Supplies that many parts take. With a ground inside the board they run broad on the side with fewer pads.
+    pub trunks: Vec<NetId>,
+    /// Nets that lead from one part to another together, in the order of their pins. They run side by side where they can.
+    pub groups: Vec<Vec<NetId>>,
+    /// Whether nets go the shortest way while they make room for each other, slantwise too and with vias anywhere. That
+    /// takes less room than level tracks and vias in rows. They are straightened at the end where there is room.
+    pub is_plain: bool,
     /// How many goes with different prices there may be. All but the first are for when that leaves something open.
     pub tries: usize,
     /// How long it may take, or none for as long as it needs. Then the best so far counts, once the round that it is in
@@ -64,6 +73,9 @@ impl Default for ManyOptions {
             nets: Vec::new(),
             layers: Vec::new(),
             passing: Vec::new(),
+            trunks: Vec::new(),
+            groups: Vec::new(),
+            is_plain: false,
             tries: 12,
             time: None,
         }
@@ -161,10 +173,23 @@ pub fn route_nets(world: &Arc<World>, options: &ManyOptions, watch: Watch) -> Op
     passes::route(world, options, &watch)
 }
 
-/// How many connections a short go at the nets would leave open, to tell which of several layouts of a board is the
-/// easiest to route. Nothing is laid. `None` when it was stopped.
-pub fn left_open(world: &World, options: &ManyOptions, watch: Watch) -> Option<usize> {
-    passes::left_open(world, options, &watch)
+/// What a short go at some nets gives. The least is the best.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, PartialOrd, Ord)]
+pub struct Rough {
+    /// How many connections it leaves open.
+    pub open: usize,
+    /// The length of its tracks, with vias, turns and cuts in the ground each as so much more of it.
+    pub cost: Nm,
+}
+
+/// Tells which of several layouts of a board is the easiest to route. Nothing is laid. `None` when it was stopped.
+pub fn rough_route(world: &World, options: &ManyOptions, watch: Watch) -> Option<Rough> {
+    asking::rough(world, options, &watch)
+}
+
+/// The pads that nothing can lead to, whatever is moved that isn't laid yet. `None` when it was stopped.
+pub fn shut_in(world: &World, options: &ManyOptions, watch: Watch) -> Option<Vec<ShutIn>> {
+    asking::shut_in(world, options, &watch)
 }
 
 impl ManyOptions {

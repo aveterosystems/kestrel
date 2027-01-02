@@ -6,14 +6,18 @@ use ecad_connect::Connectivity;
 use ecad_edit::Command;
 use ecad_model::{Board, NetId};
 use ecad_route::{Laid, Stretch, Watch, World, route_pair};
+use ecad_rules::ItemId;
 
-use super::{Length, RouteOptions};
+use super::{Length, RouteOptions, telling::thing, walled_in};
 use crate::{
     Place, Run,
     names::net_name,
     pairs::{Halves, impedance},
     words::counted,
 };
+
+/// Without some pairs the others may go another way, and wall in something else. But not for long.
+const ROUNDS: usize = 3;
 
 /// The pairs that were laid, and the board with them.
 pub(super) struct LaidPairs {
@@ -24,6 +28,8 @@ pub(super) struct LaidPairs {
     pub all: Vec<LaidPair>,
     /// How many more connections they would have left open than single nets, if they were given up for that.
     given_up: Option<usize>,
+    /// Those that are single nets, as they would wall in a pad.
+    pub walling: Vec<([NetId; 2], ItemId)>,
 }
 
 pub(super) struct LaidPair {
@@ -35,19 +41,42 @@ pub(super) struct LaidPair {
 }
 
 /// Lays the pairs among the nets that are to be routed. Only those whose class gives a pair its own width and gap are,
-/// as names such as V+ and V− alone don't make one.
+/// as names such as V+ and V− alone don't make one. Those that wall in a pad are left as single nets.
 pub(super) fn lay(world: &Arc<World>, options: &RouteOptions, watch: Watch, show: &dyn Fn(Board)) -> LaidPairs {
+    let mut found = lay_but(&[], world, options, watch, show);
+    for _ in 0..ROUNDS {
+        let walling = walled_in::walling(world, &found, &options.many, watch);
+        if walling.is_empty() {
+            break;
+        }
+        let mut all = std::mem::take(&mut found.walling);
+        all.extend(walling);
+        found = lay_but(&all, world, options, watch, show);
+        found.walling = all;
+    }
+    found
+}
+
+fn lay_but(
+    without: &[([NetId; 2], ItemId)],
+    world: &Arc<World>,
+    options: &RouteOptions,
+    watch: Watch,
+    show: &dyn Fn(Board),
+) -> LaidPairs {
     let mut found = LaidPairs {
         world: world.clone(),
         laid: Laid::default(),
         connections: 0,
         all: Vec::new(),
         given_up: None,
+        walling: Vec::new(),
     };
     if !options.pairs {
         return found;
     }
-    for nets in chosen(world, &options.many.nets) {
+    let chosen = chosen(world, &options.many.nets).into_iter();
+    for nets in chosen.filter(|nets| without.iter().all(|(other, _)| other != nets)) {
         let whole = route_pair(&found.world, nets, &options.many.layers, watch);
         if !whole.stretches.is_empty() {
             let board = with(found.world.board(), &whole.laid);
@@ -98,6 +127,16 @@ pub(super) fn with(board: &Board, laid: &Laid) -> Board {
 }
 
 impl LaidPairs {
+    /// Those that run side by side anywhere.
+    pub fn side_by_side(&self) -> impl Iterator<Item = [NetId; 2]> + '_ {
+        let laid = self.all.iter().filter(|pair| !pair.stretches.is_empty());
+        laid.filter(|_| self.given_up.is_none()).map(|pair| pair.nets)
+    }
+
+    pub fn has(&self, nets: [NetId; 2]) -> bool {
+        self.side_by_side().any(|pair| pair == nets)
+    }
+
     /// Leaves the pairs as single nets, as that leaves `more` fewer connections open.
     pub fn give_up(&mut self, more: usize) {
         self.given_up = Some(more);
@@ -106,10 +145,14 @@ impl LaidPairs {
     /// A sentence for each pair, with what it is like once everything is laid and the areas are filled. The places are
     /// where the two couldn't be kept together.
     pub fn said(&self, command: Option<&Command>, run: &Run) -> (Vec<String>, Vec<Place>) {
-        if self.all.is_empty() {
-            return Default::default();
-        }
         let board = run.world.board();
+        let single = self.walling.iter().map(|(nets, pad)| {
+            let (names, pad) = (names(board, *nets), thing(*pad, board));
+            format!("{names} are laid as single nets: as a pair they wall in {pad}.")
+        });
+        if self.all.is_empty() {
+            return (single.collect(), Vec::new());
+        }
         if let Some(more) = self.given_up {
             let one = |pair: &LaidPair| {
                 let more = counted(more, "connection");
@@ -118,7 +161,7 @@ impl LaidPairs {
                     pair.name(board)
                 )
             };
-            return (self.all.iter().map(one).collect(), Vec::new());
+            return (self.all.iter().map(one).chain(single).collect(), Vec::new());
         }
         let laid = command.and_then(|command| Some(command.on(board).ok()?.board));
         let filled = laid.and_then(|laid| run.world.filled(&laid, run.watch.stop));
@@ -127,16 +170,20 @@ impl LaidPairs {
         let laid = self.all.iter().filter(|pair| !pair.stretches.is_empty());
         let said = laid.map(|pair| pair.said(board, &joined, run.length));
         (
-            said.collect(),
+            said.chain(single).collect(),
             self.all.iter().flat_map(|pair| pair.left(board)).collect(),
         )
     }
 }
 
+fn names(board: &Board, nets: [NetId; 2]) -> String {
+    let [one, other] = nets.map(|net| net_name(board, net));
+    format!("{one} and {other}")
+}
+
 impl LaidPair {
     fn name(&self, board: &Board) -> String {
-        let [one, other] = self.nets.map(|net| net_name(board, net));
-        format!("{one} and {other}")
+        names(board, self.nets)
     }
 
     /// Such as "USB_DP and USB_DN are a pair of 0.2 mm with a 0.15 mm gap: 21.4 mm from J1 to U3, 0.03 mm apart in length,

@@ -38,8 +38,9 @@ fn branches(board: &Board) -> bool {
         TrackShape::Line { start, end } => Some([start, end]),
         TrackShape::Arc(_) => None,
     });
-    let lines: Vec<[Point; 2]> = lines.collect();
     let is_close = |a: Point, b: Point| a.distance(b) < mm(0.15) as f64;
+    // The cut of a corner is no branch.
+    let lines: Vec<[Point; 2]> = lines.filter(|[a, b]| !is_close(*a, *b)).collect();
     let is_outside = |end: &&Point| PADS.map(at).iter().all(|pad| pad.distance(**end) > mm(0.5) as f64);
     lines.iter().flatten().filter(is_outside).any(|&end| {
         let ends_too = |[a, b]: &&[Point; 2]| is_close(*a, end) || is_close(*b, end);
@@ -101,4 +102,11 @@ fn a_line_with_no_way_past_its_protector_is_joined_all_the_same() {
     let many = routed(&board, &options);
     assert_eq!((many.wanted, many.open.len()), (2, 0));
     assert!(branches(&after(&board, &many)));
+    // The way past it is looked for once, and not each time that the net is laid.
+    let without = ManyOptions {
+        passing: Vec::new(),
+        ..options
+    };
+    let usual = routed(&board, &without).work;
+    assert!(many.work < 3 * usual, "{} and {usual} without", many.work);
 }

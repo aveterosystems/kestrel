@@ -13,6 +13,7 @@ use rayon::prelude::*;
 
 use crate::request::{Error, Request};
 use crate::scene::{Scene, Spot, Unit};
+use crate::steps::alike::copied;
 use crate::steps::parts::{Limit, steps, tries};
 use crate::wish::{Need, Wish};
 
@@ -22,11 +23,14 @@ const SHAPES: usize = 8;
 const PLANS: usize = 16;
 const KEPT: usize = 4;
 
+/// How far a part is off for each degree that it is turned otherwise, in nanometres.
+const TURNED: f64 = 100_000.0;
+
 /// Where some parts are.
 pub(crate) type Places = Vec<PartPlace>;
 
 /// Blocks that get one shape. Most are alone.
-type Alike = Vec<Vec<u32>>;
+pub(crate) type Alike = Vec<Vec<u32>>;
 
 /// The board with every block in its shape, and where the parts are in the best plans. Blocks that are alike become one
 /// unit each, so that they stay so.
@@ -43,7 +47,10 @@ pub(crate) fn plan(
     let has_alike = sets.iter().any(|set| set.len() > 1);
     let rounds = 1 + usize::from(has_alike);
     limit.progress.begin(sets.len() * steps(SHAPES) + rounds * steps(PLANS));
-    let shapes: Vec<Places> = sets.par_iter().map(|set| shaped(request, &rules, set, limit)).collect();
+    let shapes: Vec<Places> = sets
+        .par_iter()
+        .map(|set| shaped(request, &rules, units, set, limit))
+        .collect();
     let shaped = Command::Place(shapes.concat()).on(rules.board())?.board;
     let rules = rules.after(&shaped);
     let rules = match has_alike {
@@ -97,6 +104,7 @@ fn joined<'a>(units: &[Unit], sets: impl Iterator<Item = &'a Alike> + Clone, tur
         parts: parts.clone(),
         moves: true,
         turns,
+        shapes: Vec::new(),
     };
     let blocks = sets.flat_map(|set| set.iter().map(move |parts| block(parts, turns || set.len() == 1)));
     left.chain(blocks).collect()
@@ -135,17 +143,22 @@ fn sets(wishes: &[Wish], units: &[Unit]) -> Vec<Alike> {
     let taken: HashSet<u32> = sets.iter().flatten().flatten().copied().collect();
     for wish in wishes {
         let Need::Block(parts) = &wish.need else { continue };
-        let inner: Vec<u32> = parts.iter().filter(|part| !edge.contains(part)).copied().collect();
-        if inner.len() > 1 && inner.iter().all(|part| is_free(part) && !taken.contains(part)) {
-            sets.push(vec![inner]);
+        let inner: HashSet<u32> = parts.iter().filter(|part| !edge.contains(part)).copied().collect();
+        // The modules of a block stay as they are. One that reaches out of it isn't of the block alone.
+        let is_whole = |unit: &&Unit| unit.moves && unit.parts.iter().all(|part| inner.contains(part));
+        let whole = units.iter().filter(is_whole).flat_map(|unit| &unit.parts);
+        let whole: Vec<u32> = whole.copied().collect();
+        if inner.len() > 1 && whole.len() == inner.len() && whole.iter().all(|part| !taken.contains(part)) {
+            sets.push(vec![whole]);
         }
     }
     sets
 }
 
 /// The places of the parts of blocks that are alike, laid out by themselves.
-fn shaped(request: &Request, rules: &Rules, set: &Alike, limit: &Limit) -> Places {
-    let own: Vec<Unit> = set[0].iter().map(|&part| Unit::of(part)).collect();
+fn shaped(request: &Request, rules: &Rules, units: &[Unit], set: &Alike, limit: &Limit) -> Places {
+    let own = units.iter().filter(|unit| set[0].contains(&unit.parts[0]));
+    let own: Vec<Unit> = own.cloned().collect();
     let scene = Scene::new(request, rules, &own, None);
     let Some(best) = tries(&scene, request.seed, SHAPES, &[], limit, |_| ())
         .into_iter()
@@ -153,16 +166,11 @@ fn shaped(request: &Request, rules: &Rules, set: &Alike, limit: &Limit) -> Place
     else {
         return Vec::new();
     };
-    let shape = places(&scene, &best.spots, rules.board());
-    let of = |part: u32| shape.iter().find(|place| place.part == part);
-    let like = |(&part, &first): (&u32, &u32)| of(first).map(|place| PartPlace { part, ..*place });
-    set.iter()
-        .flat_map(|block| block.iter().zip(&set[0]).filter_map(like))
-        .collect()
+    copied(&places(&scene, &best.spots, rules.board()), set)
 }
 
 /// Where the parts that move are.
-fn places(scene: &Scene, spots: &[Spot], board: &Board) -> Places {
+pub(crate) fn places(scene: &Scene, spots: &[Spot], board: &Board) -> Places {
     let places = scene.movable.iter().flat_map(|&b| scene.bodies[b].places(spots[b]));
     let place = |(part, place): (u32, Placement)| PartPlace {
         part,
@@ -177,14 +185,21 @@ pub(crate) fn spots(scene: &Scene, places: &Places) -> Vec<Spot> {
     let mut spots = scene.starts();
     for &b in &scene.movable {
         let body = &scene.bodies[b];
-        let Some(place) = places.iter().find(|place| place.part == body.parts[0].0) else {
+        let place = |part: u32| places.iter().find(|place| place.part == part).map(|place| place.place);
+        let Some(at) = place(body.parts[0].0).map(|place| place.at) else {
             continue;
         };
-        let quarters = ((place.place.angle - body.angle(0)) / 90.0).round() as i64;
-        spots[b] = Spot {
-            at: place.place.at,
-            turn: quarters.rem_euclid(body.poses.len() as i64) as u8,
+        let off = |turn: &u8| -> Nm {
+            let parts = body.places(Spot { at, turn: *turn });
+            let off = |(part, own): (u32, Placement)| {
+                let there = place(part).unwrap_or(own);
+                let turned = (own.angle - there.angle + 180.0).rem_euclid(360.0) - 180.0;
+                (own.at.distance(there.at) + turned.abs() * TURNED) as Nm
+            };
+            parts.map(off).sum()
         };
+        let turn = (0..body.poses.len() as u8).min_by_key(off).unwrap_or(0);
+        spots[b] = Spot { at, turn };
     }
     spots
 }

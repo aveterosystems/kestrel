@@ -29,5 +29,6 @@ pub use layout::Layout;
 pub use measure::{Measures, Met, clashes, measure};
 pub use place::place;
 pub use request::{Error, Progress, Request, Which};
+pub use scene::{is_connector, is_hole};
 pub use silkscreen::{Caption, Captions, Names, Says, place_names};
-pub use wish::{AT_EDGE, Need, PadRef, Run, Thing, Wish};
+pub use wish::{AT_EDGE, Need, PadRef, Row, Run, Thing, Wish};

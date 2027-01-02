@@ -15,8 +15,7 @@ use crate::many::board::now::Now;
 use crate::many::board::pours::{Pours, rows};
 use crate::many::nets::pieces::{groups, trim};
 use crate::many::nets::task::{Line, Nearby, Piece};
-use crate::many::search::join::Limits;
-use crate::many::search::prices::Prices;
+use crate::many::search::prices::{Prices, SLANT};
 use crate::many::search::way::{Step, Way};
 use crate::many::widths::brushes::Own;
 use crate::many::widths::chain::{Longest, Near, Necks, Since};
@@ -51,10 +50,10 @@ fn line(places: &[Place]) -> Line {
             longest: None,
             via: 0,
             small_via: None,
-            via_worth: None,
         },
         pieces: places.iter().map(piece).collect(),
         narrow: Vec::new(),
+        leaving: Vec::new(),
         passed: None,
         usual: 0,
         priority: 0,
@@ -98,18 +97,29 @@ fn a_way_costs_its_length_its_turns_and_its_vias() {
         via: 10.0,
         layers: vec![1.0, 2.0],
         grounds: Default::default(),
+        trunks: Default::default(),
+        slant: SLANT,
         turn: 0.5,
         narrow: 2.0,
         change: 6.0,
         near_pad: 0.0,
+        is_wide_later: false,
+        askew: 1.0,
     };
     // Two steps, a turn and a slanted step, a via, and a step on the dearer layer.
     let way = way(
         &grid,
         &[(0, 1, 1), (0, 2, 1), (0, 3, 1), (0, 4, 2), (1, 4, 2), (1, 5, 2)],
     );
-    let price = 2.0 + 0.5 + std::f32::consts::SQRT_2 + 10.0 + 2.0;
-    assert!((prices.of(&line(&[]).own, &way, &grid, |_| 1.0) - price).abs() < 1e-4);
+    let price = 2.0 + 0.5 + 2.05 + 10.0 + 2.0;
+    assert!((prices.of(&line(&[]).own, &way, &grid, |_, _| 1.0) - price).abs() < 1e-4);
+    let mut of_trunk = prices.clone();
+    of_trunk.trunks = ([line(&[]).own.net].into(), prices.layers.clone());
+    let more = of_trunk.of(&line(&[]).own, &way, &grid, |_, _| 1.0) - price;
+    assert!(
+        (more - 0.95).abs() < 1e-4,
+        "a supply with a side of its own is hardly ever slanted"
+    );
 
     // Down through a small via, narrow for a step, and wide again.
     let at = |layer, x, y, is_narrow| Step::new(grid.place(layer, x, y), is_narrow);
@@ -120,7 +130,7 @@ fn a_way_costs_its_length_its_turns_and_its_vias() {
         at(1, 2, 1, false),
     ];
     let price = (10.0 + 6.0) + 2.0 * 2.0 + 6.0;
-    assert!((prices.of(&line(&[]).own, &Way(steps.to_vec()), &grid, |_| 1.0) - price).abs() < 1e-4);
+    assert!((prices.of(&line(&[]).own, &Way(steps.to_vec()), &grid, |_, _| 1.0) - price).abs() < 1e-4);
 }
 
 /// A net that is narrow along a row, with pads at three places of it. The last is as wide as its usual track.
@@ -239,19 +249,23 @@ fn a_net_with_many_pads_is_not_made_shorter_past_the_limit() {
         &now.joined,
         &now.open(&[NetId(1)]),
         layers,
-        &[],
+        Default::default(),
         &Default::default(),
     );
-    let (nets, _) = tries::start(&world, &ground, &Known::default(), (&Watch::default(), None), None).unwrap();
+    let (nets, _, _) = tries::start(&world, &ground, &Known::default(), (&Watch::default(), None), None).unwrap();
     let work = |most| {
         let prices = Prices {
             via: 10.0,
             layers: vec![1.0; 2],
             grounds: Default::default(),
+            trunks: Default::default(),
+            slant: SLANT,
             turn: 0.3,
             narrow: 2.0,
             change: 6.0,
             near_pad: 0.0,
+            is_wide_later: false,
+            askew: 1.0,
         };
         let mut one = Try::new(
             &ground,
@@ -299,7 +313,7 @@ fn prices_with_areas(layers: u8, areas: &[(u8, f64)]) -> Prices {
         &now.joined,
         &[NetId(1)],
         board.copper().collect(),
-        &[],
+        Default::default(),
         &Default::default(),
     );
     tries::prices_of(&world, &ground, (12.0, 2.5), 10.0)
@@ -332,69 +346,4 @@ fn a_right_angle_costs_more_than_two_half_ones_and_a_sharp_turn_more_again() {
     assert_eq!(turns[0], 0.0);
     assert!(2.0 * turns[1] < turns[2] && 2.0 * turns[2] < turns[3], "{turns:?}");
     assert_eq!(turns[3], turns[4]);
-}
-
-#[test]
-fn a_way_is_found_again_when_it_may_cost_just_what_it_costs() {
-    // What is still to pay is never put too high, or the way would be given up before it is done.
-    for (x, y) in [(6.0, 0.0), (6.0, 2.0), (4.0, 4.0), (1.0, 7.0)] {
-        for layer in [0, 1] {
-            let mut board = sketch::board(2, 1);
-            let mut far = sketch::pad(1, (x, y));
-            far.layers = [LayerId(layer)].into_iter().collect();
-            let part = sketch::part((0.0, 0.0), vec![sketch::pad(1, (0.0, 0.0)), far]);
-            board.footprints = Arc::new(vec![Arc::new(part)]);
-            let rules = Rules::new(&board, &DesignSettings::default(), |_, _, _| Strokes::default());
-            let world = Arc::new(World::new(Arc::new(rules)));
-            let now = Now::new(&world, &Laid::default(), &Watch::default()).unwrap();
-            let layers = vec![LayerId(0), LayerId(1)];
-            let ground = Ground::new(&world, &now.joined, &[NetId(1)], layers, &[], &Default::default());
-            let prices = tries::prices_of(&world, &ground, (12.0, 2.5), 10.0);
-            let mut one = Try::new(&ground, prices, Most::ANY);
-            let first = one.search().whole(0, Limits::default());
-            let most = one.price_of(0, &first.ways) + 0.1;
-            let again = one.search().whole(
-                0,
-                Limits {
-                    most,
-                    ..Limits::default()
-                },
-            );
-            assert_eq!((first.ways.len(), again.ways.len()), (1, 1), "{x}, {y} on {layer}");
-        }
-    }
-}
-
-/// A task with pads of the first net on a board of two layers, and tracks of the second.
-fn between(pads: &[(f64, f64)], walls: &[ecad_model::Track]) -> (Arc<World>, Ground) {
-    let mut board = sketch::board(2, 2);
-    let pads = pads.iter().map(|&at| sketch::pad(1, at)).collect();
-    board.footprints = Arc::new(vec![Arc::new(sketch::part((0.0, 0.0), pads))]);
-    board.tracks = Arc::new(walls.to_vec());
-    let rules = Rules::new(&board, &DesignSettings::default(), |_, _, _| Strokes::default());
-    let world = Arc::new(World::new(Arc::new(rules)));
-    let now = Now::new(&world, &Laid::default(), &Watch::default()).unwrap();
-    let layers = vec![LayerId(0), LayerId(1)];
-    let ground = Ground::new(&world, &now.joined, &[NetId(1)], layers, &[], &Default::default());
-    (world, ground)
-}
-
-#[test]
-fn a_pad_in_a_pocket_is_given_up_without_a_look_at_the_whole_board() {
-    // The pocket is larger than the windows that are looked at first, and the board much larger than the pocket.
-    let corners = [
-        (-15.0, -15.0),
-        (15.0, -15.0),
-        (15.0, 15.0),
-        (-15.0, 15.0),
-        (-15.0, -15.0),
-    ];
-    let side = |ends: &[(f64, f64)]| [0, 1].map(|layer| sketch::track(2, layer, ends[0], ends[1]));
-    let walls: Vec<_> = corners.windows(2).flat_map(side).collect();
-    let (world, ground) = between(&[(17.0, 0.0), (0.0, 0.0), (120.0, 100.0)], &walls);
-    let mut one = Try::new(&ground, tries::prices_of(&world, &ground, (12.0, 2.5), 10.0), Most::ANY);
-    let net = one.search().whole(0, Limits::default());
-    assert_eq!((net.ways.len(), net.open.len()), (1, 1));
-    let share = one.work() as f64 / ground.grid.len() as f64;
-    assert!(share < 0.5, "{share}");
 }

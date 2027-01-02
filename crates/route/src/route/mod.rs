@@ -67,8 +67,8 @@ pub struct Route {
     /// The track of the head.
     pen: Pen,
     room: Room,
-    /// What it may be at a pad, if the net allows less there.
-    neck: Option<Neck>,
+    /// What it is at the pads it starts and ends on, where that is less.
+    necks: [Option<Neck>; 2],
     /// The layer to go to with the next click.
     next: Option<Next>,
     via_room: Option<Room>,

@@ -71,8 +71,17 @@ fn an_antenna_has_its_matching_in_order() {
     let matching = needs(radio, Kind::Matching);
     assert_eq!(
         matching,
-        ["AE1.A C2.1 L1.1 C1.1 U1.RF", "C1 L1.1", "C2 AE1.A", "L1 AE1.A"]
+        [
+            "AE1.A C2.1 L1.1 C1.1 U1.RF",
+            "C1 L1.1",
+            "C2 AE1.A",
+            "L1 AE1.A",
+            "U1 L1.1"
+        ]
     );
+    let straight = "U1 Lib:Radio | VDD=+3V3! RF=A GND=GND
+        J1 Connector_Coaxial:U.FL | 1=A 2=GND";
+    assert_eq!(needs(straight, Kind::Matching), ["U1 J1.1"]);
     assert_eq!(needs(radio, Kind::Antenna), ["AE1"]);
     // The same filter before a chip that has no antenna.
     let filter = radio.replace("AE1 Device:Antenna", "U2 Lib:Chip").replace("RF=", "IN=");

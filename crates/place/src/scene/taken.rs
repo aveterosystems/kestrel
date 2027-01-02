@@ -6,9 +6,17 @@ use ecad_rules::{Constraint, Item, Rules, shape};
 use super::Pose;
 use super::cover::cover;
 use super::ground::{SIDES, on_sides};
+use super::ways_out::ends;
 
 /// The room round the pads of a part that has no courtyard.
 pub(super) const MARGIN: Nm = 250_000;
+/// The same for a small one with two pads, up to the size 0603. Both are KiCad's (Library Convention F5.3) and the usual
+/// ones of IPC-7351B.
+const SMALL_MARGIN: Nm = 150_000;
+/// As long as the pads of an 0603 reach.
+const SMALL: Nm = 2_400_000;
+/// A line round all pads that keeps no more than this from them is somebody's courtyard on a layer of their own.
+const BY_HAND: Nm = 500_000;
 
 /// A pad with its hole: what it covers, and how far other copper keeps from it.
 struct Copper {
@@ -24,15 +32,16 @@ pub(super) fn add_part(pose: &mut Pose, nets: &mut [Vec<NetId>; 2], rules: &Rule
     let f = &board.footprints[part as usize];
     let pads: Vec<Copper> = f.pads.iter().filter_map(|pad| copper(rules, f, pad)).collect();
     let edge_gap = rules.largest(Constraint::EdgeClearance).min(5 * MARGIN);
-    pose.pins.extend(f.pads.iter().map(|pad| f.place.apply(pad.at)));
+    let pins: Vec<Point> = f.pads.iter().map(|pad| f.place.apply(pad.at)).collect();
+    pose.ends.extend(ends(f, &pins));
+    pose.pins.extend(pins);
     pose.on_board.extend(pads.iter().map(|pad| pad.around.grown(edge_gap)));
     for side in 0..2 {
         let pads = || pads.iter().filter(|pad| pad.sides[side]);
         let mut boxes = courtyard(rules, f, side);
         if SIDES[side] == f.side {
             if boxes.is_empty() {
-                let own = ecad_edit::body(board, ecad_edit::Item::Footprint(part));
-                boxes.push(pads().fold(own, |all, pad| all.union(pad.around.grown(MARGIN))));
+                boxes.push(without_courtyard(rules, part));
             }
             pose.on_board.extend(&boxes);
         }
@@ -45,6 +54,7 @@ pub(super) fn add_part(pose: &mut Pose, nets: &mut [Vec<NetId>; 2], rules: &Rule
             }
         }
         pose.yard = boxes.iter().fold(pose.yard, |all, r| all.union(*r));
+        pose.unmarked[side] = boxes.iter().fold(pose.unmarked[side], |all, r| all.union(*r));
         pose.drawn[side].extend(drawn_past(rules, f, side, pose.yard));
         for mark in super::printed::marks(rules, f, side) {
             if !boxes.iter().any(|b| b.contains(mark.min) && b.contains(mark.max)) {
@@ -58,6 +68,56 @@ pub(super) fn add_part(pose: &mut Pose, nets: &mut [Vec<NetId>; 2], rules: &Rule
     }
 }
 
+/// What a part without a courtyard takes on its own side: its body, and some room round its pads there. An outline that
+/// is drawn round the pads on another layer doesn't count. Such lines overlap on the boards that they come from, as each
+/// keeps all the room that there is to be between two parts.
+pub(crate) fn without_courtyard(rules: &Rules, part: u32) -> Rect {
+    let board = rules.board();
+    let f = &board.footprints[part as usize];
+    let side = SIDES.iter().position(|side| *side == f.side).unwrap_or(0);
+    let on_side = f.pads.iter().filter_map(|pad| copper(rules, f, pad));
+    let on_side: Vec<Rect> = on_side.filter(|pad| pad.sides[side]).map(|pad| pad.around).collect();
+    let pads = Rect::around(on_side.iter().flat_map(|pad| [pad.min, pad.max]));
+    let long = || (pads.max.x - pads.min.x).max(pads.max.y - pads.min.y);
+    let margin = if on_side.len() == 2 && long() <= SMALL {
+        SMALL_MARGIN
+    } else {
+        MARGIN
+    };
+    let mut taken = match on_side.is_empty() {
+        true => Rect::EMPTY,
+        false => pads.grown(margin),
+    };
+    let mut lines = Rect::EMPTY;
+    for shape in f.shapes.iter() {
+        let kind = board.layers.get(usize::from(shape.layer.0)).map(|layer| layer.kind);
+        let drawn = rules.outline(Item::Shape(shape, Some(f)), shape.layer).parts;
+        let around = drawn.iter().fold(Rect::EMPTY, |all, part| all.union(part.bounds()));
+        // The pen has a width on paper. On the board there is only what is printed or etched.
+        let half = -shape.width / 2;
+        match kind {
+            _ if around.is_empty() => {}
+            // The marks of a part are seen to by themselves.
+            Some(LayerKind::Silk) if !on_side.is_empty() => {}
+            Some(LayerKind::Silk | LayerKind::Copper(_)) => taken = taken.union(around),
+            Some(LayerKind::Fab) => taken = taken.union(around.grown(half)),
+            _ => lines = lines.union(around.grown(half)),
+        }
+    }
+    let close = pads.grown(BY_HAND);
+    let is_by_hand =
+        lines.contains(pads.min) && lines.contains(pads.max) && close.contains(lines.min) && close.contains(lines.max);
+    if on_side.is_empty() || !is_by_hand {
+        taken = taken.union(lines);
+    }
+    // One that is nothing at all is still somewhere.
+    if taken.is_empty() {
+        Rect::around([f.place.at])
+    } else {
+        taken
+    }
+}
+
 /// Nothing for a pad without copper or a hole.
 fn copper(rules: &Rules, f: &Footprint, pad: &Pad) -> Option<Copper> {
     let looks = pad
@@ -68,11 +128,13 @@ fn copper(rules: &Rules, f: &Footprint, pad: &Pad) -> Option<Copper> {
     let half = rules.largest(Constraint::Clearance).min(2 * MARGIN) / 2;
     // One that asks for more itself has to find it even next to a pad that does not.
     let own = pad.clearance.or(f.clearance).unwrap_or(0);
+    // Round a hole for a screw the mask is open as far as its head reaches.
+    let open = pad.mask_margin.unwrap_or(0);
     let is_on = |side: usize| pad.drill.is_some() || on_sides(rules.board(), pad.layers).any(|s| s == side);
     (!around.is_empty()).then(|| Copper {
         around,
         net: pad.net,
-        gap: half.max(own - half),
+        gap: half.max(own - half).max(open),
         sides: [is_on(0), is_on(1)],
     })
 }

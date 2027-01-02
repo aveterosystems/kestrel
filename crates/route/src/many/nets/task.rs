@@ -8,6 +8,7 @@ use ecad_rules::{Item, ItemId, Rules};
 use crate::many::board::grid::{Grid, Place};
 use crate::many::board::pours::{Pour, Pours};
 use crate::many::board::walls::{FREE, Walls, owner};
+use crate::many::nets::leaving::{Leaving, leaving};
 use crate::many::nets::passing::{Passed, Passing};
 use crate::many::search::seek::Spots;
 use crate::many::widths::brushes::{Brushes, Own};
@@ -51,6 +52,8 @@ pub(in crate::many) struct Line {
     pub pieces: Vec<Piece>,
     /// Where its tracks may be narrow, in the order of the places.
     pub narrow: Vec<Nearby>,
+    /// Which ways out of its pads are straight.
+    pub leaving: Leaving,
     /// What it passes before it goes on.
     pub passed: Option<Passed>,
     /// How wide its tracks usually are, on the layer where they are widest.
@@ -70,6 +73,17 @@ pub(in crate::many) struct Nearby {
 }
 
 impl Line {
+    /// Whether it goes down into areas of its own. Its vias stand beside its pads, not in rows.
+    pub fn has_area(&self) -> bool {
+        self.pieces.iter().any(|piece| !piece.pours.is_empty())
+    }
+
+    /// Whether somebody laid some of it already.
+    pub fn has_tracks(&self) -> bool {
+        let mut items = self.pieces.iter().flat_map(|piece| &piece.items);
+        items.any(|item| matches!(item, Joined::Track(_)))
+    }
+
     /// The piece that a place where the net may be narrow is in.
     pub fn piece_at(&self, place: Place) -> Option<usize> {
         self.nearby(place)?.piece
@@ -77,6 +91,12 @@ impl Line {
 
     pub fn near(&self, place: Place) -> Near {
         self.nearby(place).map_or(Near::Board, |nearby| nearby.near)
+    }
+
+    /// Whether a step to a place is at a pad, and not straight out of it or into it.
+    pub fn is_askew(&self, to: Place, way: usize) -> bool {
+        let found = self.leaving.binary_search_by_key(&to, |(place, _)| *place);
+        found.is_ok_and(|n| self.leaving[n].1 & (1 << way) == 0)
     }
 
     fn nearby(&self, place: Place) -> Option<&Nearby> {
@@ -137,6 +157,7 @@ pub(in crate::many) fn lines(
             usual: widths.copied().max().unwrap_or(0),
             priority: rules.board().routing_of(own.net).map_or(0, |own| own.priority),
             narrow: narrow(rules, grid, own, &pieces),
+            leaving: leaving(rules, grid, &pieces),
             spread: spread(&pieces),
             passed: Passed::of(passing, own.net, &pieces, rules, grid),
             pieces,
@@ -250,9 +271,11 @@ pub(in crate::many) fn inside(grid: &Grid, layer: usize, outline: &Outline) -> V
     places
 }
 
-/// The places near the pads of a net, on their layers.
+/// The places near the pads of a net, on their layers. None where it may be narrow anywhere.
 fn narrow(rules: &Rules, grid: &Grid, own: &Own, pieces: &[Piece]) -> Vec<Nearby> {
-    let Some((_, far)) = own.narrow else { return Vec::new() };
+    let Some((_, far)) = own.narrow.filter(|_| !own.is_narrow_anywhere()) else {
+        return Vec::new();
+    };
     let board = rules.board();
     let mut places = Vec::new();
     let pads = pieces

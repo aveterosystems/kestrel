@@ -15,10 +15,18 @@ Letters in brackets are the [sources](#sources). *Own* means that we chose the f
 | Rule | From | How |
 |---|---|---|
 | Function, signals and interference come first, then looks | [A] | Scored: what a circuit needs weighs more than anything here |
-| Each circuit of the schematic is a group of its own on the board, with a gap of up to 4 mm round it | [A], the gap is own | Scored, for blocks in frames |
-| Circuits that are the same look the same | [A] | Held where they fit, for blocks in frames |
-| Parts are on a grid no finer than 0.25 mm | [A] | Held at 0.5 mm. A part that has to be close to a pin has 0.25 mm. Connectors at an edge and boards too full for that have 0.1 mm |
+| Each circuit of the schematic is a group of its own on the board, with a gap round it of up to half its side | [A], the gap is own | Scored, for blocks in frames |
+| Circuits that are the same look the same | [A] | Held where they fit, for blocks in frames and for sheets that are used more than once. Channels along a row of connectors stand in one row, each at its connector |
+| Chips of one kind stand in straight lines, all turned the same way | own, from boards with many of them | Scored |
+| Every pin of a chip has room for a track in front of it | own | Scored |
+| What guards or serves a pin of a connector stands in front of that pin, in a row with the others | own, from the boards of [A] | Held where there is room |
+| What goes from a line to ground or a supply stands beside the line, and the two of a pair face each other | own, from the boards of [A] | Held in front of connectors |
+| Nothing stands in the way of a differential pair | own, from the boards of [A] | Scored |
+| Parts are on a grid no finer than 0.25 mm | [A] | Held at 0.5 mm between circuits. Inside a circuit it's 0.1 mm, so that outlines can touch, and so it is for connectors at an edge and boards too full for more |
 | Small parts stand in rows, with their middles or edges in line | [A] | Scored |
+| Capacitors in parallel stand in one row | own, from the boards of [A] | Scored |
+| The pads of a supply face each other, with no other net in between | own, from the boards of [A] | Scored |
+| A chip faces what its pairs go to | own, from the boards of [A] | Scored |
 | Gaps between parts are alike, neither tight nor wide | [A] | Scored: 0.8 mm in a block where there is room |
 | High speed, analogue and power each have a part of the board, and their connectors are at its edge | [A], [E] | Not yet as such. Circuits stay together, and connectors go to the edge |
 | Connectors and holes are symmetric, at round distances | [A] | Not yet |
@@ -29,8 +37,11 @@ Letters in brackets are the [sources](#sources). *Own* means that we chose the f
 | Rule | From | How |
 |---|---|---|
 | Tracks side by side have the same gaps, wider than the least where there is room | [A], [R] | Not yet |
-| A signal stays on one layer where it can, and changes twice at most: down and back up | own | Scored: a via counts as much as 8 mm of track. Not held yet, some nets change more often |
+| A signal stays on one layer where it can, and changes twice at most: down and back up | own | Scored: a via counts as much as 2 mm of track. Not held yet, some nets change more often |
+| Tracks run level and upright, and slant only where they are led round something | own, from 34 boards that people laid out | Scored: a slant costs a little more than going across and then down |
+| A corner is cut by some 3.5 widths of the track, never left square | own, from 31 boards that people laid out | Held where there is room |
 | A track enters a pad at its middle and along it, not between two pads | [A] | Scored in part |
+| A wide track is as wide as the pad where it comes to it | own, from the boards of [A] | Held |
 | Teardrops at pads and vias | [A] | Tool |
 | A layer stack from the maker comes before the first track, with the widths for each impedance | [R] | Tool. The assistant does it first |
 | Limits are a good margin above what the maker can just build: 0.127 mm for tracks and gaps where 0.09 mm can be made, 0.5 mm to the edge | [R] | Not yet: the maker's own limits are taken as they are |
@@ -43,6 +54,11 @@ Letters in brackets are the [sources](#sources). *Own* means that we chose the f
 |---|---|---|
 | An area is there for current, heat or a return path, never as decoration | [P] | Tool: **Add supply areas**, for supplies of 0.25 A or more. The assistant decides on others |
 | Supplies that cross the board run in areas on the inner layer for power, if there is one, and the outer layers are left to signals | own | Tool: Route nets does it first where a layer is marked for power |
+| The way of the whole current, from the plug over fuses, diodes and transistors to the converter and out of it, is an area with cut corners that stays close to its pads | own, from the boards of [A] | Tool: Route nets does it first |
+| With the ground inside the board, supplies that many parts take run as a few broad tracks on the side without parts, with a via at each part | own, from the boards of [A] | Held: Route nets does it |
+| A pad under a chip has a grid of vias | own, from the boards of [A] | Held on more than two layers |
+| Vias stand in rows | own, from the boards of [A] | Scored |
+| Tracks of supplies are 0.5 mm wide where there is room, and signals as wide as their class | own, from the boards of [A] | Tool: **Supply track width** when routing nets |
 | Small supply areas come first, ground fills what is left | [P] | Tool |
 | Pads have spokes, vias are joined solidly | [P], [R] | Tool |
 | More room to tracks with an impedance than the rule asks for | [P], [R] | Not yet |

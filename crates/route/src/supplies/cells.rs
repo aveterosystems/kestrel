@@ -100,6 +100,18 @@ impl Spot {
         down.flat_map(move |y| across.clone().map(move |x| (x, y)))
     }
 
+    /// How many of its four sides have a cell so far beside their middle.
+    pub fn sides_on(&self, cells: &Cells, by: i32) -> usize {
+        let middle = ((self.from.0 + self.to.0) / 2, (self.from.1 + self.to.1) / 2);
+        let beside = [
+            (self.from.0 - by, middle.1),
+            (self.to.0 + by, middle.1),
+            (middle.0, self.from.1 - by),
+            (middle.0, self.to.1 + by),
+        ];
+        beside.into_iter().filter(|cell| cells.has(*cell)).count()
+    }
+
     /// Whether any of these is no more than `by` away.
     pub fn is_near(&self, cells: &Cells, by: i32) -> bool {
         self.grown(by).any(|cell| cells.has(cell))

@@ -7,6 +7,7 @@
 //! - `rules_used`: the published rules the finders go by
 //! - `circuit`: the parts and nets of a design as the finders read them
 //! - `rails`: which nets carry supply, and what feeds and loads them
+//! - `power_path`: the nets that their current runs through
 //! - `find`: the finders, one for each sort of need
 //! - `corrections`: what documents and the user say, and how that wins over what was found
 //! - `file`: corrections as the project's own file has them
@@ -24,7 +25,9 @@ mod find;
 mod judge;
 mod loops;
 mod markings;
+mod modules;
 mod need;
+mod power_path;
 mod rails;
 mod rules_used;
 mod signal_loop;

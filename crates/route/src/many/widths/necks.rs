@@ -10,8 +10,8 @@ use ecad_rules::shape::pad_centre;
 use ecad_rules::{Item, ItemId};
 
 use crate::many::widths::narrow::{ends, runs, usual};
-use crate::many::widths::neck;
 use crate::many::widths::web::{Web, farthest};
+use crate::neck_length;
 use crate::room::NOWHERE;
 use crate::route::{Laid, drill};
 use crate::world::World;
@@ -48,7 +48,7 @@ const PIECE: f64 = 10_000.0;
 const ALL: f64 = 1e6;
 
 /// All necks with something of what was laid, on the board that it is laid on already, the worst first. Differential
-/// pairs have none, as their width is for the impedance.
+/// pairs have none, as their width is for the impedance, and nets that may be narrow anywhere.
 pub(in crate::many) fn necks(world: &World, joined: &Connectivity, laid: &Laid) -> Vec<Neck> {
     let board = world.board();
     let first_new = board.tracks.len() - laid.tracks.len();
@@ -56,7 +56,10 @@ pub(in crate::many) fn necks(world: &World, joined: &Connectivity, laid: &Laid) 
         |n: &usize| ends(&board.tracks[*n]).is_some() && board.tracks[*n].width < usual(world, &board.tracks[*n]);
     let new = (first_new..board.tracks.len()).filter(is_narrow);
     let nets = new.map(|n| board.tracks[n].net);
-    let nets: BTreeSet<NetId> = nets.filter(|&net| !world.rules().is_side_by_side(net)).collect();
+    let is_asked = |net: &NetId| board.neck_of(*net).is_none_or(|neck| neck.longest < Nm::MAX);
+    let nets: BTreeSet<NetId> = nets
+        .filter(|net| !world.rules().is_side_by_side(*net) && is_asked(net))
+        .collect();
     let mut necks = Vec::new();
     for net in nets {
         let copper = Copper::new(world, joined, net);
@@ -209,8 +212,8 @@ impl<'a> Copper<'a> {
     /// How much of what a neck may be a track takes.
     fn share(&self, n: usize) -> f64 {
         let track = &self.world.board().tracks[n];
-        let copper = neck::copper(self.world.board());
-        let longest = neck::longest(track.width, usual(self.world, track), copper).max(1);
+        let copper = neck_length::copper(self.world.board());
+        let longest = neck_length::longest(track.width, usual(self.world, track), copper).max(1);
         self.narrow.get(&n).copied().unwrap_or(0) as f64 / longest as f64
     }
 

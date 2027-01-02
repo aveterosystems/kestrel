@@ -3,11 +3,11 @@
 
 use std::collections::{BTreeMap, BTreeSet};
 
-use ecad_connect::{ground_layers, grounds_on};
 use ecad_model::{LayerId, NetId, Nm, ViaKind};
 use ecad_rules::{Constraint, Item};
 
-use crate::many::widths::neck;
+use crate::many::widths::trunks::{BROADER, Trunks};
+use crate::neck_length;
 use crate::room::{BESIDE, NOWHERE};
 use crate::route::{drill, widths};
 use crate::tool::{Drill, Pen, Tool, half_up};
@@ -19,10 +19,6 @@ const USUAL_NECK: Nm = 1_000_000;
 /// No track is thinner where the project gives no least width. Most makers of boards go down to 0.1 mm at their usual
 /// price.
 const THINNEST: Nm = 100_000;
-
-/// A via through a board of 1.6 mm has 1.3 nH (Johnson and Graham, *High-Speed Digital Design*, 1993, chapter 7), and so
-/// have about 2 mm of a thin track over a plane on the far side.
-const GROUND_VIA: Nm = 2_000_000;
 
 /// How freely a net may be narrow. It gets more only where it has no way otherwise.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, PartialOrd, Ord)]
@@ -74,13 +70,16 @@ pub(in crate::many) struct Own {
     pub via: usize,
     /// The smaller via that it may have where its track may be narrow.
     pub small_via: Option<usize>,
-    /// The most that a via may count, in track. Ground that lies beneath is reached by one, not by a long track.
-    pub via_worth: Option<Nm>,
     /// How many times more its way counts than that of the thinnest net.
     pub weight: f32,
 }
 
 impl Own {
+    /// Whether the narrower track may go anywhere on the board.
+    pub fn is_narrow_anywhere(&self) -> bool {
+        self.narrow.is_some_and(|(_, far)| far == Nm::MAX)
+    }
+
     pub fn track(&self, is_narrow: bool) -> usize {
         self.narrow
             .filter(|_| is_narrow)
@@ -110,23 +109,36 @@ type Likeness = Vec<Nm>;
 
 impl Brushes {
     /// Nets that `freedom` says nothing of have the least.
-    pub fn new(world: &World, nets: &[NetId], layers: &[LayerId], freedom: &BTreeMap<NetId, Freedom>) -> Self {
+    pub fn new(
+        world: &World,
+        nets: &[NetId],
+        layers: &[LayerId],
+        (freedom, trunks): (&BTreeMap<NetId, Freedom>, &Trunks),
+    ) -> Self {
         let mut all = Self::default();
         let mut alike: (Vec<Likeness>, Vec<Likeness>) = Default::default();
-        let grounds = grounds_on(world.board(), &ground_layers(world.board()));
-        let (copper, smallest) = (neck::copper(world.board()), smallest_via(world));
+        let (copper, smallest) = (neck_length::copper(world.board()), smallest_via(world));
         for &net in nets {
             let like = likeness(world, net, nets, layers);
             let sizes: Vec<_> = layers.iter().map(|&layer| widths(world, net, layer, NOWHERE)).collect();
-            let full: Vec<Nm> = sizes.iter().map(|size| size.usual).collect();
+            let broad = |(size, &layer): (&crate::route::Widths, &LayerId)| match trunks.is_broad(net, layer) {
+                true => size.usual * BROADER,
+                false => size.usual,
+            };
+            let full: Vec<Nm> = sizes.iter().zip(layers).map(broad).collect();
             let neck = world.board().neck_of(net);
-            let least =
-                |(n, size): (usize, &crate::route::Widths)| neck.map_or(least_of(size), |neck| neck.width).min(full[n]);
-            let thin: Vec<Nm> = sizes.iter().enumerate().map(least).collect();
             let freedom = freedom.get(&net).copied().unwrap_or_default();
             let is_cramped = freedom > Freedom::Near;
+            // All that a trunk carries goes through its narrowest place, so there it's no thinner than other supplies.
+            let least = |(n, size): (usize, &crate::route::Widths)| match trunks.is_broad(net, layers[n]) {
+                true if !is_cramped => size.usual,
+                _ => neck.map_or(least_of(size), |neck| neck.width).min(full[n]),
+            };
+            let thin: Vec<Nm> = sizes.iter().enumerate().map(least).collect();
             let on_layers = thin.iter().zip(&full);
-            let warm = on_layers.map(|(&thin, &full)| neck::longest(thin, full, copper)).min();
+            let warm = on_layers
+                .map(|(&thin, &full)| neck_length::longest(thin, full, copper))
+                .min();
             let longest = neck.map_or(warm.unwrap_or(0), |neck| neck.longest);
             let far = match neck {
                 Some(neck) => neck.longest,
@@ -146,14 +158,22 @@ impl Brushes {
                 net,
                 wide,
                 narrow,
-                longest: (thin != full && freedom < Freedom::AnyLength).then_some(longest),
+                longest: (thin != full && freedom < Freedom::AnyLength && longest < Nm::MAX).then_some(longest),
                 via,
                 small_via,
-                via_worth: grounds.contains(&net).then_some(GROUND_VIA),
                 weight: 1.0,
             });
         }
-        let width = |own: &Own| all.tracks[own.wide].widths.iter().copied().max().unwrap_or(1).max(1);
+        // One that may be narrow anywhere has another way out than to push others aside.
+        let width = |own: &Own| {
+            all.tracks[own.track(own.is_narrow_anywhere())]
+                .widths
+                .iter()
+                .copied()
+                .max()
+                .unwrap_or(1)
+                .max(1)
+        };
         let thinnest = all.of.iter().map(width).min().unwrap_or(1) as f32;
         let weights: Vec<f32> = all.of.iter().map(|own| width(own) as f32 / thinnest).collect();
         all.of

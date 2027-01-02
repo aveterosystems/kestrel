@@ -1,6 +1,7 @@
 //! Goes at the same task with different prices: one, and several at once where that isn't enough. The best counts.
 
 use std::collections::BTreeSet;
+use std::f32::consts::SQRT_2;
 use std::ops::Range;
 use std::sync::Mutex;
 use std::sync::atomic::{AtomicU64, AtomicUsize, Ordering};
@@ -15,8 +16,10 @@ use crate::many::bargain::rounds::{Most, Net, Try, is_over};
 use crate::many::board::ground::Ground;
 use crate::many::board::whole;
 use crate::many::lay::showing::Showing;
+use crate::many::nets::leaving::ASKEW;
 use crate::many::passes::Plan;
-use crate::many::search::prices::Prices;
+use crate::many::search::prices::{Prices, SLANT};
+use crate::many::search::seek::Seeker;
 use crate::many::{Progress, Watch};
 use crate::world::World;
 
@@ -35,9 +38,10 @@ const PRICES: [(f32, f32); 12] = [
     (14.0, 1.0),
     (8.0, 1.0),
 ];
-/// What a via is worth in track when results are compared and made shorter. With so much there are about as many vias
-/// as designers put on the same boards, and less track.
-const VIA_WORTH: Nm = 8_000_000;
+/// What a via is worth in track when results are compared and made shorter. One through a board of 1.6 mm has 1.3 nH
+/// (Johnson and Graham, *High-Speed Digital Design*, 1993, chapter 7), and so have about 2 mm of a thin track over a
+/// plane on the far side.
+const VIA_WORTH: Nm = 2_000_000;
 /// How many times more a step costs on a layer that is kept whole. A track there cuts the way back of every signal
 /// beside it, so it is the last resort, and then as short as can be.
 const ON_WHOLE: f32 = 10.0;
@@ -45,7 +49,7 @@ const ON_WHOLE: f32 = 10.0;
 const ON_OWN: f32 = 0.1;
 /// What a turn by 45 degrees costs, in steps: while nets bargain for places, and when results are compared and made
 /// shorter. With the higher one from the start there are too many ways to look at, and large boards don't get done.
-const TURN: (f32, f32) = (1.0, 10.0);
+pub(in crate::many) const TURN: (f32, f32) = (1.0, 10.0);
 /// So many are tried at once with other prices, and more only while that leaves less open. On 32 boards on which the
 /// first go got stuck none of the eleven others ever got further.
 const AT_ONCE: usize = 4;
@@ -78,6 +82,13 @@ pub(in crate::many) struct Outcome {
     price: f32,
 }
 
+impl Outcome {
+    /// What it costs, as a length of track.
+    pub fn length(&self, ground: &Ground) -> Nm {
+        (f64::from(self.price) * ground.grid.step as f64) as Nm
+    }
+}
+
 /// The nets after the first round of the first go, and how many places were looked at. As nothing but what is on the
 /// board already keeps a net out then, what is open has no way at all. `None` when it was stopped or the time was up.
 pub(in crate::many) fn start(
@@ -86,14 +97,25 @@ pub(in crate::many) fn start(
     known: &Known,
     (watch, showing): (&Watch, Option<Showing>),
     until: Option<Instant>,
-) -> Option<(Vec<Net>, u64)> {
+) -> Option<(Vec<Net>, BTreeSet<usize>, u64)> {
     let mut one = Try::new(
         ground,
         prices_of(world, ground, PRICES[0], ON_WHOLE),
         Most { until, ..Most::ANY },
     );
     one.showing = showing;
-    one.start(known, watch).then(|| (one.nets.clone(), one.work()))
+    if !one.start(known, watch) {
+        return None;
+    }
+    let trunks = (0..ground.lines.len()).filter(|&n| ground.trunks.has(ground.lines[n].own.net));
+    // Those that have their run keep it, as another go would lay them the shortest way.
+    let (have_run, others): (Vec<usize>, Vec<usize>) = trunks.partition(|&n| known.of(ground, n).is_some());
+    if known.is_empty() || known.is_rough && !others.is_empty() {
+        one.settle_supplies(world);
+    } else {
+        one.stays = have_run.into_iter().collect();
+    }
+    Some((one.nets.clone(), std::mem::take(&mut one.stays), one.work()))
 }
 
 /// All goes at one plan.
@@ -106,8 +128,9 @@ pub(in crate::many) struct Goes<'a> {
     pub showing: Option<Showing<'a>>,
     /// How many places all of them looked at.
     pub work: &'a AtomicU64,
-    /// When the time is up.
+    /// When the time to look for ways is up, and when all of it is.
     pub until: Option<Instant>,
+    pub end: Option<Instant>,
 }
 
 impl Goes<'_> {
@@ -154,13 +177,19 @@ impl Goes<'_> {
         self.watch.tell(Progress::Shortening);
         let mut finals = each(ground, 0..done.len(), |n| {
             let prices = last_prices(self.world, ground, 1.5);
-            let mut one = Try::new(ground, prices, self.at_most(SHORTER));
+            let most = Most {
+                until: self.end,
+                ..self.at_most(SHORTER)
+            };
+            let mut one = Try::new(ground, prices, most);
             one.showing = self.showing.filter(|_| n == 0);
             one.go_back_to(done[n].nets.clone());
+            one.stays = self.plan.stays.clone();
             let is_new = |n: &usize| known.of(ground, *n) != Some(&one.nets[*n].ways);
             let new: BTreeSet<usize> = (0..one.nets.len()).filter(is_new).collect();
             // What is stopped half way is still better than before.
             one.shorten(new, self.watch);
+            one.gather(self.watch);
             self.work.fetch_add(one.work(), Ordering::Relaxed);
             Some(outcome(one, self.world))
         });
@@ -181,7 +210,7 @@ impl Goes<'_> {
         let least_work = AtomicU64::new(u64::MAX);
         let limit = || least_work.load(Ordering::Relaxed).saturating_mul(MORE_WORK);
         // The goes share the cores and the memory.
-        let at_once = (most_at_once(ground) / which.len().max(1)).clamp(1, BATCH);
+        let at_once = searches_at_once(ground, which.len());
         // One of them stands for all in what is told.
         let first = which.start;
         let done = each(ground, which, |n| {
@@ -198,6 +227,7 @@ impl Goes<'_> {
             };
             let has_started = if n == 0 {
                 one.go_back_to(self.plan.start.clone());
+                one.stays = self.plan.stays.clone();
                 true
             } else {
                 one.start(&Known::default(), &watch)
@@ -231,6 +261,9 @@ fn outcome(mut one: Try, world: &World) -> Outcome {
 fn last_prices(world: &World, ground: &Ground, on_area: f32) -> Prices {
     Prices {
         turn: TURN.1,
+        slant: SLANT,
+        askew: ASKEW,
+        is_wide_later: false,
         ..prices_of(world, ground, (via_worth(ground), on_area), ON_WHOLE)
     }
 }
@@ -278,16 +311,24 @@ fn most_at_once(ground: &Ground) -> usize {
     (MOST_MEMORY / memory(ground).max(1)).clamp(1, cores.max(1))
 }
 
+/// The same for the searches of each of some goes, which share all but their own memory.
+fn searches_at_once(ground: &Ground, goes: usize) -> usize {
+    let (cores, goes) = (std::thread::available_parallelism().map_or(1, usize::from), goes.max(1));
+    let for_others = (MOST_MEMORY / goes).saturating_sub(memory(ground));
+    let searches = 1 + for_others / memory_of_search(ground).max(1);
+    searches.clamp(1, (cores / goes).clamp(1, BATCH))
+}
+
 /// About what one go needs, in bytes.
 fn memory(ground: &Ground) -> usize {
-    let (all, sheet) = (ground.grid.len(), ground.grid.sheet());
-    let brushes = &ground.brushes;
-    let states = if brushes.of.iter().any(|own| own.narrow.is_some()) {
-        2
-    } else {
-        1
-    };
-    all * (states * 16 + 16 + 2 * brushes.tracks.len()) + sheet * (12 + 2 * brushes.vias.len())
+    let (all, sheet, brushes) = (ground.grid.len(), ground.grid.sheet(), &ground.brushes);
+    memory_of_search(ground) + all * (4 + 2 * brushes.tracks.len()) + 2 * sheet * brushes.vias.len()
+}
+
+/// And what one search needs of that.
+fn memory_of_search(ground: &Ground) -> usize {
+    let has_narrow = ground.brushes.of.iter().any(|own| own.narrow.is_some());
+    Seeker::memory(&ground.grid, has_narrow)
 }
 
 /// `on_whole` is how many times more a step costs on a layer that is kept whole.
@@ -304,12 +345,17 @@ pub(in crate::many) fn prices_of(world: &World, ground: &Ground, (via, on_area):
         true => ON_OWN,
         false => price(layer),
     };
+    let layers: Vec<f32> = grid.layers.iter().map(price).collect();
     Prices {
         via,
-        layers: grid.layers.iter().map(price).collect(),
+        trunks: ground.trunks.prices(board, grid, &layers),
+        layers,
         grounds: (grounds_on(board, &whole), grid.layers.iter().map(own_price).collect()),
         turn: TURN.0,
+        slant: if ground.is_plain { SQRT_2 } else { SLANT },
+        askew: 1.0,
         narrow: 2.0,
+        is_wide_later: true,
         change: 6.0,
         near_pad: via / 2.0,
     }

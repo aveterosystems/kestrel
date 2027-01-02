@@ -24,6 +24,8 @@ const SPOKES: Nm = MM;
 pub(super) struct Layout<'a> {
     world: &'a World,
     layer: LayerId,
+    /// Those that get areas.
+    nets: Vec<NetId>,
     /// The cells that lie wholly on the board, off its edge and out of rule areas.
     room: Cells,
     /// The cells near each piece of copper or hole, and its net.
@@ -48,6 +50,7 @@ impl<'a> Layout<'a> {
         let mut layout = Self {
             world,
             layer,
+            nets: nets.iter().map(|net| net.net).collect(),
             room: cells,
             near: Vec::new(),
             dear: vec![0; sheet.len()],
@@ -198,6 +201,12 @@ impl<'a> Layout<'a> {
     pub fn is_small(&self, (part, _): (u32, u32)) -> bool {
         let part = self.world.board().footprints.get(part as usize);
         part.is_some_and(|part| ecad_rules::is_small_with_two_ends(part))
+    }
+
+    /// Whether a part stands between the nets that get areas, so that all their current goes through it.
+    pub fn is_in_series(&self, (part, _): (u32, u32)) -> bool {
+        let part = self.world.board().footprints.get(part as usize);
+        part.is_some_and(|part| part.pads.iter().all(|pad| self.nets.contains(&pad.net)))
     }
 
     /// The narrowest that carries the current of a net, and no narrower than its tracks.

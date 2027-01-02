@@ -284,3 +284,114 @@ fn two_connectors_share_an_edge() {
     let layout = place(&request, &Progress::default()).unwrap().remove(0);
     assert!(layout.measures.wishes.iter().all(|met| met.off <= AT_EDGE));
 }
+
+#[test]
+fn the_circuits_of_a_supply_are_along_one_edge() {
+    // Each hangs on a connector at another edge, which alone would draw them apart.
+    let mut parts = vec![
+        part("J1", (3.0, 6.0), &[(0.0, 0.0, 1)]),
+        part("J2", (3.0, 6.0), &[(0.0, 0.0, 2)]),
+    ];
+    parts.extend([small("U1", 1, 10), small("U2", 2, 10)]);
+    let mut board = board((60.0, 40.0), parts);
+    made::put(&mut board, 0, 3.0, 20.0);
+    made::put(&mut board, 1, 57.0, 20.0);
+    let from_edges = |board: &Board| {
+        let at = [2, 3].map(|part| board.footprints[part].place.at);
+        let gaps = [
+            at.map(|p| p.x),
+            at.map(|p| mm(60.0) - p.x),
+            at.map(|p| p.y),
+            at.map(|p| mm(40.0) - p.y),
+        ];
+        gaps.into_iter().map(|gaps| gaps[0].max(gaps[1])).min().unwrap()
+    };
+    let without = from_edges(&placed(&board, vec![]).1);
+    let with = from_edges(&placed(&board, vec![wish(Need::AtOneEdge(vec![2, 3]))]).1);
+    assert!(
+        with < mm(3.0) && with < without,
+        "{with} and {without} without the wish"
+    );
+}
+
+#[test]
+fn chips_of_one_kind_stand_in_line_and_face_the_same_way() {
+    // Each has its nets on a connector at another edge, which draws them apart and turns them.
+    let ends = [(3.0, 11.0, 1), (57.0, 27.0, 3), (31.0, 3.0, 5)];
+    let connector = |&(_, _, net): &(f64, f64, u32)| part("J1", (3.0, 3.0), &[(0.0, -1.0, net), (0.0, 1.0, net + 1)]);
+    let chip = |&(_, _, net): &(f64, f64, u32)| part("U1", (6.0, 4.0), &[(-2.0, 0.0, net), (2.0, 0.0, net + 1)]);
+    let mut board = board(
+        (60.0, 40.0),
+        ends.iter().map(connector).chain(ends.iter().map(chip)).collect(),
+    );
+    for (n, (x, y, _)) in ends.into_iter().enumerate() {
+        made::put(&mut board, n, x, y);
+        change(&mut board, n, |f| f.locked = true);
+    }
+    let is_tidy = |board: &Board| {
+        let places = [3, 4, 5].map(|part| board.footprints[part].place);
+        let is_in_line = |of: fn(Point) -> Nm| places.iter().all(|place| of(place.at) == of(places[0].at));
+        places.iter().all(|place| place.angle == places[0].angle) && (is_in_line(|at| at.x) || is_in_line(|at| at.y))
+    };
+    let in_line = Wish {
+        need: Need::Ranks(vec![3, 4, 5]),
+        weight: 8.0,
+    };
+    assert!(!is_tidy(&placed(&board, vec![]).1));
+    assert!(is_tidy(&placed(&board, vec![in_line]).1));
+}
+
+#[test]
+fn the_parts_of_a_module_stay_together_and_the_main_part_stands_in_the_middle() {
+    // Each small part has its net on a pin at another end of a long connector, which alone would draw them apart.
+    let pins: Vec<_> = (0..4).map(|n| (0.0, 9.0 * f64::from(n) - 13.5, n + 1)).collect();
+    let mut parts = vec![part("J1", (4.0, 32.0), &pins)];
+    parts.extend((1..=4).map(|net| small(&format!("R{net}"), net, 10)));
+    parts.push(part("U1", (6.0, 6.0), &[(0.0, 0.0, 2)]));
+    let mut board = board((60.0, 40.0), parts);
+    made::put(&mut board, 0, 3.0, 20.0);
+    let spread = |board: &Board| {
+        let places = [1, 4].map(|part| board.footprints[part].place.at);
+        places[0].distance(places[1])
+    };
+    let off_middle = |board: &Board| board.footprints[5].place.at.distance(Point::mm(30.0, 20.0));
+    let without = placed(&board, vec![]).1;
+    let wishes = vec![wish(Need::Module(vec![1, 2, 3, 4])), wish(Need::Middle { part: 5 })];
+    let with = placed(&board, wishes).1;
+    assert!(spread(&with) < 8.0e6 && spread(&without) > spread(&with));
+    assert!(off_middle(&with) < 8.0e6 && off_middle(&without) > off_middle(&with));
+}
+
+/// Two circuits of a chip with two parts that are listed the other way round in the second, and a third with one of them
+/// at another pin.
+#[test]
+fn circuits_that_are_the_same_get_one_shape() {
+    let chip = |name: &str, nets: [u32; 3]| {
+        let pins = [(-2.0, -3.0, nets[0]), (2.0, -3.0, nets[1]), (0.0, 3.0, nets[2])];
+        Footprint {
+            library: "Chip".into(),
+            ..part(name, (6.0, 7.0), &pins)
+        }
+    };
+    let parts = vec![
+        chip("U1", [1, 2, 3]),
+        small("C1", 1, 2),
+        small("R1", 2, 3),
+        chip("U2", [4, 5, 6]),
+        small("R2", 5, 6),
+        small("C2", 4, 5),
+        chip("U3", [7, 8, 9]),
+        small("C3", 7, 9),
+        small("R3", 8, 9),
+    ];
+    let circuits = [vec![0, 1, 2], vec![3, 4, 5], vec![6, 7, 8]].map(|parts| wish(Need::Module(parts)));
+    let (_, after) = placed(&board((60.0, 60.0), parts), circuits.into());
+    let from_chip = |chip: usize, part: usize| {
+        let [chip, part] = [chip, part].map(|n| after.footprints[n].place);
+        let turned = (part.angle - chip.angle).rem_euclid(360.0);
+        ((part.at - chip.at).rotated(-chip.angle), turned)
+    };
+    let shape = |parts: [usize; 3]| [parts[1], parts[2]].map(|part| from_chip(parts[0], part));
+    assert_eq!(shape([0, 1, 2]), shape([3, 5, 4]));
+    assert_ne!(shape([0, 1, 2]), shape([6, 7, 8]));
+}

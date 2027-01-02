@@ -1,9 +1,9 @@
 //! What two bodies next to each other cost: too close, close to where tracks have to come out, or out of line.
 
-use ecad_model::{Nm, Rect, to_mm};
+use ecad_model::{NetId, Nm, Point, Rect, to_mm};
 
 use super::Anneal;
-use crate::scene::{Body, ROOM_FOR_NAMES, Scene, Spot, moved, overlap, separation};
+use crate::scene::{Body, ROOM_FOR_NAMES, Scene, Spot, WAY_OUT, moved, overlap, separation};
 
 /// Bodies closer than this look as if they belong in one row.
 const ROW: Nm = 1_500_000;
@@ -16,8 +16,6 @@ const IN_LINE: Nm = 50_000;
 /// From here on two bodies look apart on purpose instead of nearly in line.
 const OUT_OF_LINE: Nm = 600_000;
 
-/// How far others keep from a body with many pins. A via with its gaps takes up to a millimetre, and a track passes it.
-pub(super) const AT_PINS: Nm = 1_500_000;
 /// What a millimetre of a channel costs even without tracks.
 const ALWAYS: f64 = 0.5;
 
@@ -40,6 +38,14 @@ impl Anneal<'_> {
             });
         }
         let others = || (0..self.spots.len()).filter(|other| *other != body && !is_left_out(*other));
+        for (chip, side) in self.scene.ways_out.through() {
+            let over = |part: usize| self.over_pins(chip, part, side);
+            if chip == body {
+                cost += others().map(over).sum::<f64>();
+            } else if !is_left_out(chip) {
+                cost += over(body);
+            }
+        }
         for &other in &self.scene.drawn_past {
             if other != body && !is_left_out(other) {
                 cost += self.weights.drawn * (self.inside(body, other) + self.inside(other, body));
@@ -56,7 +62,8 @@ impl Anneal<'_> {
                 cost += self.on_texts_of(body, other);
             }
         }
-        let on_text = self.on(body, &self.scene.ground.texts).min(1.0);
+        let parts = self.scene.bodies[body].parts.len() as f64;
+        let on_text = parts * self.on(body, &self.scene.ground.texts).min(1.0);
         cost + self.weights.over * self.off_board(body) + self.weights.text * on_text
     }
 
@@ -73,6 +80,14 @@ impl Anneal<'_> {
             }
             apart = apart.max(gap);
         }
+        // One beside a mark is as close as it would be without that.
+        let unmarked = |body: usize| {
+            moved(
+                &self.scene.pose(body, self.spots[body]).unmarked[side],
+                self.spots[body].at,
+            )
+        };
+        apart = apart.max(separation(&unmarked(a), &unmarked(b)));
         let short = self.scene.spare.between(a, b, side) - (apart - gap);
         let short = to_mm(short.max(0)) / to_mm(ROOM_FOR_NAMES);
         let room = if self.scene.spare.in_one_block(a, b) {
@@ -80,24 +95,39 @@ impl Anneal<'_> {
         } else {
             self.weights.apart
         };
-        self.in_the_way(a, b, apart - gap) + room * short * short + self.out_of_row(a, b, side, (across, down))
+        self.in_the_way(a, b, apart - gap)
+            + self.shut_in(a, b, side)
+            + room * short * short
+            + self.out_of_row(a, b, side, (across, down))
     }
 
     /// What it costs that two bodies leave the tracks between them less room than they need.
     fn in_the_way(&self, a: usize, b: usize, apart: Nm) -> f64 {
         let short = |of: Nm| to_mm((of - apart).max(0));
-        let channel = if self.scene.spare.belong_together(a, b) {
-            0.0
-        } else {
-            let tracks = f64::from(self.scene.channels.between(a, b));
-            (ALWAYS + self.weights.channel * tracks) * short(self.channels[a] + self.channels[b])
+        if self.scene.spare.belong_together(a, b) {
+            return 0.0;
+        }
+        let tracks = f64::from(self.scene.channels.between(a, b));
+        (ALWAYS + self.weights.channel * tracks) * short(self.channels[a] + self.channels[b])
+    }
+
+    /// What it costs that one stands in front of pins of the other that it doesn't serve.
+    fn shut_in(&self, a: usize, b: usize, side: usize) -> f64 {
+        let blocked = |chip: usize, part: usize| {
+            let part = (&self.scene.bodies[part], self.spots[part]);
+            self.scene.ways_out.blocked((chip, self.spots[chip]), part, side)
         };
-        let at_pins = if self.scene.channels.has_many(a, b) {
-            self.weights.pins * short(self.at_pins)
-        } else {
-            0.0
-        };
-        channel + at_pins
+        self.weights.shut_in * to_mm(blocked(a, b) + blocked(b, a))
+    }
+
+    /// What it costs that a part stands where the vias of pins on the other side of the board have to go.
+    fn over_pins(&self, chip: usize, part: usize, side: usize) -> f64 {
+        let part = (&self.scene.bodies[part], self.spots[part]);
+        let blocked = self
+            .scene
+            .ways_out
+            .blocked_through((chip, self.spots[chip]), part, side);
+        self.weights.shut_in * to_mm(blocked)
     }
 
     /// How far a body is in one that is drawn past its courtyard, in millimetres.
@@ -132,11 +162,32 @@ impl Anneal<'_> {
         let off = (off - IN_LINE).clamp(0, OUT_OF_LINE);
         let size = one.max - one.min;
         let angle = |body: usize| self.scene.bodies[body].angle(self.spots[body].turn);
-        // Half a turn does not show.
-        if off == 0 && is_alike && (angle(a) - angle(b)).rem_euclid(180.0) < 0.1 {
+        // Half a turn does not show, but in their copper.
+        if off == 0 && is_alike && (angle(a) - angle(b)).rem_euclid(180.0) < 0.1 && self.meets(a, b) {
             return -self.weights.row * to_mm(size.x.min(size.y));
         }
         self.weights.tidy * off as f64 / OUT_OF_LINE as f64
+    }
+
+    /// Whether the closest pads of two parts with two pads are on one net, unless none are.
+    fn meets(&self, a: usize, b: usize) -> bool {
+        let pins = |body: usize| {
+            let (own, spot) = (&self.scene.bodies[body].pins, self.spots[body]);
+            let at = &self.scene.pose(body, spot).pins;
+            own.iter().zip(at).map(move |(pin, at)| (pin.net, *at + spot.at))
+        };
+        if [a, b].iter().any(|&body| self.scene.bodies[body].pins.len() != 2) {
+            return true;
+        }
+        let both = || pins(a).flat_map(|one| pins(b).map(move |other| (one, other)));
+        let is_joined = |((one, _), (other, _)): &((NetId, Point), (NetId, Point))| one == other && *one != NetId::NONE;
+        let distance = |((_, a), (_, b)): ((NetId, Point), (NetId, Point))| a.distance(b);
+        let joined = both().filter(is_joined).map(distance).fold(f64::INFINITY, f64::min);
+        let others = both()
+            .filter(|two| !is_joined(two))
+            .map(distance)
+            .fold(f64::INFINITY, f64::min);
+        joined.is_infinite() || joined <= others
     }
 
     /// How far one body would have to go to get off another.
@@ -205,11 +256,11 @@ pub(super) fn sizes(scene: &Scene) -> Vec<usize> {
 }
 
 /// Bodies further apart than this cost each other nothing.
-pub(super) fn reach(scene: &Scene, channels: &[Nm], at_pins: Nm) -> Nm {
+pub(super) fn reach(scene: &Scene, channels: &[Nm]) -> Nm {
     let channel = channels.iter().copied().max().unwrap_or(0);
     ROW_OF_ALIKE
         .max(scene.strict.most)
-        .max(scene.largest_gap() + (2 * channel).max(scene.spare.most()).max(at_pins))
+        .max(scene.largest_gap() + (2 * channel).max(scene.spare.most()).max(WAY_OUT))
 }
 
 pub(super) fn channels(scene: &Scene, factor: f64) -> Vec<Nm> {
