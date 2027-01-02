@@ -57,6 +57,9 @@ pub struct ManyOptions {
     pub trunks: Vec<NetId>,
     /// Nets that lead from one part to another together, in the order of their pins. They run side by side where they can.
     pub groups: Vec<Vec<NetId>>,
+    /// Whether nets go the shortest way while they make room for each other, slantwise too and with vias anywhere. That
+    /// takes less room than level tracks and vias in rows. They are straightened at the end where there is room.
+    pub is_plain: bool,
     /// How many goes with different prices there may be. All but the first are for when that leaves something open.
     pub tries: usize,
     /// How long it may take, or none for as long as it needs. Then the best so far counts, once the round that it is in
@@ -72,6 +75,7 @@ impl Default for ManyOptions {
             passing: Vec::new(),
             trunks: Vec::new(),
             groups: Vec::new(),
+            is_plain: false,
             tries: 12,
             time: None,
         }

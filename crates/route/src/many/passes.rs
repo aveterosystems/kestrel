@@ -187,6 +187,7 @@ impl<'a> Pass<'a> {
                 passing: &options.passing,
                 trunks: &options.trunks,
                 groups: &options.groups,
+                is_plain: options.is_plain,
             },
             layers: board.copper().filter(|layer| options.allows(*layer)).collect(),
             tries: options.tries,

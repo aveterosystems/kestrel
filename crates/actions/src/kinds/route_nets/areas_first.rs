@@ -39,8 +39,10 @@ pub(super) fn run(jobs: &Jobs, run: &Run) -> Result<Tracks, String> {
     if options.path_areas {
         add(&supply_areas::along_the_path)?;
     }
-    add(&|run| supply_areas::at_the_parts(&super::wide_supplies::carrying(run), run))?;
-    add(&pad_vias::under_chips)?;
+    if !options.many.is_plain {
+        add(&|run| supply_areas::at_the_parts(&super::wide_supplies::carrying(run), run))?;
+        add(&pad_vias::under_chips)?;
+    }
     if commands.is_empty() {
         return tracks(jobs, old_zones, run);
     }
@@ -112,20 +114,21 @@ fn are_in_the_way(
             .is_some_and(|(without, with)| without < with)
 }
 
-/// The tracks without areas, if with areas more connections are open, or as many and more of them are of supplies.
+/// The tracks without areas, if they leave fewer open.
 fn given_way(open_with_areas: &[NetId], mut without: Tracks, supplies: &[NetId]) -> Option<Tracks> {
-    let of_supplies = |open: &[NetId]| open.iter().filter(|net| supplies.contains(net)).count();
-    let more = |with: usize, without: usize| with.checked_sub(without).filter(|more| *more > 0);
-    let more = more(open_with_areas.len(), without.open.len())
-        .map(|more| counted(more, "connection"))
-        .or_else(|| {
-            let is_as_many = open_with_areas.len() == without.open.len();
-            more(of_supplies(open_with_areas), of_supplies(&without.open))
-                .filter(|_| is_as_many)
-                .map(|more| counted(more, "supply connection"))
-        })?;
+    let more = more_open(open_with_areas, &without.open, supplies)?;
     without.done.said += &format!(" Supplies are laid as tracks: areas for them leave {more} more open.");
     Some(without)
+}
+
+/// How many connections more one go leaves open than another, or if as many, how many more of supplies.
+pub(super) fn more_open(open: &[NetId], other: &[NetId], supplies: &[NetId]) -> Option<String> {
+    let of_supplies = |open: &[NetId]| open.iter().filter(|net| supplies.contains(net)).count();
+    let more = |one: usize, other: usize, what| (one > other).then(|| counted(one - other, what));
+    match open.len() == other.len() {
+        true => more(of_supplies(open), of_supplies(other), "supply connection"),
+        false => more(open.len(), other.len(), "connection"),
+    }
 }
 
 #[cfg(test)]

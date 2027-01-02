@@ -7,7 +7,7 @@ use crate::many::board::walls::{FREE, Owner, owner};
 use crate::many::search::field::Field;
 use crate::many::search::guide::{CoarseGrid, Guide, SIDE, Toll};
 use crate::many::search::lanes::{Bore, Lane, Others};
-use crate::many::search::prices::{SLANT, sharp};
+use crate::many::search::prices::sharp;
 use crate::many::search::seek::{AND_WIDTH, CHANGED, Errand, FROM_LAYER, SMALL_VIA, Seeker};
 use crate::many::widths::chain::Longest;
 
@@ -205,7 +205,7 @@ impl<'a> Look<'a> {
         let beside = |at: i32, least: i32, most: i32| (least - at).max(at - most).max(0) as f32;
         let across = beside(x, self.goal.left, self.goal.right);
         let down = beside(y, self.goal.top, self.goal.bottom);
-        let straight = (across - down).abs() + SLANT.min(2.0) * across.min(down);
+        let straight = (across - down).abs() + self.on.prices.slant.min(2.0) * across.min(down);
         // After a via it may go on in any direction.
         let elsewhere = self.via_price + straight * self.least;
         if self.is_off[layer] {

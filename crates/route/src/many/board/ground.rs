@@ -37,6 +37,8 @@ pub(in crate::many) struct Ground {
     pub lines: Vec<Line>,
     pub trunks: Trunks,
     pub groups: Arc<Groups>,
+    /// Whether tracks go slantwise while nets bargain, where that is shorter.
+    pub is_plain: bool,
 }
 
 /// What nets are asked for beside being joined.
@@ -45,6 +47,7 @@ pub(in crate::many) struct Asked<'a> {
     pub passing: &'a [Passing],
     pub trunks: &'a [NetId],
     pub groups: &'a [Vec<NetId>],
+    pub is_plain: bool,
 }
 
 /// So many steps are at least between the middles of two tracks side by side, so that hardly any room is lost.
@@ -91,7 +94,10 @@ impl Ground {
         let kept = Kept::new(board, &grid);
         let pitches = pitches(world, &grid, &brushes);
         let rows = rows(world, &grid, &brushes);
-        let via_lines = via_lines(board, &grid, &brushes, &rows);
+        let via_lines = match asked.is_plain {
+            true => ViaLines::default(),
+            false => via_lines(board, &grid, &brushes, &rows),
+        };
         Self {
             grid,
             brushes,
@@ -105,6 +111,7 @@ impl Ground {
             lines,
             trunks,
             groups: Arc::new(Groups::new(asked.groups)),
+            is_plain: asked.is_plain,
         }
     }
 }

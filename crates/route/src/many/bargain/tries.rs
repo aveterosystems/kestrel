@@ -1,6 +1,7 @@
 //! Goes at the same task with different prices: one, and several at once where that isn't enough. The best counts.
 
 use std::collections::BTreeSet;
+use std::f32::consts::SQRT_2;
 use std::ops::Range;
 use std::sync::Mutex;
 use std::sync::atomic::{AtomicU64, AtomicUsize, Ordering};
@@ -17,7 +18,7 @@ use crate::many::board::whole;
 use crate::many::lay::showing::Showing;
 use crate::many::nets::leaving::ASKEW;
 use crate::many::passes::Plan;
-use crate::many::search::prices::Prices;
+use crate::many::search::prices::{Prices, SLANT};
 use crate::many::search::seek::Seeker;
 use crate::many::{Progress, Watch};
 use crate::world::World;
@@ -260,6 +261,7 @@ fn outcome(mut one: Try, world: &World) -> Outcome {
 fn last_prices(world: &World, ground: &Ground, on_area: f32) -> Prices {
     Prices {
         turn: TURN.1,
+        slant: SLANT,
         askew: ASKEW,
         is_wide_later: false,
         ..prices_of(world, ground, (via_worth(ground), on_area), ON_WHOLE)
@@ -350,6 +352,7 @@ pub(in crate::many) fn prices_of(world: &World, ground: &Ground, (via, on_area):
         layers,
         grounds: (grounds_on(board, &whole), grid.layers.iter().map(own_price).collect()),
         turn: TURN.0,
+        slant: if ground.is_plain { SQRT_2 } else { SLANT },
         askew: 1.0,
         narrow: 2.0,
         is_wide_later: true,

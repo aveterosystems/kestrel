@@ -189,7 +189,11 @@ Two things end a run that can't join everything: its work and its time. Work cou
 
 At a limit, the best so far counts. A pad that is shut in costs no more than the first round.
 
-**Time** is 5 minutes unless something else is asked for: under **Time limit** in the popover, or `minutes` for the assistant. An eighth of it is kept for the shortening, and another for joining again what the new tracks cut off from areas. The router then finishes the round that it is in, keeps the best so far with every rule kept, and names what is open. Routing again goes on from there. It takes longer than the limit by its last step, the tidying of tracks and thermal spokes: 13 s on a board with 208 connections and a limit of 1 minute.
+**Time** is 5 minutes unless something else is asked for: under **Time limit** in the popover, or `minutes` for the assistant. An eighth of it is kept for the shortening, and another for joining again what the new tracks cut off from areas. The router then finishes the round that it is in, keeps the best so far with every rule kept, and names what is open. Routing again goes on from there.
+
+**Two goes.** The first may take half of the time. It lays everything as described here: areas along the power path, broad supplies with a side of their own, bundles, level tracks and vias in rows. All of that takes room, and a full board doesn't have it. So if anything stays open, a second go gets the rest of the time and does without: tracks go the shortest way while they make room for each other, and supplies are as wide as their class or their loads ask for. They're straightened at the end where there's room. The one that leaves fewer open counts, and the first if both leave as many. The answer says so where it's the second. That's `plainly.rs` in `crates/actions/src/kinds/route_nets`.
+
+Routing takes longer than the limit by its last step, the tidying of tracks and thermal spokes: 13 s on a board with 208 connections and a limit of 1 minute.
 
 ## Seen while it works
 

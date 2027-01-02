@@ -15,7 +15,7 @@ use crate::many::board::now::Now;
 use crate::many::board::pours::{Pours, rows};
 use crate::many::nets::pieces::{groups, trim};
 use crate::many::nets::task::{Line, Nearby, Piece};
-use crate::many::search::prices::Prices;
+use crate::many::search::prices::{Prices, SLANT};
 use crate::many::search::way::{Step, Way};
 use crate::many::widths::brushes::Own;
 use crate::many::widths::chain::{Longest, Near, Necks, Since};
@@ -98,6 +98,7 @@ fn a_way_costs_its_length_its_turns_and_its_vias() {
         layers: vec![1.0, 2.0],
         grounds: Default::default(),
         trunks: Default::default(),
+        slant: SLANT,
         turn: 0.5,
         narrow: 2.0,
         change: 6.0,
@@ -258,6 +259,7 @@ fn a_net_with_many_pads_is_not_made_shorter_past_the_limit() {
             layers: vec![1.0; 2],
             grounds: Default::default(),
             trunks: Default::default(),
+            slant: SLANT,
             turn: 0.3,
             narrow: 2.0,
             change: 6.0,

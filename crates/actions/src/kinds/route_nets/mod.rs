@@ -6,6 +6,7 @@
 //! - `matching`: bends for lines of a bus that are too short for its clock
 //! - `passing`: the nets that pass their protection before they go on
 //! - `pairs`: the pairs among them, which go first, together
+//! - `plainly`: another go without what takes room, where connections stay open
 //! - `proving`: what the simulation says of the supplies then
 //! - `telling`: what is said of them, and the places to look at
 //! - `walled_in`: pairs that leave no way to a pad between them
@@ -18,6 +19,7 @@ pub(super) mod known_pairs;
 mod matching;
 mod pairs;
 mod passing;
+mod plainly;
 mod proving;
 mod telling;
 mod walled_in;
@@ -134,14 +136,7 @@ pub(crate) fn run(options: &RouteOptions, run: &Run) -> Result<Done, String> {
     let mut to_class = known_pairs::to_route(options, run);
     let known: Vec<[NetId; 2]> = to_class.iter().map(|(nets, _)| *nets).collect();
     let (_, _, world) = known_pairs::classed(&to_class, run);
-    let wide = wide_supplies::with_width(options.supply_width, &Run { world: &world, ..*run });
-    let has_areas = options.supply_areas || options.path_areas;
-    let jobs = Jobs { options, known: &known };
-    let with_classes = &Run { world: &wide, ..*run };
-    let Tracks { mut done, as_pairs, .. } = match has_areas && options.many.nets.is_empty() {
-        true => areas_first::run(&jobs, with_classes)?,
-        false => tracks(&jobs, run.world.board().zones.len(), with_classes)?,
-    };
+    let Tracks { mut done, as_pairs, .. } = plainly::run(options, &known, &Run { world: &world, ..*run })?;
     to_class.retain(|(nets, _)| as_pairs.contains(nets));
     let (classes, new_classes, _) = known_pairs::classed(&to_class, run);
     done.commands.splice(..0, classes);
@@ -259,8 +254,10 @@ fn route(jobs: &Jobs, run: &Run, watch: Watch) -> Option<(Many, LaidPairs)> {
     let options = jobs.options;
     let began = Instant::now();
     let passing = passing::passing(run.world.board(), run.schematic);
-    let trunks = wide_supplies::trunks(run);
-    let groups = groups::groups(run);
+    let (trunks, groups) = match options.many.is_plain {
+        true => Default::default(),
+        false => (wide_supplies::trunks(run), groups::groups(run)),
+    };
     let in_time = || ManyOptions {
         passing: passing.clone(),
         trunks: trunks.clone(),

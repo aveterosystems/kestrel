@@ -11,7 +11,7 @@ use crate::many::widths::brushes::Own;
 /// What a slanted step costs. It is 1.4 long, and going across and then down is 2. A little more than that has tracks run
 /// level and upright, with slants where they are led round something. By length alone 30 to 40 % of our long runs were
 /// slanted, and 21 % are in the middle one of 34 boards that people laid out.
-pub(super) const SLANT: f32 = 2.05;
+pub(in crate::many) const SLANT: f32 = 2.05;
 /// The same for the supplies with a side of their own. Such a broad run slantwise cuts that side in two, so it goes
 /// along the edge or straight across, with a slant only at its corners.
 const SLANT_OF_TRUNK: f32 = 3.0;
@@ -26,6 +26,8 @@ pub(in crate::many) struct Prices {
     pub grounds: (BTreeSet<NetId>, Vec<f32>),
     /// The supplies with a side of their own, and what a step of theirs costs on each layer.
     pub trunks: (BTreeSet<NetId>, Vec<f32>),
+    /// What a slanted step costs: [`SLANT`], or its length on a full board.
+    pub slant: f32,
     /// What a turn by 45 degrees costs.
     pub turn: f32,
     /// How many times more a narrow step costs.
@@ -54,7 +56,7 @@ impl Prices {
     pub fn length(&self, net: NetId, way: (i32, i32)) -> f32 {
         match way.0 != 0 && way.1 != 0 {
             true if self.trunks.0.contains(&net) => SLANT_OF_TRUNK,
-            true => SLANT,
+            true => self.slant,
             false => 1.0,
         }
     }
